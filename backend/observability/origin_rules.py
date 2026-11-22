@@ -4,7 +4,8 @@ rows a request is outside of, and every request goes on.
 Called by `request_origin.py`. This file only computes: the labels of a request and what `tailscale serve` reported
 come in, and the names of the rows come out.
 
-- A: the Host is one of the listener's own names
+- A: the Host is one of the listener's own names, those of a listener that hands it only a path included. Such a
+  listener is no origin: what else it serves may be another program's.
 - B: a request that changes state has one of the listener's own origins, or none and no word of another site
 - C: a WebSocket has one of the listener's own origins, or none
 - D: a GET that changes state is held to B, and is no navigation
@@ -16,7 +17,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
-from backend.page_url.page_url import DEFAULT_PORTS, listeners_of
+from backend.page_url.page_url import DEFAULT_PORTS, listeners_handing_to, listeners_of
 
 NONE_LABEL = "(none)"
 WEBSOCKET_METHOD = "WS"
@@ -55,18 +56,24 @@ def known_names(port: int, serve_status: dict | None, extra_origins: tuple[str, 
     serve_status (dict | None): what `tailscale serve status --json` printed; None when it was never read
     extra_origins (tuple[str, ...]): origins the configuration allows besides
     """
-    reached = [("http", name, port) for name in LOOPBACK_NAMES]
-    if serve_status is not None:
-        reached.extend(listeners_of(serve_status, port))
-    hosts: set[str] = set()
+    status = serve_status or {}
+    loopback = [("http", name, port) for name in LOOPBACK_NAMES]
+    handing = listeners_handing_to(status, port)
+    hosts = {form for listener in loopback + handing for form in _host_forms(listener)}
     origins = {origin.lower().rstrip("/") for origin in extra_origins}
-    for scheme, name, listen_port in reached:
-        forms = [f"{name}:{listen_port}".lower()]
-        if DEFAULT_PORTS[scheme] == listen_port:
-            forms.append(name.lower())   # a client leaves the default port out
-        hosts.update(forms)
-        origins.update(f"{scheme}://{form}" for form in forms)
-    return KnownNames(frozenset(hosts), frozenset(origins), serve_status is not None)
+    for listener in loopback + listeners_of(status, port):
+        origins.update(f"{listener[0]}://{form}" for form in _host_forms(listener))
+    # No listener of the port reads the same from a serve that is down and from one that serves nothing.
+    return KnownNames(frozenset(hosts), frozenset(origins), is_read=bool(handing))
+
+
+def _host_forms(listener: tuple[str, str, int]) -> list[str]:
+    """The Host values that reach `listener`."""
+    scheme, name, port = listener
+    forms = [f"{name}:{port}".lower()]
+    if DEFAULT_PORTS[scheme] == port:
+        forms.append(name.lower())   # a client leaves the default port out
+    return forms
 
 
 def rows_outside(facts: RequestFacts, known: KnownNames) -> tuple[str, ...]:

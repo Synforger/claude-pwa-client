@@ -8,6 +8,7 @@ port), not from a guess that the tailnet uses the same port number.
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from urllib.parse import quote, urlsplit
 
@@ -58,13 +59,24 @@ def tailnet_base(serve_status: dict, port: int) -> str:
 
 def listeners_of(serve_status: dict, port: int) -> list[tuple[str, str, int]]:
     """Every (scheme, host, listening port) whose root handler proxies to the local `port`."""
+    return _listeners(serve_status, lambda handlers: _proxies_to(_target(handlers.get("/")), port))
+
+
+def listeners_handing_to(serve_status: dict, port: int) -> list[tuple[str, str, int]]:
+    """Every (scheme, host, listening port) that hands the local `port` its root or only some path."""
+    return _listeners(serve_status,
+                      lambda handlers: any(_is_local(_target(handler), port) for handler in handlers.values()))
+
+
+def _listeners(serve_status: dict, does_hand: Callable[[dict], bool]) -> list[tuple[str, str, int]]:
+    """Every (scheme, host, listening port) whose handlers (by path) `does_hand` takes."""
     tcp = serve_status.get("TCP") if isinstance(serve_status.get("TCP"), dict) else {}
     web = serve_status.get("Web") if isinstance(serve_status.get("Web"), dict) else {}
     found = []
     for address, config in web.items():
         host, _, listen = str(address).rpartition(":")
-        handler = ((config or {}).get("Handlers") or {}).get("/") if isinstance(config, dict) else None
-        if not host or not listen.isdigit() or not isinstance(handler, dict) or not _proxies_to(handler.get("Proxy"), port):
+        handlers = config.get("Handlers") if isinstance(config, dict) else None
+        if not host or not listen.isdigit() or not isinstance(handlers, dict) or not does_hand(handlers):
             continue
         scheme = _scheme_of(tcp.get(listen))
         if scheme is not None:
@@ -72,18 +84,30 @@ def listeners_of(serve_status: dict, port: int) -> list[tuple[str, str, int]]:
     return found
 
 
+def _target(handler: object) -> object:
+    """Where a serve handler proxies, None when it is no proxy."""
+    return handler.get("Proxy") if isinstance(handler, dict) else None
+
+
 def _proxies_to(target: object, port: int) -> bool:
     """Whether a serve handler's proxy target is the local `port` (= its root, so paths map one to one)."""
+    return isinstance(target, str) and urlsplit(_with_scheme(target)).path in ("", "/") and _is_local(target, port)
+
+
+def _is_local(target: object, port: int) -> bool:
+    """Whether a serve handler's proxy target is the local `port`, at any path."""
     if not isinstance(target, str):
         return False
-    if "://" not in target:
-        target = f"http://{target}"
-    parts = urlsplit(target)
     try:
-        target_port = parts.port
+        parts = urlsplit(_with_scheme(target))
+        return parts.hostname in LOCAL_HOSTS and parts.port == port
     except ValueError:
         return False
-    return parts.hostname in LOCAL_HOSTS and target_port == port and parts.path in ("", "/")
+
+
+def _with_scheme(target: str) -> str:
+    """The target as a URL; `tailscale serve` may print it without a scheme."""
+    return target if "://" in target else f"http://{target}"
 
 
 def _scheme_of(listener: object) -> str | None:
