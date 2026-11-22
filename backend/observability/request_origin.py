@@ -11,7 +11,9 @@ its end. Responses, exceptions, streams and WebSockets pass through unchanged: a
 warning and the request goes on.
 
 With the names of this machine given, each request is also held against the origin table (`origin_rules.py`, which
-reads Sec-Fetch-Mode too): what is outside of it is logged, and nothing is refused.
+reads Sec-Fetch-Mode, and matches the path against the table's doors without keeping it) before the app sees it: what
+is outside of it is logged, and is refused (`origin_refusal.py`) only when the configuration has the table refuse.
+An error inside the judgement leaves one warning and the request goes on.
 
 Used by `backend/main.py`, which installs it on the main app and on the page app. The label rules, the counter and the
 middleware are kept in one file while they are this small and change together.
@@ -23,11 +25,12 @@ import re
 from collections.abc import Callable, Iterator
 from typing import Any, NamedTuple
 
-from starlette.routing import Mount
+from starlette.routing import Mount, get_route_path
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from backend.observability import origin_rules
 from backend.observability.log_milestones import is_milestone
+from backend.observability.origin_refusal import send_refusal
 from backend.observability.outside_rules_counter import OutsideRulesCounter
 from backend.observability.served_names import ServedNames
 
@@ -69,6 +72,14 @@ class RequestOrigin(NamedTuple):
     host: str
     origin: str
     fetch_site: str
+
+
+class _Verdict(NamedTuple):
+    """What the table said of one request outside of it."""
+
+    facts: origin_rules.RequestFacts
+    rows: tuple[str, ...]
+    is_refused: bool
 
 
 OVERFLOW_ORIGIN = RequestOrigin(*([OVERFLOW_LABEL] * len(RequestOrigin._fields)))
@@ -177,10 +188,7 @@ def _route_of_endpoint(scope: Scope) -> Any:
 
 def request_origin(app_name: str, scope: Scope) -> RequestOrigin:
     """The tuple a request is counted under, from its scope after routing."""
-    headers: dict[bytes, bytes] = {}
-    for name, value in scope.get("headers") or ():
-        if name in _HEADER_NAMES and name not in headers:
-            headers[name] = value
+    headers = _headers_read(scope)
     return RequestOrigin(
         app=app_name,
         method=method_label(scope),
@@ -189,6 +197,28 @@ def request_origin(app_name: str, scope: Scope) -> RequestOrigin:
         origin=origin_label(headers.get(b"origin")),
         fetch_site=fetch_site_label(headers.get(b"sec-fetch-site")),
     )
+
+
+def table_facts(scope: Scope) -> origin_rules.RequestFacts:
+    """What the table reads of a request, from its scope before routing."""
+    headers = _headers_read(scope)
+    return origin_rules.RequestFacts(
+        method_label(scope),
+        origin_rules.table_template(get_route_path(scope)),
+        host_label(headers.get(b"host")),
+        origin_label(headers.get(b"origin")),
+        fetch_site_label(headers.get(b"sec-fetch-site")),
+        fetch_mode_label(scope),
+    )
+
+
+def _headers_read(scope: Scope) -> dict[bytes, bytes]:
+    """The first value of each header that is read."""
+    headers: dict[bytes, bytes] = {}
+    for name, value in scope.get("headers") or ():
+        if name in _HEADER_NAMES and name not in headers:
+            headers[name] = value
+    return headers
 
 
 class RequestOriginCounter:
@@ -240,21 +270,29 @@ _process_outside = OutsideRulesCounter()
 
 
 class RequestOriginMiddleware:
-    """Pure ASGI middleware: counts each HTTP and WebSocket request once and forwards everything unchanged."""
+    """Pure ASGI middleware: counts each HTTP and WebSocket request once, and forwards unchanged all it does not refuse."""
 
     def __init__(self, app: ASGIApp, *, app_name: str, counter: RequestOriginCounter | None = None,
                  names: ServedNames | None = None, extra_origins: Callable[[], tuple[str, ...]] = tuple,
-                 outside: OutsideRulesCounter | None = None) -> None:
+                 outside: OutsideRulesCounter | None = None, is_refusing: Callable[[], bool] = bool) -> None:
         self.app = app
         self._app_name = app_name
         self._counter = counter if counter is not None else _process_counter
         self._names = names
         self._extra_origins = extra_origins
         self._outside = outside if outside is not None else _process_outside
+        self._is_refusing = is_refusing
+        self._is_judgement_failure_logged = False
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] not in ("http", "websocket"):
             await self.app(scope, receive, send)
+            return
+
+        verdict = self._judge(scope)
+        if verdict is not None and verdict.is_refused:
+            self._count(scope, verdict)
+            await send_refusal(scope, send)
             return
 
         is_counted = False
@@ -263,43 +301,52 @@ class RequestOriginMiddleware:
             nonlocal is_counted
             if not is_counted:
                 is_counted = True
-                self._count(scope)
+                self._count(scope, verdict)
             await send(message)
 
         try:
             await self.app(scope, receive, send_counting)
         finally:
             if not is_counted:
-                self._count(scope)
+                self._count(scope, verdict)
 
-    def _count(self, scope: Scope) -> None:
+    def _judge(self, scope: Scope) -> _Verdict | None:
+        """What the table says of the request; None when it is inside, or cannot be held against the table."""
+        try:
+            server = scope.get("server")
+            if self._names is None or not server or server[1] is None:
+                return None
+            facts = table_facts(scope)
+            rows = origin_rules.rows_outside(facts, self._names.known(server[1], self._extra_origins()))
+            if not rows:
+                return None
+            return _Verdict(facts, rows, origin_rules.would_refuse(rows) and self._is_refusing())
+        except Exception as error:  # a broken judgement must not shut the operator out; it is logged once instead
+            if not self._is_judgement_failure_logged:
+                self._is_judgement_failure_logged = True
+                logger.warning("request origin rules: judging failed, requests go on", exc_info=error)
+            return None
+
+    def _count(self, scope: Scope, verdict: _Verdict | None) -> None:
         try:
             origin = request_origin(self._app_name, scope)
             self._counter.add(origin)
-            self._observe_table(scope, origin)
+            if verdict is not None:
+                self._outside.add(self._app_name, verdict.rows, verdict.facts._replace(template=origin.template))
         except Exception as error:  # the counting must never fail a request; it is logged once instead
             self._counter.warn_failure_once(error)
 
 
-    def _observe_table(self, scope: Scope, origin: RequestOrigin) -> None:
-        server = scope.get("server")
-        if self._names is None or not server or server[1] is None:
-            return
-        facts = origin_rules.RequestFacts(origin.method, origin.template, origin.host, origin.origin,
-                                          origin.fetch_site, fetch_mode_label(scope))
-        rows = origin_rules.rows_outside(facts, self._names.known(server[1], self._extra_origins()))
-        if rows:
-            self._outside.add(self._app_name, rows, facts)
-
-
 def install(app: Any, *, app_name: str, names: ServedNames | None = None,
-            extra_origins: Callable[[], tuple[str, ...]] = tuple) -> None:
+            extra_origins: Callable[[], tuple[str, ...]] = tuple, is_refusing: Callable[[], bool] = bool) -> None:
     """Register the middleware on a FastAPI app (called from `backend/main.py` for each app).
 
     names (ServedNames | None): this machine's own names, to hold each request against the origin table
     extra_origins (Callable[[], tuple[str, ...]]): reads the origins the configuration allows this app besides
+    is_refusing (Callable[[], bool]): reads whether the configuration has the table refuse; off when not given
     """
-    app.add_middleware(RequestOriginMiddleware, app_name=app_name, names=names, extra_origins=extra_origins)
+    app.add_middleware(RequestOriginMiddleware, app_name=app_name, names=names, extra_origins=extra_origins,
+                       is_refusing=is_refusing)
 
 
 __all__ = [
@@ -310,4 +357,5 @@ __all__ = [
     "RequestOriginMiddleware",
     "install",
     "request_origin",
+    "table_facts",
 ]

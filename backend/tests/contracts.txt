@@ -183,7 +183,8 @@ GET /debug/state | backend/tests/observability/test_debug_routes.py | The debug 
 backend | backend/tests/observability/test_except_audit.py | No backend code swallows an exception silently without saying why it is harmless.
 backend/observability/inspector.py | backend/tests/observability/test_inspector.py | The debug snapshot masks secret values and still answers when the backend state cannot be read.
 backend/observability/loop_stall.py | backend/tests/observability/test_loop_stall.py | An event loop that stands still leaves a warning and the stacks that held it.
-backend/observability/origin_rules.py | backend/tests/observability/test_origin_rules.py | Requests outside the origin table are logged and go on unchanged.
+backend/observability/origin_refusal.py | backend/tests/observability/test_origin_refusal.py | With `request_origin.refuse` on, a request outside the origin table is refused before the app sees it, and the known uses still pass.
+backend/observability/origin_rules.py | backend/tests/observability/test_origin_rules.py | Requests outside the origin table are logged, and go on unchanged unless the configuration turns refusing on.
 backend/observability/redact.py | backend/tests/observability/test_redact.py | Sensitive fields are masked and long values cut, without changing the original.
 backend/observability/request_origin.py | backend/tests/observability/test_request_origin.py | Requests are counted by origin and route without changing any response, stream or socket.
 backend/observability/server_timing.py | backend/tests/observability/test_server_timing.py | Measured phases are named in a `Server-Timing` header, and other traffic passes through.
