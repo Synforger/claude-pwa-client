@@ -85,3 +85,6 @@ frontend/src/features/voice | tests/e2e/scenarios/_golden/voice.spec.js | While 
 frontend/src/features/voice | tests/e2e/scenarios/_golden/voice.spec.js | The voice and the microphone switch independently, one tab holds the voice, and what is typed meanwhile carries the voice mark. (6.1s)
 frontend/src/features/voice | tests/e2e/scenarios/_golden/voice.spec.js | A long press on the voice button shows the volume, and a press outside it closes it. (3.6s)
 frontend/src/features/voice | tests/e2e/scenarios/live/voice-conversation.spec.js | With a real listening engine and turn model, speech is heard, judged finished and sent to the voice tab (skipped unless both are given).
+
+# --- permission window ---
+frontend/src/features/permission-window | tests/e2e/scenarios/_golden/permission-window.spec.js | With a window in the status, 🔐 opens the whole input, Allow and Deny reach the answer door, a failed answer keeps the dialog, and a queue shows its position.

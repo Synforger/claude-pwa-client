@@ -306,3 +306,16 @@ shell/ios/tools/crash-reports/crash-reports.py | backend/tests/tooling/test_ios_
 .tooling/local-ci/ios-privacy-check.py | backend/tests/tooling/test_ios_privacy_check.py | A feature the iPhone app uses without its usage description fails the check.
 .tooling/local-ci/check-test-contracts.py | backend/tests/tooling/test_check_test_contracts.py | A test file missing from a contract table, or a line naming a missing file, fails the check, and an area without a table is named as pending.
 backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_merge_helpers.py | A Stop clears the marks of the tools a tab was running, however many times it arrives.
+
+# --- permission window ---
+backend/permission_window/answer_words.py | backend/tests/permission_window/test_answer_words.py | Only a whole utterance of the answer words answers a window, a voice's head mark left out, and its key is read from the window's labels.
+backend/jsonl/session_status.py | backend/tests/permission_window/test_status_and_overview.py | The record's rows tie a window to its call and its result closes it, a sub-agent's row ties none, and every tab's status carries its window to the screen.
+backend/permission_window/window_answer.py | backend/tests/permission_window/test_window_answer.py | An answer from the screen types the key of the Yes or No line only while that window is on the screen, and every other window is answered at the terminal.
+backend/permission_window/window_hold.py | backend/tests/permission_window/test_window_hold.py | Messages kept while a window is open stay in a file only their owner reads, survive a restart, and are typed in order once the input box shows on two looks.
+backend/permission_window/window_judgement.py | backend/tests/permission_window/test_window_judgement.py | What a caller types at a window is typed, kept or refused as the design's table says, for every row of it.
+backend/permission_window/window_screen.py | backend/tests/permission_window/test_window_screen.py | The screen is read as an approval window, another window, the input box or neither, and numbers in a reply are no window.
+backend/permission_window/window_state.py | backend/tests/permission_window/test_window_state.py | A window is open while the screen shows it, is shown with the hook's input or, without a hook, from the record and unanswerable, and windows queue in the record's order.
+backend/permission_window/window_table.py | backend/tests/permission_window/test_window_table.py | A window belongs to the record's call of the same input, or of a rewritten input to the oldest open call of that tool.
+backend/routes/hooks.py | backend/tests/routes/test_hooks_permission_window.py | The `PermissionRequest` hook keeps the window's input and pushes once, only from the tab the conversation is bound to and only for a call not answered yet.
+backend/routes/window_hold_wiring.py | backend/tests/routes/test_window_hold_wiring.py | A kept message is typed as a message again, and a sender that cannot be reached is told by the client's own notice without being woken.
+backend/terminal/routes.py | backend/tests/terminal/test_send_window.py | Text sent while a window is open is kept and nothing is typed, the client's commands are refused, and after a restart the screen and the record decide.
