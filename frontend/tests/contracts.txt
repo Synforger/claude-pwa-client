@@ -1,0 +1,177 @@
+# Promise table of the frontend: one line ties one thing the frontend promises to the test that holds it.
+#
+#   - every test file under tests/ (*.test.*) is on at least one line (no test that cannot say what it protects)
+#   - every line points at a source and a test that exist
+# Format: <what is protected> | <test file> | <one sentence of the promise>   (paths are from frontend/)
+#
+# Add a test only in two cases:
+#   1. a line is added here (the test of that line)
+#   2. one case that reproduces a bug that really happened is added to the test that already holds the promise
+# A promise is what can be seen from outside: what the screen shows or does, what it asks of the backend, what it keeps
+# on the device, what the build publishes. How a function behaves inside is no promise.
+# A test case that takes more than 3 s has its time, as (Ns), after the promise.
+# Before adding a test, read the lines that already protect the same thing.
+
+# --- service worker and build ---
+public/sw.js                                                  | tests/__sw__/sw.test.js                                                   | The app shell is cached under one key and its entry page comes from the network, while API requests, frames and embedded apps are left alone.
+public/sw.js                                                  | tests/__sw__/sw.test.js                                                   | A new worker reloads only the screens that cannot move themselves, after a wait, and records what it did.
+public/sw.js                                                  | tests/__sw__/sw.test.js                                                   | A ticket notification is silent on the screen that shows that ticket, and tapping it opens the ticket on a running screen or starts the app there.
+build/publishDist.js                                          | tests/build/publishDist.test.js                                           | Publishing a build never serves an entry page with missing files, and keeps the files of the build it replaces for screens still on it.
+build/stampServiceWorker.js                                   | tests/build/stampServiceWorker.test.js                                    | The cache name of the service worker changes exactly when the bundle or the worker changes, and a worker without the placeholder is not shipped.
+
+# --- shared ---
+src/_common/api.js                                            | tests/_common/api.test.js                                                 | A request goes to the backend base address with a time limit, and only a GET is sent again after a network failure.
+src/_common/apiTab.js                                         | tests/_common/apiTab.test.js                                              | The context amount and the spend of an API tab are written short, and an unknown figure is left empty, never 0.
+src/_common/appRefresh.js                                     | tests/_common/appRefresh.test.js                                          | A hard refresh clears the caches and reloads, and still reloads when a preparation step never answers.
+src/_common/appUpdate.js                                      | tests/_common/appUpdate.test.js                                           | A running screen moves to a new build once, with or without a service worker, and holds the reload while something unsent is on the screen.
+src/_common/diff.js                                           | tests/_common/diff.test.js                                                | A line diff marks added, removed and kept lines, folds distant context, and gives up on a detailed diff when the input is too large.
+src/_common/externalBrowser.js                                | tests/_common/externalBrowser.test.js                                     | A web page opened from the home screen web app goes to Safari, and elsewhere it opens in a new tab or window.
+src/_common/httpError.js                                      | tests/_common/httpError.test.js                                           | An error answer of the backend is shown as readable text whatever its shape, with a fallback when it carries none.
+src/_common/localUrl.js                                       | tests/_common/localUrl.test.js                                            | A link to localhost opens on the host the screen is on, keeping its port and path, and other links stay as written.
+src/_common/storage.js                                        | tests/_common/storage.test.js                                             | A value saved on the device reads back, a broken one reads as the fallback, and delayed writes keep the last value and can be flushed.
+src/_common/textZoom.js                                       | tests/_common/textZoom.test.js                                            | A wheel or pinch zooms text by the distance moved and keeps what was under the fingers in place.
+src/_common/toolResult.js                                     | tests/_common/toolResult.test.js                                          | Tool results are kept without image bodies and cut to a limit that records the full length, without changing the text drawn.
+src/_common/constants.js                                      | tests/_common/toolResultLimit.test.js                                     | A live tool result is cut to the same length as the backend history, which is longer than what is drawn.
+src/state/messages.js                                         | tests/state/messages.test.js                                              | The shared message store takes only messages with a confirmed id, so a system banner without one is dropped instead of breaking the chat.
+src/i18n                                                      | tests/i18n/parity.test.js                                                 | English and Japanese have the same keys, and every key the code names is defined in both.
+src/features                                                  | tests/features/__contracts__/no-lazy-component-static-import.test.js      | Screens that load on demand are never imported statically by a feature entry, so they stay out of the first download.
+
+# --- state ---
+src/state/promptState.js                                      | tests/state/promptState.test.js                                           | A prompt_state frame from the backend replaces what the prompt banner of that tab is drawn from, and a frame without a tab or of another type changes nothing.
+src/state/sessions.js                                         | tests/state/sessions.test.js                                              | A removed tab leaves the list with its activity and unread dot, and a tier from the overview is set on its tab without touching the title.
+src/state/ui.js                                               | tests/state/ui.test.js                                                    | Screen share and extensions share one band, so opening one closes the other.
+src/state/textZoom.js                                         | tests/state/textZoom.test.js                                              | The text size stays within its limits, steps by 10%, and is kept on the device.
+src/state/voiceVolume.js                                      | tests/state/voiceVolume.test.js                                           | The chosen voice volume is kept on the device, and a value saved by an older build is carried over in the browser and starts at 100% in the app.
+
+# --- transport ---
+src/transport/unified.ts                                      | tests/transport/unified.test.js                                           | One stream delivers each channel to its subscribers, resumes from confirmed offsets that only move forward, and asks for the same subscriptions again after a reconnect or a failed request.
+src/transport/statusCache.ts                                  | tests/transport/statusCache.test.js                                       | The status saved on the device is read at startup, and a missing or broken one reads as empty.
+
+# --- layout ---
+src/layout/ChatPanel.jsx                                      | tests/layout/ChatPanel.api.test.jsx                                       | The conversation of an API tab is shown without input or any control that needs a Claude Code, and a Claude tab keeps them.
+src/layout/ChatPanel.jsx                                      | tests/layout/ChatPanel.imageGc.test.jsx                                   | The startup cleanup of attached images keeps the images waiting to be sent.
+src/layout/ChatPanel.jsx                                      | tests/layout/displayWindow.test.js                                        | A window over messages ordered by time drops only the oldest, so recent messages stay on screen.
+src/layout/ChatPanel.jsx                                      | tests/layout/displayWindowStart.test.js                                   | While older messages are being read the chat window stays on the same first message, even as new ones arrive and old ones are dropped.
+src/layout/useAppBarHeight.js                                 | tests/layout/useAppBarHeight.test.jsx                                     | The measured height of the top bar is given to the layout at the start and whenever it changes.
+
+# --- chat ---
+src/features/chat/MessageItem.jsx                             | tests/features/chat/MessageItem.render.test.jsx                           | Every shape of message renders without crashing, and relayed messages and client notices show as what they are instead of their envelope.
+src/features/chat/MessageItem.jsx                             | tests/features/chat/MessageItem.fileCache.test.js                         | A file needed to draw an edit is asked of the backend once, however many messages need it.
+src/features/chat/MessageRenderer.jsx                         | tests/features/chat/MessageRenderer.asWritten.test.jsx                    | A note is drawn as Markdown with its line breaks and spaces as written, and is never folded.
+src/features/chat/MessageRenderer.jsx                         | tests/features/chat/MessageRenderer.collapse.test.jsx                     | A long reply folds and unfolds as Markdown, and only a runaway one falls back to plain text.
+src/features/chat/MessageRenderer.jsx                         | tests/features/chat/MessageRenderer.filelink.test.jsx                     | A path in a message is one link that opens once per tap.
+src/features/chat/MessageRenderer.jsx                         | tests/features/chat/MessageRenderer.guard.test.js                         | The limits for folding and for plain text leave ordinary replies as Markdown, and a folded preview never cuts inside a code block or a table.
+src/features/chat/MessageRenderer.jsx                         | tests/features/chat/MessageRenderer.image.test.jsx                        | Images from a path on the host or from the web are shown and open on tap, and any other source shows its description.
+src/features/chat/MessageRenderer.jsx                         | tests/features/chat/MessageRenderer.slacklink.test.jsx                    | A slack link stays usable, and a script link is dropped.
+src/features/chat/MessageRenderer.jsx                         | tests/features/chat/splitStreamingBlocks.test.js                          | A reply still arriving is split without losing text or cutting a code fence, and finished blocks never change.
+src/features/chat/figure                                      | tests/features/chat/figure/MessageRenderer.figure.test.jsx                | A chart or svg block is drawn in place, a drawing only as an image, and one that cannot be drawn stays a code block with the reason.
+src/features/chat/figure/chartScale.js                        | tests/features/chat/figure/chartScale.test.js                             | The axis of a chart has round ticks that cover the data, and its labels never overlap.
+src/features/chat/figure/parseChart.js                        | tests/features/chat/figure/parseChart.test.js                             | A chart block is read as written, a missing value stays missing, and input that would draw wrong is refused.
+src/features/chat/agentMessage.js                             | tests/features/chat/agentMessage.test.js                                  | Envelopes sent by the client are read as relayed messages, rollovers and notices, and what only looks like one stays typed text.
+src/features/chat/clampMessages.js                            | tests/features/chat/clampMessages.test.js                                 | A conversation over its limit loses its oldest messages by time and keeps the one just sent.
+src/features/chat/useChatStorage.js                           | tests/features/chat/messageCap.paths.test.jsx                             | A conversation stays at its message limit through every path that adds to it.
+src/features/chat/useChatStorage.js                           | tests/features/chat/useChatStorage.test.js                                | The device keeps confirmed messages and messages sent but not yet confirmed, never failed or unsent ones, and rewrites only when they change.
+src/features/chat/processStreamEvent.js                       | tests/features/chat/processStreamEvent.test.js                            | Frames of the conversation stream build messages without erasing or duplicating text, tool results, questions or system cards.
+src/features/chat/reconcileUserMessage.js                     | tests/features/chat/reconcileUserMessage.test.js                          | A message of the user shows exactly once, whether the screen sent it, the stream repeats it or another tab wrote it.
+src/features/chat/useStreamBuffer.js                          | tests/features/chat/useStreamBuffer.test.jsx                              | Pieces of one reply merge into one bubble without losing text or tools.
+src/features/chat/useThrottledStreamingText.js                | tests/features/chat/useThrottledStreamingText.test.jsx                    | Text still arriving is redrawn at intervals and catches up, and finished text shows at once.
+src/features/chat/sortByTs.js                                 | tests/features/chat/sortByTs.test.js                                      | Messages show in time order, and one without a time stays beside its neighbour instead of sinking into the past.
+src/features/chat/historyCatchUp.js                           | tests/features/chat/historyCatchUp.test.js                                | History is asked from where the screen stopped, and a saved copy that cannot be joined to it is dropped before it is applied.
+src/features/chat/useChatStream.js                            | tests/features/chat/useChatStream.history.test.jsx                        | Opening a tab catches up only what is missing, and a failed fetch keeps what is on screen.
+src/features/chat/useChatStream.js                            | tests/features/chat/useChatStream.send.test.jsx                           | Messages sent in a row arrive in order without being lost or doubled, and a failed send is marked and recorded.
+src/features/chat/failUserBubble.js                           | tests/features/chat/failUserBubble.test.js                                | A message that did not reach Claude is marked as failed, and a confirmed one is never marked.
+src/features/chat/endComposition.js                           | tests/features/chat/endComposition.test.js                                | An open input conversion on the focused field is ended by moving the focus away and back, and other fields are left alone.
+src/features/chat/inputSizing.js                              | tests/features/chat/inputSizing.test.js                                   | The input grows with its text up to the line limit and then scrolls.
+src/features/chat/stickToBottom.js                            | tests/features/chat/stickToBottom.test.js                                 | The chat follows the newest line until the user scrolls up, and follows again near the bottom.
+
+# --- other conversation parts ---
+src/features/ask-user-question/AskUserQuestionBubble.jsx      | tests/features/ask-user-question/AskUserQuestionBubble.test.jsx           | A question in the chat is a folded record with no controls, showing the answer once there is one.
+src/features/attachments/AttachedImages.jsx                   | tests/features/attachments/AttachedImages.test.jsx                        | A bubble shows each attached image by one stable address, with a placeholder where the image is gone.
+src/features/attachments/imageGeometry.js                     | tests/features/attachments/imageGeometry.test.js                          | An attached image is shrunk to the size limit, and its thumbnail is the centred square, never enlarged.
+src/features/attachments/imageStore.js                        | tests/features/attachments/imageStore.test.js                             | Attached images are stored with thumbnails, shown by one address until deleted, limited in number, and still shown when the device store fails.
+src/features/attachments/useAttachments.js                    | tests/features/attachments/useAttachments.test.jsx                        | A picked file is attached even when it cannot be saved, and taking it back deletes only it.
+src/features/operator-reply/OperatorReplyDock.jsx             | tests/features/operator-reply/OperatorReplyDock.test.jsx                  | The side drawer keeps the last answer to the user at hand and marks a newer one until it is opened.
+src/features/operator-reply/lastOperatorReply.js              | tests/features/operator-reply/lastOperatorReply.test.js                   | The last answer to the user is the reply to what they typed or to a rollover, not to relayed messages or notices.
+src/features/tasks/TaskNotification.jsx                       | tests/features/tasks/TaskNotification.render.test.jsx                     | A background task card opens its body in place on tap, and shows a failed exit as an error.
+src/features/tasks/classifyTaskNotification.js                | tests/features/tasks/classifyTaskNotification.test.js                     | A task notification is recognised as agent, command or monitor from its summary, otherwise as unknown.
+src/tools/_shared.js                                          | tests/tools/fileOps.test.js                                               | A command row is headed by its description, or by the command when there is none.
+
+# --- tab list ---
+src/features/session-drawer/AccountPin.jsx                    | tests/features/session-drawer/accountPin.test.jsx                         | The account pin and its menu entry appear only when two or more accounts are configured.
+src/features/session-drawer/SessionDrawer.jsx                 | tests/features/session-drawer/apiTabRow.test.jsx                          | The row of an API tab shows its name and context amount, and no mark or menu of a Claude tab.
+src/features/session-drawer/appLinks.js                       | tests/features/session-drawer/appLinks.test.js                            | A link that opens the app shows the tab or ticket it names.
+src/features/session-drawer/applyOverviewSnapshot.js          | tests/features/session-drawer/applyOverviewSnapshot.test.js               | The stop button follows the backend, holding what was just pressed until the backend catches up.
+src/features/session-drawer/useSessions.js                    | tests/features/session-drawer/backendTruth.test.jsx                       | The tab list becomes what the backend says even when the screen woke with an old copy or the first fetch failed.
+src/features/session-drawer/SessionDrawer.jsx                 | tests/features/session-drawer/dockedDrawer.test.jsx                       | On a wide screen with a mouse the tab list stays on the left until closed, and elsewhere it covers the screen and closes after use.
+src/features/session-drawer/dockedDrawerOpen.js               | tests/features/session-drawer/dockedDrawerOpen.test.js                    | Whether the left tab list is open is saved only by an operation, and nothing or a broken value saved means open.
+src/features/session-drawer/dockedScreen.js                   | tests/features/session-drawer/dockedScreen.test.js                        | Only a wide window with a mouse counts as a screen that keeps the tab list, and a change of size is followed.
+src/features/session-drawer/folderTree.js                     | tests/features/session-drawer/folderTree.test.js                          | Tabs are listed in folders by agent and tier, folded folders carry the most urgent badge, and folds are kept on the device.
+src/features/session-drawer/sessionTree.js                    | tests/features/session-drawer/sessionTree.test.js                         | Child tabs are listed under their parent, and which parents are open is kept on the device.
+src/features/session-drawer/useSessions.js                    | tests/features/session-drawer/moveToAccount.test.js                       | Moving a tab to an account changes that tab and adds none.
+src/features/session-drawer/useSessions.js                    | tests/features/session-drawer/setAccountPinned.test.js                    | Pinning an account shows at once and is taken back if the backend refuses.
+src/features/session-drawer/sessionAccounts.js                | tests/features/session-drawer/sessionAccounts.test.js                     | A tab row shows the account it runs on or will wake on, as the backend reports it.
+src/features/session-drawer/sessionAsleep.js                  | tests/features/session-drawer/sessionAsleep.test.js                       | A tab row turns asleep or awake exactly when the backend says so.
+src/features/session-drawer/sessionContext.js                 | tests/features/session-drawer/sessionContext.test.js                      | A tab row follows renames and, for an API tab, its context figures.
+src/features/session-drawer/sessionIds.js                     | tests/features/session-drawer/sessionIds.test.js                          | A tab opened or closed elsewhere is noticed, and a change of order alone is not.
+src/features/session-drawer/treeReport.js                     | tests/features/session-drawer/treeReport.test.js                          | The report sent about the tab tree says how many tabs, tiers and folders the screen had and what caused it.
+src/features/session-drawer/useDeepLink.js                    | tests/features/session-drawer/useDeepLink.test.jsx                        | A tab, ticket or file named in the page address opens once and the mark leaves the address.
+src/features/push-notify/useSessionBadges.js                  | tests/features/push-notify/deriveSessionBadges.test.js                    | A tab shows one badge for working, waiting or unread by priority, and an API tab none.
+src/features/push-notify/usePushSubscription.js               | tests/features/push-notify/pushIntent.test.jsx                            | Notifications turned off stay off even when the device answers late, and ones left on are subscribed again.
+
+# --- bars ---
+src/features/topbar/Topbar.jsx                                | tests/features/topbar/Topbar.api.test.jsx                                 | The top bar offers notes and plan approval only for a Claude tab, and counts the tickets that want a look.
+src/features/topbar/Topbar.jsx                                | tests/features/topbar/Topbar.docked.test.jsx                              | The menu button opens and shuts a docked tab list and remembers it, and elsewhere only opens the list.
+src/features/status-bar/MoreMenu.jsx                          | tests/features/status-bar/MoreMenu.api.test.jsx                           | The more menu exists only for a Claude tab.
+src/features/status-bar/PromptReplyControls.jsx               | tests/features/status-bar/PromptReplyControls.test.js                     | The typing reply is offered only while the terminal cursor is on that choice.
+src/features/status-bar/PromptStateBanner.jsx                 | tests/features/status-bar/PromptStateBanner.render.test.jsx               | The terminal banner appears only when that state lasts, and prompts that take a reply appear at once.
+src/features/status-bar/StatusBar.jsx                         | tests/features/status-bar/StatusBar.api.render.test.jsx                   | The status bar of an API tab shows its context and spend, never a Claude figure, NaN or a made-up 0.
+src/features/status-bar/StatusBar.jsx                         | tests/features/status-bar/StatusBar.render.test.jsx                       | Usage windows show only while they have a current figure, and an unknown one is never shown as 0%.
+src/features/extensions/bandHeight.js                         | tests/features/extensions/bandHeight.test.js                              | The height of the extension band stays within its limits and is kept on the device.
+src/features/extensions/slotTap.js                            | tests/features/extensions/slotTap.test.js                                 | One tap opens the extension used last or the first one, and another closes it.
+src/features/extensions/useExtensions.js                      | tests/features/extensions/useExtensions.test.js                           | Only extensions that answer are offered, in the declared order.
+src/features/app-effects/useKeyboardLog.js                    | tests/features/app-effects/useKeyboardLog.test.js                         | The keyboard log records which field took focus and its input conversions, and never what was typed.
+src/features/app-effects/useViewportSettle.js                 | tests/features/app-effects/useViewportSettle.test.js                      | A page left scrolled after the keyboard closes returns to the top, and nothing moves while an input has focus.
+src/features/dialogs/index.js                                 | tests/features/dialogs/dialogs.test.js                                    | The end, stop and delete confirmations are registered under the names the screen opens them by.
+
+# --- files and notes ---
+src/features/file-preview/FilePreviewModal.jsx                | tests/features/file-preview/FilePreviewModal.render.test.jsx              | The preview shows images, documents and HTML in place, zooms images, and closes by its button, Escape or a tap outside.
+src/features/file-preview/imageZoom.js                        | tests/features/file-preview/imageZoom.test.js                             | An image in the preview zooms, pans and glides with fingers, mouse or trackpad and comes to rest inside the frame.
+src/features/file-preview/openPath.js                         | tests/features/file-preview/openPath.test.js                              | A tapped path opens in the right place for its kind and device: browser, preview, folder tree or the host computer.
+src/features/file-tree/favorites.js                           | tests/features/file-tree/favorites.test.js                                | Favorites are the list the host holds, shown at once on change, and a list the device kept is moved to the host without loss.
+src/features/notes/NoteModal.jsx                              | tests/features/notes/NoteModal.render.test.jsx                            | A note shows the link to the top page of its tab only while reading and only when there is one.
+src/features/notes/NoteModal.jsx                              | tests/features/notes/NoteModal.save.test.jsx                              | A save names the version of the note that was read, and a refused or failed save keeps what was typed.
+
+# --- terminal ---
+src/features/terminal/screenFeed.js                           | tests/features/terminal/screenFeed.test.js                                | A reconnected terminal keeps the old screen until the new one arrives and then replaces it, without stacking.
+src/features/terminal/screenFeed.js                           | tests/features/terminal/snapshotRender.test.js                            | The screen painted on connect matches the program screen cell for cell.
+
+# --- settings ---
+src/features/settings/SettingsScreen.jsx                      | tests/features/settings/SettingsScreen.test.jsx                           | The settings screen shows what the backend holds, saves only what changed, and asks before discarding a change.
+src/features/settings/AccountCard.jsx                         | tests/features/settings/AccountCard.test.jsx                              | An account card shows usage against its lines, saves only changed and valid values, and continues or unpins tabs.
+src/features/settings/ApiWalletCard.jsx                       | tests/features/settings/ApiWalletCard.test.jsx                            | An API wallet is listed read-only with its spend, and an unknown figure is never shown as 0.
+src/features/settings/apiSourceDraft.js                       | tests/features/settings/apiSourceDraft.test.js                            | The card of an API tab program sends only changed and valid values.
+src/features/settings/settingsApi.js                          | tests/features/settings/settingsApi.test.js                               | The settings requests send the change and report the reasons of a refusal.
+src/features/settings/settingsDraft.js                        | tests/features/settings/settingsDraft.test.js                             | Typed settings become a patch of only what changed, and a value out of range sends nothing.
+
+# --- tickets ---
+src/features/tickets/TicketDrawer.jsx                         | tests/features/tickets/TicketDrawer.test.jsx                              | The ticket list groups tickets of all tabs by what they need and says what each machine has waiting.
+src/features/tickets/TicketView.jsx                           | tests/features/tickets/TicketView.test.jsx                                | A ticket can be answered, handed on and confirmed, a draft written for an earlier question is kept and not sent as it is, and HTML in its text is never rendered.
+src/features/tickets/TicketView.jsx                           | tests/features/tickets/useFollowLatest.test.jsx                           | A ticket opens on its newest line and follows it unless the user has scrolled up.
+src/features/tickets/ticketGroups.js                          | tests/features/tickets/ticketGroups.test.js                               | Tickets that need the user come first and are counted, and old closed ones are left out.
+src/features/tickets/ticketLower.js                           | tests/features/tickets/ticketLower.test.js                                | The bottom of a ticket offers only what can be done in its current state.
+src/state/tickets.js                                          | tests/features/tickets/ticketsState.test.js                               | A malformed ticket snapshot leaves the list as it was, and a draft stays with its question.
+
+# --- voice ---
+src/features/voice/conversation.js                            | tests/features/voice/conversationToggle.test.js                           | The voice and microphone buttons open and close one conversation on one tab, and release the microphone when it ends.
+src/features/voice/voice.js                                   | tests/features/voice/nativeCall.test.js                                   | Inside the iPhone app the voice runs as a call of the app, and the buttons show what the app is doing.
+src/features/voice/VoiceButtons.jsx                           | tests/features/voice/VoiceButtons.test.jsx                                | The speaker button shows off, waking, on or replying.
+src/features/voice/engineWatch.js                             | tests/features/voice/engineWatch.test.js                                  | The speech engine is polled often until it is up and rarely after, and not while the screen is hidden.
+src/features/voice/inputMark.js                               | tests/features/voice/inputMark.test.js                                    | A message typed by voice shows without the mark the backend puts at its head.
+src/features/voice/listener.js                                | tests/features/voice/listener.test.js                                     | Only replies that arrive while the voice is on are spoken, once each, without tool calls or thinking.
+src/features/voice/marks.js                                   | tests/features/voice/marks.test.js                                        | Voice marks are hidden from the text shown, and code and ordinary brackets are left as written.
+src/features/voice/player.js                                  | tests/features/voice/player.test.js                                       | Sentences play in order, stop at once, and a failure drops only its own reply.
+src/features/voice/turnTaker.js                               | tests/features/voice/turnTaker.test.js                                    | What is said is sent once, after the speaker has finished, with pauses joined into one turn.
+src/features/voice/wordPeek.js                                | tests/features/voice/wordPeek.test.js                                     | A reply stops only when speech turns into words, not for noise.
+src/features/voice/wav.js                                     | tests/features/voice/wav.test.js                                          | Recorded sound is sent as a 16-bit mono WAV file.
+src/features/voice/turn/smartTurn.js                          | tests/features/voice/turn/smartTurn.test.js                               | The end-of-turn model gets the last eight seconds in the shape it expects and is read as the original reads it.
+src/features/voice/turn/whisperFeatures.js                    | tests/features/voice/turn/whisperFeatures.test.js                         | The sound features match those of the Whisper feature extractor.
