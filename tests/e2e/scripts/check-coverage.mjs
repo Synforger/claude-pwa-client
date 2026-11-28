@@ -32,6 +32,7 @@ const REQUIRED = [
   'session-rollover',
   'child-sessions',
   'voice',
+  'figures',
 ]
 
 if (!existsSync(GOLDEN_DIR)) {
