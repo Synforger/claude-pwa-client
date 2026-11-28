@@ -1,0 +1,307 @@
+# The contract table of the backend tests: one line for each promise the backend keeps to the outside, tied to the test
+# file that tries it.
+#
+# Checked by .tooling/local-ci/check-test-contracts.py (`task lint:test-contracts`, a step of `task ci`):
+#   - every test file under backend/tests/ is on at least one line (no test that is tied to no promise)
+#   - every test file a line names exists, and so does a guarded thing written as a path from the repository root
+# Format: <guarded thing: a path from the repository root, or the name of a door> | <test file> | <one sentence>
+#
+# Add a test in two cases only: with a new line, as its test; or to reproduce a fault that really happened, in the file
+# that already holds the promise. A promise is what shows from outside (an output, what is let through or refused, the
+# shape of a written file), not how an inner function behaves.
+# `(Ns)` after a promise: a test of the file took N seconds in CI, more than 3.
+
+# --- shared parts ---
+backend/_common/child_role.py | backend/tests/_common/test_child_role.py | The lines that tell a child tab its role can be read line by line, name its memo and working state as the rest of the client does, and name a parent only while its tab exists.
+backend/_common/errors.py | backend/tests/_common/test_errors.py | An error answer carries a code, a message and, only when there are any, parameters, the shape the screen translates.
+backend/_common/local_door.py | backend/tests/_common/test_local_door.py | Doors for programs on this machine refuse other addresses and requests handed on by `tailscale serve`, while the operator's screen still reaches its own doors that way.
+backend/_common/page_folders.py | backend/tests/_common/test_page_folders.py | With a list of folders the page origin serves only files in or below them, and a mistake in the list is named.
+backend/_common/paths.py | backend/tests/_common/test_platform_root.py | With a platform root every file is placed under it and nothing is written outside, a more specific setting wins, and without a root every place stays where it was.
+backend/_common/config.py | backend/tests/_common/test_projects_shared.py | Two accounts count as sharing conversation records only when their record folders are the same folder on disk.
+backend/_common/prose_language.py | backend/tests/_common/test_prose_language.py | With Japanese configured only English prose is held as foreign, while Japanese, English that was asked for and lists of names pass.
+backend/_common/state.py | backend/tests/_common/test_state.py | The state of a tab (title, notifications, sleep mark, account pin) survives a restart, and a state file is replaced whole or not at all.
+backend/tests/conftest.py | backend/tests/_common/test_test_isolation.py | A test run writes no log into the repository and carries no patched setting into the next test.
+
+# --- internal parts of the web app ---
+backend/_internal/compression.py | backend/tests/_internal/test_compression.py | Large JSON answers are gzipped for clients that take it, and event streams are never compressed.
+backend/_internal/path_rules.py | backend/tests/_internal/test_path_rules.py | Listed secret names, extensions and folders are refused in any spelling the file system accepts, and ordinary or similar names pass.
+backend/_internal/static_files.py | backend/tests/_internal/test_static_mount.py | An unmatched WebSocket is closed without an exception, the entry page is never stored and hashed assets are cached for good.
+backend/_internal/stop_signal.py | backend/tests/_internal/test_stop_signal.py | A stop signal still reaches the handler that was there before, and every wait registered for it ends at the stop.
+
+# --- accounts: fallback, hold, limit and error resume ---
+backend/account_fallback/fallback_envelope.py | backend/tests/account_fallback/test_client_notice_opening.py | The client's notices about accounts and limits start with one first line that the screen and the docs know, so none is taken for the operator's words.
+backend/account_fallback/fallback_judgement.py | backend/tests/account_fallback/test_fallback_judgement.py | A tab is moved off its account, brought back or left alone according to the usage line of the day, its pin and whether it is at a break.
+backend/account_fallback/fallback_patrol.py | backend/tests/account_fallback/test_fallback_patrol.py | At the usage line the tabs of an account move to its fallback at a break and come back when it is clear, and a stopped tab is told to carry on.
+backend/account_fallback/fallback_patrol.py | backend/tests/account_fallback/test_fallback_pause.py | A tab that keeps answering at the line is asked once to come to a break, then moved and told to carry on.
+backend/account_fallback/fallback_patrol.py | backend/tests/account_fallback/test_fallback_routing.py | Tabs with a cold cache move ahead of the line and return when the account is clear, and come back at once when the fallback reaches its own line.
+backend/account_fallback/fallback_sensors.py | backend/tests/account_fallback/test_fallback_sensors.py | A tab counts as movable only when nothing real is running in it, including after a stop by a usage limit.
+backend/account_fallback/fallback_settings.py | backend/tests/account_fallback/test_fallback_settings.py | A fallback setting that cannot be used is left out and named in one warning at start.
+backend/account_fallback/fallback_patrol.py | backend/tests/account_fallback/test_fallback_wake_account.py | A sleeping tab is shown on the account it will wake on, and showing it moves nothing.
+backend/account_hold/hold_patrol.py | backend/tests/account_hold/test_hold_both_lines.py | While both accounts are at their lines tabs stop instead of moving, carry on on whichever clears first, and messages to them wait.
+backend/account_hold/hold_resume.py | backend/tests/account_hold/test_hold_carry_on.py | The message to carry on goes once, only to a tab the client owes it, and only when the tab may run.
+backend/account_hold/hold_continue.py | backend/tests/account_hold/test_hold_continue.py | The operator can continue the tabs a hold stopped, and is refused while the usage is still at the line.
+backend/account_hold/hold_judgement.py | backend/tests/account_hold/test_hold_judgement.py | A hold applies exactly when the usage is at the line of the day or of the five hours, and never on unknown figures or a window that has reset.
+backend/account_hold/hold_patrol.py | backend/tests/account_hold/test_hold_patrol.py | At its line the tabs of an account are put to sleep at a break and marked, and pinned or already sleeping tabs are left alone.
+backend/account_hold/hold_resume.py | backend/tests/account_hold/test_hold_resume.py | A tab stopped on the account it was moved to returns and continues once an account it may run on is clear.
+backend/account_hold/hold_settings.py | backend/tests/account_hold/test_hold_settings.py | A hold setting that cannot be used is left out with its reason without dropping the others.
+backend/account_hold/new_conversation_account.py | backend/tests/account_hold/test_new_conversation_account.py | A tab's new conversation starts on an account it may run on now.
+backend/accounts/account_move.py | backend/tests/accounts/test_account_move.py | A move by the fallback records where the tab belongs, and only records inside an account's record folder are ever deleted.
+backend/accounts/account_move.py | backend/tests/accounts/test_account_move_pin.py | A move by the operator pins the tab to that account and a move by the fallback does not.
+backend/accounts/client_message.py | backend/tests/accounts/test_client_message.py | The client's own messages are typed into agents' tabs and never into a tab set up for a program to ask.
+backend/accounts/shared_reopen.py | backend/tests/accounts/test_shared_projects.py | Between accounts that share records a move reopens the same conversation, and a shared record is never deleted.
+backend/error_resume/error_judgement.py | backend/tests/error_resume/test_error_judgement.py | After a passing API error a tab is continued, waited for or given up on according to its state and how many messages already met the error.
+backend/error_resume/error_patrol.py | backend/tests/error_resume/test_error_patrol.py | A tab stopped by a passing API error gets one message to carry on, a second if it does not show, and then one notice to the parent or the operator.
+backend/jsonl/jsonl_predicates.py | backend/tests/error_resume/test_error_rows.py | Only passing server and rate errors in a conversation record count as stops to carry on from, never usage limits or setup errors.
+backend/limit_resume/resume_judgement.py | backend/tests/limit_resume/test_resume_judgement.py | A tab stopped by a usage limit is continued only when the usage shows that the limit has ended.
+backend/limit_resume/resume_patrol.py | backend/tests/limit_resume/test_resume_patrol.py | A stopped tab is told once to carry on when its limit is over, also across a restart of the backend.
+backend/usage/account_usage.py | backend/tests/usage/test_account_usage.py | The usage shown for an account comes from the newest row that says something new, and a window the plan lost is not filled from an older row.
+backend/usage/limit_state.py | backend/tests/usage/test_limit_state.py | An account is at its limit when either window reaches the line, until the last such window resets.
+backend/usage/usage.py | backend/tests/usage/test_usage.py | Context share, model name and rate limits are read from the logs as they grow, and an account's figures are neither lost nor held over a reset.
+backend/usage/limit_state.py | backend/tests/usage/test_window_judgements.py | Fallback, hold and limit resume judge an account by the windows it has, with both, one or neither.
+
+# --- tabs that a program asks, and API tabs ---
+POST /sessions/{id}/ask | backend/tests/ask/test_ask_limit.py | An ask whose turn hits a usage limit answers `ask_held` at once and cancels the booked continuation.
+POST /sessions/{id}/ask | backend/tests/ask/test_ask_resume.py | An ask that resumes or forks a conversation opens it before asking, and asks nothing when it does not open.
+backend/ask/ask_turn.py | backend/tests/ask/test_ask_stop.py | A stop of the backend ends an ask, and its code says whether the question may have reached the tab.
+POST /sessions/{id}/ask | backend/tests/ask/test_ask_stream.py | A streaming ask sends each new state of the answer as one JSON line and ends with the answer or an error.
+backend/ask/ask_turn.py | backend/tests/ask/test_ask_turn.py | An ask types into a free tab set up for it, answers with that turn's last answer, and refuses a busy, held or unfit tab.
+backend/ask/screen_answer.py | backend/tests/ask/test_screen_answer.py | The partial answer read from a terminal screen is the text after the latest question, with wrapped lines joined.
+backend/ask/turn_waiters.py | backend/tests/ask/test_turn_waiters.py | Only the hooks of the asked turn end an ask's wait.
+backend/api_tabs | backend/tests/api_tabs/test_api_tab_patrols.py | No patrol moves, stops, sleeps, rolls over or watches an API tab.
+backend/api_tabs/api_tab_record.py | backend/tests/api_tabs/test_api_tab_record.py | An API tab's record is followed by whole rows, rewound when replaced or shortened, and not streamed again after a restart.
+backend/api_tabs/api_tab_sources.py | backend/tests/api_tabs/test_api_tab_sources.py | The tabs a program lists in its file appear and disappear with it, and a bad row or a broken file never takes down the others.
+backend/api_tabs/api_tab_stream.py | backend/tests/api_tabs/test_api_tab_stream.py | A new row of an API record reaches open screens within two seconds, and a new spend figure refreshes the overview.
+backend/api_tabs/api_tab_table.py | backend/tests/api_tabs/test_api_tab_table.py | A configured API tab or wallet that is miswritten is left out with a warning and the others are listed.
+backend/api_tabs/context_tokens.py | backend/tests/api_tabs/test_context_tokens.py | The context amount of an API tab is the sum of the input counts of its last finished answer.
+
+# --- capacity, tab status, usage of children ---
+backend/capacity/capacity_sensors.py | backend/tests/capacity/test_capacity_sensors.py | The memory of the machine and the footprint of a process are read from the real system, and a missing process has none.
+backend/capacity/capacity_view.py | backend/tests/capacity/test_capacity_view.py | `GET /capacity` reports plain numbers from what was read and guesses nothing when there is nothing to read from.
+backend/tab_status/child_facts.py | backend/tests/tab_status/test_child_facts.py | The figures of a child tab come from its own conversation records, also while it sleeps.
+backend/tab_status/record_tokens.py | backend/tests/tab_status/test_record_tokens.py | The tokens of each answer in a record are counted once, however the record grows.
+backend/tab_status/status_view.py | backend/tests/tab_status/test_status_view.py | A tab's counts of tickets and children say what could not be read instead of showing zero.
+backend/tab_status/ticket_facts.py | backend/tests/tab_status/test_ticket_facts.py | The tickets a tab holds on both machines are counted without asking the guard and without waiting for a slow machine.
+
+# --- child tabs, forks and tier tabs ---
+backend/child_watch/child_memo.py | backend/tests/child_watch/test_child_memo.py | The state line of a child's memo is read and rewritten without losing anything else in the memo.
+POST /sessions/{id}/rollover | backend/tests/child_watch/test_child_rollover.py | A child that reported stays reported through a rollover and its parent is not told that it stopped.
+backend/child_watch/child_work.py | backend/tests/child_watch/test_child_work.py | A message from a parent sets a reported child's memo back to working, and messages from others do not.
+backend/child_watch/watch_envelope.py | backend/tests/child_watch/test_watch_envelope.py | The notice about a stopped child names the child, its title and the reason, as a client message.
+backend/child_watch/watch_judgement.py | backend/tests/child_watch/test_watch_judgement.py | Only a working, awake child of a known parent is watched, and its stop is told on the second look in a row, once.
+backend/child_watch/watch_patrol.py | backend/tests/child_watch/test_watch_patrol.py | A parent is told once when a child stops without reporting, and never while the child has something going on.
+backend/fork/fork.py | backend/tests/fork/test_fork.py | A fork opens a new conversation holding exactly the chosen line of the old one, and is refused at a point that cannot be cut.
+backend/fork/fork.py | backend/tests/fork/test_limit_cut.py | A conversation stopped by a usage limit is carried over with its tool results and without the limit row.
+backend/fork/lineage_hook.py | backend/tests/fork/test_lineage_hook.py | The configured command runs before a new record is opened, and a fork or move is refused and cleaned up when it fails.
+POST /tier-tabs | backend/tests/tier_tabs/test_tier_tabs.py | Each tier of an agent gets one tab, and the first message to it starts claude in that tier.
+
+# --- command line ---
+backend/cli/child_start.py | backend/tests/cli/test_child_start.py | The `<child-start>` block carries the tier, model and effort, and a value that could break the block is refused.
+backend/cli/claude_launcher.py | backend/tests/cli/test_claude_launcher.py | The default launcher keeps the alias's arguments on every start, removes the first-message file and starts claude without API keys.
+backend/cli/tab_state.py | backend/tests/cli/test_tab_state.py | `tabs list` shows one state word for a tab, the same for tabs of this and another machine.
+bin/tabs | backend/tests/cli/test_tabs.py | `tabs` opens, lists, closes and reports child tabs, rolls over, lists and sends, and says why whenever it refuses or fails.
+backend/cli/ask.py | backend/tests/cli/test_tabs_ask.py | `tabs ask` prints the answer on stdout, names a failure by its code on stderr and runs outside every tab.
+backend/cli/ask.py | backend/tests/cli/test_tabs_ask_stream.py | `tabs ask --stream` prints each line as it arrives and fails when the stream ends without its end line.
+backend/cli/capacity.py | backend/tests/cli/test_tabs_capacity.py | `tabs capacity` prints the backend's numbers or its refusal, with the asking tab named.
+backend/cli/tab_status.py | backend/tests/cli/test_tabs_status.py | `tabs status` prints two lines and says on the line which count could not be read.
+backend/cli/ticket.py | backend/tests/cli/test_tabs_ticket.py | `tabs ticket` sends what its words and files say, prints what came back, and stops with a reason on anything it cannot send.
+
+# --- gates over the code and the checked-in contracts ---
+backend/_common/config.py | backend/tests/architecture/test_config_read_at_use.py | No module binds a configured value at import, so a configuration read again takes effect.
+backend | backend/tests/architecture/test_layering.py | Every backend module belongs to a layer and none imports a layer above it.
+backend | backend/tests/architecture/test_loop_waits_on_no_process.py | No coroutine waits on a command or a walk of the process table on the event loop.
+contracts/schema/sse-events.yaml | backend/tests/contracts/test_event_triple_alignment.py | The event types in the contract, in the code that emits them and in the docs are the same set.
+contracts/openings.txt | backend/tests/contracts/test_openings_file.py | The published list of first lines of client messages matches what the client writes, in order.
+contracts/schema/sse-events.yaml | backend/tests/contracts/test_sse_shape.py | The events made from replayed records satisfy the event contract, envelope included, and unknown fields are rejected.
+
+# --- devices, documents, speech and voice ---
+backend/device | backend/tests/device/test_device.py | A device operation reaches the connected app and returns its answer, only for callers on this machine, and says so when no app is connected.
+backend/documents | backend/tests/documents/test_documents.py | Documents become page images without a shell, are kept until the file changes, and fail with a one-line reason.
+backend/engine_wake/engine_service.py | backend/tests/engine_wake/test_engine_service.py | Whether a speech engine takes connections is read from its real port, and a refusing service manager says why.
+backend/engine_wake/wake_judgement.py | backend/tests/engine_wake/test_wake_judgement.py | Only engines that name a service are woken or rested, and a miswritten one is warned about.
+backend/engine_wake/wake_patrol.py | backend/tests/engine_wake/test_wake_patrol.py | A speech engine is woken when a voice needs it and rested after its idle time without one.
+backend/speech/compressor.py | backend/tests/speech/test_compressor.py | The configured compressor evens out speech without changing the sound format, and says why when it cannot run.
+backend/speech/speech.py | backend/tests/speech/test_speech.py | Only the sentences a person would say are taken from a reply for the voice, without code, tables, paths or links.
+backend/routes/voice.py | backend/tests/routes/test_voice.py | A tab with a configured voice turns replies into speech through its engine, and each failure is answered with its reason.
+backend/routes/debug_e2e.py | backend/tests/routes/test_voice_fixture.py | The test speech engine answers only in end-to-end runs and only from this machine.
+backend/speech/speech.py | backend/tests/routes/test_voice_open.py | Typed turns are marked as spoken only while the tab's conversation is open somewhere, and messages from tabs never are.
+backend/voice_call | backend/tests/voice_call/test_voice_call.py | A voice call connects only a tab that can hold one, speaks only the reply text, and survives redials without losing or repeating speech.
+
+# --- conversation records and the event stream ---
+backend/jsonl/notifications.py | backend/tests/jsonl/test_agent_completion_push.py | A finished or failed agent or workflow sends a push, and other background notices do not.
+backend/_common/state.py | backend/tests/jsonl/test_jsonl_broadcaster.py | Each subscriber of a tab receives that tab's events with their position in the record, and nothing of other tabs.
+backend/jsonl/chain.py | backend/tests/jsonl/test_jsonl_chain.py | A screen opened later gets the earlier conversations and the current one in one continuous run of positions, without a hole.
+backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_classify.py | A tab shows as busy from a prompt until its turn ends or is interrupted, also while queued messages wait.
+backend/jsonl/events.py | backend/tests/jsonl/test_jsonl_events.py | Each kind of record row reaches the screen as the events it expects, and internal rows are not shown.
+backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_exit_plan_dedup.py | One request to leave plan mode is picked up once, also after it was answered.
+backend/jsonl/jsonl_predicates.py | backend/tests/jsonl/test_jsonl_predicates.py | A prompt a person typed is told apart from tool results, harness lines and client messages.
+backend/jsonl/routes.py | backend/tests/jsonl/test_jsonl_routes.py | Reading a record, live or through the history door, returns whole rows from the asked position, shortened for the screen, with the busy state it implies.
+backend/jsonl/routes.py | backend/tests/jsonl/test_jsonl_session_tailer.py | The live tail follows a tab to a new record from its start and rests a tab that keeps failing without stopping the others.
+backend/jsonl/routes.py | backend/tests/jsonl/test_jsonl_stream_all.py | New rows are published as events with their position, and a message from another tab does not take the send id of the operator's words.
+backend/jsonl/jsonl_tail.py | backend/tests/jsonl/test_jsonl_tail.py | A record is split into rows at newlines only, with byte positions, from the last rows of a long file.
+backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_tasks_signature.py | The task list changes only when what it shows changes, and an empty reminder does not wipe it.
+backend/jsonl/jsonl_watcher.py | backend/tests/jsonl/test_jsonl_watcher.py | A tab stays bound to its confirmed record through restarts and is never bound by guesswork.
+backend/jsonl/notifications.py | backend/tests/jsonl/test_notifications_once.py | A completion written in two rows is pushed once.
+backend/jsonl/history.py | backend/tests/jsonl/test_session_history.py | Each tab keeps its last three ended conversations across restarts, and forgetting one tab leaves the others.
+
+# --- maintenance, sleep and rollover ---
+backend/maintenance/maintenance.py | backend/tests/maintenance/test_maintenance.py | Maintenance ends only idle unattached terminals of the client and deletes only old records that no tab is bound to.
+backend/rollover/held_envelope.py | backend/tests/rollover/test_held_envelope.py | The notice about a held rollover lists the running commands and is taken as the client's message.
+backend/rollover/rollover.py | backend/tests/rollover/test_rollover.py | A tab over its context line is asked to close at a quiet moment, a bounded number of times, and is restarted into a new conversation.
+backend/rollover/rollover.py | backend/tests/rollover/test_rollover_read_again.py | A tab that moved while the watch was looking is not typed into.
+backend/rollover/tool_shells.py | backend/tests/rollover/test_tool_shells.py | The commands that would end with a conversation are found the same way by the backend and by `tabs`.
+backend/sleep/memory_sensor.py | backend/tests/sleep/test_memory_sensor.py | Memory pressure is read from the system, and stays unknown when it cannot be read.
+backend/sleep/record_facts.py | backend/tests/sleep/test_record_facts.py | Work a sleeping claude would lose (open tool calls, wake-ups, cron jobs, limit stops) is read from the record.
+backend/sleep/sleep_judgement.py | backend/tests/sleep/test_sleep_judgement.py | A tab may sleep only when every condition holds, and each failing one is named.
+backend/sleep/sleep_patrol.py | backend/tests/sleep/test_sleep_patrol.py | Quiet tabs and reported children are put to sleep, and under memory pressure only the quietest one at a time.
+backend/sleep/sleep_sensors.py | backend/tests/sleep/test_sleep_sensors.py | Activity and running work of a tab are read from its records and process tree, and kept servers do not count as work.
+backend/sleep/sleeper.py | backend/tests/sleep/test_sleeper.py | A sleeping tab keeps its conversation and wakes into the same one, and a tab that changed at the last look stays awake.
+
+# --- messages between tabs and machines ---
+POST /agent-messages | backend/tests/routes/test_agent_messages.py | A message from one tab reaches another in an envelope that cannot be forged, passes the configured checks, and leaves this machine only to configured peers.
+POST /agent-messages | backend/tests/routes/test_agent_messages_api_tab.py | A message to an API tab is refused with its own code and nothing is typed.
+POST /agent-messages | backend/tests/routes/test_agent_messages_failures.py | A failed message answers with a code that tells whether it may have arrived.
+POST /agent-messages | backend/tests/routes/test_agent_messages_peer_outbox.py | A message for a sleeping machine is kept and arrives once, in order, when the machine is back.
+POST /agent-messages | backend/tests/routes/test_agent_messages_stop.py | A stop of the backend ends a delivery, and the sender is told whether anything was typed.
+POST /agent-messages | backend/tests/routes/test_agent_messages_wake.py | A woken tab is typed to only once its screen is ready, and a message it did not take is not reported as arrived.
+agent_message_receivers | backend/tests/message_guards/test_sender_gate.py | A tab configured with named senders refuses all others, saying where to write instead, and nothing is typed or woken.
+agent_message_receivers | backend/tests/message_guards/test_sender_gate_tickets.py | Passing a ticket to a guarded tab is refused like a message, while the operator's own actions go through.
+backend/message_guards/wake_burst.py | backend/tests/message_guards/test_wake_burst.py | A sender that reaches three different tabs inside the window counts as a burst.
+backend/message_guards/wake_watch.py | backend/tests/message_guards/test_wake_watch.py | A burst writes one log line and stops no message.
+backend/peers/outbox_flush.py | backend/tests/peers/test_outbox_flush.py | Kept messages are sent oldest first when the machine answers, and the sender is told what became of each one.
+backend/peers/outbox_judgement.py | backend/tests/peers/test_outbox_judgement.py | A kept message is dropped only on a lasting refusal or after 72 hours, and the notice says why.
+backend/peers/outbox_notify.py | backend/tests/peers/test_outbox_notify_stop.py | A notice about a kept message cut by a stop is not an error.
+backend/peers/peer_call.py | backend/tests/peers/test_peer_call.py | A call to another machine tells a request that was never sent from one that got no answer.
+backend/peers/peer_health.py | backend/tests/peers/test_peer_health.py | Why and since when another machine does not answer is recorded and told to the sender.
+backend/peers/peer_patrol.py | backend/tests/peers/test_peer_patrol.py | Each watch round records every configured machine and sends the kept messages to those that answer.
+backend/peers/peer_send.py | backend/tests/peers/test_peer_send.py | A message another machine cannot take is kept, without overtaking earlier ones.
+backend/peers/seen_message_ids.py | backend/tests/peers/test_seen_message_ids.py | A message delivered once is not typed a second time, and a failed one can be sent again.
+backend/peers/tailnet_peers.py | backend/tests/peers/test_tailnet_peers.py | Whether a machine is on the tailnet and when it was last seen is read from the tailscale status.
+
+# --- observability ---
+backend/observability/correlation.py | backend/tests/observability/test_correlation.py | Every response carries a `traceparent` header, echoing a valid one from the caller.
+GET /debug/state | backend/tests/observability/test_debug_routes.py | The debug doors answer only to local host names.
+backend | backend/tests/observability/test_except_audit.py | No backend code swallows an exception silently without saying why it is harmless.
+backend/observability/inspector.py | backend/tests/observability/test_inspector.py | The debug snapshot masks secret values and still answers when the backend state cannot be read.
+backend/observability/loop_stall.py | backend/tests/observability/test_loop_stall.py | An event loop that stands still leaves a warning and the stacks that held it.
+backend/observability/origin_rules.py | backend/tests/observability/test_origin_rules.py | Requests outside the origin table are logged and go on unchanged.
+backend/observability/redact.py | backend/tests/observability/test_redact.py | Sensitive fields are masked and long values cut, without changing the original.
+backend/observability/request_origin.py | backend/tests/observability/test_request_origin.py | Requests are counted by origin and route without changing any response, stream or socket.
+backend/observability/server_timing.py | backend/tests/observability/test_server_timing.py | Measured phases are named in a `Server-Timing` header, and other traffic passes through.
+
+# --- page URLs and notifications ---
+backend/page_url/page_url.py | backend/tests/page_url/test_page_url.py | A page's tailnet URL is made from the serve status, or refused with the command that would serve it.
+backend/page_url/tailnet.py | backend/tests/page_url/test_tailnet.py | A failing or missing tailscale command is refused with its reason.
+backend/push/push.py | backend/tests/push/test_broadcast_push_real.py | A push is sent and counted unread unless the tab is being viewed, on a call or muted, and dead subscriptions are dropped.
+backend/push/push.py | backend/tests/push/test_push.py | Notification text is plain one-line text without Markdown.
+
+# --- web doors ---
+GET /page-url | backend/tests/routes/test_page_url.py | A URL is given only for a page the page origin really serves.
+backend/api_tabs | backend/tests/routes/test_api_tabs_doors.py | List, overview, stream and history show an API tab, and the doors that need a Claude Code refuse it or leave it alone.
+POST /sessions/{id}/ask | backend/tests/routes/test_ask_routes.py | The ask door refuses bad values before anything is typed.
+GET /capacity | backend/tests/routes/test_capacity_routes.py | The answer keeps its contract and only this machine may ask.
+backend/routes/chat.py | backend/tests/routes/test_chat_routes.py | Session doors answer 404 for an unknown tab, and the overview and the account and agent lists show what is configured and running.
+backend/_internal/stop_signal.py | backend/tests/routes/test_checks_end_at_stop.py | A stop ends running check commands with their processes and closes the ticket stream quietly.
+POST /sessions/{id}/children | backend/tests/routes/test_child_sessions.py | A tab can open a child that starts with the parent's message, within the limit, from this machine only.
+POST /debug/e2e/seed | backend/tests/routes/test_debug_e2e.py | Seeding a tab again leaves nothing of the earlier seed.
+backend/routes/files.py | backend/tests/routes/test_documents_routes.py | Documents open as page images under the same limits as other files, with a screen while converting and on failure.
+GET /extensions | backend/tests/routes/test_extensions.py | Valid extensions are listed in order and each invalid one is dropped with a warning.
+GET /favorites | backend/tests/routes/test_favorites_routes.py | Favorites are one path per line in a file that both the screen and agents edit, and hand-written lines are kept.
+backend/routes/files.py | backend/tests/routes/test_files_routes.py | The file doors read only inside the home folder and outside secret paths, serve pages sandboxed or on their own origin, and never run what they open.
+POST /hooks/event | backend/tests/routes/test_hooks_router.py | Hooks from this machine bind a tab to its record and push its answers and notices.
+GET /sessions/{id}/note | backend/tests/routes/test_notes_routes.py | A tab's memo is one file in its tier folder, and a write over a version that changed since the read is refused.
+backend/routes/overview.py | backend/tests/routes/test_overview_usage.py | A usage window that is not known is null in the status.
+backend/routes/sessions.py | backend/tests/routes/test_restart_account.py | A restarted tab chooses its account between the end of the old claude and the start of the new one.
+backend/routes/sessions.py | backend/tests/routes/test_restart_busy_reset.py | Restarting a tab clears its busy mark.
+POST /backend/restart | backend/tests/routes/test_restart_routes.py | The backend restarts itself only as a launchd job, on a confirmed request that a web page cannot forge.
+backend/routes/sessions.py | backend/tests/routes/test_session_list_folder.py | A tab's list folder is kept across restarts and a bad one is refused.
+backend/routes/sessions.py | backend/tests/routes/test_session_pin.py | A tab's account pin is set, cleared and kept across restarts.
+GET /sessions | backend/tests/routes/test_session_tier.py | Each tab row shows the tier it was started in, also after a restart.
+GET /sessions | backend/tests/routes/test_sessions_account_on_wake.py | A sleeping tab's row shows the account it will wake on.
+GET /sessions/overview | backend/tests/routes/test_sessions_overview_get.py | The overview door returns the same content as the stream.
+backend/_common/state.py | backend/tests/routes/test_sessions_overview_membership.py | Adding or removing a tab updates every open list at once.
+GET /sessions/{id}/subagents | backend/tests/routes/test_subagents_routes.py | Sub-agents and workflows of a tab are listed with their state and transcripts, and ids that leave the folder are refused.
+GET /tab-status | backend/tests/routes/test_tab_status_routes.py | A tab on this machine gets the counts of its own tickets and children.
+backend/routes/tickets.py | backend/tests/routes/test_ticket_routes.py | The ticket doors validate their forms and answer only this machine, except where the operator's screen reads and answers.
+GET /stream/unified | backend/tests/routes/test_unified_stream.py | One stream carries the subscribed tabs from their positions without losing events, and stops cleanly.
+
+# --- settings screen ---
+GET /settings | backend/tests/settings/test_settings_api_accounts.py | API wallets are shown read-only and never routed to as accounts.
+PUT /settings/api-sources/{source} | backend/tests/settings/test_settings_api_sources.py | A program's settings are written only inside the declared ranges, keeping everything else in its file.
+backend/settings/settings_fields.py | backend/tests/settings/test_settings_fields.py | Only listed settings can be changed, to values the client would use, and one refusal applies nothing.
+PUT /settings | backend/tests/settings/test_settings_routes.py | The settings screen shows usage, lines and tabs, writes allowed fields and answers every refusal with its reason.
+backend/settings/settings_store.py | backend/tests/settings/test_settings_store.py | A change rewrites `config.json` keeping its form and mode, never leaves a half-written file, and takes effect without a restart.
+
+# --- terminal: starting, typing, reading and stopping claude ---
+backend/terminal/tier.py | backend/tests/terminal/test_agent_setting.py | A tier's settings replace the agent's sections for the tabs of that tier.
+backend/terminal/chat_content.py | backend/tests/terminal/test_chat_content.py | An attached file over the size limit is refused, and a saved name keeps only a plain extension.
+backend/terminal/child_folder.py | backend/tests/terminal/test_child_folder.py | Closing a child removes only what the client wrote for it and keeps any page the child changed.
+backend/terminal/routes.py | backend/tests/terminal/test_closed_tab_is_not_started.py | A tab closed while its terminal starts leaves no terminal behind.
+backend/terminal/confirm.py | backend/tests/terminal/test_confirm_follows_clear.py | A command that opens a new conversation is confirmed from the new record.
+backend/terminal/confirm.py | backend/tests/terminal/test_confirm_rescue.py | Confirming a send only watches and never presses a key.
+backend/terminal/confirm.py | backend/tests/terminal/test_confirm_taken.py | A typed text counts as taken only when its own row, or its queued row, appears after the typing.
+backend/terminal/connect_snapshot.py | backend/tests/terminal/test_connect_snapshot.py | A newly attached terminal gets the current screen at its own size first, then only later output.
+backend/terminal/connect_snapshot.py | backend/tests/terminal/test_connect_snapshot_control_mode.py | Behind a real tmux the first screen arrives at the size the terminal asked for.
+backend/terminal/control_mode.py | backend/tests/terminal/test_control_mode.py | Terminal output received from tmux control mode is decoded byte for byte, and a runaway line cannot grow without bound.
+backend/terminal/first_message.py | backend/tests/terminal/test_first_message_once.py | A message to a tab without claude reaches the new conversation exactly once.
+backend/terminal/input_ready.py | backend/tests/terminal/test_input_ready.py | A text sent while claude starts is held until claude can take it.
+backend/terminal/first_message.py | backend/tests/terminal/test_launch_in_flight.py | One launch runs per tab, and messages arriving during a slow start are typed in order once claude is up.
+backend/terminal/session_resolver.py | backend/tests/terminal/test_launcher.py | A tab of an agent with a launcher starts and resumes only through it, taking its first message from a private file.
+backend/terminal | backend/tests/terminal/test_loop_keeps_running.py | A slow tmux never stops the event loop, and keys and launches keep their order.
+backend/terminal/memo_migration.py | backend/tests/terminal/test_memo_migration.py | Memos of an earlier layout move to the tab's folder once, without overwriting.
+backend/terminal/prompt_detector.py | backend/tests/terminal/test_prompt_detector.py | A screen waiting for input is recognised as such from real terminal screens, and ordinary output is not.
+backend/terminal/prompt_detector_loop.py | backend/tests/terminal/test_prompt_detector_loop.py | A change of the waiting state is published and pushed once.
+backend/terminal/pty_discover.py | backend/tests/terminal/test_pty_discover.py | The claude of each terminal and its tier are found from the process tree.
+backend/terminal/pty_discover.py | backend/tests/terminal/test_pty_discover_nested.py | A claude started inside a tab's claude is told apart from the tab's own.
+backend/terminal/routes.py | backend/tests/terminal/test_pty_routes.py | A send clears the input first, is confirmed by its own kind of row, and a tab resumes its last conversation.
+backend/terminal/runner.py | backend/tests/terminal/test_pty_runner.py | Terminals are spawned, typed into, resized and ended through tmux, and unsafe environments are refused.
+backend/terminal/routes.py | backend/tests/terminal/test_pty_socket_snapshot.py | The terminal socket sends the current screen before live output.
+backend/terminal/receipt.py | backend/tests/terminal/test_receipt.py | A message to a started claude is checked in its record and rescued at most once, otherwise reported as not arrived.
+backend/terminal/screen_snapshot.py | backend/tests/terminal/test_screen_capture_real_tmux.py | The snapshot of a real tmux pane carries its cursor, colours and screen mode.
+backend/terminal/screen_snapshot.py | backend/tests/terminal/test_screen_snapshot.py | The bytes of a snapshot repaint the screen row by row, with the cursor where the program left it.
+backend/terminal/send_dedup.py | backend/tests/terminal/test_send_dedup.py | A send repeated with the same id is dropped, and each id is tied to its own row.
+backend/terminal/runner.py | backend/tests/terminal/test_send_keys_text.py | Chat text arrives in the terminal character for character, with control characters removed.
+backend/terminal/routes.py | backend/tests/terminal/test_send_one_at_a_time.py | Messages to one tab are typed one at a time and arrive whole.
+backend/terminal/session_resolver.py | backend/tests/terminal/test_session_resolver.py | A restarted tab starts fresh, and two openings of one tab start one terminal.
+backend/terminal | backend/tests/terminal/test_stop.py | A stop of the backend ends delivery waits and says whether anything was typed.
+backend/terminal/tab_environment.py | backend/tests/terminal/test_tab_environment.py | A tab starts without the backend's Python environment and without API keys.
+backend/terminal/tab_page.py | backend/tests/terminal/test_tab_page.py | A tab's top page is made once from the agent's template and never over an existing page.
+backend/terminal/tab_stop.py | backend/tests/terminal/test_tab_stop.py | The next claude starts only after the previous one has ended.
+backend/terminal/tab_tier.py | backend/tests/terminal/test_tier.py | The tier a tab started in is read from its claude, kept across restarts, and cannot point outside the agent folder.
+backend/terminal/runner.py | backend/tests/terminal/test_tmux_resilience.py | The tmux server is set once to outlive its last tab, and a tmux failure does not stop the backend.
+backend/terminal/routes.py | backend/tests/terminal/test_voice_interrupt.py | A spoken turn stops the running turn before it is typed, and the stop button leaves the input empty.
+ws /ws/pty/{id} | backend/tests/transport/test_heartbeat.py | A terminal ping is answered with a pong in the contract's shape.
+
+# --- tickets ---
+backend/tickets/answer_delivery.py | backend/tests/tickets/test_answer_delivery.py | The operator's answer is typed once into the holder when it can take it, and otherwise waits and is tried again.
+backend/tickets/answer_judgement.py | backend/tests/tickets/test_answer_judgement.py | Whether an answer is typed, kept or returned follows the state of its holder.
+backend/tickets/answer_queue.py | backend/tests/tickets/test_answer_queue.py | The queue file holds each answer once, as keys without any words.
+backend/tickets/guard_command.py | backend/tests/tickets/test_guard_command.py | The guard's command receives its values, the text in a private file that is removed afterwards.
+backend/tickets/relay_home.py | backend/tests/tickets/test_relay_home.py | The other machine can work only on tickets outside every boundary and never receives the operator's own words.
+backend/tickets/relay_judgement.py | backend/tests/tickets/test_relay_judgement.py | Ticket ids and tab names say which machine they belong to, as each reader sees them.
+POST /tickets/{id}/answer | backend/tests/tickets/test_ticket_answer.py | The operator's answer is accepted only for the question that is waiting, written once and queued.
+backend/tickets/ticket_service.py | backend/tests/tickets/test_ticket_changes.py | Lines can be added to, asked on and listed from an open ticket, a closed one takes none, and parallel writes are all kept.
+backend/tickets/ticket_checks.py | backend/tests/tickets/test_ticket_checks.py | Nothing is written or read that the guard refuses or cannot judge.
+backend/_common/config.py | backend/tests/tickets/test_ticket_config.py | Missing or miswritten ticket settings are named.
+backend/tickets/ticket_entry.py | backend/tests/tickets/test_ticket_entry.py | A ticket is a file of one JSON line per entry, read back in time order, with unreadable lines masked.
+backend/tickets/ticket_feed.py | backend/tests/tickets/test_ticket_feed.py | The tickets sent to the screen carry the same fields as the list.
+backend/tickets/ticket_held.py | backend/tests/tickets/test_ticket_held.py | `tabs ticket mine` gives exactly the tickets a tab holds, with what it may read and write.
+backend/tickets/ticket_held.py | backend/tests/tickets/test_ticket_held_parallel.py | Looking at held tickets a few at once gives the same result as one by one.
+backend/tickets/ticket_id.py | backend/tests/tickets/test_ticket_id.py | Only a well-formed ticket id is ever used as a file name.
+backend/tickets/ticket_view.py | backend/tests/tickets/test_ticket_marks.py | Overdue, due soon, stale and idle marks appear exactly at their limits.
+backend/tickets/ticket_service.py | backend/tests/tickets/test_ticket_open.py | A new ticket gets an unused id, its place and its origin, with the operator's words only when they started the work.
+backend/tickets/ticket_operator.py | backend/tests/tickets/test_ticket_operator.py | The operator reads whole tickets, hands unheld ones to a tab and is notified of questions.
+backend/tickets/ticket_pass.py | backend/tests/tickets/test_ticket_pass.py | A passed ticket moves only when the receiving tab was told.
+backend/tickets/ticket_places.py | backend/tests/tickets/test_ticket_places.py | A boundary's folder is never written to the index, only its key.
+backend/tickets/ticket_relay.py | backend/tests/tickets/test_ticket_relay.py | A command on the other machine's ticket returns that machine's answer, keeps nothing, and says when it may have been done.
+backend/tickets/ticket_relocate.py | backend/tests/tickets/test_ticket_relocate.py | At start, tickets that may not stay outside every boundary move to their opener's place with every line.
+backend/tickets/ticket_return.py | backend/tests/tickets/test_ticket_return.py | A ticket whose holder is gone returns to the tab that asked first.
+backend/tickets/ticket_stop.py | backend/tests/tickets/test_ticket_stop.py | A stop of the backend ends ticket waits and says whether anything was changed.
+backend/tickets/ticket_state.py | backend/tests/tickets/test_ticket_transitions.py | Each action moves a ticket to the state the table of states says, even when two arrive together.
+backend/tickets/ticket_view.py | backend/tests/tickets/test_ticket_view.py | The screen shows pending and failed answers, and an unreadable machine is not counted as zero.
+backend/tickets/ticket_wake.py | backend/tests/tickets/test_ticket_wake.py | Every ticket change and every new count of the other machine updates connected screens.
+
+# --- the page server and tools outside the backend ---
+backend/main.py | backend/tests/main/test_main_page_server.py | The page origin gets its own listener, and a busy port leaves the backend running.
+shell/ios/tools/crash-reports/crash-reports.py | backend/tests/tooling/test_ios_crash_reports.py | A crash report shows why and where the app ended, and an unreachable device says why.
+.tooling/local-ci/ios-privacy-check.py | backend/tests/tooling/test_ios_privacy_check.py | A feature the iPhone app uses without its usage description fails the check.
+.tooling/local-ci/check-test-contracts.py | backend/tests/tooling/test_check_test_contracts.py | A test file missing from a contract table, or a line naming a missing file, fails the check, and an area without a table is named as pending.
