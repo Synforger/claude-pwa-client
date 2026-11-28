@@ -1,0 +1,87 @@
+# Promise table of the end-to-end scenarios: one line = one promise, tied to the scenario file that tests it.
+#
+# Format: <what is guarded (source path)> | <scenario file> | <promise, one sentence>     (paths from the repository root)
+#   - every `*.spec.js` under tests/e2e/ is named by at least one line
+#   - the guarded path and the scenario file of a line exist
+# Add a scenario only for a new line here, or add the reproduction of a real defect to the scenario that already keeps
+# that line's promise. A promise is what is seen from outside (the screen, the answer of a door, a file written), never
+# what an inner function does.
+# `(Ns)`: the slowest test behind the line, when over 3 seconds (slower of the two browser projects, a full local run).
+
+# --- smoke and contracts ---
+backend/main.py | tests/e2e/scenarios/_smoke/smoke.spec.js | `GET /healthz` answers 200 with `ok: true` on a backend that has just started.
+backend/routes/debug.py | tests/e2e/scenarios/_smoke/smoke.spec.js | `GET /debug/state` answers a loopback caller and returns 403 for a foreign Host header.
+backend/routes/debug_healthcheck.py | tests/e2e/scenarios/_contract/healthcheck-shape.spec.js | `GET /debug/healthcheck` keeps its JSON layout and check names, and returns 403 for a foreign Host header.
+backend/terminal/routes.py | tests/e2e/scenarios/_contract/heartbeat-dead-but-open.spec.js | The terminal socket `/ws/pty/{sid}` answers a ping with a pong.
+frontend/src/features/chat | tests/e2e/scenarios/_contract/refresh-syncs-chat.spec.js | After a page reload the messages are still shown and later ones keep arriving. (4.5s)
+
+# --- chat ---
+frontend/src/features/chat | tests/e2e/scenarios/_golden/chat.spec.js | A sent message and its reply show as one bubble each and are still there after a reload. (6.2s)
+frontend/src/features/chat/useInputSizing.js | tests/e2e/scenarios/_golden/chat.spec.js | The input grows up to three lines, up to six with its toggle, and folds back after a send.
+frontend/src/features/chat/reconcileUserMessage.js | tests/e2e/scenarios/_regression/reconcile-no-duplicate.spec.js | A sent message ends as a single bubble once the server confirms it.
+frontend/src/features/chat/ChatInput.jsx | tests/e2e/scenarios/_regression/send-then-input-restored.spec.js | After a delivered message the input stays empty and no failure note appears, still 16 seconds later. (18.5s)
+frontend/src/features/chat/reconcileUserMessage.js | tests/e2e/scenarios/_regression/queued-send-visible.spec.js | A message sent while Claude is working stays on screen once, in the place it was typed, through reloads and after Claude takes it. (8.0s)
+frontend/src/state/messages.js | tests/e2e/scenarios/_regression/tab-switch-isolation.spec.js | A message shows only in the tab it was sent from. (3.8s)
+frontend/src/transport/lifecycle.ts | tests/e2e/scenarios/_regression/bg-fg-resume.spec.js | Messages that arrive while the app is hidden show once when it comes back.
+frontend/src/features/chat | tests/e2e/scenarios/_regression/refetch-chat-restores.spec.js | "Reload chat" brings the conversation back, and when the server cannot read the record it says so and keeps what is on screen. (5.3s)
+frontend/src/features/chat/stickToBottom.js | tests/e2e/scenarios/_regression/stick-to-bottom.spec.js | A long conversation opens at its bottom and the ↓ button reaches it, also while a scroll upward is still moving. (4.7s)
+frontend/src/features/chat | tests/e2e/scenarios/_regression/stream-keeps-window.spec.js | Output streaming into a tab read at the bottom keeps a bounded number of bubbles and never shows the ↓ button. (32.2s)
+frontend/src/features/chat | tests/e2e/scenarios/_regression/reading-position-holds.spec.js | A message read above the bottom stays where it is while new ones arrive. (17.2s)
+backend/_common/prose_language.py | tests/e2e/scenarios/_regression/held-foreign-prose.spec.js | A reply in another language than the configured one is folded closed and opens on a tap, from history and live.
+frontend/src/features/chat/figure | tests/e2e/scenarios/_golden/figures.spec.js | A `chart` or `svg` block of a reply is drawn within the reply's width, and nothing inside a drawing runs or loads.
+frontend/src/features/ask-user-question | tests/e2e/scenarios/_golden/ask-user-question.spec.js | A question Claude asks stays in the chat as a folded record that shows the question and its options.
+frontend/src/features/plan-approval | tests/e2e/scenarios/_golden/plan-approval.spec.js | A plan waiting for approval shows a top bar button that opens it with one button per choice.
+frontend/src/features/operator-reply | tests/e2e/scenarios/_golden/operator-reply.spec.js | The last answer to the operator stays in a drawer on the right while later messages move the chat on. (4.0s)
+frontend/src/features/attachments | tests/e2e/scenarios/_regression/attached-image-url.spec.js | A picked image shows before the send and in its bubble as the same thumbnail URL, also after a tab switch. (4.3s)
+backend/fork | tests/e2e/scenarios/_golden/fork.spec.js | The fork button of a confirmed message makes a new tab.
+
+# --- messages between tabs ---
+backend/routes/agent_messages.py | tests/e2e/scenarios/_golden/agent-message.spec.js | A message from another tab shows as its own folded bubble naming the sender, with the operator's words only when the sender asks, and an unknown receiver is refused. (3.5s)
+backend/peers | tests/e2e/scenarios/_golden/agent-message-peer-outbox.spec.js | Messages for a machine that is down are kept and delivered once, in order, when it is back, and the sender is told. (9.1s)
+frontend/src/features/chat/agentMessage.js | tests/e2e/scenarios/_golden/session-rollover.spec.js | The messages of a session rollover show as their own bubbles, without their envelope and apart from typed ones. (4.0s)
+
+# --- tab list and tabs ---
+frontend/src/features/session-drawer | tests/e2e/scenarios/_golden/session-drawer.spec.js | A new tab can be made from the tab list by picking an agent and an account.
+frontend/src/features/session-drawer/sessionTree.js | tests/e2e/scenarios/_golden/child-sessions.spec.js | Child tabs and forks hang under their parent, folding is kept over a reload, and a rename shows without one. (5.3s)
+frontend/src/features/session-drawer/folderTree.js | tests/e2e/scenarios/_golden/session-tier.spec.js | Tabs are listed in the folder of their project, and a folded folder hides them and shows their number.
+frontend/src/features/session-drawer/sessionAsleep.js | tests/e2e/scenarios/_golden/asleep-mark.spec.js | A sleeping tab is marked in the tab list, on load and while the list is open.
+frontend/src/features/session-drawer/useSessions.js | tests/e2e/scenarios/_golden/session-restore.spec.js | A tab list restored from an old stored copy is replaced by the backend's list once it answers, the page reports what it woke with, and an account move shows at once.
+frontend/src/features/session-drawer/useDockedDrawer.js | tests/e2e/scenarios/_golden/docked-drawer.spec.js | On a wide screen the tab list stays on the left beside the content until it is shut, which the device remembers, and on a phone it lies over the screen.
+backend/api_tabs | tests/e2e/scenarios/_golden/api-tab.spec.js | A tab without Claude Code shows its record and context amount, follows new rows, and offers no input.
+backend/api_tabs | tests/e2e/scenarios/_golden/api-tab-source.spec.js | Tabs a program lists show its context and spend, follow the list it rewrites, and the settings screen writes its settings file.
+
+# --- tickets ---
+frontend/src/features/tickets | tests/e2e/scenarios/_golden/tickets.spec.js | Tickets that want a look are counted and listed by group, can be answered on their screen with the draft kept, and a handed ticket links from the chat. (4.5s)
+frontend/src/features/tickets/useFollowLatest.js | tests/e2e/scenarios/_golden/tickets.spec.js | A ticket opens on its newest line and follows new ones unless the past is being read.
+
+# --- files, pages and notes ---
+frontend/src/features/file-tree | tests/e2e/scenarios/_regression/file-tree-fetch-and-render.spec.js | The file tree menu entry fetches the folder and lists its entries without an error.
+backend/routes/favorites.py | tests/e2e/scenarios/_golden/file-tree.spec.js | Favorites are one file on the host that the screen and a line appended by hand both change. (4.5s)
+frontend/src/features/file-preview | tests/e2e/scenarios/_golden/file-preview.spec.js | A file path in the chat or in the favorites opens in the preview. (3.6s)
+frontend/src/features/file-preview/ZoomableImage.jsx | tests/e2e/scenarios/_golden/file-preview.spec.js | An image in the preview zooms, moves and glides by touch, mouse and trackpad within its limits. (13.1s)
+frontend/src/features/file-preview/openPath.js | tests/e2e/scenarios/_regression/folder-link.spec.js | A computer opens a tapped folder or file on the host except Markdown, an iPhone keeps it in the client, and an unshowable file says so.
+frontend/src/_common/externalBrowser.js | tests/e2e/scenarios/_regression/html-home-screen.spec.js | In the home screen app a tapped HTML path leaves the app on the chat, with no preview and no new window.
+backend/routes/files.py | tests/e2e/scenarios/_regression/page-links.spec.js | Every link of an opened HTML page opens in that browser, not in the client.
+backend/_common/page_folders.py | tests/e2e/scenarios/_regression/page-origin-folder.spec.js | A page on the page origin reads its own folder and its tab's top page, nothing beside them, and keeps its localStorage.
+frontend/src/features/notes | tests/e2e/scenarios/_golden/notes.spec.js | A tab's notes are one file that the screen and the agent both write, shown whole as Markdown with wide blocks scrolling inside. (4.0s)
+frontend/src/state/textZoom.js | tests/e2e/scenarios/_golden/notes.spec.js | One text size, set by pinch, wheel or the settings, applies to notes and Markdown preview and is kept. (4.6s)
+
+# --- screen parts ---
+frontend/src/features/status-bar | tests/e2e/scenarios/_golden/status-bar.spec.js | The status bar and the settings show only the usage windows the account has, never a made-up value. (11.3s)
+frontend/src/features/topbar | tests/e2e/scenarios/_golden/topbar-crowded.spec.js | With every button showing, the top bar fits 375 px and 390 px phones.
+frontend/src/_common/Modal.css | tests/e2e/scenarios/_regression/top-band.spec.js | The headers of the preview and the file tree sit below a phone's top band.
+frontend/src/features/terminal | tests/e2e/scenarios/_golden/terminal.spec.js | The view toggle shows the terminal with its output and its input row.
+frontend/src/features/terminal | tests/e2e/scenarios/_regression/terminal-utf8-boundary.spec.js | A character split across two terminal frames is shown whole. (3.1s)
+frontend/src/features/screenshare | tests/e2e/scenarios/_golden/screenshare.spec.js | The screen sharing button shows the sharing frame.
+frontend/src/features/extensions | tests/e2e/scenarios/_golden/extensions.spec.js | An extension opens as a band or a page, stays alive while collapsed, and its band height is kept.
+backend/push/push.py | tests/e2e/scenarios/_golden/push-notify.spec.js | `GET /push/vapid-public-key` answers a public key.
+
+# --- updates ---
+frontend/src/_common/appUpdate.js | tests/e2e/scenarios/_regression/stale-screen-updates.spec.js | An open screen moves to a newly deployed build without losing typed text or a picked attachment, and shows which build it runs. (7.0s)
+frontend/public/sw.js | tests/e2e/scenarios/_regression/sw-moves-old-screens.spec.js | The service worker reloads only the screens that cannot move to a new build themselves, and records it. (8.3s)
+
+# --- voice ---
+frontend/src/features/voice | tests/e2e/scenarios/_golden/voice.spec.js | While the voice is on, new replies are said sentence by sentence without their marks, and an engine error is shown. (8.2s)
+frontend/src/features/voice | tests/e2e/scenarios/_golden/voice.spec.js | The voice and the microphone switch independently, one tab holds the voice, and what is typed meanwhile carries the voice mark. (6.1s)
+frontend/src/features/voice | tests/e2e/scenarios/_golden/voice.spec.js | A long press on the voice button shows the volume, and a press outside it closes it. (3.6s)
+frontend/src/features/voice | tests/e2e/scenarios/live/voice-conversation.spec.js | With a real listening engine and turn model, speech is heard, judged finished and sent to the voice tab (skipped unless both are given).

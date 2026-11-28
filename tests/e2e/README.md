@@ -28,8 +28,8 @@ tests/e2e/
     │   ├── send-then-input-restored.spec.js
     │   ├── terminal-utf8-boundary.spec.js
     │   └── refetch-chat-restores.spec.js
-    ├── _golden/             ← 14 feature golden paths (1:1 with feature-inventory.md categories)
-    └── _contract/           ← contract-level guards (heartbeat / DNS rebinding / refresh sync)
+    ├── _golden/             ← feature golden paths (the required ones are listed in scripts/check-coverage.mjs)
+    └── _contract/           ← contract-level guards (healthcheck / heartbeat / refresh sync)
 ```
 
 ## Run

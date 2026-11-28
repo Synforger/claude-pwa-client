@@ -259,6 +259,11 @@ tasks:
     cmds:
       - uv run python .tooling/local-ci/ios-privacy-check.py
 
+  lint:test-contracts:
+    desc: Every test file is tied to a promise in the contract table of its area (contracts.txt)
+    cmds:
+      - uv run python .tooling/local-ci/check-test-contracts.py
+
   lint:backend:
     desc: flake8 critical-only checks over backend/
     cmds:
@@ -345,13 +350,14 @@ tasks:
   # personal-template 品質機構 (= .tooling/local-ci/、 言語非依存)
   # ---------------------------------------------------------------------------
   ci:
-    desc: Full quality-gate suite (lint + tests + docs freshness + version drift + contract drift) — same entry point locally and in CI
+    desc: Full quality-gate suite (lint + tests + docs freshness + version drift + contract drift + test contracts) — same entry point locally and in CI
     cmds:
       - task: lint
       - task: test
       - task: docs:check
       - task: lint:versions
       - task: contracts:check
+      - task: lint:test-contracts
 
   contracts:check:
     desc: Validate contract yaml + fail if checked-in codegen output drifted from schema truth
