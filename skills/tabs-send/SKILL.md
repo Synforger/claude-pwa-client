@@ -83,6 +83,7 @@ learn at all (the backend's answer is missing or has no code) prints `agent_mess
 | Code | Meaning and what to do |
 |---|---|
 | `agent_message_refused` | The body contains material the receiver may not read. Rewrite it in your own words. |
+| `agent_message_sender_not_allowed` | The receiver takes messages and tickets only from the senders it names. Nothing was typed. Do not send it again: send it where the message says. |
 | `agent_message_unknown_receiver` | No tab has that id or name, or the tab was closed. Run `tabs list` for the tab that owns the thing now and send again to it. |
 | `agent_message_ambiguous_receiver` | Several tabs share the name, or an outward name has several tabs, or an outward name is also a tab's name. Use the id from `tabs list` (the message lists them). |
 | `agent_message_to_self` | The receiver is this tab. |

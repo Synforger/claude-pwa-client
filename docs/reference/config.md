@@ -184,6 +184,9 @@ Claude PWA Client の設定ファイル仕様。 backend / frontend それぞれ
   同じ節を参照
 - `agent_message_sender_check` (任意): 連絡の封筒に送り主のタブ名を出してよいかを決めるコマンド
   (= 語のリスト)。 同じ節を参照
+- `agent_message_receivers` (任意): 受けるタブの id ごとに、 連絡と票の `pass` を受ける送り主を名指す
+  (= `{"<タブの id>": {"senders": [...], "refusal": "..."}}`)。 書かないタブは誰からでも受けます。 詳細:
+  [agent-messages.md](agent-messages.md#受けるタブが送り主を絞る-任意)
 - `machine_name` (任意): この機械の名前 (= 文字列)。 [票](tickets.md) の id の頭に付きます (`<機械の名前>-<YYMMDD>-<NN>`)。
   書かない時は host 名の最初の `.` までです。 票を 2 台で使う時は、 相手の機械の `agent_message_peers` での呼び名と同じにします
   ([2 台の機械にまたがる票](tickets.md#2-台の機械にまたがる票))
