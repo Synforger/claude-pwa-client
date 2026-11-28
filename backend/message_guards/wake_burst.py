@@ -4,9 +4,9 @@ Used by `wake_watch.py`.
 """
 from __future__ import annotations
 
-# The window and the number of tabs of a burst. Measured on 8.3 days of one machine's log (2618 messages): the slowest of
-# the runs to be found, which set many tabs going at once, took 4.8 s from its first tab to its third, and the window is
-# 1.25 times that. Bursts met in those days: 5 s 62, 6 s 65, 7 s 79, 10 s 94, 60 s 150.
+# The window and the number of tabs of a burst. Measured on 8.3 days of one machine's log (2618 messages): among the
+# runs to be found, which set many tabs going at once, the widest one needed 4.8 s to reach three tabs even where it was
+# densest, and the window is 1.25 times that. Bursts met in those days: 5 s 62, 6 s 65, 7 s 79, 10 s 94, 60 s 150.
 BURST_WINDOW_SEC = 6
 BURST_RECEIVER_COUNT = 3
 
