@@ -175,3 +175,11 @@ src/features/voice/wordPeek.js                                | tests/features/v
 src/features/voice/wav.js                                     | tests/features/voice/wav.test.js                                          | Recorded sound is sent as a 16-bit mono WAV file.
 src/features/voice/turn/smartTurn.js                          | tests/features/voice/turn/smartTurn.test.js                               | The end-of-turn model gets the last eight seconds in the shape it expects and is read as the original reads it.
 src/features/voice/turn/whisperFeatures.js                    | tests/features/voice/turn/whisperFeatures.test.js                         | The sound features match those of the Whisper feature extractor.
+
+# --- permission window ---
+src/features/chat/holdUserBubble.js | tests/features/chat/holdUserBubble.test.js | A text kept at a window is marked on its bubble and the empty answer bubble goes, while a bubble the record confirmed stays.
+src/features/permission-window/PermissionWindowDialog.jsx | tests/features/permission-window/PermissionWindowDialog.test.jsx | The dialog prints the whole input, the guard's rewrite beside the original, and sends the window's number with Allow or Deny.
+src/features/permission-window/answerWindow.js | tests/features/permission-window/answerWindow.test.js | Each reply of the answer door is told apart: sent, already closed, not the window shown, stale, or failed.
+src/features/permission-window/windowView.js | tests/features/permission-window/windowView.test.js | A window's input is shown whole with its line breaks, the record's input beside a rewrite, and a position only for a queue.
+src/features/session-drawer/SessionDrawer.jsx | tests/features/session-drawer/permissionWindowRow.test.jsx | A tab whose window is open shows 🔐 on its row, and no other row and no API tab does.
+src/features/topbar/Topbar.jsx | tests/features/topbar/Topbar.permission.test.jsx | The 🔐 button stands after 📑 only while a Claude tab's chat has a window open, and opens its dialog.
