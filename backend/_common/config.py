@@ -221,6 +221,34 @@ def _agent_message_peers(raw: Any) -> dict[str, dict[str, Any]]:
     return peers
 
 
+def _scan_message_receivers(raw: Any) -> tuple[dict[str, dict[str, Any]], list[str]]:
+    """Split config.json's `agent_message_receivers` into (the well-formed rules, what is miswritten).
+
+        {"<receiving tab id>": {"senders": ["<tab id>", "<peer name>:<tab id>", ...], "refusal": "<told when refused>"}}
+
+    A row whose `senders` is not a list of texts is dropped (= that tab takes messages from every tab; the start check
+    says so). `refusal` may be left out.
+    """
+    rules: dict[str, dict[str, Any]] = {}
+    if raw is None:
+        return rules, []
+    if not isinstance(raw, dict):
+        return rules, [f"config.agent_message_receivers must be an object of tab ids, got {type(raw).__name__}"]
+    problems: list[str] = []
+    for tab, entry in raw.items():
+        where = f"config.agent_message_receivers.{tab}"
+        senders = entry.get("senders") if isinstance(entry, dict) else None
+        if not (isinstance(senders, list) and all(isinstance(sender, str) for sender in senders)):
+            problems.append(f"{where}.senders must be a list of tab ids; the tab takes messages from every tab")
+            continue
+        refusal = entry.get("refusal", "")
+        if not isinstance(refusal, str):
+            problems.append(f"{where}.refusal must be a text")
+            refusal = ""
+        rules[tab] = {"senders": senders, "refusal": refusal.strip()}
+    return rules, problems
+
+
 def _accounts() -> dict[str, Any]:
     return get_config().get("accounts") or {
         "personal": {"display_name": "Personal", "env": {}}
@@ -367,6 +395,34 @@ def documents_settings() -> tuple[Path, int]:
     return _scan_documents()[0]
 
 
+# The sections of an agent a tier may replace (`agents.<agent>.tiers.<tier>`); every other key is the agent's.
+TIER_SETTING_KEYS = ("rollover", "sleep")
+
+
+def tier_setting_problems(agents: object) -> list[str]:
+    """What is miswritten in the agents' `tiers`: a tier the agent's folder does not have, a key no tier replaces, or a
+    value that is not an object. The readers then take the agent's own sections, so each would go unnoticed."""
+    problems: list[str] = []
+    for agent_id, agent in (agents.items() if isinstance(agents, dict) else ()):
+        tiers = agent.get("tiers") if isinstance(agent, dict) else None
+        if tiers is None:
+            continue
+        if not isinstance(tiers, dict):
+            problems.append(f"config.agents.{agent_id}.tiers must be an object of tiers")
+            continue
+        folder = Path(str(agent.get("cwd") or "")).expanduser()
+        for tier, section in tiers.items():
+            where = f"config.agents.{agent_id}.tiers.{tier}"
+            if not isinstance(section, dict):
+                problems.append(f"{where} must be an object")
+                continue
+            if tier != "normal" and agent.get("cwd") and not (folder / str(tier)).is_dir():
+                problems.append(f"{where}: no such tier folder: {folder / str(tier)}")
+            problems.extend(f"{where}.{key}: a tier replaces only {', '.join(TIER_SETTING_KEYS)}"
+                            for key in section if key not in TIER_SETTING_KEYS)
+    return problems
+
+
 def validate_runtime_paths() -> None:
     """起動時 sanity check (= backend-F-67)。 主要 path / 設定の欠落を warn する。
 
@@ -394,7 +450,9 @@ def validate_runtime_paths() -> None:
         logger.warning(
             "runtime check: tmux_session_map_dir does not exist: %s", map_dir
         )
-    for problem in _scan_extensions()[1] + _scan_page_origin()[1] + _scan_documents()[1]:
+    for problem in (_scan_extensions()[1] + _scan_page_origin()[1] + _scan_documents()[1]
+                    + tier_setting_problems(cfg.get("agents"))
+                    + _scan_message_receivers(cfg.get("agent_message_receivers"))[1]):
         logger.warning("runtime check: %s", problem)
     missing = missing_ticket_checks()
     if missing:
@@ -446,6 +504,8 @@ def __getattr__(name: str) -> Any:  # noqa: PLR0911
         return named.strip() if isinstance(named, str) and named.strip() else socket.gethostname().split(".")[0]
     if name == "AGENT_MESSAGE_PEERS":
         return _agent_message_peers(cfg.get("agent_message_peers"))
+    if name == "AGENT_MESSAGE_RECEIVERS":
+        return _scan_message_receivers(cfg.get("agent_message_receivers"))[0]
     if name == "CHILD_SESSIONS_MAX":
         # 1 つのタブが同時に持てる子のタブの数。 `None` = 上限なし (= 鍵が無い・`null`・読めない値)。 数を書いた人
         # (= 0 以上の整数) の意思だけが上限として効く。

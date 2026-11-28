@@ -85,6 +85,7 @@ import backend.push.push as push  # noqa: E402
 from backend.usage.usage import rate_limits_log_health  # noqa: E402
 import backend.jsonl.routes as jsonl_routes  # noqa: E402
 import backend.jsonl.jsonl_watcher as jsonl_watcher  # noqa: E402
+import backend.terminal.child_folder as child_folder  # noqa: E402
 import backend.terminal.memo_migration as memo_migration  # noqa: E402
 import backend.terminal.pty_discover as pty_discover  # noqa: E402
 import backend.routes.account_hold as account_hold_routes  # noqa: E402
@@ -93,6 +94,7 @@ import backend.routes.ask as ask_routes  # noqa: E402
 import backend.routes.chat as chat_routes  # noqa: E402
 import backend.routes.child_sessions as child_sessions_routes  # noqa: E402
 import backend.routes.capacity as capacity_routes  # noqa: E402
+import backend.routes.tab_status as tab_status_routes  # noqa: E402
 import backend.routes.device as device_routes  # noqa: E402
 import backend.routes.extensions as extensions_routes  # noqa: E402
 import backend.routes.favorites as favorites_routes  # noqa: E402
@@ -244,6 +246,12 @@ async def lifespan(app: FastAPI):
     # The messages kept while a window was open (= `permission_window/window_hold.py`) are read from their file: the patrol of
     # the detector releases or drops them from its first look.
     window_hold.load()
+
+    # Child and fork tabs get no top page of their own; the ones an earlier version made go while untouched.
+    try:
+        child_folder.clear_derived_pages()
+    except Exception:
+        logger.exception("clearing the top pages of child and fork tabs failed")
 
     # tmux server の status bar を全 session で OFF にする (= 端末画面下の緑バー除去)。
     # `-g` でサーバ全体に効くので、 既存 session も新規 session も等しく status off。
@@ -478,6 +486,7 @@ app.include_router(ask_routes.router)
 app.include_router(chat_routes.router)
 app.include_router(child_sessions_routes.router)
 app.include_router(capacity_routes.router)
+app.include_router(tab_status_routes.router)
 app.include_router(device_routes.router)
 app.include_router(extensions_routes.router)
 app.include_router(favorites_routes.router)

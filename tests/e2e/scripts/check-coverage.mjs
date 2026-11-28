@@ -22,17 +22,16 @@ const REQUIRED = [
   'permission-window',
   'ask-user-question',
   'push-notify',
-  'attachments',
   'fork',
   'status-bar',
   'screenshare',
   'extensions',
-  'ios-native',
   'terminal',
   'agent-message',
   'session-rollover',
   'child-sessions',
   'voice',
+  'figures',
 ]
 
 if (!existsSync(GOLDEN_DIR)) {

@@ -2,7 +2,7 @@
 
 依存方向の真値 (= この test が法律):
 
-    L0: _common / _internal / observability / _generated / documents / push / speech / usage / fork / page_url
+    L0: _common / _internal / observability / _generated / documents / push / speech / usage / fork / page_url / message_guards
         + jsonl の共有部品 (jsonl_tail / jsonl_predicates / jsonl_watcher)
         + api_tabs の表・額・文脈の量・program が並べるタブの一覧 (api_tab_table / api_spend / context_tokens / log_throttle /
           api_tab_sources / api_tab_source_file)
@@ -11,7 +11,7 @@
         + permission_window.window_answer (= 画面から選びを読んで打つ。 terminal を読む)
     L2: jsonl      (= JSONL tail → SSE の出力口。 L0 / L1 を import 可)
         + api_tabs の記録・流れ・行 (= Claude Code の居ないタブの記録を jsonl と同じ形で流す。 jsonl を読む)
-    L3: routes / maintenance / rollover / sleep / accounts / account_fallback / account_hold / settings / limit_resume / error_resume / peers / child_watch / fork.lineage / main / cli / voice_call / device / ask / tickets / capacity  (= orchestrator。 全層 import 可)
+    L3: routes / maintenance / rollover / sleep / accounts / account_fallback / account_hold / settings / limit_resume / error_resume / peers / child_watch / fork.lineage / main / cli / voice_call / device / ask / tickets / capacity / tab_status  (= orchestrator。 全層 import 可)
 
 歴史: jsonl ↔ terminal が相互 import で双方向結合し、 同じ状態を両側から書く構造が
 busy 誤表示 / 二重 spawn TOCTOU 系 bug の温床だった (= 2026-07-05 audit の層もつれ)。
@@ -42,6 +42,7 @@ LEVELS: dict[str, int] = {
     "usage": 0,
     "fork": 0,
     "page_url": 0,
+    "message_guards": 0,
     "api_tabs.api_tab_table": 0,
     "api_tabs.api_spend": 0,
     "api_tabs.context_tokens": 0,
@@ -79,6 +80,7 @@ LEVELS: dict[str, int] = {
     "tickets": 3,
     "device": 3,
     "capacity": 3,
+    "tab_status": 3,
 }
 
 

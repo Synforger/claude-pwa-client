@@ -7,6 +7,8 @@ import { useThrottledStreamingText } from './useThrottledStreamingText.js'
 import { apiUrl } from '../../_common/api.js'
 import { isHomeScreenWebApp, openInBrowser } from '../../_common/externalBrowser.js'
 import { onScreenHost } from '../../_common/localUrl.js'
+import FigureBlock from './figure/FigureBlock.jsx'
+import { FIGURE_LANGUAGES, figureLines, lengthWithoutFigures } from './figure/figureFences.js'
 import './MessageRenderer.css'
 
 const PATH_RE = /(?<![(`])(~\/[^\s`"')\]]+|\/Users\/[^\s`"')\]]+)/g
@@ -59,9 +61,9 @@ export function isOversizedMessage(text) {
   return text.length > PLAIN_FALLBACK_CHARS && charsOutsideCodeBlocks(text) > PLAIN_FALLBACK_CHARS
 }
 
-// markdown を保ったまま畳むべき長文か。 純関数 (= テスト対象)。
+// markdown を保ったまま畳むべき長文か。 純関数 (= テスト対象)。 図の block の元の文は読む文ではないので数えない。
 export function isCollapsibleMessage(text) {
-  return typeof text === 'string' && text.length > COLLAPSE_CHARS
+  return typeof text === 'string' && text.length > COLLAPSE_CHARS && lengthWithoutFigures(text) > COLLAPSE_CHARS
 }
 
 /** markdown を壊さない位置で先頭 max 字までを切り出す純関数。
@@ -69,23 +71,26 @@ export function isCollapsibleMessage(text) {
  * 切り位置はコードフェンスの外側のブロック境界 (= 空行) だけ。 max を超える手前で最後に見た
  * 境界まで下げるので、 表もコードブロックも途中で切れない。 境界が 1 つも取れなければ行の
  * 切れ目まで戻し、 フェンスが開いたままなら閉じて返す (= 以降が全部コード扱いになるのを防ぐ)。
- * 1 行目だけで max を超える場合のみ文字数で切る (= 改行を持たない degeneration 系)。 */
+ * 1 行目だけで max を超える場合のみ文字数で切る (= 改行を持たない degeneration 系)。
+ * 図の block の行は数えない (= 途中で切ると図が元の文の断片になる)。 */
 export function previewUpTo(text, max) {
   if (typeof text !== 'string' || text.length <= max) return text
   const lines = text.split('\n')
+  const figure = figureLines(text)
   let inFence = false
   let len = 0
   let cut = -1   // 最後に見たフェンス外の空行 (= ここまでを返す)
   let last = -1  // max に収まった最後の行
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i]
-    const next = len + line.length + 1
+    const next = len + (figure[i] ? 0 : line.length + 1)
     if (next > max) break
     if (/^\s*(```|~~~)/.test(line)) inFence = !inFence
     if (!inFence && line.trim() === '') cut = i
     len = next
     last = i
   }
+  if (last === lines.length - 1) return text
   if (cut > 0) return lines.slice(0, cut).join('\n')
   if (last < 0) return text.slice(0, max)
   const head = lines.slice(0, last + 1).join('\n')
@@ -339,6 +344,13 @@ function MarkdownImage({ src, alt, onOpenFile }) {
   return <img className="md-image" src={src} alt={alt || ''} loading="lazy" onError={() => setFailed(true)} onClick={open} />
 }
 
+// 図として描く block (= ```chart / ```svg) なら、 その言語と中の文。 違えば null。
+function figureOf(code) {
+  const language = /(?:^|\s)language-(\S+)/.exec(code?.props?.className || '')?.[1]
+  if (!FIGURE_LANGUAGES.includes(language)) return null
+  return { language, source: String(code.props.children ?? '') }
+}
+
 // components map の factory。 onOpenFile ごとに 1 回だけ作る (= chunk memo が効く前提。
 // inline で毎 render 新 object を作ると全 chunk が memo 貫通して再パースされる)。
 function buildComponents(onOpenFile) {
@@ -369,7 +381,9 @@ function buildComponents(onOpenFile) {
       return <a href={href} target="_blank" rel="noreferrer" onClick={toBrowser}>{children}</a>
     },
     pre({ children }) {
-      return <CodeBlock>{children}</CodeBlock>
+      const code = <CodeBlock>{children}</CodeBlock>
+      const figure = figureOf(children)
+      return figure ? <FigureBlock {...figure} code={code} /> : code
     },
     code({ className, children }) {
       if (!className) return <code className="inline-code">{children}</code>

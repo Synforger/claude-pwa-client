@@ -26,6 +26,7 @@ claude-pwa-client を **インストールして使うため**の文書です。
 | `backend/config.json` の各フィールド / `frontend/.env.local` | [reference/config.md](reference/config.md) |
 | backend が永続化する JSON ファイルの中身 / バックアップ範囲 | [reference/data-schemas.md](reference/data-schemas.md) |
 | pdf・Office・tif・md を、 path のタップで頁として開きたい | [reference/documents.md](reference/documents.md) |
+| Claude の返事に、 グラフや図をその場で出させたい | [reference/figures.md](reference/figures.md) |
 | タブの中の Claude どうしで連絡させたい | [reference/agent-messages.md](reference/agent-messages.md) |
 | 別のタブへ頼んだ仕事を、 書き直さずに 1 枚の票で回したい | [reference/tickets.md](reference/tickets.md) |
 | 承認の窓 (実行してよいかの問い) が開いたことを画面と通知で知りたい / 画面から答えたい | [reference/permission-window.md](reference/permission-window.md) |

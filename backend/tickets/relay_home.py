@@ -15,6 +15,7 @@ import logging
 from backend._common import config as _config
 from backend._common import paths
 from backend._common.errors import raise_error
+from backend.message_guards.sender_gate import refuse_unlisted_sender
 from backend.routes.agent_messages import (
     NOT_SENT_CODE,
     NOT_SENT_MESSAGE,
@@ -26,7 +27,7 @@ from backend.routes.agent_messages import (
     tab_reachable,
 )
 from backend.tickets import (relay_judgement, ticket_checks, ticket_entry, ticket_file, ticket_index, ticket_places,
-                             ticket_service, ticket_state)
+                             ticket_service, ticket_state, ticket_view)
 from backend.tickets.ticket_entry import Writer
 from backend.tickets.ticket_pass import notice_text, relayed_notice_envelope
 from backend.tickets.ticket_index import CLOSED, IndexRow
@@ -105,17 +106,20 @@ async def show(peer_name: str, ticket: str, reader: str) -> dict:
 
 async def list_tickets(peer_name: str) -> dict:
     """The tickets kept outside every boundary, for the other machine's screen and its tabs' lists: their id, state, who holds and
-    asked first, when they were opened, where they came from (`origin`) and their due day. No title (= a title is content, and the lines are read through `show`); a ticket inside a boundary
+    asked first, when they were opened, where they came from (`origin`), their due day and the time a tab last wrote a line
+    (`last_tab_at`, which the marks of age count from). No title (= a title is content, and the lines are read through `show`); a ticket inside a boundary
     is not named at all."""
     own = _config.MACHINE_NAME
     tickets = []
     for ticket, row in ticket_index.rows().items():
         if row.place_key != ticket_places.outside_key():
             continue
-        first = next(iter(await asyncio.to_thread(ticket_file.read, paths.TICKETS_DIR, ticket)), {})
+        entries = await asyncio.to_thread(ticket_file.read, paths.TICKETS_DIR, ticket)
+        first = next(iter(entries), {})
         tickets.append({"id": ticket, "opened_at": first.get("at"), "status": row.status, "wants": row.wants,
                         "holder": relay_judgement.seen_from(row.holder, own, peer_name),
-                        "opener": relay_judgement.seen_from(row.opener, own, peer_name), "origin": row.origin, "due": row.due})
+                        "opener": relay_judgement.seen_from(row.opener, own, peer_name), "origin": row.origin, "due": row.due,
+                        "last_tab_at": ticket_view.last_tab_time(entries)})
     logger.info("ticket relayed in: op=list id=- from=%s", peer_name)
     return {"ok": True, "home": own, "tickets": sorted(tickets, key=lambda item: (item["opened_at"] or "", item["id"]), reverse=True)}
 
@@ -126,12 +130,14 @@ async def notify(peer_name: str, peer: dict, ticket: str, to: str, from_machine:
     was handed to it. The tab that handed it is on `from_machine`, which is this machine or the one that calls (= any other is
     refused). The name is turned into an id here, where the tab lives, and the line goes through this machine's own check
     like any message from the other machine. → `{ok, to, kept?}`, `to` being the tab's id."""
-    if relay_judgement.machine_of_party(from_machine, _config.MACHINE_NAME, peer_name) == relay_judgement.THIRD:
+    sender_machine = relay_judgement.machine_of_party(from_machine, _config.MACHINE_NAME, peer_name)
+    if sender_machine == relay_judgement.THIRD:
         raise_error(409, "ticket_to_third_machine", "票は、 この 2 台の機械のタブからだけ渡せます", to=from_machine)
     with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
         receiver = resolve_receiver(to)
         if not allowed_for_peer(peer, receiver):
             raise_error(403, "agent_message_peer_not_allowed", f"宛先のタブは {peer_name} の機械と連絡できません", peer=peer_name)
+        refuse_unlisted_sender(receiver, from_session, machine=sender_machine)
         if not await tab_reachable(receiver):
             raise_error(409, "agent_message_receiver_not_running", "宛先のタブで claude が動いておらず、 起動できません")
         await check(receiver, notice_text(ticket))

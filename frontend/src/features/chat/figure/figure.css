@@ -1,0 +1,101 @@
+/* Figures in a reply (= ```chart and ```svg blocks). The series colours are an order that stays apart for colour-blind
+   readers on the dark surfaces of the app; a series takes the colour of its place and keeps it. */
+.md-figure {
+  --fig-series-1: #338ced;
+  --fig-series-2: #e76624;
+  --fig-series-3: #00a888;
+  --fig-series-4: #d28e05;
+  --fig-series-5: #e24d8b;
+  --fig-series-6: #0aac23;
+  --fig-series-7: #9887ef;
+  --fig-series-8: #eb6263;
+  --fig-ink-dim: #a0a0a0;
+  --fig-grid: #3a3a3a;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 8px 0;
+  max-width: 100%;
+}
+.md-figure > .md-code-wrap { align-self: stretch; margin: 0; }
+
+/* A bubble is as wide as its content, so a chart names the width it wants and shrinks to what there is. */
+.fig-chart {
+  width: 480px;
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.4;
+}
+.fig-title { font-weight: 700; font-size: 13px; }
+.fig-subtitle { color: var(--fig-ink-dim); font-size: 11px; }
+
+.fig-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 2px 12px;
+  margin: 4px 0;
+}
+.fig-key { display: inline-flex; align-items: center; gap: 5px; }
+.fig-swatch { width: 8px; height: 8px; border-radius: 2px; flex: none; }
+.fig-readout { font-variant-numeric: tabular-nums; }
+.fig-readout-x { color: var(--fig-ink-dim); }
+
+.fig-bars {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr) max-content;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  margin-top: 6px;
+}
+.fig-bar-label { grid-column: 1; align-self: center; overflow-wrap: anywhere; }
+/* The space between two groups: above every label's group but the first. */
+.fig-bar-label ~ .fig-bar-label,
+.fig-bar-label ~ .fig-bar-label + .fig-bar-track,
+.fig-bar-label ~ .fig-bar-label + .fig-bar-track + .fig-bar-value { margin-top: 6px; }
+.fig-bar-track { grid-column: 2; position: relative; height: 14px; }
+.fig-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  min-width: 1px;
+  border-radius: 0 4px 4px 0;
+}
+.fig-bar.negative { border-radius: 4px 0 0 4px; }
+.fig-bar-zero { position: absolute; top: -1px; bottom: -1px; width: 1px; background: var(--fig-ink-dim); }
+.fig-bar-value { grid-column: 3; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* A sideways drag reads the values; an up or down drag still scrolls the conversation. */
+.fig-plot { display: block; touch-action: pan-y; margin-top: 6px; }
+.fig-grid { stroke: var(--fig-grid); stroke-width: 1; }
+.fig-cursor { stroke: var(--fig-ink-dim); stroke-width: 1; }
+.fig-tick { fill: var(--fig-ink-dim); font-size: 11px; font-variant-numeric: tabular-nums; }
+.fig-line { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.fig-marker { stroke: var(--bg3, #222); stroke-width: 2; }
+
+/* A drawing is shown on white, the page it is written for: black is the default ink of SVG. */
+.fig-svg {
+  display: block;
+  max-width: 100%;
+  max-height: 70vh;
+  box-sizing: border-box;
+  padding: 8px;
+  background: #fff;
+  border-radius: 6px;
+}
+
+.fig-toggle {
+  background: none;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font-size: 11px;
+  padding: 2px 6px;
+  cursor: pointer;
+  opacity: 0.55;
+}
+.fig-toggle:hover,
+.fig-toggle:active { opacity: 1; }
+.fig-error { color: var(--fig-ink-dim); font-size: 12px; }

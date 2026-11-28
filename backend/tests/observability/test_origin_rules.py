@@ -14,11 +14,12 @@ from backend.page_url.page_url_refusal import PageUrlRefusal
 NAME = "pc.example.ts.net"
 PORT = 8765
 STATUS = {
-    "TCP": {"443": {"HTTPS": True}, "8775": {"HTTPS": True}, "8443": {"HTTPS": True}},
+    "TCP": {"443": {"HTTPS": True}, "8775": {"HTTPS": True}, "8443": {"HTTPS": True}, "8444": {"HTTPS": True}},
     "Web": {
         f"{NAME}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8765"}}},
         f"{NAME}:8775": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:8775"}}},
         f"{NAME}:8443": {"Handlers": {"/ext/x": {"Proxy": "http://127.0.0.1:9000"}}},
+        f"{NAME}:8444": {"Handlers": {"/ext/y": {"Proxy": "http://127.0.0.1:8765/ext/y"}}},
     },
 }
 KNOWN = origin_rules.known_names(PORT, STATUS)
@@ -35,6 +36,8 @@ def facts(method: str = "GET", template: str = "/sessions", host: str = NAME, or
     facts(host="[::1]:8765"),
     facts(host=NAME),
     facts(host=f"{NAME}:443"),
+    facts(host=f"{NAME}:8444"),
+    facts("POST", host=f"{NAME}:8444"),
     facts(site="none", mode="navigate"),
     facts("POST"),
     facts("POST", origin=f"https://{NAME}", site="same-origin"),
@@ -62,6 +65,8 @@ def test_the_known_uses_are_inside_the_table(seen):
     (facts("POST", origin="https://other.example"), ("B",)),
     (facts("POST", origin="null"), ("B",)),
     (facts("POST", origin=f"https://{NAME}:8775"), ("B",)),
+    (facts("POST", host=f"{NAME}:8444", origin=f"https://{NAME}:8444"), ("B",)),
+    (facts("WS", origin=f"https://{NAME}:8444"), ("C",)),
     (facts("POST", site="cross-site"), ("B",)),
     (facts("DELETE", site="same-site"), ("B",)),
     (facts("(malformed)", origin="https://other.example"), ("B",)),
@@ -91,6 +96,25 @@ def test_names_not_read_yet_are_said_to_be_unread():
     known = origin_rules.known_names(PORT, None)
     assert origin_rules.rows_outside(facts(host=NAME), known) == (origin_rules.UNREAD,)
     assert origin_rules.rows_outside(facts(host="127.0.0.1:8765"), known) == ()
+
+
+@pytest.mark.parametrize("status", [
+    {},
+    {"TCP": {}, "Web": {}},
+    {"TCP": {"443": {"HTTPS": True}}, "Web": {f"{NAME}:443": {"Handlers": {"/": {"Proxy": "http://127.0.0.1:9000"}}}}},
+], ids=["empty", "no-listeners", "another-port"])
+def test_a_read_without_a_listener_of_the_port_is_unread(status):
+    known = origin_rules.known_names(PORT, status)
+    assert origin_rules.rows_outside(facts(host=NAME), known) == (origin_rules.UNREAD,)
+    assert origin_rules.rows_outside(facts(host="localhost:8765"), known) == ()
+
+
+def test_a_port_reached_only_by_a_path_is_read_and_is_no_origin():
+    status = {"TCP": {"8444": {"HTTPS": True}},
+              "Web": {f"{NAME}:8444": {"Handlers": {"/ext/y": {"Proxy": "127.0.0.1:8765/ext/y"}}}}}
+    known = origin_rules.known_names(PORT, status)
+    assert known.is_read and f"{NAME}:8444" in known.hosts
+    assert f"https://{NAME}:8444" not in known.origins
 
 
 def test_a_failed_read_keeps_what_was_read(monkeypatch):

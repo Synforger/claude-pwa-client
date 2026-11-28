@@ -31,6 +31,10 @@ backend が「人がこう打った」 と言ってきても、 こちらには�
 発話が、 宛先のタブへの指示として届く)。 送り主の今の作業が別のタブからの連絡で始まっていた時は、
 頼まれても付けない。
 
+A receiving tab may name the senders it takes (`agent_message_receivers`, `message_guards/sender_gate.py`): a message
+from any other tab is refused before the receiver is woken. A sender that wakes many tabs within a short time leaves one
+line in the log and is not stopped (`message_guards/wake_watch.py`).
+
 届ける前の検査は外へ任せる。 `config.json` の `agent_message_check` にコマンドを書くと、 連絡ごとに
 それを走らせ、 終了コード 0 の時だけ届ける (= 0 以外は拒否して、 標準エラーの最後の行を理由として返す)。
 書いていなければ検査なしで届ける。 人の発話を付けてよいかは `agent_message_operator_check` が別に決める
@@ -81,6 +85,8 @@ from backend.cli.claude_sessions import running_claudes, status_of
 from backend._common.errors import raise_error
 from backend.child_watch.child_work import hand_work
 from backend._common.state import sessions_meta
+from backend.message_guards.sender_gate import refuse_unlisted_sender
+from backend.message_guards.wake_watch import count_wake
 from backend.peers import peer_send
 from backend.permission_window import window_hold
 from backend.peers.peer_call import (  # noqa: F401 (= re-exported: the tests and the other routes read them here)
@@ -648,6 +654,7 @@ async def send_to_peer(peer_name: str, tab: str, sender: str, text: str) -> dict
                                                  title=sessions_meta[sender].title, text=text))
     logger.info("agent message sender=%s receiver=%s chars=%d operator_said=False ok=%s outbox=%s",
                 sender, name, len(text), answer.get("ok"), answer.get("outbox", False))
+    count_wake(sender, str(answer.get("to") or name), answer)
     return answer
 
 
@@ -690,6 +697,7 @@ async def post_agent_message(
         receiver_id = resolve_receiver(to)
         if receiver_id == sender:
             raise_error(400, "agent_message_to_self", "自分のタブへは送れません")
+        refuse_unlisted_sender(receiver_id, sender)
     with delivering(message_id) as first:
         if not first:
             return {"ok": True, "duplicate": True, "to": receiver_id, "operator_said": False}
@@ -704,6 +712,7 @@ async def post_agent_message(
     _forget_if_not_delivered(message_id, result)
     logger.info("agent message sender=%s receiver=%s chars=%d operator_said=%s ok=%s kept=%s",
                 sender, receiver_id, len(text), said is not None, result.get("ok"), result.get("kept", False))
+    count_wake(sender, receiver_id, result)
     if (hands_work or "").strip().lower() != "false":
         await hand_over_work(sender, receiver_id)
     answer = {**result, "to": receiver_id, "operator_said": said is not None}
@@ -756,6 +765,7 @@ async def post_relayed_agent_message(request: Request, body: dict = Body(...)) -
         if not allowed_for_peer(peer, receiver_id):
             raise_error(403, "agent_message_peer_not_allowed",
                         f"宛先のタブは {peer_name} の機械と連絡できません", peer=peer_name)
+        refuse_unlisted_sender(receiver_id, session, machine=peer_name)
     with delivering(message_id) as first:
         if not first:
             logger.info("agent message peer=%s message_id=%s was delivered already", peer_name, message_id)
@@ -769,6 +779,7 @@ async def post_relayed_agent_message(request: Request, body: dict = Body(...)) -
     _forget_if_not_delivered(message_id, result)
     logger.info("agent message peer=%s sender=%s receiver=%s chars=%d operator_said=False ok=%s kept=%s",
                 peer_name, session, receiver_id, len(text), result.get("ok"), result.get("kept", False))
+    count_wake(f"{peer_name}:{session}", receiver_id, result)
     return {**result, "to": receiver_id, "operator_said": False}
 
 

@@ -10,7 +10,6 @@ lives in `backend/tests/jsonl/`. The ones that are not a backend folder:
 |---|---|
 | `architecture/` | gates over the whole backend (= the layering rule) |
 | `contracts/` | the checked-in contracts against the code |
-| `integration/` | tests that go through several parts at once |
 | `tooling/` | tests of the scripts outside `backend/` (= iPhone crash reports, the privacy check) |
 
 `conftest.py` and the fixtures shared by every folder stay here.

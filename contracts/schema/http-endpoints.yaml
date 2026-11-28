@@ -301,6 +301,25 @@ endpoints:
     implementation: backend/routes/capacity.py
 
   - method: GET
+    path: /tab-status
+    description: "the tickets a tab holds and its child tabs, as plain counts made when asked (= `tabs status`). Only a program on this machine may ask"
+    request_query:
+      tab: { type: string, description: "the asking tab's id" }
+    response:
+      type: object
+      properties:
+        tickets:  { type: object, description: "held (the tickets not closed that the tab holds, on this machine and the other) / waiting / waiting_operator / marks (overdue, due_soon, waiting_stale, idle) / age_unread (open or waiting tickets whose last line's time could not be read, so the two marks of age are unknown for them) / unanswered (the machines whose tickets are missing because they gave no list in time)" }
+        children: { type: object, description: "count / oldest_activity_sec (the longest any child's conversation has done nothing, null without a record) / tokens (input, cache write, cache read and output tokens of the conversations the client keeps for the children, sub-agents included, each answer once; null without a record) / without_record (the children with no conversation record, left out of the two figures)" }
+      required: [tickets, children]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "numbers and machine names only: no title and no text of a ticket, so the guard judges no line"
+      - "counted when asked; another machine's list is waited for 0.3 seconds"
+      - "a request handed on by tailscale serve is 403 (code = tab_status_local_only); an unknown tab is 404 session_not_found"
+    implementation: backend/routes/tab_status.py
+
+  - method: GET
     path: /settings
     description: "設定の画面が出す値 (= 口座の使用率と線、 止まったタブの数、 エージェントごとの眠りと入れ替え、 通知の題、 子の上限、 この機械の状態)"
     response:
@@ -1578,7 +1597,7 @@ endpoints:
 
   - method: GET
     path: /agent-messages/tickets
-    description: "the tickets kept here outside every boundary, for the other machine's screen and its tabs' lists (= each with its id, state, holder, opener, origin and due day)"
+    description: "the tickets kept here outside every boundary, for the other machine's screen and its tabs' lists (= each with its id, state, holder, opener, origin, due day and the time a tab last wrote a line, `last_tab_at`)"
     response:
       type: object
       properties:

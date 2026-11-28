@@ -41,11 +41,12 @@
                                  メモリ・機械のメモリ・口座の使用量。 素の値だけで線は引かない。 使い方: `backend/cli/capacity.py`)
     tabs    ticket <new|show|mine|add|ask|close|pass> ...
                                  requests that cross tabs, kept as one ticket each that tabs only add to (usage: `backend/cli/ticket.py`)
+    tabs    status             two lines on this tab's own tickets and child tabs, counted now (usage: `backend/cli/tab_status.py`)
     tabs    page-url <file>      ページの origin (= client の設定の `page_origin`) の folder の中の <file> を、 操作者の端末で
                                  開ける tailnet の URL にして出す (= `tailscale serve` がページの port を出している口から組む)。
                                  folder の外の file・serve が無い時は、 理由を出して止まる。 操作者へページを渡す時の URL はこれ
 
-    子のタブ (= このタブが仕事を渡すために立てるタブ。 手順は skill `child-tab`):
+    子のタブ (= このタブが仕事を渡すために立てるタブ。 手順は skill `pwa-client:tabs-children`):
     tabs    new <題> <本文の file> [--model <名前>] [--effort <段>]
                                  子のタブを立て、 本文を最初の発話として渡す (= --model・--effort は子の model と effort。
                                  起動の script がエージェントの設定に在る値だけを採る。 使い方: `backend/cli/child_start.py`)。 子はこのタブと同じ階層で起動し、
@@ -114,6 +115,7 @@ from backend.rollover.tool_shells import (  # noqa: E402
 from backend.cli import ask as ask_command  # noqa: E402
 from backend.cli import capacity as capacity_command  # noqa: E402
 from backend.cli import rename as rename_command  # noqa: E402
+from backend.cli import tab_status as tab_status_command  # noqa: E402
 from backend.cli import child_start  # noqa: E402
 from backend.cli import ticket as ticket_command  # noqa: E402
 from backend.cli.peer_tab_lines import peer_tab_lines  # noqa: E402
@@ -966,6 +968,8 @@ def main(argv: list[str]) -> int:
         return capacity_command.run(argv[1:], call)
     if argv[:1] == ["rename"]:
         return rename_command.run(argv[1:], call)
+    if argv[:1] == ["status"]:
+        return tab_status_command.run(argv[1:], call)
     if argv[:1] == ["ticket"]:
         return ticket_command.run(argv[1:], call, outward_receiver, own_record)
     if len(argv) == 2 and argv[0] == "page-url":
