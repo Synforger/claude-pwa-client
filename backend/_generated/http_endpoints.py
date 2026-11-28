@@ -135,6 +135,13 @@ class GetCapacityResponse(BaseModel):
     accounts: list[dict[str, Any]]
 
 
+class GetTabStatusResponse(BaseModel):
+    """GET /tab-status response"""
+    model_config = ConfigDict(extra="forbid")
+    tickets: dict[str, Any]  # held (the tickets not closed that the tab holds, on this machine and the other) / waiting / waiting_operator / marks (overdue, due_soon, waiting_stale, idle) / age_unread (open or waiting tickets whose last line's time could not be read, so the two marks of age are unknown for them) / unanswered (the machines whose tickets are missing because they gave no list in time)
+    children: dict[str, Any]  # count / oldest_activity_sec (the longest any child's conversation has done nothing, null without a record) / tokens (input, cache write, cache read and output tokens of the conversations the client keeps for the children, sub-agents included, each answer once; null without a record) / without_record (the children with no conversation record, left out of the two figures)
+
+
 class GetSettingsResponse(BaseModel):
     """GET /settings response"""
     model_config = ConfigDict(extra="forbid")

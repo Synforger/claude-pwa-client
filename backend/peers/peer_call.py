@@ -25,7 +25,8 @@ RELAY_TIMEOUT_SEC = 240.0
 PEER_LIST_TIMEOUT_SEC = 10.0
 # How long to wait for the connection itself before any call. urllib uses one limit for connecting and for reading,
 # so without this a machine that sleeps would hold a handed-over message for the whole `RELAY_TIMEOUT_SEC` before it is
-# kept (= a connection over the tailnet opens in well under a second when the machine is up).
+# kept (= a connection over the tailnet opens in well under a second when the machine is up). A call whose own
+# timeout is shorter waits no longer than that for the connection, so that it does not hold its thread past its limit.
 CONNECT_TIMEOUT_SEC = PEER_LIST_TIMEOUT_SEC
 # The paths the backends call on each other (= accepted only from a configured machine's address).
 RELAYED_PATH = "/agent-messages/relayed"
@@ -52,7 +53,7 @@ class PeerReply:
 
 
 def _call_peer(url: str, payload: dict | None, timeout: float) -> tuple[int, dict]:
-    _check_connects(url)
+    _check_connects(url, min(CONNECT_TIMEOUT_SEC, timeout))
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
     request = urllib.request.Request(url, data=data, method="POST" if data else "GET",
                                      headers={"Content-Type": "application/json"})
@@ -68,13 +69,13 @@ def _call_peer(url: str, payload: dict | None, timeout: float) -> tuple[int, dic
     return status, body if isinstance(body, dict) else {}
 
 
-def _check_connects(url: str) -> None:
-    """Open and close a connection to the machine within `CONNECT_TIMEOUT_SEC`, so that a machine that is down is
+def _check_connects(url: str, limit_sec: float = CONNECT_TIMEOUT_SEC) -> None:
+    """Open and close a connection to the machine within `limit_sec`, so that a machine that is down is
     told apart in seconds. Raises `URLError` (= the request was never sent) when it does not open."""
     parts = urllib.parse.urlsplit(url)
     port = parts.port or (443 if parts.scheme == "https" else 80)
     try:
-        socket.create_connection((parts.hostname, port), timeout=CONNECT_TIMEOUT_SEC).close()
+        socket.create_connection((parts.hostname, port), timeout=limit_sec).close()
     except OSError as error:
         raise urllib.error.URLError(error) from None
 

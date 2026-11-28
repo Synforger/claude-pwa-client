@@ -74,6 +74,8 @@ reason names the `tailscale serve` command that would).
 - `tabs list`, `tabs send`: skill `tabs-send`
 - A message that arrived, and tabs on other machines: skill `tabs-receive`
 - `tabs ticket`: skill `tabs-tickets`
+- `tabs status`: two lines, the tickets this tab holds (waiting, waiting-operator, marks) and its child tabs (the
+  longest time one has been still, `all-tokens` of their conversations), counted when asked
 - `tabs new`, `children`, `close`, `rename`, `sleep`, `capacity`, `report`, and working as a child: skill `tabs-children`
 - `tabs rollover`: skill `tabs-rollover`
 - A tab's conversation record: skill `tabs-records`
