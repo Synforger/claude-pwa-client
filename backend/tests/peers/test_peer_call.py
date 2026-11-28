@@ -66,6 +66,17 @@ def test_a_machine_whose_connection_does_not_open_is_told_apart_without_waiting_
     assert limits == [peer_call.CONNECT_TIMEOUT_SEC]
 
 
+def test_a_call_with_a_shorter_limit_waits_no_longer_than_that_for_the_connection(monkeypatch):
+    limits = []
+
+    def no_connection(address, timeout):
+        limits.append(timeout)
+        raise TimeoutError("timed out")
+    monkeypatch.setattr(peer_call.socket, "create_connection", no_connection)
+    run(call_peer("home", PEER, "/x", timeout=0.3))
+    assert limits == [0.3]
+
+
 def test_the_connection_is_checked_on_the_port_the_url_names_or_the_scheme_s_own(monkeypatch):
     seen = []
 

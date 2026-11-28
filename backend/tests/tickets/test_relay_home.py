@@ -158,7 +158,9 @@ def test_the_list_has_only_the_tickets_outside_every_boundary_and_no_title(home)
     _inside_boundary(inside)
     answer = run(relay_home.list_tickets("company"))
     assert [item["id"] for item in answer["tickets"]] == [outside]
-    assert set(answer["tickets"][0]) == {"id", "opened_at", "status", "wants", "holder", "opener", "origin", "due"}
+    assert set(answer["tickets"][0]) == {"id", "opened_at", "status", "wants", "holder", "opener", "origin", "due",
+                                         "last_tab_at"}
+    assert answer["tickets"][0]["last_tab_at"] == answer["tickets"][0]["opened_at"]
     assert "Plain" not in str(answer) and inside not in str(answer) and "Inside title" not in str(answer)
     assert answer["tickets"][0]["holder"] == "home:ses_a"
 

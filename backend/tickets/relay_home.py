@@ -27,7 +27,7 @@ from backend.routes.agent_messages import (
     tab_reachable,
 )
 from backend.tickets import (relay_judgement, ticket_checks, ticket_entry, ticket_file, ticket_index, ticket_places,
-                             ticket_service, ticket_state)
+                             ticket_service, ticket_state, ticket_view)
 from backend.tickets.ticket_entry import Writer
 from backend.tickets.ticket_pass import notice_text, relayed_notice_envelope
 from backend.tickets.ticket_index import CLOSED, IndexRow
@@ -106,17 +106,20 @@ async def show(peer_name: str, ticket: str, reader: str) -> dict:
 
 async def list_tickets(peer_name: str) -> dict:
     """The tickets kept outside every boundary, for the other machine's screen and its tabs' lists: their id, state, who holds and
-    asked first, when they were opened, where they came from (`origin`) and their due day. No title (= a title is content, and the lines are read through `show`); a ticket inside a boundary
+    asked first, when they were opened, where they came from (`origin`), their due day and the time a tab last wrote a line
+    (`last_tab_at`, which the marks of age count from). No title (= a title is content, and the lines are read through `show`); a ticket inside a boundary
     is not named at all."""
     own = _config.MACHINE_NAME
     tickets = []
     for ticket, row in ticket_index.rows().items():
         if row.place_key != ticket_places.outside_key():
             continue
-        first = next(iter(await asyncio.to_thread(ticket_file.read, paths.TICKETS_DIR, ticket)), {})
+        entries = await asyncio.to_thread(ticket_file.read, paths.TICKETS_DIR, ticket)
+        first = next(iter(entries), {})
         tickets.append({"id": ticket, "opened_at": first.get("at"), "status": row.status, "wants": row.wants,
                         "holder": relay_judgement.seen_from(row.holder, own, peer_name),
-                        "opener": relay_judgement.seen_from(row.opener, own, peer_name), "origin": row.origin, "due": row.due})
+                        "opener": relay_judgement.seen_from(row.opener, own, peer_name), "origin": row.origin, "due": row.due,
+                        "last_tab_at": ticket_view.last_tab_time(entries)})
     logger.info("ticket relayed in: op=list id=- from=%s", peer_name)
     return {"ok": True, "home": own, "tickets": sorted(tickets, key=lambda item: (item["opened_at"] or "", item["id"]), reverse=True)}
 
