@@ -15,6 +15,7 @@ import logging
 from backend._common import config as _config
 from backend._common import paths
 from backend._common.errors import raise_error
+from backend.message_guards.sender_gate import refuse_unlisted_sender
 from backend.routes.agent_messages import (
     NOT_SENT_CODE,
     NOT_SENT_MESSAGE,
@@ -129,12 +130,14 @@ async def notify(peer_name: str, peer: dict, ticket: str, to: str, from_machine:
     was handed to it. The tab that handed it is on `from_machine`, which is this machine or the one that calls (= any other is
     refused). The name is turned into an id here, where the tab lives, and the line goes through this machine's own check
     like any message from the other machine. → `{ok, to, kept?}`, `to` being the tab's id."""
-    if relay_judgement.machine_of_party(from_machine, _config.MACHINE_NAME, peer_name) == relay_judgement.THIRD:
+    sender_machine = relay_judgement.machine_of_party(from_machine, _config.MACHINE_NAME, peer_name)
+    if sender_machine == relay_judgement.THIRD:
         raise_error(409, "ticket_to_third_machine", "票は、 この 2 台の機械のタブからだけ渡せます", to=from_machine)
     with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
         receiver = resolve_receiver(to)
         if not allowed_for_peer(peer, receiver):
             raise_error(403, "agent_message_peer_not_allowed", f"宛先のタブは {peer_name} の機械と連絡できません", peer=peer_name)
+        refuse_unlisted_sender(receiver, from_session, machine=sender_machine)
         if not await tab_reachable(receiver):
             raise_error(409, "agent_message_receiver_not_running", "宛先のタブで claude が動いておらず、 起動できません")
         await check(receiver, notice_text(ticket))

@@ -15,6 +15,7 @@ from typing import NamedTuple
 
 from backend._common import config as _config
 from backend._common.errors import raise_error
+from backend.message_guards.sender_gate import refuse_unlisted_sender
 from backend.routes.agent_messages import (
     OPENING,
     NOT_SENT_CODE,
@@ -134,6 +135,8 @@ async def hand_over(ticket: str, sender: Party, receiver: Party, *, by_operator:
             receiver_id = resolve_receiver(receiver.tab)
             if sender.machine is None and receiver_id == sender.tab:
                 raise_error(400, "ticket_to_self", "自分のタブへは票を渡せません")
+            if not by_operator:
+                refuse_unlisted_sender(receiver_id, sender.tab, machine=sender.machine)
     row = ticket_service.row_of(ticket, open_only=True)
     if row.status == WAITING_OPERATOR and not by_operator:
         raise_error(409, "ticket_waiting_operator", f"その票は操作者の返事を待っています。 渡せません: {ticket}", id=ticket)
