@@ -62,9 +62,11 @@ def is_missing_path(base: Path, guarded: str) -> bool:
 def check_area(root: Path, area: str) -> tuple[list[str], str]:
     """The findings of one area and the line that says what was counted."""
     table = f"{area}/{TABLE_NAME}"
-    if not (root / table).is_file():
-        return [], f"{area}: pending, no {table} yet (its test files are not counted)"
     present = test_files(root, area)
+    if not (root / table).is_file():
+        if present:
+            return [f"{table}: no table for {len(present)} test files"], f"{area}: {len(present)} test files, no table"
+        return [], f"{area}: no test files"
     named: set[str] = set()
     findings: list[str] = []
     row_count = 0

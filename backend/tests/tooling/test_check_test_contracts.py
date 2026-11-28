@@ -1,6 +1,6 @@
 """The check of the contract tables (`.tooling/local-ci/check-test-contracts.py`), run as a command on a made-up
 repository: red for a test file on no line and for a line naming a file that is not there, green otherwise, with an area
-that has no table named as pending. The screen's table writes its paths from `frontend/`."""
+with no test files and no table passing, and red for an area whose test files have no table. The screen's table writes its paths from `frontend/`."""
 from __future__ import annotations
 
 import subprocess
@@ -21,14 +21,20 @@ def _check(root: Path, table: str, screen_table: str | None = None) -> subproces
     return subprocess.run([sys.executable, str(SCRIPT), "--root", str(root)], capture_output=True, text=True)
 
 
-def test_tables_that_name_every_test_file_pass_and_an_area_without_a_table_is_pending(tmp_path):
+def test_tables_that_name_every_test_file_pass_and_an_area_without_tests_needs_no_table(tmp_path):
     done = _check(tmp_path, "# comment\nbackend/a.py | backend/tests/test_a.py | A holds.\n"
                             "GET /a b | backend/tests/test_a.py | A door answers.\n",
                   screen_table="src/a.js | tests/a.test.js | The screen holds.\n")
     assert done.returncode == 0, done.stderr
     assert "backend/tests: 1 test files, 1 named by 2 lines" in done.stdout
     assert "frontend/tests: 1 test files, 1 named by 1 lines" in done.stdout
-    assert "tests/e2e: pending" in done.stdout
+    assert "tests/e2e: no test files" in done.stdout
+
+
+def test_an_area_with_test_files_and_no_table_is_named(tmp_path):
+    done = _check(tmp_path, "backend/a.py | backend/tests/test_a.py | A holds.\n")
+    assert done.returncode == 1
+    assert "frontend/tests/contracts.txt: no table for 1 test files" in done.stderr
 
 
 def test_a_test_file_on_no_line_is_named(tmp_path):
