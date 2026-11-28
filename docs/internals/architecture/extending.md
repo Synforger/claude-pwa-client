@@ -46,8 +46,8 @@ claude が `tool_use` で呼ぶ任意の tool block を chat UI で見栄え良�
 2. **`backend/jsonl/events.py::jsonl_line_to_events`** (or `_system_events` / `_assistant_events` /
    `_user_events` / `_attachment_events` / `_queue_operation_events` の該当 sub) で
    emit を追加 / 修正する
-3. **`backend/tests/integration/test_sse_event_snapshot.py`** に snapshot を追加 (= drift
-   検知の構造的 gate)
+3. **`backend/tests/jsonl/test_jsonl_events.py`** にその行の 1 ケースを追加 (= 行 → event の形の
+   drift 検知)
 4. **`frontend/src/features/chat/processStreamEvent.js`** に新 `type` の分岐を追加。
    system 系 (= `system_*` / `attachment` / `task_notification`) なら 次の手順 5、
    chat / assistant 系 (= 専用 bubble) なら component を `features/<name>/` 配下に置いて
