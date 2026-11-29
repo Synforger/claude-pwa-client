@@ -69,9 +69,11 @@ async function openTicketScreen(page, sid, id) {
   await expect(page.locator('[data-testid=ticket-heading]')).toBeVisible()
 }
 
-async function ask(request, id, sender) {
+// A question to the operator needs a due day: the ticket's own, or the one sent with it. The default is far off, so
+// that it marks nothing as late or near.
+async function ask(request, id, sender, { due = '2099-12-31' } = {}) {
   const res = await request.post(`/tickets/${id}/asks`, {
-    form: { from: sender, kind: 'decide', text: 'One line or two?\n\n- `one line`: shorter title\n- `two lines`: keeps every word', recommend: 'One line' },
+    form: { from: sender, kind: 'decide', text: 'One line or two?\n\n- `one line`: shorter title\n- `two lines`: keeps every word', recommend: 'One line', due },
   })
   expect(res.ok()).toBeTruthy()
 }
@@ -176,7 +178,7 @@ test.describe('golden: tickets', () => {
     const run = `Due soon ${Date.now()}`, wait = `Set aside ${Date.now()}`, plain = `Plain wait ${Date.now()}`, late = `Late ask ${Date.now()}`, done = `Done ${Date.now()}`
 
     const overdueId = await openTicket(request, tab.sid, { title: late, due: dayFromToday(-2) })
-    await ask(request, overdueId, tab.sid)
+    await ask(request, overdueId, tab.sid, { due: '' })
     const dueSoonId = await openTicket(request, holders.run.sid, { title: run, due: dayFromToday(1) })
     const waitId = await openTicket(request, holders.wait.sid, { title: wait, due: dayFromToday(1) })
     await setAside(request, waitId, holders.wait.sid)

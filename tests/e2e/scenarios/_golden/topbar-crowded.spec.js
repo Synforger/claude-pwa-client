@@ -24,7 +24,7 @@ test.describe('golden: topbar', () => {
     expect(opened.ok()).toBeTruthy()
     const { id } = await opened.json()
     try {
-      const asked = await request.post(`/tickets/${id}/asks`, { form: { from: SID, kind: 'decide', text: 'Which one?', recommend: 'This one' } })
+      const asked = await request.post(`/tickets/${id}/asks`, { form: { from: SID, kind: 'decide', text: 'Which one?', recommend: 'This one', due: '2099-12-31' } })
       expect(asked.ok()).toBeTruthy()
       const plan = await request.post(`/debug/e2e/inject-pending-plan/${SID}`, {
         data: { plan: 'do step A', tool_use_id: 'tool_plan_topbar', choices: [{ key: '1', label: 'auto-accept' }] },
