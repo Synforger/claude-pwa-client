@@ -100,9 +100,10 @@ async def post_ask(
     text: str = Form(""),
     recommend: str | None = Form(None),
     due: str = Form(""),
+    urgent: bool = Form(False),
 ) -> dict:
     """Put the ticket in front of the operator. form: from, kind (= decide, mac or report), text, recommend (optional), due
-    (= `YYYY-MM-DD`; needed when the ticket has no due day yet)."""
+    (= `YYYY-MM-DD`; needed when the ticket has no due day yet), urgent (= tell the operator's devices; a danger now)."""
     _from_this_machine(request)
     if ticket_relay.home_of(_known_ticket(ticket)) is not None:
         raise_error(409, "ticket_ask_elsewhere",
@@ -111,7 +112,7 @@ async def post_ask(
     if kind not in ticket_entry.ASK_KINDS:
         raise_error(400, "ticket_bad_kind", f"求める物は {', '.join(ticket_entry.ASK_KINDS)} のどれかで書いてください", kind=kind)
     return await ticket_service.ask(_known_tab(sender), _known_ticket(ticket), kind, _not_empty(text, "本文"),
-                                    recommend if recommend and recommend.strip() else None, due=_due(due))
+                                    recommend if recommend and recommend.strip() else None, due=_due(due), urgent=urgent)
 
 
 @router.post("/tickets/{ticket}/answer")

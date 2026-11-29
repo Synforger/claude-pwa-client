@@ -20,7 +20,7 @@
                                 add what you did (= nothing is removed or reworded; the holder does not change). --waiting sets
                                 the ticket aside until something happens (the text says what), and a plain add puts a waiting
                                 ticket back to open. --due is the day it is due
-    tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD]
+    tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD] [--urgent]
                                 put the ticket in front of the operator: decide = a decision, mac = something only done at the
                                 Mac, report = a report. The recommendation is what the operator may take as it stands. The ticket
                                 waits for the operator from here (waiting-operator)
@@ -81,7 +81,7 @@ USAGE = (
     "       tabs ticket show <id> [--since-mine]\n"
     "       tabs ticket mine [--json] [--unsettled]\n"
     "       tabs ticket add <id> <file> [--waiting] [--due YYYY-MM-DD]\n"
-    "       tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD]\n"
+    "       tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD] [--urgent]\n"
     "       tabs ticket close <id> [<file>]\n"
     "       tabs ticket pass <id> <宛先>"
 )
@@ -184,8 +184,9 @@ def _split(words: list[str], switches: tuple[str, ...], valued: tuple[str, ...])
 
 
 def _ask_plan(quoted: str, rest: list[str]) -> tuple[str, dict, str, dict[str, str]] | None:
-    """`ask <id> --kind <kind> <file> [--recommend <file>] [--due <day>]`: the options may come in any order after the id."""
-    words, kind, recommend, due, texts = rest[1:], None, None, None, []
+    """`ask <id> --kind <kind> <file> [--recommend <file>] [--due <day>] [--urgent]`: the options may come in any order after
+    the id. `--urgent` tells the operator's devices (= a danger now); without it the question only shows on the ticket screen."""
+    words, kind, recommend, due, urgent, texts = rest[1:], None, None, None, False, []
     while words:
         if words[0] == "--kind" and len(words) >= 2 and kind is None:
             kind, words = words[1], words[2:]
@@ -193,11 +194,13 @@ def _ask_plan(quoted: str, rest: list[str]) -> tuple[str, dict, str, dict[str, s
             recommend, words = words[1], words[2:]
         elif words[0] == "--due" and len(words) >= 2 and due is None:
             due, words = words[1], words[2:]
+        elif words[0] == "--urgent" and not urgent:
+            urgent, words = True, words[1:]
         else:
             texts, words = [*texts, words[0]], words[1:]
     if not rest or kind not in KINDS or len(texts) != 1:
         return None
-    form = {"kind": kind, **({"due": due} if due else {})}
+    form = {"kind": kind, **({"due": due} if due else {}), **({"urgent": "true"} if urgent else {})}
     return f"/tickets/{quoted}/asks", form, "POST", {"text": texts[0], **({"recommend": recommend} if recommend else {})}
 
 
