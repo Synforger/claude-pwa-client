@@ -41,7 +41,7 @@ function isRecentlyClosed(ticket, nowMs) {
   return Number.isFinite(at) && nowMs - at <= CLOSED_SHOWN_MS
 }
 
-/** Sorts the tickets into the four groups (`nowMs` is now). A `waiting` ticket goes to the waiting group; a closed ticket shows only within 7 days. In every group the newest comes first, and in the first group the ones that wait for the operator's answer come before the others. */
+/** Sorts the tickets into the four groups (`nowMs` is now). A `waiting` ticket goes to the waiting group; a closed ticket shows only within 7 days. In every group the newest comes first; in the first group the overdue ones come first, then the ones that wait for the operator's answer. */
 export function groupTickets(tickets, nowMs) {
   const groups = { attention: [], running: [], waiting: [], closed: [] }
   for (const ticket of tickets) {
@@ -52,7 +52,9 @@ export function groupTickets(tickets, nowMs) {
     else groups.running.push(ticket)
   }
   const newestFirst = (a, b) => lastAtOf(b).localeCompare(lastAtOf(a)) || b.id.localeCompare(a.id)
-  groups.attention.sort((a, b) => (Number(b.attention === ATTENTION_WAITING) - Number(a.attention === ATTENTION_WAITING)) || newestFirst(a, b))
+  const isOverdue = (ticket) => Array.isArray(ticket.marks) && ticket.marks.includes('overdue')
+  groups.attention.sort((a, b) => (Number(isOverdue(b)) - Number(isOverdue(a)))
+    || (Number(b.attention === ATTENTION_WAITING) - Number(a.attention === ATTENTION_WAITING)) || newestFirst(a, b))
   for (const group of ['running', 'waiting', 'closed']) groups[group].sort(newestFirst)
   return groups
 }

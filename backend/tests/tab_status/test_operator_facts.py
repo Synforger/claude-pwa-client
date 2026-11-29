@@ -24,7 +24,7 @@ def _read(tab: str = "ses_c"):
 
 def _secret_ticket(holder: str = "ses_b") -> str:
     ticket = run(ticket_service.open_ticket(holder, "Title", "Request", operator_said=False))["id"]
-    run(ticket_service.ask(holder, ticket, "decide", "SECRET or not?", None))
+    run(ticket_service.ask(holder, ticket, "decide", "SECRET or not?", None, due="2099-12-31"))
     return ticket
 
 

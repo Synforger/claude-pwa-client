@@ -33,7 +33,7 @@ def test_adding_puts_a_line_in_and_leaves_the_holder_where_it_is(ticket_env):
 
 def test_asking_puts_the_ticket_in_front_of_the_operator_with_the_recommendation(ticket_env):
     ticket = _ticket()
-    assert run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A")) == {"ok": True, "id": ticket,
+    assert run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A", due="2099-12-31")) == {"ok": True, "id": ticket,
                                                                               "status": "waiting-operator"}
     last = ticket_file.read(ticket_env.tickets, ticket)[-1]
     assert (last["kind"], last["ask_kind"], last["text"], last["recommend"]) == ("asked", "decide", "A or B?", "A")
@@ -43,7 +43,7 @@ def test_asking_puts_the_ticket_in_front_of_the_operator_with_the_recommendation
 
 def test_an_ask_without_a_recommendation_has_no_recommend_field(ticket_env):
     ticket = _ticket()
-    run(ticket_service.ask("ses_a", ticket, "report", "Done.", None))
+    run(ticket_service.ask("ses_a", ticket, "report", "Done.", None, due="2099-12-31"))
     assert "recommend" not in ticket_file.read(ticket_env.tickets, ticket)[-1]
 
 
@@ -62,7 +62,7 @@ def test_a_ticket_may_be_closed_without_a_last_word(ticket_env):
 
 @pytest.mark.parametrize("change", [
     lambda t: ticket_service.add("ses_b", t, "more"),
-    lambda t: ticket_service.ask("ses_b", t, "mac", "more", None),
+    lambda t: ticket_service.ask("ses_b", t, "mac", "more", None, due="2099-12-31"),
     lambda t: ticket_service.close("ses_b", t, ""),
 ])
 def test_a_closed_ticket_takes_no_more_lines(ticket_env, change):
@@ -84,7 +84,7 @@ def test_a_ticket_that_closes_while_a_change_is_being_made_refuses_the_change(ti
 
 def test_an_unknown_ticket_is_unknown_to_every_change_and_to_reading(ticket_env):
     for change in (ticket_service.add("ses_b", "home-261119-09", "x"), ticket_service.close("ses_b", "home-261119-09", ""),
-                   ticket_service.ask("ses_b", "home-261119-09", "mac", "x", None),
+                   ticket_service.ask("ses_b", "home-261119-09", "mac", "x", None, due="2099-12-31"),
                    ticket_service.show("ses_b", "home-261119-09")):
         assert _code(change) == "ticket_unknown"
 
@@ -92,7 +92,7 @@ def test_an_unknown_ticket_is_unknown_to_every_change_and_to_reading(ticket_env)
 def test_showing_gives_the_state_the_holder_and_every_line_by_time(ticket_env):
     ticket = _ticket()
     run(ticket_service.add("ses_b", ticket, "step 1"))
-    run(ticket_service.ask("ses_a", ticket, "mac", "plug it in", None))
+    run(ticket_service.ask("ses_a", ticket, "mac", "plug it in", None, due="2099-12-31"))
     shown = run(ticket_service.show("ses_c", ticket))
     assert (shown["status"], shown["wants"], shown["holder"], shown["opener"], shown["place_outside"]) == (
         "waiting-operator", "mac", "ses_a", "ses_a", True)

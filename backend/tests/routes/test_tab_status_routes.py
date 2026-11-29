@@ -43,7 +43,7 @@ def test_the_answer_keeps_the_declared_shape_and_counts_the_tabs_own_tickets_and
 
 def _secret_ticket() -> str:
     ticket = run(ticket_service.open_ticket("ses_b", "SECRET title", "Request", operator_said=False))["id"]
-    run(ticket_service.ask("ses_b", ticket, "decide", "Go?", None))
+    run(ticket_service.ask("ses_b", ticket, "decide", "Go?", None, due="2099-12-31"))
     return ticket
 
 

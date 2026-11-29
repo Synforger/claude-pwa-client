@@ -154,17 +154,31 @@ def _refuse_unless_holder(sender: str, row: IndexRow) -> None:
         raise_error(409, "ticket_not_holder", "この票を今持っているタブだけが、 操作者に訊けます")
 
 
-async def ask(sender: str, ticket: str, kind: str, text: str, recommend: str | None) -> dict:
+def _refuse_without_due(row: IndexRow, due: str | None) -> None:
+    if not (due or row.due):
+        raise_error(400, "ticket_ask_needs_due",
+                    "操作者に訊く票には期限が要ります。 --due YYYY-MM-DD を付けて訊いてください (= 期限を過ぎた票は画面の一番上に出ます)")
+
+
+async def ask(sender: str, ticket: str, kind: str, text: str, recommend: str | None, *, due: str | None = None) -> dict:
     """Put the ticket in front of the operator: a `kind` (= one of `ticket_entry.ASK_KINDS`) of request, with the
     recommendation the operator may take as it stands. The ticket waits for the operator from here (`waiting-operator`).
     Only the tab that holds the ticket may ask (`ticket_not_holder`): the operator's answer goes to the holder, so another
-    tab's question would put the answer where nobody reads it. The operator's devices are told once it is asked."""
+    tab's question would put the answer where nobody reads it. The ticket must have a due day, or `due` gives it one
+    (`ticket_ask_needs_due`): a question with no day would wait for the operator with nothing to say it is late. The
+    operator's devices are told once it is asked."""
     row, folder = await _prepare(sender, ticket, f"{text}\n\n{recommend}" if recommend else text)
     _refuse_unless_holder(sender, row)
-    extra = {"ask_kind": kind, **({"recommend": recommend} if recommend else {})}
+    _refuse_without_due(row, due)
+    extra = {"ask_kind": kind, **({"recommend": recommend} if recommend else {}), **({"due": due} if due else {})}
+
+    def check(current: IndexRow) -> None:
+        _refuse_unless_holder(sender, current)
+        _refuse_without_due(current, due)
+
     row = await asyncio.to_thread(
         write_entry, ticket, folder, ticket_entry.make_entry(ticket_entry.ASKED, writer_of(sender), text, at=now(), **extra),
-        {"status": WAITING_OPERATOR, "wants": kind}, check=lambda current: _refuse_unless_holder(sender, current))
+        {"status": WAITING_OPERATOR, "wants": kind, **({"due": due} if due else {})}, check=check)
     ticket_notify.schedule(ticket, ticket_view.ATTENTION_WAITING)
     return {"ok": True, "id": ticket, "status": row.status}
 

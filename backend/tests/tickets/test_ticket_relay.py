@@ -93,7 +93,7 @@ def test_pass_carries_the_destination_as_the_tab_spelled_it(company, client):
 
 
 def test_ask_is_refused_for_a_ticket_of_the_other_machine_and_nothing_is_carried(company, client):
-    answer = client.post(f"/tickets/{REMOTE}/asks", data={"from": "ses_a", "kind": "decide", "text": "A or B?"})
+    answer = client.post(f"/tickets/{REMOTE}/asks", data={"from": "ses_a", "kind": "decide", "text": "A or B?", "due": "2099-12-31"})
     assert _error(answer) == (409, "ticket_ask_elsewhere")
     assert company.carried == []
 
@@ -175,7 +175,7 @@ def test_a_ticket_of_this_machine_is_not_carried(company, client):
 def test_a_ticket_of_a_machine_that_is_not_configured_is_404_on_every_door(company, client):
     ticket = "office-261119-01"
     answers = [client.post(f"/tickets/{ticket}/entries", data={"from": "ses_a", "text": "x"}),
-               client.post(f"/tickets/{ticket}/asks", data={"from": "ses_a", "kind": "mac", "text": "x"}),
+               client.post(f"/tickets/{ticket}/asks", data={"from": "ses_a", "kind": "mac", "text": "x", "due": "2099-12-31"}),
                client.post(f"/tickets/{ticket}/close", data={"from": "ses_a"}),
                client.post(f"/tickets/{ticket}/pass", data={"from": "ses_a", "to": "ses_b"}),
                client.get(f"/tickets/{ticket}", params={"reader": "ses_a"})]

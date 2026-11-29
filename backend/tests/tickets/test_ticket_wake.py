@@ -53,7 +53,7 @@ def test_opening_adding_asking_and_recording_each_wake_the_screens(ticket_env):
         woken = 0
         ticket = (await ticket_service.open_ticket("ses_a", "T", "R", operator_said=False))["id"]
         for step in (lambda: ticket_service.add("ses_b", ticket, "x"),
-                     lambda: ticket_service.ask("ses_a", ticket, "report", "done", None)):
+                     lambda: ticket_service.ask("ses_a", ticket, "report", "done", None, due="2099-12-31")):
             await asyncio.sleep(0.01)
             woken += event.is_set()
             event.clear()

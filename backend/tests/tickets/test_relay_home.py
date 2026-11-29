@@ -119,7 +119,7 @@ def test_a_last_word_that_leaves_is_judged(home):
 
 def test_show_gives_no_word_of_the_operator_to_the_other_machine_only_the_kind_and_the_time(home):
     ticket = outside_ticket()
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A"))
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A", due="2099-12-31"))
     run(ticket_answer.answer(ticket, asked_at_of(home.tickets, ticket), "Take B", False))
     answer = run(relay_home.show("company", ticket, "ses_x"))
     kinds = [(entry["kind"], entry.get("hidden", False)) for entry in answer["entries"]]
@@ -248,7 +248,7 @@ def test_a_ticket_waiting_for_the_operator_or_for_its_answer_is_not_passed_from_
     from backend.tickets import answer_delivery
     monkeypatch.setattr(answer_delivery, "start_delivery", lambda key: None)
     ticket = outside_ticket()
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A"))
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A", due="2099-12-31"))
     if setup == "pending":
         run(ticket_answer.answer(ticket, asked_at_of(home.tickets, ticket), "Take B", False))
     assert _code(ticket_pass.pass_from_peer("company", "ses_x", "notes", ticket, "home", "ses_b")) == code

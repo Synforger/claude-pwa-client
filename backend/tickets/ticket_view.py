@@ -130,7 +130,8 @@ def last_tab_time(entries: list[dict]) -> str:
 def marks(status: str, due: str | None, last_tab_at: str, today: date, now: datetime) -> list[str]:
     """Every mark that fits, in the order `overdue`, `due_soon`, `waiting_stale`, `idle`. `today` is the day by the clock
     on the wall (= due days are days of the place the operator is in) and `now` a moment in UTC. A ticket waiting for the
-    operator has only the two due marks and a closed one has none. "More than 5 days" is 5 days or more, so the mark comes
+    operator gets `waiting_stale` like a waiting one (= one asked before a due day was needed has no due mark to show it is
+late) and a closed one has none. "More than 5 days" is 5 days or more, so the mark comes
     on the fifth day. `last_tab_at` is the time of the last line a tab wrote (`last_tab_time`); an age mark needs one."""
     if status == CLOSED:
         return []
@@ -144,7 +145,7 @@ def marks(status: str, due: str | None, last_tab_at: str, today: date, now: date
     elif day is not None and day <= today + timedelta(days=DUE_SOON_DAYS):
         found.append(DUE_SOON)
     last = parse_time(last_tab_at)
-    if last is not None and status == WAITING and now - last >= timedelta(days=WAITING_STALE_DAYS):
+    if last is not None and status in (WAITING, WAITING_OPERATOR) and now - last >= timedelta(days=WAITING_STALE_DAYS):
         found.append(WAITING_STALE)
     if last is not None and status == OPEN and now - last >= timedelta(days=IDLE_DAYS):
         found.append(IDLE)

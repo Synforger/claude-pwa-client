@@ -77,9 +77,11 @@ def test_every_mark_that_fits_is_given_in_the_order_overdue_due_soon_waiting_sta
     assert _marks("waiting", due="2026-11-22", last=_ago(days=9)) == ["due_soon", "waiting_stale"]
 
 
-def test_a_ticket_that_waits_for_the_operator_has_the_two_due_marks_and_no_age_mark():
-    assert _marks("waiting-operator", due="2026-11-01", last=_ago(days=90)) == ["overdue"]
-    assert _marks("waiting-operator", last=_ago(days=90)) == []
+def test_a_ticket_that_waits_for_the_operator_gets_the_due_marks_and_the_waiting_one():
+    # A question asked before a due day was needed is still found once it stops moving.
+    assert _marks("waiting-operator", due="2026-11-01", last=_ago(days=90)) == ["overdue", "waiting_stale"]
+    assert _marks("waiting-operator", last=_ago(days=90)) == ["waiting_stale"]
+    assert _marks("waiting-operator", last=_ago(days=4)) == []
 
 
 def test_a_closed_ticket_has_no_mark():

@@ -17,7 +17,7 @@ tabs ticket show <id> [--since-mine]                      read all of it, by tim
 tabs ticket mine [--json] [--unsettled]                   the tickets this tab holds that are not closed
 tabs ticket add <id> <file> [--waiting] [--due YYYY-MM-DD]
                                                           add what you did (nothing is removed or reworded)
-tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>]
+tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD]
                                                           put the ticket in front of the operator
 tabs ticket close <id> [<file>]                           close it (it stays; nothing can be added after)
 tabs ticket pass <id> <tab id or name>                    move the ticket to that tab and tell it in one line (the receiver is
@@ -35,7 +35,7 @@ tabs ticket pass <id> <tab id or name>                    move the ticket to tha
   something happens (the text says what it waits for); a plain `add` puts a waiting ticket back to `open`. A ticket that
   waits for the operator stays so until the operator answers. `--due YYYY-MM-DD` (on `new` or `add`) is the day it is due.
 - Marks tell a ticket needs another look: `overdue` (due day past), `due_soon` (due within 2 days), `waiting_stale`
-  (waiting, the tab's last line 5 days old or more), `idle` (open, the tab's last line 14 days old or more).
+  (waiting or waiting for the operator, the tab's last line 5 days old or more), `idle` (open, the tab's last line 14 days old or more).
 - `mine` lists the tickets this tab holds that are not closed, one line each: id, state, where it came from, marks, title, next
   step. Waiting ones are counted on one line, and a machine that did not answer is named. `--json` prints what the backend
   answered. `--unsettled` lists the open tickets this tab has not written to since its conversation began and may write to,
@@ -44,7 +44,8 @@ tabs ticket pass <id> <tab id or name>                    move the ticket to tha
   what you did (`--waiting` to set one aside), pass it or close it, then run it again.
 - `ask` marks the ticket as waiting for the operator (`decide` = a decision, `mac` = something only done at the Mac, `report`
   = a report); a ticket waiting for the operator cannot be passed. The recommendation, when given, is what the operator may
-  take as it stands.
+  take as it stands. A question to the operator needs a due day: give one with `--due` when the ticket has none
+  (`ticket_ask_needs_due` otherwise). The ticket screen puts the overdue tickets at the top.
 - A failure prints `tabs: <what failed> [<code>]: <reason>`. Codes (`ticket_unknown`, `ticket_closed`, `ticket_waiting_operator`,
   `ticket_refused`, `ticket_outside_place`, ...) and the optional check commands that limit who may read and write a ticket:
   `docs/reference/tickets.md`.
