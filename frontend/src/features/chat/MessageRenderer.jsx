@@ -293,6 +293,24 @@ function CodeBlock({ children }) {
   )
 }
 
+// The destination of an image is percent-encoded on its way to HTML, which would encode a path on the host twice. So the
+// path as written is wrapped before that (the encoding leaves the wrapper alone), and imageSource opens the wrapper.
+const HOST_IMAGE = 'cpc-image://'
+const isHostPath = (url) => url.startsWith('~/') || (url.startsWith('/') && !url.startsWith('//'))
+
+function remarkHostImages() {
+  return (tree) => {
+    // `![alt][name]` takes its destination from `[name]: …`; the first of a name is the one that counts
+    const definitions = new Map()
+    visit(tree, 'definition', (node) => { if (!definitions.has(node.identifier)) definitions.set(node.identifier, node) })
+    visit(tree, ['image', 'imageReference'], (node) => {
+      const written = node.type === 'image' ? node : definitions.get(node.identifier)
+      if (!written || !isHostPath(written.url)) return
+      Object.assign(node, { type: 'image', url: HOST_IMAGE + encodeURIComponent(written.url), title: written.title })
+    })
+  }
+}
+
 // 画像の出どころ (= `![説明](出どころ)`) を、 画面が読む URL にする純関数 (= テスト対象)。
 //   - Mac の path (= 絶対 path、 `~/…`、 `file://…`) は backend の画像の口から読む (= ホームの下だけ・秘密の置き場は
 //     拒否・10 MB まで。 画像は記録にも通話にも流れず、 画面が別に取りに行く)
@@ -303,7 +321,9 @@ export function imageSource(url) {
   let path = null
   if (url.startsWith('file://')) {
     try { path = decodeURI(url.slice('file://'.length)) } catch { return '' }
-  } else if (url.startsWith('~/') || (url.startsWith('/') && !url.startsWith('//'))) {
+  } else if (url.startsWith(HOST_IMAGE)) {
+    try { path = decodeURIComponent(url.slice(HOST_IMAGE.length)) } catch { return '' }
+  } else if (isHostPath(url)) {
     path = url
   }
   if (path != null) return apiUrl(`/file/raw?path=${encodeURIComponent(path)}`)
@@ -443,10 +463,11 @@ const MessageRenderer = React.memo(function MessageRenderer({ text, onOpenFile, 
   // 探索して visit する処理は streaming 1 文字ごとに発火するので重い)。 完了後の最終
   // text で 1 回だけ走らせれば見た目は同じ。 remarkPlugins 配列は memo 化して
   // ReactMarkdown 内部の effect を毎回再評価させない。
-  const plugins = useMemo(
-    () => (streaming ? [remarkGfm] : asWritten ? [remarkGfm, remarkAsWritten, remarkFilePaths] : [remarkGfm, remarkFilePaths]),
-    [streaming, asWritten],
-  )
+  const plugins = useMemo(() => {
+    const always = [remarkGfm, remarkHostImages]
+    if (streaming) return always
+    return asWritten ? [...always, remarkAsWritten, remarkFilePaths] : [...always, remarkFilePaths]
+  }, [streaming, asWritten])
   const components = useMemo(() => buildComponents(onOpenFile), [onOpenFile])
 
   // streaming 中のみ chunk 分割 (= 完了時は従来どおり全文 1 tree、 最終表示は完全互換)。
