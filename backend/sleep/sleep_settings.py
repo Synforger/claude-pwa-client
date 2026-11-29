@@ -33,4 +33,3 @@ def _section(session_id: str) -> dict:
 
 def _whole_minutes(value: object) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 1 else None
-
