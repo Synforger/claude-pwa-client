@@ -1,7 +1,7 @@
 """The notice the client sends a conversation that is past its rollover line but is not asked to close, because its
 tools run commands in the background that the end of the conversation would stop. The first line is the one the
 client's own notices begin with, so a reader can tell the operator did not type it; the block names the reason, the
-context and the line, and lists the commands.
+context, the line and the number of commands, from which the screen builds its own line, and lists the commands.
 
 Used by `rollover.py`.
 """
@@ -41,6 +41,6 @@ def held_envelope(reason: str, context_pct: int | None, line_pct: float | None, 
     line = "?" if line_pct is None else f"{line_pct:g}"
     commands = "\n".join(f"- pid {shell.pid}, running {running_for(shell.elapsed_seconds)}: {_plain(shell.command)}"
                          for shell in shells)
-    return (f'{OPENING}\n<{TAG} reason="{reason}" context_pct="{context_pct}" line="{line}">\n'
+    return (f'{OPENING}\n<{TAG} reason="{reason}" context_pct="{context_pct}" line="{line}" commands="{len(shells)}">\n'
             f"{_INTRO}\n{commands}\n{_OUTRO}\n"
             f"</{TAG}>")

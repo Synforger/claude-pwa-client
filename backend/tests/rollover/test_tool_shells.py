@@ -3,17 +3,19 @@ process table (the watch with psutil, `tabs` with `ps`) giving the same answer o
 from __future__ import annotations
 
 import importlib.util
+import json
 import subprocess
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
 import backend.rollover.rollover as watch
 from backend.rollover.tool_shells import (
-    COMMAND_HEAD_CHARS, TOOL_SHELL_MARK, ProcessRow, command_of, elapsed_text, own_tool_shell, seconds_of_elapsed,
-    tool_shells)
+    COMMAND_HEAD_CHARS, TOOL_SHELL_MARK, ForegroundCall, ProcessRow, command_of, elapsed_text, own_tool_shell,
+    seconds_of_elapsed, tool_shells)
 
 TABS = Path(__file__).resolve().parents[2] / "cli" / "tabs.py"
 SNAPSHOT = f"/home/agent/.claude{TOOL_SHELL_MARK}zsh-1-abc.sh"
@@ -74,6 +76,45 @@ def test_a_long_command_is_cut_and_one_without_eval_shows_its_start():
     assert command_of(f"/bin/zsh -c source {SNAPSHOT}\n  && run") == f"/bin/zsh -c source {SNAPSHOT} && run"
 
 
+def test_the_command_of_a_heredoc_call_is_read_back_though_no_input_is_redirected():
+    command = "python3 - <<'EOF'\nprint(\"it's\")\nEOF"
+    line = _shell_line(command).replace(" < /dev/null && pwd -P", " && pwd -P")
+    assert "< /dev/null" not in line
+    assert command_of(line) == " ".join(command.split())
+    assert _left([ProcessRow(201, CLAUDE, line, 3.0)], ForegroundCall(command, age_seconds=4.0)) == []
+
+
+def _left(rows: list[ProcessRow], *calls: ForegroundCall) -> list[int]:
+    return [shell.pid for shell in tool_shells(rows, CLAUDE, foreground=calls)]
+
+
+def _shell(pid: int, command: str, elapsed: float | None) -> ProcessRow:
+    return ProcessRow(pid=pid, parent_pid=CLAUDE, command_line=_shell_line(command), elapsed_seconds=elapsed)
+
+
+def test_the_shell_of_a_foreground_call_does_not_count():
+    rows = [_shell(201, "task ci", 600), _shell(202, "grep -c 'a b' x", 7)]
+    assert _left(rows, ForegroundCall("grep -c 'a b' x", age_seconds=11)) == [201]
+
+
+def test_a_shell_that_was_there_before_the_call_counts_though_it_runs_the_same_command():
+    rows = [_shell(201, "task ci", 600), _shell(202, "task ci", 5)]
+    assert _left(rows, ForegroundCall("task ci", age_seconds=6)) == [201]
+    assert _left(rows[:1], ForegroundCall("task ci", age_seconds=6)) == [201]
+
+
+def test_one_call_stands_for_one_shell_the_first_started_after_it():
+    rows = [_shell(201, "task ci", 5), _shell(202, "task ci", 2)]
+    assert _left(rows, ForegroundCall("task ci", age_seconds=6)) == [202]
+    assert _left(rows, ForegroundCall("task ci", age_seconds=6), ForegroundCall("task ci", age_seconds=6)) == []
+
+
+def test_a_shell_no_call_answers_to_counts():
+    rows = [_shell(201, "task ci", 5), _shell(202, "sleep 9", None)]
+    calls = (ForegroundCall("task c", age_seconds=60), ForegroundCall("sleep 9", age_seconds=60))
+    assert _left(rows, *calls) == [201, 202]
+
+
 @pytest.mark.parametrize("text, seconds", [
     ("00:07", 7.0), ("12:34", 754.0), ("1:02:03", 3723.0), ("2-01:00:00", 176400.0), (" 05:00 ", 300.0),
     ("", None), ("abc", None), ("1:2:3:4", None), ("x-01:00", None),
@@ -113,14 +154,21 @@ def fake_claude():
         claude.wait()
 
 
-def test_the_watch_reads_the_tool_shells_of_a_real_claude(fake_claude, monkeypatch):
+def test_the_watch_reads_the_tool_shells_of_a_real_claude(fake_claude, monkeypatch, tmp_path):
     claude, shell, _other = fake_claude
     monkeypatch.setattr(watch, "claude_pid_in_pane", lambda sid: claude)
-    (found,) = watch.background_shells("ses_a")
+    record = tmp_path / "record.jsonl"
+    record.write_text("")
+    (found,) = watch.background_shells("ses_a", record)
     assert (found.pid, found.command) == (shell, "sleep 60")
     assert found.elapsed_seconds is not None and found.elapsed_seconds >= 0
+    # The same shell, once the record waits for a foreground call with its command made before the shell started
+    at = datetime.fromtimestamp(time.time() - 30, timezone.utc).isoformat()
+    record.write_text(json.dumps({"type": "assistant", "timestamp": at, "message": {"content": [
+        {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {"command": "sleep 60"}}]}}) + "\n")
+    assert watch.background_shells("ses_a", record) == []
     monkeypatch.setattr(watch, "claude_pid_in_pane", lambda sid: None)
-    assert watch.background_shells("ses_a") == []
+    assert watch.background_shells("ses_a", record) == []
 
 
 def test_tabs_reads_the_same_shells_with_ps(fake_claude):

@@ -159,6 +159,7 @@ backend/rollover/held_envelope.py | backend/tests/rollover/test_held_envelope.py
 backend/rollover/rollover.py | backend/tests/rollover/test_rollover.py | A tab over its context line is asked to close at a quiet moment, a bounded number of times, and is restarted into a new conversation.
 backend/rollover/rollover.py | backend/tests/rollover/test_rollover_read_again.py | A tab that moved while the watch was looking is not typed into.
 backend/rollover/tool_shells.py | backend/tests/rollover/test_tool_shells.py | The commands that would end with a conversation are found the same way by the backend and by `tabs`.
+backend/rollover/foreground_calls.py | backend/tests/rollover/test_foreground_calls.py | A Bash call a conversation still waits for in the foreground is read from its record, and no other call is.
 backend/sleep/memory_sensor.py | backend/tests/sleep/test_memory_sensor.py | Memory pressure is read from the system, and stays unknown when it cannot be read.
 backend/sleep/record_facts.py | backend/tests/sleep/test_record_facts.py | Work a sleeping claude would lose (open tool calls, wake-ups, cron jobs, limit stops) is read from the record.
 backend/sleep/sleep_judgement.py | backend/tests/sleep/test_sleep_judgement.py | A tab may sleep only when every condition holds, and each failing one is named.

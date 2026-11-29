@@ -11,8 +11,11 @@ import os
 import re
 import sys
 import time
+from datetime import datetime, timezone
 from pathlib import Path
+from types import SimpleNamespace
 
+import psutil
 import pytest
 from fastapi import FastAPI
 from starlette.testclient import TestClient
@@ -21,7 +24,7 @@ import backend._common.config as config_mod
 import backend.rollover.held_notice as held_notice
 import backend.rollover.rollover as watch
 from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENING, CLIENT_NOTICE_OPENING, ROLLOVER_OPENING, is_client_message
-from backend.rollover.tool_shells import ToolShell
+from backend.rollover.tool_shells import TOOL_SHELL_MARK, ToolShell
 from backend.routes import rollover as ro
 from backend._common import child_role
 from backend._common.state import SessionDef
@@ -207,7 +210,7 @@ class Tabs:
         monkeypatch.setattr(watch, "context_pct_of", lambda sid: self.pct.get(sid, 0))
         monkeypatch.setattr(watch, "claude_in_pane", lambda sid: sid not in self.absent)
         monkeypatch.setattr(held_notice, "claude_in_pane", lambda sid: sid not in self.absent)
-        monkeypatch.setattr(watch, "background_shells", lambda sid: self.shells.get(sid, []))
+        monkeypatch.setattr(watch, "background_shells", lambda sid, record: self.shells.get(sid, []))
 
         async def fake_send(sid, payload, idempotency_key=None, **_):
             self.sent.append((sid, payload["text"]))
@@ -866,6 +869,56 @@ def test_a_sub_agent_writing_in_the_background_keeps_the_conversation_from_being
     assert time.time() - watch.last_written(record) > 80 * 60      # the record's own 82 minutes
 
 
+# --- the shell of a foreground call ---------------------------------------------------------------
+
+_REAL_BACKGROUND_SHELLS = watch.background_shells
+
+
+class _ShellProcess:
+    """A tool's shell of claude as the process table shows it, `age` seconds old."""
+
+    def __init__(self, pid: int, command: str, age: float):
+        self.pid, self._command, self._started = pid, command, time.time() - age
+
+    def cmdline(self) -> list[str]:
+        return ["/bin/zsh", "-c", f"source /h{TOOL_SHELL_MARK}zsh-1.sh && eval '{self._command}' < /dev/null && pwd -P"]
+
+    def create_time(self) -> float:
+        return self._started
+
+
+def _processes(monkeypatch, shells: list[_ShellProcess]) -> None:
+    """The watch reads `shells` as claude's children, in place of the stubbed answer of the other tests."""
+    monkeypatch.setattr(watch, "background_shells", _REAL_BACKGROUND_SHELLS)
+    monkeypatch.setattr(watch, "claude_pid_in_pane", lambda sid: 100)
+    monkeypatch.setattr(watch, "psutil", SimpleNamespace(
+        Process=lambda pid: SimpleNamespace(children=lambda: shells), pid_exists=lambda pid: True, Error=psutil.Error))
+
+
+def _waiting_on(command: str, seconds_ago: float) -> dict:
+    """A foreground Bash call of the record that has no result yet."""
+    at = datetime.fromtimestamp(time.time() - seconds_ago, timezone.utc).isoformat()
+    return {"type": "assistant", "timestamp": at, "message": {"content": [
+        {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {"command": command}}]}}
+
+
+def test_a_foreground_call_neither_holds_the_ask_back_nor_is_told(tabs, monkeypatch):
+    record = tabs.add("ses_a", pct=67, busy=True)
+    _write(record, _waiting_on("sleep 9", 11))
+    _processes(monkeypatch, [_ShellProcess(13011, "sleep 9", age=7)])
+    assert tabs.tick() == "ses_a"
+    assert tabs.notices() == [] and len(tabs.asks()) == 1
+
+
+def test_a_background_command_beside_a_foreground_call_holds_the_ask_and_alone_is_listed(tabs, monkeypatch):
+    record = tabs.add("ses_a", pct=67, busy=True)
+    _write(record, _waiting_on("sleep 9", 11))
+    _processes(monkeypatch, [_ShellProcess(13011, "sleep 9", age=7), _ShellProcess(13012, "task ci", age=600)])
+    assert tabs.tick() is None
+    (_, text), = tabs.notices()
+    assert 'commands="1"' in text and "pid 13012" in text and "pid 13011" not in text
+
+
 # --- telling a conversation held back past its working line -------------------------------------
 
 
@@ -877,7 +930,7 @@ def test_a_conversation_held_back_past_its_working_line_is_told_once(tabs, caplo
         tabs.tick()
     (sid, text), = tabs.notices()
     assert sid == "ses_a" and tabs.asks() == []
-    assert '<rollover-held reason="context" context_pct="67" line="40">' in text and "pid 4242" in text
+    assert '<rollover-held reason="context" context_pct="67" line="40" commands="1">' in text and "pid 4242" in text
     assert "rollover: told held session=ses_a context_pct=67 background=4242 ok=True" in caplog.text
     tabs.shells["ses_a"] = [ToolShell(pid=4300, elapsed_seconds=5.0, command="sleep 9")]
     tabs.tick()
