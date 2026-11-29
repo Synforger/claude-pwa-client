@@ -1,8 +1,9 @@
 // What happened to the page since it started that may have left the keyboard without candidates: time spent in the
 // background, text of a field replaced by the page (under the focus, or under an open conversion), tab switches
-// under the focus, focus on the terminal's hidden field, rollovers of the tab on the screen, and how conversions ended. useKeyboardLog.js feeds the events in
-// and adds the counts to its lines; ChatInput.jsx marks the places where it replaces the text of its field. Nothing
-// is sent from here, and no text is kept: only counts, seconds and booleans.
+// under the focus, focus on the terminal's hidden field, rollovers of the tab on the screen, how conversions ended,
+// and the times the page was left with one open. useKeyboardLog.js feeds the events in and adds the counts to its
+// lines; ChatInput.jsx marks the places where it replaces the text of its field, and useCompositionClose.js the times
+// the page was left. Nothing is sent from here, and no text is kept: only counts, seconds and booleans.
 
 const MS_PER_TENTH_SECOND = 100
 // A conversion committed in kana counts only from this many characters: a single one is often meant as it is.
@@ -50,6 +51,8 @@ export function createKeyboardHistory({ now = () => Date.now() } = {}) {
   let rolledOverAt = null
   let kanaOnlyStreak = 0
   let wasNoConversionSeen = false
+  let hiddenWhileComposing = 0
+  let closedOnHide = 0
 
   return {
     // The page went to the background. `visibilitychange` and `pagehide` both report it; it counts once.
@@ -85,6 +88,16 @@ export function createKeyboardHistory({ now = () => Date.now() } = {}) {
       if (holdsFocus(field)) tabSwitchesUnderFocus += 1
     },
 
+    // The page went to the background while a conversion was open, with or without the focus on its field.
+    noteHiddenWhileComposing() {
+      hiddenWhileComposing += 1
+    },
+
+    // The page closed an open conversion as it went to the background.
+    noteClosedOnHide() {
+      closedOnHide += 1
+    },
+
     noteTerminalFocus() {
       terminalFocusCount += 1
       terminalFocusedAt = now()
@@ -117,6 +130,8 @@ export function createKeyboardHistory({ now = () => Date.now() } = {}) {
         longestBackgroundSec: longestBackgroundMs === null ? null : tenthsOfSeconds(longestBackgroundMs),
         lastBackgroundSec: lastBackgroundMs === null ? null : tenthsOfSeconds(lastBackgroundMs),
         persistedPageShowCount,
+        hiddenWhileComposing,
+        closedOnHide,
         replacedUnderFocus: { ...replacedUnderFocus },
         replacedWhileComposing,
         tabSwitchesUnderFocus,
