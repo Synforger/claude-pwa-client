@@ -10,7 +10,7 @@ import { failUserBubble } from './failUserBubble.js'
 import { logSendFailed } from './sendFailedLog.js'
 import { postSend } from './postSend.js'
 import { fetchHistory, ingestHistory, removeSavedMessages } from './historyCatchUp.js'
-import { noteOpened, noteRecord } from './historyState.js'
+import { noteRecord } from './historyState.js'
 import { releaseOlder } from './clampMessages.js'
 import { useConnectionStatus } from '../../transport/connectionStatus.js'
 import { chatTransport } from '../../transport/select.ts'
@@ -254,8 +254,7 @@ export function useChatStream({
   // 捨てて、 返った event だけで並べ直す (= historyCatchUp.js)。 抜けた分と窓より前は、 画面が上へ遡った時に
   // 読む (= useReadingBack.js)。 offset 起点の `from` は付けない: offset は streaming 中の in-flight を含まず先行
   // し得るので、 offset 起点にすると「作業中エージェントのツール履歴」 が更新のたび飛び越されて消える
-  // (= 実機報告の中抜け)。 since は未読の線の位置にも使う (= 開いた時に描き終えていた所。 historyState.js)。
-  // 取り込み終えたら offset を GET の pos まで進める (= 同じ所を次に開いた時の未読にしない)。 localStorage へは
+  // (= 実機報告の中抜け)。 取り込み終えたら offset を GET の pos まで進める (= 次に開いた時の since)。 localStorage へは
   // メッセージの保存と一緒に書く (= 永続 offset は useChatStorage の保存に結合)。 GET の event は SSE と
   // 同じ pipeline (handleEventRef → processStreamEvent / reconcile) を通すので uuid dedup で cache とも
   // stream replay とも重複せず、 MessageList の ts ソートで時系列に並ぶ。
@@ -301,7 +300,6 @@ export function useChatStream({
         })
         if (!cancelled) {
           noteRecord(sid, data)
-          noteOpened(sid, since, data.pos)
           chatTransport.advanceOffset(sid, data.pos)
           chatTransport.confirmHistory(sid, data.pos)
         }

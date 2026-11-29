@@ -1,13 +1,12 @@
-// Reading back in the open tab (called by ChatPanel). At the top of the chat, and at a press of the unread line, the
-// window of messages grows upward: first over the messages the screen holds, then over the ones it asks the backend
-// for. What is being read stays where it is on screen. While the reader is up there the tab holds more than its
-// limit of messages; back at the bottom, and on leaving the tab, it is cut to the limit again.
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+// Reading back in the open tab (called by ChatPanel). At the top of the chat the window of messages grows upward: first
+// over the messages the screen holds, then over the ones it asks the backend for. What is being read stays where it is
+// on screen. While the reader is up there the tab holds more than its limit of messages; back at the bottom, and on
+// leaving the tab, it is cut to the limit again.
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { DISPLAY_LIMIT } from '../../_common/displayLimit.js'
 import { holdOlder, releaseOlder } from './clampMessages.js'
 import { fetchHistory } from './historyCatchUp.js'
-import { unreadMark } from './historyMarks.js'
-import { getSnapshot, noteRecord, subscribe } from './historyState.js'
+import { getSnapshot, noteRecord } from './historyState.js'
 import { oldestPos } from './messagePos.js'
 import { mergeOlder } from './olderHistory.js'
 import { processStreamEvent } from './processStreamEvent.js'
@@ -25,13 +24,6 @@ function anchorOf(scroller) {
   const node = Array.from(scroller.querySelectorAll(':scope > .message'))
     .find(message => message.getBoundingClientRect().bottom > top)
   return node ? { node, top: node.getBoundingClientRect().top } : null
-}
-
-// How far down the list has to be for the line above the first unread message to stand at its top.
-function unreadLineTop(scroller) {
-  const line = scroller.querySelector(':scope > .history-line-unread')
-  if (!line) return 0
-  return scroller.scrollTop + line.getBoundingClientRect().top - scroller.getBoundingClientRect().top
 }
 
 // Moves the list at once: the list scrolls smoothly by its style, and iOS lets a running scroll win over a position
@@ -73,14 +65,13 @@ function useMessagesOfEvents() {
 }
 
 /**
- * @returns `{ noteScroll, lines }`: noteScroll(atTop) is told of every scroll of the list and reads further back when
- *   the list arrives at its top; lines is what MessageList draws among the messages (`{ unread }`).
+ * @returns `{ noteScroll }`: noteScroll(atTop) is told of every scroll of the list and reads further back when the
+ *   list arrives at its top.
  */
 export function useReadingBack({
   sid, messages, setMessages, shown, scrolledUp, frozenFirstKey, setFrozenFirstKey, windowStart, keyOf,
   scrollerDomRef, holdPosition,
 }) {
-  const history = useSyncExternalStore(subscribe, getSnapshot).tabs[sid]
   const messagesOfEvents = useMessagesOfEvents()
   const latest = useRef({})
   useLayoutEffect(() => { latest.current = { sid, messages: messages || [], frozenFirstKey } })
@@ -110,11 +101,10 @@ export function useReadingBack({
     return mergeOlder(held, older).added.length > 0 ? older : null
   }, [messagesOfEvents])
 
-  // Puts `older` under the tab's messages and starts the list at `first`. The list is moved once it is drawn so (=
-  // `scroll`: the anchor to keep in place, or the unread line to bring to the top). All in one go, so the reader sees
-  // one change.
-  const show = useCallback((targetSid, older, first, scroll) => {
-    pendingScroll.current = { firstKey: keyOf(first), ...scroll }
+  // Puts `older` under the tab's messages and starts the list at `first`. Once the list is drawn so, `anchor` (the
+  // message in view) is put back where it stood. All in one go, so the reader sees one change.
+  const show = useCallback((targetSid, older, first, anchor) => {
+    pendingScroll.current = { firstKey: keyOf(first), anchor }
     // what the next read starts from, before the screen is drawn again
     latest.current = {
       ...latest.current, messages: mergeOlder(latest.current.messages, older).messages, frozenFirstKey: keyOf(first),
@@ -144,13 +134,13 @@ export function useReadingBack({
       const start = windowStart(ordered, frozen)
       if (start > 0) {
         const first = ordered[Math.max(0, start - DISPLAY_LIMIT)]
-        show(targetSid, [], first, { anchor: anchorOf(scrollerDomRef.current) })
+        show(targetSid, [], first, anchorOf(scrollerDomRef.current))
         return
       }
       const older = await fetchOlder(targetSid, held)
       if (!older) return
       const first = sortByTs(mergeOlder(latest.current.messages, older).messages)[0]
-      show(targetSid, older, first, { anchor: anchorOf(scrollerDomRef.current) })
+      show(targetSid, older, first, anchorOf(scrollerDomRef.current))
     })
   }, [inTurn, windowStart, fetchOlder, show, scrollerDomRef])
 
@@ -160,50 +150,16 @@ export function useReadingBack({
     return arrived ? reachTop() : undefined
   }, [reachTop])
 
-  // Reads back until a message the screen had already drawn (up to `since`) is held, or the record has no more, and
-  // shows the list from there with the unread line at its top. A press while the list is reading further back by
-  // itself waits for that read.
-  const readBackToUnread = useCallback((since) => {
-    const targetSid = latest.current.sid
-    if (!targetSid) return undefined
-    return inTurn(async () => {
-      let held = latest.current.messages
-      let read = []
-      while (latest.current.sid === targetSid && oldestPos(held) > since) {
-        const older = await fetchOlder(targetSid, held)
-        if (!older) break
-        held = mergeOlder(held, older).messages
-        read = mergeOlder(read, older).messages
-      }
-      if (latest.current.sid !== targetSid) return
-      const ordered = sortByTs(mergeOlder(latest.current.messages, read).messages)
-      // from the last message already drawn: the line goes between it and the first unread one
-      const first = ordered[Math.max(0, ordered.findLastIndex(message => message.pos <= since))]
-      if (first) show(targetSid, read, first, { toUnread: true })
-    })
-  }, [inTurn, fetchOlder, show])
-
   useLayoutEffect(() => {
     const pending = pendingScroll.current
     const scroller = scrollerDomRef.current
     if (!pending || !scroller || !shown[0] || keyOf(shown[0]) !== pending.firstKey) return
     pendingScroll.current = null
-    if (pending.toUnread) {
-      const top = unreadLineTop(scroller)
-      // a jump that lands at the top is not the reader arriving there, so nothing more is read
-      wasAtTop.current = top <= TOP_REACH_PX
-      scrollAtOnce(scroller, top)
-    } else if (pending.anchor?.node.isConnected) {
+    if (pending.anchor?.node.isConnected) {
       const moved = pending.anchor.node.getBoundingClientRect().top - pending.anchor.top
       if (moved !== 0) scrollAtOnce(scroller, scroller.scrollTop + moved)
     }
   }, [shown, keyOf, scrollerDomRef])
 
-  const lines = useMemo(() => {
-    const mark = unreadMark(history?.unread, shown, history?.oldest)
-    if (!mark?.earlier) return { unread: mark }
-    return { unread: { ...mark, onPress: () => readBackToUnread(history.unread.since) } }
-  }, [history, shown, readBackToUnread])
-
-  return { noteScroll, lines }
+  return { noteScroll }
 }

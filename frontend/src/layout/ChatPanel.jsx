@@ -332,8 +332,8 @@ export default function ChatPanel({ sid }) {
       : msgs
   }, [activeMsgs, loading, activeSid, answerMode, scrolledUp, frozenFirstKey])
 
-  // Reading back past the top of the list, and the lines that tell what is above it.
-  const { noteScroll, lines: historyLines } = useReadingBack({
+  // Reading back past the top of the list.
+  const { noteScroll } = useReadingBack({
     sid: activeSid, messages: activeMsgs, setMessages, shown: displayMessages, scrolledUp,
     frozenFirstKey, setFrozenFirstKey, windowStart: displayWindowStart, keyOf: messageKey,
     scrollerDomRef, holdPosition,
@@ -379,7 +379,6 @@ export default function ChatPanel({ sid }) {
         showScrollBtn={showScrollBtn}
         hasNew={hasNew}
         scrollToBottom={scrollToBottom}
-        historyLines={historyLines}
         onTopChange={noteScroll}
       />
 

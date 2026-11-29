@@ -9,7 +9,7 @@ const apiFetch = vi.fn()
 vi.mock('../../../src/_common/api.js', () => ({ apiFetch: (...args) => apiFetch(...args) }))
 
 import { useReadingBack } from '../../../src/features/chat/useReadingBack.js'
-import { noteOpened, noteRecord } from '../../../src/features/chat/historyState.js'
+import { noteRecord } from '../../../src/features/chat/historyState.js'
 import { clampMessageDict } from '../../../src/features/chat/clampMessages.js'
 import { sortByTs } from '../../../src/features/chat/sortByTs.js'
 import { displayWindowStart, messageKey } from '../../../src/layout/ChatPanel.jsx'
@@ -104,48 +104,6 @@ describe('useReadingBack', () => {
     rerender({ scrolledUp: false })
     expect(result.current.messages).toHaveLength(MAX_MESSAGES)
     expect(numbers(result.current.messages).at(-1)).toBe(350)
-  })
-
-  it('reads back to where the unread messages begin on a press of their line, and marks the first one', async () => {
-    noteRecord('ses_l', RECORD)
-    noteOpened('ses_l', 1000, 3500)
-    const { result } = mount('ses_l', held(321, 350))
-    await act(() => result.current.lines.unread.onPress())
-    expect(asked()).toEqual([
-      '/jsonl/history/ses_l?before=3210', '/jsonl/history/ses_l?before=2210', '/jsonl/history/ses_l?before=1210'])
-    expect(numbers(result.current.shown)[0]).toBe(100)
-    expect(result.current.lines.unread.before.uuid).toBe('u101')
-  })
-
-  it('reads back to the first message of the record when all of it was unread', async () => {
-    noteRecord('ses_n', RECORD)
-    noteOpened('ses_n', 5, 1500)
-    const { result } = mount('ses_n', held(121, 150))
-    await act(() => result.current.lines.unread.onPress())
-    expect(numbers(result.current.shown)[0]).toBe(1)
-    expect(result.current.lines.unread.before.uuid).toBe('u1')
-  })
-
-  it('lets a press made during a read wait for it and then read back to the unread messages', async () => {
-    noteRecord('ses_p', RECORD)
-    noteOpened('ses_p', 2000, 3500)
-    const { result } = mount('ses_p', held(321, 350))
-    await act(async () => {
-      result.current.noteScroll(true)
-      await result.current.lines.unread.onPress()
-    })
-    expect(numbers(result.current.shown)[0]).toBe(200)
-    expect(asked()).toEqual(['/jsonl/history/ses_p?before=3210', '/jsonl/history/ses_p?before=2210'])
-  })
-
-  it('marks where the unread messages begin, above the list or inside it', async () => {
-    noteRecord('ses_u', RECORD)
-    noteOpened('ses_u', 3000, 3500)
-    const inside = mount('ses_u', held(281, 350))
-    expect(inside.result.current.lines.unread.before.uuid).toBe('u301')
-    noteOpened('ses_u', 1000, 3500)
-    const above = mount('ses_u', held(281, 350))
-    expect(above.result.current.lines.unread).toMatchObject({ earlier: true })
   })
 
   it('reads once for each arrival at the top, however many scrolls report it', async () => {

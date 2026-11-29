@@ -2,14 +2,12 @@
 //
 // A tab that stayed closed used to be sent everything written meanwhile, on every open. It is now sent the latest
 // window; the top of the list reads further back, without moving what is being read, across the conversations the tab
-// went through. A line marks where the unread messages begin; when that is above the window, a line at the head says so
-// and reads back to there on a press.
+// went through.
 
 import { test, expect } from '@playwright/test'
 import { appendFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { randomUUID } from 'node:crypto'
-import { appendEvent } from '../../helpers/fixture.js'
 import { openClient } from '../../helpers/pwa.js'
 
 const PER_CONVERSATION = 80            // messages of each conversation, its rollover message included
@@ -131,49 +129,4 @@ test.describe('regression: reading back', () => {
     await page.locator('.scroll-btn').click()
     await expect.poll(() => page.locator('.messages > .message').count()).toBeLessThanOrEqual(WINDOW + 1)
   })
-
-  test('a line marks where the messages written while the tab was closed begin, and leads back to there', async ({ page, request, context }) => {
-    const sid = 'ses_e2ebackunread'
-    const path = await seedChain(request, sid)
-    await openClient(page, { sid })
-    const seen = CONVERSATIONS * 1000
-    appendEvent(path, row(CONVERSATIONS, seen, Date.now()))
-    await expect(bubble(page, CONVERSATIONS, seen)).toBeAttached()
-    await expect(page.locator('[data-testid=history-unread]')).toHaveCount(0)
-    await page.waitForTimeout(1500)   // the screen saves what it drew, and its position with it
-    await page.close()
-
-    for (let n = 1; n <= 3; n += 1) appendEvent(path, row(CONVERSATIONS, seen + n, Date.now() + n))
-    const again = await context.newPage()
-    await openClient(again, { sid })
-    const mark = again.locator('[data-testid=history-unread]')
-    await expect(mark).toHaveCount(1)
-    expect(await mark.evaluate(node => node.nextElementSibling.getAttribute('data-cpc-uuid'))).toBe(uuidOf(CONVERSATIONS, seen + 1))
-
-    // longer away than the window holds: the line says the unread messages begin above, and a press goes there
-    await again.waitForTimeout(1500)
-    await again.close()
-    for (let n = 4; n <= 2 * WINDOW + 20; n += 1) appendEvent(path, row(CONVERSATIONS, seen + n, Date.now() + n))
-    const later = await context.newPage()
-    await openClient(later, { sid })
-    await expect(later.locator('[data-testid=history-unread-earlier]')).toHaveCount(1)
-    await expect(later.locator('[data-testid=history-unread]')).toHaveCount(0)
-
-    await scrollToLine(later)
-    await later.locator('[data-testid=history-unread-earlier]').click()
-    const found = later.locator('[data-testid=history-unread]')
-    await expect(found).toBeInViewport()
-    await expect(later.locator('[data-testid=history-unread-earlier]')).toHaveCount(0)
-    expect(await found.evaluate(node => node.nextElementSibling.getAttribute('data-cpc-uuid'))).toBe(uuidOf(CONVERSATIONS, seen + 4))
-    await expect.poll(() => found.evaluate(node =>
-      Math.abs(Math.round(node.getBoundingClientRect().top - node.parentElement.getBoundingClientRect().top))))
-      .toBeLessThanOrEqual(POSITION_TOLERANCE_PX)
-  })
-})
-
-// Brings the head line into view, as a reader who went up to it.
-const scrollToLine = (page) => page.evaluate(() => {
-  const list = document.querySelector('.messages')
-  list.dispatchEvent(new Event('touchstart', { bubbles: true }))
-  list.scrollTo({ top: 60, behavior: 'instant' })
 })
