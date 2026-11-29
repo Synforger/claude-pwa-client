@@ -4,7 +4,8 @@ run commands in the background, which the end of the conversation would stop (`h
 The notice is typed only into a running claude, the way the ask to close is (`pty_send`), and only when typing it
 changes nothing else: not into a conversation that ends in a usage-limit stop or still owes the continuation of one
 (a typed prompt counts as the operator's and would settle it), and not while the account hold or the account fallback
-has asked the tab to stop or to carry on. Such a tab is looked at again on the next look.
+has asked the tab to stop or to carry on, and not while a record the watch reads cannot be read (a shell it counts may
+then be that of a foreground call, `UNREAD`). Such a tab is looked at again on the next look.
 
 One notice per conversation (= its record). What was told is kept in memory and, for a record not seen yet (after a
 restart of the backend), read from the record itself. A notice typed counts as told even when it did not reach the
@@ -32,6 +33,7 @@ logger = logging.getLogger(__name__)
 LIMIT = "limit"
 ACCOUNT = "account"
 NO_CLAUDE = "no_claude"
+UNREAD = "unread"
 
 _MARK = f"<{TAG} ".encode()
 

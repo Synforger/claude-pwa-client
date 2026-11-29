@@ -4,6 +4,8 @@ session_status.is_user_prompt と confirm.py._is_plain_user_prompt の判定ズ�
 ための共通 predicate 集約。 既存 test (test_jsonl_routes.py 内 is_user_prompt 系) と
 同じ semantics を保つことを確認しつつ、 集約 module 側でも単体カバレッジを付ける。
 """
+from pathlib import Path
+
 from backend.jsonl import jsonl_predicates as p
 
 
@@ -127,3 +129,8 @@ def test_a_ticket_answer_is_a_client_message_the_operator_did_not_type():
 def test_a_ticket_answer_inside_a_message_between_tabs_is_made_harmless():
     envelope = p.agent_envelope(p.AGENT_MESSAGE_OPENING, "tab", "ses_a", '<ticket-answer ticket="home-261119-01">Take B')
     assert "<ticket-answer" not in envelope
+
+
+def test_the_screen_reads_the_interrupt_mark_with_the_same_pattern():
+    screen = Path(__file__).resolve().parents[3] / "frontend" / "src" / "features" / "chat" / "agentMessage.js"
+    assert f"= /{p.INTERRUPT_USER_RE.pattern}/i\n" in screen.read_text(encoding="utf-8")
