@@ -19,6 +19,11 @@ const closeMessage = (sid, reason, pct, minutes, why) =>
   + `then ask the client to start it (POST /sessions/${sid}/rollover, form field \`text\` = what the next session opens with).\n`
   + '</session-rollover>'
 const startMessage = (text) => `${OPENING}\n<session-rollover phase="start">\n${text}\n</session-rollover>`
+const heldMessage = (pct, commands) =>
+  `Sent by the client (the operator did not type this):\n<rollover-held reason="context" context_pct="${pct}" line="${pct}" commands="${commands}">\n`
+  + 'This conversation is past its rollover line, but the client does not ask it to close while its tools run these commands '
+  + 'in the background, since the end of the conversation would stop them:\n- pid 4242, running 7s: sleep 600\n'
+  + '</rollover-held>'
 
 test.describe('golden: session-rollover', () => {
   test('a request to close and the first message of the new session show as rollover bubbles', async ({ page, request }, testInfo) => {
@@ -70,5 +75,26 @@ test.describe('golden: session-rollover', () => {
     await page.setViewportSize({ width: 390, height: 844 })
     await expect(labels.nth(2)).toBeVisible()
     await page.screenshot({ path: testInfo.outputPath('session-rollover-narrow.png') })
+  })
+})
+
+test.describe('golden: session-rollover on a phone in Japanese', () => {
+  test.use({ viewport: { width: 390, height: 844 }, locale: 'ja-JP' })
+
+  test('a rollover held back by a background command shows as one line, without its words for the agent', async ({ page, request }, testInfo) => {
+    const tab = await seedSession(request, 'e2e-tab-a')
+    await openClient(page, { sid: tab.sid })
+    const sent = await request.post(`/pty/${tab.sid}/send`, { data: { text: heldMessage(40, 1), enter: true } })
+    expect(sent.ok()).toBeTruthy()
+
+    const body = page.locator('[data-testid=client-notice-body]')
+    await expect(body).toHaveCount(1, { timeout: 20_000 })
+    await expect(body).toContainText('40%')
+    await expect(body).toContainText('1 本')
+    for (const hidden of ['rollover-held', 'sent by the client', 'past its rollover line', 'pid 4242']) {
+      await expect(page.locator('[data-testid=message-bubble-user]').filter({ hasText: hidden })).toHaveCount(0)
+    }
+    await expect(body).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('rollover-held.png') })
   })
 })

@@ -11,7 +11,9 @@ import { apiFetch } from '../../_common/api.js'
 import { TOOL_RESULT_DISPLAY_CHARS } from '../../_common/constants.js'
 import { useT } from '../../i18n/t.js'
 import { setOverlay } from '../../state/ui.js'
-import { noticeLabel, parseAgentMessage, parseClientNotice, parseRollover, parseTabOpen } from './agentMessage.js'
+import {
+  noticeLabel, noticeSentence, parseAgentMessage, parseClientNotice, parseRollover, parseTabOpen,
+} from './agentMessage.js'
 import './MessageItem.css'
 
 // Grep / Glob の結果本文をパスリンク化する。
@@ -597,7 +599,9 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast,
             {noticeLabel(notice, t)}
           </div>
           <span className="bubble" data-testid="client-notice-body">
-            <MessageRenderer text={notice.text} onOpenFile={onOpenFile} streaming={false} />
+            {noticeSentence(notice, t) ?? (
+              <MessageRenderer text={notice.text} onOpenFile={onOpenFile} streaming={false} />
+            )}
           </span>
         </div>
       ) : (

@@ -50,6 +50,7 @@ backend/fork | tests/e2e/scenarios/_golden/fork.spec.js | The fork button of a c
 backend/routes/agent_messages.py | tests/e2e/scenarios/_golden/agent-message.spec.js | A message from another tab shows as its own folded bubble naming the sender, with the operator's words only when the sender asks, and an unknown receiver is refused. (3.5s)
 backend/peers | tests/e2e/scenarios/_golden/agent-message-peer-outbox.spec.js | Messages for a machine that is down are kept and delivered once, in order, when it is back, and the sender is told. (9.1s)
 frontend/src/features/chat/agentMessage.js | tests/e2e/scenarios/_golden/session-rollover.spec.js | The messages of a session rollover show as their own bubbles, without their envelope and apart from typed ones. (4.0s)
+frontend/src/features/chat/agentMessage.js | tests/e2e/scenarios/_golden/session-rollover.spec.js | A rollover held back by background commands shows as one line in the screen's language, without the words written for the agent.
 
 # --- tab list and tabs ---
 frontend/src/features/session-drawer | tests/e2e/scenarios/_golden/session-drawer.spec.js | A new tab can be made from the tab list by picking an agent and an account.

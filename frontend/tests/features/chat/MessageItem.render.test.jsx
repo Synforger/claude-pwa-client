@@ -14,6 +14,7 @@ import { render, cleanup, fireEvent } from '@testing-library/react'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
 import MessageItem from '../../../src/features/chat/MessageItem.jsx'
 import { AGENT_MESSAGE_OPENING, CLIENT_NOTICE_OPENING, ROLLOVER_OPENING, TAB_OPEN_OPENING } from '../../../src/features/chat/agentMessage.js'
+import { setLang } from '../../../src/state/locale.js'
 
 afterEach(cleanup)
 
@@ -312,6 +313,19 @@ describe('進行中かは表示位置から導出する', () => {
     }
     expect(labels.every(label => label.includes('personal'))).toBe(true)
     expect(labels[0]).not.toBe(labels[1])
+  })
+
+  it('the client\'s notice of a held rollover is one line in the screen\'s language, without its words for the agent', () => {
+    setLang('ja')
+    const text = `${CLIENT_NOTICE_OPENING}\n<rollover-held reason="context" context_pct="40" line="40" commands="1">\nThis conversation is past its rollover line.\n- pid 4242, running 7s: sleep 9\n</rollover-held>`
+    const { container, getByTestId } = render(
+      <MessageItem {...baseProps} msg={{ id: 'n3', role: 'user', text }} />,
+    )
+    expect(getByTestId('client-notice-body').textContent)
+      .toBe('context が 40% に届きました。 裏の命令 1 本が終わるのを待ってから締めます。')
+    expect(container.textContent).not.toContain('past its rollover line')
+    expect(container.textContent).not.toContain('pid 4242')
+    setLang('en')
   })
 
   it('the client\'s notice after a limit ended shows the account', () => {

@@ -100,9 +100,9 @@ export const CLIENT_NOTICE_OPENING = 'Sent by the client (the operator did not t
 
 const NOTICE = /^<(account-move|account-hold|limit-resume|rollover-held|child-stopped|peer-outbox|ticket-answer|ticket-returned)((?: [a-z_]+="[^"\n]*")*)>\n([\s\S]*)\n<\/\1>\s*$/
 
-/** client の連絡なら { kind, from, to, account, phase, title, contextPct, ticket, text } (= 連絡の種類 (block の名前) /
+/** client の連絡なら { kind, from, to, account, phase, title, contextPct, commandCount, ticket, text } (= 連絡の種類 (block の名前) /
  *  口座を移した連絡の移る前と後の口座、 別の機械への連絡の宛先 / 止める線の連絡と上限が戻った連絡の口座 / 止める線の連絡の
- *  `stop` か `continue` / 止まった子の題 / 入れ替えを待たせた連絡の context の割合 / 答えを届けた票・戻ってきた票の id (= `ticket-answer`・`ticket-returned`)、 無い欄は null / 本文)、 違えば null。 */
+ *  `stop` か `continue` / 止まった子の題 / 入れ替えを待たせた連絡の context の割合と待っている命令の数 / 答えを届けた票・戻ってきた票の id (= `ticket-answer`・`ticket-returned`)、 無い欄は null / 本文)、 違えば null。 */
 export function parseClientNotice(text) {
   if (typeof text !== 'string') return null
   const trimmed = text.trimStart()
@@ -117,6 +117,7 @@ export function parseClientNotice(text) {
     phase: attribute(m[2], 'phase'),
     title: attribute(m[2], 'title'),
     contextPct: attribute(m[2], 'context_pct'),
+    commandCount: attribute(m[2], 'commands'),
     ticket: attribute(m[2], 'ticket'),
     text: m[3],
   }
@@ -131,7 +132,7 @@ export function noticeLabel(notice, t) {
       return t(notice.phase === 'continue' ? 'chat.notice_account_hold_continue' : 'chat.notice_account_hold_stop',
         { account: notice.account ?? '?' })
     case 'rollover-held':
-      return t('chat.notice_rollover_held', { pct: notice.contextPct ?? '?' })
+      return t('chat.notice_rollover_held')
     case 'child-stopped':
       return t('chat.notice_child_stopped', { title: notice.title ?? '?' })
     case 'peer-outbox':
@@ -143,6 +144,13 @@ export function noticeLabel(notice, t) {
     default:
       return t('chat.notice_limit_resume', { account: notice.account ?? '?' })
   }
+}
+
+/** The one line the screen shows in place of a notice's words, built from the block's attributes in the screen's
+ *  language (the words in the block are written for the agent). null for a notice shown with its own words. */
+export function noticeSentence(notice, t) {
+  if (notice.kind !== 'rollover-held') return null
+  return t('chat.notice_rollover_held_body', { pct: notice.contextPct ?? '?', count: notice.commandCount ?? '?' })
 }
 
 /** 端末から入ったが人が打っていない発話か (= 別のタブからの連絡、 自動の入れ替えの発話、 階層のタブの最初の発話、
