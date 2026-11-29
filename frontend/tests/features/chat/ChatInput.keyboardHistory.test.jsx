@@ -57,6 +57,17 @@ describe('ChatInput and the keyboard history', () => {
     expect(field.value).toBe('draft of b')
     expect(added()).toEqual({ tabSwitch: 1, sendFailed: 1, send: 1, switches: 1 })
 
+    // A send tapped while a conversion is open takes the focus first, so only the open conversion is counted.
+    const openBefore = keyboardHistory.snapshot().replacedWhileComposing
+    fireEvent.compositionStart(field)
+    act(() => field.blur())
+    fireEvent.click(view.getByTestId('chat-send-button'))
+    expect(keyboardHistory.snapshot().replacedWhileComposing).toBe(openBefore + 1)
+    expect(added()).toEqual({ tabSwitch: 1, sendFailed: 1, send: 1, switches: 1 })
+    act(() => field.focus())
+    fireEvent.compositionEnd(field)
+    fireEvent.change(field, { target: { value: 'typed again' } })
+
     // Typed text stays when another failed send comes back, so nothing is replaced.
     view.rerender(<Harness sid="b" sendFailedText="older text" />)
     expect(added()).toEqual({ tabSwitch: 1, sendFailed: 1, send: 1, switches: 1 })
