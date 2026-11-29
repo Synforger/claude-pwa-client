@@ -20,7 +20,7 @@ from backend._common.state import sessions_meta
 from backend.accounts.tab_claim import claimed
 from backend.cache_warm import warm_mark, warm_settings
 from backend.cache_warm.warm_envelope import warm_envelope
-from backend.cache_warm.warm_judgement import ENDING, is_due, reasons
+from backend.cache_warm.warm_judgement import ENDING, WarmFacts, is_due, reasons
 from backend.cache_warm.warm_sensors import last_answer_usage, read_facts, read_record
 from backend.cache_warm.warm_settings import WarmConfig, warm_config
 from backend.rollover.rollover import TICK_SEC
@@ -88,35 +88,37 @@ async def tick(now: float | None = None) -> list[str]:
 
 async def _warm_if_held_by_nothing(session_id: str, key: str, config: WarmConfig, record: Path, now: float) -> bool:
     """Judge the due tab, and type its warm when nothing holds it back. True when it was typed."""
-    held, facts, warms = await _judge(session_id, key, config, record, now)
+    held, facts, warms, _full = await _judge(session_id, key, config, record, now)
     if held:
         _log_held(session_id, key, held, facts, warms)
         return False
     with claimed(session_id) as mine:
         if not mine or not await asyncio.to_thread(claude_in_pane, session_id):
             return False
-        held, facts, warms = await _judge(session_id, key, config, record, time.time())
+        held, facts, warms, full = await _judge(session_id, key, config, record, time.time())
         if held:
             _log_held(session_id, key, held, facts, warms)
             return False
-        return await _type(session_id, key, config, warms + 1)
+        return await _type(session_id, key, config, warms + 1, full)
 
 
 async def _judge(session_id: str, key: str, config: WarmConfig, record: Path,
-                 now: float) -> tuple[tuple[str, ...], RecordFacts, int]:
-    """The reasons the tab is not warmed now (= empty: warm it), the facts of its record, and its warms so far."""
+                 now: float) -> tuple[tuple[str, ...], RecordFacts, int, WarmFacts | None]:
+    """The reasons the tab is not warmed now (= empty: warm it), the facts of its record, its warms so far, and every
+    fact the judgement read (None when the tab is gone)."""
     meta = sessions_meta.get(session_id)
     if meta is None:
-        return (UNKNOWN_TAB,), RecordFacts(), 0
+        return (UNKNOWN_TAB,), RecordFacts(), 0, None
     _record, facts = await asyncio.to_thread(read_record, meta)
     warms, since = _warms(key, facts, now)
     full = await asyncio.to_thread(read_facts, meta, config, record, facts, warms=warms, minutes_since_typed=since,
                                    now=now)
-    return (reasons(full) if is_due(full) else (NOT_DUE,)), facts, warms
+    return (reasons(full) if is_due(full) else (NOT_DUE,)), facts, warms, full
 
 
-async def _type(session_id: str, key: str, config: WarmConfig, count: int) -> bool:
-    """Type the `count`-th warm into the tab, marked so its turn rings nothing. True when it was typed."""
+async def _type(session_id: str, key: str, config: WarmConfig, count: int, facts: WarmFacts | None) -> bool:
+    """Type the `count`-th warm into the tab, marked so its turn rings nothing. True when it was typed. `facts` are
+    what the judgement read, for the log."""
     warm_mark.add(session_id)
     result = await pty_send(session_id, {"text": warm_envelope(count, config.times), "enter": True}, None)
     ok = bool(result.get("ok"))
@@ -125,7 +127,10 @@ async def _type(session_id: str, key: str, config: WarmConfig, count: int) -> bo
     else:
         warm_mark.remove(session_id)
     _last_reasons.pop(session_id, None)
-    logger.info("warm: sent session=%s n=%d of=%d ok=%s", session_id, count, config.times, ok)
+    age = None if facts is None or facts.cache_age_minutes is None else round(facts.cache_age_minutes)
+    pct = None if facts is None or facts.context_pct is None else round(facts.context_pct)
+    logger.info("warm: sent session=%s n=%d of=%d cache_age_minutes=%s context_pct=%s ok=%s", session_id, count,
+                config.times, age, pct, ok)
     return ok
 
 
@@ -158,8 +163,8 @@ async def note_answered(session_id: str, started_at: float | None = None) -> Non
                 usage.get("input_tokens"), usage.get("output_tokens"), seconds,
                 " broke=1" if facts.warm_broken else "")
     if facts.warm_broken:
-        logger.warning("warm: broke session=%s n=%d (no more warms in this conversation)", session_id,
-                       facts.warm_count)
+        logger.warning("warm: broke session=%s n=%d %s (no more warms in this conversation)", session_id,
+                       facts.warm_count, facts.warm_broke_by)
 
 
 def setting_problems() -> list[str]:

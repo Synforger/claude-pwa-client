@@ -73,6 +73,12 @@ def test_a_due_tab_is_warmed_with_its_count_and_marked(tab):
     assert tab.judged == [0, 0]                       # judged on the look, and once more under the claim
 
 
+def test_the_warm_sent_is_logged_with_the_age_of_the_cache_and_the_context(tab, caplog):
+    with caplog.at_level(logging.INFO, logger=patrol.logger.name):
+        run(patrol.tick())
+    assert f"warm: sent session={tab.meta.id} n=1 of=4 cache_age_minutes=56 context_pct=25 ok=True" in caplog.text
+
+
 def test_a_tab_whose_cache_is_too_young_is_not_judged(tab):
     tab.facts = dataclasses.replace(tab.facts, last_answer_at=time.time() - 30 * 60)
     assert run(patrol.tick()) == [] and tab.judged == [] and tab.sent == []

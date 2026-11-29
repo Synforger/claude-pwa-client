@@ -92,6 +92,15 @@ def test_a_warm_that_calls_a_tool_or_says_other_words_breaks_and_stays_broken():
     assert _fold(warm, _answer("Sure"), _prompt("hello"), _answer()).warm_broken      # kept for the conversation
 
 
+def test_what_broke_a_warm_first_is_kept_for_the_log():
+    warm = _prompt(warm_envelope(1, 4))
+    assert _fold(warm, _answer(tool="Bash", stop="tool_use")).warm_broke_by == "tool=Bash"
+    assert _fold(warm, _answer("了解です。\n続きを やります")).warm_broke_by == "reply=了解です。 続きを やります"
+    assert _fold(warm, _answer("Sure"), _answer(tool="Bash", stop="tool_use")).warm_broke_by == "reply=Sure"
+    assert _fold(warm, _answer("x" * 60)).warm_broke_by == "reply=" + "x" * 40
+    assert _fold(warm, _answer("warm-ok")).warm_broke_by == ""
+
+
 def test_a_limit_inside_a_warm_s_turn_books_no_carry_on():
     facts = _fold(_prompt(), _answer(), _prompt(warm_envelope(1, 4)), _limit_row())
     assert facts.limit_stop is not None and facts.continuation_owed is None and facts.warm_stopped

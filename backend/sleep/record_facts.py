@@ -37,6 +37,8 @@ LIMIT_RESET_NOTICE = "Usage limit reset"
 SETTLING_ORIGINS = frozenset({"human", "auto-continuation"})
 CRON_CREATE = "CronCreate"
 CRON_DELETE = "CronDelete"
+# How much of a broken warm's words the log carries (= enough to tell what the claude started on).
+BROKE_REPLY_HEAD = 40
 
 
 @dataclass(frozen=True)
@@ -95,6 +97,7 @@ class RecordFacts:
                           or prompt queued while claude worked
     warm_broken:          a warm's turn called a tool or answered other words than the one asked for (= kept for the
                           whole conversation)
+    warm_broke_by:        what broke it first: `tool=<name>`, or `reply=<the head of the words>` ("" while unbroken)
     warm_stopped:         the last warm's turn was ended by a usage limit or an API error (= set back by a row that
                           is not part of a warm)
     """
@@ -112,6 +115,7 @@ class RecordFacts:
     warm_count: int = 0
     warm_turn_open: bool = False
     warm_broken: bool = False
+    warm_broke_by: str = ""
     warm_stopped: bool = False
 
     @property
@@ -218,8 +222,16 @@ def _note_answer(facts: RecordFacts, row: dict, stamp: float | None, names: list
         facts.last_turn_clean = True
     elif stop_reason is not None:
         facts.last_turn_clean = False
-    if facts.warm_turn_open and (names or not is_warm_reply(blocks_text(message.get("content")))):
+    words = blocks_text(message.get("content"))
+    if facts.warm_turn_open and (names or not is_warm_reply(words)):
+        if not facts.warm_broken:
+            facts.warm_broke_by = f"tool={names[0]}" if names else f"reply={_head(words)}"
         facts.warm_broken = True
+
+
+def _head(words: str) -> str:
+    """The head of an answer's words on one line, for the log."""
+    return " ".join(words.split())[:BROKE_REPLY_HEAD]
 
 
 def _is_prompt(row: dict) -> bool:

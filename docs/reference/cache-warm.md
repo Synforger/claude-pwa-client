@@ -94,8 +94,8 @@ Call no tool, start no work and act on nothing earlier in the conversation; it w
 
 | 行 | 出る時 |
 |---|---|
-| `warm: sent session=… n=… of=… ok=…` | 打った時 |
+| `warm: sent session=… n=… of=… cache_age_minutes=… context_pct=… ok=…` | 打った時 |
 | `warm: answered session=… n=… cache_read=… cache_write=… input=… output=… seconds=…` | 温めの turn が終わった時 (その返事の使用量) |
-| `warm: broke session=… n=…` | 返事が破れた時 |
+| `warm: broke session=… n=… tool=<道具の名前>` か `reply=<返事の頭 40 字>` | 返事が破れた時 (最初に破った物) |
 | `warm: spent session=… n=… reason=…` | その黙りの温めが尽きた時 (1 回) |
 | `warm: not sent session=… reasons=…` | 打つ齢なのに打たなかった時 (理由の組が変わった時だけ) |
