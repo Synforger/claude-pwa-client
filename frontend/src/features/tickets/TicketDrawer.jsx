@@ -13,7 +13,9 @@ import { GROUPS, agoOf, groupTickets, holderOf, markOf, peerLines, ticketLabel }
 // 一番下に、 もう 1 台の機械で操作者の答えを待つ票の数 (= その機械の画面で答える)。
 
 const NOW_TICK_MS = 30_000
-const CLOSED_GROUP = 'closed'
+// The group shown open when the screen opens: what the operator acts on. The others start folded to one line with their
+// count, and open on a press (= until the screen is closed).
+const OPEN_GROUP = 'attention'
 
 function useNow() {
   const [now, setNow] = useState(() => Date.now())
@@ -53,7 +55,13 @@ export default function TicketDrawer() {
   const { tickets, peers, loaded } = useSyncExternalStore(subscribeTickets, getTicketsSnapshot)
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const ui = useSyncExternalStore(subscribeUi, getUiSnapshot)
-  const [closedOpen, setClosedOpen] = useState(false)
+  const [openGroups, setOpenGroups] = useState(() => new Set())
+  const toggleGroup = (group) => setOpenGroups((open) => {
+    const next = new Set(open)
+    if (next.has(group)) next.delete(group)
+    else next.add(group)
+    return next
+  })
   const now = useNow()
   const groups = useMemo(() => groupTickets(tickets, now), [tickets, now])
   const tabNames = useMemo(() => Object.fromEntries(sessions.map((s) => [s.id, s.title])), [sessions])
@@ -80,11 +88,11 @@ export default function TicketDrawer() {
           {GROUPS.map((group) => {
             const rows = groups[group]
             if (rows.length === 0) return null
-            const folded = group === CLOSED_GROUP && !closedOpen
+            const folded = group !== OPEN_GROUP && !openGroups.has(group)
             return (
               <section key={group} className="ticket-group" data-testid={`ticket-group-${group}`}>
-                {group === CLOSED_GROUP ? (
-                  <button type="button" className="ticket-group-title ticket-group-toggle" onClick={() => setClosedOpen(!closedOpen)} data-testid="ticket-group-toggle">
+                {group !== OPEN_GROUP ? (
+                  <button type="button" className="ticket-group-title ticket-group-toggle" onClick={() => toggleGroup(group)} data-testid={`ticket-group-toggle-${group}`}>
                     {folded ? '▸' : '▾'} {t(`tickets.group_${group}`)} ({rows.length})
                   </button>
                 ) : (

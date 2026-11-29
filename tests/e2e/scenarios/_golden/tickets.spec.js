@@ -199,14 +199,20 @@ test.describe('golden: tickets', () => {
       await page.screenshot({ path: testInfo.outputPath('tickets-drawer-row.png'), animations: 'disabled' })
       await listRow.click()
       await expect(page.locator(`[data-testid=ticket-row][data-ticket="${overdueId}"]`)).toHaveCount(1)
-      const groups = page.locator('[data-testid^=ticket-group-]:not([data-testid=ticket-group-toggle])')
+      const groups = page.locator('[data-testid^=ticket-group-]:not([data-testid^=ticket-group-toggle])')
       await expect(groups).toHaveCount(4)
       expect(await groups.evaluateAll((els) => els.map((el) => el.dataset.testid)))
         .toEqual(['ticket-group-attention', 'ticket-group-running', 'ticket-group-waiting', 'ticket-group-closed'])
       const rowOf = (group, id) => page.locator(`[data-testid=ticket-group-${group}] [data-ticket="${id}"]`)
       const waiting = page.locator('[data-testid=ticket-group-waiting]')
       await expect(page.locator('[data-testid=ticket-group-attention]')).toBeInViewport()   // what waits for the operator is at the top
+      // only what waits for the operator is open; the other groups are one line each until pressed
+      for (const group of ['running', 'waiting', 'closed']) {
+        await expect(page.locator(`[data-testid=ticket-group-${group}] [data-testid=ticket-row]`)).toHaveCount(0)
+      }
       await page.screenshot({ path: testInfo.outputPath('tickets-list-top.png'), animations: 'disabled' })
+      await page.locator('[data-testid=ticket-group-toggle-running]').click()
+      await page.locator('[data-testid=ticket-group-toggle-waiting]').click()
       await expect(rowOf('waiting', waitId)).toContainText(wait)
       await expect(rowOf('waiting', waitId).locator('[data-testid=ticket-row-mark]')).toHaveText('⏰')
       await expect(rowOf('waiting', waitId).locator('[data-testid=ticket-row-due]')).toHaveText(`Due ${dayFromToday(1)}`)
@@ -221,7 +227,7 @@ test.describe('golden: tickets', () => {
       await expect(rowOf('attention', overdueId).locator('[data-testid=ticket-row-next]')).toHaveText('One line or two?')
       await expect(rowOf('running', dueSoonId).locator('[data-testid=ticket-row-next]')).toHaveText('The title wraps on page 3 <b>of</b> the sample deck.')
       await expect(rowOf('running', dueSoonId).locator('[data-testid=ticket-row-next] b')).toHaveCount(0)
-      await page.locator('[data-testid=ticket-group-toggle]').click()
+      await page.locator('[data-testid=ticket-group-toggle-closed]').click()
       await expect(rowOf('closed', doneId)).toContainText(done)
       await page.screenshot({ path: testInfo.outputPath('tickets-groups.png') })
       await page.setViewportSize({ width: 390, height: 844 })
