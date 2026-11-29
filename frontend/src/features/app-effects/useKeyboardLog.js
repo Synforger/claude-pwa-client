@@ -2,12 +2,20 @@
 // record (`sw-log`). Used by AppEffects to catch, on a real phone, the moment the suggestion bar stops appearing:
 // the line says which field held the focus, with which attributes, in which container.
 //
-//   keyboard:focus        a field that takes text got the focus (one line, skipped for a repeat on the same field)
-//   keyboard:composition  the focus left it: how many conversions started in it and when the first one did
+//   keyboard:focus          a field that takes text got the focus (one line, skipped for a repeat on the same field)
+//   keyboard:composition    the focus left it: how many conversions started in it, when the first one did, and how
+//                           many were committed in kana only or converted
+//   keyboard:no-conversion  conversions were first committed in kana only, one after another (once in a run)
 //
-// What the user types is never read: only the field's attributes and sizes, and counts and seconds, are sent.
+// The last two also carry what happened to the page since it started (keyboardHistory.js).
+// What the user types is never sent or kept: the text a conversion commits is only looked at to tell its scripts,
+// and what is sent is the field's attributes and sizes, counts, seconds and booleans.
 import { useEffect } from 'react'
 import { containerOf } from '../../_common/appUpdate.js'
+import { getSnapshot } from '../../state/sessions.js'
+import { chatTransport } from '../../transport/select.ts'
+import { parseRollover } from '../chat/agentMessage.js'
+import { commitKindOf, keyboardHistory, tenthsOfSeconds } from './keyboardHistory.js'
 import { sendSwLog } from './swLog.js'
 
 const FIELD_SELECTOR = 'input, textarea, [contenteditable=""], [contenteditable="true"]'
@@ -20,10 +28,11 @@ const FIELD_ATTRIBUTES = [
 ]
 const NAME_MAX_LENGTH = 40
 const NAME_CLASS_COUNT = 2
+// The class of the hidden field through which the terminal (xterm.js) takes the keyboard.
+const TERMINAL_FIELD_CLASS = 'xterm-helper-textarea'
 // A focus on the same field within this long of the last one writes no `keyboard:focus` line, so a field that is
 // tapped again and again does not swell the record.
 const REPEAT_FOCUS_WINDOW_MS = 10_000
-const MS_PER_TENTH_SECOND = 100
 
 // The field that takes text and holds `target`, or null for a button, a checkbox and the like.
 function fieldOf(target) {
@@ -56,29 +65,29 @@ export function describeField(field) {
   }
 }
 
-function tenthsOfSeconds(ms) {
-  return Math.round(ms / MS_PER_TENTH_SECOND) / 10
-}
-
-// Watches the document's focus and composition events and writes the lines through `send`.
-// Returns a function that stops watching. `now` is the clock in milliseconds (injected for tests).
+// Watches the document's focus, composition and visibility events and writes the lines through `send`.
+// Returns a function that stops watching. `now` is the clock in milliseconds (injected for tests), and `history`
+// keeps the counts of this run of the page.
 export function watchKeyboard({
-  doc = document, win = window, send = sendSwLog, now = () => Date.now(),
+  doc = document, win = window, send = sendSwLog, now = () => Date.now(), history = keyboardHistory,
 } = {}) {
-  let focused = null // { field, at, wroteFocusLine, compositionCount, firstCompositionAt }
+  let focused = null // { field, at, wroteFocusLine, compositionCount, firstCompositionAt, commitCounts }
   let lastFocus = { field: null, at: -Infinity }
 
   const finish = () => {
     if (!focused) return
-    const { field, at, wroteFocusLine, compositionCount, firstCompositionAt } = focused
+    const { field, at, wroteFocusLine, compositionCount, firstCompositionAt, commitCounts } = focused
     focused = null
     if (!wroteFocusLine && compositionCount === 0) return
     send({
       stage: 'keyboard:composition',
       name: nameOf(field),
       compositions: compositionCount,
+      kanaOnlyCommits: commitCounts.kanaOnly,
+      convertedCommits: commitCounts.converted,
       firstAfterSec: firstCompositionAt === null ? null : tenthsOfSeconds(firstCompositionAt - at),
       focusSec: tenthsOfSeconds(now() - at),
+      ...history.snapshot(),
     })
   }
 
@@ -86,10 +95,14 @@ export function watchKeyboard({
     finish()
     const field = fieldOf(event.target)
     if (!field) return
+    if (field.classList.contains(TERMINAL_FIELD_CLASS)) history.noteTerminalFocus()
     const at = now()
     const isRepeat = lastFocus.field === field && at - lastFocus.at < REPEAT_FOCUS_WINDOW_MS
     lastFocus = { field, at }
-    focused = { field, at, wroteFocusLine: !isRepeat, compositionCount: 0, firstCompositionAt: null }
+    focused = {
+      field, at, wroteFocusLine: !isRepeat, compositionCount: 0, firstCompositionAt: null,
+      commitCounts: { kanaOnly: 0, converted: 0 },
+    }
     if (isRepeat) return
     send({
       stage: 'keyboard:focus',
@@ -110,18 +123,60 @@ export function watchKeyboard({
     if (focused.firstCompositionAt === null) focused.firstCompositionAt = now()
   }
 
+  const onCompositionEnd = (event) => {
+    const field = fieldOf(event.target)
+    const kind = field ? commitKindOf(event.data) : null
+    if (!kind) return
+    if (focused?.field === field) focused.commitCounts[kind] += 1
+    if (history.noteCommit(kind)) {
+      send({ stage: 'keyboard:no-conversion', name: nameOf(field), ...history.snapshot() })
+    }
+  }
+
+  const onVisibilityChange = () => {
+    if (doc.visibilityState === 'hidden') history.noteHidden()
+    else history.noteShown()
+  }
+
+  const onPageHide = () => {
+    finish()
+    history.noteHidden()
+  }
+
+  const onPageShow = (event) => {
+    if (event.persisted) history.notePersistedPageShow()
+    history.noteShown()
+  }
+
   doc.addEventListener('focusin', onFocusIn, true)
   doc.addEventListener('focusout', onFocusOut, true)
   doc.addEventListener('compositionstart', onCompositionStart, true)
-  win.addEventListener('pagehide', finish)
+  doc.addEventListener('compositionend', onCompositionEnd, true)
+  doc.addEventListener('visibilitychange', onVisibilityChange)
+  win.addEventListener('pagehide', onPageHide)
+  win.addEventListener('pageshow', onPageShow)
   return () => {
     doc.removeEventListener('focusin', onFocusIn, true)
     doc.removeEventListener('focusout', onFocusOut, true)
     doc.removeEventListener('compositionstart', onCompositionStart, true)
-    win.removeEventListener('pagehide', finish)
+    doc.removeEventListener('compositionend', onCompositionEnd, true)
+    doc.removeEventListener('visibilitychange', onVisibilityChange)
+    win.removeEventListener('pagehide', onPageHide)
+    win.removeEventListener('pageshow', onPageShow)
   }
+}
+
+// Counts the rollovers that arrive on the chat stream for the tab on the screen. Returns a function that stops.
+export function watchRollovers({
+  transport = chatTransport, shownSid = () => getSnapshot().activeId, history = keyboardHistory,
+} = {}) {
+  return transport.subscribe((event) => {
+    if (event.type !== 'user_message' || event.sid !== shownSid()) return
+    if (parseRollover(event.text)?.phase === 'start') history.noteRollover(event.uuid)
+  })
 }
 
 export function useKeyboardLog() {
   useEffect(() => watchKeyboard(), [])
+  useEffect(() => watchRollovers(), [])
 }
