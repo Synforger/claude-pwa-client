@@ -167,11 +167,12 @@ def _account_pending(session_id: str) -> bool:
 
 
 def gather(session_id: str, minutes: int, by_hand: bool = False, stopped_by_limit: bool = False,
-           reported: bool = False, ignoring: frozenset[str] = frozenset()) -> SleepFacts:
+           reported: bool = False, ignoring: frozenset[str] = frozenset(), *, read_all: bool = False) -> SleepFacts:
     """Read the facts about a tab, cheapest first, and stop at the first condition that fails. `minutes` is how long
     the tab must have been quiet; `by_hand` reads for a sleep its parent asked for, `stopped_by_limit` for a tab
     whose turn a usage limit stopped and `reported` for a child that reported its work done (= `judge`), so the facts
-    those leave out are read past, as are the conditions in `ignoring`."""
+    those leave out are read past, as are the conditions in `ignoring`. `read_all` reads every fact whatever fails
+    (= the warm names all its reasons); a tab without a claude still has nothing more to read."""
     pid = claude_pid_in_pane(session_id)
     facts = SleepFacts(claude_running=pid is not None)
     if pid is None:
@@ -180,7 +181,7 @@ def gather(session_id: str, minutes: int, by_hand: bool = False, stopped_by_limi
                                 on_voice_call=is_session_on_call(session_id),
                                 account_pending=_account_pending(session_id),
                                 permission_open=window_state.is_open(session_id))
-    if judge(facts, minutes, by_hand, stopped_by_limit, reported, ignoring):
+    if not read_all and judge(facts, minutes, by_hand, stopped_by_limit, reported, ignoring):
         return facts
     record = jsonl_watcher.get_jsonl_for(session_id)
     try:
@@ -193,14 +194,14 @@ def gather(session_id: str, minutes: int, by_hand: bool = False, stopped_by_limi
         scanned, activity, started, quiet = None, None, 0.0, None
     facts = dataclasses.replace(facts, record_found=quiet is not None, quiet_minutes=quiet,
                                 answered_since_start=activity > started if activity is not None else None)
-    if judge(facts, minutes, by_hand, stopped_by_limit, reported, ignoring) or record is None:
+    if record is None or (not read_all and judge(facts, minutes, by_hand, stopped_by_limit, reported, ignoring)):
         return facts
     facts = dataclasses.replace(facts, context_pct=context_pct_of(session_id),
                                 rollover_asks=rollover.close_requests(record),
                                 ends_in_limit_stop=scanned is not None and scanned.limit_stop is not None)
-    if judge(facts, minutes, by_hand, stopped_by_limit, reported, ignoring):
+    if not read_all and judge(facts, minutes, by_hand, stopped_by_limit, reported, ignoring):
         return facts
     facts = dataclasses.replace(facts, record=scanned)
-    if judge(facts, minutes, by_hand, stopped_by_limit, reported, ignoring):
+    if not read_all and judge(facts, minutes, by_hand, stopped_by_limit, reported, ignoring):
         return facts
     return dataclasses.replace(facts, foreign_processes=foreign_processes(process_tree(pid)))

@@ -402,3 +402,11 @@ def test_a_tab_at_a_permission_window_is_read_as_open_and_is_left_awake_at_the_f
     assert facts.permission_open is True
     assert j.PERMISSION_OPEN in j.judge(facts, 60, by_hand=True)
     assert "record" not in calls
+
+
+def test_read_all_reads_past_a_condition_that_fails(monkeypatch, tmp_path):
+    """The warm names every reason: a tab that is answering still has its record and processes read."""
+    calls = _stand_in(monkeypatch, tmp_path, busy=True)
+    assert sensors.gather("ses_x", 60).record is None
+    facts = sensors.gather("ses_x", 0, read_all=True)
+    assert facts.turn_open and facts.record is not None and calls[-1] == "tree"

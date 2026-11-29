@@ -90,7 +90,7 @@ def test_what_is_miswritten_in_the_tiers_is_named(tmp_path):
               "agent_b": {"cwd": str(tmp_path), "tiers": ["normal"]}, "agent_c": {"cwd": str(tmp_path)}}
     problems = config_mod.tier_setting_problems(agents)
     assert problems == [
-        "config.agents.agent_a.tiers.normal.rolover: a tier replaces only rollover, sleep",
+        "config.agents.agent_a.tiers.normal.rolover: a tier replaces only rollover, sleep, warm",
         f"config.agents.agent_a.tiers.projects/gone: no such tier folder: {tmp_path / 'projects' / 'gone'}",
         "config.agents.agent_a.tiers.normal2 must be an object",
         "config.agents.agent_b.tiers must be an object of tiers",

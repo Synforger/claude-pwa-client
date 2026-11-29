@@ -290,3 +290,14 @@ def test_a_place_that_cannot_be_found_while_giving_the_ticket_back_leaves_the_an
     monkeypatch.setattr(answer_delivery.ticket_return.ticket_places, "folder_for", not_found)
     run(answer_delivery.deliver(key))
     assert delivery_env.typed == [] and queued() == [key] and ticket_index.get(key.ticket).holder == "ses_b"
+
+
+def test_an_answer_waiting_for_its_holder_is_seen_by_the_warm(delivery_env):
+    """The warm types nothing into a tab an answer waits for: the answer goes first, and its turn warms the cache."""
+    delivery_env.busy.add("ses_a")
+    key = answered_ticket(delivery_env)
+    run(answer_delivery.deliver(key))
+    assert answer_delivery.waits_for("ses_a") and not answer_delivery.waits_for("ses_b")
+    delivery_env.busy.discard("ses_a")
+    run(answer_delivery.on_stop("ses_a"))
+    assert not answer_delivery.waits_for("ses_a")

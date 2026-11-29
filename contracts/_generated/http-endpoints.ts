@@ -189,13 +189,15 @@ export interface GetSettingsResponse {
       sleep_pressure_minutes?: number | null
       /** working_context_pct (書いていなければ null) */
       rollover: Record<string, unknown>
+      /** minutes / times / min_context_pct (黙ったタブの温め。 書いていなければ null) */
+      warm: Record<string, unknown>
     })[]
   /** 1 つのタブが同時に持てる子のタブの数。 null = 上限なし */
   child_sessions_max?: number | null
   notification_title: string
   /** version / backend_started_at / loop_stall ({ stood_still_sec, back_at } か null) */
   machine: Record<string, unknown>
-  /** weekdays / line_pct_min / line_pct_max / ahead_pct_min / ahead_pct_max / context_pct_min / context_pct_max / minutes_min */
+  /** weekdays / line_pct_min / line_pct_max / ahead_pct_min / ahead_pct_max / context_pct_min / context_pct_max / minutes_min / warm_minutes_max */
   limits: Record<string, unknown>
   /** the API wallets (= the setting api_accounts), read-only. They are not accounts: tabs are never moved to one, stopped by one or continued on one */
   api_accounts?: ({

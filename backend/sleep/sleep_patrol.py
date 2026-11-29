@@ -33,6 +33,8 @@ _last_reasons: dict[str, tuple[str, ...]] = {}
 # The memory facts of the previous look (= the pressure level must be high on two looks in a row, and the log line is
 # written when the level changes or swap was read back).
 _last_memory = MemoryFacts()
+# Whether the last look found the machine short of memory (= read by the warm, which types nothing meanwhile).
+_short = False
 # Swap read back since the previous look, in MB, from which a look is written to the log although the level is the same.
 SWAPINS_LOG_MB = 1.0
 
@@ -129,7 +131,14 @@ async def _short_of_memory() -> bool:
         logger.info("sleep: memory level=%s swapins_mb=%s swap_used_mb=%s", memory.level,
                     None if memory.swapins_mb is None else round(memory.swapins_mb),
                     None if memory.swap_used_mb is None else round(memory.swap_used_mb))
-    return is_short_of_memory(previous.level, memory.level)
+    global _short
+    _short = is_short_of_memory(previous.level, memory.level)
+    return _short
+
+
+def machine_is_short_of_memory() -> bool:
+    """Whether the sleep's last look found the machine short of memory (= `is_short_of_memory`)."""
+    return _short
 
 
 async def sleep_loop(interval_sec: float = TICK_SEC) -> None:

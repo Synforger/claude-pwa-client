@@ -35,6 +35,13 @@ function AgentCard({ agent, limits, onSave }) {
         <div className="settings-note">{t('settings.agents.rollover_hint')}</div>
         {field('working', t('settings.agents.working'), '%')}
       </div>
+      <div className="settings-block">
+        <div className="settings-block-title">{t('settings.agents.warm')}</div>
+        <div className="settings-note">{t('settings.agents.warm_hint')}</div>
+        {field('warmMinutes', t('settings.agents.warm_minutes'), t('settings.unit.minutes'))}
+        {field('warmTimes', t('settings.agents.warm_times'), t('settings.unit.times'))}
+        {field('warmContext', t('settings.agents.warm_context'), '%')}
+      </div>
       <SaveBar dirty={patch !== null} invalid={invalid.length > 0} saving={saving} saved={saved} reasons={reasons}
         onSave={() => run(patch)} testId="settings-agent-save" />
     </section>

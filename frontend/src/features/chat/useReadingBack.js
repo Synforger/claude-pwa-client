@@ -8,6 +8,7 @@ import { holdOlder, releaseOlder } from './clampMessages.js'
 import { fetchHistory } from './historyCatchUp.js'
 import { getSnapshot, noteRecord } from './historyState.js'
 import { oldestPos } from './messagePos.js'
+import { createCacheWarmFilter } from './cacheWarm.js'
 import { mergeOlder } from './olderHistory.js'
 import { processStreamEvent } from './processStreamEvent.js'
 import { reconcileUserEvent } from './reconcileUserMessage.js'
@@ -51,7 +52,9 @@ function useMessagesOfEvents() {
     const { cancelAndFlush, scheduleFlush, bufFor, resetBuf } = bufferRef.current
     built.current = []
     resetBuf('older')
+    const keepsWarm = createCacheWarmFilter()
     for (const event of events) {
+      if (!keepsWarm(event)) continue
       if (event.type === 'user_message') {
         cancelAndFlush('older')
         built.current = reconcileUserEvent(built.current, event)

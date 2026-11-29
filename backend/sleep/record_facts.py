@@ -2,13 +2,19 @@
 job it created, a tool call that has no result yet; and when the conversation last did anything. Pure: it folds the
 rows of a record one by one and touches no file; `sleep_sensors.py` reads the record and feeds the rows.
 
-Used by the sleep judgement (`sleep_judgement.py`).
+It also keeps what the warm of a quiet tab reads (`backend/cache_warm/`): when the conversation last called the API,
+whether its last turn ended cleanly, and the warms since the last row that was not one. A usage limit or an API error
+that ends a warm's turn books nothing to carry on (no `continuation_owed`, no `error_stop`): the turn was the client's,
+and carrying it on would start the work it waits on.
+
+Used by the sleep judgement (`sleep_judgement.py`) and the warm (`cache_warm/warm_sensors.py`).
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import datetime
 
+from backend.cache_warm.warm_envelope import is_warm_prompt, is_warm_reply
 from backend.fork.fork import is_limit_stop_row
 from backend.jsonl.jsonl_predicates import (
     blocks_text,
@@ -80,6 +86,17 @@ class RecordFacts:
     last_row_at:          the time (unix seconds) of the newest row that carries one, None when no row does. This is
                           when the conversation last did anything: a running claude also rewrites its record without
                           adding a row, so the file's modification time says nothing about the conversation
+    last_answer_at:       the time (unix seconds) of the newest answer that carries usage (= the conversation last
+                          called the API then, which is when its prompt cache was last written or read), None when none
+    last_turn_clean:      the last turn ended in an answer that stopped at its end (`end_turn`): not cut by an
+                          interruption, an API error, a usage limit or the length of the answer
+    warm_count:           the warms (`cache_warm.warm_envelope`) since the last row that was not part of one
+    warm_turn_open:       the turn going on was started by a warm. A warm's turn ends at the next prompt (any origin)
+                          or prompt queued while claude worked
+    warm_broken:          a warm's turn called a tool or answered other words than the one asked for (= kept for the
+                          whole conversation)
+    warm_stopped:         the last warm's turn was ended by a usage limit or an API error (= set back by a row that
+                          is not part of a warm)
     """
     cron_open: int = 0
     wakeup_pending: bool = False
@@ -90,6 +107,12 @@ class RecordFacts:
     error_stop: ErrorStop | None = None
     error_streak: int = 0
     error_turn_open: bool = False
+    last_answer_at: float | None = None
+    last_turn_clean: bool = False
+    warm_count: int = 0
+    warm_turn_open: bool = False
+    warm_broken: bool = False
+    warm_stopped: bool = False
 
     @property
     def stopped_by_limit(self) -> bool:
@@ -142,10 +165,14 @@ def settles_a_limit_stop(row: dict) -> bool:
 def _open_limit_stop(facts: RecordFacts, row: dict, stamp: float | None) -> None:
     """Note the stop `row` opens. A stop already open is kept: Claude Code writes the API-error row and its notice for
     the same stop, and the first of them is when it began. The continuation owed is likewise the first stop's until it
-    is settled (= "Usage limit reached again" is the same booking)."""
+    is settled (= "Usage limit reached again" is the same booking). A stop of a warm's turn owes no continuation."""
     stop = LimitStop(uuid=str(row.get("uuid") or ""), at=stamp if stamp is not None else 0.0)
     if facts.limit_stop is None:
         facts.limit_stop = stop
+    facts.last_turn_clean = False
+    if facts.warm_turn_open:
+        facts.warm_stopped = True
+        return
     if facts.continuation_owed is None:
         facts.continuation_owed = stop
 
@@ -167,6 +194,41 @@ def _start_turn(facts: RecordFacts, text: str | None) -> None:
     else:
         facts.error_streak = 0
         facts.error_turn_open = False
+
+
+def _start_any_turn(facts: RecordFacts, text: str | None) -> None:
+    """Note a prompt of any origin, as the warm counts it: a warm opens a warm's turn, anything else ends the warms."""
+    facts.last_turn_clean = False
+    if is_warm_prompt(text):
+        facts.warm_count += 1
+        facts.warm_turn_open = True
+        return
+    facts.warm_count = 0
+    facts.warm_turn_open = False
+    facts.warm_stopped = False
+
+
+def _note_answer(facts: RecordFacts, row: dict, stamp: float | None, names: list[str]) -> None:
+    """Note what an answer row says to the warm: its usage, how its turn stopped, and a warm's turn that broke."""
+    message = row.get("message") or {}
+    if isinstance(message.get("usage"), dict) and message["usage"] and stamp is not None:
+        facts.last_answer_at = stamp if facts.last_answer_at is None else max(facts.last_answer_at, stamp)
+    stop_reason = message.get("stop_reason")
+    if stop_reason == "end_turn":
+        facts.last_turn_clean = True
+    elif stop_reason is not None:
+        facts.last_turn_clean = False
+    if facts.warm_turn_open and (names or not is_warm_reply(blocks_text(message.get("content")))):
+        facts.warm_broken = True
+
+
+def _is_prompt(row: dict) -> bool:
+    """Whether a user row starts a turn, whoever gave it (= not a tool's result and not a hidden row)."""
+    if is_meta(row):
+        return False
+    content = (row.get("message") or {}).get("content")
+    return not (isinstance(content, list) and any(isinstance(b, dict) and b.get("type") == "tool_result"
+                                                  for b in content))
 
 
 def _prompt_text(row: dict) -> str | None:
@@ -205,6 +267,8 @@ def fold_row(facts: RecordFacts, row: object) -> None:
         return
     if kind == "attachment":
         queued = queued_prompt_text(row)
+        if (row.get("attachment") or {}).get("type") == "queued_command":
+            _start_any_turn(facts, queued)
         if queued is not None:
             _start_turn(facts, queued)
             facts.wakeup_pending = False
@@ -212,6 +276,8 @@ def fold_row(facts: RecordFacts, row: object) -> None:
             facts.continuation_owed = None
         return
     if kind == "user":
+        if _is_prompt(row):
+            _start_any_turn(facts, blocks_text((row.get("message") or {}).get("content")))
         prompt = _prompt_text(row)
         if prompt is None:
             facts.error_stop = None
@@ -229,6 +295,11 @@ def fold_row(facts: RecordFacts, row: object) -> None:
     if is_continuable_error_row(row):
         facts.awaiting_tool_result = False
         facts.limit_stop = None
+        facts.last_turn_clean = False
+        if facts.warm_turn_open:
+            facts.warm_stopped = True
+            facts.error_stop = None
+            return
         facts.error_stop = _error_stop_of(row, stamp)
         if facts.error_turn_open:
             facts.error_streak += 1
@@ -243,6 +314,7 @@ def fold_row(facts: RecordFacts, row: object) -> None:
         return
     facts.limit_stop = None
     names = _tool_names(row)
+    _note_answer(facts, row, stamp, names)
     facts.awaiting_tool_result = bool(names)
     for name in names:
         if name == SCHEDULE_WAKEUP:

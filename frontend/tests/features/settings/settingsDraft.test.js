@@ -142,6 +142,17 @@ describe('agentPatch', () => {
     })
   })
 
+  it('sends the warm numbers that changed under warm', () => {
+    const draft = { ...agentDraftOf(AGENT), warmMinutes: '55', warmTimes: '4', warmContext: '10' }
+    expect(agentPatch(AGENT, draft, LIMITS).patch).toEqual({
+      agents: { agent_a: { warm: { minutes: 55, times: 4, min_context_pct: 10 } } },
+    })
+    expect(agentPatch(AGENT, { ...agentDraftOf(AGENT), warmMinutes: '60' }, LIMITS).invalid).toEqual(['warmMinutes'])
+    expect(agentPatch(AGENT, { ...agentDraftOf(AGENT), warmTimes: '0' }, LIMITS).patch).toEqual({
+      agents: { agent_a: { warm: { times: 0 } } },
+    })
+  })
+
   it('turns sleep off with a blank field', () => {
     expect(agentPatch(AGENT, { ...agentDraftOf(AGENT), sleep: '' }, LIMITS).patch).toEqual({
       agents: { agent_a: { sleep: { minutes: null } } },

@@ -74,6 +74,11 @@ _typers: dict[str, asyncio.Task] = {}
 _fresh_requested: set[str] = set()
 
 
+def holds_messages(session_id: str) -> bool:
+    """Whether messages for the tab wait for its launch to finish (= they are typed once its claude can read them)."""
+    return bool(_held.get(session_id))
+
+
 def request_fresh(session_id: str) -> None:
     """Start the tab's next conversation anew instead of reopening its last one (= the ⟳ restart resets the context)."""
     _fresh_requested.add(session_id)

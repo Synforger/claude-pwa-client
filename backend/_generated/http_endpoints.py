@@ -148,7 +148,7 @@ class GetSettingsResponse(BaseModel):
     child_sessions_max: Optional[int] = None  # 1 つのタブが同時に持てる子のタブの数。 null = 上限なし
     notification_title: str
     machine: dict[str, Any]  # version / backend_started_at / loop_stall ({ stood_still_sec, back_at } か null)
-    limits: dict[str, Any]  # weekdays / line_pct_min / line_pct_max / ahead_pct_min / ahead_pct_max / context_pct_min / context_pct_max / minutes_min
+    limits: dict[str, Any]  # weekdays / line_pct_min / line_pct_max / ahead_pct_min / ahead_pct_max / context_pct_min / context_pct_max / minutes_min / warm_minutes_max
     api_accounts: Optional[list[dict[str, Any]]] = None  # the API wallets (= the setting api_accounts), read-only. They are not accounts: tabs are never moved to one, stopped by one or continued on one
     api_sources: Optional[list[dict[str, Any]]] = None  # the programs that list API tabs (= the setting api_tab_sources) with the settings each lets the screen change, in the order of the setting
 

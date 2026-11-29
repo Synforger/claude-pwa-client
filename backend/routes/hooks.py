@@ -41,6 +41,8 @@ from backend.terminal.pty_discover import runs_inside_another_claude
 from backend.cli.claude_sessions import pid_of_conversation
 from backend.sleep.sleep_sensors import note_woken
 import backend.rollover.rollover as rollover
+from backend.cache_warm import warm_mark, warm_patrol
+from backend.cache_warm.warm_envelope import is_warm_prompt
 from backend.permission_window import window_state
 from backend.permission_window.window_table import PLAN_TOOL, QUESTION_TOOL
 from backend.tickets import answer_delivery
@@ -341,11 +343,17 @@ async def _handle_stop(ctx: HookContext) -> dict:
     # An ask waiting on this tab takes the turn's last answer as it is (= before the push's checks).
     turn_waiters.turn_ended(ctx.pwa_session_id, body_raw, ctx.claude_sid)
     rollover.turn_ended(ctx.pwa_session_id)
+    # The turn of a warm the client typed rings nothing: it only kept the cache warm (= its cost goes to the log).
+    warmed_at = warm_mark.remove(ctx.pwa_session_id)
+    if warmed_at is not None:
+        asyncio.create_task(warm_patrol.note_answered(ctx.pwa_session_id, warmed_at))
     # The tab is at a break: an answer of the operator's that waited for this tab is typed now (= in the background, so the
     # hook is not kept waiting).
     asyncio.create_task(answer_delivery.on_stop(ctx.pwa_session_id))
     # 設定した言語でない地の文は、 画面と同じく通知にも出さない (= 言い直させる hook が在れば、
     # 言い直した返事の turn 完了で改めて届く)。
+    if warmed_at is not None:
+        return {"ok": True, "pushed": None, "held": "cache_warm"}
     if foreign_prose(body_raw, session_language(ctx.pwa_session_id)):
         return {"ok": True, "pushed": None, "held": "foreign_prose"}
     # fire-and-forget: webpush 送信は数百 ms かかる場合があるので hook の curl を待たせない。
@@ -362,6 +370,9 @@ async def _handle_user_prompt_submit(ctx: HookContext) -> dict:
     # 人の発話は、 会話が開いていれば送信口が印を付けている。 印の無い turn は人の発話ではないので、 返事が声で
     # 聞かれる事をここで伝える (= agent は 🔊 も 🎙 も見えない)
     prompt = ctx.payload.get("prompt")
+    # A prompt that is not the warm makes the turn the operator's or a message's: it rings and marks as any other.
+    if not is_warm_prompt(prompt):
+        warm_mark.remove(ctx.pwa_session_id)
     if is_voice_open(ctx.pwa_session_id) and not (isinstance(prompt, str) and prompt.startswith(VOICE_INPUT_MARK)):
         result["context"] = VOICE_OPEN_CONTEXT
     return result

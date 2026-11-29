@@ -5,6 +5,7 @@ import { useStreamBuffer } from './useStreamBuffer.js'
 import { processStreamEvent } from './processStreamEvent.js'
 import { observeVoiceEvent, subscribeVoice, voiceOnSids } from '../voice/index.js'
 import { reconcileUserEvent } from './reconcileUserMessage.js'
+import { createCacheWarmFilter } from './cacheWarm.js'
 import { holdUserBubble } from './holdUserBubble.js'
 import { failUserBubble } from './failUserBubble.js'
 import { logSendFailed } from './sendFailedLog.js'
@@ -145,6 +146,8 @@ export function useChatStream({
   // commit 後に走る = 「最初の paint 直後に届いた event」 で 1 frame 前の closure を読む
   // 微小窓があった。 useLayoutEffect なら commit と同 frame で必ず最新が入る。
   const handleEventRef = useRef(null)
+  // Per tab: the filter that keeps the client's warm of the cache off the conversation (= cacheWarm.js).
+  const warmFiltersRef = useRef(new Map())
   // loading は backend busy 追随で高頻度更新される。 sendMessage の deps に直入れすると毎回
   // コールバックが再生成されて ChatInput 等が再 render するため、 ref 経由で読む。
   const loadingRef = useRef(loading)
@@ -202,6 +205,12 @@ export function useChatStream({
         optimisticRef.current[curSid] = null
         return
       }
+      let keepsWarm = warmFiltersRef.current.get(curSid)
+      if (!keepsWarm) {
+        keepsWarm = createCacheWarmFilter()
+        warmFiltersRef.current.set(curSid, keepsWarm)
+      }
+      if (!keepsWarm(event)) return
       observeVoiceEvent(curSid, event, { history: fromHistory })
       if (event.type === 'user_message') {
         buffer.cancelAndFlush(curSid)
