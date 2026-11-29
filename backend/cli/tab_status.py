@@ -1,14 +1,18 @@
-"""`tabs status`: two lines on what this tab still holds, its tickets and its child tabs.
+"""`tabs status`: three lines on what this tab still holds (its tickets, its child tabs) and on what waits for the operator.
 
     tabs status                 line 1: the tickets this tab holds that are not closed: how many, how many wait (`waiting`),
                                 how many wait for the operator (`waiting-operator`), and how many carry each mark.
-                                line 2: the child tabs this tab opened: how many, how long the one that has been still the
+                                line 2 (`operator_tickets:`): the tickets of every tab that wait for the operator: how many,
+                                and the one that has waited longest among those this tab may read
+                                (`一番古い <id>・<holder>・<H> 時間 <M> 分`); `境界の外 <k> 枚` counts those it may not read,
+                                which are not named.
+                                line 3: the child tabs this tab opened: how many, how long the one that has been still the
                                 longest has done nothing, and `all-tokens`, the tokens of their conversations (input, cache
                                 write, cache read and output together). `none` is a figure there is nothing to read from
 
 `tabs.py` reads the command word and hands the rest here with its way of calling the backend. The door is `GET /tab-status`
-(`backend/routes/tab_status.py`); the tab that asks is `PWA_SID`. There are always two lines on stdout: when the counts
-cannot be read both say `UNKNOWN (<reason>)` and the command ends with 1.
+(`backend/routes/tab_status.py`); the tab that asks is `PWA_SID`. There are always three lines on stdout: when the counts
+cannot be read all say `UNKNOWN (<reason>)` and the command ends with 1.
 """
 from __future__ import annotations
 
@@ -40,6 +44,10 @@ def run(argv: list[str], call: Callable[..., tuple[int, object]]) -> int:
         message = detail.get("message") if isinstance(detail, dict) else detail
         return _unknown(f"HTTP {status}: {message}")
     print(tickets_line(body["tickets"]))
+    operator = body.get("operator_tickets")
+    # a backend that has not been restarted yet answers without them: only that line is unknown
+    print(operator_line(operator) if isinstance(operator, dict)
+          else "operator_tickets: UNKNOWN (the backend does not count them)")
     print(children_line(body["children"]))
     return 0
 
@@ -53,6 +61,27 @@ def tickets_line(tickets: dict) -> str:
         notes.append(f"not counted, no answer from: {' '.join(tickets['unanswered'])}")
     if tickets["age_unread"]:
         notes.append(f"age not read: {tickets['age_unread']}")
+    return line + "".join(f" ({note})" for note in notes)
+
+
+def operator_line(operator: dict) -> str:
+    """The line the agent's start check reads, so its words are fixed: `operator_tickets: <count>` and, in brackets, the
+    oldest ticket and the count outside the tab's boundaries. It never says 0 while a machine's tickets are missing."""
+    waiting, oldest = operator["waiting"], operator["oldest"]
+    missing = (f"not counted, no answer from: {' '.join(operator['unanswered'])}" if operator["unanswered"] else "")
+    if not waiting and missing:
+        return f"operator_tickets: UNKNOWN ({missing})"
+    found = []
+    if oldest:
+        hours, rest = divmod(oldest["waited_sec"], HOUR_SEC)
+        found += [f"一番古い {oldest['id']}", " ".join(str(oldest["holder"]).split()),
+                  f"{hours} 時間 {rest // MINUTE_SEC} 分"]
+    if operator["outside"]:
+        found.append(f"境界の外 {operator['outside']} 枚")
+    line = f"operator_tickets: {waiting}" + (f" ({'・'.join(found)})" if found else "")
+    notes = [missing] if missing else []
+    if operator["unread"]:
+        notes.append(f"not read: {operator['unread']}")
     return line + "".join(f" ({note})" for note in notes)
 
 
@@ -84,5 +113,6 @@ def _amount(tokens: int) -> str:
 def _unknown(reason: str) -> int:
     reason = " ".join(reason.split())
     print(f"tickets: UNKNOWN ({reason})")
+    print(f"operator_tickets: UNKNOWN ({reason})")
     print(f"children: UNKNOWN ({reason})")
     return 1
