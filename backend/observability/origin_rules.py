@@ -1,5 +1,5 @@
-"""The table of where this client's own requests come from. It is observed and never enforced: the caller logs the
-rows a request is outside of, and every request goes on.
+"""The table of where this client's own requests come from. The caller logs the rows a request is outside of, and
+refuses such a request only when the configuration has it do so.
 
 Called by `request_origin.py`. This file only computes: the labels of a request and what `tailscale serve` reported
 come in, and the names of the rows come out.
@@ -10,12 +10,17 @@ come in, and the names of the rows come out.
 - C: a WebSocket has one of the listener's own origins, or none
 - D: a GET that changes state is held to B, and is no navigation
 
+While this machine's names are unread, a Host of the tailnet is taken as one of its own with the origin of that same
+Host, and such a request is `unread`, which is never refused. Anything else is held to the rows as usual.
+
 A request with neither an Origin nor fetch metadata is a program or the app's native part; the table does not tell who
 that is, and is no authentication.
 """
 from __future__ import annotations
 
 from typing import NamedTuple
+
+from starlette.routing import compile_path
 
 from backend.page_url.page_url import DEFAULT_PORTS, listeners_handing_to, listeners_of
 
@@ -27,12 +32,15 @@ NAVIGATE = "navigate"
 # The GETs that change state. A page of a document keeps a bounded cache and is opened by navigating, so it is none.
 STATE_CHANGING_GETS = frozenset({"/stream/unified"})
 LOOPBACK_NAMES = ("127.0.0.1", "localhost", "[::1]")
+TAILNET_SUFFIX = ".ts.net"
+# The router's own patterns: the table is asked before routing, and must take the paths the router takes.
+_STATE_CHANGING_PATHS = tuple((template, compile_path(template)[0]) for template in sorted(STATE_CHANGING_GETS))
 # The one row of a request that cannot be told apart, because this machine's names have not been read.
 UNREAD = "unread"
 
 
 class RequestFacts(NamedTuple):
-    """What the table reads of a request; every field is a label."""
+    """What the table reads of a request; every field is a label. Held to the table, `template` is `table_template`'s."""
 
     method: str
     template: str
@@ -76,8 +84,34 @@ def _host_forms(listener: tuple[str, str, int]) -> list[str]:
     return forms
 
 
+def table_template(route_path: str) -> str:
+    """The template of the door the table names that the router gives `route_path` to; `(none)` for every other path."""
+    for template, pattern in _STATE_CHANGING_PATHS:
+        if pattern.match(route_path):
+            return template
+    return NONE_LABEL
+
+
+def would_refuse(rows: tuple[str, ...]) -> bool:
+    """Whether a request outside `rows` is refused where the table refuses."""
+    return any(row != UNREAD for row in rows)
+
+
 def rows_outside(facts: RequestFacts, known: KnownNames) -> tuple[str, ...]:
     """The rows `facts` is outside of, all of them; empty when it is inside the table."""
+    rows = _rows(facts, known)
+    if rows and not known.is_read and facts.host.partition(":")[0].endswith(TAILNET_SUFFIX):
+        return _rows(facts, _taken_as_own(known, facts.host)) or (UNREAD,)
+    return rows
+
+
+def _taken_as_own(known: KnownNames, host: str) -> KnownNames:
+    """`known` with `host` and the origins of that same Host."""
+    origins = {f"{scheme}://{host}" for scheme in DEFAULT_PORTS}
+    return known._replace(hosts=known.hosts | {host}, origins=known.origins | origins)
+
+
+def _rows(facts: RequestFacts, known: KnownNames) -> tuple[str, ...]:
     rows = []
     if facts.host not in known.hosts:
         rows.append("A")
@@ -93,6 +127,4 @@ def rows_outside(facts: RequestFacts, known: KnownNames) -> tuple[str, ...]:
     elif facts.method == "GET" and facts.template in STATE_CHANGING_GETS:
         if is_origin_other or facts.fetch_site not in OWN_SITES or facts.fetch_mode == NAVIGATE:
             rows.append("D")
-    if rows and not known.is_read:
-        return (UNREAD,)
     return tuple(rows)
