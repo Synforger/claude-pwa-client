@@ -5,7 +5,8 @@ line says only that the ticket is its now: the tab reads the request in the tick
 The machine that keeps the ticket does it, whichever machine the tab that passes it and the tab that takes it are on
 (`hand_over`): it makes the checks, has the tab told (typed here, or by the other machine when the tab is there: its name is
 turned into an id on the machine it lives on) and writes the line and the holder after the tab was told, so that a tab that
-cannot be reached leaves the ticket as it was. Called by `routes/tickets.py` and `relay_home.py`.
+cannot be reached leaves the ticket as it was. A tab whose addition to the ticket stands refused does not pass it
+(`ticket_add_refusals.py`). Called by `routes/tickets.py` and `relay_home.py`.
 """
 from __future__ import annotations
 
@@ -34,8 +35,8 @@ from backend.routes.agent_messages import (
     split_peer,
     tab_reachable,
 )
-from backend.tickets import (answer_queue, relay_judgement, ticket_checks, ticket_entry, ticket_places, ticket_relay,
-                             ticket_service, ticket_state)
+from backend.tickets import (answer_queue, relay_judgement, ticket_add_refusals, ticket_checks, ticket_entry, ticket_places,
+                             ticket_relay, ticket_service, ticket_state)
 from backend.tickets.ticket_index import WAITING_OPERATOR
 
 logger = logging.getLogger(__name__)
@@ -141,6 +142,7 @@ async def hand_over(ticket: str, sender: Party, receiver: Party, *, by_operator:
     if row.status == WAITING_OPERATOR and not by_operator:
         raise_error(409, "ticket_waiting_operator", f"その票は操作者の返事を待っています。 渡せません: {ticket}", id=ticket)
     if not by_operator:
+        ticket_add_refusals.refuse_while_remembered(ticket, relay_judgement.tab_of(sender.machine, sender.tab), "pass")
         _refuse_while_answer_is_coming(ticket)
     if (sender.machine or receiver.machine) is not None and row.place_key != ticket_places.outside_key():
         raise_error(403, "ticket_inside_boundary", "その票は境界の中にあり、 別の機械のタブへは渡せません", id=ticket)

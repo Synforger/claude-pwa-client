@@ -6,6 +6,8 @@ reader that has read nothing, and a ticket inside a boundary never leaves the ma
 (`403 ticket_inside_boundary`). A line the other machine's tab adds is written as `<machine>:<tab>` / `<title> @<machine>`
 with no tier, and judged as the addition of a reader that has read no boundary. A line of the operator's own words is not
 given: the other machine reads its kind and time only. Tabs are named as the other machine reads them (`seen_from`).
+An addition of the other machine's tab that the check refuses holds back its `close` here and its `pass`
+(`ticket_add_refusals.py`), as for a tab of this machine.
 """
 from __future__ import annotations
 
@@ -26,8 +28,8 @@ from backend.routes.agent_messages import (
     resolve_receiver,
     tab_reachable,
 )
-from backend.tickets import (relay_judgement, ticket_checks, ticket_entry, ticket_file, ticket_index, ticket_places,
-                             ticket_service, ticket_state, ticket_view)
+from backend.tickets import (relay_judgement, ticket_add_refusals, ticket_checks, ticket_entry, ticket_file, ticket_index,
+                             ticket_places, ticket_service, ticket_state, ticket_view)
 from backend.tickets.ticket_entry import Writer
 from backend.tickets.ticket_pass import notice_text, relayed_notice_envelope
 from backend.tickets.ticket_index import CLOSED, IndexRow
@@ -58,11 +60,14 @@ async def add(peer_name: str, ticket: str, session: str, title: str, text: str, 
     boundary. → `{ok, id, status}`."""
     row = _given_row(ticket, open_only=True)
     folder = await ticket_places.folder_for(row.place_key)
-    await ticket_checks.check_write(folder, text)
+    tab = relay_judgement.tab_of(peer_name, session)
+    with ticket_add_refusals.remembering(ticket, tab):
+        await ticket_checks.check_write(folder, text)
     extra = {**({"waiting": True} if waiting else {}), **({"due": due} if due else {})}
     entry = ticket_entry.make_entry(ticket_entry.ADDED, _writer(peer_name, session, title), text, at=ticket_service.now(), **extra)
     row = await asyncio.to_thread(ticket_service.write_entry, ticket, folder, entry,
                                   ticket_state.after_add(waiting=waiting, due=due))
+    ticket_add_refusals.remove(ticket, tab)
     logger.info("ticket relayed in: op=add id=%s from=%s:%s", ticket, peer_name, session)
     return {"ok": True, "id": ticket, "status": row.status}
 
@@ -70,6 +75,7 @@ async def add(peer_name: str, ticket: str, session: str, title: str, text: str, 
 async def close(peer_name: str, ticket: str, session: str, title: str, text: str) -> dict:
     """The other machine's tab closes the ticket, with a last word when there is one. → `{ok, id, status}`."""
     row = _given_row(ticket, open_only=True)
+    ticket_add_refusals.refuse_while_remembered(ticket, relay_judgement.tab_of(peer_name, session), "close")
     folder = await ticket_places.folder_for(row.place_key)
     if text.strip():
         await ticket_checks.check_write(folder, text)
