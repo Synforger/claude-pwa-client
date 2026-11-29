@@ -28,6 +28,14 @@
 
 version: '3'
 
+# The template's common tasks (ci, docs:check, lint:versions, lint:test-contracts, audit, clean, versions,
+# GitHub settings, template sync) come from .tooling/Taskfile.yml. Do not define them again here;
+# `ci:repo` is this repository's part of `task ci`.
+includes:
+  template:
+    taskfile: ./.tooling/Taskfile.yml
+    flatten: true
+
 # 機械ごとの値 (= PORT / LAUNCH_AGENT_LABEL) は、 repo の根の `.env` に書いておける
 # (= git には入らない)。 `task <名前> PORT=8766` と引数で渡した値は `.env` に勝つ。
 dotenv: ['.env']
@@ -196,8 +204,15 @@ tasks:
       - tail -f logs/backend.error.log
 
   # ===========================================================================
-  # 品質ゲート
+  # 品質ゲート (= 共通の `task ci` が最後に `ci:repo` を呼ぶ)
   # ===========================================================================
+
+  ci:repo:
+    desc: This repository's gates, run by `task ci` (lint + tests + contract drift)
+    cmds:
+      - task: lint
+      - task: test
+      - task: contracts:check
 
   test:
     desc: Run backend pytest + frontend vitest (+ the macOS engines on macOS)
@@ -235,6 +250,7 @@ tasks:
       - task: lint:backend
       - task: lint:frontend
       - task: lint:ios-privacy
+      - task: lint:w2-residue
 
   ios:crashes:
     desc: Show why the iPhone app crashed, from the crash reports on a connected iPhone (DEVICE=<UDID>, SINCE=YYYY-MM-DD)
@@ -259,10 +275,10 @@ tasks:
     cmds:
       - uv run python .tooling/local-ci/ios-privacy-check.py
 
-  lint:test-contracts:
-    desc: Every test file is tied to a promise in the contract table of its area (contracts.txt)
+  lint:w2-residue:
+    desc: The screen's state stores and CSS anchors have no W2 residue outside the allowlist
     cmds:
-      - uv run python .tooling/local-ci/check-test-contracts.py
+      - python3 .tooling/local-ci/audit-w2-residue.py
 
   lint:backend:
     desc: flake8 critical-only checks over backend/
@@ -286,43 +302,6 @@ tasks:
     cmds:
       - bash "$HOME/.git-hooks/scanners/anon-scan.sh"
 
-  audit:deep:
-    desc: Deep anon audit across 11 sources (needs guard-dispatcher armed on this machine)
-    cmds:
-      - bash "$HOME/.git-hooks/scanners/anon-audit-deep.sh"
-
-
-  audit:
-    desc: Full security audit (= pip-audit + pnpm audit + gitleaks full history + anon-scan)
-    cmds:
-      - |
-        echo "=== pip-audit (backend Python transitive) ==="
-        uv run --with pip-audit pip-audit
-      - |
-        echo ""
-        echo "=== pnpm audit (frontend prod + dev) ==="
-        cd frontend && pnpm audit
-      - |
-        echo ""
-        echo "=== gitleaks (full history secret scan) ==="
-        if command -v gitleaks >/dev/null 2>&1; then
-          gitleaks detect --no-banner
-        else
-          echo "WARN: gitleaks not installed (brew install gitleaks)"
-        fi
-      - |
-        echo ""
-        echo "=== anon-scan (full tree, personal identifier scan) ==="
-        bash "$HOME/.git-hooks/scanners/anon-scan.sh"
-
-  clean:
-    desc: Purge __pycache__ + node_modules cache + frontend dist
-    cmds:
-      - 'find backend -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true'
-      - rm -rf frontend/dist
-      - 'find frontend/node_modules/.vite -maxdepth 0 -type d -exec rm -rf {} + 2>/dev/null || true'
-      - echo "clean done"
-
   # ===========================================================================
   # VAPID 鍵
   # ===========================================================================
@@ -332,11 +311,6 @@ tasks:
     cmds:
       - uv run python -m backend.cli.gen_vapid
 
-  gen-notices:
-    desc: Regenerate THIRD_PARTY_NOTICES.md (= dependency 追加 / 削除 / version bump 時)
-    cmds:
-      - uv run --with pip-licenses python scripts/gen-third-party-notices.py
-
   gen-vapid:force:
     desc: '!! DANGER !! Re-generate VAPID (= 既存 push subscription 全 invalidate)'
     cmds:
@@ -345,19 +319,6 @@ tasks:
         echo "5 seconds to abort with Ctrl-C..."
         sleep 5
       - uv run python -m backend.cli.gen_vapid --force
-
-  # ---------------------------------------------------------------------------
-  # personal-template 品質機構 (= .tooling/local-ci/、 言語非依存)
-  # ---------------------------------------------------------------------------
-  ci:
-    desc: Full quality-gate suite (lint + tests + docs freshness + version drift + contract drift + test contracts) — same entry point locally and in CI
-    cmds:
-      - task: lint
-      - task: test
-      - task: docs:check
-      - task: lint:versions
-      - task: contracts:check
-      - task: lint:test-contracts
 
   contracts:check:
     desc: Validate contract yaml + fail if checked-in codegen output drifted from schema truth
@@ -376,27 +337,6 @@ tasks:
           exit 1
         fi
 
-  publish:check:
-    desc: Pre-publication gate for flipping a repo private -> public (full-history audits + OSS surface checks)
-    cmds:
-      - bash .tooling/local-ci/publish-check.sh
-
-  docs:check:
-    desc: Verify template docs conventions (task names / tree diagrams / conflict markers vs reality)
-    cmds:
-      - bash .tooling/local-ci/docs-check.sh
-
-  doctor:
-    desc: Full diagnostic — toolchain floor + hooks/machine armament in one pass
-    cmds:
-      - bash .tooling/local-ci/doctor.sh
-      - if [ -f "$HOME/.git-hooks/doctor.sh" ]; then bash "$HOME/.git-hooks/doctor.sh"; else echo "guard-dispatcher not armed on this machine (machine-wide hooks missing)"; fi
-
-  lint:versions:
-    desc: Detect downstream toolchain drift vs .tooling/versions.yaml truth
-    cmds:
-      - bash .tooling/local-ci/lint-versions.sh
-
   cli:install:
     desc: Put the cpc and tabs commands on PATH (= links to bin/cpc and bin/tabs in ~/.local/bin)
     cmds:
@@ -409,22 +349,3 @@ tasks:
           *) echo "→ linked cpc and tabs in $HOME/.local/bin; add it to PATH to run them" ;;
         esac
 
-  version:bump:
-    desc: Bump version in bump-targets.yaml + listed files (LEVEL=patch|minor|major, DRY_RUN=1 for plan-only)
-    cmds:
-      - LEVEL='{{.LEVEL | default "patch"}}' DRY_RUN='{{.DRY_RUN | default "0"}}' bash .tooling/local-ci/version-bump.sh
-
-  release:cut:
-    desc: Bump version + commit + tag + push (LEVEL=patch|minor|major, SKIP_PUSH=1 to keep local, DRY_RUN=1 for plan-only)
-    cmds:
-      - LEVEL='{{.LEVEL | default "patch"}}' SKIP_PUSH='{{.SKIP_PUSH | default "0"}}' DRY_RUN='{{.DRY_RUN | default "0"}}' bash .tooling/local-ci/release-cut.sh
-
-  pr:create:
-    desc: Create a GitHub PR with the title/body anon-scanned first (TITLE= BODY_FILE= [BASE=main], needs guard-dispatcher)
-    cmds:
-      - bash "$HOME/.git-hooks/scripts/pr-create.sh" --title "{{.TITLE}}" --body-file "{{.BODY_FILE}}" --base "{{.BASE | default "main"}}"
-
-  setup:branch-protection:
-    desc: Setup branch protection rules for the main branch
-    cmds:
-      - bash scripts/setup-branch-protection.sh

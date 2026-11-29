@@ -29,16 +29,21 @@ question; for the screen, `frontend/src/App.jsx` and the hook or component. Docu
 
 ## Checks
 
-The checks live in the checkout (`Taskfile.yml` and `.tooling/`), and CI only calls `task ci`. The commit-time gates
-are in `.githooks/pre-commit`: flake8 for staged backend Python, ESLint for staged frontend files, gitleaks, and the
-audit for state duplication in the frontend. `task ci` runs lint, tests, docs freshness, version drift and contract
-drift. The end-to-end scenarios (`tests/e2e/`) are not part of `task ci`; run them when a change touches the screen or the
+The checks live in the checkout (`Taskfile.yml` and `.tooling/`), and CI only calls `task ci`. The commit hook
+`.githooks/pre-commit` comes from the repository template: the branch guard, gitleaks and the template drift check,
+then the client's own steps in `.githooks/pre-commit.repo` (flake8 for staged backend Python, ESLint for staged
+frontend files, the audit for state duplication in the frontend, and the iPhone usage descriptions). `task ci` runs
+the template's steps (template drift, test contracts, docs freshness, version drift), then `ci:repo` (lint, tests,
+contract drift). The end-to-end scenarios (`tests/e2e/`) are not part of `task ci`; run them when a change touches the screen or the
 send/receive path.
 
 - **Do not enable the hooks in the repo.** Git reads one `core.hooksPath`; setting it locally switches off the
   machine-wide guard that already runs `.githooks/`.
-- A new gate goes into `.tooling/local-ci/` and a staged-condition block in `.githooks/pre-commit`. Gates about
+- A new gate goes into `.tooling/local-ci/` and a staged-condition block in `.githooks/pre-commit.repo`. Gates about
   identity belong to the machine-wide guard.
+- The files listed in `.tooling/template/paths.base.txt` come from the template (Synforger/personal-template). The
+  commit hook and CI refuse a hand edit of them: change them in the template and run `task template:sync`. The
+  client's own values are in `.tooling/repo/`.
 - A false positive of the frontend audit is added to `.tooling/local-ci/audit-w2-residue-allowlist.txt`.
 - Run the end-to-end scenarios isolated: `run-backend.mjs` forces its own tmux socket (`CPC_TMUX_SOCKET`, `cpc-e2e`
   by default). Never bypass it: tmux's namespace is global to the user, and a test backend would take the

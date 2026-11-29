@@ -1,7 +1,8 @@
 # The contract table of the backend tests: one line for each promise the backend keeps to the outside, tied to the test
 # file that tries it.
 #
-# Checked by .tooling/local-ci/check-test-contracts.py (`task lint:test-contracts`, a step of `task ci`):
+# Checked by .tooling/local-ci/check_test_contracts.py (`task lint:test-contracts`, a step of `task ci`; the areas are in
+# .tooling/repo/test-areas.txt):
 #   - every test file under backend/tests/ is on at least one line (no test that is tied to no promise)
 #   - every test file a line names exists, and so does a guarded thing written as a path from the repository root
 # Format: <guarded thing: a path from the repository root, or the name of a door> | <test file> | <one sentence>
@@ -307,7 +308,6 @@ backend/tickets/ticket_wake.py | backend/tests/tickets/test_ticket_wake.py | Eve
 backend/main.py | backend/tests/main/test_main_page_server.py | The page origin gets its own listener, and a busy port leaves the backend running.
 shell/ios/tools/crash-reports/crash-reports.py | backend/tests/tooling/test_ios_crash_reports.py | A crash report shows why and where the app ended, and an unreachable device says why.
 .tooling/local-ci/ios-privacy-check.py | backend/tests/tooling/test_ios_privacy_check.py | A feature the iPhone app uses without its usage description fails the check.
-.tooling/local-ci/check-test-contracts.py | backend/tests/tooling/test_check_test_contracts.py | A test file missing from a contract table, or a line naming a missing file, fails the check, and an area without a table is named as pending.
 backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_merge_helpers.py | A Stop clears the marks of the tools a tab was running, however many times it arrives.
 
 # --- permission window ---
