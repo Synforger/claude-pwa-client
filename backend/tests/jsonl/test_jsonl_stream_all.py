@@ -137,3 +137,19 @@ def test_a_message_from_another_tab_does_not_take_the_send_id_the_operator_s_wor
         assert "send_id" not in relayed_while_working and "send_id" not in relayed_while_idle
         assert typed["uuid"] == "u-t" and typed["send_id"] == "S-typed"
     jr.send_dedup.reset()
+
+
+def test_the_mark_of_an_interrupted_turn_does_not_take_the_send_id_the_operator_s_words_wait_for(isolated_state):
+    """停止は Escape だけを打ち、 send_id を持たない。 停止で Claude Code が書く中断の印は、 作業中に送って待っている
+    人の発話の send_id を取らない (= 送ってから停止した時、 印が先に記録へ載る)。"""
+    for n, mark in enumerate(("[Request interrupted by user]", "[Request interrupted by user for tool use]")):
+        sid = f"ses_stop{n}"
+        jr.send_dedup.reset()
+        assert jr.send_dedup.check_and_mark(sid, "S-typed") is False
+        *marks, typed = _published(isolated_state, sid, [
+            {"type": "user", "uuid": "u-i", "message": {"content": [{"type": "text", "text": mark}]}},
+            _queued("and the footer too", "u-t"),
+        ])
+        assert all("send_id" not in event for event in marks)
+        assert typed["uuid"] == "u-t" and typed["send_id"] == "S-typed"
+    jr.send_dedup.reset()
