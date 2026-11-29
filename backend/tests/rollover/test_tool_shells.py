@@ -159,16 +159,19 @@ def test_the_watch_reads_the_tool_shells_of_a_real_claude(fake_claude, monkeypat
     monkeypatch.setattr(watch, "claude_pid_in_pane", lambda sid: claude)
     record = tmp_path / "record.jsonl"
     record.write_text("")
-    (found,) = watch.background_shells("ses_a", record)
+    (found,) = watch.background_shells("ses_a", record).shells
     assert (found.pid, found.command) == (shell, "sleep 60")
     assert found.elapsed_seconds is not None and found.elapsed_seconds >= 0
     # The same shell, once the record waits for a foreground call with its command made before the shell started
     at = datetime.fromtimestamp(time.time() - 30, timezone.utc).isoformat()
     record.write_text(json.dumps({"type": "assistant", "timestamp": at, "message": {"content": [
         {"type": "tool_use", "id": "toolu_1", "name": "Bash", "input": {"command": "sleep 60"}}]}}) + "\n")
-    assert watch.background_shells("ses_a", record) == []
+    assert watch.background_shells("ses_a", record) == watch.BackgroundShells(shells=[], is_complete=True)
+    # A record that cannot be read leaves the shell counted, and says so
+    held = watch.background_shells("ses_a", tmp_path / "gone.jsonl")
+    assert [shell.pid for shell in held.shells] == [shell] and not held.is_complete
     monkeypatch.setattr(watch, "claude_pid_in_pane", lambda sid: None)
-    assert watch.background_shells("ses_a", record) == []
+    assert watch.background_shells("ses_a", record).shells == []
 
 
 def test_tabs_reads_the_same_shells_with_ps(fake_claude):

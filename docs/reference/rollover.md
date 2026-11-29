@@ -58,18 +58,23 @@ build が途中で止まります。
   block は `<rollover-held reason="context" context_pct="…" line="…" commands="…">` (`commands` は待っている命令の数)、
   本文は命令ごとの pid・経過・命令の頭と、 会話より長く走らせる命令の起こし方です。 本文はエージェントが読む文で、 画面には出しません。
   画面は block の属性から、 画面の言語の 1 行を出します (「context が 40% に届きました。 裏の命令 1 本が終わるのを待ってから締めます。」)。
+  `commands` の無い前の版の知らせは、 本文の `- pid` の行を数えます。
   動いている Claude にだけ打ち、 眠ったタブは起こしません。 使用上限で止まった会話、
-  上限の後の続きがまだの会話、 口座の止める線や移しの頼みが立っているタブには、 外れるまで送りません (= log の
-  `rollover: told held …` と `rollover: notice deferred … reason=<limit|account|no_claude>`)。 1 つの会話に 1 回で、
+  上限の後の続きがまだの会話、 口座の止める線や移しの頼みが立っているタブ、 記録が読めず前景の呼び出しを見分けられないタブには、
+  外れるまで送りません (= log の `rollover: told held …` と
+  `rollover: notice deferred … reason=<limit|account|no_claude|unread>`。 読めない間も待つのは同じ)。 1 つの会話に 1 回で、
   backend を再起動しても、 記録に知らせが在れば送り直しません。 もう頼んだ会話 (= `tabs rollover` が命令を名指して断る)
   には送りません
 - 見分けは、 Claude の直下の process のうち、 Claude Code の shell の snapshot (= `~/.claude` の下の `shell-snapshots` の folder の file) を読む
   shell です。 MCP や言語の server、 hook、 Claude が答える間の `caffeinate` は数えません
 - **会話が返りを待っている前景の Bash の shell は数えません** (= 待たせず、 知らせも送りません)。 見張りは次の見回りで頼み、
-  頼みは動いている作業の後ろに並んで、 呼び出しが返ってから Claude が読みます。 前景の shell は、 会話の記録で今の作業の
-  結果がまだ無い Bash の呼び出し (`run_in_background` を付けていない物) と、 命令の文が同じで、 その呼び出しより後に起きた
-  shell を、 呼び出し 1 つに 1 本当てます。 どの呼び出しにも当たらない shell (= 番人などの hook が命令を書き換えた呼び出し、
-  sub-agent の中の呼び出し) は裏の命令に数えて待ちます。 `tabs rollover` は、 自分を打った shell のほかは全部数えます
+  頼みは動いている作業の後ろに並んで、 呼び出しが返ってから Claude が読みます。 前景の呼び出しは、 会話の記録の最後の
+  message (= 同じ `message.id` の行) で結果がまだ無い Bash の呼び出し (`run_in_background` を付けていない物) と、 その message が
+  返りを待っている sub-agent (= 裏で起こしていない `Agent` の呼び出し) の記録の最後の message の同じ呼び出しです。 Claude Code は
+  前景の呼び出しが全部返るまで次の message を出さないので、 最後の message だけを読みます。 呼び出しと命令の文が同じで、
+  その呼び出しより後に起きた shell を、 呼び出し 1 つに 1 本当てます。 どの呼び出しにも当たらない shell (= 番人などの hook が
+  命令を書き換えた呼び出し、 裏で起こした sub-agent の中の呼び出し) は裏の命令に数えて待ちます。 `tabs rollover` は、 自分を
+  打った shell のほかは全部数えます
 - 会話より長く走らせたい命令は、 普通の Bash で `nohup <命令> > <log> 2>&1 &` として起こします。 その呼び出しの
   shell がすぐ終わるので、 会話が終わっても残ります (= 入れ替えも待ちません)
 - 起こす予約 (`ScheduleWakeup`) と定期実行では待ちません。 締めの中で Claude が扱えます

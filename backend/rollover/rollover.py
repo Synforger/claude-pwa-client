@@ -40,7 +40,8 @@ commands (`tool_shells`). The shell of a Bash call the conversation is waiting f
 (`foreground_calls.py`) does not count: an ask typed meanwhile is read once the call has returned. The tab is looked at
 again on the next look, and its quiet time includes the records of its sub-agents, which a sub-agent running in the
 background keeps writing. A conversation held back that way past its working line is told once why (`held_notice.py`),
-whether or not another tab is closing.
+whether or not another tab is closing; while one of its records cannot be read, a shell counted may be a foreground
+call's, so the tab is held back but not told.
 """
 from __future__ import annotations
 
@@ -49,6 +50,7 @@ import json
 import logging
 import threading
 import time
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -263,18 +265,26 @@ def last_written(record: Path) -> float:
     return newest
 
 
-def background_shells(session_id: str, record: Path) -> list[ToolShell]:
+@dataclass(frozen=True)
+class BackgroundShells:
+    """The tools' shells a tab's claude runs in the background, and whether the records the foreground calls are read
+    from were all read (False = a shell listed may be that of a foreground call)."""
+    shells: list[ToolShell]
+    is_complete: bool = True
+
+
+def background_shells(session_id: str, record: Path) -> BackgroundShells:
     """The tools' shells the tab's claude runs in the background (= what the end of its conversation would stop), the
-    foreground calls of its `record` left out. Blocking."""
+    foreground calls of its `record` and of its sub-agents left out. Blocking."""
     pid = claude_pid_in_pane(session_id)
     if pid is None:
-        return []
+        return BackgroundShells(shells=[])
     now = time.time()
     rows: list[ProcessRow] = []
     try:
         children = psutil.Process(pid).children()
     except psutil.Error:
-        return []
+        return BackgroundShells(shells=[])
     for child in children:
         try:
             rows.append(ProcessRow(pid=child.pid, parent_pid=pid, command_line=" ".join(child.cmdline()),
@@ -283,10 +293,11 @@ def background_shells(session_id: str, record: Path) -> list[ToolShell]:
             # benign: a child that ended while it was read runs nothing the end of the conversation could stop
             continue
     if not tool_shells(rows, pid):
-        return []
+        return BackgroundShells(shells=[])
     # The record is read after the processes: a call that returned in between has lost its shell, dropped at the end.
-    calls = foreground_calls(record, now)
-    return [shell for shell in tool_shells(rows, pid, foreground=calls) if psutil.pid_exists(shell.pid)]
+    found = foreground_calls(record, now)
+    shells = [shell for shell in tool_shells(rows, pid, foreground=found.calls) if psutil.pid_exists(shell.pid)]
+    return BackgroundShells(shells=shells, is_complete=found.is_complete)
 
 
 def _log_held(session_id: str, key: str, reason: str, shells: list[ToolShell]) -> None:
@@ -319,22 +330,23 @@ async def _ask(sid: str, key: str, reason: str, pct: int | None, idle_minutes: i
                 sid, reason, pct, idle_minutes, " again=1" if again else "", result.get("ok"))
 
 
-async def _tell_the_held(wanted: list[tuple[float, str, str, int, str]]) -> dict[str, list[ToolShell]]:
+async def _tell_the_held(wanted: list[tuple[float, str, str, int, str]]) -> dict[str, BackgroundShells]:
     """Tell each conversation past its working line that its background commands hold back, once.
     → the shells read, by tab (= the asks that follow read them from here)."""
-    shells_of: dict[str, list[ToolShell]] = {}
+    shells_of: dict[str, BackgroundShells] = {}
     for _, sid, reason, pct, key in wanted:
         if reason != "context" or not await asyncio.to_thread(claude_in_pane, sid):
             continue
         record = Path(key)
         if await asyncio.to_thread(held_notice.was_told, key, record):
             continue
-        shells = shells_of[sid] = await asyncio.to_thread(background_shells, sid, record)
-        if not shells:
+        held = shells_of[sid] = await asyncio.to_thread(background_shells, sid, record)
+        if not held.shells:
             continue
-        why_not = await asyncio.to_thread(held_notice.blocker, sid, record)
+        why_not = (await asyncio.to_thread(held_notice.blocker, sid, record) if held.is_complete
+                   else held_notice.UNREAD)
         line = _number((settings_for(sid) or {}).get("working"), "context_pct")
-        await held_notice.tell(sid, key, reason, pct, line, shells, why_not)
+        await held_notice.tell(sid, key, reason, pct, line, held.shells, why_not)
     return shells_of
 
 
@@ -406,9 +418,9 @@ async def tick() -> str | None:
     for minus_idle, sid, reason, pct, key in sorted(wanted):
         if not reask_allowed(_asked_at.get(key), now) or not await asyncio.to_thread(claude_in_pane, sid):
             continue
-        shells = shells_of[sid] if sid in shells_of else await asyncio.to_thread(background_shells, sid, Path(key))
-        if shells:
-            _log_held(sid, key, reason, shells)
+        held = shells_of[sid] if sid in shells_of else await asyncio.to_thread(background_shells, sid, Path(key))
+        if held.shells:
+            _log_held(sid, key, reason, held.shells)
             continue
         _held.pop(key, None)
         await _ask(sid, key, reason, pct, int(-minus_idle), now, again=False)

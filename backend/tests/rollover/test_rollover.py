@@ -198,6 +198,7 @@ class Tabs:
         self.close: dict[str, tuple[bool, bool, SleepFacts]] = {}
         self.checked: list[str] = []
         self.shells: dict[str, list[ToolShell]] = {}
+        self.unread: set[str] = set()      # tabs whose records cannot be read to leave out the foreground calls
 
         def close_check(sid):
             self.checked.append(sid)
@@ -210,7 +211,8 @@ class Tabs:
         monkeypatch.setattr(watch, "context_pct_of", lambda sid: self.pct.get(sid, 0))
         monkeypatch.setattr(watch, "claude_in_pane", lambda sid: sid not in self.absent)
         monkeypatch.setattr(held_notice, "claude_in_pane", lambda sid: sid not in self.absent)
-        monkeypatch.setattr(watch, "background_shells", lambda sid, record: self.shells.get(sid, []))
+        monkeypatch.setattr(watch, "background_shells", lambda sid, record: watch.BackgroundShells(
+            shells=self.shells.get(sid, []), is_complete=sid not in self.unread))
 
         async def fake_send(sid, payload, idempotency_key=None, **_):
             self.sent.append((sid, payload["text"]))
@@ -935,6 +937,19 @@ def test_a_conversation_held_back_past_its_working_line_is_told_once(tabs, caplo
     tabs.shells["ses_a"] = [ToolShell(pid=4300, elapsed_seconds=5.0, command="sleep 9")]
     tabs.tick()
     assert len(tabs.notices()) == 1                            # other commands, the same conversation: told already
+
+
+def test_a_conversation_whose_records_cannot_be_read_is_held_back_but_not_told(tabs, caplog):
+    tabs.add("ses_a", pct=67, busy=True)
+    tabs.shells["ses_a"] = [R94]                               # may be the shell of a foreground call
+    tabs.unread.add("ses_a")
+    with caplog.at_level("INFO", logger=held_notice.logger.name):
+        assert tabs.tick() is None
+    assert tabs.sent == []
+    assert "rollover: notice deferred session=ses_a reason=unread" in caplog.text
+    tabs.unread.clear()
+    tabs.tick()
+    assert len(tabs.notices()) == 1 and tabs.asks() == []      # read again: told on the next look
 
 
 def test_a_quiet_conversation_under_the_working_line_is_not_told(tabs):
