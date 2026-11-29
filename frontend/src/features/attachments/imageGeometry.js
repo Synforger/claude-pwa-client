@@ -1,10 +1,15 @@
-// Sizes for the pictures an attached image is drawn as: plain arithmetic, no browser objects, so a test can call it
-// directly. imageResize.js draws with these numbers and imageStore.js decides from them whether a thumbnail is worth
-// keeping.
+// Sizes for the smaller pictures an image is drawn as (attached images, and the images of a reply): plain arithmetic,
+// no browser objects, so a test can call it directly. imageResize.js draws with these numbers and imageStore.js decides
+// from them whether a thumbnail is worth keeping.
 
 /** The scale that makes the long side of a `width` × `height` image fit `maxDimension`; 1 when it already fits. */
 export function fitScale(width, height, maxDimension) {
   return Math.min(1, maxDimension / Math.max(width, height))
+}
+
+/** The scale that makes a `width` × `height` image fit within `maxWidth` × `maxHeight`; 1 when it already fits. */
+export function boxScale(width, height, maxWidth, maxHeight) {
+  return Math.min(1, maxWidth / width, maxHeight / height)
 }
 
 /**

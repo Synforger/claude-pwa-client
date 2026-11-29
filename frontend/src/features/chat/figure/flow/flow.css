@@ -1,0 +1,9 @@
+/* A flow chart keeps its own size, so its text never shrinks; a wide one is dragged sideways. */
+.fig-flow { align-self: stretch; max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.fig-flow svg { display: block; }
+.fig-flow text { fill: var(--text); }
+.fig-flow-box rect { fill: none; stroke: var(--fig-ink-dim); stroke-width: 1; }
+.fig-flow-arrow { fill: none; stroke: var(--fig-ink-dim); stroke-width: 1.5; }
+.fig-flow-head { fill: var(--fig-ink-dim); }
+.fig-flow-text rect { fill: var(--bg3, #222); }
+.fig-flow .fig-flow-text text { fill: var(--fig-ink-dim); }

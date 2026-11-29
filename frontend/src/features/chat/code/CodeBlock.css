@@ -1,0 +1,12 @@
+/* The line that names the language of a block, level with the copy button. The block itself is styled in
+   MessageRenderer.css. */
+.md-code-language {
+  padding: 4px 52px 0 12px;
+  background: var(--bg3);
+  border-radius: 8px 8px 0 0;
+  color: var(--text-dim);
+  font-family: Menlo, Monaco, monospace;
+  font-size: 11px;
+  line-height: 1.6;
+}
+.md-code-wrap.named > .md-code { padding-top: 4px; border-radius: 0 0 8px 8px; }

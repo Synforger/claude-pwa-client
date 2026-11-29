@@ -1,7 +1,7 @@
 // Which fenced code blocks of a reply are drawn as figures. Read by the renderer (= what to draw) and by the folding of
 // long replies (= the source of a figure is not text to read, so it does not count towards the length).
 
-export const FIGURE_LANGUAGES = ['chart', 'svg']
+export const FIGURE_LANGUAGES = ['chart', 'svg', 'flow']
 
 const FENCE = /^ {0,3}(`{3,}|~{3,})(.*)$/
 
