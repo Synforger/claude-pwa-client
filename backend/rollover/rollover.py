@@ -4,15 +4,13 @@
 
 条件は agent の設定 (= `agents.<id>.rollover`) が決める。 書いていない agent のタブは見張らない。
 
-    "rollover": {
-      "working": { "context_pct": 60 },
-      "idle":    { "context_pct": 40, "minutes": 50 }
-    }
+    "rollover": { "working": { "context_pct": 40 } }
 
     working: タブの context がこの割合に届いたら、 推論中でも手が空いていても頼む (= 手が空いたタブを
              待たせると、 次に人が打つまで古い会話が残り、 その発話を古い会話が受ける)
-    idle:    working の割合より下で、 context がこの割合を超えていて、 会話の記録がこの分数だけ
-             更新されていなければ頼む
+
+黙ったタブを締める線は無い。 設定に `idle` が残っていても読まず、 起動の検査が 1 行ずつ名指す
+(= `config.retired_idle_places`)。
 
 見張りは一定の間隔でタブを見回り、 どれかのタブが推論を始めた時 (= `UserPromptSubmit` の hook) にも
 すぐ見回る。 推論を始めたタブは、 その見回りでは推論中と数える (= 画面の実況が追いつく前でも)。 見回りの
@@ -72,8 +70,7 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
-# 見回りの間隔。 条件は分の単位で、 頼むのがこの秒数まで遅れる。 `idle.minutes` を cache の寿命の
-# 手前に置く使い方では、 その余裕 (= 寿命 − minutes) の 1/3 より短く取る。
+# 見回りの間隔。 頼むのがこの秒数まで遅れる。
 TICK_SEC = 60.0
 
 # Minimum gap before the same conversation is asked to close again. A tab that is spoken to by voice
@@ -129,20 +126,12 @@ def _number(section, key: str) -> float | None:
     return value if isinstance(value, (int, float)) and not isinstance(value, bool) else None
 
 
-def due(cfg: dict, pct: int | None, idle_minutes: float, busy: bool) -> str | None:
-    """頼む理由 (= working の割合に届いた `context` / 静かなまま idle の割合を超えている `idle`)。 頼まないなら
-    None。 working の割合は推論中でも手が空いていても見る。 idle は手が空いている時だけ。"""
+def due(cfg: dict, pct: int | None) -> str | None:
+    """頼む理由 (= working の割合に届いた `context`)。 頼まないなら None。 推論中でも手が空いていても見る。"""
     if pct is None:
         return None
     at = _number(cfg.get("working"), "context_pct")
-    if at is not None and pct >= at:
-        return "context"
-    if busy:
-        return None
-    at, quiet = _number(cfg.get("idle"), "context_pct"), _number(cfg.get("idle"), "minutes")
-    if at is not None and quiet is not None and pct >= at and idle_minutes >= quiet:
-        return "idle"
-    return None
+    return "context" if at is not None and pct >= at else None
 
 
 def _decisive(raw: bytes) -> str | None:
@@ -322,11 +311,11 @@ async def _ask(sid: str, key: str, reason: str, pct: int | None, idle_minutes: i
                 sid, reason, pct, idle_minutes, " again=1" if again else "", result.get("ok"))
 
 
-async def _tell_the_held(wanted: list[tuple[bool, float, str, str, int, str]]) -> dict[str, list[ToolShell]]:
+async def _tell_the_held(wanted: list[tuple[float, str, str, int, str]]) -> dict[str, list[ToolShell]]:
     """Tell each conversation past its working line that its tools' commands hold back, once.
     → the shells read, by tab (= the asks that follow read them from here)."""
     shells_of: dict[str, list[ToolShell]] = {}
-    for _, _, sid, reason, pct, key in wanted:
+    for _, sid, reason, pct, key in wanted:
         if reason != "context" or not await asyncio.to_thread(claude_in_pane, sid):
             continue
         record = Path(key)
@@ -361,7 +350,7 @@ async def tick() -> str | None:
     started = set(_started)
     _started.clear()
     records: set[str] = set()
-    wanted: list[tuple[bool, float, str, str, int, str]] = []   # (静かでないか, −静かな分数, タブ, 理由, 割合, 記録)
+    wanted: list[tuple[float, str, str, int, str]] = []   # (−静かな分数, タブ, 理由, 割合, 記録)
     stalled: list[tuple[float, str, int, str]] = []            # (- quiet minutes, tab, context %, record)
     closing = False
     written: dict[str, float] = {}      # each record's last write as this look read it
@@ -383,7 +372,7 @@ async def tick() -> str | None:
             continue
         busy = is_busy(sid) or sid in started
         pct = context_pct_of(sid)
-        reason = due(cfg, pct, idle_minutes, busy)
+        reason = due(cfg, pct)
         # Read every tab, condition or not: a stalled close is looked at whatever the condition, and after a restart
         # of the backend the asks are only in the record. In a thread: a record seen first is read back from its end,
         # then only from where it stopped, and nothing else waits meanwhile.
@@ -392,7 +381,7 @@ async def tick() -> str | None:
         if busy and asks and (idle_minutes < STALL_MINUTES or now - _asked_at.get(key, 0) < STALL_MINUTES * 60):
             closing = True
         elif reason is not None and not asks:
-            wanted.append((reason != "idle", -idle_minutes, sid, reason, pct, key))
+            wanted.append((-idle_minutes, sid, reason, pct, key))
         elif asks and not busy:
             stalled.append((-idle_minutes, sid, pct, key))
     for table in (_seen, _asked_at, _held):
@@ -406,14 +395,12 @@ async def tick() -> str | None:
     if closing:
         return None
     # 静かなタブを、 静かな時間の長い順に。 推論中のタブはその後。
-    for _, minus_idle, sid, reason, pct, key in sorted(wanted):
+    for minus_idle, sid, reason, pct, key in sorted(wanted):
         if not reask_allowed(_asked_at.get(key), now) or not await asyncio.to_thread(claude_in_pane, sid):
             continue
         shells = shells_of[sid] if sid in shells_of else await asyncio.to_thread(background_shells, sid)
         if shells:
             _log_held(sid, key, reason, shells)
-            continue
-        if reason == "idle" and _moved_since(sid, key, written[key]):
             continue
         _held.pop(key, None)
         await _ask(sid, key, reason, pct, int(-minus_idle), now, again=False)

@@ -187,7 +187,7 @@ export interface GetSettingsResponse {
       sleep_minutes?: number | null
       /** メモリの逼迫の間に眠らせるまでの分数。 null = 早く眠らせない */
       sleep_pressure_minutes?: number | null
-      /** working_context_pct / idle_context_pct / idle_minutes (書いていなければ null) */
+      /** working_context_pct (書いていなければ null) */
       rollover: Record<string, unknown>
     })[]
   /** 1 つのタブが同時に持てる子のタブの数。 null = 上限なし */

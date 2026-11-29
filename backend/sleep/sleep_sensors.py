@@ -22,7 +22,6 @@ from backend.permission_window import window_state
 from backend.routes.overview import context_pct_of, is_busy
 from backend.sleep.record_facts import RecordFacts, fold_row
 from backend.sleep.sleep_judgement import ProcessNode, SleepFacts, foreign_processes, judge
-from backend.sleep.sleep_settings import rollover_idle_pct
 from backend.terminal import input_ready
 from backend.terminal.pty_discover import claude_pid_in_pane
 
@@ -197,7 +196,6 @@ def gather(session_id: str, minutes: int, by_hand: bool = False, stopped_by_limi
     if judge(facts, minutes, by_hand, stopped_by_limit, reported, ignoring) or record is None:
         return facts
     facts = dataclasses.replace(facts, context_pct=context_pct_of(session_id),
-                                rollover_idle_pct=rollover_idle_pct(session_id),
                                 rollover_asks=rollover.close_requests(record),
                                 ends_in_limit_stop=scanned is not None and scanned.limit_stop is not None)
     if judge(facts, minutes, by_hand, stopped_by_limit, reported, ignoring):

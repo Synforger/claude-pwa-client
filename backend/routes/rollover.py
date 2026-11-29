@@ -65,8 +65,8 @@ def _plain(text: str) -> str:
 
 
 def close_envelope(session_id: str, reason: str, context_pct: int, idle_minutes: int, child: bool = False) -> str:
-    """締めを頼む発話。 reason は `context` (= 作業中に割合が閾値へ届いた) か `idle` (= 割合が閾値を超えた
-    まま静かになった)。 本文は、 この仕組みを知らない claude が読んでも次の動きが分かる 1 段落。 子のタブ (= child)
+    """締めを頼む発話。 reason は `context` (= 割合が閾値へ届いた) か `idle` (= 締めの手が止まったタブへの頼み直し。
+    `idle_minutes` は静かだった分数)。 本文は、 この仕組みを知らない claude が読んでも次の動きが分かる 1 段落。 子のタブ (= child)
     には、 journal と口の代わりに、 メモと `tabs rollover` を言う。"""
     why = (f"Context is at {context_pct}%." if reason == "context" else
            f"Context is at {context_pct}% and this session has been quiet for {idle_minutes} minutes.")

@@ -5,7 +5,7 @@ import copy
 
 import pytest
 
-from backend.settings.settings_fields import Rejected, apply_update
+from backend.settings.settings_fields import Rejected, apply_update, retired_fields
 from backend.tests.settings.conftest import SETTINGS
 
 
@@ -28,8 +28,6 @@ def apply(update):
     ({"agents": {"agent_b": {"sleep": {"minutes": 15}}}}, ("agents", "agent_b", "sleep", "minutes"), 15),
     ({"agents": {"agent_a": {"rollover": {"working": {"context_pct": 55}}}}},
      ("agents", "agent_a", "rollover", "working", "context_pct"), 55),
-    ({"agents": {"agent_a": {"rollover": {"idle": {"context_pct": 35.5, "minutes": 45}}}}},
-     ("agents", "agent_a", "rollover", "idle", "minutes"), 45),
     ({"child_sessions_max": 0}, ("child_sessions_max",), 0),
     ({"notification_title": "お知らせ"}, ("notification_title",), "お知らせ"),
 ])
@@ -84,7 +82,6 @@ def test_null_removes_the_field(update, gone):
     {"accounts": {"personal": {"hold": {"seven_day_at_pct": {"funday": 50}}}}},
     {"agents": {"agent_a": {"cwd": "/elsewhere"}}},
     {"agents": {"agent_a": {"notification_title": "x"}}},
-    {"agents": {"agent_a": {"rollover": {"idle": {"other": 1}}}}},
     {"vapid_sub": "mailto:a@b.c"},
 ])
 def test_a_field_outside_the_list_is_refused_and_named(update):
@@ -121,8 +118,6 @@ def test_every_refused_field_is_named_not_only_the_first():
     {"agents": {"agent_a": {"sleep": {"minutes": 1.5}}}},
     {"agents": {"agent_a": {"rollover": {"working": {"context_pct": 0}}}}},
     {"agents": {"agent_a": {"rollover": {"working": {"context_pct": 101}}}}},
-    {"agents": {"agent_a": {"rollover": {"idle": {"minutes": 0}}}}},
-    {"agents": {"agent_a": {"rollover": {"idle": {"minutes": "50"}}}}},
     {"child_sessions_max": -1},
     {"child_sessions_max": 2.5},
     {"child_sessions_max": False},
@@ -232,3 +227,11 @@ def test_an_agent_that_stops_sleeping_cannot_keep_its_minutes_while_short_of_mem
     assert "does not sleep" in refused.value.reasons[0]
     updated, _ = apply_update(settings, {"agents": {"agent_a": {"sleep": {"minutes": None, "pressure_minutes": None}}}})
     assert updated["agents"]["agent_a"]["sleep"] == {}
+
+
+def test_the_retired_idle_line_is_passed_over_not_refused():
+    update = {"agents": {"agent_a": {"sleep": {"minutes": 30}, "rollover": {"idle": {"context_pct": 35, "minutes": 0}}}}}
+    updated, changed = apply(update)
+    assert changed == ["agents.agent_a.sleep.minutes"]
+    assert retired_fields(update) == ["agents.agent_a.rollover.idle.context_pct", "agents.agent_a.rollover.idle.minutes"]
+    assert retired_fields({"agents": {"agent_a": {"rollover": {"working": {"context_pct": 40}}}}}) == []

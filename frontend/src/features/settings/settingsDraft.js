@@ -100,8 +100,6 @@ export function agentDraftOf(agent) {
     sleep: asText(agent.sleep_minutes),
     pressure: asText(agent.sleep_pressure_minutes),
     working: asText(agent.rollover.working_context_pct),
-    idleContext: asText(agent.rollover.idle_context_pct),
-    idleMinutes: asText(agent.rollover.idle_minutes),
   }
 }
 
@@ -115,8 +113,6 @@ export function agentRules(limits) {
     sleep: { min: limits.minutes_min },
     pressure: { min: limits.minutes_min },
     working: pct,
-    idleContext: pct,
-    idleMinutes: { min: limits.minutes_min, whole: false },
   }
 }
 
@@ -144,12 +140,6 @@ export function agentPatch(agent, draft, limits) {
   if (invalid.length || !Object.keys(value).length) return { patch: null, invalid }
   const rollover = {}
   if ('working' in value) rollover.working = { context_pct: value.working }
-  if ('idleContext' in value || 'idleMinutes' in value) {
-    rollover.idle = {
-      ...('idleContext' in value ? { context_pct: value.idleContext } : {}),
-      ...('idleMinutes' in value ? { minutes: value.idleMinutes } : {}),
-    }
-  }
   // 眠らない agent (= 分数を空にした) は、 逼迫の時の分数も外す。 残すと設定の検査が「眠らない agent の値」として断る
   const pressure = 'pressure' in value ? value.pressure
     : ('sleep' in value && value.sleep === null && before.pressure !== '' ? null : undefined)

@@ -11,7 +11,9 @@ A partial update has the shape of `config.json` and names only what changes:
 A field is set to a value, or removed with `null` (= a day of the week without a line, no line of the 5 hours for a
 `hold`, no width ahead of the line for a `fallback`, an agent that does not sleep (or not sooner while the machine is
 short of memory, for `pressure_minutes`), no limit on the child tabs for
-`child_sessions_max`, the default of `notification_title`). Every field outside `FIELDS` is refused, and so is a value
+`child_sessions_max`, the default of `notification_title`). The rollover's retired `idle` line
+(`agents.<agent>.rollover.idle.*`, which an older screen may still send) is passed over, not refused: nothing reads it
+(`retired_fields`, which the store logs). Every other field outside `FIELDS` is refused, and so is a value
 that the readers of the field (`fallback_settings`, `hold_settings`, the sleep and the rollover) would not use. The
 settings after the update must not have a problem the ones before did not have: a `fallback` or `hold` that was
 already unusable does not stop another account's line from being changed.
@@ -27,7 +29,7 @@ from backend.account_fallback import fallback_settings
 from backend.account_fallback.fallback_settings import WEEKDAYS, is_ahead_pct, is_pct
 from backend.account_hold import hold_settings
 
-# The numbers the rollover's fields take: the percentage of the context (1 to 100) and the minutes a tab must be quiet.
+# The numbers the rollover's field takes: the percentage of the context (1 to 100). The sleep's minutes: 1 or more.
 CONTEXT_PCT_MIN, CONTEXT_PCT_MAX = 1, 100
 MINUTES_MIN = 1
 
@@ -42,8 +44,6 @@ CHANGEABLE_PATHS = (
     "agents.*.sleep.minutes",
     "agents.*.sleep.pressure_minutes",
     "agents.*.rollover.working.context_pct",
-    "agents.*.rollover.idle.context_pct",
-    "agents.*.rollover.idle.minutes",
     "child_sessions_max",
     "notification_title",
 )
@@ -81,8 +81,6 @@ def _problem_of(path: Path, value: object) -> str | None:
     if kind == "context_pct":
         return None if _is_number(value, CONTEXT_PCT_MIN, CONTEXT_PCT_MAX) else \
             f"a number from {CONTEXT_PCT_MIN} to {CONTEXT_PCT_MAX}"
-    if kind == "minutes":
-        return None if _is_number(value, MINUTES_MIN) else f"a number of {MINUTES_MIN} or more"
     if kind == "count":
         return None if _is_whole(value, 0) else "a whole number of 0 or more"
     return None if isinstance(value, str) and value.strip() else "a text that is not empty"
@@ -99,15 +97,23 @@ def _kind_of(path: Path) -> str | None:
             return "line"
         case ("agents", _, "sleep", "minutes" | "pressure_minutes"):
             return "sleep_minutes"
-        case ("agents", _, "rollover", "working" | "idle", "context_pct"):
+        case ("agents", _, "rollover", "working", "context_pct"):
             return "context_pct"
-        case ("agents", _, "rollover", "idle", "minutes"):
-            return "minutes"
         case ("child_sessions_max",):
             return "count"
         case ("notification_title",):
             return "text"
     return None
+
+
+def _is_retired(path: Path) -> bool:
+    """Whether the field is the rollover's retired `idle` line, which an older screen may still send."""
+    return len(path) >= 4 and path[0] == "agents" and path[2:4] == ("rollover", "idle")
+
+
+def retired_fields(update: object) -> list[str]:
+    """The fields of `update` that are passed over rather than applied (= `_is_retired`)."""
+    return [_name(path) for path, _ in _leaves(update) if _is_retired(path)] if isinstance(update, dict) else []
 
 
 def _is_required(path: Path) -> bool:
@@ -187,6 +193,8 @@ def apply_update(settings: dict[str, Any], update: object) -> tuple[dict[str, An
     reasons: list[str] = []
     changes: list[tuple[Path, object]] = []
     for path, value in _leaves(update):
+        if _is_retired(path):
+            continue
         if _kind_of(path) is None:
             reasons.append(f"{_name(path)}: this field cannot be changed here (changeable: {', '.join(CHANGEABLE_PATHS)})")
         elif (owner := _unknown_owner(path, settings)) is not None:

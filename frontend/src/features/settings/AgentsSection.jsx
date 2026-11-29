@@ -34,8 +34,6 @@ function AgentCard({ agent, limits, onSave }) {
         <div className="settings-block-title">{t('settings.agents.rollover')}</div>
         <div className="settings-note">{t('settings.agents.rollover_hint')}</div>
         {field('working', t('settings.agents.working'), '%')}
-        {field('idleContext', t('settings.agents.idle_context'), '%')}
-        {field('idleMinutes', t('settings.agents.idle_minutes'), t('settings.unit.minutes'))}
       </div>
       <SaveBar dirty={patch !== null} invalid={invalid.length > 0} saving={saving} saved={saved} reasons={reasons}
         onSave={() => run(patch)} testId="settings-agent-save" />

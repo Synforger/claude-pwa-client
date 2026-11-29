@@ -1,5 +1,6 @@
-"""The watch of the automatic rollover reads a quiet tab again just before it types: one that moved while the watch
-looked is passed over, and nothing of that look stays. The fakes are those of `test_rollover.py`.
+"""The watch of the automatic rollover reads a tab again just before it asks a stalled close once more: one that began
+a turn while the watch looked is passed over. A tab over the working line is asked whatever it does. The fakes are
+those of `test_rollover.py`.
 """
 from __future__ import annotations
 
@@ -24,19 +25,6 @@ def _during_the_look(tabs, monkeypatch, change):
         return sid not in tabs.absent
 
     monkeypatch.setattr(watch, "claude_in_pane", look)
-
-
-@pytest.mark.parametrize("change", ["busy", "started", "written"])
-def test_a_quiet_tab_that_moved_during_the_look_is_passed_over(tabs, monkeypatch, change):
-    monkeypatch.setattr(watch, "_started", set())
-    tabs.add("ses_a", pct=45, idle_minutes=90)
-    tabs.add("ses_b", pct=45, idle_minutes=60)
-    changes = {"busy": lambda: tabs.busy.update(ses_a=True), "started": lambda: watch._started.add("ses_a"),
-               "written": lambda: tabs.quiet_for("ses_a", 0)}
-    _during_the_look(tabs, monkeypatch, changes[change])
-    assert tabs.tick() == "ses_b"                              # the next one is asked
-    assert [sid for sid, _ in tabs.asks()] == ["ses_b"]
-    assert str(tabs.records["ses_a"]) not in watch._asked_at   # and the one passed over starts no gap
 
 
 def test_a_tab_over_the_working_line_is_asked_though_it_began_a_turn(tabs, monkeypatch):

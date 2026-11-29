@@ -24,7 +24,7 @@ from backend.tests.async_run import run
 # a tab whose claude is up and answering (= the sleep patrol's own sample, kept here so this file stands alone)
 AWAKE = sleep_judgement.SleepFacts(
     claude_running=True, starting=False, turn_open=False, record_found=True, quiet_minutes=0.0, context_pct=20,
-    rollover_idle_pct=40, foreign_processes=(), record=RecordFacts(), on_voice_call=False, rollover_asks=0,
+    foreign_processes=(), record=RecordFacts(), on_voice_call=False, rollover_asks=0,
     answered_since_start=True, account_pending=False,
 )
 

@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any
 
 import backend._common.config as config
-from backend.settings.settings_fields import apply_update
+from backend.settings.settings_fields import apply_update, retired_fields
 
 logger = logging.getLogger(__name__)
 
@@ -63,7 +63,11 @@ def update_settings(update: object) -> list[str]:
         if not isinstance(current, dict):
             raise ValueError(f"{path} does not hold an object")
         updated, changed = apply_update(current, update)
-        _write(path, updated, original)
-        config.reload_config()
-    logger.info("settings: changed %s", ", ".join(changed))
+        if changed:
+            _write(path, updated, original)
+            config.reload_config()
+    if ignored := retired_fields(update):
+        logger.info("rollover: ignored idle %s (sent by an older screen; a quiet tab is not closed)", ", ".join(ignored))
+    if changed:
+        logger.info("settings: changed %s", ", ".join(changed))
     return changed

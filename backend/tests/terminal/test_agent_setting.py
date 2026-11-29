@@ -9,9 +9,9 @@ from backend.rollover import rollover
 from backend.sleep import sleep_settings
 from backend.terminal import session_resolver
 
-AGENT_DEFAULT = {"working": {"context_pct": 60}, "idle": {"context_pct": 40, "minutes": 50}}
+AGENT_DEFAULT = {"working": {"context_pct": 40}}
 NORMAL_ONLY = {"working": {"context_pct": 60}}
-NARROW = {"working": {"context_pct": 45}, "idle": {"context_pct": 30, "minutes": 50}}
+NARROW = {"working": {"context_pct": 45}}
 AGENTS = {
     "agent_a": {"cwd": "/a", "rollover": AGENT_DEFAULT, "sleep": {"minutes": 60, "pressure_minutes": 10},
                 "tiers": {"normal": {"rollover": NORMAL_ONLY, "sleep": None}}},
@@ -37,21 +37,20 @@ def tab(monkeypatch, isolated_state):
 
 
 def _read(sid: str) -> tuple:
-    return (rollover.settings_for(sid), sleep_settings.sleep_minutes(sid), sleep_settings.pressure_minutes(sid),
-            sleep_settings.rollover_idle_pct(sid))
+    return rollover.settings_for(sid), sleep_settings.sleep_minutes(sid), sleep_settings.pressure_minutes(sid)
 
 
 @pytest.mark.parametrize(("agent", "tier", "expected"), [
-    ("agent_a", "normal", (NORMAL_ONLY, None, None, None)),
-    ("agent_a", "projects/music", (AGENT_DEFAULT, 60, 10, 40)),
-    ("agent_a", "projects/game/subprojects/heads", (AGENT_DEFAULT, 60, 10, 40)),
-    ("agent_b", "normal", (NARROW, 60, None, 30)),
-    ("agent_b", "projects/tools", (AGENT_DEFAULT, 60, None, 40)),
-    ("agent_sub", "normal", (AGENT_DEFAULT, 60, None, 40)),
-    ("agent_a", None, (NORMAL_ONLY, None, None, None)),
-    ("agent_a", "Normal", (AGENT_DEFAULT, 60, 10, 40)),
-    ("agent_broken", "normal", (AGENT_DEFAULT, None, None, 40)),
-    ("agent_broken_tier", "normal", (AGENT_DEFAULT, None, None, 40)),
+    ("agent_a", "normal", (NORMAL_ONLY, None, None)),
+    ("agent_a", "projects/music", (AGENT_DEFAULT, 60, 10)),
+    ("agent_a", "projects/game/subprojects/heads", (AGENT_DEFAULT, 60, 10)),
+    ("agent_b", "normal", (NARROW, 60, None)),
+    ("agent_b", "projects/tools", (AGENT_DEFAULT, 60, None)),
+    ("agent_sub", "normal", (AGENT_DEFAULT, 60, None)),
+    ("agent_a", None, (NORMAL_ONLY, None, None)),
+    ("agent_a", "Normal", (AGENT_DEFAULT, 60, 10)),
+    ("agent_broken", "normal", (AGENT_DEFAULT, None, None)),
+    ("agent_broken_tier", "normal", (AGENT_DEFAULT, None, None)),
 ], ids=lambda value: str(value))
 def test_a_tier_replaces_the_agent_s_sections(tab, agent, tier, expected):
     assert _read(tab(agent, tier)) == expected
@@ -103,3 +102,22 @@ def test_a_tier_s_pressure_minutes_are_checked_as_the_agent_s():
     agents = {"agent_a": {"sleep": {"minutes": 60}, "tiers": {"normal": {"sleep": {"minutes": 30, "pressure_minutes": 40}}}}}
     assert _sleep_problems(agents) == ["agents.agent_a.tiers.normal.sleep.pressure_minutes: must be 30 or less "
                                        "(= `minutes`), got 40"]
+
+
+def test_the_retired_idle_line_is_named_where_it_is_left():
+    agents = {"agent_a": {"rollover": {"working": {"context_pct": 40}, "idle": {"context_pct": 40, "minutes": 50}},
+                          "tiers": {"normal": {"rollover": {"idle": {}}}, "projects/x": {"sleep": None}}},
+              "agent_b": {"rollover": {"working": {"context_pct": 40}}}, "agent_c": "off"}
+    assert config_mod.retired_idle_places(agents) == ["agents.agent_a.rollover.idle",
+                                                      "agents.agent_a.tiers.normal.rollover.idle"]
+
+
+def test_the_startup_check_logs_each_place_of_the_retired_idle_line(monkeypatch, caplog):
+    cfg = {"agents": {"agent_a": {"rollover": {"idle": {"context_pct": 40, "minutes": 50}}}}}
+    def get_config():
+        return cfg
+    get_config.cache_clear = lambda: None     # the shared fixtures clear the real one's cache afterwards
+    monkeypatch.setattr(config_mod, "get_config", get_config)
+    with caplog.at_level("INFO", logger=config_mod.logger.name):
+        config_mod.validate_runtime_paths()
+    assert caplog.text.count("rollover: ignored idle agents.agent_a.rollover.idle") == 1

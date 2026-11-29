@@ -132,9 +132,13 @@ describe('agentPatch', () => {
   })
 
   it('sends the sleep minutes and the rollover numbers that changed, nested as config.json is', () => {
-    const draft = { ...agentDraftOf(AGENT), sleep: '30', idleContext: '35.5', working: '' }
+    const draft = { ...agentDraftOf(AGENT), sleep: '30', working: '35.5' }
     expect(agentPatch(AGENT, draft, LIMITS).patch).toEqual({
-      agents: { agent_a: { sleep: { minutes: 30 }, rollover: { working: { context_pct: null }, idle: { context_pct: 35.5 } } } },
+      agents: { agent_a: { sleep: { minutes: 30 }, rollover: { working: { context_pct: 35.5 } } } },
+    })
+    const cleared = { ...agentDraftOf(AGENT), working: '' }
+    expect(agentPatch(AGENT, cleared, LIMITS).patch).toEqual({
+      agents: { agent_a: { rollover: { working: { context_pct: null } } } },
     })
   })
 
@@ -162,9 +166,7 @@ describe('agentPatch', () => {
     [{ sleep: '1.5' }, 'sleep'],
     [{ pressure: '0' }, 'pressure'],
     [{ working: '101' }, 'working'],
-    [{ idleContext: '0' }, 'idleContext'],
-    [{ idleMinutes: '0' }, 'idleMinutes'],
-    [{ idleMinutes: 'x' }, 'idleMinutes'],
+    [{ working: '0' }, 'working'],
   ])('refuses %j', (change, field) => {
     expect(agentPatch(AGENT, { ...agentDraftOf(AGENT), ...change }, LIMITS)).toEqual({ patch: null, invalid: [field] })
   })

@@ -34,11 +34,3 @@ def _section(session_id: str) -> dict:
 def _whole_minutes(value: object) -> int | None:
     return value if isinstance(value, int) and not isinstance(value, bool) and value >= 1 else None
 
-
-def rollover_idle_pct(session_id: str) -> float | None:
-    """The context percentage above which the automatic rollover takes a quiet tab over (= `rollover.idle.context_pct`);
-    None when the agent has no such line. A tab below the line is the sleep's, a tab above it the rollover's."""
-    rollover = agent_setting(session_id, "rollover")
-    idle = rollover.get("idle") if isinstance(rollover, dict) else None
-    pct = idle.get("context_pct") if isinstance(idle, dict) else None
-    return pct if isinstance(pct, (int, float)) and not isinstance(pct, bool) else None
