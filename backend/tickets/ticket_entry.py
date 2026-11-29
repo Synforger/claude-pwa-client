@@ -11,6 +11,9 @@ OPENED = "opened"
 OPERATOR = "operator"
 ADDED = "added"
 ASKED = "asked"
+#: The holder took its question to the operator back (= the operator answered it elsewhere, in the tab's chat): the text says
+#: why, `asked_at` names the `asked` line it took back
+WITHDRAWN = "withdrawn"
 PASSED = "passed"
 CLOSED = "closed"
 #: What the client writes about a ticket (= no tab wrote it, so its `tab`, `tab_title` and `tier` are empty): the operator's
@@ -44,7 +47,7 @@ CLIENT_WRITER = Writer("", "", "")
 def make_entry(kind: str, writer: Writer, text: str, *, at: str, **extra: str | bool) -> dict:
     """A line of `kind` written by `writer` at `at` (= an ISO time in UTC, so that lines sort by their time).
     `extra` carries what only some kinds have: `title` (opened), `ask_kind` and `recommend` (asked), `to` (passed,
-    delivered, returned), `typed_in` (operator), `asked_at` and `recommended` (answered), `asked_at` and `result`
+    delivered, returned), `typed_in` (operator), `asked_at` (withdrawn), `asked_at` and `recommended` (answered), `asked_at` and `result`
     (delivered), `from` (returned)."""
     return {"kind": kind, "at": at, "tab": writer.tab, "tab_title": writer.tab_title, "tier": writer.tier, "text": text,
             **extra}

@@ -1,7 +1,7 @@
-"""What the doors of the tickets do: open a ticket, add to it, ask the operator through it, close it, read it and list
-them. Every change goes through the guard's judgements first (`ticket_checks.py`) and is written by this process alone:
-the lines to the ticket's file (`ticket_file.py`) and the row of the index (`ticket_index.py`) change together under
-the ticket's lock. Handing a ticket to another tab is `ticket_pass.py`. Called by `routes/tickets.py`.
+"""What the doors of the tickets do: open a ticket, add to it, ask the operator through it, take that question back, close
+it, read it and list them. Every change goes through the guard's judgements first (`ticket_checks.py`) and is written by
+this process alone: the lines to the ticket's file (`ticket_file.py`) and the row of the index (`ticket_index.py`) change
+together under the ticket's lock. Handing a ticket to another tab is `ticket_pass.py`. Called by `routes/tickets.py`.
 """
 from __future__ import annotations
 
@@ -149,9 +149,9 @@ async def add(sender: str, ticket: str, text: str, *, waiting: bool = False, due
     return {"ok": True, "id": ticket, "status": row.status}
 
 
-def _refuse_unless_holder(sender: str, row: IndexRow) -> None:
+def _refuse_unless_holder(sender: str, row: IndexRow, *, what: str = "操作者に訊けます") -> None:
     if row.holder != sender:
-        raise_error(409, "ticket_not_holder", "この票を今持っているタブだけが、 操作者に訊けます")
+        raise_error(409, "ticket_not_holder", f"この票を今持っているタブだけが、 {what}")
 
 
 def _refuse_without_due(row: IndexRow, due: str | None) -> None:
@@ -184,6 +184,34 @@ async def ask(sender: str, ticket: str, kind: str, text: str, recommend: str | N
     if urgent:
         ticket_notify.schedule(ticket, ticket_view.ATTENTION_WAITING)
     return {"ok": True, "id": ticket, "status": row.status}
+
+
+async def withdraw(sender: str, ticket: str, text: str) -> dict:
+    """Take back the question the ticket puts to the operator, when the operator answered it elsewhere (in the tab's chat):
+    the ticket is open again with nothing wanted, and a `withdrawn` line keeps the reason `text` and the `asked_at` of the
+    question it took back, for the operator to read later. Only the tab that holds the ticket may, and only while the ticket
+    waits for the operator (`ticket_not_waiting`). The line is the tab's own words, never an answer: the operator's screen
+    can no longer answer the question (`ticket_answer.py` refuses a ticket that does not wait), and nothing is delivered."""
+    row, folder = await _prepare(sender, ticket, text)
+    _refuse_unless_holder(sender, row, what="問いを下ろせます")
+    _refuse_unless_waiting(row, ticket)
+    asked = next((entry for entry in reversed(await asyncio.to_thread(ticket_file.read, folder, ticket))
+                  if entry.get("kind") == ticket_entry.ASKED), None)
+    extra = {"asked_at": str(asked["at"])} if asked is not None else {}
+
+    def check(current: IndexRow) -> None:
+        _refuse_unless_holder(sender, current, what="問いを下ろせます")
+        _refuse_unless_waiting(current, ticket)
+
+    row = await asyncio.to_thread(
+        write_entry, ticket, folder, ticket_entry.make_entry(ticket_entry.WITHDRAWN, writer_of(sender), text, at=now(), **extra),
+        {"status": OPEN, "wants": None}, check=check)
+    return {"ok": True, "id": ticket, "status": row.status}
+
+
+def _refuse_unless_waiting(row: IndexRow, ticket: str) -> None:
+    if row.status != WAITING_OPERATOR:
+        raise_error(409, "ticket_not_waiting", f"その票は操作者の返事を待っていません: {ticket}", id=ticket)
 
 
 async def close(sender: str, ticket: str, text: str) -> dict:

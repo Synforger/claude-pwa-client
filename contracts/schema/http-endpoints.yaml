@@ -1213,6 +1213,30 @@ endpoints:
     implementation: backend/routes/tickets.py
 
   - method: POST
+    path: /tickets/{ticket}/withdraw
+    description: "the tab that holds a ticket takes back its question to the operator, when the operator answered it elsewhere (= form: from, text)"
+    request_body:
+      type: object
+      description: "form: from + text (= why the question is taken back; not empty)"
+    response:
+      type: object
+      properties:
+        ok:     { type: boolean }
+        id:     { type: string }
+        status: { type: string, description: "open" }
+      required: [ok, id, status]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "the ticket is open again with nothing wanted, and a `withdrawn` line keeps the text and the `asked_at` of the last `asked` line"
+      - "a ticket that does not wait for the operator is refused with 409 ticket_not_waiting; the same refusals as an entry apply"
+      - "only the tab that holds the ticket may take its question back (409 ticket_not_holder)"
+      - "a ticket kept on the other machine is refused with 409 ticket_ask_elsewhere"
+      - "an empty text is refused with 400 ticket_empty"
+      - "nothing is delivered and no answer is written: the operator's screen can no longer answer the question (409 ticket_not_waiting on its answer door)"
+    implementation: backend/routes/tickets.py
+
+  - method: POST
     path: /tickets/{ticket}/answer
     description: "the operator's answer to a ticket that waits for it (= json: asked_at, and text or recommend), called by the operator's screen"
     request_body:

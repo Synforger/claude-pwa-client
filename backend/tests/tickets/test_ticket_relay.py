@@ -92,6 +92,12 @@ def test_pass_carries_the_destination_as_the_tab_spelled_it(company, client):
     assert all(url == f"{PEER_URL}/agent-messages/tickets/{REMOTE}/pass" for url, _payload in company.carried)
 
 
+def test_withdraw_is_refused_for_a_ticket_of_the_other_machine_and_nothing_is_carried(company, client):
+    answer = client.post(f"/tickets/{REMOTE}/withdraw", data={"from": "ses_a", "text": "answered in the chat"})
+    assert _error(answer) == (409, "ticket_ask_elsewhere")
+    assert company.carried == []
+
+
 def test_ask_is_refused_for_a_ticket_of_the_other_machine_and_nothing_is_carried(company, client):
     answer = client.post(f"/tickets/{REMOTE}/asks", data={"from": "ses_a", "kind": "decide", "text": "A or B?", "due": "2099-12-31"})
     assert _error(answer) == (409, "ticket_ask_elsewhere")

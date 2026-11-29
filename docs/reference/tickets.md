@@ -17,6 +17,7 @@ tabs ticket mine [--json] [--unsettled]                 # このタブが持つ�
 tabs ticket add <id> <file> [--waiting] [--due YYYY-MM-DD]   # やったことを書き足す
 tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD] [--urgent]
                                                         # 票を操作者の前に出す
+tabs ticket withdraw <id> <file>                        # 操作者が別の所 (= チャット) で答えた問いを下ろす
 tabs ticket close <id> [<file>]                         # 票を閉じる (= 残る。 閉じた後は書き足せない)
 tabs ticket pass <id> <宛先>                            # 票の持ち主を移し、 宛先に 1 行で知らせる (= タブの id・外向きの名前・名前を `tabs send` と同じ順で引く。 別の機械は <機械>:<タブ>)
 ```
@@ -34,6 +35,12 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 - `ask`: `decide` は決めてほしい事、 `mac` は Mac の前でしかできない事、 `report` は報告です。 `--recommend` の
   file には、 操作者がそのまま取れる推奨を書きます。 `ask` した票は操作者の返事を待つ状態 (`waiting-operator`) になります。 **操作者に訊く票には期限が要ります**: 票に期限が無ければ `ask --due YYYY-MM-DD` で付けます (無いまま訊くと `ticket_ask_needs_due`)。 期限を過ぎた票は、 票の画面の一番上に並びます。 操作者の端末 (PWA の知らせと iPhone の app) へ知らせるのは `--urgent` を付けた時だけです (= 今起きている危険の時)。 付けなくても、 票の画面の「見てほしい」 の段と数には出ます。 `ask` できるのは票の家の機械のタブで、 かつ **その票を今持っているタブ** だけです (`ticket_not_holder`。 答えは持つタブへ届くので、 別のタブが訊くと答えが読まれません)
   ([2 台の機械にまたがる票](#2-台の機械にまたがる票))
+- `withdraw`: 操作者が票の画面でなく、 タブのチャットで問いに答えた時に、 その問いを下ろします。 票は `open` に戻って
+  求める物が消え、 `withdrawn` の件が 1 つ残ります。 件には file の文 (= なぜ下ろすか。 空は `ticket_empty`) と、
+  下ろした問い (= 最後の `asked` の件) の `asked_at` が入り、 操作者は後から票の画面で読めます。 打てるのは票の家の
+  機械で票を今持っているタブだけで (`ticket_ask_elsewhere`・`ticket_not_holder`)、 票が操作者の返事を待っている間だけです
+  (`ticket_not_waiting`)。 下ろした件は操作者の答えにはならず、 何も届けません。 下ろした後に画面から答えると、
+  答えの口が `ticket_not_waiting` で断ります
 - `pass`: 持ち主を宛先へ移し、 宛先に 「票 `<id>` を渡されました。 `tabs ticket show <id> --since-mine` で読んでください」 の
   1 行を [タブどうしの連絡](agent-messages.md) と同じ道で届けます (= Claude の居ないタブは起こします)。
   届ける前に失敗した時、 票は変わりません。 操作者の返事を待っている票と、 閉じた票は渡せません。 操作者の答えが
@@ -47,8 +54,8 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 | `ticket_unknown` | その id の票がありません。 id を確かめてください |
 | `ticket_closed` | 票は閉じていて、 書き足せません |
 | `ticket_waiting_operator` | 票は操作者の返事を待っていて、 渡せません |
-| `ticket_empty` | 題・本文・宛先・答えが空です |
-| `ticket_not_waiting` | 票は操作者の返事を待っていません (= 答えの口) |
+| `ticket_empty` | 題・本文・宛先・答え・下ろす理由が空です |
+| `ticket_not_waiting` | 票は操作者の返事を待っていません (= 答えの口と `withdraw`) |
 | `ticket_ask_changed` | 答えた問いが、 最後の問いではなくなっています (= 画面が見ている間に別の `ask` が足されました。 見直してから答えます) |
 | `ticket_no_holder` | 票を持つタブがありません (= 持っていたタブも、 最初に頼んだタブも閉じられました) |
 | `ticket_no_recommend` | 最後の問いに推奨がありません (= 推奨では答えられません) |
@@ -59,8 +66,8 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 | `ticket_ask_needs_due` | 期限の無い票を操作者に訊こうとしました。 `ask` に `--due YYYY-MM-DD` を付けます |
 | `ticket_bad_since` | `GET /tickets/held` の `since` が ISO の時刻ではありません (= `mine` は自分で付けるので、 口を直に打った時だけ出ます) |
 | `ticket_to_self` | 自分のタブへは渡せません |
-| `ticket_ask_elsewhere` | 票の家が別の機械です。 操作者に訊けるのは家の機械のタブだけです。 票を家のタブへ渡すか、 この機械で票を開いて訊きます |
-| `ticket_not_holder` | 票を今持っているタブではないので、 操作者に訊けません (= `ask` は持つタブだけ。 持つタブに頼むか、 票を渡してもらいます) |
+| `ticket_ask_elsewhere` | 票の家が別の機械です。 操作者に訊ける・問いを下ろせるのは家の機械のタブだけです。 票を家のタブへ渡すか、 この機械で票を開いて訊きます |
+| `ticket_not_holder` | 票を今持っているタブではないので、 操作者に訊けません・問いを下ろせません (= `ask` と `withdraw` は持つタブだけ。 持つタブに頼むか、 票を渡してもらいます) |
 | `ticket_has_holder` | 票は、 もうタブが持っています (= 操作者が画面で渡せるのは、 持つタブが無い票だけです) |
 | `ticket_elsewhere` | 票は別の機械にあります (= 操作者の画面で読み・答えるのは、 票の家の機械の画面です) |
 | `ticket_inside_boundary` | その票は境界の中にあり、 別の機械のタブは関われません |
@@ -95,7 +102,7 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 
 | 欄 | 中身 |
 |---|---|
-| `kind` | `opened` (最初の頼み) / `operator` (操作者の原文) / `added` / `asked` / `passed` / `closed` / `answered` / `delivered` / `returned` / `seen` (最後の 4 つは backend が書く。 `tab`・`tab_title`・`tier` は空) |
+| `kind` | `opened` (最初の頼み) / `operator` (操作者の原文) / `added` / `asked` / `withdrawn` (問いを下ろした) / `passed` / `closed` / `answered` / `delivered` / `returned` / `seen` (最後の 4 つは backend が書く。 `tab`・`tab_title`・`tier` は空) |
 | `at` | 時刻 (ISO、 UTC) |
 | `tab` / `tab_title` / `tier` | 書いたタブの id・名前・階層 |
 | `text` | 本文 |
@@ -104,6 +111,7 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 | `ask_kind` / `recommend` | `asked` だけ (`recommend` は任意) |
 | `to` | `passed` (渡した先のタブの id)・`delivered` (答えを打った先)・`returned` (戻した先。 戻す先が無ければ空) |
 | `asked_at` / `recommended` | `answered` だけ (答えた問いの `at` と、 推奨で答えたか) |
+| `asked_at` | `withdrawn` (下ろした問いの `at`) |
 | `asked_at` / `result` | `delivered` だけ (どの問いへの答えか、 `typed` / `kept` / `unconfirmed` / `refused`) |
 | `from` | `returned` だけ (持っていたタブの id) |
 | (`seen`) | 操作者が、 届かなかった答えを画面で確かめた印。 欄は種類と時刻だけです |
@@ -132,6 +140,8 @@ id は `<機械の名前>-<YYMMDD>-<NN>` です (例: `home-261119-01`)。 NN �
 | `open` か `waiting` | `add --waiting` | `waiting` |
 | `open` か `waiting` | `ask` | `waiting-operator` |
 | `waiting-operator` | 操作者の答え | `open` |
+| `waiting-operator` | `withdraw` | `open` (求める物は消える) |
+| `open` か `waiting` | `withdraw` | 断る (`ticket_not_waiting`) |
 | `waiting-operator` | `add` (印あり・なし、 `--due` だけも) | `waiting-operator` のまま (`--due` は期限だけ替える) |
 | `waiting-operator` | `ask` (訊き直し) | `waiting-operator` (求める物だけ替わる) |
 | `open` か `waiting` | `pass` | `open` (渡された側が動く) |

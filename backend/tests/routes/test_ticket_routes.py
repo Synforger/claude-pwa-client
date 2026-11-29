@@ -89,6 +89,8 @@ def test_the_listing_gives_the_titles(client):
     ("/tickets/home-261119-01/asks", {"from": "ses_a", "kind": "later", "text": "x"}, (400, "ticket_bad_kind")),
     ("/tickets/home-261119-01/asks", {"from": "ses_a", "kind": "decide", "text": "", "due": "2099-12-31"}, (400, "ticket_empty")),
     ("/tickets/home-261119-01/close", {"from": "ses_a"}, (404, "ticket_unknown")),
+    ("/tickets/home-261119-01/withdraw", {"from": "ses_a", "text": " "}, (400, "ticket_empty")),
+    ("/tickets/home-261119-01/withdraw", {"from": "ses_a", "text": "x"}, (404, "ticket_unknown")),
     ("/tickets/home-261119-01/pass", {"from": "ses_a", "to": "ses_b"}, (404, "ticket_unknown")),
     ("/tickets/home-261119-01/pass", {"from": "ses_a", "to": " "}, (400, "ticket_empty")),
     ("/tickets/home-261119-01/pass", {"from": "ses_a"}, (400, "ticket_empty")),
@@ -124,6 +126,15 @@ def test_a_ticket_waiting_for_the_operator_answers_409_to_a_pass(client):
     ticket = _open(client)
     client.post(f"/tickets/{ticket}/asks", data={"from": "ses_a", "kind": "mac", "text": "plug it in", "due": "2099-12-31"})
     assert _error(client.post(f"/tickets/{ticket}/pass", data={"from": "ses_a", "to": "ses_b"})) == (409, "ticket_waiting_operator")
+
+
+def test_a_question_taken_back_opens_the_ticket_and_it_can_be_passed_again(client):
+    ticket = _open(client)
+    client.post(f"/tickets/{ticket}/asks", data={"from": "ses_a", "kind": "decide", "text": "A or B?", "due": "2099-12-31"})
+    assert client.post(f"/tickets/{ticket}/withdraw", data={"from": "ses_a", "text": "answered A in the chat"}).json() == {
+        "ok": True, "id": ticket, "status": "open"}
+    assert client.post(f"/tickets/{ticket}/pass", data={"from": "ses_a", "to": "ses_b"}).status_code == 200
+    assert _error(client.post(f"/tickets/{ticket}/withdraw", data={"from": "ses_b", "text": "again"})) == (409, "ticket_not_waiting")
 
 
 def test_no_door_answers_a_call_from_another_machine(ticket_env):

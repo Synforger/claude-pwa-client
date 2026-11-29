@@ -1,5 +1,5 @@
 """The doors of the tickets, the requests that cross tabs (`docs/reference/tickets.md`): open one, add to it, ask the operator
-through it, answer for the operator, close it, hand it to another tab, read it, list them, and list what a tab holds. The work is `backend/tickets/`; this
+through it, take that question back, answer for the operator, close it, hand it to another tab, read it, list them, and list what a tab holds. The work is `backend/tickets/`; this
 file reads the forms and checks the values. `tabs ticket` calls them, and they answer calls from this machine only.
 
 A ticket kept on the other machine (= the machine named in its id) is carried there: the same doors send `add`, `close`, `show`
@@ -113,6 +113,17 @@ async def post_ask(
         raise_error(400, "ticket_bad_kind", f"求める物は {', '.join(ticket_entry.ASK_KINDS)} のどれかで書いてください", kind=kind)
     return await ticket_service.ask(_known_tab(sender), _known_ticket(ticket), kind, _not_empty(text, "本文"),
                                     recommend if recommend and recommend.strip() else None, due=_due(due), urgent=urgent)
+
+
+@router.post("/tickets/{ticket}/withdraw")
+async def post_withdraw(request: Request, ticket: str, sender: str = Form(..., alias="from"), text: str = Form("")) -> dict:
+    """Take back the question the ticket puts to the operator, when the operator answered it elsewhere. form: from, text
+    (= why; not empty)."""
+    _from_this_machine(request)
+    if ticket_relay.home_of(_known_ticket(ticket)) is not None:
+        raise_error(409, "ticket_ask_elsewhere",
+                    "この票は別の機械にあります。 操作者への問いを扱えるのは、 票がある機械のタブだけです", id=ticket)
+    return await ticket_service.withdraw(_known_tab(sender), _known_ticket(ticket), _not_empty(text, "理由"))
 
 
 @router.post("/tickets/{ticket}/answer")
