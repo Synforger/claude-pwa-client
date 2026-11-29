@@ -44,7 +44,7 @@ from backend.jsonl.session_status import (
     track_turn_start as _track_turn_start,
     update_busy as _update_busy,
 )
-from backend.jsonl.jsonl_predicates import is_client_message
+from backend.jsonl.jsonl_predicates import INTERRUPT_USER_RE, is_client_message
 from backend.jsonl.jsonl_tail import (
     read_complete_lines as _read_complete_lines,
     read_tail_with_pos as _read_tail_with_pos,
@@ -450,9 +450,12 @@ def _process_new_lines(sid: str, lines_with_pos: list[tuple[str, int]]) -> None:
             # (= 楽観 bubble ↔ 実 bubble の厳密対応付け、 frontend の reconcile が
             # 優先順位で pop する identity 経路)。 対応候補が無ければ send_id なし = null
             # で流れる (frontend は近傍 optimistic pop の fallback に降格)。
-            # 別のタブからの連絡と自動の入れ替えの発話は画面が送った物ではないので、 対応付けに入れない
-            # (= 入れると、 人の送信が待っている send_id をそれが先に取る)。
-            if event.get("type") == "user_message" and not is_client_message(event.get("text")):
+            # 別のタブからの連絡と自動の入れ替えの発話、 停止で Claude Code が書く中断の印は、 画面が送った物では
+            # ないので、 対応付けに入れない (= 入れると、 人の送信が待っている send_id をそれが先に取る。 停止は
+            # Escape だけを打ち、 send_id を持たない)。
+            text = event.get("text")
+            if (event.get("type") == "user_message" and not is_client_message(text)
+                    and not (isinstance(text, str) and INTERRUPT_USER_RE.match(text))):
                 jsonl_uuid = event.get("uuid")
                 if jsonl_uuid:
                     bound = send_dedup.bind_jsonl_uuid(sid, jsonl_uuid)
