@@ -198,6 +198,9 @@ def _build_sessions_overview() -> dict:
             # The account a sleeping tab runs on once it is woken (= null for a tab that is awake), which the list
             # shows beside the one it last ran on.
             "account_on_wake": on_wake.get(sid),
+            # Where the operator put the tab (= in the list's folder "Other", above it, or no choice), so a list that
+            # is already on screen follows a move made on another device.
+            "list_in_other": sessions_meta[sid].list_in_other,
         }
     out.update(api_tabs.overview_rows())
     return out

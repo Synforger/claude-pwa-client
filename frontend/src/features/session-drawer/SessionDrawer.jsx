@@ -25,16 +25,18 @@ import {
   hasServerRows,
   renameSession,
   setAccountPinned,
+  setListInOther,
   setNotifyMode,
 } from './useSessions.js'
 import { deriveSessionBadges } from '../push-notify/useSessionBadges.js'
 import { AccountPinMark, AccountPinMenuItem } from './AccountPin.jsx'
+import { OtherFolderMenuItem } from './OtherFolderMenuItem.jsx'
 import { useDockedDrawer } from './useDockedDrawer.js'
 import { setDrawerOpen } from './dockedDrawerOpen.js'
 import { accountLabelOf } from './sessionAccounts.js'
 import { formatContext, isApiTab } from '../../_common/apiTab.js'
 import { loadOpened, toggleOpened } from './sessionTree.js'
-import { folderTree, loadToggledFolders, toggleFolder } from './folderTree.js'
+import { OTHER_FOLDER_KEY, folderTree, loadToggledFolders, toggleFolder } from './folderTree.js'
 import { sendTreeReport, treeReport } from './treeReport.js'
 import {
   TEXT_ZOOM_MAX,
@@ -128,6 +130,7 @@ export default function SessionDrawer() {
   const onMoveToAccount = useCallback((id, accountId) => moveToAccount(id, accountId), [])
   const onSetNotifyMode = useCallback((id, mode) => setNotifyMode(id, mode), [])
   const onSetAccountPinned = useCallback((id, pinned) => setAccountPinned(id, pinned), [])
+  const onSetListInOther = useCallback((id, inOther) => setListInOther(id, inOther), [])
   const onDelete = useCallback((sid) => setOverlay('confirmDelete', sid), [])
 
   const [globalMenuOpen, setGlobalMenuOpen] = useState(false)  // ヘッダ ⋯ の総合メニュー
@@ -480,13 +483,13 @@ export default function SessionDrawer() {
                   data-cpc-folder={row.key}
                 >
                   <span className="drawer-item-fold" aria-hidden="true">{row.folded ? '▸' : '▾'}</span>
-                  <span className="drawer-folder-name">{row.name}</span>
+                  <span className="drawer-folder-name">{row.key === OTHER_FOLDER_KEY ? t('drawer.other.folder') : row.name}</span>
                   {row.folded && <span className="drawer-item-hidden">{row.count}</span>}
                   {row.badge && <span className={`tab-badge ${row.badge.kind}`}>{row.badge.label}</span>}
                 </button>
               )
             }
-            const { session: s, depth, children, folded: isFolded, hidden, nested: isFork, badge } = row
+            const { session: s, depth, children, folded: isFolded, hidden, nested: isFork, inOther, badge } = row
             const isActive = s.id === activeId
             const isMenuOpen = menuFor === s.id
             const isRenaming = renameFor === s.id
@@ -605,6 +608,14 @@ export default function SessionDrawer() {
                       accountCount={accounts.length}
                       onSetPinned={(id, pinned) => { setMenuFor(null); onSetAccountPinned(id, pinned) }}
                     />
+                    {/* A tab under a parent goes where its parent is, so only the top of a line is moved */}
+                    {!isFork && (
+                      <OtherFolderMenuItem
+                        session={s}
+                        inOther={inOther}
+                        onSetInOther={(id, value) => { setMenuFor(null); onSetListInOther(id, value) }}
+                      />
+                    )}
                     {onSetNotifyMode && (
                       <>
                         <div className="drawer-popup-sep" />

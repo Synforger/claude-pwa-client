@@ -4,7 +4,7 @@ crosscut-F-04)。
 責務:
 - GET    /sessions                        : list
 - POST   /sessions                        : 作成
-- PATCH  /sessions/{sid}                  : title / notify_mode / account_pinned / list_folder 変更
+- PATCH  /sessions/{sid}                  : title / notify_mode / account_pinned / list_folder / list_in_other 変更
 - POST   /sessions/{sid}/fork             : フォーク (= jsonl 鎖を新 claude_sid で書き出し)
 - POST   /sessions/{sid}/restart          : claude プロセス kill + spawn (= 文脈リセット)
 - POST   /sessions/{sid}/account          : 同じタブのまま口座を移して会話を続ける
@@ -33,6 +33,7 @@ from backend._common.state import (
     sessions_overview,
     set_account_pinned,
     set_list_folder,
+    set_list_in_other,
     set_notify_mode,
     session_tmp_files,
     stream_states,
@@ -126,6 +127,7 @@ def patch_session(session_id: str, payload: dict = Body(...), _: str = Depends(r
     title = payload.get("title")
     notify_mode = payload.get("notify_mode")
     account_pinned = payload.get("account_pinned")
+    list_in_other = payload.get("list_in_other")
     # Checked before anything changes, so that a bad folder leaves the tab as it was.
     list_folder = _requested_list_folder(payload["list_folder"]) if "list_folder" in payload else None
     touched = False
@@ -144,8 +146,14 @@ def patch_session(session_id: str, payload: dict = Body(...), _: str = Depends(r
     if "list_folder" in payload:
         set_list_folder(session_id, list_folder)
         touched = True
+    if list_in_other is not None:
+        if not isinstance(list_in_other, bool):
+            raise_error(400, "invalid_list_in_other", "list_in_other は true / false")
+        set_list_in_other(session_id, list_in_other)
+        touched = True
     if not touched:
-        raise_error(400, "title_or_notify_required", "title / notify_mode / account_pinned / list_folder のどれかが必要")
+        raise_error(400, "title_or_notify_required",
+                    "title / notify_mode / account_pinned / list_folder / list_in_other のどれかが必要")
     return session_row(sessions_meta[session_id])
 
 

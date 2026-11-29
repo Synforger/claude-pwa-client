@@ -282,24 +282,35 @@ export async function setNotifyMode(id, mode) {
   }
 }
 
-export async function setAccountPinned(id, pinned) {
-  // 楽観更新 (= 通知設定と同じ)。 固定の印は口座の移し替えに効くので、 backend が受けなかった時は元に戻す。
-  const before = getSnapshot().sessions.find((s) => s.id === id)?.account_pinned === true
-  storePatchSession(id, { account_pinned: pinned })
+// Writes one field of a tab, shown at once and taken back if the backend does not accept it.
+async function patchFieldOrTakeBack(id, field, value, before) {
+  storePatchSession(id, { [field]: value })
   try {
     const r = await apiFetch(`/sessions/${id}`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ account_pinned: pinned }),
+      body: JSON.stringify({ [field]: value }),
     })
     if (!r || !r.ok) {
-      console.warn('[sessions] account_pinned set failed:', id, pinned, r?.status)
-      storePatchSession(id, { account_pinned: before })
+      console.warn(`[sessions] ${field} set failed:`, id, value, r?.status)
+      storePatchSession(id, { [field]: before })
     }
   } catch (e) {
-    console.warn('[sessions] account_pinned set errored:', id, pinned, e)
-    storePatchSession(id, { account_pinned: before })
+    console.warn(`[sessions] ${field} set errored:`, id, value, e)
+    storePatchSession(id, { [field]: before })
   }
+}
+
+export async function setAccountPinned(id, pinned) {
+  // 固定の印は口座の移し替えに効くので、 backend が受けなかった時は元に戻す。
+  const before = getSnapshot().sessions.find((s) => s.id === id)?.account_pinned === true
+  await patchFieldOrTakeBack(id, 'account_pinned', pinned, before)
+}
+
+/** Puts the tab in the list's folder "Other" (true) or above it (false). */
+export async function setListInOther(id, inOther) {
+  const before = getSnapshot().sessions.find((s) => s.id === id)?.list_in_other ?? null
+  await patchFieldOrTakeBack(id, 'list_in_other', inOther, before)
 }
 
 export function setActiveId(sid) {

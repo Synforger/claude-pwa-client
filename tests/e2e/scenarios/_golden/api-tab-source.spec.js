@@ -8,7 +8,7 @@ import { readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test, expect } from '@playwright/test'
 import { PeerBackend } from '../../helpers/peer-backends.js'
-import { keepDrawerOverlaid } from '../../helpers/pwa.js'
+import { keepDrawerOverlaid, openOtherFolder } from '../../helpers/pwa.js'
 
 const PORT = 18871
 const SOURCE_SID = 'api_g-trip'
@@ -48,6 +48,7 @@ test.describe('golden: api-tab-source', () => {
     expect(end.x + end.width).toBeLessThanOrEqual(page.viewportSize().width)
     await page.screenshot({ path: test.info().outputPath('bar-shared-wallet.png') })
     await page.locator('[data-testid=drawer-toggle]').click()
+    await openOtherFolder(page)
     const row = page.locator(`[data-cpc-sid=${SOURCE_SID}]`)
     await expect(row.locator('.drawer-item-title')).toHaveText('Trip group')
     await expect(row.locator('[data-testid=session-context]')).toHaveText('42%')

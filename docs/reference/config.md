@@ -86,7 +86,8 @@ Claude PWA Client の設定ファイル仕様。 backend / frontend それぞれ
   詳細: [tier-tabs.md](tier-tabs.md)
 - `ask` (任意、 既定 `false`): `true` の時、 同じ機械の program がこのエージェントのタブに文を打ち、 その
   ターンの答えを受け取れる (= `tabs ask`)。 program の言語 model として置くタブ用で、 道具を持たせない形で
-  起動する。 新しい会話の選択には出ない。 詳細: [ask.md](ask.md)
+  起動する。 新しい会話の選択には出ない。 タブは一覧の [「その他」の段](child-sessions.md#その他の段) に入る
+  (= ほかのエージェントの `child_agent` に名指された物は除く)。 詳細: [ask.md](ask.md)
 - `rollover` (任意): context が決めた割合に届いた会話を締めさせて、 同じタブで新しい会話を起動し直す
   条件。 書いていないエージェントでは何も起きない。 項目と流れは [rollover.md](rollover.md)
 - `sleep` (任意): 使っていない間だけ、 そのエージェントのタブの Claude を終わらせてメモリを返し、 触られた時と

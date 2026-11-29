@@ -8,7 +8,7 @@ import { appendFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test, expect } from '@playwright/test'
 import { PeerBackend } from '../../helpers/peer-backends.js'
-import { keepDrawerOverlaid } from '../../helpers/pwa.js'
+import { keepDrawerOverlaid, openOtherFolder } from '../../helpers/pwa.js'
 
 const PORT = 18870
 const API_SID = 'api_support-bot'
@@ -46,6 +46,7 @@ test.describe('golden: api-tab', () => {
 
     // The list row shows the name and the amount, with no mark of work, sleep, account or unread and no menu.
     await page.locator('[data-testid=drawer-toggle]').click()
+    await openOtherFolder(page)
     const row = page.locator(`[data-cpc-sid=${API_SID}]`)
     await expect(row.locator('.drawer-item-title')).toHaveText('Support bot')
     await expect(row.locator('[data-testid=session-context]')).toHaveText('12.3k')

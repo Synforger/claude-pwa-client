@@ -38,6 +38,7 @@ endpoints:
           tier:        { type: string, nullable: true, description: "the tier the tab's agent started in (= its AGENT_TIER), else the tier a tier tab was placed for; null when not known" }
           tier_tab:    { type: string, nullable: true, description: "the tier a tier tab was placed for (= its new conversations start in it); null for other tabs" }
           list_folder: { type: string, nullable: true, description: "the folder of the list this tab goes in (<agent id>/<folder>/...), ahead of its agent's list_folder; null for a tab placed by its agent" }
+          list_in_other: { type: boolean, nullable: true, description: "where the operator put the tab in the list: true = in the folder Other at the bottom, false = above it; null = no choice, so the screen decides by what the tab is (an API tab and a tab of an agent a program asks are in Other). A tab under a listed parent goes where its parent is" }
           asleep:      { type: boolean, description: "true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to)" }
           account_on_wake: { type: string, nullable: true, description: "for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake" }
           kind:        { type: string, enum: [api], description: "api = a tab with no Claude Code whose conversation a program outside the client writes to a record file and the client only shows (id api_<name>, account_id = its wallet, tier null, never asleep). A Claude tab's row has no kind" }
@@ -56,7 +57,7 @@ endpoints:
     description: "全セッションの作業中 / 最後に見た時刻 / 入力待ち / 階層 / 眠り / 口座を 1 回で返す (= stream の overview と同じ中身)"
     response:
       type: object
-      description: "sid → { busy, last_seen_at, waiting_input, tier, asleep, title, account_id, fallback_from, account_pinned, account_on_wake }。 the rows of the API tabs (= the same ids as GET /sessions) have the same keys plus kind (= api), context_tokens and context_window, and busy, waiting_input and asleep are always false"
+      description: "sid → { busy, last_seen_at, waiting_input, tier, asleep, title, account_id, fallback_from, account_pinned, account_on_wake, list_in_other }。 the rows of the API tabs (= the same ids as GET /sessions) have the same keys plus kind (= api), context_tokens and context_window, and busy, waiting_input and asleep are always false"
     response_kind: json
     auth: tailnet
     invariants:
@@ -90,7 +91,7 @@ endpoints:
 
   - method: PATCH
     path: /sessions/{sid}
-    description: "title / notify_mode / account_pinned / list_folder 更新"
+    description: "title / notify_mode / account_pinned / list_folder / list_in_other 更新"
     request_body:
       type: object
       properties:
@@ -98,10 +99,11 @@ endpoints:
         notify_mode: { type: string, description: "always / mentions / never" }
         account_pinned: { type: boolean }
         list_folder: { type: string, nullable: true, description: "the folder of the list the tab goes in (<agent id>/<folder>/...); null or empty = placed by its agent again" }
+        list_in_other: { type: boolean, description: "true = put the tab in the list's folder Other, false = above it" }
     response_kind: json
     auth: tailnet
     invariants:
-      - "title / notify_mode / account_pinned / list_folder のみ更新可、 他 field は無視"
+      - "title / notify_mode / account_pinned / list_folder / list_in_other のみ更新可、 他 field は無視"
       - "list_folder の形が違えば 400 invalid_list_folder で、 ほかの欄も変えない"
       - "存在しない sid は 404"
     implementation: backend/routes/sessions.py
@@ -202,6 +204,7 @@ endpoints:
           display_name: { type: string }
           list_folder:  { type: string }
           offered_for_new_tab: { type: boolean }
+          asked_by_program: { type: boolean }
         required: [id, display_name]
     response_kind: json
     auth: tailnet
@@ -210,6 +213,7 @@ endpoints:
       - "順序は config 定義順を保持"
       - "list_folder (= the folder of the list the agent's tabs sit in, `<agent id>/<folder>/...`) only when configured"
       - "offered_for_new_tab is false, and present, only for an agent another agent names as child_agent or one with ask: true"
+      - "asked_by_program is true, and present, only for an agent with ask: true that no other agent names as child_agent"
     implementation: backend/routes/accounts.py
 
   - method: GET

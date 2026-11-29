@@ -218,6 +218,10 @@ class SessionDef:
     # of its agent's `list_folder`. Set by the program or tab that made it, so that tabs of one agent can sit in different
     # folders (one per world of a game, say). None for a tab placed by its agent.
     list_folder: str | None = None
+    # Where the operator put the tab in the conversation list: True = in the folder "Other" at the bottom, False = in
+    # the folders above it, None = as the screen decides by what the tab is (`session-drawer/folderTree.js`). A tab
+    # under a parent tab goes where its parent is, whatever this says.
+    list_in_other: bool | None = None
     # For a child tab: the settings its parent chose for it in `tabs new` (`model`, `effort`; `cli/child_start.py`),
     # read from the `<child-start>` block of its first message. The rollover writes them into the envelope of the
     # child's next conversation, so that it starts again with them. Empty for a tab that is not a child, and for a
@@ -263,6 +267,7 @@ class SessionDef:
             "top_page_sha": self.top_page_sha,
             "stop_told_at": self.stop_told_at,
             "list_folder": self.list_folder,
+            "list_in_other": self.list_in_other,
             "child_settings": dict(self.child_settings),
         }
 
@@ -282,6 +287,11 @@ def _text_map(value: object) -> dict[str, str]:
     if not isinstance(value, dict):
         return {}
     return {key: item for key, item in value.items() if isinstance(key, str) and isinstance(item, str) and item}
+
+
+def _optional_bool(value: object) -> bool | None:
+    """A stored choice of yes or no, None when the entry holds none or something else."""
+    return value if isinstance(value, bool) else None
 
 
 def _optional_number(value: object) -> float | None:
@@ -352,6 +362,7 @@ def _load_sessions_meta() -> dict[str, SessionDef]:
                 top_page_sha=_optional_str(entry.get("top_page_sha")),
                 stop_told_at=_optional_number(entry.get("stop_told_at")),
                 list_folder=parse_list_folder(entry.get("list_folder")),
+                list_in_other=_optional_bool(entry.get("list_in_other")),
                 child_settings=_text_map(entry.get("child_settings")),
             )
     else:
@@ -896,6 +907,18 @@ def set_list_folder(session_id: str, list_folder: str | None) -> bool:
     if meta is None:
         return False
     meta.list_folder = list_folder
+    save_sessions_meta()
+    sessions_overview.notify()
+    return True
+
+
+def set_list_in_other(session_id: str, in_other: bool) -> bool:
+    """Put the tab in the list's folder "Other" (True) or above it (False), as the operator chose, and keep it with
+    the tab. → False when there is no such tab."""
+    meta = sessions_meta.get(session_id)
+    if meta is None:
+        return False
+    meta.list_in_other = in_other
     save_sessions_meta()
     sessions_overview.notify()
     return True

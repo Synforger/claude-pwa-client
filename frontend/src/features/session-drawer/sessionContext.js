@@ -1,6 +1,7 @@
-// Which rows of the list are stale in their title or context, according to one overview snapshot.
+// Which rows of the list are stale in their title, context or place in "Other", according to one overview snapshot.
 //
-// Every tab's entry says its title, so the list follows a rename made elsewhere (another device, a child's parent).
+// Every tab's entry says its title, so the list follows a rename made elsewhere (another device, a child's parent),
+// and `list_in_other`, so it follows a tab moved into or out of the folder "Other" on another device.
 // An API tab's row shows its title and how much of the context its conversation holds (`context_tokens`, and
 // `context_window` when the program that lists the tab says its size; `kind: "api"`, the program outside the client
 // writes the conversation, `backend/api_tabs/`). The rows carry them from GET /sessions; the overview snapshot repeats
@@ -11,10 +12,10 @@
 /** The figures an API tab's row and its snapshot entry carry. */
 const CONTEXT_KEYS = ['context_tokens', 'context_window']
 
-/** @param {Array<{id: string, title?: string, context_tokens?: number|null, context_window?: number|null}>} sessions
- *    the rows of the list
- *  @param {Record<string, {title?: string, context_tokens?: number|null, context_window?: number|null}>} payload one
- *    overview snapshot
+/** @param {Array<{id: string, title?: string, list_in_other?: boolean|null, context_tokens?: number|null,
+ *    context_window?: number|null}>} sessions the rows of the list
+ *  @param {Record<string, {title?: string, list_in_other?: boolean|null, context_tokens?: number|null,
+ *    context_window?: number|null}>} payload one overview snapshot
  *  @returns {Array<[string, object]>} [tab id, the fields to put on its row] for every tab whose row differs */
 export function listRowChanges(sessions, payload) {
   const changes = []
@@ -23,6 +24,7 @@ export function listRowChanges(sessions, payload) {
     if (!info || typeof info !== 'object') continue
     const fields = 'context_tokens' in info ? Object.fromEntries(CONTEXT_KEYS.map(key => [key, info[key] ?? null])) : {}
     if (typeof info.title === 'string' && info.title) fields.title = info.title
+    if ('list_in_other' in info) fields.list_in_other = info.list_in_other ?? null
     if (Object.keys(fields).some(key => (s[key] ?? null) !== fields[key])) changes.push([s.id, fields])
   }
   return changes

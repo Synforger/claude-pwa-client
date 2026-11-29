@@ -15,3 +15,8 @@ def child_agent_ids(agents: Mapping[str, dict]) -> set[str]:
 def is_offered_for_new_tab(name: str, cfg: dict, child_ids: set[str]) -> bool:
     """Whether a person starts conversations with the agent: not one for child tabs, and not one a program asks."""
     return name not in child_ids and cfg.get("ask") is not True
+
+
+def is_asked_by_program(name: str, cfg: dict, child_ids: set[str]) -> bool:
+    """Whether the agent's tabs are there for a program to ask: one with `ask`, that opens no child tabs."""
+    return name not in child_ids and cfg.get("ask") is True

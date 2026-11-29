@@ -1,6 +1,6 @@
 // The conversation list as a folder tree of tiers, and how folded folders are kept.
 import { describe, it, expect, beforeEach } from 'vitest'
-import { TOGGLED_FOLDERS_KEY, folderTree, loadToggledFolders, tierFolders, toggleFolder } from '../../../src/features/session-drawer/folderTree.js'
+import { OTHER_FOLDER_KEY, TOGGLED_FOLDERS_KEY, folderTree, loadToggledFolders, tierFolders, toggleFolder } from '../../../src/features/session-drawer/folderTree.js'
 
 const store = new Map()
 globalThis.localStorage = {
@@ -196,6 +196,97 @@ describe('how a list starts', () => {
     // an open parent says only what it has itself, and the folded one below it carries the rest
     expect(top({ grand: pending }, new Set(['top']))).toBeNull()
     expect(folderTree(line, { badges: { grand: pending }, openedSessions: new Set(['top']) })[1].badge).toEqual(pending)
+  })
+})
+
+describe('the folder "Other"', () => {
+  const agents = [...AGENTS,
+    { id: 'asked', display_name: 'Asked', offered_for_new_tab: false, asked_by_program: true,
+      list_folder: 'main/Game/World' },
+    { id: 'worker', display_name: 'Worker', offered_for_new_tab: false }]
+  const api = { ...tab('api_bot', null), kind: 'api' }
+  const tabs = [tab('top', 'normal'), api, tab('a1', null, { agent: 'asked' }), tab('w1', 'normal', { agent: 'worker' }),
+    tab('helper-top', 'normal', { agent: 'helper' })]
+  // "Other" and the folder below an agent's inside it, both switched from folded to open
+  const opened = new Set([OTHER_FOLDER_KEY, `${OTHER_FOLDER_KEY}:main/Game`, `${OTHER_FOLDER_KEY}:main/Game/World`])
+
+  it('sits last and starts folded, holding API tabs and the tabs of agents a program asks, not those of child agents', () => {
+    expect(shape(folderTree(tabs, { agents }))).toEqual([
+      ['folder', 'main', 0, false, 1],
+      ['top', 1, false],
+      ['folder', 'helper', 0, false, 1],
+      ['helper-top', 1, false],
+      ['folder', 'worker', 0, false, 1],
+      ['w1', 1, false],
+      ['folder', OTHER_FOLDER_KEY, 0, true, 2],
+    ])
+  })
+
+  it('holds the same tree of folders as above, one step further in, with keys of its own', () => {
+    expect(shape(folderTree(tabs, { agents, toggledFolders: new Set([OTHER_FOLDER_KEY]) })).slice(6)).toEqual([
+      ['folder', OTHER_FOLDER_KEY, 0, false, 2],
+      ['folder', `${OTHER_FOLDER_KEY}:main`, 1, false, 2],
+      ['api_bot', 2, false],
+      ['folder', `${OTHER_FOLDER_KEY}:main/Game`, 2, true, 1],
+    ])
+    expect(shape(folderTree(tabs, { agents, toggledFolders: opened })).slice(6)).toEqual([
+      ['folder', OTHER_FOLDER_KEY, 0, false, 2],
+      ['folder', `${OTHER_FOLDER_KEY}:main`, 1, false, 2],
+      ['api_bot', 2, false],
+      ['folder', `${OTHER_FOLDER_KEY}:main/Game`, 2, false, 1],
+      ['folder', `${OTHER_FOLDER_KEY}:main/Game/World`, 3, false, 1],
+      ['a1', 4, false],
+    ])
+  })
+
+  it('puts the operator\'s choice ahead of what a tab is, both ways', () => {
+    const chosen = [{ ...tab('top', 'normal'), list_in_other: true }, tab('desk', 'normal'),
+      { ...tab('a1', null, { agent: 'asked' }), list_in_other: false }, { ...tab('a2', null, { agent: 'asked' }), list_in_other: null }]
+    const rows = folderTree(chosen, { agents, toggledFolders: new Set([...opened, 'main/Game', 'main/Game/World']) })
+    expect(rows.filter(r => r.session).map(r => [r.session.id, r.inOther])).toEqual([
+      ['desk', false], ['a1', false], ['top', true], ['a2', true],
+    ])
+  })
+
+  it('takes forks and child tabs where the top of their line is, whatever they are or were chosen', () => {
+    const line = [
+      tab('desk', 'normal'),
+      tab('asked-child', null, { agent: 'asked', parent: 'desk' }),
+      { ...tab('asked-top', null, { agent: 'asked' }) },
+      { ...tab('child', 'normal', { parent: 'asked-top' }), list_in_other: false },
+    ]
+    const rows = folderTree(line, { agents, toggledFolders: opened, openedSessions: every })
+    expect(rows.filter(r => r.session).map(r => [r.session.id, r.nested, r.inOther])).toEqual([
+      ['desk', false, false], ['asked-child', true, false], ['asked-top', false, true], ['child', true, true],
+    ])
+  })
+
+  it('is not there while it would be empty', () => {
+    const rows = folderTree([tab('top', 'normal'), { ...api, list_in_other: false }], { agents })
+    expect(rows.some(r => r.key === OTHER_FOLDER_KEY)).toBe(false)
+  })
+
+  it('holds its tabs directly while the whole list has one agent', () => {
+    expect(shape(folderTree([tab('top', 'normal'), api], { agents, toggledFolders: new Set([OTHER_FOLDER_KEY]) }))).toEqual([
+      ['top', 0, false],
+      ['folder', OTHER_FOLDER_KEY, 0, false, 1],
+      ['api_bot', 1, false],
+    ])
+  })
+
+  it('carries the most urgent badge of what it hides while folded', () => {
+    const badges = { api_bot: { kind: 'new', label: '●' }, a1: { kind: 'pending', label: '?' } }
+    const other = folderTree(tabs, { agents, badges }).at(-1)
+    expect([other.badge, other.count]).toEqual([{ kind: 'pending', label: '?' }, 2])
+  })
+
+  it('keeps its folds on the device, apart from those of the folders above', () => {
+    let toggled = toggleFolder(new Set(), OTHER_FOLDER_KEY, tabs, agents)
+    toggled = toggleFolder(toggled, `${OTHER_FOLDER_KEY}:main/Game`, tabs, agents)
+    toggled = toggleFolder(toggled, 'main', tabs, agents)
+    expect([...loadToggledFolders()].sort()).toEqual(['main', OTHER_FOLDER_KEY, `${OTHER_FOLDER_KEY}:main/Game`])
+    // no tab is in "Other" any more: its folds are dropped with the next switch
+    expect([...toggleFolder(toggled, 'main', [tab('top', 'normal')], agents)]).toEqual([])
   })
 })
 

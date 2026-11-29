@@ -108,6 +108,10 @@ if (API_TABS) {
   }))
 }
 
+// Agents a scenario adds to the test configuration (`CPC_E2E_AGENTS`, JSON like the setting `agents`), after the ones
+// below. A key of one of those replaces its entry and keeps its place in the order.
+const EXTRA_AGENTS = JSON.parse(process.env.CPC_E2E_AGENTS || '{}')
+
 const config = {
   agents: {
     agent_e2e: {
@@ -170,6 +174,7 @@ const config = {
   // `address` is where the other backend's calls come from: 127.0.0.1 when both run on this machine.
   ...(process.env.CPC_E2E_PEERS ? { agent_message_peers: JSON.parse(process.env.CPC_E2E_PEERS) } : {}),
 }
+Object.assign(config.agents, EXTRA_AGENTS)
 writeFileSync(CONFIG_PATH, JSON.stringify(config, null, 2))
 
 // VAPID is generated lazily by backend/cli/gen_vapid.py in prod; for e2e a

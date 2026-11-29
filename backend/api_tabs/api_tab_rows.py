@@ -79,6 +79,7 @@ def overview_row(tab: ApiTab, now: datetime) -> dict:
         "fallback_from": None,
         "account_pinned": False,
         "account_on_wake": None,
+        "list_in_other": None,
         "title": tab.title,
         "context_tokens": figures.context_tokens,
         "context_window": figures.context_window,

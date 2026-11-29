@@ -39,7 +39,8 @@ def test_build_sessions_overview_reflects_busy(isolated_state):
     state.agent_status["ses_b"] = {}
 
     ov = chat_routes._build_sessions_overview()
-    account = {"account_id": None, "fallback_from": None, "account_pinned": False, "account_on_wake": None}
+    account = {"account_id": None, "fallback_from": None, "account_pinned": False, "account_on_wake": None,
+               "list_in_other": None}
     assert ov["ses_a"] == {"busy": True, "last_seen_at": None, "waiting_input": False, "tier": None, "asleep": False, "title": "ses_a", **account}
     assert ov["ses_b"] == {"busy": False, "last_seen_at": None, "waiting_input": False, "tier": None, "asleep": False, "title": "ses_b", **account}
 
@@ -207,7 +208,7 @@ def test_agents_endpoint_carries_the_list_folder_only_where_one_is_written(tmp_p
 
 def test_agents_endpoint_marks_the_agents_no_person_starts_a_conversation_with(tmp_path, monkeypatch):
     """/agents は、 子用 (= ほかのエージェントの child_agent) と program が聞く用 (= ask: true) に印を付け、 削らない。
-    自分を child_agent に書いたエージェントには付けない。"""
+    自分を child_agent に書いたエージェントには付けない。 `asked_by_program` は聞く用のうち子用でない物にだけ付く。"""
     import json  # noqa: PLC0415
     import backend._common.config as config_mod  # noqa: PLC0415
     import backend.routes.accounts as accounts_mod  # noqa: PLC0415
@@ -217,14 +218,18 @@ def test_agents_endpoint_marks_the_agents_no_person_starts_a_conversation_with(t
         "main_sub": {},
         "head": {"ask": True},
         "alone": {"child_agent": "alone", "ask": False},
+        "lead": {"child_agent": "lead_sub"},
+        "lead_sub": {"ask": True},
     }}), encoding="utf-8")
     monkeypatch.setattr(config_mod, "CONFIG_PATH", cfg)
     config_mod.get_config.cache_clear()
     assert accounts_mod.list_agents() == [
         {"id": "main", "display_name": "MAIN"},
         {"id": "main_sub", "display_name": "MAIN_SUB", "offered_for_new_tab": False},
-        {"id": "head", "display_name": "HEAD", "offered_for_new_tab": False},
+        {"id": "head", "display_name": "HEAD", "offered_for_new_tab": False, "asked_by_program": True},
         {"id": "alone", "display_name": "ALONE"},
+        {"id": "lead", "display_name": "LEAD"},
+        {"id": "lead_sub", "display_name": "LEAD_SUB", "offered_for_new_tab": False},
     ]
 
 
