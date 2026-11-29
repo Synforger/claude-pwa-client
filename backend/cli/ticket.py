@@ -24,6 +24,10 @@
                                 put the ticket in front of the operator: decide = a decision, mac = something only done at the
                                 Mac, report = a report. The recommendation is what the operator may take as it stands. The ticket
                                 waits for the operator from here (waiting-operator)
+    tabs ticket withdraw <id> <file>
+                                take the question back when the operator answered it elsewhere (= in this tab's chat): the
+                                ticket is open again, and <file> (why, not empty) stays in it as a `withdrawn` line. Only the
+                                tab that holds the ticket, and only while it waits for the operator (ticket_not_waiting)
     tabs ticket close <id> [<file>]
                                 close the ticket (= it stays; nothing can be added after). <file> is the last word
     tabs ticket pass <id> <tab>   move the ticket to that tab (= its id, the outward name `tabs list` shows, or its name, found as
@@ -31,7 +35,7 @@
                                 and tell it in one line. A ticket waiting for the operator is refused
 
 A ticket kept on the other machine (= the machine named at the head of its id) is used with the same commands: this machine's
-backend carries `show`, `add`, `close` and `pass` to it. `ask` is refused there (`ticket_ask_elsewhere`), and a machine that
+backend carries `show`, `add`, `close` and `pass` to it. `ask` and `withdraw` are refused there (`ticket_ask_elsewhere`), and a machine that
 does not answer is `ticket_peer_down` (= nothing was done; try again when it is back).
 
 A backend that is asked to stop answers a command that reads (`show`, `mine`) `ticket_backend_stopping`, and one that changes
@@ -82,12 +86,14 @@ USAGE = (
     "       tabs ticket mine [--json] [--unsettled]\n"
     "       tabs ticket add <id> <file> [--waiting] [--due YYYY-MM-DD]\n"
     "       tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD] [--urgent]\n"
+    "       tabs ticket withdraw <id> <file>\n"
     "       tabs ticket close <id> [<file>]\n"
     "       tabs ticket pass <id> <宛先>"
 )
 #: The sentence at the head of a failure, per word
 HEADINGS = {"new": "票を開けませんでした", "show": "票を読めませんでした", "mine": "持っている票を読めませんでした",
-            "add": "票に書き足せませんでした", "ask": "票を操作者の前に出せませんでした", "close": "票を閉じられませんでした", "pass": "票を渡せませんでした"}
+            "add": "票に書き足せませんでした", "ask": "票を操作者の前に出せませんでした",
+            "withdraw": "操作者への問いを下ろせませんでした", "close": "票を閉じられませんでした", "pass": "票を渡せませんでした"}
 
 #: The backend's call: (path, form, method, timeout) → (HTTP status, JSON body); status 0 when nothing answered
 Call = Callable[..., tuple[int, object]]
@@ -155,6 +161,8 @@ def _plan(word: str, rest: list[str]) -> tuple[str, dict, str, dict[str, str]] |
         (_ticket, file), on, given = split
         form = {**({"waiting": "true"} if on else {}), **({"due": given["--due"]} if given else {})}
         return f"/tickets/{urllib.parse.quote(split[0][0], safe='')}/entries", form, "POST", {"text": file}
+    if word == "withdraw" and len(rest) == 2:
+        return f"/tickets/{quoted}/withdraw", {}, "POST", {"text": rest[1]}
     if word == "close" and len(rest) in (1, 2):
         return f"/tickets/{quoted}/close", {}, "POST", {"text": rest[1]} if len(rest) == 2 else {}
     if word == "pass" and len(rest) == 2:

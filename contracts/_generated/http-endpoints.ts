@@ -610,6 +610,17 @@ export interface PostTicketsTicketAsksResponse {
   status: string
 }
 
+/** POST /tickets/{ticket}/withdraw request body */
+export type PostTicketsTicketWithdrawRequest = Record<string, unknown>
+
+/** POST /tickets/{ticket}/withdraw response */
+export interface PostTicketsTicketWithdrawResponse {
+  ok: boolean
+  id: string
+  /** open */
+  status: string
+}
+
 /** POST /tickets/{ticket}/answer request body */
 export interface PostTicketsTicketAnswerRequest {
   /** the `at` of the `asked` line the screen was showing */

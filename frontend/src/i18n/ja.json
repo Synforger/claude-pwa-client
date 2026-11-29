@@ -408,6 +408,7 @@
   "ticket.kind_operator": "操作者の原文",
   "ticket.kind_added": "書き足し",
   "ticket.kind_asked": "操作者への問い",
+  "ticket.kind_withdrawn": "問いを下ろした",
   "ticket.kind_passed": "渡した",
   "ticket.kind_closed": "閉じた",
   "ticket.kind_answered": "操作者の答え",

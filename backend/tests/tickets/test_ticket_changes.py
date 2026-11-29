@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 from backend.tests.async_run import run
 from backend.tests.tickets.samples import ticket_env  # noqa: F401
-from backend.tickets import ticket_entry, ticket_file, ticket_index, ticket_places, ticket_service
+from backend.tickets import ticket_answer, ticket_entry, ticket_file, ticket_index, ticket_places, ticket_service
 from backend.tickets.ticket_entry import Writer
 
 
@@ -45,6 +45,39 @@ def test_an_ask_without_a_recommendation_has_no_recommend_field(ticket_env):
     ticket = _ticket()
     run(ticket_service.ask("ses_a", ticket, "report", "Done.", None, due="2099-12-31"))
     assert "recommend" not in ticket_file.read(ticket_env.tickets, ticket)[-1]
+
+
+def _asked_ticket() -> str:
+    ticket = _ticket()
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A", due="2099-12-31"))
+    return ticket
+
+
+def test_withdrawing_takes_the_question_back_and_keeps_why_with_the_question_it_took_back(ticket_env):
+    ticket = _asked_ticket()
+    asked_at = ticket_file.read(ticket_env.tickets, ticket)[-1]["at"]
+    assert run(ticket_service.withdraw("ses_a", ticket, "Answered A in the chat")) == {"ok": True, "id": ticket, "status": "open"}
+    last = ticket_file.read(ticket_env.tickets, ticket)[-1]
+    assert (last["kind"], last["tab"], last["text"], last["asked_at"]) == ("withdrawn", "ses_a", "Answered A in the chat", asked_at)
+    row = ticket_index.get(ticket)
+    assert (row.status, row.wants, row.holder) == ("open", None, "ses_a")
+
+
+def test_only_the_holder_takes_a_question_back_and_only_while_the_ticket_waits_for_the_operator(ticket_env):
+    ticket = _asked_ticket()
+    assert _code(ticket_service.withdraw("ses_b", ticket, "not mine")) == "ticket_not_holder"
+    run(ticket_service.withdraw("ses_a", ticket, "answered in the chat"))
+    assert _code(ticket_service.withdraw("ses_a", ticket, "again")) == "ticket_not_waiting"
+    assert _code(ticket_service.withdraw("ses_a", _ticket(), "never asked")) == "ticket_not_waiting"
+    assert [entry["kind"] for entry in ticket_file.read(ticket_env.tickets, ticket)][-2:] == ["asked", "withdrawn"]
+
+
+def test_the_operators_screen_cannot_answer_a_question_that_was_taken_back(ticket_env):
+    ticket = _asked_ticket()
+    asked_at = ticket_file.read(ticket_env.tickets, ticket)[-1]["at"]
+    run(ticket_service.withdraw("ses_a", ticket, "answered in the chat"))
+    assert _code(ticket_answer.answer(ticket, asked_at, "B", recommend=False)) == "ticket_not_waiting"
+    assert "answered" not in [entry["kind"] for entry in ticket_file.read(ticket_env.tickets, ticket)]
 
 
 def test_closing_ends_the_ticket_and_it_stays(ticket_env):

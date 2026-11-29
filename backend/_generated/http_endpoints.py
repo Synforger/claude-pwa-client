@@ -543,6 +543,20 @@ class PostTicketsTicketAsksResponse(BaseModel):
     status: str  # waiting-operator
 
 
+class PostTicketsTicketWithdrawRequest(BaseModel):
+    """POST /tickets/{ticket}/withdraw request body"""
+    model_config = ConfigDict(extra="forbid")
+    pass
+
+
+class PostTicketsTicketWithdrawResponse(BaseModel):
+    """POST /tickets/{ticket}/withdraw response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    id: str
+    status: str  # open
+
+
 class PostTicketsTicketAnswerRequest(BaseModel):
     """POST /tickets/{ticket}/answer request body"""
     model_config = ConfigDict(extra="forbid")

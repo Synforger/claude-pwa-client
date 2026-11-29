@@ -408,6 +408,7 @@
   "ticket.kind_operator": "Operator's original words",
   "ticket.kind_added": "Added",
   "ticket.kind_asked": "Question for the operator",
+  "ticket.kind_withdrawn": "Question taken back",
   "ticket.kind_passed": "Handed over",
   "ticket.kind_closed": "Closed",
   "ticket.kind_answered": "Operator's answer",

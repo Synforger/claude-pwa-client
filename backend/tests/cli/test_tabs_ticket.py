@@ -65,6 +65,13 @@ def test_add_and_close_send_their_files_and_the_close_file_is_optional(tab, tmp_
         ("/tickets/home-261119-01/close", {"from": "ses_a"})]
 
 
+def test_withdraw_sends_why_from_its_file_and_prints_the_state(tab, tmp_path, capsys):
+    calls = _Calls()
+    assert ticket.run(["withdraw", "home-261119-01", _file(tmp_path, "w.txt", "answered A in the chat")], calls) == 0
+    assert calls.made == [("/tickets/home-261119-01/withdraw", {"from": "ses_a", "text": "answered A in the chat"}, None, None)]
+    assert capsys.readouterr().out == "home-261119-01 (open)\n"
+
+
 @pytest.mark.parametrize("words", [["--kind", "decide", "{q}"], ["{q}", "--kind", "decide"]])
 def test_ask_takes_its_kind_before_or_after_the_file(tab, tmp_path, words):
     calls = _Calls()
@@ -192,7 +199,7 @@ def test_show_reads_with_the_tab_as_the_reader_and_prints_every_line(tab, capsys
     [], ["unknown"], ["new"], ["new", "T"], ["new", "T", "b", "--loud"], ["show"], ["show", "a", "b"], ["add", "id"],
     ["ask", "id", "f"], ["ask", "id", "--kind", "later", "f"], ["ask", "id", "--kind", "decide"],
     ["ask", "id", "--kind", "decide", "f", "g"], ["ask", "id", "--kind", "decide", "--kind", "mac", "f"],
-    ["close"], ["close", "id", "f", "g"], ["pass", "id"],
+    ["close"], ["close", "id", "f", "g"], ["pass", "id"], ["withdraw", "id"], ["withdraw", "id", "f", "g"],
 ])
 def test_words_that_are_not_a_form_print_the_usage_and_call_nothing(tab, capsys, words):
     calls = _Calls()
@@ -216,7 +223,7 @@ def test_a_file_that_cannot_be_read_is_said_and_nothing_is_called(tab, tmp_path,
 @pytest.mark.parametrize(("word", "heading"), [
     (["new", "T", "{f}"], "票を開けませんでした"), (["show", "id"], "票を読めませんでした"),
     (["add", "id", "{f}"], "票に書き足せませんでした"), (["ask", "id", "--kind", "mac", "{f}"], "票を操作者の前に出せませんでした"),
-    (["close", "id"], "票を閉じられませんでした"), (["pass", "id", "ses_b"], "票を渡せませんでした"),
+    (["withdraw", "id", "{f}"], "操作者への問いを下ろせませんでした"), (["close", "id"], "票を閉じられませんでした"), (["pass", "id", "ses_b"], "票を渡せませんでした"),
     (["mine"], "持っている票を読めませんでした"),
 ])
 def test_a_failure_goes_to_stderr_with_the_heading_and_the_code_and_ends_with_1(tab, tmp_path, capsys, word, heading):

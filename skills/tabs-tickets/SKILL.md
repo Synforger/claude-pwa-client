@@ -19,6 +19,7 @@ tabs ticket add <id> <file> [--waiting] [--due YYYY-MM-DD]
                                                           add what you did (nothing is removed or reworded)
 tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD] [--urgent]
                                                           put the ticket in front of the operator
+tabs ticket withdraw <id> <file>                          take the question back when the operator answered it in the chat
 tabs ticket close <id> [<file>]                           close it (it stays; nothing can be added after)
 tabs ticket pass <id> <tab id or name>                    move the ticket to that tab and tell it in one line (the receiver is
                                                          found as `tabs send` finds it: id, outward name, then name)
@@ -47,6 +48,10 @@ tabs ticket pass <id> <tab id or name>                    move the ticket to tha
   take as it stands. A question to the operator needs a due day: give one with `--due` when the ticket has none
   (`ticket_ask_needs_due` otherwise). The ticket screen puts the overdue tickets at the top. The operator's devices are
   told only with `--urgent`, for a danger happening now; every question shows on the ticket screen and in its count anyway.
+- When the operator answers the question in this tab's chat instead of on the ticket screen, take it back with `withdraw`:
+  the file says why (the operator's answer and where it was given). The ticket is `open` again, so it can be passed, and a
+  `withdrawn` line stays for the operator to read. It is never an answer of the operator's: nothing is delivered, and the
+  screen can no longer answer that question. Only the tab that holds the ticket, and only while it waits for the operator.
 - A failure prints `tabs: <what failed> [<code>]: <reason>`. Codes (`ticket_unknown`, `ticket_closed`, `ticket_waiting_operator`,
   `ticket_refused`, `ticket_outside_place`, ...) and the optional check commands that limit who may read and write a ticket:
   `docs/reference/tickets.md`.
