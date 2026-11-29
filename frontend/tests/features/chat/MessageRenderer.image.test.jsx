@@ -67,6 +67,35 @@ describe('images in a message', () => {
     open.mockRestore()
   })
 
+  it('reads a web image without telling its site the address of the screen', () => {
+    const { container } = render(<MessageRenderer text="![logo](https://example.com/logo.png)" onOpenFile={() => {}} />)
+    expect(container.querySelector('img.md-image').getAttribute('referrerpolicy')).toBe('no-referrer')
+  })
+
+  it('names the host of a web image on it', () => {
+    const text = '![a harbour](https://m.example.com:8443/photos/harbour.png?size=large)'
+    const { container } = render(<MessageRenderer text={text} onOpenFile={() => {}} />)
+    expect(container.querySelector('.md-image-domain').textContent).toBe('m.example.com')
+    expect(container.querySelector('.md-image-domain').parentElement.querySelector('img.md-image')).not.toBeNull()
+  })
+
+  it('names no host on an image of the host, by its smaller picture or as written', async () => {
+    anyImage()
+    const shrunk = render(<MessageRenderer text="![chart](~/shots/chart.png)" onOpenFile={() => {}} />)
+    await shownImage(shrunk.container)
+    expect(shrunk.container.querySelector('.md-image-domain')).toBeNull()
+    const written = render(<MessageRenderer text="![chart](~/shots/chart.png)" onOpenFile={() => {}} asWritten />)
+    expect(written.container.querySelector('img.md-image')).not.toBeNull()
+    expect(written.container.querySelector('.md-image-domain')).toBeNull()
+  })
+
+  it('leaves no host name where a web image cannot be read', () => {
+    const { container } = render(<MessageRenderer text="![gone](https://example.com/gone.png)" onOpenFile={() => {}} />)
+    fireEvent.error(container.querySelector('img.md-image'))
+    expect(container.querySelector('.md-image-domain')).toBeNull()
+    expect(container.querySelector('.md-image-missing').textContent).toBe('🖼 gone')
+  })
+
   it('shows the description instead of an embedded image', () => {
     const { container } = render(<MessageRenderer text="![a dot](data:image/png;base64,AAAA)" onOpenFile={() => {}} />)
     expect(container.querySelector('img')).toBeNull()

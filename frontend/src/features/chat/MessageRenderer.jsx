@@ -304,6 +304,11 @@ function localPathOf(src) {
   return src.startsWith(raw) ? decodeURIComponent(src.slice(raw.length)) : null
 }
 
+// The host name in the address of a web image, empty when the address cannot be read.
+function hostOf(url) {
+  try { return new URL(url).hostname } catch { return '' }
+}
+
 // url sanitizer は全 render 共通の純関数 (= identity 安定、 memo を壊さない)。
 function urlTransform(url, key) {
   // 画像の出どころは imageSource で決める (= Mac の path も読めるようにする)。
@@ -320,7 +325,8 @@ function urlTransform(url, key) {
 
 // 返事の中の画像。 読めない時は説明の文字を出す。 押すと、 Mac の画像は file のプレビューで、 外の画像は外のブラウザで開く。
 // With `shrink` (the conversation's screen) an image on the host shows by its smaller picture, and the original is read
-// by the preview only. A web image is shown as it is: the screen may not read its bytes.
+// by the preview only. A web image is shown as it is (the screen may not read its bytes) with the name of its host on
+// it, taken from the address as written: nothing more is asked for it.
 function MarkdownImage({ src, alt, onOpenFile, shrink }) {
   const t = useT()
   const [failed, setFailed] = useState(false)
@@ -332,7 +338,19 @@ function MarkdownImage({ src, alt, onOpenFile, shrink }) {
     else openInBrowser(src)
   }
   if (local != null && shrink) return <ReplyImage path={local} alt={alt || ''} onOpen={open} missing={missing} />
-  return <img className="md-image" src={src} alt={alt || ''} loading="lazy" onError={() => setFailed(true)} onClick={open} />
+  // The site of a web image is not told the address of the screen.
+  const picture = (
+    <img className="md-image" src={src} alt={alt || ''} loading="lazy" referrerPolicy="no-referrer"
+      onError={() => setFailed(true)} onClick={open} />
+  )
+  const host = local == null ? hostOf(src) : ''
+  if (!host) return picture
+  return (
+    <span className="md-web-image">
+      {picture}
+      <span className="md-image-domain">{host}</span>
+    </span>
+  )
 }
 
 // The language a code fence says (null without one) and the source inside it.

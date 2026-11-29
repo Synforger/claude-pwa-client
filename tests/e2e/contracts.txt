@@ -37,6 +37,7 @@ frontend/src/features/chat/code | tests/e2e/scenarios/_golden/reply-reading.spec
 frontend/src/features/chat/figure/flow | tests/e2e/scenarios/_golden/reply-reading.spec.js | A flow chart is drawn at its own size inside the reply, and a wide one is dragged sideways.
 frontend/src/features/chat/math | tests/e2e/scenarios/_golden/reply-reading.spec.js | Math of a reply is drawn with its fonts, while dollar signs of a shell and of money show as written.
 frontend/src/features/chat/images | tests/e2e/scenarios/_golden/reply-reading.spec.js | A large image on the host shows by a smaller picture kept over a change of tab, and a tap opens the file in full.
+frontend/index.html | tests/e2e/scenarios/_regression/outside-referrer.spec.js | No picture, link, card or tap of a reply tells a site outside the address of the screen, and the screen's own requests are answered. (4.6s)
 frontend/src/features/ask-user-question | tests/e2e/scenarios/_golden/ask-user-question.spec.js | A question Claude asks stays in the chat as a folded record that shows the question and its options.
 frontend/src/features/plan-approval | tests/e2e/scenarios/_golden/plan-approval.spec.js | A plan waiting for approval shows a top bar button that opens it with one button per choice.
 frontend/src/features/operator-reply | tests/e2e/scenarios/_golden/operator-reply.spec.js | The last answer to the operator stays in a drawer on the right while later messages move the chat on. (4.0s)

@@ -171,6 +171,39 @@
   border-radius: 6px;
   cursor: zoom-in;
 }
+/* A web image with the name of its host on its lower left. Both stand in the one cell of a grid, so the name lies over
+   the picture; a tap on the name reaches the picture. The name is written as the domain of a link card is
+   (linkCards/LinkCards.css), on the same ground and frame. */
+.md-web-image {
+  display: grid;
+  grid-template-columns: minmax(0, auto);
+  width: fit-content;
+  max-width: 100%;
+  margin: 6px 0;
+}
+.md-web-image > * { grid-area: 1 / 1; }
+.md-web-image > .md-image {
+  place-self: start;
+  margin: 0;
+}
+.md-image-domain {
+  place-self: end start;
+  max-width: calc(100% - 12px);
+  margin: 6px;
+  padding: 2px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-dim);
+  background: var(--bg3);
+  border: 1px solid var(--border, #333);
+  border-radius: 999px;
+  pointer-events: none;
+}
+/* an image that is a link has no text for the underline of a link to stand under */
+.bubble a:has(> .md-web-image) { text-decoration: none; }
 .md-image-missing {
   opacity: 0.7;
 }
