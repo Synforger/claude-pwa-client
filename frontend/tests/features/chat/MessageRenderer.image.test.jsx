@@ -67,6 +67,11 @@ describe('images in a message', () => {
     open.mockRestore()
   })
 
+  it('reads a web image without telling its site the address of the screen', () => {
+    const { container } = render(<MessageRenderer text="![logo](https://example.com/logo.png)" onOpenFile={() => {}} />)
+    expect(container.querySelector('img.md-image').getAttribute('referrerpolicy')).toBe('no-referrer')
+  })
+
   it('shows the description instead of an embedded image', () => {
     const { container } = render(<MessageRenderer text="![a dot](data:image/png;base64,AAAA)" onOpenFile={() => {}} />)
     expect(container.querySelector('img')).toBeNull()

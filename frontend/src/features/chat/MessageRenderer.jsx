@@ -332,7 +332,11 @@ function MarkdownImage({ src, alt, onOpenFile, shrink }) {
     else openInBrowser(src)
   }
   if (local != null && shrink) return <ReplyImage path={local} alt={alt || ''} onOpen={open} missing={missing} />
-  return <img className="md-image" src={src} alt={alt || ''} loading="lazy" onError={() => setFailed(true)} onClick={open} />
+  // The site of a web image is not told the address of the screen.
+  return (
+    <img className="md-image" src={src} alt={alt || ''} loading="lazy" referrerPolicy="no-referrer"
+      onError={() => setFailed(true)} onClick={open} />
+  )
 }
 
 // The language a code fence says (null without one) and the source inside it.
