@@ -7,9 +7,10 @@ import { parseChart } from './parseChart.js'
 import { svgImageSource } from './svgImageSource.js'
 import BarChart from './BarChart.jsx'
 import LineChart from './LineChart.jsx'
+import StackedBarChart from './StackedBarChart.jsx'
 import './figure.css'
 
-const CHARTS = { bar: BarChart, line: LineChart }
+const CHARTS = { bar: BarChart, line: LineChart, stack: StackedBarChart }
 
 function Chart({ chart }) {
   const Plot = CHARTS[chart.type]

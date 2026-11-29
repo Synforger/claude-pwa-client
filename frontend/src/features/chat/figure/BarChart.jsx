@@ -2,6 +2,7 @@
 // Called by the figure block. The bars are plain boxes, so long labels wrap like any text.
 
 import { Fragment } from 'react'
+import ChartLegend from './ChartLegend.jsx'
 import { seriesColor } from './seriesColor.js'
 
 const percentOf = (part, whole) => `${(part / whole) * 100}%`
@@ -14,15 +15,7 @@ export default function BarChart({ chart }) {
   const range = Math.max(0, ...numbers) - low || 1
   return (
     <>
-      {series.length > 1 && (
-        <div className="fig-legend">
-          {series.map((name, s) => (
-            <span className="fig-key" key={s}>
-              <span className="fig-swatch" style={{ background: seriesColor(s) }} />{name}
-            </span>
-          ))}
-        </div>
-      )}
+      <ChartLegend series={series} />
       <div className="fig-bars">
         {labels.map((label, row) => (
           <Fragment key={row}>

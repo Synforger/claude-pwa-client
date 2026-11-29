@@ -1,15 +1,15 @@
 // Reads the text of a ```chart block into the values to draw. Called by the figure block of a reply.
 //
-//   bar Open items per week      <- type (`bar` or `line`), then an optional title
+//   bar Open items per week      <- type (`bar`, `stack` or `line`), then an optional title
 //   week, open, closed           <- the name of the x column, then one name per series
 //   W1, 3, 1                     <- one row per x; an empty cell or `-` is a missing value
 //
 // Cells are separated by commas, or by tabs when the header line holds a tab. A cell in double quotes may hold the
 // separator. A block that cannot be read answers with a reason instead of drawing part of it.
 
-export const CHART_TYPES = ['bar', 'line']
+export const CHART_TYPES = ['bar', 'stack', 'line']
 export const MAX_SERIES = 8          // the number of series colours
-export const MAX_BAR_VALUES = 120    // bars drawn at once (= rows × series); more is a table, not a picture
+export const MAX_BAR_VALUES = 120    // bar values drawn at once (= rows × series); more is a table, not a picture
 export const MAX_LINE_ROWS = 500     // points of one line; a phone is a few hundred pixels wide
 
 const NUMBER = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?%?$/
@@ -70,6 +70,8 @@ export function parseChart(source) {
       if (MISSING.includes(cell)) { numbers.push(null); continue }
       const number = NUMBER.test(cell) ? Number(cell.replace(/%$/, '')) : NaN
       if (!Number.isFinite(number)) return fail('number', { line: row.number, value: cell })
+      // The parts of a stacked bar add up from zero, so none of them can be below it.
+      if (type === 'stack' && number < 0) return fail('negative', { line: row.number, value: cell })
       numbers.push(number)
     }
     labels.push(label)
@@ -77,7 +79,7 @@ export function parseChart(source) {
     texts.push(cells.map((cell) => (MISSING.includes(cell) ? null : cell)))
   }
 
-  if (type === 'bar' && rows.length * series.length > MAX_BAR_VALUES) return fail('too_many_values', { value: MAX_BAR_VALUES })
+  if (type !== 'line' && rows.length * series.length > MAX_BAR_VALUES) return fail('too_many_values', { value: MAX_BAR_VALUES })
   if (type === 'line' && rows.length > MAX_LINE_ROWS) return fail('too_many_values', { value: MAX_LINE_ROWS })
   const written = texts.flat().filter((text) => text != null)
   if (written.length === 0) return fail('no_values')

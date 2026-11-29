@@ -23,6 +23,13 @@ describe('parseChart', () => {
     expect(parseChart('bar\nname\tn\na, b\t1').chart.labels).toEqual(['a, b'])
   })
 
+  it('reads a stacked bar as it reads a bar, with its missing values missing', () => {
+    const { chart } = parseChart('stack Tasks\narea, done, left\nChat, 30, -\nFiles, 0, 4')
+    expect(chart).toMatchObject({
+      type: 'stack', title: 'Tasks', series: ['done', 'left'], values: [[30, null], [0, 4]], texts: [['30', null], ['0', '4']],
+    })
+  })
+
   it('marks a chart whose values are all percentages', () => {
     expect(parseChart('bar\nname, share\na, 40%\nb, 60%').chart).toMatchObject({ percent: true, values: [[40], [60]] })
     expect(parseChart('bar\nname, share\na, 40%\nb, 60').chart.percent).toBe(false)
@@ -39,6 +46,7 @@ describe('parseChart', () => {
     ['bar\nname, n\na, 12ms', { code: 'number', line: 3, value: '12ms' }],
     ['bar\nname, n\na, 0x10', { code: 'number', line: 3, value: '0x10' }],
     ['bar\nname, n\na, -\nb,', { code: 'no_values' }],
+    ['stack\nname, done, left\na, 3, -1', { code: 'negative', line: 3, value: '-1' }],
   ])('refuses %j', (source, error) => {
     expect(parseChart(source)).toEqual({ error })
   })
@@ -48,6 +56,7 @@ describe('parseChart', () => {
     const rows = (n, cells = '1') => Array.from({ length: n }, (_, i) => `r${i},${cells}`).join('\n')
     expect(parseChart(`bar\n${header(MAX_SERIES + 1)}\n${rows(1, '1,'.repeat(MAX_SERIES) + '1')}`).error.code).toBe('too_many_series')
     expect(parseChart(`bar\n${header(1)}\n${rows(MAX_BAR_VALUES + 1)}`).error.code).toBe('too_many_values')
+    expect(parseChart(`stack\n${header(1)}\n${rows(MAX_BAR_VALUES + 1)}`).error.code).toBe('too_many_values')
     expect(parseChart(`line\n${header(1)}\n${rows(MAX_LINE_ROWS + 1)}`).error.code).toBe('too_many_values')
     expect(parseChart(`line\n${header(1)}\n${rows(MAX_LINE_ROWS)}`).chart.labels).toHaveLength(MAX_LINE_ROWS)
   })

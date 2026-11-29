@@ -5,8 +5,9 @@ import remarkGfm from 'remark-gfm'
 import { visit } from 'unist-util-visit'
 import { useThrottledStreamingText } from './useThrottledStreamingText.js'
 import { apiUrl } from '../../_common/api.js'
-import { isHomeScreenWebApp, openInBrowser } from '../../_common/externalBrowser.js'
+import { openInBrowser } from '../../_common/externalBrowser.js'
 import { onScreenHost } from '../../_common/localUrl.js'
+import WebLink from './WebLink.jsx'
 import FigureBlock from './figure/FigureBlock.jsx'
 import { FIGURE_LANGUAGES, figureLines, lengthWithoutFigures } from './figure/figureFences.js'
 import './MessageRenderer.css'
@@ -372,13 +373,7 @@ function buildComponents(onOpenFile) {
       }
       // slack:// は同じタブのまま OS に渡す (= 新しいタブにすると、 アプリが開いた後に空のタブが残る)。
       if (/^slack:\/\//i.test(href || '')) return <a href={href}>{children}</a>
-      // ホーム画面の PWA は新しいタブが PWA の中の閲覧の画面になるので、 外のブラウザへ渡す (= _common/externalBrowser.js)
-      const toBrowser = (event) => {
-        if (!isHomeScreenWebApp() || !/^https?:\/\//i.test(href || '')) return
-        event.preventDefault()
-        openInBrowser(href)
-      }
-      return <a href={href} target="_blank" rel="noreferrer" onClick={toBrowser}>{children}</a>
+      return <WebLink href={href}>{children}</WebLink>
     },
     pre({ children }) {
       const code = <CodeBlock>{children}</CodeBlock>

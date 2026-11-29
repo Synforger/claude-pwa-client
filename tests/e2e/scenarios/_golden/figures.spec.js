@@ -32,6 +32,12 @@ const drawing = `<svg viewBox="0 0 320 110" font-family="sans-serif" font-size="
   <image href="${OUTSIDE}" width="1" height="1" onload="parent.__figureRan = true"/>
 </svg>`
 
+const stack = `stack Tasks by area
+area, done, left
+Chat, 30, 12
+File preview, 18, 4
+Voice conversation, 3, 21`
+
 const fence = (language, body) => `\`\`\`${language}\n${body}\n\`\`\``
 
 const reply = (uuid, text, second) => ({
@@ -54,6 +60,7 @@ test.describe('golden: figures', () => {
           reply('fig-a1', `The shape of it:\n\n${fence('svg', drawing)}`, 1),
           reply('fig-a2', `Where the work is:\n\n${fence('chart', bars)}`, 2),
           reply('fig-a3', `And the trend:\n\n${fence('chart', line)}`, 3),
+          reply('fig-a4', `Done and left:\n\n${fence('chart', stack)}`, 4),
         ],
       },
     })
@@ -64,13 +71,35 @@ test.describe('golden: figures', () => {
     await request.delete(`/sessions/${SID}`)
   })
 
+  test('a stacked bar puts the parts of one row side by side, its length their sum', async ({ page }, testInfo) => {
+    await openClient(page, { sid: SID })
+    const stacked = page.locator('[data-testid=message-bubble-agent]').nth(3)
+    await expect(stacked.locator('.fig-segment')).toHaveCount(6, { timeout: 15_000 })
+
+    // [left, width] in px of each part, row by row, and the width of a track
+    const rows = await stacked.locator('.fig-stack-track').evaluateAll((tracks) => tracks.map((track) => {
+      const box = track.getBoundingClientRect()
+      return { width: box.width, parts: [...track.children].map((part) => {
+        const at = part.getBoundingClientRect()
+        return [at.left - box.left, at.width]
+      }) }
+    }))
+    for (const { parts } of rows) expect(parts[1][0]).toBeCloseTo(parts[0][0] + parts[0][1], 0)
+    const lengths = rows.map(({ width, parts }) => (parts[0][1] + parts[1][1]) / width)
+    expect(lengths[0]).toBeCloseTo(1, 2)
+    expect(lengths[1]).toBeCloseTo(22 / 42, 2)
+    expect(lengths[2]).toBeCloseTo(24 / 42, 2)
+    expect(await stacked.locator('.bubble').evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(0)
+    await stacked.screenshot({ path: testInfo.outputPath('stacked-chart.png') })
+  })
+
   test('drawn in place, inside the width of the reply, running nothing', async ({ page }, testInfo) => {
     const requested = []
     page.on('request', (request) => requested.push(request.url()))
     await openClient(page, { sid: SID })
 
     const bubbles = page.locator('[data-testid=message-bubble-agent]')
-    await expect(bubbles).toHaveCount(3, { timeout: 15_000 })
+    await expect(bubbles).toHaveCount(4, { timeout: 15_000 })
 
     const image = bubbles.nth(0).locator('img.fig-svg')
     await expect(image).toBeVisible()
