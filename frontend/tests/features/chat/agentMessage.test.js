@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   AGENT_MESSAGE_OPENING, AGENT_MESSAGE_REMOTE_OPENING, CLIENT_NOTICE_OPENING, ROLLOVER_OPENING, TAB_OPEN_OPENING,
-  isClientMessage, noticeLabel, noticeSentence, parseAgentMessage, parseClientNotice, parseRollover, parseTabOpen,
+  isClientMessage, noticeLabel, noticeSentence, parseInterrupt, parseAgentMessage, parseClientNotice, parseRollover, parseTabOpen,
 } from '../../../src/features/chat/agentMessage.js'
 
 const wrap = (body, from = 'tools', session = 'ses_sender') =>
@@ -224,6 +224,23 @@ describe('noticeLabel', () => {
     expect(label('<rollover-held reason="context" context_pct="67">\nx\n</rollover-held>')).toBe('chat.notice_rollover_held undefined')
     expect(label('<child-stopped child="ses_c" title="parser">\nx\n</child-stopped>')).toBe('chat.notice_child_stopped {"title":"parser"}')
     expect(label('<peer-outbox event="expired" to="home:ses_b">\nx\n</peer-outbox>')).toBe('chat.notice_peer_outbox {"to":"home:ses_b"}')
+  })
+})
+
+describe('parseInterrupt', () => {
+  it('reads the mark of an interrupted turn, with whether a tool was running', () => {
+    expect(parseInterrupt('[Request interrupted by user]')).toEqual({ duringTool: false })
+    expect(parseInterrupt('  [Request interrupted by user for tool use]\n')).toEqual({ duringTool: true })
+  })
+
+  it('leaves words that only hold the mark, and what is no text, alone', () => {
+    for (const text of ['why does it say [Request interrupted by user]?', '[Request interrupted]', '', null]) {
+      expect(parseInterrupt(text)).toBeNull()
+    }
+  })
+
+  it('is not a message of the operator', () => {
+    expect(isClientMessage('[Request interrupted by user]')).toBe(true)
   })
 })
 

@@ -153,8 +153,19 @@ export function noticeSentence(notice, t) {
   return t('chat.notice_rollover_held_body', { pct: notice.contextPct ?? '?', count: notice.commandCount ?? '?' })
 }
 
+// The user row Claude Code writes when a turn is interrupted. The same pattern as `INTERRUPT_USER_RE` of the backend's
+// `jsonl/jsonl_predicates.py`; a backend test compares the two.
+const INTERRUPT_MARK = /^\s*\[request interrupted by user(?: for tool use)?\]\s*$/i
+
+/** { duringTool } when the text is Claude Code's mark of an interrupted turn (duringTool = a tool was running),
+ *  null otherwise. */
+export function parseInterrupt(text) {
+  if (typeof text !== 'string' || !INTERRUPT_MARK.test(text)) return null
+  return { duringTool: /for tool use/i.test(text) }
+}
+
 /** 端末から入ったが人が打っていない発話か (= 別のタブからの連絡、 自動の入れ替えの発話、 階層のタブの最初の発話、
- *  client の連絡)。 */
+ *  client の連絡、 中断の印)。 */
 export const isClientMessage = (text) => !!(
-  parseAgentMessage(text) || parseRollover(text) || parseTabOpen(text) || parseClientNotice(text)
+  parseAgentMessage(text) || parseRollover(text) || parseTabOpen(text) || parseClientNotice(text) || parseInterrupt(text)
 )

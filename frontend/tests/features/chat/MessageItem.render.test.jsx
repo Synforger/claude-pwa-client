@@ -328,6 +328,22 @@ describe('進行中かは表示位置から導出する', () => {
     setLang('en')
   })
 
+  it('the mark of an interrupted turn is one line in the screen\'s language, apart from the operator\'s own', () => {
+    setLang('ja')
+    const lines = []
+    for (const [id, mark] of [['i1', '[Request interrupted by user]'], ['i2', '[Request interrupted by user for tool use]']]) {
+      const { container, getByTestId, unmount } = render(
+        <MessageItem {...baseProps} msg={{ id, role: 'user', text: mark }} />,
+      )
+      lines.push(getByTestId('interrupt-line').textContent)
+      expect(container.textContent).not.toContain('Request interrupted')
+      expect(container.firstChild.className).toContain('relayed')
+      unmount()
+    }
+    expect(lines).toEqual(['推論を停止しました', '道具の実行中に推論を停止しました'])
+    setLang('en')
+  })
+
   it('the client\'s notice after a limit ended shows the account', () => {
     const text = `${CLIENT_NOTICE_OPENING}\n<limit-resume account="personal">\nThe usage limit has ended.\n</limit-resume>`
     const { container, getByTestId } = render(

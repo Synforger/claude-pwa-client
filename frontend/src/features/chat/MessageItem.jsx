@@ -12,7 +12,7 @@ import { TOOL_RESULT_DISPLAY_CHARS } from '../../_common/constants.js'
 import { useT } from '../../i18n/t.js'
 import { setOverlay } from '../../state/ui.js'
 import {
-  noticeLabel, noticeSentence, parseAgentMessage, parseClientNotice, parseRollover, parseTabOpen,
+  noticeLabel, noticeSentence, parseAgentMessage, parseClientNotice, parseInterrupt, parseRollover, parseTabOpen,
 } from './agentMessage.js'
 import './MessageItem.css'
 
@@ -372,6 +372,8 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast,
   const tabOpen = useMemo(() => (msg.role === 'user' ? parseTabOpen(msg.text) : null), [msg.role, msg.text])
   // 口座を移した時と、 上限が戻った時に backend が打つ連絡も同じ user 行で届く。
   const notice = useMemo(() => (msg.role === 'user' ? parseClientNotice(msg.text) : null), [msg.role, msg.text])
+  // The mark of an interrupted turn is a user row too.
+  const interrupt = useMemo(() => (msg.role === 'user' ? parseInterrupt(msg.text) : null), [msg.role, msg.text])
   // system kind は messageRegistry に「fromEvent + Render」 ペアで集約しており、
   // ここでは generic lookup で表示コンポーネントを引くだけ (= F-04 consumer)。
   // 新しい system kind を増やす時は messageRegistry に Render を 1 個足すだけで配線完了、
@@ -435,7 +437,7 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast,
 
   return (
     <div
-      className={`message ${msg.role}${relayed || rollover || tabOpen || notice ? ' relayed' : ''}`}
+      className={`message ${msg.role}${relayed || rollover || tabOpen || notice || interrupt ? ' relayed' : ''}`}
       data-testid={`message-bubble-${msg.role}`}
       data-cpc-role={msg.role}
       data-cpc-uuid={msg.uuid || ''}
@@ -602,6 +604,12 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast,
             {noticeSentence(notice, t) ?? (
               <MessageRenderer text={notice.text} onOpenFile={onOpenFile} streaming={false} />
             )}
+          </span>
+        </div>
+      ) : interrupt ? (
+        <div className="relayed-block">
+          <span className="bubble" data-testid="interrupt-line">
+            {t(interrupt.duringTool ? 'chat.interrupted_tool' : 'chat.interrupted')}
           </span>
         </div>
       ) : (
