@@ -9,6 +9,8 @@ import { wrapText } from './wrapText.js'
 export const BOX_FONT_PX = 13
 export const ARROW_FONT_PX = 12
 export const LINE_PX = 18
+export const ARROW_TEXT_HEIGHT_PX = 16
+export const HEAD_PX = 8 // the length and width of an arrow head
 const AXIS_FONT_PX = 11 // the size `textWidth` measures at
 
 const BOX_TEXT_MAX_PX = 150
@@ -18,8 +20,8 @@ const BOX_MIN_WIDTH = 48
 const PASS_WIDTH = 10 // room an arrow takes in a rank it passes
 const GAP_X = 20
 const GAP_Y = 30
-const GAP_Y_WITH_TEXT = 40
-const TEXT_AT = 0.65 // how far along its first stretch an arrow's text stands: near the end, where branches are apart
+const GAP_Y_WITH_TEXT = 48 // an arrow's text leaves a piece of the arrow to be seen above its head
+const TEXT_AT = 0.6 // how far along its first stretch an arrow's text stands: past the middle, where branches are apart
 const TEXT_PAD = 3
 const LOOP_REACH = 28 // how far a step to itself bulges
 const LANE_FIRST = 24 // how far right of the boxes the first arrow that goes back runs

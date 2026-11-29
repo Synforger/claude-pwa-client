@@ -1,7 +1,7 @@
 // A flow block is read as written, and its boxes never lie on each other, with loops and long ways drawn around them.
 import { describe, it, expect } from 'vitest'
 import { parseFlow } from '../../../../../src/features/chat/figure/flow/parseFlow.js'
-import { layoutFlow } from '../../../../../src/features/chat/figure/flow/layoutFlow.js'
+import { ARROW_TEXT_HEIGHT_PX, HEAD_PX, layoutFlow } from '../../../../../src/features/chat/figure/flow/layoutFlow.js'
 
 const laidOut = (source) => {
   const { flow } = parseFlow(source)
@@ -42,6 +42,14 @@ describe('layoutFlow', () => {
     for (const { text } of layout.arrows) {
       if (text) expect(text.x + text.width / 2).toBeLessThanOrEqual(layout.width)
     }
+  })
+
+  it('leaves a piece of an arrow to be seen between its text and its head', () => {
+    const { flow, layout } = laidOut('check -> ship : yes\ncheck -> order : no')
+    flow.arrows.forEach(({ to }, i) => {
+      const textBottom = layout.arrows[i].text.y + ARROW_TEXT_HEIGHT_PX / 2
+      expect(layout.boxes[to].y - HEAD_PX - textBottom).toBeGreaterThanOrEqual(3)
+    })
   })
 
   it('ends for boxes that all lead to each other', () => {

@@ -2,7 +2,7 @@
 // figure block through flowModule.js.
 
 import { useId, useMemo } from 'react'
-import { ARROW_FONT_PX, BOX_FONT_PX, LINE_PX, layoutFlow } from './layoutFlow.js'
+import { ARROW_FONT_PX, ARROW_TEXT_HEIGHT_PX, BOX_FONT_PX, HEAD_PX, LINE_PX, layoutFlow } from './layoutFlow.js'
 import './flow.css'
 
 // Lowers a baseline from the middle of a line, so the letters stand centred on it (WebKit does not hand
@@ -20,8 +20,9 @@ export default function FlowChart({ flow }) {
     <div className="fig-flow">
       <svg width={layout.width} height={layout.height} viewBox={`0 0 ${layout.width} ${layout.height}`}>
         <defs>
-          <marker id={head} markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto" markerUnits="userSpaceOnUse">
-            <path className="fig-flow-head" d="M0 0L8 4L0 8z" />
+          <marker id={head} markerWidth={HEAD_PX} markerHeight={HEAD_PX} refX={HEAD_PX - 1} refY={HEAD_PX / 2} orient="auto"
+            markerUnits="userSpaceOnUse">
+            <path className="fig-flow-head" d={`M0 0L${HEAD_PX} ${HEAD_PX / 2}L0 ${HEAD_PX}z`} />
           </marker>
         </defs>
         {layout.arrows.map((arrow, i) => (
@@ -42,7 +43,8 @@ export default function FlowChart({ flow }) {
         {/* last, so that no arrow runs over the text of another */}
         {layout.arrows.map(({ text }, i) => text && (
           <g className="fig-flow-text" key={i}>
-            <rect x={text.x - text.width / 2} y={text.y - LINE_PX / 2} width={text.width} height={LINE_PX} rx="3" />
+            <rect x={text.x - text.width / 2} y={text.y - ARROW_TEXT_HEIGHT_PX / 2} width={text.width}
+              height={ARROW_TEXT_HEIGHT_PX} rx="3" />
             <text x={text.x} y={text.y} dy={BASELINE_SHIFT} textAnchor="middle" fontSize={ARROW_FONT_PX}>{text.text}</text>
           </g>
         ))}
