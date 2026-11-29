@@ -80,6 +80,8 @@ backend/capacity/capacity_view.py | backend/tests/capacity/test_capacity_view.py
 backend/tab_status/child_facts.py | backend/tests/tab_status/test_child_facts.py | The figures of a child tab come from its own conversation records, also while it sleeps.
 backend/tab_status/record_tokens.py | backend/tests/tab_status/test_record_tokens.py | The tokens of each answer in a record are counted once, however the record grows.
 backend/tab_status/status_view.py | backend/tests/tab_status/test_status_view.py | A tab's counts of tickets and children say what could not be read instead of showing zero.
+backend/tab_status/operator_view.py | backend/tests/tab_status/test_operator_view.py | Of the tickets that wait for the operator only one the tab may read is named, the one that has waited longest.
+backend/tab_status/operator_facts.py | backend/tests/tab_status/test_operator_facts.py | Every tab's tickets that wait for the operator are read from both machines and judged for the asking tab, and what cannot be read or judged is not shown as readable.
 backend/tab_status/ticket_facts.py | backend/tests/tab_status/test_ticket_facts.py | The tickets a tab holds on both machines are counted without asking the guard and without waiting for a slow machine.
 
 # --- child tabs, forks and tier tabs ---
@@ -102,7 +104,7 @@ bin/tabs | backend/tests/cli/test_tabs.py | `tabs` opens, lists, closes and repo
 backend/cli/ask.py | backend/tests/cli/test_tabs_ask.py | `tabs ask` prints the answer on stdout, names a failure by its code on stderr and runs outside every tab.
 backend/cli/ask.py | backend/tests/cli/test_tabs_ask_stream.py | `tabs ask --stream` prints each line as it arrives and fails when the stream ends without its end line.
 backend/cli/capacity.py | backend/tests/cli/test_tabs_capacity.py | `tabs capacity` prints the backend's numbers or its refusal, with the asking tab named.
-backend/cli/tab_status.py | backend/tests/cli/test_tabs_status.py | `tabs status` prints two lines and says on the line which count could not be read.
+backend/cli/tab_status.py | backend/tests/cli/test_tabs_status.py | `tabs status` prints three lines and says on the line which count could not be read.
 backend/cli/ticket.py | backend/tests/cli/test_tabs_ticket.py | `tabs ticket` sends what its words and files say, prints what came back, and stops with a reason on anything it cannot send.
 
 # --- gates over the code and the checked-in contracts ---
@@ -221,7 +223,7 @@ GET /sessions | backend/tests/routes/test_sessions_account_on_wake.py | A sleepi
 GET /sessions/overview | backend/tests/routes/test_sessions_overview_get.py | The overview door returns the same content as the stream.
 backend/_common/state.py | backend/tests/routes/test_sessions_overview_membership.py | Adding or removing a tab updates every open list at once.
 GET /sessions/{id}/subagents | backend/tests/routes/test_subagents_routes.py | Sub-agents and workflows of a tab are listed with their state and transcripts, and ids that leave the folder are refused.
-GET /tab-status | backend/tests/routes/test_tab_status_routes.py | A tab on this machine gets the counts of its own tickets and children.
+GET /tab-status | backend/tests/routes/test_tab_status_routes.py | A tab on this machine gets the counts of its own tickets and children and of the tickets that wait for the operator, with none it may not read named.
 backend/routes/tickets.py | backend/tests/routes/test_ticket_routes.py | The ticket doors validate their forms and answer only this machine, except where the operator's screen reads and answers.
 GET /stream/unified | backend/tests/routes/test_unified_stream.py | One stream carries the subscribed tabs from their positions without losing events, and stops cleanly.
 

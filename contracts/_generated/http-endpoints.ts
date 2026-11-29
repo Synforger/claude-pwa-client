@@ -155,6 +155,8 @@ export interface GetCapacityResponse {
 export interface GetTabStatusResponse {
   /** held (the tickets not closed that the tab holds, on this machine and the other) / waiting / waiting_operator / marks (overdue, due_soon, waiting_stale, idle) / age_unread (open or waiting tickets whose last line's time could not be read, so the two marks of age are unknown for them) / unanswered (the machines whose tickets are missing because they gave no list in time) */
   tickets: Record<string, unknown>
+  /** the tickets that wait for the operator, whichever tab holds them, on this machine and in the other's list (which holds only tickets outside every boundary): waiting / outside (those the asking tab may not read) / unread (not read or judged in time, or without a time of asking) / oldest (id, holder = the holding tab's name, waited_sec since the first question after the operator's last answer; the earliest among the tickets the tab may read, null when there is none) / unanswered (the machines that gave no list in time) */
+  operator_tickets: Record<string, unknown>
   /** count / oldest_activity_sec (the longest any child's conversation has done nothing, null without a record) / tokens (input, cache write, cache read and output tokens of the conversations the client keeps for the children, sub-agents included, each answer once; null without a record) / without_record (the children with no conversation record, left out of the two figures) */
   children: Record<string, unknown>
 }

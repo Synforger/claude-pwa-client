@@ -302,20 +302,22 @@ endpoints:
 
   - method: GET
     path: /tab-status
-    description: "the tickets a tab holds and its child tabs, as plain counts made when asked (= `tabs status`). Only a program on this machine may ask"
+    description: "the tickets a tab holds, the tickets of any tab that wait for the operator and the tab's child tabs, counted when asked (= `tabs status`). Only a program on this machine may ask"
     request_query:
       tab: { type: string, description: "the asking tab's id" }
     response:
       type: object
       properties:
         tickets:  { type: object, description: "held (the tickets not closed that the tab holds, on this machine and the other) / waiting / waiting_operator / marks (overdue, due_soon, waiting_stale, idle) / age_unread (open or waiting tickets whose last line's time could not be read, so the two marks of age are unknown for them) / unanswered (the machines whose tickets are missing because they gave no list in time)" }
+        operator_tickets: { type: object, description: "the tickets that wait for the operator, whichever tab holds them, on this machine and in the other's list (which holds only tickets outside every boundary): waiting / outside (those the asking tab may not read) / unread (not read or judged in time, or without a time of asking) / oldest (id, holder = the holding tab's name, waited_sec since the first question after the operator's last answer; the earliest among the tickets the tab may read, null when there is none) / unanswered (the machines that gave no list in time)" }
         children: { type: object, description: "count / oldest_activity_sec (the longest any child's conversation has done nothing, null without a record) / tokens (input, cache write, cache read and output tokens of the conversations the client keeps for the children, sub-agents included, each answer once; null without a record) / without_record (the children with no conversation record, left out of the two figures)" }
-      required: [tickets, children]
+      required: [tickets, operator_tickets, children]
     response_kind: json
     auth: localhost
     invariants:
-      - "numbers and machine names only: no title and no text of a ticket, so the guard judges no line"
-      - "counted when asked; another machine's list is waited for 0.3 seconds"
+      - "no title and no text of a ticket: tickets and children are numbers and machine names, for which the guard judges no line"
+      - "a ticket is named (id and holder) in operator_tickets only when the guard's read check, run once for each waiting ticket, lets the asking tab read it"
+      - "counted when asked; another machine's list is waited for 0.3 seconds, the guard 5 seconds and the other machine's showing of a waiting ticket 3 seconds"
       - "a request handed on by tailscale serve is 403 (code = tab_status_local_only); an unknown tab is 404 session_not_found"
     implementation: backend/routes/tab_status.py
 
