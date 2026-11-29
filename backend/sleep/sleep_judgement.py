@@ -9,7 +9,6 @@ about facts that were all read.
 A child that has reported its work done is put to sleep by the patrol without waiting for the quiet minutes
 (`reported`): once it has answered something since it last started, and has then been quiet for
 `REPORTED_QUIET_MINUTES` (= the end of its answer and the rows of a sub-agent it left running in the background).
-Like a sleep asked for by hand, it does not leave a child above the rollover's line awake.
 
 While the machine is short of memory, the patrol puts to sleep the tab that has been quiet the longest of those that
 may sleep after the shorter `pressure_minutes` (`pick_under_pressure`), one per look. Short of memory means the
@@ -20,18 +19,18 @@ A tab the account fallback or hold asked for a break, or owes a "carry on", is t
 (`ACCOUNT_PENDING`): those features do not look at a sleeping tab, and the tab would be left with the request.
 
 A parent tab can also put one of its children to sleep at once (`tabs sleep`). That sleep does not wait for the
-quiet minutes, and it does not leave a child above the rollover's line awake: the parent knows the child is waiting,
-and the rollover takes the child over once a message wakes it. Every other condition holds as it does for the patrol.
+quiet minutes: the parent knows the child is waiting. Every other condition holds as it does for the patrol.
 
 A tab that waits at a permission window is left awake (`PERMISSION_OPEN`) however the judgement is asked (by hand, for a
 limit stop, for a reported child): only a person's answer ends it, and a sleep, a move to another account, a stop by the
 hold or a close for the rollover would take the window away from the person it waits for.
 
-A tab asked to close for a rollover is left awake while it closes (`ROLLING_OVER`), and also above the rollover's
-line, where the rollover takes it over. An ask that lapsed (`close_lapsed`: asked twice and quiet for `STALL_MINUTES`,
-or stopped by a usage limit) no longer counts as a close in progress, and its tab may sleep above the line: nothing
-will take it over until it is woken. The rollover watch reads the same judgement, ignoring the close itself
-(`LEFT_BY_A_STALLED_CLOSE`), to see that the close of a tab stalled and ask it once more.
+The sleep does not look at the share of the context. A tab asked to close for a rollover is left awake while it
+closes (`ROLLING_OVER`); a tab past the rollover's working line that waits for its ask (one close at a time) may
+sleep after the quiet minutes, and is asked once a message wakes it. An ask that lapsed (`close_lapsed`: asked twice
+and quiet for `STALL_MINUTES`, or stopped by a usage limit) no longer counts as a close in progress. The rollover
+watch reads the same judgement, ignoring the close itself (`LEFT_BY_A_STALLED_CLOSE`), to see that the close of a tab
+stalled and ask it once more.
 
 Used by `sleep_patrol.py`, once more just before the claude is ended by `sleeper.py`, and by `rollover/rollover.py`.
 """
@@ -47,7 +46,6 @@ STARTING = "starting"
 TURN_OPEN = "turn_open"
 NO_RECORD = "no_record"
 NOT_QUIET = "not_quiet"
-CONTEXT_AT_ROLLOVER_LINE = "context_at_rollover_line"
 PROCESSES_RUNNING = "processes_running"
 WAKEUP_SCHEDULED = "wakeup_scheduled"
 CRON_SCHEDULED = "cron_scheduled"
@@ -65,18 +63,15 @@ REPORTED_QUIET_MINUTES = 5
 PRESSURE_WARNING_LEVEL = 2
 
 # How long a tab asked to close may be quiet, with nothing else keeping it from a break, before its close counts as
-# stalled (= about 4 times the longest close measured, 8 minutes; under the rollover's idle 50 and the sleep's 60).
+# stalled (= about 4 times the longest close measured, 8 minutes; under the sleep's 60).
 STALL_MINUTES = 30
-# The conditions the check for a stalled close does not look at: the close itself, and the line it is to take over.
-LEFT_BY_A_STALLED_CLOSE = frozenset({ROLLING_OVER, CONTEXT_AT_ROLLOVER_LINE})
+# The condition the check for a stalled close does not look at: the close itself.
+LEFT_BY_A_STALLED_CLOSE = frozenset({ROLLING_OVER})
 # How many asks to close make an ask lapse once the tab is quiet (= `rollover.ASKS_MAX`, the first ask and one more).
 LAPSING_ASKS = 2
 
-# The conditions a sleep asked for by hand does not look at (= the parent decides the child is done).
-NOT_ASKED_BY_HAND = frozenset({NOT_QUIET, CONTEXT_AT_ROLLOVER_LINE})
-# The conditions the sleep of a child that reported its work done does not look at (= its work is over, and the
-# rollover takes it over once a message wakes it).
-NOT_ASKED_FOR_A_REPORTED_CHILD = frozenset({CONTEXT_AT_ROLLOVER_LINE})
+# The condition a sleep asked for by hand does not look at (= the parent decides the child is done).
+NOT_ASKED_BY_HAND = frozenset({NOT_QUIET})
 # The conditions a tab whose turn a usage limit stopped does not look at: what such a stop leaves looking like work in
 # progress (the turn that never closed, the call that will never get its result, the start that got no answer). What
 # is really running under it (commands, wake-ups, cron jobs, a call) is still looked at.
@@ -134,7 +129,6 @@ class SleepFacts:
     turn_open:         claude is answering, or a message of the operator waits in its queue (= the last hook is not
                        a `Stop`, or a `UserPromptSubmit` came after it)
     quiet_minutes:     minutes since the newest row time of the conversation record or of a record of its sub-agents
-    rollover_idle_pct: the agent's `rollover.idle.context_pct`, None when the agent has none (= the condition is off)
     answered_since_start: the conversation (or a sub-agent's) has a row newer than both the start of the claude now
                        running and the tab's last waking (= it took something in since it was started)
     account_pending:   the account fallback or hold asked the tab for a break, or owes it a "carry on"
@@ -149,7 +143,6 @@ class SleepFacts:
     record_found: bool | None = None
     quiet_minutes: float | None = None
     context_pct: float | None = None
-    rollover_idle_pct: float | None = None
     foreign_processes: tuple[str, ...] | None = None
     record: RecordFacts | None = None
     on_voice_call: bool | None = None
@@ -175,14 +168,12 @@ def judge(facts: SleepFacts, minutes: float, by_hand: bool = False, stopped_by_l
           reported: bool = False, ignoring: frozenset[str] = frozenset()) -> tuple[str, ...]:
     """The conditions of `facts` that are not met for a tab that sleeps after `minutes` of quiet, or, `by_hand`, for a
     tab its parent puts to sleep now (= without `NOT_ASKED_BY_HAND`), or, `reported`, for a child that reported its
-    work done (= without `NOT_ASKED_FOR_A_REPORTED_CHILD`, and only once it answered since it started).
+    work done (= only once it answered since it started).
     `stopped_by_limit` is for a tab whose turn a usage limit stopped, which is interrupted at that stop (= without
     `LEFT_BY_A_LIMIT_STOP`). The conditions in `ignoring` are not looked at either (= `LEFT_BY_A_STALLED_CLOSE`).
     Empty = it may sleep."""
     left = ((NOT_ASKED_BY_HAND if by_hand else frozenset()) | (LEFT_BY_A_LIMIT_STOP if stopped_by_limit else frozenset())
             | ignoring)
-    if reported:
-        left |= NOT_ASKED_FOR_A_REPORTED_CHILD
     reasons = [reason for reason in _unmet(facts, minutes) if reason not in left]
     if reported and facts.answered_since_start is False:
         reasons.append(NOT_ANSWERED_SINCE_START)
@@ -218,10 +209,6 @@ def _unmet(facts: SleepFacts, minutes: float) -> tuple[str, ...]:
         reasons.append(NO_RECORD)
     elif facts.quiet_minutes is not None and facts.quiet_minutes < minutes:
         reasons.append(NOT_QUIET)
-    lapsed = close_lapsed(facts)
-    if (facts.context_pct is not None and facts.rollover_idle_pct is not None
-            and facts.context_pct >= facts.rollover_idle_pct and not lapsed):
-        reasons.append(CONTEXT_AT_ROLLOVER_LINE)
     if facts.foreign_processes:
         reasons.append(PROCESSES_RUNNING)
     if facts.record is not None:
@@ -233,6 +220,6 @@ def _unmet(facts: SleepFacts, minutes: float) -> tuple[str, ...]:
             reasons.append(AWAITING_TOOL_RESULT)
     if facts.on_voice_call:
         reasons.append(VOICE_CALL)
-    if facts.rollover_asks and not lapsed:
+    if facts.rollover_asks and not close_lapsed(facts):
         reasons.append(ROLLING_OVER)
     return tuple(reasons)

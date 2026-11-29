@@ -423,6 +423,23 @@ def tier_setting_problems(agents: object) -> list[str]:
     return problems
 
 
+def retired_idle_places(agents: object) -> list[str]:
+    """Where the settings still hold the rollover's `idle` line (`agents.<agent>.rollover.idle` and the same under each
+    of its `tiers`). Nothing reads it: a quiet tab is not closed, and the working line is the only trigger."""
+    places: list[str] = []
+    for agent_id, agent in (agents.items() if isinstance(agents, dict) else ()):
+        if not isinstance(agent, dict):
+            continue
+        tiers = agent.get("tiers") if isinstance(agent.get("tiers"), dict) else {}
+        owners = [(f"agents.{agent_id}", agent)] + [(f"agents.{agent_id}.tiers.{tier}", section)
+                                                     for tier, section in tiers.items() if isinstance(section, dict)]
+        for where, owner in owners:
+            rollover = owner.get("rollover")
+            if isinstance(rollover, dict) and "idle" in rollover:
+                places.append(f"{where}.rollover.idle")
+    return places
+
+
 def _scan_request_origin() -> tuple[bool, list[str]]:
     """Split `request_origin` into whether the origin table refuses and what is miswritten; miswritten is off."""
     raw = get_config().get("request_origin")
@@ -468,6 +485,8 @@ def validate_runtime_paths() -> None:
                     + _scan_message_receivers(cfg.get("agent_message_receivers"))[1]
                     + _scan_request_origin()[1]):
         logger.warning("runtime check: %s", problem)
+    for place in retired_idle_places(cfg.get("agents")):
+        logger.info("rollover: ignored idle %s (a quiet tab is not closed; only the working line asks)", place)
     missing = missing_ticket_checks()
     if missing:
         logger.warning("runtime check: the guard judges messages but not tickets; tickets are refused until these keys "

@@ -19,7 +19,7 @@ from backend.terminal import session_resolver
 
 READY = j.SleepFacts(
     claude_running=True, starting=False, turn_open=False, record_found=True, quiet_minutes=75.0, context_pct=22,
-    rollover_idle_pct=40, foreign_processes=(), record=RecordFacts(), on_voice_call=False, rollover_asks=0,
+    foreign_processes=(), record=RecordFacts(), on_voice_call=False, rollover_asks=0,
 )
 
 

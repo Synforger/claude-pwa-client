@@ -29,7 +29,7 @@ from backend.sleep import sleep_judgement as judgement
 from backend.sleep.sleep_judgement import SleepFacts
 
 ROOT = Path(__file__).resolve().parents[3]
-SETTINGS = {"working": {"context_pct": 60}, "idle": {"context_pct": 40, "minutes": 50}}
+SETTINGS = {"working": {"context_pct": 40}}
 
 
 def _run(coro):
@@ -39,28 +39,21 @@ def _run(coro):
 # --- いつ頼むか ------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("pct, idle_minutes, busy, expected", [
-    (59, 0, True, None),            # 推論中、 届いていない
-    (60, 0, True, "context"),       # 推論中、 ちょうど届いた
-    (95, 0, True, "context"),
-    (95, 10, False, "context"),     # 手が空いていても、 推論中の割合に届いていれば静かな時間を待たない
-    (60, 0, False, "context"),      # 推論を終えたばかりで届いている (= 見回りの間に始まって終わった推論)
-    (59, 0, False, None),           # 手が空いていて、 推論中の割合に届いていない
-    (40, 49.9, False, None),        # 静かな時間が足りない
-    (40, 50, False, "idle"),        # 両方ちょうど
-    (39, 600, False, None),         # 割合が足りない
-    (45, 600, True, None),          # 推論中のタブは静かと数えない
-    (None, 600, False, None),       # 割合が分からない
+@pytest.mark.parametrize("pct, expected", [
+    (39, None),                     # 届いていない
+    (40, "context"),                # ちょうど届いた
+    (95, "context"),
+    (None, None),                   # 割合が分からない
 ])
-def test_when_a_close_is_due(pct, idle_minutes, busy, expected):
-    assert watch.due(SETTINGS, pct, idle_minutes, busy) == expected
+def test_when_a_close_is_due(pct, expected):
+    assert watch.due(SETTINGS, pct) == expected
 
 
-@pytest.mark.parametrize("cfg", [{}, {"working": {}}, {"idle": {"context_pct": 40}}, {"working": {"context_pct": "60"}},
-                                 {"working": {"context_pct": True}}, {"idle": "soon"}])
+@pytest.mark.parametrize("cfg", [{}, {"working": {}}, {"idle": {"context_pct": 40, "minutes": 50}},
+                                 {"working": {"context_pct": "60"}}, {"working": {"context_pct": True}}, {"idle": "soon"}])
 def test_a_condition_that_is_not_written_out_asks_for_nothing(cfg):
-    assert watch.due(cfg, 99, 9999, True) is None
-    assert watch.due(cfg, 99, 9999, False) is None
+    """The retired `idle` line asks for nothing either: a quiet tab is not closed."""
+    assert watch.due(cfg, 99) is None
 
 
 # --- 頼んだかどうかは記録が答える ---------------------------------------------------
@@ -255,7 +248,7 @@ def test_a_quiet_tab_over_the_line_is_asked_to_close_once(tabs):
     assert tabs.tick() == "ses_a"
     (sid, text), = tabs.sent
     assert sid == "ses_a"
-    assert text.startswith(ROLLOVER_OPENING + '\n<session-rollover phase="close" reason="idle" context_pct="45" idle_minutes="51">\n')
+    assert text.startswith(ROLLOVER_OPENING + '\n<session-rollover phase="close" reason="context" context_pct="45" idle_minutes="51">\n')
     assert "POST /sessions/ses_a/rollover" in text and text.endswith("</session-rollover>")
     # 打った発話が記録に載った後も、 載る前も、 2 度目は頼まない
     assert tabs.tick() is None
@@ -266,11 +259,11 @@ def test_a_quiet_tab_over_the_line_is_asked_to_close_once(tabs):
 
 
 def test_a_working_tab_is_asked_when_its_context_reaches_the_line(tabs):
-    tabs.add("ses_a", pct=59, busy=True)
+    tabs.add("ses_a", pct=39, busy=True)
     assert tabs.tick() is None
-    tabs.pct["ses_a"] = 61
+    tabs.pct["ses_a"] = 41
     assert tabs.tick() == "ses_a"
-    assert 'reason="context" context_pct="61"' in tabs.sent[0][1]
+    assert 'reason="context" context_pct="41"' in tabs.sent[0][1]
 
 
 def test_a_tab_over_the_working_line_is_asked_with_its_hands_free(tabs):
@@ -281,9 +274,9 @@ def test_a_tab_over_the_working_line_is_asked_with_its_hands_free(tabs):
     assert 'reason="context" context_pct="88"' in tabs.sent[0][1]
 
 
-def test_a_tab_under_the_working_line_is_left_alone_until_it_is_quiet(tabs):
-    """working の割合より下で手が空いたタブは、 人が返事を読んでいるかもしれないので、 静かな時間が経つまで頼まない。"""
-    tabs.add("ses_a", pct=55, idle_minutes=3, busy=False)
+def test_a_quiet_tab_under_the_working_line_is_never_asked(tabs):
+    """黙っているだけのタブは締めない (= 静かな時の線は無い)。"""
+    tabs.add("ses_a", pct=39, idle_minutes=600, busy=False)
     assert tabs.tick() is None and tabs.sent == []
 
 
@@ -381,16 +374,15 @@ def test_a_session_that_rolled_over_keeps_being_watched(tabs):
     assert tabs.tick() == "ses_a"
 
 
-def test_a_turn_that_starts_and_ends_between_looks_is_still_counted_as_working(tabs, monkeypatch):
+def test_a_turn_that_starts_between_looks_is_asked_at_once_and_its_sign_used_up(tabs, monkeypatch):
     """別のタブからの連絡への返事は数秒で終わり、 間隔の見回りでは推論中に見えない。 推論を始めた合図を
-    受けた見回りは、 そのタブを推論中と数え、 静かな側の条件では締めない (= 合図は 1 度の見回りで使い切る)。"""
+    受けた見回りは、 そのタブを推論中と数え、 線を越えていれば推論中でも頼む (= 合図は 1 度の見回りで使い切る)。"""
     monkeypatch.setattr(watch, "_started", set())
     tabs.add("ses_a", pct=45, idle_minutes=600, busy=False)
     watch.turn_started("ses_a")
-    assert tabs.tick() is None             # 推論中と数えるので、 静かな側の条件では頼まない
-    assert watch._started == set()         # 合図は 1 度の見回りで使い切る
-    assert tabs.tick() == "ses_a"          # 次の見回りでは手が空いて見える
-    assert 'reason="idle"' in tabs.sent[0][1]
+    assert tabs.tick() == "ses_a"
+    assert watch._started == set()
+    assert 'reason="context"' in tabs.sent[0][1]
 
 
 def test_a_turn_that_crossed_the_line_and_ended_between_looks_is_asked(tabs, monkeypatch):
@@ -791,12 +783,12 @@ def test_a_tab_asked_and_held_up_in_a_turn_does_not_hold_up_the_others(tabs):
 
 
 def test_a_stalled_close_is_judged_as_the_sleep_judges_a_tab(monkeypatch):
-    """A close stalled when nothing but the close itself and the rollover's line keeps the tab from a break."""
+    """A close stalled when nothing but the close itself keeps the tab from a break."""
     seen: list[tuple[str, int, frozenset]] = []
 
     def gather(sid, minutes, *args, ignoring=frozenset()):
         seen.append((sid, minutes, ignoring))
-        return SleepFacts(claude_running=True, quiet_minutes=40, context_pct=70, rollover_idle_pct=40,
+        return SleepFacts(claude_running=True, quiet_minutes=40, context_pct=70,
                           rollover_asks=1, foreign_processes=())
 
     import backend.sleep.sleep_sensors as sensors
@@ -849,7 +841,7 @@ def test_a_hold_is_logged_when_the_commands_change(tabs, caplog):
         tabs.tick()
         tabs.shells["ses_a"] = [R94, ToolShell(pid=4300, elapsed_seconds=5.0, command="sleep 9")]
         tabs.tick()
-    assert caplog.text.count("rollover: held session=ses_a reason=idle background=4242\n") == 1
+    assert caplog.text.count("rollover: held session=ses_a reason=context background=4242\n") == 1
     assert caplog.text.count("background=4242,4300") == 1
 
 
@@ -868,10 +860,10 @@ def test_a_sub_agent_writing_in_the_background_keeps_the_conversation_from_being
     work = record.with_suffix("") / "subagents" / "agent-1.jsonl"
     work.parent.mkdir(parents=True)
     work.write_text("{}\n")                                   # written just now
-    assert tabs.tick() is None
-    at = time.time() - 60 * 60
+    assert time.time() - watch.last_written(record) < 60
+    at = time.time() - 90 * 60
     os.utime(work, (at, at))
-    assert tabs.tick() == "ses_a"
+    assert time.time() - watch.last_written(record) > 80 * 60      # the record's own 82 minutes
 
 
 # --- telling a conversation held back past its working line -------------------------------------
@@ -885,7 +877,7 @@ def test_a_conversation_held_back_past_its_working_line_is_told_once(tabs, caplo
         tabs.tick()
     (sid, text), = tabs.notices()
     assert sid == "ses_a" and tabs.asks() == []
-    assert '<rollover-held reason="context" context_pct="67" line="60">' in text and "pid 4242" in text
+    assert '<rollover-held reason="context" context_pct="67" line="40">' in text and "pid 4242" in text
     assert "rollover: told held session=ses_a context_pct=67 background=4242 ok=True" in caplog.text
     tabs.shells["ses_a"] = [ToolShell(pid=4300, elapsed_seconds=5.0, command="sleep 9")]
     tabs.tick()
@@ -893,7 +885,7 @@ def test_a_conversation_held_back_past_its_working_line_is_told_once(tabs, caplo
 
 
 def test_a_quiet_conversation_under_the_working_line_is_not_told(tabs):
-    tabs.add("ses_a", pct=45, idle_minutes=82)                 # idle: the context does not grow
+    tabs.add("ses_a", pct=39, idle_minutes=82)                 # under the line: nothing to hold back
     tabs.shells["ses_a"] = [R94]
     tabs.tick()
     assert tabs.sent == []

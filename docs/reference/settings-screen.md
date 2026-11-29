@@ -19,7 +19,7 @@
 ├─ タブの眠りと入れ替え (エージェントごと)
 │  ├─ 眠るまでの分数                                        変えられる
 │  ├─ メモリの逼迫の時の分数                                変えられる
-│  ├─ 入れ替えの線 (作業中・静かな時の context と分数)          変えられる
+│  ├─ 入れ替えの線 (作業中の context)                          変えられる
 │  └─ 子のタブの上限数                                       変えられる
 ├─ 通知
 │  ├─ この端末の通知のオン・オフ                              変えられる
@@ -65,8 +65,6 @@
 | 眠るまでの分数 | `agents.<エージェント>.sleep.minutes` | 1 以上の整数。空ならそのエージェントのタブは眠らない ([眠り](sleep.md))。空にすると、下の逼迫の時の分数も外れる |
 | メモリの逼迫の時の分数 | `agents.<エージェント>.sleep.pressure_minutes` | 1 以上、眠るまでの分数以下の整数。空なら逼迫の時も早く眠らせない ([メモリの逼迫](sleep.md#メモリの逼迫)) |
 | 作業中の context | `agents.<エージェント>.rollover.working.context_pct` | 1〜100。入れ替えを頼む線 ([自動の入れ替え](rollover.md)) |
-| 静かな時の context | `agents.<エージェント>.rollover.idle.context_pct` | 1〜100 |
-| 静かな時の分数 | `agents.<エージェント>.rollover.idle.minutes` | 1 以上 |
 
 子のタブの上限数 (`child_sessions_max`) は 0 以上の整数です。空にすると上限なしになり、今の値が上限なしの時は欄に「上限なし」と出ます ([子のタブ](child-sessions.md))。
 
@@ -118,13 +116,14 @@
 | `accounts.<口座>.hold.seven_day_at_pct.<曜日>` | 1〜100 の整数、または `null` (口座に `hold` が無ければ作る) |
 | `agents.<エージェント>.sleep.minutes` | 1 以上の整数、または `null` |
 | `agents.<エージェント>.sleep.pressure_minutes` | 1 以上、その時の `minutes` 以下の整数、または `null`。`minutes` の無いエージェントには置けない |
-| `agents.<エージェント>.rollover.working.context_pct` / `idle.context_pct` | 1〜100 の数、または `null` |
-| `agents.<エージェント>.rollover.idle.minutes` | 1 以上の数、または `null` |
+| `agents.<エージェント>.rollover.working.context_pct` | 1〜100 の数、または `null` |
 | `child_sessions_max` | 0 以上の整数、または `null` (= 上限なし) |
 | `notification_title` | 空でない文字列、または `null` |
 
 - 値は、読む側 (逃げ先・止める線・眠り・入れ替え) と同じ規則で確かめます。`fallback` を持つ口座への `hold` のように、
   設定の全体として使えなくなる変え方も断ります。`400` の `params.reasons` に、断った欄と理由が 1 行ずつ入ります
+- 前の版の画面が送る `rollover.idle` の欄 (黙ったタブを締める線。今は読まない) は断らずに飛ばし、backend の log に
+  `rollover: ignored idle …` を 1 行出します。同じ更新のほかの欄はそのまま通ります
 - 書くのは、今の `config.json` を読み直した上での変更です。ほかの欄は、値も並びも字下げも変えません。一時 file に書いてから置き換えるので、
   書いている途中の file は読まれません
 - 書いた後に、client が設定を読み直します。次の見回りから、逃げ先・止める線・眠り・入れ替え・通知の題・子の上限が新しい値で動きます

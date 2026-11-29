@@ -12,7 +12,7 @@ MINUTES = 60
 
 READY = j.SleepFacts(
     claude_running=True, starting=False, turn_open=False, record_found=True, quiet_minutes=61.0, context_pct=20,
-    rollover_idle_pct=40, foreign_processes=(), record=RecordFacts(), on_voice_call=False, rollover_asks=0,
+    foreign_processes=(), record=RecordFacts(), on_voice_call=False, rollover_asks=0,
 )
 
 
@@ -24,8 +24,8 @@ def test_a_tab_that_just_reached_the_quiet_time_may_sleep():
     assert j.judge(dataclasses.replace(READY, quiet_minutes=60.0), MINUTES) == ()
 
 
-def test_an_agent_without_a_rollover_line_has_no_context_condition():
-    assert j.judge(dataclasses.replace(READY, context_pct=99, rollover_idle_pct=None), MINUTES) == ()
+def test_the_sleep_does_not_look_at_the_share_of_the_context():
+    assert j.judge(dataclasses.replace(READY, context_pct=99), MINUTES) == ()
 
 
 # One case per condition: the only thing that differs from READY is the one fact that breaks it.
@@ -35,8 +35,6 @@ def test_an_agent_without_a_rollover_line_has_no_context_condition():
     ({"turn_open": True}, j.TURN_OPEN),
     ({"record_found": False, "quiet_minutes": None}, j.NO_RECORD),
     ({"quiet_minutes": 59.9}, j.NOT_QUIET),
-    ({"context_pct": 40}, j.CONTEXT_AT_ROLLOVER_LINE),
-    ({"context_pct": 75}, j.CONTEXT_AT_ROLLOVER_LINE),
     ({"foreign_processes": ("caffeinate",)}, j.PROCESSES_RUNNING),
     ({"foreign_processes": ("zsh", "python3")}, j.PROCESSES_RUNNING),
     ({"record": RecordFacts(wakeup_pending=True)}, j.WAKEUP_SCHEDULED),
@@ -93,9 +91,9 @@ def test_a_process_with_no_readable_name_counts_as_work():
     assert j.foreign_processes((_node("?"),)) == ("?",)
 
 
-def test_a_sleep_by_hand_does_not_wait_for_the_quiet_time_nor_stop_at_the_rollover_line():
+def test_a_sleep_by_hand_does_not_wait_for_the_quiet_time():
     facts = dataclasses.replace(READY, quiet_minutes=1.0, context_pct=55)
-    assert j.judge(facts, MINUTES) == (j.NOT_QUIET, j.CONTEXT_AT_ROLLOVER_LINE)
+    assert j.judge(facts, MINUTES) == (j.NOT_QUIET,)
     assert j.judge(facts, MINUTES, by_hand=True) == ()
 
 
@@ -128,7 +126,7 @@ REPORTED = dataclasses.replace(READY, quiet_minutes=j.REPORTED_QUIET_MINUTES, an
                                account_pending=False)
 
 
-def test_a_reported_child_quiet_for_a_few_minutes_may_sleep_even_above_the_rollover_line():
+def test_a_reported_child_quiet_for_a_few_minutes_may_sleep_whatever_its_context():
     assert j.judge(dataclasses.replace(REPORTED, context_pct=80), j.REPORTED_QUIET_MINUTES, reported=True) == ()
 
 
@@ -182,9 +180,9 @@ def test_when_an_ask_to_close_lapsed(asks, quiet, limit, expected):
     assert j.close_lapsed(facts) is expected
 
 
-def test_a_lapsed_ask_neither_keeps_the_tab_closing_nor_above_the_line_awake():
-    asked = dataclasses.replace(READY, context_pct=70, rollover_idle_pct=40, rollover_asks=1, quiet_minutes=90)
-    assert set(j.judge(asked, 60)) == {j.ROLLING_OVER, j.CONTEXT_AT_ROLLOVER_LINE}
+def test_a_lapsed_ask_no_longer_keeps_the_tab_closing():
+    asked = dataclasses.replace(READY, context_pct=70, rollover_asks=1, quiet_minutes=90)
+    assert j.judge(asked, 60) == (j.ROLLING_OVER,)
     lapsed = dataclasses.replace(asked, rollover_asks=2)
     assert j.judge(lapsed, 60) == ()
     stopped = dataclasses.replace(asked, ends_in_limit_stop=True)
@@ -192,7 +190,7 @@ def test_a_lapsed_ask_neither_keeps_the_tab_closing_nor_above_the_line_awake():
 
 
 def test_the_conditions_asked_to_be_ignored_are_not_looked_at():
-    facts = dataclasses.replace(READY, context_pct=70, rollover_idle_pct=40, rollover_asks=1, quiet_minutes=40)
+    facts = dataclasses.replace(READY, context_pct=70, rollover_asks=1, quiet_minutes=40)
     assert j.judge(facts, j.STALL_MINUTES, ignoring=j.LEFT_BY_A_STALLED_CLOSE) == ()
     assert j.judge(dataclasses.replace(facts, foreign_processes=("sleep",)), j.STALL_MINUTES,
                    ignoring=j.LEFT_BY_A_STALLED_CLOSE) == (j.PROCESSES_RUNNING,)

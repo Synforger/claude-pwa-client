@@ -16,7 +16,8 @@ from backend.account_hold import hold_settings
 from backend.settings import settings_store
 from backend.settings.settings_fields import Rejected
 from backend.settings.settings_store import update_settings
-from backend.sleep.sleep_settings import rollover_idle_pct, sleep_minutes
+import backend.rollover.rollover as rollover
+from backend.sleep.sleep_settings import sleep_minutes
 from backend.tests.settings.conftest import SETTINGS
 
 
@@ -93,9 +94,29 @@ def test_the_lines_of_the_fallback_and_of_the_hold_are_read_again(config_file):
 def test_the_sleep_and_the_rollover_of_an_agent_are_read_again_by_the_code_that_resolves_the_agents(config_file):
     """`terminal/session_resolver.py` reads `AGENTS` when it resolves a tab's agent; it must see the new values."""
     tab = register_session("agent_a", "T")
-    assert sleep_minutes(tab.id) == 60 and rollover_idle_pct(tab.id) == 40
-    update_settings({"agents": {"agent_a": {"sleep": {"minutes": 20}, "rollover": {"idle": {"context_pct": 30}}}}})
-    assert sleep_minutes(tab.id) == 20 and rollover_idle_pct(tab.id) == 30
+    assert sleep_minutes(tab.id) == 60 and rollover.settings_for(tab.id)["working"] == {"context_pct": 60}
+    update_settings({"agents": {"agent_a": {"sleep": {"minutes": 20}, "rollover": {"working": {"context_pct": 40}}}}})
+    assert sleep_minutes(tab.id) == 20 and rollover.settings_for(tab.id)["working"] == {"context_pct": 40}
+
+
+def test_the_retired_idle_line_an_older_screen_sends_is_passed_over_and_logged(config_file, caplog):
+    """The rest of the update goes through; the idle fields are neither refused nor written."""
+    before = json.loads(config_file.read_text())["agents"]["agent_a"]["rollover"]["idle"]
+    with caplog.at_level(logging.INFO, logger=settings_store.logger.name):
+        changed = update_settings({"agents": {"agent_a": {"sleep": {"minutes": 20},
+                                                          "rollover": {"idle": {"context_pct": 30, "minutes": 5}}}}})
+    assert changed == ["agents.agent_a.sleep.minutes"]
+    assert json.loads(config_file.read_text())["agents"]["agent_a"]["rollover"]["idle"] == before
+    assert ("rollover: ignored idle agents.agent_a.rollover.idle.context_pct, agents.agent_a.rollover.idle.minutes"
+            in caplog.text)
+
+
+def test_an_update_of_only_the_retired_idle_line_changes_nothing(config_file, caplog):
+    text = config_file.read_text()
+    with caplog.at_level(logging.INFO, logger=settings_store.logger.name):
+        assert update_settings({"agents": {"agent_a": {"rollover": {"idle": {"minutes": 0}}}}}) == []
+    assert config_file.read_text() == text and "settings: changed" not in caplog.text
+    assert "rollover: ignored idle agents.agent_a.rollover.idle.minutes" in caplog.text
 
 
 def test_the_child_limit_the_removal_of_it_and_the_notification_title_are_read_again(config_file):

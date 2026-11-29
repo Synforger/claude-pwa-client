@@ -228,7 +228,6 @@ def _stand_in(monkeypatch, tmp_path: Path, **over):
     monkeypatch.setattr(sensors, "context_pct_of", note("pct", answers["pct"]))
     monkeypatch.setattr(sensors.rollover, "close_requests", note("asked", answers["asked"]))
     monkeypatch.setattr(sensors, "process_tree", note("tree", answers["tree"]))
-    monkeypatch.setattr(sensors, "rollover_idle_pct", lambda _sid: 40)
     monkeypatch.setattr(sensors, "claude_started_at", lambda _pid: answers["started"])
     sensors.stream_states.pop("ses_x", None)
     return calls
