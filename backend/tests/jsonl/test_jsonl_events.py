@@ -3,6 +3,8 @@
 claude の JSONL 1 行が processStreamEvent.js の期待する event 形式に正しく
 変換されることを、 行種別ごとに確認する。
 """
+import pytest
+
 from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENINGS
 from backend.jsonl.events import jsonl_line_to_events, parse_task_notification
 
@@ -643,6 +645,23 @@ def test_the_closing_text_of_a_turn_is_held_like_text_before_a_tool_call():
     events = jsonl_line_to_events(line, "日本語")
     assert [e["type"] for e in events] == ["assistant", "result"]
     assert [b["type"] for b in events[0]["message"]["content"]] == ["held_text"]
+
+
+NOTICE_SHORT = "API Error: Connection lost mid-response. The response above may be incomplete."
+NOTICE_LONG = ("API Error: 529 Overloaded. This is a server-side issue, usually temporary. Try again in a moment. "
+               "If it persists, check the status page.")
+
+
+@pytest.mark.parametrize("text", [NOTICE_SHORT, NOTICE_LONG])
+@pytest.mark.parametrize("flag, model", [(True, "<synthetic>"), (True, "claude-x"), (False, "<synthetic>")])
+def test_a_notice_claude_code_writes_itself_is_never_held(text, flag, model):
+    line = _assistant_line([{"type": "text", "text": text}])
+    line["message"]["model"] = model
+    line["isApiErrorMessage"] = flag
+    assert jsonl_line_to_events(line, "日本語")[0]["message"]["content"][0]["type"] == "text"
+    del line["isApiErrorMessage"]
+    line["message"]["model"] = "claude-x"
+    assert jsonl_line_to_events(line, "日本語")[0]["message"]["content"][0]["type"] == "held_text"
 
 
 def test_text_stays_text_without_a_japanese_setting_or_for_japanese_prose():

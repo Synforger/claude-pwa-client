@@ -1,7 +1,7 @@
 """backend._common.prose_language の単体テスト。
 
-設定が日本語の時に英語の地の文だけを拾い、 日本語の文・頼まれた英文・英語の名前の並びは通すことを、
-1 文ずつ確かめる。
+設定が日本語の時に英語の地の文 (短い 1 行を含む) だけを拾い、 日本語の文・前置きの付いた頼まれた英文・
+英語の名前や path の並びは通すことを、 1 文ずつ確かめる。
 """
 import json
 import os
@@ -31,6 +31,18 @@ REPORT = """移行完了:
 - SessionListProvider / ConversationView / MarkdownRenderer
 - WebSocketReconnect / BackoffPolicy / PushSubscriptionStore"""
 NAMES = "SessionListProvider ConversationView MarkdownRenderer WebSocketReconnect BackoffPolicy PushSubscriptionStore"
+SHORT_STEP = "Now the changelog (summary part first)."
+SHORT_SKIP = "Already merged. Skipping it and moving on."
+SHORT_AT_LINE = "Reading the changes now"   # 英字 20
+SHORT_UNDER_LINE = "Reading the change now"  # 英字 19
+SHORT_JA = "Now SessionStore と ViewRegistry のつなぎ込み。"
+SHORT_JA_REPORT = "The retry は全部通った。 次は BackoffPolicy。"
+SHORT_JA_IN_CODE_LIST = "Now the second half of the change (`list.py` と `view.py`)。"
+SHORT_JA_QUOTED = "Next I'm checking the 「本棚」 notes."
+JSON_REPLY = '{"events": [{"place_id": "hall", "text": "夕食の後", "day": 2}]} The block above is the answer.'
+PATH_ONLY = "backend/_common/prose_language.py backend/jsonl/events.py"
+COMMAND_ONLY = "uv run pytest -q backend/tests/jsonl backend/tests/observability"
+LIMIT_NOTICE = "You've hit your 5-hour limit · resets 11pm (Asia/Tokyo)"
 
 
 @pytest.mark.parametrize("text", [EN, QUOTED, NAMED, INCODE, BLOCKQ])
@@ -40,6 +52,17 @@ def test_english_prose_is_foreign_when_japanese(text):
 
 @pytest.mark.parametrize("text", [JA, ASKED, UNCLOSED, REPORT, NAMES, "OK.", ""])
 def test_japanese_requested_english_and_names_pass(text):
+    assert not foreign_prose(text, "日本語")
+
+
+@pytest.mark.parametrize("text", [SHORT_STEP, SHORT_SKIP, SHORT_AT_LINE])
+def test_a_short_english_line_is_foreign(text):
+    assert foreign_prose(text, "日本語")
+
+
+@pytest.mark.parametrize("text", [SHORT_UNDER_LINE, SHORT_JA, SHORT_JA_REPORT, SHORT_JA_IN_CODE_LIST, SHORT_JA_QUOTED,
+                                  JSON_REPLY, PATH_ONLY, COMMAND_ONLY, LIMIT_NOTICE])
+def test_a_short_line_that_is_not_english_prose_passes(text):
     assert not foreign_prose(text, "日本語")
 
 
