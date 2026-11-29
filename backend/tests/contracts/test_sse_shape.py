@@ -157,7 +157,7 @@ def test_history_refetch_mark_matches_contract(isolated_state, tmp_path, monkeyp
     """流し直しが画面の位置まで届かなかった時に載せる印が contract model に準拠する。
 
     印は jsonl_line_to_events 経由でなく流し直しが合成するため replay fixture に乗らない。
-    窓の上限を小さくして、 届かない形を作る。
+    窓を小さくして、 届かない形を作る。
     """
     import backend.routes.unified_stream as us
 
@@ -165,8 +165,7 @@ def test_history_refetch_mark_matches_contract(isolated_state, tmp_path, monkeyp
     path.write_text("".join(
         json.dumps({"type": "user", "uuid": f"u{i}", "message": {"content": f"m{i}"}}) + "\n" for i in range(5)))
     monkeypatch.setattr(us, "_latest_jsonl", lambda sid: path)
-    monkeypatch.setattr(us, "INITIAL_REPLAY_LINES", 1)
-    monkeypatch.setattr(us, "HISTORY_CATCH_UP_LINES", 2)
+    monkeypatch.setattr(us, "HISTORY_WINDOW_MESSAGES", 1)
     frames = us._replay_frames("ses_mark", 0)
     mark = frames[0]["ev"]
     validated = EVENT_BY_TYPE["history_refetch"].model_validate(mark)

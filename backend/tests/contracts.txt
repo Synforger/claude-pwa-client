@@ -132,7 +132,7 @@ backend/voice_call | backend/tests/voice_call/test_voice_call.py | A voice call 
 # --- conversation records and the event stream ---
 backend/jsonl/notifications.py | backend/tests/jsonl/test_agent_completion_push.py | A finished or failed agent or workflow sends a push, and other background notices do not.
 backend/_common/state.py | backend/tests/jsonl/test_jsonl_broadcaster.py | Each subscriber of a tab receives that tab's events with their position in the record, and nothing of other tabs.
-backend/jsonl/chain.py | backend/tests/jsonl/test_jsonl_chain.py | A screen opened later gets the earlier conversations and the current one in one continuous run of positions, without a hole.
+backend/jsonl/chain.py | backend/tests/jsonl/test_jsonl_chain.py | A screen opened later reads the earlier conversations and the current one as one continuous run of positions.
 backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_classify.py | A tab shows as busy from a prompt until its turn ends or is interrupted, also while queued messages wait.
 backend/jsonl/events.py | backend/tests/jsonl/test_jsonl_events.py | Each kind of record row reaches the screen as the events it expects, and internal rows are not shown.
 backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_exit_plan_dedup.py | One request to leave plan mode is picked up once, also after it was answered.
@@ -140,9 +140,10 @@ backend/jsonl/jsonl_predicates.py | backend/tests/jsonl/test_jsonl_predicates.py
 backend/jsonl/routes.py | backend/tests/jsonl/test_jsonl_routes.py | Reading a record, live or through the history door, returns whole rows from the asked position, shortened for the screen, with the busy state it implies.
 backend/jsonl/routes.py | backend/tests/jsonl/test_jsonl_session_tailer.py | The live tail follows a tab to a new record from its start and rests a tab that keeps failing without stopping the others.
 backend/jsonl/routes.py | backend/tests/jsonl/test_jsonl_stream_all.py | New rows are published as events with their position, and a message from another tab does not take the send id of the operator's words.
-backend/jsonl/jsonl_tail.py | backend/tests/jsonl/test_jsonl_tail.py | A record is split into rows at newlines only, with byte positions, from the last rows of a long file.
+backend/jsonl/jsonl_tail.py | backend/tests/jsonl/test_jsonl_tail.py | A record is split into rows at newlines only, with byte positions, from its head or backward from any position.
 backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_tasks_signature.py | The task list changes only when what it shows changes, and an empty reminder does not wipe it.
 backend/jsonl/jsonl_watcher.py | backend/tests/jsonl/test_jsonl_watcher.py | A tab stays bound to its confirmed record through restarts and is never bound by guesswork.
+backend/jsonl/message_window.py | backend/tests/jsonl/test_jsonl_message_window.py | A screen is sent only the latest messages of a tab, and reading back reaches the first message of the oldest conversation kept, each once.
 backend/jsonl/notifications.py | backend/tests/jsonl/test_notifications_once.py | A completion written in two rows is pushed once.
 backend/jsonl/history.py | backend/tests/jsonl/test_session_history.py | Each tab keeps its last three ended conversations across restarts, and forgetting one tab leaves the others.
 

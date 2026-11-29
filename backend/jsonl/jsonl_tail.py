@@ -6,8 +6,12 @@ SSE 配信 (`jsonl_routes._jsonl_sse`) と push 監視 (`monitor_all_sessions_lo
 """
 from __future__ import annotations
 
+from collections.abc import Iterator
 from datetime import datetime
 from pathlib import Path
+
+# rows_backward が 1 回に遡って読む量。
+BACKWARD_STEP_BYTES = 64 * 1024
 
 
 def split_jsonl_text(text: str) -> list[str]:
@@ -110,41 +114,53 @@ def read_tail(path: Path, pos: int) -> tuple[list[str], int, str]:
     return [ln for ln, _ in lines_with_pos], new_pos, status
 
 
-def initial_offset(path: Path, max_lines: int) -> int:
-    """初回 replay の開始バイト位置 (= 直近 max_lines 行ぶんに絞る、 backend-F-41)。
+def rows_backward(path: Path, end: int | None = None) -> Iterator[tuple[str, int, int]]:
+    """end (= バイト位置。 省くと file の末尾) までに終わる完全な行を、 新しい方から (行, 行頭の位置, 行末の位置) で返す。
 
-    末尾から固定 chunk ずつ遡って改行を数え、 「末尾から N 個目の改行の直後」 を返す。
-    ファイル全体をメモリに読まないので大きい JSONL でも O(末尾) で済む。 改行が
-    max_lines 個以下なら 0 (= 全件 replay)。 旧 jsonl/routes._initial_offset (=
-    INITIAL_REPLAY_LINES = 500 固定値) と同じ境界 (= count <= N → 0、 count > N → N
-    個目直後) を保つ。 routes 内に閉じていたものを tail.py に移送して unit test 厚く
-    する + subagents.py 等の他 consumer からも再利用可能にする。
+    末尾から固定の塊ずつ遡って読むので、 file の全体は読まない (= 呼び手が止めた所より手前は読まない)。 改行で
+    終わっていない行 (= 書き込み途中、 または end が行の途中) は返さない。 読めない file は何も返さない。
     """
     try:
         size = path.stat().st_size
+        handle = path.open("rb")
     except OSError:
-        return 0
-    if size == 0:
-        return 0
-    chunk_size = 64 * 1024
-    found = 0
-    candidate = 0  # 末尾から N 個目の改行直後。 N+1 個目が見つかったら (= count > N) 返す
-    pos = size
+        return
+    with handle:
+        pos = size if end is None else max(0, min(end, size))
+        held = b""       # pos から、 まだ返していない一番古い行の改行まで
+        trimmed = False  # 末尾の書きかけを捨てたか (= held が改行で終わる)
+        while pos > 0:
+            step = min(BACKWARD_STEP_BYTES, pos)
+            pos -= step
+            handle.seek(pos)
+            data = handle.read(step) + held
+            if not trimmed:
+                last_newline = data.rfind(b"\n")
+                if last_newline == -1:
+                    continue
+                data = data[: last_newline + 1]
+                trimmed = True
+            stop = len(data)  # 次に返す行の改行の直後
+            while True:
+                head = data.rfind(b"\n", 0, stop - 1) + 1
+                if head == 0:
+                    break  # この行の頭は、 まだ読んでいない手前かもしれない
+                yield data[head: stop - 1].decode("utf-8", errors="replace"), pos + head, pos + stop
+                stop = head
+            held = data[:stop]
+        if held:
+            yield held[:-1].decode("utf-8", errors="replace"), 0, len(held)
+
+
+def rows_forward(path: Path) -> Iterator[tuple[str, int]]:
+    """path の完全な行を古い方から (行, 行末の位置) で返す。 呼び手が止めた所より先は読まない。"""
     try:
-        with open(path, "rb") as f:
-            while pos > 0:
-                read_size = min(chunk_size, pos)
-                pos -= read_size
-                f.seek(pos)
-                chunk = f.read(read_size)
-                for i in range(len(chunk) - 1, -1, -1):
-                    if chunk[i] != 0x0A:  # b"\n"
-                        continue
-                    found += 1
-                    if found == max_lines:
-                        candidate = pos + i + 1
-                    elif found > max_lines:
-                        return candidate
+        with path.open("rb") as handle:
+            pos = 0
+            for raw in handle:
+                if not raw.endswith(b"\n"):
+                    return
+                pos += len(raw)
+                yield raw[:-1].decode("utf-8", errors="replace"), pos
     except OSError:
-        return 0
-    return 0
+        return

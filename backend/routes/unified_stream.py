@@ -41,11 +41,10 @@ from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
 from backend import api_tabs
-from backend.jsonl import chain
-from backend.jsonl.events import jsonl_line_to_events
+from backend.jsonl import chain, message_window
 from backend.jsonl.routes import (
-    HISTORY_CATCH_UP_LINES,
-    INITIAL_REPLAY_LINES,
+    HISTORY_WINDOW_MAX_ROWS,
+    HISTORY_WINDOW_MESSAGES,
     _inject_envelope,
     _latest_jsonl,
     _parse_all_from,
@@ -170,7 +169,7 @@ def _warm_ptys(sids: list[str]) -> None:
 
 
 def _replay_frames(sid: str, start: int | None) -> list[dict]:
-    """1 sid の記録を start (= client offset、 無ければ直近 N 行) から event frame 化。 Blocking (= the records are
+    """1 sid の記録を start (= client offset、 無ければ直近の窓) から event frame 化。 Blocking (= the records are
     read from disk): callers run it in a thread, so that a slow disk on a loaded machine stalls only the screen that
     connects, not the event loop every tab's screen and terminal run on.
 
@@ -181,33 +180,25 @@ def _replay_frames(sid: str, start: int | None) -> list[dict]:
     prompt_state snapshot も末尾に付ける (= 切断中の遷移取りこぼしを接続時に収束、
     旧 per-sid / all SSE と同じ規約)。
 
-    start は履歴 GET の since と同じ意味で、 窓も同じ (= 直近 N 行 (= INITIAL_REPLAY_LINES) の頭と start の
-    早い方から。 ただし HISTORY_CATCH_UP_LINES 行を超えない)。 流すのは start より後ろの行だけ (= 手前は
-    画面が描き終えている。 start が今の終わりより先を指す時は窓をそのまま流す)。 久しぶりに購読された sid で
-    全区間を流すと表示上限 (= frontend MAX_MESSAGES) を大幅に超えて CPU を焼くだけなので、 窓の上限までに
-    する。 start の直後の行から欠けずに流せなかった時は、 画面が cache を捨てて履歴を取り直すための印
-    (= history_refetch) を先頭に 1 つ載せる。 start が無い購読は窓が届いたかを測れないので印を載せない。
+    窓は履歴 GET と同じ直近 HISTORY_WINDOW_MESSAGES 件で、 start が古くても広げない。 流すのは窓のうち start より
+    後ろの行だけ (= 手前は画面が描き終えている。 start が今の終わりより先を指す時は窓をそのまま流す)。 start の
+    直後の行が窓より前に在る時は、 画面が cache を捨てて履歴を取り直すための印 (= history_refetch) を先頭に
+    1 つ載せる (= 窓より前は、 画面が上へ遡って読む)。 start が無い購読は窓が届いたかを測れないので印を載せない。
     """
     frames: list[dict] = []
     segments = api_tabs.record_segments(sid)
     if segments is None:
         segments = chain.segments(sid, _latest_jsonl(sid))
-    window = chain.read_window(segments, start, INITIAL_REPLAY_LINES, HISTORY_CATCH_UP_LINES)
-    if start is not None and not window.reached:
+    window = message_window.read_window(
+        segments, message_count=HISTORY_WINDOW_MESSAGES, max_rows=HISTORY_WINDOW_MAX_ROWS,
+        language=session_language(sid))
+    if start is not None and not window.reaches(start):
         frames.append({"ch": "jsonl", "pos": None, "ev": _inject_envelope({"type": "history_refetch"}, sid)})
-    language = session_language(sid)
-    for raw, line_pos in window.after(start):
-        raw = raw.strip()
-        if not raw:
-            continue
-        try:
-            obj = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
-        for event in jsonl_line_to_events(obj, language):
+    for row in window.after(start):
+        for event in row.events:
             _inject_envelope(event, sid)
             _shrink_tool_results(event)
-            frames.append({"ch": "jsonl", "pos": line_pos, "ev": event})
+            frames.append({"ch": "jsonl", "pos": row.end, "ev": event})
     from backend.terminal.prompt_detector_loop import current_prompt_event  # noqa: PLC0415
     snap = _inject_envelope(current_prompt_event(sid), sid)
     frames.append({"ch": "jsonl", "pos": None, "ev": snap})
@@ -438,7 +429,7 @@ async def stream_unified(request: Request):
     query:
       - conn  : client 生成の接続 id (= 制御 POST の宛先。 再接続時は同じ id を使い回す)
       - jsonl : `sid:off,sid:off,...` (= 初期購読 + replay 開始 offset。 offset 省略 sid は
-                直近 N 行 fallback)
+                直近の窓)
       - view  : 今見ている sid (= 通知抑制判定へ即反映)
     """
     conn_id = (request.query_params.get("conn") or "").strip()

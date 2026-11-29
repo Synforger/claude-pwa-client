@@ -94,7 +94,7 @@ backup 先 = 同 PC の別 path (= `$AGENT_PLATFORM_ROOT/state/claude-pwa-client
 | field | 型 | 説明 |
 |---|---|---|
 | `claude_sid` | str | restart 直前まで動いてた claude session ID (= jsonl ファイル名 stem) |
-| `ended_at` | int | unix 秒 |
+| `ended_at` | int | unix 秒。 画面の「この前に入れ替え N 回 (最後は HH:MM)」 の時刻にも使う |
 | `jsonl_path` | str | restart 直前の jsonl 絶対パス。 復旧時に `claude --resume <claude_sid>` で開く |
 
 **復旧 endpoint**: `GET /sessions/<pwa_sid>/history` (= `troubleshooting/troubleshoot.md § セッション復旧` 参照)。

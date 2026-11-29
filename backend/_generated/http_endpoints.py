@@ -871,6 +871,17 @@ class PostLogSwResponse(BaseModel):
     ok: bool
 
 
+class GetJsonlHistorySessionIdResponse(BaseModel):
+    """GET /jsonl/history/{session_id} response"""
+    model_config = ConfigDict(extra="forbid")
+    events: list[Any]
+    positions: list[Any]
+    pos: int
+    reached: bool
+    oldest: Optional[int] = None
+    rollovers: list[Any]
+
+
 class GetJsonlDebugBindingsResponse(BaseModel):
     """GET /jsonl/_debug/bindings response"""
     model_config = ConfigDict(extra="forbid")
