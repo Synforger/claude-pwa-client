@@ -20,8 +20,8 @@ from backend._common import paths
 from backend._common.state import SessionDef, sessions_meta
 from backend.peers import peer_call
 from backend.tests.async_run import run
-from backend.tickets import (answer_delivery, answer_queue, relay_home, ticket_answer, ticket_checks, ticket_file, ticket_index,
-                             ticket_pass, ticket_places, ticket_relay, ticket_return, ticket_service)
+from backend.tickets import (answer_delivery, answer_queue, relay_home, ticket_add_refusals, ticket_answer, ticket_checks,
+                             ticket_file, ticket_index, ticket_pass, ticket_places, ticket_relay, ticket_return, ticket_service)
 from backend.tickets.answer_queue import AnswerKey
 
 FAKE_GUARD = Path(__file__).with_name("fake_guard.py")
@@ -80,6 +80,7 @@ def ticket_env(isolated_state, tmp_path, monkeypatch):
     monkeypatch.setattr(ticket_checks, "session_of", lambda tab: f"conv-{tab}")
     monkeypatch.setattr(ticket_service, "last_operator_text", lambda record: "please fix the title")
     ticket_places.forget_all()
+    ticket_add_refusals.remove_all()
     write_config(monkeypatch, tmp_path, machine_name="home")
     for tab, title in TABS.items():
         isolated_state.sessions_meta[tab] = SessionDef(id=tab, agent_id="agent_a", title=title, created_at=0, tier="projects/AP")
@@ -87,6 +88,7 @@ def ticket_env(isolated_state, tmp_path, monkeypatch):
     guard.base = {"machine_name": "home"}
     yield SimpleNamespace(root=tmp_path, guard=guard, tickets=tmp_path / "state" / "tickets")
     ticket_places.forget_all()
+    ticket_add_refusals.remove_all()
 
 
 def refusal(status: int, code: str) -> HTTPException:

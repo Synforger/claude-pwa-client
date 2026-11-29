@@ -1,13 +1,15 @@
 """What the doors of the tickets do: open a ticket, add to it, ask the operator through it, take that question back, close
 it, read it and list them. Every change goes through the guard's judgements first (`ticket_checks.py`) and is written by
 this process alone: the lines to the ticket's file (`ticket_file.py`) and the row of the index (`ticket_index.py`) change
-together under the ticket's lock. Handing a ticket to another tab is `ticket_pass.py`. Called by `routes/tickets.py`.
+together under the ticket's lock. A tab whose addition the check refused neither asks nor closes until one goes through
+(`ticket_add_refusals.py`). Handing a ticket to another tab is `ticket_pass.py`. Called by `routes/tickets.py`.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
 from collections.abc import Callable
+from contextlib import AbstractContextManager, nullcontext
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -19,8 +21,8 @@ from backend._common.errors import raise_error
 from backend._common.state import sessions_meta
 from backend.routes.agent_messages import last_operator_text
 from backend.terminal.runner import jsonl_path_for_session
-from backend.tickets import (ticket_checks, ticket_entry, ticket_file, ticket_id, ticket_index, ticket_notify, ticket_places,
-                             ticket_state, ticket_view, ticket_wake)
+from backend.tickets import (ticket_add_refusals, ticket_checks, ticket_entry, ticket_file, ticket_id, ticket_index,
+                             ticket_notify, ticket_places, ticket_state, ticket_view, ticket_wake)
 from backend.tickets.ticket_entry import Writer
 from backend.tickets.ticket_index import CLOSED, OPEN, ORIGIN_OPERATOR, ORIGIN_SELF, WAITING_OPERATOR, IndexRow
 from backend.tickets.ticket_state import Change
@@ -126,26 +128,33 @@ async def open_ticket(sender: str, title: str, text: str, *, operator_said: bool
     return {**answer, "operator_said_left_out": NO_OPERATOR_WORDS} if operator_said and not said else answer
 
 
-async def _prepare(sender: str, ticket: str, judged: str) -> tuple[IndexRow, Path]:
+async def _prepare(sender: str, ticket: str, judged: str, *, held_back: str = "",
+                   judging: AbstractContextManager | None = None) -> tuple[IndexRow, Path]:
     """What every change needs first: the ticket is open, `sender` has read its place's boundary, and `judged` may be
-    added there (= nothing is judged when it is empty)."""
+    added there (= nothing is judged when it is empty). `held_back` names the command that a refused addition of `sender`
+    stops (`ticket_add_refused`), and `judging` is entered around the judgement of the text."""
     row = row_of(ticket, open_only=True)
+    if held_back:
+        ticket_add_refusals.refuse_while_remembered(ticket, sender, held_back)
     folder = await ticket_places.folder_for(row.place_key)
     await ticket_checks.check_covers(sender, folder)
     if judged.strip():
-        await ticket_checks.check_write(folder, judged)
+        with judging or nullcontext():
+            await ticket_checks.check_write(folder, judged)
     return row, folder
 
 
 async def add(sender: str, ticket: str, text: str, *, waiting: bool = False, due: str | None = None) -> dict:
     """Add what `sender` did to the ticket. The ticket stays with whoever holds it. Its state follows what was added
     (`ticket_state.after_add`): `waiting` sets it aside (the text says what it waits for), a plain line puts it back to open,
-    and `due` is the day it is due."""
-    _row, folder = await _prepare(sender, ticket, text)
+    and `due` is the day it is due. A text the check refuses is remembered (`ticket_add_refusals`) until an addition of
+    `sender` goes through."""
+    _row, folder = await _prepare(sender, ticket, text, judging=ticket_add_refusals.remembering(ticket, sender))
     extra = {**({"waiting": True} if waiting else {}), **({"due": due} if due else {})}
     row = await asyncio.to_thread(write_entry, ticket, folder,
                                   ticket_entry.make_entry(ticket_entry.ADDED, writer_of(sender), text, at=now(), **extra),
                                   ticket_state.after_add(waiting=waiting, due=due))
+    ticket_add_refusals.remove(ticket, sender)
     return {"ok": True, "id": ticket, "status": row.status}
 
 
@@ -169,7 +178,7 @@ async def ask(sender: str, ticket: str, kind: str, text: str, recommend: str | N
     (`ticket_ask_needs_due`): a question with no day would wait for the operator with nothing to say it is late. The
     operator's devices are told only when it is `urgent` (= a danger happening now); every question shows on the ticket
     screen and in its count either way."""
-    row, folder = await _prepare(sender, ticket, f"{text}\n\n{recommend}" if recommend else text)
+    row, folder = await _prepare(sender, ticket, f"{text}\n\n{recommend}" if recommend else text, held_back="ask")
     _refuse_unless_holder(sender, row)
     _refuse_without_due(row, due)
     extra = {"ask_kind": kind, **({"recommend": recommend} if recommend else {}), **({"due": due} if due else {})}
@@ -216,7 +225,7 @@ def _refuse_unless_waiting(row: IndexRow, ticket: str) -> None:
 
 async def close(sender: str, ticket: str, text: str) -> dict:
     """Close the ticket, with a last word when there is one. A closed ticket stays as the record of the request."""
-    _row, folder = await _prepare(sender, ticket, text)
+    _row, folder = await _prepare(sender, ticket, text, held_back="close")
     row = await asyncio.to_thread(write_entry, ticket, folder,
                                   ticket_entry.make_entry(ticket_entry.CLOSED, writer_of(sender), text, at=now()),
                                   {"status": CLOSED, "wants": None})

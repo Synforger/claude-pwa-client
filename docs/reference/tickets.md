@@ -82,6 +82,7 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 | `ticket_place_split` | このタブが読んだ範囲が 1 つの置き場に収まらず、 票を開けません |
 | `ticket_place_unknown` | 票の置き場を決められない・見つけられません |
 | `ticket_check_failed` | 検査コマンドが動きませんでした。 もう一度試し、 続く時は設定を確かめてください |
+| `ticket_add_refused` | このタブのその票への `add` が、 本文の検査で断られたままです (`ticket_refused`・`ticket_check_failed`、 別の機械の票は送る前の `agent_message_refused`・`agent_message_check_failed` も)。 理由を直して `add` を打ち直し、 通ってから `pass`・`ask`・`close` を打ちます。 backend を起動し直すと忘れます |
 | `ticket_check_missing` | 連絡を検査する機械 (`agent_message_check` がある) で、 票の検査コマンドの鍵が設定にありません。 設定に書いて backend を起動し直すまで、 その段は断ります |
 | `agent_message_*` | `pass` で宛先に届ける道の失敗です。 意味と次の手は [tabs-send の skill](../../skills/tabs-send/SKILL.md) の表と同じです |
 | `ticket_backend_stopping` | backend が止まる所でした。 読む命令 (`show`・`mine`) は何も変えていないので、 backend が起動し直してから同じ命令をもう一度打ちます |

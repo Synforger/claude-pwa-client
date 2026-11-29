@@ -116,8 +116,8 @@ def test_an_ask_that_lands_between_the_reading_and_the_writing_of_an_add_is_not_
     ticket = _ticket()
     prepare = ticket_service._prepare
 
-    async def prepare_then_ask(sender, ticket_id, judged):
-        found = await prepare(sender, ticket_id, judged)
+    async def prepare_then_ask(sender, ticket_id, judged, **how):
+        found = await prepare(sender, ticket_id, judged, **how)
         ticket_index.put(ticket_id, ticket_index.get(ticket_id)._replace(status="waiting-operator", wants="decide"))
         return found
 

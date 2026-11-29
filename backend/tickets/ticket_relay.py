@@ -5,7 +5,9 @@ is the receiving end) and its answer comes back as it was. The command is never 
 answer is `503 ticket_peer_down`, and the tab tries again when it is back (= a command kept would arrive at a ticket that
 closed meanwhile, with nobody to tell it was refused). A stop of the backend ends the wait for the other machine: a call that
 only reads is `BackendStopping`, and one that may have changed the ticket there, once it was made, is `StoppedAfterSending`
-(`ticket_stop.py`). Called by `routes/tickets.py` and `ticket_pass.py`.
+(`ticket_stop.py`). A text this machine's check refuses never reaches the home, so the refusal is remembered here and the
+tab's `pass` and `close` are not carried until an addition of its reaches the home (`ticket_add_refusals.py`). Called by
+`routes/tickets.py` and `ticket_pass.py`.
 """
 from __future__ import annotations
 
@@ -22,7 +24,7 @@ from backend.peers import peer_health
 from backend.peers.peer_call import PEER_LIST_TIMEOUT_SEC, PEER_TABS_PATH, TICKETS_PATH, PeerReply, call_peer
 from backend.peers.peer_health_judgement import unreachable_message
 from backend.routes.agent_messages import allowed_for_peer, judge, peer_refusal_message, split_peer
-from backend.tickets import relay_judgement
+from backend.tickets import relay_judgement, ticket_add_refusals
 from backend.tickets.relay_judgement import HERE
 from backend.tickets.ticket_stop import StoppedAfterSending
 
@@ -109,15 +111,19 @@ async def add(home: Home, sender: str, ticket: str, text: str, *, waiting: bool 
     """`tabs ticket add` for a ticket kept on `home`, with `waiting` and `due` as the home machine reads them (= left out of the
     call when not given, so a home machine that does not know them still takes the line). → `{ok, id, status}` as it answers."""
     _may_talk_to(home, sender)
-    await _judged(home, ticket, text)
+    with ticket_add_refusals.remembering(ticket, sender):
+        await _judged(home, ticket, text)
     extra = {**({"waiting": True} if waiting else {}), **({"due": due} if due else {})}
-    return await _carry("add", home.name, home.peer, f"{TICKETS_PATH}/{ticket}/entries",
-                        {**_sender_fields(sender), "text": text, **extra}, ticket)
+    answer = await _carry("add", home.name, home.peer, f"{TICKETS_PATH}/{ticket}/entries",
+                          {**_sender_fields(sender), "text": text, **extra}, ticket)
+    ticket_add_refusals.remove(ticket, sender)
+    return answer
 
 
 async def close(home: Home, sender: str, ticket: str, text: str) -> dict:
     """`tabs ticket close` for a ticket kept on `home`."""
     _may_talk_to(home, sender)
+    ticket_add_refusals.refuse_while_remembered(ticket, sender, "close")
     await _judged(home, ticket, text)
     return await _carry("close", home.name, home.peer, f"{TICKETS_PATH}/{ticket}/close",
                         {**_sender_fields(sender), "text": text}, ticket)
@@ -134,6 +140,7 @@ async def pass_ticket(home: Home, sender: str, ticket: str, to: str) -> dict:
     """`tabs ticket pass` for a ticket kept on `home`: the home machine does it whoever the sender and the receiver are.
     The receiver is told as the tab spelled it (a bare name is a tab of this machine; `<machine>:<tab>` a tab of that one)."""
     _may_talk_to(home, sender)
+    ticket_add_refusals.refuse_while_remembered(ticket, sender, "pass")
     machine, tab = relay_judgement.destination_of(to, split_peer(to)[0], _config.MACHINE_NAME)
     return await _carry("pass", home.name, home.peer, f"{TICKETS_PATH}/{ticket}/pass",
                         {**_sender_fields(sender), "to_machine": machine, "to": tab}, ticket)
