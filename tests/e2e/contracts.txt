@@ -32,7 +32,8 @@ backend/_common/prose_language.py | tests/e2e/scenarios/_regression/held-foreign
 frontend/src/features/chat/figure | tests/e2e/scenarios/_golden/figures.spec.js | A `chart` or `svg` block of a reply is drawn within the reply's width, and nothing inside a drawing runs or loads.
 frontend/src/features/chat/figure | tests/e2e/scenarios/_golden/figures.spec.js | A `stack` chart draws one bar per row, its parts side by side and its length their sum.
 frontend/src/features/chat/MessageItem.css | tests/e2e/scenarios/_golden/reply-cards-and-width.spec.js | A long reply of an agent takes 95% of the width of the conversation, and a long message of the user at most four fifths.
-frontend/src/features/chat/linkCards | tests/e2e/scenarios/_golden/reply-cards-and-width.spec.js | The web links of a reply show as cards inside the width of the screen, and the screen asks nothing of the linked pages.
+frontend/src/features/chat/linkCards | tests/e2e/scenarios/_golden/reply-cards-and-width.spec.js | The web links of a reply show as a row of cards that does not widen the screen, and the screen asks nothing of the linked pages itself.
+frontend/src/features/chat/linkCards | tests/e2e/scenarios/_golden/link-card-row.spec.js | The link cards lie in one row that scrolls sideways, a seen card shows its page's title and picture or no frame, and the site outside is told no address of the screen.
 frontend/src/features/chat/MessageRenderer.css | tests/e2e/scenarios/_golden/reply-reading.spec.js | Headings of a reply stand out, its lines are 1.7 apart where a message of the user keeps 1.5, and a table is 13 px.
 frontend/src/features/chat/code | tests/e2e/scenarios/_golden/reply-reading.spec.js | Code of a reply is coloured, and only a conversation that holds code asks for the colouring part.
 frontend/src/features/chat/figure/flow | tests/e2e/scenarios/_golden/reply-reading.spec.js | A flow chart is drawn at its own size inside the reply, and a wide one is dragged sideways.

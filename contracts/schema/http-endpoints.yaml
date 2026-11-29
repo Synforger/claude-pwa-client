@@ -2082,3 +2082,25 @@ endpoints:
     invariants:
       - "一覧の真値は app の中 (= hello で受けた物を data/device_catalog.json に控える)"
     implementation: backend/routes/device.py
+
+  - method: POST
+    path: /link-preview
+    description: "the title and the picture of a linked page, for the link cards under a reply (the screen asks for the cards that come into view)"
+    request_body:
+      type: object
+      required: [url]
+      properties:
+        url: { type: string, description: "an http or https URL of the open internet, 2048 characters at most (in the body, so that no log writes it)" }
+    response:
+      type: object
+      properties:
+        title: { type: string, nullable: true, description: "og:title, else <title>; null when the page is not read or names neither" }
+        image: { type: string, nullable: true, description: "og:image, else twitter:image, as an absolute URL that passed the same address rules; null otherwise" }
+      required: [title, image]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "only addresses of the open internet are read: this machine, the home network, link-local, CGNAT and the tailnet, unique local, unspecified and multicast addresses and the names localhost, .local and .ts.net are not; every address of a name and every redirect is checked, and the connection goes to a checked address"
+      - "answers are kept in memory (24 hours, a failure 1 hour) and a bounded number of pages are read at a time"
+      - "a request from neither this machine nor a tailnet device is 403 link_preview_local_only"
+    implementation: backend/routes/link_preview.py
