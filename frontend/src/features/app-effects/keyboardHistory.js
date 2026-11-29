@@ -1,0 +1,128 @@
+// What happened to the page since it started that may have left the keyboard without candidates: time spent in the
+// background, text of the focused field replaced by the page, tab switches under the focus, focus on the terminal's
+// hidden field, rollovers of the tab on the screen, and how conversions ended. useKeyboardLog.js feeds the events in
+// and adds the counts to its lines; ChatInput.jsx marks the places where it replaces the text of its field. Nothing
+// is sent from here, and no text is kept: only counts, seconds and booleans.
+
+const MS_PER_TENTH_SECOND = 100
+// A conversion committed in kana counts only from this many characters: a single one is often meant as it is.
+const KANA_ONLY_MIN_LENGTH = 2
+// This many kana-only commits in a row are taken as the keyboard offering no candidates.
+const NO_CONVERSION_STREAK = 2
+
+const CONVERTED_CHARACTER = /[\p{Script=Han}\p{Script=Katakana}]/u
+const HIRAGANA_CHARACTER = /\p{Script=Hiragana}/u
+// Hiragana, punctuation, symbols, spaces and the long vowel mark (which belongs to neither kana script).
+const KANA_ONLY_TEXT = /^[\p{Script=Hiragana}\p{P}\p{S}\sーｰ]+$/u
+
+export function tenthsOfSeconds(ms) {
+  return Math.round(ms / MS_PER_TENTH_SECOND) / 10
+}
+
+// How a conversion ended, told from the scripts in the committed text: 'converted' (it has kanji or katakana),
+// 'kanaOnly' (hiragana and symbols only), or null when the text says neither.
+export function commitKindOf(text) {
+  if (!text) return null
+  if (CONVERTED_CHARACTER.test(text)) return 'converted'
+  const isKanaOnly = [...text].length >= KANA_ONLY_MIN_LENGTH
+    && HIRAGANA_CHARACTER.test(text) && KANA_ONLY_TEXT.test(text)
+  return isKanaOnly ? 'kanaOnly' : null
+}
+
+function holdsFocus(field) {
+  return !!field && field.ownerDocument.activeElement === field
+}
+
+// The counts of one run of the page. `now` is the clock in milliseconds (injected for tests).
+export function createKeyboardHistory({ now = () => Date.now() } = {}) {
+  const startedAt = now()
+  let hiddenAt = null
+  let backgroundCount = 0
+  let longestBackgroundMs = null
+  let lastBackgroundMs = null
+  let persistedPageShowCount = 0
+  const replacedUnderFocus = { tabSwitch: 0, sendFailed: 0, send: 0 }
+  let tabSwitchesUnderFocus = 0
+  let terminalFocusCount = 0
+  let terminalFocusedAt = null
+  const rolloverIds = new Set()
+  let rolledOverAt = null
+  let kanaOnlyStreak = 0
+  let wasNoConversionSeen = false
+
+  return {
+    // The page went to the background. `visibilitychange` and `pagehide` both report it; it counts once.
+    noteHidden() {
+      if (hiddenAt !== null) return
+      hiddenAt = now()
+      backgroundCount += 1
+    },
+
+    // The page came back (`visibilitychange` or `pageshow`).
+    noteShown() {
+      if (hiddenAt === null) return
+      lastBackgroundMs = now() - hiddenAt
+      longestBackgroundMs = Math.max(longestBackgroundMs ?? 0, lastBackgroundMs)
+      hiddenAt = null
+    },
+
+    // The browser restored the page from its back-forward cache (`pageshow` with `persisted`).
+    notePersistedPageShow() {
+      persistedPageShowCount += 1
+    },
+
+    // The page is about to put `nextText` into `field`. `cause` is a key of `replacedUnderFocus`.
+    noteReplacedText(cause, field, nextText) {
+      if (holdsFocus(field) && field.value !== nextText) replacedUnderFocus[cause] += 1
+    },
+
+    // The tab changed while `field` was on the screen.
+    noteTabSwitch(field) {
+      if (holdsFocus(field)) tabSwitchesUnderFocus += 1
+    },
+
+    noteTerminalFocus() {
+      terminalFocusCount += 1
+      terminalFocusedAt = now()
+    },
+
+    // A rollover restarted the conversation of the tab on the screen. `id` is its message's, so that a replay of the
+    // stream counts it once.
+    noteRollover(id) {
+      if (rolloverIds.has(id)) return
+      rolloverIds.add(id)
+      rolledOverAt = now()
+    },
+
+    // A conversion ended as `kind` (see commitKindOf). Returns true the one time in a run when kana-only commits
+    // first come in a row.
+    noteCommit(kind) {
+      if (kind === 'converted') kanaOnlyStreak = 0
+      if (kind !== 'kanaOnly') return false
+      kanaOnlyStreak += 1
+      if (wasNoConversionSeen || kanaOnlyStreak < NO_CONVERSION_STREAK) return false
+      wasNoConversionSeen = true
+      return true
+    },
+
+    // The fields a line of the keyboard log carries. A duration of something that never happened is null.
+    snapshot() {
+      return {
+        sinceBootSec: tenthsOfSeconds(now() - startedAt),
+        backgroundCount,
+        longestBackgroundSec: longestBackgroundMs === null ? null : tenthsOfSeconds(longestBackgroundMs),
+        lastBackgroundSec: lastBackgroundMs === null ? null : tenthsOfSeconds(lastBackgroundMs),
+        persistedPageShowCount,
+        replacedUnderFocus: { ...replacedUnderFocus },
+        tabSwitchesUnderFocus,
+        terminalFocusCount,
+        sinceTerminalFocusSec: terminalFocusedAt === null ? null : tenthsOfSeconds(now() - terminalFocusedAt),
+        rolloverCount: rolloverIds.size,
+        sinceRolloverSec: rolledOverAt === null ? null : tenthsOfSeconds(now() - rolledOverAt),
+      }
+    },
+  }
+}
+
+// The history of this run of the page.
+export const keyboardHistory = createKeyboardHistory()

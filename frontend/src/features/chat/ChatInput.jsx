@@ -18,6 +18,7 @@ import { useT } from '../../i18n/t.js'
 import { setDraftSource } from './draftSource.js'
 import { endComposition } from './endComposition.js'
 import { sendSwLog } from '../app-effects/swLog.js'
+import { keyboardHistory } from '../app-effects/keyboardHistory.js'
 import { useInputSizing } from './useInputSizing.js'
 import VoiceButtons from '../voice/VoiceButtons.jsx'
 
@@ -79,7 +80,10 @@ function ChatInputInner({
       setInput(prev => (prev[prevSid] === text ? prev : { ...prev, [prevSid]: text }))
     }
     // 新タブの初期値を親から取り直す。
-    setLocalText(activeSid ? (inputRef.current[activeSid] || '') : '')
+    const nextText = activeSid ? (inputRef.current[activeSid] || '') : ''
+    if (prevSid && prevSid !== activeSid) keyboardHistory.noteTabSwitch(textareaRef.current)
+    keyboardHistory.noteReplacedText('tabSwitch', textareaRef.current, nextText)
+    setLocalText(nextText)
     // 広げた状態は、 書いていたそのタブの物 (= 別のタブへは持ち込まない)
     collapseInput()
     prevSidRef.current = activeSid
@@ -91,6 +95,10 @@ function ChatInputInner({
   // 親が sendFailedText を null に戻すまで 1 回だけ apply (= 同 text で連続失敗の race 回避)。
   useEffect(() => {
     if (typeof sendFailedText === 'string') {
+      // Text typed since the send stays, so the field changes only when it is empty.
+      if (!textareaRef.current?.value) {
+        keyboardHistory.noteReplacedText('sendFailed', textareaRef.current, sendFailedText)
+      }
       setLocalText(prev => (prev ? prev : sendFailedText))
       onSendFailedConsumed?.()
     }
@@ -113,6 +121,7 @@ function ChatInputInner({
       composingRef.current = false
       sendSwLog({ stage: 'keyboard:send-while-composing', name: 'chat-input' })
     }
+    keyboardHistory.noteReplacedText('send', textareaRef.current, '')
     setLocalText('')
     setInput(prev => (prev[activeSid] ? { ...prev, [activeSid]: '' } : prev))
     collapseInput()
