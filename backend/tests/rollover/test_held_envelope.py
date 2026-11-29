@@ -16,7 +16,7 @@ R94 = ToolShell(pid=4242, elapsed_seconds=6480.0, command="bash r94-full.sh > r9
 
 def test_the_notice_names_the_reason_the_context_the_line_and_every_command():
     text = held_envelope("context", 67, 60, [R94, ToolShell(pid=4300, elapsed_seconds=None, command="sleep 9")])
-    assert text.startswith(CLIENT_NOTICE_OPENING + '\n<rollover-held reason="context" context_pct="67" line="60">\n')
+    assert text.startswith(CLIENT_NOTICE_OPENING + '\n<rollover-held reason="context" context_pct="67" line="60" commands="2">\n')
     assert "- pid 4242, running 1h48m: bash r94-full.sh > r94-summary.txt 2>&1\n" in text
     assert "- pid 4300, running ?: sleep 9\n" in text
     assert "nohup <command> > <log> 2>&1 &" in text

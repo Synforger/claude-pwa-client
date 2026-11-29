@@ -100,9 +100,9 @@ export const CLIENT_NOTICE_OPENING = 'Sent by the client (the operator did not t
 
 const NOTICE = /^<(account-move|account-hold|limit-resume|rollover-held|child-stopped|peer-outbox|ticket-answer|ticket-returned)((?: [a-z_]+="[^"\n]*")*)>\n([\s\S]*)\n<\/\1>\s*$/
 
-/** client の連絡なら { kind, from, to, account, phase, title, contextPct, ticket, text } (= 連絡の種類 (block の名前) /
+/** client の連絡なら { kind, from, to, account, phase, title, contextPct, commandCount, ticket, text } (= 連絡の種類 (block の名前) /
  *  口座を移した連絡の移る前と後の口座、 別の機械への連絡の宛先 / 止める線の連絡と上限が戻った連絡の口座 / 止める線の連絡の
- *  `stop` か `continue` / 止まった子の題 / 入れ替えを待たせた連絡の context の割合 / 答えを届けた票・戻ってきた票の id (= `ticket-answer`・`ticket-returned`)、 無い欄は null / 本文)、 違えば null。 */
+ *  `stop` か `continue` / 止まった子の題 / 入れ替えを待たせた連絡の context の割合と待っている命令の数 / 答えを届けた票・戻ってきた票の id (= `ticket-answer`・`ticket-returned`)、 無い欄は null / 本文)、 違えば null。 */
 export function parseClientNotice(text) {
   if (typeof text !== 'string') return null
   const trimmed = text.trimStart()
@@ -117,6 +117,7 @@ export function parseClientNotice(text) {
     phase: attribute(m[2], 'phase'),
     title: attribute(m[2], 'title'),
     contextPct: attribute(m[2], 'context_pct'),
+    commandCount: attribute(m[2], 'commands'),
     ticket: attribute(m[2], 'ticket'),
     text: m[3],
   }
@@ -131,7 +132,7 @@ export function noticeLabel(notice, t) {
       return t(notice.phase === 'continue' ? 'chat.notice_account_hold_continue' : 'chat.notice_account_hold_stop',
         { account: notice.account ?? '?' })
     case 'rollover-held':
-      return t('chat.notice_rollover_held', { pct: notice.contextPct ?? '?' })
+      return t('chat.notice_rollover_held')
     case 'child-stopped':
       return t('chat.notice_child_stopped', { title: notice.title ?? '?' })
     case 'peer-outbox':
@@ -145,8 +146,32 @@ export function noticeLabel(notice, t) {
   }
 }
 
+// The line of each command a held rollover's words list (`backend/rollover/held_envelope.py`).
+const HELD_COMMAND_LINE = /^- pid \d+, /gm
+
+/** The one line the screen shows in place of a notice's words, built from the block's attributes in the screen's
+ *  language (the words in the block are written for the agent). A notice written before the block had `commands`
+ *  counts the commands its words list. null for a notice shown with its own words. */
+export function noticeSentence(notice, t) {
+  if (notice.kind !== 'rollover-held') return null
+  const listed = notice.text.match(HELD_COMMAND_LINE)?.length
+  const count = notice.commandCount ?? (listed ? String(listed) : '?')
+  return t('chat.notice_rollover_held_body', { pct: notice.contextPct ?? '?', count })
+}
+
+// The user row Claude Code writes when a turn is interrupted. The same pattern as `INTERRUPT_USER_RE` of the backend's
+// `jsonl/jsonl_predicates.py`; a backend test compares the two.
+const INTERRUPT_MARK = /^\s*\[request interrupted by user(?: for tool use)?\]\s*$/i
+
+/** { duringTool } when the text is Claude Code's mark of an interrupted turn (duringTool = a tool was running),
+ *  null otherwise. */
+export function parseInterrupt(text) {
+  if (typeof text !== 'string' || !INTERRUPT_MARK.test(text)) return null
+  return { duringTool: /for tool use/i.test(text) }
+}
+
 /** 端末から入ったが人が打っていない発話か (= 別のタブからの連絡、 自動の入れ替えの発話、 階層のタブの最初の発話、
- *  client の連絡)。 */
+ *  client の連絡、 中断の印)。 */
 export const isClientMessage = (text) => !!(
-  parseAgentMessage(text) || parseRollover(text) || parseTabOpen(text) || parseClientNotice(text)
+  parseAgentMessage(text) || parseRollover(text) || parseTabOpen(text) || parseClientNotice(text) || parseInterrupt(text)
 )
