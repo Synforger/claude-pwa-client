@@ -48,7 +48,7 @@ beforeEach(() => {
   history = createKeyboardHistory()
   send = vi.fn()
   // In the order AppEffects mounts them.
-  stops = [watchKeyboard({ send, history }), watchCompositionClose({ history })]
+  stops = [watchKeyboard({ send, history }), watchCompositionClose({ history, isHomeScreen: () => true })]
 })
 
 afterEach(() => {
@@ -109,6 +109,17 @@ describe('watchCompositionClose', () => {
     window.dispatchEvent(new Event('pagehide'))
 
     expect(document.activeElement).toBe(other)
+    expect(counts()).toEqual({ hiddenWhileComposing: 1, closedOnHide: 0 })
+  })
+
+  it('only counts outside a home screen web app, and leaves the focus and the caret alone', () => {
+    for (const stop of stops) stop()
+    stops = [watchKeyboard({ send, history }), watchCompositionClose({ history, isHomeScreen: () => false })]
+    focusWithText(field)
+    compose(field)
+    window.dispatchEvent(new Event('pagehide'))
+    expect(document.activeElement).toBe(field)
+    expect(field.selectionStart).toBe(2)
     expect(counts()).toEqual({ hiddenWhileComposing: 1, closedOnHide: 0 })
   })
 
