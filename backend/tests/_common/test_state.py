@@ -2,6 +2,8 @@
 import asyncio
 import json
 
+import pytest
+
 from backend._common import state
 
 
@@ -225,6 +227,20 @@ def test_session_language_reads_the_settings_of_the_tab_account(monkeypatch, tmp
                         state.SessionDef(id="s_lang", agent_id="a", title="t", created_at=0, account_id="work"))
     assert state.session_language("s_lang") == "日本語"
     assert state.session_language("s_unknown") == ""
+
+
+@pytest.mark.parametrize("agent_id, language", [("talks", "日本語"), ("asked", ""), ("asked_child", "日本語")])
+def test_a_tab_a_program_asks_has_no_language_so_its_prose_is_never_folded(monkeypatch, tmp_path, agent_id, language):
+    """program が聞くタブ (= `ask`、 子のタブ用でない agent) は、 口座の設定が日本語でも空。"""
+    from backend._common import prose_language
+    monkeypatch.setattr(prose_language, "_cache", {})
+    (tmp_path / "settings.json").write_text('{"language": "日本語"}', encoding="utf-8")
+    monkeypatch.setattr(state._config, "projects_dir_for_account", lambda account_id: tmp_path / "projects")
+    agents = {"talks": {"child_agent": "asked_child"}, "asked": {"ask": True}, "asked_child": {"ask": True}}
+    monkeypatch.setattr(state, "_agents", lambda: agents)
+    monkeypatch.setitem(state.sessions_meta, "s_ask",
+                        state.SessionDef(id="s_ask", agent_id=agent_id, title="t", created_at=0))
+    assert state.session_language("s_ask") == language
 
 
 def test_a_sleep_mark_is_stored_with_the_tab_and_shown_as_a_flag():

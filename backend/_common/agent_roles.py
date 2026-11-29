@@ -1,6 +1,7 @@
 """What an agent of the configuration is for, judged from the configuration alone.
 
-Read by the agents view (`routes/accounts.py`) and the tabs of tiers (`tier_tabs/tier_tabs.py`).
+Read by the agents view (`routes/accounts.py`), the tabs of tiers (`tier_tabs/tier_tabs.py`) and the language of a
+tab's prose (`_common/state.py`).
 """
 from __future__ import annotations
 

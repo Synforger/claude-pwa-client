@@ -16,7 +16,7 @@ JSONL と旧 SDK-SSE event はほぼ同型 (= message.role + content[] + tool_re
       これはユーザ発話ではなく claude 内部表現なので chat には出さない (= skip)。
     - 設定した言語でない地の文: タブの Claude Code の `language` が日本語で、 返事の text block の
       地の文が英語なら `held_text` block に変える (= 画面は畳んで出し、 声と小窓は読まない。
-      判定 = backend/_common/prose_language.py)
+      判定 = backend/_common/prose_language.py)。 Claude Code が自分で書く知らせの行は英語でも畳まない
 """
 from __future__ import annotations
 
@@ -277,11 +277,18 @@ def _system_events(line: dict) -> list[dict]:
     return []
 
 
+def _is_claude_code_notice(line: dict) -> bool:
+    """Claude Code が自分で書く知らせ (= 上限・ログイン・API のエラー) の行か。 モデルの返事ではない。"""
+    return bool(line.get("isApiErrorMessage")) or (line.get("message") or {}).get("model") == "<synthetic>"
+
+
 def _assistant_events(line: dict, language: str | None = None) -> list[dict]:
     msg = line.get("message") or {}
     content = msg.get("content") or []
     if not isinstance(content, list):
         return []
+    if _is_claude_code_notice(line):
+        language = None  # 止まった理由を操作者が読む行なので畳まない
     content = [_held(_without_signature(b), language) for b in content]
 
     # claude は 1 Anthropic message を複数 JSONL 行に分けて書く (= 同 message.id で
