@@ -312,6 +312,7 @@ backend/tickets/ticket_view.py | backend/tests/tickets/test_ticket_marks.py | Ov
 backend/tickets/ticket_service.py | backend/tests/tickets/test_ticket_open.py | A new ticket gets an unused id, its place and its origin, with the operator's words only when they started the work.
 backend/tickets/ticket_operator.py | backend/tests/tickets/test_ticket_operator.py | The operator reads whole tickets, hands unheld ones to a tab and is notified of questions.
 backend/tickets/ticket_pass.py | backend/tests/tickets/test_ticket_pass.py | A passed ticket moves only when the receiving tab was told.
+backend/tickets/ticket_add_refusals.py | backend/tests/tickets/test_ticket_add_refusals.py | While a tab's addition to a ticket stands refused by the check, its pass, ask and close of that ticket are refused and change nothing, on either machine.
 backend/tickets/ticket_places.py | backend/tests/tickets/test_ticket_places.py | A boundary's folder is never written to the index, only its key.
 backend/tickets/ticket_relay.py | backend/tests/tickets/test_ticket_relay.py | A command on the other machine's ticket returns that machine's answer, keeps nothing, and says when it may have been done.
 backend/tickets/ticket_relocate.py | backend/tests/tickets/test_ticket_relocate.py | At start, tickets that may not stay outside every boundary move to their opener's place with every line.
