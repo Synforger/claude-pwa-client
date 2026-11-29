@@ -15,7 +15,7 @@ tabs ticket new <題> <本文の file> [--operator-said] [--due YYYY-MM-DD]   # 
 tabs ticket show <id> [--since-mine]                    # 票を全部、 時刻の順に読む (--since-mine: このタブが書いた件までを省く)
 tabs ticket mine [--json] [--unsettled]                 # このタブが持つ、 閉じていない票を読む
 tabs ticket add <id> <file> [--waiting] [--due YYYY-MM-DD]   # やったことを書き足す
-tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>]
+tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD]
                                                         # 票を操作者の前に出す
 tabs ticket close <id> [<file>]                         # 票を閉じる (= 残る。 閉じた後は書き足せない)
 tabs ticket pass <id> <宛先>                            # 票の持ち主を移し、 宛先に 1 行で知らせる (= タブの id・外向きの名前・名前を `tabs send` と同じ順で引く。 別の機械は <機械>:<タブ>)
@@ -32,7 +32,7 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
   頭から読み直さないための形です
 - `mine`: このタブが今持っている、 閉じていない票を 1 枚 1 行で出します ([持っている票を読む](#持っている票を読む-tabs-ticket-mine))
 - `ask`: `decide` は決めてほしい事、 `mac` は Mac の前でしかできない事、 `report` は報告です。 `--recommend` の
-  file には、 操作者がそのまま取れる推奨を書きます。 `ask` した票は操作者の返事を待つ状態 (`waiting-operator`) になります。 `ask` できるのは票の家の機械のタブで、 かつ **その票を今持っているタブ** だけです (`ticket_not_holder`。 答えは持つタブへ届くので、 別のタブが訊くと答えが読まれません)
+  file には、 操作者がそのまま取れる推奨を書きます。 `ask` した票は操作者の返事を待つ状態 (`waiting-operator`) になります。 **操作者に訊く票には期限が要ります**: 票に期限が無ければ `ask --due YYYY-MM-DD` で付けます (無いまま訊くと `ticket_ask_needs_due`)。 期限を過ぎた票は、 票の画面の一番上に並びます。 `ask` できるのは票の家の機械のタブで、 かつ **その票を今持っているタブ** だけです (`ticket_not_holder`。 答えは持つタブへ届くので、 別のタブが訊くと答えが読まれません)
   ([2 台の機械にまたがる票](#2-台の機械にまたがる票))
 - `pass`: 持ち主を宛先へ移し、 宛先に 「票 `<id>` を渡されました。 `tabs ticket show <id> --since-mine` で読んでください」 の
   1 行を [タブどうしの連絡](agent-messages.md) と同じ道で届けます (= Claude の居ないタブは起こします)。
@@ -56,6 +56,7 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 | `ticket_answer_pending` | 操作者の答えが、 まだ持ち主に届いていません。 届いてから渡します |
 | `ticket_bad_kind` | `--kind` が `decide` / `mac` / `report` ではありません |
 | `ticket_bad_due` | `--due` が `YYYY-MM-DD` の実在する日ではありません |
+| `ticket_ask_needs_due` | 期限の無い票を操作者に訊こうとしました。 `ask` に `--due YYYY-MM-DD` を付けます |
 | `ticket_bad_since` | `GET /tickets/held` の `since` が ISO の時刻ではありません (= `mine` は自分で付けるので、 口を直に打った時だけ出ます) |
 | `ticket_to_self` | 自分のタブへは渡せません |
 | `ticket_ask_elsewhere` | 票の家が別の機械です。 操作者に訊けるのは家の機械のタブだけです。 票を家のタブへ渡すか、 この機械で票を開いて訊きます |
@@ -145,7 +146,7 @@ id は `<機械の名前>-<YYMMDD>-<NN>` です (例: `home-261119-01`)。 NN �
 |---|---|
 | `overdue` | 期限が今日より前 |
 | `due_soon` | 期限が今日から 2 日以内 |
-| `waiting_stale` | `waiting` で、 タブの最後の行が 5 日以上前 |
+| `waiting_stale` | `waiting` か `waiting-operator` で、 タブの最後の行が 5 日以上前 |
 | `idle` | `open` で、 タブの最後の行が 14 日以上前 |
 
 - `waiting-operator` には `overdue` と `due_soon` だけ付き、 `closed` には付きません

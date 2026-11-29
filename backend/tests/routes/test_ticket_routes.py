@@ -47,7 +47,7 @@ def test_the_operators_words_go_in_only_when_asked_for(client):
 def test_an_entry_an_ask_and_a_close_change_the_state_and_are_read_back(client):
     ticket = _open(client)
     assert client.post(f"/tickets/{ticket}/entries", data={"from": "ses_b", "text": "step"}).json()["status"] == "open"
-    asked = client.post(f"/tickets/{ticket}/asks", data={"from": "ses_a", "kind": "decide", "text": "A or B?", "recommend": "A"})
+    asked = client.post(f"/tickets/{ticket}/asks", data={"from": "ses_a", "kind": "decide", "text": "A or B?", "due": "2099-12-31", "recommend": "A"})
     assert asked.json() == {"ok": True, "id": ticket, "status": "waiting-operator"}
     assert client.post(f"/tickets/{ticket}/close", data={"from": "ses_a", "text": "done"}).json()["status"] == "closed"
     shown = client.get(f"/tickets/{ticket}", params={"reader": "ses_c"}).json()
@@ -87,7 +87,7 @@ def test_the_listing_gives_the_titles(client):
     ("/tickets/home-261119-01/entries", {"from": "nobody", "text": "x"}, (400, "ticket_unknown_sender")),
     ("/tickets/home-261119-01/entries", {"from": "ses_a", "text": "x"}, (404, "ticket_unknown")),
     ("/tickets/home-261119-01/asks", {"from": "ses_a", "kind": "later", "text": "x"}, (400, "ticket_bad_kind")),
-    ("/tickets/home-261119-01/asks", {"from": "ses_a", "kind": "decide", "text": ""}, (400, "ticket_empty")),
+    ("/tickets/home-261119-01/asks", {"from": "ses_a", "kind": "decide", "text": "", "due": "2099-12-31"}, (400, "ticket_empty")),
     ("/tickets/home-261119-01/close", {"from": "ses_a"}, (404, "ticket_unknown")),
     ("/tickets/home-261119-01/pass", {"from": "ses_a", "to": "ses_b"}, (404, "ticket_unknown")),
     ("/tickets/home-261119-01/pass", {"from": "ses_a", "to": " "}, (400, "ticket_empty")),
@@ -122,7 +122,7 @@ def test_a_closed_ticket_answers_409_with_its_code(client):
 
 def test_a_ticket_waiting_for_the_operator_answers_409_to_a_pass(client):
     ticket = _open(client)
-    client.post(f"/tickets/{ticket}/asks", data={"from": "ses_a", "kind": "mac", "text": "plug it in"})
+    client.post(f"/tickets/{ticket}/asks", data={"from": "ses_a", "kind": "mac", "text": "plug it in", "due": "2099-12-31"})
     assert _error(client.post(f"/tickets/{ticket}/pass", data={"from": "ses_a", "to": "ses_b"})) == (409, "ticket_waiting_operator")
 
 
@@ -132,7 +132,7 @@ def test_no_door_answers_a_call_from_another_machine(ticket_env):
     remote = TestClient(app, client=("203.0.113.9", 50000))
     calls = [remote.post("/tickets", data={"from": "ses_a", "title": "t", "text": "x"}),
              remote.post("/tickets/home-261119-01/entries", data={"from": "ses_a", "text": "x"}),
-             remote.post("/tickets/home-261119-01/asks", data={"from": "ses_a", "kind": "mac", "text": "x"}),
+             remote.post("/tickets/home-261119-01/asks", data={"from": "ses_a", "kind": "mac", "text": "x", "due": "2099-12-31"}),
              remote.post("/tickets/home-261119-01/answer", json={"asked_at": "x", "text": "x"}),
              remote.post("/tickets/home-261119-01/close", data={"from": "ses_a"}),
              remote.post("/tickets/home-261119-01/pass", data={"from": "ses_a", "to": "ses_b"}),

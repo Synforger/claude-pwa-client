@@ -73,6 +73,13 @@ def test_ask_takes_its_kind_before_or_after_the_file(tab, tmp_path, words):
     assert calls.made[0][:2] == ("/tickets/home-261119-01/asks", {"from": "ses_a", "kind": "decide", "text": "A or B?"})
 
 
+def test_ask_sends_its_due_day(tab, tmp_path):
+    calls = _Calls()
+    words = ["ask", "home-261119-01", "--due", "2026-12-01", "--kind", "decide", _file(tmp_path, "q.txt", "A or B?")]
+    assert ticket.run(words, calls) == 0
+    assert calls.made[0][:2] == ("/tickets/home-261119-01/asks", {"from": "ses_a", "kind": "decide", "due": "2026-12-01", "text": "A or B?"})
+
+
 def test_ask_sends_the_recommendation_from_its_file(tab, tmp_path):
     calls = _Calls()
     words = ["ask", "home-261119-01", "--kind", "mac", _file(tmp_path, "q.txt", "plug it in"), "--recommend",

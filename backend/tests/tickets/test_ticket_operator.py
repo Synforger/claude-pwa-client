@@ -139,15 +139,30 @@ def test_there_is_nothing_to_look_at_for_a_ticket_whose_answers_arrived(delivery
 def test_only_the_tab_that_holds_the_ticket_may_ask_the_operator(ticket_env):
     ticket = run(ticket_service.open_ticket("ses_a", "T", "R", operator_said=False))["id"]
     ticket_index.put(ticket, ticket_index.get(ticket)._replace(holder="ses_b"))
-    assert _code(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None)) == "ticket_not_holder"
+    assert _code(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31")) == "ticket_not_holder"
     assert ticket_index.get(ticket).status == "open"
-    assert run(ticket_service.ask("ses_b", ticket, "decide", "A or B?", None))["status"] == "waiting-operator"
+    assert run(ticket_service.ask("ses_b", ticket, "decide", "A or B?", None, due="2099-12-31"))["status"] == "waiting-operator"
+
+
+def test_a_question_to_the_operator_needs_a_due_day(ticket_env):
+    # A question with no due day would wait with nothing to say it is late, so asking needs one.
+    ticket = run(ticket_service.open_ticket("ses_a", "T", "R", operator_said=False))["id"]
+    assert _code(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None)) == "ticket_ask_needs_due"
+    assert ticket_index.get(ticket).status == "open"
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2026-12-01"))
+    assert ticket_index.get(ticket).due == "2026-12-01"
+
+
+def test_a_ticket_that_has_a_due_day_is_asked_without_giving_one_again(ticket_env):
+    ticket = run(ticket_service.open_ticket("ses_a", "T", "R", operator_said=False, due="2026-12-01"))["id"]
+    assert run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None))["status"] == "waiting-operator"
+    assert ticket_index.get(ticket).due == "2026-12-01"
 
 
 def test_asking_tells_the_operators_devices_with_the_ticket_title(ticket_env, pushed):
     async def scenario() -> str:
         ticket = (await ticket_service.open_ticket("ses_a", "Fix the title", "R", operator_said=False))["id"]
-        await ticket_service.ask("ses_a", ticket, "decide", "A or B?", None)
+        await ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31")
         await asyncio.sleep(0.05)
         return ticket
 

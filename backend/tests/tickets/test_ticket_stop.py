@@ -140,7 +140,7 @@ def test_a_read_of_a_ticket_of_the_other_machine_ends_at_the_stop(slow_peer):
 @pytest.mark.parametrize("path, fields", [
     ("/entries", {"from": "ses_a", "text": "step"}),
     ("/close", {"from": "ses_a", "text": "done"}),
-    ("/asks", {"from": "ses_a", "kind": "decide", "text": "A or B?"}),
+    ("/asks", {"from": "ses_a", "kind": "decide", "text": "A or B?", "due": "2099-12-31"}),
 ])
 def test_a_write_stopped_while_the_guard_judges_it_wrote_nothing(ticket_env, path, fields):
     ticket = outside_ticket()

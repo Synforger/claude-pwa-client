@@ -65,7 +65,7 @@ def test_an_answer_to_a_line_that_is_no_longer_the_last_asked_is_refused(deliver
     monkeypatch.setattr(ticket_service, "now", lambda: next(times))          # two asks never share a millisecond
     ticket = waiting_ticket()
     old = asked_at_of(delivery_env.tickets, ticket)
-    run(ticket_service.ask("ses_a", ticket, "decide", "Or C?", None))
+    run(ticket_service.ask("ses_a", ticket, "decide", "Or C?", None, due="2099-12-31"))
     assert _code(ticket_answer.answer(ticket, old, "Take B", False)) == "ticket_ask_changed"
     assert ticket_index.get(ticket).status == "waiting-operator" and queued() == []
 

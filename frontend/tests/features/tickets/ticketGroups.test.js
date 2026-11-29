@@ -204,4 +204,13 @@ describe('needsOperator and attentionCount', () => {
   it('puts an overdue ticket in the first group', () => {
     expect(groupTickets([t('d', { marks: ['overdue'] })], Date.parse('2026-11-21T00:00:00Z')).attention.map((x) => x.id)).toEqual(['d'])
   })
+
+  it('puts the overdue tickets at the very top of the first group, ahead of the newer questions', () => {
+    const groups = groupTickets([
+      t('asked-new', { status: 'waiting-operator', attention: 'waiting', last_at: '2026-11-20T10:00:00Z' }),
+      t('late', { marks: ['overdue'], last_at: '2026-11-10T10:00:00Z' }),
+      t('asked-late', { status: 'waiting-operator', attention: 'waiting', marks: ['overdue'], last_at: '2026-11-11T10:00:00Z' }),
+    ], Date.parse('2026-11-21T00:00:00Z'))
+    expect(groups.attention.map((x) => x.id)).toEqual(['asked-late', 'late', 'asked-new'])
+  })
 })

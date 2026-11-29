@@ -137,7 +137,7 @@ def test_a_close_without_a_last_word_and_a_pass_have_nothing_to_judge(ticket_env
 def test_a_tab_that_has_not_read_the_boundary_cannot_add_ask_or_close(ticket_env):
     ticket = _open()["id"]
     ticket_env.guard.use("covers", covers={"refuse_sessions": ["conv-ses_b"]})
-    for change in (ticket_service.add("ses_b", ticket, "x"), ticket_service.ask("ses_b", ticket, "mac", "x", None),
+    for change in (ticket_service.add("ses_b", ticket, "x"), ticket_service.ask("ses_b", ticket, "mac", "x", None, due="2099-12-31"),
                    ticket_service.close("ses_b", ticket, "")):
         assert _code(change) == "ticket_outside_place"
     assert [entry["kind"] for entry in ticket_file.read(ticket_env.tickets, ticket)] == ["opened"]

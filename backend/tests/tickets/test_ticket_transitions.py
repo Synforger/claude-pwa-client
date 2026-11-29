@@ -76,13 +76,13 @@ def test_an_add_without_a_due_day_keeps_the_one_the_ticket_has(ticket_env):
 @pytest.mark.parametrize("before", ["open", "waiting"])
 def test_an_ask_puts_an_open_or_waiting_ticket_in_front_of_the_operator(ticket_env, before):
     ticket = _ticket(before)
-    assert run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None))["status"] == "waiting-operator"
+    assert run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31"))["status"] == "waiting-operator"
     assert ticket_index.get(ticket).wants == "decide"
 
 
 def test_the_operators_answer_opens_the_ticket_again(delivery_env):
     ticket = run(ticket_service.open_ticket("ses_a", "T", "R", operator_said=False))["id"]
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None))
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31"))
     run(ticket_answer.answer(ticket, asked_at_of(delivery_env.tickets, ticket), "B", False))
     row = ticket_index.get(ticket)
     assert (row.status, row.wants) == ("open", None)
@@ -91,14 +91,14 @@ def test_the_operators_answer_opens_the_ticket_again(delivery_env):
 @pytest.mark.parametrize("waiting", [False, True])
 def test_an_add_to_a_ticket_that_waits_for_the_operator_leaves_it_waiting_whatever_the_mark(ticket_env, waiting):
     ticket = _ticket()
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None))
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31"))
     assert run(ticket_service.add("ses_a", ticket, "more", waiting=waiting))["status"] == "waiting-operator"
     assert ticket_index.get(ticket).wants == "decide"
 
 
 def test_an_add_with_only_a_due_day_to_a_ticket_that_waits_for_the_operator_changes_only_the_due_day(ticket_env):
     ticket = _ticket()
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None))
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31"))
     run(ticket_service.add("ses_a", ticket, "the decision is due soon", due="2026-12-02"))
     row = ticket_index.get(ticket)
     assert (row.status, row.due) == ("waiting-operator", "2026-12-02")
@@ -106,8 +106,8 @@ def test_an_add_with_only_a_due_day_to_a_ticket_that_waits_for_the_operator_chan
 
 def test_asking_again_keeps_the_ticket_waiting_and_changes_what_it_wants(ticket_env):
     ticket = _ticket()
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None))
-    run(ticket_service.ask("ses_a", ticket, "mac", "Please plug it in", None))
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31"))
+    run(ticket_service.ask("ses_a", ticket, "mac", "Please plug it in", None, due="2099-12-31"))
     row = ticket_index.get(ticket)
     assert (row.status, row.wants) == ("waiting-operator", "mac")
 
@@ -139,14 +139,14 @@ def test_a_ticket_that_is_passed_is_open_with_the_tab_it_went_to(ticket_env, del
 
 def test_a_ticket_that_waits_for_the_operator_is_not_passed_and_stays_as_it_was(ticket_env, delivered):
     ticket = _ticket()
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None))
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31"))
     assert _code(ticket_pass.pass_ticket("ses_a", ticket, "ses_b")) == "ticket_waiting_operator"
     assert (_status(ticket), ticket_index.get(ticket).holder) == ("waiting-operator", "ses_a")
 
 
 def test_the_operator_giving_a_waiting_ticket_a_holder_leaves_it_waiting_for_them(ticket_env, delivered):
     ticket = _ticket()
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None))
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31"))
     ticket_index.put(ticket, ticket_index.get(ticket)._replace(holder=""))
     run(ticket_pass.hand_over(ticket, ticket_pass.OPERATOR_PARTY, ticket_pass.Party(None, "ses_b"), by_operator=True))
     row = ticket_index.get(ticket)
@@ -160,7 +160,7 @@ def test_the_operator_giving_a_waiting_ticket_a_holder_leaves_it_waiting_for_the
 def test_a_ticket_that_is_not_closed_closes_from_any_state(ticket_env, before):
     ticket = _ticket("waiting" if before == "waiting" else "open")
     if before == "waiting-operator":
-        run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None))
+        run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31"))
     assert run(ticket_service.close("ses_a", ticket, "done"))["status"] == "closed"
     assert ticket_index.get(ticket).wants is None
 

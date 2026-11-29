@@ -69,7 +69,7 @@ def test_the_request_is_not_in_the_line_so_nobody_rewrites_it_on_the_way(ticket_
 
 def test_a_ticket_that_waits_for_the_operator_is_not_handed_over(ticket_env, delivered):
     ticket = _ticket()
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A"))
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A", due="2099-12-31"))
     assert _code(ticket_pass.pass_ticket("ses_a", ticket, "ses_b")) == "ticket_waiting_operator"
     assert delivered == [] and ticket_index.get(ticket).holder == "ses_a"
 
@@ -132,7 +132,7 @@ def test_a_ticket_that_asks_the_operator_while_the_line_is_on_its_way_is_not_mov
     ticket = _ticket()
 
     async def deliver_then_ask(tab_id, text):
-        await ticket_service.ask("ses_a", ticket, "mac", "plug it in", None)
+        await ticket_service.ask("ses_a", ticket, "mac", "plug it in", None, due="2099-12-31")
         return {"ok": True}
 
     monkeypatch.setattr(ticket_pass, "deliver_or_keep", deliver_then_ask)
@@ -163,7 +163,7 @@ def _answered(ticket_env, monkeypatch) -> tuple[str, answer_queue.AnswerKey]:
     """A ticket the operator answered, its answer still in the queue (= its delivery is not started)."""
     monkeypatch.setattr(answer_delivery, "start_delivery", lambda key: None)
     ticket = _ticket()
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A"))
+    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A", due="2099-12-31"))
     asked_at = asked_at_of(ticket_env.tickets, ticket)
     run(ticket_answer.answer(ticket, asked_at, "Take B", False))
     return ticket, answer_queue.AnswerKey(ticket, asked_at)
