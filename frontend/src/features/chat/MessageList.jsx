@@ -9,7 +9,7 @@
 // 出ている間) は、 container ごと畳んで場所を譲る (= mount は保つ)。
 import { Fragment, useMemo } from 'react'
 import MessageItem from './MessageItem.jsx'
-import { RolloverLine, UnreadLine } from './HistoryLines.jsx'
+import { UnreadAboveLine, UnreadLine } from './HistoryLines.jsx'
 import { TOP_REACH_PX } from './useReadingBack.js'
 import { AT_BOTTOM_THRESHOLD_PX } from './stickToBottom.js'
 import { useVoiceMarks } from '../voice/index.js'
@@ -41,7 +41,7 @@ export default function MessageList({
     // a list too short to leave its bottom is not at its top by being short
     onTopChange?.(list.scrollTop <= TOP_REACH_PX && fromBottom > AT_BOTTOM_THRESHOLD_PX)
   }
-  const { rollovers, unread } = historyLines || {}
+  const unread = historyLines?.unread
   // .messages-container は scroll-btn (= position: absolute) の基準点 (= position: relative)。
   // 旧 AppShell では Terminal LRU mount もここに同居していたが、 F-1 で .messages + scroll-btn
   // だけが本 component 配下に残った。 wrapper を外すと scroll-btn が祖先 (= .app or body) を
@@ -57,8 +57,7 @@ export default function MessageList({
         onScroll={handleScroll}
         style={viewMode !== 'chat' ? { display: 'none' } : undefined}
       >
-        {rollovers && <RolloverLine {...rollovers} reading={showScrollBtn} />}
-        {unread?.earlier && <UnreadLine earlier />}
+        {unread?.earlier && <UnreadAboveLine onPress={unread.onPress} reading={showScrollBtn} />}
         {orderedMessages.map((msg, i) => (
           <Fragment key={msg.id}>
             {unread?.before?.id === msg.id && <UnreadLine />}

@@ -90,17 +90,6 @@ def first_message_position(segment: Segment, language: str | None = None) -> int
     return None
 
 
-def conversation_starts(segments: list[Segment], language: str | None = None) -> list[tuple[int, int | None]]:
-    """Where each conversation that follows another one in the chain starts, oldest first, as (position of its first
-    message, when the one before it ended in unix seconds). A conversation with no message yet is left out."""
-    starts = []
-    for previous, segment in zip(segments, segments[1:]):
-        position = first_message_position(segment, language)
-        if position is not None:
-            starts.append((position, previous.ended_at))
-    return starts
-
-
 def _rows_newest_first(segments: list[Segment], before: int | None,
                        language: str | None) -> Iterator[tuple[WindowRow, int]]:
     """The rows of the chain that end before `before`, newest first, each with the position where it starts."""

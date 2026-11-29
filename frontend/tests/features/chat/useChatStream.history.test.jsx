@@ -138,11 +138,11 @@ describe('useChatStream history catch-up', () => {
   it('notes what lies past the screen\'s offset as unread, with where the record ends and starts', async () => {
     transport.offset = 4321
     respondWithHistory([{
-      events: [userEvent(2)], positions: [8000], pos: 9000, reached: false, oldest: 10, rollovers: [{ pos: 500, at: 7 }],
+      events: [userEvent(2)], positions: [8000], pos: 9000, reached: false, oldest: 10,
     }])
     const { result } = mountTab(cached(1, 1))
     await waitFor(() => expect(historyOfTabs().tabs[SID]?.unread).toEqual({ since: 4321, until: 9000 }))
-    expect(historyOfTabs().tabs[SID]).toMatchObject({ oldest: 10, rollovers: [{ pos: 500, at: 7 }] })
+    expect(historyOfTabs().tabs[SID]).toMatchObject({ oldest: 10 })
     await waitFor(() => expect(result.current.map(m => m.pos)).toEqual([8000]))
   })
 

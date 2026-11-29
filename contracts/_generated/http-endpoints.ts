@@ -1014,7 +1014,6 @@ export interface GetJsonlHistorySessionIdResponse {
   pos: number
   reached: boolean
   oldest?: number | null
-  rollovers: unknown[]
 }
 
 /** GET /jsonl/_debug/bindings response */

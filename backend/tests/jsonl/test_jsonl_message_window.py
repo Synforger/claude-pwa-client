@@ -140,29 +140,14 @@ def test_reading_back_reaches_the_first_message_of_the_oldest_conversation_kept(
     assert positions == sorted(set(positions)) and len(positions) == 28
 
 
-# --- where the conversations start ---
-
-def test_each_following_conversation_is_told_by_its_first_message(tmp_path):
-    current = _conversations(tmp_path, "a", "b", "c", messages=2)
-    segments = chain.segments(SID, current)
-    starts = message_window.conversation_starts(segments)
-    window = _window(current, 100)
-    first_rows = {event["uuid"]: row.end for row in window.rows for event in row.events}
-    assert [position for position, _ended in starts] == [first_rows["b0"], first_rows["c0"]]
-    assert [ended for _position, ended in starts] == [segments[0].ended_at, segments[1].ended_at]
-    assert all(isinstance(ended, int) for _position, ended in starts)
-    assert message_window.first_message_position(segments[0]) == first_rows["a0"]
-
+# --- the first message of a record ---
 
 def test_rows_that_draw_nothing_are_passed_over_for_the_first_message(tmp_path):
-    previous = _conversations(tmp_path, "a")
-    history.record_end(SID, "a", str(previous))
-    current = tmp_path / "b.jsonl"
+    current = tmp_path / "a.jsonl"
     _write(current, [{"type": "mode", "mode": "normal"}])
-    assert message_window.conversation_starts(chain.segments(SID, current)) == []
-    _write(current, [{"type": "mode", "mode": "normal"}, _user("b0")])
-    assert [position for position, _ended in message_window.conversation_starts(chain.segments(SID, current))] == [
-        previous.stat().st_size + current.stat().st_size]
+    assert message_window.first_message_position(chain.segments(SID, current)[0]) is None
+    _write(current, [{"type": "mode", "mode": "normal"}, _user("a0")])
+    assert message_window.first_message_position(chain.segments(SID, current)[0]) == current.stat().st_size
 
 
 # --- the replay of the stream ---
@@ -211,13 +196,12 @@ def test_a_replay_from_past_the_end_sends_the_window(isolated_state, tmp_path, m
 
 # --- the history GET across conversations ---
 
-def test_the_history_tells_the_rollovers_of_the_kept_conversations(isolated_state, tmp_path, monkeypatch):
+def test_the_history_tells_where_the_kept_conversations_begin(isolated_state, tmp_path, monkeypatch):
     import backend.jsonl.routes as jr
 
     current = _conversations(tmp_path, "a", "b", "c", "d", "e", messages=60)
     monkeypatch.setattr(jr, "_latest_jsonl", lambda sid: current)
     data = jr.get_chat_history(SID, None, None, None, None)
-    assert len(data["rollovers"]) == 3  # b → c, c → d, d → e; b's own start is out of the chain
     assert [event["text"] for event in data["events"]][0] == "d20"
-    assert sum(1 for rollover in data["rollovers"] if rollover["pos"] < data["positions"][0]) == 2
-    assert data["oldest"] < data["rollovers"][0]["pos"]
+    kept = chain.segments(SID, current)
+    assert data["oldest"] == message_window.first_message_position(kept[0]) < data["positions"][0]

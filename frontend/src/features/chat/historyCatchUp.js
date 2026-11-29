@@ -31,7 +31,7 @@ function withPositions(data) {
 }
 
 /**
- * Fetches the history as `{ events, pos, reached, oldest, rollovers }`, each event with its `pos`; null when it could
+ * Fetches the history as `{ events, pos, reached, oldest }`, each event with its `pos`; null when it could
  * not be fetched (the stream replay fills in).
  */
 export async function fetchHistory(sid, since, after, before) {
