@@ -14,8 +14,8 @@ from backend.page_url.tailnet import serve_status
 
 logger = logging.getLogger(__name__)
 
-# How often the names are read again. They change only when the operator changes what is served, and the table only
-# logs, so a minute behind costs a log line at most.
+# How often the names are read again. They change only when the operator changes what is served, and where the table
+# refuses, a name served just now is refused for a minute at most.
 REFRESH_SEC = 60.0
 
 

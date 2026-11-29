@@ -423,6 +423,19 @@ def tier_setting_problems(agents: object) -> list[str]:
     return problems
 
 
+def _scan_request_origin() -> tuple[bool, list[str]]:
+    """Split `request_origin` into whether the origin table refuses and what is miswritten; miswritten is off."""
+    raw = get_config().get("request_origin")
+    if raw is None:
+        return False, []
+    if not isinstance(raw, dict):
+        return False, [f"config.request_origin must be an object, got {type(raw).__name__}"]
+    refuse = raw.get("refuse", False)
+    if not isinstance(refuse, bool):
+        return False, [f"config.request_origin.refuse must be true or false, got {refuse!r}"]
+    return refuse, []
+
+
 def validate_runtime_paths() -> None:
     """起動時 sanity check (= backend-F-67)。 主要 path / 設定の欠落を warn する。
 
@@ -452,7 +465,8 @@ def validate_runtime_paths() -> None:
         )
     for problem in (_scan_extensions()[1] + _scan_page_origin()[1] + _scan_documents()[1]
                     + tier_setting_problems(cfg.get("agents"))
-                    + _scan_message_receivers(cfg.get("agent_message_receivers"))[1]):
+                    + _scan_message_receivers(cfg.get("agent_message_receivers"))[1]
+                    + _scan_request_origin()[1]):
         logger.warning("runtime check: %s", problem)
     missing = missing_ticket_checks()
     if missing:
@@ -513,6 +527,8 @@ def __getattr__(name: str) -> Any:  # noqa: PLR0911
         return limit if isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0 else None
     if name == "CORS_ALLOW_ORIGINS":
         return cfg.get("cors_allow_origins", [])
+    if name == "REQUEST_ORIGIN_REFUSE":
+        return _scan_request_origin()[0]
     if name == "RATE_LIMITS_LOG_PATH":
         return cfg.get("rate_limits_log") or (str(RATE_LIMITS_LOG_DEFAULT) if RATE_LIMITS_LOG_DEFAULT else "")
     if name == "TMUX_SESSION_MAP_DIR":

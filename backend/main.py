@@ -470,8 +470,10 @@ from backend.observability.request_origin import install as _install_request_ori
 from backend.observability.served_names import ServedNames  # noqa: E402
 _served_names = ServedNames()
 _install_request_origin(app, app_name=APP_NAME_MAIN, names=_served_names,
-                        extra_origins=lambda: tuple(_config.CORS_ALLOW_ORIGINS or ()))
-_install_request_origin(files_routes.page_app, app_name=APP_NAME_PAGE, names=_served_names)
+                        extra_origins=lambda: tuple(_config.CORS_ALLOW_ORIGINS or ()),
+                        is_refusing=lambda: _config.REQUEST_ORIGIN_REFUSE)
+_install_request_origin(files_routes.page_app, app_name=APP_NAME_PAGE, names=_served_names,
+                        is_refusing=lambda: _config.REQUEST_ORIGIN_REFUSE)
 
 @app.get("/healthz", include_in_schema=False)
 async def healthz() -> dict:

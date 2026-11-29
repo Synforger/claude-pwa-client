@@ -254,6 +254,15 @@ Claude PWA Client の設定ファイル仕様。 backend / frontend それぞれ
 - `cors_allow_origins`: 通常は `[]` (backend が同一オリジンで frontend を配信するため
   CORS は不要)。 Vite dev server からアクセスする場合は `["http://localhost:5173"]` 等を
   設定する
+- `request_origin` (任意): `{"refuse": true}` と書くと、 この client の物でない送り元 (= `Host`・`Origin`・`Sec-Fetch-*` の
+  header で判定) の要求を 403 (`request_origin_refused`) で断る。 **書かなければ断らず**、 log に
+  `request origin rules:` の行を残すだけ。 `refuse` が `true` か `false` でない時は断らず、 起動ログに理由を出す
+  - この client の物 = `localhost` (= `127.0.0.1`・`[::1]` も) の待ち受けの port と、 `tailscale serve` がその port へ流している
+    tailnet の名前。 `cors_allow_origins` の Origin も backend の port では数える (= `*` は数えない。 Origin をそのまま書く)
+  - **ほかの名前 (= LAN の住所・別の reverse proxy) で開いている時は、 有効にすると開けなくなる**。 有効にする前に、 普段の使い方で
+    `request origin rules:` の行が出ない事を log で確かめる。 開けなくなったら、 この鍵を消して backend を再起動する
+  - tailnet の名前が読めていない間は、 `.ts.net` で終わる名前を断らない (= log に `outside=unread`)
+  - 送り元の header を見るだけで、 誰が送ったかの認証ではない
 
 ### `api_tabs` と `api_accounts` (任意)
 

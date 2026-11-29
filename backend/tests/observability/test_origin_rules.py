@@ -30,7 +30,7 @@ def facts(method: str = "GET", template: str = "/sessions", host: str = NAME, or
     return RequestFacts(method, template, host, origin, site, mode)
 
 
-@pytest.mark.parametrize("seen", [
+KNOWN_USES = [
     facts(host="127.0.0.1:8765"),
     facts(host="localhost:8765"),
     facts(host="[::1]:8765"),
@@ -50,7 +50,10 @@ def facts(method: str = "GET", template: str = "/sessions", host: str = NAME, or
     facts(template="/stream/unified", site="same-origin", mode="cors"),
     facts(template="/stream/unified", origin=f"https://{NAME}"),
     facts(template="/file/view/{path:path}", site="same-site", mode="navigate"),
-], ids=lambda _: "seen")
+]
+
+
+@pytest.mark.parametrize("seen", KNOWN_USES, ids=lambda _: "seen")
 def test_the_known_uses_are_inside_the_table(seen):
     assert origin_rules.rows_outside(seen, KNOWN) == ()
 
