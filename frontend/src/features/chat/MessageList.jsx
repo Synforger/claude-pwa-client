@@ -7,9 +7,8 @@
 // .messages のみ ChatPanel 配下に独立。 viewMode='terminal' 時の display:none gate は ChatPanel
 // 側の hidden wrapper で実現する (= 旧 inline style と同等)。 viewMode='page' (= 頁として開く拡張が
 // 出ている間) は、 container ごと畳んで場所を譲る (= mount は保つ)。
-import { Fragment, useMemo } from 'react'
+import { useMemo } from 'react'
 import MessageItem from './MessageItem.jsx'
-import { UnreadAboveLine, UnreadLine } from './HistoryLines.jsx'
 import { TOP_REACH_PX } from './useReadingBack.js'
 import { AT_BOTTOM_THRESHOLD_PX } from './stickToBottom.js'
 import { useVoiceMarks } from '../voice/index.js'
@@ -26,7 +25,6 @@ export default function MessageList({
   showScrollBtn,
   hasNew,
   scrollToBottom,
-  historyLines,
   onTopChange,
 }) {
   const t = useT()
@@ -41,7 +39,6 @@ export default function MessageList({
     // a list too short to leave its bottom is not at its top by being short
     onTopChange?.(list.scrollTop <= TOP_REACH_PX && fromBottom > AT_BOTTOM_THRESHOLD_PX)
   }
-  const unread = historyLines?.unread
   // .messages-container は scroll-btn (= position: absolute) の基準点 (= position: relative)。
   // 旧 AppShell では Terminal LRU mount もここに同居していたが、 F-1 で .messages + scroll-btn
   // だけが本 component 配下に残った。 wrapper を外すと scroll-btn が祖先 (= .app or body) を
@@ -57,21 +54,18 @@ export default function MessageList({
         onScroll={handleScroll}
         style={viewMode !== 'chat' ? { display: 'none' } : undefined}
       >
-        {unread?.earlier && <UnreadAboveLine onPress={unread.onPress} reading={showScrollBtn} />}
         {orderedMessages.map((msg, i) => (
-          <Fragment key={msg.id}>
-            {unread?.before?.id === msg.id && <UnreadLine />}
-            <MessageItem
-              msg={msg}
-              onOpenFile={onOpenFile}
-              onFork={onFork}
-              voiceMarks={voiceMarks}
-              // 「進行中の bubble か」 は msg.streaming 単体では決まらない (= tool を呼んだ
-              // 中間 message には result event が来ないので flag が落ちない)。 時系列
-              // ソート後の末尾かどうかと合わせて MessageItem 側で導出する。
-              isLast={i === orderedMessages.length - 1}
-            />
-          </Fragment>
+          <MessageItem
+            key={msg.id}
+            msg={msg}
+            onOpenFile={onOpenFile}
+            onFork={onFork}
+            voiceMarks={voiceMarks}
+            // 「進行中の bubble か」 は msg.streaming 単体では決まらない (= tool を呼んだ
+            // 中間 message には result event が来ないので flag が落ちない)。 時系列
+            // ソート後の末尾かどうかと合わせて MessageItem 側で導出する。
+            isLast={i === orderedMessages.length - 1}
+          />
         ))}
       </div>
 
