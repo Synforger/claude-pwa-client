@@ -67,3 +67,33 @@ describe('images in a message', () => {
     expect(container.querySelector('.md-image-missing').textContent).toBe('🖼 gone')
   })
 })
+
+// The conversion to HTML percent-encodes a destination before the screen sees it (`写` arrives as `%E5%86%99`), so each
+// row sets what is written beside the path the image has to be read from.
+describe('the path of an image, from what is written to what is asked of the backend', () => {
+  it.each([
+    ['Japanese under the home', '![a](~/shots/クライアント/x.png)', '~/shots/クライアント/x.png'],
+    ['Japanese from the root', '![a](/srv/写し/x.png)', '/srv/写し/x.png'],
+    ['Japanese by a named destination', '![a][r]\n\n[r]: /srv/写し/r.png', '/srv/写し/r.png'],
+    ['letters only', '![a](/srv/shots/x.png)', '/srv/shots/x.png'],
+    ['spaces', '![a](</srv/two words/x.png>)', '/srv/two words/x.png'],
+    ['a percent sign', '![a](/srv/100%/x.png)', '/srv/100%/x.png'],
+    ['a percent sign before two digits', '![a](/srv/a%20b.png)', '/srv/a%20b.png'],
+    ['a file URL', '![a](file:///srv/写し/a%20b.png)', '/srv/写し/a b.png'],
+  ])('%s', (_name, written, path) => {
+    const onOpenFile = vi.fn()
+    const { container } = render(<MessageRenderer text={written} onOpenFile={onOpenFile} />)
+    const img = container.querySelector('img.md-image')
+    expect(img.getAttribute('src')).toBe(raw(path))
+    fireEvent.click(img)
+    expect(onOpenFile).toHaveBeenCalledWith(path)
+  })
+
+  it('leaves a web image and a link that shares a named destination as written', () => {
+    const text = '![w](https://example.com/a%20b.png)\n\n![a][r] and [the file][r]\n\n[r]: /srv/shots/r.png'
+    const { container } = render(<MessageRenderer text={text} onOpenFile={() => {}} />)
+    expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src')))
+      .toEqual(['https://example.com/a%20b.png', raw('/srv/shots/r.png')])
+    expect(container.querySelector('a').getAttribute('href')).toBe('/srv/shots/r.png')
+  })
+})
