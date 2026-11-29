@@ -82,7 +82,7 @@ function ChatInputInner({
     // 新タブの初期値を親から取り直す。
     const nextText = activeSid ? (inputRef.current[activeSid] || '') : ''
     if (prevSid && prevSid !== activeSid) keyboardHistory.noteTabSwitch(textareaRef.current)
-    keyboardHistory.noteReplacedText('tabSwitch', textareaRef.current, nextText)
+    keyboardHistory.noteReplacedText('tabSwitch', textareaRef.current, nextText, composingRef.current)
     setLocalText(nextText)
     // 広げた状態は、 書いていたそのタブの物 (= 別のタブへは持ち込まない)
     collapseInput()
@@ -97,7 +97,7 @@ function ChatInputInner({
     if (typeof sendFailedText === 'string') {
       // Text typed since the send stays, so the field changes only when it is empty.
       if (!textareaRef.current?.value) {
-        keyboardHistory.noteReplacedText('sendFailed', textareaRef.current, sendFailedText)
+        keyboardHistory.noteReplacedText('sendFailed', textareaRef.current, sendFailedText, composingRef.current)
       }
       setLocalText(prev => (prev ? prev : sendFailedText))
       onSendFailedConsumed?.()
@@ -121,7 +121,7 @@ function ChatInputInner({
       composingRef.current = false
       sendSwLog({ stage: 'keyboard:send-while-composing', name: 'chat-input' })
     }
-    keyboardHistory.noteReplacedText('send', textareaRef.current, '')
+    keyboardHistory.noteReplacedText('send', textareaRef.current, '', composingRef.current)
     setLocalText('')
     setInput(prev => (prev[activeSid] ? { ...prev, [activeSid]: '' } : prev))
     collapseInput()

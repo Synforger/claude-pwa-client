@@ -1,6 +1,6 @@
 // What happened to the page since it started that may have left the keyboard without candidates: time spent in the
-// background, text of the focused field replaced by the page, tab switches under the focus, focus on the terminal's
-// hidden field, rollovers of the tab on the screen, and how conversions ended. useKeyboardLog.js feeds the events in
+// background, text of a field replaced by the page (under the focus, or under an open conversion), tab switches
+// under the focus, focus on the terminal's hidden field, rollovers of the tab on the screen, and how conversions ended. useKeyboardLog.js feeds the events in
 // and adds the counts to its lines; ChatInput.jsx marks the places where it replaces the text of its field. Nothing
 // is sent from here, and no text is kept: only counts, seconds and booleans.
 
@@ -42,6 +42,7 @@ export function createKeyboardHistory({ now = () => Date.now() } = {}) {
   let lastBackgroundMs = null
   let persistedPageShowCount = 0
   const replacedUnderFocus = { tabSwitch: 0, sendFailed: 0, send: 0 }
+  let replacedWhileComposing = 0
   let tabSwitchesUnderFocus = 0
   let terminalFocusCount = 0
   let terminalFocusedAt = null
@@ -71,9 +72,12 @@ export function createKeyboardHistory({ now = () => Date.now() } = {}) {
       persistedPageShowCount += 1
     },
 
-    // The page is about to put `nextText` into `field`. `cause` is a key of `replacedUnderFocus`.
-    noteReplacedText(cause, field, nextText) {
-      if (holdsFocus(field) && field.value !== nextText) replacedUnderFocus[cause] += 1
+    // The page is about to put `nextText` into `field`. `cause` is a key of `replacedUnderFocus`, and `isComposing`
+    // says that a conversion is still open in the field, which WebKit keeps open after the focus has left it.
+    noteReplacedText(cause, field, nextText, isComposing) {
+      if (!field || field.value === nextText) return
+      if (isComposing) replacedWhileComposing += 1
+      if (holdsFocus(field)) replacedUnderFocus[cause] += 1
     },
 
     // The tab changed while `field` was on the screen.
@@ -114,6 +118,7 @@ export function createKeyboardHistory({ now = () => Date.now() } = {}) {
         lastBackgroundSec: lastBackgroundMs === null ? null : tenthsOfSeconds(lastBackgroundMs),
         persistedPageShowCount,
         replacedUnderFocus: { ...replacedUnderFocus },
+        replacedWhileComposing,
         tabSwitchesUnderFocus,
         terminalFocusCount,
         sinceTerminalFocusSec: terminalFocusedAt === null ? null : tenthsOfSeconds(now() - terminalFocusedAt),

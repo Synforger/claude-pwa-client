@@ -192,6 +192,23 @@ describe('watchKeyboard', () => {
     })
   })
 
+  it('counts a conversion left open as the focus goes by the text it showed, and only once', () => {
+    const field = document.querySelector('[data-testid=chat-input]')
+    field.focus()
+    compose(field)
+    field.dispatchEvent(new CompositionEvent('compositionupdate', { bubbles: true, data: 'きょう' }))
+    field.blur()
+    field.focus()
+    field.dispatchEvent(new CompositionEvent('compositionend', { bubbles: true, data: 'きょう' }))
+    commit(field, '今日')
+    field.blur()
+
+    expect(lines('keyboard:composition')).toMatchObject([
+      { leftComposing: true, kanaOnlyCommits: 1, convertedCommits: 0 },
+      { leftComposing: false, kanaOnlyCommits: 0, convertedCommits: 1 },
+    ])
+  })
+
   it('counts the stretches in the background once each, with the longest and the last', () => {
     setVisibility('hidden')
     window.dispatchEvent(new Event('pagehide'))

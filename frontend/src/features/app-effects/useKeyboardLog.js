@@ -3,12 +3,14 @@
 // the line says which field held the focus, with which attributes, in which container.
 //
 //   keyboard:focus          a field that takes text got the focus (one line, skipped for a repeat on the same field)
-//   keyboard:composition    the focus left it: how many conversions started in it, when the first one did, and how
-//                           many were committed in kana only or converted
+//   keyboard:composition    the focus left it: how many conversions started in it, when the first one did, how many
+//                           were committed in kana only or converted, and whether one was still open
 //   keyboard:no-conversion  conversions were first committed in kana only, one after another (once in a run)
 //
 // The last two also carry what happened to the page since it started (keyboardHistory.js).
-// What the user types is never sent or kept: the text a conversion commits is only looked at to tell its scripts,
+// WebKit leaves a conversion open when the focus leaves the field (a tap on Send does that), and no `compositionend`
+// follows if the text is then replaced, so such a conversion is counted by the text it showed as the focus left.
+// What the user types is never sent or kept: the text of a conversion is only looked at to tell its scripts,
 // and what is sent is the field's attributes and sizes, counts, seconds and booleans.
 import { useEffect } from 'react'
 import { containerOf } from '../../_common/appUpdate.js'
@@ -73,10 +75,27 @@ export function watchKeyboard({
 } = {}) {
   let focused = null // { field, at, wroteFocusLine, compositionCount, firstCompositionAt, commitCounts }
   let lastFocus = { field: null, at: -Infinity }
+  // The conversion under way, which can outlast the focus on its field: { field, text, wasCounted }
+  let conversion = null
+
+  // Counts a conversion of `field` that showed `text` as it was committed or left behind.
+  const countCommit = (field, text) => {
+    const kind = commitKindOf(text)
+    if (!kind) return
+    if (focused?.field === field) focused.commitCounts[kind] += 1
+    if (history.noteCommit(kind)) {
+      send({ stage: 'keyboard:no-conversion', name: nameOf(field), ...history.snapshot() })
+    }
+  }
 
   const finish = () => {
     if (!focused) return
     const { field, at, wroteFocusLine, compositionCount, firstCompositionAt, commitCounts } = focused
+    const leftComposing = conversion?.field === field
+    if (leftComposing && !conversion.wasCounted) {
+      conversion.wasCounted = true
+      countCommit(field, conversion.text)
+    }
     focused = null
     if (!wroteFocusLine && compositionCount === 0) return
     send({
@@ -85,6 +104,7 @@ export function watchKeyboard({
       compositions: compositionCount,
       kanaOnlyCommits: commitCounts.kanaOnly,
       convertedCommits: commitCounts.converted,
+      leftComposing,
       firstAfterSec: firstCompositionAt === null ? null : tenthsOfSeconds(firstCompositionAt - at),
       focusSec: tenthsOfSeconds(now() - at),
       ...history.snapshot(),
@@ -119,18 +139,21 @@ export function watchKeyboard({
 
   const onCompositionStart = (event) => {
     if (!focused || event.target !== focused.field) return
+    conversion = { field: focused.field, text: '', wasCounted: false }
     focused.compositionCount += 1
     if (focused.firstCompositionAt === null) focused.firstCompositionAt = now()
   }
 
+  const onCompositionUpdate = (event) => {
+    if (conversion?.field === event.target) conversion.text = event.data
+  }
+
   const onCompositionEnd = (event) => {
     const field = fieldOf(event.target)
-    const kind = field ? commitKindOf(event.data) : null
-    if (!kind) return
-    if (focused?.field === field) focused.commitCounts[kind] += 1
-    if (history.noteCommit(kind)) {
-      send({ stage: 'keyboard:no-conversion', name: nameOf(field), ...history.snapshot() })
-    }
+    if (!field) return
+    const wasCounted = conversion?.field === field && conversion.wasCounted
+    conversion = null
+    if (!wasCounted) countCommit(field, event.data)
   }
 
   const onVisibilityChange = () => {
@@ -151,6 +174,7 @@ export function watchKeyboard({
   doc.addEventListener('focusin', onFocusIn, true)
   doc.addEventListener('focusout', onFocusOut, true)
   doc.addEventListener('compositionstart', onCompositionStart, true)
+  doc.addEventListener('compositionupdate', onCompositionUpdate, true)
   doc.addEventListener('compositionend', onCompositionEnd, true)
   doc.addEventListener('visibilitychange', onVisibilityChange)
   win.addEventListener('pagehide', onPageHide)
@@ -159,6 +183,7 @@ export function watchKeyboard({
     doc.removeEventListener('focusin', onFocusIn, true)
     doc.removeEventListener('focusout', onFocusOut, true)
     doc.removeEventListener('compositionstart', onCompositionStart, true)
+    doc.removeEventListener('compositionupdate', onCompositionUpdate, true)
     doc.removeEventListener('compositionend', onCompositionEnd, true)
     doc.removeEventListener('visibilitychange', onVisibilityChange)
     win.removeEventListener('pagehide', onPageHide)
