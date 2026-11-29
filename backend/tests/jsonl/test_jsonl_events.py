@@ -637,6 +637,14 @@ def test_english_prose_becomes_held_text_when_language_is_japanese():
     assert blocks[1]["text"] == HELD_EN
 
 
+def test_the_closing_text_of_a_turn_is_held_like_text_before_a_tool_call():
+    line = _assistant_line([{"type": "text", "text": HELD_EN}])
+    line["message"]["stop_reason"] = "end_turn"
+    events = jsonl_line_to_events(line, "日本語")
+    assert [e["type"] for e in events] == ["assistant", "result"]
+    assert [b["type"] for b in events[0]["message"]["content"]] == ["held_text"]
+
+
 def test_text_stays_text_without_a_japanese_setting_or_for_japanese_prose():
     assert jsonl_line_to_events(_assistant_line([{"type": "text", "text": HELD_EN}]))[0]["message"]["content"][0]["type"] == "text"
     assert jsonl_line_to_events(_assistant_line([{"type": "text", "text": HELD_EN}]), "English")[0]["message"]["content"][0]["type"] == "text"
