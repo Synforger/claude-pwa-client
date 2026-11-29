@@ -1,5 +1,6 @@
 import { memo, useEffect, useMemo, useState } from 'react'
-import MessageRenderer from './MessageRenderer.jsx'
+import MessageRenderer, { isOversizedMessage } from './MessageRenderer.jsx'
+import LinkCards from './linkCards/LinkCards.jsx'
 import { hideMarks, hideVoiceInputMark } from '../voice/index.js'
 import AskUserQuestionBubble from '../ask-user-question/AskUserQuestionBubble.jsx'
 import AttachedImages from '../attachments/AttachedImages.jsx'
@@ -330,6 +331,19 @@ function FoldedRelayed({ relayed, onOpenFile }) {
   )
 }
 
+// The body of an agent's reply: the bubble and the link cards under it. Cards show once the reply is written, and a
+// reply large enough to fall back to plain text is not parsed for them.
+function AgentReply({ text, onOpenFile, live }) {
+  return (
+    <>
+      <span className="bubble">
+        <MessageRenderer text={text} onOpenFile={onOpenFile} streaming={live} />
+      </span>
+      {!live && !isOversizedMessage(text) && <LinkCards text={text} />}
+    </>
+  )
+}
+
 const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast, voiceMarks }) {
   // 表示する文。 agent の文からは言い方の印を (= 声を持つ agent のタブだけ)、 人の文からは声で聞いている印を
   // 外す (= 印が付くのは 🔊 を持つタブだけ。 印の一覧を書かない声の設定でも外れるよう、 一覧には頼らない)。
@@ -463,11 +477,7 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast,
               「説明テキスト → Bash 等の tool 実行」 の流れが大半。 順序逆転で「Bash の後に
               そのことを説明するメッセージが出る」 ように見えるバグになっていた。 text を
               先に描画して実応答順に揃える。 */}
-          {msg.text && (
-            <span className="bubble">
-              <MessageRenderer text={shownText} onOpenFile={onOpenFile} streaming={live} />
-            </span>
-          )}
+          {msg.text && <AgentReply text={shownText} onOpenFile={onOpenFile} live={live} />}
           {msg.tools?.length > 0 && (
             <div className="tool-log">
               {msg.tools.map((tool) => {
@@ -542,11 +552,7 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast,
         </div>
       ) : msg.role === 'agent' ? (
         <div className="agent-block">
-          {msg.text && (
-            <span className="bubble">
-              <MessageRenderer text={shownText} onOpenFile={onOpenFile} streaming={live} />
-            </span>
-          )}
+          {msg.text && <AgentReply text={shownText} onOpenFile={onOpenFile} live={live} />}
           <StopReasonChip meta={msg.meta} streaming={live} />
           <MetaLine meta={msg.meta} streaming={live} trailing={agentForkBtn} />
         </div>

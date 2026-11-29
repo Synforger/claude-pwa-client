@@ -34,6 +34,26 @@ describe('a chart block', () => {
     expect(container.querySelector('.fig-subtitle').textContent).toBe('delta')
   })
 
+  it('stacks the parts of one x on one bar against the largest sum, with the values as written', () => {
+    const container = show(fence('chart', 'stack Tasks\narea, done, left\nChat, 30, 10\nFiles, 10, -\nVoice, 0, 20'))
+    const bars = [...container.querySelectorAll('.fig-stack-track')]
+      .map((track) => [...track.querySelectorAll('.fig-segment')].map((part) => part.style.width))
+    expect(bars).toEqual([['75%', '25%'], ['25%'], ['50%']])
+    // a part keeps the colour of its series where the ones before it are empty
+    expect(container.querySelectorAll('.fig-stack-track')[2].querySelector('.fig-segment').style.background)
+      .toBe('var(--fig-series-2)')
+    expect([...container.querySelectorAll('.fig-stack-values')].map((row) => [...row.children].map((n) => n.textContent)))
+      .toEqual([['30', '10'], ['10', '–'], ['0', '20']])
+    expect([...container.querySelectorAll('.fig-legend .fig-key')].map((n) => n.textContent)).toEqual(['done', 'left'])
+    expect(container.querySelector('.md-code')).toBeNull()
+  })
+
+  it('keeps a stacked bar with a negative value as a code block with the reason', () => {
+    const container = show(fence('chart', 'stack\narea, done, left\nChat, 3, -1'))
+    expect(container.querySelector('.fig-error').textContent).toContain('-1')
+    expect(container.querySelector('.fig-chart')).toBeNull()
+  })
+
   it('draws a line per series and reads the values of the tapped x', () => {
     const container = show(fence('chart', 'line\nday, a, b\nMon, 1, 4\nTue, , 5\nWed, 3, 6'))
     expect(container.querySelectorAll('.fig-line')).toHaveLength(2)

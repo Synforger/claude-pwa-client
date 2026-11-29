@@ -229,12 +229,13 @@
   "code.copy": "コードをコピー",
   "figure.show_source": "元の文",
   "figure.show_figure": "図",
-  "figure.error.type": "描けません: 1 行目は bar か line で始めます (今は「{value}」)",
+  "figure.error.type": "描けません: 1 行目は bar・stack・line のどれかで始めます (今は「{value}」)",
   "figure.error.header": "描けません: {line} 行目は列の名前の行です",
   "figure.error.series": "描けません: 見出しの行に値の列がありません",
   "figure.error.rows": "描けません: データの行がありません",
   "figure.error.cells": "描けません: {line} 行目の欄の数が列の数と違います",
   "figure.error.number": "描けません: {line} 行目の「{value}」は数ではありません",
+  "figure.error.negative": "描けません: {line} 行目の「{value}」。 積み上げの棒には負の値を書けません",
   "figure.error.no_values": "描けません: 値が全部空です",
   "figure.error.too_many_series": "描けません: 系列が {value} を超えています",
   "figure.error.too_many_values": "描けません: 値が {value} 個を超えています",
@@ -457,5 +458,6 @@
   "permission_window.no_input": "(入力なし)",
   "permission_window.send_failed": "答えを送れませんでした。 もう一度押してください",
   "permission_window.answer_in_terminal": "この窓は端末で答えてください",
-  "chat.held_by_window": "預かり中 (窓が閉じたら届きます)"
+  "chat.held_by_window": "預かり中 (窓が閉じたら届きます)",
+  "chat.links_more": "ほか {n} 件"
 }
