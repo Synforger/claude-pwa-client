@@ -22,7 +22,7 @@ export const TOOL_RESULT_PREVIEW_CHARS = 2000
 // 「このイベントは、いま画面に居る未確定バブルより過去のものか」 を判定する許容差
 // (= 2026-07-26 replay 食い潰し根治)。
 //
-// 背景: GET /jsonl/history は sid 表示のたびに直近 N 行を丸ごと返す (= client=射影)。
+// 背景: GET /jsonl/history は sid 表示のたびに直近の窓を丸ごと返す (= client=射影)。
 // その中の**古い** user_message / assistant が、 送信直後の楽観バブルや推論中の空
 // placeholder (= どちらも client 時計の Date.now() を ts に持つ) を「対応する確定」 と
 // 誤認して食い潰す事故があった (= 自分の送信が過去の発話に上書きされて消える /

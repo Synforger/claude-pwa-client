@@ -120,7 +120,7 @@ export function toStorableForm(m) {
 // その行では result event を出さないので (= backend/jsonl/events.py)、 中間の bubble は
 // streaming flag が立ったまま確定する。 「streaming = 未確定」 とみなして全部落とすと、
 // ツール実行の間に挟まる説明テキストが 1 件も保存されず、 履歴 GET の replay 窓
-// (= INITIAL_REPLAY_LINES) から外れた過去が復元不能になる。
+// から外れた過去が、 次に開いた時に画面から消える。
 export function toStorableArray(arr) {
   if (!Array.isArray(arr) || arr.length === 0) return []
   const tailIdx = arr.length - 1

@@ -2,6 +2,7 @@ import { generateId } from '../../_common/id.js'
 import { isStaleFor } from './replayGuard.js'
 import { isClientMessage } from './agentMessage.js'
 import { hideVoiceInputMark } from '../voice/inputMark.js'
+import { withPos } from './messagePos.js'
 
 // SSE 経由で受信した user_message を messages 配列に統合する純粋関数。
 //
@@ -37,6 +38,12 @@ import { hideVoiceInputMark } from '../voice/inputMark.js'
 export function reconcileUserMessage(cur, eventText, eventUuid, eventSendId, eventTs, eventParent) {
   const next = _reconcile(cur, eventText, eventUuid, eventSendId, eventTs)
   return eventParent && eventUuid ? _dropReplaced(next, eventUuid, eventParent) : next
+}
+
+// user_message event を 1 件取り込んだ一覧 (= 照合した吹き出しに、 記録の中の位置 (= event.pos) も持たせる)。
+export function reconcileUserEvent(cur, event) {
+  const next = reconcileUserMessage(cur, event.text || '', event.uuid, event.send_id, event.ts, event.parentUuid)
+  return withPos(next, event.uuid, event.pos)
 }
 
 // claude は、 前の発話を取り消して (= 何も書き出す前の Escape / 発話の編集) 新しい発話を送ると、 前の発話を記録に

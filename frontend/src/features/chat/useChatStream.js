@@ -4,12 +4,14 @@ import { generateId } from '../../_common/id.js'
 import { useStreamBuffer } from './useStreamBuffer.js'
 import { processStreamEvent } from './processStreamEvent.js'
 import { observeVoiceEvent, subscribeVoice, voiceOnSids } from '../voice/index.js'
-import { reconcileUserMessage } from './reconcileUserMessage.js'
+import { reconcileUserEvent } from './reconcileUserMessage.js'
 import { holdUserBubble } from './holdUserBubble.js'
 import { failUserBubble } from './failUserBubble.js'
 import { logSendFailed } from './sendFailedLog.js'
 import { postSend } from './postSend.js'
 import { fetchHistory, ingestHistory, removeSavedMessages } from './historyCatchUp.js'
+import { noteOpened, noteRecord } from './historyState.js'
+import { releaseOlder } from './clampMessages.js'
 import { useConnectionStatus } from '../../transport/connectionStatus.js'
 import { chatTransport } from '../../transport/select.ts'
 import {
@@ -151,6 +153,7 @@ export function useChatStream({
   // その sid の画面の cache (= メッセージと localStorage に保存した分) を捨てる。 履歴の窓が画面の位置まで
   // 届かなかった時に、 古い cache と窓の間の穴を残さないため (= historyCatchUp.js)。
   const dropSidCache = useCallback((targetSid) => {
+    releaseOlder(targetSid)
     buffer.resetBuf(targetSid)
     chatTransport.forgetConfirmed(targetSid)
     setMessages(prev => ({ ...prev, [targetSid]: [] }))
@@ -169,6 +172,8 @@ export function useChatStream({
       dropWhenNotReached: false,
       ingest: ev => handleEventRef.current?.(targetSid, ev, true),
     })
+    noteRecord(targetSid, data)
+    chatTransport.advanceOffset(targetSid, data.pos)
   }, [dropSidCache])
 
   useLayoutEffect(() => {
@@ -202,7 +207,7 @@ export function useChatStream({
         buffer.cancelAndFlush(curSid)
         setMessages(prev => {
           const cur = prev[curSid] || []
-          const next = reconcileUserMessage(cur, event.text || '', event.uuid, event.send_id, event.ts, event.parentUuid)
+          const next = reconcileUserEvent(cur, event)
           return next === cur ? prev : { ...prev, [curSid]: next }
         })
         return
@@ -244,22 +249,21 @@ export function useChatStream({
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 状態は GET で取る、 stream は差分だけ (= client=射影)。 sid 表示時に GET /jsonl/history で
-  // **直近 N 行 (= 権威的な最新窓)** を取り込む。 画面の offset は `since` として渡す: backend は窓の頭を
-  // 「直近 N 行の頭」 と since の早い方にするので、 画面を閉じている間に N 行を超えて書かれても cache との間に
-  // 穴が空かない (= 上限は backend の HISTORY_CATCH_UP_LINES)。 offset 起点の `from` は付けない: offset は
-  // streaming 中の in-flight を含まず先行し得るので、 offset 起点にすると「作業中エージェントのツール履歴」
-  // が更新のたび飛び越されて消える (= 実機報告の中抜け)。 since は窓を広げるだけで、 直近 N 行は必ず含まれる。
-  // since を付けて、 窓が since の直後の行まで届かなかった (= 返事の reached が false) 時は、 取り込む前にその sid の cache を
-  // 捨てて、 返った event だけで並べ直す (= historyCatchUp.js)。 捨てた後は offset を GET の pos まで進める
-  // (= 以降の stream の流し直しが、 届かない古い位置から始まって印を出さないように)。 GET の event は SSE と
+  // **直近の窓 (= 権威的な最新)** を取り込む。 画面の offset は `since` として渡す: 窓は広がらず、 backend は
+  // 窓が since の直後の行まで届いたか (= `reached`) を返すだけ。 届かなかった時は、 取り込む前にその sid の cache を
+  // 捨てて、 返った event だけで並べ直す (= historyCatchUp.js)。 抜けた分と窓より前は、 画面が上へ遡った時に
+  // 読む (= useReadingBack.js)。 offset 起点の `from` は付けない: offset は streaming 中の in-flight を含まず先行
+  // し得るので、 offset 起点にすると「作業中エージェントのツール履歴」 が更新のたび飛び越されて消える
+  // (= 実機報告の中抜け)。 since は未読の線の位置にも使う (= 開いた時に描き終えていた所。 historyState.js)。
+  // 取り込み終えたら offset を GET の pos まで進める (= 同じ所を次に開いた時の未読にしない)。 localStorage へは
+  // メッセージの保存と一緒に書く (= 永続 offset は useChatStorage の保存に結合)。 GET の event は SSE と
   // 同じ pipeline (handleEventRef → processStreamEvent / reconcile) を通すので uuid dedup で cache とも
-  // stream replay とも重複せず、 MessageList の ts ソートで時系列に並ぶ。 捨てなかった時は offset を前進させない
-  // (= 永続 offset は useChatStorage のメッセージ保存に結合したまま、 = 描画・永続化した位置)。
+  // stream replay とも重複せず、 MessageList の ts ソートで時系列に並ぶ。
   //
   // 取り込み終えた位置は confirmed として memory にだけ残す。 stream の流し直しはその後ろから始まり (= GET と
   // 同じ行を 2 回運ばない)、 この画面で同じタブを次に開く時の GET は `after` でその後ろだけを取る。 stream の frame
   // では進めないので、 見ている間に届き損ねた行が在っても次の GET が埋める。 画面が立ち直った時の表示は
-  // localStorage から来る (= 末尾の書きかけが無い) ので、 mount で全部忘れて直近 N 行から取り直す。
+  // localStorage から来る (= 末尾の書きかけが無い) ので、 mount で全部忘れて直近の窓を取り直す。
   //
   // 購読宣言 (= setSubscribedSids) は unified の電力設計: 宣言した sid だけ wire に乗る
   // (2026-07-14)。 legacy は no-op (= 全 sid 配信)。
@@ -287,7 +291,7 @@ export function useChatStream({
       const after = chatTransport.getConfirmed(sid)
       const data = await fetchHistory(sid, since, after)  // 取れない時は stream の replay が埋める
       if (data && !cancelled) {
-        const dropped = ingestHistory(data, {
+        ingestHistory(data, {
           sid,
           dropCache: dropSidCache,
           // 画面の位置が無い時は、 cache と窓の間に穴があるかが分からないので捨てない (= cache に重ねる)
@@ -295,8 +299,12 @@ export function useChatStream({
           ingest: ev => handleEventRef.current?.(sid, ev, true),
           isCancelled: () => cancelled,
         })
-        if (dropped && !cancelled) chatTransport.advanceOffset(sid, data.pos)
-        if (!cancelled) chatTransport.confirmHistory(sid, data.pos)
+        if (!cancelled) {
+          noteRecord(sid, data)
+          noteOpened(sid, since, data.pos)
+          chatTransport.advanceOffset(sid, data.pos)
+          chatTransport.confirmHistory(sid, data.pos)
+        }
       }
       if (!cancelled) { subscribedRef.current.shown = sid; declareSubscribed() }
     })()
@@ -674,7 +682,7 @@ export function useChatStream({
     // 旧設計: `setTimeout(2000ms)` → setReconnectKey bump → useEffect cleanup で
     // sseTransport.handlers.size===0 → stop() で EventSource close → 再 subscribe で
     // 新 EventSource 開始、 backend が `?from=<旧 offset>` 受信 → 新 jsonl size と
-    // 比較で「別 file」 判定 → `_initial_offset` で先頭 replay → 2s 間に書かれた
+    // 比較で「別 file」 判定 → 先頭 replay → 2s 間に書かれた
     // 全行 (= system init + alias + 初回応答) を **batch で 1 度に yield**。 結果、
     // chat が「最後にまとめて出る」 観測症状になっていた (= 2026-06-29 真因確定)。
     //
@@ -703,26 +711,21 @@ export function useChatStream({
   // 端末に保存していた履歴まで空で上書きされた (= 2026-10-06 実機)。
   // 取れなかった時は表示に触らず、 その事を伝える。
   //
-  // 作り直した後は offset を破棄して繋ぎ直す (= stream 側も直近 N 行から流し直させ、 以後の
+  // 作り直した後は offset を破棄して繋ぎ直す (= stream 側も直近の窓を流し直させ、 以後の
   // 差分を取りこぼさない)。 他 sid の offset は保持されるので巻き添え replay は起きない。
   const refetchChatCb = useCallback(async () => {
     if (!sid) return
-    let events = null
-    try {
-      const r = await apiFetch(`/jsonl/history/${encodeURIComponent(sid)}`)
-      if (r && r.ok) {
-        const data = await r.json().catch(() => null)
-        if (data && Array.isArray(data.events)) events = data.events
-      }
-    } catch { /* 取れなかった扱い (= 下で伝える) */ }
-    if (!events || events.length === 0) {
+    const data = await fetchHistory(sid)  // null = 取れなかった (= 下で伝える)
+    if (!data || data.events.length === 0) {
       alert(tRaw('alert.refetch_unavailable'))
       return
     }
+    releaseOlder(sid)
     buffer.resetBuf(sid)
     setMessages(prev => ({ ...prev, [sid]: [] }))
     optimisticRef.current[sid] = null
-    for (const ev of events) handleEventRef.current?.(sid, ev, true)
+    for (const ev of data.events) handleEventRef.current?.(sid, ev, true)
+    noteRecord(sid, data)
     chatTransport.resetOffset(sid)
     chatTransport.bumpReconnect()
     scrollToBottom()

@@ -173,7 +173,7 @@ def test_control_jsonl_adds_subscription_with_replay(unified_env):
         await asyncio.sleep(0)  # warmup は背景で走る (= 流し直しを待たせない) ので、 1 tick 譲る
         assert ensured == [sid_a]
 
-        # 購読差替: sid_b を追加 (= from 無し → 直近 N 行 replay)
+        # 購読差替: sid_b を追加 (= from 無し → 直近の窓を replay)
         res = await us.stream_unified_control(
             "c1", {"op": "jsonl", "sids": [{"sid": sid_a}, {"sid": sid_b}]})
         assert res["ok"] is True and sorted(res["subscribed"]) == [sid_a, sid_b]

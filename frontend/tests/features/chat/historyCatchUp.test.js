@@ -46,6 +46,10 @@ describe('historyPath', () => {
     expect(historyPath('ses_a', undefined)).toBe('/jsonl/history/ses_a')
   })
 
+  it('asks for what comes before the oldest position the screen holds', () => {
+    expect(historyPath('ses_a', null, null, 700)).toBe('/jsonl/history/ses_a?before=700')
+  })
+
   it('encodes the tab id', () => {
     expect(historyPath('a b', 5)).toBe('/jsonl/history/a%20b?since=5')
   })
@@ -59,6 +63,15 @@ describe('fetchHistory', () => {
     const data = await fetchHistory('ses_a', 4)
     expect(apiFetch).toHaveBeenCalledWith('/jsonl/history/ses_a?since=4')
     expect(data).toEqual({ events: [userEvent(1)], pos: 9, reached: true })
+  })
+
+  it('gives each event the position listed beside it', async () => {
+    apiFetch.mockResolvedValue({
+      ok: true, json: async () => ({ events: [userEvent(1), userEvent(2)], positions: [40, 90], pos: 90 }),
+    })
+    const data = await fetchHistory('ses_a', null, null, 100)
+    expect(apiFetch).toHaveBeenCalledWith('/jsonl/history/ses_a?before=100')
+    expect(data.events.map(event => event.pos)).toEqual([40, 90])
   })
 
   it('returns null when the request fails or the body is not a history', async () => {

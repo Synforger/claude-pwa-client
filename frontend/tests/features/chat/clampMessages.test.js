@@ -1,6 +1,6 @@
 // The place that holds a conversation's message list to MAX_MESSAGES: which messages go, and which lists are left alone.
 import { describe, it, expect } from 'vitest'
-import { dropOldestMessages, clampMessageDict } from '../../../src/features/chat/clampMessages.js'
+import { dropOldestMessages, clampMessageDict, holdOlder, releaseOlder } from '../../../src/features/chat/clampMessages.js'
 
 const message = (id, ts) => ({ id, role: 'agent', text: id, ...(ts === undefined ? {} : { ts }) })
 
@@ -55,5 +55,20 @@ describe('clampMessageDict', () => {
     const next = { a: [...prev.a, message('n', 9)] }
     expect(clampMessageDict(prev, next, 5)).toBe(next)
     expect(clampMessageDict(prev, prev, 1)).toBe(prev)
+  })
+})
+
+describe('a tab whose reader is reading further back', () => {
+  it('keeps every message until it is released, and is cut by the next change after that', () => {
+    const list = (count, prefix) => Array.from({ length: count }, (_, i) => message(`${prefix}${i}`, i))
+    const prev = { held: list(2, 'h'), other: list(2, 'o') }
+    holdOlder('held')
+    const grown = { held: list(9, 'h'), other: list(9, 'o') }
+    const out = clampMessageDict(prev, grown, 4)
+    expect(out.held).toBe(grown.held)
+    expect(out.other).toHaveLength(4)
+    expect(releaseOlder('held')).toBe(true)
+    expect(releaseOlder('held')).toBe(false)
+    expect(clampMessageDict(out, { ...out, held: [...out.held] }, 4).held).toHaveLength(4)
   })
 })

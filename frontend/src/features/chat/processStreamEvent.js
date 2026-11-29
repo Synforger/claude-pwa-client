@@ -4,6 +4,7 @@ import { stripToolResultImages, capToolResultText } from '../../_common/toolResu
 import { TOOL_RESULT_PREVIEW_CHARS } from '../../_common/constants.js'
 import { getEntry as getMessageEntry } from '../../core/messageRegistry.js'
 import { ingestPromptStateEvent } from '../../state/promptState.js'
+import { earlierPos } from './messagePos.js'
 
 // SSE イベント (1 行 JSON) を受け取って、buffer / messages state に反映する純粋関数。
 // 副作用は deps 経由で渡された setter / ref で行う (テスト時に差し替え可能)。
@@ -79,7 +80,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'system' && event.subtype === 'compact_boundary') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('compact')
-    appendSystemMessage(setMessages, sid, 'compact', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'compact', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -88,7 +89,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'system_error') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('api_error')
-    appendSystemMessage(setMessages, sid, 'api_error', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'api_error', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -129,7 +130,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'hook_error') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('hook_error')
-    appendSystemMessage(setMessages, sid, 'hook_error', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'hook_error', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -138,7 +139,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'system_note') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('system_note')
-    appendSystemMessage(setMessages, sid, 'system_note', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'system_note', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -149,7 +150,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'attachment') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('attachment')
-    appendSystemMessage(setMessages, sid, 'attachment', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'attachment', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -172,7 +173,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'task_notification') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('task')
-    appendSystemMessage(setMessages, sid, 'task', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'task', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -246,6 +247,7 @@ export function processStreamEvent(deps, sid, event) {
           tools: [],
           askUserQuestion: aq,
           streaming: false,
+          pos: event.pos,
         })
       }
       return { ...prev, [sid]: msgs }
@@ -373,6 +375,7 @@ export function processStreamEvent(deps, sid, event) {
     buf.newTools = newTools
   }
   buf.uuid = eventUuid
+  buf.pos = earlierPos(buf.pos, event.pos)
   // ts = 時系列表示ソートのキー (= epoch ms)。 同 AM の delta frame では最初の非 null を維持。
   if (event.ts != null && buf.ts == null) buf.ts = event.ts
   buf.dirty = true
