@@ -1190,6 +1190,7 @@ endpoints:
       - "the text is judged by ticket_write_check; lines are only ever added, and two added at once do not mix"
       - "the state follows what was added, worked out from the row under the ticket's lock: a line with waiting makes it `waiting`, a plain line makes an open or waiting ticket `open`, a ticket that waits for the operator stays so (only due changes); due sets the due day when given and is 400 ticket_bad_due when it is not a day"
       - "a closed ticket takes no line (409 ticket_closed); an id that is not in the index is 404 ticket_unknown; an empty text is 400 ticket_empty"
+      - "a text the check refuses (403 ticket_refused, 503 ticket_check_failed) is remembered for that tab and ticket until an entry of the same tab goes through: meanwhile its ask, close and pass of the ticket are 409 ticket_add_refused (= kept in the backend's memory, a restart forgets)"
       - "a ticket kept on the other machine (= the machine at the head of its id) is carried there: the text is judged as a message to <machine>:<ticket id> and sent to that machine's /agent-messages/tickets/{ticket}/entries, with waiting and due when given; its answer or refusal comes back as it was, a machine that does not answer is 503 ticket_peer_down and nothing is kept; a machine that is not configured is 404 ticket_unknown"
     implementation: backend/routes/tickets.py
 
@@ -1214,6 +1215,7 @@ endpoints:
       - "a ticket with no due day and no due given is refused with 400 ticket_ask_needs_due (= a question to the operator always has a day it is late after); a due given becomes the ticket's due day"
       - "a ticket kept on the other machine is refused with 409 ticket_ask_elsewhere (= only a tab of the machine that keeps the ticket asks the operator)"
       - "only the tab that holds the ticket may ask (409 ticket_not_holder): the answer goes to the holder, so another tab's question would put it where nobody reads it"
+      - "a tab whose entry to the ticket stands refused does not ask (409 ticket_add_refused)"
       - "the operator's devices are told only when urgent is true (a notification with the ticket's id, `push.broadcast_push(ticket=…)`); every question shows on the ticket screen either way"
     implementation: backend/routes/tickets.py
 
@@ -1351,6 +1353,7 @@ endpoints:
     auth: localhost
     invariants:
       - "a closed ticket is not closed again (409 ticket_closed); the same refusals as an entry apply"
+      - "a tab whose entry to the ticket stands refused does not close it (409 ticket_add_refused); for a ticket of the other machine, a text this machine refused before it left counts as well"
       - "a ticket kept on the other machine is carried there as an entry is (/agent-messages/tickets/{ticket}/close)"
     implementation: backend/routes/tickets.py
 
@@ -1373,6 +1376,7 @@ endpoints:
     invariants:
       - "both tabs must have read the ticket's place's boundary (403 ticket_outside_place)"
       - "a ticket waiting for the operator is not handed over (409 ticket_waiting_operator), nor while the operator's answer has not reached its holder (409 ticket_answer_pending)"
+      - "a tab whose entry to the ticket stands refused does not hand it over (409 ticket_add_refused), and nothing is typed to the receiver; for a ticket of the other machine, a text this machine refused before it left counts as well; the operator's handing over is not held back"
       - "to is a tab of this machine, or <machine>:<tab> for a tab of the other machine; the machine that keeps the ticket always does the pass, whichever machines the two tabs are on (= this door carries it there for a ticket of the other machine), and a ticket inside a boundary is not passed to or from the other machine (403 ticket_inside_boundary)"
       - "the tab is told through the way messages between tabs go (= the usual envelope, with the ticket's id as an attribute of its tag, the usual first line); the ticket changes only after that delivery"
       - "a waiting ticket is `open` again once it is handed on (= the tab it goes to acts on it); the holder and the state change together under the ticket's lock"
@@ -1501,6 +1505,7 @@ endpoints:
       - "answered only to the configured other machine's address (403 agent_message_unknown_peer); a ticket kept inside a boundary is 403 ticket_inside_boundary and an id that is not here is 404 ticket_unknown"
       - "the line is written as <machine>:<tab> / <title> @<machine> with no tier, and judged by ticket_write_check as the addition of a reader that has read no boundary"
       - "a closed ticket is 409 ticket_closed; a body that cannot be read is 400 ticket_bad_relay"
+      - "a text the check refuses is remembered for that tab of the other machine (<machine>:<tab>) until an entry of it goes through: meanwhile its close and pass of the ticket are 409 ticket_add_refused"
     implementation: backend/routes/tickets.py
 
   - method: POST
@@ -1553,6 +1558,7 @@ endpoints:
       - "to_machine is this machine or the caller's; a third machine is 409 ticket_to_third_machine"
       - "the receiving tab is told first (typed here, or by the other machine through /notify, which turns the name into an id), and the line and the holder are written after: a tab that cannot be told leaves the ticket as it was"
       - "a ticket waiting for the operator or for its answer is refused as for a tab of this machine"
+      - "a tab whose entry to the ticket stands refused is refused as for a tab of this machine (409 ticket_add_refused)"
     implementation: backend/routes/tickets.py
 
   - method: POST
