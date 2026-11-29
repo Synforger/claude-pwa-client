@@ -146,11 +146,17 @@ export function noticeLabel(notice, t) {
   }
 }
 
+// The line of each command a held rollover's words list (`backend/rollover/held_envelope.py`).
+const HELD_COMMAND_LINE = /^- pid \d+, /gm
+
 /** The one line the screen shows in place of a notice's words, built from the block's attributes in the screen's
- *  language (the words in the block are written for the agent). null for a notice shown with its own words. */
+ *  language (the words in the block are written for the agent). A notice written before the block had `commands`
+ *  counts the commands its words list. null for a notice shown with its own words. */
 export function noticeSentence(notice, t) {
   if (notice.kind !== 'rollover-held') return null
-  return t('chat.notice_rollover_held_body', { pct: notice.contextPct ?? '?', count: notice.commandCount ?? '?' })
+  const listed = notice.text.match(HELD_COMMAND_LINE)?.length
+  const count = notice.commandCount ?? (listed ? String(listed) : '?')
+  return t('chat.notice_rollover_held_body', { pct: notice.contextPct ?? '?', count })
 }
 
 // The user row Claude Code writes when a turn is interrupted. The same pattern as `INTERRUPT_USER_RE` of the backend's

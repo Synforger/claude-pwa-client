@@ -253,7 +253,10 @@ describe('noticeSentence', () => {
       .toBe('chat.notice_rollover_held_body {"pct":"40","count":"2"}')
   })
 
-  it('shows a number it was not given as unknown', () => {
+  it('counts the commands a notice without the number lists, and shows none listed as unknown', () => {
+    const listed = 'commands in the background:\n- pid 4242, running 1h48m: bash r94.sh\n- pid 4243, running 5m: task ci\nEnding them is yours.'
+    expect(sentence(`<rollover-held reason="context" context_pct="40" line="40">\n${listed}\n</rollover-held>`))
+      .toBe('chat.notice_rollover_held_body {"pct":"40","count":"2"}')
     expect(sentence('<rollover-held reason="context" context_pct="40" line="40">\nx\n</rollover-held>'))
       .toBe('chat.notice_rollover_held_body {"pct":"40","count":"?"}')
   })
