@@ -18,7 +18,7 @@ from backend.api_tabs.context_tokens import context_tokens_of_row
 from backend.jsonl.chain import Segment
 from backend.jsonl.jsonl_tail import read_complete_lines_with_pos
 
-#: How much of the file one backward step reads (= the same step as `jsonl_tail.initial_offset`).
+#: How much of the file one backward step reads.
 BACKWARD_STEP_BYTES = 64 * 1024
 
 
