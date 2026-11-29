@@ -159,15 +159,24 @@ def test_a_ticket_that_has_a_due_day_is_asked_without_giving_one_again(ticket_en
     assert ticket_index.get(ticket).due == "2026-12-01"
 
 
-def test_asking_tells_the_operators_devices_with_the_ticket_title(ticket_env, pushed):
+def test_an_urgent_question_tells_the_operators_devices_with_the_ticket_title(ticket_env, pushed):
     async def scenario() -> str:
         ticket = (await ticket_service.open_ticket("ses_a", "Fix the title", "R", operator_said=False))["id"]
-        await ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31")
+        await ticket_service.ask("ses_a", ticket, "decide", "A or B?", None, due="2099-12-31", urgent=True)
         await asyncio.sleep(0.05)
         return ticket
 
     ticket = run(scenario())
     assert pushed == [("Waiting for your decision", "🎫 Fix the title", ticket, f"ticket-{ticket}")]
+
+
+def test_a_question_that_is_not_urgent_shows_on_the_screen_and_tells_no_device(ticket_env, pushed):
+    async def scenario() -> None:
+        ticket = (await ticket_service.open_ticket("ses_a", "T", "R", operator_said=False, due="2099-12-31"))["id"]
+        assert (await ticket_service.ask("ses_a", ticket, "decide", "A or B?", None))["status"] == "waiting-operator"
+        await asyncio.sleep(0.05)
+    run(scenario())
+    assert pushed == []
 
 
 def test_a_ticket_kept_inside_a_boundary_is_notified_by_its_id_only(ticket_env, pushed, monkeypatch):

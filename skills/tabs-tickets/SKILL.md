@@ -17,7 +17,7 @@ tabs ticket show <id> [--since-mine]                      read all of it, by tim
 tabs ticket mine [--json] [--unsettled]                   the tickets this tab holds that are not closed
 tabs ticket add <id> <file> [--waiting] [--due YYYY-MM-DD]
                                                           add what you did (nothing is removed or reworded)
-tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD]
+tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD] [--urgent]
                                                           put the ticket in front of the operator
 tabs ticket close <id> [<file>]                           close it (it stays; nothing can be added after)
 tabs ticket pass <id> <tab id or name>                    move the ticket to that tab and tell it in one line (the receiver is
@@ -45,7 +45,8 @@ tabs ticket pass <id> <tab id or name>                    move the ticket to tha
 - `ask` marks the ticket as waiting for the operator (`decide` = a decision, `mac` = something only done at the Mac, `report`
   = a report); a ticket waiting for the operator cannot be passed. The recommendation, when given, is what the operator may
   take as it stands. A question to the operator needs a due day: give one with `--due` when the ticket has none
-  (`ticket_ask_needs_due` otherwise). The ticket screen puts the overdue tickets at the top.
+  (`ticket_ask_needs_due` otherwise). The ticket screen puts the overdue tickets at the top. The operator's devices are
+  told only with `--urgent`, for a danger happening now; every question shows on the ticket screen and in its count anyway.
 - A failure prints `tabs: <what failed> [<code>]: <reason>`. Codes (`ticket_unknown`, `ticket_closed`, `ticket_waiting_operator`,
   `ticket_refused`, `ticket_outside_place`, ...) and the optional check commands that limit who may read and write a ticket:
   `docs/reference/tickets.md`.

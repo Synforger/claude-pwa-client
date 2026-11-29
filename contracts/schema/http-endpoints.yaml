@@ -1214,7 +1214,7 @@ endpoints:
     description: "a tab puts a ticket in front of the operator (= form: from, kind, text, recommend, due)"
     request_body:
       type: object
-      description: "form: from + kind (= decide, mac or report) + text + recommend (optional; the operator may take it as it stands) + due (YYYY-MM-DD; needed when the ticket has no due day)"
+      description: "form: from + kind (= decide, mac or report) + text + recommend (optional; the operator may take it as it stands) + due (YYYY-MM-DD; needed when the ticket has no due day) + urgent (optional; tells the operator's devices)"
     response:
       type: object
       properties:
@@ -1230,7 +1230,7 @@ endpoints:
       - "a ticket with no due day and no due given is refused with 400 ticket_ask_needs_due (= a question to the operator always has a day it is late after); a due given becomes the ticket's due day"
       - "a ticket kept on the other machine is refused with 409 ticket_ask_elsewhere (= only a tab of the machine that keeps the ticket asks the operator)"
       - "only the tab that holds the ticket may ask (409 ticket_not_holder): the answer goes to the holder, so another tab's question would put it where nobody reads it"
-      - "the operator's devices are told once the ticket is asked (a notification with the ticket's id, `push.broadcast_push(ticket=…)`)"
+      - "the operator's devices are told only when urgent is true (a notification with the ticket's id, `push.broadcast_push(ticket=…)`); every question shows on the ticket screen either way"
     implementation: backend/routes/tickets.py
 
   - method: POST
