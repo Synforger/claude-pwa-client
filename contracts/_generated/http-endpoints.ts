@@ -89,15 +89,6 @@ export interface PostSessionsSidRestartResponse {
   reason?: string
 }
 
-/** GET /sessions/{sid}/history response */
-export interface GetSessionsSidHistoryResponse {
-  entries?: ({
-      ended_at?: string
-      claude_sid?: string
-      jsonl_path?: string
-    })[]
-}
-
 /** GET /agents response[i] */
 export interface GetAgentsResponseItem {
   id: string
