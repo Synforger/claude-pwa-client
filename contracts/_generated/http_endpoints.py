@@ -873,7 +873,6 @@ class GetJsonlHistorySessionIdResponse(BaseModel):
     pos: int
     reached: bool
     oldest: Optional[int] = None
-    rollovers: list[Any]
 
 
 class GetJsonlDebugBindingsResponse(BaseModel):

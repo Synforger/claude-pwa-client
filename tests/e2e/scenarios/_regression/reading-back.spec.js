@@ -2,8 +2,8 @@
 //
 // A tab that stayed closed used to be sent everything written meanwhile, on every open. It is now sent the latest
 // window; the top of the list reads further back, without moving what is being read, across the conversations the tab
-// went through. A line at the head says how many rollovers are above and reads back to the latest one on a press, and
-// a line marks where the unread messages begin.
+// went through. A line marks where the unread messages begin; when that is above the window, a line at the head says so
+// and reads back to there on a press.
 
 import { test, expect } from '@playwright/test'
 import { appendFileSync } from 'node:fs'
@@ -35,11 +35,11 @@ function row(conversation, n, stamp) {
 
 const history = async (request, query) => (await request.get(query)).json()
 
-async function lastBeforeLatestRollover(request, sid) {
-  const latest = (await history(request, `/jsonl/history/${sid}`)).rollovers.at(-1)
-  if (!latest) return null
-  const { events } = await history(request, `/jsonl/history/${sid}?before=${latest.pos}`)
-  return events.filter(event => event.type === 'assistant').at(-1)?.uuid ?? null
+// Whether the latest window holds the last message of both conversations.
+async function holdsBoth(request, sid, conversation) {
+  const { events } = await history(request, `/jsonl/history/${sid}`)
+  const uuids = new Set(events.map(event => event.uuid))
+  return [conversation - 1, conversation].every(n => uuids.has(uuidOf(n, PER_CONVERSATION - 1)))
 }
 
 // A tab that went through CONVERSATIONS conversations, switched the way Claude Code reports it (the SessionStart hook).
@@ -63,10 +63,8 @@ async function seedChain(request, sid) {
       data: { hook_event_name: 'SessionStart', session_id: claudeSid, transcript_path: path, source: 'startup' },
     })
     expect(hook.ok()).toBeTruthy()
-    // the tail notices the switch and keeps the ended record: the message before the latest rollover is then the
-    // last one of the conversation just left
-    await expect.poll(() => lastBeforeLatestRollover(request, sid), { timeout: 15_000 })
-      .toBe(uuidOf(conversation - 1, PER_CONVERSATION - 1))
+    // the tail notices the switch and keeps the ended record: the conversation just left then stays in the window
+    await expect.poll(() => holdsBoth(request, sid, conversation), { timeout: 15_000 }).toBe(true)
   }
   return path
 }
@@ -124,7 +122,6 @@ test.describe('regression: reading back', () => {
     // the top of the record: its rollover bubbles are drawn one by one, and there is nothing more to ask for
     await expect(bubble(page, 2, 0).locator('[data-testid=rollover-label]')).toBeAttached()
     await expect(page.locator('.messages [data-testid=rollover-label]')).toHaveCount(CONVERSATIONS - 1)
-    await expect(page.locator('[data-testid=history-rollovers]')).toHaveCount(0)
     const count = asked.length
     await scrollToTop(page)
     await page.waitForTimeout(800)
@@ -135,23 +132,7 @@ test.describe('regression: reading back', () => {
     await expect.poll(() => page.locator('.messages > .message').count()).toBeLessThanOrEqual(WINDOW + 1)
   })
 
-  test('the line at the head reads back to the latest rollover above, one at a time', async ({ page, request }) => {
-    const sid = 'ses_e2ebackline'
-    await seedChain(request, sid)
-    await openClient(page, { sid })
-
-    const line = page.locator('[data-testid=history-rollovers]')
-    await expect(line).toContainText(/2.*\d\d:\d\d/)
-    await scrollToLine(page)
-    await line.click()
-    await expect(bubble(page, 4, 0)).toBeInViewport()
-    await expect(line).toContainText(/1.*\d\d:\d\d/)
-    await line.click()
-    await expect(bubble(page, 3, 0)).toBeInViewport()
-    await expect(line).toHaveCount(0)
-  })
-
-  test('a line marks where the messages written while the tab was closed begin', async ({ page, request, context }) => {
+  test('a line marks where the messages written while the tab was closed begin, and leads back to there', async ({ page, request, context }) => {
     const sid = 'ses_e2ebackunread'
     const path = await seedChain(request, sid)
     await openClient(page, { sid })
@@ -169,13 +150,24 @@ test.describe('regression: reading back', () => {
     await expect(mark).toHaveCount(1)
     expect(await mark.evaluate(node => node.nextElementSibling.getAttribute('data-cpc-uuid'))).toBe(uuidOf(CONVERSATIONS, seen + 1))
 
-    // longer away than the window holds: the line says the unread messages begin above
+    // longer away than the window holds: the line says the unread messages begin above, and a press goes there
+    await again.waitForTimeout(1500)
     await again.close()
-    for (let n = 4; n <= WINDOW + 20; n += 1) appendEvent(path, row(CONVERSATIONS, seen + n, Date.now() + n))
+    for (let n = 4; n <= 2 * WINDOW + 20; n += 1) appendEvent(path, row(CONVERSATIONS, seen + n, Date.now() + n))
     const later = await context.newPage()
     await openClient(later, { sid })
     await expect(later.locator('[data-testid=history-unread-earlier]')).toHaveCount(1)
     await expect(later.locator('[data-testid=history-unread]')).toHaveCount(0)
+
+    await scrollToLine(later)
+    await later.locator('[data-testid=history-unread-earlier]').click()
+    const found = later.locator('[data-testid=history-unread]')
+    await expect(found).toBeInViewport()
+    await expect(later.locator('[data-testid=history-unread-earlier]')).toHaveCount(0)
+    expect(await found.evaluate(node => node.nextElementSibling.getAttribute('data-cpc-uuid'))).toBe(uuidOf(CONVERSATIONS, seen + 4))
+    await expect.poll(() => found.evaluate(node =>
+      Math.abs(Math.round(node.getBoundingClientRect().top - node.parentElement.getBoundingClientRect().top))))
+      .toBeLessThanOrEqual(POSITION_TOLERANCE_PX)
   })
 })
 

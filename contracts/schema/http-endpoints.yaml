@@ -1864,8 +1864,7 @@ endpoints:
         pos:       { type: integer }
         reached:   { type: boolean }
         oldest:    { type: integer, nullable: true }
-        rollovers: { type: array }
-      required: [events, positions, pos, reached, oldest, rollovers]
+      required: [events, positions, pos, reached, oldest]
     response_kind: json
     auth: tailnet
     invariants:
@@ -1874,7 +1873,7 @@ endpoints:
       - "after=<位置> は窓のうちその後ろだけ。 窓が届かなければ窓の全部で reached は false。 API のタブには効かない"
       - "reached は窓が since の直後の行から欠けずに届いたか。 since を付けない問い合わせと before の問い合わせは false"
       - "positions は events と同じ並びで各 event の行末の位置 (= タブの記録をつないだ通しの byte 位置)"
-      - "oldest はつないだ記録の一番古いメッセージの位置、 rollovers は会話が切り替わった所ごとの {pos, at} (= 次の会話の最初のメッセージの位置と、 前の会話が終わった unix 秒)。 控えの 3 件の分まで"
+      - "oldest はつないだ記録の一番古いメッセージの位置 (= 遡れるのは控えの 3 件の分まで)"
     implementation: backend/jsonl/routes.py
 
   - method: GET

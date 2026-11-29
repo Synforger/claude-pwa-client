@@ -211,8 +211,6 @@
   "chat.relayed_from": "From {name}",
   "chat.relayed_operator_said": "The operator said",
   "chat.rollover_close": "Automatic rollover: closing",
-  "chat.history_rollovers": "Rollovers above: {count} (the last at {time})",
-  "chat.history_rollovers_untimed": "Rollovers above: {count}",
   "chat.history_unread": "Unread from here",
   "chat.history_unread_earlier": "Unread messages begin above",
   "chat.rollover_start": "Automatic rollover: started",

@@ -15,14 +15,13 @@ import { sortByTs } from '../../../src/features/chat/sortByTs.js'
 import { displayWindowStart, messageKey } from '../../../src/layout/ChatPanel.jsx'
 import { MAX_MESSAGES } from '../../../src/_common/constants.js'
 
-// Message n of a record stands at position n * 10. A conversation starts at every 100th one.
+// Message n of a record stands at position n * 10.
 const held = (from, to) => Array.from({ length: to - from + 1 }, (_, i) => {
   const n = from + i
   return { id: `id${n}`, role: 'user', text: `m${n}`, uuid: `u${n}`, ts: n * 1000, pos: n * 10 }
 })
 const event = (n) => ({ type: 'user_message', uuid: `u${n}`, text: `m${n}`, ts: n * 1000 })
-const ROLLOVERS = [{ pos: 1000, at: 1 }, { pos: 2000, at: 2 }]
-const RECORD = { oldest: 10, rollovers: ROLLOVERS }
+const RECORD = { oldest: 10 }
 const PAGE = 100
 
 function respondFromRecord() {
@@ -107,24 +106,33 @@ describe('useReadingBack', () => {
     expect(numbers(result.current.messages).at(-1)).toBe(350)
   })
 
-  it('tells the rollovers above the list, and a press reads back to the latest of them', async () => {
+  it('reads back to where the unread messages begin on a press of their line, and marks the first one', async () => {
     noteRecord('ses_l', RECORD)
+    noteOpened('ses_l', 1000, 3500)
     const { result } = mount('ses_l', held(321, 350))
-    expect(result.current.lines.rollovers).toMatchObject({ count: 2, at: 2 })
-    await act(() => result.current.lines.rollovers.onPress())
-    expect(numbers(result.current.shown)[0]).toBe(200)
-    expect(result.current.lines.rollovers).toMatchObject({ count: 1, at: 1 })
-    await act(() => result.current.lines.rollovers.onPress())
+    await act(() => result.current.lines.unread.onPress())
+    expect(asked()).toEqual([
+      '/jsonl/history/ses_l?before=3210', '/jsonl/history/ses_l?before=2210', '/jsonl/history/ses_l?before=1210'])
     expect(numbers(result.current.shown)[0]).toBe(100)
-    expect(result.current.lines.rollovers).toBeNull()
+    expect(result.current.lines.unread.before.uuid).toBe('u101')
   })
 
-  it('lets a press made during a read wait for it and then read back to the rollover', async () => {
+  it('reads back to the first message of the record when all of it was unread', async () => {
+    noteRecord('ses_n', RECORD)
+    noteOpened('ses_n', 5, 1500)
+    const { result } = mount('ses_n', held(121, 150))
+    await act(() => result.current.lines.unread.onPress())
+    expect(numbers(result.current.shown)[0]).toBe(1)
+    expect(result.current.lines.unread.before.uuid).toBe('u1')
+  })
+
+  it('lets a press made during a read wait for it and then read back to the unread messages', async () => {
     noteRecord('ses_p', RECORD)
+    noteOpened('ses_p', 2000, 3500)
     const { result } = mount('ses_p', held(321, 350))
     await act(async () => {
       result.current.noteScroll(true)
-      await result.current.lines.rollovers.onPress()
+      await result.current.lines.unread.onPress()
     })
     expect(numbers(result.current.shown)[0]).toBe(200)
     expect(asked()).toEqual(['/jsonl/history/ses_p?before=3210', '/jsonl/history/ses_p?before=2210'])
@@ -137,7 +145,7 @@ describe('useReadingBack', () => {
     expect(inside.result.current.lines.unread.before.uuid).toBe('u301')
     noteOpened('ses_u', 1000, 3500)
     const above = mount('ses_u', held(281, 350))
-    expect(above.result.current.lines.unread).toEqual({ earlier: true })
+    expect(above.result.current.lines.unread).toMatchObject({ earlier: true })
   })
 
   it('reads once for each arrival at the top, however many scrolls report it', async () => {

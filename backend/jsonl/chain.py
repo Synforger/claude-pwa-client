@@ -14,7 +14,7 @@
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 
 from backend._common.config import entity_key
@@ -23,11 +23,9 @@ from backend.jsonl import history
 
 @dataclass(frozen=True)
 class Segment:
-    """タブの記録の 1 本 (= 1 つの会話の jsonl) と、 通しの位置での起点。 ended_at は終わった会話の終わった時刻
-    (= unix 秒。 今の会話は None)。 同じ記録かは path と起点で決まる。"""
+    """タブの記録の 1 本 (= 1 つの会話の jsonl) と、 通しの位置での起点。"""
     path: Path
     base: int
-    ended_at: int | None = field(default=None, compare=False)
 
 
 def _same_record(a: Path, b: Path) -> bool:
@@ -48,7 +46,6 @@ def segments(sid: str, current: Path | None) -> list[Segment]:
     """
     out: list[Segment] = []
     current_base: int | None = None
-    ended_times = history.ended_times(sid)
     for path, base in history.ended(sid):
         if path is None:
             continue
@@ -56,7 +53,7 @@ def segments(sid: str, current: Path | None) -> list[Segment]:
             current_base = base
             continue
         if path.is_file() and not any(_same_record(path, seen.path) for seen in out):
-            out.append(Segment(path, base, ended_times.get(base)))
+            out.append(Segment(path, base))
     if current is not None:
         out.append(Segment(current, history.next_base(sid) if current_base is None else current_base))
     return out

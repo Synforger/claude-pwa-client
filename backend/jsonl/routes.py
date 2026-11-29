@@ -237,8 +237,7 @@ def get_chat_history(
     before で遡れば読める)。 since を付けない問い合わせは測れないので False。
 
     読むのはタブの記録を古い順につないだ物で、 位置はその通し (= backend/jsonl/chain.py)。 oldest はつないだ
-    記録の一番古いメッセージの位置 (= これより前は遡れない。 メッセージが無ければ null)、 rollovers は会話が
-    切り替わった所ごとの {pos: 次の会話の最初のメッセージの位置, at: 前の会話が終わった時刻 (unix 秒)}。
+    記録の一番古いメッセージの位置 (= これより前は遡れない。 メッセージが無ければ null)。
     """
     segs = api_tabs.record_segments(session_id)
     if segs is None:
@@ -269,9 +268,7 @@ def get_chat_history(
             positions.append(row.end)
     oldest = next((pos for seg in segs
                    if (pos := message_window.first_message_position(seg, language)) is not None), None)
-    rollovers = [{"pos": pos, "at": at} for pos, at in message_window.conversation_starts(segs, language)]
-    return {"events": events, "positions": positions, "pos": window.end, "reached": reached,
-            "oldest": oldest, "rollovers": rollovers}
+    return {"events": events, "positions": positions, "pos": window.end, "reached": reached, "oldest": oldest}
 
 
 def _parse_all_from(spec: str | None) -> dict[str, int]:

@@ -1,29 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { hiddenRollovers, unreadMark } from '../../../src/features/chat/historyMarks.js'
+import { unreadMark } from '../../../src/features/chat/historyMarks.js'
 
 const shown = (...positions) => positions.map((pos, i) => ({ id: `id${i}`, pos }))
-const rollovers = [{ pos: 100, at: 1 }, { pos: 300, at: 2 }, { pos: 500, at: 3 }]
-
-describe('hiddenRollovers', () => {
-  it('counts the conversations that started above the first message shown, and names the nearest', () => {
-    expect(hiddenRollovers(rollovers, shown(400, 600))).toEqual({ count: 2, latest: { pos: 300, at: 2 } })
-  })
-
-  it('does not count the conversation that starts at the first message shown', () => {
-    expect(hiddenRollovers(rollovers, shown(300, 600))).toEqual({ count: 1, latest: { pos: 100, at: 1 } })
-    expect(hiddenRollovers(rollovers, shown(100))).toBeNull()
-  })
-
-  it('goes by the oldest position shown, passing over a message the record does not hold yet', () => {
-    expect(hiddenRollovers(rollovers, [{ id: 'sent' }, ...shown(600)]).count).toBe(3)
-  })
-
-  it('says nothing without a position shown or without rollovers', () => {
-    expect(hiddenRollovers(rollovers, [{ id: 'sent' }])).toBeNull()
-    expect(hiddenRollovers(undefined, shown(600))).toBeNull()
-  })
-})
-
 describe('unreadMark', () => {
   const unread = { since: 250, until: 600 }
 

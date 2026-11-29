@@ -410,7 +410,7 @@ def test_history_no_jsonl_returns_empty(tmp_path, monkeypatch):
     app = FastAPI(); app.include_router(jr.router)
     r = TestClient(app).get("/jsonl/history/ses_x")
     assert r.status_code == 200
-    assert r.json() == {"events": [], "positions": [], "pos": 0, "reached": False, "oldest": None, "rollovers": []}
+    assert r.json() == {"events": [], "positions": [], "pos": 0, "reached": False, "oldest": None}
 
 
 # --- 履歴 GET: 直近の窓と、 画面が描き終えた位置 (= since) に届いたか ---
@@ -459,7 +459,7 @@ def test_history_gives_each_event_the_position_where_its_row_ends(tmp_path, monk
     _numbered_user_lines(p, 5)
     data = _hist_client(monkeypatch, p).get("/jsonl/history/ses_x").json()
     assert data["positions"] == [_pos_after_lines(p, n) for n in range(1, 6)]
-    assert data["oldest"] == _pos_after_lines(p, 1) and data["rollovers"] == []
+    assert data["oldest"] == _pos_after_lines(p, 1)
 
 
 def test_history_without_since_is_the_window_and_not_measured(tmp_path, monkeypatch):
