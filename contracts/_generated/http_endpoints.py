@@ -92,12 +92,6 @@ class PostSessionsSidRestartResponse(BaseModel):
     reason: Optional[str] = None
 
 
-class GetSessionsSidHistoryResponse(BaseModel):
-    """GET /sessions/{sid}/history response"""
-    model_config = ConfigDict(extra="forbid")
-    entries: Optional[list[dict[str, Any]]] = None
-
-
 class GetAgentsResponseItem(BaseModel):
     """GET /agents response[i]"""
     model_config = ConfigDict(extra="forbid")

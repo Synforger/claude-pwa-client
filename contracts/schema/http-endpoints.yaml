@@ -169,27 +169,6 @@ endpoints:
       - "claude に TERM → 終わるまで最大 5s 待つ → 残っていれば KILL → 消えた後に tmux の窓を消す。 止められなければ何も変えず ok = false (reason = tab_not_stopped)。 次の claude は前の claude が終わってから立てる"
     implementation: backend/routes/sessions.py
 
-  - method: GET
-    path: /sessions/{sid}/history
-    description: "直近 claude_sid 履歴 (= 最新 3 件)"
-    response:
-      type: object
-      properties:
-        entries:
-          type: array
-          items:
-            type: object
-            properties:
-              ended_at:   { type: string }
-              claude_sid: { type: string }
-              jsonl_path: { type: string }
-    response_kind: json
-    auth: tailnet
-    invariants:
-      - "件数上限 3、 古いものから drop"
-      - "debug 用途、 通常 UI からは叩かない"
-    implementation: backend/routes/sessions.py
-
   - method: DELETE
     path: /sessions/{sid}
     description: "セッション完全削除 + JSONL GC"
