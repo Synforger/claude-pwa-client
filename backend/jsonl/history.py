@@ -92,16 +92,6 @@ def ended(pwa_sid: str) -> list[tuple[Optional[Path], int]]:
     return out
 
 
-def ended_times(pwa_sid: str) -> dict[int, int]:
-    """終わった会話ごとの、 終わった時刻 (= unix 秒)。 鍵はその記録の起点 (= `ended` の起点)。"""
-    out: dict[int, int] = {}
-    for entry in _with_bases(_load().get(pwa_sid, [])):
-        ended_at = entry.get("ended_at")
-        if isinstance(ended_at, int):
-            out[entry["base"]] = ended_at
-    return out
-
-
 def next_base(pwa_sid: str) -> int:
     """今の会話の記録の起点 (= 最後に終わった会話の記録の直後)。 終わった会話が無ければ 0。"""
     entries = _with_bases(_load().get(pwa_sid, []))
