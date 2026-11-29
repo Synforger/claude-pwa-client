@@ -220,6 +220,7 @@ backend/routes/sessions.py | backend/tests/routes/test_restart_busy_reset.py | R
 POST /backend/restart | backend/tests/routes/test_restart_routes.py | The backend restarts itself only as a launchd job, on a confirmed request that a web page cannot forge.
 backend/routes/sessions.py | backend/tests/routes/test_session_list_folder.py | A tab's list folder is kept across restarts and a bad one is refused.
 backend/routes/sessions.py | backend/tests/routes/test_session_pin.py | A tab's account pin is set, cleared and kept across restarts.
+backend/routes/sessions.py | backend/tests/routes/test_session_list_other.py | A tab is moved into the list's folder Other or back, the choice is kept across restarts and reaches a list on screen.
 GET /sessions | backend/tests/routes/test_session_tier.py | Each tab row shows the tier it was started in, also after a restart.
 GET /sessions | backend/tests/routes/test_sessions_account_on_wake.py | A sleeping tab's row shows the account it will wake on.
 GET /sessions/overview | backend/tests/routes/test_sessions_overview_get.py | The overview door returns the same content as the stream.

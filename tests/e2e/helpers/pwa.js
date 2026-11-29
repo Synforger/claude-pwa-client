@@ -48,6 +48,12 @@ export async function openClient(page, { sid, docked = false } = {}) {
   return page
 }
 
+// Opens the list's folder "Other" (the tabs the operator does not work in, API tabs among them), which starts folded.
+// Call with the list on screen.
+export async function openOtherFolder(page) {
+  await page.locator('[data-testid=session-folder][data-cpc-folder="~other"][aria-expanded=false]').click()
+}
+
 export function sessionUrl(sid) {
   return `/?ses=${encodeURIComponent(sid)}`
 }

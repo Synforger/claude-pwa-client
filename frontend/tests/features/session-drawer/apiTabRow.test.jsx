@@ -17,6 +17,7 @@ vi.mock('../../../src/_common/api.js', () => ({
 vi.mock('../../../src/features/permission-window/useOpenPermissionWindows.js', () => ({ useOpenPermissionWindows: () => new Set() }))
 
 import SessionDrawer from '../../../src/features/session-drawer/SessionDrawer.jsx'
+import { OTHER_FOLDER_KEY, TOGGLED_FOLDERS_KEY } from '../../../src/features/session-drawer/folderTree.js'
 import { setSessions, setActiveId, setUnreadDone, getSnapshot } from '../../../src/state/sessions.js'
 import { setOverlay } from '../../../src/state/ui.js'
 
@@ -24,7 +25,16 @@ const CLAUDE = { id: 'ses_claude', agent_id: 'agent_a', title: 'Desk', created_a
 const API = { id: 'api_support-bot', agent_id: 'agent_a', title: 'Support bot', created_at: 0, kind: 'api',
   account_id: 'api', context_tokens: 12300, asleep: false }
 
+const store = new Map()
+globalThis.localStorage = {
+  getItem: (k) => (store.has(k) ? store.get(k) : null),
+  setItem: (k, v) => { store.set(k, String(v)) },
+  removeItem: (k) => { store.delete(k) },
+}
+
 beforeEach(() => {
+  // An API tab sits in the folder "Other", which starts folded: open it to see the row
+  localStorage.setItem(TOGGLED_FOLDERS_KEY, JSON.stringify([OTHER_FOLDER_KEY]))
   setSessions([CLAUDE, API])
   setActiveId('ses_claude')
   setOverlay('drawer', true)

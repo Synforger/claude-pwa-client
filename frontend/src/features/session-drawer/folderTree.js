@@ -7,12 +7,20 @@
 // badge of what it hides. An agent with `list_folder` (`<agent id>/<folder>/...`) puts its tabs in that
 // folder instead of its own, so the tabs of several agents that serve one project fold together; a tab with its own
 // `list_folder` (set by whoever made it) goes there ahead of its agent's, so tabs of one agent can sit in different
-// folders. Called by the drawer; which folders were switched from how they start is kept per device.
+// folders. Below all of these sits the folder "Other", for the tabs the operator does not work in: it starts folded
+// and holds the same tree of folders, and is not there while it would be empty. The operator's choice for a tab
+// (`list_in_other`) puts it in or above that folder; without one, API tabs and the tabs of an agent a program asks
+// (`asked_by_program`) are in it. As with folders, the tab at the top of a line of parents decides for the whole line.
+// Called by the drawer; which folders were switched from how they start is kept per device.
 
+import { isApiTab } from '../../_common/apiTab.js'
 import { lsGet, lsSet } from '../../_common/storage.js'
 import { sessionTree } from './sessionTree.js'
 
 export const TOGGLED_FOLDERS_KEY = 'cpc.drawer.toggled-folders'
+
+// The key of the folder "Other"; the key of a folder inside it is this, `:` and the key it would have above
+export const OTHER_FOLDER_KEY = '~other'
 
 // A folded folder or parent shows the first of these that any tab it stands for has
 const BADGE_ORDER = ['pending', 'processing', 'new']
@@ -45,23 +53,38 @@ export function listFolder(owner) {
   return names.length >= 2 && names.every(Boolean) ? names : []
 }
 
-// Where `placed` (= the top of its line of parents) sits: the agent whose folder holds it, and the folders below
-// that agent's folder (the tab's own `list_folder`, else its agent's, then the project of its tier)
+// Whether `placed` (= the top of its line of parents) is in the folder "Other": as the operator chose, else by
+// what the tab is
+function isInOther(placed, agentsById) {
+  if (typeof placed.list_in_other === 'boolean') return placed.list_in_other
+  return isApiTab(placed) || agentsById.get(placed.agent_id)?.asked_by_program === true
+}
+
+// Where `placed` (= the top of its line of parents) sits: whether in "Other", the agent whose folder holds it, and
+// the folders below that agent's folder (the tab's own `list_folder`, else its agent's, then the project of its tier)
 function placement(placed, agentsById) {
+  const inOther = isInOther(placed, agentsById)
   const own = listFolder(placed)
   const [agentKey, ...folders] = own.length ? own : listFolder(agentsById.get(placed.agent_id))
-  if (agentKey) return { agentKey, folders: [...folders, ...tierFolders(placed.tier)] }
-  return { agentKey: placed.agent_id || '', folders: tierFolders(placed.tier) }
+  if (agentKey) return { inOther, agentKey, folders: [...folders, ...tierFolders(placed.tier)] }
+  return { inOther, agentKey: placed.agent_id || '', folders: tierFolders(placed.tier) }
+}
+
+// The keys of the folders on the way to a placement, outermost first: the agent's folder, then each folder below it
+function keysOnTheWay({ inOther, agentKey, folders }) {
+  const keys = [inOther ? `${OTHER_FOLDER_KEY}:${agentKey}` : agentKey]
+  for (const name of folders) keys.push(`${keys.at(-1)}/${name}`)
+  return keys
 }
 
 function newFolder(key, name) {
   return { key, name, sessions: [], folders: new Map() }
 }
 
-// The key of an agent's folder is the agent's id alone; a folder below it adds `/<name>`. So the key says how the
-// folder starts, and a folder no one has touched needs no entry.
+// The key of an agent's folder is the agent's id alone (inside "Other", after its prefix); a folder below it adds
+// `/<name>`. So the key says how the folder starts, and a folder no one has touched needs no entry.
 function isFolderFolded(key, toggled) {
-  const startsFolded = key.includes('/')
+  const startsFolded = key === OTHER_FOLDER_KEY || key.includes('/')
   return toggled.has(key) ? !startsFolded : startsFolded
 }
 
@@ -75,8 +98,9 @@ function mostUrgent(badges) {
 
 // sorted = the tabs in list order (= latest activity first). agents = the configured agents, in the
 // order the folders of agents follow. Rows are either
-//   { kind: 'folder', key, name, depth, folded, count (= tabs below), badge (= only when folded) }
-//   { kind: 'session', session, depth, children, folded, hidden, nested (= under its parent tab),
+//   { kind: 'folder', key, name (= empty for "Other", which the screen names), depth, folded, count (= tabs below),
+//     badge (= only when folded) }
+//   { kind: 'session', session, depth, children, folded, hidden, nested (= under its parent tab), inOther,
 //     badge (= when folded, the most urgent of its own and those it hides) }
 export function folderTree(sorted, { agents = [], toggledFolders = new Set(), openedSessions = new Set(), badges = {} } = {}) {
   const agentsById = new Map(agents.map(a => [a.id, a]))
@@ -84,23 +108,22 @@ export function folderTree(sorted, { agents = [], toggledFolders = new Set(), op
   // A fork or child tab goes where its parent is, so it always stays under the parent (its own tier may not be
   // read yet, or may differ).
   const placed = sorted.map(s => [s, placement(topParent(s, byId), agentsById)])
+  // Counted over the whole list, so that moving tabs into "Other" does not change the folders of those left above
   const showAgents = new Set(placed.map(([, at]) => at.agentKey)).size > 1
   const root = newFolder('', '')
-  for (const [s, { agentKey, folders }] of placed) {
-    let folder = root
-    if (showAgents) {
-      const name = agentsById.get(agentKey)?.display_name || agentKey || '?'
-      if (!folder.folders.has(agentKey)) folder.folders.set(agentKey, newFolder(agentKey, name))
-      folder = folder.folders.get(agentKey)
+  const other = newFolder(OTHER_FOLDER_KEY, '')
+  for (const [s, at] of placed) {
+    const [agentFolderKey, ...folderKeysBelow] = keysOnTheWay(at)
+    let folder = at.inOther ? other : root
+    const enter = (id, key, name) => {
+      if (!folder.folders.has(id)) folder.folders.set(id, newFolder(key, name))
+      folder = folder.folders.get(id)
     }
-    let key = agentKey
-    for (const name of folders) {
-      key = `${key}/${name}`
-      if (!folder.folders.has(name)) folder.folders.set(name, newFolder(key, name))
-      folder = folder.folders.get(name)
-    }
+    if (showAgents) enter(at.agentKey, agentFolderKey, agentsById.get(at.agentKey)?.display_name || at.agentKey || '?')
+    at.folders.forEach((name, i) => enter(name, folderKeysBelow[i], name))
     folder.sessions.push(s)
   }
+  const idsInOther = new Set(placed.filter(([, at]) => at.inOther).map(([s]) => s.id))
 
   const agentOrder = id => {
     const at = agents.findIndex(a => a.id === id)
@@ -117,23 +140,27 @@ export function folderTree(sorted, { agents = [], toggledFolders = new Set(), op
   const walk = (folder, depth, isAgentLevel) => {
     for (const row of sessionTree(folder.sessions, openedSessions)) {
       const badge = mostUrgent([row.session, ...row.hiddenTabs].map(s => badges[s.id]))
-      rows.push({ kind: 'session', ...row, depth: depth + row.depth, nested: row.depth > 0, badge })
+      const inOther = idsInOther.has(row.session.id)
+      rows.push({ kind: 'session', ...row, depth: depth + row.depth, nested: row.depth > 0, inOther, badge })
     }
-    for (const sub of subfolders(folder, isAgentLevel)) {
-      const folded = isFolderFolded(sub.key, toggledFolders)
-      rows.push({
-        kind: 'folder',
-        key: sub.key,
-        name: sub.name,
-        depth,
-        folded,
-        count: tabsBelow(sub),
-        badge: folded ? mostUrgent(sessionsBelow(sub).map(s => badges[s.id])) : null,
-      })
-      if (!folded) walk(sub, depth + 1, false)
-    }
+    for (const sub of subfolders(folder, isAgentLevel)) addFolder(sub, depth, false)
+  }
+  // The row of a folder and, unless it is folded, what it holds
+  const addFolder = (folder, depth, holdsAgentFolders) => {
+    const folded = isFolderFolded(folder.key, toggledFolders)
+    rows.push({
+      kind: 'folder',
+      key: folder.key,
+      name: folder.name,
+      depth,
+      folded,
+      count: tabsBelow(folder),
+      badge: folded ? mostUrgent(sessionsBelow(folder).map(s => badges[s.id])) : null,
+    })
+    if (!folded) walk(folder, depth + 1, holdsAgentFolders)
   }
   walk(root, 0, showAgents)
+  if (tabsBelow(other) > 0) addFolder(other, 0, showAgents)
   return rows
 }
 
@@ -148,13 +175,9 @@ function folderKeys(sessions, agents) {
   const byId = new Map(sessions.map(s => [s.id, s]))
   const keys = new Set()
   for (const s of sessions) {
-    const { agentKey, folders } = placement(topParent(s, byId), agentsById)
-    let key = agentKey
-    keys.add(key)
-    for (const name of folders) {
-      key = `${key}/${name}`
-      keys.add(key)
-    }
+    const at = placement(topParent(s, byId), agentsById)
+    if (at.inOther) keys.add(OTHER_FOLDER_KEY)
+    for (const key of keysOnTheWay(at)) keys.add(key)
   }
   return keys
 }

@@ -18,6 +18,8 @@ export interface GetSessionsResponseItem {
   tier_tab?: string | null
   /** the folder of the list this tab goes in (<agent id>/<folder>/...), ahead of its agent's list_folder; null for a tab placed by its agent */
   list_folder?: string | null
+  /** where the operator put the tab in the list: true = in the folder Other at the bottom, false = above it; null = no choice, so the screen decides by what the tab is (an API tab and a tab of an agent a program asks are in Other). A tab under a listed parent goes where its parent is */
+  list_in_other?: boolean | null
   /** true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to) */
   asleep?: boolean
   /** for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake */
@@ -57,6 +59,8 @@ export interface PatchSessionsSidRequest {
   account_pinned?: boolean
   /** the folder of the list the tab goes in (<agent id>/<folder>/...); null or empty = placed by its agent again */
   list_folder?: string | null
+  /** true = put the tab in the list's folder Other, false = above it */
+  list_in_other?: boolean
 }
 
 /** POST /sessions/{sid}/fork request body */
@@ -95,6 +99,7 @@ export interface GetAgentsResponseItem {
   display_name: string
   list_folder?: string
   offered_for_new_tab?: boolean
+  asked_by_program?: boolean
 }
 
 export type GetAgentsResponse = GetAgentsResponseItem[]

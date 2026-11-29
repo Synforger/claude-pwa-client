@@ -46,6 +46,13 @@ describe('listRowChanges', () => {
     expect(listRowChanges([{ id: 'ses_a', title: 'same' }], { ses_a: { title: 'same' } })).toEqual([])
   })
 
+  it('names a tab moved into or out of "Other" on another device', () => {
+    expect(listRowChanges(sessions, { ses_a: { list_in_other: true } })).toEqual([['ses_a', { list_in_other: true }]])
+    expect(listRowChanges([{ id: 'ses_a', list_in_other: true }], { ses_a: { list_in_other: false } }))
+      .toEqual([['ses_a', { list_in_other: false }]])
+    expect(listRowChanges(sessions, { ses_a: { list_in_other: null } })).toEqual([])
+  })
+
   it('leaves alone a tab the snapshot says nothing about, and a Claude tab whose entry has no amount', () => {
     expect(listRowChanges(sessions, { ses_a: { busy: false } })).toEqual([])
     expect(listRowChanges(sessions, {})).toEqual([])

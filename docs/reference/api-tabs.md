@@ -35,6 +35,10 @@ Add `api_tabs` to `config.json` (and, to see what the program spends, `api_accou
 | `list_folder` | The folder of the list the tab sits in, `<agent id>/<folder>/...` such as `agent_a/Group chats` (optional; without it, or with another shape, the tab sits directly under its agent) |
 | `record` | Absolute path of the record file. The tab appears even when the file does not exist yet (the conversation is empty until it does) |
 
+In the screen's list, API tabs sit in the folder "Other" at the bottom, which starts folded and holds the same
+folders as above it: their agent's folder, then the `list_folder` ([child sessions](child-sessions.md#その他の段)).
+An API tab has no menu, so it cannot be moved out.
+
 `api_accounts` is read-only: nothing is routed to a wallet. A wallet is not an account of `accounts`, so the account
 fallback, the account hold and the new-conversation list never see it. The wallets are shown under the accounts in the
 [settings screen](settings-screen.md), each with this month's spend against its limit. `spend` is optional.
