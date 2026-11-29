@@ -29,6 +29,9 @@ frontend/src/features/chat | tests/e2e/scenarios/_regression/stream-keeps-window
 frontend/src/features/chat | tests/e2e/scenarios/_regression/reading-position-holds.spec.js | A message read above the bottom stays where it is while new ones arrive. (17.2s)
 backend/_common/prose_language.py | tests/e2e/scenarios/_regression/held-foreign-prose.spec.js | A reply in another language than the configured one is folded closed and opens on a tap, from history and live.
 frontend/src/features/chat/figure | tests/e2e/scenarios/_golden/figures.spec.js | A `chart` or `svg` block of a reply is drawn within the reply's width, and nothing inside a drawing runs or loads.
+frontend/src/features/chat/figure | tests/e2e/scenarios/_golden/figures.spec.js | A `stack` chart draws one bar per row, its parts side by side and its length their sum.
+frontend/src/features/chat/MessageItem.css | tests/e2e/scenarios/_golden/reply-cards-and-width.spec.js | A long reply of an agent takes 95% of the width of the conversation, and a long message of the user at most four fifths.
+frontend/src/features/chat/linkCards | tests/e2e/scenarios/_golden/reply-cards-and-width.spec.js | The web links of a reply show as cards inside the width of the screen, and the screen asks nothing of the linked pages.
 frontend/src/features/ask-user-question | tests/e2e/scenarios/_golden/ask-user-question.spec.js | A question Claude asks stays in the chat as a folded record that shows the question and its options.
 frontend/src/features/plan-approval | tests/e2e/scenarios/_golden/plan-approval.spec.js | A plan waiting for approval shows a top bar button that opens it with one button per choice.
 frontend/src/features/operator-reply | tests/e2e/scenarios/_golden/operator-reply.spec.js | The last answer to the operator stays in a drawer on the right while later messages move the chat on. (4.0s)

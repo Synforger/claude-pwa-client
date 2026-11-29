@@ -67,6 +67,31 @@
 .fig-bar-zero { position: absolute; top: -1px; bottom: -1px; width: 1px; background: var(--fig-ink-dim); }
 .fig-bar-value { grid-column: 3; text-align: right; font-variant-numeric: tabular-nums; }
 
+/* A stacked bar: the label beside it, the values under it. A line of the surface colour keeps neighbouring parts
+   apart without taking from their lengths by more than itself. */
+.fig-stacks {
+  display: grid;
+  grid-template-columns: fit-content(40%) minmax(0, 1fr);
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  margin-top: 6px;
+}
+.fig-stack-label { grid-column: 1; overflow-wrap: anywhere; }
+.fig-stack-label ~ .fig-stack-label,
+.fig-stack-label ~ .fig-stack-label + .fig-stack-track { margin-top: 6px; }
+.fig-stack-track { grid-column: 2; display: flex; height: 14px; }
+.fig-segment { min-width: 1px; }
+.fig-segment + .fig-segment { box-shadow: -2px 0 0 var(--bg3, #222); }
+.fig-segment:last-child { border-radius: 0 4px 4px 0; }
+.fig-stack-values {
+  grid-column: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 12px;
+  font-variant-numeric: tabular-nums;
+}
+
 /* A sideways drag reads the values; an up or down drag still scrolls the conversation. */
 .fig-plot { display: block; touch-action: pan-y; margin-top: 6px; }
 .fig-grid { stroke: var(--fig-grid); stroke-width: 1; }

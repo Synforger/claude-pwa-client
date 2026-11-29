@@ -1,0 +1,43 @@
+/* The link cards under a bubble, framed and coloured like the one line of a ticket (`.relayed-ticket-link` in
+   MessageItem.css). */
+.link-cards {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  min-width: 0;
+}
+
+.link-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 100%;
+  padding: 8px 12px;
+  background: var(--bg3);
+  border: 1px solid var(--border, #333);
+  border-radius: 10px;
+  text-decoration: none;
+}
+
+.link-card-title,
+.link-card-domain {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.link-card-domain,
+.link-cards-more {
+  font-size: 12px;
+  color: var(--text-dim);
+}
+
+/* A URL with no text and no path has its domain alone, written as the title is */
+.link-card-title,
+.link-card-domain:only-child {
+  font-size: 14px;
+  color: var(--accent);
+}
+
