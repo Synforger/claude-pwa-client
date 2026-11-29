@@ -166,6 +166,14 @@ backend/sleep/sleep_judgement.py | backend/tests/sleep/test_sleep_judgement.py |
 backend/sleep/sleep_patrol.py | backend/tests/sleep/test_sleep_patrol.py | Quiet tabs and reported children are put to sleep, and under memory pressure only the quietest one at a time.
 backend/sleep/sleep_sensors.py | backend/tests/sleep/test_sleep_sensors.py | Activity and running work of a tab are read from its records and process tree, and kept servers do not count as work.
 backend/sleep/sleeper.py | backend/tests/sleep/test_sleeper.py | A sleeping tab keeps its conversation and wakes into the same one, and a tab that changed at the last look stays awake.
+backend/sleep/record_facts.py | backend/tests/sleep/test_record_facts_warm.py | When the conversation last called the API, how its last turn ended, the warms of a quiet spell and a broken warm are read from the record, and a limit or error inside a warm's turn books no carry-on.
+backend/cache_warm/warm_judgement.py | backend/tests/cache_warm/test_warm_judgement.py | A quiet tab is warmed only while its cache is old enough but not gone and nothing holds it back, each reason is named, and an account is clear only under 100% and its lines.
+backend/cache_warm/warm_settings.py | backend/tests/cache_warm/test_warm_settings.py | The warm is on only with minutes and times above 0 in range, a tier replaces it, and what is miswritten or comes after the sleep is named.
+backend/cache_warm/warm_envelope.py | backend/tests/cache_warm/test_warm_envelope.py | The warm is a client notice asking for one word and no tool, its rows are told apart, and the screen reads the same tag and word.
+backend/cache_warm/warm_mark.py | backend/tests/cache_warm/test_warm_mark.py | A warm's turn is marked until its stop, once, and the mark runs out.
+backend/cache_warm/warm_patrol.py | backend/tests/cache_warm/test_warm_patrol.py | A due tab is warmed under its claim after a second judgement, a warm typed that the record does not show yet counts, and what is held back or spent is logged once.
+backend/cache_warm/warm_sensors.py | backend/tests/cache_warm/test_warm_sensors.py | Each fact of a tab reaches its field of the warm's judgement, and the cost of the warm's answer is read from the end of the record.
+backend/routes/hooks.py | backend/tests/routes/test_hooks_cache_warm.py | A warm's turn rings no push and shows no work, its cost goes to the log, and a prompt that is not a warm makes the turn an ordinary one.
 
 # --- messages between tabs and machines ---
 POST /agent-messages | backend/tests/routes/test_agent_messages.py | A message from one tab reaches another in an envelope that cannot be forged, passes the configured checks, and leaves this machine only to configured peers.

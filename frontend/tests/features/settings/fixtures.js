@@ -2,7 +2,7 @@
 export const LIMITS = {
   weekdays: ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'],
   line_pct_min: 1, line_pct_max: 100, ahead_pct_min: 0, ahead_pct_max: 50, context_pct_min: 1, context_pct_max: 100,
-  minutes_min: 1,
+  minutes_min: 1, warm_minutes_max: 59,
 }
 
 export const WORK = {
@@ -23,12 +23,13 @@ export const PERSONAL = {
 export const AGENT = {
   id: 'agent_a', display_name: 'Agent A', sleep_minutes: 60, sleep_pressure_minutes: null,
   rollover: { working_context_pct: 60 },
+  warm: { minutes: null, times: null, min_context_pct: null },
 }
 
 export const VIEW = {
   accounts: [WORK, PERSONAL],
   agents: [AGENT, { id: 'agent_b', display_name: 'Agent B', sleep_minutes: null, sleep_pressure_minutes: null,
-    rollover: { working_context_pct: null } }],
+    rollover: { working_context_pct: null }, warm: { minutes: null, times: null, min_context_pct: null } }],
   child_sessions_max: 5,
   notification_title: '通知',
   machine: { version: '1.11.1', backend_started_at: 1_900_000_000, loop_stall: null },

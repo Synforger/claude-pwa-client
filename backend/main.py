@@ -109,6 +109,7 @@ from backend.permission_window import window_hold  # noqa: E402
 import backend.routes.restart as restart_routes  # noqa: E402
 import backend.rollover.rollover as rollover  # noqa: E402
 import backend.sleep as sleep  # noqa: E402
+import backend.cache_warm.warm_patrol as cache_warm  # noqa: E402
 import backend.account_fallback as account_fallback  # noqa: E402
 import backend.account_hold as account_hold  # noqa: E402
 import backend.api_tabs as api_tabs  # noqa: E402
@@ -307,6 +308,9 @@ async def lifespan(app: FastAPI):
     # (= `backend/sleep/`。 設定の無い agent のタブには何もしない)。
     sleep_task = asyncio.create_task(sleep.sleep_loop())
 
+    # 温め: 設定に `warm` を書いた agent の黙ったタブに、 cache が切れる前に短い 1 通を打つ (= `backend/cache_warm/`)。
+    warm_task = asyncio.create_task(cache_warm.warm_loop())
+
     # 口座の逃げ先: 設定に `fallback` を書いた口座のタブを、 使用率が線に届いた間だけ逃げ先の口座で動かす
     # (= `backend/account_fallback/`)。 眠っているタブは、 起こす時に移す。 設定の無い口座のタブには何もしない。
     account_fallback.warn_unusable()
@@ -405,6 +409,7 @@ async def lifespan(app: FastAPI):
     maintenance_task.cancel()
     rollover_task.cancel()
     sleep_task.cancel()
+    warm_task.cancel()
     fallback_task.cancel()
     hold_task.cancel()
     resume_task.cancel()
@@ -421,7 +426,7 @@ async def lifespan(app: FastAPI):
     prompt_detector_task.cancel()
     loop_stall_task.cancel()
     served_names_task.cancel()
-    for _t in (blocker_monitor_task, uploads_gc_task, maintenance_task, rollover_task, sleep_task, fallback_task,
+    for _t in (blocker_monitor_task, uploads_gc_task, maintenance_task, rollover_task, sleep_task, warm_task, fallback_task,
                hold_task, resume_task, error_resume_task, child_watch_task, answer_task, ticket_return_task, ticket_relocate_task, ticket_peer_count_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, prompt_detector_task,
                loop_stall_task, served_names_task):
         try:

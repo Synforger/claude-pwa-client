@@ -337,11 +337,12 @@ endpoints:
               sleep_minutes: { type: integer, nullable: true }
               sleep_pressure_minutes: { type: integer, nullable: true, description: "メモリの逼迫の間に眠らせるまでの分数。 null = 早く眠らせない" }
               rollover:      { type: object, description: "working_context_pct (書いていなければ null)" }
-            required: [id, display_name, rollover]
+              warm:          { type: object, description: "minutes / times / min_context_pct (黙ったタブの温め。 書いていなければ null)" }
+            required: [id, display_name, rollover, warm]
         child_sessions_max:   { type: integer, nullable: true, description: "1 つのタブが同時に持てる子のタブの数。 null = 上限なし" }
         notification_title:   { type: string }
         machine:              { type: object, description: "version / backend_started_at / loop_stall ({ stood_still_sec, back_at } か null)" }
-        limits:               { type: object, description: "weekdays / line_pct_min / line_pct_max / ahead_pct_min / ahead_pct_max / context_pct_min / context_pct_max / minutes_min" }
+        limits:               { type: object, description: "weekdays / line_pct_min / line_pct_max / ahead_pct_min / ahead_pct_max / context_pct_min / context_pct_max / minutes_min / warm_minutes_max" }
         api_accounts:
           type: array
           description: "the API wallets (= the setting api_accounts), read-only. They are not accounts: tabs are never moved to one, stopped by one or continued on one"

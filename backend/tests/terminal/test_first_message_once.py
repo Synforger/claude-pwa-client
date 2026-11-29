@@ -158,3 +158,8 @@ def test_a_message_whose_launch_never_showed_it_is_not_said_to_be_taken(pane, mo
     monkeypatch.setattr(pane, "add_row", lambda _text: None)
     assert asyncio.run(_deliver_then_let_the_rest_happen(ASK)) is False
     assert pane.typed == []
+
+
+def test_messages_held_for_a_launch_are_seen_by_the_warm(monkeypatch):
+    monkeypatch.setattr(fm, "_held", {"ses_w": [("hello", None)]})
+    assert fm.holds_messages("ses_w") and not fm.holds_messages("ses_other")

@@ -100,6 +100,9 @@ export function agentDraftOf(agent) {
     sleep: asText(agent.sleep_minutes),
     pressure: asText(agent.sleep_pressure_minutes),
     working: asText(agent.rollover.working_context_pct),
+    warmMinutes: asText(agent.warm?.minutes),
+    warmTimes: asText(agent.warm?.times),
+    warmContext: asText(agent.warm?.min_context_pct),
   }
 }
 
@@ -113,6 +116,9 @@ export function agentRules(limits) {
     sleep: { min: limits.minutes_min },
     pressure: { min: limits.minutes_min },
     working: pct,
+    warmMinutes: { min: 0, max: limits.warm_minutes_max },
+    warmTimes: { min: 0 },
+    warmContext: { min: 0, max: limits.context_pct_max, whole: false },
   }
 }
 
@@ -147,9 +153,15 @@ export function agentPatch(agent, draft, limits) {
     ...('sleep' in value ? { minutes: value.sleep } : {}),
     ...(pressure !== undefined ? { pressure_minutes: pressure } : {}),
   }
+  const warm = {
+    ...('warmMinutes' in value ? { minutes: value.warmMinutes } : {}),
+    ...('warmTimes' in value ? { times: value.warmTimes } : {}),
+    ...('warmContext' in value ? { min_context_pct: value.warmContext } : {}),
+  }
   const agentPatchBody = {
     ...(Object.keys(sleep).length ? { sleep } : {}),
     ...(Object.keys(rollover).length ? { rollover } : {}),
+    ...(Object.keys(warm).length ? { warm } : {}),
   }
   return { patch: { agents: { [agent.id]: agentPatchBody } }, invalid }
 }

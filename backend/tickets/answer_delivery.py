@@ -222,6 +222,15 @@ def start_delivery(key: AnswerKey) -> None:
     task.add_done_callback(_tasks.discard)
 
 
+def waits_for(tab_id: str) -> bool:
+    """Whether an answer of the operator's waits to be typed into the tab (= it holds the answered ticket)."""
+    for key in answer_queue.keys():
+        row = ticket_index.get(key.ticket)
+        if row is not None and row.holder == tab_id:
+            return True
+    return False
+
+
 async def on_stop(tab_id: str) -> None:
     """The tab's turn ended: deliver the answers waiting for it. Called from the `Stop` hook as a task, so the hook is not
     kept waiting."""

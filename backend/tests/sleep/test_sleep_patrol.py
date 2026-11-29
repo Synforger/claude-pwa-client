@@ -116,3 +116,13 @@ def test_a_change_of_the_memory_level_is_written_to_the_log(monkeypatch, caplog)
         look.look()
     lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("sleep: memory")]
     assert [line.split()[2] for line in lines] == ["level=1", "level=2"]
+
+
+def test_the_warm_reads_whether_the_last_look_was_short_of_memory(monkeypatch):
+    look = Patrol(monkeypatch, {"a": 1.0}, levels=(2, 2, 1))
+    look.look()
+    assert not patrol.machine_is_short_of_memory()
+    look.look()
+    assert patrol.machine_is_short_of_memory()
+    look.look()
+    assert not patrol.machine_is_short_of_memory()

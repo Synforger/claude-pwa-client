@@ -26,6 +26,7 @@ from fastapi.responses import StreamingResponse
 
 from backend.usage.usage import latest_from_tail, read_all_rate_limits_tail
 from backend.terminal.tab_tier import tab_tier
+from backend.cache_warm import warm_mark
 import backend.jsonl.jsonl_watcher as jsonl_watcher
 from backend import api_tabs
 from backend._common import state
@@ -175,7 +176,8 @@ def _build_sessions_overview() -> dict:
     out: dict[str, dict] = {}
     for sid in list(sessions_meta.keys()):
         out[sid] = {
-            "busy": is_busy(sid),
+            # A warm's turn (= `backend/cache_warm/`) is not shown as work: the end of a turn lights the unread mark.
+            "busy": is_busy(sid) and not warm_mark.is_marked(sid),
             "last_seen_at": session_last_seen_at.get(sid),
             # 入力待ち (= AskUserQuestion / TUI 選択肢) の軽量フラグ。 統合 transport は
             # 未購読 sid の chat event を配らないため、 ドロワーの質問待ちバッジの

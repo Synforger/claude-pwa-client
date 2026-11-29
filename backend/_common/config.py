@@ -396,7 +396,7 @@ def documents_settings() -> tuple[Path, int]:
 
 
 # The sections of an agent a tier may replace (`agents.<agent>.tiers.<tier>`); every other key is the agent's.
-TIER_SETTING_KEYS = ("rollover", "sleep")
+TIER_SETTING_KEYS = ("rollover", "sleep", "warm")
 
 
 def tier_setting_problems(agents: object) -> list[str]:

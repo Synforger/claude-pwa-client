@@ -28,6 +28,7 @@ from typing import Any, Iterator
 from backend.account_fallback import fallback_settings
 from backend.account_fallback.fallback_settings import WEEKDAYS, is_ahead_pct, is_pct
 from backend.account_hold import hold_settings
+from backend.cache_warm.warm_settings import MINUTES_MAX as WARM_MINUTES_MAX
 
 # The numbers the rollover's field takes: the percentage of the context (1 to 100). The sleep's minutes: 1 or more.
 CONTEXT_PCT_MIN, CONTEXT_PCT_MAX = 1, 100
@@ -44,6 +45,9 @@ CHANGEABLE_PATHS = (
     "agents.*.sleep.minutes",
     "agents.*.sleep.pressure_minutes",
     "agents.*.rollover.working.context_pct",
+    "agents.*.warm.minutes",
+    "agents.*.warm.times",
+    "agents.*.warm.min_context_pct",
     "child_sessions_max",
     "notification_title",
 )
@@ -81,6 +85,10 @@ def _problem_of(path: Path, value: object) -> str | None:
     if kind == "context_pct":
         return None if _is_number(value, CONTEXT_PCT_MIN, CONTEXT_PCT_MAX) else \
             f"a number from {CONTEXT_PCT_MIN} to {CONTEXT_PCT_MAX}"
+    if kind == "warm_pct":
+        return None if _is_number(value, 0, CONTEXT_PCT_MAX) else f"a number from 0 to {CONTEXT_PCT_MAX}"
+    if kind == "warm_minutes":
+        return None if _is_whole(value, 0) and value <= WARM_MINUTES_MAX else f"a whole number from 0 to {WARM_MINUTES_MAX}"
     if kind == "count":
         return None if _is_whole(value, 0) else "a whole number of 0 or more"
     return None if isinstance(value, str) and value.strip() else "a text that is not empty"
@@ -99,6 +107,12 @@ def _kind_of(path: Path) -> str | None:
             return "sleep_minutes"
         case ("agents", _, "rollover", "working", "context_pct"):
             return "context_pct"
+        case ("agents", _, "warm", "min_context_pct"):
+            return "warm_pct"
+        case ("agents", _, "warm", "minutes"):
+            return "warm_minutes"
+        case ("agents", _, "warm", "times"):
+            return "count"
         case ("child_sessions_max",):
             return "count"
         case ("notification_title",):
