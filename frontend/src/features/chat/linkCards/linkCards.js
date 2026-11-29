@@ -1,5 +1,5 @@
 // Picks, from the Markdown tree of a reply, the links shown as cards under its bubble. Used by LinkCards.jsx. Only the
-// text of the reply is read; the linked pages are never asked.
+// text of the reply is read here; what a linked page says of itself is added by LinkCard.jsx.
 import { visit } from 'unist-util-visit'
 
 export const LINK_CARD_LIMIT = 5

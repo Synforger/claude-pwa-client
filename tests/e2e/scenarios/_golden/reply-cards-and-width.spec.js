@@ -1,5 +1,6 @@
 // Golden path: how a reply lies in the conversation. Its bubble takes most of the width, where a message of the user
-// keeps to four fifths, and its web links show as cards under the bubble, with nothing asked of the linked pages.
+// keeps to four fifths, and its web links show as cards under the bubble, the screen asking nothing of the linked pages
+// itself. What the cards show of those pages is in link-card-row.spec.js.
 //
 // Each run writes a picture of the reply at the size of an iPhone into the test's output folder
 // (= test-results/…/link-reply.png).
@@ -69,7 +70,7 @@ test.describe('golden: a reply in the conversation', () => {
     expect(await share(page.locator('[data-testid=message-bubble-user] .bubble'))).toBeLessThanOrEqual(0.805)
   })
 
-  test('web links show as cards inside the screen, asking nothing of their pages', async ({ page }, testInfo) => {
+  test('web links show as cards in one row from inside the screen, asking nothing of their pages', async ({ page }, testInfo) => {
     const outside = []
     page.on('request', (request) => {
       if (/(^|\.)example\.(com|org|net|io)$/.test(new URL(request.url()).hostname)) outside.push(request.url())
@@ -81,12 +82,15 @@ test.describe('golden: a reply in the conversation', () => {
     await expect(reply.locator('.link-cards-more')).toHaveText(/2/)
     await expect(page.locator('[data-testid=message-bubble-user] .link-card')).toHaveCount(0)
 
+    // the row starts inside the screen and ends at its right edge; the conversation does not scroll sideways
     const width = page.viewportSize().width
-    for (const card of await cards.all()) {
-      const box = await card.boundingBox()
-      expect(box.x).toBeGreaterThanOrEqual(0)
-      expect(box.x + box.width).toBeLessThanOrEqual(width)
-    }
+    const row = await reply.locator('.link-cards-row').boundingBox()
+    expect(row.x).toBeGreaterThanOrEqual(0)
+    expect(row.x + row.width).toBeLessThanOrEqual(width + 0.5)
+    const first = await cards.nth(0).boundingBox()
+    expect(first.x).toBeGreaterThanOrEqual(0)
+    expect(first.x + first.width).toBeLessThanOrEqual(width)
+    expect(await page.locator('.messages').evaluate((node) => node.scrollWidth - node.clientWidth)).toBe(0)
     await expect(cards.nth(0).locator('.link-card-domain')).toHaveText('webkit.example.org')
     await expect(cards.nth(0)).toHaveAttribute('target', '_blank')
 

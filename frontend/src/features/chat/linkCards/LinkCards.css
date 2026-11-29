@@ -1,28 +1,70 @@
-/* The link cards under a bubble, framed and coloured like the one line of a ticket (`.relayed-ticket-link` in
-   MessageItem.css). */
+/* The link cards under a bubble: one row that scrolls sideways, framed and coloured like the one line of a ticket
+   (`.relayed-ticket-link` in MessageItem.css). */
+
+/* The width of a message is what the row measures itself against (`100cqw`). */
+.message.agent:has(.link-cards) {
+  container-type: inline-size;
+}
+
+/* The cards take no part in the width of the reply's block: a short reply keeps its narrow bubble. */
 .link-cards {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
   gap: 4px;
-  min-width: 0;
+  width: 0;
+  min-width: 100%;
+}
+
+/* The row runs past the bubble to the right edge of the screen (the 6px is the side padding of `.messages`). */
+.link-cards-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  width: calc(100cqw + 6px);
+  padding-right: 6px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
 }
 
 .link-card {
   display: flex;
   flex-direction: column;
+  flex: 0 0 220px;
   min-width: 0;
-  max-width: 100%;
-  padding: 8px 12px;
+  overflow: hidden;
   background: var(--bg3);
   border: 1px solid var(--border, #333);
   border-radius: 10px;
   text-decoration: none;
+  scroll-snap-align: start;
 }
 
-.link-card-title,
+.link-card-image {
+  display: block;
+  flex: none;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.link-card-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 8px 12px;
+}
+
+.link-card-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
 .link-card-domain {
-  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -40,4 +82,3 @@
   font-size: 14px;
   color: var(--accent);
 }
-

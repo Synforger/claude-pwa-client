@@ -223,8 +223,9 @@ const candidates = [
 ].filter(Boolean)
 const pythonBin = candidates.find((p) => existsSync(p)) || 'python3'
 
+// `e2e_backend.py` is uvicorn with the sites outside cut off (= no scenario reaches the real web).
 const child = spawn(pythonBin, [
-  '-m', 'uvicorn', 'backend.main:app',
+  resolve(__dirname, 'e2e_backend.py'), 'backend.main:app',
   '--host', '127.0.0.1', '--port', PORT,
 ], {
   cwd: REPO_ROOT,

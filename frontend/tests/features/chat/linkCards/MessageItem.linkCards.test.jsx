@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
-// The web links of an agent's reply show as cards under its bubble, made of the text of the link and its domain only;
-// nothing is asked of the linked pages.
+// The web links of an agent's reply show as cards under its bubble, written with the text of the link and its domain
+// until a card is seen (what a seen card adds is in LinkCard.preview.test.jsx).
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent } from '@testing-library/react'
 import MessageItem from '../../../../src/features/chat/MessageItem.jsx'
@@ -92,9 +92,10 @@ describe('the link cards under a reply', () => {
       .toEqual(['bubble', 'link-cards', 'tool-log'])
   })
 
-  it('asks nothing of the linked page', () => {
+  it('asks nothing of anyone for a card that has not been seen', () => {
     const fetched = vi.fn()
     vi.stubGlobal('fetch', fetched)
+    vi.stubGlobal('IntersectionObserver', class { observe() {} disconnect() {} })
     const { container } = show(reply('https://example.com/quiet'))
     expect(cards(container)).toHaveLength(1)
     expect(fetched).not.toHaveBeenCalled()

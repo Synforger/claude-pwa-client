@@ -975,3 +975,16 @@ class GetDeviceCatalogResponse(BaseModel):
     catalog: list[Any]  # 操作の並び (= name / kind / summary / params / timeout_s / foreground)
 
 
+class PostLinkPreviewRequest(BaseModel):
+    """POST /link-preview request body"""
+    model_config = ConfigDict(extra="forbid")
+    url: str  # an http or https URL of the open internet, 2048 characters at most (in the body, so that no log writes it)
+
+
+class PostLinkPreviewResponse(BaseModel):
+    """POST /link-preview response"""
+    model_config = ConfigDict(extra="forbid")
+    title: Optional[str] = None  # og:title, else <title>; null when the page is not read or names neither
+    image: Optional[str] = None  # og:image, else twitter:image, as an absolute URL that passed the same address rules; null otherwise
+
+

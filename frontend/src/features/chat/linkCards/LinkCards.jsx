@@ -1,9 +1,9 @@
-// The link cards under the bubble of a reply. Used for the agent's replies by features/chat/MessageItem.jsx. A card is
-// made of the text of the link and its domain only: nothing is asked of the linked page (no request, no picture).
+// The link cards under the bubble of a reply: one row that scrolls sideways. Used for the agent's replies by
+// features/chat/MessageItem.jsx. The links come from the text of the reply (linkCards.js); each card is LinkCard.jsx.
 import { memo } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
-import WebLink from '../WebLink.jsx'
+import LinkCard from './LinkCard.jsx'
 import { useT } from '../../../i18n/t.js'
 import { linkCards } from './linkCards.js'
 import './LinkCards.css'
@@ -27,12 +27,9 @@ function LinkCardList({ node }) {
   const { cards, moreCount } = node.properties
   return (
     <div className="link-cards" data-testid="link-cards">
-      {cards.map((card) => (
-        <WebLink key={card.url} href={card.url} className="link-card" data-testid="link-card">
-          {card.title && <span className="link-card-title">{card.title}</span>}
-          <span className="link-card-domain">{card.domain}</span>
-        </WebLink>
-      ))}
+      <div className="link-cards-row" data-testid="link-cards-row">
+        {cards.map((card) => <LinkCard key={card.url} card={card} />)}
+      </div>
       {moreCount > 0 && <div className="link-cards-more">{t('chat.links_more', { n: moreCount })}</div>}
     </div>
   )
