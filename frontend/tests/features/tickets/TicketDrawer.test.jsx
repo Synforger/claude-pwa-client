@@ -23,6 +23,33 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+// Opens every folded group, as a press on each title does (= only the group the operator acts on starts open)
+function openGroups() {
+  for (const toggle of screen.queryAllByTestId(/^ticket-group-toggle-/)) fireEvent.click(toggle)
+}
+
+it('opens with only the group the operator acts on, the others folded to their title and count until pressed', () => {
+  act(() => applyTicketsSnapshot({
+    tickets: [row('home-1', { attention: 'waiting', status: 'waiting-operator' }), row('home-2'), row('home-3', { status: 'waiting' }),
+      row('home-4', { status: 'closed' })],
+    peers: {},
+  }))
+  render(<TicketDrawer />)
+  expect(screen.getByTestId('ticket-group-attention').textContent).toContain('T home-1')
+  expect(screen.queryByTestId('ticket-group-toggle-attention')).toBeNull()
+  for (const [group, id] of [['running', 'home-2'], ['waiting', 'home-3'], ['closed', 'home-4']]) {
+    expect(screen.getByTestId(`ticket-group-toggle-${group}`).textContent).toContain('▸')
+    expect(screen.getByTestId(`ticket-group-toggle-${group}`).textContent).toContain('(1)')
+    expect(screen.getByTestId(`ticket-group-${group}`).textContent).not.toContain(`T ${id}`)
+  }
+  fireEvent.click(screen.getByTestId('ticket-group-toggle-waiting'))
+  expect(screen.getByTestId('ticket-group-waiting').textContent).toContain('T home-3')
+  expect(screen.getByTestId('ticket-group-toggle-waiting').textContent).toContain('▾')
+  expect(screen.getByTestId('ticket-group-running').textContent).not.toContain('T home-2')
+  fireEvent.click(screen.getByTestId('ticket-group-toggle-waiting'))
+  expect(screen.getByTestId('ticket-group-waiting').textContent).not.toContain('T home-3')
+})
+
 it('sorts the tickets into the groups, shows what each asks and who holds it, and folds the closed ones', () => {
   act(() => applyTicketsSnapshot({
     tickets: [
@@ -40,11 +67,12 @@ it('sorts the tickets into the groups, shows what each asks and who holds it, an
   expect(attention.textContent).toContain('Decide')
   expect(attention.textContent).toContain('client work')
   expect(attention.textContent).toContain('No tab holds it')
+  fireEvent.click(screen.getByTestId('ticket-group-toggle-running'))
   expect(screen.getByTestId('ticket-group-running').textContent).toContain('A tab on company')
   expect(screen.getByTestId('ticket-group-running').textContent).toContain('5 min ago')
   const closed = screen.getByTestId('ticket-group-closed')
   expect(closed.textContent).not.toContain('T home-5')
-  fireEvent.click(screen.getByTestId('ticket-group-toggle'))
+  fireEvent.click(screen.getByTestId('ticket-group-toggle-closed'))
   expect(closed.textContent).toContain('T home-5')
   expect(closed.textContent).toContain('client work')
 })
@@ -52,6 +80,7 @@ it('sorts the tickets into the groups, shows what each asks and who holds it, an
 it('opens the ticket screen by the row', () => {
   act(() => applyTicketsSnapshot({ tickets: [row('home-1')], peers: {} }))
   render(<TicketDrawer />)
+  openGroups()
   fireEvent.click(screen.getByTestId('ticket-row'))
   // the ticket's id is what the ticket overlay now holds
   return import('../../../src/state/ui.js').then(({ getSnapshot }) => expect(getSnapshot().overlays.ticket).toBe('home-1'))
@@ -77,8 +106,8 @@ it('counts in the title of the closed group only the closed tickets it shows', (
     peers: {},
   }))
   render(<TicketDrawer />)
-  expect(screen.getByTestId('ticket-group-toggle').textContent).toContain('(1)')
-  fireEvent.click(screen.getByTestId('ticket-group-toggle'))
+  expect(screen.getByTestId('ticket-group-toggle-closed').textContent).toContain('(1)')
+  fireEvent.click(screen.getByTestId('ticket-group-toggle-closed'))
   expect(screen.getByTestId('ticket-group-closed').textContent).toContain('T home-1')
   expect(screen.getByTestId('ticket-group-closed').textContent).not.toContain('T home-2')
 })
@@ -89,12 +118,13 @@ it('says there is no ticket once the first picture came and it is empty', () => 
   expect(screen.getByText('No tickets')).toBeTruthy()
 })
 
-it('shows the waiting group between the running and the closed one, and does not fold it', () => {
+it('shows the waiting group between the running and the closed one', () => {
   act(() => applyTicketsSnapshot({
     tickets: [row('home-1'), row('home-2', { status: 'waiting' }), row('home-3', { status: 'closed' })],
     peers: {},
   }))
   render(<TicketDrawer />)
+  openGroups()
   const order = screen.getAllByTestId(/^ticket-group-(attention|running|waiting|closed)$/).map((el) => el.dataset.testid)
   expect(order).toEqual(['ticket-group-running', 'ticket-group-waiting', 'ticket-group-closed'])
   const waiting = screen.getByTestId('ticket-group-waiting')
@@ -113,6 +143,7 @@ it('shows the due date of a row, and the first mark as one character with its na
     peers: {},
   }))
   render(<TicketDrawer />)
+  openGroups()
   const rowOf = (id) => document.querySelector(`[data-ticket="${id}"]`)
   const overdue = rowOf('home-1')
   expect(overdue.querySelector('[data-testid=ticket-row-mark]').textContent).toBe('⚠\uFE0F')
@@ -130,6 +161,7 @@ it('draws a row of an older backend, with none of the new fields, without a mark
   for (const field of ['origin', 'due', 'marks', 'next']) delete old[field]
   act(() => applyTicketsSnapshot({ tickets: [old], peers: {} }))
   render(<TicketDrawer />)
+  openGroups()
   expect(screen.getByTestId('ticket-row').textContent).toContain('T home-1')
   expect(screen.queryByTestId('ticket-row-mark')).toBeNull()
   expect(screen.queryByTestId('ticket-row-due')).toBeNull()
@@ -142,6 +174,7 @@ it('shows the next step its tab wrote under the title of a row, and nothing unde
     peers: {},
   }))
   render(<TicketDrawer />)
+  openGroups()
   const rowOf = (id) => document.querySelector(`[data-ticket="${id}"]`)
   const next = rowOf('home-1').querySelector('[data-testid=ticket-row-next]')
   expect(next.textContent).toBe('Waiting for the sample deck')
@@ -152,6 +185,7 @@ it('shows the next step its tab wrote under the title of a row, and nothing unde
 it('draws the next step as plain text, never as markup', () => {
   act(() => applyTicketsSnapshot({ tickets: [row('home-1', { next: 'Fix <b>it</b>' })], peers: {} }))
   render(<TicketDrawer />)
+  openGroups()
   const next = screen.getByTestId('ticket-row-next')
   expect(next.textContent).toBe('Fix <b>it</b>')
   expect(next.querySelector('b')).toBeNull()
@@ -166,6 +200,7 @@ it('mixes the tickets of every tab, the answers awaited first, each with the nam
     setOverlay('tickets', true)
   })
   render(<TicketDrawer />)
+  openGroups()
   expect(screen.getAllByTestId('ticket-row').map((r) => r.dataset.ticket)).toEqual(['home-2', 'home-1', 'home-3'])
   expect(screen.getAllByTestId(/^ticket-group-(attention|running)$/)).toHaveLength(2)
   expect(screen.getAllByTestId('ticket-row').map((r) => r.querySelector('.ticket-row-holder').textContent)).toEqual(['notes', 'client work', 'notes'])
