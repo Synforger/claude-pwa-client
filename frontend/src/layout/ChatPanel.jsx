@@ -41,6 +41,7 @@ import ChatInput from '../features/chat/ChatInput.jsx'
 import { setVoiceSender, adoptAppCall } from '../features/voice/index.js'
 import MessageList from '../features/chat/MessageList.jsx'
 import { sortByTs } from '../features/chat/sortByTs.js'
+import { useReadingBack } from '../features/chat/useReadingBack.js'
 import AttachmentsBar from '../features/chat/AttachmentsBar.jsx'
 import PlanApprovalBubble from '../features/plan-approval/PlanApprovalBubble.jsx'
 import PermissionWindowDialog from '../features/permission-window/PermissionWindowDialog.jsx'
@@ -129,6 +130,7 @@ export default function ChatPanel({ sid }) {
     showScrollBtn,
     hasNew,
     scrollToBottom,
+    holdPosition,
     onScroll,
   } = useAutoScroll({ messages, activeSession, viewMode: listMode })
   // 「今この sid を見てる」 + Stop 意思を WebSocket で backend に通知。
@@ -330,6 +332,13 @@ export default function ChatPanel({ sid }) {
       : msgs
   }, [activeMsgs, loading, activeSid, answerMode, scrolledUp, frozenFirstKey])
 
+  // Reading back past the top of the list, and the lines that tell what is above it.
+  const { noteScroll, lines: historyLines } = useReadingBack({
+    sid: activeSid, messages: activeMsgs, setMessages, shown: displayMessages, scrolledUp,
+    frozenFirstKey, setFrozenFirstKey, windowStart: displayWindowStart, keyOf: messageKey,
+    scrollerDomRef, holdPosition,
+  })
+
   // W2 Phase F-4 残 (= 2026-06-29): handleEndSession は features/dialogs/ConfirmEndDialog.jsx に
   // 物理移送、 ChatPanel からは参照ゼロ化。 confirmEnd / confirmStop ダイアログ本体も同様に
   // OverlayHost 経由 render へ移行 (= 末尾 ConfirmDialog 2 件退役)。
@@ -370,6 +379,8 @@ export default function ChatPanel({ sid }) {
         showScrollBtn={showScrollBtn}
         hasNew={hasNew}
         scrollToBottom={scrollToBottom}
+        historyLines={historyLines}
+        onTopChange={noteScroll}
       />
 
       <AttachmentsBar

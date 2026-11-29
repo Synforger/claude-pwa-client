@@ -192,8 +192,10 @@ class UnifiedTransport {
           this.offsets[sid] = Math.floor(pos)
         }
       }
+      // the screen keeps with each message where its row stands in the tab's record
+      const delivered = typeof pos === 'number' ? { ...event, pos: Math.floor(pos) } : event
       for (const h of this.jsonlHandlers) {
-        try { h(event) } catch (e) { console.warn('[unified] jsonl handler threw', e) }
+        try { h(delivered) } catch (e) { console.warn('[unified] jsonl handler threw', e) }
       }
       return
     }

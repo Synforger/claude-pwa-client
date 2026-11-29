@@ -13,7 +13,8 @@ import { openClient } from '../../helpers/pwa.js'
 import { DISPLAY_LIMIT } from '../../../../frontend/src/_common/displayLimit.js'
 
 const SID = 'ses_e2ereading'
-const HISTORY_MESSAGES = 230          // more than the 200 a conversation keeps: the list is full when it opens
+const HISTORY_MESSAGES = 100          // what the tab opens with (the history's window)
+const FILL_MESSAGES = 120             // written while the tab is open: past the 200 it keeps, so the list is full
 const NEW_MESSAGES = 90               // fewer than DISPLAY_LIMIT: the message the window froze on is still in the list
 const NEW_MESSAGE_INTERVAL_MS = 120
 const LINES_PER_MESSAGE = 8
@@ -59,6 +60,8 @@ test.describe('regression: reading position holds', () => {
     expect(seeded.ok()).toBeTruthy()
     const { jsonl_path: jsonlPath } = await seeded.json()
     await openClient(page, { sid: SID })
+    for (let i = 0; i < FILL_MESSAGES; i++) appendEvent(jsonlPath, messageRow(HISTORY_MESSAGES + i, Date.now() - 60_000 + i))
+    await expect(page.locator(`[data-cpc-uuid="msg_reading_${HISTORY_MESSAGES + FILL_MESSAGES - 1}"]`)).toBeAttached()
 
     // The bubble across the middle of the list, and where it is on screen. When the middle falls in the gap between two
     // bubbles, the one just below it.
@@ -90,7 +93,7 @@ test.describe('regression: reading position holds', () => {
 
     // New messages keep coming while the user reads.
     for (let i = 0; i < NEW_MESSAGES; i++) {
-      appendEvent(jsonlPath, messageRow(HISTORY_MESSAGES + i, Date.now()))
+      appendEvent(jsonlPath, messageRow(HISTORY_MESSAGES + FILL_MESSAGES + i, Date.now()))
       await page.waitForTimeout(NEW_MESSAGE_INTERVAL_MS)
     }
     await page.waitForTimeout(1500)

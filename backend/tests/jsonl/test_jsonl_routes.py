@@ -1,9 +1,10 @@
 """jsonl_routes.py の tail 読み取りプリミティブの unit test。
 
-`_read_complete_lines` / `_read_tail` / `_initial_offset` は SSE 配信と push 監視の
-両方が依存する subtle なファイル tail ロジック (= 部分行の持ち越し、 truncate 検知、
-初回 replay の行絞り)。 ファイルだけで完結する純粋関数なので fixture は tmp_path のみ。
+`_read_complete_lines` / `_read_tail` は SSE 配信と push 監視の両方が依存する subtle な
+ファイル tail ロジック (= 部分行の持ち越し、 truncate 検知)。 ファイルだけで完結する純粋関数なので fixture は tmp_path のみ。
 """
+import pytest
+
 import backend.jsonl.routes as jr
 
 
@@ -66,45 +67,6 @@ def test_read_tail_truncated_resyncs_to_size(tmp_path):
 
 def test_read_tail_error_on_missing(tmp_path):
     assert jr._read_tail_with_pos(tmp_path / "nope.jsonl", 5) == ([], 5, "error")
-
-
-# ---------------------------------------------------------------------------
-# _initial_offset: 直近 INITIAL_REPLAY_LINES 行に絞る (= 末尾 seek、 全読みしない)
-# ---------------------------------------------------------------------------
-
-def test_initial_offset_small_file_returns_zero(tmp_path):
-    # 改行が INITIAL_REPLAY_LINES 以下 → 全件 replay (= 0)
-    p = tmp_path / "a.jsonl"
-    p.write_bytes(b"".join(f"L{i}\n".encode() for i in range(10)))
-    assert jr._initial_offset(p) == 0
-
-
-def test_initial_offset_boundary_equals_n(tmp_path):
-    # ちょうど N 行 = 全件 (= count <= N → 0)、 旧実装と同じ境界
-    p = tmp_path / "a.jsonl"
-    p.write_bytes(b"".join(f"L{i}\n".encode() for i in range(jr.INITIAL_REPLAY_LINES)))
-    assert jr._initial_offset(p) == 0
-
-
-def test_initial_offset_large_file_keeps_last_n(tmp_path):
-    n = jr.INITIAL_REPLAY_LINES
-    total = n + 100
-    p = tmp_path / "a.jsonl"
-    p.write_bytes(b"".join(f"L{i}\n".encode() for i in range(total)))
-    off = jr._initial_offset(p)
-    assert off > 0
-    # 「末尾から N 個目の改行の直後」 を返す = 末尾 N-1 行ぶん。 旧実装 (全読み + rfind) と
-    # 同じ off-by-one を踏襲しており、 初回 replay の行数キャップとしては実害なし。
-    lines, _ = jr._read_complete_lines(p, off)
-    assert len(lines) == n - 1
-    assert lines[0] == f"L{total - (n - 1)}"
-    assert lines[-1] == f"L{total - 1}"
-
-
-def test_initial_offset_empty_file(tmp_path):
-    p = tmp_path / "a.jsonl"
-    p.write_bytes(b"")
-    assert jr._initial_offset(p) == 0
 
 
 # ---------------------------------------------------------------------------
@@ -448,10 +410,10 @@ def test_history_no_jsonl_returns_empty(tmp_path, monkeypatch):
     app = FastAPI(); app.include_router(jr.router)
     r = TestClient(app).get("/jsonl/history/ses_x")
     assert r.status_code == 200
-    assert r.json() == {"events": [], "pos": 0, "reached": False}
+    assert r.json() == {"events": [], "positions": [], "pos": 0, "reached": False, "oldest": None, "rollovers": []}
 
 
-# --- 履歴 GET: 画面が描き終えた位置 (= since) まで遡る窓と reached ---
+# --- 履歴 GET: 直近の窓と、 画面が描き終えた位置 (= since) に届いたか ---
 
 def _numbered_user_lines(path, count):
     import json
@@ -468,46 +430,83 @@ def _user_texts(data):
     return [e["text"] for e in data["events"] if e.get("type") == "user_message"]
 
 
-def test_history_since_reaches_back_past_the_recent_lines(tmp_path, monkeypatch):
+def _numbers(first, last):
+    return [f"m{i}" for i in range(first, last + 1)]
+
+
+def test_history_is_the_latest_window_however_far_back_since_is(tmp_path, monkeypatch):
     p = tmp_path / "c.jsonl"
     _numbered_user_lines(p, 1200)
     data = _hist_client(monkeypatch, p).get(f"/jsonl/history/ses_x?since={_pos_after_lines(p, 100)}").json()
-    texts = _user_texts(data)
-    assert texts[0] == "m100" and texts[-1] == "m1199" and len(texts) == 1100
-    assert data["reached"] is True
+    assert _user_texts(data) == _numbers(1200 - jr.HISTORY_WINDOW_MESSAGES, 1199)
+    assert data["reached"] is False
     assert data["pos"] == p.stat().st_size
 
 
-def test_history_since_past_the_limit_returns_the_latest_lines_and_not_reached(tmp_path, monkeypatch):
+def test_history_since_inside_the_window_is_reached(tmp_path, monkeypatch):
     p = tmp_path / "c.jsonl"
-    _numbered_user_lines(p, 4000)
-    data = _hist_client(monkeypatch, p).get(f"/jsonl/history/ses_x?since={_pos_after_lines(p, 10)}").json()
-    texts = _user_texts(data)
-    assert len(texts) == jr.HISTORY_CATCH_UP_LINES
-    assert texts[0] == "m1000" and texts[-1] == "m3999"
-    assert data["reached"] is False
+    _numbered_user_lines(p, 1200)
+    first = 1200 - jr.HISTORY_WINDOW_MESSAGES
+    client = _hist_client(monkeypatch, p)
+    at_the_head = client.get(f"/jsonl/history/ses_x?since={_pos_after_lines(p, first)}").json()
+    one_before = client.get(f"/jsonl/history/ses_x?since={_pos_after_lines(p, first - 1)}").json()
+    assert (at_the_head["reached"], one_before["reached"]) == (True, False)
+    assert _user_texts(at_the_head) == _user_texts(one_before) == _numbers(first, 1199)
 
 
-def test_history_without_since_is_the_recent_lines_and_not_measured(tmp_path, monkeypatch):
+def test_history_gives_each_event_the_position_where_its_row_ends(tmp_path, monkeypatch):
+    p = tmp_path / "c.jsonl"
+    _numbered_user_lines(p, 5)
+    data = _hist_client(monkeypatch, p).get("/jsonl/history/ses_x").json()
+    assert data["positions"] == [_pos_after_lines(p, n) for n in range(1, 6)]
+    assert data["oldest"] == _pos_after_lines(p, 1) and data["rollovers"] == []
+
+
+def test_history_without_since_is_the_window_and_not_measured(tmp_path, monkeypatch):
     p = tmp_path / "c.jsonl"
     _numbered_user_lines(p, 1200)
     data = _hist_client(monkeypatch, p).get("/jsonl/history/ses_x").json()
-    assert len(_user_texts(data)) == jr.INITIAL_REPLAY_LINES
+    assert len(_user_texts(data)) == jr.HISTORY_WINDOW_MESSAGES
     assert data["reached"] is False
 
 
-def test_history_since_ahead_of_the_end_returns_the_recent_lines_as_reached(tmp_path, monkeypatch):
+def test_history_since_ahead_of_the_end_returns_the_window_as_reached(tmp_path, monkeypatch):
     p = tmp_path / "c.jsonl"
     _numbered_user_lines(p, 1200)
     data = _hist_client(monkeypatch, p).get(f"/jsonl/history/ses_x?since={p.stat().st_size + 99999}").json()
-    assert len(_user_texts(data)) == jr.INITIAL_REPLAY_LINES
+    assert len(_user_texts(data)) == jr.HISTORY_WINDOW_MESSAGES
     assert data["reached"] is True
 
 
-def test_history_rejects_a_negative_since(tmp_path, monkeypatch):
+@pytest.mark.parametrize("query", ["since=-1", "after=-1", "before=-1"])
+def test_history_rejects_a_negative_position(tmp_path, monkeypatch, query):
     p = tmp_path / "c.jsonl"
     _numbered_user_lines(p, 3)
-    assert _hist_client(monkeypatch, p).get("/jsonl/history/ses_x?since=-1").status_code == 422
+    assert _hist_client(monkeypatch, p).get(f"/jsonl/history/ses_x?{query}").status_code == 422
+
+
+# --- 履歴 GET: 上へ遡る (= before) ---
+
+def test_history_before_returns_the_window_that_ends_before_that_message(tmp_path, monkeypatch):
+    p = tmp_path / "c.jsonl"
+    _numbered_user_lines(p, 250)
+    client = _hist_client(monkeypatch, p)
+    latest = client.get("/jsonl/history/ses_x").json()
+    older = client.get(f"/jsonl/history/ses_x?before={latest['positions'][0]}").json()
+    assert _user_texts(older) == _numbers(50, 149)
+    assert older["pos"] == latest["positions"][0] and older["reached"] is False
+    oldest = client.get(f"/jsonl/history/ses_x?before={older['positions'][0]}").json()
+    assert _user_texts(oldest) == _numbers(0, 49)
+    assert oldest["positions"][0] == oldest["oldest"]
+    assert client.get(f"/jsonl/history/ses_x?before={oldest['positions'][0]}").json()["events"] == []
+
+
+def test_history_before_wins_over_the_other_positions(tmp_path, monkeypatch):
+    p = tmp_path / "c.jsonl"
+    _numbered_user_lines(p, 10)
+    data = _hist_client(monkeypatch, p).get(
+        f"/jsonl/history/ses_x?before={_pos_after_lines(p, 4)}&after={p.stat().st_size}&since=0").json()
+    assert _user_texts(data) == _numbers(0, 2)
 
 
 # --- 履歴 GET: 画面が履歴の取得で確かめた位置 (= after) より後ろの行だけ ---
@@ -517,7 +516,7 @@ def test_history_after_returns_only_the_lines_behind_it(tmp_path, monkeypatch):
     _numbered_user_lines(p, 1200)
     data = _hist_client(monkeypatch, p).get(
         f"/jsonl/history/ses_x?since={p.stat().st_size}&after={_pos_after_lines(p, 1190)}").json()
-    assert _user_texts(data) == [f"m{i}" for i in range(1190, 1200)]
+    assert _user_texts(data) == _numbers(1190, 1199)
     assert data["reached"] is True and data["pos"] == p.stat().st_size
 
 
@@ -525,28 +524,21 @@ def test_history_after_the_end_of_the_record_returns_nothing(tmp_path, monkeypat
     p = tmp_path / "c.jsonl"
     _numbered_user_lines(p, 1200)
     data = _hist_client(monkeypatch, p).get(f"/jsonl/history/ses_x?after={p.stat().st_size}").json()
-    assert data == {"events": [], "pos": p.stat().st_size, "reached": True}
+    assert (data["events"], data["pos"], data["reached"]) == ([], p.stat().st_size, True)
 
 
-def test_history_after_reaches_back_past_the_recent_lines(tmp_path, monkeypatch):
+def test_history_after_before_the_window_returns_the_window_and_not_reached(tmp_path, monkeypatch):
     p = tmp_path / "c.jsonl"
     _numbered_user_lines(p, 1200)
-    data = _hist_client(monkeypatch, p).get(f"/jsonl/history/ses_x?after={_pos_after_lines(p, 100)}").json()
-    assert _user_texts(data) == [f"m{i}" for i in range(100, 1200)]
-
-
-def test_history_after_past_the_limit_returns_the_window_and_not_reached(tmp_path, monkeypatch):
-    p = tmp_path / "c.jsonl"
-    _numbered_user_lines(p, 4000)
     data = _hist_client(monkeypatch, p).get(f"/jsonl/history/ses_x?after={_pos_after_lines(p, 10)}").json()
-    assert len(_user_texts(data)) == jr.HISTORY_CATCH_UP_LINES and data["reached"] is False
+    assert len(_user_texts(data)) == jr.HISTORY_WINDOW_MESSAGES and data["reached"] is False
 
 
-def test_history_after_ahead_of_the_end_returns_the_recent_lines(tmp_path, monkeypatch):
+def test_history_after_ahead_of_the_end_returns_the_window(tmp_path, monkeypatch):
     p = tmp_path / "c.jsonl"
     _numbered_user_lines(p, 1200)
     data = _hist_client(monkeypatch, p).get(f"/jsonl/history/ses_x?after={p.stat().st_size + 1}").json()
-    assert len(_user_texts(data)) == jr.INITIAL_REPLAY_LINES and data["reached"] is True
+    assert len(_user_texts(data)) == jr.HISTORY_WINDOW_MESSAGES and data["reached"] is True
 
 
 def test_history_after_is_not_trusted_for_an_api_tabs_record(tmp_path, monkeypatch):

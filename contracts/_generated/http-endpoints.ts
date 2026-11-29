@@ -1016,6 +1016,16 @@ export interface PostLogSwResponse {
   ok: boolean
 }
 
+/** GET /jsonl/history/{session_id} response */
+export interface GetJsonlHistorySessionIdResponse {
+  events: unknown[]
+  positions: unknown[]
+  pos: number
+  reached: boolean
+  oldest?: number | null
+  rollovers: unknown[]
+}
+
 /** GET /jsonl/_debug/bindings response */
 export type GetJsonlDebugBindingsResponse = Record<string, {
     jsonl_path: string

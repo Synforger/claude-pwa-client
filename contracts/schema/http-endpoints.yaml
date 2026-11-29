@@ -1870,6 +1870,35 @@ endpoints:
     implementation: backend/main.py
 
   - method: GET
+    path: /jsonl/history/{session_id}
+    description: "タブの会話の履歴の窓 (= 開いた時の直近の窓と、 上へ遡った分)"
+    request_query:
+      from:   { type: integer, nullable: true }
+      since:  { type: integer, nullable: true }
+      after:  { type: integer, nullable: true }
+      before: { type: integer, nullable: true }
+    response:
+      type: object
+      properties:
+        events:    { type: array }
+        positions: { type: array }
+        pos:       { type: integer }
+        reached:   { type: boolean }
+        oldest:    { type: integer, nullable: true }
+        rollovers: { type: array }
+      required: [events, positions, pos, reached, oldest, rollovers]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "返すのは直近 HISTORY_WINDOW_MESSAGES 件 (= 画面の吹き出しとカードの数) の窓で、 since が古くても広げない。 1 件を作る行は分けない"
+      - "before=<位置> はその位置より前に終わる行の窓 (= 他の指定より先に効く)。 空の events はそれより前が無い"
+      - "after=<位置> は窓のうちその後ろだけ。 窓が届かなければ窓の全部で reached は false。 API のタブには効かない"
+      - "reached は窓が since の直後の行から欠けずに届いたか。 since を付けない問い合わせと before の問い合わせは false"
+      - "positions は events と同じ並びで各 event の行末の位置 (= タブの記録をつないだ通しの byte 位置)"
+      - "oldest はつないだ記録の一番古いメッセージの位置、 rollovers は会話が切り替わった所ごとの {pos, at} (= 次の会話の最初のメッセージの位置と、 前の会話が終わった unix 秒)。 控えの 3 件の分まで"
+    implementation: backend/jsonl/routes.py
+
+  - method: GET
     path: /jsonl/_debug/bindings
     description: "debug: watcher binding 一覧"
     response:
@@ -1902,7 +1931,7 @@ endpoints:
       - "jsonl frame = {ch, pos, ev}。 ev は sse-events.yaml の event そのまま (= schema 変更なし)、 pos は行末実 byte 位置 (= null は ephemeral)"
       - "接続時 warmup (= PTY ensure) + replay は購読 sid のみ (= 全 sid sweep なし)"
       - "replay は過去の行なので GET /jsonl/history と同じに tool_result を縮める (= 画像の本体なし・長い本文は冒頭と full_chars)。 client は GET で受け取り終えた位置と offset の先の方を replay の offset に渡す"
-      - "replay の offset は GET /jsonl/history の since と同じ窓で読む。 offset の直後の行から欠けずに流せなかった時は、 その sid の frame の先頭に history_refetch event を 1 つ載せる (= offset を持たない購読には載せない)"
+      - "replay の窓は GET /jsonl/history と同じ直近の窓で、 offset が古くても広げない。 offset の直後の行が窓より前の時は、 その sid の frame の先頭に history_refetch event を 1 つ載せる (= offset を持たない購読には載せない)"
       - "query `conn` (= client 生成 id) 必須、 `view` で視認中 sid を同時申告可"
       - "keep-alive は {ch:sys,_hb:1} を 25s 間隔"
       - "切断で views 登録 / conn 登録が自動消滅 (= /views/ws の TCP FIN と等価の stale-free)"

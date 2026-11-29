@@ -1,6 +1,7 @@
 import { useRef } from 'react'
 import { generateId } from '../../_common/id.js'
 import { isStaleFor } from './replayGuard.js'
+import { earlierPos } from './messagePos.js'
 
 // SSE で飛んでくる細切れの assistant 更新 (text / thinking / tool_use) を、
 // 150ms に 1 回だけ React state にコミットするためのバッファ (= 旧 rAF 方式は
@@ -69,6 +70,7 @@ export function useStreamBuffer({ setMessages }) {
       needsNewBubble: buf.needsNewBubble,
       uuid: buf.uuid,
       ts: buf.ts ?? null,
+      pos: buf.pos,
     }
     buf.text = null
     buf.thinking = null
@@ -77,6 +79,7 @@ export function useStreamBuffer({ setMessages }) {
     buf.needsNewBubble = false
     buf.uuid = null
     buf.ts = null
+    buf.pos = undefined
     buf.dirty = false
 
     setMessages(prev => {
@@ -129,6 +132,7 @@ export function useStreamBuffer({ setMessages }) {
               tools: addedTools.length > 0 ? [...existingTools, ...addedTools] : existingTools,
               streaming: existing.streaming,
               ts: existing.ts ?? snap.ts ?? null,
+              pos: earlierPos(existing.pos, snap.pos),
             }
             return { ...prev, [sid]: msgs }
           }
@@ -144,6 +148,7 @@ export function useStreamBuffer({ setMessages }) {
             held: snap.held || null,
             tools: [...(snap.newTools || [])],
             ts: snap.ts ?? last.ts ?? null,
+            pos: snap.pos,
           }
           return { ...prev, [sid]: msgs }
         }
@@ -157,6 +162,7 @@ export function useStreamBuffer({ setMessages }) {
           tools: [...(snap.newTools || [])],
           streaming: true,
           ts: snap.ts ?? null,
+          pos: snap.pos,
         }]}
       }
 

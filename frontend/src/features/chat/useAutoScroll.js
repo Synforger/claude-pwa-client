@@ -50,6 +50,7 @@ export function useAutoScroll({ messages, activeSession, viewMode }) {
   const isAtBottomRef = useRef(true)
   const scrollerDomRef = useRef(null)
   const msgLengthRef = useRef({})
+  const msgTailRef = useRef({})
   const lastTopRef = useRef(0)
   // 最下端へ送った直後で、 その前から続いていた動きがまだ止まっていない間 true (= stickToBottom.js)。
   // ユーザが触るか、 送りが止まると false に戻る。
@@ -109,6 +110,13 @@ export function useAutoScroll({ messages, activeSession, viewMode }) {
     })
   }, [setHasNew, setShowScrollBtn, keepSettling])
 
+  // 公開: 上へ遡って読み足す前に呼ぶ。 張り付きを外し、 読んでいる所が動かないようにする。
+  const holdPosition = useCallback(() => {
+    isAtBottomRef.current = false
+    endSettling()
+    setShowScrollBtn(true)
+  }, [endSettling, setShowScrollBtn])
+
   // ユーザが触ったら、 そこから先の動きはユーザの物 (= 上へ送れば張り付きを外す)。
   useEffect(() => {
     const el = scrollerDomRef.current
@@ -147,8 +155,12 @@ export function useAutoScroll({ messages, activeSession, viewMode }) {
     const currentLen = cur.length
     const prevLen = msgLengthRef.current[sid] || 0
     msgLengthRef.current[sid] = currentLen
+    // 上へ遡って読んだ分は一覧の頭に足される (= 末尾は同じ) ので、 新着に数えない
+    const tail = cur[currentLen - 1]?.id
+    const sameTail = tail !== undefined && msgTailRef.current[sid] === tail
+    msgTailRef.current[sid] = tail
 
-    if (currentLen > prevLen) {
+    if (currentLen > prevLen && !sameTail) {
       if (isAtBottomRef.current) {
         scrollToBottomSync()
       } else {
@@ -255,6 +267,7 @@ export function useAutoScroll({ messages, activeSession, viewMode }) {
     showScrollBtn,
     hasNew,
     scrollToBottom,
+    holdPosition,
     onScroll,
   }
 }

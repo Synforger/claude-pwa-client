@@ -20,12 +20,13 @@ import logging
 import time
 from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Annotated
 
 from fastapi import APIRouter, Query, Request
 from fastapi.responses import StreamingResponse
 
 from backend import api_tabs
-from backend.jsonl import chain
+from backend.jsonl import chain, message_window
 from backend.jsonl import history as session_history
 from backend.jsonl.events import jsonl_line_to_events
 from backend.terminal.send_dedup import send_dedup
@@ -45,7 +46,6 @@ from backend.jsonl.session_status import (
 )
 from backend.jsonl.jsonl_predicates import is_client_message
 from backend.jsonl.jsonl_tail import (
-    initial_offset as _initial_offset_impl,
     read_complete_lines as _read_complete_lines,
     read_tail_with_pos as _read_tail_with_pos,
 )
@@ -64,15 +64,14 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-# 初回接続時に遡って replay する最大行数。 frontend は localStorage に最終 byte offset を
-# 保存して `?from=<offset>` で渡してくるので、 これは初訪問 / localStorage が消えた時の
-# フォールバックとして使われる。
-INITIAL_REPLAY_LINES = 500
-
-# 画面が描き終えた位置 (= since) まで遡って返す時の、 窓の行数の上限。 画面を長く閉じていた間に
-# INITIAL_REPLAY_LINES を超える行が書かれても、 この行数までは since から欠けずに返す。 超える時は
-# 直近のこの行数までで、 届かなかった事を `reached` で伝える。
-HISTORY_CATCH_UP_LINES = 3000
+# 履歴の GET と stream の流し直しが 1 度に返す窓の、 メッセージ (= 画面の吹き出しとカード) の件数。 画面が
+# DOM に置く件数 (= frontend の DISPLAY_LIMIT) に合わせる。 それより前は、 画面が上へ遡った時に取りに来る。
+# 長く閉じたタブを開いて最新の返事が出るまで (= 合成の記録、 デスクトップの Chromium、 3 回の中央値):
+# 100 件は 242 ms (CPU を 1/4 に絞ると 785 ms、 403 KB)、 30 件は 188 ms (同 680 ms、 117 KB)。
+# 差が小さいので、 遡らずに読める量を取って 100 件。
+HISTORY_WINDOW_MESSAGES = 100
+# 窓の記録の行数の上限 (= メッセージを 1 件も持たない行が続く記録で、 1 回に読む量を抑える)。
+HISTORY_WINDOW_MAX_ROWS = 3000
 
 # tail の polling 間隔 (秒)。
 POLL_INTERVAL = 0.5
@@ -138,13 +137,6 @@ def _lines_to_events(lines: list[str], language: str | None = None) -> list[dict
             continue
         out.extend(jsonl_line_to_events(obj, language))
     return out
-
-
-def _initial_offset(path: Path) -> int:
-    """thin wrapper: tail.initial_offset(path, INITIAL_REPLAY_LINES) (= backend-F-41 で移送済)。
-    既存 test (test_jsonl_routes.py) との後方互換のために残す。 新規 consumer は
-    `backend.jsonl.jsonl_tail.initial_offset` を直接 import すること。"""
-    return _initial_offset_impl(path, INITIAL_REPLAY_LINES)
 
 
 # 履歴 GET で返す tool_result 本文の上限 (= 2026-07-27 体感速度)。
@@ -225,54 +217,67 @@ def get_chat_history(
     from_pos: int | None = Query(None, alias="from"),
     since: int | None = Query(None, ge=0),
     after: int | None = Query(None, ge=0),
+    before: Annotated[int | None, Query(ge=0)] = None,
 ) -> dict:
     """チャット履歴の権威スナップショットを 1 発 GET で返す (= client=射影の「状態は GET」 経路)。
 
     frontend は sid 表示時にこれを叩いて履歴を確定させ (= stream の初回 replay 依存を外す)、
-    以降 stream は差分だけを流す。 events は SSE の ev payload と同形状、 pos は読み終えた
-    byte 位置 (= stream 購読の起点にすれば replay 重複が消える)。 GET は stream とは別リクエスト
-    なので、 stream が復帰し損ねても履歴は必ず取れる。
+    以降 stream は差分だけを流す。 events は SSE の ev payload と同形状、 positions は events と同じ並びで
+    各 event の行末の位置、 pos は読み終えた byte 位置 (= stream 購読の起点にすれば replay 重複が消える)。
+    GET は stream とは別リクエストなので、 stream が復帰し損ねても履歴は必ず取れる。
 
-    窓は 4 通り。 after (= 画面が開いてから、 履歴の GET で受け取り終えた位置) 指定ありは、 その位置より後ろの
-    行だけ (= since より先に効く。 since と違い stream の frame では進まないので、 直近 N 行を重ねて取り直さなくて
-    よい)。 ただし届かなければ since と同じ窓で reached は False。 API のタブには効かない (= 記録が別の file に
-    置き換わり、 位置が同じ中身を指すとは限らない)。 since (= 画面が描き終えた位置) 指定ありは、 直近 N 行の頭と since の早い方から (= 画面を
-    閉じている間に N 行を超えて書かれても、 画面の中に穴が空かない)。 ただし HISTORY_CATCH_UP_LINES 行を
-    超えない。 from (= 描画・永続化した offset) 指定ありはその位置以降。 どちらも無い / 無効 (= 初回 /
-    cache 消失) は直近 N 行。 `reached` は窓が since の直後の行から欠けずに届いたか (= False なら画面の
-    cache との間に抜けが残るので、 cache を捨てて返った event だけで並べ直す)。 since を付けない問い合わせは
-    測れないので False。
+    返すのは直近 HISTORY_WINDOW_MESSAGES 件の窓だけで、 画面が長く閉じていても広げない。 before (= 画面が
+    持つ一番古いメッセージの位置) 指定ありは、 その位置より前に終わる行の窓 (= 上へ遡った分)。 他の指定より
+    先に効く。 after (= 画面が開いてから、 履歴の GET で受け取り終えた位置) 指定ありは、 窓のうちその位置より
+    後ろの行だけ (= since より先に効く。 since と違い stream の frame では進まないので、 同じ行を重ねて取り直さ
+    なくてよい)。 ただし窓が届かなければ窓の全部で reached は false。 API のタブには効かない (= 記録が別の file に
+    置き換わり、 位置が同じ中身を指すとは限らない)。 from (= 描画・永続化した offset) 指定ありは、 窓のうち
+    その位置より後ろ。 `reached` は窓が since (= 画面が描き終えた位置) の直後の行から欠けずに届いたか
+    (= False なら画面の cache との間に抜けが残るので、 cache を捨てて返った event だけで並べ直す。 抜けた分は
+    before で遡れば読める)。 since を付けない問い合わせは測れないので False。
 
-    読むのはタブの記録を古い順につないだ物で、 pos はその通しの位置 (= backend/jsonl/chain.py)。 今の
-    会話が短ければ、 窓に前の会話の末尾も入る (= 入れ替えの後も、 それまでの会話がタブに残る)。
+    読むのはタブの記録を古い順につないだ物で、 位置はその通し (= backend/jsonl/chain.py)。 oldest はつないだ
+    記録の一番古いメッセージの位置 (= これより前は遡れない。 メッセージが無ければ null)、 rollovers は会話が
+    切り替わった所ごとの {pos: 次の会話の最初のメッセージの位置, at: 前の会話が終わった時刻 (unix 秒)}。
     """
     segs = api_tabs.record_segments(session_id)
     if segs is None:
         segs = chain.segments(session_id, _latest_jsonl(session_id))
     else:
         after = None
-    if after is not None:
-        window = chain.read_window(segs, after, INITIAL_REPLAY_LINES, HISTORY_CATCH_UP_LINES)
-        pairs, end_pos, reached = window.lines, window.end, window.reached
-        if reached:
-            pairs = window.after(after)
-    elif since is not None:
-        window = chain.read_window(segs, since, INITIAL_REPLAY_LINES, HISTORY_CATCH_UP_LINES)
-        pairs, end_pos, reached = window.lines, window.end, window.reached
-    else:
-        pairs, end_pos = chain.read(segs, from_pos, INITIAL_REPLAY_LINES)
-        reached = False
-    events = _lines_to_events([raw for raw, _pos in pairs], session_language(session_id))
-    for ev in events:
-        _inject_envelope(ev, session_id)
-        _shrink_tool_results(ev)
-    return {"events": events, "pos": end_pos, "reached": reached}
+    language = session_language(session_id)
+    window = message_window.read_window(
+        segs, message_count=HISTORY_WINDOW_MESSAGES, max_rows=HISTORY_WINDOW_MAX_ROWS,
+        before=before, language=language)
+    rows, reached = window.rows, False
+    if before is None:
+        if after is not None:
+            reached = window.reaches(after)
+            if reached:
+                rows = window.after(after)
+        elif since is not None:
+            reached = window.reaches(since)
+        else:
+            rows = window.after(from_pos)
+    events: list[dict] = []
+    positions: list[int] = []
+    for row in rows:
+        for ev in row.events:
+            _inject_envelope(ev, session_id)
+            _shrink_tool_results(ev)
+            events.append(ev)
+            positions.append(row.end)
+    oldest = next((pos for seg in segs
+                   if (pos := message_window.first_message_position(seg, language)) is not None), None)
+    rollovers = [{"pos": pos, "at": at} for pos, at in message_window.conversation_starts(segs, language)]
+    return {"events": events, "positions": positions, "pos": window.end, "reached": reached,
+            "oldest": oldest, "rollovers": rollovers}
 
 
 def _parse_all_from(spec: str | None) -> dict[str, int]:
     """`from=sid1:offset1,sid2:offset2,...` を {sid: offset} に parse する (= F-15)。
 
-    空 / None / 不正フォーマットは {} (= 各 sid 初回扱いで `_initial_offset` を使う)。
+    空 / None / 不正フォーマットは {} (= 各 sid は初回扱いで直近の窓を使う)。
     sid に ':' / ',' は含まれない (= ses_<hex>) のでシンプルな split で良い。 offset の
     int 変換失敗は当該 sid を skip (= 0 ではなく省略、 caller が初回 fallback する)。
     """

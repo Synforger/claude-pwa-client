@@ -269,6 +269,17 @@ describe('unified transport', () => {
     expect(unifiedJsonl.getOffset('ses_none')).toBe(0)
   })
 
+  it('jsonl の frame の pos は event に載って handler に届く (= 画面がメッセージの位置を持つ)', async () => {
+    const { unifiedJsonl } = await freshTransport()
+    const seen = []
+    const u1 = unifiedJsonl.subscribe(e => seen.push(e))
+    const es = FakeEventSource.instances.at(-1)
+    es.open()
+    es.emit({ ch: 'jsonl', pos: 640, ev: { type: 'assistant', sid: 'ses_a', uuid: 'a' } })
+    expect(seen).toEqual([{ type: 'assistant', sid: 'ses_a', uuid: 'a', pos: 640 }])
+    u1()
+  })
+
   it('history_refetch の印は handler に届き、 pos が無いので offset を動かさない', async () => {
     const { unifiedJsonl } = await freshTransport()
     const seen = []
