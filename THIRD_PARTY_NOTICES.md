@@ -2,7 +2,7 @@
 
 claude-pwa-client は以下の OSS に依存している。 全 deps のライセンスは Apache License 2.0 (= 本リポジトリ自体のライセンス) と**互換**で、 GPL / AGPL / SSPL 等の strong copyleft はゼロ。 LGPL (= weak copyleft) は、 任意で入れる電話の会話の部品にだけ含まれる (= [下の説明](#weak-copyleft-説明))。
 
-> 本 file は `scripts/gen-third-party-notices.py` で自動生成 (= `task gen-notices`)。 dependency を追加 / 削除 / version bump した時は再生成すること。
+> 本 file は `.tooling/generate/gen_third_party_notices.py` で自動生成 (= `task gen-notices`)。 dependency を追加 / 削除 / version bump した時は再生成すること。
 
 ## License summary
 

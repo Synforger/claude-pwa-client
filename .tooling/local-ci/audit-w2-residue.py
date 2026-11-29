@@ -10,9 +10,9 @@ Phase J-7 / J-8 / J-9 で観測された 3 パターン:
   C: position-anchor — CSS position: absolute の class が、 親 wrapper に
                        position: relative を持つかの簡易チェック (= J-8)
 
-3 件まとめて 1 表で stdout に出す。 重複 / 誤検知が混じる前提で human filter を
-通す。 git pre-commit には**入れない** (= 既存 W2 構造で大量に hit して noise に
-なる、 修復時の sweep でだけ走らせる前提)。
+3 件まとめて 1 表で stdout に出し、 allowlist の外に 1 件でも在れば終了コード 1 を返す。
+呼ぶのは `task lint:w2-residue` (= `task lint` の 1 段) と、 該当の file を stage した時の
+`.githooks/pre-commit.repo`。 誤検知は allowlist に理由つきで足す。
 
 Usage:
   python3 .tooling/local-ci/audit-w2-residue.py
@@ -281,7 +281,7 @@ def main() -> int:
 
     print(f"\n# summary: A={len(a)} / B={len(b)} / C={len(c)}  "
           f"(allowlist suppressed {suppressed})")
-    return 0
+    return 1 if a or b or c else 0
 
 
 if __name__ == "__main__":

@@ -1,122 +1,53 @@
 #!/bin/bash
+# The template's commit hook: the branch guard, the secret scan, the template drift check, then the
+# repository's own steps in .githooks/pre-commit.repo. Distributed: change it in the template repository.
+# The machine-wide anon baseline runs in guard-dispatcher AFTER this hook (AND-composition): do not
+# duplicate the anon scan here.
 set -eu
 
-REPO_ROOT="$(git rev-parse --show-toplevel)"
+root="$(git rev-parse --show-toplevel)"
 
 # -----------------------------------------------------------------------------
-# 1. Backend flake8 over staged Python files (critical-only set: syntax /
-#    undefined names / invalid f-string / break-outside-loop). Catches AI-
-#    generated breakage before commit; style nits are deferred to `task lint`.
+# 1. Branch-name guard: refuse a commit on a branch whose last part is main or develop.
+#    A detached HEAD (a rebase in progress) has no branch name and passes: its commit moves neither.
 # -----------------------------------------------------------------------------
-staged_py="$(git diff --cached --name-only --diff-filter=ACMRT | grep -E '^backend/.*\.py$' || true)"
-if [ -n "${staged_py}" ]; then
-    # Resolve flake8 the way `task lint:backend` does: through uv, which builds the
-    # project environment on the spot. Committing from a shell where nothing is
-    # activated used to skip the gate with only a warning.
-    flake8_cmd=""
-    if command -v uv >/dev/null 2>&1; then
-        flake8_cmd="uv run --project ${REPO_ROOT} python -m flake8"
-    elif command -v flake8 >/dev/null 2>&1; then
-        flake8_cmd="flake8"
-    fi
-    if [ -n "${flake8_cmd}" ]; then
-        # shellcheck disable=SC2086
-        ${flake8_cmd} ${staged_py} || {
-            echo ""
-            echo "flake8 failed on staged backend files. Fix and re-stage, or commit with --no-verify if intentional."
-            exit 1
-        }
-    else
-        echo "warning: neither uv nor flake8 found; skipping backend lint. Run: brew install uv"
-    fi
+branch="$(git symbolic-ref --quiet HEAD || true)"
+
+if [[ ${branch} =~ (^|/)(main|develop)$ ]]; then
+    echo "Can't commit on branch whose last part is main or develop (use a feature branch + PR)."
+    exit 1
 fi
 
 # -----------------------------------------------------------------------------
-# 2. Frontend ESLint over staged JS/JSX/TS/TSX files under frontend/src/ and frontend/tests/.
-#    pnpm exec defers to frontend/node_modules; if ESLint isn't installed yet
-#    (= fresh clone), the check is skipped with a hint.
-# -----------------------------------------------------------------------------
-staged_js="$(git diff --cached --name-only --diff-filter=ACMRT | grep -E '^frontend/(src|tests)/.*\.(js|jsx|ts|tsx)$' || true)"
-if [ -n "${staged_js}" ]; then
-    if [ -d "${REPO_ROOT}/frontend/node_modules/eslint" ]; then
-        # Strip frontend/ prefix so paths are relative to the eslint config dir.
-        rel_paths="$(echo "${staged_js}" | sed 's|^frontend/||')"
-        # shellcheck disable=SC2086
-        (cd "${REPO_ROOT}/frontend" && pnpm exec eslint ${rel_paths}) || {
-            echo ""
-            echo "ESLint failed on staged frontend files. Fix and re-stage, or commit with --no-verify if intentional."
-            exit 1
-        }
-    else
-        echo "warning: frontend/node_modules/eslint missing; skipping frontend lint. Run: cd frontend && pnpm install"
-    fi
-fi
-
-# -----------------------------------------------------------------------------
-# 3. Secret scan over staged files. Pattern-based; catches RSA / SSH private
-#    keys and well-known token formats before they reach git history. Reuses
-#    the same gitleaks binary used in the 2026-06-29 audit. Skipped (with hint)
-#    if gitleaks isn't installed locally — install via `brew install gitleaks`.
+# 2. Secret scan via gitleaks (= staged files only, fast). Catches accidental
+#    `password = "..."` / API key paste / private key blob commits before they
+#    leave the working tree. `gitleaks protect --staged` is the lightweight
+#    pre-commit mode (= no history scan, just the diff).
 # -----------------------------------------------------------------------------
 if command -v gitleaks >/dev/null 2>&1; then
-    # `gitleaks protect --staged` scans only what's in the index. Exit 1 on hit.
-    gitleaks protect --staged --redact --no-banner 2>&1 || {
+    if ! gitleaks protect --staged --redact --no-banner 2>&1; then
         echo ""
-        echo "gitleaks found secrets in staged files. Remove them or commit with"
-        echo "--no-verify only if you have verified the match is a false positive."
+        echo "gitleaks found secrets in staged files. Remove them or ask the"
+        echo "repo owner to allowlist a verified false positive."
         exit 1
-    }
-else
-    echo "warning: gitleaks not installed; skipping secret scan. Run: brew install gitleaks"
-fi
-
-# -----------------------------------------------------------------------------
-# 4. W2 residue audit: detect J-7/J-8/J-9 shape regressions (state double-
-#    management, orphan setters, css absolute without relative ancestor).
-#    Runs only when staged files touch the surfaces the audit cares about
-#    (state/, features/, layout/, *.css under frontend/src/) — backend or
-#    docs-only commits skip. The script self-scans frontend/src/ so its
-#    runtime is proportional to the tree, not the staged set; conditioning
-#    on staged files keeps the hook fast for non-frontend work.
-# -----------------------------------------------------------------------------
-audit_trigger="$(git diff --cached --name-only --diff-filter=ACMRT | grep -E '^frontend/src/(state/|features/|layout/|.*\.css$)' || true)"
-if [ -n "${audit_trigger}" ]; then
-    AUDIT="${REPO_ROOT}/.tooling/local-ci/audit-w2-residue.py"
-    if [ -x "${AUDIT}" ]; then
-        # Capture full output, run a parse on the summary line.
-        audit_out="$(python3 "${AUDIT}" 2>&1)" || {
-            echo "${audit_out}"
-            echo ""
-            echo "audit-w2-residue.py failed to run. Fix the script or commit with --no-verify if intentional."
-            exit 1
-        }
-        # Summary line: "# summary: A=N / B=N / C=N  (allowlist suppressed M)"
-        summary="$(echo "${audit_out}" | grep -E '^# summary:' || true)"
-        nonzero="$(echo "${summary}" | grep -oE '[ABC]=[0-9]+' | grep -v '=0$' || true)"
-        if [ -n "${nonzero}" ]; then
-            echo "${audit_out}"
-            echo ""
-            echo "audit-w2-residue.py found new W2 residue findings:"
-            echo "  ${nonzero}"
-            echo ""
-            echo "Either:"
-            echo "  - fix the underlying issue (= preferred, see Phase J PRs for examples)"
-            echo "  - add the finding to .tooling/local-ci/audit-w2-residue-allowlist.txt with a comment"
-            echo "  - commit with --no-verify if intentional and tracked elsewhere"
-            exit 1
-        fi
-    else
-        echo "warning: ${AUDIT} not found / not executable; skipping W2 residue audit."
     fi
+else
+    echo "warning: gitleaks not installed; skipping secret scan." \
+         "Install: brew install gitleaks  (or apt install gitleaks on Ubuntu)"
 fi
 
 # -----------------------------------------------------------------------------
-# 5. iOS usage descriptions: every feature the iPhone app uses (camera,
-#    microphone, …) needs its NS…UsageDescription in Info.plist, or iOS ends
-#    the app the moment the feature is touched. Runs when staged files touch
-#    the web code, the native code, or the Info.plist.
+# 3. Template drift: a template file changed here is refused. The template's own repository has neither
+#    the check nor a lock at its root; a repository that has a lock must have the check.
 # -----------------------------------------------------------------------------
-privacy_trigger="$(git diff --cached --name-only --diff-filter=ACMRT | grep -E '^(frontend/src/|shell/ios/App/App/)' || true)"
-if [ -n "${privacy_trigger}" ]; then
-    python3 "${REPO_ROOT}/.tooling/local-ci/ios-privacy-check.py" >/dev/null || exit 1
+drift="${root}/.tooling/template/check_drift.py"
+if [ -f "${drift}" ] || [ -f "${root}/.tooling/repo/template-lock.txt" ]; then
+    python3 "${drift}" --root "${root}"
+fi
+
+# -----------------------------------------------------------------------------
+# 4. The repository's own steps.
+# -----------------------------------------------------------------------------
+if [ -f "${root}/.githooks/pre-commit.repo" ]; then
+    bash "${root}/.githooks/pre-commit.repo"
 fi

@@ -2,7 +2,7 @@
 # =============================================================================
 # personal-template / preflight doctor
 # =============================================================================
-# Walks every entry in .tooling/versions.yaml, checks the binary in PATH,
+# Walks every entry in .tooling/repo/versions.yaml, checks the binary in PATH,
 # reports MISSING / TOO OLD / OK with install hints, and exits 0 if all
 # entries pass, 1 if any fail.
 #
