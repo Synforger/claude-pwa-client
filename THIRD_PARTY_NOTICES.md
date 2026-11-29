@@ -12,7 +12,7 @@ claude-pwa-client は以下の OSS に依存している。 全 deps のライ�
 | NPM | BSD-3-Clause | 11 |
 | NPM | CC0-1.0 | 1 |
 | NPM | ISC | 3 |
-| NPM | MIT | 124 |
+| NPM | MIT | 126 |
 | Python | Apache License 2.0 | 1 |
 | Python | Apache-2.0 | 9 |
 | Python | Apache-2.0 AND MIT | 1 |
@@ -160,6 +160,7 @@ claude-pwa-client は以下の OSS に依存している。 全 deps のライ�
 | character-entities | MIT | https://github.com/wooorm/character-entities |
 | character-reference-invalid | MIT | https://github.com/wooorm/character-reference-invalid |
 | comma-separated-tokens | MIT | https://github.com/wooorm/comma-separated-tokens |
+| commander | MIT | https://github.com/tj/commander.js |
 | csstype | MIT | https://github.com/frenic/csstype |
 | debug | MIT | https://github.com/debug-js/debug |
 | decode-named-character-reference | MIT | https://github.com/wooorm/decode-named-character-reference |
@@ -185,6 +186,7 @@ claude-pwa-client は以下の OSS に依存している。 全 deps のライ�
 | is-decimal | MIT | https://github.com/wooorm/is-decimal |
 | is-hexadecimal | MIT | https://github.com/wooorm/is-hexadecimal |
 | is-plain-obj | MIT | https://github.com/sindresorhus/is-plain-obj |
+| katex | MIT | https://github.com/KaTeX/KaTeX |
 | long | Apache-2.0 | https://github.com/dcodeIO/long.js |
 | longest-streak | MIT | https://github.com/wooorm/longest-streak |
 | lowlight | MIT | https://github.com/wooorm/lowlight |

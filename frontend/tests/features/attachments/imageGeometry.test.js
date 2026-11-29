@@ -1,7 +1,7 @@
 // The arithmetic behind the pictures an attached image is drawn as: how a long side is scaled to fit, and which
 // square of an image its thumbnail shows.
 import { describe, it, expect } from 'vitest'
-import { fitScale, thumbnailPlan } from '../../../src/features/attachments/imageGeometry.js'
+import { fitScale, thumbnailPlan, boxScale } from '../../../src/features/attachments/imageGeometry.js'
 
 describe('fitScale', () => {
   it('shrinks the long side to the limit', () => {
@@ -43,5 +43,14 @@ describe('thumbnailPlan', () => {
 
   it('rounds a centre that falls between pixels down', () => {
     expect(thumbnailPlan(1001, 1000, 540)).toEqual({ sourceX: 0, sourceY: 0, sourceSide: 1000, outputSide: 540 })
+  })
+})
+
+describe('boxScale', () => {
+  it('shrinks by the side that is furthest over the box, and never enlarges', () => {
+    expect(boxScale(3000, 2000, 1080, 1280)).toBeCloseTo(0.36)
+    expect(boxScale(1000, 4000, 1080, 1280)).toBeCloseTo(0.32)
+    expect(boxScale(1080, 1280, 1080, 1280)).toBe(1)
+    expect(boxScale(10, 10, 1080, 1280)).toBe(1)
   })
 })

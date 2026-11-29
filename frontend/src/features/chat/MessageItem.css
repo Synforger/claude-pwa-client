@@ -633,7 +633,8 @@
   gap: 6px;
   max-width: 95%;
 }
-/* The bubble of an agent's reply takes the width of the reply's block (the other bubbles keep the 80% of `.bubble`). */
-.agent-block > .bubble { max-width: 100%; }
+/* The bubble of an agent's reply takes the width of the reply's block and stands its lines further apart; the other
+   bubbles keep the 80% and the line height of `.bubble`. */
+.agent-block > .bubble { max-width: 100%; line-height: 1.7; }
 
 .held-by-window-note { opacity: 0.7; font-size: 0.85em; margin-top: 4px; }

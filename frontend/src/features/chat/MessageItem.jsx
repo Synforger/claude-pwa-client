@@ -337,7 +337,7 @@ function AgentReply({ text, onOpenFile, live }) {
   return (
     <>
       <span className="bubble">
-        <MessageRenderer text={text} onOpenFile={onOpenFile} streaming={live} />
+        <MessageRenderer text={text} onOpenFile={onOpenFile} streaming={live} math />
       </span>
       {!live && !isOversizedMessage(text) && <LinkCards text={text} />}
     </>

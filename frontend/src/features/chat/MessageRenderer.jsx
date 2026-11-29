@@ -1,4 +1,4 @@
-import React, { useRef, useState, useCallback, useDeferredValue, useMemo } from 'react'
+import React, { useState, useDeferredValue, useMemo } from 'react'
 import { useT } from '../../i18n/t.js'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
@@ -8,6 +8,11 @@ import { apiUrl } from '../../_common/api.js'
 import { openInBrowser } from '../../_common/externalBrowser.js'
 import { onScreenHost } from '../../_common/localUrl.js'
 import WebLink from './WebLink.jsx'
+import CodeBlock from './code/CodeBlock.jsx'
+import ReplyImage from './images/ReplyImage.jsx'
+import MathTex from './math/MathTex.jsx'
+import { mathFences } from './math/mathFences.js'
+import remarkTexSyntax from './math/texSyntax.js'
 import FigureBlock from './figure/FigureBlock.jsx'
 import { FIGURE_LANGUAGES, figureLines, lengthWithoutFigures } from './figure/figureFences.js'
 import './MessageRenderer.css'
@@ -256,43 +261,6 @@ function remarkFilePaths() {
   }
 }
 
-// コードブロック描画 + 右上「コピー」 ボタン。 textContent を navigator.clipboard.writeText で
-// 投げる素朴実装。 PWA は Tailscale HTTPS 経由なので iOS Safari でも writeText が動く。
-// 失敗時 (= clipboard permission denied / 非 secure context) は console.error のみ、 表示は
-// 「✗」 で 1.5 秒。
-function CodeBlock({ children }) {
-  const t = useT()
-  const ref = useRef(null)
-  const [state, setState] = useState('idle') // 'idle' | 'copied' | 'failed'
-  const timerRef = useRef(null)
-  const onCopy = useCallback(async (e) => {
-    e.stopPropagation()
-    const text = ref.current?.textContent ?? ''
-    try {
-      await navigator.clipboard.writeText(text)
-      setState('copied')
-    } catch (err) {
-      console.error('copy failed', err)
-      setState('failed')
-    }
-    clearTimeout(timerRef.current)
-    timerRef.current = setTimeout(() => setState('idle'), 1500)
-  }, [])
-  return (
-    <div className="md-code-wrap">
-      <pre ref={ref} className="md-code">{children}</pre>
-      <button
-        type="button"
-        className="md-code-copy"
-        onClick={onCopy}
-        aria-label={t('code.copy')}
-      >
-        {state === 'copied' ? '✓' : state === 'failed' ? '✗' : 'copy'}
-      </button>
-    </div>
-  )
-}
-
 // The destination of an image is percent-encoded on its way to HTML, which would encode a path on the host twice. So the
 // path as written is wrapped before that (the encoding leaves the wrapper alone), and imageSource opens the wrapper.
 const HOST_IMAGE = 'cpc-image://'
@@ -351,30 +319,31 @@ function urlTransform(url, key) {
 }
 
 // 返事の中の画像。 読めない時は説明の文字を出す。 押すと、 Mac の画像は file のプレビューで、 外の画像は外のブラウザで開く。
-function MarkdownImage({ src, alt, onOpenFile }) {
+// With `shrink` (the conversation's screen) an image on the host shows by its smaller picture, and the original is read
+// by the preview only. A web image is shown as it is: the screen may not read its bytes.
+function MarkdownImage({ src, alt, onOpenFile, shrink }) {
   const t = useT()
   const [failed, setFailed] = useState(false)
-  if (!src || failed) {
-    return <span className="md-image-missing">🖼 {alt || t('markdown.image_missing')}</span>
-  }
+  const missing = <span className="md-image-missing">🖼 {alt || t('markdown.image_missing')}</span>
+  if (!src || failed) return missing
   const local = localPathOf(src)
   const open = () => {
     if (local != null) onOpenFile(local)
     else openInBrowser(src)
   }
+  if (local != null && shrink) return <ReplyImage path={local} alt={alt || ''} onOpen={open} missing={missing} />
   return <img className="md-image" src={src} alt={alt || ''} loading="lazy" onError={() => setFailed(true)} onClick={open} />
 }
 
-// 図として描く block (= ```chart / ```svg) なら、 その言語と中の文。 違えば null。
-function figureOf(code) {
-  const language = /(?:^|\s)language-(\S+)/.exec(code?.props?.className || '')?.[1]
-  if (!FIGURE_LANGUAGES.includes(language)) return null
-  return { language, source: String(code.props.children ?? '') }
+// The language a code fence says (null without one) and the source inside it.
+function fenceOf(code) {
+  const language = /(?:^|\s)language-(\S+)/.exec(code?.props?.className || '')?.[1] ?? null
+  return { language, source: String(code?.props?.children ?? '') }
 }
 
-// components map の factory。 onOpenFile ごとに 1 回だけ作る (= chunk memo が効く前提。
+// components map の factory。 引数が変わった時だけ作り直す (= chunk memo が効く前提。
 // inline で毎 render 新 object を作ると全 chunk が memo 貫通して再パースされる)。
-function buildComponents(onOpenFile) {
+function buildComponents(onOpenFile, { streaming, asWritten, math }) {
   return {
     a({ href: written, children: writtenChildren }) {
       // A link to this machine's own address opens on the screen's device by the tailnet name (= _common/localUrl.js).
@@ -396,9 +365,17 @@ function buildComponents(onOpenFile) {
       return <WebLink href={href}>{children}</WebLink>
     },
     pre({ children }) {
-      const code = <CodeBlock>{children}</CodeBlock>
-      const figure = figureOf(children)
-      return figure ? <FigureBlock {...figure} code={code} /> : code
+      const fence = fenceOf(children)
+      const code = <CodeBlock {...fence} plain={streaming}>{children}</CodeBlock>
+      if (FIGURE_LANGUAGES.includes(fence.language)) return <FigureBlock {...fence} code={code} />
+      // a formula between two `$$` lines arrives as a ```math fence (math/mathFences.js)
+      if (math && !streaming && fence.language === 'math') {
+        return <MathTex tex={fence.source.trim()} display>{code}</MathTex>
+      }
+      return code
+    },
+    'math-tex': function mathTex({ node, children }) {
+      return <MathTex tex={node.properties.tex} display={node.properties.display}>{children}</MathTex>
     },
     code({ className, children }) {
       if (!className) return <code className="inline-code">{children}</code>
@@ -408,7 +385,7 @@ function buildComponents(onOpenFile) {
       return <div className="table-wrapper"><table>{children}</table></div>
     },
     img({ src, alt }) {
-      return <MarkdownImage src={src} alt={alt} onOpenFile={onOpenFile} />
+      return <MarkdownImage src={src} alt={alt} onOpenFile={onOpenFile} shrink={!asWritten} />
     },
   }
 }
@@ -451,7 +428,8 @@ function CollapsibleMarkdown({ text, plugins, components }) {
 }
 
 // asWritten = メモの描き方: 長さで畳まず (= 素の文へ退くこともしない)、 段落の改行と空白を書いたとおりに残す。
-const MessageRenderer = React.memo(function MessageRenderer({ text, onOpenFile, streaming, asWritten }) {
+// `math` draws an agent's reply: `$…$` and `$$…$$` are drawn as formulas (what counts as one is in math/texSyntax.js).
+const MessageRenderer = React.memo(function MessageRenderer({ text, onOpenFile, streaming, asWritten, math }) {
   // 2026-07-10 発熱対策: streaming 中の markdown 更新を 500ms に 1 回へ間引く。 完了時は即最終形。
   // 2026-07-15 R1: さらに増分化 — 再パースは「伸びている末尾ブロック」 だけ (= 下の chunk 分割)。
   const throttledText = useThrottledStreamingText(text, streaming)
@@ -463,12 +441,19 @@ const MessageRenderer = React.memo(function MessageRenderer({ text, onOpenFile, 
   // 探索して visit する処理は streaming 1 文字ごとに発火するので重い)。 完了後の最終
   // text で 1 回だけ走らせれば見た目は同じ。 remarkPlugins 配列は memo 化して
   // ReactMarkdown 内部の effect を毎回再評価させない。
+  // no math while the reply arrives: a sign not yet closed would change what is shown at every step
+  const drawsMath = !!math && !streaming
   const plugins = useMemo(() => {
     const always = [remarkGfm, remarkHostImages]
     if (streaming) return always
-    return asWritten ? [...always, remarkAsWritten, remarkFilePaths] : [...always, remarkFilePaths]
-  }, [streaming, asWritten])
-  const components = useMemo(() => buildComponents(onOpenFile), [onOpenFile])
+    const list = asWritten ? [...always, remarkAsWritten, remarkFilePaths] : [...always, remarkFilePaths]
+    return drawsMath ? [...list, remarkTexSyntax] : list
+  }, [streaming, asWritten, drawsMath])
+  const components = useMemo(
+    () => buildComponents(onOpenFile, { streaming, asWritten, math: drawsMath }),
+    [onOpenFile, streaming, asWritten, drawsMath],
+  )
+  const markdown = useMemo(() => (drawsMath ? mathFences(deferredText) : deferredText), [drawsMath, deferredText])
 
   // streaming 中のみ chunk 分割 (= 完了時は従来どおり全文 1 tree、 最終表示は完全互換)。
   const streamingParts = useMemo(
@@ -496,9 +481,9 @@ const MessageRenderer = React.memo(function MessageRenderer({ text, onOpenFile, 
   }
   // 長文は markdown のまま畳む (= 描画する text で判定して、 表示と判定をずらさない)。
   if (!asWritten && isCollapsibleMessage(deferredText)) {
-    return <CollapsibleMarkdown text={deferredText} plugins={plugins} components={components} />
+    return <CollapsibleMarkdown text={markdown} plugins={plugins} components={components} />
   }
-  return <MarkdownChunk text={deferredText} plugins={plugins} components={components} />
+  return <MarkdownChunk text={markdown} plugins={plugins} components={components} />
 })
 
 export default MessageRenderer

@@ -3,11 +3,23 @@
 // 返事の中の画像 (= `![説明](出どころ)`)。 Mac の path は backend の画像の口から読み、 http / https はそのまま出す。
 // 埋め込み (= data:) と相対の path は出さずに説明の文字を出す。 押すと、 Mac の画像は file のプレビューで開く。
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent } from '@testing-library/react'
+import { render, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import MessageRenderer, { imageSource } from '../../../src/features/chat/MessageRenderer.jsx'
 import { apiUrl } from '../../../src/_common/api.js'
+import { installFakePictures } from './images/fakePictures.js'
 
-afterEach(cleanup)
+afterEach(() => {
+  cleanup()
+  vi.restoreAllMocks()
+  vi.unstubAllGlobals()
+})
+
+// every path is a small image the backend opens
+const anyImage = () => installFakePictures({}, { width: 10, height: 10 })
+const shownImage = async (container) => {
+  await waitFor(() => expect(container.querySelector('img.md-image')).not.toBeNull())
+  return container.querySelector('img.md-image')
+}
 
 const raw = (path) => apiUrl(`/file/raw?path=${encodeURIComponent(path)}`)
 
@@ -33,12 +45,13 @@ describe('imageSource — where an image is read from', () => {
 })
 
 describe('images in a message', () => {
-  it('shows a Mac image and opens it in the file preview when tapped', () => {
+  it('shows a Mac image and opens it in the file preview when tapped', async () => {
+    const fake = anyImage()
     const onOpenFile = vi.fn()
     const { container } = render(
       <MessageRenderer text={'the chart:\n\n![chart](/srv/shared/chart.png)'} onOpenFile={onOpenFile} />)
-    const img = container.querySelector('img.md-image')
-    expect(img.getAttribute('src')).toBe(raw('/srv/shared/chart.png'))
+    const img = await shownImage(container)
+    expect(fake.asked).toEqual(['/srv/shared/chart.png'])
     expect(img.getAttribute('alt')).toBe('chart')
     fireEvent.click(img)
     expect(onOpenFile).toHaveBeenCalledWith('/srv/shared/chart.png')
@@ -60,9 +73,10 @@ describe('images in a message', () => {
     expect(container.querySelector('.md-image-missing').textContent).toBe('🖼 a dot')
   })
 
-  it('shows the description when the image cannot be read', () => {
-    const { container } = render(<MessageRenderer text="![gone](/srv/shared/gone.png)" onOpenFile={() => {}} />)
-    fireEvent.error(container.querySelector('img.md-image'))
+  it('shows the description when the image cannot be read', async () => {
+    anyImage()
+    const { container } = render(<MessageRenderer text="![gone](/srv/shared/broken.png)" onOpenFile={() => {}} />)
+    fireEvent.error(await shownImage(container))
     expect(container.querySelector('img')).toBeNull()
     expect(container.querySelector('.md-image-missing').textContent).toBe('🖼 gone')
   })
@@ -80,20 +94,28 @@ describe('the path of an image, from what is written to what is asked of the bac
     ['a percent sign', '![a](/srv/100%/x.png)', '/srv/100%/x.png'],
     ['a percent sign before two digits', '![a](/srv/a%20b.png)', '/srv/a%20b.png'],
     ['a file URL', '![a](file:///srv/写し/a%20b.png)', '/srv/写し/a b.png'],
-  ])('%s', (_name, written, path) => {
+  ])('%s', async (_name, written, path) => {
+    const fake = anyImage()
     const onOpenFile = vi.fn()
     const { container } = render(<MessageRenderer text={written} onOpenFile={onOpenFile} />)
-    const img = container.querySelector('img.md-image')
-    expect(img.getAttribute('src')).toBe(raw(path))
-    fireEvent.click(img)
+    fireEvent.click(await shownImage(container))
     expect(onOpenFile).toHaveBeenCalledWith(path)
+    // each row asks for a path of its own kind once; one asked before is answered with the held picture
+    expect(fake.asked.every((asked) => asked === path)).toBe(true)
   })
 
-  it('leaves a web image and a link that shares a named destination as written', () => {
+  it('writes the address of a note\'s image with the path encoded once', () => {
+    const { container } = render(<MessageRenderer text="![a](/srv/写し/x.png)" onOpenFile={() => {}} asWritten />)
+    expect(container.querySelector('img.md-image').getAttribute('src')).toBe(raw('/srv/写し/x.png'))
+  })
+
+  it('leaves a web image and a link that shares a named destination as written', async () => {
+    const fake = anyImage()
     const text = '![w](https://example.com/a%20b.png)\n\n![a][r] and [the file][r]\n\n[r]: /srv/shots/r.png'
     const { container } = render(<MessageRenderer text={text} onOpenFile={() => {}} />)
-    expect([...container.querySelectorAll('img')].map((img) => img.getAttribute('src')))
-      .toEqual(['https://example.com/a%20b.png', raw('/srv/shots/r.png')])
+    await waitFor(() => expect(container.querySelectorAll('img')).toHaveLength(2))
+    expect(container.querySelector('img').getAttribute('src')).toBe('https://example.com/a%20b.png')
+    expect(fake.asked).toEqual(['/srv/shots/r.png'])
     expect(container.querySelector('a').getAttribute('href')).toBe('/srv/shots/r.png')
   })
 })
