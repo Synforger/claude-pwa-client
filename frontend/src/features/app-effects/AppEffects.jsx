@@ -27,6 +27,7 @@ import { restoreDrawerOpen } from '../session-drawer/dockedDrawerOpen.js'
 import { usePushSubscription } from '../push-notify/usePushSubscription.js'
 import { useViewportSettle } from './useViewportSettle.js'
 import { useKeyboardLog } from './useKeyboardLog.js'
+import { useCompositionClose } from './useCompositionClose.js'
 import { useTicketsChannel } from '../tickets/useTicketsChannel.js'
 import {
   subscribe as subscribeUi,
@@ -112,6 +113,8 @@ export default function AppEffects() {
 
   // Records the field that holds the keyboard (its attributes, whether it is shown) and whether a Japanese conversion started in it, to catch on a real device why the predictions go away.
   useKeyboardLog()
+  // Closes a conversion left open as the page leaves the screen. After the log, so that the log has counted the leave.
+  useCompositionClose()
 
   return null
 }
