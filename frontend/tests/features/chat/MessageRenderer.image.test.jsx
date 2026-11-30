@@ -113,6 +113,38 @@ describe('images in a message', () => {
 
 // The conversion to HTML percent-encodes a destination before the screen sees it (`写` arrives as `%E5%86%99`), so each
 // row sets what is written beside the path the image has to be read from.
+describe('the path of an image written bare on a line of its own', () => {
+  it('shows the image and opens it in the file preview when tapped', async () => {
+    const fake = anyImage()
+    const onOpenFile = vi.fn()
+    const { container } = render(
+      <MessageRenderer text={'A: the background\n\n~/out/A.png\n\nlooks right'} onOpenFile={onOpenFile} />)
+    const img = await shownImage(container)
+    expect(fake.asked).toEqual(['~/out/A.png'])
+    expect(img.getAttribute('alt')).toBe('A.png')
+    expect(container.textContent).toContain('looks right')
+    fireEvent.click(img)
+    expect(onOpenFile).toHaveBeenCalledWith('~/out/A.png')
+  })
+
+  it('shows it on a line inside a paragraph and keeps the other lines', async () => {
+    const fake = anyImage()
+    const { container } = render(<MessageRenderer text={'the result:\n~/out/b.JPG'} />)
+    await shownImage(container)
+    expect(fake.asked).toEqual(['~/out/b.JPG'])
+    expect(container.textContent).toContain('the result:')
+  })
+
+  it('keeps a path inside a sentence and a path that is not an image as links', () => {
+    anyImage()
+    const { container } = render(
+      <MessageRenderer text={'see ~/out/A.png for it\n\n~/out/notes.md'} />)
+    expect(container.querySelector('img.md-image')).toBeNull()
+    expect([...container.querySelectorAll('.file-link')].map((el) => el.textContent))
+      .toEqual(['~/out/A.png', '~/out/notes.md'])
+  })
+})
+
 describe('the path of an image, from what is written to what is asked of the backend', () => {
   it.each([
     ['Japanese under the home', '![a](~/shots/クライアント/x.png)', '~/shots/クライアント/x.png'],
