@@ -89,7 +89,7 @@ def _write(path: Path, *rows: dict) -> Path:
 
 @pytest.fixture(autouse=True)
 def _fresh_memory():
-    memories = (watch._seen, watch._pending, watch._asked_at, watch._lapse_logged, watch._held, held_notice._told,
+    memories = (watch._seen, watch._pending, watch._asked_at, watch._held_from, watch._lapse_logged, watch._held, held_notice._told,
                 held_notice._deferred)
     for memory in memories:
         memory.clear()
@@ -287,6 +287,8 @@ def test_a_quiet_tab_under_the_working_line_is_never_asked(tabs):
 
 def _asked_long_ago(key: Path, seconds: float) -> None:
     watch._asked_at[str(key)] -= seconds
+    if str(key) in watch._held_from:
+        watch._held_from[str(key)] -= seconds
 
 
 def test_the_operator_typing_again_does_not_bring_the_ask_back_within_the_gap(tabs):

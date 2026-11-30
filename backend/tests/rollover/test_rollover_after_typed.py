@@ -67,8 +67,19 @@ def test_an_asked_tab_with_an_old_record_holds_the_others_within_the_stall_minut
     assert tabs.tick() == "ses_first"
     _write(tabs.records["ses_first"], _queued(tabs.sent[0][1]))
     tabs.busy["ses_first"] = True
-    tabs.quiet_for("ses_first", STALL_MINUTES + 5)               # in a turn whose record has not moved (= a window)
+    tabs.quiet_for("ses_first", STALL_MINUTES + 5)               # in a turn whose record has not moved (= a hung tool)
     assert tabs.tick() is None
     _asked_long_ago(tabs.records["ses_first"], STALL_MINUTES * 60 + 1)
     assert tabs.tick() == "ses_second"
 
+
+def test_a_tab_asked_again_and_again_holds_the_others_for_the_stall_minutes_of_its_first_ask(tabs):
+    record = _asked_then_typed_to(tabs)
+    tabs.busy["ses_first"] = True
+    gap = watch.REASK_AFTER_SECS + 1
+    for _ in range(int(STALL_MINUTES * 60 // gap)):           # the hold began less than STALL_MINUTES ago
+        _asked_long_ago(record, gap)
+        assert tabs.tick() == "ses_first"
+        _write(record, _queued(tabs.sent[-1][1]), _queued("one more thing"))
+    _asked_long_ago(record, gap)                                # past STALL_MINUTES since the first ask
+    assert tabs.tick() == "ses_second"
