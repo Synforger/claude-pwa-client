@@ -23,8 +23,13 @@ backend の記憶には持たないので、 backend を再起動しても同じ
 書きかけを巻き込む)。 同じ会話へは、 人がそのタブで最後に打ってから 1 度だけ頼む (= 人が打てば未依頼に戻る)。
 ただし戻っても、 前回頼んでから `REASK_AFTER_SECS` 秒が空くまでは頼み直さない。
 
-A tab still in a turn whose record has not moved for `sleep_judgement.STALL_MINUTES` (waiting for a permission, a
-tool that hangs) is not counted as closing, so it does not hold up the asks to other tabs. A tab that was asked and
+A tab in a turn counts as closing for `sleep_judgement.STALL_MINUTES` from the ask that began its hold (= kept in
+memory only; an ask again within the hold does not move it), whatever its count of asks: the operator typing to it
+after the ask brings the count back to 0, but the ask waits in its queue and is read with what they typed. While it is
+the one tab held for, it may itself be asked again after `REASK_AFTER_SECS`. The notice of background commands goes out
+however many tabs are held for. A tab at a permission window is left out before this. Past that time, a
+tab still in a turn whose record has not moved for `STALL_MINUTES` (waiting for a permission, a tool that hangs) is not
+counted as closing, so it does not hold up the asks to other tabs. A tab that was asked and
 whose close stalled (= judged as the sleep judges a tab, nothing but the close itself and the rollover's line keeps it
 from a break after `STALL_MINUTES` of quiet) is asked once more. An ask lapses when the tab was asked twice and is
 quiet, or when a usage limit stopped it: the watch asks no more, and the sleep, the stop line and the fallback no
@@ -100,6 +105,9 @@ _lapse_logged: set[str] = set()
 # When each conversation was last asked to close (= wall-clock seconds). Kept in memory only: a restart
 # forgets it and may ask once more.
 _asked_at: dict[str, float] = {}
+# When each conversation's hold on the other tabs' asks began (= the ask that started it; an ask again within the hold
+# does not move it, so a tab asked again and again holds the others for `STALL_MINUTES` at most). In memory only.
+_held_from: dict[str, float] = {}
 # Per record: the pids of the tools' shells the last ask held back for (= the log says so when they change).
 _held: dict[str, tuple[int, ...]] = {}
 # 推論を始めて、 まだ見回りが見ていないタブ。 hook が入れ、 推論が終われば (= `Stop` の hook) 抜く。
@@ -319,6 +327,8 @@ def _log_lapse(session_id: str, key: str, facts: SleepFacts) -> None:
 
 
 async def _ask(sid: str, key: str, reason: str, pct: int | None, idle_minutes: int, now: float, again: bool) -> None:
+    # Imported here: the sleep package reads this module.
+    from backend.sleep.sleep_judgement import STALL_MINUTES  # noqa: PLC0415
     meta = sessions_meta.get(sid)
     text = close_envelope(sid, reason, pct, idle_minutes, child=meta is not None and meta.child)
     result = await pty_send(sid, {"text": text, "enter": True}, None)
@@ -326,6 +336,8 @@ async def _ask(sid: str, key: str, reason: str, pct: int | None, idle_minutes: i
         with _count_lock:
             _pending[key] = _pending.get(key, 0) + 1
         _asked_at[key] = now
+        if now - _held_from.get(key, 0) >= STALL_MINUTES * 60:
+            _held_from[key] = now
     logger.info("rollover: asked session=%s reason=%s context_pct=%s idle_minutes=%d%s ok=%s",
                 sid, reason, pct, idle_minutes, " again=1" if again else "", result.get("ok"))
 
@@ -372,7 +384,7 @@ async def tick() -> str | None:
     records: set[str] = set()
     wanted: list[tuple[float, str, str, int, str]] = []   # (−静かな分数, タブ, 理由, 割合, 記録)
     stalled: list[tuple[float, str, int, str]] = []            # (- quiet minutes, tab, context %, record)
-    closing = False
+    closing: set[str] = set()          # tabs on their way to a close: while one is, no other tab is asked
     written: dict[str, float] = {}      # each record's last write as this look read it
     for sid in list(sessions_meta):
         cfg = settings_for(sid)
@@ -397,14 +409,16 @@ async def tick() -> str | None:
         # of the backend the asks are only in the record. In a thread: a record seen first is read back from its end,
         # then only from where it stopped, and nothing else waits meanwhile.
         asks = await asyncio.to_thread(close_requests, record)
-        # 頼まれて締めへ向かっている。 頼んだ直後は、 推論が始まっても記録がまだ古いので、 頼んだ時刻でも数える
-        if busy and asks and (idle_minutes < STALL_MINUTES or now - _asked_at.get(key, 0) < STALL_MINUTES * 60):
-            closing = True
-        elif reason is not None and not asks:
+        # 頼まれて締めへ向かっている。 頼んだ時刻でも数えるのは、 頼んだ直後 (= 推論が始まっても記録がまだ古い) と、
+        # 頼んだ後に人が打った時 (= 頼みの数は 0 に戻るが、 列に入った頼みを Claude は人の発話と一緒に読む)
+        asked_lately = now - _held_from.get(key, 0) < STALL_MINUTES * 60
+        if busy and (asked_lately or (asks and idle_minutes < STALL_MINUTES)):
+            closing.add(sid)
+        if reason is not None and not asks:
             wanted.append((-idle_minutes, sid, reason, pct, key))
         elif asks and not busy:
             stalled.append((-idle_minutes, sid, pct, key))
-    for table in (_seen, _asked_at, _held):
+    for table in (_seen, _asked_at, _held_from, _held):
         for key in [k for k in table if k not in records]:
             del table[key]
     for key in [k for k in _pending if k not in records]:
@@ -413,7 +427,9 @@ async def tick() -> str | None:
     held_notice.forget(records)
     shells_of = await _tell_the_held(wanted)
     if closing:
-        return None
+        # The one tab held for may still be asked again (= the operator typed to it after its ask); two hold up all.
+        wanted = [entry for entry in wanted if entry[1] in closing] if len(closing) == 1 else []
+        stalled = []
     # 静かなタブを、 静かな時間の長い順に。 推論中のタブはその後。
     for minus_idle, sid, reason, pct, key in sorted(wanted):
         if not reask_allowed(_asked_at.get(key), now) or not await asyncio.to_thread(claude_in_pane, sid):
