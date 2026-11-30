@@ -266,6 +266,28 @@ function remarkFilePaths() {
 const HOST_IMAGE = 'cpc-image://'
 const isHostPath = (url) => url.startsWith('~/') || (url.startsWith('/') && !url.startsWith('//'))
 
+// A line that is nothing but the path of an image on the Mac, written without `![…](…)`. A path inside a sentence stays a
+// link (remarkFilePaths).
+const BARE_IMAGE_LINE = /^(?:~\/|\/Users\/)\S+\.(?:png|jpe?g|gif|webp)$/i
+
+/** Show each line of a plain paragraph that is only an image's path as that image (= agents often write the path bare). */
+function showBareImageLines(paragraph) {
+  if (!paragraph.children.every((child) => child.type === 'text')) return
+  const lines = paragraph.children.map((child) => child.value).join('').split('\n')
+  if (!lines.some((line) => BARE_IMAGE_LINE.test(line.trim()))) return
+  const children = []
+  lines.forEach((line, i) => {
+    if (i > 0) children.push({ type: 'text', value: '\n' })
+    const path = line.trim()
+    if (BARE_IMAGE_LINE.test(path)) {
+      children.push({ type: 'image', url: HOST_IMAGE + encodeURIComponent(path), alt: path.split('/').pop() })
+    } else if (line) {
+      children.push({ type: 'text', value: line })
+    }
+  })
+  paragraph.children = children
+}
+
 function remarkHostImages() {
   return (tree) => {
     // `![alt][name]` takes its destination from `[name]: …`; the first of a name is the one that counts
@@ -276,6 +298,7 @@ function remarkHostImages() {
       if (!written || !isHostPath(written.url)) return
       Object.assign(node, { type: 'image', url: HOST_IMAGE + encodeURIComponent(written.url), title: written.title })
     })
+    visit(tree, 'paragraph', showBareImageLines)
   }
 }
 
