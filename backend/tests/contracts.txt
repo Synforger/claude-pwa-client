@@ -158,6 +158,7 @@ backend/maintenance/maintenance.py | backend/tests/maintenance/test_maintenance.
 backend/rollover/held_envelope.py | backend/tests/rollover/test_held_envelope.py | The notice about a held rollover lists the running commands and is taken as the client's message.
 backend/rollover/rollover.py | backend/tests/rollover/test_rollover.py | A tab over its context line is asked to close at a quiet moment, a bounded number of times, and is restarted into a new conversation.
 backend/rollover/rollover.py | backend/tests/rollover/test_rollover_read_again.py | A tab that moved while the watch was looking is not typed into.
+backend/rollover/rollover.py | backend/tests/rollover/test_rollover_after_typed.py | A tab asked to close and typed to by the operator afterwards still holds the asks to other tabs while in its turn, for a bounded time from the first ask.
 backend/rollover/tool_shells.py | backend/tests/rollover/test_tool_shells.py | The commands that would end with a conversation are found the same way by the backend and by `tabs`.
 backend/rollover/foreground_calls.py | backend/tests/rollover/test_foreground_calls.py | A Bash call a conversation still waits for in the foreground is read from its record or from those of the sub-agents it waits for, no other call is, and a record that cannot be read is said to be missing.
 backend/sleep/memory_sensor.py | backend/tests/sleep/test_memory_sensor.py | Memory pressure is read from the system, and stays unknown when it cannot be read.
