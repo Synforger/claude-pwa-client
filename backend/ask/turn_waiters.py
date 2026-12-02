@@ -6,6 +6,9 @@ in here). A hook of a tab with no ask in flight changes nothing.
 
 A stop of the backend ends every wait (`end_waits`, called from the lifespan's stop signal): no hook reaches a backend
 that stops, and the server cancels what still waits at its timeout.
+
+A caller that closes its connection (= it stopped waiting for the answer) ends its ask's wait too: `TurnWaiter.leave`
+says so, and the ask stops the turn it typed (`ask_turn.py`).
 """
 from __future__ import annotations
 
@@ -18,6 +21,10 @@ from backend._internal.stop_signal import BackendStopping
 _T = TypeVar("_T")
 
 
+class CallerLeft(Exception):
+    """The program that asked closed its connection, before its question was typed."""
+
+
 class TurnWaiter:
     """One ask's wait on its tab: the answer of the turn it typed (and the conversation it was in), and the
     conversations that opened while it waited (= each `SessionStart`, with the conversation's id when the hook had one)."""
@@ -27,6 +34,13 @@ class TurnWaiter:
         self.claude_session_id: str | None = None
         self.openings: list[str | None] = []
         self.stopped = asyncio.Event()
+        #: Set when the caller closed its connection (= `leave`)
+        self.left = asyncio.Event()
+        #: Whether a `/resume` or `/branch` was typed and its conversation is awaited: its search stays on the screen
+        #: until Escape closes it
+        self.selection_open = False
+        #: When the question was typed (= unix seconds; None before)
+        self.typed_at: float | None = None
         self._opened = asyncio.Event()
         if _stopping:
             self.stopped.set()
@@ -46,6 +60,26 @@ class TurnWaiter:
         if working.cancelled():
             raise BackendStopping
         return working.result()
+
+    async def until_left(self, work: Coroutine[Any, Any, _T]) -> _T:
+        """Run `work` until it is over or the caller leaves. → its result; when the caller leaves it is cancelled, waited
+        for to wind up and `CallerLeft` is raised."""
+        working = asyncio.ensure_future(work)
+        leaving = asyncio.ensure_future(self.left.wait())
+        try:
+            await asyncio.wait({working, leaving}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            leaving.cancel()
+            if not working.done():
+                working.cancel()
+                await asyncio.wait({working})
+        if working.cancelled():
+            raise CallerLeft
+        return working.result()
+
+    def leave(self) -> None:
+        """The caller closed its connection. Safe to call from anywhere (= it only sets an event)."""
+        self.left.set()
 
     async def wait_opening(self, after: int, accept: Callable[[str | None], bool], timeout_sec: float) -> bool:
         """Wait for a conversation to open that `accept` takes (= it is given the id, or None when the hook sent none),
@@ -100,6 +134,11 @@ def start_waiting(session_id: str) -> TurnWaiter | None:
     waiter = TurnWaiter()
     _waiters[session_id] = waiter
     return waiter
+
+
+def waiter_of(session_id: str) -> TurnWaiter | None:
+    """The wait of the ask in flight on the tab, or None when none is."""
+    return _waiters.get(session_id)
 
 
 def expect_answer(waiter: TurnWaiter) -> asyncio.Future[str]:

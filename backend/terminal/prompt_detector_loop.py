@@ -153,6 +153,15 @@ def note_user_input(session_id: str) -> None:
     _next_poll_at.pop(session_id, None)
 
 
+def note_turn_ended(session_id: str) -> None:
+    """The tab's turn ended (= its `Stop` hook): forget that the spinner was alive. A spinner line the screen still shows
+    for a moment has the same elapsed seconds as at the last look, and would otherwise count as alive for three more seconds
+    from the last change; the next turn's spinner counts up, so it is seen at the first look."""
+    state = _detector_states.get(session_id)
+    if state is not None:
+        state.last_spinner_change_at = float("-inf")
+
+
 def _build_event(sid: str, verdict: Verdict) -> dict:
     # `type` field は既存の processStreamEvent 側と整合させる (= 他 event と同じ規約)。
     return {

@@ -12,7 +12,7 @@ import backend.routes.ask as ask_routes
 def asked(monkeypatch):
     calls: list[tuple] = []
 
-    async def ask(to, text, *, fresh, timeout_sec):
+    async def ask(to, text, *, fresh, timeout_sec, gone):
         calls.append((to, text, fresh, timeout_sec))
         return {"ok": True, "id": "ses_head", "answer": "the answer"}
     monkeypatch.setattr(ask_routes.ask_turn, "ask", ask)

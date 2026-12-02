@@ -76,7 +76,7 @@ def test_the_stream_opens_the_conversation_too_and_ends_with_its_id(head):
     head.claude_session = "branch-uuid"
 
     async def scenario() -> list[dict]:
-        return [event async for event in await ask_turn.ask_stream(TAB, QUESTION, resume=SAVED, fork=True)]
+        return [event async for event in (await ask_turn.ask_stream(TAB, QUESTION, resume=SAVED, fork=True)).events]
     assert run(scenario()) == [{"type": "final", "text": "the answer", "session": "branch-uuid"}]
     assert head.typed == [(f"/resume {SAVED}", None), ("/branch", None), (QUESTION, False)]
 
@@ -85,16 +85,16 @@ def test_the_stream_opens_the_conversation_too_and_ends_with_its_id(head):
 def door(monkeypatch):
     calls: list[tuple] = []
 
-    async def ask(to, text, *, fresh, timeout_sec, resume=None, fork=False):
+    async def ask(to, text, *, fresh, timeout_sec, gone, resume=None, fork=False):
         calls.append(("ask", to, fresh, resume, fork))
         return {"ok": True, "id": "ses_head", "answer": "the answer", "session": resume}
 
-    async def ask_stream(to, text, *, fresh, timeout_sec, resume=None, fork=False):
+    async def ask_stream(to, text, *, fresh, timeout_sec, gone, resume=None, fork=False):
         calls.append(("stream", to, fresh, resume, fork))
 
         async def events():
             yield {"type": "final", "text": "the answer", "session": resume}
-        return events()
+        return ask_turn.AskStream(events(), lambda: None)
     monkeypatch.setattr(ask_routes.ask_turn, "ask", ask)
     monkeypatch.setattr(ask_routes.ask_turn, "ask_stream", ask_stream)
     app = FastAPI()

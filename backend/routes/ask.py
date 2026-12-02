@@ -14,6 +14,7 @@ from fastapi.responses import StreamingResponse
 from backend._common.local_door import require_this_machine
 from backend._common.errors import raise_error
 from backend.ask import ask_turn
+from backend.ask.caller_watching_response import CallerWatchingResponse
 
 router = APIRouter()
 
@@ -34,7 +35,8 @@ async def post_ask(
 ) -> dict | StreamingResponse:
     """Type `text` into the tab (= its id or name) and answer with the last answer of that turn. With `stream` the
     answer is a stream of JSON lines: the answer so far each time it changes, then the end (= `ask_turn.ask_stream`).
-    With `resume` (a conversation's id) the tab opens that conversation first, and with `fork` a branch of it."""
+    With `resume` (a conversation's id) the tab opens that conversation first, and with `fork` a branch of it. A caller
+    that closes its connection before the answer is over has its question stopped (= `ask_turn`)."""
     require_this_machine(request, "ask_local_only")
     if not text.strip():
         raise_error(400, "ask_empty", "聞く文が空です")
@@ -50,9 +52,11 @@ async def post_ask(
         raise_error(400, "ask_bad_args", "--resume には Claude の会話の id (= uuid の形) を書いてください", resume=resume)
     opening = {"resume": resume, "fork": fork} if resume else {}
     if stream:
-        events = await ask_turn.ask_stream(session_id, text, fresh=fresh, timeout_sec=timeout_sec, **opening)
-        return StreamingResponse(_json_lines(events), media_type="application/x-ndjson")
-    return await ask_turn.ask(session_id, text, fresh=fresh, timeout_sec=timeout_sec, **opening)
+        asked = await ask_turn.ask_stream(session_id, text, fresh=fresh, timeout_sec=timeout_sec,
+                                          gone=request.is_disconnected, **opening)
+        return CallerWatchingResponse(_json_lines(asked.events), asked.caller_left, media_type="application/x-ndjson")
+    return await ask_turn.ask(session_id, text, fresh=fresh, timeout_sec=timeout_sec, gone=request.is_disconnected,
+                              **opening)
 
 
 async def _json_lines(events: AsyncIterator[dict]) -> AsyncIterator[str]:

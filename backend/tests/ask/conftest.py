@@ -67,7 +67,7 @@ def head(monkeypatch):
     monkeypatch.setattr(ask_turn, "wake_tab", wake)
     monkeypatch.setattr(ask_turn, "deliver_message", deliver)
     monkeypatch.setattr(ask_turn, "pty_send", send)
-    monkeypatch.setattr(ask_turn, "is_busy", lambda session_id: tab.busy)
+    monkeypatch.setattr(ask_turn, "busy_reason", lambda session_id: "busy" if tab.busy else None)
     monkeypatch.setattr(ask_turn, "claude_in_pane", lambda session_id: tab.running)
     monkeypatch.setattr(ask_turn.hold_mail, "must_keep", lambda session_id: tab.held)
     monkeypatch.setattr(turn_waiters, "_waiters", {})

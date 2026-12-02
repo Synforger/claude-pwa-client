@@ -13,6 +13,7 @@
 # `(Ns)` after a promise: a test of the file took N seconds in CI, more than 3.
 
 # --- shared parts ---
+backend/_common/busy_mark.py | backend/tests/_common/test_busy_mark.py | A tab's working mark goes down at its turn's `Stop` (unless sends are queued), up at its prompt, and down when an Escape took the text back.
 backend/_common/child_role.py | backend/tests/_common/test_child_role.py | The lines that tell a child tab its role can be read line by line, name its memo and working state as the rest of the client does, and name a parent only while its tab exists.
 backend/_common/errors.py | backend/tests/_common/test_errors.py | An error answer carries a code, a message and, only when there are any, parameters, the shape the screen translates.
 backend/_common/local_door.py | backend/tests/_common/test_local_door.py | Doors for programs on this machine refuse other addresses and requests handed on by `tailscale serve`, while the operator's screen still reaches its own doors that way.
@@ -63,6 +64,9 @@ backend/usage/limit_state.py | backend/tests/usage/test_window_judgements.py | F
 # --- tabs that a program asks, and API tabs ---
 POST /sessions/{id}/ask | backend/tests/ask/test_ask_limit.py | An ask whose turn hits a usage limit answers `ask_held` at once and cancels the booked continuation.
 POST /sessions/{id}/ask | backend/tests/ask/test_ask_resume.py | An ask that resumes or forks a conversation opens it before asking, and asks nothing when it does not open.
+backend/ask/ask_turn.py | backend/tests/ask/test_ask_caller_left.py | An ask whose caller closed its connection is stopped: nothing is typed before the typing, one Escape after it unless the turn ended, and the tab is free for the next ask.
+POST /sessions/{id}/ask | backend/tests/ask/test_ask_caller_left_server.py | On a real server, a caller that closes its socket has its question stopped, in a streaming ask as in a plain one.
+backend/ask/ask_turn.py | backend/tests/ask/test_ask_refusals.py | An ask refused as busy, in progress or not ready leaves the reason in the log, and the busy reason comes from the same material as the judgement.
 backend/ask/ask_turn.py | backend/tests/ask/test_ask_stop.py | A stop of the backend ends an ask, and its code says whether the question may have reached the tab.
 POST /sessions/{id}/ask | backend/tests/ask/test_ask_stream.py | A streaming ask sends each new state of the answer as one JSON line and ends with the answer or an error.
 backend/ask/ask_turn.py | backend/tests/ask/test_ask_turn.py | An ask types into a free tab set up for it, answers with that turn's last answer, and refuses a busy, held or unfit tab.

@@ -52,7 +52,7 @@ def test_the_stream_gives_each_new_state_of_the_screen_then_the_answer_with_its_
     screens.extend(["The", "The", "The tavern", "The tavern", "The tavern is q"])
 
     async def scenario() -> list[dict]:
-        return await _collect(await ask_turn.ask_stream(NAME, QUESTION), end_turn_after=3)
+        return await _collect((await ask_turn.ask_stream(NAME, QUESTION)).events, end_turn_after=3)
     assert run(scenario()) == [
         {"type": "partial", "text": "The"},
         {"type": "partial", "text": "The tavern"},
@@ -66,7 +66,7 @@ def test_a_screen_that_cannot_be_read_gives_the_answer_alone(head, screens):
     screens.append(None)
 
     async def scenario() -> list[dict]:
-        return await _collect(await ask_turn.ask_stream(TAB, QUESTION))
+        return await _collect((await ask_turn.ask_stream(TAB, QUESTION)).events)
     assert run(scenario()) == [{"type": "final", "text": "the answer", "session": None}]
 
 
@@ -75,7 +75,7 @@ def test_a_turn_that_does_not_end_in_time_is_the_last_event_and_is_stopped(head,
     screens.append("The")
 
     async def scenario() -> list[dict]:
-        return await _collect(await ask_turn.ask_stream(TAB, QUESTION, timeout_sec=0.1))
+        return await _collect((await ask_turn.ask_stream(TAB, QUESTION, timeout_sec=0.1)).events)
     events = run(scenario())
     assert events[0] == {"type": "partial", "text": "The"}
     assert events[-1]["type"] == "error" and events[-1]["code"] == "ask_timeout" and "message" in events[-1]
@@ -90,17 +90,21 @@ def test_a_failure_before_the_typing_is_an_error_of_the_call_and_not_an_event(he
     assert head.typed == [] and turn_waiters._waiters == {}
 
 
-def test_a_stream_closed_early_gives_the_wait_up(head, screens):
+def test_a_stream_closed_early_leaves_the_wait_to_the_turn_and_the_caller(head, screens):
     head.answers = False
     screens.append("The")
 
-    async def scenario() -> None:
-        events = await ask_turn.ask_stream(TAB, QUESTION)
-        assert (await events.__anext__())["type"] == "partial"
-        await events.aclose()
+    async def scenario() -> list[str]:
+        stream = await ask_turn.ask_stream(TAB, QUESTION)
+        assert (await stream.events.__anext__())["type"] == "partial"
+        await stream.events.aclose()
         await asyncio.sleep(0.05)
-    run(scenario())
-    assert turn_waiters._waiters == {}
+        held = list(turn_waiters._waiters)                      # an iterator's cleanup does not give the wait up
+        turn_waiters.turn_ended(TAB, "done")
+        await asyncio.sleep(0.05)
+        return held
+    assert run(scenario()) == [TAB]
+    assert turn_waiters._waiters == {} and head.keys == []
 
 
 def test_a_stream_nobody_reads_still_ends_its_wait_with_the_turn(head, screens):
@@ -114,14 +118,14 @@ def test_a_stream_nobody_reads_still_ends_its_wait_with_the_turn(head, screens):
 
 
 def _client(monkeypatch, events=None, refusal=None):
-    async def ask_stream(to, text, *, fresh, timeout_sec):
+    async def ask_stream(to, text, *, fresh, timeout_sec, gone):
         if refusal is not None:
             raise_error(*refusal)
 
         async def lines():
             for event in events:
                 yield event
-        return lines()
+        return ask_turn.AskStream(lines(), lambda: None)
     monkeypatch.setattr(ask_routes.ask_turn, "ask_stream", ask_stream)
     app = FastAPI()
     app.include_router(ask_routes.router)

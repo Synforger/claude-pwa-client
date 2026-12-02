@@ -1141,6 +1141,8 @@ endpoints:
       - "409 ask_held carries detail.params.reason: account_hold (= the account line holds the sleeping tab; nothing was typed) or limit_stop (= the turn ended in a usage limit, answered as soon as the record shows it, with limit_message and continuation_cancelled; the question stays in the conversation)"
       - "at a usage limit the continuation Claude Code booked is cancelled with Escape before the answer, so that the tab does not carry on by itself at the reset"
       - "a failure carries an ask_* code in detail.code (= ask_not_ready: nothing was asked; ask_unconfirmed: the text may have been typed)"
+      - "a caller that closes its connection before the answer is over has its question stopped: nothing is typed when it left before the typing (a /resume or /branch search is closed with one Escape), one Escape after it unless the turn ended, and the tab's wait is held until Claude Code has taken the Escape (= 499 ask_caller_left, to nobody)"
+      - "a refusal with ask_in_progress, ask_tab_busy or ask_not_ready leaves one log line with its reason"
     implementation: backend/routes/ask.py
 
   - method: POST
