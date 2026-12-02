@@ -25,7 +25,7 @@ from backend.jsonl.plan_choices import capture_plan_choices
 from backend.jsonl.jsonl_predicates import is_user_prompt as _is_user_prompt_pred
 from backend.jsonl.jsonl_tail import parse_jsonl_timestamp
 from backend.permission_window import window_state
-from backend._common.state import agent_status, sessions_overview, stream_states
+from backend._common.state import StreamState, agent_status, sessions_overview, stream_states
 from backend.usage.usage import compute_ctx_pct, format_model_name
 
 logger = logging.getLogger(__name__)
@@ -167,6 +167,13 @@ def track_turn_start(session_id: str, line: dict) -> None:
         _turn_started_at[session_id] = ts
 
 
+def _was_taken_back(st: StreamState, line: dict) -> bool:
+    """Whether a starting row was written before an Escape took its turn back (= `restored_at`): that turn never ran, and
+    no row ends it, so raising `busy` for it would hold the tab until the idle watchdog."""
+    written_at = parse_jsonl_timestamp(line.get("timestamp"))
+    return st.restored_at is not None and written_at is not None and written_at < st.restored_at
+
+
 def update_busy(session_id: str, line: dict) -> None:
     """JSONL 1 行から session の busy (= turn 進行中か) を更新する。 変化したら
     sessions_overview.notify() で /sessions/overview/stream に push させる。
@@ -183,6 +190,8 @@ def update_busy(session_id: str, line: dict) -> None:
     if st is None:
         return
     kind = classify_jsonl_line(line)
+    if kind == LineKind.START and _was_taken_back(st, line):
+        return
     new = st.busy
     if kind == LineKind.START:
         new = True

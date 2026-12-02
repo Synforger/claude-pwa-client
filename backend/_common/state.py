@@ -446,6 +446,9 @@ class StreamState:
     # 500ms poll で更新する。 overview の busy はこれと JSONL 由来 busy の OR (= 「推論中 =
     # claude が考えている時」 の直接真値。 JSONL 簿記が拾えない queue 消化中の無言時間を埋める)。
     pane_working: bool = False
+    # When an Escape that took the text back last lowered the marks (= unix seconds, `None` before any). A starting row of the
+    # record written before it belongs to the turn that was taken back, so the record's watcher does not raise `busy` for it.
+    restored_at: float | None = None
 
 
 @dataclass

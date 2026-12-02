@@ -570,7 +570,7 @@ async def _escape_settled(session_id: str, sent: _EscapeSent) -> _Escaped:
         restored = box is not None and bool(box) and box != sent.box_before
     if stopped or restored:
         # The turn is over and no `Stop` comes: the marks go down now, not at the record's and the screen's next look.
-        _note_turn_interrupted(session_id)
+        _note_turn_interrupted(session_id, restored=restored)
     if restored:
         await asyncio.sleep(ESCAPE_SETTLE_SEC)   # 戻した文を描き終えるまで (= 途中に打つと混ざる)
     logger.info("escape: session=%s stopped=%s restored=%s ms=%d", session_id, stopped, restored,
@@ -578,9 +578,9 @@ async def _escape_settled(session_id: str, sent: _EscapeSent) -> _Escaped:
     return _Escaped(stopped=stopped, restored=restored)
 
 
-def _note_turn_interrupted(session_id: str) -> None:
+def _note_turn_interrupted(session_id: str, *, restored: bool) -> None:
     from backend.terminal.prompt_detector_loop import note_turn_ended   # noqa: PLC0415  (= imported where used, as the module's other uses of the detector are)
-    lower_busy_at_interrupt(session_id)
+    lower_busy_at_interrupt(session_id, restored=restored)
     note_turn_ended(session_id)
 
 

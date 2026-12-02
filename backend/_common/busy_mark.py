@@ -7,6 +7,8 @@ sooner: `Stop` lowers the mark, `UserPromptSubmit` raises it again, and the one 
 """
 from __future__ import annotations
 
+import time
+
 from backend._common.state import sessions_overview, stream_states
 
 
@@ -41,15 +43,19 @@ def raise_busy_at_prompt(session_id: str) -> bool:
     return changed
 
 
-def lower_busy_at_interrupt(session_id: str) -> bool:
+def lower_busy_at_interrupt(session_id: str, *, restored: bool = False) -> bool:
     """An Escape ended the turn: Claude Code wrote its interruption (= `stopped`), or cancelled the turn before it wrote
     anything and put the text back in the input box (= `restored`; no row starts or ends that turn, and the prompt's hook
     has raised the mark). Neither has a `Stop`, so the working mark (= `busy` and `pane_working`) goes down here, and
     the sends queued in Claude Code's own queue are dropped, as the record's interruption row drops them. The overview is
-    told when a mark changed. → whether a mark or the queue changed."""
+    told when a mark changed. A `restored` turn also notes the time: the record's watcher may read the taken-back prompt's
+    row after this and must not raise the mark for it (`jsonl/session_status.update_busy`). → whether a mark or the queue
+    changed."""
     st = stream_states.get(session_id)
     if st is None:
         return False
+    if restored:
+        st.restored_at = time.time()
     changed = st.busy or st.pane_working or st.queued_sends > 0
     st.busy = False
     st.pane_working = False
