@@ -6,6 +6,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
+from datetime import datetime, timezone
 
 import httpx2
 import pytest
@@ -136,13 +137,44 @@ def test_a_restored_escape_lowers_the_mark_and_an_escape_that_took_nothing_does_
     monkeypatch.setattr(terminal_routes, "ESCAPE_SETTLE_SEC", 0.001)
     sent = terminal_routes._EscapeSent(jsonl_path=None, pos=0, box_before="", started=time.monotonic())
     escaped = run(terminal_routes._escape_settled(TAB, sent))
-    assert escaped.restored is True and tab.busy is False
+    assert escaped.restored is True and tab.busy is False and tab.restored_at is not None
 
     tab.busy = True
     monkeypatch.setattr(terminal_routes, "read_input_box", lambda session_id: "")
     monkeypatch.setattr(terminal_routes, "VOICE_INTERRUPT_WAIT_SEC", 0.02)
     sent = terminal_routes._EscapeSent(jsonl_path=None, pos=0, box_before="", started=time.monotonic())
     assert run(terminal_routes._escape_settled(TAB, sent)).restored is False and tab.busy is True
+
+
+def _prompt_row(written_at: float) -> dict:
+    """A plain user row of the record, as Claude Code writes the first row of a turn."""
+    stamp = datetime.fromtimestamp(written_at, timezone.utc).isoformat().replace("+00:00", "Z")
+    return {"type": "user", "timestamp": stamp, "message": {"role": "user", "content": "count to three thousand"}}
+
+
+def test_a_prompt_row_the_watcher_reads_after_a_restored_escape_does_not_raise_the_mark_again(tab):
+    """The row of the taken-back turn read after the Escape must not leave `busy` up until the idle watchdog."""
+    written_at = time.time() - 0.5
+    lower_busy_at_interrupt(TAB, restored=True)
+    tab.told.clear()
+    update_busy(TAB, _prompt_row(written_at))
+    assert (tab.busy, is_busy(TAB), tab.told) == (False, False, [])
+
+
+def test_a_prompt_row_written_after_a_restored_escape_raises_the_mark(tab):
+    lower_busy_at_interrupt(TAB, restored=True)
+    update_busy(TAB, _prompt_row(time.time() + 0.5))
+    assert tab.busy is True and is_busy(TAB)
+
+
+def test_a_prompt_row_without_a_restored_escape_raises_the_mark_as_before(tab):
+    tab.busy = tab.pane_working = False
+    update_busy(TAB, _prompt_row(time.time() - 60))
+    assert tab.busy is True
+    lower_busy_at_interrupt(TAB)                                  # a stopped escape notes no time
+    assert tab.restored_at is None
+    update_busy(TAB, _prompt_row(time.time() - 60))
+    assert tab.busy is True
 
 
 def test_the_spinner_line_the_screen_still_shows_after_the_stop_is_not_a_live_spinner(monkeypatch):

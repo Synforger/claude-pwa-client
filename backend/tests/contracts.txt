@@ -13,7 +13,7 @@
 # `(Ns)` after a promise: a test of the file took N seconds in CI, more than 3.
 
 # --- shared parts ---
-backend/_common/busy_mark.py | backend/tests/_common/test_busy_mark.py | A tab's working mark goes down at its turn's `Stop` (unless sends are queued), up at its prompt, and down when an Escape took the text back.
+backend/_common/busy_mark.py | backend/tests/_common/test_busy_mark.py | A tab's working mark goes down at its turn's `Stop` (unless sends are queued), up at its prompt, and down when an Escape took the text back, after which the record's row of that taken-back prompt does not raise it again.
 backend/_common/child_role.py | backend/tests/_common/test_child_role.py | The lines that tell a child tab its role can be read line by line, name its memo and working state as the rest of the client does, and name a parent only while its tab exists.
 backend/_common/errors.py | backend/tests/_common/test_errors.py | An error answer carries a code, a message and, only when there are any, parameters, the shape the screen translates.
 backend/_common/local_door.py | backend/tests/_common/test_local_door.py | Doors for programs on this machine refuse other addresses and requests handed on by `tailscale serve`, while the operator's screen still reaches its own doors that way.
