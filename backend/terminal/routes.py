@@ -579,7 +579,7 @@ async def _escape_settled(session_id: str, sent: _EscapeSent) -> _Escaped:
 
 
 def _note_turn_interrupted(session_id: str) -> None:
-    from backend.terminal.prompt_detector_loop import note_turn_ended   # noqa: PLC0415  (= the detector imports this module)
+    from backend.terminal.prompt_detector_loop import note_turn_ended   # noqa: PLC0415  (= imported where used, as the module's other uses of the detector are)
     lower_busy_at_interrupt(session_id)
     note_turn_ended(session_id)
 
