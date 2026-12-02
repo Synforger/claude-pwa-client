@@ -253,7 +253,7 @@ async def _wait(turn: _Turn, timeout_sec: float, gone: CallerGone | None = None)
         _unconfirmed_by_stop(session_id)
     if leaving in done:
         return await _stop_for_caller(turn)
-    stopped = await _press_escape(session_id)
+    stopped = await _stop_the_turn(session_id)
     logger.warning("ask: no answer within %.0fs in session=%s; turn stopped=%s", timeout_sec, session_id, stopped)
     raise_error(504, "ask_timeout",
                 f"{timeout_sec:.0f} 秒以内に答えが終わりませんでした。 "
@@ -283,8 +283,7 @@ async def _stop_for_caller(turn: _Turn) -> str:
         return await _answered(turn)
     escape = "not_needed"
     if not end.is_interrupted:
-        escape = "pressed" if await _press_escape(session_id) else "failed"
-        await wait_stop_cleared(session_id, ASK_ESCAPE_WAIT_SEC)
+        escape = "pressed" if await _stop_the_turn(session_id) else "failed"
     _caller_left(session_id, "typed", escape)
 
 
@@ -420,6 +419,15 @@ def _caller_left(session_id: str, stage: str, escape: str) -> NoReturn:
     raise_error(CALLER_LEFT_STATUS, "ask_caller_left", "呼び手の接続が切れたので、 この問いを止めました", id=session_id,
                 stage=stage)
     raise AssertionError("unreachable")
+
+
+async def _stop_the_turn(session_id: str) -> bool:
+    """Stop the turn the ask typed (= for a time that ran out or a caller that left): press Escape once and wait, up to
+    `ASK_ESCAPE_WAIT_SEC`, until Claude Code has taken it, so that the next ask finds the tab free. → whether the key went in."""
+    pressed = await _press_escape(session_id)
+    if pressed:
+        await wait_stop_cleared(session_id, ASK_ESCAPE_WAIT_SEC)
+    return pressed
 
 
 async def _press_escape(session_id: str) -> bool:

@@ -1,4 +1,4 @@
-"""The working mark of a tab (= the state's `busy`), moved by the turn's own hooks and by an Escape that took the text back.
+"""The working mark of a tab (= the state's `busy`), moved by the turn's own hooks and by an Escape that ended the turn.
 Called by `routes/hooks.py` and `terminal/routes.py`.
 
 The record's watcher and the screen's spinner both lower the mark a fraction of a second after a turn ended; an ask whose
@@ -41,12 +41,19 @@ def raise_busy_at_prompt(session_id: str) -> bool:
     return changed
 
 
-def lower_busy_at_restore(session_id: str) -> bool:
-    """An Escape cancelled the turn before Claude Code wrote anything and put the text back in the input box: no row
-    starts or ends that turn, so the `busy` the prompt's hook raised goes down here. → whether the mark changed."""
+def lower_busy_at_interrupt(session_id: str) -> bool:
+    """An Escape ended the turn: Claude Code wrote its interruption (= `stopped`), or cancelled the turn before it wrote
+    anything and put the text back in the input box (= `restored`; no row starts or ends that turn, and the prompt's hook
+    has raised the mark). Neither has a `Stop`, so the working mark (= `busy` and `pane_working`) goes down here, and
+    the sends queued in Claude Code's own queue are dropped, as the record's interruption row drops them. The overview is
+    told when a mark changed. → whether a mark or the queue changed."""
     st = stream_states.get(session_id)
-    if st is None or not st.busy:
+    if st is None:
         return False
+    changed = st.busy or st.pane_working or st.queued_sends > 0
     st.busy = False
-    sessions_overview.notify()
-    return True
+    st.pane_working = False
+    st.queued_sends = 0
+    if changed:
+        sessions_overview.notify()
+    return changed

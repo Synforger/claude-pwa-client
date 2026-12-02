@@ -14,7 +14,9 @@ import pytest
 from fastapi import HTTPException
 
 import backend.terminal.routes as terminal_routes
+from backend._common.state import StreamState
 from backend.ask import ask_turn, limit_watch, turn_waiters
+from backend.routes.overview import busy_reason
 from backend.tests.ask.conftest import TAB
 from backend.tests.async_run import run
 from backend.tests.limit_samples import iso, limit_notice_row, limit_stop_row, message_row
@@ -119,6 +121,52 @@ def test_the_next_ask_goes_through_once_the_stopped_one_is_over(head, caller):
     head.after_typing = None
     head.answers = True
     assert run(ask_turn.ask(TAB, "second", timeout_sec=30))["answer"] == "the answer"
+
+
+def test_the_next_ask_goes_through_at_once_after_an_escape_that_interrupted_the_turn(head, caller, tmp_path, monkeypatch,
+                                                                                  isolated_state):
+    """The turn was working in all the tab's marks (= the record's, the screen's, the queue's) when the caller left; the
+    Escape that stops it writes Claude Code's interruption row, and the wait for it ends with the marks down, so the
+    next ask is not refused for the time the record's watcher and the screen need."""
+    monkeypatch.setattr(ask_turn, "busy_reason", busy_reason)
+    state = isolated_state.stream_states[TAB] = StreamState()
+    record = tmp_path / "head.jsonl"
+    record.write_text("")
+    monkeypatch.setattr(terminal_routes, "read_input_box", lambda session_id: "")
+    monkeypatch.setattr(terminal_routes, "ESCAPE_POLL_SEC", 0.001)
+
+    def press() -> None:
+        sent = terminal_routes._EscapeSent(jsonl_path=record, pos=0, box_before="", started=time.monotonic())
+        _write(record, message_row("i", None, "user", [{"type": "text", "text": "[Request interrupted by user]"}],
+                                   iso(time.time())))
+        terminal_routes._stop_clears[TAB] = asyncio.get_running_loop().create_task(
+            terminal_routes._escape_settled(TAB, sent))
+    def typed() -> None:
+        state.busy, state.pane_working, state.queued_sends = True, True, 1
+        caller.leave_in(0.02)
+    head.after_escape = press
+    head.after_typing = typed
+    _left(ask_turn.ask(TAB, "first", timeout_sec=30, gone=caller.gone))
+    assert busy_reason(TAB) is None
+    head.after_typing = None
+    head.answers = True
+    assert run(ask_turn.ask(TAB, "second", timeout_sec=30))["answer"] == "the answer"
+
+
+def test_a_turn_that_ran_out_of_time_is_stopped_and_the_escape_is_waited_for_as_for_a_caller_that_left(head, caller):
+    log: list[str] = []
+
+    def press() -> None:
+        async def clearing() -> None:
+            await asyncio.sleep(0.15)
+            log.append("cleared")
+        terminal_routes._stop_clears[TAB] = asyncio.get_running_loop().create_task(clearing())
+    head.after_escape = press
+    with pytest.raises(HTTPException) as caught:
+        run(asyncio.wait_for(ask_turn.ask(TAB, "hello", timeout_sec=0.05), 5))
+    log.append("answered")
+    assert caught.value.detail["code"] == "ask_timeout" and head.keys == ["Escape"]
+    assert log == ["cleared", "answered"] and turn_waiters._waiters == {}
 
 
 def test_a_turn_that_is_working_by_no_sign_the_tab_gives_is_stopped_all_the_same(head, caller, monkeypatch):

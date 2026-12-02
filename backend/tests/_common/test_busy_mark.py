@@ -4,6 +4,7 @@ ask the next question at once, instead of being refused for the 0.3 seconds the 
 from __future__ import annotations
 
 import asyncio
+import json
 import time
 
 import httpx2
@@ -14,7 +15,7 @@ import backend._common.state as state_mod
 import backend.routes.hooks as hooks_router
 import backend.terminal.prompt_detector_loop as detector_loop
 import backend.terminal.routes as terminal_routes
-from backend._common.busy_mark import lower_busy_at_restore, lower_busy_at_stop, raise_busy_at_prompt
+from backend._common.busy_mark import lower_busy_at_interrupt, lower_busy_at_stop, raise_busy_at_prompt
 from backend.ask import turn_waiters
 from backend.jsonl.session_status import update_busy
 from backend.routes.overview import busy_reason, is_busy
@@ -68,7 +69,7 @@ def test_a_stop_leaves_the_operators_stop_as_it_is(tab):
 
 def test_a_tab_without_a_state_has_nothing_to_lower_or_raise(isolated_state):
     assert lower_busy_at_stop("ses_none") is False and raise_busy_at_prompt("ses_none") is False
-    assert lower_busy_at_restore("ses_none") is False
+    assert lower_busy_at_interrupt("ses_none") is False
 
 
 def test_a_tool_row_after_the_stop_raises_the_mark_again(tab):
@@ -96,13 +97,39 @@ def test_a_stop_that_comes_after_the_next_prompt_loses_to_it_by_arriving_first(t
     assert is_busy(TAB)
 
 
-def test_an_escape_that_took_the_text_back_ends_the_mark(tab):
-    tab.pane_working = False
-    assert lower_busy_at_restore(TAB) is True and not is_busy(TAB)
-    assert lower_busy_at_restore(TAB) is False
+def test_an_escape_that_ended_the_turn_ends_the_mark_and_drops_the_queue(tab):
+    tab.queued_sends = 2
+    assert lower_busy_at_interrupt(TAB) is True
+    assert (tab.busy, tab.pane_working, tab.queued_sends, busy_reason(TAB)) == (False, False, 0, None)
+    assert tab.told == ["notified"]
+    assert lower_busy_at_interrupt(TAB) is False and tab.told == ["notified"]
 
 
-def test_a_restored_escape_lowers_the_mark_and_a_stopped_one_does_not(tab, monkeypatch):
+def test_a_queue_alone_that_an_escape_drops_is_told_to_the_overview(tab):
+    tab.busy = tab.pane_working = False
+    tab.queued_sends = 1
+    assert lower_busy_at_interrupt(TAB) is True and tab.queued_sends == 0 and tab.told == ["notified"]
+
+
+def test_a_stopped_escape_lowers_the_marks_and_forgets_the_spinner(tab, tmp_path, monkeypatch):
+    record = tmp_path / "head.jsonl"
+    record.write_text("")
+    state = DetectorState()
+    state.last_spinner_change_at = 100.0
+    monkeypatch.setitem(detector_loop._detector_states, TAB, state)
+    monkeypatch.setattr(terminal_routes, "read_input_box", lambda session_id: "")
+    monkeypatch.setattr(terminal_routes, "ESCAPE_POLL_SEC", 0.001)
+    tab.queued_sends = 1
+    sent = terminal_routes._EscapeSent(jsonl_path=record, pos=0, box_before="", started=time.monotonic())
+    record.write_text(json.dumps({"type": "user", "message": {"role": "user", "content": [
+        {"type": "text", "text": "[Request interrupted by user]"}]}}) + "\n")
+    escaped = run(terminal_routes._escape_settled(TAB, sent))
+    assert escaped.stopped is True and escaped.restored is False
+    assert (tab.busy, tab.pane_working, tab.queued_sends, busy_reason(TAB)) == (False, False, 0, None)
+    assert state.last_spinner_change_at == float("-inf")
+
+
+def test_a_restored_escape_lowers_the_mark_and_an_escape_that_took_nothing_does_not(tab, monkeypatch):
     boxes = iter(["", "the text that came back"])
     monkeypatch.setattr(terminal_routes, "read_input_box", lambda session_id: next(boxes))
     monkeypatch.setattr(terminal_routes, "ESCAPE_POLL_SEC", 0.001)

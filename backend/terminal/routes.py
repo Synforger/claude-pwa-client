@@ -49,7 +49,7 @@ from backend.terminal.runner import (
     write_pty,
 )
 from backend._common.state import is_voice_open, sessions_meta, stream_states
-from backend._common.busy_mark import lower_busy_at_restore
+from backend._common.busy_mark import lower_busy_at_interrupt
 from backend.permission_window import answer_words, window_answer, window_hold, window_state
 from backend.permission_window.window_judgement import Action, Caller, INPUT_LOOKS_TO_RELEASE, WindowInTheWay
 
@@ -568,13 +568,20 @@ async def _escape_settled(session_id: str, sent: _EscapeSent) -> _Escaped:
             stopped = found > 0
         box = await asyncio.to_thread(read_input_box, session_id)
         restored = box is not None and bool(box) and box != sent.box_before
+    if stopped or restored:
+        # The turn is over and no `Stop` comes: the marks go down now, not at the record's and the screen's next look.
+        _note_turn_interrupted(session_id)
     if restored:
-        # The turn was taken back before anything was written: no row ends it, and the prompt's hook has raised the mark.
-        lower_busy_at_restore(session_id)
         await asyncio.sleep(ESCAPE_SETTLE_SEC)   # 戻した文を描き終えるまで (= 途中に打つと混ざる)
     logger.info("escape: session=%s stopped=%s restored=%s ms=%d", session_id, stopped, restored,
                 (time.monotonic() - sent.started) * 1000)
     return _Escaped(stopped=stopped, restored=restored)
+
+
+def _note_turn_interrupted(session_id: str) -> None:
+    from backend.terminal.prompt_detector_loop import note_turn_ended   # noqa: PLC0415  (= the detector imports this module)
+    lower_busy_at_interrupt(session_id)
+    note_turn_ended(session_id)
 
 
 async def _escape_for_voice(session_id: str, text: str) -> _Escaped | None:
