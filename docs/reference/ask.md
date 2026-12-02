@@ -23,7 +23,9 @@ tabs ask <タブの id か名前> <文の file> [--fresh | --resume <会話の i
 - `--resume <会話の id> [--fork]`: 問いを打つ前に、 その会話を開きます (= 下の「会話を続ける・戻す」)。
   `--fresh` とは一緒に使えません
 - `--timeout`: 文を打ってから答えが終わるまで待つ秒数です。 既定は 180 秒、 上限は 3600 秒です。 過ぎると
-  そのターンを止め (= Escape)、 次の問いを受けられる状態に戻します
+  そのターンを止め (= Escape)、 次の問いを受けられる状態に戻します。 `tabs ask` 自身は、 この秒数に起こす時間の
+  余裕 (300 秒) を足した間だけ答えを待ちます。 それを過ぎて `tabs ask` が先に諦めた時は、 呼び手が切れた時と同じに
+  そのターンを止めます (= 下の「呼び手が切れた時」)
 - 眠っているタブと、 まだ Claude の居ないタブは、 [タブどうしの連絡](agent-messages.md) と同じに起こしてから
   打ちます。 起こす時間は待つ秒数に入りません
 - `tabs` はタブの中でなくても動きます (= `PWA_SID` は要りません)。 backend の port は既定が 8765 で、
@@ -36,10 +38,11 @@ tabs ask <タブの id か名前> <文の file> [--fresh | --resume <会話の i
 | `ask_not_allowed` | タブのエージェントが聞かれる設定を持っていません。 何も打っていません |
 | `ask_unknown_tab` / `ask_ambiguous_tab` | その id か名前のタブが無い / 同じ名前が 2 つ以上あります。 id で指してください |
 | `ask_in_progress` | そのタブには別の問いの答えを待っています。 1 つのタブに聞けるのは 1 度に 1 つです |
-| `ask_tab_busy` | タブが別の仕事の途中です。 何も打っていません |
+| `ask_tab_busy` | タブが別の仕事の途中です。 何も打っていません。 前の問いの答えを受け取った直後は、 タブの推論中の印が `Stop` の hook で下りているので断られません (下の「答えを受け取った直後の問い」) |
 | `ask_held` | 口座が使えません。 `detail.params.reason` が `account_hold` なら、 タブが口座の止める線で止まっていて動ける口座が無く、 何も打っていません ([account-hold.md](account-hold.md))。 `limit_stop` なら、 打った問いのターンが使用量の上限で終わりました (下の「使用量の上限に当たった時」)。 どちらも、 口座が戻るまで聞くのを止めてください |
 | `ask_not_ready` | タブの Claude が起動しない、 入力を受けない、 `/clear` `/resume` `/branch` の後に会話が開かない (= `--resume` の id の会話が無い時も)。 `--resume` は Claude の居ないタブには使えません。 何も聞いていないので、 聞き直してください |
 | `ask_timeout` | 待つ秒数の間に答えが終わりませんでした。 そのターンは止めてあります |
+| `ask_caller_left` | 呼び手の接続が切れたので、 その問いを止めました。 切れた相手には届かないので、 backend の log にだけ出ます (下の「呼び手が切れた時」) |
 | `ask_empty` / `ask_bad_timeout` | 文が空 / 待つ秒数が 0 以下か 3600 を超えています |
 | `ask_bad_args` | `--fresh` と `--resume` を一緒に付けた、 `--fork` だけを付けた、 `--resume` の値が会話の id (= uuid の形) でない。 何も打っていません |
 | `ask_unconfirmed` | 文は打ったかもしれませんが、 答えを受け取れませんでした。 聞き直す前にタブの会話を確かめてください |
@@ -113,6 +116,58 @@ backend は止まる合図を受けると、 待っている問いを待つ秒�
   backend は Escape を押しません
 - 答えか使用量の上限がもう出ていれば、 そちらを返します
 - `--stream` の流れは、 最後の `error` の行で終わります
+
+## 呼び手が切れた時
+
+呼び手が答えを待たずに接続を閉じたら (= `tabs ask` の process が止まった、 呼び手が問いを取り消した、 `tabs ask` 自身の待ちが尽きた)、
+backend はその問いを止めます。 止めないと、 誰も読まないターンがタブで終わりまで走り、 その間の次の問いが
+`ask_in_progress` や `ask_tab_busy` で断られます。 backend は接続が閉じたことを、 答えを待つ間 1 秒ごとに確かめます
+(`--stream` の流れは、 応答が始まった後は応答の終わりで知ります)。 切れに数えるのは、 問いの HTTP の接続が閉じた時だけです。
+呼び手が `tabs` を孫の process で呼び、 親だけを止めて接続が残る形は切れではないので、 呼び手の側で子の process まで止めてください。
+
+| 切れた時 | backend がすること |
+|---|---|
+| 文を打つ前 (起こす・`/clear`・`/resume`・`/branch` の待ち) | 準備を取り消し、 何も打ちません。 `/resume` と `/branch` の待ちでは、 選択の画面がタブに残らないよう Escape を 1 回押します |
+| 文を打つ最中か後で、 ターンがまだ終わっていない | Escape を 1 回押し、 Claude Code が受け終えて入力欄を消すまで (最長 3 秒) 待ってから、 そのタブの待ちを手放します。 その間の次の問いは `ask_in_progress` です |
+| 答え・使用量の上限・中断の印が先に在った | Escape は押しません。 上限なら、 予約の続きの取り消しを最後まで走らせます |
+| backend が止まる所 | 今までどおり (`ask_unconfirmed`)。 Escape は押しません |
+
+同じ見回りに重なった時の順は、 使用量の上限 > 答え > backend の止まり > 呼び手の切れ > 時間切れで、 Escape を押すのは
+呼び手の切れか時間切れのどちらか 1 回です。 ターンが終わった直後に Escape を押してしまう競り合いは避けきれません。
+その時は Escape を受けた印が出ないので 3 秒待ち、 次の問いの打ちが最長 3 秒遅れて空の入力欄を消すだけで、 害は遅れだけです。
+
+止めた問いが会話に残す物は、 `ask_timeout` で止めた時と同じです。 Claude Code は Escape を、 何かを書き出した後なら
+問いの文・そこまでの答えの途中・中断の印 (`[Request interrupted by user]`) を残して止め、 何も書き出す前なら
+ターンを取り消して文を入力欄へ戻します (backend はその入力欄を消します)。 `--fresh` の問いは次の `/clear` で消えます。
+`--fresh` でない問いは、 次の問いが残った物を読むので、 知らせるかは呼び手が決めてください。
+
+backend の log には 1 行出ます。
+
+```
+ask: the caller left session=<タブの id> stage=<before_typing|typed> escape=<pressed|not_needed|failed>
+```
+
+## 答えを受け取った直後の問い
+
+ターンの終わりの `Stop` の hook が来ると、 backend はタブの推論中の印 (記録の見張りが持つ `busy` と、 画面のスピナーを見る
+`pane_working`) をその場で下ろし、 次の `UserPromptSubmit` の hook で `busy` を立てます。 答えを受け取った呼び手が
+すぐ次の問いを打っても、 記録の見張りと画面の検知が追い付くのを待たずに通ります。 Claude の列に未処理の送りが積まれて
+いる間は下ろしません (次のターンがすぐ始まるため)。
+
+中断・使用量の上限・API の誤りで終わったターンには `Stop` が出ないので、 その直後の問いは、 記録の中断の行・上限の行を
+見張りが読むまで `ask_tab_busy` で断られることがあります。
+
+## 断りの理由
+
+`ask_in_progress`・`ask_tab_busy`・`ask_not_ready` で断った時、 backend の log に 1 行、 理由が出ます。
+
+```
+ask: refused session=<タブの id> code=<code> reason=<理由>
+```
+
+- `ask_tab_busy`: `pane_working` (画面のスピナー)・`busy` (記録の開いたターン)・`queued_sends=<数>` (Claude の列に積んだ未処理の送り) の、 真だった物をコンマでつなぎます
+- `ask_in_progress`: `another_ask_waits(typed_at=<時刻>)` です。 前の問いを打った時刻で、 まだ打っていなければ `not_typed_yet` です
+- `ask_not_ready`: `backend_stopping`・タブへの配達の失敗の名前 (`agent_message_…`)・`conversation_not_opened`・`command_not_typed`・`no_claude_to_resume` のどれかです
 
 ## 使用量の上限に当たった時
 

@@ -135,9 +135,9 @@ def test_a_stream_ends_with_the_stop_as_its_last_line(head, monkeypatch):
     monkeypatch.setattr(screen_watch, "read_pasted_counts", lambda session_id: None)
 
     async def scenario() -> list[dict]:
-        events = await ask_turn.ask_stream(TAB, "hello", timeout_sec=30)
+        stream = await ask_turn.ask_stream(TAB, "hello", timeout_sec=30)
         _stop_soon()
-        return [event async for event in events]
+        return [event async for event in stream.events]
     seen = run(asyncio.wait_for(scenario(), 5))
     assert (seen[-1]["type"], seen[-1]["code"]) == ("error", "ask_unconfirmed")
     assert seen[-1]["params"]["reason"] == "backend_stopping"

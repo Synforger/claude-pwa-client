@@ -1,0 +1,52 @@
+"""The working mark of a tab (= the state's `busy`), moved by the turn's own hooks and by an Escape that took the text back.
+Called by `routes/hooks.py` and `terminal/routes.py`.
+
+The record's watcher and the screen's spinner both lower the mark a fraction of a second after a turn ended; an ask whose
+answer was just handed over and that asks the next question at once would be refused for it. The turn's own hooks say it
+sooner: `Stop` lowers the mark, `UserPromptSubmit` raises it again, and the one that arrives last wins.
+"""
+from __future__ import annotations
+
+from backend._common.state import sessions_overview, stream_states
+
+
+def lower_busy_at_stop(session_id: str) -> bool:
+    """The `Stop` hook came: the tab's turn is over, so its working mark (= the state's `busy` and the screen's
+    `pane_working`) goes down at once, and the overview is told when a mark changed. Not while sends are queued in Claude
+    Code's own queue (= the next turn begins by itself). `user_stopped` is left as it is, and so is a tab without a state.
+    Kept apart from `apply_immediate_stop`, which the hook and the record may call any number of times.
+    → whether the turn counts as over (= the state is there and its queue is empty), changed or not."""
+    st = stream_states.get(session_id)
+    if st is None or st.queued_sends > 0:
+        return False
+    changed = st.busy or st.pane_working
+    st.busy = False
+    st.pane_working = False
+    if changed:
+        sessions_overview.notify()
+    return True
+
+
+def raise_busy_at_prompt(session_id: str) -> bool:
+    """The `UserPromptSubmit` hook came: the tab's turn begins, so its `busy` goes up as the first row of the turn would
+    raise it (= `user_stopped` is taken back, the queue's count is not touched). → whether the mark changed."""
+    st = stream_states.get(session_id)
+    if st is None:
+        return False
+    changed = not st.busy or st.user_stopped
+    st.busy = True
+    st.user_stopped = False
+    if changed:
+        sessions_overview.notify()
+    return changed
+
+
+def lower_busy_at_restore(session_id: str) -> bool:
+    """An Escape cancelled the turn before Claude Code wrote anything and put the text back in the input box: no row
+    starts or ends that turn, so the `busy` the prompt's hook raised goes down here. → whether the mark changed."""
+    st = stream_states.get(session_id)
+    if st is None or not st.busy:
+        return False
+    st.busy = False
+    sessions_overview.notify()
+    return True

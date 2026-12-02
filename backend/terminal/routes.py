@@ -49,6 +49,7 @@ from backend.terminal.runner import (
     write_pty,
 )
 from backend._common.state import is_voice_open, sessions_meta, stream_states
+from backend._common.busy_mark import lower_busy_at_restore
 from backend.permission_window import answer_words, window_answer, window_hold, window_state
 from backend.permission_window.window_judgement import Action, Caller, INPUT_LOOKS_TO_RELEASE, WindowInTheWay
 
@@ -568,6 +569,8 @@ async def _escape_settled(session_id: str, sent: _EscapeSent) -> _Escaped:
         box = await asyncio.to_thread(read_input_box, session_id)
         restored = box is not None and bool(box) and box != sent.box_before
     if restored:
+        # The turn was taken back before anything was written: no row ends it, and the prompt's hook has raised the mark.
+        lower_busy_at_restore(session_id)
         await asyncio.sleep(ESCAPE_SETTLE_SEC)   # 戻した文を描き終えるまで (= 途中に打つと混ざる)
     logger.info("escape: session=%s stopped=%s restored=%s ms=%d", session_id, stopped, restored,
                 (time.monotonic() - sent.started) * 1000)
@@ -627,6 +630,14 @@ async def _stop(session_id: str) -> bool:
     # 消す番は Escape を打ち終える前に取る (= 打っている間に届いた本文が、 Escape のすぐ後に打たれない)
     _stop_clears[session_id] = asyncio.create_task(_clear_after_stop(session_id, escape))
     return await asyncio.shield(escape) is not None
+
+
+async def wait_stop_cleared(session_id: str, timeout_sec: float) -> None:
+    """Wait, for at most `timeout_sec`, until Claude Code has taken the tab's last Escape (= `_stop`) and the input line is
+    cleared; returns at once when none was pressed. The clearing is not cancelled when the wait runs out."""
+    clearing = _stop_clears.get(session_id)
+    if clearing is not None:
+        await asyncio.wait({clearing}, timeout=timeout_sec)
 
 
 async def _clear_after_stop(session_id: str, escape: asyncio.Task[_EscapeSent | None]) -> None:

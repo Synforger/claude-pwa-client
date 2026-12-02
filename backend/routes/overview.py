@@ -83,13 +83,27 @@ def context_pct_of(sid: str) -> int:
     return _context_pct(sess, agent_status.get(sid) or {"ctx_pct": 0})
 
 
-def is_busy(sid: str) -> bool:
-    """そのタブの claude が推論中か。 JSONL 由来の権威値と画面の実況 (= TUI の推論中スピナー) の OR で、
-    user_stopped (= Stop 押下) は両者に優先して false。"""
+def busy_reason(sid: str) -> str | None:
+    """Why the tab's claude counts as working (= None when it does not): the record's busy state (`busy`) and the live
+    screen's spinner (`pane_working`), either of them, and neither while the operator's stop (`user_stopped`) stands. A
+    `busy` held up by sends queued in Claude Code's own queue also names them (`queued_sends=<n>`). `is_busy` and the
+    reason of an ask's refusal both come from here, so the words say what the judgement saw."""
     st = stream_states.get(sid)
     if st is None or st.user_stopped:
-        return False
-    return bool(st.busy or st.pane_working)
+        return None
+    reasons = []
+    if st.pane_working:
+        reasons.append("pane_working")
+    if st.busy:
+        reasons.append("busy")
+        if st.queued_sends > 0:
+            reasons.append(f"queued_sends={st.queued_sends}")
+    return ",".join(reasons) or None
+
+
+def is_busy(sid: str) -> bool:
+    """Whether the tab's claude is working (= `busy_reason` names why)."""
+    return busy_reason(sid) is not None
 
 
 def _build_all_status() -> dict:

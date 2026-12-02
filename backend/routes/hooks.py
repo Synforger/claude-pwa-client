@@ -34,9 +34,11 @@ import backend.jsonl.jsonl_watcher as jsonl_watcher  # backend-F-40: 旧版は�
 from backend.jsonl.session_status import (
     apply_immediate_stop as _apply_immediate_stop,
 )
+from backend._common.busy_mark import lower_busy_at_stop, raise_busy_at_prompt
 from backend._common.prose_language import foreign_prose
 from backend._common.state import is_voice_open, session_language, sessions_meta
 from backend.terminal import input_ready, pty_discover
+from backend.terminal.prompt_detector_loop import note_turn_ended
 from backend.terminal.pty_discover import runs_inside_another_claude
 from backend.cli.claude_sessions import pid_of_conversation
 from backend.sleep.sleep_sensors import note_woken
@@ -338,6 +340,10 @@ async def _handle_stop(ctx: HookContext) -> dict:
     # turn 完了の即時化 (= backend-F-12)。 mutate 経路は session_status 1 本に絞る。
     assert ctx.pwa_session_id is not None  # dispatcher が解決済
     _apply_immediate_stop(ctx.pwa_session_id)
+    # The tab is not working any more, whether or not the record's watcher and the screen's spinner have caught up: an ask
+    # that answers now is followed by the next one at once. Before the ask's wait ends (= below), so the answer finds it so.
+    if lower_busy_at_stop(ctx.pwa_session_id):
+        note_turn_ended(ctx.pwa_session_id)
     # A turn that ended has no window open.
     window_state.close_all(ctx.pwa_session_id, "stop")
     # An ask waiting on this tab takes the turn's last answer as it is (= before the push's checks).
@@ -366,6 +372,8 @@ async def _handle_user_prompt_submit(ctx: HookContext) -> dict:
     入れ替えの見張りを待たずに起こす (= 見回りの間に終わる短い推論でも、 割合を超えていれば頼める)。"""
     assert ctx.pwa_session_id is not None
     rollover.turn_started(ctx.pwa_session_id)
+    # The pair of the `Stop` that lowers the mark: the one that arrives last wins.
+    raise_busy_at_prompt(ctx.pwa_session_id)
     result = {"ok": True, "observed": "UserPromptSubmit"}
     # 人の発話は、 会話が開いていれば送信口が印を付けている。 印の無い turn は人の発話ではないので、 返事が声で
     # 聞かれる事をここで伝える (= agent は 🔊 も 🎙 も見えない)
