@@ -45,3 +45,15 @@ def test_the_text_is_given_in_a_private_file_that_is_gone_after_the_run(ticket_e
 def test_a_command_that_cannot_run_answers_with_no_exit_code(ticket_env):
     result = run(guard_command.run_command([str(ticket_env.root / "missing-program")], {}))
     assert result.status is None and result.reason
+
+
+def test_the_indented_lines_before_the_last_one_say_where_the_text_was_hit(ticket_env):
+    script = ("import sys; print('note', file=sys.stderr); print('    a.md:3: hit \\'x\\'', file=sys.stderr);"
+              " print('    a.md:9: hit \\'y\\'', file=sys.stderr); print('refused: words of your own', file=sys.stderr);"
+              " sys.exit(1)")
+    result = run(guard_command.run_command([sys.executable, "-c", script], {}))
+    assert (result.reason, result.hits) == ("refused: words of your own", ["a.md:3: hit 'x'", "a.md:9: hit 'y'"])
+
+
+def test_a_run_that_cannot_start_names_no_hit(ticket_env):
+    assert run(guard_command.run_command([str(ticket_env.root / "missing-program")], {})).hits == []

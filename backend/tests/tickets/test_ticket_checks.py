@@ -102,6 +102,16 @@ def test_a_text_the_write_check_refuses_is_not_added_and_the_reason_comes_back(t
     assert ticket_file.read(ticket_env.tickets, ticket) == before
 
 
+def test_a_refused_addition_names_the_lines_the_check_hit_as_a_message_refusal_does(ticket_env):
+    ticket = _open()["id"]
+    ticket_env.guard.use("write", write={"status": 1, "stderr": "    text:2: hit 'SECRET' in 'the SECRET plan'\nthat is protected"})
+    with pytest.raises(HTTPException) as refused:
+        run(ticket_service.add("ses_b", ticket, "line one\nthe SECRET plan"))
+    detail = refused.value.detail
+    assert detail["params"]["hits"] == ["text:2: hit 'SECRET' in 'the SECRET plan'"]
+    assert "\n  text:2: hit 'SECRET' in 'the SECRET plan'" in detail["message"]
+
+
 @pytest.mark.parametrize("status", [2, 3])
 def test_a_write_check_that_cannot_judge_stops_the_write(ticket_env, status):
     ticket = _open()["id"]

@@ -18,18 +18,20 @@ from typing import NamedTuple
 from backend._common import config as _config
 from backend._internal.check_process import run_check_process
 from backend._internal.stop_signal import until_stop
-from backend.routes.agent_messages import CHECK_TIMEOUT_SEC
+from backend.routes.agent_messages import CHECK_TIMEOUT_SEC, hits_of
 
 logger = logging.getLogger(__name__)
 
 
 class CommandResult(NamedTuple):
     """`status` is the exit code, or None when the command could not run or did not finish; `stdout` is what it printed;
-    `reason` is the last line it wrote on stderr (empty when it wrote none)."""
+    `reason` is the last line it wrote on stderr (empty when it wrote none); `hits` are the indented lines before it, which
+    say where in the text the check hit (`agent_messages.hits_of`)."""
 
     status: int | None
     stdout: str
     reason: str
+    hits: list[str] = []
 
 
 def argv_for(command: list[str], names: dict[str, str]) -> list[str]:
@@ -73,5 +75,5 @@ async def run_command(command: list[str], names: dict[str, str], text: str | Non
     finally:
         if scratch is not None:
             scratch.unlink(missing_ok=True)
-    lines = [line.strip() for line in done.stderr.splitlines() if line.strip()]
-    return CommandResult(done.returncode, done.stdout, lines[-1] if lines else "")
+    lines = [line for line in done.stderr.splitlines() if line.strip()]
+    return CommandResult(done.returncode, done.stdout, lines[-1].strip() if lines else "", hits_of(lines))
