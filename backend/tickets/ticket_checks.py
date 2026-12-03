@@ -92,7 +92,9 @@ async def check_write(place: Path, text: str, typed_in_tab: str | None = None) -
     if result.status == 0:
         return
     if result.status == 1:
-        raise_error(403, "ticket_refused", f"票に書き足せませんでした: {result.reason}", reason=result.reason)
+        where = "".join(f"\n  {hit}" for hit in result.hits)
+        raise_error(403, "ticket_refused", f"票に書き足せませんでした: {result.reason}{where}", reason=result.reason,
+                    **({"hits": result.hits} if result.hits else {}))
     raise_error(503, "ticket_check_failed", f"票への書き足しの検査を実行できませんでした: {result.reason}")
 
 

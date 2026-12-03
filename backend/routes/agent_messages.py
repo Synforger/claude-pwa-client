@@ -326,8 +326,13 @@ async def _run_check(command: list[str], text: str, names: dict[str, str]) -> tu
     finally:
         path.unlink(missing_ok=True)
     lines = [line for line in done.stderr.splitlines() if line.strip()]      # 先頭の行の字下げを落とさない
-    hits = [line.strip()[:HIT_LINE_CHARS] for line in lines[:-1] if line.startswith("    ")][:HIT_LINES]
-    return done.returncode, (lines or ["the check refused the message"])[-1].strip(), hits
+    return done.returncode, (lines or ["the check refused the message"])[-1].strip(), hits_of(lines)
+
+
+def hits_of(lines: list[str]) -> list[str]:
+    """The lines a check wrote before its last one that are indented (= 4 spaces or more): where in the text it hit,
+    without the indent, so that the sender fixes the right place. Used for messages and for the tickets' checks."""
+    return [line.strip()[:HIT_LINE_CHARS] for line in lines[:-1] if line.startswith("    ")][:HIT_LINES]
 
 
 async def check(receiver_id: str, text: str) -> None:

@@ -77,7 +77,7 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 | `ticket_bad_relay` | 別の機械から届いた操作の形が正しくありません (= 2 台の client の版が違う時に出ます) |
 | `ticket_unknown_sender` | このタブの id (`PWA_SID`) が backend のタブにありません |
 | `ticket_local_only` | 別の機械から呼ばれました |
-| `ticket_refused` | 検査コマンドが、 その本文を票に足すことを断りました。 理由に従って書き直してください |
+| `ticket_refused` | 検査コマンドが、 その本文を票に足すことを断りました。 検査が本文のどこに当たったかを言った時は、 その行が理由の下に字下げで並びます (`tabs send` の断りと同じ)。 理由に従って書き直してください |
 | `ticket_outside_place` | このタブは、 その票の置き場を読めないので票に関われません |
 | `ticket_place_split` | このタブが読んだ範囲が 1 つの置き場に収まらず、 票を開けません |
 | `ticket_place_unknown` | 票の置き場を決められない・見つけられません |
@@ -203,7 +203,7 @@ tabs ticket mine [--json] [--unsettled]
 |---|---|---|---|
 | `ticket_place_check` | 票を開く時 | `{session}`、 `{typed_in}` (操作者の発話が打たれた会話)、 `{folder}` (= タブの階層の folder) | 0: 標準出力の 1 行目が、 票を置く folder の絶対 path。 1: 読んだ範囲が 1 つの置き場に収まらない (`ticket_place_split`)。 それ以外: `ticket_place_unknown` |
 | `ticket_places_check` | backend が最初に票に触れる時と、 索引に知らない置き場の鍵が出た時 | なし | 0: 標準出力の 1 行に 1 つ、 票を置く folder の絶対 path |
-| `ticket_write_check` | 票に件を足す前 | `{place}` (票の folder)、 `{text_file}`、 `{typed_in}` | 0: 足す。 1: 断る (標準エラーの最後の行が理由。 `ticket_refused`)。 それ以外: `ticket_check_failed` |
+| `ticket_write_check` | 票に件を足す前 | `{place}` (票の folder)、 `{text_file}`、 `{typed_in}` | 0: 足す。 1: 断る (標準エラーの最後の行が理由で、 その前の字下げ 4 つ以上の行は本文の当たった所として理由の下に並ぶ。 `ticket_refused`)。 それ以外: `ticket_check_failed` |
 | `ticket_covers_check` | 票に関わるタブ (書き足す・求める・閉じる・渡す側と渡される側) が置き場を読めるか | `{session}`、 `{place}`、 `{folder}` (= タブの階層の folder) | 0: 関われる。 それ以外: `ticket_outside_place` |
 | `ticket_read_check` | `tabs ticket show` の 1 件ごと | `{session}` (読むタブ)、 `{text_file}` | 0: 見せる。 それ以外: その件は「読めない境界の書き足し」 の 1 行に置き換わる (題も同じ扱い)。 書いたタブの名前と階層も同じコマンドで判定する (下) |
 
