@@ -89,7 +89,7 @@ def _write(path: Path, *rows: dict) -> Path:
 
 @pytest.fixture(autouse=True)
 def _fresh_memory():
-    memories = (watch._seen, watch._pending, watch._asked_at, watch._held_from, watch._lapse_logged, watch._held, held_notice._told,
+    memories = (watch._seen, watch._pending, watch._asked_at, watch._held_from, watch._lapse_logged, watch._queued_logged, watch._held, held_notice._told,
                 held_notice._deferred)
     for memory in memories:
         memory.clear()
