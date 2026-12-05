@@ -45,6 +45,7 @@ CHANGEABLE_PATHS = (
     "agents.*.sleep.minutes",
     "agents.*.sleep.pressure_minutes",
     "agents.*.rollover.working.context_pct",
+    "agents.*.rollover.working.notice_pct",
     "agents.*.warm.minutes",
     "agents.*.warm.times",
     "agents.*.warm.min_context_pct",
@@ -105,7 +106,7 @@ def _kind_of(path: Path) -> str | None:
             return "line"
         case ("agents", _, "sleep", "minutes" | "pressure_minutes"):
             return "sleep_minutes"
-        case ("agents", _, "rollover", "working", "context_pct"):
+        case ("agents", _, "rollover", "working", "context_pct" | "notice_pct"):
             return "context_pct"
         case ("agents", _, "warm", "min_context_pct"):
             return "warm_pct"

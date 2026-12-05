@@ -98,7 +98,8 @@ export function parseTabOpen(text) {
 // `jsonl/jsonl_predicates.py` と同じ文字列で、 backend の test が両者の一致を見ている。 連絡の種類は次の block が言う。
 export const CLIENT_NOTICE_OPENING = 'Sent by the client (the operator did not type this):'
 
-const NOTICE = /^<(account-move|account-hold|limit-resume|rollover-held|child-stopped|peer-outbox|ticket-answer|ticket-returned)((?: [a-z_]+="[^"\n]*")*)>\n([\s\S]*)\n<\/\1>\s*$/
+// `session-rollover` here is the notice ahead of the rollover's line (`phase="notice"`), typed with this opening.
+const NOTICE = /^<(account-move|account-hold|limit-resume|rollover-held|session-rollover|child-stopped|peer-outbox|ticket-answer|ticket-returned)((?: [a-z_]+="[^"\n]*")*)>\n([\s\S]*)\n<\/\1>\s*$/
 
 /** client の連絡なら { kind, from, to, account, phase, title, contextPct, commandCount, ticket, text } (= 連絡の種類 (block の名前) /
  *  口座を移した連絡の移る前と後の口座、 別の機械への連絡の宛先 / 止める線の連絡と上限が戻った連絡の口座 / 止める線の連絡の
@@ -133,6 +134,8 @@ export function noticeLabel(notice, t) {
         { account: notice.account ?? '?' })
     case 'rollover-held':
       return t('chat.notice_rollover_held')
+    case 'session-rollover':
+      return t('chat.notice_rollover_ahead')
     case 'child-stopped':
       return t('chat.notice_child_stopped', { title: notice.title ?? '?' })
     case 'peer-outbox':
@@ -153,6 +156,7 @@ const HELD_COMMAND_LINE = /^- pid \d+, /gm
  *  language (the words in the block are written for the agent). A notice written before the block had `commands`
  *  counts the commands its words list. null for a notice shown with its own words. */
 export function noticeSentence(notice, t) {
+  if (notice.kind === 'session-rollover') return t('chat.notice_rollover_ahead_body', { pct: notice.contextPct ?? '?' })
   if (notice.kind !== 'rollover-held') return null
   const listed = notice.text.match(HELD_COMMAND_LINE)?.length
   const count = notice.commandCount ?? (listed ? String(listed) : '?')

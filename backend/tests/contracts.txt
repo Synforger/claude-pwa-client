@@ -160,6 +160,7 @@ POST /link-preview | backend/tests/routes/test_link_preview.py | The link previe
 # --- maintenance, sleep and rollover ---
 backend/maintenance/maintenance.py | backend/tests/maintenance/test_maintenance.py | Maintenance ends only idle unattached terminals of the client and deletes only old records that no tab is bound to.
 backend/rollover/held_envelope.py | backend/tests/rollover/test_held_envelope.py | The notice about a held rollover lists the running commands and is taken as the client's message.
+backend/rollover/ahead_notice.py | backend/tests/rollover/test_ahead_notice.py | A conversation that reaches its notice line is told once, ahead of the ask to close.
 backend/rollover/rollover.py | backend/tests/rollover/test_rollover.py | A tab over its context line is asked to close at a quiet moment, a bounded number of times, and is restarted into a new conversation.
 backend/rollover/rollover.py | backend/tests/rollover/test_rollover_read_again.py | A tab that moved while the watch was looking is not typed into.
 backend/rollover/rollover.py | backend/tests/rollover/test_rollover_after_typed.py | A tab asked to close and typed to by the operator afterwards still holds the asks to other tabs while in its turn, for a bounded time from the first ask.

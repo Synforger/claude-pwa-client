@@ -222,6 +222,8 @@
   "chat.notice_account_hold_continue": "Continuing the stopped tab: {account}",
   "chat.notice_rollover_held": "Automatic rollover: waiting",
   "chat.notice_rollover_held_body": "Context reached {pct}%. This session wraps up once the background commands it waits for have ended ({count} running).",
+  "chat.notice_rollover_ahead": "Automatic rollover: coming",
+  "chat.notice_rollover_ahead_body": "Context reached {pct}%. This session is asked to wrap up at the next line.",
   "chat.interrupted": "Response stopped",
   "chat.interrupted_tool": "Response stopped while a tool was running",
   "chat.notice_child_stopped": "A child stopped without reporting: {title}",

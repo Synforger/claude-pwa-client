@@ -9,6 +9,9 @@
     working: タブの context がこの割合に届いたら、 推論中でも手が空いていても頼む (= 手が空いたタブを
              待たせると、 次に人が打つまで古い会話が残り、 その発話を古い会話が受ける)
 
+`working.notice_pct` (optional, below `context_pct`) is a line ahead of the close: a conversation that reaches it is
+told once that the ask comes at `context_pct` (`ahead_notice.py`). It asks nothing.
+
 黙ったタブを締める線は無い。 設定に `idle` が残っていても読まず、 起動の検査が 1 行ずつ名指す
 (= `config.retired_idle_places`)。
 
@@ -68,7 +71,7 @@ from backend.routes.overview import context_pct_of, is_busy
 from backend.permission_window import window_state
 from backend.routes.rollover import TAG, close_envelope
 from backend._common.state import sessions_meta
-from backend.rollover import held_notice
+from backend.rollover import ahead_notice, held_notice
 from backend.rollover.foreground_calls import foreground_calls
 from backend.rollover.tool_shells import ProcessRow, ToolShell, tool_shells
 from backend.terminal.pty_discover import claude_in_pane, claude_pid_in_pane
@@ -145,6 +148,16 @@ def due(cfg: dict, pct: int | None) -> str | None:
         return None
     at = _number(cfg.get("working"), "context_pct")
     return "context" if at is not None and pct >= at else None
+
+
+def ahead_line(cfg: dict, pct: int | None) -> float | None:
+    """The line of the close (`working.context_pct`) a conversation at `pct` is told of ahead: when `pct` has reached
+    `working.notice_pct` and not that line. None = no notice (also without either value, or with `notice_pct` at or
+    above the line)."""
+    notice, line = (_number(cfg.get("working"), key) for key in ("notice_pct", "context_pct"))
+    if pct is None or notice is None or line is None:
+        return None
+    return line if notice <= pct < line else None
 
 
 def _decisive(raw: bytes) -> str | None:
@@ -362,6 +375,13 @@ async def _tell_the_held(wanted: list[tuple[float, str, str, int, str]]) -> dict
     return shells_of
 
 
+async def _tell_the_ahead(ahead: list[tuple[str, int, float, str]]) -> None:
+    """Tell each conversation between its notice line and its working line, once."""
+    for sid, pct, line, key in ahead:
+        if await asyncio.to_thread(claude_in_pane, sid):
+            await ahead_notice.tell(sid, key, pct, line)
+
+
 def _moved_since(sid: str, key: str, written: float) -> bool:
     """Whether the tab is at work now, or its record moved since `written` was read of it: what "quiet" rests on, read
     again just before a quiet tab is typed into. A record that cannot be read counts as moved."""
@@ -384,6 +404,7 @@ async def tick() -> str | None:
     records: set[str] = set()
     wanted: list[tuple[float, str, str, int, str]] = []   # (−静かな分数, タブ, 理由, 割合, 記録)
     stalled: list[tuple[float, str, int, str]] = []            # (- quiet minutes, tab, context %, record)
+    ahead: list[tuple[str, int, float, str]] = []              # (tab, context %, line of the close, record)
     closing: set[str] = set()          # tabs on their way to a close: while one is, no other tab is asked
     written: dict[str, float] = {}      # each record's last write as this look read it
     for sid in list(sessions_meta):
@@ -414,6 +435,8 @@ async def tick() -> str | None:
         asked_lately = now - _held_from.get(key, 0) < STALL_MINUTES * 60
         if busy and (asked_lately or (asks and idle_minutes < STALL_MINUTES)):
             closing.add(sid)
+        if not asks and (line := ahead_line(cfg, pct)) is not None:
+            ahead.append((sid, pct, line, key))
         if reason is not None and not asks:
             wanted.append((-idle_minutes, sid, reason, pct, key))
         elif asks and not busy:
@@ -425,6 +448,8 @@ async def tick() -> str | None:
         del _pending[key]
     _lapse_logged.intersection_update(records)
     held_notice.forget(records)
+    ahead_notice.forget(records)
+    await _tell_the_ahead(ahead)
     shells_of = await _tell_the_held(wanted)
     if closing:
         # The one tab held for may still be asked again (= the operator typed to it after its ask); two hold up all.

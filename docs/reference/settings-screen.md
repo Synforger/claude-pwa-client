@@ -117,6 +117,7 @@
 | `agents.<エージェント>.sleep.minutes` | 1 以上の整数、または `null` |
 | `agents.<エージェント>.sleep.pressure_minutes` | 1 以上、その時の `minutes` 以下の整数、または `null`。`minutes` の無いエージェントには置けない |
 | `agents.<エージェント>.rollover.working.context_pct` | 1〜100 の数、または `null` |
+| `agents.<エージェント>.rollover.working.notice_pct` | 1〜100 の数、または `null` (画面の欄は無い。締めの前の知らせの線) |
 | `child_sessions_max` | 0 以上の整数、または `null` (= 上限なし) |
 | `notification_title` | 空でない文字列、または `null` |
 

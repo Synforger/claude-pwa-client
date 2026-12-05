@@ -11,6 +11,8 @@ One notice per conversation (= its record). What was told is kept in memory and,
 restart of the backend), read from the record itself. A notice typed counts as told even when it did not reach the
 record, so it is never typed on every look.
 
+`told_in`, `blocker` and `type_once` are shared with the notice ahead of the line (`ahead_notice.py`).
+
 Used by `rollover.py`.
 """
 from __future__ import annotations
@@ -43,19 +45,20 @@ _told: dict[str, bool] = {}
 _deferred: dict[str, str] = {}
 
 
-def told_in(record: Path) -> bool:
-    """Whether the record holds a notice the client typed (= typed, or queued while the conversation worked). Blocking."""
+def told_in(record: Path, mark: bytes = _MARK, head: str = CLIENT_NOTICE_OPENING) -> bool:
+    """Whether the record holds a notice the client typed (= typed, or queued while the conversation worked): a row
+    that holds `mark` and whose text begins with `head`. Blocking."""
     try:
         with record.open("rb") as fh:
             for raw in fh:
-                if _MARK not in raw:
+                if mark not in raw:
                     continue
                 try:
                     row = json.loads(raw)
                 except ValueError:
                     continue
                 text = entered_text(row) if isinstance(row, dict) else None
-                if text and unwrap_pasted(text).lstrip().startswith(CLIENT_NOTICE_OPENING):
+                if text and unwrap_pasted(text).lstrip().startswith(head):
                     return True
     except OSError:
         return False
@@ -85,27 +88,37 @@ def was_told(key: str, record: Path) -> bool:
     return _told[key]
 
 
-def _log_deferred(session_id: str, key: str, reason: str) -> None:
-    if _deferred.get(key) == reason:
+def _log_deferred(session_id: str, key: str, reason: str, deferred: dict[str, str]) -> None:
+    if deferred.get(key) == reason:
         return
-    _deferred[key] = reason
+    deferred[key] = reason
     logger.info("rollover: notice deferred session=%s reason=%s", session_id, reason)
+
+
+async def type_once(session_id: str, key: str, text: str, why_not: str | None, told: dict[str, bool],
+                    deferred: dict[str, str]) -> dict | None:
+    """Type a notice into the tab and mark `key` in `told`, unless `why_not` (from `blocker`) or a claude that is gone
+    puts it off (kept in `deferred`). → what the typing answered, None when it was put off."""
+    if why_not is None and not await asyncio.to_thread(claude_in_pane, session_id):
+        why_not = NO_CLAUDE
+    if why_not is not None:
+        _log_deferred(session_id, key, why_not, deferred)
+        return None
+    told[key] = True
+    deferred.pop(key, None)
+    result = await pty_send(session_id, {"text": text, "enter": True}, None)
+    if result.get("reason") == "window_open":
+        told.pop(key, None)    # a window open on the tab refused it: nothing was typed, so it is told again later
+    return result
 
 
 async def tell(session_id: str, key: str, reason: str, context_pct: int | None, line_pct: float | None,
                shells: list[ToolShell], why_not: str | None) -> None:
     """Type the notice into the tab, unless `why_not` (from `blocker`) or a claude that is gone puts it off."""
-    if why_not is None and not await asyncio.to_thread(claude_in_pane, session_id):
-        why_not = NO_CLAUDE
-    if why_not is not None:
-        _log_deferred(session_id, key, why_not)
+    result = await type_once(session_id, key, held_envelope(reason, context_pct, line_pct, shells), why_not,
+                             _told, _deferred)
+    if result is None:
         return
-    _told[key] = True
-    _deferred.pop(key, None)
-    result = await pty_send(session_id, {"text": held_envelope(reason, context_pct, line_pct, shells), "enter": True},
-                            None)
-    if result.get("reason") == "window_open":
-        _told.pop(key, None)    # a window open on the tab refused it: nothing was typed, so it is told again later
     logger.info("rollover: told held session=%s context_pct=%s background=%s ok=%s", session_id, context_pct,
                 ",".join(str(shell.pid) for shell in shells), result.get("ok"))
 

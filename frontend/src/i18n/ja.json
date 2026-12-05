@@ -222,6 +222,8 @@
   "chat.notice_account_hold_continue": "止めていたタブを続けます: {account}",
   "chat.notice_rollover_held": "自動の入れ替え: 待ち",
   "chat.notice_rollover_held_body": "context が {pct}% に届きました。 裏の命令 {count} 本が終わるのを待ってから締めます。",
+  "chat.notice_rollover_ahead": "自動の入れ替え: 予告",
+  "chat.notice_rollover_ahead_body": "context が {pct}% に届きました。 次の線で締めを頼みます。",
   "chat.interrupted": "推論を停止しました",
   "chat.interrupted_tool": "道具の実行中に推論を停止しました",
   "chat.notice_child_stopped": "子のタブが報告せずに止まりました: {title}",

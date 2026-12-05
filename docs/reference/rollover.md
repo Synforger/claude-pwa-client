@@ -32,6 +32,7 @@
 | 項目 | いつ頼むか |
 |---|---|
 | `working.context_pct` | context がこの割合 (%) に届いた時。 Claude が作業している最中でも、 手が空いていても |
+| `working.notice_pct` (任意) | 頼みません。 この割合に届いた会話に、 締めの前の知らせを 1 回送ります (下の「締めの前の知らせ」) |
 
 - 手が空いているタブでも、 `working.context_pct` に届いていれば頼みます。 待つと、 次に発話した時にその発話を
   古い会話が受けてしまうためです
@@ -48,6 +49,26 @@
 - 同じ会話には、 頼んだ後に人がそのタブで発話するまで、 頼み直しません。 発話があっても、 前回頼んでから 5 分空くまでは頼みません
   (= 声で話し続けると、 発話のたびに頼みが届くのを避けるためです)。 頼むのに失敗した時は、 次の見回りでもう一度頼みます
 - 静かな時間は、 会話の記録と、 その sub-agent の記録のうち新しい方から数えます (= 裏で sub-agent が動いている間は静かと数えません)
+
+### 締めの前の知らせ
+
+`working.notice_pct` を書くと、 context がそこに届いて `working.context_pct` にはまだ届かない会話に、 締めではない
+知らせを 1 回送ります (`"working": { "notice_pct": 40, "context_pct": 50 }`)。 今の context でしかできない事と、
+切りのいい所までを先に進めるための物です。 1 行目は client の知らせの行です。
+
+```
+Sent by the client (the operator did not type this):
+<session-rollover phase="notice" context_pct="42" line="50">
+This is not the ask to close: that comes when the context reaches 50%. …
+</session-rollover>
+```
+
+- `notice_pct` が無い・`context_pct` が無い・`notice_pct` が `context_pct` 以上の時は送りません。 階層ごとの置き換え
+  (`tiers.<tier>.rollover`) は `rollover` を丸ごと置き換えるので、 そこにも書きます
+- 送ってよいタブの見分けは、 下の裏の命令の知らせと同じです (作業中でも送る・眠ったタブは起こさない・使用上限と
+  口座の線の間は待つ)。 1 つの会話に 1 回で、 backend を再起動しても、 記録に知らせが在れば送り直しません
+- log は `rollover: noticed session=… context_pct=… line=… ok=…` (待つ時は `rollover: notice deferred …`)。
+  画面は画面の言語の 1 行を出します
 
 ### 道具が裏で命令を走らせている時
 
