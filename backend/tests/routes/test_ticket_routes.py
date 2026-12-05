@@ -51,7 +51,7 @@ def test_an_entry_an_ask_and_a_close_change_the_state_and_are_read_back(client):
     assert asked.json() == {"ok": True, "id": ticket, "status": "waiting-operator"}
     assert client.post(f"/tickets/{ticket}/close", data={"from": "ses_a", "text": "done"}).json()["status"] == "closed"
     shown = client.get(f"/tickets/{ticket}", params={"reader": "ses_c"}).json()
-    assert [entry["kind"] for entry in shown["entries"]] == ["opened", "added", "asked", "closed"]
+    assert [entry["kind"] for entry in shown["entries"]] == ["opened", "added", "asked", "closed", "tally"]
     assert shown["entries"][2]["recommend"] == "A"
 
 

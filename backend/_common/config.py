@@ -550,6 +550,11 @@ def __getattr__(name: str) -> Any:  # noqa: PLR0911
         return _scan_request_origin()[0]
     if name == "RATE_LIMITS_LOG_PATH":
         return cfg.get("rate_limits_log") or (str(RATE_LIMITS_LOG_DEFAULT) if RATE_LIMITS_LOG_DEFAULT else "")
+    if name == "MODEL_PRICES_PATH":
+        # The table of model prices a closed ticket's cost is counted with (`usage/record_cost.py`)
+        return cfg.get("model_prices") or ""
+    if name == "USAGE_YARDSTICK_PATH":
+        return cfg.get("usage_yardstick") or ""
     if name == "TMUX_SESSION_MAP_DIR":
         return cfg.get("tmux_session_map_dir", "")
     if name == "VAPID_SUB":

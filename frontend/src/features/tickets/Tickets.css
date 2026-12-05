@@ -27,9 +27,16 @@
 .ticket-fact-status { color: var(--text); font-weight: 600; }
 .ticket-fact-origin { color: var(--accent); }
 .ticket-body { display: flex; flex-direction: column; gap: 12px; }
-/* 操作者の原文は一番上に固定で、 下の件が流れても見えている */
+/* The head sits outside the scrolled lines, so it stays in sight. A long one scrolls inside itself, which keeps room for
+   the lines and the answer field below. */
+.ticket-head {
+  flex: 0 0 auto; max-height: 45%; overflow-y: auto; display: flex; flex-direction: column; gap: 8px;
+  padding: 10px 14px; border-bottom: 2px solid var(--accent);
+}
+.ticket-head-part { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.ticket-head-label { display: block; font-size: 11px; color: var(--accent); }
 .ticket-original {
-  position: sticky; top: 0; z-index: 1; margin: 0; padding: 10px 12px;
+  margin: 0; padding: 10px 12px;
   background: var(--bg, #14161a); border: 2px solid var(--accent); border-radius: 8px;
 }
 .ticket-original-label { display: block; font-size: 11px; color: var(--accent); margin-bottom: 4px; }

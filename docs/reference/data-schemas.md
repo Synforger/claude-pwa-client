@@ -100,6 +100,13 @@ backup 先 = 同 PC の別 path (= `$AGENT_PLATFORM_ROOT/state/claude-pwa-client
 
 **復旧 endpoint**: `GET /sessions/<pwa_sid>/history` (= `troubleshooting/troubleshoot.md § セッション復旧` 参照)。
 
+## `backend/data/tab_records.jsonl`
+
+**形式**: 1 行が `{"tab": <pwa_sid>, "path": <jsonl の絶対パス>}`。 タブが会話の記録に結び付くたびに 1 行足し、 消さない
+(= 閉じたタブの記録も残る。 [閉じた票の費用](tickets.md#閉じた票の時間と費用)が読む)。 無くしても画面と会話は変わりません。
+
+**writer**: `backend/jsonl/tab_records.py::add` (`jsonl_watcher.confirm_bind` が呼ぶ)。
+
 ## `backend/data/subscriptions.json`
 
 **形式**: `list[Subscription dict]`。 W3C Push API の `PushSubscription.toJSON()` 互換。

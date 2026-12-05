@@ -81,6 +81,7 @@ async def close(peer_name: str, ticket: str, session: str, title: str, text: str
         await ticket_checks.check_write(folder, text)
     entry = ticket_entry.make_entry(ticket_entry.CLOSED, _writer(peer_name, session, title), text, at=ticket_service.now())
     row = await asyncio.to_thread(ticket_service.write_entry, ticket, folder, entry, {"status": CLOSED, "wants": None})
+    await ticket_service.add_tally(ticket, folder)
     logger.info("ticket relayed in: op=close id=%s from=%s:%s", ticket, peer_name, session)
     return {"ok": True, "id": ticket, "status": row.status}
 

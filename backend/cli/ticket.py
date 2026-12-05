@@ -57,6 +57,8 @@ import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
 
+from backend.tickets import ticket_headline
+
 #: What the call waits for a command that may be carried to the other machine, or wakes a tab: the backend judges the text,
 #: waits for the other machine's own check, and waking a sleeping tab and starting its claude take up to about two minutes
 LONG_TIMEOUT_SEC = 300.0
@@ -140,6 +142,9 @@ def run(argv: list[str], call: Call, resolve: Resolve | None = None, find_record
         timeout = LONG_TIMEOUT_SEC if word in LONG_WORDS else None
         status, body = call(path, {"from": sender, **form}, **({"timeout": timeout} if timeout else {}))
     if status == 200 and isinstance(body, dict) and body.get("ok"):
+        if word == "show":
+            # read from every line, before `--since-mine` leaves some out
+            body = {**body, "now": ticket_headline.headline(body.get("entries") or [], str(body.get("status")))}
         print(_shown(word, since_mine_of(body, sender) if since_mine else body))
         return 0
     code, message = failure(status, body, reads=word in READING_WORDS)
@@ -345,7 +350,10 @@ def since_mine_of(body: dict, me: str) -> dict:
 def _ticket_text(body: dict) -> str:
     wants = f" / 求める物: {body['wants']}" if body.get("wants") else ""
     home = f" ({body['home']} の機械の票)" if body.get("home") else ""
-    lines = [f"票 {body.get('id')} ({body.get('status')}{wants}){home} 持ち主: {body.get('holder')}", ""]
+    lines = [f"票 {body.get('id')} ({body.get('status')}{wants}){home} 持ち主: {body.get('holder')}"]
+    if body.get("now"):
+        lines.append(f"今: {body['now']}")
+    lines.append("")
     if body.get("left_out"):
         lines += [f"(このタブが最後に書いた件までの {body['left_out']} 件は省いています。 全部は {SINCE_MINE} を外して読む)", ""]
     for entry in body.get("entries") or []:

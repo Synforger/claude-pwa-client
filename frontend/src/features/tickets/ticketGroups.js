@@ -99,3 +99,14 @@ export function peerLines(peers) {
     waiting: peers[machine]?.unreadable ? null : (peers[machine]?.waiting ?? 0),
   })).filter((line) => line.waiting !== 0)
 }
+
+const NOW_KINDS = ['opened', 'added']
+
+/** Splits a ticket's lines at the newest one a tab opened or added with: `earlier` is folded, `latest` is shown. The
+ * operator's words are drawn on their own and the tally in the head, so neither is among them. */
+export function splitEntries(entries) {
+  const lines = entries.filter((entry) => entry.kind !== 'operator' && entry.kind !== 'tally')
+  const at = lines.findLastIndex((entry) => NOW_KINDS.includes(entry.kind) && (entry.tab || entry.hidden))
+  const from = Math.max(at, 0)
+  return { earlier: lines.slice(0, from), latest: lines.slice(from) }
+}

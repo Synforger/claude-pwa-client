@@ -31,6 +31,7 @@ from backend._common.config import cwd_to_project_dir, cwd_to_project_dirname
 # binding を JSON で persist する file。 backend 再起動跨ぎで confirmed binding を
 # 保持する。 file が破損 / 読めなければ空起動。
 from backend._common.paths import JSONL_BINDINGS_PATH as _PERSIST_PATH  # noqa: E402
+from backend.jsonl.tab_records import add as add_tab_record  # noqa: E402
 
 
 @dataclass
@@ -129,6 +130,7 @@ def confirm_bind(pwa_sid: str, claude_sid: str, transcript_path: str) -> Optiona
     # うち 1 セッションだけで 1,055 回)。 変化が無いなら状態も log も disk も触らない。
     if binding.confirmed and binding.jsonl_path == path and _confirmed_paths.get(pwa_sid) == path:
         return path
+    add_tab_record(pwa_sid, path)
     binding.jsonl_path = path
     binding.confirmed = True
     binding.born = path.is_file()
