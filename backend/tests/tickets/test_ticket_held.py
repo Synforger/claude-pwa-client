@@ -170,12 +170,13 @@ def test_the_other_machines_ticket_held_by_the_tab_is_listed_with_what_that_mach
     relay_env.peer_says[PEER_LIST] = (200, {"ok": True, "home": "company", "tickets": [
         _peer_ticket(origin="operator", due="2000-01-01"), _peer_ticket("company-261120-02", holder="ses_b"),
         _peer_ticket("company-261120-03", status="closed")]})
+    last = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(timespec="milliseconds")   # recent, so not `idle`
     relay_env.peer_says["/agent-messages/tickets/company-261120-01"] = _peer_shown(
-        _opened(), {"kind": "added", "at": "2026-11-20T02:00:00.000+00:00", "tab": "ses_a", "text": "on it\nmore"})
+        _opened(), {"kind": "added", "at": last, "tab": "ses_a", "text": "on it\nmore"})
     answer = _held("ses_a", BEFORE)
     assert answer["peer_unreachable"] == [] and _ids(answer) == ["company-261120-01"]
     assert answer["tickets"][0] == {"id": "company-261120-01", "title": "Peer title", "status": "open", "source": "operator",
-                                    "due": "2000-01-01", "marks": ["overdue"], "next": "on it", "last_at": "2026-11-20T02:00:00.000+00:00",
+                                    "due": "2000-01-01", "marks": ["overdue"], "next": "on it", "last_at": last,
                                     "written_since": True, "writable": True}
     assert [url.split("?")[0] for url, _payload in relay_env.carried] == [
         "http://peer.test/agent-messages/tickets", "http://peer.test/agent-messages/tickets/company-261120-01"]
