@@ -83,3 +83,12 @@ def test_a_tab_asked_again_and_again_holds_the_others_for_the_stall_minutes_of_i
         _write(record, _queued(tabs.sent[-1][1]), _queued("one more thing"))
     _asked_long_ago(record, gap)                                # past STALL_MINUTES since the first ask
     assert tabs.tick() == "ses_second"
+
+
+def test_a_tab_past_its_line_that_waits_behind_a_close_is_logged_once(tabs, caplog):
+    _asked_then_typed_to(tabs)
+    tabs.busy["ses_first"] = True
+    caplog.set_level("INFO", logger=watch.logger.name)
+    assert tabs.tick() is None and tabs.tick() is None
+    queued = [r.getMessage() for r in caplog.records if r.getMessage().startswith("rollover: queued")]
+    assert queued == ["rollover: queued session=ses_second context_pct=50 behind=ses_first"]

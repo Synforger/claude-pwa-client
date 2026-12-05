@@ -111,6 +111,8 @@ _asked_at: dict[str, float] = {}
 # When each conversation's hold on the other tabs' asks began (= the ask that started it; an ask again within the hold
 # does not move it, so a tab asked again and again holds the others for `STALL_MINUTES` at most). In memory only.
 _held_from: dict[str, float] = {}
+# Conversations (= record keys) already logged as queued behind a close, so the line comes once per conversation.
+_queued_logged: set[str] = set()
 # Per record: the pids of the tools' shells the last ask held back for (= the log says so when they change).
 _held: dict[str, tuple[int, ...]] = {}
 # 推論を始めて、 まだ見回りが見ていないタブ。 hook が入れ、 推論が終われば (= `Stop` の hook) 抜く。
@@ -321,6 +323,15 @@ def background_shells(session_id: str, record: Path) -> BackgroundShells:
     return BackgroundShells(shells=shells, is_complete=found.is_complete)
 
 
+def _log_queued(waiting: list, closing: set[str]) -> None:
+    """Say once per conversation that a tab past its line waits because another tab is on its way to a close."""
+    for _minus_idle, sid, _reason, pct, key in waiting:
+        if key in _queued_logged:
+            continue
+        _queued_logged.add(key)
+        logger.info("rollover: queued session=%s context_pct=%s behind=%s", sid, pct, ",".join(sorted(closing)))
+
+
 def _log_held(session_id: str, key: str, reason: str, shells: list[ToolShell]) -> None:
     pids = tuple(sorted(shell.pid for shell in shells))
     if _held.get(key) == pids:
@@ -447,13 +458,16 @@ async def tick() -> str | None:
     for key in [k for k in _pending if k not in records]:
         del _pending[key]
     _lapse_logged.intersection_update(records)
+    _queued_logged.intersection_update(records)
     held_notice.forget(records)
     ahead_notice.forget(records)
     await _tell_the_ahead(ahead)
     shells_of = await _tell_the_held(wanted)
     if closing:
         # The one tab held for may still be asked again (= the operator typed to it after its ask); two hold up all.
-        wanted = [entry for entry in wanted if entry[1] in closing] if len(closing) == 1 else []
+        kept = [entry for entry in wanted if entry[1] in closing] if len(closing) == 1 else []
+        _log_queued([entry for entry in wanted if entry not in kept], closing)
+        wanted = kept
         stalled = []
     # 静かなタブを、 静かな時間の長い順に。 推論中のタブはその後。
     for minus_idle, sid, reason, pct, key in sorted(wanted):
