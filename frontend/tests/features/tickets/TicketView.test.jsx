@@ -229,3 +229,28 @@ it('draws the lines and the recommendation as Markdown, the way the chat does', 
   expect(asked.querySelector('li code')).not.toBeNull()
   expect(asked.querySelector('.ticket-entry-recommend strong').textContent).toBe('Remove')
 })
+
+it('keeps the head above the lines and folds what came before the newest addition', async () => {
+  const tab = { tab: 'ses_a', tab_title: 'client work' }
+  serve(() => ({
+    body: detail({
+      status: 'closed', wants: null,
+      head: { now: 'Done and merged.', ask: null, tally: 'took 3h\n\n- ses_a ・ 3h ・ $1.00' },
+      entries: [
+        line('opened', '2026-11-19T09:00:00.000+00:00', { ...tab, title: 'Fix the title', text: 'Please fix it' }),
+        line('operator', '2026-11-19T09:00:00.001+00:00', { text: 'fix the title please' }),
+        line('added', '2026-11-19T10:00:00.000+00:00', { ...tab, text: 'Done and merged.\n\ndetails' }),
+        line('closed', '2026-11-19T12:00:00.000+00:00', tab),
+        line('tally', '2026-11-19T12:00:00.100+00:00', { text: 'took 3h' }),
+      ],
+    }),
+  }))
+  render(<TicketView />)
+  expect((await screen.findByTestId('ticket-head-now')).textContent).toContain('Done and merged.')
+  expect(screen.getByTestId('ticket-head-tally').textContent).toContain('client work ・ 3h')
+  expect(screen.getAllByTestId('ticket-entry').map((e) => e.dataset.kind)).toEqual(['added', 'closed'])
+  expect(screen.queryByTestId('ticket-original')).toBeNull()
+  fireEvent.click(screen.getByTestId('ticket-earlier'))
+  expect(screen.getAllByTestId('ticket-entry').map((e) => e.dataset.kind)).toEqual(['opened', 'added', 'closed'])
+  expect(screen.getByTestId('ticket-original').textContent).toContain('fix the title please')
+})

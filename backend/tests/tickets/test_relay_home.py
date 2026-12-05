@@ -103,7 +103,7 @@ def test_the_other_machine_closes_a_ticket_and_an_empty_last_word_is_not_judged(
     home.guard.use("write", write={"status": 1})
     assert run(relay_home.close("company", ticket, "ses_x", "notes", ""))["status"] == "closed"
     assert home.guard.calls("write") == []
-    last = ticket_file.read(home.tickets, ticket)[-1]
+    last = ticket_file.read(home.tickets, ticket)[-2]
     assert (last["kind"], last["tab"], last["tab_title"]) == ("closed", "company:ses_x", "notes @company")
 
 

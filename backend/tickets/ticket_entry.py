@@ -23,6 +23,8 @@ ANSWERED = "answered"
 DELIVERED = "delivered"
 RETURNED = "returned"
 SEEN = "seen"
+#: What the client writes right after a ticket closes: how long it took and what its holders' conversations cost
+TALLY = "tally"
 #: What `tabs ticket ask --kind` takes: a decision from the operator, something only the operator at the Mac can do, a report
 ASK_KINDS = ("decide", "mac", "report")
 #: What a reader sees instead of a line it may not read (= the line's own kind is kept; nothing else of it is)

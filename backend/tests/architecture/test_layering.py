@@ -3,7 +3,7 @@
 依存方向の真値 (= この test が法律):
 
     L0: _common / _internal / observability / _generated / documents / push / speech / usage / fork / page_url / message_guards / link_preview
-        + jsonl の共有部品 (jsonl_tail / jsonl_predicates / jsonl_watcher)
+        + jsonl の共有部品 (jsonl_tail / jsonl_predicates / jsonl_watcher / tab_records)
         + api_tabs の表・額・文脈の量・program が並べるタブの一覧 (api_tab_table / api_spend / context_tokens / log_throttle /
           api_tab_sources / api_tab_source_file)
         + permission_window の窓の表・画面の読み・判定・答えの語・窓の状態・預かり (window_table / window_screen / window_judgement / answer_words / window_state / window_hold)
@@ -55,6 +55,7 @@ LEVELS: dict[str, int] = {
     "jsonl.jsonl_tail": 0,
     "jsonl.jsonl_predicates": 0,
     "jsonl.jsonl_watcher": 0,
+    "jsonl.tab_records": 0,
     "permission_window": 0,
     "permission_window.window_answer": 1,
     "terminal": 1,

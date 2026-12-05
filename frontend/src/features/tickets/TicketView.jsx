@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { useT } from '../../i18n/t.js'
 import { setOverlay, subscribe as subscribeUi, getSnapshot as getUiSnapshot } from '../../state/ui.js'
 import { subscribe as subscribeSessions, getSnapshot as getSessionsSnapshot } from '../../state/sessions.js'
@@ -8,13 +8,16 @@ import { useEscape } from '../../_common/useEscape.js'
 import '../../_common/Modal.css'
 import './Tickets.css'
 import TicketEntries from './TicketEntries.jsx'
+import TicketHead from './TicketHead.jsx'
 import TicketLower from './TicketLower.jsx'
-import { factsOf, ticketLabel } from './ticketGroups.js'
+import { factsOf, splitEntries, ticketLabel } from './ticketGroups.js'
 import { useFollowLatest } from './useFollowLatest.js'
 import { useTicketDetail } from './useTicketDetail.js'
 
-// 票の画面 (= 🎫 の一覧・チャットの 1 行・通知から開く)。 頭に状態・出どころ・期限を出し、 その下に操作者の原文を枠で囲んで固定し、 下に件を時刻の順に出し、
-// 一番下の欄は票の今で変わる (= TicketLower)。 開いた時は一番新しい所が見え、 過去は上へ送って読む (= useFollowLatest)。 別の機械の票は開かない (= 一覧の数だけ。 backend が `ticket_elsewhere` で断る)。
+// The ticket screen, opened from the 🎫 list, the line in the chat or a notification. The state, the due date and what the
+// ticket says first (TicketHead) stay at the top; the lines follow by time, those before the newest opening or added line
+// folded; the bottom changes with the ticket (TicketLower). It opens on the newest line (useFollowLatest). A ticket of the
+// other machine is not opened here (the backend refuses it: `ticket_elsewhere`).
 
 // The head line of the ticket screen: its state, who asked for it (only when it is the operator) and the due date (when there is one).
 function TicketFacts({ facts, t }) {
@@ -42,7 +45,19 @@ export default function TicketView() {
   useEscape(onClose)
 
   const operatorLine = detail?.entries.find((entry) => entry.kind === 'operator') || null
-  const entries = detail ? detail.entries.filter((entry) => entry !== operatorLine) : []
+  const { earlier, latest } = splitEntries(detail ? detail.entries : [])
+  const [openedEarlier, setOpenedEarlier] = useState(null)
+  const showEarlier = openedEarlier === ticketId
+  const names = useMemo(() => ({
+    ...Object.fromEntries((detail?.entries || []).filter((entry) => entry.tab).map((entry) => [entry.tab, entry.tab_title])),
+    ...tabNames,
+  }), [detail, tabNames])
+  const original = operatorLine && (
+    <blockquote className="ticket-original" data-testid="ticket-original">
+      <span className="ticket-original-label">{t('ticket.original')}</span>
+      <div className="ticket-original-text">{operatorLine.text}</div>
+    </blockquote>
+  )
   const heading = summary ? ticketLabel(summary) : (detail?.entries.find((entry) => entry.title)?.title || ticketId)
 
   return (
@@ -54,17 +69,23 @@ export default function TicketView() {
             <button className="modal-close" onClick={onClose} aria-label={t('common.close')} data-testid="ticket-close">✕</button>
           </div>
         </div>
+        {(summary || detail) && (
+          <div className="ticket-head" data-testid="ticket-head">
+            {summary && <TicketFacts facts={factsOf(summary)} t={t} />}
+            <TicketHead head={detail?.head} names={names} />
+          </div>
+        )}
         <div className="modal-body ticket-body" ref={scrollerRef} onScroll={onScroll}>
           {error && <span className="error" data-testid="ticket-load-error">{error.message || t('ticket.load_error')}</span>}
           {!detail && !error && <span className="dim">{t('ticket.loading')}</span>}
-          {summary && <TicketFacts facts={factsOf(summary)} t={t} />}
-          {operatorLine && (
-            <blockquote className="ticket-original" data-testid="ticket-original">
-              <span className="ticket-original-label">{t('ticket.original')}</span>
-              <div className="ticket-original-text">{operatorLine.text}</div>
-            </blockquote>
+          {earlier.length > 0 && (
+            <button type="button" className="ticket-group-title ticket-group-toggle" onClick={() => setOpenedEarlier(showEarlier ? null : ticketId)} data-testid="ticket-earlier">
+              {showEarlier ? '▾' : '▸'} {t('ticket.earlier', { count: earlier.length })}
+            </button>
           )}
-          {detail && <TicketEntries entries={entries} tabNames={tabNames} />}
+          {(earlier.length === 0 || showEarlier) && original}
+          {showEarlier && <TicketEntries entries={earlier} tabNames={tabNames} />}
+          {detail && <TicketEntries entries={latest} tabNames={tabNames} />}
         </div>
         {detail && <TicketLower ticketId={ticketId} detail={detail} candidates={candidates} reload={reload} />}
       </div>

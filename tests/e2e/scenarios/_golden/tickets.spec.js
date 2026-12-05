@@ -7,6 +7,7 @@
 // `waiting` on an added line): the backend works the marks out. The marks that need days of silence (`waiting_stale`, `idle`)
 // are drawn in the unit tests; the operator's origin needs the operator's words from a tab's record, so it is there too.
 //
+// The head of the screen keeps what the ticket says first, and the lines before the newest opening or added one are folded.
 // The ticket screen opens on the newest line (what the tab wrote last and the question it asks), follows a line that arrives while it is
 // open, and does not pull the screen back down while the operator has scrolled up to read the past (the same rule as the chat's).
 //
@@ -225,7 +226,7 @@ test.describe('golden: tickets', () => {
       // Under each title: the first line of what its tab wrote last, as plain text.
       await expect(rowOf('waiting', waitId).locator('[data-testid=ticket-row-next]')).toHaveText('Waiting for the sample deck')
       await expect(rowOf('attention', overdueId).locator('[data-testid=ticket-row-next]')).toHaveText('One line or two?')
-      await expect(rowOf('running', dueSoonId).locator('[data-testid=ticket-row-next]')).toHaveText('The title wraps on page 3 <b>of</b> the sample deck.')
+      await expect(rowOf('running', dueSoonId).locator('[data-testid=ticket-row-next]')).toHaveText('The title wraps on page 3 <b>of</b> the sample deck. Please keep it on one line.')
       await expect(rowOf('running', dueSoonId).locator('[data-testid=ticket-row-next] b')).toHaveCount(0)
       await page.locator('[data-testid=ticket-group-toggle-closed]').click()
       await expect(rowOf('closed', doneId)).toContainText(done)
@@ -264,7 +265,8 @@ test.describe('golden: tickets', () => {
     const tab = await seedSession(request, 'e2e-tab-a')
     const id = await openTicket(request, tab.sid, { title: `Long ${Date.now()}` })
     try {
-      await addLines(request, id, tab.sid, 16)
+      const long = Array.from({ length: 30 }, (_, number) => `Step ${number + 1}`).join('\n\n')
+      await request.post(`/tickets/${id}/entries`, { form: { from: tab.sid, text: long } })
       await ask(request, id, tab.sid)
       await openTicketScreen(page, tab.sid, id)
 
@@ -272,13 +274,14 @@ test.describe('golden: tickets', () => {
       const asked = page.locator('[data-testid=ticket-entry][data-kind=asked]')
       await expect(asked).toBeInViewport()
       await expect(page.locator('[data-testid=ticket-answer-box]')).toBeInViewport()
-      await expect(page.locator('[data-testid=ticket-entry][data-kind=opened]')).not.toBeInViewport()
+      await expect(page.locator('[data-testid=ticket-entry][data-kind=opened]')).toHaveCount(0)   // folded
+      await expect(page.locator('[data-testid=ticket-head-ask]')).toBeInViewport()
       expect(await distanceFromBottom(page)).toBeLessThanOrEqual(1)
       await page.screenshot({ path: testInfo.outputPath('ticket-long-opened-narrow.png'), animations: 'disabled' })
 
       // A line that arrives while it is open: the screen goes with it.
-      await addLines(request, id, tab.sid, 1)
-      await expect(page.locator('[data-testid=ticket-entry]').last()).toContainText('Progress line 1', { timeout: 20_000 })
+      await ask(request, id, tab.sid)
+      await expect(asked).toHaveCount(2, { timeout: 20_000 })
       await expect(page.locator('[data-testid=ticket-entry]').last()).toBeInViewport()
       expect(await distanceFromBottom(page)).toBeLessThanOrEqual(1)
 
@@ -286,8 +289,8 @@ test.describe('golden: tickets', () => {
       await page.locator('.ticket-body').evaluate((el) => { el.scrollTop = 0 })
       await expect.poll(() => page.locator('.ticket-body').evaluate((el) => el.scrollTop)).toBe(0)
       await page.screenshot({ path: testInfo.outputPath('ticket-long-reading-the-past-narrow.png'), animations: 'disabled' })
-      await request.post(`/tickets/${id}/entries`, { form: { from: tab.sid, text: 'Arrived while reading' } })
-      await expect(page.locator('[data-testid=ticket-entry]').last()).toContainText('Arrived while reading', { timeout: 20_000 })
+      await ask(request, id, tab.sid)
+      await expect(asked).toHaveCount(3, { timeout: 20_000 })
       await page.waitForTimeout(500)
       expect(await page.locator('.ticket-body').evaluate((el) => el.scrollTop)).toBe(0)
     } finally {
@@ -295,14 +298,15 @@ test.describe('golden: tickets', () => {
     }
   })
 
-  test('a short ticket opens whole, from its request to its question', async ({ page, request }, testInfo) => {
+  test('a short ticket opens whole under its head, from its newest addition to its question', async ({ page, request }, testInfo) => {
     const tab = await seedSession(request, 'e2e-tab-a')
     const id = await openTicket(request, tab.sid, { title: `Short ${Date.now()}` })
     try {
       await addLines(request, id, tab.sid, 1)
       await ask(request, id, tab.sid)
       await openTicketScreen(page, tab.sid, id)
-      await expect(page.locator('[data-testid=ticket-entry][data-kind=opened]')).toBeInViewport()
+      await expect(page.locator('[data-testid=ticket-earlier]')).toBeInViewport()
+      await expect(page.locator('[data-testid=ticket-entry][data-kind=added]')).toBeInViewport()
       await expect(page.locator('[data-testid=ticket-entry][data-kind=asked]')).toBeInViewport()
       await expect(page.locator('[data-testid=ticket-answer-box]')).toBeInViewport()
       expect(await page.locator('.ticket-body').evaluate((el) => el.scrollTop)).toBe(0)

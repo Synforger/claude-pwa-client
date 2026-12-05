@@ -83,14 +83,14 @@ def test_the_operators_screen_cannot_answer_a_question_that_was_taken_back(ticke
 def test_closing_ends_the_ticket_and_it_stays(ticket_env):
     ticket = _ticket()
     assert run(ticket_service.close("ses_a", ticket, "All done"))["status"] == "closed"
-    assert ticket_file.read(ticket_env.tickets, ticket)[-1]["kind"] == "closed"
+    assert [entry["kind"] for entry in ticket_file.read(ticket_env.tickets, ticket)][-2:] == ["closed", "tally"]
     assert ticket_index.get(ticket).status == "closed"
 
 
 def test_a_ticket_may_be_closed_without_a_last_word(ticket_env):
     ticket = _ticket()
     run(ticket_service.close("ses_a", ticket, ""))
-    assert ticket_file.read(ticket_env.tickets, ticket)[-1]["text"] == ""
+    assert ticket_file.read(ticket_env.tickets, ticket)[-2]["text"] == ""
 
 
 @pytest.mark.parametrize("change", [
@@ -140,14 +140,14 @@ def test_listing_gives_each_ticket_with_the_title_read_from_its_place_newest_fir
         (second, "Second title", "ses_b", "open"), (first, "Title", "ses_a", "open")]
 
 
-def test_listing_gives_the_first_line_of_the_last_line_a_tab_wrote_as_the_next_step(ticket_env):
+def test_listing_gives_the_first_paragraph_of_the_last_line_a_tab_added_as_the_next_step(ticket_env):
     ticket = _ticket()
     assert run(ticket_service.list_tickets())["tickets"][0]["next"] == "Request"   # the opening line, until the tab writes another
-    run(ticket_service.add("ses_a", ticket, "Waiting for the sample deck\nthe second line is not shown", waiting=True))
+    run(ticket_service.add("ses_a", ticket, "Waiting for the sample deck\n\nthe second paragraph is not shown", waiting=True))
     ticket_service.write_entry(ticket, ticket_env.tickets, ticket_entry.make_entry(
         ticket_entry.ADDED, ticket_entry.CLIENT_WRITER, "written by the client", at="9999"))
     [listed] = run(ticket_service.list_tickets())["tickets"]
-    assert listed["next"] == "Waiting for the sample deck"   # neither the client's line nor the second line
+    assert listed["next"] == "Waiting for the sample deck"   # neither the client's line nor the second paragraph
 
 
 def test_listing_gives_an_empty_next_step_for_a_ticket_whose_place_is_not_known(ticket_env):

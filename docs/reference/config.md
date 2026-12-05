@@ -190,6 +190,11 @@ Claude PWA Client の設定ファイル仕様。 backend / frontend それぞれ
 - `agent_message_receivers` (任意): 受けるタブの id ごとに、 連絡と票の `pass` を受ける送り主を名指す
   (= `{"<タブの id>": {"senders": [...], "refusal": "..."}}`)。 書かないタブは誰からでも受けます。 詳細:
   [agent-messages.md](agent-messages.md#受けるタブが送り主を絞る-任意)
+- `model_prices` (任意): model ごとの単価の表 (TOML) の path。 閉じた[票の費用](tickets.md#閉じた票の時間と費用)を数えます。
+  `[models.<model の id>]` に `input` / `output` / `cache_read` ($ / 100 万 token)、 `[cache_write]` に持ち時間
+  (`ephemeral_5m` / `ephemeral_1h`) ごとの入力の単価の倍率を書きます。 書かない時、 費用は数えません
+- `usage_yardstick` (任意): 7 日枠の 1% が何 $ かの物差し (JSON) の path。 形は `{"<口座の id>:…": <$>}` で、 口座ごとに
+  最後の値を使います。 書かない時、 費用に % は付きません
 - `machine_name` (任意): この機械の名前 (= 文字列)。 [票](tickets.md) の id の頭に付きます (`<機械の名前>-<YYMMDD>-<NN>`)。
   書かない時は host 名の最初の `.` までです。 票を 2 台で使う時は、 相手の機械の `agent_message_peers` での呼び名と同じにします
   ([2 台の機械にまたがる票](tickets.md#2-台の機械にまたがる票))

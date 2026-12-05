@@ -309,6 +309,8 @@ POST /tickets/{id}/answer | backend/tests/tickets/test_ticket_answer.py | The op
 backend/tickets/ticket_service.py | backend/tests/tickets/test_ticket_changes.py | Lines can be added to, asked on and listed from an open ticket, a closed one takes none, and parallel writes are all kept.
 backend/tickets/ticket_checks.py | backend/tests/tickets/test_ticket_checks.py | Nothing is written or read that the guard refuses or cannot judge.
 backend/_common/config.py | backend/tests/tickets/test_ticket_config.py | Missing or miswritten ticket settings are named.
+backend/tickets/ticket_headline.py | backend/tests/tickets/test_ticket_headline.py | A ticket is headed by the first paragraph of its newest opening or added line, or by the question it waits on, and `show` prints it first.
+backend/tickets/ticket_tally.py | backend/tests/tickets/test_ticket_tally.py | A closed ticket gets one line with the time from open to close and each holder's cost, and no cost is made up without a price table.
 backend/tickets/ticket_entry.py | backend/tests/tickets/test_ticket_entry.py | A ticket is a file of one JSON line per entry, read back in time order, with unreadable lines masked.
 backend/tickets/ticket_feed.py | backend/tests/tickets/test_ticket_feed.py | The tickets sent to the screen carry the same fields as the list.
 backend/tickets/ticket_held.py | backend/tests/tickets/test_ticket_held.py | `tabs ticket mine` gives exactly the tickets a tab holds, with what it may read and write.

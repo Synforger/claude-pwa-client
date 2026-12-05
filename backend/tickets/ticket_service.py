@@ -21,8 +21,9 @@ from backend._common.errors import raise_error
 from backend._common.state import sessions_meta
 from backend.routes.agent_messages import last_operator_text
 from backend.terminal.runner import jsonl_path_for_session
-from backend.tickets import (ticket_add_refusals, ticket_checks, ticket_entry, ticket_file, ticket_id, ticket_index,
-                             ticket_notify, ticket_places, ticket_state, ticket_view, ticket_wake)
+from backend.tickets import (ticket_add_refusals, ticket_checks, ticket_entry, ticket_file, ticket_headline, ticket_id,
+                             ticket_index, ticket_notify, ticket_places, ticket_state, ticket_tally_line,
+                             ticket_view, ticket_wake)
 from backend.tickets.ticket_entry import Writer
 from backend.tickets.ticket_index import CLOSED, OPEN, ORIGIN_OPERATOR, ORIGIN_SELF, WAITING_OPERATOR, IndexRow
 from backend.tickets.ticket_state import Change
@@ -223,12 +224,27 @@ def _refuse_unless_waiting(row: IndexRow, ticket: str) -> None:
         raise_error(409, "ticket_not_waiting", f"その票は操作者の返事を待っていません: {ticket}", id=ticket)
 
 
+async def add_tally(ticket: str, folder: Path) -> None:
+    """Add how long a ticket just closed took and what it cost (`ticket_tally_line.py`). The ticket is closed already, so
+    a failure is logged and nothing else."""
+    def write() -> None:
+        if (entry := ticket_tally_line.line_of(ticket_file.read(folder, ticket), now())) is not None:
+            record(ticket, folder, entry)
+
+    try:
+        await asyncio.to_thread(write)
+    except Exception:
+        logger.warning("ticket %s closed without its tally", ticket, exc_info=True)
+
+
 async def close(sender: str, ticket: str, text: str) -> dict:
-    """Close the ticket, with a last word when there is one. A closed ticket stays as the record of the request."""
+    """Close the ticket, with a last word when there is one. A closed ticket stays as the record of the request, and the
+    client adds how long it took and what it cost."""
     _row, folder = await _prepare(sender, ticket, text, held_back="close")
     row = await asyncio.to_thread(write_entry, ticket, folder,
                                   ticket_entry.make_entry(ticket_entry.CLOSED, writer_of(sender), text, at=now()),
                                   {"status": CLOSED, "wants": None})
+    await add_tally(ticket, folder)
     return {"ok": True, "id": ticket, "status": row.status}
 
 
@@ -247,9 +263,8 @@ async def list_tickets() -> dict:
     judged). A ticket whose place is not known has no title. Each one carries what the screen sorts it by: the answers still on
     their way (`answer_pending`), the time of its last line (`last_at`), how its last delivery ended (`last_delivery`) and
     why it wants a look (`attention`, `ticket_view.attention`), and what the operator reads of it: where it came from
-    (`origin`), the day it is due (`due`), the marks that say it needs another look (`marks`, `ticket_view.marks`) and the next
-    step a tab last wrote (`next`, the first line of its last line: what `held` shows, so a ticket need not be opened to see
-    what its tab is doing)."""
+    (`origin`), the day it is due (`due`), the marks that say it needs another look (`marks`, `ticket_view.marks`) and what the
+    head of the ticket says, in one line (`next`, `ticket_headline.headline`: a ticket need not be opened to read it)."""
     summaries = []
     today, moment = datetime.now().date(), datetime.now(timezone.utc)
     for ticket, row in ticket_index.rows().items():
@@ -262,7 +277,6 @@ async def list_tickets() -> dict:
             logger.info("ticket %s listed without its title: %s", ticket, error.detail)
         first = entries[0] if entries else {}
         delivery = ticket_view.last_delivery(entries)
-        latest = ticket_view.latest_tab_line(entries)
         summaries.append({"id": ticket, "title": first.get("title"), "opened_at": first.get("at"), "status": row.status,
                           "wants": row.wants, "holder": row.holder, "opener": row.opener,
                           "place_outside": row.place_key == ticket_places.outside_key(),
@@ -270,5 +284,5 @@ async def list_tickets() -> dict:
                           "last_delivery": delivery, "attention": ticket_view.attention(row.status, row.holder, delivery),
                           "origin": row.origin, "due": row.due,
                           "marks": ticket_view.marks(row.status, row.due, ticket_view.last_tab_time(entries), today, moment),
-                          "next": ticket_view.first_line(latest.get("text")) if latest is not None else ""})
+                          "next": ticket_headline.headline(entries, row.status)})
     return {"ok": True, "tickets": sorted(summaries, key=lambda s: (s["opened_at"] or "", s["id"]), reverse=True)}
