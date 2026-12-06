@@ -13,6 +13,12 @@ from pathlib import Path
 #: Claude Code の記録に状態が書かれていない claude の状態の語。
 UNKNOWN_STATUS = "?"
 
+#: Claude Code の状態の語のうち、 client が別の語で出す物。 `shell` は、 ターンを終えて入力を待ち、 裏の命令
+#: (`run_in_background` の shell) だけが走っている claude (= Claude Code 自身も `busy` と並べて動いている側に数える)。
+#: 連絡はすぐ読まれるので、 送り手と見回りには `idle` と同じ。 「pane に shell だけが残った」とは別物なので、 その語の
+#: まま出さない。 裏の命令の有無は `tabs children` の claude の欄が別に出す。
+SHOWN_STATUS = {"shell": "idle"}
+
 
 def alive(pid: object) -> bool:
     """その pid の process が居るか。"""
@@ -52,4 +58,9 @@ def pid_of_conversation(claude_sid: str) -> int | None:
 
 def status_of(claude: dict | None) -> str | None:
     """動いている claude の状態の語 (= 記録の `status`。 書かれていなければ `?`)。 claude が居なければ None。"""
-    return None if claude is None else str(claude.get("status") or UNKNOWN_STATUS)
+    return None if claude is None else shown_status(str(claude.get("status") or UNKNOWN_STATUS))
+
+
+def shown_status(status: str) -> str:
+    """Claude Code の状態の語を、 client が出す語へ (= `SHOWN_STATUS` に無い語はそのまま)。"""
+    return SHOWN_STATUS.get(status, status)

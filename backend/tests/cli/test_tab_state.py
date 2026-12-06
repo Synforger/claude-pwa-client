@@ -10,6 +10,7 @@ from backend.cli.tab_state import peer_tab_state, state_word
 @pytest.mark.parametrize(("status", "asleep", "reachable", "word"), [
     ("busy", False, True, "busy"),
     ("idle", True, True, "idle"),          # claude が動いていれば、 眠りの印が残っていてもその状態
+    ("shell", False, True, "idle"),        # 入力待ちで裏の命令だけが走る claude (= Claude Code の `shell`)
     (None, True, True, "眠り"),
     (None, True, False, "眠り"),
     (None, False, True, "未起動"),
@@ -45,3 +46,14 @@ def test_the_lines_keep_the_machine_and_the_id_first_and_list_every_tab():
         "company:ses_z  別の機械  起こせない",
         "lab:  別の機械  一覧を取れません (unreachable)",
     ]
+
+
+def test_a_claude_waiting_for_input_with_a_background_command_is_idle_on_both_machines(tmp_path, monkeypatch):
+    # Claude Code (2.1.334 から) は、 ターンを終えて裏の命令だけが走る claude の状態に `shell` と書く。 それを「pane に
+    # shell だけが残った」と読んだ別の機械の見回りが、 動いているタブを起こしていた (票 company-261207-10)
+    from backend.cli import claude_sessions  # noqa: PLC0415
+    record = {"tmux": "pwa-ses_ap:0", "sessionId": "c-1", "pid": 1, "status": "shell", "version": "2.1.337"}
+    assert claude_sessions.status_of(record) == "idle"
+    assert claude_sessions.status_of({**record, "status": "busy"}) == "busy"
+    assert claude_sessions.status_of({**record, "status": "waiting"}) == "waiting"   # 知らない直しは足さない
+    assert peer_tab_state({"id": "ap", "running": True, "status": "shell", "asleep": False}) == "idle"
