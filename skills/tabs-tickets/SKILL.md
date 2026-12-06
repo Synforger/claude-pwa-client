@@ -26,6 +26,9 @@ tabs ticket pass <id> <tab id or name>                    move the ticket to tha
 ```
 
 - Use a ticket for a request (something another tab is to do). A note that needs no reply stays a `tabs send` message.
+- Put the conclusion in the first paragraph (up to the first blank line) of a ticket's body and of every `add`, question and
+  recommendation. The client shows that paragraph as the head of the ticket and as its line in the list, so the reader
+  has the conclusion without opening the ticket (`docs/reference/tickets.md`, section 票の頭 (今)).
 - On receiving "ticket `<id>` was passed to you", read it with `tabs ticket show <id> --since-mine` (what this tab wrote and
   what came before it is left out, the request and the operator's words kept; a ticket this tab never wrote to comes whole), do the work, add what you did, and
   pass it on or close it. Do not copy the request into your own message: the next tab reads the ticket.
