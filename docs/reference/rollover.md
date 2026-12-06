@@ -252,6 +252,12 @@ model=haiku
 </session-rollover>
 ```
 
+### 入れ替えより先に要約が走った時
+
+Claude Code の自動の要約 (`compact_boundary`、`trigger` が `auto`) が、締めの頼みより先に走ると、締めの引き継ぎは要約の後の薄い文脈から書かれます。
+入れ替えの設定を持つタブの記録にその印が新しく現れると、見張りは log に `rollover: compacted before the close session=… pre_tokens=… line_pct=… asks=…` を 1 行
+(WARNING) 出し、状態の置き場 (`data` の下の `rollover` の folder) の `compacted-first.jsonl` に 1 行足します (同じ印は 2 度書きません)。何も頼まず、何も変えません。手動の `/compact` は数えません。
+
 ## 人の発話との見分け
 
 2 つの発話は、 人が画面から送る発話と同じ道 (= Claude の入力欄) で届くので、 会話の記録では人の発話と
