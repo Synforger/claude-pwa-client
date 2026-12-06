@@ -5,7 +5,7 @@
 """
 from __future__ import annotations
 
-from backend.cli.claude_sessions import UNKNOWN_STATUS
+from backend.cli.claude_sessions import UNKNOWN_STATUS, shown_status
 
 ASLEEP = "眠り"
 NOT_STARTED = "未起動"
@@ -14,9 +14,9 @@ CANNOT_WAKE = "起こせない"
 
 def state_word(status: str | None, *, asleep: bool, reachable: bool) -> str:
     """`status` は動いている claude の状態の語 (= 居なければ None)、 `asleep` は眠らせてあるか、 `reachable` は連絡で
-    claude を起動できるか。"""
+    claude を起動できるか。 Claude Code の語は client の語へ直す (= 直す前の backend から届いた別の機械の行も同じ語になる)。"""
     if status is not None:
-        return status
+        return shown_status(status)
     if asleep:
         return ASLEEP
     return NOT_STARTED if reachable else CANNOT_WAKE
