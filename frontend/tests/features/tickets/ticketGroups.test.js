@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  CLOSED_SHOWN_DAYS, GROUPS, agoOf, attentionCount, attentionCounts, factsOf, groupTickets, holderOf, markOf, peerLines, ticketLabel,
+  CLOSED_SHOWN_DAYS, GROUPS, agoOf, attentionCount, attentionCounts, factsOf, groupTickets, holderOf, markOf, peerLines, splitEntries, ticketLabel,
 } from '../../../src/features/tickets/ticketGroups.js'
 
 const ticket = (id, extra = {}) => ({ id, title: `T ${id}`, status: 'open', holder: 'ses_a', attention: null, last_at: '2026-11-19T10:00:00.000+00:00', ...extra })
@@ -212,5 +212,14 @@ describe('needsOperator and attentionCount', () => {
       t('asked-late', { status: 'waiting-operator', attention: 'waiting', marks: ['overdue'], last_at: '2026-11-11T10:00:00Z' }),
     ], Date.parse('2026-11-21T00:00:00Z'))
     expect(groups.attention.map((x) => x.id)).toEqual(['asked-late', 'late', 'asked-new'])
+  })
+})
+
+describe('splitEntries', () => {
+  const line = (kind, text) => ({ kind, tab: 'ses_a', text })
+  it('shows from a close that was given words, and from the newest addition when the close has none', () => {
+    const opened = line('opened', 'ask'), added = line('added', 'fixed')
+    expect(splitEntries([opened, added, line('closed', 'Done: deployed.')]).earlier).toEqual([opened, added])
+    expect(splitEntries([opened, added, line('closed', '')]).earlier).toEqual([opened])
   })
 })

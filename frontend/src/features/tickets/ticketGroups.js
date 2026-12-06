@@ -100,13 +100,17 @@ export function peerLines(peers) {
   })).filter((line) => line.waiting !== 0)
 }
 
-const NOW_KINDS = ['opened', 'added']
+const NOW_KINDS = ['opened', 'added', 'closed']
 
-/** Splits a ticket's lines at the newest one a tab opened or added with: `earlier` is folded, `latest` is shown. The
+/** A close says where the work is only when it was given words (= its conclusion). */
+const saysNow = (entry) => NOW_KINDS.includes(entry.kind) && Boolean(entry.tab || entry.hidden)
+  && (entry.kind !== 'closed' || entry.hidden || Boolean(String(entry.text ?? '').trim()))
+
+/** Splits a ticket's lines at the newest one a tab opened, added or closed with words: `earlier` is folded, `latest` is shown. The
  * operator's words are drawn on their own and the tally in the head, so neither is among them. */
 export function splitEntries(entries) {
   const lines = entries.filter((entry) => entry.kind !== 'operator' && entry.kind !== 'tally')
-  const at = lines.findLastIndex((entry) => NOW_KINDS.includes(entry.kind) && (entry.tab || entry.hidden))
+  const at = lines.findLastIndex(saysNow)
   const from = Math.max(at, 0)
   return { earlier: lines.slice(0, from), latest: lines.slice(from) }
 }

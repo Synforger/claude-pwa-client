@@ -33,3 +33,9 @@ def test_show_prints_the_head_before_the_lines_even_when_it_leaves_them_out(monk
     body = {"ok": True, "id": "home-261119-01", "status": "open", "holder": "ses_a", "entries": [OPENED, ADDED]}
     ticket_command.run(["show", "home-261119-01", "--since-mine"], lambda *_args, **_kwargs: (200, body))
     assert capsys.readouterr().out.splitlines()[1] == "今: Fixed; waiting for CI."
+
+
+def test_a_close_with_words_heads_the_ticket_and_a_close_without_them_does_not():
+    closed = _line("closed", "Done: deployed.\n\n- details")
+    assert ticket_headline.head_of([OPENED, ADDED, closed], "closed")["now"] == "Done: deployed."
+    assert ticket_headline.head_of([OPENED, ADDED, _line("closed", "")], "closed")["now"] == "Fixed; waiting for CI."
