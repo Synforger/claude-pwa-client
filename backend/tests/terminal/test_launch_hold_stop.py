@@ -345,13 +345,15 @@ def test_a_launch_given_up_keeps_each_message_held_until_it_is_sent_and_gives_th
                                                                                                     monkeypatch):
     resent: list[str] = []
     still_held_while_sent: list[bool] = []
+    published: list[str] = []
+    monkeypatch.setattr(fm.jsonl_event_broadcaster, "publish", lambda _sid, event, pos=None: published.append(event["send_id"]))
 
     async def fake_send(_sid, payload, _key=None, **kwargs):
         resent.append(payload["text"])
         still_held_while_sent.append(fm.still_held(kwargs["hold_id"]))
         if len(resent) == 2:
             _stop()                         # the stop comes while the second message is being sent again
-            return {"ok": False, "reason": "launch_failed"}
+            return {"ok": False, "reason": "launch_failed"}      # and the pane is not typed into
         return {"ok": True}
     monkeypatch.setattr(routes, "pty_send", fake_send)
     input_ready.mark_starting(SID)
@@ -363,10 +365,49 @@ def test_a_launch_given_up_keeps_each_message_held_until_it_is_sent_and_gives_th
         await asyncio.gather(*fm._typers.values())
         return ids
     ids = _run(scenario())
-    assert resent == ["one", "two"] and still_held_while_sent == [True, True]
-    assert [fm.still_held(hold_id) for hold_id in ids] == [False, False, True]
-    # the one that was typed is not told; the one being sent when the stop came and the one after it are, once each
-    assert _told(screens[0]) == ["g-2", "g-3", END]
+    assert resent == ["one", "two"] and still_held_while_sent == [False, False]   # handed to the typing while it is sent
+    # the one typed is gone; the one the stop kept from being typed and the one after it are given back, and told once
+    assert [fm.still_held(hold_id) for hold_id in ids] == [False, True, True]
+    assert _told(screens[0]) == ["g-3", END] and published == ["g-2"]
+
+
+def test_s2_a_message_handed_to_the_typing_by_a_launch_given_up_is_not_called_undelivered_at_a_stop(launcher, screens,
+                                                                                                    monkeypatch):
+    handed: list[str] = []
+
+    async def typing_the_stop_comes_in(_sid, payload, _key=None, **kwargs):
+        handed.append(kwargs["hold_id"])
+        _stop()                             # the keys went in, and the stop is signalled before the answer comes back
+        return {"ok": True}
+    monkeypatch.setattr(routes, "pty_send", typing_the_stop_comes_in)
+    input_ready.mark_starting(SID)
+
+    async def scenario():
+        sent = fm.hold_while_launching(SID, "one", "s2-given-up")["hold_id"]
+        monkeypatch.setattr(input_ready, "LAUNCH_GIVE_UP_SEC", 0.0)
+        await asyncio.gather(*fm._typers.values())
+        return sent
+    sent = _run(scenario())
+    assert handed == [sent]
+    assert _told(screens[0]) == [END]        # no `send_failed`: the text may have arrived, and a second send would be two
+    assert not fm.still_held(sent)           # its sender is told it may have arrived
+
+
+def test_s2_a_message_the_launch_given_up_is_sending_is_not_still_held_for_its_sender(launcher, monkeypatch):
+    seen: list[bool] = []
+
+    async def in_flight(_sid, payload, _key=None, **kwargs):
+        seen.append(fm.still_held(kwargs["hold_id"]))
+        return {"ok": True}
+    monkeypatch.setattr(routes, "pty_send", in_flight)
+    input_ready.mark_starting(SID)
+
+    async def scenario():
+        fm.hold_while_launching(SID, "one", "s2-flag")
+        monkeypatch.setattr(input_ready, "LAUNCH_GIVE_UP_SEC", 0.0)
+        await asyncio.gather(*fm._typers.values())
+    _run(scenario())
+    assert seen == [False]
 
 
 def test_a_message_sent_again_after_a_launch_given_up_keeps_its_place_and_is_not_held_twice(launcher):

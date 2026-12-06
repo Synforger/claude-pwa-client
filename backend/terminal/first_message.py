@@ -93,6 +93,8 @@ class _Held:
     sender_tab: str | None
     hold_id: str = field(default_factory=lambda: uuid.uuid4().hex)
     screen_told: bool = False
+    # Handed to the typing while it stays in `_held` (= a launch given up sends it again): it may be typed by now.
+    handed: bool = False
 
 
 @dataclass(frozen=True)
@@ -120,8 +122,10 @@ def holds_messages(session_id: str) -> bool:
 
 
 def still_held(hold_id: str | None) -> bool:
-    """Whether the message of `hold_id` is still kept for a launch, not yet handed to the typing: nothing of it was typed."""
-    return hold_id is not None and any(item.hold_id == hold_id for items in _held.values() for item in items)
+    """Whether the message of `hold_id` is still kept for a launch, not yet handed to the typing: nothing of it was typed.
+    One that a launch given up is sending again is handed (`_Held.handed`), though it stays in the table."""
+    return hold_id is not None and any(
+        item.hold_id == hold_id and not item.handed for items in _held.values() for item in items)
 
 
 def moved_to_window(hold_id: str | None) -> bool:
@@ -136,7 +140,7 @@ def give_back_held(put_in_streams: Callable[[str, dict], object]) -> None:
     restart; the senders that wait ask `still_held`."""
     for session_id, items in list(_held.items()):
         for item in items:
-            if item.send_id is not None and not item.screen_told:
+            if item.send_id is not None and not item.screen_told and not item.handed:
                 item.screen_told = True
                 put_in_streams(session_id, {"type": "send_failed", "sid": session_id, "send_id": item.send_id})
 
@@ -394,15 +398,24 @@ async def _type_held(session_id: str) -> None:
 
 
 async def _send_held_again(session_id: str, routes) -> None:
-    """Send the held messages again, one by one from the first, as a launch given up asks. A message stays held until its
-    sending is over, so a stop in between finds it; one that the sending held again (= it launched anew, or came
-    behind that launch) keeps its id and place, and one that went in or was refused is removed."""
+    """Send the held messages again, one by one from the first, as a launch given up asks. A message stays in the table
+    until its sending is over, marked handed while it is sent (= a stop in between does not call it undelivered, as it may
+    be typed); one that the sending held again (= it launched anew, or came behind that launch) keeps its id and place,
+    one that went in or was refused is removed, and one that the stop kept from being typed stays for its sender to ask."""
+    from backend.terminal.receipt import NOTHING_TYPED_REASONS  # noqa: PLC0415  (= receipt imports this module)
     for item in list(_held.get(session_id, [])):
         if is_stopping():
             return
+        item.handed = True
         result = await routes.pty_send(session_id, {"text": item.text, "enter": True}, None, hold=True,
                                        send_id=item.send_id, sender=item.sender_tab, hold_id=item.hold_id)
-        if result.get("hold_id") != item.hold_id:
+        if result.get("hold_id") == item.hold_id:
+            item.handed = False          # held again behind a launch: nothing of it was typed
+        elif is_stopping() and result.get("reason") in NOTHING_TYPED_REASONS:
+            item.handed = False          # not typed because of the stop: it stays, and its sender is told so
+            _tell_not_taken(session_id, item)
+            return
+        else:
             _held[session_id].remove(item)
         if result.get("held"):
             _moved_to_window.append(item.hold_id)
