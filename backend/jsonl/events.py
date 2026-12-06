@@ -228,16 +228,15 @@ def _system_events(line: dict) -> list[dict]:
     """
     sub = line.get("subtype")
     if sub == "compact_boundary":
+        # Claude Code writes these in the row's `compactMetadata`; a value in the row itself is read when it is absent.
+        nested = line.get("compactMetadata")
+        nested = nested if isinstance(nested, dict) else {}
         return [{
             "type": "system",
             "subtype": "compact_boundary",
             "uuid": line.get("uuid"),
-            "compactMetadata": {
-                "trigger": line.get("trigger"),
-                "preTokens": line.get("preTokens"),
-                "postTokens": line.get("postTokens"),
-                "durationMs": line.get("durationMs"),
-            },
+            "compactMetadata": {key: nested.get(key, line.get(key))
+                                for key in ("trigger", "preTokens", "postTokens", "durationMs")},
         }]
     if sub == "api_error":
         err = line.get("error") or {}

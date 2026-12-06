@@ -328,8 +328,7 @@ def test_task_notification_failure_exit_code():
 
 
 def test_compact_boundary_emits_event():
-    # spec 推測: system 行は top-level に subtype + metadata 各 field を直接持つ
-    # (= turn_duration が durationMs を top-level に持つのと同パターン)
+    # 前の形: metadata の各 field を行の直下に持つ (実物は compactMetadata の中。下の試験)
     line = {
         "type": "system",
         "subtype": "compact_boundary",
@@ -351,6 +350,24 @@ def test_compact_boundary_emits_event():
         "preTokens": 180000,
         "postTokens": 45000,
         "durationMs": 1200,
+    }
+
+
+def test_compact_boundary_reads_the_values_inside_compact_metadata():
+    # The form Claude Code writes: the values are only inside `compactMetadata` (with more keys than are shown).
+    line = {
+        "type": "system",
+        "subtype": "compact_boundary",
+        "uuid": "u-compact-nested",
+        "timestamp": "2026-12-01T10:00:00.000Z",
+        "compactMetadata": {"trigger": "auto", "preTokens": 367000, "postTokens": 52000, "durationMs": 41000,
+                            "cumulativeDroppedTokens": 315000},
+    }
+    assert jsonl_line_to_events(line)[0]["compactMetadata"] == {
+        "trigger": "auto",
+        "preTokens": 367000,
+        "postTokens": 52000,
+        "durationMs": 41000,
     }
 
 

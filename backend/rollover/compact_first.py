@@ -99,7 +99,7 @@ def _new_rows(record: Path) -> list[bytes]:
 def _automatic_mark(raw: bytes) -> dict | None:
     """The uuid, time and size of an automatic compaction mark (= `type` `system`, `subtype` `compact_boundary`,
     `trigger` `auto`), None for any other row or a mark without a uuid. Claude Code writes `trigger` and `preTokens`
-    in the row itself or in its `compactMetadata`; both are read."""
+    in the row's `compactMetadata`; a value in the row itself is read too."""
     try:
         row = json.loads(raw)
     except ValueError:
