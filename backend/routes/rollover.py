@@ -159,7 +159,7 @@ async def post_rollover(request: Request, session_id: str, text: str = Form(...)
     if meta is not None and meta.child:
         settings = meta.child_settings
         role = child_role.rollover_lines(child_role.known_parent(meta.parent_id, sessions_meta))
-    said = await asyncio.to_thread(operator_last, session_id, jsonl_path_for_session(session_id))
+    said = await asyncio.to_thread(operator_last, jsonl_path_for_session(session_id))
     task = asyncio.create_task(_roll(session_id, start_envelope(text, settings, role, said)))
     _rolling.add(task)
     task.add_done_callback(_rolling.discard)
