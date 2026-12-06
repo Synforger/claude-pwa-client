@@ -71,7 +71,7 @@ from backend.routes.overview import context_pct_of, is_busy
 from backend.permission_window import window_state
 from backend.routes.rollover import TAG, close_envelope
 from backend._common.state import sessions_meta
-from backend.rollover import ahead_notice, held_notice
+from backend.rollover import ahead_notice, compact_first, held_notice
 from backend.rollover.foreground_calls import foreground_calls
 from backend.rollover.tool_shells import ProcessRow, ToolShell, tool_shells
 from backend.terminal.pty_discover import claude_in_pane, claude_pid_in_pane
@@ -441,6 +441,7 @@ async def tick() -> str | None:
         # of the backend the asks are only in the record. In a thread: a record seen first is read back from its end,
         # then only from where it stopped, and nothing else waits meanwhile.
         asks = await asyncio.to_thread(close_requests, record)
+        await asyncio.to_thread(compact_first.watch, record, sid, _number(cfg.get("working"), "context_pct"), asks)
         # 頼まれて締めへ向かっている。 頼んだ時刻でも数えるのは、 頼んだ直後 (= 推論が始まっても記録がまだ古い) と、
         # 頼んだ後に人が打った時 (= 頼みの数は 0 に戻るが、 列に入った頼みを Claude は人の発話と一緒に読む)
         asked_lately = now - _held_from.get(key, 0) < STALL_MINUTES * 60
@@ -461,6 +462,7 @@ async def tick() -> str | None:
     _queued_logged.intersection_update(records)
     held_notice.forget(records)
     ahead_notice.forget(records)
+    compact_first.forget(records)
     await _tell_the_ahead(ahead)
     shells_of = await _tell_the_held(wanted)
     if closing:
