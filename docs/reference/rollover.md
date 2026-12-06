@@ -52,14 +52,15 @@
 
 ### 締めの前の知らせ
 
-`working.notice_pct` を書くと、 context がそこに届いて `working.context_pct` にはまだ届かない会話に、 締めではない
-知らせを 1 回送ります (`"working": { "notice_pct": 40, "context_pct": 50 }`)。 今の context でしかできない事と、
-切りのいい所までを先に進めるための物です。 1 行目は client の知らせの行です。
+`working.notice_pct` を書くと、 context がそこに届いて `working.context_pct` にはまだ届かない会話に、 締めの支度の
+知らせを 1 回送ります (`"working": { "notice_pct": 40, "context_pct": 50 }`)。 今手にある作業をやり切り、 新しい仕事は
+取らず、 区切り (待ちに入る時を含む) で自分から締めて入れ替わるための物です。 作業中でなければ、 すぐ締めます。
+`context_pct` に届くと締めの頼みが来て、 その時は区切りを待たずに締めます。 1 行目は client の知らせの行です。
 
 ```
 Sent by the client (the operator did not type this):
 <session-rollover phase="notice" context_pct="42" line="50">
-This is not the ask to close: that comes when the context reaches 50%. …
+Finish the work in hand, take no new work, and at its stopping point close this session yourself …
 </session-rollover>
 ```
 

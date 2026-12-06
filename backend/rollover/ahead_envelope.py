@@ -14,7 +14,8 @@ HEAD = f'{OPENING}\n<{TAG} phase="notice" '
 
 def ahead_envelope(context_pct: int, line_pct: float) -> str:
     """The notice for a conversation at `context_pct` that is asked to close at `line_pct`."""
-    words = (f"This is not the ask to close: that comes when the context reaches {line_pct:g}%. Until then, carry on "
-             "to a good stopping point, and do first what can only be done with the context this conversation holds "
-             "now. If you are not at work and there is nothing of that kind, a one-word reply is enough.")
+    words = ("Finish the work in hand, take no new work, and at its stopping point close this session yourself so it "
+             "hands over (skill `session-end`); waiting on something is a stopping point too. If you are not at work, "
+             f"close now. At {line_pct:g}% the ask to close comes: then stop without waiting for a stopping point, "
+             "write the handover and close.")
     return f'{HEAD}context_pct="{context_pct}" line="{line_pct:g}">\n{words}\n</{TAG}>'
