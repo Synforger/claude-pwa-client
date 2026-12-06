@@ -256,7 +256,7 @@ model=haiku
 
 Claude Code の自動の要約 (`compact_boundary`、`trigger` が `auto`) が、締めの頼みより先に走ると、締めの引き継ぎは要約の後の薄い文脈から書かれます。
 入れ替えの設定を持つタブの記録にその印が新しく現れると、見張りは log に `rollover: compacted before the close session=… pre_tokens=… line_pct=… asks=…` を 1 行
-(WARNING) 出し、状態の置き場 (`data` の下の `rollover` の folder) の `compacted-first.jsonl` に 1 行足します (同じ印は 2 度書きません)。何も頼まず、何も変えません。手動の `/compact` は数えません。
+(WARNING) 出し、状態の置き場 (`data` の下の `rollover` の folder) の `compacted-first.jsonl` に 1 行足します (同じ印は 2 度書きません)。何も頼まず、何も変えません。手動の `/compact` は数えません。直近 7 日の行は `GET /capacity` の `compacted_first` と `tabs capacity` の `warning:` の行に出ます。
 
 ## 人の発話との見分け
 

@@ -132,6 +132,7 @@ class GetCapacityResponse(BaseModel):
     claudes_fitting_available: Optional[int] = None  # available_mb divided by the median footprint, rounded down. null without a footprint
     accounts: list[dict[str, Any]]
     same_login: list[list[str]]  # the accounts that are logged in to one login (= the oauthAccount of their .claude.json is the same), one list of account ids per login. Empty when none
+    compacted_first: list[dict[str, Any]]  # the automatic compactions that ran in a tab with a rollover setting before its close, in the last 7 days, newest first (= backend/rollover/compact_first.py). Empty when none
 
 
 class GetTabStatusResponse(BaseModel):

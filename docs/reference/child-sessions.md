@@ -114,6 +114,9 @@ tabs capacity --json   # 口 `GET /capacity` の答えのまま
 その 2 つの使用量は 1 つの口座の物なので、口座ごとの使用量を足して余裕を見積もらないでください。組が無い時は `same_login` は空の配列です。
 起動の時の検査は、この `same_login` を読みます。
 
+直近 7 日に、入れ替えの設定を持つタブで**入れ替えより先に自動の要約が走った**時 ([入れ替え](rollover.md#入れ替えより先に要約が走った時))、
+答えの `compacted_first` にその行 (時刻・タブ・要約の前の token・その時の線・頼みの数) を新しい順に入れ、人が読む行には件数と最新の 1 件を `warning: <件数> compaction(s) ran before the rollover's close in 7 days (latest …)` の 1 行で足します。無い時は空の配列で、行は出ません。
+
 出すのは素の値だけで、client は線を引きません。立てるかどうかは、これを読んだエージェントが決めます。
 口はこの機械の program だけが使え、`tailscale serve` を通った要求は `403` (`capacity_local_only`) で断ります。
 

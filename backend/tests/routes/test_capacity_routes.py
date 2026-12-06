@@ -20,6 +20,7 @@ def _client(monkeypatch, address: str | None = None) -> TestClient:
     monkeypatch.setattr(sensors, "read_memory_now", lambda: MemoryNow(total_mb=32768.0, available_mb=5000.0, level=1,
                                                                       swap_used_mb=0.0))
     monkeypatch.setattr(sensors, "read_usage", lambda: {"work": None})
+    monkeypatch.setattr(capacity_routes.compact_first, "recent", lambda: [])   # not this machine's file
     app = FastAPI()
     app.include_router(capacity_routes.router)
     return TestClient(app, client=(address, 50000)) if address else TestClient(app)
@@ -64,3 +65,19 @@ def test_two_accounts_logged_in_to_one_login_are_named_and_nothing_of_the_login_
 def test_accounts_of_two_logins_are_not_named(tmp_path, monkeypatch):
     _accounts_in(tmp_path, monkeypatch, "acc-2")
     assert _client(monkeypatch).get("/capacity").json()["same_login"] == []
+
+
+def test_the_compactions_before_the_close_of_the_last_days_are_answered_in_the_declared_shape(monkeypatch):
+    import backend.routes.capacity as capacity_routes  # noqa: PLC0415
+    rows = [{"at": "2026-12-06T10:00:00+00:00", "session": "ses_a", "uuid": "u-1", "pre_tokens": 367000, "line_pct": 50, "asks": 0},
+            {"at": "2026-12-05T10:00:00+00:00", "session": "ses_b", "uuid": "u-2", "pre_tokens": None, "line_pct": None,
+             "asks": 1}]
+    client = _client(monkeypatch)
+    monkeypatch.setattr(capacity_routes.compact_first, "recent", lambda: rows)
+    response = client.get("/capacity")
+    assert response.json()["compacted_first"] == rows
+    declared.GetCapacityResponse.model_validate(response.json())
+
+
+def test_no_compaction_before_the_close_answers_an_empty_list(monkeypatch):
+    assert _client(monkeypatch).get("/capacity").json()["compacted_first"] == []

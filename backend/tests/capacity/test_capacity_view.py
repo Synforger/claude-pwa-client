@@ -66,3 +66,11 @@ def test_the_accounts_logged_in_to_one_login_are_listed_and_otherwise_the_list_i
     answer = build_view(machine="company", child_sessions_max=None, caller=None, tabs=[], memory=MEMORY,
                         usage={"work": None, "personal": None}, same_login=[["personal", "work"]])
     assert answer["same_login"] == [["personal", "work"]]
+
+
+def test_the_compactions_before_the_close_are_given_as_read_and_otherwise_the_list_is_empty():
+    assert view([tab("a", claude_mb=200.0)])["compacted_first"] == []
+    rows = [{"at": "2026-12-06T10:00:00+00:00", "session": "ses_a", "uuid": "u-1", "pre_tokens": 367000, "line_pct": 50, "asks": 0}]
+    answer = build_view(machine="company", child_sessions_max=None, caller=None, tabs=[], memory=MEMORY,
+                        usage={"work": None}, compacted_first=rows)
+    assert answer["compacted_first"] == rows

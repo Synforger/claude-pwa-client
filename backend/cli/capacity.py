@@ -3,7 +3,8 @@
     tabs capacity [--json]
                                 the child limit of the settings (none unless the operator wrote one) and this tab's children,
                                 the tabs and the claudes that run, the memory a running claude takes and the machine's memory,
-                                and each account's usage, with a `warning:` line for accounts that are logged in to one login. Plain numbers: no line
+                                and each account's usage, with a `warning:` line for accounts that are logged in to one login and one for the
+                                compactions that ran before the rollover's close in the last 7 days. Plain numbers: no line
                                 is drawn. --json prints the backend's answer
 
 `tabs.py` reads the command word and hands the rest here with its way of calling the backend. The door is `GET /capacity`
@@ -69,6 +70,12 @@ def lines_of(view: dict) -> list[str]:
     for group in view.get("same_login") or []:
         lines.append(f"warning: accounts {_named(group)} are logged in to the same account (a limit of one is a limit of "
                      "all, and a move between them gains nothing)")
+    compacted = view.get("compacted_first") or []
+    if compacted:
+        latest = compacted[0]
+        lines.append(f"warning: {len(compacted)} compaction(s) ran before the rollover's close in 7 days (latest "
+                     f"{latest.get('at')} session={latest.get('session')} pre_tokens={latest.get('pre_tokens')} "
+                     f"line_pct={latest.get('line_pct')})")
     return lines
 
 
