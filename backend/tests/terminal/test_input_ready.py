@@ -113,7 +113,7 @@ def test_send_during_a_launch_is_held_and_typed_once_claude_is_up(monkeypatch):
     async def scenario():
         input_ready.mark_starting("ses_wait")
         out = await routes.pty_send("ses_wait", {"text": "hello", "enter": True})
-        assert out == {"ok": True, "launched": True}
+        assert out["ok"] and out["launched"]
         for _ in range(20):
             await asyncio.sleep(0)
         assert calls == [] and delivered == [], f"claude 起動前に打鍵している: {calls}"

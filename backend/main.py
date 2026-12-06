@@ -15,6 +15,7 @@
 """
 import asyncio
 import contextlib
+import functools
 import logging
 import logging.handlers
 import time
@@ -106,6 +107,7 @@ import backend.routes.page_url as page_url_routes  # noqa: E402
 import backend.routes.permission_window as permission_window_routes  # noqa: E402
 import backend.routes.window_hold_wiring  # noqa: E402,F401 (= what the kept messages are typed and told with)
 from backend.permission_window import window_hold  # noqa: E402
+from backend.terminal import first_message, input_ready  # noqa: E402
 import backend.routes.restart as restart_routes  # noqa: E402
 import backend.rollover.rollover as rollover  # noqa: E402
 import backend.sleep as sleep  # noqa: E402
@@ -248,6 +250,16 @@ async def lifespan(app: FastAPI):
     # The messages kept while a window was open (= `permission_window/window_hold.py`) are read from their file: the patrol of
     # the detector releases or drops them from its first look.
     window_hold.load()
+
+    # The launches typed before the last stop and not announced yet are read back at once (= a send meanwhile is held
+    # behind them, not typed into a pane that is still starting); the panes are looked at afterwards, off the loop.
+    launch_check_task = None
+    try:
+        restored_launches = input_ready.restore_launch_marks()
+        if restored_launches:
+            launch_check_task = asyncio.create_task(first_message.settle_restored_launches(restored_launches))
+    except Exception:
+        logger.exception("reading the launch marks failed")
 
     # Child and fork tabs get no top page of their own; the ones an earlier version made go while untouched.
     try:
@@ -399,8 +411,11 @@ async def lifespan(app: FastAPI):
     unified_stream_routes.accept_streams()
     turn_waiters.accept_waits()
     accept_work()
+    give_back_held = functools.partial(first_message.give_back_held, unified_stream_routes.put_in_streams)
+    # The last one wrapped is the first to run: the held messages are told back before the streams end (= `_END` is
+    # queued behind what `give_back_held` puts in the queues).
     with on_stop_signal(unified_stream_routes.end_streams), on_stop_signal(turn_waiters.end_waits), \
-            on_stop_signal(end_work):
+            on_stop_signal(end_work), on_stop_signal(give_back_held):
         yield
 
     # 終了: 常時 tail task + uploads GC task + maintenance task + prompt detector を停止
@@ -408,6 +423,8 @@ async def lifespan(app: FastAPI):
     uploads_gc_task.cancel()
     maintenance_task.cancel()
     rollover_task.cancel()
+    if launch_check_task is not None:
+        launch_check_task.cancel()
     sleep_task.cancel()
     warm_task.cancel()
     fallback_task.cancel()

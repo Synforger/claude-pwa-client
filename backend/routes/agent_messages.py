@@ -101,7 +101,9 @@ from backend.terminal import input_ready
 from backend.terminal.first_message import LAUNCH_DISCOVER_SEC
 from backend.terminal.pane_order import deciding_launch, in_typing_order
 from backend.terminal.pty_discover import PaneState, claude_in_pane, register_claude_when_ready, scan_panes
-from backend.terminal.receipt import HELD, SCREEN_WAIT_SEC, StoppedBeforeTyping, deliver_to_woken, wait_for_claude_screen
+from backend.terminal.receipt import (
+    HELD, NOTHING_TYPED_REASONS, SCREEN_WAIT_SEC, StoppedBeforeTyping, deliver_to_woken, wait_for_claude_screen,
+)
 from backend.terminal.routes import pty_send
 from backend.terminal.runner import has_tmux_session, jsonl_path_for_session, tmux_send_keys
 from backend.terminal.session_resolver import (
@@ -130,9 +132,6 @@ OPERATOR_SAID_OTHER_MACHINE = "other_machine"
 # 連絡の id (= `peers/seen_message_ids.py`)。 送り手の backend が付ける uuid4 の 32 桁
 MESSAGE_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 LOCAL_TABS_PATH = "/agent-messages/local-tabs"
-# What `pty_send` answers with `ok: False` when it typed nothing into the pane (= the claude was not listening, the
-# launch it needed could not be typed, or a window was open that does not keep what a command types).
-NOTHING_TYPED_REASONS = ("not_ready", "launch_failed", "window_open")
 # The two answers for a failure nobody foresaw. They differ in the one thing the sender needs to know: whether the
 # message may have reached the receiver, since sending it again then can put it there twice.
 NOT_SENT_CODE = "agent_message_not_sent"
@@ -571,6 +570,7 @@ async def _reopen_in_shell(tab_id: str) -> bool:
                 tab_id, lambda: tmux_send_keys(tab_id, key="C-u") and tmux_send_keys(tab_id, text=command, enter=True)):
             input_ready.mark_ready(tab_id)
             raise_error(409, "agent_message_receiver_not_ready", "宛先の claude を起動できませんでした。 もう一度送ってください")
+        input_ready.note_launch_typed(tab_id)
         logger.info("agent message: reopened the last conversation in the shell session=%s", tab_id)
         asyncio.create_task(register_claude_when_ready(tab_id, max_wait=LAUNCH_DISCOVER_SEC))
         return True

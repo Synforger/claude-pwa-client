@@ -23,6 +23,7 @@ which the new conversation got twice.
 A stop of the backend ends every wait here (`_internal/stop_signal.py`), since the responses that wait get 3 seconds
 and these wait for minutes. `deliver_to_woken` raises `StoppedBeforeTyping` when nothing of the text was typed yet (= the
 sender may send it again), and `BackendStopping` once it was (= it may have arrived, and the rescue stops where it is).
+A text held for a launch that is not yet handed to the typing counts as not typed (`first_message.still_held`).
 
 Used by `routes/agent_messages.py` for a tab it had to wake (`deliver_to_woken`, `wait_for_claude_screen`). A tab that
 was already running keeps the plain `pty_send`: its answer in the middle of a turn writes no row, so no row proves
@@ -34,12 +35,13 @@ import asyncio
 import logging
 from pathlib import Path
 
-from backend._internal.stop_signal import BackendStopping, until_stop
+from backend._internal.stop_signal import BackendStopping, is_stopping, until_stop
 from backend.permission_window import window_answer
 from backend.permission_window.window_judgement import Caller, WindowInTheWay
 from backend.terminal import input_ready
 from backend.terminal.ansi_text import strip_ansi
 from backend.terminal.confirm import CONFIRM_TIMEOUT_SEC, wait_taken_row, wait_text_row
+from backend.terminal.first_message import STOPPED_REASON, moved_to_window, still_held
 from backend.terminal.pane_order import in_typing_order
 from backend.terminal.prompt_detector import claude_tui_owns_screen
 from backend.terminal.routes import pty_send
@@ -63,6 +65,10 @@ PASTE_PLACEHOLDER = "[Pasted text #"
 # What `deliver_to_woken` says besides True (the record shows the message) and False (it was not taken): the message is kept
 # while a window is open, and typed when the window is gone.
 HELD = "held"
+
+# What `pty_send` answers with `ok: False` when it typed nothing into the pane (= the claude was not listening, the
+# launch it needed could not be typed, or a window was open that does not keep what a command types).
+NOTHING_TYPED_REASONS = ("not_ready", "launch_failed", "window_open")
 
 
 class StoppedBeforeTyping(BackendStopping):
@@ -127,10 +133,26 @@ async def deliver_to_woken(session_id: str, text: str, *, hold: bool = True, sen
     initial_pos = _record_end(session_id)
     result = await pty_send(session_id, {"text": text, "enter": True}, None, hold=hold, sender=sender, send_id=send_id)
     if not result.get("ok"):
+        _raise_if_stopped(result)
         return False
     if result.get("held"):
         return HELD     # kept while a window is open: `window_hold` types it, once, when the window is gone
-    return await until_stop(_taken_after_typing(session_id, record, initial_pos, text, result, hold, sender, send_id))
+    try:
+        return await until_stop(_taken_after_typing(session_id, record, initial_pos, text, result, hold, sender, send_id))
+    except BackendStopping:
+        if still_held(result.get("hold_id")):
+            raise StoppedBeforeTyping from None     # the launch holds the text and the stop ends the hold: nothing was typed
+        raise
+
+
+def _raise_if_stopped(result: dict) -> None:
+    """Raise what a stop of the backend makes of a typing that answered `ok: False`. `STOPPED_REASON` is a launch typed
+    whose message was not kept: the launch may carry the text, so it is `BackendStopping`. A reason that typed nothing,
+    while the backend stops, is `StoppedBeforeTyping`. Any other answer is the caller's to refuse."""
+    if result.get("reason") == STOPPED_REASON:
+        raise BackendStopping
+    if result.get("reason") in NOTHING_TYPED_REASONS and is_stopping():
+        raise StoppedBeforeTyping
 
 
 async def _wait_for_launch(session_id: str) -> bool:
@@ -147,23 +169,26 @@ async def _taken_after_typing(session_id: str, record: Path | None, initial_pos:
     """Wait for the row of `text`, which `pty_send` answered `result` for: from the launch it was handed to, or from
     the typing itself, with the rescue when the row does not come."""
     if result.get("launched"):
-        return await _taken_by_launch(session_id, record, initial_pos, text)
+        return await _taken_by_launch(session_id, record, initial_pos, text, result.get("hold_id"))
     if result.get("confirmed") or await _taken(session_id, initial_pos, TAKEN_WAIT_SEC - CONFIRM_TIMEOUT_SEC, text):
         return True
     return await _rescue(session_id, initial_pos, text, hold, sender, send_id)
 
 
-async def _taken_by_launch(session_id: str, record: Path | None, initial_pos: int, text: str) -> bool:
+async def _taken_by_launch(session_id: str, record: Path | None, initial_pos: int, text: str,
+                           hold_id: str | None) -> bool | str:
     """Watch for `text`, which the typing handed to the tab's launch (= its first message, or held to be typed once the
     claude is up: both are the launch's to type, and a second typing would deliver it twice). True when the record shows
-    the text itself (= not the envelope a tier tab starts with); False when the launch was given up, or the text did not
-    come within the screen wait and the rescue the held message gets. `record` and `initial_pos` are where the tab's
-    record stood before the typing (= None while the conversation has not begun)."""
+    the text itself (= not the envelope a tier tab starts with); `HELD` when the held text was kept by a window instead
+    (`hold_id` names it); False when the launch was given up, or the text did not come within the screen wait and the
+    rescue the held message gets. `record` and `initial_pos` are where the tab's record stood before the typing (= None
+    while the conversation has not begun)."""
     if not await input_ready.wait_launched(session_id):
         logger.warning("receipt: the launch was given up before the message was taken session=%s", session_id)
-        return False
-    return await wait_text_row(record, initial_pos, SCREEN_WAIT_SEC + RESCUE_SEC, text,
-                               follow=lambda: jsonl_path_for_session(session_id))
+        return HELD if moved_to_window(hold_id) else False
+    taken = await wait_text_row(record, initial_pos, SCREEN_WAIT_SEC + RESCUE_SEC, text,
+                                follow=lambda: jsonl_path_for_session(session_id))
+    return taken or (HELD if moved_to_window(hold_id) else False)
 
 
 async def _rescue(session_id: str, initial_pos: int, text: str, hold: bool, sender: str | None,

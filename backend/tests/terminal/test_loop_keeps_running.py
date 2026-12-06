@@ -210,7 +210,7 @@ def launcher(tab, monkeypatch, tmp_path) -> SimpleNamespace:
     monkeypatch.setattr(first_message, "first_message_command", lambda _sid, _file: "launch")
     monkeypatch.setattr(first_message, "_uploads_dir", lambda: tmp_path / "uploads")
     monkeypatch.setattr(first_message, "_placed_tier", lambda _sid, _text: "normal")
-    monkeypatch.setattr(first_message, "_hold", lambda _sid, text, _send_id: seen.held.append(text))
+    monkeypatch.setattr(first_message, "_hold", lambda _sid, item: seen.held.append(item.text))
     monkeypatch.setattr(routes, "_send_body", body)
     return seen
 

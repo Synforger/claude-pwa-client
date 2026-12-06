@@ -128,6 +128,9 @@ SENT_KEYS_PATH = DATA_DIR / "sent_keys.txt"
 # The messages kept while a window is open on a tab, so that a restart does not lose them (600). Written by
 # backend/permission_window/window_hold.py.
 WINDOW_HOLD_PATH = DATA_DIR / "window_hold.json"
+# When each tab's launch was typed and its claude has not announced itself yet (600), so that a restart does not read a
+# pane that is still starting as one that takes keys. Written by backend/terminal/input_ready.py.
+LAUNCH_MARKS_PATH = DATA_DIR / "launch_marks.json"
 VAPID_PATH = SECRETS_DIR / "vapid.json"
 
 # お気に入り: 1 行に 1 path のテキスト (= エージェントは 1 行足すだけで登録できる)

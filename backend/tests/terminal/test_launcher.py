@@ -129,7 +129,7 @@ def test_a_sleeping_tab_with_a_shell_left_reopens_its_conversation_instead_of_st
     monkeypatch.setitem(fm.sessions_meta, "ses_x", _Meta())
     monkeypatch.setattr(fm, "resume_command_for", lambda _sid: "agent_a --resume claude-a")
 
-    monkeypatch.setattr(fm, "_hold", lambda _sid, text, _send_id=None: sent.append(text))
+    monkeypatch.setattr(fm, "_hold", lambda _sid, item: sent.append(item.text))
 
     async def scenario():
         out = await fm.launch_with_first_message("ses_x", "hello")
@@ -198,7 +198,7 @@ def test_the_send_route_hands_the_first_text_to_the_launch(monkeypatch):
     import backend.terminal.routes as routes  # noqa: PLC0415
     seen: list[str] = []
 
-    async def _launch(_sid, text, _send_id=None):
+    async def _launch(_sid, text, _send_id=None, **_):
         seen.append(text)
         return {"ok": True, "launched": True}
 
@@ -216,7 +216,7 @@ def test_the_attachment_route_hands_text_and_paths_to_the_launch(monkeypatch):
     import backend.terminal.routes as routes  # noqa: PLC0415
     seen: list[str] = []
 
-    async def _launch(_sid, text, _send_id=None):
+    async def _launch(_sid, text, _send_id=None, **_):
         seen.append(text)
         return {"ok": True, "launched": True}
 
@@ -291,7 +291,7 @@ def _awake_tab(monkeypatch, *, child: bool = False, last: str | None = "agent_a 
     monkeypatch.setitem(fm.sessions_meta, "ses_x", _AwakeMeta(child=child))
     monkeypatch.setattr(fm, "resume_command_for", lambda _sid: last)
 
-    monkeypatch.setattr(fm, "_hold", lambda _sid, text, _send_id=None: sent.append(text))
+    monkeypatch.setattr(fm, "_hold", lambda _sid, item: sent.append(item.text))
     fm._fresh_requested.discard("ses_x")
     return sent
 

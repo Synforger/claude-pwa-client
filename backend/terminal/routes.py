@@ -685,7 +685,7 @@ async def pty_send_from_person(
 
 async def pty_send(session_id: str, payload: dict, idempotency_key: str | None = None, *, hold: bool = False,
                    sender: str | None = None, answers_choice: bool = False, releasing: bool = False,
-                   send_id: str | None = None) -> dict:
+                   send_id: str | None = None, hold_id: str | None = None) -> dict:
     """入力を tmux session に送る (= send-keys 経路、 PTY attach 不要)。 人の入力は `pty_send_from_person` から、
     別のタブからの連絡と自動の入れ替えは直に来る。
 
@@ -695,6 +695,8 @@ async def pty_send(session_id: str, payload: dict, idempotency_key: str | None =
     それを「頼んだ」 に数えない。 `answers_choice` (= 問い・計画への人の答え) は人の口 (`pty_send_from_person`) だけが付ける。
     `sender` は預けた別のタブ (= 届かなかった時に知らせる先)、 `releasing` は預かった本文を放す打ち直し (= `window_hold`)。
     `send_id` は画面の送りの id (= 預かった本文が届かなかった時に、 その吹き出しへ知らせる。 既定は idempotency_key)。
+    起動待ちの預かり (= `first_message.py`) の答え `launched` は、 預かった本文の `hold_id` を載せる。 起動を諦めた後の送り直しは、
+    元の `hold_id` を渡す (= 預かりの中の同じ件として扱う)。
 
     送信本文 (= text + enter) の場合は、 JSONL に user 行が +1 されるかを最大 2s
     監視して機械的に送信成功を確認する。 +1 されなければ 1 回だけ再送して +1.5s 待つ。
@@ -733,10 +735,13 @@ async def pty_send(session_id: str, payload: dict, idempotency_key: str | None =
         return _e2e_inject_user_row(session_id, text)
 
     # A launch still starting takes the text later, and is not typed a second time (= `first_message.py`).
-    if text and enter and (held := hold_while_launching(session_id, text, idempotency_key)) is not None:
+    launch_send_id = send_id or idempotency_key
+    if text and enter and (held := hold_while_launching(
+            session_id, text, launch_send_id, sender=sender, hold_id=hold_id)) is not None:
         return held
     # launcher の新しい会話: 最初の本文で claude を起動する (= `first_message.py`)。
-    if text and enter and (launched := await launch_with_first_message(session_id, text, idempotency_key)) is not None:
+    if text and enter and (launched := await launch_with_first_message(
+            session_id, text, launch_send_id, sender=sender, hold_id=hold_id)) is not None:
         return launched
 
     # 本文 (= text + enter) は、 同じ session の他の本文と重ならないように 1 通ずつ打って確かめる。

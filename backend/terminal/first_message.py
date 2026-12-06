@@ -29,6 +29,13 @@ launch was typed for included) is held here and typed in order once the claude's
 receipt (`receipt.deliver_to_woken`). Nothing is typed into a pane whose claude has not announced itself. A held
 message from the screen carries the screen's send id; when it is not taken in the end, the screen is told
 (`send_failed`), so the bubble says it was not delivered and the text goes back into the input.
+
+Each held message has an id (`hold_id`), which the answer `launched` carries, so that the sender that waits for the
+message can ask whether it is still held (`still_held`) or went on to a window's keeping (`moved_to_window`). A stop of
+the backend ends the hold and keeps nothing: `give_back_held` tells the screens of what was not handed to the typing,
+and the senders that wait are told by the same asking. A launch typed before a stop leaves a mark in a file
+(`input_ready.note_launch_typed`), which the backend reads back when it starts (`settle_restored_launches` looks at the
+panes afterwards).
 """
 from __future__ import annotations
 
@@ -37,15 +44,19 @@ import logging
 import os
 import re
 import uuid
+from collections import deque
+from collections.abc import Callable
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from backend._common import child_role
-from backend._internal.stop_signal import BackendStopping, until_stop
+from backend._internal.stop_signal import BackendStopping, is_stopping, until_stop
 from backend._common.state import SessionDef, jsonl_event_broadcaster, sessions_meta
 from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENINGS, ROLLOVER_OPENING, unwrap_pasted
 from backend.terminal import input_ready
+from backend.terminal.prompt_detector import claude_tui_owns_screen
 from backend.terminal.pane_order import deciding_launch, in_typing_order, is_deciding_launch, run_to_end
-from backend.terminal.pty_discover import claude_in_pane, register_claude_when_ready
+from backend.terminal.pty_discover import claude_in_pane, register_claude_when_ready, scan_panes
 from backend.terminal.runner import tmux_send_keys, wait_until_typeable
 from backend.terminal.session_resolver import (
     ensure_pty_session_for,
@@ -65,10 +76,39 @@ LAUNCH_DISCOVER_SEC = 60.0
 # The block a child tab's first message carries its tier in (= written by `tabs new`, read by the launcher).
 CHILD_START = re.compile(r"^<child-start>$", re.M)
 
+# What `pty_send` answers when the backend stops at the end of a launch's typing: the launch is typed, and the text that
+# was to be kept for it is not (= told to the screen as it is, and `deliver_to_woken` raises `BackendStopping`).
+STOPPED_REASON = "stopped"
+
+# How many ids of held messages that went on to a window's keeping are remembered, for the senders that still wait.
+MOVED_TO_WINDOW_KEPT = 256
+
+
+@dataclass
+class _Held:
+    """A message kept for a tab's launch: the text, the screen's id of the send (`send_id`) and the tab that sent it
+    (`sender_tab`) to tell if it does not arrive, and the id the sender asks about (`hold_id`)."""
+    text: str
+    send_id: str | None
+    sender_tab: str | None
+    hold_id: str = field(default_factory=lambda: uuid.uuid4().hex)
+    screen_told: bool = False
+
+
+@dataclass(frozen=True)
+class _LaunchTyped:
+    """A launch that went into the pane: the id of the message kept for it (None when the launch carries the text
+    itself), and whether the backend was stopping by then, which kept nothing."""
+    hold_id: str | None = None
+    stopped: bool = False
+
+
 # Messages held for a tab while its launch is in flight, in the order they arrived, and the one task per tab that types
 # them (= kept referenced, or it may be collected before it ends).
-_held: dict[str, list[tuple[str, str | None]]] = {}
+_held: dict[str, list[_Held]] = {}
 _typers: dict[str, asyncio.Task] = {}
+# The ids of held messages a window kept in the end (= the typing answered `held`), newest last.
+_moved_to_window: deque[str] = deque(maxlen=MOVED_TO_WINDOW_KEPT)
 
 # ⟳ のやり直しで、 次の発話を新しい会話で始めるタブ (= backend の再起動を跨ぐと消え、 その時は開き直す側に倒れる)。
 _fresh_requested: set[str] = set()
@@ -77,6 +117,44 @@ _fresh_requested: set[str] = set()
 def holds_messages(session_id: str) -> bool:
     """Whether messages for the tab wait for its launch to finish (= they are typed once its claude can read them)."""
     return bool(_held.get(session_id))
+
+
+def still_held(hold_id: str | None) -> bool:
+    """Whether the message of `hold_id` is still kept for a launch, not yet handed to the typing: nothing of it was typed."""
+    return hold_id is not None and any(item.hold_id == hold_id for items in _held.values() for item in items)
+
+
+def moved_to_window(hold_id: str | None) -> bool:
+    """Whether the message of `hold_id` was typed to the tab and a window kept it (= it comes when the window is gone)."""
+    return hold_id is not None and hold_id in _moved_to_window
+
+
+def give_back_held(put_in_streams: Callable[[str, dict], object]) -> None:
+    """The backend is stopping: tell each screen whose message is still kept for a launch, and not handed to the typing,
+    that it was not delivered (`send_failed`). `put_in_streams(session_id, event)` puts the event into the queue of each
+    open stream of the tab, ahead of the end of the stream (= a publish would come after it). Nothing is kept for a
+    restart; the senders that wait ask `still_held`."""
+    for session_id, items in list(_held.items()):
+        for item in items:
+            if item.send_id is not None and not item.screen_told:
+                item.screen_told = True
+                put_in_streams(session_id, {"type": "send_failed", "sid": session_id, "send_id": item.send_id})
+
+
+async def settle_restored_launches(session_ids: list[str]) -> None:
+    """Look once at the panes of the launches that `input_ready.restore_launch_marks` put back at the start, and end the
+    ones that are not on their way: the tab has no pane, or its pane shows Claude's input (= its announcement did not
+    reach the backend while it was down). A pane that holds a shell, or a claude still drawing, is left to the launch."""
+    from backend.terminal import receipt  # noqa: PLC0415  (= receipt imports this module)
+    panes = await asyncio.to_thread(scan_panes, session_ids)
+    for session_id in session_ids:
+        pane = panes.get(session_id)
+        if pane is None or not pane.has_session:
+            logger.info("launch marks: the pane is gone, the launch is dropped session=%s", session_id)
+            input_ready.mark_ready(session_id)
+        elif pane.runs_claude and claude_tui_owns_screen(await asyncio.to_thread(receipt.pane_text, session_id)):
+            logger.info("launch marks: the claude shows its input, the launch is over session=%s", session_id)
+            input_ready.mark_ready(session_id)
 
 
 def request_fresh(session_id: str) -> None:
@@ -109,81 +187,99 @@ async def _typeable(session_id: str) -> bool:
         return False
 
 
-async def launch_with_first_message(session_id: str, text: str, send_id: str | None = None) -> dict | None:
+async def launch_with_first_message(session_id: str, text: str, send_id: str | None = None, sender: str | None = None,
+                                    hold_id: str | None = None) -> dict | None:
     """claude がまだ居ない launcher の pane なら、 text を最初の発話として起動して結果を返す。
     対象外 (= launcher でない / 起動中 / 既に claude が居る) は None (= 呼び手は通常の送信へ)。
-    `send_id` is the screen's id of the send, told back when a text held to be typed later is not taken."""
+    `send_id` is the screen's id of the send and `sender` the tab that sent it, told back when a text held to be typed
+    later is not taken; `hold_id` is the id of a held text that is sent again after its launch was given up."""
     if not uses_launcher(session_id):
         return None
     await ensure_pty_session_for(session_id)
     async with deciding_launch(session_id) as waited:
         # what came while another's launch was being typed waits behind that launch
-        if waited and (held := _hold_behind_launch(session_id, text, send_id)) is not None:
+        if waited and (held := _hold_behind_launch(session_id, text, send_id, sender, hold_id)) is not None:
             return held
         if not input_ready.is_ready(session_id) or await asyncio.to_thread(claude_in_pane, session_id):
             return None
         # read again: a launch may have started, or the tab closed, during the look
         if not input_ready.is_ready(session_id) or not uses_launcher(session_id):
             return None
-        return await _launch(session_id, text, send_id)
+        return await _launch(session_id, text, send_id, sender, hold_id)
 
 
-async def _launch(session_id: str, text: str, send_id: str | None) -> dict:
-    """Start the claude of a pane that holds a shell, with `text`."""
+async def _launch(session_id: str, text: str, send_id: str | None, sender: str | None, hold_id: str | None) -> dict:
+    """Start the claude of a pane that holds a shell, with `text`. The answer carries the id of the message kept for the
+    launch (`hold_id`), when it keeps one."""
     meta = sessions_meta.get(session_id)
     if meta is not None and meta.sleeping_claude_sid() is not None:
-        return await _reopen_then_send(session_id, text, send_id)
+        return await _reopen_then_send(session_id, text, send_id, sender, hold_id)
     fresh = session_id in _fresh_requested
     _fresh_requested.discard(session_id)
     if meta is not None and not fresh and not _opens_a_conversation(meta, text) and resume_command_for(session_id):
         logger.info("tab without a claude: reopening its last conversation instead of starting a new one session=%s",
                     session_id)
-        return await _reopen_then_send(session_id, text, send_id)
+        return await _reopen_then_send(session_id, text, send_id, sender, hold_id)
     tier = _placed_tier(session_id, text)
     first = envelope(tier, _child_lines(meta)) if tier is not None else text
     command = first_message_command(session_id, _message_file(session_id, first))
     input_ready.mark_starting(session_id)
     # 立て直した直後の pane (= 自動の入れ替え) は、 tmux が session を作り終えるまで打鍵を受けない。
     # 入力行に残った打ちかけ (= 前の失敗の残り) を消してから打つ。
-    held = (text, send_id) if tier is not None else None
-    ok = await _typeable(session_id) and await run_to_end(_type_launch(session_id, command, held))
-    if not ok:
+    held = _Held(text, send_id, sender, hold_id or uuid.uuid4().hex) if tier is not None else None
+    typed = await run_to_end(_type_launch(session_id, command, held)) if await _typeable(session_id) else None
+    if typed is None:
         input_ready.mark_ready(session_id)
         logger.warning("first message launch failed session=%s", session_id)
         return {"ok": False, "reason": "launch_failed"}
     logger.info("first message launch session=%s tier_tab=%s", session_id, tier)
-    return {"ok": True, "launched": True}
+    return _launched_answer(typed)
 
 
-async def _type_launch(session_id: str, command: str, held: tuple[str, str | None] | None) -> bool:
-    """Type `command` into the shell and, once it is typed, keep `held` for the claude it starts. A caller that is
+def _launched_answer(typed: _LaunchTyped) -> dict:
+    """What `pty_send` answers for a launch that was typed: `launched` with the id of the kept message, or `stopped` when
+    the backend was stopping and the message was not kept."""
+    if typed.stopped:
+        return {"ok": False, "reason": STOPPED_REASON}
+    return {"ok": True, "launched": True, **({"hold_id": typed.hold_id} if typed.hold_id is not None else {})}
+
+
+async def _type_launch(session_id: str, command: str, held: _Held | None) -> _LaunchTyped | None:
+    """Type `command` into the shell and, once it is typed, keep `held` for the claude it starts (not when the backend
+    is stopping: nothing outlives it, and the sender is told so). → None when it was not typed. A caller that is
     cancelled does not stop this half way (`run_to_end`): a launch typed without its message would lose the message."""
     if not await in_typing_order(
             session_id,
             lambda: tmux_send_keys(session_id, key="C-u") and tmux_send_keys(session_id, text=command, enter=True)):
-        return False
+        return None
+    input_ready.note_launch_typed(session_id)
     asyncio.create_task(register_claude_when_ready(session_id, max_wait=LAUNCH_DISCOVER_SEC))
-    if held is not None:
-        _hold(session_id, *held)
-    return True
+    if held is None:
+        return _LaunchTyped()
+    if is_stopping():
+        return _LaunchTyped(stopped=True)
+    return _LaunchTyped(hold_id=_hold(session_id, held))
 
 
-def hold_while_launching(session_id: str, text: str, send_id: str | None = None) -> dict | None:
+def hold_while_launching(session_id: str, text: str, send_id: str | None = None, sender: str | None = None,
+                         hold_id: str | None = None) -> dict | None:
     """Keep `text` for the tab while a launch typed into its pane is still starting, to be typed once that claude takes
-    input. `send_id` is the screen's id of the send, told back when the text is not taken. → the send's answer, or
-    None when no launch is in flight (= the caller sends as usual), or when a launcher's launch is still being typed
-    (= `launch_with_first_message` then waits for it, so that this text comes after the one that launches)."""
+    input. `send_id` is the screen's id of the send and `sender` the tab that sent it, told back when the text is not
+    taken. → the send's answer, or None when no launch is in flight (= the caller sends as usual), or when a launcher's
+    launch is still being typed (= `launch_with_first_message` then waits for it, so that this text comes after the one
+    that launches)."""
     if is_deciding_launch(session_id) and uses_launcher(session_id):
         return None
-    return _hold_behind_launch(session_id, text, send_id)
+    return _hold_behind_launch(session_id, text, send_id, sender, hold_id)
 
 
-def _hold_behind_launch(session_id: str, text: str, send_id: str | None) -> dict | None:
+def _hold_behind_launch(session_id: str, text: str, send_id: str | None, sender: str | None,
+                        hold_id: str | None) -> dict | None:
     if not input_ready.launching(session_id):
         return None
-    _hold(session_id, text, send_id)
+    kept = _hold(session_id, _Held(text, send_id, sender, hold_id or uuid.uuid4().hex))
     logger.info("launch in flight: holding the message until its claude takes input session=%s", session_id)
-    return {"ok": True, "launched": True}
+    return {"ok": True, "launched": True, "hold_id": kept}
 
 
 def _opens_a_conversation(meta, text: str) -> bool:
@@ -191,21 +287,22 @@ def _opens_a_conversation(meta, text: str) -> bool:
     return unwrap_pasted(text).lstrip().startswith(ROLLOVER_OPENING) or bool(meta.child and CHILD_START.search(text))
 
 
-async def _reopen_then_send(session_id: str, text: str, send_id: str | None) -> dict:
+async def _reopen_then_send(session_id: str, text: str, send_id: str | None, sender: str | None,
+                            hold_id: str | None) -> dict:
     """The tab's pane holds a shell (= its claude did not come back when the tab woke, or it ended without the tab
     asking): reopen the tab's last conversation, and type `text` once it takes input. A first message would start a
     new conversation and the tab's conversation would not come back."""
     command = resume_command_for(session_id)
     input_ready.mark_starting(session_id)
-    ok = (command is not None
-          and await _typeable(session_id)
-          and await run_to_end(_type_launch(session_id, command, (text, send_id))))
-    if not ok:
+    held = _Held(text, send_id, sender, hold_id or uuid.uuid4().hex)
+    typed = (await run_to_end(_type_launch(session_id, command, held))
+             if command is not None and await _typeable(session_id) else None)
+    if typed is None:
         input_ready.mark_ready(session_id)
         logger.warning("tab without a claude: could not reopen its conversation session=%s", session_id)
         return {"ok": False, "reason": "launch_failed"}
     logger.info("tab without a claude: reopened its conversation for the first message session=%s", session_id)
-    return {"ok": True, "launched": True}
+    return _launched_answer(typed)
 
 
 def _placed_tier(session_id: str, text: str) -> str | None:
@@ -238,49 +335,77 @@ def _child_lines(meta: SessionDef | None) -> list[str]:
     return child_role.opening_lines(child_role.known_parent(meta.parent_id, sessions_meta))
 
 
-def _hold(session_id: str, text: str, send_id: str | None) -> None:
-    """Add `text` to the tab's held messages, and start the task that types them unless it runs already."""
-    _held.setdefault(session_id, []).append((text, send_id))
+def _hold(session_id: str, item: _Held) -> str:
+    """Add `item` to the tab's held messages, and start the task that types them unless it runs already. A message that is
+    held already (= sent again after its launch was given up) keeps its place. → the id of the message."""
+    queue = _held.setdefault(session_id, [])
+    if not any(kept.hold_id == item.hold_id for kept in queue):
+        queue.append(item)
     task = _typers.get(session_id)
     if task is None or task.done():
         task = asyncio.create_task(_type_held(session_id))
         _typers[session_id] = task
         task.add_done_callback(lambda done: _typers.pop(session_id) if _typers.get(session_id) is done else None)
+    return item.hold_id
 
 
-def _tell_not_taken(session_id: str, send_id: str | None) -> None:
+def _tell_not_taken(session_id: str, item: _Held) -> None:
     """Tell the screen that a held message of its own was not taken (= its bubble says so and the text goes back into
-    the input). A message from another tab or the client itself has no send id and is only logged."""
-    if send_id is not None:
-        jsonl_event_broadcaster.publish(session_id, {"type": "send_failed", "sid": session_id, "send_id": send_id})
+    the input), unless it was told already at a stop. A message from another tab or the client itself has no send id and
+    is only logged."""
+    if item.send_id is not None and not item.screen_told:
+        item.screen_told = True
+        jsonl_event_broadcaster.publish(session_id, {"type": "send_failed", "sid": session_id, "send_id": item.send_id})
 
 
 async def _type_held(session_id: str) -> None:
     """Type the tab's held messages one by one, each once the launch in flight has ended and Claude's screen is up.
-    A launch given up is followed by sending the held messages again, which launches anew with the first of them."""
+    A launch given up is followed by sending the held messages again, which launches anew with the first of them. A stop
+    of the backend ends it where it is: what is still held is told back at the stop (`give_back_held`)."""
     # routes and receipt import this module.
     from backend.terminal import receipt, routes  # noqa: PLC0415
-    while _held.get(session_id):
+    while _held.get(session_id) and not is_stopping():
         if not await input_ready.wait_launched(session_id):
             logger.error("launch given up: no claude announced itself in %.0fs session=%s; sending the held messages "
                          "again", input_ready.LAUNCH_GIVE_UP_SEC, session_id)
             input_ready.abandon_launch(session_id)
-            for text, send_id in _held.pop(session_id, []):
-                result = await routes.pty_send(session_id, {"text": text, "enter": True}, None, hold=True, send_id=send_id)
-                if not result.get("ok"):
-                    logger.error("a held message did not go in session=%s reason=%s", session_id, result.get("reason"))
-                    _tell_not_taken(session_id, send_id)
+            await _send_held_again(session_id, routes)
             continue
         if not await receipt.wait_for_claude_screen(session_id):
             logger.warning("held message: the screen of session=%s did not look like Claude's; typing anyway", session_id)
-        text, send_id = _held[session_id].pop(0)
+        if is_stopping():
+            return
+        item = _held[session_id].pop(0)
         try:
-            taken = await receipt.deliver_to_woken(session_id, text, send_id=send_id)
+            taken = await receipt.deliver_to_woken(session_id, item.text, send_id=item.send_id, sender=item.sender_tab)
+        except (receipt.StoppedBeforeTyping, BackendStopping):
+            return      # the sender that waits is told by the stop; the screen of a message handed to the typing is not
         except Exception:
             # The tab may have been closed meanwhile; the next held message is still tried.
             logger.exception("a held message could not be typed session=%s", session_id)
             taken = False
-        if not taken:
+        if taken == receipt.HELD:
+            _moved_to_window.append(item.hold_id)
+        elif not taken:
             logger.error("a held message was not taken session=%s", session_id)
-            _tell_not_taken(session_id, send_id)
-    _held.pop(session_id, None)
+            _tell_not_taken(session_id, item)
+    if not is_stopping():
+        _held.pop(session_id, None)
+
+
+async def _send_held_again(session_id: str, routes) -> None:
+    """Send the held messages again, one by one from the first, as a launch given up asks. A message stays held until its
+    sending is over, so a stop in between finds it; one that the sending held again (= it launched anew, or came
+    behind that launch) keeps its id and place, and one that went in or was refused is removed."""
+    for item in list(_held.get(session_id, [])):
+        if is_stopping():
+            return
+        result = await routes.pty_send(session_id, {"text": item.text, "enter": True}, None, hold=True,
+                                       send_id=item.send_id, sender=item.sender_tab, hold_id=item.hold_id)
+        if result.get("hold_id") != item.hold_id:
+            _held[session_id].remove(item)
+        if result.get("held"):
+            _moved_to_window.append(item.hold_id)
+        elif not result.get("ok"):
+            logger.error("a held message did not go in session=%s reason=%s", session_id, result.get("reason"))
+            _tell_not_taken(session_id, item)

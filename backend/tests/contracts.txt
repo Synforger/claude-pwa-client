@@ -276,6 +276,8 @@ backend/terminal/control_mode.py | backend/tests/terminal/test_control_mode.py |
 backend/terminal/first_message.py | backend/tests/terminal/test_first_message_once.py | A message to a tab without claude reaches the new conversation exactly once.
 backend/terminal/input_ready.py | backend/tests/terminal/test_input_ready.py | A text sent while claude starts is held until claude can take it.
 backend/terminal/first_message.py | backend/tests/terminal/test_launch_in_flight.py | One launch runs per tab, and messages arriving during a slow start are typed in order once claude is up.
+backend/terminal/first_message.py | backend/tests/terminal/test_launch_hold_stop.py | A stop of the backend gives back what a launch holds: the screens of the messages not yet typed are told before their stream ends, and the other tab that sent one is told whether anything was typed.
+backend/terminal/input_ready.py | backend/tests/terminal/test_launch_marks.py | A launch typed before a restart is in flight again from the time it was typed, and a file that cannot be read starts the backend with none.
 backend/terminal/session_resolver.py | backend/tests/terminal/test_launcher.py | A tab of an agent with a launcher starts and resumes only through it, taking its first message from a private file.
 backend/terminal | backend/tests/terminal/test_loop_keeps_running.py | A slow tmux never stops the event loop, and keys and launches keep their order.
 backend/terminal/memo_migration.py | backend/tests/terminal/test_memo_migration.py | Memos of an earlier layout move to the tab's folder once, without overwriting.

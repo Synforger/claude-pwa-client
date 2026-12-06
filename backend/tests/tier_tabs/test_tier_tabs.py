@@ -270,7 +270,7 @@ async def deliver(session_id: str, text: str):
 def test_the_operator_s_first_message_starts_claude_in_the_tab_s_tier(launched, isolated_state):
     tabs = tier_tabs.place_new_tiers()
     result = run(deliver(tabs[2], "what is left on the mix?"))
-    assert result == {"ok": True, "launched": True}
+    assert result["ok"] and result["launched"] and result["hold_id"]      # the text is held, under the id the sender asks about
     # the envelope starts claude in the tier, and what was sent goes in as the next message, untouched
     assert launched == [("launch", envelope("projects/A/subprojects/S")), ("send", "what is left on the mix?")]
 
