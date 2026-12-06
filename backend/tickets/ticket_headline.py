@@ -1,14 +1,21 @@
-"""What a ticket says first: the first paragraph of the newest line that opened or added to it (= where the work is now),
-the question and the recommendation while it waits for the operator, and the time and cost written once it closed. Pure:
-no file, no clock. Called by `ticket_service.py`, `ticket_operator.py` (the operator's screen) and `cli/ticket.py` (`show`).
+"""What a ticket says first: the first paragraph of the newest line that opened, added to or closed it with words
+(= where the work is now), the question and the recommendation while it waits for the operator, and the time and cost
+written once it closed. Pure: no file, no clock. Called by `ticket_service.py`, `ticket_operator.py` (the operator's
+screen) and `cli/ticket.py` (`show`).
 """
 from __future__ import annotations
 
 from backend.tickets import ticket_entry
 from backend.tickets.ticket_index import WAITING_OPERATOR
 
-#: The kinds of line whose first paragraph says where the work is
-NOW_KINDS = (ticket_entry.OPENED, ticket_entry.ADDED)
+#: The kinds of line whose first paragraph says where the work is (a close only when it was given words: its conclusion)
+NOW_KINDS = (ticket_entry.OPENED, ticket_entry.ADDED, ticket_entry.CLOSED)
+
+
+def _says_now(entry: dict) -> bool:
+    if entry.get("kind") not in NOW_KINDS or not (entry.get("tab") or entry.get(ticket_entry.HIDDEN)):
+        return False
+    return entry.get("kind") != ticket_entry.CLOSED or bool(first_paragraph(entry.get("text"))) or bool(entry.get(ticket_entry.HIDDEN))
 
 
 def first_paragraph(text: object) -> str:
@@ -35,8 +42,7 @@ def head_of(entries: list[dict], status: str) -> dict:
     operator, else None; `now` is then given only when it was written after the question. `tally` is the text of the line
     the client wrote when the ticket closed, else None."""
     # a tab's line, or one this reader may not read (= saying an older line is the newest would mislead); never the client's
-    now_at = next((index for index in range(len(entries) - 1, -1, -1) if entries[index].get("kind") in NOW_KINDS
-                   and (entries[index].get("tab") or entries[index].get(ticket_entry.HIDDEN))), -1)
+    now_at = next((index for index in range(len(entries) - 1, -1, -1) if _says_now(entries[index])), -1)
     asked_at = _last(entries, (ticket_entry.ASKED,)) if status == WAITING_OPERATOR else -1
     now = first_paragraph(entries[now_at].get("text")) if now_at >= 0 and now_at > asked_at else ""
     ask = None
