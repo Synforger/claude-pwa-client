@@ -21,7 +21,7 @@
                                  送っても、 子のメモを `作業中` に戻さない (= 印の無い連絡は、 子への次の仕事として数える)
     tabs    rollover <continue|wait> [--tier <階層>]
                                  このタブを終了して起動し直す (= 自動の入れ替え。 締めを終えた最後の 1 手)。
-                                 この会話が Write / Edit で書いた journal に `## 入れ替えの時点` が在り、 commit が
+                                 この会話が Write / Edit で書いた journal に `## 今の状態と次の 1 手` (旧い形は `## 入れ替えの時点`) が在り、 commit が
                                  済んでいる時だけ頼む (= 欠けていれば、 欠けた段を名指して止まる。 push は見ない)。 先に票も見る (= `ticket mine --unsettled`)。
                                  continue は起動の後に引き継いだ作業を続け、 wait はブリーフィングで待つ。
                                  階層は --tier、 無ければ `AGENT_TIER`、 それも無い会話 (= 再開や fork で始まった
@@ -784,7 +784,14 @@ JOURNAL = re.compile(r"/journal/\d{4}-\d{2}-\d{2}/session-\d+\.md$")
 #: 前の会話の journal で素通りする。 Bash で書いた journal は拾えず、 止まる側に倒れる)
 WRITERS = ("Write", "Edit", "MultiEdit")
 #: 締めの journal が持つ節 (= 次の会話がブリーフィングで読み上げる所)
-HANDOVER = "## 入れ替えの時点"
+HANDOVER = "## 今の状態と次の 1 手"
+#: The headings a closed journal may hand over under (= the current one first; the older one still passes)
+HANDOVERS = (HANDOVER, "## 入れ替えの時点")
+
+
+def hands_over(text: str) -> bool:
+    """Whether a journal holds a handover heading at the start of a line (= a heading may go on with `(= …)`)."""
+    return any(line.startswith(heading) for line in text.splitlines() for heading in HANDOVERS)
 
 
 def written_paths(record: Path) -> list[Path]:
@@ -826,7 +833,8 @@ def git(folder: Path, *args: str) -> tuple[int, str]:
 def not_handed_over() -> str | None:
     """この会話の締めが済んでいない理由 (= 済んでいれば None)。
 
-    見るのは 2 つ ― この会話が書いた journal に `## 入れ替えの時点` が在る / その file に commit していない
+    見るのは 2 つ ― この会話が書いた journal に `## 今の状態と次の 1 手` (旧い形は `## 入れ替えの時点`) が在る /
+    その file に commit していない
     変更が無い。 作業木全体の汚れは見ない (= 同じ clone を使う別のタブの書きかけで、 このタブの締めが止まらないように)。
     push は見ない: 起動し直すのは同じ機械の同じ clone なので、 commit した journal は次の会話がそのまま読み、
     push は次の会話の締めが運ぶ。 push の失敗や push 先の無い repo で起動し直しを止めると、 60% を超えた会話が
@@ -838,7 +846,7 @@ def not_handed_over() -> str | None:
     if os.environ.get("AGENT_CHILD"):
         return child_not_handed_over(record)
     journals = [path for path in written_journals(record) if path.is_file()]
-    handed = [path for path in journals if HANDOVER in path.read_text(encoding="utf-8", errors="replace")]
+    handed = [path for path in journals if hands_over(path.read_text(encoding="utf-8", errors="replace"))]
     if not handed:
         return (f"この会話が書いた journal に `{HANDOVER}` がありません"
                 + (f" (= 書いた journal: {', '.join(str(p) for p in journals)})" if journals else " (= journal をまだ書いていない)")
@@ -906,7 +914,7 @@ def background_refusal(running: list[ToolShell]) -> str:
         "  - 終わるのを待つ (= run_in_background と Monitor の命令は、 終われば知らせが届く)",
         "  - 止めてよければ、 KillShell (TaskStop) か `kill <pid>` で止める",
         "  - 会話より長く走らせる命令は、 普通の Bash で `nohup <命令> > <log> 2>&1 &` として起こし直す (= 会話が終わっても残る)",
-        "待った後は、 引き継ぎ (= journal の `## 入れ替えの時点`、 子のタブはメモの `## 引き継ぎ`) を今に合わせて書き直し、"
+        "待った後は、 引き継ぎ (= journal の `## 今の状態と次の 1 手`、 子のタブはメモの `## 引き継ぎ`) を今に合わせて書き直し、"
         " commit してから打つ",
     ]
     return "\n".join(lines)

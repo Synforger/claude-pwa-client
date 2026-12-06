@@ -235,9 +235,9 @@ Automatic session rollover, sent by the client (the operator did not type this):
 
 - 載せるのは、 人が端末で打った発話だけです (別のタブの連絡・client の知らせ・裏の通知は数えません)。 切らずに、 時刻つきで、
   新しい順に並べます
-- 前の会話の締めが発話ごとに行き先を書いていれば (タブの階層の `journal/<日付>/session-NN-operator-words.jsonl` と
-  `session-NN-operator-routes.txt`。 1 行 = `<番号> <行き先>`)、 行き先が `done` だけの発話は外します。 最後の 3 本は
-  行き先に関わらず載せます。 行き先が無い時 (締めの前に切れた会話) は全部を載せます
+- 前の会話の締めが書いた journal (タブの階層の `journal/<日付>/session-NN.md`) の `## 言われた事` に番号が載っている発話は
+  外します (番号は同じ folder の `session-NN-operator-words.jsonl` の行の順。 次の会話は journal を全文で読むので、
+  二重に載せません)。 締めの後に届いた発話と、 journal の無い会話 (締めの前に切れた会話) の発話は全部を載せます
 - 上限は本数 30・合計 12KB (設定の `operator_last`)。 超えた時は新しい方から入れ、 入らなかった本数を 1 行で書きます
 - 発話が 1 本も無ければ、 要素を付けません
 

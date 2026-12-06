@@ -664,7 +664,7 @@ def test_a_conversation_rolls_over_once_its_journal_is_written_and_committed(tab
 
     new.write_text("# この会話\n\n## やったこと\n", encoding="utf-8")
     tabs.used("Write", new)
-    assert run() == 1 and "## 入れ替えの時点" in tabs.err and "session-02.md" in tabs.err
+    assert run() == 1 and "## 今の状態と次の 1 手" in tabs.err and "session-02.md" in tabs.err
 
     new.write_text(new.read_text(encoding="utf-8") + "\n## 入れ替えの時点\n\n- 引き金: 60%\n", encoding="utf-8")
     tabs.used("Edit", new)
