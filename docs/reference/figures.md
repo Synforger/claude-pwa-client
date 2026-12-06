@@ -7,6 +7,35 @@
 図の下の「元の文」を押すと、 描く前の文に戻ります (コピーのボタンもここに出ます)。 端末の画面や、 この client では
 ない表示では、 ただのコードブロックとして読めます。
 
+## 描く物と描かない物
+
+コードブロックなら何でも描くわけではありません。 描くのは次の物だけです。
+
+| 描く物 | 書き方 |
+|---|---|
+| グラフ | `chart` (`bar`・`stack`・`line` の 3 種。 縦軸は 1 本) |
+| フローチャート | `flow` |
+| 図 | `svg` |
+| 数式 | `$…$`・`$$…$$`・`math` のコードブロック |
+| 画像 | 画像の path と `![…](…)` |
+| web のリンクのカード | URL をそのまま書く (吹き出しの下にカードで並ぶ) |
+
+**ほかの言語名のコードブロックは描かず、 言語名つきのコードで出します。** `python`・`html`・`json` など、 色付けの
+文法がある名前は色付きで、 `mermaid` や言語名のないコードブロックや知らない名前は、 色のないコードで出ます。
+言語名は小文字で書きます (`Chart` は図にならず、 コードとして出ます)。 色付けは 20,000 字までで、 それより長い
+コードは 1 色です。
+
+円グラフ・散布図・縦軸が 2 本のグラフは、 描けません。 `chart` に `bar`・`stack`・`line` 以外を書くと、 図にならずに
+理由が 1 行付いたコードブロックで出ます。 `mermaid` も描きません。 フローチャートの箱の位置は画面が決め、 指定できません。
+描けない物は、 表か `svg` で書きます。
+
+色付けする言語名は、 次の 54 個と別名です (別名の例: `py`・`js`・`ts`・`sh`・`yml`・`html`・`xml`・`md`)。
+
+`bash`・`batch`・`c`・`clojure`・`cmake`・`cpp`・`csharp`・`css`・`dart`・`diff`・`docker`・`elixir`・`elm`・`erlang`・
+`fsharp`・`git`・`go`・`graphql`・`haskell`・`hcl`・`ini`・`java`・`javascript`・`json`・`jsx`・`julia`・`kotlin`・
+`latex`・`less`・`lua`・`makefile`・`markdown`・`markup`・`nginx`・`objectivec`・`ocaml`・`perl`・`php`・`powershell`・
+`protobuf`・`python`・`r`・`ruby`・`rust`・`sass`・`scala`・`scss`・`sql`・`swift`・`toml`・`tsx`・`typescript`・`vim`・`yaml`
+
 ## グラフ (`chart`)
 
 ````markdown
