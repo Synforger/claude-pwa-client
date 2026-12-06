@@ -278,7 +278,20 @@ endpoints:
               tabs_with_claude: { type: integer, description: "the tabs on this account whose claude runs" }
             required: [id, usage, tabs_with_claude]
         same_login:         { type: array, items: { type: array, items: { type: string } }, description: "the accounts that are logged in to one login (= the oauthAccount of their .claude.json is the same), one list of account ids per login. Empty when none" }
-      required: [machine, child_sessions_max, children_of_caller, tabs, claude_mb, memory, claudes_fitting_available, accounts, same_login]
+        compacted_first:
+          type: array
+          description: "the automatic compactions that ran in a tab with a rollover setting before its close, in the last 7 days, newest first (= backend/rollover/compact_first.py). Empty when none"
+          items:
+            type: object
+            properties:
+              at:         { type: string, description: "when the compaction ran (ISO 8601)" }
+              session:    { type: string, description: "the tab" }
+              uuid:       { type: string, description: "the compaction mark in the record" }
+              pre_tokens: { type: integer, nullable: true, description: "the context before the compaction, null when the record did not say" }
+              line_pct:   { type: number, nullable: true, description: "the tab's working.context_pct then" }
+              asks:       { type: integer, description: "the asks to close the tab had then" }
+            required: [at, session, uuid, pre_tokens, line_pct, asks]
+      required: [machine, child_sessions_max, children_of_caller, tabs, claude_mb, memory, claudes_fitting_available, accounts, same_login, compacted_first]
     response_kind: json
     auth: localhost
     invariants:

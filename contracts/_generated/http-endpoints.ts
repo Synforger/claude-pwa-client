@@ -149,6 +149,21 @@ export interface GetCapacityResponse {
     })[]
   /** the accounts that are logged in to one login (= the oauthAccount of their .claude.json is the same), one list of account ids per login. Empty when none */
   same_login: string[][]
+  /** the automatic compactions that ran in a tab with a rollover setting before its close, in the last 7 days, newest first (= backend/rollover/compact_first.py). Empty when none */
+  compacted_first: ({
+      /** when the compaction ran (ISO 8601) */
+      at: string
+      /** the tab */
+      session: string
+      /** the compaction mark in the record */
+      uuid: string
+      /** the context before the compaction, null when the record did not say */
+      pre_tokens?: number | null
+      /** the tab's working.context_pct then */
+      line_pct?: number | null
+      /** the asks to close the tab had then */
+      asks: number
+    })[]
 }
 
 /** GET /tab-status response */

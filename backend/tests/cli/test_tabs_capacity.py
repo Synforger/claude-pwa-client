@@ -75,3 +75,13 @@ def test_accounts_logged_in_to_one_login_get_a_warning_line_each_and_none_otherw
     warned = capacity.lines_of({**VIEW, "same_login": [["personal", "work"], ["a", "b", "c"]]})
     assert warned[-2].startswith("warning: accounts personal and work are logged in to the same account (")
     assert warned[-1].startswith("warning: accounts a, b and c are logged in to the same account (")
+
+
+def test_the_compactions_before_the_close_get_one_warning_line_naming_the_latest_and_none_otherwise():
+    assert not any("compaction" in line for line in capacity.lines_of(VIEW))
+    rows = [{"at": "2026-12-06T10:00:00+00:00", "session": "ses_a", "uuid": "u-1", "pre_tokens": 367000, "line_pct": 50, "asks": 0},
+            {"at": "2026-12-05T10:00:00+00:00", "session": "ses_b", "uuid": "u-2", "pre_tokens": None, "line_pct": None,
+             "asks": 1}]
+    warned = [line for line in capacity.lines_of({**VIEW, "compacted_first": rows}) if "compaction" in line]
+    assert warned == ["warning: 2 compaction(s) ran before the rollover's close in 7 days (latest "
+                      "2026-12-06T10:00:00+00:00 session=ses_a pre_tokens=367000 line_pct=50)"]
