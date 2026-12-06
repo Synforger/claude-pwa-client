@@ -227,12 +227,14 @@ endpoints:
           id:           { type: string }
           display_name: { type: string }
           is_default:   { type: boolean, description: "account_id 未設定の session と等価な account (= env に CLAUDE_CONFIG_DIR を持たない最初のもの)" }
-        required: [id, display_name, is_default]
+          same_login_as: { type: array, items: { type: string }, description: "同じ口座でログインしている別の欄の id (= 各欄の .claude.json の oauthAccount が同じ)。 無ければ空" }
+        required: [id, display_name, is_default, same_login_as]
     response_kind: json
     auth: tailnet
     invariants:
       - "claude CLI 由来 (= ~/.claude/.credentials.json) を読み列挙"
       - "is_default が true になるのは高々 1 件 (= 0 件もあり得る)"
+      - "same_login_as は oauthAccount の印 (= accountUuid と organizationUuid の hash) の一致だけで決める。 読めない欄 (= file が無い・oauthAccount が無い) は比べない。 uuid・メール・名前は答えにも log にも出さない"
     implementation: backend/routes/accounts.py
 
   - method: POST
@@ -275,11 +277,13 @@ endpoints:
               usage:            { type: object, nullable: true, description: "five_hour_pct / five_hour_resets_at / seven_day_pct / seven_day_resets_at (epoch seconds). null when no usage line was written for the account; a window the plan does not have (the 5 hours of a plan with the week alone) has null fields" }
               tabs_with_claude: { type: integer, description: "the tabs on this account whose claude runs" }
             required: [id, usage, tabs_with_claude]
-      required: [machine, child_sessions_max, children_of_caller, tabs, claude_mb, memory, claudes_fitting_available, accounts]
+        same_login:         { type: array, items: { type: array, items: { type: string } }, description: "the accounts that are logged in to one login (= the oauthAccount of their .claude.json is the same), one list of account ids per login. Empty when none" }
+      required: [machine, child_sessions_max, children_of_caller, tabs, claude_mb, memory, claudes_fitting_available, accounts, same_login]
     response_kind: json
     auth: localhost
     invariants:
       - "draws no line and decides no limit: the only limit is child_sessions_max, as the operator wrote it"
+      - "same_login names accounts, never the login: no uuid, mail address or name of it is answered or logged"
       - "a request handed on by tailscale serve is 403 (code = capacity_local_only)"
     implementation: backend/routes/capacity.py
 

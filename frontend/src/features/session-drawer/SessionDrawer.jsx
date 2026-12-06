@@ -34,6 +34,7 @@ import { OtherFolderMenuItem } from './OtherFolderMenuItem.jsx'
 import { useDockedDrawer } from './useDockedDrawer.js'
 import { setDrawerOpen } from './dockedDrawerOpen.js'
 import { accountLabelOf } from './sessionAccounts.js'
+import SameLoginNote from '../../_common/SameLoginNote.jsx'
 import { formatContext, isApiTab } from '../../_common/apiTab.js'
 import { loadOpened, toggleOpened } from './sessionTree.js'
 import { OTHER_FOLDER_KEY, folderTree, loadToggledFolders, toggleFolder } from './folderTree.js'
@@ -437,6 +438,7 @@ export default function SessionDrawer() {
                   onClick={() => handleCreate(pickedAgent, acc.id)}
                 >
                   {acc.display_name}
+                  <SameLoginNote ids={acc.same_login_as} accounts={accounts} className="agent-picker-warn" as="span" />
                 </button>
               ))}
               {accountsStatus === 'error' && (

@@ -19,6 +19,20 @@ export async function fetchSettings(signal) {
   return response.json()
 }
 
+/** 各口座 → 同じ口座でログインしている別の口座の id (= GET /accounts の same_login_as)。 読めなければ空 (= 警告を出さないだけで、
+ *  画面は開く)。 */
+export async function fetchSameLogins(signal) {
+  try {
+    const response = await apiFetch('/accounts', signal ? { signal } : undefined)
+    if (!response.ok) return {}
+    const accounts = await response.json()
+    if (!Array.isArray(accounts)) return {}
+    return Object.fromEntries(accounts.map((a) => [a.id, Array.isArray(a.same_login_as) ? a.same_login_as : []]))
+  } catch {
+    return {}
+  }
+}
+
 /** 変える欄だけを送る。 → { ok: true, view } か { ok: false, status, reasons }。 */
 export async function updateSettings(patch) {
   const response = await apiFetch('/settings', {

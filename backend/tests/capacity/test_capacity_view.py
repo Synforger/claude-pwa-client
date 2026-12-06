@@ -59,3 +59,10 @@ def test_each_account_has_its_usage_and_its_running_claudes():
     assert view(tabs, usage=usage)["accounts"] == [
         {"id": "work", "usage": usage["work"], "tabs_with_claude": 1},
         {"id": "personal", "usage": None, "tabs_with_claude": 1}]
+
+
+def test_the_accounts_logged_in_to_one_login_are_listed_and_otherwise_the_list_is_empty():
+    assert view([tab("a", claude_mb=200.0)])["same_login"] == []
+    answer = build_view(machine="company", child_sessions_max=None, caller=None, tabs=[], memory=MEMORY,
+                        usage={"work": None, "personal": None}, same_login=[["personal", "work"]])
+    assert answer["same_login"] == [["personal", "work"]]

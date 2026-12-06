@@ -110,6 +110,7 @@ class GetAccountsResponseItem(BaseModel):
     id: str
     display_name: str
     is_default: bool  # account_id 未設定の session と等価な account (= env に CLAUDE_CONFIG_DIR を持たない最初のもの)
+    same_login_as: list[str]  # 同じ口座でログインしている別の欄の id (= 各欄の .claude.json の oauthAccount が同じ)。 無ければ空
 
 
 class PostAccountsAccountContinueResponse(BaseModel):
@@ -130,6 +131,7 @@ class GetCapacityResponse(BaseModel):
     memory: dict[str, Any]  # total_mb / available_mb (what a new program gets without swapping) / pressure_level (the operating system's: 1 normal, 2 warning, 4 critical, or null) / swap_used_mb
     claudes_fitting_available: Optional[int] = None  # available_mb divided by the median footprint, rounded down. null without a footprint
     accounts: list[dict[str, Any]]
+    same_login: list[list[str]]  # the accounts that are logged in to one login (= the oauthAccount of their .claude.json is the same), one list of account ids per login. Empty when none
 
 
 class GetTabStatusResponse(BaseModel):

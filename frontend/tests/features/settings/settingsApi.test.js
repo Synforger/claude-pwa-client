@@ -4,7 +4,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 const apiFetch = vi.hoisted(() => vi.fn())
 vi.mock('../../../src/_common/api.js', () => ({ apiFetch }))
 
-import { continueAccount, fetchSettings, updateSettings } from '../../../src/features/settings/settingsApi.js'
+import { continueAccount, fetchSameLogins, fetchSettings, updateSettings } from '../../../src/features/settings/settingsApi.js'
 
 const answer = (status, body) => new Response(JSON.stringify(body), { status })
 
@@ -57,5 +57,25 @@ describe('continueAccount', () => {
     apiFetch.mockResolvedValueOnce(answer(404, { detail: 'x' }))
     await continueAccount('a b/c')
     expect(apiFetch.mock.calls[0][0]).toBe('/accounts/a%20b%2Fc/continue')
+  })
+})
+
+describe('fetchSameLogins', () => {
+  it('maps each account to the accounts that share its login', async () => {
+    apiFetch.mockResolvedValueOnce(answer(200, [
+      { id: 'personal', display_name: 'P', is_default: true, same_login_as: ['work'] },
+      { id: 'work', display_name: 'W', is_default: false, same_login_as: ['personal'] },
+      { id: 'old', display_name: 'O', is_default: false }]))
+    expect(await fetchSameLogins()).toEqual({ personal: ['work'], work: ['personal'], old: [] })
+    expect(apiFetch).toHaveBeenCalledWith('/accounts', undefined)
+  })
+
+  it('is empty, and never throws, when the list cannot be read', async () => {
+    apiFetch.mockResolvedValueOnce(answer(404, {}))
+    expect(await fetchSameLogins()).toEqual({})
+    apiFetch.mockRejectedValueOnce(new Error('Load failed'))
+    expect(await fetchSameLogins()).toEqual({})
+    apiFetch.mockResolvedValueOnce(answer(200, { not: 'a list' }))
+    expect(await fetchSameLogins()).toEqual({})
   })
 })

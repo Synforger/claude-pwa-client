@@ -36,6 +36,43 @@ afterEach(() => {
   vi.restoreAllMocks()
 })
 
+describe('the same login', () => {
+  const answerOf = (workSharesWith) => json([
+    { id: 'work', display_name: 'Work', is_default: false, same_login_as: workSharesWith },
+    { id: 'personal', display_name: '個人', is_default: true, same_login_as: workSharesWith.length ? ['work'] : [] },
+  ])
+
+  it('warns on the card of each account that shares a login with another', async () => {
+    backend({
+      'GET /settings': () => json(VIEW),
+      'GET /accounts': () => answerOf(['personal']),
+      'GET /backend/restartable': () => json({ restartable: true, started_at: 1 }),
+    })
+    render(<SettingsScreen />)
+    await screen.findByTestId('settings-accounts')
+    await waitFor(() => expect(screen.getAllByTestId('same-login-note')).toHaveLength(2))
+    expect(screen.getByTestId('settings-account-work').textContent).toContain('個人 と同じ口座でログインしています')
+    expect(screen.getByTestId('settings-account-personal').textContent).toContain('Work と同じ口座でログインしています')
+  })
+
+  it('shows no warning, and still the screen, when no account shares a login or the list cannot be read', async () => {
+    backend({
+      'GET /settings': () => json(VIEW),
+      'GET /accounts': () => answerOf([]),
+      'GET /backend/restartable': () => json({ restartable: true, started_at: 1 }),
+    })
+    const { unmount } = render(<SettingsScreen />)
+    await screen.findByTestId('settings-accounts')
+    await waitFor(() => expect(calls.some(c => c.path === '/accounts')).toBe(true))
+    expect(screen.queryByTestId('same-login-note')).toBeNull()
+    unmount()
+    backend({ 'GET /settings': () => json(VIEW), 'GET /backend/restartable': () => json({ restartable: true, started_at: 1 }) })
+    render(<SettingsScreen />)
+    await screen.findByTestId('settings-account-work')
+    expect(screen.queryByTestId('same-login-note')).toBeNull()
+  })
+})
+
 describe('the screen', () => {
   it('reads the settings when it opens and shows the four sections', async () => {
     render(<SettingsScreen />)

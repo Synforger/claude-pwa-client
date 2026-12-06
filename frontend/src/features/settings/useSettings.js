@@ -1,12 +1,13 @@
 // 設定の画面の値を持つ hook: 開いた時に読み、 変えた時と続けた時に読み直す。
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { continueAccount, fetchSettings, updateApiSourceSettings, updateSettings } from './settingsApi.js'
+import { continueAccount, fetchSameLogins, fetchSettings, updateApiSourceSettings, updateSettings } from './settingsApi.js'
 
-/** → { view, loadedAt, error, save(patch), saveApiSource(source, values), continueTabs(account), reload() }。
- *  view = null の間は読み込み中。
+/** → { view, sameLogins, loadedAt, error, save(patch), saveApiSource(source, values), continueTabs(account), reload() }。
+ *  view = null の間は読み込み中。 sameLogins = 口座の id → 同じ口座でログインしている別の口座の id (= 読めない間は空)。
  *  loadedAt = view を受け取った時刻 (epoch 秒。 戻る時刻が過ぎたかと今日の曜日を、 描くたびに時計を読まずに決める)。 */
 export function useSettings() {
   const [view, setView] = useState(null)
+  const [sameLogins, setSameLogins] = useState({})
   const [loadedAt, setLoadedAt] = useState(0)
   const [error, setError] = useState(false)
   const controller = useRef(null)
@@ -15,8 +16,10 @@ export function useSettings() {
     controller.current?.abort()
     controller.current = new AbortController()
     try {
-      const fresh = await fetchSettings(controller.current.signal)
+      const { signal } = controller.current
+      const [fresh, logins] = await Promise.all([fetchSettings(signal), fetchSameLogins(signal)])
       setView(fresh)
+      setSameLogins(logins)
       setLoadedAt(Date.now() / 1000)
       setError(false)
     } catch (e) {
@@ -56,5 +59,5 @@ export function useSettings() {
     return result
   }, [reload])
 
-  return { view, loadedAt, error, save, saveApiSource, continueTabs, reload }
+  return { view, sameLogins, loadedAt, error, save, saveApiSource, continueTabs, reload }
 }

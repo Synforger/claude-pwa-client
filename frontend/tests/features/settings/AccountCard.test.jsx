@@ -328,3 +328,19 @@ describe('tabs pinned to the account', () => {
     expect(show(PERSONAL).queryByTestId('settings-pinned')).toBeNull()
   })
 })
+
+describe('the same login', () => {
+  const ACCOUNTS = [{ id: 'work', display_name: '会社' }, { id: 'personal', display_name: '個人' }]
+
+  it('warns, under the name, when another account is logged in to the same account', () => {
+    const { getByTestId } = show(WORK, { accounts: ACCOUNTS, sameLoginAs: ['personal'] })
+    expect(getByTestId('same-login-note').textContent).toBe('⚠ 個人 と同じ口座でログインしています')
+    expect(getByTestId('same-login-note').className).toContain('warn')
+  })
+
+  it('says nothing when no account shares the login', () => {
+    const { queryByTestId } = show(WORK, { accounts: ACCOUNTS, sameLoginAs: [] })
+    expect(queryByTestId('same-login-note')).toBeNull()
+    expect(show(WORK).queryByTestId('same-login-note')).toBeNull()
+  })
+})

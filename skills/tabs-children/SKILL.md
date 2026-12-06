@@ -17,7 +17,8 @@ tabs close <child id> [--force]   close a child and clear its memo and untouched
 tabs rename <child id> <title>    give a child the title of the work it holds now
 tabs sleep <child id>             put a child's Claude to sleep now; a message wakes it in the same conversation
 tabs capacity [--json]            how much this machine holds now: the child limit, the claudes and their memory, the
-                                  machine's memory and each account's usage (plain numbers; no line is drawn)
+                                  machine's memory and each account's usage (plain numbers; no line is drawn); a `warning:`
+                                  line names accounts that are logged in to one login (their usage is one account's)
 ```
 
 **Name the child by its work alone** (`tabs new "<what it does>" …`). The list shows a child under its parent and in its

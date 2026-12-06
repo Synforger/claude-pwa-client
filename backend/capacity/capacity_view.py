@@ -1,6 +1,7 @@
 """What `GET /capacity` answers: how much this machine holds now and how much room is left, as plain numbers. No line
 and no limit is decided here: the only limit is the operator's `child_sessions_max`, given as it is (None = none). The
-one derived number is how many more claudes of the median footprint the available memory holds.
+one derived number is how many more claudes of the median footprint the available memory holds. The accounts that are
+logged in to one login are named, since the usage of each is then the usage of one.
 
 Used by `routes/capacity.py` with what `capacity_sensors.py` read.
 """
@@ -12,8 +13,9 @@ from backend.capacity.capacity_sensors import MemoryNow, TabFacts
 
 
 def build_view(*, machine: str, child_sessions_max: int | None, caller: str | None, tabs: list[TabFacts],
-               memory: MemoryNow, usage: dict[str, dict | None]) -> dict:
-    """The answer of `GET /capacity`. `caller` is the tab that asks (= its children are counted), or None."""
+               memory: MemoryNow, usage: dict[str, dict | None], same_login: list[list[str]] | None = None) -> dict:
+    """The answer of `GET /capacity`. `caller` is the tab that asks (= its children are counted), or None. `same_login`
+    is the accounts that are logged in to one login, one list of account ids per login (`accounts/login_identity.py`)."""
     footprints = [tab.claude_mb for tab in tabs if tab.claude_mb is not None]
     median_mb = statistics.median(footprints) if footprints else None
     return {
@@ -37,4 +39,5 @@ def build_view(*, machine: str, child_sessions_max: int | None, caller: str | No
         "accounts": [{"id": account, "usage": account_usage,
                       "tabs_with_claude": sum(1 for tab in tabs if tab.has_claude and tab.account == account)}
                      for account, account_usage in usage.items()],
+        "same_login": same_login or [],
     }
