@@ -550,6 +550,10 @@ def __getattr__(name: str) -> Any:  # noqa: PLR0911
         return _scan_request_origin()[0]
     if name == "RATE_LIMITS_LOG_PATH":
         return cfg.get("rate_limits_log") or (str(RATE_LIMITS_LOG_DEFAULT) if RATE_LIMITS_LOG_DEFAULT else "")
+    if name == "OPERATOR_LAST":
+        # How much of the operator's words the start envelope of a rollover carries (`routes/operator_last.py`)
+        value = cfg.get("operator_last")
+        return value if isinstance(value, dict) else {}
     if name == "MODEL_PRICES_PATH":
         # The table of model prices a closed ticket's cost is counted with (`usage/record_cost.py`)
         return cfg.get("model_prices") or ""

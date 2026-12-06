@@ -221,6 +221,26 @@ Automatic session rollover, sent by the client (the operator did not type this):
 </session-rollover>
 ```
 
+本文の後ろに、 前の会話で操作者が打った発話を `<operator-last>` の要素で付けます。 締める会話が書く引き継ぎは、
+操作者の頼みを写し違えることがあるので、 発話そのものを client が会話の記録から機械で抜いて届けます
+(新しい会話は、 引き継ぎと食い違えば発話の方に従います)。
+
+```
+<operator-last order="newest first">
+<said at="2026-12-07T02:51:00+09:00">
+大きさも手数も大事だろその検証はいらん。投げてから起動し直して。まだ作らん。
+</said>
+</operator-last>
+```
+
+- 載せるのは、 人が端末で打った発話だけです (別のタブの連絡・client の知らせ・裏の通知は数えません)。 切らずに、 時刻つきで、
+  新しい順に並べます
+- 前の会話の締めが発話ごとに行き先を書いていれば (タブの階層の `journal/<日付>/session-NN-operator-words.jsonl` と
+  `session-NN-operator-routes.txt`。 1 行 = `<番号> <行き先>`)、 行き先が `done` だけの発話は外します。 最後の 3 本は
+  行き先に関わらず載せます。 行き先が無い時 (締めの前に切れた会話) は全部を載せます
+- 上限は本数 30・合計 12KB (設定の `operator_last`)。 超えた時は新しい方から入れ、 入らなかった本数を 1 行で書きます
+- 発話が 1 本も無ければ、 要素を付けません
+
 エージェントに `launcher: true` を設定している場合は、 この発話が起動ラッパに
 `--first-message-file` で渡ります ([config.md](config.md) の `agents`)。
 

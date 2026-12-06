@@ -44,6 +44,7 @@ from backend.jsonl.jsonl_predicates import ROLLOVER_OPENING as OPENING
 from backend._common.errors import raise_error
 from backend.jsonl import history as session_history
 from backend.routes.agent_messages import judge
+from backend.routes.operator_last import operator_last
 from backend._common.state import sessions_meta
 from backend.terminal.routes import pty_send
 from backend.terminal.runner import jsonl_path_for_session
@@ -53,7 +54,7 @@ router = APIRouter()
 
 TAG = "session-rollover"
 # 封筒のタグと同じ形の文字列を、 本文の側から書けなくする (= 本文で封筒を閉じる / 別の封筒を装う)。
-_TAG_LIKE = re.compile(rf"<(/?)({TAG}|agent-message|operator-said)")
+_TAG_LIKE = re.compile(rf"<(/?)({TAG}|agent-message|operator-said|operator-last|said)")
 # 202 が呼び手に届いてから、 そのタブを終了するまでの間。
 ROLL_DELAY_SEC = 1.0
 # 走っている入れ替えの task (= 参照を持たないと、 終わる前に回収されることがある)。
@@ -82,10 +83,13 @@ def close_envelope(session_id: str, reason: str, context_pct: int, idle_minutes:
     )
 
 
-def start_envelope(text: str, settings: dict[str, str] | None = None, role: list[str] | None = None) -> str:
-    """起動し直した会話の最初の発話。 本文は前の会話が渡した物。 role は子のタブの子の行、 settings は子のタブの
-    model と effort (= この順に本文の後ろへ 1 行ずつ足す。 無ければ足さない)。"""
-    body = "\n".join([_plain(text), *(role or []), *settings_lines(settings or {})])
+def start_envelope(text: str, settings: dict[str, str] | None = None, role: list[str] | None = None,
+                   said: list[str] | None = None) -> str:
+    """起動し直した会話の最初の発話。 本文は前の会話が渡した物。 said は前の会話の操作者の発話の要素
+    (= `<operator-last>` の行。 `routes/operator_last.py`)、 role は子のタブの子の行、 settings は子のタブの model と effort (= この順に本文の後ろへ足す。
+    無ければ足さない)。"""
+    body = "\n".join([_plain(text), *(said or []), *(role or []),
+                      *settings_lines(settings or {})])
     return f'{OPENING}\n<{TAG} phase="start">\n{body}\n</{TAG}>'
 
 
@@ -155,8 +159,10 @@ async def post_rollover(request: Request, session_id: str, text: str = Form(...)
     if meta is not None and meta.child:
         settings = meta.child_settings
         role = child_role.rollover_lines(child_role.known_parent(meta.parent_id, sessions_meta))
-    task = asyncio.create_task(_roll(session_id, start_envelope(text, settings, role)))
+    said = await asyncio.to_thread(operator_last, session_id, jsonl_path_for_session(session_id))
+    task = asyncio.create_task(_roll(session_id, start_envelope(text, settings, role, said)))
     _rolling.add(task)
     task.add_done_callback(_rolling.discard)
-    logger.info("rollover accepted session=%s chars=%d", session_id, len(text))
+    logger.info("rollover accepted session=%s chars=%d operator_last=%d", session_id, len(text),
+                sum(line.startswith("<said ") for line in said))
     return {"rolling": True}
