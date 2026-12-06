@@ -124,6 +124,18 @@ def end_streams() -> None:
         conn.queue.put_nowait(_END)
 
 
+def put_in_streams(sid: str, event: dict) -> int:
+    """Put `event` of tab `sid` straight into the queue of each open stream that follows the tab, as the stream's own
+    pump would (`jsonl` channel, no offset). Used at a stop, where what goes through `jsonl_event_broadcaster` reaches the
+    queue after the end of the stream (= `end_streams`, which queues `_END` after what is put here). → how many streams."""
+    count = 0
+    for conn in list(_conns.values()):
+        if sid in conn.jsonl_sids:
+            conn.queue.put_nowait({"ch": "jsonl", "pos": None, "ev": event})
+            count += 1
+    return count
+
+
 def _frame(obj: dict) -> str:
     return f"data: {json.dumps(obj, ensure_ascii=False)}\n\n"
 

@@ -473,7 +473,9 @@ async def _send_launch_alias(
     try:
         await wait_for_prompt(session_id, session, max_wait=max_wait, fallback_delay=fallback_delay)
         ok = await in_typing_order(session_id, lambda: tmux_send_keys(session_id, text=alias, enter=True))
-        if not ok:
+        if ok:
+            input_ready.note_launch_typed(session_id)
+        else:
             logger.warning("launch alias send failed session=%s alias=%s", session_id, alias)
     except Exception:
         logger.exception("_send_launch_alias error session=%s", session_id)

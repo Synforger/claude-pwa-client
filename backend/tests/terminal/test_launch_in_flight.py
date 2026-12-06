@@ -131,7 +131,7 @@ def test_messages_sent_during_a_slow_launch_are_held_and_typed_in_order_once_cla
         return first, second
 
     first, second = _run(scenario())
-    assert first == second == {"ok": True, "launched": True}
+    assert first["launched"] and second["launched"] and first["hold_id"] != second["hold_id"]
     assert keys == []
     assert delivered == ["hello", "are you there"]
 
@@ -155,11 +155,11 @@ def test_a_reopened_tab_types_its_message_only_after_its_claude_announces_itself
             await asyncio.sleep(0.02)
             assert delivered == []  # no blind typing after a fixed wait
             # a second message meanwhile: held, the reopening is not typed again
-            assert await routes.pty_send(SID, {"text": "again", "enter": True}, None) == {"ok": True, "launched": True}
+            assert (await routes.pty_send(SID, {"text": "again", "enter": True}, None))["launched"] is True
             input_ready.mark_ready(SID)
             await asyncio.gather(*fm._typers.values())
             return out
-        assert _run(scenario()) == {"ok": True, "launched": True}
+        assert _run(scenario())["launched"] is True
     finally:
         fm.sessions_meta.pop(SID, None)
     assert keys == ["C-u", "agent_a --resume claude-a"]
@@ -206,7 +206,7 @@ def test_a_held_message_from_the_screen_that_is_not_taken_is_told_back(pane, pub
     input_ready.mark_starting(SID)
 
     async def scenario():
-        assert await routes.pty_send(SID, {"text": "hello", "enter": True}, "send-lost") == {"ok": True, "launched": True}
+        assert (await routes.pty_send(SID, {"text": "hello", "enter": True}, "send-lost"))["launched"] is True
         assert fm.hold_while_launching(SID, "from another tab") is not None
         input_ready.mark_ready(SID)
         await asyncio.gather(*fm._typers.values())
@@ -299,10 +299,11 @@ def test_g15_a_message_sent_again_after_a_launch_given_up_keeps_the_id_of_its_se
         return {"ok": True}
     monkeypatch.setattr(routes, "pty_send", fake_send)
     input_ready.mark_starting(SID)
+    hold_ids: list[str] = []
 
     async def scenario():
-        assert fm.hold_while_launching(SID, "one", "send-1") is not None
+        hold_ids.append(fm.hold_while_launching(SID, "one", "send-1")["hold_id"])
         monkeypatch.setattr(input_ready, "LAUNCH_GIVE_UP_SEC", 0.0)
         await asyncio.gather(*fm._typers.values())
     _run(scenario())
-    assert resent == [("one", {"hold": True, "send_id": "send-1"})]
+    assert resent == [("one", {"hold": True, "send_id": "send-1", "sender": None, "hold_id": hold_ids[0]})]

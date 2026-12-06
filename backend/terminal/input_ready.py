@@ -16,13 +16,21 @@ claude はまだ端末を読んでいないので入力が端末の待ち行列�
     未登録   = 判定材料が無い (= 従来どおり素通しで打つ)
     starting = claude 起動中、 打鍵は待たせる
     ready    = claude 本体が SessionStart hook で起動を通知した
+
+A launch typed into a pane and not announced yet is also written to a file of the state folder (`LAUNCH_MARKS_PATH`):
+a backend that starts again reads it back (`restore_launch_marks`), or it would take a pane that is still starting for
+one that takes keys and type a message into the shell. The file holds when each launch was typed and nothing else.
 """
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import os
 import time
 
+from backend._common.paths import LAUNCH_MARKS_PATH
+from backend._common.state import atomic_write_text, sessions_meta
 from backend._internal.stop_signal import BackendStopping, until_stop
 
 logger = logging.getLogger(__name__)
@@ -43,6 +51,8 @@ LAUNCH_LOOK_SEC: float = 0.5
 _events: dict[str, asyncio.Event] = {}
 # When the launch now in flight was typed, per tab (= `time.monotonic()`); absent once its claude announced itself.
 _launch_started: dict[str, float] = {}
+# The same launches by the wall-clock time they were typed (`time.time()`), which is what the file holds.
+_marks: dict[str, float] = {}
 
 
 def _slot(session_id: str) -> asyncio.Event:
@@ -64,12 +74,14 @@ def mark_ready(session_id: str) -> None:
     """claude が起動を通知した (= 打鍵してよい)。 SessionStart hook から呼ぶ。"""
     _slot(session_id).set()
     _launch_started.pop(session_id, None)
+    _drop_mark(session_id)
 
 
 def forget(session_id: str) -> None:
     """session ごと消える時に旗も落とす (= delete 経路)。"""
     _events.pop(session_id, None)
     _launch_started.pop(session_id, None)
+    _drop_mark(session_id)
 
 
 def abandon_launch(session_id: str) -> None:
@@ -77,6 +89,62 @@ def abandon_launch(session_id: str) -> None:
     held back by the flag of the abandoned one."""
     _slot(session_id).set()
     _launch_started.pop(session_id, None)
+    _drop_mark(session_id)
+
+
+def note_launch_typed(session_id: str) -> None:
+    """The launch typed into the tab's pane was taken by the shell: write when, so that a backend that starts again
+    knows the launch is still on its way. Called right after the typing succeeded (= not from `mark_starting`: a launch
+    that was never typed leaves no mark). Nothing is written when the launch is not in flight any more (= its claude
+    announced itself while the keys were typed)."""
+    if session_id not in _launch_started:
+        return
+    _marks[session_id] = time.time()
+    _save_marks()
+
+
+def restore_launch_marks() -> list[str]:
+    """Read the file of the launches that were still starting when the last backend stopped, and put each back as in
+    flight, by the time it was typed. Marks past `LAUNCH_GIVE_UP_SEC` and marks of a tab that is gone are dropped.
+    Called once, when the backend starts; it looks at nothing outside the file (= nothing here blocks) and leaves the
+    flag as it is, so a send during the start is held behind the launch like any other. → the tabs put back."""
+    try:
+        stored = json.loads(LAUNCH_MARKS_PATH.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return []
+    except (OSError, ValueError):
+        logger.warning("launch marks: the file could not be read, starting with none: %s", LAUNCH_MARKS_PATH)
+        return []
+    if not isinstance(stored, dict):
+        logger.warning("launch marks: the file is not a table of tabs, starting with none: %s", LAUNCH_MARKS_PATH)
+        return []
+    wall, mono = time.time(), time.monotonic()
+    restored: list[str] = []
+    for session_id, typed_at in stored.items():
+        well_formed = isinstance(typed_at, (int, float)) and not isinstance(typed_at, bool)
+        if well_formed and session_id in sessions_meta and 0 <= wall - typed_at < LAUNCH_GIVE_UP_SEC:
+            _marks[session_id] = float(typed_at)
+            _launch_started[session_id] = mono - (wall - typed_at)
+            restored.append(session_id)
+    if len(restored) != len(stored):
+        _save_marks()
+    logger.info("launch marks: %d launches still starting were read back", len(restored))
+    return restored
+
+
+def _drop_mark(session_id: str) -> None:
+    if _marks.pop(session_id, None) is not None:
+        _save_marks()
+
+
+def _save_marks() -> None:
+    """Write the marks to the file (600, the old file replaced whole)."""
+    try:
+        atomic_write_text(LAUNCH_MARKS_PATH, json.dumps(_marks))
+        os.chmod(LAUNCH_MARKS_PATH, 0o600)
+    except OSError:
+        logger.warning("launch marks: the file could not be written (a restart will not find the launches): %s",
+                       LAUNCH_MARKS_PATH, exc_info=True)
 
 
 def launching(session_id: str) -> bool:
