@@ -1,4 +1,4 @@
-# template: 5113a43d906848c3229c6546bbfbcba8a5d2c406
+# template: 1c22e56976d5f015beec1e0b24b4ea6913fb563f
 100755 d8138126eba21cf35204698cbeb7e0737cf51d07 .githooks/pre-commit
 100644 e8b1732689e985da111f45a74206c81f601ca98a .github/workflows/README.md
 100644 8ed21cfe0471d364fcb8fdc8014c74f847dc201c .github/workflows/ci.yml
@@ -22,5 +22,5 @@
 100644 90d9a7eb243dbcacede97f47ab3ea58d191db998 .tooling/template/check_drift.py
 100644 da38b6c865a8d7a4931426136e2210b826fdde02 .tooling/template/manifest.py
 100644 3802c7a9a5c3585f8b45c1b7cf84e2a414ded2b0 .tooling/template/paths.base.txt
-100644 eae4bbe20733c63d6289b947f713f57063983836 .tooling/template/sync.py
+100644 34e0f2cbc779708305729b4467a161cf99bbfd53 .tooling/template/sync.py
 100644 2a043bdb9a59a47a3d31158bee3003f654b665c9 CONTRIBUTING.md
