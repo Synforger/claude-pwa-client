@@ -2,6 +2,7 @@
 // タブと続ける口、 口座を固定しているタブと外す口。
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useT } from '../../i18n/t.js'
+import SameLoginNote from '../../_common/SameLoginNote.jsx'
 import { isWindowCurrent, lacksFiveHourWindow } from '../../_common/usageWindow.js'
 import { NumberField, SaveBar } from './SettingsFields.jsx'
 import { useReportDirty } from './SettingsDirty.js'
@@ -129,8 +130,8 @@ function modeLabel(t, account) {
   return t(account.mode === 'hold' ? 'settings.account.mode_hold' : 'settings.account.mode_none')
 }
 
-/** `account` = GET /settings の accounts の 1 件。 onSave(patch) → { ok, reasons }、 onContinue(id)、 onUnpin(tabId)。 */
-export default function AccountCard({ account, limits, nowSeconds, onSave, onContinue, onUnpin }) {
+/** `account` = GET /settings の accounts の 1 件。 `accounts` = その全部、 `sameLoginAs` = 同じ口座でログインしている別の口座の id。 onSave(patch) → { ok, reasons }、 onContinue(id)、 onUnpin(tabId)。 */
+export default function AccountCard({ account, accounts, sameLoginAs, limits, nowSeconds, onSave, onContinue, onUnpin }) {
   const t = useT()
   const [draft, setDraft] = useDraft(accountDraftOf(account), JSON.stringify([account.mode, account.fallback, account.hold]))
   const { saving, reasons, saved, run } = useCardSave(onSave)
@@ -178,6 +179,7 @@ export default function AccountCard({ account, limits, nowSeconds, onSave, onCon
         <span className="settings-card-name" data-testid="settings-account-name">{account.display_name}</span>
         <span className="settings-badge" data-testid="settings-account-mode">{modeLabel(t, account)}</span>
       </header>
+      <SameLoginNote ids={sameLoginAs} accounts={accounts || []} className="settings-note warn" />
       <Tabs tabs={account.tabs} />
       <Usage fiveBar={fiveBar} sevenBar={sevenBar} usage={usage} nowSeconds={nowSeconds} />
       <div className="settings-block">

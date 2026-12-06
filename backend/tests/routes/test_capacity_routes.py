@@ -1,11 +1,14 @@
 """`GET /capacity` (= `backend/routes/capacity.py`): its answer keeps the contract, and only this machine may ask."""
 from __future__ import annotations
 
+import json
+
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from backend._generated import http_endpoints as declared
 from backend.capacity.capacity_sensors import MemoryNow, TabFacts
+from backend.tests.limit_samples import use_accounts
 
 
 def _client(monkeypatch, address: str | None = None) -> TestClient:
@@ -32,3 +35,32 @@ def test_the_answer_keeps_the_declared_shape_and_counts_the_callers_children(mon
 def test_only_a_program_on_this_machine_may_ask(monkeypatch):
     response = _client(monkeypatch, "100.64.0.7").get("/capacity")
     assert response.status_code == 403 and response.json()["detail"]["code"] == "capacity_local_only"
+
+
+def _log_in(folder, account: str, organization: str = "org-1") -> None:
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / ".claude.json").write_text(json.dumps({"oauthAccount": {
+        "accountUuid": account, "organizationUuid": organization, "emailAddress": "me@example.com"}}), encoding="utf-8")
+
+
+def _accounts_in(tmp_path, monkeypatch, second_account: str) -> None:
+    monkeypatch.setenv("HOME", str(tmp_path))
+    _log_in(tmp_path / "personal-home", "acc-1")
+    (tmp_path / ".claude.json").write_text((tmp_path / "personal-home" / ".claude.json").read_text(encoding="utf-8"),
+                                           encoding="utf-8")
+    _log_in(tmp_path / "work", second_account)
+    use_accounts(monkeypatch, {"personal": {"display_name": "Personal", "env": {}},
+                               "work": {"display_name": "Work", "env": {"CLAUDE_CONFIG_DIR": str(tmp_path / "work")}}})
+
+
+def test_two_accounts_logged_in_to_one_login_are_named_and_nothing_of_the_login_is_answered(tmp_path, monkeypatch):
+    _accounts_in(tmp_path, monkeypatch, "acc-1")
+    response = _client(monkeypatch).get("/capacity")
+    assert response.json()["same_login"] == [["personal", "work"]]
+    assert declared.GetCapacityResponse.model_validate(response.json()).same_login == [["personal", "work"]]
+    assert "acc-1" not in response.text and "me@example.com" not in response.text
+
+
+def test_accounts_of_two_logins_are_not_named(tmp_path, monkeypatch):
+    _accounts_in(tmp_path, monkeypatch, "acc-2")
+    assert _client(monkeypatch).get("/capacity").json()["same_login"] == []

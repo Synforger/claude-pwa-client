@@ -3,7 +3,8 @@
     tabs capacity [--json]
                                 the child limit of the settings (none unless the operator wrote one) and this tab's children,
                                 the tabs and the claudes that run, the memory a running claude takes and the machine's memory,
-                                and each account's usage. Plain numbers: no line is drawn. --json prints the backend's answer
+                                and each account's usage, with a `warning:` line for accounts that are logged in to one login. Plain numbers: no line
+                                is drawn. --json prints the backend's answer
 
 `tabs.py` reads the command word and hands the rest here with its way of calling the backend. The door is `GET /capacity`
 (`backend/routes/capacity.py`); the tab that asks is `PWA_SID` (= its children are counted). A failure goes to stderr as
@@ -65,7 +66,15 @@ def lines_of(view: dict) -> list[str]:
     for account in view.get("accounts") or []:
         used = _used(account.get("usage") or {}, time.time())
         lines.append(f"account {account.get('id')}: {used}; claude running {account.get('tabs_with_claude')}")
+    for group in view.get("same_login") or []:
+        lines.append(f"warning: accounts {_named(group)} are logged in to the same account (a limit of one is a limit of "
+                     "all, and a move between them gains nothing)")
     return lines
+
+
+def _named(ids: list[str]) -> str:
+    """`a`, `a and b`, `a, b and c`."""
+    return " and ".join([", ".join(ids[:-1]), ids[-1]] if len(ids) > 1 else ids)
 
 
 def _used(usage: dict, now: float) -> str:

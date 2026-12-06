@@ -383,6 +383,19 @@ account fallback: not moved ahead of the line because personal is at its line se
 
 上限で止まったまま残ったタブを、上限が戻った時に続けさせる仕組みは [limit-resume.md](limit-resume.md) です。
 
+## 同じ口座でログインしている口座
+
+設定の 2 つの口座が、実は同じ口座でログインしていることがあります (片方の `.claude.json` に、もう片方と同じアカウントでログインした場合など)。
+その 2 つは上限を分け合うので、片方が上限に届けばもう片方も届き、逃げ先に選んでも逃げられません。client は気づけるよう、口座ごとの
+`CLAUDE_CONFIG_DIR` の下の `.claude.json` (`CLAUDE_CONFIG_DIR` が無い口座は `~/.claude.json`) の `oauthAccount` を読み、アカウントの uuid と組織の uuid が
+同じ口座を「同じ口座でログインしている」と見ます。比べるのはその 2 つの値の hash の頭 12 字だけで、uuid・メール・名前は答えにも log にも出しません。
+file が無い・読めない・`oauthAccount` が無い口座は比べません。
+
+- 会話を立てる時の口座の選びと、設定の画面の口座の欄に、`⚠ <相手の名前> と同じ口座でログインしています` を出します (`GET /accounts` の各口座の `same_login_as`)
+- `GET /capacity` の `same_login` と `tabs capacity` の `warning:` の行に出ます ([子のタブ](child-sessions.md#立てる前にこの機械の今を見る-tabs-capacity))
+
+client は警告を出すだけで、移す先を変えたり止めたりはしません。直すには、片方の口座で別のアカウントにログインし直すか、逃げ先の設定を外します。
+
 ## 動かない時
 
 | 見えること | 原因 |

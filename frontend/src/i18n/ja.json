@@ -98,6 +98,7 @@
   "drawer.account.retry": "再試行",
   "drawer.account.default_hint": "アカウント指定なしで作成 (= backend が default を選ぶ)",
   "drawer.account.default_button": "既定アカウントで作成",
+  "account.same_login": "{account} と同じ口座でログインしています",
   "drawer.notify.label": "通知",
   "drawer.notify.mode.both": "🔔 音 + バナー",
   "drawer.notify.mode.banner": "🔕 バナーのみ",

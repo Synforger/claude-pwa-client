@@ -109,6 +109,11 @@ tabs capacity --json   # 口 `GET /capacity` の答えのまま
 (空き・全体・OS のメモリの判定・swap)、空きに中央の Claude があと何本入るか、口座ごとの 5 時間と 7 日の使用量 (口座に無い枠と、 戻った枠は出しません) と
 その口座で動いている Claude の数を出します。
 
+2 つ以上の口座が**同じ口座でログインしている**時 (各口座の `.claude.json` の `oauthAccount` が同じ。[口座の逃げ先](account-fallback.md#同じ口座でログインしている口座))、
+答えの `same_login` に口座の id の組 (`[["personal", "work"]]`) を入れ、人が読む行には組ごとに `warning: accounts personal and work are logged in to the same account (…)` を足します。
+その 2 つの使用量は 1 つの口座の物なので、口座ごとの使用量を足して余裕を見積もらないでください。組が無い時は `same_login` は空の配列です。
+起動の時の検査は、この `same_login` を読みます。
+
 出すのは素の値だけで、client は線を引きません。立てるかどうかは、これを読んだエージェントが決めます。
 口はこの機械の program だけが使え、`tailscale serve` を通った要求は `403` (`capacity_local_only`) で断ります。
 

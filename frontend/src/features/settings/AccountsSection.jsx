@@ -5,7 +5,7 @@ import AccountCard from './AccountCard.jsx'
 import ApiSourceCard from './ApiSourceCard.jsx'
 import ApiWalletCard from './ApiWalletCard.jsx'
 
-export default function AccountsSection({ view, nowSeconds, onSave, onSaveApiSource, onContinue, onUnpin }) {
+export default function AccountsSection({ view, sameLogins, nowSeconds, onSave, onSaveApiSource, onContinue, onUnpin }) {
   const t = useT()
   return (
     <section className="settings-section" data-testid="settings-accounts">
@@ -13,7 +13,7 @@ export default function AccountsSection({ view, nowSeconds, onSave, onSaveApiSou
       {view.accounts.map(account => (
         <AccountCard
           key={account.id}
-          account={account} limits={view.limits} nowSeconds={nowSeconds}
+          account={account} accounts={view.accounts} sameLoginAs={sameLogins?.[account.id]} limits={view.limits} nowSeconds={nowSeconds}
           onSave={onSave} onContinue={onContinue} onUnpin={onUnpin}
         />
       ))}

@@ -67,3 +67,11 @@ def test_a_window_the_account_does_not_have_now_is_not_named(usage, expected, ca
     calls = _Calls(body={**VIEW, "accounts": [{"id": "work", "usage": usage, "tabs_with_claude": 1}]})
     assert capacity.run([], calls) == 0
     assert f"account work: {expected}; claude running 1" in capsys.readouterr().out
+
+
+def test_accounts_logged_in_to_one_login_get_a_warning_line_each_and_none_otherwise():
+    quiet = capacity.lines_of(VIEW)
+    assert not any(line.startswith("warning:") for line in quiet)
+    warned = capacity.lines_of({**VIEW, "same_login": [["personal", "work"], ["a", "b", "c"]]})
+    assert warned[-2].startswith("warning: accounts personal and work are logged in to the same account (")
+    assert warned[-1].startswith("warning: accounts a, b and c are logged in to the same account (")

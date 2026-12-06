@@ -110,6 +110,8 @@ export interface GetAccountsResponseItem {
   display_name: string
   /** account_id 未設定の session と等価な account (= env に CLAUDE_CONFIG_DIR を持たない最初のもの) */
   is_default: boolean
+  /** 同じ口座でログインしている別の欄の id (= 各欄の .claude.json の oauthAccount が同じ)。 無ければ空 */
+  same_login_as: string[]
 }
 
 export type GetAccountsResponse = GetAccountsResponseItem[]
@@ -145,6 +147,8 @@ export interface GetCapacityResponse {
       /** the tabs on this account whose claude runs */
       tabs_with_claude: number
     })[]
+  /** the accounts that are logged in to one login (= the oauthAccount of their .claude.json is the same), one list of account ids per login. Empty when none */
+  same_login: string[][]
 }
 
 /** GET /tab-status response */

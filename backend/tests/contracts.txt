@@ -50,6 +50,7 @@ backend/account_hold/new_conversation_account.py | backend/tests/account_hold/te
 backend/accounts/account_move.py | backend/tests/accounts/test_account_move.py | A move by the fallback records where the tab belongs, and only records inside an account's record folder are ever deleted.
 backend/accounts/account_move.py | backend/tests/accounts/test_account_move_pin.py | A move by the operator pins the tab to that account and a move by the fallback does not.
 backend/accounts/client_message.py | backend/tests/accounts/test_client_message.py | The client's own messages are typed into agents' tabs and never into a tab set up for a program to ask.
+backend/accounts/login_identity.py | backend/tests/accounts/test_login_identity.py | Two accounts are found to be one login from the `oauthAccount` of their `.claude.json`, accounts that cannot be read are not compared, and nothing of the login is returned or logged.
 backend/accounts/shared_reopen.py | backend/tests/accounts/test_shared_projects.py | Between accounts that share records a move reopens the same conversation, and a shared record is never deleted.
 backend/error_resume/error_judgement.py | backend/tests/error_resume/test_error_judgement.py | After a passing API error a tab is continued, waited for or given up on according to its state and how many messages already met the error.
 backend/error_resume/error_patrol.py | backend/tests/error_resume/test_error_patrol.py | A tab stopped by a passing API error gets one message to carry on, a second if it does not show, and then one notice to the parent or the operator.
@@ -224,6 +225,7 @@ backend/push/push.py | backend/tests/push/test_push.py | Notification text is pl
 GET /page-url | backend/tests/routes/test_page_url.py | A URL is given only for a page the page origin really serves.
 backend/api_tabs | backend/tests/routes/test_api_tabs_doors.py | List, overview, stream and history show an API tab, and the doors that need a Claude Code refuse it or leave it alone.
 POST /sessions/{id}/ask | backend/tests/routes/test_ask_routes.py | The ask door refuses bad values before anything is typed.
+GET /accounts | backend/tests/routes/test_accounts_same_login.py | Each account names the other accounts logged in to the same login, and reveals nothing of the login.
 GET /capacity | backend/tests/routes/test_capacity_routes.py | The answer keeps its contract and only this machine may ask.
 backend/routes/chat.py | backend/tests/routes/test_chat_routes.py | Session doors answer 404 for an unknown tab, and the overview and the account and agent lists show what is configured and running.
 backend/_internal/stop_signal.py | backend/tests/routes/test_checks_end_at_stop.py | A stop ends running check commands with their processes and closes the ticket stream quietly.
