@@ -97,3 +97,10 @@ def test_the_screen_reads_the_notice_as_the_client_s():
     pattern = re.search(r"^const NOTICE = /(.*)/$", source, re.MULTILINE).group(1).replace(r"\/", "/")
     found = re.match(pattern, ahead_envelope(42, 50).split("\n", 1)[1])
     assert found and found.group(1) == "session-rollover"
+
+
+def test_the_notice_asks_the_tab_to_close_itself_at_the_end_of_the_work_in_hand():
+    words = ahead_envelope(42, 50)
+    assert 'phase="notice" context_pct="42" line="50"' in words
+    assert "close this session yourself" in words and "If you are not at work, close now." in words
+    assert "At 50% the ask to close comes" in words and "one-word" not in words
