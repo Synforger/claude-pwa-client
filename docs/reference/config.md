@@ -191,7 +191,7 @@ Claude PWA Client の設定ファイル仕様。 backend / frontend それぞれ
   (= `{"<タブの id>": {"senders": [...], "refusal": "..."}}`)。 書かないタブは誰からでも受けます。 詳細:
   [agent-messages.md](agent-messages.md#受けるタブが送り主を絞る-任意)
 - `operator_last` (任意): 自動の入れ替えの起動の発話に載せる、 前の会話の操作者の発話の上限
-  (= `{"max_count": 5, "max_bytes": 12288}`。 書かない時はこの値)。 詳細: [rollover.md](rollover.md#新しい会話の最初の発話)
+  (= `{"max_count": 30, "max_bytes": 12288}`。 書かない時はこの値)。 詳細: [rollover.md](rollover.md#新しい会話の最初の発話)
 - `model_prices` (任意): model ごとの単価の表 (TOML) の path。 閉じた[票の費用](tickets.md#閉じた票の時間と費用)を数えます。
   `[models.<model の id>]` に `input` / `output` / `cache_read` ($ / 100 万 token)、 `[cache_write]` に持ち時間
   (`ephemeral_5m` / `ephemeral_1h`) ごとの入力の単価の倍率を書きます。 書かない時、 費用は数えません
