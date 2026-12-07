@@ -2,6 +2,8 @@
 refused, what is written, the queue it goes into, the message the holder is typed and the door that takes it."""
 from __future__ import annotations
 
+import time
+
 import pytest
 from fastapi import FastAPI, HTTPException
 from fastapi.testclient import TestClient
@@ -18,6 +20,9 @@ from backend.tickets.answer_queue import AnswerKey
 THREE = "Keep the old door\nThe new one breaks the screen\nRevert PR 12"
 WITH_REST = f"{THREE}\n\nCandidates: A, B.\nHow it came about: ..."
 
+
+# Long enough that two lines written one after the other get different times (= `at` is to the millisecond)
+SAME_MILLISECOND_GAP_SEC = 0.002
 
 def _code(coroutine) -> str:
     with pytest.raises(HTTPException) as refused:
@@ -123,8 +128,11 @@ def test_a_ticket_no_tab_holds_is_refused(delivery_env):
 
 def test_a_time_that_is_no_decision_of_the_ticket_is_refused(delivery_env):
     ticket = _opened()
-    _decided(ticket)
+    # The times of lines are to the millisecond: written in the same one, the opened line would share the decision's time
+    time.sleep(SAME_MILLISECOND_GAP_SEC)
+    decided_at = _decided(ticket)
     plain = [entry for entry in ticket_file.read(delivery_env.tickets, ticket) if entry["kind"] == "opened"][0]["at"]
+    assert plain != decided_at
     assert _code(ticket_overturn.overturn(ticket, "2000-01-01T00:00:00.000+00:00", "")) == "ticket_no_decided"
     assert _code(ticket_overturn.overturn(ticket, plain, "")) == "ticket_no_decided"
     assert queued() == []
