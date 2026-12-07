@@ -2,6 +2,9 @@
   "name": "claude-pwa-client-shell",
   "private": true,
   "description": "iOS shell that loads the PWA from the backend and keeps the microphone and the voice running in the background",
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "sync": "cap sync ios"
   },
@@ -13,6 +16,10 @@
     "@capacitor/cli": "8.5.3"
   },
   "overrides": {
-    "uuid": "11.1.1"
+    "uuid": "11.1.1",
+    "cross-spawn": "^7.1.2",
+    "glob": "^14.0.6",
+    "minimatch": "^11.0.8",
+    "tar": "^8.0.2"
   }
 }

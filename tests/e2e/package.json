@@ -12,7 +12,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.49.0",
-    "ws": "^8.21.0"
+    "ws": "^8.23.1"
   },
   "allowScripts": {
     "fsevents": false
