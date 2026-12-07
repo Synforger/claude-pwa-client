@@ -7,7 +7,7 @@ from datetime import datetime, timezone
 import pytest
 
 from backend.machine_load.line_config import LineConfig
-from backend.machine_load.line_state import STATE_FILE, UNKNOWN, read_line_state, state_path
+from backend.machine_load.line_state import STATE_FILE, UNKNOWN, read_line_file, read_line_state, state_path
 
 NOW = datetime(2026, 12, 7, 10, 0, tzinfo=timezone.utc).timestamp()
 
@@ -49,3 +49,11 @@ def test_an_unknown_state_a_missing_file_and_no_platform_root_give_unknown(tmp_p
 def test_the_file_is_under_the_platform_root(tmp_path, monkeypatch):
     monkeypatch.setenv("AGENT_PLATFORM_ROOT", str(tmp_path))
     assert state_path() == tmp_path / "state/platform/load-line.json"
+
+
+def test_the_file_is_given_as_written_while_it_is_fresh(tmp_path):
+    _write(tmp_path, 60, "narrow")
+    written = read_line_file(LineConfig(), now=NOW, root=tmp_path)
+    assert written is not None and written["state"] == "narrow" and written["cores"] == 8
+    _write(tmp_path, 180, "narrow")
+    assert read_line_file(LineConfig(), now=NOW, root=tmp_path) is None

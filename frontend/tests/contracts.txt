@@ -139,6 +139,7 @@ src/features/push-notify/usePushSubscription.js               | tests/features/p
 # --- bars ---
 src/features/topbar/Topbar.jsx                                | tests/features/topbar/Topbar.api.test.jsx                                 | The top bar offers notes and plan approval only for a Claude tab, and counts the tickets that want a look.
 src/features/topbar/Topbar.jsx                                | tests/features/topbar/Topbar.docked.test.jsx                              | The menu button opens and shuts a docked tab list and remembers it, and elsewhere only opens the list.
+src/features/machine-load/MachineLoadBand.jsx                 | tests/features/machine-load/MachineLoadBand.test.jsx                      | The machine's load band shows the state, the load against the line and at most three bundles only while the machine is over the line, read at the front and once a minute.
 src/features/status-bar/MoreMenu.jsx                          | tests/features/status-bar/MoreMenu.api.test.jsx                           | The more menu exists only for a Claude tab.
 src/features/status-bar/PromptReplyControls.jsx               | tests/features/status-bar/PromptReplyControls.test.js                     | The typing reply is offered only while the terminal cursor is on that choice.
 src/features/status-bar/PromptStateBanner.jsx                 | tests/features/status-bar/PromptStateBanner.render.test.jsx               | The terminal banner appears only when that state lasts, and prompts that take a reply appear at once.
