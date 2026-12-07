@@ -1,6 +1,6 @@
 # 階層のタブ
 
-エージェントの folder が持つ階層 (= エージェントそのもの・プロジェクト・サブプロジェクト) ごとに、 backend が
+エージェントの folder が持つ階層 (= エージェントそのもの・組織・プロジェクト・サブプロジェクト) ごとに、 backend が
 タブを 1 つずつ一覧に置く仕組みです。 置いたタブで話し始めると、 Claude はそのタブの階層で起動します。
 新しい機械や新しい場所で client を建てた時も、 階層の folder を足した時も、 タブを開いて最初に階層の名前を
 打つ手間がありません。
@@ -23,18 +23,28 @@
 
 ## どの階層にタブが置かれるか
 
-階層は `cwd` の folder から読みます。
+階層は `cwd` の folder から読みます。 文法は 1 通りで、 組織 (`orgs/<O>`) は省けます。 組織を持たないエージェントは
+プロジェクトを `cwd` の直下の `projects/` に置き、 組織を持つエージェントは各組織の下の `projects/` に置きます。
+両方を持つ folder も同じに読みます。
 
 | 階層 | folder | タブの名前 |
 |---|---|---|
 | `normal` | `cwd` そのもの | エージェントの `display_name` |
+| `orgs/<O>` | `cwd/orgs/<O>/` | `<O>` |
+| `orgs/<O>/projects/<P>` | `cwd/orgs/<O>/projects/<P>/` | `<O>・<P>` |
+| `orgs/<O>/projects/<P>/subprojects/<S>` | `cwd/orgs/<O>/projects/<P>/subprojects/<S>/` | `<O>・<S>` |
 | `projects/<P>` | `cwd/projects/<P>/` | `<P>` |
 | `projects/<P>/subprojects/<S>` | `cwd/projects/<P>/subprojects/<S>/` | `<P>・<S>` |
-| `projects/<P>/subprojects/<S1>/subprojects/<S2>` | `cwd/projects/<P>/subprojects/<S1>/subprojects/<S2>/` | `<P>・<S1>・<S2>` |
+| `projects/<P>/subprojects/<S1>/subprojects/<S2>` | `cwd/projects/<P>/subprojects/<S1>/subprojects/<S2>/` | `<P>・<S2>` |
 
-サブプロジェクトの下の `subprojects/` も、 何段でも階層です。 置いたタブは、 上の階層のタブのうち一番近いタブの口座で
-動きます (= 会社の口座の階層の下に置いたタブは、 会社の口座)。 上にタブが無ければ、 既定の口座です。 名前が `_` か `.` で始まる folder は階層ではありません
-(= `_archive` など)。
+サブプロジェクトの下の `subprojects/` も、 何段でも階層です。 タブの名前は、 一番外の名前 (= 組織、 無ければ
+プロジェクト) と、 その階層の folder の名前の 2 つです。 一覧はタブを一番外の名前の folder に並べるので、 間の段は
+名前に入れません。 組織の直下に `subprojects/` は置きません (= 階層になりません)。
+
+置いたタブは、 上の階層のタブのうち一番近いタブの口座で動きます (= 会社の口座の階層の下に置いたタブは、 会社の
+口座)。 上の階層は 1 組の folder を上った所で、 組織のプロジェクトの上は組織、 組織と直下のプロジェクトの上は
+`normal` です。 上にタブが無ければ、 既定の口座です。 名前が `_` か `.` で始まる folder は階層ではありません
+(= `_archive`・`_template-org` など)。 git が無視する folder も階層です。
 
 - backend は起動の 90 秒後に 1 回目を見て、 その後は 60 秒ごとに見ます。 1 回目を待つのは、 動いているタブの
   階層を backend が知るまでの間です
@@ -83,7 +93,7 @@ tabs open projects/<P>
 | 項目 | 中身 |
 |---|---|
 | `agent_dir` | エージェントの folder (= どれか 1 つのエージェントの `cwd`。 ほかのエージェントの `child_agent` に名指されたエージェントは数えません) |
-| `tier` | `normal` / `projects/<P>` / `projects/<P>/subprojects/<S>` (= `subprojects/<名前>` は何段でも続く。 そのエージェントに folder がある階層) |
+| `tier` | `normal` / `orgs/<O>` / `[orgs/<O>/]projects/<P>` / `[orgs/<O>/]projects/<P>/subprojects/<S>` (= `subprojects/<名前>` は何段でも続く。 そのエージェントに folder がある階層) |
 
 受け付けると、 置いたタブの記録 (= `GET /sessions` の 1 件と同じ形。 `tier_tab` に階層) を返します。 呼べるのは
 backend と同じ機械の中からだけです。 `tier_tabs` を入れていないエージェントでも使えます。
@@ -94,3 +104,57 @@ backend と同じ機械の中からだけです。 `tier_tabs` を入れてい�
 | `agent_dir` のエージェントが設定に無い (= 無いか、 2 つ以上ある) | `400 tier_tab_unknown_agent` |
 | その階層の folder が無い | `400 tier_tab_unknown_tier` |
 | その階層のタブが既にある | `409 tier_tab_exists` |
+
+## エージェントの folder を動かした後 (`cpc retier`)
+
+エージェントの階層の folder を動かした時 (= プロジェクトを組織の下へ移した時など)、 client の状態はタブの階層を
+古い名前のまま持っています。 そのままだと、 置いたタブは古い階層で起動し、 backend は新しい階層を「まだタブの無い
+階層」と読んで 2 本目のタブを置きます。 folder を動かした後に、 `cpc retier` で状態の階層を書き換えます。
+
+```sh
+cpc retier --agent-dir <エージェントの folder> --map <対応の file> --dry-run   # 変わる物を見る
+cpc retier --agent-dir <エージェントの folder> --map <対応の file>             # 写しを取ってから書く
+```
+
+**backend を止めてから打ちます**。 backend は状態を持って書き戻すので、 動いている間に書いても上書きされます。
+backend の port (= `--port`、 無ければ `PWA_PORT`、 repo の根の `.env` の `PORT`、 8765) に答えがあると、 何も
+書かずに 2 で終わります。 `--dry-run` は backend が動いていても打てます。
+
+### 対応の file
+
+1 行に `<古い頭> <新しい頭>` を空白で区切って書きます。 `#` で始まる行と空行は読みません。
+
+```
+# org-a のプロジェクトを組織にし、 その下のサブプロジェクトを組織のプロジェクトにする
+projects/org-a/subprojects orgs/org-a/projects
+projects/org-a orgs/org-a
+```
+
+- 階層が古い頭と同じか、 `<古い頭>/` で始まる時だけ、 頭を新しい頭に差し替えます。 長い古い頭から先に当てます
+- どの古い頭にも当たらない階層は変えません。 書き換えた階層は古い頭で始まらないので、 2 回打っても 2 回目は 0 件です
+- path を持つ欄は、 `--agent-dir` の下の部分に同じ対応を当てます
+
+### 書き換える物
+
+`--agent-dir` を `cwd` に持つエージェント (= そこを共にする子のエージェントも) の行だけを変えます。 ほかの
+エージェントの行は、 同じ名前の階層でも変えません。
+
+| file | 欄 |
+|---|---|
+| 状態の `data` の `session_meta.json` | 各タブの `tier` と `tier_tab` |
+| 状態の `data` の `tier_tabs.json` | タブを置いたことのある階層 |
+| `tickets/<id>.jsonl` (境界の外と、 `--agent-dir` の下の境界の `tickets/`) | 各行の `tier`。 この機械が知らないタブ (= 閉じたタブ・別の機械のタブ) の行も変え、 その数を別に出します |
+| 票の置き場 (`tickets`) の `index.json` | 動いた境界の `tickets/` の置き場の鍵 (`place_key`。 folder の path の hash) |
+| `page-store/<hash>.json` | 動いたページの保存箱 (= 名前がページの path の hash) |
+
+設定 (`config.json`) は書きません。 直す行 (= エージェントの `tiers` の鍵と、 エージェントの folder を名指す
+`page_origin.folders`) を `設定 (手で直す…)` の行で出すので、 手で直します。 組織のページを配るには、
+`page_origin.folders` に `*/orgs/**/pages` を足します ([config.md](config.md) の `page_origin`)。
+
+出力は、 file ごとに変える件数と最初の 3 件の `古い → 新しい`、 最後に計です。
+
+### 写しと戻し方
+
+書く前に、 変える file を写します。 状態の file は `backups/retier-<年月日-時分秒>/` (= 状態の置き場の中。 状態の
+置き場からの path のまま)、 境界の票の file はその境界の中の `tickets/_backups/retier-<年月日-時分秒>/` です。
+戻す時は、 backend を止めて、 写しを元の場所に置き直します (= 保存箱は、 写しの名前のまま `page-store/` に戻します)。

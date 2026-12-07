@@ -42,6 +42,13 @@ describe('tierFolders', () => {
     expect(tierFolders(null)).toEqual([])
     expect(tierFolders('')).toEqual([])
   })
+
+  it('makes the organisation the folder when the tier has one, and the project at the root when it has none', () => {
+    expect(tierFolders('orgs/org-a')).toEqual(['org-a'])
+    expect(tierFolders('orgs/org-a/projects/proj')).toEqual(['org-a'])
+    expect(tierFolders('orgs/org-a/projects/proj/subprojects/sub/subprojects/deep')).toEqual(['org-a'])
+    expect(tierFolders('projects/solo/subprojects/part')).toEqual(['solo'])
+  })
 })
 
 describe('folderTree', () => {
@@ -55,6 +62,33 @@ describe('folderTree', () => {
       ['slides', 1, false],
       ['ap', 1, false],
     ])
+  })
+
+  it('puts the tabs of an organisation in its folder and those of a project at the root in the project\'s', () => {
+    const tabs = [
+      tab('org', 'orgs/org-a'),
+      tab('proj', 'orgs/org-a/projects/proj'),
+      tab('deep', 'orgs/org-a/projects/proj/subprojects/sub/subprojects/deep'),
+      tab('other-org', 'orgs/org-b'),
+      tab('solo', 'projects/solo/subprojects/part'),
+    ]
+    expect(shape(folderTree(tabs, { agents: AGENTS, ...OPEN }))).toEqual([
+      ['folder', 'main/org-a', 0, false, 3],
+      ['org', 1, false],
+      ['proj', 1, false],
+      ['deep', 1, false],
+      ['folder', 'main/org-b', 0, false, 1],
+      ['other-org', 1, false],
+      ['folder', 'main/solo', 0, false, 1],
+      ['solo', 1, false],
+    ])
+  })
+
+  it('keeps the key of a folder when its project becomes an organisation of the same name', () => {
+    const before = folderTree([tab('client', CLIENT)], { agents: AGENTS, ...OPEN })
+    const after = folderTree([tab('client', 'orgs/Platform/projects/Client')], { agents: AGENTS, ...OPEN })
+    expect(after[0].key).toBe(before[0].key)
+    expect(after[1].folderKey).toBe(before[1].folderKey)
   })
 
   it('keeps a fork or child tab under its parent even when its own tier is unknown or different', () => {

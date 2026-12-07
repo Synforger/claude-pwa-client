@@ -1,7 +1,8 @@
-// The conversation list as a folder tree: each tab sits in the folder of the project its agent started in
-// (`projects/Platform` and `projects/Platform/subprojects/Client` both -> Platform), under a folder per agent when
-// the list holds more than one agent. A subproject gets no folder of its own: it usually holds one tab, so there
-// would be nothing to open. Inside a folder, its tabs come first (forks and child tabs under their parent, see
+// The conversation list as a folder tree: each tab sits in the folder of the organisation its agent started in, or of
+// the project when the tier has no organisation (`orgs/Home`, `orgs/Home/projects/Client` -> Home;
+// `projects/Platform`, `projects/Platform/subprojects/Client` -> Platform), under a folder per agent when the list holds
+// more than one agent. A tier below that gets no folder of its own: it usually holds one tab, so there would be
+// nothing to open. Inside a folder, its tabs come first (forks and child tabs under their parent, see
 // `sessionTree`), then its subfolders by name. The folder of an agent starts open, and every folder below it and
 // every parent tab starts folded. A folded folder or parent hides everything below it and carries the most urgent
 // badge of what it hides. An agent with `list_folder` (`<agent id>/<folder>/...`) puts its tabs in that
@@ -27,14 +28,18 @@ export const OTHER_FOLDER_KEY = '~other'
 // A folded folder or parent shows the first of these that any tab it stands for has
 const BADGE_ORDER = ['pending', 'processing', 'new']
 
-// The folder a tier puts a tab in. A tier is pairs of a container and a name
-// (`projects/<name>/subprojects/<name>`); only the first name (= the project) becomes a folder. `normal` and an
-// unknown tier stay in the agent's own folder.
+// The containers a tier starts with: an organisation, or a project at the agent's root
+const TIER_CONTAINERS = ['orgs', 'projects']
+
+// The folder a tier puts a tab in. A tier is pairs of a container and a name, with the organisation optional
+// (`[orgs/<O>/]projects/<P>/subprojects/<S>`, the grammar the backend's `terminal/tier.py` reads); only the outermost
+// name (= the organisation, else the project) becomes a folder. `normal` stays in the agent's own folder, and a tier
+// outside the grammar is a folder of its first name.
 export function tierFolders(tier) {
   if (typeof tier !== 'string' || tier === '' || tier === 'normal') return []
   const parts = tier.split('/').filter(Boolean)
-  const project = parts.length >= 2 ? parts[1] : parts[0]
-  return [project]
+  const outermost = parts.length >= 2 && TIER_CONTAINERS.includes(parts[0]) ? parts[1] : parts[0]
+  return outermost ? [outermost] : []
 }
 
 // The tab at the top of `s`'s line of parents among the listed tabs (= `s` itself when its parent is not listed)

@@ -2,6 +2,7 @@
 # cpc: claude-pwa-client の命令 (= 種類ごとのサブコマンドを、 repo の中の実体へ渡す)。
 #
 #   cpc device ...   iPhone の app に操作を頼む (= backend/cli/device.py。 docs/reference/device-ops.md)
+#   cpc retier ...   状態が持つエージェントの階層を新しい階層へ書き換える (= backend/cli/retier.py。 docs/reference/tier-tabs.md)
 #
 # `task setup` が ~/.local/bin/cpc にこの file への link を置く。 link から呼ばれても repo の中を指す。
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
@@ -9,9 +10,12 @@ case "$1" in
   device)
     shift
     PYTHONPATH="$here/.." exec python3 "$here/../backend/cli/device.py" "$@" ;;
+  retier)
+    shift
+    PYTHONPATH="$here/.." exec python3 "$here/../backend/cli/retier.py" "$@" ;;
   -h|--help)
-    echo "usage: cpc device [<kind> [<operation> --<arg> <value> ...]]   (docs/reference/device-ops.md)" ;;
+    printf '%s\n' "usage: cpc device [<kind> [<operation> --<arg> <value> ...]]   (docs/reference/device-ops.md)" "       cpc retier --agent-dir <folder> --map <file> [--dry-run] [--port <port>]   (docs/reference/tier-tabs.md)" ;;
   *)
-    echo "usage: cpc device [<kind> [<operation> --<arg> <value> ...]]   (docs/reference/device-ops.md)" >&2
+    printf '%s\n' "usage: cpc device [<kind> [<operation> --<arg> <value> ...]]   (docs/reference/device-ops.md)" "       cpc retier --agent-dir <folder> --map <file> [--dry-run] [--port <port>]   (docs/reference/tier-tabs.md)" >&2
     exit 2 ;;
 esac

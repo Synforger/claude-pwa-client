@@ -102,9 +102,11 @@ backend/fork/fork.py | backend/tests/fork/test_fork.py | A fork opens a new conv
 backend/fork/fork.py | backend/tests/fork/test_limit_cut.py | A conversation stopped by a usage limit is carried over with its tool results and without the limit row.
 backend/fork/lineage_hook.py | backend/tests/fork/test_lineage_hook.py | The configured command runs before a new record is opened, and a fork or move is refused and cleaned up when it fails.
 POST /tier-tabs | backend/tests/tier_tabs/test_tier_tabs.py | Each tier of an agent gets one tab, and the first message to it starts claude in that tier.
+backend/tier_tabs/tier_tabs.py | backend/tests/tier_tabs/test_org_tiers.py | An agent's tiers are read in one grammar with or without organisations: each organisation, project and subproject is listed, placed under the tier above, named after its outermost and its own folder, and the pages of each get a URL once the page origin lists `orgs`.
 
 # --- command line ---
 backend/cli/child_start.py | backend/tests/cli/test_child_start.py | The `<child-start>` block carries the tier, model and effort, and a value that could break the block is refused.
+backend/cli/retier.py | backend/tests/cli/test_retier.py | `cpc retier` moves one agent's tiers in the client's state by a map file, leaves other agents' rows, changes nothing on a second run, copies each file before writing it, and refuses while a backend runs.
 backend/cli/claude_launcher.py | backend/tests/cli/test_claude_launcher.py | The default launcher keeps the alias's arguments on every start, removes the first-message file and starts claude without API keys.
 backend/cli/tab_state.py | backend/tests/cli/test_tab_state.py | `tabs list` shows one state word for a tab, the same for tabs of this and another machine.
 bin/tabs | backend/tests/cli/test_tabs.py | `tabs` opens, lists, closes and reports child tabs, rolls over, lists and sends, and says why whenever it refuses or fails.

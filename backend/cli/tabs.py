@@ -30,8 +30,9 @@
                                  `## 引き継ぎ` を書いた時だけ頼む。
                                  この会話の道具が裏で走らせている命令 (= Bash の run_in_background・Monitor) が在る間は
                                  頼まない (= 会話の終わりで止まる)。 pid・経過・命令と次の手を出して止まる
-    tabs    open <階層>          このエージェントの <階層> (= `normal` / `projects/<P>` / `projects/<P>/subprojects/<S>`、 `subprojects/<S>` は何段でも)
-                                 のタブを一覧に置く (= 閉じた階層のタブを戻す時。 新しい階層のタブは、 設定で
+    tabs    open <階層>          このエージェントの <階層> (= `normal` / `orgs/<O>` / `[orgs/<O>/]projects/<P>` /
+                                 `[orgs/<O>/]projects/<P>/subprojects/<S>`、 `subprojects/<S>` は何段でも) のタブを
+                                 一覧に置く (= 閉じた階層のタブを戻す時。 新しい階層のタブは、 設定で
                                  `tier_tabs` を入れたエージェントなら backend が自分で置く)。 claude は、 そのタブへ
                                  最初の発話 (= 人の送信か `tabs send`) が届いた時に、 その階層で起動する。
                                  その階層のタブが既にあれば止まる
@@ -932,7 +933,7 @@ def rollover(mode: str, tier: str | None) -> int:
         return 1
     # 終了された後では直せないので、 起動器が受け取れる階層かを先に見る
     if launcher().tier_folder(tier) is None:
-        print(f"tabs: 階層が見つかりません: {tier} (= normal / projects/<P> / projects/<P>/subprojects/<S>、 subprojects/<S> は何段でも)", file=sys.stderr)
+        print(f"tabs: 階層が見つかりません: {tier} (= normal / orgs/<O> / [orgs/<O>/]projects/<P> / [orgs/<O>/]projects/<P>/subprojects/<S>、 subprojects/<S> は何段でも)", file=sys.stderr)
         return 1
     # 終了された後では書けないので、 票 (= 書き足していない動いている票) と締め (= journal と commit) が済んだかを先に見る
     missing = ticket_command.unsettled_refusal(call, own_record()) or not_handed_over()

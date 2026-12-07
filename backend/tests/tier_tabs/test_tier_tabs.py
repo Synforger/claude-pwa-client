@@ -132,7 +132,8 @@ def test_subprojects_below_subprojects_are_tiers_at_any_depth(tmp_path):
         "normal", "projects/見本", "projects/見本/subprojects/兄", "projects/見本/subprojects/親",
         "projects/見本/subprojects/親/subprojects/子", "projects/見本/subprojects/親/subprojects/子/subprojects/孫",
     ]
-    assert tab_name("projects/見本/subprojects/親/subprojects/子", "MAIN") == "見本・親・子"
+    # a deep tier is named after the root project and its own folder, not every step between
+    assert tab_name("projects/見本/subprojects/親/subprojects/子", "MAIN") == "見本・子"
 
 
 def test_a_link_back_up_the_tree_does_not_loop(tmp_path):

@@ -89,7 +89,7 @@ backup 先 = 同 PC の別 path (= `$AGENT_PLATFORM_ROOT/state/claude-pwa-client
 
 ## `backend/data/tier_tabs.json`
 
-**形式**: `dict[agent_id, list[str]]`。 [階層のタブ](tier-tabs.md) を入れたエージェントごとに、 タブを置いたことのある階層 (= `normal` / `projects/<P>` / `projects/<P>/subprojects/<S>` と、 その下の `subprojects/` の何段でも) を名前順で持つ。
+**形式**: `dict[agent_id, list[str]]`。 [階層のタブ](tier-tabs.md) を入れたエージェントごとに、 タブを置いたことのある階層 (= `normal` / `orgs/<O>` / `[orgs/<O>/]projects/<P>` / `[orgs/<O>/]projects/<P>/subprojects/<S>` と、 その下の `subprojects/` の何段でも) を名前順で持つ。
 
 **writer**: `backend/tier_tabs/record.py::save`。 backend が階層のタブを置いた時と、 既にタブのある階層を初めて見た時に書く。 ここに在る階層には、 タブが閉じられていても backend は置き直さない。
 
@@ -172,7 +172,7 @@ backup: 任意 (= 失っても、 もう一度 ⭐ を付け直せば戻る)。
 タブごとのメモ (= 📋)。 置き場は **そのタブのエージェントの folder の中** です。 階層の folder は、
 エージェントの folder (= `config.json` の `agents.<id>.cwd`) にそのタブの階層を足した所です
 (= 階層は、 エージェントを起動する側が環境変数 `AGENT_TIER` でエージェントに渡す値で、 `normal` なら足さず、
-`projects/<名前>` ならその下)。 階層が分からないタブは `normal` と同じ扱いです。 画面は
+`projects/<名前>`・`orgs/<名前>/projects/<名前>` ならその下)。 階層が分からないタブは `normal` と同じ扱いです。 画面は
 `GET` / `PUT /sessions/{sid}/note` から読み書きし、 そのタブのエージェントは file を直に書きます。 各タブの
 エージェントには、 自分のタブの file の path が環境変数 `PWA_NOTE` で渡ります。
 
