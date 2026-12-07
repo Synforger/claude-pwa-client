@@ -1,7 +1,8 @@
 """How many tickets the other machine has waiting for the operator, read from its list of tickets every `INTERVAL_SEC`
 (= the screen shows it as one line: the operator answers those on that machine's screen). The other machine gives only the
-tickets kept outside every boundary (`relay_home.list_tickets`), so the count says so. Called by `backend/main.py`
-(`count_loop`) and `ticket_feed.py` (`counts`).
+tickets kept outside every boundary (`relay_home.list_tickets`), so the count says so. The last list each machine gave is
+kept as well (`last_list`), so that a tab's status counts its tickets there without asking again. Called by
+`backend/main.py` (`count_loop`), `ticket_feed.py` (`counts`) and `tab_status/ticket_facts.py` (`last_list`).
 """
 from __future__ import annotations
 
@@ -21,6 +22,8 @@ STARTUP_DELAY_SEC = 5.0
 
 #: Machine name → its waiting count, or None when it did not give a list. A machine not looked at yet has no entry.
 _counts: dict[str, int | None] = {}
+#: Machine name → the tickets of the list it gave on the last look, or None when that look gave none
+_lists: dict[str, list | None] = {}
 
 
 def counts() -> dict[str, dict]:
@@ -29,13 +32,27 @@ def counts() -> dict[str, dict]:
             if name in _config.AGENT_MESSAGE_PEERS}
 
 
+def last_list(name: str) -> list | None:
+    """The tickets the machine `name` listed on the last look, as it gave them; None when it was not looked at yet or the
+    last look got no list."""
+    return _lists.get(name)
+
+
+def forget_all() -> None:
+    """Drop what the looks found (= for the tests)."""
+    _counts.clear()
+    _lists.clear()
+
+
 async def look_once() -> None:
-    """Read every machine's list once (= all at the same time) and wake the screens when a count changed."""
+    """Read every machine's list once (= all at the same time), keep it, and wake the screens when a count changed."""
     peers = dict(_config.AGENT_MESSAGE_PEERS)
     replies = await asyncio.gather(*(call_peer(name, peer, TICKETS_PATH, timeout=PEER_LIST_TIMEOUT_SEC)
                                      for name, peer in peers.items()))
     changed = False
     for name, reply in zip(peers, replies):
+        listed = reply.body.get("tickets") if reply.status == 200 else None
+        _lists[name] = listed if isinstance(listed, list) else None
         count = ticket_view.waiting_count(reply.body) if reply.status == 200 else None
         if name not in _counts or _counts[name] != count:
             _counts[name] = count

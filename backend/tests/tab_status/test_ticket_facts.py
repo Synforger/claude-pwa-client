@@ -1,15 +1,15 @@
 """`backend/tab_status/ticket_facts.py`: the tickets a tab holds on this machine and the other, without the guard."""
 from __future__ import annotations
 
-import threading
+from datetime import datetime, timezone
 
 import backend.tab_status.ticket_facts as ticket_facts
-from backend.peers import peer_call
-from backend.tab_status.status_view import TicketFacts
+from backend.cli import tab_status as tab_status_cli
+from backend.tab_status.status_view import TicketFacts, tickets_view
 from backend.tests.async_run import run
 from backend.tests.tickets.samples import outside_ticket, relay_env  # noqa: F401
 from backend.tests.tickets.samples import ticket_env  # noqa: F401
-from backend.tickets import ticket_file, ticket_index
+from backend.tickets import ticket_file, ticket_index, ticket_peer_count
 
 
 def _read(tab: str = "ses_a"):
@@ -45,37 +45,44 @@ def _row(holder: str, **fields) -> dict:
     return {"id": "company-1", "holder": holder, "status": "open", "due": None, **fields}
 
 
+def _patrol_looked(relay_env) -> None:
+    """The patrol of the other machine's list has looked once; what it asked is then forgotten."""
+    run(ticket_peer_count.look_once())
+    relay_env.carried.clear()
+
+
 def test_the_tickets_of_the_other_machine_are_counted_from_its_list(relay_env):
     relay_env.peer_says["/agent-messages/tickets"] = (200, {"tickets": [
         _row("ses_a", due="2030-01-02", last_tab_at="2030-01-01T00:00:00+00:00"),
         _row("ses_a", status="waiting"),                    # a machine that does not give the last time yet
         _row("ses_a", status="closed"), _row("ses_b")]})
+    _patrol_looked(relay_env)
     assert _read() == ([TicketFacts("open", "2030-01-02", "2030-01-01T00:00:00+00:00"),
                         TicketFacts("waiting", None, None)], [])
-    assert [url.rsplit("/", 2)[-2:] for url, _payload in relay_env.carried] == [["agent-messages", "tickets"]]
 
 
 def test_a_machine_that_gives_no_list_is_named_and_the_own_tickets_still_counted(relay_env):
     outside_ticket()
     relay_env.peer_says["/agent-messages/tickets"] = relay_env.down
+    _patrol_looked(relay_env)
     facts, unanswered = _read()
     assert len(facts) == 1 and unanswered == ["company"]
 
 
-def test_a_slow_machine_is_not_waited_for(relay_env, monkeypatch):
-    release = threading.Event()
+def test_the_patrols_last_list_is_counted_and_the_other_machine_is_not_asked(relay_env):
+    relay_env.peer_says["/agent-messages/tickets"] = (200, {"tickets": [_row("ses_a", due="2030-01-02")]})
+    _patrol_looked(relay_env)
+    assert _read() == ([TicketFacts("open", "2030-01-02", None)], [])
+    assert relay_env.carried == []
 
-    def slow(url, payload, timeout):
-        release.wait(5)
-        return 200, {"tickets": [_row("ses_a")]}
 
-    monkeypatch.setattr(peer_call, "_call_peer", slow)
-    monkeypatch.setattr(ticket_facts, "PEER_WAIT_SEC", 0.05)
-
-    async def read():
-        try:
-            return await ticket_facts.read_ticket_facts("ses_a")
-        finally:
-            release.set()           # the thread of the call ends before the loop is closed
-
-    assert run(read()) == ([], ["company"])
+def test_a_machine_the_patrol_has_no_list_of_is_not_counted_and_not_asked(relay_env):
+    outside_ticket()
+    facts, unanswered = _read()
+    assert (len(facts), unanswered, relay_env.carried) == (1, ["company"], [])
+    relay_env.peer_says["/agent-messages/tickets"] = relay_env.down
+    _patrol_looked(relay_env)
+    facts, unanswered = _read()
+    assert unanswered == ["company"] and relay_env.carried == []
+    line = tab_status_cli.tickets_line(tickets_view(facts, unanswered, datetime.now().date(), datetime.now(timezone.utc)))
+    assert line.endswith("(not counted, no answer from: company)")
