@@ -26,6 +26,7 @@ from backend.tickets.ticket_index import CLOSED
 
 logger = logging.getLogger(__name__)
 
+
 class MachineList(NamedTuple):
     """Another machine the tab may talk to, and its list of tickets as it gave them on the patrol's last look; None when
     there is none."""
