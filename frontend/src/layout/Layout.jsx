@@ -36,6 +36,7 @@ import OperatorReplyDock from '../features/operator-reply/OperatorReplyDock.jsx'
 import ExtensionHost from '../features/extensions/ExtensionHost.jsx'
 import StatusBar from '../features/status-bar/StatusBar.jsx'
 import StorageWarningHost from '../features/status-bar/StorageWarningHost.jsx'
+import MachineLoadBand from '../features/machine-load/MachineLoadBand.jsx'
 import AppEffects from '../features/app-effects/AppEffects.jsx'
 import { useDockedDrawer } from '../features/session-drawer/useDockedDrawer.js'
 import { useAppBarHeight } from './useAppBarHeight.js'
@@ -67,6 +68,7 @@ export default function Layout() {
           (OverlayHost) and the effects stay outside. */}
       <div className="app-main">
         <StorageWarningHost />
+        <MachineLoadBand />
         <Topbar />
         {/* 帯のすぐ下、 画面の右端の引き出し (= 最後の答え)。 置き場は高さ 0 で、 チャットの場所を取らない */}
         <div className="operator-reply-anchor">

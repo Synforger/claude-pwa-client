@@ -243,6 +243,7 @@ backend/api_tabs | backend/tests/routes/test_api_tabs_doors.py | List, overview,
 POST /sessions/{id}/ask | backend/tests/routes/test_ask_routes.py | The ask door refuses bad values before anything is typed.
 GET /accounts | backend/tests/routes/test_accounts_same_login.py | Each account names the other accounts logged in to the same login, and reveals nothing of the login.
 GET /capacity | backend/tests/routes/test_capacity_routes.py | The answer keeps its contract and only this machine may ask.
+GET /machine-load | backend/tests/routes/test_machine_load_routes.py | The load watch's file comes back as written with its load line while it is fresh, and anything else as `unknown` alone.
 backend/routes/chat.py | backend/tests/routes/test_chat_routes.py | Session doors answer 404 for an unknown tab, and the overview and the account and agent lists show what is configured and running.
 backend/_internal/stop_signal.py | backend/tests/routes/test_checks_end_at_stop.py | A stop ends running check commands with their processes and closes the ticket stream quietly.
 POST /sessions/{id}/children | backend/tests/routes/test_child_sessions.py | A tab can open a child that starts with the parent's message, within the limit, from this machine only.

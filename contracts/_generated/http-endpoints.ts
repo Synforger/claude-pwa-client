@@ -187,6 +187,54 @@ export interface GetCapacityResponse {
     })[]
 }
 
+/** GET /machine-load response */
+export interface GetMachineLoadResponse {
+  /** under / narrow (the 1-minute load is over the line: one heavy run at a time) / stop (the tabs' own load or the memory pressure is over the line: no new heavy run) / unknown (the file is missing, cannot be read or is older than stale_minutes; then no other key is answered) */
+  state: string
+  /** when the watch measured (ISO 8601 with its offset) */
+  at?: string
+  /** the machine's cores */
+  cores?: number
+  /** the load line, cores times the settings' ratio. null when the file holds no core count */
+  line?: number | null
+  /** the 1-minute load average */
+  load1?: number
+  /** the 5-minute load average */
+  load5?: number
+  /** the 15-minute load average */
+  load15?: number
+  /** the operating system's memory pressure: 1 normal, 2 warning, 4 critical, or null */
+  pressure?: number | null
+  /** the CPU% of the bundles outside the tabs divided by 100 */
+  outside_load?: number
+  /** load1 minus outside_load */
+  tab_load?: number
+  /** the tabs' heavy bundles that run now */
+  tab_heavy_bundles?: number
+  /** the heaviest bundles, by CPU% first, at most 10 */
+  top?: ({
+      /** true for a bundle no tab owns */
+      outside?: boolean
+      /** the owning tab's name, or the program's name outside the tabs */
+      name?: string | null
+      tier?: string | null
+      /** the owning tab's id */
+      tab?: string | null
+      /** the owning tab's parent tab, when it is a child */
+      parent?: string | null
+      cwd?: string | null
+      /** the head of the command */
+      command?: string | null
+      processes?: number
+      cpu_percent?: number
+      /** the bundle's resident memory in megabytes */
+      rss_mb?: number
+      /** the age of the bundle's oldest process */
+      age_seconds?: number | null
+      orphaned?: boolean | null
+    })[]
+}
+
 /** GET /tab-status response */
 export interface GetTabStatusResponse {
   /** held (the tickets not closed that the tab holds, on this machine and the other) / waiting / waiting_operator / marks (overdue, due_soon, waiting_stale, idle) / age_unread (open or waiting tickets whose last line's time could not be read, so the two marks of age are unknown for them) / unanswered (the machines whose tickets are missing because they gave no list in time) */
