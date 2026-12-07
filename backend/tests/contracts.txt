@@ -17,6 +17,7 @@ backend/_common/busy_mark.py | backend/tests/_common/test_busy_mark.py | A tab's
 backend/_common/child_role.py | backend/tests/_common/test_child_role.py | The lines that tell a child tab its role can be read line by line, name its memo and working state as the rest of the client does, and name a parent only while its tab exists.
 backend/_common/errors.py | backend/tests/_common/test_errors.py | An error answer carries a code, a message and, only when there are any, parameters, the shape the screen translates.
 backend/_common/local_door.py | backend/tests/_common/test_local_door.py | Doors for programs on this machine refuse other addresses and requests handed on by `tailscale serve`, while the operator's screen still reaches its own doors that way.
+backend/_common/list_pins.py | backend/tests/_common/test_list_pins.py | A tab is pinned to the top of a list folder, moved one place up or down or taken off, in one folder at a time; the pins are kept in a file that a restart reads back, and a broken file is no pins.
 backend/_common/page_folders.py | backend/tests/_common/test_page_folders.py | With a list of folders the page origin serves only files in or below them, and a mistake in the list is named.
 backend/_common/paths.py | backend/tests/_common/test_platform_root.py | With a platform root every file is placed under it and nothing is written outside, a more specific setting wins, and without a root every place stays where it was.
 backend/_common/config.py | backend/tests/_common/test_projects_shared.py | Two accounts count as sharing conversation records only when their record folders are the same folder on disk.
@@ -247,6 +248,7 @@ POST /backend/restart | backend/tests/routes/test_restart_routes.py | The backen
 backend/routes/sessions.py | backend/tests/routes/test_session_list_folder.py | A tab's list folder is kept across restarts and a bad one is refused.
 backend/routes/sessions.py | backend/tests/routes/test_session_pin.py | A tab's account pin is set, cleared and kept across restarts.
 backend/routes/sessions.py | backend/tests/routes/test_session_list_other.py | A tab is moved into the list's folder Other or back, the choice is kept across restarts and reaches a list on screen.
+backend/_common/tab_landing.py | backend/tests/routes/test_session_landing.py | A tab lands when its turn ends (a warm's turn does not) and when the operator sends a message (a key, a repeat and a message from another tab do not); the time is kept across restarts, and the list and the overview carry it with the pin.
 GET /sessions | backend/tests/routes/test_session_tier.py | Each tab row shows the tier it was started in, also after a restart.
 GET /sessions | backend/tests/routes/test_sessions_account_on_wake.py | A sleeping tab's row shows the account it will wake on.
 GET /sessions/overview | backend/tests/routes/test_sessions_overview_get.py | The overview door returns the same content as the stream.

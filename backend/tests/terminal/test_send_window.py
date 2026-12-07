@@ -17,7 +17,8 @@ import backend.permission_window.window_answer as window_answer
 import backend.permission_window.window_hold as window_hold
 import backend.terminal.routes as routes
 import backend.terminal.runner as runner
-from backend._common.state import StreamState, agent_status, sessions_meta
+from backend._common import tab_landing
+from backend._common.state import SessionDef, StreamState, agent_status, sessions_meta
 from backend.permission_window import window_state
 from backend.permission_window.window_screen import read_screen
 from backend.tests.async_run import run
@@ -55,7 +56,8 @@ def drawn(pane, monkeypatch, tmp_path):  # noqa: F811
         return None
     monkeypatch.setattr(window_answer, "poke_now", poke)
     monkeypatch.setitem(agent_status, SID, {"pending_plan": None, "pending_permission": None})
-    monkeypatch.setitem(sessions_meta, SID, object())
+    monkeypatch.setitem(sessions_meta, SID, SessionDef(id=SID, agent_id="agent_a", title=SID, created_at=0))
+    monkeypatch.setattr(tab_landing, "save_sessions_meta", lambda: None)
     monkeypatch.setattr(window_state, "_tabs", {})
     monkeypatch.setattr(window_state.jsonl_watcher, "get_jsonl_for", lambda _sid: None)
     monkeypatch.setattr(window_hold, "_kept", {})

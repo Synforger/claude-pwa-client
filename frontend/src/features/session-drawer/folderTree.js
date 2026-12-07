@@ -11,10 +11,12 @@
 // and holds the same tree of folders, and is not there while it would be empty. The operator's choice for a tab
 // (`list_in_other`) puts it in or above that folder; without one, API tabs and the tabs of an agent a program asks
 // (`asked_by_program`) are in it. As with folders, the tab at the top of a line of parents decides for the whole line.
+// Inside a folder the tabs the operator pinned come first, then the rest by when each last landed (`landingOrder.js`).
 // Called by the drawer; which folders were switched from how they start is kept per device.
 
 import { isApiTab } from '../../_common/apiTab.js'
 import { lsGet, lsSet } from '../../_common/storage.js'
+import { orderByLanding, pinnedIds } from './landingOrder.js'
 import { sessionTree } from './sessionTree.js'
 
 export const TOGGLED_FOLDERS_KEY = 'cpc.drawer.toggled-folders'
@@ -96,13 +98,16 @@ function mostUrgent(badges) {
   return null
 }
 
-// sorted = the tabs in list order (= latest activity first). agents = the configured agents, in the
-// order the folders of agents follow. Rows are either
+// sorted = the tabs in the order the tabs below one parent keep. agents = the configured agents, in the
+// order the folders of agents follow. order = the ordering fields the screen settled on (`orderFieldsOf`), by tab id.
+// Rows are either
 //   { kind: 'folder', key, name (= empty for "Other", which the screen names), depth, folded, count (= tabs below),
 //     badge (= only when folded) }
 //   { kind: 'session', session, depth, children, folded, hidden, nested (= under its parent tab), inOther,
-//     badge (= when folded, the most urgent of its own and those it hides) }
-export function folderTree(sorted, { agents = [], toggledFolders = new Set(), openedSessions = new Set(), badges = {} } = {}) {
+//     badge (= when folded, the most urgent of its own and those it hides),
+//     folderKey (= the folder it is listed in), pinned (= pinned in that folder), pinFirst / pinLast (= the first and
+//     last of the pins there) }
+export function folderTree(sorted, { agents = [], toggledFolders = new Set(), openedSessions = new Set(), badges = {}, order = {} } = {}) {
   const agentsById = new Map(agents.map(a => [a.id, a]))
   const byId = new Map(sorted.map(s => [s.id, s]))
   // A fork or child tab goes where its parent is, so it always stays under the parent (its own tier may not be
@@ -138,10 +143,15 @@ export function folderTree(sorted, { agents = [], toggledFolders = new Set(), op
 
   const rows = []
   const walk = (folder, depth, isAgentLevel) => {
-    for (const row of sessionTree(folder.sessions, openedSessions)) {
+    const pins = pinnedIds(folder.sessions, folder.key, order)
+    for (const row of sessionTree(orderByLanding(folder.sessions, folder.key, order), openedSessions)) {
       const badge = mostUrgent([row.session, ...row.hiddenTabs].map(s => badges[s.id]))
       const inOther = idsInOther.has(row.session.id)
-      rows.push({ kind: 'session', ...row, depth: depth + row.depth, nested: row.depth > 0, inOther, badge })
+      const id = row.session.id
+      rows.push({
+        kind: 'session', ...row, depth: depth + row.depth, nested: row.depth > 0, inOther, badge,
+        folderKey: folder.key, pinned: pins.includes(id), pinFirst: pins[0] === id, pinLast: pins.at(-1) === id,
+      })
     }
     for (const sub of subfolders(folder, isAgentLevel)) addFolder(sub, depth, false)
   }

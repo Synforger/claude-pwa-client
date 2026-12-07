@@ -313,6 +313,33 @@ export async function setListInOther(id, inOther) {
   await patchFieldOrTakeBack(id, 'list_in_other', inOther, before)
 }
 
+/**
+ * Pins the tab to the top of its folder in the list, moves its pin one place up or down, or takes it off (`action` is
+ * `pin`, `up`, `down` or `unpin`; `folderKey` is the key of the folder the list shows the tab in). The tab's row takes
+ * what the backend answers, and the list is fetched again because the pins of the other tabs of the folder moved too.
+ * Returns whether the backend accepted it.
+ */
+export async function changePin(id, action, folderKey) {
+  try {
+    const r = await apiFetch(`/sessions/${id}/pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, folder: folderKey }),
+    })
+    if (!r || !r.ok) {
+      console.warn('[sessions] pin change failed:', id, action, r?.status)
+      return false
+    }
+    const { pin, pin_folder: pinFolder } = await r.json()
+    storePatchSession(id, { pin, pin_folder: pinFolder })
+    await refetchFromBackend()
+    return true
+  } catch (e) {
+    console.warn('[sessions] pin change errored:', id, action, e)
+    return false
+  }
+}
+
 export function setActiveId(sid) {
   storeSetActiveId(sid)
 }

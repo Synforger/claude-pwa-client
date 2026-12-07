@@ -27,6 +27,7 @@ from fastapi.responses import StreamingResponse
 from backend.usage.usage import latest_from_tail, read_all_rate_limits_tail
 from backend.terminal.tab_tier import tab_tier
 from backend.cache_warm import warm_mark
+from backend._common import list_pins
 import backend.jsonl.jsonl_watcher as jsonl_watcher
 from backend import api_tabs
 from backend._common import state
@@ -217,6 +218,10 @@ def _build_sessions_overview() -> dict:
             # Where the operator put the tab (= in the list's folder "Other", above it, or no choice), so a list that
             # is already on screen follows a move made on another device.
             "list_in_other": sessions_meta[sid].list_in_other,
+            # When the tab last landed, and where the operator pinned it (= the folder and the place among its pins), so
+            # a list that is already on screen reorders a folder when a tab lands or is pinned on another device.
+            "landed_at": sessions_meta[sid].landed_at,
+            **list_pins.fields_of(sid),
         }
     out.update(api_tabs.overview_rows())
     return out

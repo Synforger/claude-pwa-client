@@ -131,6 +131,9 @@ WINDOW_HOLD_PATH = DATA_DIR / "window_hold.json"
 # When each tab's launch was typed and its claude has not announced itself yet (600), so that a restart does not read a
 # pane that is still starting as one that takes keys. Written by backend/terminal/input_ready.py.
 LAUNCH_MARKS_PATH = DATA_DIR / "launch_marks.json"
+# The tabs the operator pinned to the top of their folder in the conversation list, folder by folder in the order they set
+# (600). Written by backend/_common/list_pins.py.
+LIST_PINS_PATH = DATA_DIR / "list_pins.json"
 VAPID_PATH = SECRETS_DIR / "vapid.json"
 
 # お気に入り: 1 行に 1 path のテキスト (= エージェントは 1 行足すだけで登録できる)

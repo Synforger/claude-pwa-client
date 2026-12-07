@@ -98,6 +98,16 @@ def _isolated_sent_keys(monkeypatch, tmp_path_factory):
     send_dedup_mod.send_dedup.reset()
 
 
+@pytest.fixture(autouse=True)
+def _isolated_list_pins(monkeypatch, tmp_path_factory):
+    """The pins of the conversation list are kept in a file under the data folder: point it at a folder of the test, with
+    no pins to start from."""
+    from backend._common import list_pins
+
+    monkeypatch.setattr(list_pins, "LIST_PINS_PATH", tmp_path_factory.mktemp("list_pins") / "list_pins.json")
+    monkeypatch.setattr(list_pins, "_pins", {})
+
+
 @pytest.fixture
 def agent_folder(monkeypatch, tmp_path):
     """The folder of `agent_a` (= the agent every test tab runs), under the test's own tmp folder."""

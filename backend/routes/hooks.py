@@ -36,6 +36,7 @@ from backend.jsonl.session_status import (
 )
 from backend._common.busy_mark import lower_busy_at_stop, raise_busy_at_prompt
 from backend._common.prose_language import foreign_prose
+from backend._common.tab_landing import note_landed
 from backend._common.state import is_voice_open, session_language, sessions_meta
 from backend.terminal import input_ready, pty_discover
 from backend.terminal.prompt_detector_loop import note_turn_ended
@@ -353,6 +354,9 @@ async def _handle_stop(ctx: HookContext) -> dict:
     warmed_at = warm_mark.remove(ctx.pwa_session_id)
     if warmed_at is not None:
         asyncio.create_task(warm_patrol.note_answered(ctx.pwa_session_id, warmed_at))
+    else:
+        # The tab landed (= what the conversation list orders its folder by); a warm's turn is no landing.
+        note_landed(ctx.pwa_session_id)
     # The tab is at a break: an answer of the operator's that waited for this tab is typed now (= in the background, so the
     # hook is not kept waiting).
     asyncio.create_task(answer_delivery.on_stop(ctx.pwa_session_id))

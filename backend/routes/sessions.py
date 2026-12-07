@@ -5,6 +5,7 @@ crosscut-F-04)。
 - GET    /sessions                        : list
 - POST   /sessions                        : 作成
 - PATCH  /sessions/{sid}                  : title / notify_mode / account_pinned / list_folder / list_in_other 変更
+- POST   /sessions/{sid}/pin              : 一覧の folder の上に留める・1 つ上へ・1 つ下へ・外す
 - POST   /sessions/{sid}/fork             : フォーク (= jsonl 鎖を新 claude_sid で書き出し)
 - POST   /sessions/{sid}/restart          : claude プロセス kill + spawn (= 文脈リセット)
 - POST   /sessions/{sid}/account          : 同じタブのまま口座を移して会話を続ける
@@ -24,7 +25,9 @@ from backend._common import state
 from backend._common import config as _config
 from backend._common.config import get_config
 from backend._common.errors import raise_error
+from backend._common import list_pins
 from backend._common.list_folder import parse_list_folder
+from backend._common.list_pin_moves import ACTIONS as PIN_ACTIONS, NotPinned, PIN
 from backend._common.state import (
     SessionDef,
     register_session,
@@ -55,6 +58,9 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
+# The longest key of a list folder the pin door takes (a key is the folder's names joined by `/`)
+PIN_FOLDER_LENGTH_MAX = 512
+
 
 def require_session(session_id: str) -> str:
     """path の session_id が存在しなければ 404 を投げる FastAPI 依存。 各 endpoint で
@@ -77,8 +83,8 @@ def _requested_list_folder(value: object) -> str | None:
 
 def session_row(meta: SessionDef) -> dict:
     """A tab as the screen lists it: the stored definition plus the tier its agent started in
-    (= `null` when that is not known; never a guessed value)."""
-    return {**meta.to_dict(), "tier": tab_tier(meta.id)}
+    (= `null` when that is not known; never a guessed value) and where the operator pinned it (`pin`, `pin_folder`)."""
+    return {**meta.to_dict(), "tier": tab_tier(meta.id), **list_pins.fields_of(meta.id)}
 
 
 # --- セッション CRUD ---
@@ -155,6 +161,27 @@ def patch_session(session_id: str, payload: dict = Body(...), _: str = Depends(r
         raise_error(400, "title_or_notify_required",
                     "title / notify_mode / account_pinned / list_folder / list_in_other のどれかが必要")
     return session_row(sessions_meta[session_id])
+
+
+@router.post("/sessions/{session_id}/pin")
+def change_pin(session_id: str, payload: dict = Body(...), _: str = Depends(require_session)):
+    """Pin the tab to the top of a folder of the list, move its pin up or down, or take it off. body: `{action, folder}`
+    with `action` one of `pin` / `up` / `down` / `unpin` and `folder` the key the screen gives the folder. Only the top
+    tab of a line of parents is pinned (a fork or child tab goes where its parent is). → the tab's `pin` and
+    `pin_folder` after the change."""
+    action = payload.get("action")
+    folder = payload.get("folder")
+    if action not in PIN_ACTIONS:
+        raise_error(400, "invalid_pin_action", "action は pin / up / down / unpin")
+    if not isinstance(folder, str) or len(folder) > PIN_FOLDER_LENGTH_MAX:
+        raise_error(400, "invalid_pin_folder", "folder は一覧の folder の key (文字列)")
+    if action == PIN and sessions_meta[session_id].parent_id:
+        raise_error(400, "pin_needs_top_tab", "留められるのは親のタブだけです")
+    try:
+        list_pins.change(action, folder, session_id)
+    except NotPinned:
+        raise_error(409, "not_pinned", "このタブはその folder に留められていません")
+    return {"ok": True, **list_pins.fields_of(session_id)}
 
 
 @router.post("/sessions/{session_id}/fork")
