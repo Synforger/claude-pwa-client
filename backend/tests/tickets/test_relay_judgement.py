@@ -49,4 +49,4 @@ def test_a_machine_named_in_a_call_is_this_one_the_caller_or_a_third(named, part
 
 
 def test_the_operators_own_words_are_the_lines_that_stay_on_the_home():
-    assert set(judgement.OPERATOR_KINDS) == {"operator", "answered"}
+    assert set(judgement.OPERATOR_KINDS) == {"operator", "answered", "overturned"}

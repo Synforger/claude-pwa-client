@@ -1192,10 +1192,10 @@ endpoints:
 
   - method: POST
     path: /tickets/{ticket}/entries
-    description: "a tab adds what it did to a ticket (= form: from, text, waiting, due); the holder does not change"
+    description: "a tab adds what it did to a ticket (= form: from, text, waiting, due, decided); the holder does not change"
     request_body:
       type: object
-      description: "form: from (= the writing tab's id) + text + waiting (= true sets the ticket aside; the text says what it waits for) + due (= YYYY-MM-DD, optional)"
+      description: "form: from (= the writing tab's id) + text + waiting (= true sets the ticket aside; the text says what it waits for) + due (= YYYY-MM-DD, optional) + decided (= true says the line is a decision the tab went on with)"
     response:
       type: object
       properties:
@@ -1209,9 +1209,10 @@ endpoints:
       - "a tab that has not read the whole boundary of the ticket's place is refused with 403 ticket_outside_place (ticket_covers_check)"
       - "the text is judged by ticket_write_check; lines are only ever added, and two added at once do not mix"
       - "the state follows what was added, worked out from the row under the ticket's lock: a line with waiting makes it `waiting`, a plain line makes an open or waiting ticket `open`, a ticket that waits for the operator stays so (only due changes); due sets the due day when given and is 400 ticket_bad_due when it is not a day"
+      - "a line with decided is written with `decided: true`, and its first paragraph (= up to the first blank line) must be exactly three lines (what was decided, why, how to undo it), else 400 ticket_decided_shape before anything is judged, sent or written; what follows the blank line is free"
       - "a closed ticket takes no line (409 ticket_closed); an id that is not in the index is 404 ticket_unknown; an empty text is 400 ticket_empty"
       - "a text the check refuses (403 ticket_refused, 503 ticket_check_failed) is remembered for that tab and ticket until an entry of the same tab goes through: meanwhile its ask, close and pass of the ticket are 409 ticket_add_refused (= kept in the backend's memory, a restart forgets)"
-      - "a ticket kept on the other machine (= the machine at the head of its id) is carried there: the text is judged as a message to <machine>:<ticket id> and sent to that machine's /agent-messages/tickets/{ticket}/entries, with waiting and due when given; its answer or refusal comes back as it was, a machine that does not answer is 503 ticket_peer_down and nothing is kept; a machine that is not configured is 404 ticket_unknown"
+      - "a ticket kept on the other machine (= the machine at the head of its id) is carried there: the text is judged as a message to <machine>:<ticket id> and sent to that machine's /agent-messages/tickets/{ticket}/entries, with waiting, due and decided when given; its answer or refusal comes back as it was, a machine that does not answer is 503 ticket_peer_down and nothing is kept; a machine that is not configured is 404 ticket_unknown"
     implementation: backend/routes/tickets.py
 
   - method: POST
@@ -1290,6 +1291,31 @@ endpoints:
       - "an answer is typed only while the holder's claude is not working and the conversation was not asked to close; a ticket cannot be handed over (409 ticket_answer_pending) until the answer has reached its holder"
     implementation: backend/routes/tickets.py
 
+  - method: POST
+    path: /tickets/{ticket}/overturn
+    description: "the operator asks for a decision a tab went on with to be undone (= json: decided_at, text optional), called by the operator's screen"
+    request_body:
+      type: object
+      properties:
+        decided_at: { type: string, description: "the `at` of the decision's `added` line (= the line with decided) the screen was showing" }
+        text:       { type: string, description: "a word of the operator's (optional)" }
+      required: [decided_at]
+    response:
+      type: object
+      properties:
+        ok:     { type: boolean }
+        id:     { type: string }
+        queued: { type: boolean, description: "true: the line is written and waits for the tab that holds the ticket" }
+      required: [ok, id, queued]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/overturn*), so only the operator's screen reaches it"
+      - "refused in this order: a ticket that is not there (404 ticket_unknown), a closed one (409 ticket_closed), one no tab holds (409 ticket_no_holder), a decided_at that is no decision of the ticket (409 ticket_no_decided), a decision already asked to be undone (409 ticket_already_overturned); a body without decided_at or with a text that is not a string is 400 ticket_bad_overturn; a ticket kept on the other machine is 409 ticket_elsewhere"
+      - "the `overturned` line (decided_at, text) is written under the ticket's lock and the row does not change, then it is queued (answer-queue.json, key = ticket id + the decision's `at`) and typed into the tab that holds the ticket in the background, by the same rules as an answer"
+      - "the word is the operator's own, so the guard judges nothing; the holder only has to have read the ticket's boundary"
+    implementation: backend/routes/tickets.py
+
   - method: GET
     path: /tickets/{ticket}/answer
     description: "the ticket as the operator reads it: every line by time, nothing judged, and what the screen draws its lower part from (= called by the operator's screen)"
@@ -1306,7 +1332,7 @@ endpoints:
         entries:        { type: array, items: { type: object }, description: "every line by time, the operator's own words and the client's `answered` / `delivered` / `returned` / `seen` lines in them" }
         answer_pending: { type: array, items: { type: string }, description: "the `asked_at` of every answer given that has no `delivered` line yet" }
         answer_waiting: { type: object, additionalProperties: { type: object }, description: "what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)" }
-        last_delivery:  { type: object, nullable: true, description: "{result, followed}: how the last delivery ended, and whether any line came after it" }
+        last_delivery:  { type: object, nullable: true, description: "{result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer)" }
         attention:      { type: string, nullable: true, description: "why the ticket wants a look: waiting, delivery or no_holder; null when it does not" }
       required: [ok, id, status, holder, opener, place_outside, entries, answer_pending, attention]
     response_kind: json
@@ -1493,7 +1519,7 @@ endpoints:
               answer_pending: { type: array, items: { type: string }, description: "the `asked_at` of every answer given that has no `delivered` line yet" }
               answer_waiting: { type: object, additionalProperties: { type: object }, description: "what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)" }
               last_at:       { type: string, description: "the time of the last line" }
-              last_delivery: { type: object, nullable: true, description: "{result, followed}: how the last delivery ended, and whether any line came after it" }
+              last_delivery: { type: object, nullable: true, description: "{result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer)" }
               attention:     { type: string, nullable: true, description: "why the ticket wants a look (waiting, delivery or no_holder), or null" }
             required: [id, status, holder, opener, place_outside]
       required: [ok, tickets]
@@ -1514,6 +1540,7 @@ endpoints:
         text: { type: string, description: "the line" }
         waiting: { type: boolean, description: "true sets the ticket aside (optional)" }
         due: { type: string, description: "YYYY-MM-DD (optional)" }
+        decided: { type: boolean, description: "true says the line is a decision; its first paragraph must be three lines (optional)" }
       required: [from_session, from_title, text]
     response:
       type: object

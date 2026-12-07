@@ -5,7 +5,7 @@ import { openLinkedPath } from '../file-preview/openPath.js'
 
 // What a ticket says first, kept in place above its lines so that it is read without scrolling: the question and the
 // recommendation while it waits for the operator, where the work is (the first paragraph of the newest line that opened or
-// added to it), and, once closed, the time and cost. The words are the backend's (`head` of the ticket).
+// added to it; left out, with `hideNow`, when a decision's frame under the head stands for that very line), and, once closed, the time and cost. The words are the backend's (`head` of the ticket).
 
 const openFile = (path) => openLinkedPath(path, { onLeave: () => setOverlay('ticket', null) })
 
@@ -14,7 +14,7 @@ export function withTabNames(text, names) {
   return Object.entries(names).reduce((out, [id, name]) => (name ? out.replaceAll(`- ${id} ・`, `- ${name} ・`) : out), text)
 }
 
-function Part({ label, text, testid }) {
+export function Part({ label, text, testid }) {
   if (!text) return null
   return (
     <div className="ticket-head-part" data-testid={testid}>
@@ -24,14 +24,14 @@ function Part({ label, text, testid }) {
   )
 }
 
-export default function TicketHead({ head, names }) {
+export default function TicketHead({ head, names, hideNow = false }) {
   const t = useT()
   if (!head) return null
   return (
     <>
       <Part label={t('ticket.question')} text={head.ask?.text} testid="ticket-head-ask" />
       <Part label={t('ticket.recommend')} text={head.ask?.recommend} testid="ticket-head-recommend" />
-      <Part label={t('ticket.now')} text={head.now} testid="ticket-head-now" />
+      <Part label={t('ticket.now')} text={hideNow ? '' : head.now} testid="ticket-head-now" />
       <Part label={t('ticket.tally')} text={head.tally && withTabNames(head.tally, names)} testid="ticket-head-tally" />
     </>
   )

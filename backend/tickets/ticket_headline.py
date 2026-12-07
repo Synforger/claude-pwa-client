@@ -38,7 +38,8 @@ def _last(entries: list[dict], kinds: tuple[str, ...]) -> int:
 
 
 def head_of(entries: list[dict], status: str) -> dict:
-    """`{"now", "ask", "tally"}` for the head of a ticket. `ask` is `{"text", "recommend"}` while the ticket waits for the
+    """`{"now", "now_at", "ask", "tally"}` for the head of a ticket. `now_at` is the `at` of the line `now` was taken from ("" when
+    there is no `now`: the screen leaves `now` out when a decision's frame stands for that line). `ask` is `{"text", "recommend"}` while the ticket waits for the
     operator, else None; `now` is then given only when it was written after the question. `tally` is the text of the line
     the client wrote when the ticket closed, else None."""
     # a tab's line, or one this reader may not read (= saying an older line is the newest would mislead); never the client's
@@ -50,7 +51,7 @@ def head_of(entries: list[dict], status: str) -> dict:
         asked = entries[asked_at]
         ask = {"text": first_paragraph(asked.get("text")), "recommend": first_paragraph(asked.get("recommend"))}
     tallied = _last(entries, (ticket_entry.TALLY,))
-    return {"now": now, "ask": ask, "tally": str(entries[tallied].get("text", "")) if tallied >= 0 else None}
+    return {"now": now, "now_at": str(entries[now_at].get("at", "")) if now else "", "ask": ask, "tally": str(entries[tallied].get("text", "")) if tallied >= 0 else None}
 
 
 def headline(entries: list[dict], status: str) -> str:

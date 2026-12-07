@@ -17,7 +17,7 @@ HERE = ""
 #: machines only)
 THIRD = "\0third"
 #: The lines that carry the operator's own words: they are not given to another machine (= only their kind and time are)
-OPERATOR_KINDS = (ticket_entry.OPERATOR, ticket_entry.ANSWERED)
+OPERATOR_KINDS = (ticket_entry.OPERATOR, ticket_entry.ANSWERED, ticket_entry.OVERTURNED)
 
 _ID_HEAD = re.compile(r"(?P<machine>.+)-\d{6}-\d{2,}")
 

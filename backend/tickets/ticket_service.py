@@ -21,7 +21,7 @@ from backend._common.errors import raise_error
 from backend._common.state import sessions_meta
 from backend.routes.agent_messages import last_operator_text
 from backend.terminal.runner import jsonl_path_for_session
-from backend.tickets import (ticket_add_refusals, ticket_checks, ticket_entry, ticket_file, ticket_headline, ticket_id,
+from backend.tickets import (ticket_add_refusals, ticket_checks, ticket_decided, ticket_entry, ticket_file, ticket_headline, ticket_id,
                              ticket_index, ticket_notify, ticket_places, ticket_state, ticket_tally_line,
                              ticket_view, ticket_wake)
 from backend.tickets.ticket_entry import Writer
@@ -145,13 +145,17 @@ async def _prepare(sender: str, ticket: str, judged: str, *, held_back: str = ""
     return row, folder
 
 
-async def add(sender: str, ticket: str, text: str, *, waiting: bool = False, due: str | None = None) -> dict:
+async def add(sender: str, ticket: str, text: str, *, waiting: bool = False, due: str | None = None,
+              decided: bool = False) -> dict:
     """Add what `sender` did to the ticket. The ticket stays with whoever holds it. Its state follows what was added
     (`ticket_state.after_add`): `waiting` sets it aside (the text says what it waits for), a plain line puts it back to open,
-    and `due` is the day it is due. A text the check refuses is remembered (`ticket_add_refusals`) until an addition of
-    `sender` goes through."""
+    and `due` is the day it is due. `decided` says the line is a decision the tab went on with: its first paragraph must be
+    exactly three lines (`ticket_decided.refuse_unless_shape`). A text the check refuses is remembered (`ticket_add_refusals`) until
+    an addition of `sender` goes through."""
+    if decided:
+        ticket_decided.refuse_unless_shape(text)
     _row, folder = await _prepare(sender, ticket, text, judging=ticket_add_refusals.remembering(ticket, sender))
-    extra = {**({"waiting": True} if waiting else {}), **({"due": due} if due else {})}
+    extra = {**({"waiting": True} if waiting else {}), **({"due": due} if due else {}), **({"decided": True} if decided else {})}
     row = await asyncio.to_thread(write_entry, ticket, folder,
                                   ticket_entry.make_entry(ticket_entry.ADDED, writer_of(sender), text, at=now(), **extra),
                                   ticket_state.after_add(waiting=waiting, due=due))

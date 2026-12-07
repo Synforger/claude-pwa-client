@@ -138,7 +138,7 @@ export default function TicketLower({ ticketId, detail, candidates, reload }) {
   if (area.problem) {
     parts.push(
       <section key="problem" className="ticket-lower-block ticket-problem" data-testid="ticket-problem">
-        <div className="ticket-lower-title ticket-problem-title">{t(`ticket.problem_${area.problem}`)}</div>
+        <div className="ticket-lower-title ticket-problem-title">{t(`ticket.problem_${area.problemOverturn ? 'overturn_' : ''}${area.problem}`)}</div>
         <button type="button" className="ticket-button" onClick={confirmSeen} disabled={busy} data-testid="ticket-seen">
           {t('ticket.seen')}
         </button>

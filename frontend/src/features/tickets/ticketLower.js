@@ -22,7 +22,8 @@ const lastOf = (entries, kind) => {
  *   pending: 届く途中の答えが向いた問いの時刻の並び、
  *   waits: `pending` の各件の待つ理由 `{at, reason}` (= `working` / `no_holder` / `retry` / `queued`。 知らない語か無い時は null)、
  *   closedPending: 届く途中の答えを持つ票が閉じているか、
- *   problem: 最後の届けが届かなかった / 届いたか分からない時の `refused` / `unconfirmed`、 無ければ null }。 */
+ *   problem: 最後の届けが届かなかった / 届いたか分からない時の `refused` / `unconfirmed`、 無ければ null、
+ *   problemOverturn: その届けが答えでなく、 決めを戻すよう求めた事だったか }。 */
 export function lowerArea(detail) {
   const entries = Array.isArray(detail.entries) ? detail.entries : []
   const closed = detail.status === CLOSED
@@ -43,6 +44,7 @@ export function lowerArea(detail) {
     }),
     closedPending: closed && pendingKeys.length > 0,
     problem: delivery && UNSETTLED.includes(delivery.result) && !delivery.followed ? delivery.result : null,
+    problemOverturn: Boolean(delivery && delivery.overturn),
   }
 }
 

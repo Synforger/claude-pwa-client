@@ -1,4 +1,4 @@
-// 票の画面が backend に打つ 4 つの口 (= 全部、 番人がタブに塞いでいる `/tickets/*/answer*` の下)。 失敗は
+// 票の画面が backend に打つ 5 つの口 (= 番人がタブに塞いでいる口。 答える 4 つは `/tickets/*/answer*` の下、 決めを戻す 1 つは `/tickets/*/overturn*`)。 失敗は
 // `TicketApiError` (= backend の code と、 利用者に出す文) にして投げる。
 
 import { apiFetch } from '../../_common/api.js'
@@ -48,3 +48,7 @@ export const postHolder = (id, to) => call(`${base(id)}/holder`, json({ to }))
 
 /** 届かなかった答えを確かめた印を付ける。 */
 export const postSeen = (id) => call(`${base(id)}/seen`, { method: 'POST' })
+
+/** 見ていた決め (`decidedAt` = その件の時刻) を、 戻すよう持つタブへ伝える。 `text` は操作者の一言 (任意)。 */
+export const postOverturn = (id, decidedAt, text) =>
+  call(`/tickets/${encodeURIComponent(id)}/overturn`, json({ decided_at: decidedAt, text }))

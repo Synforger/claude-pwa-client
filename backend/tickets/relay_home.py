@@ -28,7 +28,7 @@ from backend.routes.agent_messages import (
     resolve_receiver,
     tab_reachable,
 )
-from backend.tickets import (relay_judgement, ticket_add_refusals, ticket_checks, ticket_entry, ticket_file, ticket_index,
+from backend.tickets import (relay_judgement, ticket_add_refusals, ticket_checks, ticket_decided, ticket_entry, ticket_file, ticket_index,
                              ticket_places, ticket_service, ticket_state, ticket_view)
 from backend.tickets.ticket_entry import Writer
 from backend.tickets.ticket_pass import notice_text, relayed_notice_envelope
@@ -54,16 +54,19 @@ def _writer(peer_name: str, session: str, title: str) -> Writer:
 
 
 async def add(peer_name: str, ticket: str, session: str, title: str, text: str, *, waiting: bool = False,
-              due: str | None = None) -> dict:
+              due: str | None = None, decided: bool = False) -> dict:
     """The other machine's tab `session` (named `title`) adds `text` to the ticket, which `waiting` sets aside and `due` gives a
-    day (`ticket_state.after_add`, as for a tab here). The text is judged as the addition of a reader that has read no
-    boundary. → `{ok, id, status}`."""
+    day (`ticket_state.after_add`, as for a tab here). `decided` says the line is a decision (= its first paragraph must be
+    three lines, as for a tab here). The text is judged as the addition of a reader that has read no boundary.
+    → `{ok, id, status}`."""
+    if decided:
+        ticket_decided.refuse_unless_shape(text)
     row = _given_row(ticket, open_only=True)
     folder = await ticket_places.folder_for(row.place_key)
     tab = relay_judgement.tab_of(peer_name, session)
     with ticket_add_refusals.remembering(ticket, tab):
         await ticket_checks.check_write(folder, text)
-    extra = {**({"waiting": True} if waiting else {}), **({"due": due} if due else {})}
+    extra = {**({"waiting": True} if waiting else {}), **({"due": due} if due else {}), **({"decided": True} if decided else {})}
     entry = ticket_entry.make_entry(ticket_entry.ADDED, _writer(peer_name, session, title), text, at=ticket_service.now(), **extra)
     row = await asyncio.to_thread(ticket_service.write_entry, ticket, folder, entry,
                                   ticket_state.after_add(waiting=waiting, due=due))

@@ -68,6 +68,15 @@ def test_add_carries_the_waiting_mark_and_the_due_day_only_when_they_are_given(c
     assert (marked["waiting"], marked["due"]) == (True, "2026-12-01") and "waiting" not in plain and "due" not in plain
 
 
+def test_add_carries_decided_to_the_home_and_refuses_a_bad_shape_before_anything_leaves(company, client):
+    three = "kept the old door\nthe new one breaks the screen\nrevert PR 12"
+    client.post(f"/tickets/{REMOTE}/entries", data={"from": "ses_a", "text": three, "decided": "true"})
+    [(_url, payload)] = company.carried
+    assert payload["decided"] is True
+    bad = client.post(f"/tickets/{REMOTE}/entries", data={"from": "ses_a", "text": "one\ntwo", "decided": "true"})
+    assert _error(bad) == (400, "ticket_decided_shape") and len(company.carried) == 1
+
+
 def test_close_carries_the_last_word_and_may_have_none(company, client):
     client.post(f"/tickets/{REMOTE}/close", data={"from": "ses_a", "text": "done"})
     client.post(f"/tickets/{REMOTE}/close", data={"from": "ses_a"})
