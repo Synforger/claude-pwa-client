@@ -79,6 +79,12 @@ reason names the `tailscale serve` command that would).
   marks); `operator_tickets:` every tab's tickets that wait for the operator: how many, the oldest one this tab may read
   (id, holding tab, time waited) and how many it may not read (`境界の外`); `UNKNOWN` or `not read` is never zero;
   `children:` its child tabs (the longest time one has been still, `all-tokens` of their conversations)
+- `tabs capacity [--machine] [--json]`: after the client's numbers, a `load:` line (the 1, 5 and 15 minute load, the
+  cores, the load line, the memory pressure and the load watch's state, `unknown` when its state file is missing or
+  stale) and the heavy bundles of processes one a line (owning tab or `outside the tabs: <program>`, working folder,
+  command, CPU, age, `orphaned (no parent)`), or `heavy bundles 0`; `--machine` prints that part only, without asking
+  the backend; `--json` adds it to the backend's answer as `machine_load` (with `--machine`, what `machine_load` holds,
+  not wrapped)
 - `tabs new`, `children`, `close`, `rename`, `sleep`, `capacity`, `report`, and working as a child: skill `tabs-children`
 - `tabs rollover`: skill `tabs-rollover`
 - A tab's conversation record: skill `tabs-records`

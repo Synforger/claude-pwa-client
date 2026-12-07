@@ -100,8 +100,10 @@ effort=low
 ### 立てる前に、この機械の今を見る (`tabs capacity`)
 
 ```sh
-tabs capacity          # 人とエージェントが読む行
-tabs capacity --json   # 口 `GET /capacity` の答えのまま
+tabs capacity                    # 人とエージェントが読む行
+tabs capacity --json             # 口 `GET /capacity` の答えに、機械の負荷 (`machine_load`) を足した物
+tabs capacity --machine          # 機械の負荷と重い束の行だけ (backend に訊かない)
+tabs capacity --machine --json   # その JSON (`machine_load` の中身を、鍵で包まずに出す)
 ```
 
 子の上限の設定 (書いていなければ「上限なし」) とこのタブの子の数、タブの数 (Claude が動いている・眠り・Claude なし)、
@@ -118,6 +120,38 @@ tabs capacity --json   # 口 `GET /capacity` の答えのまま
 答えの `compacted_first` にその行 (時刻・タブ・要約の前の token・その時の線・頼みの数) を新しい順に入れ、人が読む行には件数と最新の 1 件を `warning: <件数> compaction(s) ran before the rollover's close in 7 days (latest …)` の 1 行で足します。無い時は空の配列で、行は出ません。
 
 出すのは素の値だけで、client は線を引きません。立てるかどうかは、これを読んだエージェントが決めます。
+
+#### 機械の負荷と重い束
+
+続けて機械の負荷を出します。`load:` の行は、1・5・15 分の load average、コア数、負荷の線 (コア数 × 設定の `ratio`)、
+タブが出した負荷 (1 分の load からタブの外の束の CPU% の合計 ÷ 100 を引いた値) とタブの外の負荷、
+OS のメモリの判定 (数と `normal` / `warning` / `critical`。読めない時は `?` と `UNKNOWN`)、
+負荷の見張りが書いた状態 (`under` / `narrow` / `stop`) です。状態の file (`$AGENT_PLATFORM_ROOT/state/platform/load-line.json`)
+が無い時と、設定の `stale_minutes` より古い時の状態は `unknown` です。
+
+その後に重い束を 1 行ずつ出します。束は 1 つの process group の process のまとまりで、立てた shell が終わった後も同じ
+group に残ります。CPU% の合計が設定の `cpu_percent` 以上の束を、多い順に 10 本まで並べます。1 行は、持ち主
+(`tab <名前> (<階層>, <id>, child of <親の id>)`) か `outside the tabs: <program の名前>`、作業場、命令の頭、
+process の数と CPU% の合計とメモリ、経過 (一番古い process の物)、タブの束なら親が生きているか
+(`parent running` / `orphaned (no parent)`) です。無い時は `heavy bundles 0` の 1 行です。メモリの判定が設定の
+`pressure_stop` 以上の時は、メモリの多い順の 10 本を `largest in memory` の下に足します。
+
+束の持ち主は、束の最初の process (group の先頭、居なければ一番古い物) の環境の `PWA_SID`、その祖先の `PWA_SID`、
+束のほかの process の `PWA_SID`、の順に引きます。どれでも引けない束は、並べる物に限って作業場 (`lsof`) を読み、
+その folder かその上で働くタブが 1 つに決まる時だけ、そのタブを持ち主にします。claude と、claude が動かし続ける子
+(MCP のサーバーなど。claude と同じ process group に居る物) は束に入れません。名前と階層は backend が保存している
+タブの一覧の file から読み、子の親は環境の `PWA_PARENT_SID`、無ければその一覧の親です。
+
+この部分は backend に訊かずに命令の中で測るので、`--machine` は backend が止まっていても出ます。`--json` は
+backend の答えに `machine_load` の鍵で足します (`machine` は機械の名前の鍵です)。`--machine --json` は
+`machine_load` の中身を、鍵で包まずにそのまま出します。形は負荷の見張りが書く状態の
+file と同じ (`at`・`cores`・`load1`・`load5`・`load15`・`pressure`・`outside_load`・`tab_load`・`tab_heavy_bundles`・`top`・`state`)
+で、`top` の 1 つは `outside`・`name`・`tier`・`tab`・`parent`・`cwd`・`command`・`processes`・`cpu_percent`・`rss_mb`・`age_seconds`・`orphaned` です。
+
+設定は `$AGENT_PLATFORM_ROOT/manifest/load-line.toml` に、機械ごとの `$AGENT_PLATFORM_ROOT/config/platform/load-line.toml`
+を鍵ごとに重ねて読みます。どちらも無い時は既定の値で、`load:` の行に `the defaults: no load-line.toml` と出ます。
+本物の機械に負荷を掛けずに値を差し替えて試す時は、環境変数 `CPC_LOAD_SAMPLE_FILE` に測りの JSON の file を指します
+(形は `backend/machine_load/machine_sample.py` の説明にあります)。
 口はこの機械の program だけが使え、`tailscale serve` を通った要求は `403` (`capacity_local_only`) で断ります。
 
 ## 閉じる
