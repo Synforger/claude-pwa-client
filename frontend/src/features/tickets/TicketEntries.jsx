@@ -10,7 +10,7 @@ import { holderOf } from './ticketGroups.js'
 // 本文の中の path は、 チャットと同じ開き方で開く (= 開いたら票の画面を閉じる)
 const openFile = (path) => openLinkedPath(path, { onLeave: () => setOverlay('ticket', null) })
 
-const KINDS = ['opened', 'operator', 'added', 'asked', 'withdrawn', 'passed', 'closed', 'answered', 'delivered', 'returned', 'seen']
+const KINDS = ['opened', 'operator', 'added', 'asked', 'withdrawn', 'passed', 'closed', 'answered', 'overturned', 'delivered', 'returned', 'seen']
 
 /** 件を書いた者の名前: タブの名前、 無ければ (= client が書いた件) client。 */
 function writerName(entry, t) {
@@ -43,7 +43,7 @@ function summaryOf(entry, tabNames, t) {
   }
 }
 
-const timeOf = (iso) => {
+export const timeOf = (iso) => {
   const date = new Date(iso)
   return Number.isNaN(date.getTime()) ? iso : date.toLocaleString([], { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' })
 }

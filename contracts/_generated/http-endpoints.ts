@@ -665,6 +665,22 @@ export interface PostTicketsTicketAnswerResponse {
   queued: boolean
 }
 
+/** POST /tickets/{ticket}/overturn request body */
+export interface PostTicketsTicketOverturnRequest {
+  /** the `at` of the decision's `added` line (= the line with decided) the screen was showing */
+  decided_at: string
+  /** a word of the operator's (optional) */
+  text?: string
+}
+
+/** POST /tickets/{ticket}/overturn response */
+export interface PostTicketsTicketOverturnResponse {
+  ok: boolean
+  id: string
+  /** true: the line is written and waits for the tab that holds the ticket */
+  queued: boolean
+}
+
 /** GET /tickets/{ticket}/answer response */
 export interface GetTicketsTicketAnswerResponse {
   ok: boolean
@@ -821,6 +837,8 @@ export interface PostAgentMessagesTicketsTicketEntriesRequest {
   waiting?: boolean
   /** YYYY-MM-DD (optional) */
   due?: string
+  /** true says the line is a decision; its first paragraph must be three lines (optional) */
+  decided?: boolean
 }
 
 /** POST /agent-messages/tickets/{ticket}/entries response */

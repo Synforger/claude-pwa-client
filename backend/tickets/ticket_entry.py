@@ -20,6 +20,9 @@ CLOSED = "closed"
 #: answer to one `asked` line, that answer reaching the holder, the holder going back to the tab that asked first, and the
 #: operator having looked at an answer that did not arrive
 ANSWERED = "answered"
+#: The operator asked, from the ticket screen, for a decision a tab went on with to be undone (= written by the client; the
+#: line names the decision by its `at` in `decided_at`, and its text is the operator's word, which may be empty)
+OVERTURNED = "overturned"
 DELIVERED = "delivered"
 RETURNED = "returned"
 SEEN = "seen"
@@ -48,9 +51,10 @@ CLIENT_WRITER = Writer("", "", "")
 
 def make_entry(kind: str, writer: Writer, text: str, *, at: str, **extra: str | bool) -> dict:
     """A line of `kind` written by `writer` at `at` (= an ISO time in UTC, so that lines sort by their time).
-    `extra` carries what only some kinds have: `title` (opened), `ask_kind` and `recommend` (asked), `to` (passed,
-    delivered, returned), `typed_in` (operator), `asked_at` (withdrawn), `asked_at` and `recommended` (answered), `asked_at` and `result`
-    (delivered), `from` (returned)."""
+    `extra` carries what only some kinds have: `title` (opened), `decided` (added: the line is a decision), `ask_kind` and
+    `recommend` (asked), `to` (passed, delivered, returned), `typed_in` (operator), `asked_at` (withdrawn), `asked_at` and
+    `recommended` (answered), `decided_at` (overturned), `asked_at` and `result` (delivered; for an overturn the `asked_at` is
+    the decision's `at`), `from` (returned)."""
     return {"kind": kind, "at": at, "tab": writer.tab, "tab_title": writer.tab_title, "tier": writer.tier, "text": text,
             **extra}
 

@@ -7,6 +7,7 @@ import { isApiTab } from '../../_common/apiTab.js'
 import { useEscape } from '../../_common/useEscape.js'
 import '../../_common/Modal.css'
 import './Tickets.css'
+import TicketDecided from './TicketDecided.jsx'
 import TicketEntries from './TicketEntries.jsx'
 import TicketHead from './TicketHead.jsx'
 import TicketLower from './TicketLower.jsx'
@@ -14,8 +15,8 @@ import { factsOf, splitEntries, ticketLabel } from './ticketGroups.js'
 import { useFollowLatest } from './useFollowLatest.js'
 import { useTicketDetail } from './useTicketDetail.js'
 
-// The ticket screen, opened from the 🎫 list, the line in the chat or a notification. The state, the due date and what the
-// ticket says first (TicketHead) stay at the top; the lines follow by time, those before the newest opening or added line
+// The ticket screen, opened from the 🎫 list, the line in the chat or a notification. The state, the due date, what the
+// ticket says first (TicketHead) and the decisions a tab went on with (TicketDecided) stay at the top; the lines follow by time, those before the newest opening or added line
 // folded; the bottom changes with the ticket (TicketLower). It opens on the newest line (useFollowLatest). A ticket of the
 // other machine is not opened here (the backend refuses it: `ticket_elsewhere`).
 
@@ -73,6 +74,7 @@ export default function TicketView() {
           <div className="ticket-head" data-testid="ticket-head">
             {summary && <TicketFacts facts={factsOf(summary)} t={t} />}
             <TicketHead head={detail?.head} names={names} />
+            {detail && <TicketDecided key={ticketId} ticketId={ticketId} detail={detail} reload={reload} />}
           </div>
         )}
         <div className="modal-body ticket-body" ref={scrollerRef} onScroll={onScroll}>

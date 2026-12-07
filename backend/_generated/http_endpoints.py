@@ -579,6 +579,21 @@ class PostTicketsTicketAnswerResponse(BaseModel):
     queued: bool  # true: the answer is written and waits for the tab that holds the ticket
 
 
+class PostTicketsTicketOverturnRequest(BaseModel):
+    """POST /tickets/{ticket}/overturn request body"""
+    model_config = ConfigDict(extra="forbid")
+    decided_at: str  # the `at` of the decision's `added` line (= the line with decided) the screen was showing
+    text: Optional[str] = None  # a word of the operator's (optional)
+
+
+class PostTicketsTicketOverturnResponse(BaseModel):
+    """POST /tickets/{ticket}/overturn response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    id: str
+    queued: bool  # true: the line is written and waits for the tab that holds the ticket
+
+
 class GetTicketsTicketAnswerResponse(BaseModel):
     """GET /tickets/{ticket}/answer response"""
     model_config = ConfigDict(extra="forbid")
@@ -684,6 +699,7 @@ class PostAgentMessagesTicketsTicketEntriesRequest(BaseModel):
     text: str  # the line
     waiting: Optional[bool] = None  # true sets the ticket aside (optional)
     due: Optional[str] = None  # YYYY-MM-DD (optional)
+    decided: Optional[bool] = None  # true says the line is a decision; its first paragraph must be three lines (optional)
 
 
 class PostAgentMessagesTicketsTicketEntriesResponse(BaseModel):

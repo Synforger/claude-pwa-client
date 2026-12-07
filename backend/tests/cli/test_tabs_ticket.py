@@ -293,7 +293,25 @@ def test_add_sends_the_waiting_mark_and_the_due_day_and_neither_when_not_given(t
         ("/tickets/home-261119-01/entries", {"from": "ses_a", "text": "waits for the review"})]
 
 
+def test_add_sends_decided_and_it_goes_with_the_other_options_in_any_order(tab, tmp_path):
+    calls = _Calls()
+    text = _file(tmp_path, "d.txt", "kept it\nit works\nrevert PR 3")
+    assert ticket.run(["add", "--decided", "home-261119-01", text, "--due", "2026-12-01", "--waiting"], calls) == 0
+    assert ticket.run(["add", "home-261119-01", text, "--decided"], calls) == 0
+    assert [(path, form) for path, form, _method, _timeout in calls.made] == [
+        ("/tickets/home-261119-01/entries", {"from": "ses_a", "waiting": "true", "decided": "true", "due": "2026-12-01",
+                                             "text": "kept it\nit works\nrevert PR 3"}),
+        ("/tickets/home-261119-01/entries", {"from": "ses_a", "decided": "true", "text": "kept it\nit works\nrevert PR 3"})]
+
+
+def test_a_refusal_of_the_shape_of_a_decision_is_printed_with_its_code(tab, tmp_path, capsys):
+    calls = _Calls(status=400, body={"detail": {"code": "ticket_decided_shape", "message": "3 行にしてください"}})
+    assert ticket.run(["add", "home-261119-01", _file(tmp_path, "d.txt", "one\ntwo"), "--decided"], calls) == 1
+    assert "[ticket_decided_shape]: 3 行にしてください" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("words", [
+    ["add", "id", "{f}", "--decided", "--decided"],
     ["new", "T", "{f}", "--due"], ["new", "T", "{f}", "--due", "2026-12-01", "--due", "2026-12-02"], ["new", "T", "{f}", "--waiting"],
     ["add", "id", "{f}", "--due"], ["add", "id", "{f}", "--operator-said"], ["add", "id", "--waiting", "--waiting", "{f}"],
     ["mine", "extra"], ["mine", "--waiting"], ["mine", "--json", "--json"],

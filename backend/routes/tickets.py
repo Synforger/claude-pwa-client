@@ -18,8 +18,8 @@ from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_
 from backend._common.errors import raise_error
 from backend._common.state import sessions_meta
 from backend.routes.agent_messages import require_peer
-from backend.tickets import (relay_home, ticket_answer, ticket_entry, ticket_held, ticket_id, ticket_operator, ticket_pass,
-                             ticket_relay, ticket_service, ticket_state, ticket_view)
+from backend.tickets import (relay_home, ticket_answer, ticket_entry, ticket_held, ticket_id, ticket_operator, ticket_overturn,
+                             ticket_pass, ticket_relay, ticket_service, ticket_state, ticket_view)
 from backend.tickets.ticket_stop import StopAnsweringRoute
 
 router = APIRouter(route_class=StopAnsweringRoute)
@@ -81,14 +81,15 @@ async def post_ticket(
 
 @router.post("/tickets/{ticket}/entries")
 async def post_entry(request: Request, ticket: str, sender: str = Form(..., alias="from"), text: str = Form(""),
-                     waiting: bool = Form(False), due: str = Form("")) -> dict:
+                     waiting: bool = Form(False), due: str = Form(""), decided: bool = Form(False)) -> dict:
     """Add what the tab `from` did to the ticket. form: from, text, waiting (= true sets the ticket aside; the text says what it
-    waits for), due (= `YYYY-MM-DD`, optional)."""
+    waits for), due (= `YYYY-MM-DD`, optional), decided (= true says the line is a decision the tab went on with; the first
+    paragraph of the text must be three lines: what, why, how to undo it, else 400 `ticket_decided_shape`)."""
     _from_this_machine(request)
     tab, known, day = _known_tab(sender), _known_ticket(ticket), _due(due)
     if (home := ticket_relay.home_of(known)) is not None:
-        return await ticket_relay.add(home, tab, known, _not_empty(text, "本文"), waiting=waiting, due=day)
-    return await ticket_service.add(tab, known, _not_empty(text, "本文"), waiting=waiting, due=day)
+        return await ticket_relay.add(home, tab, known, _not_empty(text, "本文"), waiting=waiting, due=day, decided=decided)
+    return await ticket_service.add(tab, known, _not_empty(text, "本文"), waiting=waiting, due=day, decided=decided)
 
 
 @router.post("/tickets/{ticket}/asks")
@@ -154,6 +155,19 @@ async def get_ticket_for_operator(request: Request, ticket: str) -> dict:
     `destinations` block this door for the tabs, as the one that answers)."""
     _from_the_operators_screen(request)
     return await ticket_operator.read(_kept_here(ticket))
+
+
+@router.post("/tickets/{ticket}/overturn")
+async def post_overturn(request: Request, ticket: str, body: dict = Body(...)) -> dict:
+    """The operator asks for a decision a tab went on with to be undone (= called by the operator's screen; the guard's
+    `destinations` block it for the tabs). json: `decided_at` (= the `at` of the decision's `added` line) and `text` (= a word
+    of the operator's, optional). → `{ok, id, queued}`: the line is written and the tab that holds the ticket is told.
+    A ticket kept on the other machine is read on that machine's screen (`ticket_elsewhere`)."""
+    _from_the_operators_screen(request)
+    decided_at, text = body.get("decided_at"), body.get("text", "")
+    if not isinstance(decided_at, str) or not decided_at.strip() or not isinstance(text, str):
+        raise_error(400, "ticket_bad_overturn", "戻す決めは decided_at (= 見ていた決めの時刻) と、 任意の text で送ってください")
+    return await ticket_overturn.overturn(_kept_here(ticket), decided_at, text)
 
 
 @router.post("/tickets/{ticket}/answer/holder")
@@ -243,7 +257,7 @@ async def post_relayed_entry(request: Request, ticket: str, body: dict = Body(..
         raise_error(400, "ticket_bad_relay", "別の機械から届いた票の操作の形が正しくありません", field="due")
     return await relay_home.add(peer_name, _known_ticket(ticket), _relay_text(body, "from_session"),
                                 _relay_text(body, "from_title"), _relay_text(body, "text"), waiting=body.get("waiting") is True,
-                                due=_due(due))
+                                due=_due(due), decided=body.get("decided") is True)
 
 
 @router.post("/agent-messages/tickets/{ticket}/close")

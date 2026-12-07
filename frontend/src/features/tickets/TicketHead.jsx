@@ -14,7 +14,7 @@ export function withTabNames(text, names) {
   return Object.entries(names).reduce((out, [id, name]) => (name ? out.replaceAll(`- ${id} ・`, `- ${name} ・`) : out), text)
 }
 
-function Part({ label, text, testid }) {
+export function Part({ label, text, testid }) {
   if (!text) return null
   return (
     <div className="ticket-head-part" data-testid={testid}>
