@@ -382,7 +382,7 @@ def _user_events(line: dict) -> list[dict]:
         )
         if has_tool_result:
             # 既存 tool_use に結果を紐付ける経路 (= processStreamEvent が処理)
-            return [{"type": "user", "message": {"content": content}}]
+            return [{"type": "user", "message": {"content": content}, "ts": _ts_ms(line)}]
         # tool_result でない array (= text block のユーザ発言) は user_message に畳む
         texts = [
             b.get("text", "")

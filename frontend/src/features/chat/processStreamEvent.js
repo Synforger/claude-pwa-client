@@ -312,6 +312,8 @@ export function processStreamEvent(deps, sid, event) {
               content,
               is_error: !!r.is_error,
               ...(fullChars != null ? { full_chars: fullChars } : {}),
+              // 終わりの時刻 = tool_result を載せた行の ts
+              ...(typeof event.ts === 'number' ? { ts: event.ts } : {}),
             },
           }
         })
@@ -342,7 +344,9 @@ export function processStreamEvent(deps, sid, event) {
     .join('')
   const newTools = event.message.content
     .filter(b => b.type === 'tool_use' && b.name !== 'Agent' && b.name !== 'AskUserQuestion' && b.name !== 'TodoWrite')
-    .map(b => formatTool(b))
+    // 呼び出しの時刻 = この tool_use を載せた行の ts。 tool ごとに持たせ、 同 message.id の後の frame で
+    // bubble の ts が決まっても上書きされない (= 並列の呼び出しも各自の行の時刻)。
+    .map(b => ({ ...formatTool(b), ...(typeof event.ts === 'number' ? { ts: event.ts } : {}) }))
 
   // 通常受信も replay も同じロジックで処理し、 バブル単位の重複は uuid で flush 時に dedup する。
   // (event.uuid = AssistantMessage の uuid。 同じものを 2 回 replay しても 1 つの bubble に収束)

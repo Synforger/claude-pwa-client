@@ -14,6 +14,7 @@ import { setOverlay } from '../../state/ui.js'
 import {
   noticeLabel, noticeSentence, parseAgentMessage, parseClientNotice, parseInterrupt, parseRollover, parseTabOpen,
 } from './agentMessage.js'
+import ToolSeconds from './ToolSeconds.jsx'
 import './MessageItem.css'
 
 // Grep / Glob の結果本文をパスリンク化する。
@@ -517,6 +518,7 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast,
                       {resultText && showResult && (
                         <span className="tool-meta"> · {t('tool.chars', { n: resultChars })}</span>
                       )}
+                      <ToolSeconds tool={tool} running={live} />
                     </summary>
                     {hasMore && (
                       <div className="tool-body">
