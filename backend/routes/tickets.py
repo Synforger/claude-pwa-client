@@ -286,6 +286,19 @@ async def post_relayed_notify(request: Request, ticket: str, body: dict = Body(.
                                    _relay_text(body, "from_title"))
 
 
+@router.get("/agent-messages/tickets/held")
+async def get_relayed_held(request: Request, reader: str, since: str | None = None) -> dict:
+    """The tickets kept here that the other machine's tab `reader` holds, each as one line of its list (`tabs ticket mine`
+    there; `since` as for `/tickets/held`). Declared before `/agent-messages/tickets/{ticket}`, which would take `held` for an
+    id."""
+    peer_name, _peer = require_peer(request)
+    if not reader.strip():
+        raise_error(400, "ticket_bad_relay", "別の機械から届いた票の操作の形が正しくありません", field="reader")
+    if since is not None and ticket_view.parse_time(since) is None:
+        raise_error(400, "ticket_bad_since", f"since は ISO の時刻で書いてください: {since}")
+    return await relay_home.held(peer_name, reader, since)
+
+
 @router.get("/agent-messages/tickets/{ticket}")
 async def get_relayed_ticket(request: Request, ticket: str, reader: str) -> dict:
     """The ticket kept here as the other machine's tab `reader` may read it."""

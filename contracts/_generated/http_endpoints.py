@@ -781,6 +781,14 @@ class PostAgentMessagesTicketsTicketNotifyResponse(BaseModel):
     kept: Optional[bool] = None
 
 
+class GetAgentMessagesTicketsHeldResponse(BaseModel):
+    """GET /agent-messages/tickets/held response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    home: str  # the machine that keeps the tickets
+    tickets: list[dict[str, Any]]
+
+
 class GetAgentMessagesTicketsTicketResponse(BaseModel):
     """GET /agent-messages/tickets/{ticket} response"""
     model_config = ConfigDict(extra="forbid")

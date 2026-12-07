@@ -1492,6 +1492,7 @@ endpoints:
     invariants:
       - "a tab's tickets are the ones the index names it holder of, and the other machine's tickets whose holder is the tab as that machine's list names it; a closed ticket is not listed"
       - "the title and the next step are judged by ticket_read_check for the tab, as `show` judges a line: a line the tab may not read gives no title and no next step"
+      - "the other machine's tickets come from its /agent-messages/tickets/held in one call; a machine that answers 404 there (= a version without that door) is read through its list and each ticket's show"
       - "a machine that does not answer is named in peer_unreachable and does not stop the list; a tab that is not known is 400 ticket_unknown_sender and a since that is not a time 400 ticket_bad_since"
       - "declared before /tickets/{ticket}, which would take `held` for an id"
     implementation: backend/routes/tickets.py
@@ -1664,6 +1665,42 @@ endpoints:
       - "answered only to the configured other machine's address (403 agent_message_unknown_peer)"
       - "the name is turned into an id here; the line goes through this machine's agent_message_check and the peer's accounts like any message from the other machine, with the other machine's first line"
       - "a sender on a third machine is 409 ticket_to_third_machine"
+    implementation: backend/routes/tickets.py
+
+  - method: GET
+    path: /agent-messages/tickets/held
+    description: "the tickets kept here that the other machine's tab holds, each as one line of its list (= query: reader, since), for `tabs ticket mine` there"
+    request_query:
+      reader: { type: string, description: "the holding tab's id on the other machine" }
+      since:  { type: string, description: "an ISO time (optional), as for /tickets/held" }
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        home: { type: string, description: "the machine that keeps the tickets" }
+        tickets:
+          type: array
+          items:
+            type: object
+            properties:
+              id:      { type: string }
+              status:  { type: string, description: "open, waiting or waiting-operator" }
+              origin:  { type: string }
+              opener:  { type: string, description: "named as the other machine reads it" }
+              due:     { type: string, nullable: true, description: "YYYY-MM-DD" }
+              title:   { type: string, nullable: true, description: "the first line's title as the tab may read it; null when it may not" }
+              next:    { type: string, description: "the first line of the text of the last line a tab wrote that has text, as the tab may read it" }
+              last_at: { type: string, description: "the time of the last line a tab wrote (the client's lines and the operator's words do not count)" }
+              written_since: { type: boolean, nullable: true, description: "whether the tab itself wrote a line at or after since; null without since" }
+            required: [id, status, origin, opener, due, title, next, last_at, written_since]
+      required: [ok, home, tickets]
+    response_kind: json
+    auth: peer
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer); an empty reader is 400 ticket_bad_relay and a since that is not a time 400 ticket_bad_since"
+      - "only the tickets kept outside every boundary that the tab holds and that are not closed are given, newest first"
+      - "only the first line and the last line a tab wrote are judged for <machine>:<reader> by ticket_read_check; no other line, no writer and no word of the operator's leaves the machine"
+      - "declared before /agent-messages/tickets/{ticket}, which would take `held` for an id; a machine without this door answers 404 there, and the caller reads its list and each ticket's show instead"
     implementation: backend/routes/tickets.py
 
   - method: GET

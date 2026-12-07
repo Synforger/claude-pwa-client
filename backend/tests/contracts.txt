@@ -313,6 +313,7 @@ backend/tickets/answer_judgement.py | backend/tests/tickets/test_answer_judgemen
 backend/tickets/answer_queue.py | backend/tests/tickets/test_answer_queue.py | The queue file holds each answer once, as keys without any words.
 backend/tickets/guard_command.py | backend/tests/tickets/test_guard_command.py | The guard's command receives its values, the text in a private file that is removed afterwards.
 backend/tickets/relay_home.py | backend/tests/tickets/test_relay_home.py | The other machine can work only on tickets outside every boundary and never receives the operator's own words.
+backend/tickets/relay_home.py | backend/tests/tickets/test_relay_home_held.py | The other machine's list of what a tab holds gives only that tab's open tickets outside every boundary, with only their title and next step judged.
 backend/tickets/relay_judgement.py | backend/tests/tickets/test_relay_judgement.py | Ticket ids and tab names say which machine they belong to, as each reader sees them.
 POST /tickets/{id}/answer | backend/tests/tickets/test_ticket_answer.py | The operator's answer is accepted only for the question that is waiting, written once and queued.
 backend/tickets/ticket_service.py | backend/tests/tickets/test_ticket_changes.py | Lines can be added to, asked on and listed from an open ticket, a closed one takes none, and parallel writes are all kept.
@@ -324,6 +325,7 @@ backend/tickets/ticket_entry.py | backend/tests/tickets/test_ticket_entry.py | A
 backend/tickets/ticket_feed.py | backend/tests/tickets/test_ticket_feed.py | The tickets sent to the screen carry the same fields as the list.
 backend/tickets/ticket_held.py | backend/tests/tickets/test_ticket_held.py | `tabs ticket mine` gives exactly the tickets a tab holds, with what it may read and write.
 backend/tickets/ticket_held.py | backend/tests/tickets/test_ticket_held_parallel.py | Looking at held tickets a few at once gives the same result as one by one.
+backend/tickets/ticket_held.py | backend/tests/tickets/test_ticket_held_peer_cost.py | Listing a tab's tickets kept on the other machine costs one call there and the guard's commands for 2 lines of each ticket.
 backend/tickets/ticket_id.py | backend/tests/tickets/test_ticket_id.py | Only a well-formed ticket id is ever used as a file name.
 backend/tickets/ticket_view.py | backend/tests/tickets/test_ticket_marks.py | Overdue, due soon, stale and idle marks appear exactly at their limits.
 POST /tickets/{id}/overturn | backend/tests/tickets/test_ticket_decided.py | A decision is an added line whose first paragraph is exactly three lines, the operator's asking for it to be undone is written once and typed into the holder, and nothing of it leaves for the other machine.
