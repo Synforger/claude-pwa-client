@@ -18,10 +18,11 @@ tabs rename <child id> <title>    give a child the title of the work it holds no
 tabs sleep <child id>             put a child's Claude to sleep now; a message wakes it in the same conversation
 tabs capacity [--machine] [--json]
                                   how much this machine holds now: the child limit, the claudes and their memory, the
-                                  machine's memory and each account's usage (plain numbers; no line is drawn); a `warning:`
+                                  machine's memory and each account's usage (plain numbers, no limit decided); a `warning:`
                                   line names accounts that are logged in to one login (their usage is one account's); then
-                                  the machine's load and the heavy bundles with the tab that owns each (--machine: only that,
-                                  without asking the backend)
+                                  the machine's load against the load line of the settings file, with the state the client's
+                                  load watch decided, and the heavy bundles with the tab that owns each (--machine: only
+                                  that, without asking the backend)
 ```
 
 **Name the child by its work alone** (`tabs new "<what it does>" …`). The list shows a child under its parent and in its
@@ -57,6 +58,14 @@ one is at a break on two looks in a row (nothing answering, running or scheduled
 stop. Its first line is the client's own opening line, its block is `<child-stopped child="…" title="…" reason="…">`, and
 `reason` is `limit` (a usage limit stopped it and Claude Code will carry on by itself once the limit is over) or `idle`
 (it waits for input and has not reported). Look at the end of its conversation, then send it a message or close it.
+
+A child keeps its parent's id in `PWA_PARENT_SID`, and so does every process it starts, so the machine's list names the
+parent of a child's bundle after the child's shell is gone. When a child is closed or put to sleep (by `tabs sleep` or
+by the sleep patrol) and heavy bundles it started still run, the parent gets one message,
+`<child-bundles-left child="…" title="…" event="closed|asleep">`, with one line per bundle and its process group: stop
+the ones nobody needs (`kill -TERM -- -<process group>`). While the machine is above its load line, a child whose heavy
+bundle has run for `age_minutes` is told first (`<heavy-bundle>`, skill `tabs`); if it still runs `notify_minutes` later,
+the parent is told too, and a sleeping child is not woken: its awake parent is told instead.
 
 ### Working as a child
 

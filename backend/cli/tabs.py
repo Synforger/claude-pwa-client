@@ -40,6 +40,8 @@
     tabs    capacity [--machine] [--json]
                                  この機械が今どれだけ持ち、 あとどれだけ立てられるか (= 子の上限・タブ・Claude 1 本の
                                  メモリ・機械のメモリ・口座の使用量) と、 機械の負荷 (= load・メモリの圧・重い束と持ち主のタブ)。
+                                 the load line is the settings file `load-line.toml`'s, and its state is the one the
+                                 client's load watch decided and wrote; this command only reads it.
                                  --machine は機械の負荷だけを backend に訊かずに出す。 使い方: `backend/cli/capacity.py`)
     tabs    ticket <new|show|mine|add|ask|close|pass> ...
                                  requests that cross tabs, kept as one ticket each that tabs only add to (usage: `backend/cli/ticket.py`)

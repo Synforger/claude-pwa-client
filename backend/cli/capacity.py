@@ -4,11 +4,12 @@
                                 the child limit of the settings (none unless the operator wrote one) and this tab's children,
                                 the tabs and the claudes that run, the memory a running claude takes and the machine's memory,
                                 and each account's usage, with a `warning:` line for accounts that are logged in to one login and one for the
-                                compactions that ran before the rollover's close in the last 7 days. Plain numbers: no line
-                                is drawn. Then the machine's load: a `load:` line (the 1, 5 and 15 minute load
-                                averages, the cores, the load line of the settings, the memory pressure and the load
-                                watch's state) and the heavy bundles of processes, one a line with the tab that owns
-                                each. --json prints the backend's answer with the machine under `machine_load` (the
+                                compactions that ran before the rollover's close in the last 7 days, as plain numbers.
+                                Then the machine's load: a `load:` line (the 1, 5 and 15 minute load averages, the
+                                cores, the load line of the settings file `load-line.toml`, the memory pressure and
+                                the state the client's load watch decided and wrote to its state file; this command
+                                decides no state itself) and the heavy bundles of processes, one a line with the tab
+                                that owns each. --json prints the backend's answer with the machine under `machine_load` (the
                                 backend's `machine` is the machine's name); --machine prints the machine's part only,
                                 without asking the backend, and with --json prints what `machine_load` holds, not
                                 wrapped in it
