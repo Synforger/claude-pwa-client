@@ -152,6 +152,65 @@ def test_a_ticket_whose_place_is_not_known_now_is_listed_without_a_title_and_not
 
 # --- the other machine ---
 
+PEER_HELD = "/agent-messages/tickets/held"
+#: What a machine from before the door of a tab's list answers there (= its door of one ticket takes `held` for an id)
+NO_HELD_DOOR = (404, {"detail": {"code": "ticket_unknown"}})
+
+
+def _peer_line(ticket: str = "company-261120-01", **fields) -> dict:
+    return {"id": ticket, "status": "open", "origin": "self", "opener": "company:ses_x", "due": None, "title": "Peer title",
+            "next": "Peer request", "last_at": "2026-11-20T01:00:00.000+00:00", "written_since": None, **fields}
+
+
+def _recent() -> str:
+    """A time an hour ago (= recent, so not `idle`)."""
+    return (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(timespec="milliseconds")
+
+
+def test_the_other_machines_tickets_come_in_one_answer_with_what_that_machine_lets_the_tab_read(relay_env):
+    last = _recent()
+    relay_env.peer_says[PEER_HELD] = (200, {"ok": True, "home": "company", "tickets": [
+        _peer_line(origin="operator", due="2000-01-01", next="on it", last_at=last, written_since=True)]})
+    answer = _held("ses_a", BEFORE)
+    assert answer["peer_unreachable"] == [] and answer["tickets"] == [
+        {"id": "company-261120-01", "title": "Peer title", "status": "open", "source": "operator", "due": "2000-01-01",
+         "marks": ["overdue"], "next": "on it", "last_at": last, "written_since": True, "writable": True}]
+    assert relay_env.carried == [(f"http://peer.test{PEER_HELD}?reader=ses_a&since=2000-01-01T00%3A00%3A00.000Z", None)]
+
+
+def test_what_the_other_machine_gives_in_another_shape_is_not_taken(relay_env):
+    relay_env.peer_says[PEER_HELD] = (200, {"ok": True, "tickets": [
+        _peer_line(title=3, next=None, last_at=None, written_since="yes", due=1), {"id": 5, "status": "open"}, "a line"]})
+    [item] = _held("ses_a")["tickets"]
+    assert (item["title"], item["next"], item["last_at"], item["written_since"], item["due"]) == (None, "", "", None, None)
+
+
+def test_a_machine_that_does_not_answer_is_named_and_the_tickets_of_this_machine_are_still_listed(relay_env):
+    ticket = outside_ticket()
+    relay_env.peer_says[PEER_HELD] = relay_env.down
+    answer = _held()
+    assert _ids(answer) == [ticket] and answer["peer_unreachable"] == ["company"]
+
+
+def test_a_machine_that_answers_with_something_that_is_not_a_list_is_named_as_not_answering(relay_env):
+    relay_env.peer_says[PEER_HELD] = (500, {})
+    assert _held()["peer_unreachable"] == ["company"]
+
+
+def test_a_machine_the_tabs_account_may_not_talk_to_is_not_asked(relay_env):
+    relay_env.configure("home", "company", accounts=["nobody"])
+    answer = _held()
+    assert answer["peer_unreachable"] == [] and relay_env.carried == []
+
+
+# --- an older other machine, without the door of a tab's list: read through its list and each ticket's show ---
+
+
+@pytest.fixture
+def older(relay_env):
+    relay_env.peer_says[PEER_HELD] = NO_HELD_DOOR
+    return relay_env
+
 
 def _peer_ticket(ticket: str = "company-261120-01", **row) -> dict:
     return {"id": ticket, "opened_at": "2026-11-20T01:00:00.000+00:00", "status": "open", "wants": None, "holder": "ses_a",
@@ -166,57 +225,45 @@ def _opened(title: str = "Peer title") -> dict:
     return {"kind": "opened", "at": "2026-11-20T01:00:00.000+00:00", "tab": "company:ses_x", "text": "Peer request", "title": title}
 
 
-def test_the_other_machines_ticket_held_by_the_tab_is_listed_with_what_that_machine_lets_the_tab_read(relay_env):
-    relay_env.peer_says[PEER_LIST] = (200, {"ok": True, "home": "company", "tickets": [
+def test_an_older_machines_ticket_held_by_the_tab_is_listed_with_what_that_machine_lets_the_tab_read(older):
+    older.peer_says[PEER_LIST] = (200, {"ok": True, "home": "company", "tickets": [
         _peer_ticket(origin="operator", due="2000-01-01"), _peer_ticket("company-261120-02", holder="ses_b"),
         _peer_ticket("company-261120-03", status="closed")]})
-    last = (datetime.now(timezone.utc) - timedelta(hours=1)).isoformat(timespec="milliseconds")   # recent, so not `idle`
-    relay_env.peer_says["/agent-messages/tickets/company-261120-01"] = _peer_shown(
+    last = _recent()
+    older.peer_says["/agent-messages/tickets/company-261120-01"] = _peer_shown(
         _opened(), {"kind": "added", "at": last, "tab": "ses_a", "text": "on it\nmore"})
     answer = _held("ses_a", BEFORE)
     assert answer["peer_unreachable"] == [] and _ids(answer) == ["company-261120-01"]
     assert answer["tickets"][0] == {"id": "company-261120-01", "title": "Peer title", "status": "open", "source": "operator",
                                     "due": "2000-01-01", "marks": ["overdue"], "next": "on it", "last_at": last,
                                     "written_since": True, "writable": True}
-    assert [url.split("?")[0] for url, _payload in relay_env.carried] == [
-        "http://peer.test/agent-messages/tickets", "http://peer.test/agent-messages/tickets/company-261120-01"]
+    assert [url.split("?")[0] for url, _payload in older.carried] == [
+        f"http://peer.test{PEER_HELD}", "http://peer.test/agent-messages/tickets",
+        "http://peer.test/agent-messages/tickets/company-261120-01"]
 
 
-def test_the_other_machines_ticket_is_from_another_tab_and_not_written_since_when_only_that_tab_wrote(relay_env):
-    relay_env.peer_says[PEER_LIST] = (200, {"ok": True, "tickets": [_peer_ticket()]})
-    relay_env.peer_says["/agent-messages/tickets/company-261120-01"] = _peer_shown(_opened())
+def test_an_older_machines_ticket_is_from_another_tab_and_not_written_since_when_only_that_tab_wrote(older):
+    older.peer_says[PEER_LIST] = (200, {"ok": True, "tickets": [_peer_ticket()]})
+    older.peer_says["/agent-messages/tickets/company-261120-01"] = _peer_shown(_opened())
     item = _held("ses_a", BEFORE)["tickets"][0]
     assert (item["source"], item["written_since"], item["next"]) == ("tab", False, "Peer request")
 
 
-def test_a_line_the_other_machine_withheld_is_no_line_of_a_tab_and_gives_no_next_step(relay_env):
-    relay_env.peer_says[PEER_LIST] = (200, {"ok": True, "tickets": [_peer_ticket()]})
-    relay_env.peer_says["/agent-messages/tickets/company-261120-01"] = _peer_shown(
+def test_a_line_an_older_machine_withheld_is_no_line_of_a_tab_and_gives_no_next_step(older):
+    older.peer_says[PEER_LIST] = (200, {"ok": True, "tickets": [_peer_ticket()]})
+    older.peer_says["/agent-messages/tickets/company-261120-01"] = _peer_shown(
         {"kind": "operator", "at": "2026-11-20T01:00:01.000+00:00", "hidden": True, "text": ticket_entry.WITHHELD_TEXT})
     item = _held("ses_a")["tickets"][0]
     assert (item["title"], item["next"], item["last_at"]) == (None, "", "")
 
 
-def test_a_machine_that_does_not_answer_is_named_and_the_tickets_of_this_machine_are_still_listed(relay_env):
-    ticket = outside_ticket()
-    relay_env.peer_says[PEER_LIST] = relay_env.down
-    answer = _held()
-    assert _ids(answer) == [ticket] and answer["peer_unreachable"] == ["company"]
-
-
-def test_a_machine_that_answers_with_something_that_is_not_a_list_is_named_as_not_answering(relay_env):
-    relay_env.peer_says[PEER_LIST] = (500, {})
+def test_an_older_machine_that_gives_no_list_is_named_as_not_answering(older):
+    older.peer_says[PEER_LIST] = (500, {})
     assert _held()["peer_unreachable"] == ["company"]
 
 
-def test_a_machine_whose_ticket_cannot_be_read_is_left_out_whole_and_named(relay_env):
-    relay_env.peer_says[PEER_LIST] = (200, {"ok": True, "tickets": [_peer_ticket()]})
-    relay_env.peer_says["/agent-messages/tickets/company-261120-01"] = relay_env.down
+def test_an_older_machine_whose_ticket_cannot_be_read_is_left_out_whole_and_named(older):
+    older.peer_says[PEER_LIST] = (200, {"ok": True, "tickets": [_peer_ticket()]})
+    older.peer_says["/agent-messages/tickets/company-261120-01"] = older.down
     answer = _held()
     assert answer["tickets"] == [] and answer["peer_unreachable"] == ["company"]
-
-
-def test_a_machine_the_tabs_account_may_not_talk_to_is_not_asked(relay_env):
-    relay_env.configure("home", "company", accounts=["nobody"])
-    answer = _held()
-    assert answer["peer_unreachable"] == [] and relay_env.carried == []

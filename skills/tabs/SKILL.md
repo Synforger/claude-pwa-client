@@ -74,7 +74,8 @@ reason names the `tailscale serve` command that would).
 - `tabs list`, `tabs send`: skill `tabs-send`
 - A message that arrived, and tabs on other machines: skill `tabs-receive`
 - `tabs ticket`: skill `tabs-tickets`
-- `tabs status`: three lines, counted when asked. `tickets:` the tickets this tab holds (waiting, waiting-operator,
+- `tabs status`: three lines, counted when asked; another machine's tickets come from the list the client last read from
+  it (at most a minute old), and a machine it has no list of is named as `not counted, no answer from: <machine>`. `tickets:` the tickets this tab holds (waiting, waiting-operator,
   marks); `operator_tickets:` every tab's tickets that wait for the operator: how many, the oldest one this tab may read
   (id, holding tab, time waited) and how many it may not read (`境界の外`); `UNKNOWN` or `not read` is never zero;
   `children:` its child tabs (the longest time one has been still, `all-tokens` of their conversations)

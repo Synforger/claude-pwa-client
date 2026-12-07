@@ -45,7 +45,7 @@ class _Found(NamedTuple):
 
 
 async def read_operator_tickets(tab: str, machines: Sequence[MachineList]) -> tuple[list[OperatorTicket], list[str]]:
-    """The tickets that wait for the operator, on this machine and on `machines` (`ticket_facts.ask_machines`), as the tab
+    """The tickets that wait for the operator, on this machine and on `machines` (`ticket_facts.machine_lists`), as the tab
     `tab` may know them, and the machines that gave no list."""
     own, *listed = await asyncio.gather(_own(), *(_on_machine(machine, tab) for machine in machines))
     unanswered = [machine.name for machine, found in zip(machines, listed) if found is None]
@@ -85,8 +85,8 @@ async def _own() -> list[_Found]:
 
 
 async def _on_machine(machine: MachineList, tab: str) -> list[_Found] | None:
-    """The waiting tickets the machine keeps, None when it gave no list in time."""
-    rows = await machine.rows
+    """The waiting tickets the machine keeps, None when there is no list of it."""
+    rows = machine.rows
     if rows is None:
         return None
     home = ticket_relay.Home(machine.name, machine.peer)

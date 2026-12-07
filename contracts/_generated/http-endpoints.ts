@@ -934,6 +934,31 @@ export interface PostAgentMessagesTicketsTicketNotifyResponse {
   kept?: boolean
 }
 
+/** GET /agent-messages/tickets/held response */
+export interface GetAgentMessagesTicketsHeldResponse {
+  ok: boolean
+  /** the machine that keeps the tickets */
+  home: string
+  tickets: ({
+      id: string
+      /** open, waiting or waiting-operator */
+      status: string
+      origin: string
+      /** named as the other machine reads it */
+      opener: string
+      /** YYYY-MM-DD */
+      due?: string | null
+      /** the first line's title as the tab may read it; null when it may not */
+      title?: string | null
+      /** the first line of the text of the last line a tab wrote that has text, as the tab may read it */
+      next: string
+      /** the time of the last line a tab wrote (the client's lines and the operator's words do not count) */
+      last_at: string
+      /** whether the tab itself wrote a line at or after since; null without since */
+      written_since?: boolean | null
+    })[]
+}
+
 /** GET /agent-messages/tickets/{ticket} response */
 export interface GetAgentMessagesTicketsTicketResponse {
   ok: boolean

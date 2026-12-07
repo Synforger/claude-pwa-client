@@ -21,7 +21,8 @@ from backend._common.state import SessionDef, sessions_meta
 from backend.peers import peer_call
 from backend.tests.async_run import run
 from backend.tickets import (answer_delivery, answer_queue, relay_home, ticket_add_refusals, ticket_answer, ticket_checks,
-                             ticket_file, ticket_index, ticket_pass, ticket_places, ticket_relay, ticket_return, ticket_service)
+                             ticket_file, ticket_index, ticket_pass, ticket_peer_count, ticket_places, ticket_relay, ticket_return,
+                             ticket_service)
 from backend.tickets.answer_queue import AnswerKey
 
 FAKE_GUARD = Path(__file__).with_name("fake_guard.py")
@@ -169,7 +170,8 @@ def relay_env(ticket_env, monkeypatch):
     """Two machines, seen from one of them: `ticket_env`, and the other machine's backend replaced by `peer_says` (= what each
     path ending answers: `(status, body)`, or an exception that the call raises), with every call recorded in `carried` as
     `(url, payload)`. What was typed into which tab of this machine is in `typed`. `configure(own, peer)` names this
-    machine and the other (`accounts` limits the peer's tabs, `values` are more configuration)."""
+    machine and the other (`accounts` limits the peer's tabs, `values` are more configuration). The patrol of the other
+    machine's list starts with no look taken (`ticket_peer_count`)."""
     env = SimpleNamespace(**vars(ticket_env), carried=[], peer_says={}, typed=[], handed=[])
 
     def configure(own: str = "home", peer: str = "company", *, accounts=None, **values) -> None:
@@ -206,7 +208,9 @@ def relay_env(ticket_env, monkeypatch):
     monkeypatch.setattr(ticket_pass, "hand_over_work", hand_over_work)
     monkeypatch.setattr(ticket_checks, "session_of", lambda tab: f"conv-{tab}")
     configure()
-    return env
+    ticket_peer_count.forget_all()
+    yield env
+    ticket_peer_count.forget_all()
 
 
 def outside_ticket(*, title: str = "Title", holder: str | None = None) -> str:
