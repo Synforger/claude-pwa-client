@@ -19,6 +19,8 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 TABS = REPO_ROOT / "backend" / "cli" / "tabs.py"
+# 一覧の伏せ方の判定 (= 番人の置き場は import の時に HOME から決まるので、 試験は HOME を変えてから読み込む)
+HIDDEN_TABS = REPO_ROOT / "backend" / "cli" / "hidden_tabs.py"
 SHIM = REPO_ROOT / "bin" / "tabs"
 SESSION = "11111111-2222-3333-4444-555555555555"
 
@@ -104,6 +106,8 @@ class Backend:
                     return self.reply(200, {"url": "https://mac.tailnet.ts.net:8776/agent/page.html"})
                 if method == "GET" and self.path.startswith("/tickets/held?"):
                     return self.reply(*backend.answers.get("held", (404, {})))
+                if method == "GET" and self.path.split("?")[0] == "/capacity":
+                    return self.reply(200, {"machine": "test"})
                 if method == "GET" and self.path == "/agent-messages/local-tabs":
                     return self.reply(200, {"tabs": backend.local_tabs})
                 if method == "GET" and self.path.split("?")[0] == "/agent-messages/peers" and backend.peers is not None:
@@ -748,7 +752,7 @@ def test_the_listing_hides_a_tab_working_in_a_boundary_this_tab_does_not_know(tm
     monkeypatch.setenv("GUARD_CONFIG_DIR", str(guard))
     monkeypatch.setenv("AREA_GUARD_STATE", str(marks))
 
-    spec = importlib.util.spec_from_file_location("tabs_listing", TABS)
+    spec = importlib.util.spec_from_file_location("hidden_tabs_listing", HIDDEN_TABS)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     work = tmp_path
@@ -972,6 +976,29 @@ def test_the_listing_names_a_hidden_tab_by_its_outward_name_only_when_its_folder
     assert world.roles_asked() == [["--roles", "--folder", str(world.tabs.agent), "--session", "viewer-conv"]]
 
 
+def test_capacity_hides_the_heavy_bundles_of_the_tabs_the_listing_hides_with_the_same_cells(world):
+    world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"},
+              {"id": "ses_c", "title": "client C", "tier_tab": "projects/C"},
+              {"id": "ses_open", "title": "Open", "tier_tab": "projects/Open"})
+    world.install_guard({"role-b": str(world.folder["B"])})
+    busy = [{"pid": 500 + index, "parent_pid": 1, "group_id": 500 + index, "cpu_percent": 90.0 - index,
+             "rss_kb": 1024, "elapsed_seconds": 600, "name": "python3", "command": f"python3 {tab}-secret-run.py",
+             "tab": tab, "parent_tab": None} for index, tab in enumerate(("ses_b", "ses_c", "ses_open"))]
+    sample = world.tabs.work / "sample.json"
+    sample.write_text(json.dumps({"load": [1.0, 1.0, 1.0], "cores": 8, "processes": busy,
+                                  "cwds": {"500": str(world.folder["B"]), "501": str(world.folder["C"]),
+                                           "502": str(world.folder["Open"])}}), encoding="utf-8")
+    lines = listed(world.tabs)
+    assert world.tabs.run("capacity", "--json", CPC_LOAD_SAMPLE_FILE=str(sample),
+                          CPC_DATA_DIR=str(world.tabs.work)) == 0, world.tabs.err
+    top = {entry["tab"]: entry for entry in json.loads(world.tabs.out)["machine_load"]["top"]}
+    for tab in ("ses_b", "ses_c"):
+        assert [top[tab]["tier"], top[tab]["name"]] == [lines[tab][1], lines[tab][-1]]
+        assert top[tab]["cwd"] is None and top[tab]["command"] is None
+    assert top["ses_b"]["name"] == "role-b" and top["ses_c"]["name"] == "(別の境界のタブ)"
+    assert top["ses_open"]["command"] == "python3 ses_open-secret-run.py" and top["ses_open"]["tier"] != "別の境界"
+
+
 def test_the_listing_compares_the_outward_name_folder_by_its_real_path(world):
     world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"})
     (world.tabs.work / "link").symlink_to(world.folder["B"])
@@ -992,8 +1019,8 @@ def test_without_an_answer_from_the_guard_the_listing_stays_as_it_was(world, gua
     assert lines["ses_b"][1:] == ["別の境界", "口座=personal", "未起動", "境界=なし", "(別の境界のタブ)"]
 
 
-def load_tabs_module():
-    spec = importlib.util.spec_from_file_location("tabs_outward_names", TABS)
+def load_hidden_tabs_module():
+    spec = importlib.util.spec_from_file_location("hidden_tabs_outward_names", HIDDEN_TABS)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -1002,7 +1029,7 @@ def load_tabs_module():
 def test_a_guard_that_does_not_answer_in_time_gives_no_outward_names(world, monkeypatch):
     world.install_guard({"role-b": str(world.folder["B"])}, sleep_sec=30)
     monkeypatch.setenv("HOME", str(world.tabs.home))
-    module = load_tabs_module()
+    module = load_hidden_tabs_module()
     monkeypatch.setattr(module, "OUTWARD_NAMES_TIMEOUT_SEC", 1)
     assert module.ask_outward_names(world.tabs.agent, "viewer-conv") == {}
 
@@ -1010,7 +1037,7 @@ def test_a_guard_that_does_not_answer_in_time_gives_no_outward_names(world, monk
 def test_the_outward_names_come_back_by_name_with_real_folders_and_without_a_session_when_it_is_unknown(world, monkeypatch):
     world.install_guard({"role-b": str(world.folder["B"])}, junk=True)
     monkeypatch.setenv("HOME", str(world.tabs.home))
-    module = load_tabs_module()
+    module = load_hidden_tabs_module()
     assert module.ask_outward_names(world.tabs.agent, None) == {"role-b": str(world.folder["B"])}
     assert world.roles_asked() == [["--roles", "--folder", str(world.tabs.agent)]]
     assert module.ask_outward_names(None, "viewer-conv") == {}

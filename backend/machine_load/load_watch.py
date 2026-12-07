@@ -3,12 +3,15 @@
 
 Every `interval_minutes` of the settings (`line_config.py`, read again each time) it measures the machine
 (`machine_now.read_machine_with_bundles`), decides the state (`line_judge.next_state`) and writes the state file B
-(`line_state_writer.save_line_state`) that the agents' hooks, entry points and startup read. A machine without a
-settings file is written as `under`, so its readers do not list it as `unknown`. Then:
+(`line_state_writer.save_line_state`) that the agents' hooks, entry points and startup read. Every tab reads that file,
+so its bundles are written as a reader that has read no boundary may read them (`reader_masks.top_for_nobody`): the
+bundles of the tabs inside a boundary are hidden. A machine without a settings file is written as `under`, so its
+readers do not list it as `unknown`. Then:
 
 - above the line (`narrow` or `stop`), it tells the tabs that own heavy bundles that have run `age_minutes` or more,
   one message per bundle at most every `notify_minutes` (`notice_routing.py` decides which tabs; `notice_record.py`
-  keeps what was told across a restart)
+  keeps what was told across a restart). A bundle's own tab reads it as it is; its parent and the platform's tab read it
+  as `tabs list` shows its tab to them (`reader_masks.top_for_tab`)
 - under the line, it wakes one tab a hook stopped while the machine was above the line (the record C,
   `blocked_store.py`), with all its stopped calls in one message, and takes its rows out of C. A wake that did not
   reach the tab puts its rows back. Above the line it wakes nobody
@@ -37,6 +40,7 @@ from backend.machine_load.machine_sample import SampleError
 from backend.machine_load.notice_record import bundle_key, load_notices, save_notices
 from backend.machine_load.notice_routing import (OWNER, Recipient, TabPresence, is_told_about, notice_due,
                                                  notice_recipients)
+from backend.machine_load.reader_masks import top_for_nobody, top_for_tab
 from backend.machine_load.watch_sensors import is_tab, parent_id_of, platform_tab, presence
 
 logger = logging.getLogger(__name__)
@@ -79,7 +83,7 @@ async def look_once(now: float | None = None) -> WatchLook | None:
     previous = _previous if _previous is not None else read_line_state(config, now=now)
     state = next_state(previous, reading_of(machine), config, is_config_found=is_config_found)
     try:
-        await asyncio.to_thread(save_line_state, machine, state)
+        await asyncio.to_thread(_save_for_every_tab, machine, state)
     except OSError:
         logger.exception("load watch: the state file could not be written")
     if state != _previous:
@@ -130,8 +134,8 @@ async def _tell_owners(machine: dict, bundles: tuple[Bundle, ...], state: str, c
         for recipient in recipients:
             why = None if recipient.role == OWNER else (
                 OWNER_GONE if owner is None else OWNER_ASLEEP if not owner.is_awake else STILL_RUNNING)
-            text = heavy_bundle_notice(entry, bundle, machine, state, config, role=recipient.role, why=why,
-                                       count=count)
+            seen = entry if recipient.role == OWNER else (await asyncio.to_thread(top_for_tab, [entry], recipient.tab))[0]
+            text = heavy_bundle_notice(seen, bundle, machine, state, config, role=recipient.role, why=why, count=count)
             is_sent = await send_to_tab(recipient.tab, text)
             logger.info("load watch: heavy bundle group=%d pid=%d tab=%s notice=%d to=%s role=%s sent=%s",
                         bundle.group_id, bundle.first.pid, entry["tab"], count, recipient.tab, recipient.role,
@@ -147,6 +151,11 @@ async def _tell_owners(machine: dict, bundles: tuple[Bundle, ...], state: str, c
     except OSError:
         logger.exception("load watch: the record of notices could not be written")
     return reached
+
+
+def _save_for_every_tab(machine: dict, state: str) -> None:
+    """Write the state file with the bundles a reader that has read no boundary may read. Blocking."""
+    save_line_state({**machine, "top": top_for_nobody(machine["top"])}, state)
 
 
 def _recipients_of(entry: dict, count: int,

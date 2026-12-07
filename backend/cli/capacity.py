@@ -19,6 +19,12 @@
 here, not by the backend (`backend/machine_load/`), so `--machine` answers while the backend is down. A machine that cannot be measured
 leaves the backend's part as it is, with `load: UNKNOWN` (and `machine_load` null); only `--machine` then ends with 1.
 A failure goes to stderr as `tabs: <reason>` and the command ends with 1.
+
+The heavy bundles are shown to the tab that asks (`PWA_SID`) as `tabs list` shows their tabs to it: a bundle of a tab
+the list hides has the list's hidden tier and name cell and no working folder or command, and any other bundle but the
+asking tab's own loses its working folder and command when that folder lies in a boundary the asking tab does not know
+(`bundle_mask.py`). When the tabs cannot be judged (`--machine`, which asks the backend nothing, or a backend that gives
+no list), every tab's bundle is hidden but those of the asking tab, its children and its parent (`PWA_PARENT_SID`).
 """
 from __future__ import annotations
 
@@ -28,7 +34,10 @@ import sys
 import time
 import urllib.parse
 from collections.abc import Callable
+from pathlib import Path
 
+from backend.cli.hidden_tabs import hidden_name, works_unknown
+from backend.machine_load.bundle_mask import is_kin, masked_top
 from backend.machine_load.line_config import read_line_config
 from backend.machine_load.line_state import read_line_state
 from backend.machine_load.machine_now import read_machine
@@ -43,8 +52,11 @@ MACHINE_KEY = "machine_load"
 GB = 1024.0
 
 
-def run(argv: list[str], call: Callable[..., tuple[int, object]]) -> int:
-    """Run `tabs capacity` with `argv` (= the words after `capacity`)."""
+def run(argv: list[str], call: Callable[..., tuple[int, object]],
+        hidden_tab_names: Callable[[set[str]], dict[str, str | None] | None],
+        viewer_session: Callable[[], str | None]) -> int:
+    """Run `tabs capacity` with `argv` (= the words after `capacity`). `hidden_tab_names` and `viewer_session` are the
+    judgement of `tabs list` (`tabs.hidden_tab_names`, `tabs.viewer_session`)."""
     if len(set(argv)) != len(argv) or not set(argv) <= OPTIONS:
         print(f"usage: {USAGE}", file=sys.stderr)
         return 2
@@ -52,7 +64,11 @@ def run(argv: list[str], call: Callable[..., tuple[int, object]]) -> int:
     config, is_config_found = read_line_config()
     machine: dict | None = None
     try:
-        machine = {**read_machine(config), "state": read_line_state(config, now=time.time())}
+        measured = read_machine(config)
+        tab_names = None if "--machine" in argv else hidden_tab_names(
+            {entry["tab"] for entry in measured["top"] if not entry["outside"]})
+        machine = {**measured, "top": seen_top(measured["top"], tab_names, viewer_session()),
+                   "state": read_line_state(config, now=time.time())}
         machine_part = machine_lines(machine, config, is_config_found=is_config_found)
     except SampleError as error:
         print(f"tabs: the machine could not be measured: {error}", file=sys.stderr)
@@ -73,6 +89,21 @@ def run(argv: list[str], call: Callable[..., tuple[int, object]]) -> int:
     print(json.dumps({**body, MACHINE_KEY: machine}, ensure_ascii=False, indent=2) if as_json
           else "\n".join(lines_of(body) + machine_part))
     return 0
+
+
+def seen_top(top: list[dict], tab_names: dict[str, str | None] | None, viewer: str | None) -> list[dict]:
+    """`top` as the asking tab (claude session `viewer`) may read it. `tab_names` is `tabs.hidden_tab_names` of the
+    bundles' tabs; None when the tabs cannot be judged, which hides every tab but the asking one's kin."""
+    me, my_parent = os.environ.get("PWA_SID"), os.environ.get("PWA_PARENT_SID")
+    unjudged = hidden_name({}, None)
+
+    def hidden_name_of(entry: dict) -> str | None:
+        if tab_names is not None and entry["tab"] in tab_names:
+            return tab_names[entry["tab"]]
+        return None if is_kin(entry, me, my_parent) else unjudged
+
+    return masked_top(top, own_tab=me, hidden_name_of=hidden_name_of,
+                      is_folder_hidden=lambda cwd: works_unknown(viewer, Path(cwd)))
 
 
 def lines_of(view: dict) -> list[str]:

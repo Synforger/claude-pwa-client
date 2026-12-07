@@ -1,22 +1,26 @@
 """The load watch writes the state file every look, tells the tabs that own long heavy bundles above the line at most
 once every `notify_minutes` without waking a sleeping tab, and wakes the stopped tabs one at a time under the line
 (`machine_load/load_watch.py`). The machine is a sample file (`CPC_LOAD_SAMPLE_FILE`), the settings, state and record
-files are real files under a platform root of the test, and the messages sent are kept instead of typed."""
+files are real files under a platform root of the test, and the messages sent are kept instead of typed. The guard is
+a fake one (`guard_world.py`) with no boundary until a test makes one, and every tab has a conversation."""
 from __future__ import annotations
 
 import json
 import time
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 import backend.machine_load.load_watch as watch
+import backend.machine_load.reader_masks as reader_masks
 import backend.machine_load.watch_sensors as sensors
 from backend._common import paths
 from backend._common.state import SleepMark, register_session, sessions_meta
 from backend.machine_load.blocked_store import BLOCKED_FILE
 from backend.machine_load.line_state import STATE_FILE
 from backend.tests.async_run import run
+from backend.tests.machine_load.guard_world import GuardWorld
 from backend.tests.machine_load.load_samples import process, write_sample
 
 SETTINGS = """
@@ -47,6 +51,13 @@ def _machine(load1: float, child: str, parent: str, *, loop_age: float = 1200.0)
         ],
         "cwds": {"300": "/work/repo"},
     }
+
+
+@pytest.fixture(autouse=True)
+def guard(tmp_path, monkeypatch):
+    """The fake guard, and a conversation `conv-<tab id>` for every tab."""
+    monkeypatch.setattr(reader_masks, "jsonl_path_for_session", lambda tab: Path(f"/records/conv-{tab}.jsonl"))
+    return GuardWorld(tmp_path / "guard", monkeypatch)
 
 
 @pytest.fixture
@@ -136,6 +147,26 @@ def test_a_restart_starts_from_the_state_it_wrote(env):
     assert run(watch.look_once()).state == "narrow"
 
 
+def test_the_state_file_hides_the_bundles_of_a_tab_inside_a_boundary_and_an_unknown_folder_outside(env, guard):
+    guard.read(f"conv-{env.child.id}", "client-x")
+    run(watch.look_once())
+    top = {entry["group_id"] if "group_id" in entry else entry["tab"]: entry for entry in _state_file(env)["top"]}
+    loop, machine = top[env.child.id], top[None]
+    assert {key: loop[key] for key in ("tier", "name", "cwd", "command")} == {
+        "tier": "別の境界", "name": "(別の境界のタブ)", "cwd": None, "command": None}
+    assert loop["tab"] == env.child.id and loop["parent"] == env.parent.id and loop["cpu_percent"] == 99.0
+    assert loop["orphaned"] is True and loop["processes"] == 1
+    # the virtual machine outside the tabs: its folder could not be read, so its command is not written either
+    assert machine["name"] == "QEMULauncher" and machine["cwd"] is None and machine["command"] is None
+
+
+def test_the_state_file_shows_a_tab_that_has_read_no_boundary_and_works_in_none(env):
+    run(watch.look_once())
+    loop = next(entry for entry in _state_file(env)["top"] if entry["tab"] == env.child.id)
+    assert loop["tier"] != "別の境界" and loop["name"] != "(別の境界のタブ)"
+    assert loop["cwd"] == "/work/repo" and loop["command"].startswith("python3 -c")
+
+
 def test_a_machine_that_cannot_be_measured_writes_nothing(env, monkeypatch):
     monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(env.tmp / "missing.json"))
     assert run(watch.look_once()) is None and not (env.root / STATE_FILE).exists()
@@ -168,6 +199,35 @@ def test_no_second_notice_within_notify_minutes_then_the_parent_too(env):
     run(watch.look_once(now + 15 * 60))
     assert _to(env) == [env.child.id, env.child.id, env.parent.id]
     assert 'notice="2"' in env.sent[2][1] and "it still runs, so you are told too" in env.sent[2][1]
+
+
+def test_the_owner_hears_its_bundle_as_it_is_and_a_parent_that_does_not_know_its_boundary_hears_it_hidden(env, guard):
+    guard.read(f"conv-{env.child.id}", "client-x")
+    now = time.time()
+    run(watch.look_once(now))
+    run(watch.look_once(now + 15 * 60))
+    owner, _, parent = (text for _, text in env.sent)
+    assert "Busy child" not in owner and "python3 -c while True: pass" in owner and "/work/repo" in owner
+    assert 'name="(別の境界のタブ)"' in parent and f"tab (別の境界のタブ) ({env.child.id})" in parent
+    assert "working folder and command hidden" in parent and "(別の境界, " in parent
+    assert not any(word in parent for word in ("Busy child", "python3", "/work/repo"))
+
+
+def test_a_parent_that_has_read_the_child_s_boundary_hears_its_name_and_command(env, guard):
+    guard.read(f"conv-{env.child.id}", "client-x")
+    guard.read(f"conv-{env.parent.id}", "client-x")
+    now = time.time()
+    run(watch.look_once(now))
+    run(watch.look_once(now + 15 * 60))
+    parent = env.sent[2][1]
+    assert "(別の境界" not in parent and "python3 -c while True: pass" in parent and "/work/repo" in parent
+
+
+def test_the_platform_tab_hears_a_gone_tab_s_bundle_hidden(env):
+    del sessions_meta[env.child.id]
+    run(watch.look_once())
+    [(to, text)] = env.sent
+    assert to == env.platform.id and 'name="(別の境界のタブ)"' in text and "python3" not in text
 
 
 def test_a_restart_of_the_backend_does_not_tell_again_within_notify_minutes(env):

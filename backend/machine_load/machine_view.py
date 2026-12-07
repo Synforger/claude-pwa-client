@@ -32,6 +32,8 @@ UNKNOWN_PRESSURE = "UNKNOWN"
 KB_PER_MB = 1024.0
 #: Where the command of a Bash tool's shell starts in its command line
 EVAL_START = "eval '"
+#: The part of a bundle's line that stands for the working folder and the command hidden from the reader
+HIDDEN_PLACE = "working folder and command hidden"
 
 
 def machine_view(sample: MachineSample, bundle_totals: BundleTotals, tabs: dict[str, SavedTab]) -> dict:
@@ -102,13 +104,15 @@ def _command_head(command: str, name: str) -> str:
 
 
 def bundle_line(entry: dict) -> str:
-    """One bundle as a line: owner | working folder | command | size | age | parent."""
+    """One bundle as a line: owner | working folder | command | size | age | parent. A bundle whose working folder and
+    command were hidden from the reader (`bundle_mask.py`) has one part saying so in their place."""
     if entry["outside"]:
         owner = f"outside the tabs: {entry['name']}"
     else:
         owner = (f"tab {entry['name']} ({entry['tier'] or 'tier ?'}, {entry['tab']}"
                  + (f", child of {entry['parent']}" if entry["parent"] else "") + ")")
-    parts = [owner, _home_short(entry["cwd"]), entry["command"],
+    place = [HIDDEN_PLACE] if entry["command"] is None else [_home_short(entry["cwd"]), entry["command"]]
+    parts = [owner, *place,
              f"{entry['processes']} process{'' if entry['processes'] == 1 else 'es'}, "
              f"{entry['cpu_percent']:.0f}% CPU, {entry['rss_mb']:.0f} MB", _age(entry["age_seconds"])]
     if not entry["outside"]:

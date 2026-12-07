@@ -1,17 +1,20 @@
 """A child tab that is closed or put to sleep has its parent told once of the heavy bundles it left running, and
 nothing when it left none (`machine_load/child_bundles.py`, called by `routes/sessions.py` and `sleep/sleeper.py`).
-The machine is a sample file; the messages sent are kept instead of typed."""
+The machine is a sample file; the messages sent are kept instead of typed. The guard is a fake one
+(`guard_world.py`) with no boundary until a test makes one, and every tab has a conversation."""
 from __future__ import annotations
 
 import asyncio
 import dataclasses
 import json
 from datetime import datetime
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
 
 import backend.machine_load.child_bundles as child_bundles
+import backend.machine_load.reader_masks as reader_masks
 import backend.machine_load.watch_sensors as sensors
 import backend.routes.sessions as sessions_routes
 from backend._common import paths
@@ -20,8 +23,16 @@ from backend.machine_load.line_state import STATE_FILE
 from backend.machine_load.load_notice import ASLEEP, CLOSED
 from backend.sleep import sleeper
 from backend.tests.async_run import run
+from backend.tests.machine_load.guard_world import GuardWorld
 from backend.tests.machine_load.load_samples import process, write_sample
 from backend.tests.sleep.test_sleeper import READY, World, _claude
+
+
+@pytest.fixture(autouse=True)
+def guard(tmp_path, monkeypatch):
+    """The fake guard, and a conversation `conv-<tab id>` for every tab."""
+    monkeypatch.setattr(reader_masks, "jsonl_path_for_session", lambda tab: Path(f"/records/conv-{tab}.jsonl"))
+    return GuardWorld(tmp_path / "guard", monkeypatch)
 
 
 @pytest.fixture
@@ -33,8 +44,8 @@ def env(tmp_path, monkeypatch, isolated_state):
                                                       encoding="utf-8")
     monkeypatch.setenv("AGENT_PLATFORM_ROOT", str(root))
     monkeypatch.setattr(paths, "SESSION_META_PATH", tmp_path / "session_meta.json")
-    parent = register_session("agent_a", title="Head")
-    child = register_session("agent_a", title="Busy child", child=True, parent_id=parent.id)
+    parent = register_session("agent_a", title="Head", tier="projects/work")
+    child = register_session("agent_a", title="Busy child", child=True, parent_id=parent.id, tier="projects/work")
     platform = register_session("agent_a", title="Platform", tier="projects/platform")
     env = SimpleNamespace(root=root, tmp=tmp_path, parent=parent, child=child, platform=platform, sent=[],
                           awake={parent.id, platform.id})
@@ -69,6 +80,15 @@ def test_the_parent_hears_of_the_bundles_a_closed_child_left(env):
     assert f'child="{env.child.id}"' in text and 'event="closed"' in text
     assert f"Your child tab Busy child ({env.child.id}) was closed" in text
     assert "python3 -c while True: pass" in text and "process group 299" in text and "orphaned (no parent)" in text
+
+
+def test_a_parent_that_does_not_know_the_child_s_boundary_hears_of_its_bundles_hidden(env, guard):
+    guard.read(f"conv-{env.child.id}", "client-x")
+    assert _tell(env) == env.parent.id
+    text = env.sent[0][1]
+    assert f"Your child tab (別の境界のタブ) ({env.child.id}) was closed" in text
+    assert 'title="(別の境界のタブ)"' in text and "working folder and command hidden" in text
+    assert "process group 299" in text and not any(word in text for word in ("Busy child", "python3", "/work/repo"))
 
 
 def test_a_child_that_left_nothing_heavy_sends_nothing(env):

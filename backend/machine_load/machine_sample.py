@@ -7,6 +7,11 @@ line with nothing that tells where the arguments end, so the environment is what
 without it; and the name of the program (`comm`, which may hold spaces, as in `Google Chrome`) can only be read as the
 last column of a run. Programs of the system (`/bin/sleep`, say) show no environment at all.
 
+`ps` and `lsof` run with the characters read as UTF-8 and the numbers written the C way (`LC_CTYPE=UTF-8`,
+`LC_NUMERIC=C`, without `LC_ALL`, which would override both): under `LC_ALL=C` they write every byte of a name outside
+ASCII escaped (`ps` as `M-fM^W…`, `lsof` as `\xe6\x97…`), and under the operator's locale `ps` may write `99,2` for
+99.2. `lsof` still escapes a backslash and the control characters (`\\`, `\n`, `\x01`), which `lsof_name` reads back.
+
 The memory pressure level is `sysctl -n kern.memorystatus_vm_pressure_level` (1 normal, 2 warning, 4 critical, the
 level Activity Monitor shows); any other answer, or none, is None. The backend's own reader of it
 (`sleep/memory_sensor.py`) needs psutil, which the Python that runs `tabs` may not have.
@@ -44,8 +49,11 @@ PRESSURE_LEVELS = (1, 2, 4)
 PS_TIMEOUT_SEC = 5.0
 LSOF_TIMEOUT_SEC = 5.0
 SYSCTL_TIMEOUT_SEC = 2.0
-#: `ps` with a fixed number format (a decimal point, whatever the operator's locale)
-_C_LOCALE = {**os.environ, "LC_ALL": "C"}
+#: The locale `ps` and `lsof` run with (see the module docstring); `LC_ALL` is taken out, as it overrides both
+LOCALE = {"LC_CTYPE": "UTF-8", "LC_NUMERIC": "C"}
+#: The escapes `lsof` writes in a name: a byte in hexadecimal, a backslash and the control characters it names
+_LSOF_ESCAPE = re.compile(r"\\(x[0-9a-fA-F]{2}|[\\bfnrt])")
+_LSOF_CONTROLS = {"\\": b"\\", "b": b"\b", "f": b"\f", "n": b"\n", "r": b"\r", "t": b"\t"}
 _TABLE = ["ps", "-axww", "-o", "pid=,ppid=,pgid=,%cpu=,rss=,etime=,comm="]
 _COMMANDS = ["ps", "-axww", "-o", "pid=,command="]
 _ENVIRONMENTS = ["ps", "-axEww", "-o", "pid=,command="]
@@ -121,14 +129,34 @@ def read_cwds(pids: list[int]) -> dict[int, str]:
         text = _output(command, LSOF_TIMEOUT_SEC, check=False)
     except SampleError:
         return {}
+    return cwds_of(text)
+
+
+def cwds_of(text: str) -> dict[int, str]:
+    """The working folder of each process of what `lsof -Fn` printed (`p<pid>` then `n<name>` lines), with the
+    names read back from `lsof`'s escapes (`lsof_name`)."""
     cwds: dict[int, str] = {}
     pid = None
     for line in text.splitlines():
         if line.startswith("p") and line[1:].isdigit():
             pid = int(line[1:])
         elif line.startswith("n") and pid is not None:
-            cwds[pid] = line[1:]
+            cwds[pid] = lsof_name(line[1:])
     return cwds
+
+
+def lsof_name(written: str) -> str:
+    """A name as it is, from the way `lsof` wrote it: its escapes (`\\xe6`, `\\\\`, `\\n`) turned back into the
+    bytes they stand for, read as UTF-8 (a byte that is not UTF-8 becomes U+FFFD)."""
+    parts: list[bytes] = []
+    end = 0
+    for found in _LSOF_ESCAPE.finditer(written):
+        parts.append(written[end:found.start()].encode("utf-8"))
+        code = found.group(1)
+        parts.append(bytes([int(code[1:], 16)]) if code.startswith("x") else _LSOF_CONTROLS[code])
+        end = found.end()
+    parts.append(written[end:].encode("utf-8"))
+    return b"".join(parts).decode("utf-8", errors="replace")
 
 
 def processes_of(table: str, commands: str, environments: str) -> tuple[ProcessFacts, ...]:
@@ -176,11 +204,16 @@ def _pressure_of(text: str) -> int | None:
 def _output(command: list[str], timeout_sec: float, *, check: bool = True) -> str:
     """What `command` prints. Raises `SampleError` when it cannot run, takes too long or (with `check`) fails."""
     try:
-        done = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=timeout_sec,
-                              env=_C_LOCALE, check=check)
+        done = subprocess.run(command, capture_output=True, text=True, encoding="utf-8", errors="replace",
+                              timeout=timeout_sec, env=_locale_environment(), check=check)
     except (OSError, subprocess.SubprocessError) as error:
         raise SampleError(f"{command[0]} could not be run: {error}") from error
     return done.stdout
+
+
+def _locale_environment() -> dict[str, str]:
+    """This process's environment with `LOCALE` in place of `LC_ALL`."""
+    return {**{name: value for name, value in os.environ.items() if name != "LC_ALL"}, **LOCALE}
 
 
 def _sample_file(path: str) -> dict:
