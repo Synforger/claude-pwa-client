@@ -96,7 +96,7 @@ AP のタブは、エージェントの基盤そのものを受け持つ階層 p
 ```text
 Sent by the client (the operator did not type this):
 <heavy-bundle tab="ses_…" name="<タブの名前>" state="stop" notice="1">
-A bundle of processes of this tab (process group 299) has run for 10 minutes or more while the machine is above its load line.
+A bundle of processes of this tab, process group 299, has run for 10 minutes or more while the machine is above its load line.
   - tab … | /srv/work/repo | python3 -c … | 1 process, 99% CPU, 12 MB | 20m00s | orphaned (no parent)
 The machine is at state stop: 1-minute load 14.00 on 8 cores, line 12.0 (8 cores x 1.5); the tabs' own load 13.00, …
 Choose one: stop it, run it again with fewer processes in parallel, or answer with the reason it has to go on. …

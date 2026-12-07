@@ -101,3 +101,4 @@ frontend/src/features/voice | tests/e2e/scenarios/live/voice-conversation.spec.j
 
 # --- permission window ---
 frontend/src/features/permission-window | tests/e2e/scenarios/_golden/permission-window.spec.js | With a window in the status, 🔐 opens the whole input, Allow and Deny reach the answer door, a failed answer keeps the dialog, and a queue shows its position.
+backend/machine_load/load_watch.py | tests/e2e/scenarios/_golden/load-watch.spec.js | A real child tab's busy loop on a machine over the load line is listed orphaned under the child's name, its tab is told once within `notify_minutes` and then with its parent, and the stopped tabs are woken one a look once the load is back under the line. (52.6s)

@@ -59,7 +59,7 @@ def heavy_bundle_notice(entry: dict, bundle: Bundle, machine: dict, state: str, 
         f"{OPENING}",
         f'<{HEAVY_TAG} tab="{_attr(entry["tab"] or "")}" name="{_attr(entry["name"])}" state="{state}" '
         f'notice="{count}">',
-        f"A bundle of processes of {whose} (process group {bundle.group_id}) has run for {config.age_minutes:g} "
+        f"A bundle of processes of {whose}, process group {bundle.group_id}, has run for {config.age_minutes:g} "
         f"minutes or more while the machine is above its load line.",
     ]
     if why is not None:
