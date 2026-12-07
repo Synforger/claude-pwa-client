@@ -249,8 +249,10 @@ def waiting_reason(key: AnswerKey) -> dict:
 
 
 def waiting_of(ticket: str, asked_ats: list[str]) -> dict[str, dict]:
-    """What each answer of the ticket (= by its `asked_at`) that has not been delivered waits for, `waiting_reason`."""
-    return {asked_at: waiting_reason(AnswerKey(ticket, asked_at)) for asked_at in asked_ats}
+    """What each answer of the ticket (= by its `asked_at`) that has not been delivered waits for, `waiting_reason`. An answer
+    that is not in the queue (= its `delivered` line could not be written) waits for nothing and is left out."""
+    keys = [AnswerKey(ticket, asked_at) for asked_at in asked_ats]
+    return {key.asked_at: waiting_reason(key) for key in keys if answer_queue.contains(key)}
 
 
 def waits_for(tab_id: str) -> bool:

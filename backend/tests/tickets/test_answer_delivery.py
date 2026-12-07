@@ -322,10 +322,11 @@ def test_what_an_answer_waits_for_is_told_in_one_of_four_words(delivery_env):
     assert answer_delivery.waiting_reason(key) == {"reason": "no_holder"}
 
 
-def test_waiting_of_names_each_answer_by_its_asked_at(delivery_env):
+def test_waiting_of_names_each_answer_in_the_queue_by_its_asked_at(delivery_env):
     key = answered_ticket(delivery_env)
     delivery_env.busy.add("ses_a")
     run(answer_delivery.deliver(key))
+    # an answer with no `delivered` line that is not in the queue (= the line could not be written) waits for nothing
     assert answer_delivery.waiting_of(key.ticket, [key.asked_at, "2099-01-01T00:00:00.000+00:00"]) == {
-        key.asked_at: {"reason": "working"}, "2099-01-01T00:00:00.000+00:00": {"reason": "queued"}}
+        key.asked_at: {"reason": "working"}}
     assert answer_delivery.waiting_of(key.ticket, []) == {}
