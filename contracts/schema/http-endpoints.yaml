@@ -1331,7 +1331,7 @@ endpoints:
         place_outside:  { type: boolean }
         entries:        { type: array, items: { type: object }, description: "every line by time, the operator's own words and the client's `answered` / `delivered` / `returned` / `seen` lines in them" }
         answer_pending: { type: array, items: { type: string }, description: "the `asked_at` of every answer given that has no `delivered` line yet" }
-        last_delivery:  { type: object, nullable: true, description: "{result, followed}: how the last delivery ended, and whether any line came after it" }
+        last_delivery:  { type: object, nullable: true, description: "{result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer)" }
         attention:      { type: string, nullable: true, description: "why the ticket wants a look: waiting, delivery or no_holder; null when it does not" }
       required: [ok, id, status, holder, opener, place_outside, entries, answer_pending, attention]
     response_kind: json
@@ -1516,7 +1516,7 @@ endpoints:
               next:          { type: string, description: "the first line of the last line a tab wrote (= not a line the client wrote, nor the operator's words); empty when there is none" }
               answer_pending: { type: array, items: { type: string }, description: "the `asked_at` of every answer given that has no `delivered` line yet" }
               last_at:       { type: string, description: "the time of the last line" }
-              last_delivery: { type: object, nullable: true, description: "{result, followed}: how the last delivery ended, and whether any line came after it" }
+              last_delivery: { type: object, nullable: true, description: "{result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer)" }
               attention:     { type: string, nullable: true, description: "why the ticket wants a look (waiting, delivery or no_holder), or null" }
             required: [id, status, holder, opener, place_outside]
       required: [ok, tickets]

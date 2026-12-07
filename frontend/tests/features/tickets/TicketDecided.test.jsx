@@ -193,3 +193,37 @@ it('draws the line that asked for an undo among the lines by time', async () => 
   await screen.findByTestId('ticket-decided-past')
   expect(screen.getAllByTestId('ticket-entry').map((entry) => entry.dataset.kind)).toContain('overturned')
 })
+
+it('says in words about the undo, not the answer, when the request to undo did not arrive, and keeps the answer\'s words for an answer', async () => {
+  serve(() => ({ body: detail({ attention: 'delivery', last_delivery: { result: 'refused', followed: false, overturn: true } }, [decision(DECIDED_AT, 'Keep')]) }))
+  const { unmount } = render(<TicketView />)
+  const problem = (await screen.findByTestId('ticket-problem')).textContent
+  expect(problem).toMatch(/request to undo|戻すよう求めた/)
+  expect(problem).not.toMatch(/answer|答え/)
+  unmount()
+  serve(() => ({ body: detail({ attention: 'delivery', last_delivery: { result: 'refused', followed: false, overturn: false } }) }))
+  render(<TicketView />)
+  expect((await screen.findByTestId('ticket-problem')).textContent).toContain('answer')
+})
+
+it('leaves the "now" out when a decision\'s frame stands for the very line it says, and shows both when they are different lines', async () => {
+  const head = (nowAt) => ({ now: 'Keep the old door', now_at: nowAt, ask: null, tally: null })
+  serve(() => ({ body: detail({ head: head(DECIDED_AT) }, [decision(DECIDED_AT, 'Keep the old door')]) }))
+  const { unmount } = render(<TicketView />)
+  await screen.findByTestId('ticket-decided')
+  expect(screen.queryByTestId('ticket-head-now')).toBeNull()
+  unmount()
+  serve(() => ({ body: detail({ head: head('2026-12-07T09:45:00.000+00:00') }, [decision(DECIDED_AT, 'Keep the old door'),
+    line('added', '2026-12-07T09:45:00.000+00:00', { tab: 'ses_a', tab_title: 'client work', text: 'Keep the old door' })]) }))
+  render(<TicketView />)
+  await screen.findByTestId('ticket-decided')
+  expect(screen.getByTestId('ticket-head-now')).toBeTruthy()
+})
+
+it('shows the "now" again once the decision it says is folded into the earlier decisions', async () => {
+  serve(() => ({ body: detail({ head: { now: 'Old one', now_at: DECIDED_AT, ask: null, tally: null } }, [
+    decision(DECIDED_AT, 'Old one'), line('overturned', '2026-12-07T10:00:00.000+00:00', { decided_at: DECIDED_AT, text: '' })]) }))
+  render(<TicketView />)
+  await screen.findByTestId('ticket-decided-past')
+  expect(screen.getByTestId('ticket-head-now')).toBeTruthy()
+})

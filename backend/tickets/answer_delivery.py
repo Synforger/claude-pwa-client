@@ -99,12 +99,13 @@ async def _record(key: AnswerKey, row: IndexRow, result: str) -> None:
     try:
         folder = await ticket_places.folder_for(row.place_key)
         await asyncio.to_thread(ticket_service.record, key.ticket, folder, entry)
+        overturn = ticket_decided.decision_at(await asyncio.to_thread(ticket_file.read, folder, key.ticket), key.asked_at) is not None
     except Exception:
         logger.exception("ticket answer: the delivered line of id=%s asked_at=%s could not be written", key.ticket, key.asked_at)
         return
     if result in (answer_judgement.REFUSED, answer_judgement.UNCONFIRMED):
         # the answer did not arrive, or may not have: the operator's devices are told, and the ticket wants a look
-        ticket_notify.schedule(key.ticket, ticket_view.ATTENTION_DELIVERY, result=result)
+        ticket_notify.schedule(key.ticket, ticket_view.ATTENTION_DELIVERY, result=result, overturn=overturn)
 
 
 def _message_of(key: AnswerKey, entries: list[dict], *, closed: bool) -> tuple[str | None, bool]:

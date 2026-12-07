@@ -214,6 +214,19 @@ def test_an_overturn_is_not_listed_among_the_answers_still_on_their_way(delivery
     assert ticket_view.answer_pending(ticket_file.read(delivery_env.tickets, ticket)) == []
 
 
+def test_an_undo_that_cannot_be_delivered_is_recorded_and_the_operator_is_told_in_words_about_the_undo(delivery_env, monkeypatch):
+    told = []
+    monkeypatch.setattr(answer_delivery.ticket_notify, "schedule", lambda *args, **kw: told.append((args, kw)))
+    ticket = _opened()
+    decided_at = _decided(ticket)
+    run(ticket_overturn.overturn(ticket, decided_at, ""))
+    delivery_env.fail["ses_a"] = HTTPException(403, detail={"code": "ticket_outside_place", "message": "x"})
+    run(answer_delivery.deliver(AnswerKey(ticket, decided_at)))
+    assert told == [((ticket, "delivery"), {"result": "refused", "overturn": True})]
+    entries = ticket_file.read(delivery_env.tickets, ticket)
+    assert ticket_view.last_delivery(entries) == {"result": "refused", "followed": False, "overturn": True}
+
+
 # --- the door ---
 
 

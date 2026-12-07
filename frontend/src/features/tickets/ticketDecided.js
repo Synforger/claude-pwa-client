@@ -12,6 +12,15 @@ function partsOf(text) {
   return { what: head[0], why: head[1], undo: head[2], rest: blank < 0 ? '' : lines.slice(blank + 1).join('\n').trim() }
 }
 
+/** 決めを、 枠で出す物 (`shown` = まだ戻すよう求めていない決めと、 今この画面で送った決め) と、 畳む物 (`past` = 前に覆した決め) に分ける。
+ *  `sent` は今この画面で送った決めの時刻をキーにした Map。 */
+export function splitDecisions(decisions, sent) {
+  return {
+    shown: decisions.filter((decision) => !decision.overturn || sent.has(decision.at)),
+    past: decisions.filter((decision) => decision.overturn && !sent.has(decision.at)),
+  }
+}
+
 /** `entries` は `GET /tickets/{id}/answer` の件。 → 新しい順の決めの並び。 1 つは
  *  { at, writer, what, why, undo, rest, overturn }。 `overturn` は戻すよう求めた件 ({ at, text })、 まだなら null。 */
 export function decisionsOf(entries) {

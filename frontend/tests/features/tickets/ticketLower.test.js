@@ -47,6 +47,8 @@ describe('lowerArea', () => {
     expect(lowerArea(detail({ last_delivery: { result: 'unconfirmed', followed: false } })).problem).toBe('unconfirmed')
     expect(lowerArea(detail({ last_delivery: { result: 'refused', followed: true } })).problem).toBeNull()
     expect(lowerArea(detail({ last_delivery: { result: 'typed', followed: false } })).problem).toBeNull()
+    expect(lowerArea(detail({ last_delivery: { result: 'refused', followed: false, overturn: true } }))).toMatchObject({ problem: 'refused', problemOverturn: true })
+    expect(lowerArea(detail({ last_delivery: { result: 'refused', followed: false, overturn: false } })).problemOverturn).toBe(false)
   })
 })
 

@@ -1,14 +1,14 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { useT } from '../../i18n/t.js'
 import { postOverturn } from './ticketApi.js'
-import { decisionsOf } from './ticketDecided.js'
 import { Part } from './TicketHead.jsx'
 import { timeOf } from './TicketEntries.jsx'
 
 // 票の頭の「今」 の下に出す、 タブが自分で決めて進めた物 (= 決め)。 覆していない決めを新しい順に、 3 行 (決めた事・なぜ・戻し方) の枠で
 // 出し、 候補と経緯は畳む。 枠の「戻して」 は、 同じ枠の中に一言の欄を開き (ブラウザの確認の窓は使わない)、 送ると枠は「戻すよう
 // 伝えました」 に変わる。 覆した決めは、 畳んだ「前の決め (N)」 に回す (= 今この画面で送った枠だけは、 開き直すまで元の場所に残す)。
-// 真値は backend の件 (`decided` の `added` と `overturned`)。 ここは写しだけを持つ。
+// 真値は backend の件 (`decided` の `added` と `overturned`)。 ここは開閉と一言の下書きだけを持ち、 どの決めを枠で出すか (`shown`・`past`) と、
+// 今この画面で送った決め (`sent`) は TicketView が持つ (= 「今」 の段を出すかも、 同じ分け方で決めるため)。
 
 function Lines({ decision, t }) {
   return (
@@ -41,10 +41,8 @@ const sentLine = (decision, sentAt, t) => (
   </>
 )
 
-export default function TicketDecided({ ticketId, detail, reload }) {
+export default function TicketDecided({ ticketId, detail, reload, shown, past, sent, onSent }) {
   const t = useT()
-  const decisions = useMemo(() => decisionsOf(detail.entries), [detail])
-  const [sent, setSent] = useState(() => new Map())
   const [moreOpen, setMoreOpen] = useState(() => new Set())
   const [pastOpen, setPastOpen] = useState(false)
   const [editing, setEditing] = useState(null)
@@ -64,7 +62,7 @@ export default function TicketDecided({ ticketId, detail, reload }) {
     setFailure(null)
     try {
       await postOverturn(ticketId, at, word.trim())
-      setSent((was) => new Map(was).set(at, new Date().toISOString()))
+      onSent(at)
       setEditing(null)
       setWord('')
     } catch (error) {
@@ -75,8 +73,6 @@ export default function TicketDecided({ ticketId, detail, reload }) {
     }
   }
 
-  const shown = decisions.filter((decision) => !decision.overturn || sent.has(decision.at))
-  const past = decisions.filter((decision) => decision.overturn && !sent.has(decision.at))
   if (shown.length === 0 && past.length === 0) return null
 
   return (

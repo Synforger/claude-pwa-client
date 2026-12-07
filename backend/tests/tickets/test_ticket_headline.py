@@ -22,7 +22,7 @@ def test_the_head_is_the_first_paragraph_of_the_newest_line_that_opened_or_added
 
 def test_a_ticket_waiting_for_the_operator_is_headed_by_its_question_and_recommendation():
     head = ticket_headline.head_of([OPENED, ASKED], "waiting-operator")
-    assert head == {"now": "", "ask": {"text": "A or B?", "recommend": "A, because."}, "tally": None}
+    assert head == {"now": "", "now_at": "", "ask": {"text": "A or B?", "recommend": "A, because."}, "tally": None}
     assert ticket_headline.headline([OPENED, ASKED], "waiting-operator") == "A or B?"
     assert ticket_headline.head_of([OPENED, ASKED, ADDED], "waiting-operator")["now"] == "Fixed; waiting for CI."
     assert ticket_headline.head_of([OPENED, ASKED], "open")["ask"] is None
@@ -39,3 +39,9 @@ def test_a_close_with_words_heads_the_ticket_and_a_close_without_them_does_not()
     closed = _line("closed", "Done: deployed.\n\n- details")
     assert ticket_headline.head_of([OPENED, ADDED, closed], "closed")["now"] == "Done: deployed."
     assert ticket_headline.head_of([OPENED, ADDED, _line("closed", "")], "closed")["now"] == "Fixed; waiting for CI."
+
+
+def test_the_head_names_the_line_where_the_work_is_by_its_time_so_a_frame_can_stand_for_it():
+    later = {**ADDED, "at": "2026-11-19T10:00:00+00:00"}
+    assert ticket_headline.head_of([OPENED, later], "open")["now_at"] == later["at"]
+    assert ticket_headline.head_of([OPENED, ASKED], "waiting-operator")["now_at"] == ""

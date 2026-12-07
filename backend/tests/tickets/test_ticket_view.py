@@ -23,8 +23,8 @@ def test_no_answer_is_pending_when_every_one_was_delivered_or_none_was_given():
 
 def test_the_last_delivery_says_how_it_ended_and_whether_a_line_came_after():
     entries = [_line("delivered", "1", result="typed", asked_at="a"), _line("delivered", "3", result="refused", asked_at="b")]
-    assert ticket_view.last_delivery(entries) == {"result": "refused", "followed": False}
-    assert ticket_view.last_delivery([*entries, _line("seen", "4")]) == {"result": "refused", "followed": True}
+    assert ticket_view.last_delivery(entries) == {"result": "refused", "followed": False, "overturn": False}
+    assert ticket_view.last_delivery([*entries, _line("seen", "4")]) == {"result": "refused", "followed": True, "overturn": False}
     assert ticket_view.last_delivery([_line("opened", "0")]) is None
 
 
@@ -70,3 +70,18 @@ def test_the_waiting_count_counts_the_tickets_that_wait_for_the_operator():
 @pytest.mark.parametrize("listing", [None, {}, {"tickets": "x"}, {"detail": "no"}])
 def test_a_machine_that_gave_no_list_is_unreadable_and_not_zero(listing):
     assert ticket_view.waiting_count(listing) is None
+
+
+def test_a_delivery_of_the_asking_for_an_undo_is_told_from_an_answer_by_the_decision_it_names():
+    decision = {**_line("added", "1", decided=True), "at": "dec"}
+    delivered = _line("delivered", "3", result="refused", asked_at="dec")
+    assert ticket_view.last_delivery([decision, delivered]) == {"result": "refused", "followed": False, "overturn": True}
+    assert ticket_view.last_delivery([_line("asked", "1"), delivered])["overturn"] is False
+
+
+def test_the_words_of_a_notification_for_an_undo_that_did_not_arrive_are_about_the_undo_and_the_answer_ones_stay():
+    refused = ticket_view.notice_of("t", "T", "delivery", result="refused", overturn=True)[1]
+    unconfirmed = ticket_view.notice_of("t", "T", "delivery", result="unconfirmed", overturn=True)[1]
+    assert (refused, unconfirmed) == ("Your request to undo the decision was not delivered",
+                                      "Check that your request to undo the decision arrived")
+    assert ticket_view.notice_of("t", "T", "delivery", result="refused")[1] == "Your answer was not delivered"

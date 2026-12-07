@@ -55,6 +55,8 @@ function LinkifiedResult({ text, onOpenFile, errorClass }) {
 // どこに居るか」 なので、 一度取れた値はセッション中変わらない前提で保持してよい。
 // ファイル取得自体の失敗 (ネットワーク / abort) はキャッシュしない (= 次の mount で再試行)。
 const editBaseLineCache = new Map()
+// The client's notices that name a ticket: pressing the line opens the ticket screen
+const TICKET_LINK_NOTICES = new Set(['ticket-answer', 'ticket-returned', 'ticket-overturn'])
 const EDIT_BASELINE_CACHE_MAX = 500
 
 // ファイル本体は path 単位で持つ (= 基準行キャッシュとは別レイヤ)。 1 つのファイルを複数回
@@ -591,7 +593,7 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast,
           <div className="relayed-from" data-testid="tab-open-label">{t('chat.tab_open')}</div>
           <span className="bubble" data-testid="tab-open-body">{tabOpen.tier ?? '?'}</span>
         </div>
-      ) : notice && (notice.kind === 'ticket-answer' || notice.kind === 'ticket-returned') && notice.ticket ? (
+      ) : notice && TICKET_LINK_NOTICES.has(notice.kind) && notice.ticket ? (
         <div className="relayed-block">
           <button type="button" className="relayed-ticket-link" onClick={() => setOverlay('ticket', notice.ticket)} data-testid="ticket-answer-link">
             {noticeLabel(notice, t)}

@@ -694,7 +694,7 @@ export interface GetTicketsTicketAnswerResponse {
   entries: (Record<string, unknown>)[]
   /** the `asked_at` of every answer given that has no `delivered` line yet */
   answer_pending: string[]
-  /** {result, followed}: how the last delivery ended, and whether any line came after it */
+  /** {result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer) */
   last_delivery?: Record<string, unknown> | null
   /** why the ticket wants a look: waiting, delivery or no_holder; null when it does not */
   attention?: string | null
@@ -818,7 +818,7 @@ export interface GetTicketsResponse {
       answer_pending?: string[]
       /** the time of the last line */
       last_at?: string
-      /** {result, followed}: how the last delivery ended, and whether any line came after it */
+      /** {result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer) */
       last_delivery?: Record<string, unknown> | null
       /** why the ticket wants a look (waiting, delivery or no_holder), or null */
       attention?: string | null

@@ -606,7 +606,7 @@ class GetTicketsTicketAnswerResponse(BaseModel):
     place_outside: bool
     entries: list[dict[str, Any]]  # every line by time, the operator's own words and the client's `answered` / `delivered` / `returned` / `seen` lines in them
     answer_pending: list[str]  # the `asked_at` of every answer given that has no `delivered` line yet
-    last_delivery: Optional[dict[str, Any]] = None  # {result, followed}: how the last delivery ended, and whether any line came after it
+    last_delivery: Optional[dict[str, Any]] = None  # {result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer)
     attention: Optional[str] = None  # why the ticket wants a look: waiting, delivery or no_holder; null when it does not
 
 
