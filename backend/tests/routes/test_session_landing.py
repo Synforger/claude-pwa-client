@@ -154,3 +154,13 @@ def test_a_fork_or_child_tab_is_not_pinned_because_it_goes_where_its_parent_is(t
     with pytest.raises(HTTPException) as refused:
         sessions_mod.change_pin(child.id, {"action": "pin", "folder": "f"})
     assert refused.value.status_code == 400 and list_pins.load() == {}
+
+
+def test_landing_and_pinning_leave_the_order_of_the_list_the_backend_returns(isolated_state, sessions_mod):
+    """`tabs list` reads this list, so the agents see the same order as before; only the screen reorders."""
+    tabs = [isolated_state.register_session("agent_a", title=name) for name in ("A", "B", "C")]
+    before = [row["id"] for row in sessions_mod.list_sessions()]
+    note_landed(tabs[0].id, at=500.0)
+    note_landed(tabs[2].id, at=900.0)
+    sessions_mod.change_pin(tabs[1].id, {"action": "pin", "folder": "agent_a"})
+    assert [row["id"] for row in sessions_mod.list_sessions()] == before == [tab.id for tab in tabs]
