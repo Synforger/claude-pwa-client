@@ -14,9 +14,9 @@ A heavy bundle's notice goes to:
     its tab, asleep                    the parent when it is awake, else the platform's tab
     no tab any more (closed)           the platform's tab
 
-A parent that is asleep is replaced by the platform's tab the same way. The platform's tab is the tab of the
-platform's own tier (`PLATFORM_TIER`, see `watch_sensors.platform_tab`); it is told even when it sleeps, as the last
-one who can act. Without such a tab, a notice that would go to it goes nowhere.
+A parent that is asleep is replaced by the platform's tab the same way. The platform's tab is the tab of the tier the
+settings name (`platform_tier`, see `watch_sensors.platform_tab`); it is told even when it sleeps, as the last one who
+can act. Without that setting or such a tab, a notice that would go to it goes nowhere.
 """
 from __future__ import annotations
 

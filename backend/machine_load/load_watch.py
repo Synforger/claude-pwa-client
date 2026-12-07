@@ -126,7 +126,7 @@ async def _tell_owners(machine: dict, bundles: tuple[Bundle, ...], state: str, c
         count = notice_due(record.get(key), now, config)
         if count is None:
             continue
-        owner, recipients = await asyncio.to_thread(_recipients_of, entry, count)
+        owner, recipients = await asyncio.to_thread(_recipients_of, entry, count, config)
         for recipient in recipients:
             why = None if recipient.role == OWNER else (
                 OWNER_GONE if owner is None else OWNER_ASLEEP if not owner.is_awake else STILL_RUNNING)
@@ -139,8 +139,8 @@ async def _tell_owners(machine: dict, bundles: tuple[Bundle, ...], state: str, c
             if is_sent:
                 reached.append(recipient.tab)
         if not recipients:
-            logger.warning("load watch: nobody to tell about heavy bundle group=%d tab=%s (no platform tab)",
-                           bundle.group_id, entry["tab"])
+            logger.warning("load watch: nobody to tell about heavy bundle group=%d tab=%s (no tab of platform_tier=%s)",
+                           bundle.group_id, entry["tab"], config.platform_tier)
         record[key] = {"count": count, "last_at": now}
     try:
         await asyncio.to_thread(save_notices, record)
@@ -149,11 +149,12 @@ async def _tell_owners(machine: dict, bundles: tuple[Bundle, ...], state: str, c
     return reached
 
 
-def _recipients_of(entry: dict, count: int) -> tuple[TabPresence | None, tuple[Recipient, ...]]:
+def _recipients_of(entry: dict, count: int,
+                   config: LineConfig) -> tuple[TabPresence | None, tuple[Recipient, ...]]:
     """The bundle's own tab (None = gone) and the tabs to tell about it. Blocking."""
     owner = presence(entry["tab"])
     parent = presence(parent_id_of(entry["tab"], entry["parent"]))
-    return owner, notice_recipients(owner, parent, platform_tab(), is_repeat=count > 1)
+    return owner, notice_recipients(owner, parent, platform_tab(config), is_repeat=count > 1)
 
 
 async def _wake_one() -> str | None:

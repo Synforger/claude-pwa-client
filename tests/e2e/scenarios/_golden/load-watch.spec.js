@@ -40,6 +40,8 @@ age_minutes = 0.05
 notify_minutes = 0.5
 [wake]
 interval_minutes = 0.05
+[notify]
+platform_tier = "projects/platform"
 `
 const LOOK_MS = 3_000
 const NOTIFY_MS = 30_000
@@ -100,7 +102,7 @@ test.describe('golden: load-watch', () => {
       return res.json()
     }
     const parentRecord = (await seed({ sid: PARENT, title: 'load head', tier: 'projects/Work' })).jsonl_path
-    await seed({ sid: PLATFORM, title: 'platform', tier: 'projects/AP' })
+    await seed({ sid: PLATFORM, title: 'platform', tier: 'projects/platform' })
 
     // The parent opens a child through the real door: its terminal is a real shell carrying the parent's id. The
     // child has no record yet, so the first message cannot be written and the door answers 409; the tab stands.

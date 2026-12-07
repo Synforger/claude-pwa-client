@@ -28,6 +28,10 @@ pressure_stop = 4
 cpu_percent = 50
 age_minutes = {age}
 notify_minutes = 15
+{notify}"""
+#: The settings' last tab to tell: the tab of this tier
+NOTIFY = """[notify]
+platform_tier = "projects/platform"
 """
 
 
@@ -54,10 +58,10 @@ def env(tmp_path, monkeypatch, isolated_state):
     monkeypatch.setenv("AGENT_PLATFORM_ROOT", str(root))
     monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "data")
     monkeypatch.setattr(paths, "SESSION_META_PATH", tmp_path / "data" / "session_meta.json")
-    parent = register_session("agent_a", title="Head", tier="projects/AP/subprojects/S")
+    parent = register_session("agent_a", title="Head", tier="projects/work/subprojects/S")
     child = register_session("agent_a", title="Busy child", child=True, parent_id=parent.id,
-                             tier="projects/AP/subprojects/S")
-    platform = register_session("agent_a", title="AP", tier="projects/AP")
+                             tier="projects/work/subprojects/S")
+    platform = register_session("agent_a", title="Platform", tier="projects/platform")
     env = SimpleNamespace(root=root, tmp=tmp_path, parent=parent, child=child, platform=platform, sent=[],
                           awake={parent.id, child.id, platform.id}, deliver=True)
 
@@ -65,8 +69,8 @@ def env(tmp_path, monkeypatch, isolated_state):
         monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE",
                            str(write_sample(tmp_path, _machine(load1, child.id, parent.id, **kwargs))))
 
-    def settings(age: float = 10) -> None:
-        (root / "manifest" / "load-line.toml").write_text(SETTINGS.format(age=age), encoding="utf-8")
+    def settings(age: float = 10, notify: str = NOTIFY) -> None:
+        (root / "manifest" / "load-line.toml").write_text(SETTINGS.format(age=age, notify=notify), encoding="utf-8")
 
     env.machine, env.settings = machine, settings
     machine(14.0)
@@ -191,6 +195,21 @@ def test_a_bundle_whose_tab_is_gone_goes_to_the_platform_tab(env):
     del sessions_meta[env.child.id]
     run(watch.look_once())
     assert _to(env) == [env.platform.id] and "Its tab no longer exists" in env.sent[0][1]
+
+
+def test_without_platform_tier_a_bundle_nobody_awake_owns_is_told_to_nobody(env, caplog):
+    env.settings(notify="")
+    del sessions_meta[env.child.id]
+    caplog.set_level("WARNING", logger="backend.machine_load.load_watch")
+    assert run(watch.look_once()).told == [] and env.sent == []
+    assert "nobody to tell about heavy bundle group=299" in caplog.text
+
+
+def test_a_platform_tier_no_tab_works_in_tells_nobody(env):
+    env.settings(notify='[notify]\nplatform_tier = "projects/elsewhere"\n')
+    del sessions_meta[env.child.id]
+    run(watch.look_once())
+    assert env.sent == []
 
 
 def test_under_the_line_nobody_is_told(env):

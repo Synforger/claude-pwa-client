@@ -4,7 +4,8 @@ put to sleep (`sleep/sleeper.py`), so that work a child started does not run on 
 The machine is measured `SETTLE_SEC` after the close or the sleep, when what the tab's terminal ended has gone. The
 bundles listed are those of `top` (`machine_now.read_machine_with_bundles`) that the child owns; with none, nothing is
 sent. The message goes to the parent; while the machine is above its line a sleeping parent is not woken, and the
-platform's tab hears instead, as it does when the parent is gone (`notice_routing.left_bundles_recipient`).
+platform's tab (the tab of the settings' `platform_tier`) hears instead, as it does when the parent is gone
+(`notice_routing.left_bundles_recipient`).
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ import logging
 import time
 
 from backend.accounts.client_message import send_to_tab
-from backend.machine_load.line_config import read_line_config
+from backend.machine_load.line_config import LineConfig, read_line_config
 from backend.machine_load.line_judge import is_above
 from backend.machine_load.line_state import read_line_state
 from backend.machine_load.load_notice import left_bundles_notice
@@ -55,7 +56,7 @@ async def tell_left_bundles(child_id: str, parent_id: str, title: str, event: st
     if not left:
         return None
     is_above_now = is_above(read_line_state(config, now=time.time()))
-    recipient = await asyncio.to_thread(_recipient_of, parent_id, is_above_now)
+    recipient = await asyncio.to_thread(_recipient_of, parent_id, is_above_now, config)
     if recipient is None:
         logger.warning("child bundles: nobody to tell about %d bundles of child=%s", len(left), child_id)
         return None
@@ -67,6 +68,6 @@ async def tell_left_bundles(child_id: str, parent_id: str, title: str, event: st
     return recipient.tab if is_sent else None
 
 
-def _recipient_of(parent_id: str, is_above_now: bool) -> Recipient | None:
+def _recipient_of(parent_id: str, is_above_now: bool, config: LineConfig) -> Recipient | None:
     """Who hears of the left bundles. Blocking."""
-    return left_bundles_recipient(presence(parent_id), platform_tab(), is_above=is_above_now)
+    return left_bundles_recipient(presence(parent_id), platform_tab(config), is_above=is_above_now)

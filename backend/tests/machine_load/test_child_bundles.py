@@ -15,7 +15,7 @@ import backend.machine_load.child_bundles as child_bundles
 import backend.machine_load.watch_sensors as sensors
 import backend.routes.sessions as sessions_routes
 from backend._common import paths
-from backend._common.state import register_session
+from backend._common.state import register_session, sessions_meta
 from backend.machine_load.line_state import STATE_FILE
 from backend.machine_load.load_notice import ASLEEP, CLOSED
 from backend.sleep import sleeper
@@ -28,12 +28,14 @@ from backend.tests.sleep.test_sleeper import READY, World, _claude
 def env(tmp_path, monkeypatch, isolated_state):
     """A parent tab and its child, both awake; the child's busy loop runs on after it."""
     root = tmp_path / "root"
-    root.mkdir()
+    (root / "manifest").mkdir(parents=True)
+    (root / "manifest" / "load-line.toml").write_text('[notify]\nplatform_tier = "projects/platform"\n',
+                                                      encoding="utf-8")
     monkeypatch.setenv("AGENT_PLATFORM_ROOT", str(root))
     monkeypatch.setattr(paths, "SESSION_META_PATH", tmp_path / "session_meta.json")
     parent = register_session("agent_a", title="Head")
     child = register_session("agent_a", title="Busy child", child=True, parent_id=parent.id)
-    platform = register_session("agent_a", title="AP", tier="projects/AP")
+    platform = register_session("agent_a", title="Platform", tier="projects/platform")
     env = SimpleNamespace(root=root, tmp=tmp_path, parent=parent, child=child, platform=platform, sent=[],
                           awake={parent.id, platform.id})
 
@@ -87,6 +89,12 @@ def test_above_the_line_a_sleeping_parent_is_not_woken_and_the_platform_tab_hear
     state.write_text(json.dumps({"at": at, "state": "stop"}), encoding="utf-8")
     assert _tell(env, ASLEEP) == env.platform.id
     assert "The child tab Busy child" in env.sent[0][1] and "was put to sleep" in env.sent[0][1]
+
+
+def test_without_platform_tier_a_gone_parent_leaves_nobody_to_tell(env):
+    (env.root / "manifest" / "load-line.toml").unlink()
+    del sessions_meta[env.parent.id]
+    assert _tell(env) is None and env.sent == []
 
 
 def test_closing_a_child_starts_the_telling_and_closing_another_tab_does_not(env, monkeypatch):

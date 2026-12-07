@@ -36,3 +36,26 @@ def test_a_broken_file_and_a_value_that_is_not_a_number_add_nothing(tmp_path, mo
     monkeypatch.setenv("AGENT_PLATFORM_ROOT", str(tmp_path))
     config, is_found = read_line_config()
     assert is_found and config.ratio == 1.5 and config.stale_minutes == 5
+
+
+def test_the_last_tier_to_tell_is_read_as_text_and_the_machines_file_overrides_it(tmp_path):
+    (tmp_path / "manifest").mkdir()
+    (tmp_path / "manifest/load-line.toml").write_text('[notify]\nplatform_tier = " projects/platform "\n')
+    assert read_line_config(tmp_path)[0].platform_tier == "projects/platform"
+    (tmp_path / "config/platform").mkdir(parents=True)
+    (tmp_path / "config/platform/load-line.toml").write_text('[notify]\nplatform_tier = "orgs/platform"\n')
+    assert read_line_config(tmp_path)[0].platform_tier == "orgs/platform"
+
+
+def test_without_a_last_tier_or_with_one_that_is_not_text_there_is_none(tmp_path):
+    (tmp_path / "manifest").mkdir()
+    for written in ("[line]\nratio = 2.0\n", '[notify]\nplatform_tier = ""\n', "[notify]\nplatform_tier = 4\n",
+                    "[notify]\nplatform_tier = true\n", '[line]\nplatform_tier = "projects/platform"\n'):
+        (tmp_path / "manifest/load-line.toml").write_text(written)
+        assert read_line_config(tmp_path)[0].platform_tier is None, written
+
+
+def test_a_number_key_is_not_read_from_text(tmp_path):
+    (tmp_path / "manifest").mkdir()
+    (tmp_path / "manifest/load-line.toml").write_text('[line]\nratio = "2.0"\n')
+    assert read_line_config(tmp_path)[0].ratio == 1.5

@@ -18,9 +18,12 @@ are under `$AGENT_PLATFORM_ROOT`. The values are ratios of the core count and mi
     stale_minutes = 3      # a state file older than this is not believed
     [wake]
     interval_minutes = 1   # the time between two wakes of tabs that were stopped
+    [notify]
+    platform_tier = "projects/platform"   # the tier whose tab hears what no other tab can be told (none: nobody)
 
 A missing file, or one that cannot be read or parsed, adds nothing; a key that is missing or is not a number keeps the
-value below it. With neither file read, the values are the defaults of `LineConfig`, which are those of the sample.
+value below it (`platform_tier` is read only as a string that is not empty, and has no value below it: without it the
+load watch has no last tab to tell). With neither file read, the values are the defaults of `LineConfig`, which are those of the sample.
 """
 from __future__ import annotations
 
@@ -39,7 +42,10 @@ SECTIONS = {
     "bundles": ("cpu_percent", "age_minutes", "notify_minutes"),
     "hook": ("note_minutes", "stale_minutes"),
     "wake": ("interval_minutes",),
+    "notify": ("platform_tier",),
 }
+#: The keys read as text; every other key is read as a number
+TEXT_KEYS = frozenset({"platform_tier"})
 
 
 @dataclass(frozen=True)
@@ -54,6 +60,7 @@ class LineConfig:
     note_minutes: float = 10.0
     stale_minutes: float = 3.0
     interval_minutes: float = 1.0
+    platform_tier: str | None = None
 
 
 def platform_root() -> Path | None:
@@ -86,15 +93,19 @@ def _table_of(path: Path) -> dict | None:
         return None
 
 
-def _values_of(table: dict) -> dict[str, float | int]:
-    """The keys of `SECTIONS` that `table` sets to a number (`true` and `false` are not numbers)."""
-    values: dict[str, float | int] = {}
+def _values_of(table: dict) -> dict[str, float | int | str]:
+    """The keys of `SECTIONS` that `table` sets to a value of their kind: a number (`true` and `false` are not
+    numbers), or for `TEXT_KEYS` a string that is not empty."""
+    values: dict[str, float | int | str] = {}
     for section, keys in SECTIONS.items():
         part = table.get(section)
         if not isinstance(part, dict):
             continue
         for key in keys:
             value = part.get(key)
-            if isinstance(value, (int, float)) and not isinstance(value, bool):
+            if key in TEXT_KEYS:
+                if isinstance(value, str) and value.strip():
+                    values[key] = value.strip()
+            elif isinstance(value, (int, float)) and not isinstance(value, bool):
                 values[key] = value
     return values
