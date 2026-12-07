@@ -5,8 +5,11 @@ export interface ToolUse {
   id: string
   name: string
   input: Record<string, unknown>
-  /** ToolResult が紐付いた後に充填される (= reconcile 経路、 domain/Message attachToolResults)。 */
-  result?: { content: unknown; is_error: boolean }
+  /** tool_use を載せた record 行の timestamp (= epoch ms、 呼び出しの時刻)。 時刻の無い行では無い。 */
+  ts?: number
+  /** ToolResult が紐付いた後に充填される (= reconcile 経路、 domain/Message attachToolResults)。
+   *  ts は tool_result を載せた record 行の timestamp (= 終わりの時刻)。 時刻の無い行では無い。 */
+  result?: { content: unknown; is_error: boolean; ts?: number }
 }
 
 /** Anthropic tool_result block (= user message.content の type=tool_result)。 */

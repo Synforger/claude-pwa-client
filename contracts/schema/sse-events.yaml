@@ -48,6 +48,7 @@ events:
         properties:
           content: { type: array, description: "raw JSONL content list (= tool_result block 含む)" }
         additionalProperties: false
+      ts:      { type: integer, nullable: true, description: "epoch ms of the row's timestamp (= the end time of the tool calls whose results the row holds; null when the row has none)" }
     additionalProperties: false
     invariants:
       - "content list に tool_result block を 1 個以上含む行だけがこの型になる (= それ以外は user_message へ畳む)"

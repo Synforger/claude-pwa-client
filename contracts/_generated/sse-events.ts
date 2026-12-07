@@ -16,6 +16,8 @@ export interface UserEvent {
     /** raw JSONL content list (= tool_result block 含む) */
     content: unknown[]
   }
+  /** epoch ms of the row's timestamp (= the end time of the tool calls whose results the row holds; null when the row has none) */
+  ts?: number | null
 }
 
 /** ユーザ発話 (= claude が JSONL の user 行に書いた瞬間) */

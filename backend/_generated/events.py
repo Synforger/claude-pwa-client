@@ -19,6 +19,7 @@ class UserEvent(BaseModel):
     sid: Optional[str] = None  # session id (= 配送 envelope が注入)
     corr_id: Optional[str] = None  # W3C trace_id 頭 8 文字 (= 配送 envelope が注入)
     message: dict[str, Any]
+    ts: Optional[int] = None  # epoch ms of the row's timestamp (= the end time of the tool calls whose results the row holds; null when the row has none)
 
 
 class UserMessageEvent(BaseModel):
