@@ -1305,6 +1305,7 @@ endpoints:
         place_outside:  { type: boolean }
         entries:        { type: array, items: { type: object }, description: "every line by time, the operator's own words and the client's `answered` / `delivered` / `returned` / `seen` lines in them" }
         answer_pending: { type: array, items: { type: string }, description: "the `asked_at` of every answer given that has no `delivered` line yet" }
+        answer_waiting: { type: object, additionalProperties: { type: object }, description: "what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)" }
         last_delivery:  { type: object, nullable: true, description: "{result, followed}: how the last delivery ended, and whether any line came after it" }
         attention:      { type: string, nullable: true, description: "why the ticket wants a look: waiting, delivery or no_holder; null when it does not" }
       required: [ok, id, status, holder, opener, place_outside, entries, answer_pending, attention]
@@ -1456,6 +1457,7 @@ endpoints:
         opener:        { type: string, description: "the tab that asked first" }
         place_outside: { type: boolean }
         entries:       { type: array, items: { type: object }, description: "the lines; one the reader may not read is {kind, at, hidden: true, text} (= ticket_read_check)" }
+        answer_waiting: { type: object, additionalProperties: { type: object }, description: "what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)" }
       required: [ok, id, status, holder, opener, entries]
     response_kind: json
     auth: localhost
@@ -1489,6 +1491,7 @@ endpoints:
               marks:         { type: array, items: { type: string }, description: "overdue, due_soon, waiting_stale, idle, in that order (= none for a closed ticket)" }
               next:          { type: string, description: "the first line of the last line a tab wrote (= not a line the client wrote, nor the operator's words); empty when there is none" }
               answer_pending: { type: array, items: { type: string }, description: "the `asked_at` of every answer given that has no `delivered` line yet" }
+              answer_waiting: { type: object, additionalProperties: { type: object }, description: "what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)" }
               last_at:       { type: string, description: "the time of the last line" }
               last_delivery: { type: object, nullable: true, description: "{result, followed}: how the last delivery ended, and whether any line came after it" }
               attention:     { type: string, nullable: true, description: "why the ticket wants a look (waiting, delivery or no_holder), or null" }
