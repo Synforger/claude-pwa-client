@@ -46,6 +46,8 @@ from backend.accounts.account_move import move_tab_account
 from backend.accounts.tab_claim import claimed
 from backend.accounts.tab_restart import reset_tab_status, stop_tab_claude
 from backend.fork.lineage import write_lineage
+from backend.machine_load.child_bundles import start_telling
+from backend.machine_load.load_notice import CLOSED
 from backend.terminal import input_ready
 from backend.terminal.child_folder import clear_child_folder
 from backend.terminal.runner import kill_tmux_session, pty_sessions
@@ -315,9 +317,13 @@ async def move_session_account(session_id: str, payload: dict = Body(...), _: st
 
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str, _: str = Depends(require_session)):
+    meta = state.sessions_meta.get(session_id)
     # A terminal being started for the tab is waited for, and none is started until the tab is out of the table.
     async with spawn_lock(session_id):
         await _close_tab(session_id)
+    # A closed child's parent hears of the heavy processes the child left running (= `machine_load/child_bundles.py`).
+    if meta is not None and meta.child and meta.parent_id:
+        start_telling(meta.id, meta.parent_id, meta.title, CLOSED)
     return {"status": "ok", "session_id": session_id}
 
 

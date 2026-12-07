@@ -85,6 +85,12 @@ reason names the `tailscale serve` command that would).
   command, CPU, age, `orphaned (no parent)`), or `heavy bundles 0`; `--machine` prints that part only, without asking
   the backend; `--json` adds it to the backend's answer as `machine_load` (with `--machine`, what `machine_load` holds,
   not wrapped)
+- Messages of the client's load watch (`docs/reference/load-watch.md`), each after the client's own opening line:
+  `<heavy-bundle tab="…" state="…" notice="N">` says that a bundle of processes this tab (or, when named so, a child or
+  a tab that cannot be woken) started has run long while the machine is above its load line: stop it, run it again with
+  fewer processes in parallel, or answer with the reason it has to go on. `<load-line-under>` says that the machine is
+  back under the line and lists the commands a hook stopped in this tab: run again what still has to run, one heavy run
+  at a time
 - `tabs new`, `children`, `close`, `rename`, `sleep`, `capacity`, `report`, and working as a child: skill `tabs-children`
 - `tabs rollover`: skill `tabs-rollover`
 - A tab's conversation record: skill `tabs-records`

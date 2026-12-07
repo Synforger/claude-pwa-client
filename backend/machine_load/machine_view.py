@@ -63,10 +63,10 @@ def machine_lines(machine: dict, config: LineConfig, *, is_config_found: bool) -
         lines.append(f"heavy bundles {heavy_count} ({config.cpu_percent:g}% CPU or more, most first):")
     else:
         lines.append(f"heavy bundles 0 (none at {config.cpu_percent:g}% CPU or more)")
-    lines += [_line(entry) for entry in top[:heavy_count]]
+    lines += [bundle_line(entry) for entry in top[:heavy_count]]
     if top[heavy_count:]:
         lines.append(f"largest in memory (pressure {pressure} reaches {config.pressure_stop}):")
-        lines += [_line(entry) for entry in top[heavy_count:]]
+        lines += [bundle_line(entry) for entry in top[heavy_count:]]
     return lines
 
 
@@ -101,7 +101,7 @@ def _command_head(command: str, name: str) -> str:
     return command_of(command[found.start() + 1:] if found else command)
 
 
-def _line(entry: dict) -> str:
+def bundle_line(entry: dict) -> str:
     """One bundle as a line: owner | working folder | command | size | age | parent."""
     if entry["outside"]:
         owner = f"outside the tabs: {entry['name']}"

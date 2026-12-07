@@ -324,7 +324,7 @@ endpoints:
     response_kind: json
     auth: localhost
     invariants:
-      - "draws no line and decides no limit: the only limit is child_sessions_max, as the operator wrote it"
+      - "decides no limit and no load state: the only limit is child_sessions_max, as the operator wrote it, and the load line's state is the load watch's (backend/machine_load/load_watch.py)"
       - "same_login names accounts, never the login: no uuid, mail address or name of it is answered or logged"
       - "a request handed on by tailscale serve is 403 (code = capacity_local_only)"
     implementation: backend/routes/capacity.py
