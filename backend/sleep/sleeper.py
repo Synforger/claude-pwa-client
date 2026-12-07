@@ -10,6 +10,8 @@ typed in that time would reach a claude that is ending and be lost, so the deliv
 (`wait_until_asleep`) and then delivers to the sleeping tab. The patrol's sleeps take the tab's claim
 (`accounts/tab_claim.py`), so that they never end a tab the account fallback or hold is working on.
 
+A child that falls asleep has its parent told about the heavy processes it left running (= `machine_load/child_bundles.py`).
+
 Used by `sleep_patrol.py` (= `put_to_sleep`), by a parent tab putting its child to sleep (= `sleep_now`, through
 `routes/child_sessions.py`), by the account hold, which stops a tab at a break it has read itself (= `sleep_at_break`),
 and by the delivery of messages (= `wait_until_asleep`, `routes/agent_messages.py`).
@@ -26,6 +28,8 @@ import psutil
 import backend.jsonl.jsonl_watcher as jsonl_watcher
 from backend._common.state import SessionDef, SleepMark, save_sessions_meta, sessions_meta, sessions_overview
 from backend.accounts.tab_claim import claimed
+from backend.machine_load.child_bundles import start_telling
+from backend.machine_load.load_notice import ASLEEP
 from backend.sleep.sleep_judgement import PASSING, judge
 from backend.sleep.sleep_sensors import gather
 from backend.terminal.pty_discover import claude_pid_in_pane
@@ -172,6 +176,9 @@ async def _end(meta: SessionDef, minutes: int, by_hand: bool, stopped_by_limit: 
         return (CLAUDE_DID_NOT_END,)
     await _close_terminal(session_id)
     sessions_overview.notify()
+    # A sleeping child's parent hears of the heavy processes the child left running (= `machine_load/child_bundles.py`).
+    if meta.child and meta.parent_id:
+        start_telling(meta.id, meta.parent_id, meta.title, ASLEEP)
     flags = "".join(f" {name}=1" for name, on in (("by_hand", by_hand), ("reported", reported), ("pressure", pressure))
                     if on)
     logger.info("sleep: session=%s claude_sid=%s idle_min=%d context_pct=%s%s", session_id, record.stem,
