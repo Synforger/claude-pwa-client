@@ -100,6 +100,27 @@ def test_user_tool_result():
     assert events[0]["message"]["content"][0]["tool_use_id"] == "t1"
 
 
+def test_user_tool_result_carries_the_time_of_its_row():
+    """The end of a tool call is the time of the row that holds its result; the start is the assistant row's `ts`."""
+    call = {
+        "type": "assistant", "uuid": "a1", "timestamp": "2026-12-07T01:00:00.250Z",
+        "message": {"id": "m1", "content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}]},
+    }
+    result = {
+        "type": "user", "timestamp": "2026-12-07T01:00:03.750Z",
+        "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]},
+    }
+    started = jsonl_line_to_events(call)[0]["ts"]
+    ended = jsonl_line_to_events(result)[0]["ts"]
+    assert isinstance(started, int) and isinstance(ended, int)
+    assert ended - started == 3500
+
+
+def test_user_tool_result_of_a_row_without_a_time_has_none():
+    line = {"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t1", "content": "ok"}]}}
+    assert jsonl_line_to_events(line)[0]["ts"] is None
+
+
 def test_user_plain_prompt_string():
     line = {
         "type": "user",
