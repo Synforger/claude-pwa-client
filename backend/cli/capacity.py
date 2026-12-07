@@ -15,8 +15,9 @@
 
 `tabs.py` reads the command word and hands the rest here with its way of calling the backend. The door is `GET /capacity`
 (`backend/routes/capacity.py`); the tab that asks is `PWA_SID` (= its children are counted). The machine is measured
-here, not by the backend (`backend/machine_load/`), so `--machine` answers while the backend is down. A failure goes to
-stderr as `tabs: <reason>` and the command ends with 1.
+here, not by the backend (`backend/machine_load/`), so `--machine` answers while the backend is down. A machine that cannot be measured
+leaves the backend's part as it is, with `load: UNKNOWN` (and `machine_load` null); only `--machine` then ends with 1.
+A failure goes to stderr as `tabs: <reason>` and the command ends with 1.
 """
 from __future__ import annotations
 
@@ -48,12 +49,16 @@ def run(argv: list[str], call: Callable[..., tuple[int, object]]) -> int:
         return 2
     as_json = "--json" in argv
     config, is_config_found = read_line_config()
+    machine: dict | None = None
     try:
         machine = {**read_machine(config), "state": read_line_state(config, now=time.time())}
+        machine_part = machine_lines(machine, config, is_config_found=is_config_found)
     except SampleError as error:
         print(f"tabs: the machine could not be measured: {error}", file=sys.stderr)
-        return 1
-    machine_part = machine_lines(machine, config, is_config_found=is_config_found)
+        if "--machine" in argv:
+            return 1
+        # The backend's part does not depend on the measurement, so it is still printed.
+        machine_part = ["load: UNKNOWN (the machine could not be measured)"]
     if "--machine" in argv:
         print(json.dumps(machine, ensure_ascii=False, indent=2) if as_json else "\n".join(machine_part))
         return 0

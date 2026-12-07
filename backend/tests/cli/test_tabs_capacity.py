@@ -179,6 +179,18 @@ def test_a_machine_that_cannot_be_measured_ends_with_1(tmp_path, monkeypatch, ca
     assert capsys.readouterr().err.startswith("tabs: the machine could not be measured: the sample file ")
 
 
+def test_a_machine_that_cannot_be_measured_leaves_the_backends_part_and_an_unknown_load(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(tmp_path / "missing.json"))
+    monkeypatch.setattr(capacity, "lines_of", lambda body: ["machine home: child tabs no limit"])
+    assert capacity.run([], lambda *args, **kwargs: (200, {"machine": "home"})) == 0
+    captured = capsys.readouterr()
+    assert captured.out.splitlines() == ["machine home: child tabs no limit",
+                                         "load: UNKNOWN (the machine could not be measured)"]
+    assert captured.err.startswith("tabs: the machine could not be measured: the sample file ")
+    assert capacity.run(["--json"], lambda *args, **kwargs: (200, {"machine": "home"})) == 0
+    assert json.loads(capsys.readouterr().out) == {"machine": "home", "machine_load": None}
+
+
 def test_the_command_answers_the_machine_while_no_backend_runs(tmp_path):
     environment = {key: value for key, value in os.environ.items() if key not in ("AGENT_PLATFORM_ROOT", "PWA_SID")}
     environment.update(CPC_LOAD_SAMPLE_FILE=str(write_sample(tmp_path, OVERLOAD)), PWA_PORT="9",
