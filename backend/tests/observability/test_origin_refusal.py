@@ -37,6 +37,7 @@ main /agents
 main /accounts
 main /sessions/{session_id}/children
 main /capacity
+main /machine-load
 main /device/catalog
 main /device/screen/settings
 main /device/screen

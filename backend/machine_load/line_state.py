@@ -35,18 +35,24 @@ def state_path(root: Path | None = None) -> Path | None:
     return None if root is None else root / STATE_FILE
 
 
-def read_line_state(config: LineConfig, *, now: float, root: Path | None = None) -> str:
-    """The state the watch wrote (one of `STATES`), or `UNKNOWN` when the file is missing, cannot be read, holds no
-    known state or was written `config.stale_minutes` or more before `now` (epoch seconds)."""
+def read_line_file(config: LineConfig, *, now: float, root: Path | None = None) -> dict | None:
+    """What the watch wrote, as written, while it says something about now; None when the file is missing, cannot
+    be read, holds no known state or was written `config.stale_minutes` or more before `now` (epoch seconds)."""
     path = state_path(root)
     if path is None:
-        return UNKNOWN
+        return None
     try:
         written = json.loads(path.read_text(encoding="utf-8"))
         at = datetime.fromisoformat(written["at"]).timestamp()
         state = written["state"]
     except (OSError, UnicodeDecodeError, ValueError, KeyError, TypeError):
-        return UNKNOWN
+        return None
     if state not in STATES or now - at >= config.stale_minutes * 60:
-        return UNKNOWN
-    return state
+        return None
+    return written
+
+
+def read_line_state(config: LineConfig, *, now: float, root: Path | None = None) -> str:
+    """The state the watch wrote (one of `STATES`), or `UNKNOWN` when `read_line_file` gives nothing."""
+    written = read_line_file(config, now=now, root=root)
+    return UNKNOWN if written is None else written["state"]
