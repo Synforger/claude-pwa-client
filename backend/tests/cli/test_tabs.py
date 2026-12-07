@@ -19,6 +19,8 @@ import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent.parent.parent
 TABS = REPO_ROOT / "backend" / "cli" / "tabs.py"
+# 一覧の伏せ方の判定 (= 番人の置き場は import の時に HOME から決まるので、 試験は HOME を変えてから読み込む)
+HIDDEN_TABS = REPO_ROOT / "backend" / "cli" / "hidden_tabs.py"
 SHIM = REPO_ROOT / "bin" / "tabs"
 SESSION = "11111111-2222-3333-4444-555555555555"
 
@@ -748,7 +750,7 @@ def test_the_listing_hides_a_tab_working_in_a_boundary_this_tab_does_not_know(tm
     monkeypatch.setenv("GUARD_CONFIG_DIR", str(guard))
     monkeypatch.setenv("AREA_GUARD_STATE", str(marks))
 
-    spec = importlib.util.spec_from_file_location("tabs_listing", TABS)
+    spec = importlib.util.spec_from_file_location("hidden_tabs_listing", HIDDEN_TABS)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     work = tmp_path
@@ -992,8 +994,8 @@ def test_without_an_answer_from_the_guard_the_listing_stays_as_it_was(world, gua
     assert lines["ses_b"][1:] == ["別の境界", "口座=personal", "未起動", "境界=なし", "(別の境界のタブ)"]
 
 
-def load_tabs_module():
-    spec = importlib.util.spec_from_file_location("tabs_outward_names", TABS)
+def load_hidden_tabs_module():
+    spec = importlib.util.spec_from_file_location("hidden_tabs_outward_names", HIDDEN_TABS)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -1002,7 +1004,7 @@ def load_tabs_module():
 def test_a_guard_that_does_not_answer_in_time_gives_no_outward_names(world, monkeypatch):
     world.install_guard({"role-b": str(world.folder["B"])}, sleep_sec=30)
     monkeypatch.setenv("HOME", str(world.tabs.home))
-    module = load_tabs_module()
+    module = load_hidden_tabs_module()
     monkeypatch.setattr(module, "OUTWARD_NAMES_TIMEOUT_SEC", 1)
     assert module.ask_outward_names(world.tabs.agent, "viewer-conv") == {}
 
@@ -1010,7 +1012,7 @@ def test_a_guard_that_does_not_answer_in_time_gives_no_outward_names(world, monk
 def test_the_outward_names_come_back_by_name_with_real_folders_and_without_a_session_when_it_is_unknown(world, monkeypatch):
     world.install_guard({"role-b": str(world.folder["B"])}, junk=True)
     monkeypatch.setenv("HOME", str(world.tabs.home))
-    module = load_tabs_module()
+    module = load_hidden_tabs_module()
     assert module.ask_outward_names(world.tabs.agent, None) == {"role-b": str(world.folder["B"])}
     assert world.roles_asked() == [["--roles", "--folder", str(world.tabs.agent)]]
     assert module.ask_outward_names(None, "viewer-conv") == {}
