@@ -1,5 +1,6 @@
 """`tabs capacity`: what it asks the backend and how it prints the answer, with the machine's load measured without the
-backend (from sample files, `CPC_LOAD_SAMPLE_FILE`)."""
+backend (from sample files, `CPC_LOAD_SAMPLE_FILE`), and its heavy bundles hidden from the asking tab as `tabs list`
+hides their tabs. The judgement of `tabs list` is handed in by the test; the guard is a fake one (`guard_world.py`)."""
 from __future__ import annotations
 
 import json
@@ -13,7 +14,8 @@ import pytest
 
 from backend._common import paths
 from backend.cli import capacity
-from backend.tests.machine_load.load_samples import OVERLOAD, process, write_sample, write_saved_tabs
+from backend.tests.machine_load.guard_world import GuardWorld
+from backend.tests.machine_load.load_samples import CHILD, HEAD, OVERLOAD, process, write_sample, write_saved_tabs
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 #: A machine under the line with nothing heavy on it
@@ -40,10 +42,23 @@ class _Calls:
 
 
 @pytest.fixture(autouse=True)
-def _sampled_machine(tmp_path, monkeypatch):
-    """Every test measures `QUIET` unless it names another sample, and reads the tabs' names from a list of its own."""
+def guard(tmp_path, monkeypatch):
+    """Every test measures `QUIET` unless it names another sample, reads the tabs' names from a list of its own, asks
+    as the tab `HEAD` (the parent of the sample's child) and has a guard with no boundary until it makes one."""
     monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(write_sample(tmp_path, QUIET, "quiet.json")))
     monkeypatch.setattr(paths, "SESSION_META_PATH", write_saved_tabs(tmp_path))
+    monkeypatch.setenv("PWA_SID", HEAD)
+    monkeypatch.delenv("PWA_PARENT_SID", raising=False)
+    return GuardWorld(tmp_path / "guard", monkeypatch)
+
+
+def _all_seen(tab_ids: set[str]) -> dict[str, str | None]:
+    return dict.fromkeys(tab_ids)
+
+
+def _run(argv: list[str], call=None, hidden_tab_names=_all_seen, viewer: str | None = "conv-viewer") -> int:
+    """`tabs capacity` with the backend `call` (none for `--machine`) and the judgement of `tabs list` handed in."""
+    return capacity.run(argv, call or _no_backend, hidden_tab_names, lambda: viewer)
 
 
 def _no_backend(*args, **kwargs):
@@ -53,7 +68,7 @@ def _no_backend(*args, **kwargs):
 def test_the_asking_tab_is_named_so_its_children_are_counted(monkeypatch, capsys):
     monkeypatch.setenv("PWA_SID", "ses_a")
     calls = _Calls()
-    assert capacity.run([], calls) == 0
+    assert _run([], calls) == 0
     assert calls.made == ["/capacity?session=ses_a"]
     printed = capsys.readouterr().out
     assert "machine company: child tabs no limit (this tab has 1)" in printed
@@ -69,7 +84,7 @@ def test_the_asking_tab_is_named_so_its_children_are_counted(monkeypatch, capsys
 def test_json_prints_the_backends_answer(monkeypatch, capsys):
     monkeypatch.delenv("PWA_SID", raising=False)
     calls = _Calls()
-    assert capacity.run(["--json"], calls) == 0
+    assert _run(["--json"], calls) == 0
     printed = json.loads(capsys.readouterr().out)
     assert calls.made == ["/capacity"] and {key: printed[key] for key in printed if key != "machine_load"} == VIEW
     assert printed["machine_load"]["load1"] == 2.5 and printed["machine_load"]["state"] == "unknown"
@@ -77,13 +92,13 @@ def test_json_prints_the_backends_answer(monkeypatch, capsys):
 
 def test_a_refusal_is_printed_and_ends_with_1(capsys):
     calls = _Calls(403, {"detail": {"code": "capacity_local_only", "message": "this machine only"}})
-    assert capacity.run([], calls) == 1
+    assert _run([], calls) == 1
     assert "this machine only" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("argv", [["--all"], ["--json", "--json"], ["--machine", "--machine"], ["machine"]])
 def test_other_words_print_the_usage(argv):
-    assert capacity.run(argv, _Calls()) == 2
+    assert _run(argv, _Calls()) == 2
 
 
 @pytest.mark.parametrize(("usage", "expected"), [
@@ -94,7 +109,7 @@ def test_other_words_print_the_usage(argv):
 ])
 def test_a_window_the_account_does_not_have_now_is_not_named(usage, expected, capsys):
     calls = _Calls(body={**VIEW, "accounts": [{"id": "work", "usage": usage, "tabs_with_claude": 1}]})
-    assert capacity.run([], calls) == 0
+    assert _run([], calls) == 0
     assert f"account work: {expected}; claude running 1" in capsys.readouterr().out
 
 
@@ -119,7 +134,7 @@ def test_the_compactions_before_the_close_get_one_warning_line_naming_the_latest
 def test_the_machine_alone_asks_no_backend_and_names_the_line_the_pressure_and_each_heavy_bundle(
         tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(write_sample(tmp_path, OVERLOAD)))
-    assert capacity.run(["--machine"], _no_backend) == 0
+    assert _run(["--machine"], _no_backend) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == ("load: 14.00 / 10.00 / 7.00 (1, 5, 15 min) on 8 cores; line 12.0 (8 cores x 1.5, the defaults: "
                         "no load-line.toml); tabs' own 12.85, outside the tabs 1.15; memory pressure 4 (critical); "
@@ -132,7 +147,7 @@ def test_the_machine_alone_asks_no_backend_and_names_the_line_the_pressure_and_e
     assert lines[4] == ("  - tab load list (projects/AP, ses_child00001, child of ses_head000001) | /work/repo | "
                         "python3 -c while True: pass | 1 process, 60% CPU, 10 MB | 20m00s | orphaned (no parent)")
     assert lines[5:7] == ["largest in memory (pressure 4 reaches 4):",
-                          "  - outside the tabs: WindowServer | cwd ? | WindowServer -daemon | 1 process, 5% CPU, "
+                          "  - outside the tabs: WindowServer | working folder and command hidden | 1 process, 5% CPU, "
                           "600 MB | 1m00s"]
     assert len(lines) == 7 and not any("claude" in line or "node" in line or "caffeinate" in line for line in lines)
 
@@ -140,7 +155,7 @@ def test_the_machine_alone_asks_no_backend_and_names_the_line_the_pressure_and_e
 @pytest.mark.parametrize("argv", [["--machine", "--json"], ["--json", "--machine"]])
 def test_the_machine_alone_as_json_is_the_state_files_shape(tmp_path, monkeypatch, capsys, argv):
     monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(write_sample(tmp_path, {**OVERLOAD, "pressure": 3})))
-    assert capacity.run(argv, _no_backend) == 0
+    assert _run(argv, _no_backend) == 0
     machine = json.loads(capsys.readouterr().out)
     assert datetime.fromisoformat(machine["at"]).tzinfo is not None
     assert {key: machine[key] for key in machine if key not in ("at", "top")} == {
@@ -152,7 +167,7 @@ def test_the_machine_alone_as_json_is_the_state_files_shape(tmp_path, monkeypatc
 
 def test_the_backends_answer_as_json_carries_the_machine(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(write_sample(tmp_path, OVERLOAD)))
-    assert capacity.run(["--json"], _Calls()) == 0
+    assert _run(["--json"], _Calls()) == 0
     answer = json.loads(capsys.readouterr().out)
     machine = answer["machine_load"]
     assert answer["machine"] == "company" and machine["pressure"] == 4
@@ -167,7 +182,7 @@ def test_the_line_comes_from_the_settings_file_and_the_state_from_the_watchs_fil
         {"at": datetime.now().astimezone().isoformat(), "state": "narrow"}))
     monkeypatch.setenv("AGENT_PLATFORM_ROOT", str(tmp_path))
     monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(write_sample(tmp_path, OVERLOAD)))
-    assert capacity.run(["--machine"], _no_backend) == 0
+    assert _run(["--machine"], _no_backend) == 0
     lines = capsys.readouterr().out.splitlines()
     assert "line 8.0 (8 cores x 1); " in lines[0] and lines[0].endswith("state narrow")
     assert lines[1] == "heavy bundles 2 (100% CPU or more, most first):"
@@ -175,27 +190,89 @@ def test_the_line_comes_from_the_settings_file_and_the_state_from_the_watchs_fil
 
 def test_a_machine_that_cannot_be_measured_ends_with_1(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(tmp_path / "missing.json"))
-    assert capacity.run(["--machine"], _no_backend) == 1
+    assert _run(["--machine"], _no_backend) == 1
     assert capsys.readouterr().err.startswith("tabs: the machine could not be measured: the sample file ")
 
 
 def test_a_machine_that_cannot_be_measured_leaves_the_backends_part_and_an_unknown_load(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(tmp_path / "missing.json"))
     monkeypatch.setattr(capacity, "lines_of", lambda body: ["machine home: child tabs no limit"])
-    assert capacity.run([], lambda *args, **kwargs: (200, {"machine": "home"})) == 0
+    assert _run([], lambda *args, **kwargs: (200, {"machine": "home"})) == 0
     captured = capsys.readouterr()
     assert captured.out.splitlines() == ["machine home: child tabs no limit",
                                          "load: UNKNOWN (the machine could not be measured)"]
     assert captured.err.startswith("tabs: the machine could not be measured: the sample file ")
-    assert capacity.run(["--json"], lambda *args, **kwargs: (200, {"machine": "home"})) == 0
+    assert _run(["--json"], lambda *args, **kwargs: (200, {"machine": "home"})) == 0
     assert json.loads(capsys.readouterr().out) == {"machine": "home", "machine_load": None}
 
 
 def test_the_command_answers_the_machine_while_no_backend_runs(tmp_path):
     environment = {key: value for key, value in os.environ.items() if key not in ("AGENT_PLATFORM_ROOT", "PWA_SID")}
     environment.update(CPC_LOAD_SAMPLE_FILE=str(write_sample(tmp_path, OVERLOAD)), PWA_PORT="9",
-                       CPC_DATA_DIR=str(tmp_path))
+                       CPC_DATA_DIR=str(tmp_path), PWA_SID=HEAD)
     done = subprocess.run([sys.executable, str(REPO_ROOT / "backend/cli/tabs.py"), "capacity", "--machine", "--json"],
                           capture_output=True, text=True, env=environment, timeout=30, check=False)
     assert done.returncode == 0, done.stderr
     assert json.loads(done.stdout)["top"][0]["name"] == "load list"
+
+
+# --- hiding the bundles as `tabs list` hides their tabs ---
+
+def _top(capsys) -> list[dict]:
+    printed = json.loads(capsys.readouterr().out)
+    return printed.get("machine_load", printed)["top"]
+
+
+def test_a_tab_the_list_hides_has_its_bundles_hidden_with_the_list_s_name_and_no_place(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(write_sample(tmp_path, OVERLOAD)))
+    asked = []
+
+    def hidden_tab_names(tab_ids):
+        asked.append(tab_ids)
+        return {CHILD: "role-b"}
+    assert _run(["--json"], _Calls(), hidden_tab_names) == 0
+    assert asked == [{CHILD}]                                         # the tabs of the bundles only, once
+    loop = _top(capsys)[0]
+    assert {key: loop[key] for key in ("tab", "tier", "name", "cwd", "command", "parent", "processes")} == {
+        "tab": CHILD, "tier": "別の境界", "name": "role-b", "cwd": None, "command": None, "parent": HEAD,
+        "processes": 4}
+    assert _run([], _Calls(), hidden_tab_names) == 0
+    printed = capsys.readouterr().out
+    assert ("  - tab role-b (別の境界, ses_child00001, child of ses_head000001) | working folder and command hidden | "
+            "4 processes, 270% CPU, 40 MB | 15m00s | parent running") in printed
+    assert "pytest" not in printed and "/work/repo" not in printed and "load list" not in printed
+
+
+def test_without_a_judgement_only_the_asking_tab_its_children_and_its_parent_are_shown(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(write_sample(tmp_path, OVERLOAD)))
+    for me, parent, shown in ((HEAD, None, True), (CHILD, None, True), ("ses_sibling", CHILD, True),
+                              ("ses_other", "ses_elsewhere", False)):
+        monkeypatch.setenv("PWA_SID", me)
+        if parent:
+            monkeypatch.setenv("PWA_PARENT_SID", parent)
+        assert _run(["--machine", "--json"]) == 0
+        loop = _top(capsys)[0]
+        assert (loop["name"] == "load list") is shown and (loop["command"] is not None) is shown, me
+        if not shown:
+            assert (loop["tier"], loop["name"], loop["cwd"]) == ("別の境界", "(別の境界のタブ)", None)
+    monkeypatch.setenv("PWA_SID", "ses_other")
+    monkeypatch.delenv("PWA_PARENT_SID")
+    assert _run(["--json"], _Calls(), lambda tab_ids: None) == 0      # the backend gave no list
+    assert _top(capsys)[0]["name"] == "(別の境界のタブ)"
+    assert _run(["--json"], _Calls(), lambda tab_ids: {}) == 0        # the tab is not in the backend's list
+    assert _top(capsys)[0]["name"] == "(別の境界のタブ)"
+
+
+def test_a_bundle_outside_the_tabs_in_a_boundary_the_asking_tab_does_not_know_loses_its_place(
+        tmp_path, monkeypatch, capsys, guard):
+    work = guard.boundary("client-x", tmp_path / "client-x")
+    sample = {**OVERLOAD, "cwds": {**OVERLOAD["cwds"], "400": str(work / "vm")}}
+    monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(write_sample(tmp_path, sample)))
+    assert _run(["--machine", "--json"]) == 0
+    machine = _top(capsys)[1]
+    assert (machine["name"], machine["cwd"], machine["command"]) == ("QEMULauncher", None, None)
+    guard.read("conv-viewer", "client-x")
+    assert _run(["--machine", "--json"]) == 0
+    assert _top(capsys)[1]["cwd"] == str(work / "vm")
+    assert _run(["--machine", "--json"], viewer=None) == 0           # no claude of the asking tab: not known
+    assert _top(capsys)[1]["cwd"] is None

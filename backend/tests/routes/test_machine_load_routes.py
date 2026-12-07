@@ -1,5 +1,6 @@
 """`GET /machine-load` (= `backend/routes/machine_load.py`): the load watch's file comes back as written with its load
-line, and a file that says nothing about now comes back as `unknown` alone."""
+line, a bundle the file hid gets back its tab's name and tier for the operator's screen, and a file that says nothing
+about now comes back as `unknown` alone."""
 from __future__ import annotations
 
 import json
@@ -62,3 +63,16 @@ def test_a_missing_broken_or_old_file_is_unknown_alone(tmp_path, monkeypatch, te
     response = _client(tmp_path, monkeypatch).get("/machine-load")
     assert response.status_code == 200 and response.json() == {"state": "unknown"}
     declared.GetMachineLoadResponse.model_validate(response.json())
+
+
+def test_a_bundle_the_file_hid_gets_back_its_tab_s_name_and_tier_but_no_place(tmp_path, monkeypatch, isolated_state):
+    from backend._common.state import register_session  # noqa: PLC0415
+    tab = register_session("agent_a", title="Client work", tier="projects/client-x")
+    hidden = {**BUNDLE, "tab": tab.id, "tier": "別の境界", "name": "(別の境界のタブ)", "cwd": None, "command": None}
+    gone = {**hidden, "tab": "ses_gone"}
+    outside = {**BUNDLE, "outside": True, "tab": None, "tier": None, "parent": None, "name": "python3", "cwd": None,
+               "command": None}
+    _write(tmp_path, json.dumps({**_written("stop"), "top": [hidden, gone, outside]}))
+    answer = _client(tmp_path, monkeypatch).get("/machine-load").json()
+    assert answer["top"] == [{**hidden, "name": "Client work", "tier": "projects/client-x"}, gone, outside]
+    declared.GetMachineLoadResponse.model_validate(answer)

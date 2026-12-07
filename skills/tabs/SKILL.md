@@ -82,7 +82,9 @@ reason names the `tailscale serve` command that would).
 - `tabs capacity [--machine] [--json]`: after the client's numbers, a `load:` line (the 1, 5 and 15 minute load, the
   cores, the load line, the memory pressure and the load watch's state, `unknown` when its state file is missing or
   stale) and the heavy bundles of processes one a line (owning tab or `outside the tabs: <program>`, working folder,
-  command, CPU, age, `orphaned (no parent)`), or `heavy bundles 0`; `--machine` prints that part only, without asking
+  command, CPU, age, `orphaned (no parent)`), or `heavy bundles 0`. A bundle of a tab `tabs list` hides from this tab
+  shows the list's `別の境界` and name cell and `working folder and command hidden`; without the backend's list, every
+  bundle but this tab's, its children's and its parent's is hidden that way. `--machine` prints that part only, without asking
   the backend; `--json` adds it to the backend's answer as `machine_load` (with `--machine`, what `machine_load` holds,
   not wrapped)
 - Messages of the client's load watch (`docs/reference/load-watch.md`), each after the client's own opening line:

@@ -21,7 +21,8 @@ tabs capacity [--machine] [--json]
                                   machine's memory and each account's usage (plain numbers, no limit decided); a `warning:`
                                   line names accounts that are logged in to one login (their usage is one account's); then
                                   the machine's load against the load line of the settings file, with the state the client's
-                                  load watch decided, and the heavy bundles with the tab that owns each (--machine: only
+                                  load watch decided, and the heavy bundles with the tab that owns each, hidden as
+                                  `tabs list` hides that tab (--machine: only
                                   that, without asking the backend)
 ```
 

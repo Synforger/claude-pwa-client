@@ -126,7 +126,7 @@ from backend.cli.peer_tab_lines import peer_tab_lines  # noqa: E402
 from backend.cli.claude_sessions import running_claudes as running, status_of  # noqa: E402
 from backend.cli.tab_state import state_word  # noqa: E402
 from backend.cli.hidden_tabs import (  # noqa: E402
-    HIDDEN, MARKS, OTHER_AGENT, PEERS, Place, ask_outward_names, hidden_name, read_areas, visible)
+    HIDDEN, MARKS, OTHER_AGENT, PEERS, Place, ask_outward_names, hidden_name, is_seen, read_areas, visible)
 
 HOME = Path.home()
 BASE = f"http://127.0.0.1:{os.environ.get('PWA_PORT', '8765')}"
@@ -230,27 +230,76 @@ def api_tab_line(tab: dict) -> str:
     return "  ".join(cells).rstrip()
 
 
+class Listed(NamedTuple):
+    """What the listing judges the tabs with: the backend's tabs, the claudes that run, this tab's id and agent, the
+    backend's answer about the tabs without a running claude, and this tab's claude session (the viewer)."""
+    tabs: list[dict]
+    live: dict
+    me: str | None
+    my_agent: str | None
+    asleep: dict[str, dict]
+    mine: str | None
+
+
+def listed(tabs: list[dict]) -> Listed:
+    """The backend's tabs `tabs` (its answer of `GET /sessions`) and what they are judged with."""
+    live, me = running(), os.environ.get("PWA_SID")
+    local_status, local = call("/agent-messages/local-tabs")
+    return Listed(tabs, live, me, next((tab.get("agent_id") for tab in tabs if tab["id"] == me), None),
+                  {row["id"]: row for row in local["tabs"]} if local_status == 200 and isinstance(local, dict) else {},
+                  (live.get(me) or {}).get("sessionId"))
+
+
+def hidden_tab_names(tab_ids: set[str]) -> dict[str, str | None] | None:
+    """For `tabs capacity`: each of `tab_ids` the backend lists → None when this tab sees it as `tabs list` shows it,
+    else the name cell the list gives it hidden. A tab the backend does not list is left out; None when nothing can
+    be judged (the backend gives no list, or the agent's launcher cannot be found)."""
+    if not tab_ids:
+        return {}
+    try:
+        launch = launcher()
+    except SystemExit:
+        return None
+    status, tabs = call("/sessions")
+    if status != 200 or not isinstance(tabs, list):
+        return None
+    seen, outward, names = listed(tabs), None, {}
+    for tab in seen.tabs:
+        if tab["id"] not in tab_ids or tab.get("kind") == API_KIND:
+            continue
+        claude = seen.live.get(tab["id"])
+        place = place_of(launch, tab, claude, seen.my_agent, seen.asleep.get(tab["id"]) or {})
+        if is_seen(place, is_self=claude is not None and tab["id"] == seen.me, mine=seen.mine):
+            names[tab["id"]] = None
+            continue
+        outward = viewer_outward_names(launch, seen.mine) if outward is None else outward
+        names[tab["id"]] = hidden_name(outward, place.folder)
+    return names
+
+
+def viewer_session() -> str | None:
+    """This tab's claude session (the viewer of `tabs list`), None when no claude of this tab runs."""
+    return (running().get(os.environ.get("PWA_SID")) or {}).get("sessionId")
+
+
 def listing() -> int:
     status, tabs = call("/sessions")
     if status != 200 or not isinstance(tabs, list):
         print(f"tabs: 一覧を取れません: {(tabs.get('detail') or {}).get('message', status) if isinstance(tabs, dict) else status}",
               file=sys.stderr)
         return 1
-    launch, live, me = launcher(), running(), os.environ.get("PWA_SID")
-    my_agent = next((tab.get("agent_id") for tab in tabs if tab["id"] == me), None)
-    local_status, local = call("/agent-messages/local-tabs")
-    asleep = {row["id"]: row for row in local["tabs"]} if local_status == 200 and isinstance(local, dict) else {}
-    mine = (live.get(me) or {}).get("sessionId")
+    seen = listed(tabs)
+    launch, live, me, mine = launcher(), seen.live, seen.me, seen.mine
     outward = viewer_outward_names(launch, mine)
-    for tab in tabs:
+    for tab in seen.tabs:
         if tab.get("kind") == API_KIND:
             print(api_tab_line(tab))
             continue
-        claude, answer = live.get(tab["id"]), asleep.get(tab["id"]) or {}
-        place = place_of(launch, tab, claude, my_agent, answer)
+        claude, answer = live.get(tab["id"]), seen.asleep.get(tab["id"]) or {}
+        place = place_of(launch, tab, claude, seen.my_agent, answer)
         # このタブが知らない境界で働くタブ (と、 階層の分からないこのエージェントのタブ) は、 階層と名前を伏せる
         # (= 宛先は id で指す)。 伏せたタブが外向きの名前の folder で働いていれば、 名前の欄にその名前を出す
-        shown = place.tier is not None and ((claude is not None and tab["id"] == me) or visible(mine, place))
+        shown = is_seen(place, is_self=claude is not None and tab["id"] == me, mine=mine)
         state = state_word(status_of(claude), asleep=bool(answer.get("asleep")), reachable=bool(answer.get("reachable")))
         cells = [
             tab["id"],
@@ -869,7 +918,7 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["ask"]:
         return ask_command.run(argv[1:], call, BASE)
     if argv[:1] == ["capacity"]:
-        return capacity_command.run(argv[1:], call)
+        return capacity_command.run(argv[1:], call, hidden_tab_names, viewer_session)
     if argv[:1] == ["rename"]:
         return rename_command.run(argv[1:], call)
     if argv[:1] == ["status"]:

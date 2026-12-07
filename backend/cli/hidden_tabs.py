@@ -2,7 +2,12 @@
 shown of them instead (the tier cell `HIDDEN` and the name cell `hidden_name`). The guard answers (`peers.py
 --covers`, `--roles`, and its boundary table `corpus-scan.py`); nothing here asks the backend.
 
-Used by `tabs.py` (the listing and the outward names of `send`).
+The viewer is a claude session: the one of the tab that asks, or `NOBODY`, a reader that has read no boundary (the
+reader of what every tab reads, such as the load watch's state file).
+
+Used by `tabs.py` (the listing and the outward names of `send`), `capacity.py` and the load watch
+(`backend/machine_load/reader_masks.py`), so that the heavy bundles of the machine's load are hidden as the listing
+hides their tabs.
 """
 from __future__ import annotations
 
@@ -33,12 +38,14 @@ def read_areas(session: str) -> int:
 PEERS = Path.home() / ".git-hooks/agent-hooks/claude-code/peers.py"
 #: このタブが知らない境界のタブに、 階層と名前の代わりに出す語 (= 階層と名前は、 そのタブが働く場所を言う)。
 HIDDEN = "別の境界"
+#: The session of a reader that has read no boundary: it knows a tab only when the tab has read none and works in none
+NOBODY = ""
 
 
 def known_to(me: str | None, other: str) -> bool:
     """このタブ (= claude の session `me`) が、 `other` の読んだ境界を全部知っているか (= 番人が答える)。
     このタブの会話が分からない時と、 番人が答えられない時は知らないとする。"""
-    if me is None or not PEERS.is_file():
+    if not me or not PEERS.is_file():
         return False
     try:
         done = subprocess.run([sys.executable, str(PEERS), "--to", me, "--covers", other],
@@ -62,7 +69,7 @@ def works_unknown(me: str | None, folder: Path | None) -> bool:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         areas = module.load_areas()
-        unknown = set(module.unknown_areas(read_area_names(me), areas))
+        unknown = set(module.unknown_areas(read_area_names(me) if me else [], areas))
     except Exception:  # noqa: BLE001  (= 番人の設定が壊れている / 番人が無い: 伏せる側に倒す)
         return True
     home = Path(os.path.realpath(folder))
@@ -97,6 +104,12 @@ def visible(mine: str | None, place: Place) -> bool:
     """このタブ (= claude の session `mine`) に、 `place` のタブの階層と名前を見せてよいか。 働く場所は、 読んだ
     境界と、 階層の folder を含む境界の 2 つで見る (= 起動したばかりのタブは、 まだ何も読んでいない)。"""
     return (not place.marks or known_to(mine, place.conversation)) and not works_unknown(mine, place.folder)
+
+
+def is_seen(place: Place, *, is_self: bool, mine: str | None) -> bool:
+    """Whether the viewer (claude session `mine`) sees the tab of `place` with its own tier and name, as `tabs list`
+    shows it: its own tab (`is_self`) always, any other one when its tier is known and it is `visible`."""
+    return place.tier is not None and (is_self or visible(mine, place))
 
 
 def ask_outward_names(folder: Path | None, session: str | None) -> dict[str, str]:

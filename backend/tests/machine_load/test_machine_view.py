@@ -80,3 +80,11 @@ def test_a_programs_full_path_is_written_by_its_name():
 def test_the_pressure_names():
     assert [pressure_name(level) for level in (1, 2, 4, 3, None)] == ["normal", "warning", "critical", "UNKNOWN",
                                                                       "UNKNOWN"]
+
+
+def test_a_bundle_whose_place_was_hidden_says_so_in_its_place():
+    machine = {**_view(OVERLOAD["processes"]), "state": "stop"}
+    hidden = {**machine["top"][0], "tier": "別の境界", "name": "(別の境界のタブ)", "cwd": None, "command": None}
+    line = machine_lines({**machine, "top": [hidden]}, LineConfig(), is_config_found=True)[2]
+    assert line == ("  - tab (別の境界のタブ) (別の境界, ses_child00001, child of ses_head000001) | working folder and "
+                    "command hidden | 4 processes, 270% CPU, 40 MB | 15m00s | parent running")

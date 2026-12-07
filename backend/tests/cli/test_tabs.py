@@ -106,6 +106,8 @@ class Backend:
                     return self.reply(200, {"url": "https://mac.tailnet.ts.net:8776/agent/page.html"})
                 if method == "GET" and self.path.startswith("/tickets/held?"):
                     return self.reply(*backend.answers.get("held", (404, {})))
+                if method == "GET" and self.path.split("?")[0] == "/capacity":
+                    return self.reply(200, {"machine": "test"})
                 if method == "GET" and self.path == "/agent-messages/local-tabs":
                     return self.reply(200, {"tabs": backend.local_tabs})
                 if method == "GET" and self.path.split("?")[0] == "/agent-messages/peers" and backend.peers is not None:
@@ -972,6 +974,29 @@ def test_the_listing_names_a_hidden_tab_by_its_outward_name_only_when_its_folder
     assert lines["ses_open"][1:] == ["projects/Open", "口座=personal", "未起動", "境界=なし", "Open"]
     # the guard is asked once, with the viewer's folder and claude session
     assert world.roles_asked() == [["--roles", "--folder", str(world.tabs.agent), "--session", "viewer-conv"]]
+
+
+def test_capacity_hides_the_heavy_bundles_of_the_tabs_the_listing_hides_with_the_same_cells(world):
+    world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"},
+              {"id": "ses_c", "title": "client C", "tier_tab": "projects/C"},
+              {"id": "ses_open", "title": "Open", "tier_tab": "projects/Open"})
+    world.install_guard({"role-b": str(world.folder["B"])})
+    busy = [{"pid": 500 + index, "parent_pid": 1, "group_id": 500 + index, "cpu_percent": 90.0 - index,
+             "rss_kb": 1024, "elapsed_seconds": 600, "name": "python3", "command": f"python3 {tab}-secret-run.py",
+             "tab": tab, "parent_tab": None} for index, tab in enumerate(("ses_b", "ses_c", "ses_open"))]
+    sample = world.tabs.work / "sample.json"
+    sample.write_text(json.dumps({"load": [1.0, 1.0, 1.0], "cores": 8, "processes": busy,
+                                  "cwds": {"500": str(world.folder["B"]), "501": str(world.folder["C"]),
+                                           "502": str(world.folder["Open"])}}), encoding="utf-8")
+    lines = listed(world.tabs)
+    assert world.tabs.run("capacity", "--json", CPC_LOAD_SAMPLE_FILE=str(sample),
+                          CPC_DATA_DIR=str(world.tabs.work)) == 0, world.tabs.err
+    top = {entry["tab"]: entry for entry in json.loads(world.tabs.out)["machine_load"]["top"]}
+    for tab in ("ses_b", "ses_c"):
+        assert [top[tab]["tier"], top[tab]["name"]] == [lines[tab][1], lines[tab][-1]]
+        assert top[tab]["cwd"] is None and top[tab]["command"] is None
+    assert top["ses_b"]["name"] == "role-b" and top["ses_c"]["name"] == "(別の境界のタブ)"
+    assert top["ses_open"]["command"] == "python3 ses_open-secret-run.py" and top["ses_open"]["tier"] != "別の境界"
 
 
 def test_the_listing_compares_the_outward_name_folder_by_its_real_path(world):
