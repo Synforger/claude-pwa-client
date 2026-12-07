@@ -68,6 +68,17 @@ describe('MessageItem render smoke', () => {
     setOverlay('ticket', null)
   })
 
+  it('the notice that a decision was asked to be undone shows as one line that opens the ticket screen', () => {
+    const text = `${CLIENT_NOTICE_OPENING}\n<ticket-overturn ticket="home-261207-03">\n票 home-261207-03 の決めを操作者が戻すよう求めました: Keep it / 戻し方: Revert PR 12\n</ticket-overturn>`
+    const { getByTestId, container } = render(<MessageItem {...baseProps} msg={{ id: 'u6', role: 'user', text }} />)
+    const link = getByTestId('ticket-answer-link')
+    expect(link.textContent).toContain('home-261207-03')
+    expect(container.textContent).not.toContain('Revert PR 12')
+    fireEvent.click(link)
+    expect(getUiSnapshot().overlays.ticket).toBe('home-261207-03')
+    setOverlay('ticket', null)
+  })
+
   it('the notice that a ticket came back shows as one line that opens the ticket screen', () => {
     const text = `${CLIENT_NOTICE_OPENING}\n<ticket-returned ticket="home-261119-04">\nthe tab that held it was closed\n</ticket-returned>`
     const { getByTestId } = render(<MessageItem {...baseProps} msg={{ id: 'u5', role: 'user', text }} />)

@@ -7,17 +7,21 @@ import { isApiTab } from '../../_common/apiTab.js'
 import { useEscape } from '../../_common/useEscape.js'
 import '../../_common/Modal.css'
 import './Tickets.css'
+import TicketDecided from './TicketDecided.jsx'
 import TicketEntries from './TicketEntries.jsx'
 import TicketHead from './TicketHead.jsx'
 import TicketLower from './TicketLower.jsx'
+import { decisionsOf, splitDecisions } from './ticketDecided.js'
 import { factsOf, splitEntries, ticketLabel } from './ticketGroups.js'
 import { useFollowLatest } from './useFollowLatest.js'
 import { useTicketDetail } from './useTicketDetail.js'
 
-// The ticket screen, opened from the 🎫 list, the line in the chat or a notification. The state, the due date and what the
-// ticket says first (TicketHead) stay at the top; the lines follow by time, those before the newest opening or added line
+// The ticket screen, opened from the 🎫 list, the line in the chat or a notification. The state, the due date, what the
+// ticket says first (TicketHead) and the decisions a tab went on with (TicketDecided) stay at the top; the lines follow by time, those before the newest opening or added line
 // folded; the bottom changes with the ticket (TicketLower). It opens on the newest line (useFollowLatest). A ticket of the
 // other machine is not opened here (the backend refuses it: `ticket_elsewhere`).
+
+const NO_SENT = new Map()
 
 // The head line of the ticket screen: its state, who asked for it (only when it is the operator) and the due date (when there is one).
 function TicketFacts({ facts, t }) {
@@ -47,6 +51,11 @@ export default function TicketView() {
   const operatorLine = detail?.entries.find((entry) => entry.kind === 'operator') || null
   const { earlier, latest } = splitEntries(detail ? detail.entries : [])
   const [openedEarlier, setOpenedEarlier] = useState(null)
+  // The decisions the operator asked to undo on this screen stay in their frames until the ticket is opened again.
+  const [sentState, setSentState] = useState({ ticketId: null, times: new Map() })
+  const sent = sentState.ticketId === ticketId ? sentState.times : NO_SENT
+  const onSent = (at) => setSentState((was) => ({ ticketId, times: new Map(was.ticketId === ticketId ? was.times : []).set(at, new Date().toISOString()) }))
+  const { shown, past } = useMemo(() => splitDecisions(decisionsOf(detail?.entries), sent), [detail, sent])
   const showEarlier = openedEarlier === ticketId
   const names = useMemo(() => ({
     ...Object.fromEntries((detail?.entries || []).filter((entry) => entry.tab).map((entry) => [entry.tab, entry.tab_title])),
@@ -72,7 +81,8 @@ export default function TicketView() {
         {(summary || detail) && (
           <div className="ticket-head" data-testid="ticket-head">
             {summary && <TicketFacts facts={factsOf(summary)} t={t} />}
-            <TicketHead head={detail?.head} names={names} />
+            <TicketHead head={detail?.head} names={names} hideNow={shown.some((decision) => decision.at === detail?.head?.now_at)} />
+            {detail && <TicketDecided key={ticketId} ticketId={ticketId} detail={detail} reload={reload} shown={shown} past={past} sent={sent} onSent={onSent} />}
           </div>
         )}
         <div className="modal-body ticket-body" ref={scrollerRef} onScroll={onScroll}>

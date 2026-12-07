@@ -128,6 +128,26 @@ def test_show_of_a_ticket_of_the_other_machine_says_whose_it_is(tab, capsys):
     assert capsys.readouterr().out.splitlines()[0] == "票 company-261119-03 (open) (company の機械の票) 持ち主: company:ses_x"
 
 
+@pytest.mark.parametrize("waiting, sentence", [
+    ({"reason": "working"}, "持ち主のタブが作業中です。 turn の終わりで打ちます"),
+    ({"reason": "no_holder"}, "持つタブがいません"),
+    ({"reason": "retry", "retry_in_sec": 40}, "打ち直しを待っています (あと 40 秒)"),
+    ({"reason": "queued"}, "次の見回りで打ちます")])
+def test_show_says_for_each_answer_on_its_way_what_it_waits_for(tab, capsys, waiting, sentence):
+    entries = [{"kind": "asked", "at": "2026-12-07T01:00:00.000+00:00"},
+               {"kind": "answered", "at": "2026-12-07T01:05:00.000+00:00", "asked_at": "2026-12-07T01:00:00.000+00:00", "text": "B"}]
+    body = {"ok": True, "id": "home-261119-01", "status": "open", "holder": "ses_a", "entries": entries,
+            "answer_waiting": {"2026-12-07T01:00:00.000+00:00": waiting}}
+    assert ticket.run(["show", "home-261119-01"], _Calls(body=body)) == 0
+    assert f"答えの届け待ち (2026-12-07T01:05:00.000+00:00): {sentence}" in capsys.readouterr().out.splitlines()
+
+
+def test_show_has_no_wait_line_when_no_answer_is_on_its_way(tab, capsys):
+    body = {"ok": True, "id": "home-261119-01", "status": "open", "holder": "ses_a", "entries": [], "answer_waiting": {}}
+    assert ticket.run(["show", "home-261119-01"], _Calls(body=body)) == 0
+    assert "答えの届け待ち" not in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("word, code", [("ask", "ticket_ask_elsewhere"), ("add", "ticket_peer_down"), ("pass", "ticket_inside_boundary")])
 def test_what_the_other_machines_ticket_refuses_is_printed_with_its_code(tab, tmp_path, capsys, word, code):
     refused = _Calls(status=409, body={"detail": {"code": code, "message": "the reason"}})
@@ -293,7 +313,25 @@ def test_add_sends_the_waiting_mark_and_the_due_day_and_neither_when_not_given(t
         ("/tickets/home-261119-01/entries", {"from": "ses_a", "text": "waits for the review"})]
 
 
+def test_add_sends_decided_and_it_goes_with_the_other_options_in_any_order(tab, tmp_path):
+    calls = _Calls()
+    text = _file(tmp_path, "d.txt", "kept it\nit works\nrevert PR 3")
+    assert ticket.run(["add", "--decided", "home-261119-01", text, "--due", "2026-12-01", "--waiting"], calls) == 0
+    assert ticket.run(["add", "home-261119-01", text, "--decided"], calls) == 0
+    assert [(path, form) for path, form, _method, _timeout in calls.made] == [
+        ("/tickets/home-261119-01/entries", {"from": "ses_a", "waiting": "true", "decided": "true", "due": "2026-12-01",
+                                             "text": "kept it\nit works\nrevert PR 3"}),
+        ("/tickets/home-261119-01/entries", {"from": "ses_a", "decided": "true", "text": "kept it\nit works\nrevert PR 3"})]
+
+
+def test_a_refusal_of_the_shape_of_a_decision_is_printed_with_its_code(tab, tmp_path, capsys):
+    calls = _Calls(status=400, body={"detail": {"code": "ticket_decided_shape", "message": "3 行にしてください"}})
+    assert ticket.run(["add", "home-261119-01", _file(tmp_path, "d.txt", "one\ntwo"), "--decided"], calls) == 1
+    assert "[ticket_decided_shape]: 3 行にしてください" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("words", [
+    ["add", "id", "{f}", "--decided", "--decided"],
     ["new", "T", "{f}", "--due"], ["new", "T", "{f}", "--due", "2026-12-01", "--due", "2026-12-02"], ["new", "T", "{f}", "--waiting"],
     ["add", "id", "{f}", "--due"], ["add", "id", "{f}", "--operator-said"], ["add", "id", "--waiting", "--waiting", "{f}"],
     ["mine", "extra"], ["mine", "--waiting"], ["mine", "--json", "--json"],

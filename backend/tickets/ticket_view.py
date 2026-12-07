@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
 
-from backend.tickets import ticket_entry
+from backend.tickets import ticket_decided, ticket_entry
 from backend.tickets.ticket_index import CLOSED, OPEN, ORIGIN_OPERATOR, WAITING, WAITING_OPERATOR
 
 #: The reasons a ticket wants a look (= `attention`): it waits for the operator's answer, the operator's answer did not
@@ -31,11 +31,14 @@ def answer_pending(entries: list[dict]) -> list[str]:
 
 
 def last_delivery(entries: list[dict]) -> dict | None:
-    """How the last delivery ended: `{"result", "followed"}`, `followed` being whether any line comes after it (= the
-    operator's `seen`, or the tab's own work). None when nothing was delivered."""
+    """How the last delivery ended: `{"result", "followed", "overturn"}`, `followed` being whether any line comes after it (= the
+    operator's `seen`, or the tab's own work) and `overturn` whether what was delivered was the operator's asking for a decision to
+    be undone (= its `asked_at` is a decision's time) and not an answer. None when nothing was delivered."""
     for index in range(len(entries) - 1, -1, -1):
         if entries[index].get("kind") == ticket_entry.DELIVERED:
-            return {"result": str(entries[index].get("result", "")), "followed": index < len(entries) - 1}
+            at = entries[index].get("asked_at")
+            return {"result": str(entries[index].get("result", "")), "followed": index < len(entries) - 1,
+                    "overturn": isinstance(at, str) and ticket_decided.decision_at(entries, at) is not None}
     return None
 
 
@@ -61,21 +64,25 @@ def attention(status: str, holder: str, delivery: dict | None) -> str | None:
 #: not arrive, by how the delivery ended
 _BODY_BY_WANTS = {"decide": "Waiting for your decision", "mac": "Needs you at the Mac", "report": "A report to read"}
 _BODY_BY_RESULT = {"refused": "Your answer was not delivered", "unconfirmed": "Check that your answer arrived"}
+#: The same, when what did not arrive is the operator's asking for a decision to be undone
+_BODY_OVERTURN_BY_RESULT = {"refused": "Your request to undo the decision was not delivered",
+                            "unconfirmed": "Check that your request to undo the decision arrived"}
 _BODY_NO_HOLDER = "No tab holds this ticket"
 _BODY_FALLBACK = "Waiting for you"
 #: The mark in front of a notification's title
 TICKET_MARK = "🎫"
 
 
-def notice_of(ticket: str, title: str | None, reason: str, *, wants: str | None = None, result: str | None = None) -> tuple[str, str]:
+def notice_of(ticket: str, title: str | None, reason: str, *, wants: str | None = None, result: str | None = None,
+              overturn: bool = False) -> tuple[str, str]:
     """The title and the words of the notification that a ticket wants a look. `title` is None for a ticket kept inside a
     boundary: its title is content, so only its id is shown. `wants` says what it asks (`reason` = `ATTENTION_WAITING`),
-    `result` how the last delivery ended (`ATTENTION_DELIVERY`)."""
+    `result` how the last delivery ended (`ATTENTION_DELIVERY`), and `overturn` that it was a request to undo a decision, not an answer."""
     heading = f"{TICKET_MARK} {title}" if title else f"{TICKET_MARK} Ticket {ticket}"
     if reason == ATTENTION_WAITING:
         return heading, _BODY_BY_WANTS.get(wants or "", _BODY_FALLBACK)
     if reason == ATTENTION_DELIVERY:
-        return heading, _BODY_BY_RESULT.get(result or "", _BODY_FALLBACK)
+        return heading, (_BODY_OVERTURN_BY_RESULT if overturn else _BODY_BY_RESULT).get(result or "", _BODY_FALLBACK)
     return heading, _BODY_NO_HOLDER
 
 

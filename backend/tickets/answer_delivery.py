@@ -3,12 +3,16 @@
 (`start_delivery`), the holder's turn ending (`on_stop`, from the `Stop` hook) and a patrol every `PATROL_SEC`
 (`patrol_loop`, started from `backend/main.py`). All three do the same thing (`deliver`): under the lock of that one answer,
 look at the facts, type the answer, see what came of it and only then take it out of the queue. What to do for each case is
-`answer_judgement.py`; the words are read from the ticket's own `answered` line. See `docs/reference/tickets.md`.
+`answer_judgement.py`; the words are read from the ticket's own `answered` line. The operator's asking for a decision to be
+undone (`ticket_overturn.py`) travels the same way: the same queue, keyed by the decision's `at`, typed as the message of
+`overturn_envelope.py`. What an answer that is still in the queue waits for now is told by `waiting_of` (= the doors that
+read a ticket, so the operator and the tabs can tell a wait from an answer that is lost). See `docs/reference/tickets.md`.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import time
 
 from fastapi import HTTPException
@@ -20,7 +24,8 @@ from backend.rollover import rollover
 from backend.routes.agent_messages import deliver_or_keep, hand_over_work, tab_reachable
 from backend.routes.overview import is_busy
 from backend.terminal.runner import jsonl_path_for_session
-from backend.tickets import answer_judgement, answer_queue, ticket_checks, ticket_entry, ticket_file, ticket_index
+from backend.tickets import answer_judgement, answer_queue, overturn_envelope, ticket_checks, ticket_decided, ticket_entry, ticket_file
+from backend.tickets import ticket_index
 from backend.tickets import ticket_notify, ticket_places, ticket_return, ticket_service, ticket_view
 from backend.tickets.answer_judgement import AnswerFacts
 from backend.tickets.answer_queue import AnswerKey
@@ -37,13 +42,25 @@ STARTUP_QUIET_SEC = 30.0
 # What is written in a `delivered` line (and in the log) as the result
 TYPED = "typed"
 KEPT = "kept"
-_WAITING = "waiting"
+
+# What an answer in the queue waits for (= `waiting_of`)
+#: The holder is working or was asked to close: the answer is typed when its turn ends
+WORKING = "working"
+#: No tab holds the ticket, or the holder is on another machine
+NO_HOLDER = "no_holder"
+#: A delivery was refused before anything was typed, or the tab cannot be reached: it is tried again after a wait
+RETRY_LATER = "retry"
+#: None of those: the answer was just queued, and the next look types it
+QUEUED = "queued"
+#: What the log says of an answer that waits for the first two, by the reason
+_WAITING_LOG = {NO_HOLDER: "waiting (no tab holds the ticket)", WORKING: "waiting (the tab is working)"}
 
 _locks: dict[AnswerKey, asyncio.Lock] = {}
 #: The wait before the next try of an answer that was refused before anything was typed, and when that try is due
 #: (`time.monotonic`). Memory only: after a restart every answer is tried at the first look.
 _retry_after: dict[AnswerKey, tuple[float, float]] = {}
-#: The last thing logged for an answer that is only waiting, so that a look every few seconds logs a change once
+#: What an answer that is only waiting waits for (`WORKING` or `NO_HOLDER`) as of its last look, so that a look every few
+#: seconds logs a change once and `waiting_of` can say it
 _last_waiting: dict[AnswerKey, str] = {}
 _quiet_until = 0.0
 _tasks: set[asyncio.Task] = set()
@@ -73,11 +90,11 @@ def _log(level: int, key: AnswerKey, holder: str, result: str) -> None:
     logger.log(level, "ticket answer: id=%s asked_at=%s holder=%s result=%s", key.ticket, key.asked_at, holder, result)
 
 
-def _log_waiting(key: AnswerKey, holder: str, result: str) -> None:
-    """Log an answer that stays in the queue, once for each change of what it waits for."""
-    if _last_waiting.get(key) != result:
-        _last_waiting[key] = result
-        _log(logging.INFO, key, holder, result)
+def _log_waiting(key: AnswerKey, holder: str, reason: str) -> None:
+    """Log an answer that stays in the queue, once for each change of what it waits for (`WORKING` or `NO_HOLDER`)."""
+    if _last_waiting.get(key) != reason:
+        _last_waiting[key] = reason
+        _log(logging.INFO, key, holder, _WAITING_LOG[reason])
 
 
 def _finish(key: AnswerKey) -> None:
@@ -96,20 +113,30 @@ async def _record(key: AnswerKey, row: IndexRow, result: str) -> None:
     try:
         folder = await ticket_places.folder_for(row.place_key)
         await asyncio.to_thread(ticket_service.record, key.ticket, folder, entry)
+        overturn = ticket_decided.decision_at(await asyncio.to_thread(ticket_file.read, folder, key.ticket), key.asked_at) is not None
     except Exception:
         logger.exception("ticket answer: the delivered line of id=%s asked_at=%s could not be written", key.ticket, key.asked_at)
         return
     if result in (answer_judgement.REFUSED, answer_judgement.UNCONFIRMED):
         # the answer did not arrive, or may not have: the operator's devices are told, and the ticket wants a look
-        ticket_notify.schedule(key.ticket, ticket_view.ATTENTION_DELIVERY, result=result)
+        ticket_notify.schedule(key.ticket, ticket_view.ATTENTION_DELIVERY, result=result, overturn=overturn)
 
 
-def _answered_text(entries: list[dict], asked_at: str) -> tuple[str | None, bool]:
-    """The words of the `answered` line for `asked_at`, and whether a `delivered` line for it is there already."""
-    text = next((entry.get("text", "") for entry in entries
-                 if entry.get("kind") == ticket_entry.ANSWERED and entry.get("asked_at") == asked_at), None)
-    delivered = any(entry.get("kind") == ticket_entry.DELIVERED and entry.get("asked_at") == asked_at for entry in entries)
-    return text, delivered
+def _message_of(key: AnswerKey, entries: list[dict], *, closed: bool) -> tuple[str | None, bool]:
+    """The message to type for `key`, and whether a `delivered` line for it is there already. The key's `asked_at` is the `at`
+    of what the operator answered or asked for: an `asked` line (= the `answered` line's words are the message) or a decision
+    (= its `overturned` line, read with the decision's first two lines). None when no line carries it."""
+    delivered = any(entry.get("kind") == ticket_entry.DELIVERED and entry.get("asked_at") == key.asked_at for entry in entries)
+    answered = next((entry for entry in entries
+                     if entry.get("kind") == ticket_entry.ANSWERED and entry.get("asked_at") == key.asked_at), None)
+    if answered is not None:
+        return ticket_answer_envelope(key.ticket, str(answered.get("text", "")), closed=closed), delivered
+    overturned = ticket_decided.overturn_line(entries, key.asked_at)
+    decision = ticket_decided.decision_at(entries, key.asked_at)
+    if overturned is None or decision is None or (parts := ticket_decided.shape_of(str(decision.get("text", "")))) is None:
+        return None, delivered
+    return overturn_envelope.overturn_envelope(key.ticket, parts[0], parts[2], str(overturned.get("text", "")),
+                                               closed=closed), delivered
 
 
 def _back_off(key: AnswerKey) -> float:
@@ -117,6 +144,7 @@ def _back_off(key: AnswerKey) -> float:
     previous = _retry_after.get(key)
     wait = answer_judgement.retry_after_sec(previous[1] if previous else None)
     _retry_after[key] = (time.monotonic() + wait, wait)
+    _last_waiting.pop(key, None)
     return wait
 
 
@@ -124,13 +152,14 @@ async def _type_answer(key: AnswerKey, row: IndexRow) -> None:
     """Type the answer into the holder's claude and settle it by what came of that."""
     folder = await ticket_places.folder_for(row.place_key)
     await ticket_checks.check_covers(row.holder, folder)
-    text, delivered = _answered_text(await asyncio.to_thread(ticket_file.read, folder, key.ticket), key.asked_at)
-    if text is None or delivered:
+    message, delivered = _message_of(key, await asyncio.to_thread(ticket_file.read, folder, key.ticket),
+                                     closed=row.status == CLOSED)
+    if message is None or delivered:
         logger.warning("ticket answer: id=%s asked_at=%s has %s; it is taken out of the queue", key.ticket, key.asked_at,
-                       "been delivered already" if delivered else "no answered line")
+                       "been delivered already" if delivered else "no answered or overturned line")
         _finish(key)
         return
-    result = await deliver_or_keep(row.holder, ticket_answer_envelope(key.ticket, text, closed=row.status == CLOSED))
+    result = await deliver_or_keep(row.holder, message)
     outcome = KEPT if result.get("kept") else (TYPED if result.get("ok") else answer_judgement.UNCONFIRMED)
     await _record(key, row, outcome)
     # The answer is work for the holder: a child that reported (= it waited for the operator) holds work again, the same
@@ -177,9 +206,9 @@ async def _deliver_locked(key: AnswerKey) -> None:
         _finish(key)
         _log(logging.WARNING, key, holder, "refused (the ticket is closed and its holder is gone)")
     elif step in (answer_judgement.WAIT_NO_HOLDER, answer_judgement.RETURN_HOLDER):
-        _log_waiting(key, holder, f"{_WAITING} (no tab holds the ticket)")
+        _log_waiting(key, holder, NO_HOLDER)
     elif step == answer_judgement.WAIT_BUSY:
-        _log_waiting(key, holder, f"{_WAITING} (the tab is working)")
+        _log_waiting(key, holder, WORKING)
     elif step == answer_judgement.RETRY_UNREACHABLE and row is not None:
         wait = _back_off(key)
         _log(logging.INFO, key, holder, f"retry in {wait:.0f}s (the tab cannot be reached)")
@@ -222,6 +251,23 @@ def start_delivery(key: AnswerKey) -> None:
     task.add_done_callback(_tasks.discard)
 
 
+def waiting_reason(key: AnswerKey) -> dict:
+    """What the answer waits for now: `{"reason": WORKING | NO_HOLDER | RETRY_LATER | QUEUED}`, and for `RETRY_LATER` also
+    `retry_in_sec` (= whole seconds until it is tried again). A wait after a refusal that is over counts as none: the next
+    look decides again."""
+    due = _retry_after.get(key)
+    if due is not None and (left := due[0] - time.monotonic()) > 0:
+        return {"reason": RETRY_LATER, "retry_in_sec": math.ceil(left)}
+    return {"reason": _last_waiting.get(key, QUEUED)}
+
+
+def waiting_of(ticket: str, asked_ats: list[str]) -> dict[str, dict]:
+    """What each answer of the ticket (= by its `asked_at`) that has not been delivered waits for, `waiting_reason`. An answer
+    that is not in the queue (= its `delivered` line could not be written) waits for nothing and is left out."""
+    keys = [AnswerKey(ticket, asked_at) for asked_at in asked_ats]
+    return {key.asked_at: waiting_reason(key) for key in keys if answer_queue.contains(key)}
+
+
 def waits_for(tab_id: str) -> bool:
     """Whether an answer of the operator's waits to be typed into the tab (= it holds the answered ticket)."""
     for key in answer_queue.keys():
@@ -259,10 +305,12 @@ async def restore_queue() -> bool:
         entries = await asyncio.to_thread(ticket_file.read, folder, ticket)
         delivered = {entry.get("asked_at") for entry in entries if entry.get("kind") == ticket_entry.DELIVERED}
         for entry in entries:
-            asked_at = entry.get("asked_at")
-            if entry.get("kind") == ticket_entry.ANSWERED and isinstance(asked_at, str) and asked_at not in delivered:
-                if answer_queue.add(AnswerKey(ticket, asked_at)):
-                    logger.info("ticket answer: id=%s asked_at=%s was queued again", ticket, asked_at)
+            # an answer is keyed by the `asked_at` it answers, an overturn by the `decided_at` of its decision
+            given_at = entry.get("asked_at") if entry.get("kind") == ticket_entry.ANSWERED else (
+                entry.get("decided_at") if entry.get("kind") == ticket_entry.OVERTURNED else None)
+            if isinstance(given_at, str) and given_at not in delivered:
+                if answer_queue.add(AnswerKey(ticket, given_at)):
+                    logger.info("ticket answer: id=%s asked_at=%s was queued again", ticket, given_at)
     return complete
 
 

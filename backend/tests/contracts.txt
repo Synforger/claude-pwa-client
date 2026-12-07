@@ -326,6 +326,7 @@ backend/tickets/ticket_held.py | backend/tests/tickets/test_ticket_held.py | `ta
 backend/tickets/ticket_held.py | backend/tests/tickets/test_ticket_held_parallel.py | Looking at held tickets a few at once gives the same result as one by one.
 backend/tickets/ticket_id.py | backend/tests/tickets/test_ticket_id.py | Only a well-formed ticket id is ever used as a file name.
 backend/tickets/ticket_view.py | backend/tests/tickets/test_ticket_marks.py | Overdue, due soon, stale and idle marks appear exactly at their limits.
+POST /tickets/{id}/overturn | backend/tests/tickets/test_ticket_decided.py | A decision is an added line whose first paragraph is exactly three lines, the operator's asking for it to be undone is written once and typed into the holder, and nothing of it leaves for the other machine.
 backend/tickets/ticket_service.py | backend/tests/tickets/test_ticket_open.py | A new ticket gets an unused id, its place and its origin, with the operator's words only when they started the work.
 backend/tickets/ticket_operator.py | backend/tests/tickets/test_ticket_operator.py | The operator reads whole tickets, hands unheld ones to a tab and is notified of questions.
 backend/tickets/ticket_pass.py | backend/tests/tickets/test_ticket_pass.py | A passed ticket moves only when the receiving tab was told.

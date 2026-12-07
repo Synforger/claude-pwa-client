@@ -35,6 +35,19 @@
 }
 .ticket-head-part { font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .ticket-head-label { display: block; font-size: 11px; color: var(--accent); }
+.ticket-decided-list { display: flex; flex-direction: column; gap: 8px; }
+.ticket-decided {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
+  background: var(--bg, #14161a); border: 2px solid var(--accent); border-radius: 8px;
+}
+.ticket-decided-past { border-width: 1px; border-color: var(--border, #333); }
+.ticket-decided-rest, .ticket-decided-word { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; line-height: 1.5; color: var(--dim, #8a8f98); }
+.ticket-decided-sent { font-size: 13px; color: var(--accent); }
+.ticket-decided-bar { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+/* The three lines sit one to a row, the label at the left, so a decision is short enough to show whole under the head */
+.ticket-decided .ticket-head-part { display: grid; grid-template-columns: 6em 1fr; gap: 0 10px; align-items: baseline; }
+.ticket-decided .ticket-head-part .md-preview p { margin: 0; }
+.ticket-overturn-box { display: flex; flex-direction: column; gap: 8px; }
 .ticket-original {
   margin: 0; padding: 10px 12px;
   background: var(--bg, #14161a); border: 2px solid var(--accent); border-radius: 8px;

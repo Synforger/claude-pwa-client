@@ -8,21 +8,25 @@ from __future__ import annotations
 import asyncio
 
 from backend._common.errors import raise_error
-from backend.tickets import ticket_entry, ticket_file, ticket_headline, ticket_pass, ticket_places, ticket_service, ticket_view
+from backend.tickets import (answer_delivery, ticket_entry, ticket_file, ticket_headline, ticket_pass, ticket_places,
+                             ticket_service, ticket_view)
 
 
 async def read(ticket: str) -> dict:
     """The ticket as the operator reads it: every line by time with the operator's own words and the client's lines in them,
     what its head says (`head`, `ticket_headline.head_of`)
-    and the row's fields with what the screen draws its lower part from (`answer_pending`, `last_delivery`, `attention`).
-    → `{ok, id, status, wants, holder, opener, place_outside, entries, answer_pending, last_delivery, attention, head}`."""
+    and the row's fields with what the screen draws its lower part from (`answer_pending`, `answer_waiting`, `last_delivery`,
+    `attention`). → `{ok, id, status, wants, holder, opener, place_outside, entries, answer_pending, answer_waiting,
+    last_delivery, attention, head}`."""
     row = ticket_service.row_of(ticket)
     folder = await ticket_places.folder_for(row.place_key)
     entries = await asyncio.to_thread(ticket_file.read, folder, ticket)
     delivery = ticket_view.last_delivery(entries)
+    pending = ticket_view.answer_pending(entries)
     return {"ok": True, "id": ticket, "status": row.status, "wants": row.wants, "holder": row.holder, "opener": row.opener,
             "place_outside": row.place_key == ticket_places.outside_key(), "entries": entries,
-            "answer_pending": ticket_view.answer_pending(entries), "last_delivery": delivery,
+            "answer_pending": pending, "answer_waiting": answer_delivery.waiting_of(ticket, pending),
+            "last_delivery": delivery,
             "attention": ticket_view.attention(row.status, row.holder, delivery),
             "head": ticket_headline.head_of(entries, row.status)}
 

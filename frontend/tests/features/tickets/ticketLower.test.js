@@ -42,11 +42,32 @@ describe('lowerArea', () => {
     expect(lowerArea(detail({ status: 'closed', answer_pending: ['t1'] })).closedPending).toBe(true)
   })
 
+  it('says what each answer on its way waits for, and leaves out a word it does not know', () => {
+    const area = lowerArea(detail({
+      answer_pending: ['t1', 't2', 't3', 't4', 't5'],
+      answer_waiting: {
+        t1: { reason: 'working' }, t2: { reason: 'no_holder' }, t3: { reason: 'retry', retry_in_sec: 40 },
+        t4: { reason: 'queued' }, t5: { reason: 'something_new' },
+      },
+    }))
+    expect(area.waits).toEqual([
+      { at: 't1', reason: 'working' }, { at: 't2', reason: 'no_holder' }, { at: 't3', reason: 'retry' },
+      { at: 't4', reason: 'queued' }, { at: 't5', reason: null },
+    ])
+  })
+
+  it('has no reason for an answer when the backend sent none (an older backend)', () => {
+    expect(lowerArea(detail({ answer_pending: ['t1'] })).waits).toEqual([{ at: 't1', reason: null }])
+    expect(lowerArea(detail()).waits).toEqual([])
+  })
+
   it('shows a delivery that did not arrive only until something comes after it', () => {
     expect(lowerArea(detail({ last_delivery: { result: 'refused', followed: false } })).problem).toBe('refused')
     expect(lowerArea(detail({ last_delivery: { result: 'unconfirmed', followed: false } })).problem).toBe('unconfirmed')
     expect(lowerArea(detail({ last_delivery: { result: 'refused', followed: true } })).problem).toBeNull()
     expect(lowerArea(detail({ last_delivery: { result: 'typed', followed: false } })).problem).toBeNull()
+    expect(lowerArea(detail({ last_delivery: { result: 'refused', followed: false, overturn: true } }))).toMatchObject({ problem: 'refused', problemOverturn: true })
+    expect(lowerArea(detail({ last_delivery: { result: 'refused', followed: false, overturn: false } })).problemOverturn).toBe(false)
   })
 })
 

@@ -16,10 +16,13 @@
                                 not written to since its conversation began and that it may write to (= the ones a restart would
                                 drop): it ends with 1 when there are any, 0 and nothing printed when there are none, 3 when it
                                 could not look
-    tabs ticket add <id> <file> [--waiting] [--due YYYY-MM-DD]
+    tabs ticket add <id> <file> [--waiting] [--decided] [--due YYYY-MM-DD]
                                 add what you did (= nothing is removed or reworded; the holder does not change). --waiting sets
                                 the ticket aside until something happens (the text says what), and a plain add puts a waiting
-                                ticket back to open. --due is the day it is due
+                                ticket back to open. --decided says you decided this and went on: the first paragraph of the
+                                file (up to the first blank line) must be exactly three lines (what you decided, why, how to
+                                undo it), else nothing is written (ticket_decided_shape). The operator sees it at the head of
+                                the ticket screen and can ask for it to be undone there. --due is the day it is due
     tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD] [--urgent]
                                 put the ticket in front of the operator: decide = a decision, mac = something only done at the
                                 Mac, report = a report. The recommendation is what the operator may take as it stands. The ticket
@@ -86,7 +89,7 @@ USAGE = (
     "tabs ticket new <題> <本文の file> [--operator-said] [--due YYYY-MM-DD]\n"
     "       tabs ticket show <id> [--since-mine]\n"
     "       tabs ticket mine [--json] [--unsettled]\n"
-    "       tabs ticket add <id> <file> [--waiting] [--due YYYY-MM-DD]\n"
+    "       tabs ticket add <id> <file> [--waiting] [--decided] [--due YYYY-MM-DD]\n"
     "       tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD] [--urgent]\n"
     "       tabs ticket withdraw <id> <file>\n"
     "       tabs ticket close <id> [<file>]\n"
@@ -144,7 +147,8 @@ def run(argv: list[str], call: Call, resolve: Resolve | None = None, find_record
     if status == 200 and isinstance(body, dict) and body.get("ok"):
         if word == "show":
             # read from every line, before `--since-mine` leaves some out
-            body = {**body, "now": ticket_headline.headline(body.get("entries") or [], str(body.get("status")))}
+            body = {**body, "now": ticket_headline.headline(body.get("entries") or [], str(body.get("status"))),
+                    "delivery_waits": _delivery_waits(body)}
         print(_shown(word, since_mine_of(body, sender) if since_mine else body))
         return 0
     code, message = failure(status, body, reads=word in READING_WORDS)
@@ -162,9 +166,10 @@ def _plan(word: str, rest: list[str]) -> tuple[str, dict, str, dict[str, str]] |
         return "/tickets", form, "POST", {"text": file}
     if word == "show" and len(rest) == 1:
         return f"/tickets/{quoted}", {}, "GET", {}
-    if word == "add" and (split := _split(rest, ("--waiting",), ("--due",))) and len(split[0]) == 2:
+    if word == "add" and (split := _split(rest, ("--waiting", "--decided"), ("--due",))) and len(split[0]) == 2:
         (_ticket, file), on, given = split
-        form = {**({"waiting": "true"} if on else {}), **({"due": given["--due"]} if given else {})}
+        form = {**({"waiting": "true"} if "--waiting" in on else {}), **({"decided": "true"} if "--decided" in on else {}),
+                **({"due": given["--due"]} if given else {})}
         return f"/tickets/{urllib.parse.quote(split[0][0], safe='')}/entries", form, "POST", {"text": file}
     if word == "withdraw" and len(rest) == 2:
         return f"/tickets/{quoted}/withdraw", {}, "POST", {"text": rest[1]}
@@ -347,12 +352,38 @@ def since_mine_of(body: dict, me: str) -> dict:
     return {**body, "entries": kept, "left_out": len(entries) - len(kept)}
 
 
+#: What an answer of the operator's waits for (`answer_waiting` of the backend) → the end of its line in `show`
+WAIT_SENTENCES = {
+    "working": "持ち主のタブが作業中です。 turn の終わりで打ちます",
+    "no_holder": "持つタブがいません",
+    "queued": "次の見回りで打ちます",
+}
+
+
+def _delivery_waits(body: dict) -> list[str]:
+    """One line for each answer of the operator's still on its way: when it was given and what it waits for now. The time is
+    the `answered` line's (= the question's time when that line is not among the ones read)."""
+    given = {entry.get("asked_at"): entry.get("at") for entry in body.get("entries") or [] if entry.get("kind") == "answered"}
+    lines = []
+    for asked_at, waiting in (body.get("answer_waiting") or {}).items():
+        reason = waiting.get("reason")
+        if reason == "retry":
+            sentence = f"打ち直しを待っています (あと {waiting.get('retry_in_sec', 0)} 秒)"
+        elif reason in WAIT_SENTENCES:
+            sentence = WAIT_SENTENCES[reason]
+        else:
+            continue
+        lines.append(f"答えの届け待ち ({given.get(asked_at) or asked_at}): {sentence}")
+    return lines
+
+
 def _ticket_text(body: dict) -> str:
     wants = f" / 求める物: {body['wants']}" if body.get("wants") else ""
     home = f" ({body['home']} の機械の票)" if body.get("home") else ""
     lines = [f"票 {body.get('id')} ({body.get('status')}{wants}){home} 持ち主: {body.get('holder')}"]
     if body.get("now"):
         lines.append(f"今: {body['now']}")
+    lines += body.get("delivery_waits") or []
     lines.append("")
     if body.get("left_out"):
         lines += [f"(このタブが最後に書いた件までの {body['left_out']} 件は省いています。 全部は {SINCE_MINE} を外して読む)", ""]
@@ -361,7 +392,7 @@ def _ticket_text(body: dict) -> str:
             lines += [f"--- {entry.get('at')} {entry.get('text')}", ""]
             continue
         title = f" 「{entry['title']}」" if entry.get("title") else ""
-        asked = f" [{entry['ask_kind']}]" if entry.get("ask_kind") else ""
+        asked = f" [{entry['ask_kind']}]" if entry.get("ask_kind") else (" [decided]" if entry.get("decided") else "")
         passed = f" → {entry['to']}" if entry.get("to") else ""
         who = "操作者" if entry.get("kind") == "operator" else f"{entry.get('tab_title')} ({entry.get('tier') or '-'})"
         lines += [f"--- {entry.get('at')} {entry.get('kind')}{asked}{passed} {who}{title}", str(entry.get("text", "")).rstrip()]

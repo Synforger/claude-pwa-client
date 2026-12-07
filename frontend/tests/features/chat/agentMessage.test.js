@@ -132,6 +132,16 @@ describe('parseTabOpen', () => {
   })
 })
 
+describe('the notice that a decision was asked to be undone', () => {
+  const text = `${CLIENT_NOTICE_OPENING}\n<ticket-overturn ticket="home-261207-03">\n票 home-261207-03 の決めを操作者が戻すよう求めました: Keep it\n</ticket-overturn>`
+
+  it('is read as a notice of its own kind with the ticket, labelled with its id, and is not typed by the operator', () => {
+    expect(parseClientNotice(text)).toMatchObject({ kind: 'ticket-overturn', ticket: 'home-261207-03' })
+    expect(noticeLabel(parseClientNotice(text), (key, params) => `${key}:${params.id}`)).toBe('chat.notice_ticket_overturn:home-261207-03')
+    expect(isClientMessage(text)).toBe(true)
+  })
+})
+
 describe('the notice that an answer was delivered for a ticket', () => {
   const text = `${CLIENT_NOTICE_OPENING}\n<ticket-answer ticket="home-261119-01">\n<operator-said>\nTake B\n</operator-said>\n票 home-261119-01 への操作者の答えです。\n</ticket-answer>`
 

@@ -121,9 +121,15 @@ export default function TicketLower({ ticketId, detail, candidates, reload }) {
     parts.push(
       <section key="pending" className="ticket-lower-block ticket-delivering" data-testid="ticket-delivering">
         <div className="ticket-lower-title">{t(area.closedPending ? 'ticket.delivering_closed' : 'ticket.delivering')}</div>
-        {area.pending.length > 1 && (
-          <ul className="ticket-delivering-list">
-            {area.pending.map((at) => <li key={at}>{t('ticket.delivering_for', { time: new Date(at).toLocaleString() })}</li>)}
+        {(area.pending.length > 1 || area.waits[0].reason) && (
+          <ul className="ticket-delivering-list" data-testid="ticket-delivering-list">
+            {area.waits.map(({ at, reason }) => (
+              <li key={at} data-testid={reason ? `ticket-waiting-${reason}` : undefined}>
+                {area.pending.length > 1 && t('ticket.delivering_for', { time: new Date(at).toLocaleString() })}
+                {area.pending.length > 1 && reason && ': '}
+                {reason && t(`ticket.waiting_${reason}`)}
+              </li>
+            ))}
           </ul>
         )}
       </section>,
@@ -132,7 +138,7 @@ export default function TicketLower({ ticketId, detail, candidates, reload }) {
   if (area.problem) {
     parts.push(
       <section key="problem" className="ticket-lower-block ticket-problem" data-testid="ticket-problem">
-        <div className="ticket-lower-title ticket-problem-title">{t(`ticket.problem_${area.problem}`)}</div>
+        <div className="ticket-lower-title ticket-problem-title">{t(`ticket.problem_${area.problemOverturn ? 'overturn_' : ''}${area.problem}`)}</div>
         <button type="button" className="ticket-button" onClick={confirmSeen} disabled={busy} data-testid="ticket-seen">
           {t('ticket.seen')}
         </button>

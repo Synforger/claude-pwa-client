@@ -13,7 +13,7 @@ from backend.routes import tickets as ticket_routes
 from backend.tests.async_run import run
 from backend.tests.tickets.samples import PEER_ADDRESS, PEER_URL, asked_at_of, outside_ticket, relay_env  # noqa: F401
 from backend.tests.tickets.samples import ticket_env  # noqa: F401
-from backend.tickets import ticket_answer, ticket_file, ticket_index, ticket_pass, ticket_service, relay_home
+from backend.tickets import ticket_answer, ticket_file, ticket_index, ticket_overturn, ticket_pass, ticket_service, relay_home
 
 FROM = ("company", "ses_x", "notes")        # the machine, the tab and its name
 
@@ -65,6 +65,23 @@ def test_a_line_of_the_other_machine_sets_a_ticket_aside_and_a_plain_one_puts_it
     assert (row.status, row.due) == ("waiting", "2026-12-01")
     assert run(relay_home.add("company", ticket, "ses_x", "notes", "went on"))["status"] == "open"
     assert ticket_index.get(ticket).due == "2026-12-01"
+
+
+def test_a_decision_of_the_other_machine_is_written_with_its_mark_and_a_bad_shape_is_refused(home):
+    ticket = outside_ticket()
+    run(relay_home.add("company", ticket, "ses_x", "notes", "kept it\nit works\nrevert PR 3\n\nmore", decided=True))
+    assert ticket_file.read(home.tickets, ticket)[-1]["decided"] is True
+    assert _code(relay_home.add("company", ticket, "ses_x", "notes", "one\ntwo", decided=True)) == "ticket_decided_shape"
+
+
+def test_the_overturn_of_a_decision_is_the_operators_word_and_is_not_given_to_the_other_machine(home):
+    ticket = outside_ticket()
+    run(relay_home.add("company", ticket, "ses_x", "notes", "kept it\nit works\nrevert PR 3", decided=True))
+    decided_at = ticket_file.read(home.tickets, ticket)[-1]["at"]
+    run(ticket_overturn.overturn(ticket, decided_at, "a private word"))
+    answer = run(relay_home.show("company", ticket, "ses_x"))
+    overturned = answer["entries"][-1]
+    assert (overturned["kind"], overturned["hidden"]) == ("overturned", True) and "private word" not in str(answer)
 
 
 def test_the_list_for_the_other_machine_gives_the_origin_and_the_due_day(home):

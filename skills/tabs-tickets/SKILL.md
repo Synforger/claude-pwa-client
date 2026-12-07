@@ -15,7 +15,7 @@ tabs ticket new <title> <body file> [--operator-said] [--due YYYY-MM-DD]
                                                           open a ticket; prints its id
 tabs ticket show <id> [--since-mine]                      read all of it, by time (--since-mine: only what came after this tab's last line)
 tabs ticket mine [--json] [--unsettled]                   the tickets this tab holds that are not closed
-tabs ticket add <id> <file> [--waiting] [--due YYYY-MM-DD]
+tabs ticket add <id> <file> [--waiting] [--decided] [--due YYYY-MM-DD]
                                                           add what you did (nothing is removed or reworded)
 tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD] [--urgent]
                                                           put the ticket in front of the operator
@@ -25,10 +25,17 @@ tabs ticket pass <id> <tab id or name>                    move the ticket to tha
                                                          found as `tabs send` finds it: id, outward name, then name)
 ```
 
+- `tabs ticket show` prints a line `答えの届け待ち (<time>): …` under its head for each answer of the operator's that is not yet typed into the holder's claude, and says why: the holder is working (typed when its turn ends), no tab holds the ticket, waiting to try again (with the seconds left), or typed at the next look. It is a wait, not a lost answer.
 - Use a ticket for a request (something another tab is to do). A note that needs no reply stays a `tabs send` message.
 - Put the conclusion in the first paragraph (up to the first blank line) of a ticket's body and of every `add`, question and
   recommendation. The client shows that paragraph as the head of the ticket and as its line in the list, so the reader
   has the conclusion without opening the ticket (`docs/reference/tickets.md`, section 票の頭 (今)).
+- When you decided something yourself and went on, without asking the operator, write it with `tabs ticket add <id> <file> --decided`
+  and make the first paragraph of the file (up to the first blank line) exactly three lines: what you decided, why, and how to
+  undo it (no headings; the screen adds them). Anything else (candidates, how it came about) goes after a blank line. A first
+  paragraph of any other length is refused and nothing is written (`ticket_decided_shape`). The operator reads the three lines at
+  the top of the ticket screen and can ask for it to be undone there; you are then told "ticket `<id>` ... the operator asked for
+  this decision to be undone", undo it the way your third line said and `add` what you did.
 - On receiving "ticket `<id>` was passed to you", read it with `tabs ticket show <id> --since-mine` (what this tab wrote and
   what came before it is left out, the request and the operator's words kept; a ticket this tab never wrote to comes whole), do the work, add what you did, and
   pass it on or close it. Do not copy the request into your own message: the next tab reads the ticket.

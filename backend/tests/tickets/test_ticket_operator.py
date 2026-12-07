@@ -10,7 +10,7 @@ from fastapi import HTTPException
 
 from backend.tests.async_run import run
 from backend.tests.tickets.samples import answered_ticket, asked_at_of, delivery_env, ticket_env, waiting_ticket  # noqa: F401
-from backend.tickets import ticket_file, ticket_index, ticket_notify, ticket_operator, ticket_pass, ticket_service
+from backend.tickets import answer_delivery, ticket_file, ticket_index, ticket_notify, ticket_operator, ticket_pass, ticket_service
 
 
 def _code(coroutine) -> str:
@@ -59,6 +59,22 @@ def test_a_ticket_with_an_answer_on_its_way_says_so(delivery_env):
     key = answered_ticket(delivery_env)
     read = run(ticket_operator.read(key.ticket))
     assert read["answer_pending"] == [key.asked_at] and read["attention"] is None
+
+
+def test_while_the_holder_works_the_door_says_working_and_the_end_of_its_turn_types_the_answer_and_clears_it(delivery_env):
+    key = answered_ticket(delivery_env)
+    delivery_env.busy.add("ses_a")
+    run(answer_delivery.deliver(key))
+    read = run(ticket_operator.read(key.ticket))
+    assert read["answer_pending"] == [key.asked_at] and read["answer_waiting"] == {key.asked_at: {"reason": "working"}}
+    assert run(ticket_service.show("ses_a", key.ticket))["answer_waiting"] == {key.asked_at: {"reason": "working"}}
+    listed = [row for row in run(ticket_service.list_tickets())["tickets"] if row["id"] == key.ticket]
+    assert listed[0]["answer_waiting"] == {key.asked_at: {"reason": "working"}}
+    delivery_env.busy.clear()
+    run(answer_delivery.on_stop("ses_a"))
+    assert len(delivery_env.typed) == 1
+    read = run(ticket_operator.read(key.ticket))
+    assert read["answer_pending"] == [] and read["answer_waiting"] == {}
 
 
 def test_an_unknown_ticket_is_not_found(ticket_env):

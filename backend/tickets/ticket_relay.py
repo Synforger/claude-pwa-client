@@ -24,7 +24,7 @@ from backend.peers import peer_health
 from backend.peers.peer_call import PEER_LIST_TIMEOUT_SEC, PEER_TABS_PATH, TICKETS_PATH, PeerReply, call_peer
 from backend.peers.peer_health_judgement import unreachable_message
 from backend.routes.agent_messages import allowed_for_peer, judge, peer_refusal_message, split_peer
-from backend.tickets import relay_judgement, ticket_add_refusals
+from backend.tickets import relay_judgement, ticket_add_refusals, ticket_decided
 from backend.tickets.relay_judgement import HERE
 from backend.tickets.ticket_stop import StoppedAfterSending
 
@@ -107,13 +107,17 @@ def _sender_fields(sender: str) -> dict:
     return {"from_session": sender, "from_title": sessions_meta[sender].title}
 
 
-async def add(home: Home, sender: str, ticket: str, text: str, *, waiting: bool = False, due: str | None = None) -> dict:
-    """`tabs ticket add` for a ticket kept on `home`, with `waiting` and `due` as the home machine reads them (= left out of the
-    call when not given, so a home machine that does not know them still takes the line). → `{ok, id, status}` as it answers."""
+async def add(home: Home, sender: str, ticket: str, text: str, *, waiting: bool = False, due: str | None = None,
+              decided: bool = False) -> dict:
+    """`tabs ticket add` for a ticket kept on `home`, with `waiting`, `due` and `decided` as the home machine reads them (= left
+    out of the call when not given, so a home machine that does not know them still takes the line). A decision whose first
+    paragraph is not three lines is refused here, before anything leaves. → `{ok, id, status}` as it answers."""
+    if decided:
+        ticket_decided.refuse_unless_shape(text)
     _may_talk_to(home, sender)
     with ticket_add_refusals.remembering(ticket, sender):
         await _judged(home, ticket, text)
-    extra = {**({"waiting": True} if waiting else {}), **({"due": due} if due else {})}
+    extra = {**({"waiting": True} if waiting else {}), **({"due": due} if due else {}), **({"decided": True} if decided else {})}
     answer = await _carry("add", home.name, home.peer, f"{TICKETS_PATH}/{ticket}/entries",
                           {**_sender_fields(sender), "text": text, **extra}, ticket)
     ticket_add_refusals.remove(ticket, sender)
