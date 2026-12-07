@@ -1,15 +1,23 @@
 """`tabs capacity`: how much this machine holds now and how much room is left, before starting child tabs.
 
-    tabs capacity [--json]
+    tabs capacity [--machine] [--json]
                                 the child limit of the settings (none unless the operator wrote one) and this tab's children,
                                 the tabs and the claudes that run, the memory a running claude takes and the machine's memory,
                                 and each account's usage, with a `warning:` line for accounts that are logged in to one login and one for the
                                 compactions that ran before the rollover's close in the last 7 days. Plain numbers: no line
-                                is drawn. --json prints the backend's answer
+                                is drawn. Then the machine's load: a `load:` line (the 1, 5 and 15 minute load
+                                averages, the cores, the load line of the settings, the memory pressure and the load
+                                watch's state) and the heavy bundles of processes, one a line with the tab that owns
+                                each. --json prints the backend's answer with the machine under `machine_load` (the
+                                backend's `machine` is the machine's name); --machine prints the machine's part only,
+                                without asking the backend, and with --json prints what `machine_load` holds, not
+                                wrapped in it
 
 `tabs.py` reads the command word and hands the rest here with its way of calling the backend. The door is `GET /capacity`
-(`backend/routes/capacity.py`); the tab that asks is `PWA_SID` (= its children are counted). A failure goes to stderr as
-`tabs: <reason>` and the command ends with 1.
+(`backend/routes/capacity.py`); the tab that asks is `PWA_SID` (= its children are counted). The machine is measured
+here, not by the backend (`backend/machine_load/`), so `--machine` answers while the backend is down. A machine that cannot be measured
+leaves the backend's part as it is, with `load: UNKNOWN` (and `machine_load` null); only `--machine` then ends with 1.
+A failure goes to stderr as `tabs: <reason>` and the command ends with 1.
 """
 from __future__ import annotations
 
@@ -20,17 +28,40 @@ import time
 import urllib.parse
 from collections.abc import Callable
 
-USAGE = "tabs capacity [--json]"
+from backend.machine_load.line_config import read_line_config
+from backend.machine_load.line_state import read_line_state
+from backend.machine_load.machine_now import read_machine
+from backend.machine_load.machine_sample import SampleError
+from backend.machine_load.machine_view import PRESSURE_NAMES, machine_lines
+
+USAGE = "tabs capacity [--machine] [--json]"
+#: The words `capacity` takes, each at most once and in any order
+OPTIONS = {"--json", "--machine"}
+#: Where `--json` puts the machine's part in the backend's answer
+MACHINE_KEY = "machine_load"
 GB = 1024.0
-#: The memory pressure level of the operating system → its name (= the one Activity Monitor shows)
-PRESSURE_NAMES = {1: "normal", 2: "warning", 4: "critical"}
 
 
 def run(argv: list[str], call: Callable[..., tuple[int, object]]) -> int:
     """Run `tabs capacity` with `argv` (= the words after `capacity`)."""
-    if argv not in ([], ["--json"]):
+    if len(set(argv)) != len(argv) or not set(argv) <= OPTIONS:
         print(f"usage: {USAGE}", file=sys.stderr)
         return 2
+    as_json = "--json" in argv
+    config, is_config_found = read_line_config()
+    machine: dict | None = None
+    try:
+        machine = {**read_machine(config), "state": read_line_state(config, now=time.time())}
+        machine_part = machine_lines(machine, config, is_config_found=is_config_found)
+    except SampleError as error:
+        print(f"tabs: the machine could not be measured: {error}", file=sys.stderr)
+        if "--machine" in argv:
+            return 1
+        # The backend's part does not depend on the measurement, so it is still printed.
+        machine_part = ["load: UNKNOWN (the machine could not be measured)"]
+    if "--machine" in argv:
+        print(json.dumps(machine, ensure_ascii=False, indent=2) if as_json else "\n".join(machine_part))
+        return 0
     session = os.environ.get("PWA_SID")
     status, body = call("/capacity" + (f"?{urllib.parse.urlencode({'session': session})}" if session else ""))
     if status != 200 or not isinstance(body, dict):
@@ -38,7 +69,8 @@ def run(argv: list[str], call: Callable[..., tuple[int, object]]) -> int:
         message = detail.get("message") if isinstance(detail, dict) else detail
         print(f"tabs: the capacity could not be read ({status}): {message}", file=sys.stderr)
         return 1
-    print(json.dumps(body, ensure_ascii=False, indent=2) if argv else "\n".join(lines_of(body)))
+    print(json.dumps({**body, MACHINE_KEY: machine}, ensure_ascii=False, indent=2) if as_json
+          else "\n".join(lines_of(body) + machine_part))
     return 0
 
 

@@ -84,6 +84,12 @@ backend/api_tabs/context_tokens.py | backend/tests/api_tabs/test_context_tokens.
 # --- capacity, tab status, usage of children ---
 backend/capacity/capacity_sensors.py | backend/tests/capacity/test_capacity_sensors.py | The memory of the machine and the footprint of a process are read from the real system, and a missing process has none.
 backend/capacity/capacity_view.py | backend/tests/capacity/test_capacity_view.py | `GET /capacity` reports plain numbers from what was read and guesses nothing when there is nothing to read from.
+backend/machine_load/line_config.py | backend/tests/machine_load/test_line_config.py | The load line's settings are the platform's file with the machine's file over it key by key, and the sample's defaults where neither sets a number.
+backend/machine_load/line_state.py | backend/tests/machine_load/test_line_state.py | The load watch's state file is believed only while it is younger than `stale_minutes` and holds a known state; anything else is `unknown`.
+backend/machine_load/machine_sample.py | backend/tests/machine_load/test_machine_sample.py | The load, the cores, the memory pressure and every process with its tab are measured from the system, or taken from the sample file `CPC_LOAD_SAMPLE_FILE` names without running a command.
+backend/machine_load/bundles.py | backend/tests/machine_load/test_bundles.py | Processes are grouped by process group without claude and what it keeps running, each bundle owned by the tab its environment, its ancestors or its working folder names, or outside the tabs.
+backend/machine_load/machine_view.py | backend/tests/machine_load/test_machine_view.py | The machine's load and heavy bundles come out in the state file's shape and as lines naming the line, the pressure, the state and each bundle's owner.
+backend/machine_load/saved_tabs.py | backend/tests/machine_load/test_saved_tabs.py | The tabs' names, tiers and parents are read from the saved tab list without writing it, and a missing list names none.
 backend/tab_status/child_facts.py | backend/tests/tab_status/test_child_facts.py | The figures of a child tab come from its own conversation records, also while it sleeps.
 backend/tab_status/record_tokens.py | backend/tests/tab_status/test_record_tokens.py | The tokens of each answer in a record are counted once, however the record grows.
 backend/tab_status/status_view.py | backend/tests/tab_status/test_status_view.py | A tab's counts of tickets and children say what could not be read instead of showing zero.
@@ -111,7 +117,8 @@ bin/tabs | backend/tests/cli/test_tabs.py | `tabs` opens, lists, closes and repo
 backend/cli/tabs.py | backend/tests/cli/test_tabs_handover.py | A closed journal hands over under `## 今の状態と次の 1 手` or the older `## 入れ替えの時点`, at the start of a line.
 backend/cli/ask.py | backend/tests/cli/test_tabs_ask.py | `tabs ask` prints the answer on stdout, names a failure by its code on stderr and runs outside every tab.
 backend/cli/ask.py | backend/tests/cli/test_tabs_ask_stream.py | `tabs ask --stream` prints each line as it arrives and fails when the stream ends without its end line.
-backend/cli/capacity.py | backend/tests/cli/test_tabs_capacity.py | `tabs capacity` prints the backend's numbers or its refusal, with the asking tab named.
+backend/cli/capacity.py | backend/tests/cli/test_tabs_capacity.py | `tabs capacity` prints the backend's numbers or its refusal, with the asking tab named, and the machine's load and heavy bundles, which `--machine` prints without asking the backend.
+backend/machine_load/machine_now.py | backend/tests/cli/test_tabs_capacity.py | The machine is measured once into the state file's shape without `state`, while no backend runs.
 backend/cli/tab_status.py | backend/tests/cli/test_tabs_status.py | `tabs status` prints three lines and says on the line which count could not be read.
 backend/cli/ticket.py | backend/tests/cli/test_tabs_ticket.py | `tabs ticket` sends what its words and files say, prints what came back, and stops with a reason on anything it cannot send.
 

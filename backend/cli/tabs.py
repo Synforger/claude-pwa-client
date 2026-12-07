@@ -37,8 +37,10 @@
                                  その階層のタブが既にあれば止まる
     tabs    ask <to> <file> ...  聞かれる設定 (= `"ask": true`) のエージェントのタブに文を打ち、 そのターンの最後の答えを出す
                                  (= タブの外の program からも打てる。 使い方: `backend/cli/ask.py`)
-    tabs    capacity [--json]    この機械が今どれだけ持ち、 あとどれだけ立てられるか (= 子の上限・タブ・Claude 1 本の
-                                 メモリ・機械のメモリ・口座の使用量。 素の値だけで線は引かない。 使い方: `backend/cli/capacity.py`)
+    tabs    capacity [--machine] [--json]
+                                 この機械が今どれだけ持ち、 あとどれだけ立てられるか (= 子の上限・タブ・Claude 1 本の
+                                 メモリ・機械のメモリ・口座の使用量) と、 機械の負荷 (= load・メモリの圧・重い束と持ち主のタブ)。
+                                 --machine は機械の負荷だけを backend に訊かずに出す。 使い方: `backend/cli/capacity.py`)
     tabs    ticket <new|show|mine|add|ask|close|pass> ...
                                  requests that cross tabs, kept as one ticket each that tabs only add to (usage: `backend/cli/ticket.py`)
     tabs    status             two lines on this tab's own tickets and child tabs, counted now (usage: `backend/cli/tab_status.py`)
