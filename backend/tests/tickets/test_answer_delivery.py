@@ -301,3 +301,31 @@ def test_an_answer_waiting_for_its_holder_is_seen_by_the_warm(delivery_env):
     delivery_env.busy.discard("ses_a")
     run(answer_delivery.on_stop("ses_a"))
     assert not answer_delivery.waits_for("ses_a")
+
+
+def test_what_an_answer_waits_for_is_told_in_one_of_four_words(delivery_env):
+    key = answered_ticket(delivery_env)
+    assert answer_delivery.waiting_reason(key) == {"reason": "queued"}                 # nothing has looked at it yet
+    delivery_env.busy.add("ses_a")
+    run(answer_delivery.deliver(key))
+    assert answer_delivery.waiting_reason(key) == {"reason": "working"}
+    delivery_env.busy.clear()
+    delivery_env.unreachable.add("ses_a")
+    run(answer_delivery.deliver(key))
+    assert answer_delivery.waiting_reason(key) == {"reason": "retry", "retry_in_sec": 5}
+    delivery_env.clock[0] += 2.5
+    assert answer_delivery.waiting_reason(key) == {"reason": "retry", "retry_in_sec": 3}
+    delivery_env.clock[0] += 3
+    assert answer_delivery.waiting_reason(key) == {"reason": "queued"}                 # the wait is over: the next look decides
+    del delivery_env.tabs["ses_a"], delivery_env.tabs["ses_b"]
+    run(answer_delivery.deliver(key))
+    assert answer_delivery.waiting_reason(key) == {"reason": "no_holder"}
+
+
+def test_waiting_of_names_each_answer_by_its_asked_at(delivery_env):
+    key = answered_ticket(delivery_env)
+    delivery_env.busy.add("ses_a")
+    run(answer_delivery.deliver(key))
+    assert answer_delivery.waiting_of(key.ticket, [key.asked_at, "2099-01-01T00:00:00.000+00:00"]) == {
+        key.asked_at: {"reason": "working"}, "2099-01-01T00:00:00.000+00:00": {"reason": "queued"}}
+    assert answer_delivery.waiting_of(key.ticket, []) == {}

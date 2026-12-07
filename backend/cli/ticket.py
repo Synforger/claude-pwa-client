@@ -144,7 +144,8 @@ def run(argv: list[str], call: Call, resolve: Resolve | None = None, find_record
     if status == 200 and isinstance(body, dict) and body.get("ok"):
         if word == "show":
             # read from every line, before `--since-mine` leaves some out
-            body = {**body, "now": ticket_headline.headline(body.get("entries") or [], str(body.get("status")))}
+            body = {**body, "now": ticket_headline.headline(body.get("entries") or [], str(body.get("status"))),
+                    "delivery_waits": _delivery_waits(body)}
         print(_shown(word, since_mine_of(body, sender) if since_mine else body))
         return 0
     code, message = failure(status, body, reads=word in READING_WORDS)
@@ -347,12 +348,38 @@ def since_mine_of(body: dict, me: str) -> dict:
     return {**body, "entries": kept, "left_out": len(entries) - len(kept)}
 
 
+#: What an answer of the operator's waits for (`answer_waiting` of the backend) → the end of its line in `show`
+WAIT_SENTENCES = {
+    "working": "持ち主のタブが作業中です。 turn の終わりで打ちます",
+    "no_holder": "持つタブがいません",
+    "queued": "次の見回りで打ちます",
+}
+
+
+def _delivery_waits(body: dict) -> list[str]:
+    """One line for each answer of the operator's still on its way: when it was given and what it waits for now. The time is
+    the `answered` line's (= the question's time when that line is not among the ones read)."""
+    given = {entry.get("asked_at"): entry.get("at") for entry in body.get("entries") or [] if entry.get("kind") == "answered"}
+    lines = []
+    for asked_at, waiting in (body.get("answer_waiting") or {}).items():
+        reason = waiting.get("reason")
+        if reason == "retry":
+            sentence = f"打ち直しを待っています (あと {waiting.get('retry_in_sec', 0)} 秒)"
+        elif reason in WAIT_SENTENCES:
+            sentence = WAIT_SENTENCES[reason]
+        else:
+            continue
+        lines.append(f"答えの届け待ち ({given.get(asked_at) or asked_at}): {sentence}")
+    return lines
+
+
 def _ticket_text(body: dict) -> str:
     wants = f" / 求める物: {body['wants']}" if body.get("wants") else ""
     home = f" ({body['home']} の機械の票)" if body.get("home") else ""
     lines = [f"票 {body.get('id')} ({body.get('status')}{wants}){home} 持ち主: {body.get('holder')}"]
     if body.get("now"):
         lines.append(f"今: {body['now']}")
+    lines += body.get("delivery_waits") or []
     lines.append("")
     if body.get("left_out"):
         lines += [f"(このタブが最後に書いた件までの {body['left_out']} 件は省いています。 全部は {SINCE_MINE} を外して読む)", ""]

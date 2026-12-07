@@ -678,6 +678,8 @@ export interface GetTicketsTicketAnswerResponse {
   entries: (Record<string, unknown>)[]
   /** the `asked_at` of every answer given that has no `delivered` line yet */
   answer_pending: string[]
+  /** what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it) */
+  answer_waiting?: Record<string, Record<string, unknown>>
   /** {result, followed}: how the last delivery ended, and whether any line came after it */
   last_delivery?: Record<string, unknown> | null
   /** why the ticket wants a look: waiting, delivery or no_holder; null when it does not */
@@ -774,6 +776,8 @@ export interface GetTicketsTicketResponse {
   place_outside?: boolean
   /** the lines; one the reader may not read is {kind, at, hidden: true, text} (= ticket_read_check) */
   entries: (Record<string, unknown>)[]
+  /** what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it) */
+  answer_waiting?: Record<string, Record<string, unknown>>
 }
 
 /** GET /tickets response */
@@ -800,6 +804,8 @@ export interface GetTicketsResponse {
       next?: string
       /** the `asked_at` of every answer given that has no `delivered` line yet */
       answer_pending?: string[]
+      /** what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it) */
+      answer_waiting?: Record<string, Record<string, unknown>>
       /** the time of the last line */
       last_at?: string
       /** {result, followed}: how the last delivery ended, and whether any line came after it */
