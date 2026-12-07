@@ -606,6 +606,7 @@ class GetTicketsTicketAnswerResponse(BaseModel):
     place_outside: bool
     entries: list[dict[str, Any]]  # every line by time, the operator's own words and the client's `answered` / `delivered` / `returned` / `seen` lines in them
     answer_pending: list[str]  # the `asked_at` of every answer given that has no `delivered` line yet
+    answer_waiting: Optional[dict[str, Any]] = None  # what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)
     last_delivery: Optional[dict[str, Any]] = None  # {result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer)
     attention: Optional[str] = None  # why the ticket wants a look: waiting, delivery or no_holder; null when it does not
 
@@ -682,6 +683,7 @@ class GetTicketsTicketResponse(BaseModel):
     opener: str  # the tab that asked first
     place_outside: Optional[bool] = None
     entries: list[dict[str, Any]]  # the lines; one the reader may not read is {kind, at, hidden: true, text} (= ticket_read_check)
+    answer_waiting: Optional[dict[str, Any]] = None  # what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)
 
 
 class GetTicketsResponse(BaseModel):

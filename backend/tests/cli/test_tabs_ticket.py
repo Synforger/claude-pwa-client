@@ -128,6 +128,26 @@ def test_show_of_a_ticket_of_the_other_machine_says_whose_it_is(tab, capsys):
     assert capsys.readouterr().out.splitlines()[0] == "票 company-261119-03 (open) (company の機械の票) 持ち主: company:ses_x"
 
 
+@pytest.mark.parametrize("waiting, sentence", [
+    ({"reason": "working"}, "持ち主のタブが作業中です。 turn の終わりで打ちます"),
+    ({"reason": "no_holder"}, "持つタブがいません"),
+    ({"reason": "retry", "retry_in_sec": 40}, "打ち直しを待っています (あと 40 秒)"),
+    ({"reason": "queued"}, "次の見回りで打ちます")])
+def test_show_says_for_each_answer_on_its_way_what_it_waits_for(tab, capsys, waiting, sentence):
+    entries = [{"kind": "asked", "at": "2026-12-07T01:00:00.000+00:00"},
+               {"kind": "answered", "at": "2026-12-07T01:05:00.000+00:00", "asked_at": "2026-12-07T01:00:00.000+00:00", "text": "B"}]
+    body = {"ok": True, "id": "home-261119-01", "status": "open", "holder": "ses_a", "entries": entries,
+            "answer_waiting": {"2026-12-07T01:00:00.000+00:00": waiting}}
+    assert ticket.run(["show", "home-261119-01"], _Calls(body=body)) == 0
+    assert f"答えの届け待ち (2026-12-07T01:05:00.000+00:00): {sentence}" in capsys.readouterr().out.splitlines()
+
+
+def test_show_has_no_wait_line_when_no_answer_is_on_its_way(tab, capsys):
+    body = {"ok": True, "id": "home-261119-01", "status": "open", "holder": "ses_a", "entries": [], "answer_waiting": {}}
+    assert ticket.run(["show", "home-261119-01"], _Calls(body=body)) == 0
+    assert "答えの届け待ち" not in capsys.readouterr().out
+
+
 @pytest.mark.parametrize("word, code", [("ask", "ticket_ask_elsewhere"), ("add", "ticket_peer_down"), ("pass", "ticket_inside_boundary")])
 def test_what_the_other_machines_ticket_refuses_is_printed_with_its_code(tab, tmp_path, capsys, word, code):
     refused = _Calls(status=409, body={"detail": {"code": code, "message": "the reason"}})

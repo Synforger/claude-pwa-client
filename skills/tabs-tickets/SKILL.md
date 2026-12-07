@@ -25,6 +25,7 @@ tabs ticket pass <id> <tab id or name>                    move the ticket to tha
                                                          found as `tabs send` finds it: id, outward name, then name)
 ```
 
+- `tabs ticket show` prints a line `答えの届け待ち (<time>): …` under its head for each answer of the operator's that is not yet typed into the holder's claude, and says why: the holder is working (typed when its turn ends), no tab holds the ticket, waiting to try again (with the seconds left), or typed at the next look. It is a wait, not a lost answer.
 - Use a ticket for a request (something another tab is to do). A note that needs no reply stays a `tabs send` message.
 - Put the conclusion in the first paragraph (up to the first blank line) of a ticket's body and of every `add`, question and
   recommendation. The client shows that paragraph as the head of the ticket and as its line in the list, so the reader

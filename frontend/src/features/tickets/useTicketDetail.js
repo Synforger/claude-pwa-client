@@ -17,7 +17,9 @@ export function useTicketDetail(id, summary) {
   }, [id])
 
   const sign = summary
-    ? [summary.last_at, summary.status, summary.holder, (summary.answer_pending || []).join(',')].join('|')
+    ? [summary.last_at, summary.status, summary.holder, (summary.answer_pending || []).join(','),
+      // 待つ理由の語が変わった時も読み直す (残りの秒は数えるたびに変わるので入れない)
+      Object.values(summary.answer_waiting || {}).map((wait) => wait?.reason).join(',')].join('|')
     : ''
   useEffect(() => {
     if (!id) return undefined

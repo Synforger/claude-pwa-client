@@ -252,21 +252,32 @@ async def close(sender: str, ticket: str, text: str) -> dict:
     return {"ok": True, "id": ticket, "status": row.status}
 
 
+def _waiting_of(ticket: str, pending: list[str]) -> dict[str, dict]:
+    """What each answer of the operator's still on its way waits for (`answer_delivery.waiting_of`)."""
+    # read here, not at the top: `answer_delivery` imports this module
+    from backend.tickets import answer_delivery
+    return answer_delivery.waiting_of(ticket, pending)
+
+
 async def show(reader: str, ticket: str) -> dict:
-    """The ticket as the tab `reader` may read it: every line by time, the ones the guard does not let it read replaced."""
+    """The ticket as the tab `reader` may read it: every line by time, the ones the guard does not let it read replaced, and
+    what each answer of the operator's still on its way waits for (`answer_waiting`, by the `asked_at` of its question)."""
     row = row_of(ticket)
     folder = await ticket_places.folder_for(row.place_key)
-    entries = await ticket_checks.filter_for_reader(reader, await asyncio.to_thread(ticket_file.read, folder, ticket))
+    raw = await asyncio.to_thread(ticket_file.read, folder, ticket)
+    entries = await ticket_checks.filter_for_reader(reader, raw)
     entries = await ticket_checks.hide_writers(ticket_checks.session_of(reader), entries)
     return {"ok": True, "id": ticket, "status": row.status, "wants": row.wants, "holder": row.holder,
-            "opener": row.opener, "place_outside": row.place_key == ticket_places.outside_key(), "entries": entries}
+            "opener": row.opener, "place_outside": row.place_key == ticket_places.outside_key(), "entries": entries,
+            "answer_waiting": _waiting_of(ticket, ticket_view.answer_pending(raw))}
 
 
 async def list_tickets() -> dict:
     """Every ticket with its title, for the operator's screen (= read by the operator, who reads everything, so no line is
     judged). A ticket whose place is not known has no title. Each one carries what the screen sorts it by: the answers still on
-    their way (`answer_pending`), the time of its last line (`last_at`), how its last delivery ended (`last_delivery`) and
-    why it wants a look (`attention`, `ticket_view.attention`), and what the operator reads of it: where it came from
+    their way (`answer_pending`) and what each waits for (`answer_waiting`), the time of its last line (`last_at`), how its
+    last delivery ended (`last_delivery`) and why it wants a look (`attention`, `ticket_view.attention`), and what the
+    operator reads of it: where it came from
     (`origin`), the day it is due (`due`), the marks that say it needs another look (`marks`, `ticket_view.marks`) and what the
     head of the ticket says, in one line (`next`, `ticket_headline.headline`: a ticket need not be opened to read it)."""
     summaries = []
@@ -281,10 +292,12 @@ async def list_tickets() -> dict:
             logger.info("ticket %s listed without its title: %s", ticket, error.detail)
         first = entries[0] if entries else {}
         delivery = ticket_view.last_delivery(entries)
+        pending = ticket_view.answer_pending(entries)
         summaries.append({"id": ticket, "title": first.get("title"), "opened_at": first.get("at"), "status": row.status,
                           "wants": row.wants, "holder": row.holder, "opener": row.opener,
                           "place_outside": row.place_key == ticket_places.outside_key(),
-                          "answer_pending": ticket_view.answer_pending(entries), "last_at": ticket_view.last_at(entries),
+                          "answer_pending": pending, "answer_waiting": _waiting_of(ticket, pending),
+                          "last_at": ticket_view.last_at(entries),
                           "last_delivery": delivery, "attention": ticket_view.attention(row.status, row.holder, delivery),
                           "origin": row.origin, "due": row.due,
                           "marks": ticket_view.marks(row.status, row.due, ticket_view.last_tab_time(entries), today, moment),

@@ -4,6 +4,8 @@
 const WAITING = 'waiting-operator'
 const CLOSED = 'closed'
 const UNSETTLED = ['refused', 'unconfirmed']
+// 届く途中の答えが待つ理由 (= backend の `answer_delivery.waiting_of` の語)。 これ以外の語は出さない
+const WAIT_REASONS = ['working', 'no_holder', 'retry', 'queued']
 
 const lastOf = (entries, kind) => {
   for (let index = entries.length - 1; index >= 0; index--) {
@@ -18,6 +20,7 @@ const lastOf = (entries, kind) => {
  *   askedWithoutHolder: 返事待ちだが持つタブが無い時の問いの件 (= 読めるだけで答えは出せない)、
  *   hasRecommend: その問いが推奨を持つか、
  *   pending: 届く途中の答えが向いた問いの時刻の並び、
+ *   waits: `pending` の各件の待つ理由 `{at, reason}` (= `working` / `no_holder` / `retry` / `queued`。 知らない語か無い時は null)、
  *   closedPending: 届く途中の答えを持つ票が閉じているか、
  *   problem: 最後の届けが届かなかった / 届いたか分からない時の `refused` / `unconfirmed`、 無ければ null、
  *   problemOverturn: その届けが答えでなく、 決めを戻すよう求めた事だったか }。 */
@@ -35,6 +38,10 @@ export function lowerArea(detail) {
     askedWithoutHolder: askedLine && !detail.holder ? askedLine : null,
     hasRecommend: !!(askedLine && askedLine.recommend),
     pending: pendingKeys,
+    waits: pendingKeys.map((at) => {
+      const reason = detail.answer_waiting?.[at]?.reason
+      return { at, reason: WAIT_REASONS.includes(reason) ? reason : null }
+    }),
     closedPending: closed && pendingKeys.length > 0,
     problem: delivery && UNSETTLED.includes(delivery.result) && !delivery.followed ? delivery.result : null,
     problemOverturn: Boolean(delivery && delivery.overturn),
