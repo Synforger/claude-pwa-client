@@ -1,4 +1,4 @@
-// How the list follows a tab's title and an API tab's context from one overview snapshot (`sessionContext.js`).
+// How the list follows a tab's title and an API tab's context from one overview snapshot (`sessionContext.js`), and the fields the order of the list follows.
 import { describe, it, expect } from 'vitest'
 import { listRowChanges } from '../../../src/features/session-drawer/sessionContext.js'
 
@@ -57,5 +57,14 @@ describe('listRowChanges', () => {
     expect(listRowChanges(sessions, { ses_a: { busy: false } })).toEqual([])
     expect(listRowChanges(sessions, {})).toEqual([])
     expect(listRowChanges(sessions, undefined)).toEqual([])
+  })
+
+  it('names the tab that landed or was pinned, with the three fields the order follows', () => {
+    const rows = [{ id: 'ses_a', landed_at: 10, pin: null, pin_folder: null }]
+    expect(listRowChanges(rows, { ses_a: { landed_at: 20, pin: 0, pin_folder: 'agent_a/Platform' } }))
+      .toEqual([['ses_a', { landed_at: 20, pin: 0, pin_folder: 'agent_a/Platform' }]])
+    expect(listRowChanges(rows, { ses_a: { landed_at: 10, pin: null, pin_folder: null } })).toEqual([])
+    expect(listRowChanges([{ id: 'ses_a', pin: 1, pin_folder: 'f' }], { ses_a: { pin: null, pin_folder: null } }))
+      .toEqual([['ses_a', { pin: null, pin_folder: null }]])
   })
 })

@@ -49,6 +49,7 @@ from backend.terminal.runner import (
     write_pty,
 )
 from backend._common.state import is_voice_open, sessions_meta, stream_states
+from backend._common.tab_landing import note_landed
 from backend._common.busy_mark import lower_busy_at_interrupt
 from backend.permission_window import answer_words, window_answer, window_hold, window_state
 from backend.permission_window.window_judgement import Action, Caller, INPUT_LOOKS_TO_RELEASE, WindowInTheWay
@@ -680,7 +681,17 @@ async def pty_send_from_person(
             return {"ok": True, "answered": word, "message": "窓に答えました"}
         if is_voice_open(session_id):
             payload = {**payload, "text": mark_voice_input(text)}
-    return await pty_send(session_id, payload, idempotency_key, hold=True, answers_choice=answers_choice)
+    result = await pty_send(session_id, payload, idempotency_key, hold=True, answers_choice=answers_choice)
+    if payload.get("text") and payload.get("enter"):
+        _note_operator_send(session_id, result)
+    return result
+
+
+def _note_operator_send(session_id: str, result: dict) -> None:
+    """The operator sent a message to the tab: it has landed for the conversation list. A key (the stop button, a
+    choice), a send dropped as a repeat and a send that did not go are none."""
+    if result.get("ok") and not result.get("deduped"):
+        note_landed(session_id)
 
 
 async def pty_send(session_id: str, payload: dict, idempotency_key: str | None = None, *, hold: bool = False,
@@ -899,4 +910,5 @@ async def pty_send_with_files(
     result = await _send_message(session_id, full_text, None, hold=True, sender=None, answers_choice=False,
                                  releasing=False, send_id=idempotency_key)
     result["saved_files"] = saved_files
+    _note_operator_send(session_id, result)
     return result

@@ -20,12 +20,13 @@ backend が runtime に持つ JSON ファイルの schema を一括宣言する�
 | `backend/data/sent_keys.txt` | 推奨 (= 画面が送信に付けた key、 新しい方から 4096 件) | 失うと、 再起動の前に打った送信を画面が後から送り直した時に、 もう一度打たれる |
 | `backend/data/launch_marks.json` | 不要 (= 起動を打って、 Claude がまだ起動を知らせていないタブと、 打った時刻) | 失うと、 その間に backend が再起動した時に、 起動途中の pane へ文が打たれうる (= 600 秒で自然に消える) |
 | `backend/data/peer_health.json` | 不要 (= 別の機械の見張りの最後の結果) | 次の見回り (5 分ごと) で書き直される |
+| `backend/data/list_pins.json` | 不要 (= 一覧の folder の上に留めたタブと、 その並び) | 失うと、 留めが全部外れる (= 着地順の並びに戻るだけで、 タブは消えない) |
 
 backup 先 = 同 PC の別 path (= `$AGENT_PLATFORM_ROOT/state/claude-pwa-client/backups/` 等)、 backend dir 直下に置くと service 自身が誤読する事故源 (= 同 dir 内に `session_meta.json.<suffix>` 等の別名 backup を置くと service 起動時に snapshot として誤読されるパターンが存在する)。
 
 ## `backend/data/session_meta.json`
 
-**形式**: `list[SessionDef dict]` (= `SessionDef.to_dict()` の出力)。 順序が UI ドロワーの並び順を直接決める。
+**形式**: `list[SessionDef dict]` (= `SessionDef.to_dict()` の出力)。 順序は画面の並びを決めません (= 画面は folder の中を `landed_at` と留めの位置で並べます。 [画面の一覧](child-sessions.md#folder-の中の並び))。
 
 **writer**: `backend/_common/state.py::save_sessions_meta()` (= `atomic_write_text` 経由)。 register_session / unregister_session / rename_session / set_notify_mode / demote_fork_to_normal / parent_id 操作の全 mutation で呼ばれる。
 
@@ -57,10 +58,17 @@ backup 先 = 同 PC の別 path (= `$AGENT_PLATFORM_ROOT/state/claude-pwa-client
 | `stop_told_at` | float? | NO | 子のタブが報告せずに止まったことを親に知らせた時の、 その子の会話の記録の最後の行の時刻 (= epoch 秒)。 [止まった子の見回り](child-sessions.md#止まった子の見回り) が、 同じ止まりに 2 通目を送らないための印。 まだ知らせていない子と、 子でないタブは null |
 | `list_folder` | str? | NO | 画面の会話の一覧でこのタブを並べる folder (= `<エージェントの key>/<folder>/...`)。 エージェントの `list_folder` より先に効く。 `POST /sessions` か `PATCH /sessions/<id>` で付ける。 エージェントの folder に並ぶタブは null |
 | `list_in_other` | bool? | NO | 画面の会話の一覧で、 操作者がこのタブを [「その他」の段](child-sessions.md#その他の段) に入れた (`true`) か、 上に置いた (`false`) か。 選んでいないタブは null で、 画面がタブの種類で決める。 `PATCH /sessions/<id>` で付ける |
+| `landed_at` | float? | NO | そのタブが最後に着地した時刻 (= epoch 秒)。 着地は、 turn の出力が出終わった時 (= キャッシュを温める turn は数えない。 タブどうしの連絡で始まった turn は数える) と、 操作者がそのタブへ文を送った時。 画面の一覧が folder の中を新しい順に並べる。 まだ着地していないタブは null で、 画面は `created_at` で並べる。 会話の記録の最後の行の時刻 (= 眠りの見回りが使う最終活動) とは別の値 |
 | `child_settings` | object | NO | 子のタブに親が `tabs new` で選んだ値 (= `model`・`effort` の文字列。 子の最初の発話の `<child-start>` の塊から読む)。 [自動の入れ替え](rollover.md#新しい会話の最初の発話) が、 子の次の会話の封筒に同じ行を書く。 子でないタブと、 選ばれなかった子は `{}` |
 
 `GET /sessions` の各行の **`tier`** は、 この物の `tier` です。 無ければ `tier_tab`、 どちらも無ければ `null` を返します (= 画面の一覧は、 タブをこの階層の folder に入れます)。
 `tier` は backend が Claude のプロセスを見つけた時に読み、 変わっていれば保存するので、 backend や機械を再起動して Claude が居ない間も残ります。
+
+## `backend/data/list_pins.json`
+
+**形式**: `{<一覧の folder の key>: [<タブの id>, ...]}`。 画面の一覧で、 操作者が folder の一番上に留めたタブを、 並べた順 (= 先頭が一番上) に持つ。 1 つのタブは 1 つの folder にだけ入る。 folder の key は画面が付ける文字列で、 backend は中身を読まない。 file の権限は 600。
+
+**writer**: `backend/_common/list_pins.py` (`POST /sessions/<id>/pin` の `pin` / `up` / `down` / `unpin`)。 無い file と読めない file は「留めなし」として読む。 閉じたタブの id は、 次の変更の時に落ちる。 `GET /sessions` と概況の各行の `pin` (= 位置) と `pin_folder` (= folder の key) は、 この file から出す。
 
 ## `backend/data/jsonl_bindings.json`
 

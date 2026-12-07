@@ -20,6 +20,12 @@ export interface GetSessionsResponseItem {
   list_folder?: string | null
   /** where the operator put the tab in the list: true = in the folder Other at the bottom, false = above it; null = no choice, so the screen decides by what the tab is (an API tab and a tab of an agent a program asks are in Other). A tab under a listed parent goes where its parent is */
   list_in_other?: boolean | null
+  /** when (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count) or the operator sent to it. The list orders the tabs of a folder by it, newest first; null for a tab that has not landed since this was first kept (the list uses created_at) */
+  landed_at?: number | null
+  /** the tab's place among the tabs the operator pinned to the top of their folder in the list (0 = the top); null when it is not pinned. Kept in a file of this machine's state folder, so each machine has its own */
+  pin?: number | null
+  /** the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder */
+  pin_folder?: string | null
   /** true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to) */
   asleep?: boolean
   /** for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake */
@@ -61,6 +67,21 @@ export interface PatchSessionsSidRequest {
   list_folder?: string | null
   /** true = put the tab in the list's folder Other, false = above it */
   list_in_other?: boolean
+}
+
+/** POST /sessions/{sid}/pin request body */
+export interface PostSessionsSidPinRequest {
+  /** pin = to the top of the folder's pins (off the folder it was pinned in); up / down = one place; unpin = off */
+  action: "pin" | "up" | "down" | "unpin"
+  /** the key the screen gives the list folder (the folders' names joined by /); the folder holding every tab when the list has one agent has the empty key */
+  folder: string
+}
+
+/** POST /sessions/{sid}/pin response */
+export interface PostSessionsSidPinResponse {
+  ok: boolean
+  pin?: number | null
+  pin_folder?: string | null
 }
 
 /** POST /sessions/{sid}/fork request body */

@@ -24,6 +24,9 @@ class GetSessionsResponseItem(BaseModel):
     tier_tab: Optional[str] = None  # the tier a tier tab was placed for (= its new conversations start in it); null for other tabs
     list_folder: Optional[str] = None  # the folder of the list this tab goes in (<agent id>/<folder>/...), ahead of its agent's list_folder; null for a tab placed by its agent
     list_in_other: Optional[bool] = None  # where the operator put the tab in the list: true = in the folder Other at the bottom, false = above it; null = no choice, so the screen decides by what the tab is (an API tab and a tab of an agent a program asks are in Other). A tab under a listed parent goes where its parent is
+    landed_at: Optional[float] = None  # when (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count) or the operator sent to it. The list orders the tabs of a folder by it, newest first; null for a tab that has not landed since this was first kept (the list uses created_at)
+    pin: Optional[int] = None  # the tab's place among the tabs the operator pinned to the top of their folder in the list (0 = the top); null when it is not pinned. Kept in a file of this machine's state folder, so each machine has its own
+    pin_folder: Optional[str] = None  # the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder
     asleep: Optional[bool] = None  # true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to)
     account_on_wake: Optional[str] = None  # for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake
     kind: Optional[Literal["api"]] = None  # api = a tab with no Claude Code whose conversation a program outside the client writes to a record file and the client only shows (id api_<name>, account_id = its wallet, tier null, never asleep). A Claude tab's row has no kind
@@ -60,6 +63,21 @@ class PatchSessionsSidRequest(BaseModel):
     account_pinned: Optional[bool] = None
     list_folder: Optional[str] = None  # the folder of the list the tab goes in (<agent id>/<folder>/...); null or empty = placed by its agent again
     list_in_other: Optional[bool] = None  # true = put the tab in the list's folder Other, false = above it
+
+
+class PostSessionsSidPinRequest(BaseModel):
+    """POST /sessions/{sid}/pin request body"""
+    model_config = ConfigDict(extra="forbid")
+    action: Literal["pin", "up", "down", "unpin"]  # pin = to the top of the folder's pins (off the folder it was pinned in); up / down = one place; unpin = off
+    folder: str  # the key the screen gives the list folder (the folders' names joined by /); the folder holding every tab when the list has one agent has the empty key
+
+
+class PostSessionsSidPinResponse(BaseModel):
+    """POST /sessions/{sid}/pin response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    pin: Optional[int] = None
+    pin_folder: Optional[str] = None
 
 
 class PostSessionsSidForkRequest(BaseModel):

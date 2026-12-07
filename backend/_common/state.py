@@ -223,6 +223,10 @@ class SessionDef:
     # the folders above it, None = as the screen decides by what the tab is (`session-drawer/folderTree.js`). A tab
     # under a parent tab goes where its parent is, whatever this says.
     list_in_other: bool | None = None
+    # When (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count), or the operator sent to it
+    # (`_common/tab_landing.py`). The list orders the tabs of a folder by it. None for a tab that has not landed since this
+    # was first kept, which the list places by `created_at`.
+    landed_at: float | None = None
     # For a child tab: the settings its parent chose for it in `tabs new` (`model`, `effort`; `cli/child_start.py`),
     # read from the `<child-start>` block of its first message. The rollover writes them into the envelope of the
     # child's next conversation, so that it starts again with them. Empty for a tab that is not a child, and for a
@@ -269,6 +273,7 @@ class SessionDef:
             "stop_told_at": self.stop_told_at,
             "list_folder": self.list_folder,
             "list_in_other": self.list_in_other,
+            "landed_at": self.landed_at,
             "child_settings": dict(self.child_settings),
         }
 
@@ -364,6 +369,7 @@ def _load_sessions_meta() -> dict[str, SessionDef]:
                 stop_told_at=_optional_number(entry.get("stop_told_at")),
                 list_folder=parse_list_folder(entry.get("list_folder")),
                 list_in_other=_optional_bool(entry.get("list_in_other")),
+                landed_at=_optional_number(entry.get("landed_at")),
                 child_settings=_text_map(entry.get("child_settings")),
             )
     else:

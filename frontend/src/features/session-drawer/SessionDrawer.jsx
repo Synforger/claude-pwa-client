@@ -20,6 +20,7 @@ import {
   setOverlay,
 } from '../../state/ui.js'
 import {
+  changePin,
   moveToAccount,
   createSession,
   hasServerRows,
@@ -31,6 +32,9 @@ import {
 import { deriveSessionBadges } from '../push-notify/useSessionBadges.js'
 import { AccountPinMark, AccountPinMenuItem } from './AccountPin.jsx'
 import { OtherFolderMenuItem } from './OtherFolderMenuItem.jsx'
+import { PinMenuItems } from './PinMenuItems.jsx'
+import { orderFieldsOf } from './landingOrder.js'
+import { useHeldWhileTouching } from './useHeldWhileTouching.js'
 import { useDockedDrawer } from './useDockedDrawer.js'
 import { setDrawerOpen } from './dockedDrawerOpen.js'
 import { accountLabelOf } from './sessionAccounts.js'
@@ -113,6 +117,12 @@ export default function SessionDrawer() {
     [sessions, sessionActivity]
   )
 
+  // The order of a folder follows when each tab landed and what the operator pinned. While a finger is on the list or it
+  // scrolls, the rows keep their places; what changed shows once it has been left alone for a second.
+  const listRef = useRef(null)
+  const liveOrder = useMemo(() => orderFieldsOf(sessions), [sessions])
+  const [order, showLiveOrder] = useHeldWhileTouching(liveOrder, listRef)
+
   // sessionBadges: AppShell の useSessionBadges が持つ副作用 (= POST seen / loading→flip /
   // localStorage 永続化 / boot settle) は AppShell 側で実行され続けるため、 ここでは派生のみ。
   const sids = useMemo(() => sortedSessions.map(s => s.id), [sortedSessions])
@@ -132,6 +142,10 @@ export default function SessionDrawer() {
   const onSetNotifyMode = useCallback((id, mode) => setNotifyMode(id, mode), [])
   const onSetAccountPinned = useCallback((id, pinned) => setAccountPinned(id, pinned), [])
   const onSetListInOther = useCallback((id, inOther) => setListInOther(id, inOther), [])
+  // A pin is the operator's own change, so the list shows it at once instead of after the wait that follows a touch
+  const onChangePin = useCallback(async (id, action, folderKey) => {
+    if (await changePin(id, action, folderKey)) showLiveOrder()
+  }, [showLiveOrder])
   const onDelete = useCallback((sid) => setOverlay('confirmDelete', sid), [])
 
   const [globalMenuOpen, setGlobalMenuOpen] = useState(false)  // ヘッダ ⋯ の総合メニュー
@@ -278,8 +292,8 @@ export default function SessionDrawer() {
   const [openedSessions, setOpenedSessions] = useState(loadOpened)
   const [toggledFolders, setToggledFolders] = useState(loadToggledFolders)
   const orderedSessions = useMemo(
-    () => folderTree(sortedSessions, { agents, toggledFolders, openedSessions, badges: sessionBadges }),
-    [sortedSessions, agents, toggledFolders, openedSessions, sessionBadges],
+    () => folderTree(sortedSessions, { agents, toggledFolders, openedSessions, badges: sessionBadges, order }),
+    [sortedSessions, agents, toggledFolders, openedSessions, sessionBadges, order],
   )
   // 畳む印の列は、 畳める行が 1 つでも在る時だけ空ける (= 無ければ題の位置を今までと変えない)
   const hasTree = orderedSessions.some(row => row.kind === 'folder' || row.children > 0)
@@ -457,7 +471,7 @@ export default function SessionDrawer() {
           )}
         </div>
 
-        <div className="drawer-list">
+        <div className="drawer-list" ref={listRef}>
           {/* 票の一覧の入口。 タブの列の先頭に、 列の folder の行と同じ形で置く */}
           <button
             className="drawer-folder"
@@ -491,7 +505,7 @@ export default function SessionDrawer() {
                 </button>
               )
             }
-            const { session: s, depth, children, folded: isFolded, hidden, nested: isFork, inOther, badge } = row
+            const { session: s, depth, children, folded: isFolded, hidden, nested: isFork, inOther, badge, folderKey, pinned: isPinned, pinFirst, pinLast } = row
             const isActive = s.id === activeId
             const isMenuOpen = menuFor === s.id
             const isRenaming = renameFor === s.id
@@ -511,11 +525,12 @@ export default function SessionDrawer() {
             return (
               <div
                 key={s.id}
-                className={`drawer-item ${isActive ? 'active' : ''} ${isFork ? 'fork' : ''}`}
+                className={`drawer-item ${isActive ? 'active' : ''} ${isFork ? 'fork' : ''} ${isPinned ? 'pinned-top' : ''}`}
                 style={depth > 0 ? { paddingLeft: `${depth * 16}px` } : undefined}
                 data-testid="session-list-item"
                 data-cpc-sid={s.id}
                 data-cpc-active={isActive ? '1' : '0'}
+                data-cpc-pinned={isPinned ? '1' : '0'}
               >
                 {hasTree && (children > 0 ? (
                   <button
@@ -616,6 +631,16 @@ export default function SessionDrawer() {
                         session={s}
                         inOther={inOther}
                         onSetInOther={(id, value) => { setMenuFor(null); onSetListInOther(id, value) }}
+                      />
+                    )}
+                    {!isFork && (
+                      <PinMenuItems
+                        session={s}
+                        folderKey={folderKey}
+                        pinned={isPinned}
+                        pinFirst={pinFirst}
+                        pinLast={pinLast}
+                        onChange={(id, action, key) => { setMenuFor(null); onChangePin(id, action, key) }}
                       />
                     )}
                     {onSetNotifyMode && (
