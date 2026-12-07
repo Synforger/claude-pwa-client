@@ -123,13 +123,19 @@ export function useStreamBuffer({ setMessages }) {
             const existingTools = existing.tools || []
             const existingIds = new Set(existingTools.map(t => t.id))
             const addedTools = (snap.newTools || []).filter(t => !existingIds.has(t.id))
+            // 記録を読み直した frame は、 時刻を持たない古い cache の tool に呼び出しの時刻を足す
+            const startedAt = new Map((snap.newTools || []).filter(t => typeof t.ts === 'number').map(t => [t.id, t.ts]))
+            const needsTime = (t) => typeof t.ts !== 'number' && startedAt.has(t.id)
+            const timedTools = existingTools.some(needsTime)
+              ? existingTools.map(t => (needsTime(t) ? { ...t, ts: startedAt.get(t.id) } : t))
+              : existingTools
             msgs[existIdx] = {
               ...existing,
               // text / thinking は frame ごとに完全形で来るので、 非空なら新値、 空なら既存維持
               text: snap.text || existing.text || '',
               thinking: snap.thinking || existing.thinking || null,
               held: snap.held || existing.held || null,
-              tools: addedTools.length > 0 ? [...existingTools, ...addedTools] : existingTools,
+              tools: addedTools.length > 0 ? [...timedTools, ...addedTools] : timedTools,
               streaming: existing.streaming,
               ts: existing.ts ?? snap.ts ?? null,
               pos: earlierPos(existing.pos, snap.pos),

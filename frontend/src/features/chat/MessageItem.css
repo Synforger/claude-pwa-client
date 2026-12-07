@@ -521,14 +521,19 @@
 
 /* バブル末尾のメタ情報（cost / turns / duration / model） */
 .bubble-meta {
+  margin-top: 2px;
+}
+/* turn の秒 (= bubble-meta) と、 道具の行の秒 (= tool-seconds) は同じ字・同じ色にそろえる */
+.bubble-meta,
+.tool-seconds {
   font-size: 10px;
   color: var(--text-dim);
-  margin-top: 2px;
   font-family: 'Menlo', 'Monaco', monospace;
   letter-spacing: 0.02em;
 }
 /* メタ本文だけを淡く (= 隣の fork ボタンを親 opacity で暗くしないため) */
-.bubble-meta-parts {
+.bubble-meta-parts,
+.tool-seconds {
   opacity: 0.55;
 }
 
