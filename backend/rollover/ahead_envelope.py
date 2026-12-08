@@ -16,6 +16,9 @@ def ahead_envelope(context_pct: int, line_pct: float) -> str:
     """The notice for a conversation at `context_pct` that is asked to close at `line_pct`."""
     words = ("Finish the work in hand, take no new work, and at its stopping point close this session yourself so it "
              "hands over (skill `session-end`); waiting on something is a stopping point too. If you are not at work, "
-             f"close now. At {line_pct:g}% the ask to close comes: then stop without waiting for a stopping point, "
+             "close now. Two cases do not close on this notice: the operator is working with you in this tab now, or "
+             "the work in hand needs this conversation's context to go on. Then carry on, and close yourself once that "
+             "work is done. Work that the next session can go on with from the handover you write is not such work. "
+             f"At {line_pct:g}% the ask to close comes: then stop without waiting for a stopping point, "
              "write the handover and close.")
     return f'{HEAD}context_pct="{context_pct}" line="{line_pct:g}">\n{words}\n</{TAG}>'
