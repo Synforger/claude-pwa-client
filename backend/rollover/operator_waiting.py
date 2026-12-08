@@ -9,9 +9,10 @@ the answer to the next one.
   begins a new turn with those words, which the tab reads first. The row of an API error, a sub-agent's row and a row
   Claude Code writes by itself (model `<synthetic>`) end nothing. The words an agent writes before a tool are a row
   of their own with `stop_reason` `tool_use`, so they answer nothing either.
-- The prompt that began the turn in hand is not counted when it holds the operator's words alone: the operator's
-  "close now" is what the turn does. One with a client's envelope at its head (an ask to close put back into the input,
-  with a voice's words typed after it) is counted, since the tab may read it as the ask it answers.
+- The prompt that began the turn in hand is not counted when it holds the operator's words alone, or one answer to a
+  ticket with nothing after it: the operator's "close now" (said or answered) is what the turn does. One with another
+  client's envelope at its head (an ask to close put back into the input, with a voice's words typed after it) is
+  counted, since the tab may read it as the ask it answers.
 - The operator's words are read with `jsonl_predicates.operator_words_in`, as the envelope of a rollover and the watch
   read them.
 - On their way: the operator's messages kept for the tab's launch or at a permission window
@@ -22,9 +23,9 @@ the answer to the next one.
 The prompts are read only from the record of the conversation that asks (the id `tabs rollover` sends): right after a
 launch or `/clear` the tab's record may still be an older one, whose prompts this conversation never saw.
 
-The judgement on rows (`unanswered_in`, `is_send_on_its_way`) and the reading of the record and the holds
-(`operator_waiting`) share this file: the reading is a short pass over them, and the judgement is tested by itself.
-Used by `routes/rollover.py`.
+The judgement on rows (`turn_prompts`, `unanswered_in`, `is_send_on_its_way`) and the reading of the record and the
+holds (`operator_waiting`) share this file: the reading is a short pass over them, and the judgement is tested by
+itself. Used by `routes/rollover.py`; `wait_asked.py` cuts the turn with `turn_prompts` too.
 """
 from __future__ import annotations
 
@@ -35,7 +36,8 @@ from datetime import datetime
 from pathlib import Path
 
 from backend.jsonl.jsonl_predicates import (
-    is_client_message, is_sidechain, is_terminal_command, operator_words_in, queued_prompt_text,
+    TICKET_ANSWER_TAG, client_blocks_in, is_client_message, is_sidechain, is_terminal_command, operator_words_in,
+    queued_prompt_text,
 )
 from backend.jsonl.session_status import LineKind, classify_jsonl_line
 from backend.permission_window import window_hold
@@ -73,27 +75,43 @@ def is_turn_end(row: dict) -> bool:
             and not is_sidechain(row) and (row.get("message") or {}).get("model") != SYNTHETIC_MODEL)
 
 
-def unanswered_in(rows: Iterable[dict]) -> list[tuple[str, str]]:
-    """The operator's prompts after the last end of a turn, oldest first, without the one that began the turn in hand
-    when it holds the operator's words alone. `rows`: the record's rows from its end (read only back to that end)."""
+def turn_prompts(rows: Iterable[dict]) -> list[tuple[dict, str, bool]]:
+    """The prompts that came in at the terminal after the last end of a turn, oldest first, as `(row, text, whether it
+    began the turn in hand)`: the first one that is not queued began it, and what came in during the turn is queued.
+    The rows of a command run with `!` are left out. `rows`: the record's rows from its end (read only back to that
+    end)."""
     since: list[dict] = []
     for row in rows:
         if is_turn_end(row):
             break
         since.append(row)
-    found: list[tuple[str, str]] = []
+    prompts: list[tuple[dict, str, bool]] = []
     is_begun = False
     for row in reversed(since):
         text = entered_text(row)
         if not text or not text.strip() or is_terminal_command(text):
             continue
-        if not is_begun and queued_prompt_text(row) is None:
-            is_begun = True          # the prompt the turn began with; what came in during the turn is queued
-            if not is_client_message(text):
-                continue
-        if words := operator_words_in(text):
-            found.append((str(row.get("timestamp") or ""), words))
-    return found
+        begins = not is_begun and queued_prompt_text(row) is None
+        is_begun = is_begun or begins
+        prompts.append((row, text, begins))
+    return prompts
+
+
+def unanswered_in(rows: Iterable[dict]) -> list[tuple[str, str]]:
+    """The operator's prompts after the last end of a turn, oldest first, without the one that began the turn in hand
+    when it holds the operator's words alone or one answer to a ticket alone. `rows`: the record's rows from its end
+    (read only back to that end)."""
+    return [(str(row.get("timestamp") or ""), words) for row, text, begins in turn_prompts(rows)
+            if not (begins and _is_the_operator_s_alone(text)) and (words := operator_words_in(text))]
+
+
+def _is_the_operator_s_alone(text: str) -> bool:
+    """Whether a prompt holds nothing but the operator: their words with no envelope, or one answer to a ticket with
+    nothing after it."""
+    if not is_client_message(text):
+        return True
+    blocks, rest = client_blocks_in(text)
+    return not rest and [tag for _, tag, _ in blocks] == [TICKET_ANSWER_TAG]
 
 
 def is_send_on_its_way(rows: Iterable[dict], sent_at: float) -> bool:
@@ -121,8 +139,8 @@ def operator_waiting(session_id: str, conversation: str | None) -> OperatorWaiti
         return OperatorWaiting([], kept, False)
     sent_at = person_queued_at(session_id)
     try:
-        unanswered = unanswered_in(_rows_from_the_end(record))
-        is_queued = sent_at is not None and is_send_on_its_way(_rows_from_the_end(record), sent_at)
+        unanswered = unanswered_in(rows_from_the_end(record))
+        is_queued = sent_at is not None and is_send_on_its_way(rows_from_the_end(record), sent_at)
     except OSError:
         return OperatorWaiting([], kept, False)
     return OperatorWaiting(unanswered, kept + is_queued, True)
@@ -141,7 +159,8 @@ def refusal(waiting: OperatorWaiting) -> str:
     return f"操作者の発話にまだ答えていません ({len(waiting.unanswered)} 件、最後は {last})。{_AFTER_THE_HEAD}"
 
 
-def _rows_from_the_end(record: Path) -> Iterator[dict]:
+def rows_from_the_end(record: Path) -> Iterator[dict]:
+    """The rows of a record, newest first (a line that is not a JSON object is skipped)."""
     for raw in lines_from_the_end(record):
         try:
             row = json.loads(raw)

@@ -136,6 +136,11 @@ agent_dir_option: Path | None = None
 #: 起動し直しの口が、 操作者がタブに話しかけている間に返す断りの code (= `backend/rollover/operator_waiting.py` の `REFUSED`。
 #: この file は標準ライブラリだけで動くので、 backend の module を読まずに同じ文字列を持つ)
 OPERATOR_WAITING = "rollover_operator_waiting"
+#: 起動し直しの口が、 締めの頼みも操作者の 「締めてよい」 も無い `wait` に返す断りの code (= `backend/rollover/wait_asked.py`
+#: の `REFUSED`。 同じ理由で同じ文字列を持つ)
+WAIT_NOT_ASKED = "rollover_wait_not_asked"
+#: 文がそのまま次の手を言う断り (= 出す時に code の名前を付けない)
+_SAYS_THE_NEXT_STEP = (OPERATOR_WAITING, WAIT_NOT_ASKED)
 # backend の検査は番人の上限 (= 180 秒) まで待つことがある。
 TIMEOUT_SEC = 240
 #: The two codes for a send that failed with no reason from the backend. They differ in whether the message may have
@@ -900,8 +905,8 @@ def rollover(mode: str, tier: str | None) -> int:
         return 0
     detail = (body.get("detail") if isinstance(body, dict) else None) or {}
     detail = detail if isinstance(detail, dict) else {"message": str(detail)}
-    if detail.get("code") == OPERATOR_WAITING:
-        # 断りの文が次の手 (= この会話で答えて turn を返す) を言うので、 そのまま出す
+    if detail.get("code") in _SAYS_THE_NEXT_STEP:
+        # 断りの文が次の手 (= この会話で答えて turn を返す・操作者の言葉を待つ) を言うので、 そのまま出す
         print(f"tabs: {detail.get('message')}", file=sys.stderr)
         return 1
     print(f"tabs: 起動し直せません [{detail.get('code', status)}]: {detail.get('message', body)}", file=sys.stderr)

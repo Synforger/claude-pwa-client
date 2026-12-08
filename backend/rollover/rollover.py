@@ -192,6 +192,13 @@ def stop_holding(record: Path) -> None:
         logger.info("rollover: no longer held for record=%s reason=operator_waiting", record.name)
 
 
+def is_ask_typed(record: Path) -> bool:
+    """Whether an ask to close was typed into the conversation of `record` and has not reached its record yet (= queued
+    while the conversation works)."""
+    with _count_lock:
+        return _pending.get(str(record), 0) > 0
+
+
 def fold_asks(asks: int, kind: str | None) -> int:
     """The count of asks to close after one more row of the record (`kind` from `_decisive`): the operator's words
     start it over, an ask adds one up to `ASKS_MAX`, and a message from another tab starts it over only once the ask
