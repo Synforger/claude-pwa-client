@@ -11,9 +11,11 @@ arrived after the close, and every prompt of a conversation cut before its close
 (`operator_last.max_count` / `max_bytes` in the config), the newest go in first and one line says how many were left
 out.
 
-The same reading as `--operator-said` (`agent_messages.last_operator_text`): only what a person typed at the terminal,
-including what was typed while Claude was at work; the other tabs' messages, the client's notices and the background
-notices are not the operator's. Used by `routes/rollover.py`.
+The same reading as `--operator-said` (`agent_messages.last_operator_text`) and the rollover's watch, which all read the
+operator's words with `jsonl_predicates.operator_words_in`: what a person typed at the terminal, including what was
+typed while Claude was at work, the words after the client's envelopes at a prompt's head and the answers to tickets;
+the other tabs' messages, the client's notices, the background notices and the commands run with `!` are not the
+operator's. Used by `routes/rollover.py`.
 """
 from __future__ import annotations
 
@@ -24,8 +26,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Callable
 
-from backend.jsonl.jsonl_predicates import CLIENT_OPENINGS, unwrap_pasted
-from backend.routes.agent_messages import _after_messages, entered_text, lines_from_the_end
+from backend.jsonl.jsonl_predicates import operator_words_in
+from backend.routes.agent_messages import entered_text, lines_from_the_end
 
 logger = logging.getLogger(__name__)
 
@@ -55,8 +57,8 @@ def operator_words(record: Path | None) -> list[tuple[str, str]]:
             except ValueError:
                 continue
             text = entered_text(row) if isinstance(row, dict) else None
-            words = _after_messages(unwrap_pasted(text).strip()) if text and text.strip() else ""
-            if words and not words.startswith(CLIENT_OPENINGS):
+            words = operator_words_in(text) if text else ""
+            if words:
                 found.append((str(row.get("timestamp") or ""), words))
     except OSError:
         logger.warning("rollover: the record to take the operator's words from could not be read: %s", record)
