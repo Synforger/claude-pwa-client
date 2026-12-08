@@ -333,12 +333,12 @@ backend/tickets/answer_delivery.py | backend/tests/tickets/test_answer_delivery.
 backend/tickets/answer_judgement.py | backend/tests/tickets/test_answer_judgement.py | Whether an answer is typed, kept or returned follows the state of its holder.
 backend/tickets/answer_queue.py | backend/tests/tickets/test_answer_queue.py | The queue file holds each answer once, as keys without any words.
 backend/tickets/guard_command.py | backend/tests/tickets/test_guard_command.py | The guard's command receives its values, the text in a private file that is removed afterwards.
-backend/tickets/relay_home.py | backend/tests/tickets/test_relay_home.py | The other machine can work only on tickets outside every boundary and never receives the operator's own words.
+backend/tickets/relay_home.py | backend/tests/tickets/test_relay_home.py | The other machine can work only on tickets outside every boundary and never receives the operator's own words, and each list it asks for leaves one log line of the tickets read and the seconds it took.
 backend/tickets/relay_home.py | backend/tests/tickets/test_relay_home_held.py | The other machine's list of what a tab holds gives only that tab's open tickets outside every boundary, with only their title and next step judged.
 backend/tickets/relay_judgement.py | backend/tests/tickets/test_relay_judgement.py | Ticket ids and tab names say which machine they belong to, as each reader sees them.
 POST /tickets/{id}/answer | backend/tests/tickets/test_ticket_answer.py | The operator's answer is accepted only for the question that is waiting, written once and queued.
 backend/tickets/ticket_service.py | backend/tests/tickets/test_ticket_changes.py | Lines can be added to, asked on and listed from an open ticket, a closed one takes none, and parallel writes are all kept.
-backend/tickets/ticket_checks.py | backend/tests/tickets/test_ticket_checks.py | Nothing is written or read that the guard refuses or cannot judge.
+backend/tickets/ticket_checks.py | backend/tests/tickets/test_ticket_checks.py | Nothing is written or read that the guard refuses or cannot judge, and each reading leaves one log line of how many lines and writers were judged, how many hidden and the seconds it took.
 backend/_common/config.py | backend/tests/tickets/test_ticket_config.py | Missing or miswritten ticket settings are named.
 backend/tickets/ticket_headline.py | backend/tests/tickets/test_ticket_headline.py | A ticket is headed by the first paragraph of its newest opening or added line, or by the question it waits on, and `show` prints it first.
 backend/tickets/ticket_tally.py | backend/tests/tickets/test_ticket_tally.py | A closed ticket gets one line with the time from open to close and each holder's cost, and no cost is made up without a price table.

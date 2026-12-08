@@ -17,6 +17,8 @@ conversation yet is a `tier-tab:<id>` that has read nothing. Called by `ticket_s
 from __future__ import annotations
 
 import asyncio
+import logging
+import time
 from pathlib import Path
 
 from backend._common import config as _config
@@ -26,6 +28,8 @@ from backend.routes.agent_messages import HIDDEN_SENDER
 from backend.terminal.runner import jsonl_path_for_session
 from backend.terminal.tab_memo import tier_folder
 from backend.tickets import guard_command, ticket_entry
+
+logger = logging.getLogger(__name__)
 
 #: How many lines of one ticket are judged at the same time when it is read
 READ_PARALLEL = 8
@@ -126,14 +130,8 @@ async def filter_for_session(session: str, entries: list[dict]) -> list[dict]:
     command = _command("TICKET_READ_CHECK")
     if not command:
         return entries
-    gate = asyncio.Semaphore(READ_PARALLEL)
-
-    async def judge(entry: dict) -> dict:
-        async with gate:
-            result = await guard_command.run_command(command, {"session": session}, ticket_entry.judged_text(entry))
-        return entry if result.status == 0 else ticket_entry.hidden(entry)
-
-    return list(await asyncio.gather(*(judge(entry) for entry in entries)))
+    allowed = await _judge_reads(command, session, [ticket_entry.judged_text(entry) for entry in entries], "lines")
+    return [entry if is_allowed else ticket_entry.hidden(entry) for entry, is_allowed in zip(entries, allowed)]
 
 
 async def hide_writers(session: str, entries: list[dict]) -> list[dict]:
@@ -143,13 +141,27 @@ async def hide_writers(session: str, entries: list[dict]) -> list[dict]:
     command = _command("TICKET_READ_CHECK")
     if not command:
         return entries
-    gate = asyncio.Semaphore(READ_PARALLEL)
     writers = sorted({text for entry in entries if (text := ticket_entry.writer_text(entry))})
-
-    async def may_know(writer: str) -> bool:
-        async with gate:
-            return (await guard_command.run_command(command, {"session": session}, writer)).status == 0
-
-    known = dict(zip(writers, await asyncio.gather(*(may_know(writer) for writer in writers))))
+    known = dict(zip(writers, await _judge_reads(command, session, writers, "writers")))
     return [entry if known.get(ticket_entry.writer_text(entry), True) else ticket_entry.without_writer(entry, HIDDEN_SENDER)
             for entry in entries]
+
+
+async def _judge_reads(command: str, session: str, texts: list[str], kind: str) -> list[bool]:
+    """Whether the reader `session` may read each of `texts`, judged `READ_PARALLEL` at a time, with one log line of how
+    long the judgements took (= the time of one ticket's reading can be told from the log alone)."""
+    gate = asyncio.Semaphore(READ_PARALLEL)
+    durations: list[float] = []
+
+    async def judge(text: str) -> bool:
+        async with gate:
+            started = time.perf_counter()
+            result = await guard_command.run_command(command, {"session": session}, text)
+            durations.append(time.perf_counter() - started)
+        return result.status == 0
+
+    started = time.perf_counter()
+    allowed = list(await asyncio.gather(*(judge(text) for text in texts)))
+    logger.info("ticket read check: kind=%s session=%s judged=%d hidden=%d slowest_s=%.2f total_s=%.2f", kind, session,
+                len(texts), allowed.count(False), max(durations, default=0.0), time.perf_counter() - started)
+    return allowed

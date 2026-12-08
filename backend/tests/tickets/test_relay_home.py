@@ -182,6 +182,15 @@ def test_the_list_has_only_the_tickets_outside_every_boundary_and_no_title(home)
     assert answer["tickets"][0]["holder"] == "home:ses_a"
 
 
+
+def test_the_list_logs_how_many_tickets_it_read_and_how_long_it_took(home, caplog):
+    outside_ticket(title="Plain")
+    with caplog.at_level("INFO", logger="backend.tickets.relay_home"):
+        run(relay_home.list_tickets("company"))
+    lines = [record.getMessage() for record in caplog.records if record.getMessage().startswith("ticket relayed in: op=list")]
+    assert len(lines) == 1 and lines[0].startswith("ticket relayed in: op=list id=- from=company rows=1 outside=1 total_s=")
+
+
 # --- pass ---
 
 

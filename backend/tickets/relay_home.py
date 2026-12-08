@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 
 from backend._common import config as _config
 from backend._common import paths
@@ -156,8 +157,10 @@ async def list_tickets(peer_name: str) -> dict:
     (`last_tab_at`, which the marks of age count from). No title (= a title is content, and the lines are read through `show`); a ticket inside a boundary
     is not named at all."""
     own = _config.MACHINE_NAME
+    started = time.perf_counter()
+    rows = ticket_index.rows()
     tickets = []
-    for ticket, row in ticket_index.rows().items():
+    for ticket, row in rows.items():
         if row.place_key != ticket_places.outside_key():
             continue
         entries = await asyncio.to_thread(ticket_file.read, paths.TICKETS_DIR, ticket)
@@ -166,7 +169,8 @@ async def list_tickets(peer_name: str) -> dict:
                         "holder": relay_judgement.seen_from(row.holder, own, peer_name),
                         "opener": relay_judgement.seen_from(row.opener, own, peer_name), "origin": row.origin, "due": row.due,
                         "last_tab_at": ticket_view.last_tab_time(entries)})
-    logger.info("ticket relayed in: op=list id=- from=%s", peer_name)
+    logger.info("ticket relayed in: op=list id=- from=%s rows=%d outside=%d total_s=%.2f", peer_name, len(rows), len(tickets),
+                time.perf_counter() - started)
     return {"ok": True, "home": own, "tickets": sorted(tickets, key=lambda item: (item["opened_at"] or "", item["id"]), reverse=True)}
 
 
