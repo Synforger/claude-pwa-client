@@ -116,4 +116,5 @@ half written, and rewrite the `## 引き継ぎ` section of the memo (the file in
 the next step, and what it waits for; leave no step that is already done, since the next conversation acts on it.
 Do not delete the section with the task. The heading is the literal the command looks for. Then run
 `tabs rollover continue` (`wait` when there is nothing to carry on); it refuses until the conversation has written
-that section.
+that section. If the operator talks to you while you are closing, stop closing, answer in this conversation and end
+your turn; `tabs rollover` refuses with `rollover_operator_waiting` until you have.

@@ -58,8 +58,9 @@
 締めるか続けるかはタブが自分で決めます。 決め手は 「今締めたら、 次の会話が引き継ぎの文だけで、 読み直しも
 やり直しも無しに続けられるか」 の 1 つです。 続けられない時 (人と直しの往復の最中・続きにその会話の文脈が要る時) は、
 この知らせでは締めずに続け、 続けられるようになった所で、 人の言葉を待たずに自分から締めます。 人が締めてよいと
-言えば締め、 止めれば続けます。 `context_pct` に届くと締めの頼みが来て、 その時はどちらでも区切りを待たずに締めます。
-1 行目は client の知らせの行です。
+言えば締め、 止めれば続けます。 `context_pct` に届くと締めの頼みが来て、 その時は、 人が話しかけている時を除いて、
+区切りを待たずに締めます。 締めの途中に人が話しかけたら、 締めを止めて、 その会話で答えて turn を返します
+(下の「起動し直す口」 の断り)。 1 行目は client の知らせの行です。
 
 ```
 Sent by the client (the operator did not type this):
@@ -165,12 +166,13 @@ build が途中で止まります。
 ```
 Automatic session rollover, sent by the client (the operator did not type this):
 <session-rollover phase="close" reason="context" context_pct="62" idle_minutes="0">
-Context is at 62%. Wrap up at the next stopping point and hand over: write down what the next session needs, then ask the client to start it (POST /sessions/<タブの id>/rollover, form field `text` = what the next session opens with).
+Context is at 62%. Wrap up at the next stopping point and hand over: write down what the next session needs, then ask the client to start it (POST /sessions/<タブの id>/rollover, form field `text` = what the next session opens with). If the operator talks to you while you are closing, stop closing, answer in this conversation and end your turn.
 </session-rollover>
 ```
 
-[子のタブ](child-sessions.md) への発話は、 後ろの 2 文が替わり、 journal と口の代わりに、 子のメモの `## 引き継ぎ` を
+[子のタブ](child-sessions.md) への発話は、 真ん中の 2 文が替わり、 journal と口の代わりに、 子のメモの `## 引き継ぎ` を
 今の仕事に書き直して `tabs rollover continue` (続ける物が無ければ `tabs rollover wait`) を実行するよう頼みます。
+最後の 1 文 (= 締めの途中に人が話しかけたら、 締めを止めて答える) は親と子で同じです。
 
 Claude が作業している最中に届いた発話は、 作業の合間に読まれます。
 
@@ -183,13 +185,39 @@ curl -s http://127.0.0.1:8765/sessions/"$PWA_SID"/rollover -F 'text=<handover.tx
 | 項目 | 中身 |
 |---|---|
 | `text` | 新しい会話の最初の発話に入る本文。 次の会話が何から始めるかを書く |
+| `conversation` | 任意。 頼む会話の id (= Claude Code の `CLAUDE_CODE_SESSION_ID`)。 下の断りで、 答えていない人の発話を数える時に使う |
 
 port は backend を起動した port に合わせてください。 受け付けると `202` と `{"rolling": true}` を返し、
 約 1 秒後にそのタブの Claude を終了します。 この口は、 締めを頼まれていない会話からも呼べます
 (= Claude が自分の判断で会話を入れ替える)。 呼べるのは backend と同じ機械の中からだけです。
 
+人がそのタブに話しかけている間は、 起動し直さずに `409` (`rollover_operator_waiting`) で断ります。 締めの頼みで
+締めている時も、 知らせや自分の判断で締めている時も、 子のタブも同じです。 断りの `message` は、 締めを止めて、
+その会話で答えて turn を返すよう言う日本語の文です (時刻はその機械の時刻)。 打ち直しでは直りません。
+
+| 答えていない人の発話 | 届く途中の人の発話 | 口の答え |
+|---|---|---|
+| 0 | 0 | `202` |
+| 1 以上 | どれでも | `409` |
+| どれでも | 1 以上 | `409` |
+
+- **答えていない発話**: `conversation` の会話の記録で、 最後の turn の終わり (= `stop_reason` が `tool_use` 以外の
+  assistant の行。 API の誤りの行・サブエージェントの行・`<synthetic>` の行は数えない) より後に入った人の発話です。
+  今の turn を始めた発話は外します (= 人の 「締めて」 で始まった締めは断らない)。 人の発話の読み方は、 下の
+  `<operator-last>` と同じです
+- **届く途中の発話**: 起動の間と承認の窓の間に預かった人の送信 (= 別のタブの連絡は外す) と、 Claude が作業している
+  間に画面から送って、 まだ会話の記録に書かれていない発話です
+- `conversation` が無い時・そのタブの今の記録の会話でない時 (= 起動の直後や `/clear` の後) は、 答えていない発話を
+  数えません (log に `rollover: the operator's prompts not counted …` の 1 行)。 届く途中の預かりは数えます
+- 断る時は、 見張りがそのタブを 「締めへ向かっている」 と数えるのをやめます (= ほかのタブへの締めの頼みを止めない)。
+  log は `rollover refused session=… reason=rollover_operator_waiting unanswered=… on_the_way=…`
+- 判定は、 引き継ぐ本文の検査 (下の 「引き継ぐ本文を検査する」) の後、 起動し直す直前に行います。 `202` を返した後から
+  Claude を終了するまでの間に送られた発話は、 次の会話の `<operator-last>` に載ります
+
 口は、 道具が裏で走らせている命令を確かめません (= 呼べば、 その命令は会話と一緒に止まります)。 エージェントの
 plugin の命令 `tabs rollover` は、 頼む前に確かめ、 命令が在れば pid・経過・命令と次の手を出して頼みません。
+`tabs rollover` は `conversation` に自分の会話の id を付けて頼み、 `409` の断りの文をそのまま出して 0 でない値で
+終わります。
 同じ命令は、 そのタブが持つ動いている票のうち、 今の会話で 1 行も書き足していない票が在る時も、 票の id と題を出して頼みません ([票](tickets.md) の `tabs ticket mine --unsettled` と同じ検査)。
 
 ### 新しい会話の口座
@@ -227,7 +255,7 @@ Automatic session rollover, sent by the client (the operator did not type this):
 
 本文の後ろに、 前の会話で操作者が打った発話を `<operator-last>` の要素で付けます。 締める会話が書く引き継ぎは、
 操作者の頼みを写し違えることがあるので、 発話そのものを client が会話の記録から機械で抜いて届けます
-(新しい会話は、 引き継ぎと食い違えば発話の方に従います)。
+(新しい会話は、 引き継ぎと食い違えば発話の方に従います)。 記録から読むのは、 古い Claude を終了する直前です。
 
 ```
 <operator-last order="newest first">
@@ -237,7 +265,10 @@ Automatic session rollover, sent by the client (the operator did not type this):
 </operator-last>
 ```
 
-- 載せるのは、 人が端末で打った発話だけです (別のタブの連絡・client の知らせ・裏の通知は数えません)。 切らずに、 時刻つきで、
+- 載せるのは、 人が端末で打った発話だけです (別のタブの連絡・client の知らせ・裏の通知・`!` で打った端末の命令と
+  その出力は数えません)。 頭に client の封筒 (= 別のタブの連絡・締めの頼み・知らせ) が付いた発話は、 封筒の後ろの
+  言葉を人の発話として読みます (= 止めた turn の入力欄に戻った封筒の後ろへ、 人の次の言葉が足されて届くため)。
+  [票](tickets.md) への人の答え (= 知らせの中の `<operator-said>`) は人の発話に数えます。 切らずに、 時刻つきで、
   新しい順に並べます
 - 前の会話の締めが書いた journal (タブの階層の `journal/<日付>/session-NN.md`) の `## 言われた事` に番号が載っている発話は
   外します (番号は同じ folder の `session-NN-operator-words.jsonl` の行の順。 次の会話は journal を全文で読むので、
@@ -305,6 +336,7 @@ Claude Code の自動の要約 (`compact_boundary`、`trigger` が `auto`) が�
 |---|---|
 | 条件を超えているのに頼まれない | そのエージェントに `rollover` が無い / 設定の後に backend を再起動していない / そのタブで Claude が動いていない / 別のタブが締めの最中 (= log の `rollover: queued session=… behind=<締めの最中のタブ>`、1 つの会話に 1 回) / その会話にはもう頼んである / 道具が裏で命令を走らせている (= log の `rollover: held`) |
 | `tabs rollover` が「道具が裏で命令を走らせています」 で止まる | 会話が終わるとその命令が止まる。 終わるのを待つか、 止めてよければ止めてから打ち直す |
+| 口が `rollover_operator_waiting` (`409`) を返す | 人がそのタブに話しかけている (= 答えていない発話か、 届く途中の発話が在る)。 その会話で答えて turn を返す。 締め直すかは答えた後に決める |
 | 口が `rollover_unknown_session` を返す | その id のタブが無い |
 | 口が `rollover_empty` を返す | 本文が空 |
 | 口が `rollover_local_only` を返す | 別の機械から呼ばれた |

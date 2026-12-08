@@ -113,4 +113,4 @@ def test_the_notice_leaves_the_call_to_close_to_the_tab():
     assert "back-and-forth of fixes with the operator" in words and "needs this conversation's context" in words
     assert "close yourself once it could, without waiting for the operator's word" in words
     assert words.index("Whether to close") < words.index("At 50% the ask to close comes")
-    assert "either way, stop without waiting for a stopping point" in words
+    assert "unless the operator is talking to you, stop without waiting for a stopping point" in words
