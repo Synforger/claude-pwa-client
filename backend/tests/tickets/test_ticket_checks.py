@@ -216,6 +216,19 @@ def test_a_writers_tier_alone_hides_the_writer(ticket_env):
     assert (first["tab_title"], first["tier"], first["text"]) == ("別の境界のタブ", "", "Request")
 
 
+def test_reading_a_ticket_logs_how_many_lines_and_writers_were_judged_and_how_long_it_took(ticket_env, caplog):
+    ticket = _open()["id"]
+    run(ticket_service.add("ses_b", ticket, "a line from another boundary"))
+    ticket_env.guard.use("read", read={"refuse_containing": "another boundary"})
+    with caplog.at_level("INFO", logger="backend.tickets.ticket_checks"):
+        run(ticket_service.show("ses_c", ticket))
+    lines = [record.getMessage() for record in caplog.records if record.getMessage().startswith("ticket read check:")]
+    assert any(line.startswith("ticket read check: kind=lines session=conv-ses_c judged=2 hidden=1 slowest_s=")
+               for line in lines)
+    assert any(line.startswith("ticket read check: kind=writers session=conv-ses_c judged=") for line in lines)
+    assert all("total_s=" in line for line in lines)
+
+
 def test_the_listing_judges_no_line(ticket_env):
     _open()
     ticket_env.guard.use("read", read={"status": 1})
