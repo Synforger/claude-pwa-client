@@ -106,9 +106,11 @@ def test_the_notice_asks_the_tab_to_close_itself_at_the_end_of_the_work_in_hand(
     assert "At 50% the ask to close comes" in words and "one-word" not in words
 
 
-def test_the_notice_lets_a_tab_working_with_the_operator_or_on_the_context_finish_first():
+def test_the_notice_leaves_the_call_to_close_to_the_tab():
     words = ahead_envelope(42, 50)
-    assert "the operator is working with you in this tab now" in words
-    assert "needs this conversation's context" in words and "close yourself once that work is done" in words
-    assert "go on with from the handover you write is not such work" in words
-    assert words.index("Two cases") < words.index("At 50% the ask to close comes")
+    assert "Whether to close now is yours to decide" in words
+    assert "could the next session go on from the handover you write alone" in words
+    assert "back-and-forth of fixes with the operator" in words and "needs this conversation's context" in words
+    assert "close yourself once it could, without waiting for the operator's word" in words
+    assert words.index("Whether to close") < words.index("At 50% the ask to close comes")
+    assert "either way, stop without waiting for a stopping point" in words
