@@ -44,7 +44,7 @@ def rolling(env, monkeypatch):
 async def _roll_through(child_id: str) -> None:
     """The ask to close, then the restart and the first message of the next conversation."""
     await watch._ask(child_id, "record", "context", 70, 0, time.time(), again=False)
-    await ro._roll(child_id, ro.start_envelope("tier=normal\nmode=continue"))
+    await ro._roll(child_id, lambda said: ro.start_envelope("tier=normal\nmode=continue", said=said))
 
 
 @pytest.mark.parametrize("reported", ["完了", STUCK])

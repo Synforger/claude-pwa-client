@@ -453,8 +453,8 @@ def rolled(monkeypatch, isolated_state) -> list[tuple[str, str]]:
     isolated_state.sessions_meta["ses_a"] = SessionDef(id="ses_a", agent_id="agent_a", title="work", created_at=0)
     calls: list[tuple[str, str]] = []
 
-    def fake_roll(session_id, first):
-        calls.append((session_id, first))       # 口が呼んだ時点で残す (= 後ろの task が走るのを待たない)
+    def fake_roll(session_id, envelope):
+        calls.append((session_id, envelope([])))     # 口が呼んだ時点で残す (= 後ろの task が走るのを待たない。 操作者の発話は無し)
 
         async def nothing():
             return None
@@ -674,7 +674,7 @@ def test_the_tab_is_ended_first_and_the_new_session_opens_with_the_text(monkeypa
     monkeypatch.setattr(sessions, "restart_session", fake_restart)
     monkeypatch.setattr(ro, "pty_send", fake_send)
     monkeypatch.setattr(ro, "ROLL_DELAY_SEC", 0)
-    _run(ro._roll("ses_a", START))
+    _run(ro._roll("ses_a", lambda said: START))
     assert order == [("restart", "ses_a"), ("send", "ses_a", {"text": START, "enter": True})]
 
 
@@ -692,7 +692,7 @@ def test_a_tab_that_could_not_be_started_again_gets_nothing_typed(monkeypatch):
     monkeypatch.setattr(sessions, "restart_session", failing_restart)
     monkeypatch.setattr(ro, "pty_send", fake_send)
     monkeypatch.setattr(ro, "ROLL_DELAY_SEC", 0)
-    _run(ro._roll("ses_a", START))
+    _run(ro._roll("ses_a", lambda said: START))
     assert sent == []
 
 

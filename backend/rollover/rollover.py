@@ -185,6 +185,13 @@ def _decisive(raw: bytes) -> str | None:
     return "message" if text.startswith(AGENT_MESSAGE_OPENINGS) else None
 
 
+def stop_holding(record: Path) -> None:
+    """The conversation of `record` is no longer on its way to a close (= the door refused its rollover while the
+    operator talks to it): it stops holding up the asks to the other tabs."""
+    if _held_from.pop(str(record), None) is not None:
+        logger.info("rollover: no longer held for record=%s reason=operator_waiting", record.name)
+
+
 def fold_asks(asks: int, kind: str | None) -> int:
     """The count of asks to close after one more row of the record (`kind` from `_decisive`): the operator's words
     start it over, an ask adds one up to `ASKS_MAX`, and a message from another tab starts it over only once the ask

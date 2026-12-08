@@ -97,6 +97,10 @@ ESCAPE_SETTLE_SEC = 0.1
 _stop_clears: dict[str, asyncio.Task] = {}
 # 声の会話で、 話している途中に先に打った Escape を claude が受けた形 (= 話し終えた発話を送る時に使い、 捨てる)
 _voice_escapes: dict[str, "_Escaped"] = {}
+# When the operator last sent words that Claude Code queued in a turn, per tab (= wall-clock seconds, taken before the
+# typing so that the row written for it is newer). Claude Code writes such words to the record only at the next end of
+# a tool, so until then nothing but this says they are on their way (`rollover/operator_waiting.py`). In memory only.
+_person_queued_at: dict[str, float] = {}
 
 
 def _note_queue_on_unconfirmed(
@@ -681,10 +685,34 @@ async def pty_send_from_person(
             return {"ok": True, "answered": word, "message": "窓に答えました"}
         if is_voice_open(session_id):
             payload = {**payload, "text": mark_voice_input(text)}
+    started_at = time.time()
+    was_busy = _is_in_a_turn(session_id)
     result = await pty_send(session_id, payload, idempotency_key, hold=True, answers_choice=answers_choice)
     if payload.get("text") and payload.get("enter"):
         _note_operator_send(session_id, result)
+        if not answers_choice and _is_queued_words(payload["text"], result, was_busy or _is_in_a_turn(session_id)):
+            _person_queued_at[session_id] = started_at
     return result
+
+
+def person_queued_at(session_id: str) -> float | None:
+    """When the operator last sent words into the tab that Claude Code queued in a turn (None = none since the backend
+    started). Whether they reached the record since is the reader's to judge, from the record's rows."""
+    return _person_queued_at.get(session_id)
+
+
+def _is_in_a_turn(session_id: str) -> bool:
+    state = stream_states.get(session_id)
+    return bool(state and state.busy)
+
+
+def _is_queued_words(text: str, result: dict, in_a_turn: bool) -> bool:
+    """Whether a send went into Claude Code's queue as words: typed (not kept, not dropped as a repeat, not held for a
+    launch) into a turn and not yet seen in the record. A slash command and a `!` command are not words; neither writes
+    a prompt's row."""
+    typed = result.get("ok") and not (result.get("deduped") or result.get("held") or result.get("launched"))
+    head = text.lstrip()
+    return bool(typed and in_a_turn and result.get("confirmed") is False and not head.startswith(("/", "!")))
 
 
 def _note_operator_send(session_id: str, result: dict) -> None:
