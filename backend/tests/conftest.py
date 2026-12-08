@@ -108,6 +108,16 @@ def _isolated_list_pins(monkeypatch, tmp_path_factory):
     monkeypatch.setattr(list_pins, "_pins", {})
 
 
+@pytest.fixture(autouse=True)
+def _no_queued_operator_send(monkeypatch):
+    """The person's send door remembers, per tab id and for the backend's life, when it last queued the operator's words
+    into a turn (`terminal/routes.py`), and the rollover door refuses while they are on their way: start every test with
+    none, so that a test's send never reaches another test's door."""
+    from backend.terminal import routes as terminal_routes
+
+    monkeypatch.setattr(terminal_routes, "_person_queued_at", {})
+
+
 @pytest.fixture
 def agent_folder(monkeypatch, tmp_path):
     """The folder of `agent_a` (= the agent every test tab runs), under the test's own tmp folder."""
