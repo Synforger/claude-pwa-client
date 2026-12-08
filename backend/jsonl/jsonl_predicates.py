@@ -132,9 +132,9 @@ CLIENT_OPENINGS = (*AGENT_MESSAGE_OPENINGS, ROLLOVER_OPENING, TAB_OPEN_OPENING, 
 
 
 def ticket_answer_envelope(ticket: str, answer: str, *, closed: bool = False) -> str:
-    """票 `ticket` への人の答えを、 その票を持つタブへ届ける封筒。 1 行目は backend の知らせの物なので、 受けたタブの
-    `last_operator_text` は拾わず、 `--operator-said` で先へ運べない (= 先へ運ぶのは票で行う)。 `closed` の時は、
-    答えが届くまでに票が閉じたことを 1 行で言う。 `answer` の中の封筒に似た文字列は潰す。"""
+    """票 `ticket` への人の答えを、 その票を持つタブへ届ける封筒。 1 行目は backend の知らせの物だが、 中の
+    `<operator-said>` は人の言葉として読む (= `operator_words_in`。 受けたタブの締めを止め、 `--operator-said` でも先へ運べる)。
+    `closed` の時は、 答えが届くまでに票が閉じたことを 1 行で言う。 `answer` の中の封筒に似た文字列は潰す。"""
     sentence = f"票 {ticket} への操作者の答えです。 全体は `tabs ticket show {ticket}`"
     if closed:
         sentence += "。 票は閉じています"
@@ -146,6 +146,51 @@ def ticket_answer_envelope(ticket: str, answer: str, *, closed: bool = False) ->
 def is_client_message(text) -> bool:
     """端末から入ったが人が打っていない発話か (= 別のタブからの連絡、 自動の入れ替えの発話、 階層のタブの最初の発話)。"""
     return isinstance(text, str) and unwrap_pasted(text).lstrip().startswith(CLIENT_OPENINGS)
+
+
+# The rows of a command the operator ran in the terminal with `!`: its input and what it printed. The operator typed the
+# input, but it is a command for the terminal, not words to the tab, and Claude does not answer it.
+TERMINAL_COMMAND_RE = re.compile(r"^\s*<(bash-input|bash-stdout|bash-stderr)\b")
+# The head of the block that follows a client's first line: `<name …>` up to `</name>`, or `<name …/>`.
+_BLOCK_HEAD_RE = re.compile(r"<([a-z][a-z0-9-]*)\b[^>]*?(/?)>")
+# The operator's answer inside a ticket's answer (`ticket_answer_envelope`).
+_TICKET_SAID_RE = re.compile(rf"<{OPERATOR_SAID_TAG}>\n?(.*?)\n?</{OPERATOR_SAID_TAG}>", re.S)
+
+
+def is_terminal_command(text) -> bool:
+    """Whether a prompt is a row of a command run in the terminal with `!` (its input or its output)."""
+    return isinstance(text, str) and bool(TERMINAL_COMMAND_RE.match(unwrap_pasted(text)))
+
+
+def operator_words_in(text) -> str:
+    """The words the operator said in a prompt that came in at the terminal, "" when it holds none. The one reading of
+    the operator's words: the envelope of a rollover (`routes/operator_last.py`), `--operator-said`
+    (`routes/agent_messages.py`) and the rollover's watch (`rollover/rollover.py`) all read them here.
+
+    The client's envelopes at the head of a prompt (another tab's message, a rollover's ask or start, a notice) are not
+    the operator's, and what follows them is: Claude Code puts what waited in the input back into it when a turn is
+    stopped, and the operator's next words are typed after it, so one prompt can hold an envelope and then the
+    operator's words. The operator's answer to a ticket (`<operator-said>` inside `<ticket-answer>`) is theirs. A
+    command run with `!` is not words. The first closing tag of a block is the block's own, since a body cannot write
+    one (the envelopes make such strings harmless)."""
+    rest = unwrap_pasted(text).strip() if isinstance(text, str) else ""
+    if TERMINAL_COMMAND_RE.match(rest):
+        return ""
+    words: list[str] = []
+    while rest.startswith(CLIENT_OPENINGS):
+        opening = next(head for head in CLIENT_OPENINGS if rest.startswith(head))
+        body = rest[len(opening):].lstrip()
+        head = _BLOCK_HEAD_RE.match(body)
+        closing = f"</{head.group(1)}>" if head is not None and not head.group(2) else None
+        if head is None or closing is not None and closing not in body:
+            rest = ""                    # an envelope that does not close: nothing after it can be told apart
+            break
+        block, rest = (body[:head.end()], body[head.end():]) if closing is None else body.split(closing, 1)
+        if head.group(1) == TICKET_ANSWER_TAG and (said := _TICKET_SAID_RE.search(block)):
+            words.append(said.group(1).strip())
+        rest = rest.strip()
+    words.append(rest)
+    return "\n".join(word for word in words if word)
 
 
 def plain_text(text: str) -> str:

@@ -52,7 +52,7 @@ from pathlib import Path
 from backend._common import child_role
 from backend._internal.stop_signal import BackendStopping, is_stopping, until_stop
 from backend._common.state import SessionDef, jsonl_event_broadcaster, sessions_meta
-from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENINGS, ROLLOVER_OPENING, unwrap_pasted
+from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENINGS, ROLLOVER_OPENING, is_client_message, unwrap_pasted
 from backend.terminal import input_ready
 from backend.terminal.prompt_detector import claude_tui_owns_screen
 from backend.terminal.pane_order import deciding_launch, in_typing_order, is_deciding_launch, run_to_end
@@ -119,6 +119,12 @@ _fresh_requested: set[str] = set()
 def holds_messages(session_id: str) -> bool:
     """Whether messages for the tab wait for its launch to finish (= they are typed once its claude can read them)."""
     return bool(_held.get(session_id))
+
+
+def operator_held_count(session_id: str) -> int:
+    """How many of the messages waiting for the tab's launch the operator sent (= no other tab sent them, and they are
+    not the client's own envelopes, which `pty_send` takes as a sender of none too)."""
+    return sum(item.sender_tab is None and not is_client_message(item.text) for item in _held.get(session_id, []))
 
 
 def still_held(hold_id: str | None) -> bool:

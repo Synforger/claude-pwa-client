@@ -21,6 +21,7 @@ def ahead_envelope(context_pct: int, line_pct: float) -> str:
              "could not (you are in a back-and-forth of fixes with the operator, or the work needs this conversation's "
              "context), do not close on this notice: carry on, and close yourself once it could, without waiting for "
              "the operator's word. When the operator says to close, close; when the operator stops you, carry on. "
-             f"At {line_pct:g}% the ask to close comes: then, either way, stop without waiting for a stopping point, "
-             "write the handover and close.")
+             f"At {line_pct:g}% the ask to close comes: then, unless the operator is talking to you, stop without "
+             "waiting for a stopping point, write the handover and close. If the operator talks to you while you are "
+             "closing, stop closing, answer in this conversation and end your turn.")
     return f'{HEAD}context_pct="{context_pct}" line="{line_pct:g}">\n{words}\n</{TAG}>'

@@ -275,8 +275,9 @@ backend が預かります。 `tabs` の命令にはなく、 タブは答えの
 - 5 秒ごとの見回り (backend の起動から 30 秒は見ません)
 
 宛先は、 届ける時の索引の持ち主です。 封筒の 1 行目は backend の知らせの物 (`Sent by the client (the operator did not
-type this):`) で、 `<ticket-answer ticket="<id>">` の中に `<operator-said>` で答えの文が入ります。 1 行目が知らせの物なので、
-受けたタブが `tabs send --operator-said` で先へ運ぶことはできません。 先へ運ぶ時は票に書きます。
+type this):`) で、 `<ticket-answer ticket="<id>">` の中に `<operator-said>` で答えの文が入ります。 1 行目は知らせの物ですが、
+受けたタブは `<operator-said>` の中の答えを人の発話として読みます (= 締めの途中なら締めを止めて答える。
+[自動の入れ替え](rollover.md))。 `tabs send --operator-said` も、 その答えを人の最後の発話として先へ運びます。
 
 | 持つタブと票の今 | 手 | 列 |
 |---|---|---|

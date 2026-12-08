@@ -143,6 +143,8 @@ class Backend:
                     if backend.answers.get("send", 200) != 200:
                         return self.reply(backend.answers["send"], {"detail": {"code": "agent_message_refused", "message": "no"}})
                     return self.reply(200, {"ok": True, "to": form.get("to"), **backend.answers.get("send-body", {})})
+                if method == "POST" and self.path.endswith("/rollover") and "rollover" in backend.answers:
+                    return self.reply(*backend.answers["rollover"])          # (status, body)
                 if method == "DELETE":
                     return self.reply(200, {"ok": True})
                 return self.reply(404, {})
