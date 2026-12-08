@@ -37,6 +37,7 @@ main /agents
 main /accounts
 main /sessions/{session_id}/children
 main /capacity
+main /machine-load
 main /device/catalog
 main /device/screen/settings
 main /device/screen
@@ -66,6 +67,7 @@ main /tickets/held
 main /tickets/{ticket}
 main /tickets/{ticket}/answer
 main /agent-messages/tickets
+main /agent-messages/tickets/held
 main /agent-messages/tickets/{ticket}
 main /sessions/{session_id}/voice
 main /sessions/{session_id}/voice/engine

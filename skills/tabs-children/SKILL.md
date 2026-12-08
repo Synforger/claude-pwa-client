@@ -16,9 +16,14 @@ tabs children [--summary]         list the children this tab opened (id, memo st
 tabs close <child id> [--force]   close a child and clear its memo and untouched top page; a child still working needs --force
 tabs rename <child id> <title>    give a child the title of the work it holds now
 tabs sleep <child id>             put a child's Claude to sleep now; a message wakes it in the same conversation
-tabs capacity [--json]            how much this machine holds now: the child limit, the claudes and their memory, the
-                                  machine's memory and each account's usage (plain numbers; no line is drawn); a `warning:`
-                                  line names accounts that are logged in to one login (their usage is one account's)
+tabs capacity [--machine] [--json]
+                                  how much this machine holds now: the child limit, the claudes and their memory, the
+                                  machine's memory and each account's usage (plain numbers, no limit decided); a `warning:`
+                                  line names accounts that are logged in to one login (their usage is one account's); then
+                                  the machine's load against the load line of the settings file, with the state the client's
+                                  load watch decided, and the heavy bundles with the tab that owns each, hidden as
+                                  `tabs list` hides that tab (--machine: only
+                                  that, without asking the backend)
 ```
 
 **Name the child by its work alone** (`tabs new "<what it does>" …`). The list shows a child under its parent and in its
@@ -54,6 +59,14 @@ one is at a break on two looks in a row (nothing answering, running or scheduled
 stop. Its first line is the client's own opening line, its block is `<child-stopped child="…" title="…" reason="…">`, and
 `reason` is `limit` (a usage limit stopped it and Claude Code will carry on by itself once the limit is over) or `idle`
 (it waits for input and has not reported). Look at the end of its conversation, then send it a message or close it.
+
+A child keeps its parent's id in `PWA_PARENT_SID`, and so does every process it starts, so the machine's list names the
+parent of a child's bundle after the child's shell is gone. When a child is closed or put to sleep (by `tabs sleep` or
+by the sleep patrol) and heavy bundles it started still run, the parent gets one message,
+`<child-bundles-left child="…" title="…" event="closed|asleep">`, with one line per bundle and its process group: stop
+the ones nobody needs (`kill -TERM -- -<process group>`). While the machine is above its load line, a child whose heavy
+bundle has run for `age_minutes` is told first (`<heavy-bundle>`, skill `tabs`); if it still runs `notify_minutes` later,
+the parent is told too, and a sleeping child is not woken: its awake parent is told instead.
 
 ### Working as a child
 
@@ -103,4 +116,7 @@ half written, and rewrite the `## 引き継ぎ` section of the memo (the file in
 the next step, and what it waits for; leave no step that is already done, since the next conversation acts on it.
 Do not delete the section with the task. The heading is the literal the command looks for. Then run
 `tabs rollover continue` (`wait` when there is nothing to carry on); it refuses until the conversation has written
-that section.
+that section. If the operator talks to you while you are closing, stop closing, answer in this conversation and end
+your turn; `tabs rollover` refuses with `rollover_operator_waiting` until you have. A child's `wait` means only that
+there is nothing to carry on, so the refusal of a `wait` nobody asked for (`rollover_wait_not_asked`, skill
+`tabs-rollover`) is not made to a child, also when it closes on the notice ahead of the close.

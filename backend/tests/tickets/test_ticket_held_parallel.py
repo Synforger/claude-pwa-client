@@ -11,7 +11,7 @@ from backend.tests.tickets.samples import outside_ticket, relay_env  # noqa: F40
 from backend.tests.tickets.samples import ticket_env  # noqa: F401
 from backend.tickets import guard_command, ticket_held
 
-PEERS_TICKETS = "/agent-messages/tickets"
+PEERS_HELD = "/agent-messages/tickets/held"
 HELD_COUNT = 6
 #: How long a stand-in for the guard's command takes (= long enough for the others to start meanwhile)
 COMMAND_SEC = 0.05
@@ -62,11 +62,9 @@ def test_the_other_machines_tickets_come_after_this_ones_in_the_order_it_listed_
     relay_env.configure("company", "home")
     _hold_many(3)
     remote = [f"home-261119-0{number}" for number in range(1, 5)]
-    relay_env.peer_says[PEERS_TICKETS] = (200, {"ok": True, "tickets": [
-        {"id": ticket, "status": "open", "holder": "ses_a", "opener": "ses_b", "origin": "tab", "due": None} for ticket in remote]})
-    for ticket in remote:
-        relay_env.peer_says[f"/agent-messages/tickets/{ticket}"] = (200, {"ok": True, "entries": [
-            {"kind": "opened", "title": f"Remote {ticket}", "at": "2026-11-19T00:00:00.000Z", "text": "r"}]})
+    relay_env.peer_says[PEERS_HELD] = (200, {"ok": True, "tickets": [
+        {"id": ticket, "status": "open", "origin": "tab", "opener": "ses_b", "due": None, "title": f"Remote {ticket}",
+         "next": "r", "last_at": "2026-11-19T00:00:00.000Z", "written_since": None} for ticket in remote]})
     together = run(ticket_held.held_by("ses_a", None))
     monkeypatch.setattr(ticket_held, "HELD_PARALLEL", 1)
     one_by_one = run(ticket_held.held_by("ses_a", None))
@@ -77,6 +75,6 @@ def test_the_other_machines_tickets_come_after_this_ones_in_the_order_it_listed_
 def test_a_machine_that_does_not_answer_is_named_and_the_rest_is_given(relay_env, commands):
     relay_env.configure("company", "home")
     _hold_many(2)
-    relay_env.peer_says[PEERS_TICKETS] = relay_env.down
+    relay_env.peer_says[PEERS_HELD] = relay_env.down
     answer = run(ticket_held.held_by("ses_a", None))
     assert len(answer["tickets"]) == 2 and answer["peer_unreachable"] == ["home"]

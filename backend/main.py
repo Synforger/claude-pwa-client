@@ -95,6 +95,7 @@ import backend.routes.ask as ask_routes  # noqa: E402
 import backend.routes.chat as chat_routes  # noqa: E402
 import backend.routes.child_sessions as child_sessions_routes  # noqa: E402
 import backend.routes.capacity as capacity_routes  # noqa: E402
+import backend.routes.machine_load as machine_load_routes  # noqa: E402
 import backend.routes.tab_status as tab_status_routes  # noqa: E402
 import backend.routes.device as device_routes  # noqa: E402
 import backend.routes.extensions as extensions_routes  # noqa: E402
@@ -118,6 +119,7 @@ import backend.api_tabs as api_tabs  # noqa: E402
 import backend.limit_resume as limit_resume  # noqa: E402
 import backend.error_resume.error_patrol as error_resume  # noqa: E402
 import backend.child_watch.watch_patrol as child_watch  # noqa: E402
+import backend.machine_load.load_watch as load_watch  # noqa: E402
 import backend.engine_wake.wake_patrol as engine_wake  # noqa: E402
 import backend.peers as peers  # noqa: E402
 from backend.peers.seen_message_ids import forget_in_flight  # noqa: E402
@@ -354,6 +356,11 @@ async def lifespan(app: FastAPI):
     # もう 1 台の機械が操作者の答えを待つ票の数を読む (= 画面の一覧の最後の 1 行。 `backend/tickets/ticket_peer_count.py`)
     ticket_peer_count_task = asyncio.create_task(ticket_peer_count.count_loop())
 
+    # The load line: measure the machine every interval of its settings, decide its state and write the state file;
+    # above the line tell the tabs that own long heavy runs, under it wake the stopped tabs one at a time
+    # (= `backend/machine_load/load_watch.py`).
+    load_watch_task = asyncio.create_task(load_watch.watch_loop())
+
     # 声の engine: 設定に `voice.engine_service` を書いた agent の engine を、 声が開いたら起こし、 使わなくなったら
     # 止める (= `backend/engine_wake/`。 設定の無い engine は常駐に任せる)。
     engine_wake_task = asyncio.create_task(engine_wake.wake_loop())
@@ -436,6 +443,7 @@ async def lifespan(app: FastAPI):
     ticket_return_task.cancel()
     ticket_relocate_task.cancel()
     ticket_peer_count_task.cancel()
+    load_watch_task.cancel()
     engine_wake_task.cancel()
     tier_tabs_task.cancel()
     api_tabs_task.cancel()
@@ -444,7 +452,7 @@ async def lifespan(app: FastAPI):
     loop_stall_task.cancel()
     served_names_task.cancel()
     for _t in (blocker_monitor_task, uploads_gc_task, maintenance_task, rollover_task, sleep_task, warm_task, fallback_task,
-               hold_task, resume_task, error_resume_task, child_watch_task, answer_task, ticket_return_task, ticket_relocate_task, ticket_peer_count_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, prompt_detector_task,
+               hold_task, resume_task, error_resume_task, child_watch_task, answer_task, ticket_return_task, ticket_relocate_task, ticket_peer_count_task, load_watch_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, prompt_detector_task,
                loop_stall_task, served_names_task):
         try:
             await _t
@@ -511,6 +519,7 @@ app.include_router(ask_routes.router)
 app.include_router(chat_routes.router)
 app.include_router(child_sessions_routes.router)
 app.include_router(capacity_routes.router)
+app.include_router(machine_load_routes.router)
 app.include_router(tab_status_routes.router)
 app.include_router(device_routes.router)
 app.include_router(extensions_routes.router)

@@ -65,7 +65,7 @@ from typing import TYPE_CHECKING
 import psutil
 
 import backend.jsonl.jsonl_watcher as jsonl_watcher
-from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENINGS, CLIENT_OPENINGS, ROLLOVER_OPENING, unwrap_pasted
+from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENINGS, ROLLOVER_OPENING, operator_words_in, unwrap_pasted
 from backend.routes.agent_messages import entered_text, lines_from_the_end
 from backend.routes.overview import context_pct_of, is_busy
 from backend.permission_window import window_state
@@ -163,9 +163,11 @@ def ahead_line(cfg: dict, pct: int | None) -> float | None:
 
 
 def _decisive(raw: bytes) -> str | None:
-    """What one row of the record is to the count of asks: `operator` for the operator's words, `close` for an ask to
-    close, `message` for a message from another tab, and None for anything else (= the opening of a conversation that
-    rolled over or of a tier tab, and the client's notices, leave the count as it is)."""
+    """What one row of the record is to the count of asks: `operator` for the operator's words (read as
+    `operator_words_in` reads them, so an ask to close with the operator's words typed after it is theirs), `close` for
+    an ask to close, `message` for a message from another tab, and None for anything else (= the opening of a
+    conversation that rolled over or of a tier tab, the client's notices and the commands run with `!` leave the count
+    as it is)."""
     if b'"user"' not in raw and b"queued_command" not in raw:
         return None
     try:
@@ -175,12 +177,26 @@ def _decisive(raw: bytes) -> str | None:
     text = entered_text(row) if isinstance(row, dict) else None
     if text is None or not text.strip():
         return None
+    if operator_words_in(text):
+        return "operator"
     text = unwrap_pasted(text).lstrip()
     if text.startswith(ROLLOVER_OPENING):
         return "close" if f'<{TAG} phase="close"' in text else None
-    if text.startswith(AGENT_MESSAGE_OPENINGS):
-        return "message"
-    return None if text.startswith(CLIENT_OPENINGS) else "operator"
+    return "message" if text.startswith(AGENT_MESSAGE_OPENINGS) else None
+
+
+def stop_holding(record: Path) -> None:
+    """The conversation of `record` is no longer on its way to a close (= the door refused its rollover while the
+    operator talks to it): it stops holding up the asks to the other tabs."""
+    if _held_from.pop(str(record), None) is not None:
+        logger.info("rollover: no longer held for record=%s reason=operator_waiting", record.name)
+
+
+def is_ask_typed(record: Path) -> bool:
+    """Whether an ask to close was typed into the conversation of `record` and has not reached its record yet (= queued
+    while the conversation works)."""
+    with _count_lock:
+        return _pending.get(str(record), 0) > 0
 
 
 def fold_asks(asks: int, kind: str | None) -> int:

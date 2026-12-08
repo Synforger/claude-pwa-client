@@ -153,6 +153,23 @@ class GetCapacityResponse(BaseModel):
     compacted_first: list[dict[str, Any]]  # the automatic compactions that ran in a tab with a rollover setting before its close, in the last 7 days, newest first (= backend/rollover/compact_first.py). Empty when none
 
 
+class GetMachineLoadResponse(BaseModel):
+    """GET /machine-load response"""
+    model_config = ConfigDict(extra="forbid")
+    state: str  # under / narrow (the 1-minute load is over the line: one heavy run at a time) / stop (the tabs' own load or the memory pressure is over the line: no new heavy run) / unknown (the file is missing, cannot be read or is older than stale_minutes; then no other key is answered)
+    at: Optional[str] = None  # when the watch measured (ISO 8601 with its offset)
+    cores: Optional[int] = None  # the machine's cores
+    line: Optional[float] = None  # the load line, cores times the settings' ratio. null when the file holds no core count
+    load1: Optional[float] = None  # the 1-minute load average
+    load5: Optional[float] = None  # the 5-minute load average
+    load15: Optional[float] = None  # the 15-minute load average
+    pressure: Optional[int] = None  # the operating system's memory pressure: 1 normal, 2 warning, 4 critical, or null
+    outside_load: Optional[float] = None  # the CPU% of the bundles outside the tabs divided by 100
+    tab_load: Optional[float] = None  # load1 minus outside_load
+    tab_heavy_bundles: Optional[int] = None  # the tabs' heavy bundles that run now
+    top: Optional[list[dict[str, Any]]] = None  # the heaviest bundles, by CPU% first, at most 10
+
+
 class GetTabStatusResponse(BaseModel):
     """GET /tab-status response"""
     model_config = ConfigDict(extra="forbid")
@@ -779,6 +796,14 @@ class PostAgentMessagesTicketsTicketNotifyResponse(BaseModel):
     ok: bool
     to: str  # the tab's id here
     kept: Optional[bool] = None
+
+
+class GetAgentMessagesTicketsHeldResponse(BaseModel):
+    """GET /agent-messages/tickets/held response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    home: str  # the machine that keeps the tickets
+    tickets: list[dict[str, Any]]
 
 
 class GetAgentMessagesTicketsTicketResponse(BaseModel):

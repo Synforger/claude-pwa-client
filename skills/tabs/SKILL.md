@@ -75,10 +75,25 @@ reason names the `tailscale serve` command that would).
 - `tabs list`, `tabs send`: skill `tabs-send`
 - A message that arrived, and tabs on other machines: skill `tabs-receive`
 - `tabs ticket`: skill `tabs-tickets`
-- `tabs status`: three lines, counted when asked. `tickets:` the tickets this tab holds (waiting, waiting-operator,
+- `tabs status`: three lines, counted when asked; another machine's tickets come from the list the client last read from
+  it (at most a minute old), and a machine it has no list of is named as `not counted, no answer from: <machine>`. `tickets:` the tickets this tab holds (waiting, waiting-operator,
   marks); `operator_tickets:` every tab's tickets that wait for the operator: how many, the oldest one this tab may read
   (id, holding tab, time waited) and how many it may not read (`境界の外`); `UNKNOWN` or `not read` is never zero;
   `children:` its child tabs (the longest time one has been still, `all-tokens` of their conversations)
+- `tabs capacity [--machine] [--json]`: after the client's numbers, a `load:` line (the 1, 5 and 15 minute load, the
+  cores, the load line, the memory pressure and the load watch's state, `unknown` when its state file is missing or
+  stale) and the heavy bundles of processes one a line (owning tab or `outside the tabs: <program>`, working folder,
+  command, CPU, age, `orphaned (no parent)`), or `heavy bundles 0`. A bundle of a tab `tabs list` hides from this tab
+  shows the list's `別の境界` and name cell and `working folder and command hidden`; without the backend's list, every
+  bundle but this tab's, its children's and its parent's is hidden that way. `--machine` prints that part only, without asking
+  the backend; `--json` adds it to the backend's answer as `machine_load` (with `--machine`, what `machine_load` holds,
+  not wrapped)
+- Messages of the client's load watch (`docs/reference/load-watch.md`), each after the client's own opening line:
+  `<heavy-bundle tab="…" state="…" notice="N">` says that a bundle of processes this tab (or, when named so, a child or
+  a tab that cannot be woken) started has run long while the machine is above its load line: stop it, run it again with
+  fewer processes in parallel, or answer with the reason it has to go on. `<load-line-under>` says that the machine is
+  back under the line and lists the commands a hook stopped in this tab: run again what still has to run, one heavy run
+  at a time
 - `tabs new`, `children`, `close`, `rename`, `sleep`, `capacity`, `report`, and working as a child: skill `tabs-children`
 - `tabs rollover`: skill `tabs-rollover`
 - A tab's conversation record: skill `tabs-records`

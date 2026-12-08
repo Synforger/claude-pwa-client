@@ -125,6 +125,12 @@ def has_kept(session_id: str) -> bool:
     return bool(_kept.get(session_id)) or (typing is not None and not typing.done())
 
 
+def operator_kept_count(session_id: str) -> int:
+    """How many of the messages kept for the tab the operator sent (= no other tab sent them)."""
+    _ensure_loaded()
+    return sum(entry.sender_tab is None for entry in _kept.get(session_id, []))
+
+
 def keep(session_id: str, text: str, send_id: str | None = None, sender_tab: str | None = None) -> None:
     """Keep `text` for the tab, after the ones kept before it."""
     _ensure_loaded()

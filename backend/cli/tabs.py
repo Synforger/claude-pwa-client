@@ -38,8 +38,12 @@
                                  その階層のタブが既にあれば止まる
     tabs    ask <to> <file> ...  聞かれる設定 (= `"ask": true`) のエージェントのタブに文を打ち、 そのターンの最後の答えを出す
                                  (= タブの外の program からも打てる。 使い方: `backend/cli/ask.py`)
-    tabs    capacity [--json]    この機械が今どれだけ持ち、 あとどれだけ立てられるか (= 子の上限・タブ・Claude 1 本の
-                                 メモリ・機械のメモリ・口座の使用量。 素の値だけで線は引かない。 使い方: `backend/cli/capacity.py`)
+    tabs    capacity [--machine] [--json]
+                                 この機械が今どれだけ持ち、 あとどれだけ立てられるか (= 子の上限・タブ・Claude 1 本の
+                                 メモリ・機械のメモリ・口座の使用量) と、 機械の負荷 (= load・メモリの圧・重い束と持ち主のタブ)。
+                                 the load line is the settings file `load-line.toml`'s, and its state is the one the
+                                 client's load watch decided and wrote; this command only reads it.
+                                 --machine は機械の負荷だけを backend に訊かずに出す。 使い方: `backend/cli/capacity.py`)
     tabs    ticket <new|show|mine|add|ask|close|pass> ...
                                  requests that cross tabs, kept as one ticket each that tabs only add to (usage: `backend/cli/ticket.py`)
     tabs    status             two lines on this tab's own tickets and child tabs, counted now (usage: `backend/cli/tab_status.py`)
@@ -122,15 +126,22 @@ from backend.cli import ticket as ticket_command  # noqa: E402
 from backend.cli.peer_tab_lines import peer_tab_lines  # noqa: E402
 from backend.cli.claude_sessions import running_claudes as running, status_of  # noqa: E402
 from backend.cli.tab_state import state_word  # noqa: E402
+from backend.cli.hidden_tabs import (  # noqa: E402
+    HIDDEN, MARKS, OTHER_AGENT, PEERS, Place, ask_outward_names, hidden_name, is_seen, read_areas, visible)
 
 HOME = Path.home()
 BASE = f"http://127.0.0.1:{os.environ.get('PWA_PORT', '8765')}"
 PLATFORM_ROOT = Path(os.environ["AGENT_PLATFORM_ROOT"]).expanduser() if os.environ.get("AGENT_PLATFORM_ROOT") else None
-#: 番人の印の置き場。 根が無い時は今までの既定
-MARKS = Path(os.environ.get("AREA_GUARD_STATE") or (
-    PLATFORM_ROOT / "state/guard/marks" if PLATFORM_ROOT else HOME / ".cache/area-guard"))
 #: `--agent-dir` で渡されたエージェントの folder
 agent_dir_option: Path | None = None
+#: 起動し直しの口が、 操作者がタブに話しかけている間に返す断りの code (= `backend/rollover/operator_waiting.py` の `REFUSED`。
+#: この file は標準ライブラリだけで動くので、 backend の module を読まずに同じ文字列を持つ)
+OPERATOR_WAITING = "rollover_operator_waiting"
+#: 起動し直しの口が、 締めの頼みも操作者の 「締めてよい」 も無い `wait` に返す断りの code (= `backend/rollover/wait_asked.py`
+#: の `REFUSED`。 同じ理由で同じ文字列を持つ)
+WAIT_NOT_ASKED = "rollover_wait_not_asked"
+#: 文がそのまま次の手を言う断り (= 出す時に code の名前を付けない)
+_SAYS_THE_NEXT_STEP = (OPERATOR_WAITING, WAIT_NOT_ASKED)
 # backend の検査は番人の上限 (= 180 秒) まで待つことがある。
 TIMEOUT_SEC = 240
 #: The two codes for a send that failed with no reason from the backend. They differ in whether the message may have
@@ -192,79 +203,6 @@ def call(path: str, form: dict | None = None, method: str | None = None,
                               "may_have_arrived": isinstance(cause, MAY_HAVE_ARRIVED)}}
 
 
-def read_areas(session: str) -> int:
-    """その会話が読んだ境界の数 (= 番人が持つ印。 名前は出さない)。"""
-    try:
-        data = json.loads((MARKS / f"{session}.json").read_text())
-    except (OSError, ValueError):
-        return 0
-    return len(data if isinstance(data, list) else data.get("areas") or [])
-
-
-#: 番人の連絡の判定 (= 受け手が送り主の読んだ境界を知っているかを答える `--covers`)。
-PEERS = HOME / ".git-hooks/agent-hooks/claude-code/peers.py"
-#: このタブが知らない境界のタブに、 階層と名前の代わりに出す語 (= 階層と名前は、 そのタブが働く場所を言う)。
-HIDDEN = "別の境界"
-
-
-def known_to(me: str | None, other: str) -> bool:
-    """このタブ (= claude の session `me`) が、 `other` の読んだ境界を全部知っているか (= 番人が答える)。
-    このタブの会話が分からない時と、 番人が答えられない時は知らないとする。"""
-    if me is None or not PEERS.is_file():
-        return False
-    try:
-        done = subprocess.run([sys.executable, str(PEERS), "--to", me, "--covers", other],
-                              capture_output=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return done.returncode == 0
-
-
-def works_unknown(me: str | None, folder: Path | None) -> bool:
-    """`folder` (= 別のタブの階層の folder) を含む境界の中に、 このタブ (= claude の session `me`) が知らない
-    境界が在るか (= 番人の `corpus-scan.py` の読み方で答える)。 起動したばかりのタブは境界の中をまだ読んで
-    いないので、 読んだ印だけでは伏せられない。 働く folder は起動の時から決まっている。
-    このタブの会話が分からない時と、 番人が答えられない時は在るとする。"""
-    if folder is None:
-        return False
-    if me is None:
-        return True
-    try:
-        spec = importlib.util.spec_from_file_location("corpus_scan", PEERS.parents[2] / "scanners/corpus-scan.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        areas = module.load_areas()
-        unknown = set(module.unknown_areas(read_area_names(me), areas))
-    except Exception:  # noqa: BLE001  (= 番人の設定が壊れている / 番人が無い: 伏せる側に倒す)
-        return True
-    home = Path(os.path.realpath(folder))
-    return any(name in unknown for name, roots in areas.items()
-               for root in roots if home == root or root in home.parents)
-
-
-def read_area_names(session: str) -> list[str]:
-    """その会話が読んだ境界の名前 (= 番人が持つ印。 判定にだけ使い、 出さない)。"""
-    try:
-        data = json.loads((MARKS / f"{session}.json").read_text())
-    except (OSError, ValueError):
-        return []
-    return sorted(data if isinstance(data, list) else data.get("areas") or [])
-
-
-#: このエージェントの物ではないタブの階層の欄に出す語
-OTHER_AGENT = "別の agent"
-#: 番人に「見せてよい外向きの名前」 を訊く時に待つ上限 (= 答えられない番人でも一覧と送信を止めない)
-OUTWARD_NAMES_TIMEOUT_SEC = 30
-
-
-class Place(NamedTuple):
-    """タブが働く場所。 階層は別の agent のタブなら `OTHER_AGENT`、 階層の分からないこのエージェントのタブなら `None`。"""
-    tier: str | None
-    folder: Path | None
-    conversation: str | None
-    marks: int
-
-
 def place_of(launch, tab: dict, claude: dict | None, my_agent: str | None, status: dict) -> Place:
     """タブの階層と folder と会話。 `claude` はそのタブで動いている claude (= 無ければ None)、 `status` は backend の
     答え (= claude が動いていないタブの、 起動できるか・最後の会話)。 その folder で動いていない claude は別の agent で、
@@ -281,44 +219,10 @@ def place_of(launch, tab: dict, claude: dict | None, my_agent: str | None, statu
     return Place(tier, folder, conversation, read_areas(conversation) if conversation else 0)
 
 
-def visible(mine: str | None, place: Place) -> bool:
-    """このタブ (= claude の session `mine`) に、 `place` のタブの階層と名前を見せてよいか。 働く場所は、 読んだ
-    境界と、 階層の folder を含む境界の 2 つで見る (= 起動したばかりのタブは、 まだ何も読んでいない)。"""
-    return (not place.marks or known_to(mine, place.conversation)) and not works_unknown(mine, place.folder)
-
-
-def ask_outward_names(folder: Path | None, session: str | None) -> dict[str, str]:
-    """見る側のタブ (= 階層の folder `folder`、 claude の session `session`) に見せてよい外向きの名前を、 番人の
-    `--roles` に訊く。 → 外向きの名前 → その名前の階層の folder (実体の path)。 番人が無い・`--roles` を知らない
-    (= exit が 0 でない)・時間切れの時は名前は無し (= 外向きの名前を知らない機械でも、 今までの動きのまま進む)。"""
-    if folder is None or not PEERS.is_file():
-        return {}
-    command = [sys.executable, str(PEERS), "--roles", "--folder", str(folder), *(["--session", session] if session else [])]
-    try:
-        done = subprocess.run(command, capture_output=True, text=True, errors="replace", timeout=OUTWARD_NAMES_TIMEOUT_SEC)
-    except (OSError, subprocess.TimeoutExpired):
-        return {}
-    if done.returncode != 0:
-        return {}
-    names: dict[str, str] = {}
-    for line in done.stdout.splitlines():
-        name, tab_char, where = line.partition("\t")
-        if tab_char and name.strip() and where.strip():
-            names.setdefault(name.strip(), os.path.realpath(os.path.expanduser(where.strip())))
-    return names
-
-
 def viewer_outward_names(launch, mine: str | None) -> dict[str, str]:
     """このタブに見せてよい外向きの名前 (= 名前 → folder)。 見る側は、 このタブの階層の folder と claude の session。"""
     tier = my_tier()
     return ask_outward_names(launch.tier_folder(tier) if tier else None, mine)
-
-
-def hidden_name(outward: dict[str, str], folder: Path | None) -> str:
-    """伏せたタブの名前の欄。 その階層の folder が見せてよい外向きの名前の folder と同じならその名前、 でなければ
-    伏せたまま (= 伏せた行だということは、 階層の欄の `別の境界` が言う)。"""
-    name = next((name for name, where in outward.items() if folder is not None and where == os.path.realpath(folder)), None)
-    return name or f"({HIDDEN}のタブ)"
 
 
 #: The `kind` the backend gives the rows of API tabs (= tabs with no Claude Code, `backend/api_tabs/`).
@@ -335,27 +239,76 @@ def api_tab_line(tab: dict) -> str:
     return "  ".join(cells).rstrip()
 
 
+class Listed(NamedTuple):
+    """What the listing judges the tabs with: the backend's tabs, the claudes that run, this tab's id and agent, the
+    backend's answer about the tabs without a running claude, and this tab's claude session (the viewer)."""
+    tabs: list[dict]
+    live: dict
+    me: str | None
+    my_agent: str | None
+    asleep: dict[str, dict]
+    mine: str | None
+
+
+def listed(tabs: list[dict]) -> Listed:
+    """The backend's tabs `tabs` (its answer of `GET /sessions`) and what they are judged with."""
+    live, me = running(), os.environ.get("PWA_SID")
+    local_status, local = call("/agent-messages/local-tabs")
+    return Listed(tabs, live, me, next((tab.get("agent_id") for tab in tabs if tab["id"] == me), None),
+                  {row["id"]: row for row in local["tabs"]} if local_status == 200 and isinstance(local, dict) else {},
+                  (live.get(me) or {}).get("sessionId"))
+
+
+def hidden_tab_names(tab_ids: set[str]) -> dict[str, str | None] | None:
+    """For `tabs capacity`: each of `tab_ids` the backend lists → None when this tab sees it as `tabs list` shows it,
+    else the name cell the list gives it hidden. A tab the backend does not list is left out; None when nothing can
+    be judged (the backend gives no list, or the agent's launcher cannot be found)."""
+    if not tab_ids:
+        return {}
+    try:
+        launch = launcher()
+    except SystemExit:
+        return None
+    status, tabs = call("/sessions")
+    if status != 200 or not isinstance(tabs, list):
+        return None
+    seen, outward, names = listed(tabs), None, {}
+    for tab in seen.tabs:
+        if tab["id"] not in tab_ids or tab.get("kind") == API_KIND:
+            continue
+        claude = seen.live.get(tab["id"])
+        place = place_of(launch, tab, claude, seen.my_agent, seen.asleep.get(tab["id"]) or {})
+        if is_seen(place, is_self=claude is not None and tab["id"] == seen.me, mine=seen.mine):
+            names[tab["id"]] = None
+            continue
+        outward = viewer_outward_names(launch, seen.mine) if outward is None else outward
+        names[tab["id"]] = hidden_name(outward, place.folder)
+    return names
+
+
+def viewer_session() -> str | None:
+    """This tab's claude session (the viewer of `tabs list`), None when no claude of this tab runs."""
+    return (running().get(os.environ.get("PWA_SID")) or {}).get("sessionId")
+
+
 def listing() -> int:
     status, tabs = call("/sessions")
     if status != 200 or not isinstance(tabs, list):
         print(f"tabs: 一覧を取れません: {(tabs.get('detail') or {}).get('message', status) if isinstance(tabs, dict) else status}",
               file=sys.stderr)
         return 1
-    launch, live, me = launcher(), running(), os.environ.get("PWA_SID")
-    my_agent = next((tab.get("agent_id") for tab in tabs if tab["id"] == me), None)
-    local_status, local = call("/agent-messages/local-tabs")
-    asleep = {row["id"]: row for row in local["tabs"]} if local_status == 200 and isinstance(local, dict) else {}
-    mine = (live.get(me) or {}).get("sessionId")
+    seen = listed(tabs)
+    launch, live, me, mine = launcher(), seen.live, seen.me, seen.mine
     outward = viewer_outward_names(launch, mine)
-    for tab in tabs:
+    for tab in seen.tabs:
         if tab.get("kind") == API_KIND:
             print(api_tab_line(tab))
             continue
-        claude, answer = live.get(tab["id"]), asleep.get(tab["id"]) or {}
-        place = place_of(launch, tab, claude, my_agent, answer)
+        claude, answer = live.get(tab["id"]), seen.asleep.get(tab["id"]) or {}
+        place = place_of(launch, tab, claude, seen.my_agent, answer)
         # このタブが知らない境界で働くタブ (と、 階層の分からないこのエージェントのタブ) は、 階層と名前を伏せる
         # (= 宛先は id で指す)。 伏せたタブが外向きの名前の folder で働いていれば、 名前の欄にその名前を出す
-        shown = place.tier is not None and ((claude is not None and tab["id"] == me) or visible(mine, place))
+        shown = is_seen(place, is_self=claude is not None and tab["id"] == me, mine=mine)
         state = state_word(status_of(claude), asleep=bool(answer.get("asleep")), reachable=bool(answer.get("reachable")))
         cells = [
             tab["id"],
@@ -945,12 +898,18 @@ def rollover(mode: str, tier: str | None) -> int:
     if running:
         print(background_refusal(running), file=sys.stderr)
         return 1
-    status, body = call(f"/sessions/{urllib.parse.quote(me)}/rollover", {"text": f"tier={tier}\nmode={mode}\n"})
+    # 自分の会話の id: backend はそれがタブの今の記録の時だけ、 答えていない操作者の発話を数える
+    form = {"text": f"tier={tier}\nmode={mode}\n", "conversation": os.environ.get("CLAUDE_CODE_SESSION_ID") or ""}
+    status, body = call(f"/sessions/{urllib.parse.quote(me)}/rollover", form)
     if status == 202 and isinstance(body, dict) and body.get("rolling"):
         print(f"受け付けました: このタブは終了され、 {tier} で起動し直されます ({mode})")
         return 0
     detail = (body.get("detail") if isinstance(body, dict) else None) or {}
     detail = detail if isinstance(detail, dict) else {"message": str(detail)}
+    if detail.get("code") in _SAYS_THE_NEXT_STEP:
+        # 断りの文が次の手 (= この会話で答えて turn を返す・操作者の言葉を待つ) を言うので、 そのまま出す
+        print(f"tabs: {detail.get('message')}", file=sys.stderr)
+        return 1
     print(f"tabs: 起動し直せません [{detail.get('code', status)}]: {detail.get('message', body)}", file=sys.stderr)
     return 1
 
@@ -974,7 +933,7 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["ask"]:
         return ask_command.run(argv[1:], call, BASE)
     if argv[:1] == ["capacity"]:
-        return capacity_command.run(argv[1:], call)
+        return capacity_command.run(argv[1:], call, hidden_tab_names, viewer_session)
     if argv[:1] == ["rename"]:
         return rename_command.run(argv[1:], call)
     if argv[:1] == ["status"]:

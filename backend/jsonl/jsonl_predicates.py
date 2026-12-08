@@ -121,6 +121,9 @@ def is_agent_message(text) -> bool:
 # 締めを頼む発話と、 起動し直した会話の最初の発話の両方がこの行で始まる (= 封筒を作るのは
 # routes/rollover.py、 同じ行を docs/reference/rollover.md に載せている)。
 ROLLOVER_OPENING = "Automatic session rollover, sent by the client (the operator did not type this):"
+# The tag of the rollover's block (its ask to close, its start and the notice ahead of the close), and its phases.
+ROLLOVER_TAG = "session-rollover"
+_PHASE_RE = re.compile(r'\bphase="([^"]*)"')
 # backend がエージェントの階層ごとに立てたタブの、 最初の発話の 1 行目 (= 封筒を作るのは
 # backend/tier_tabs/envelope.py、 同じ行を docs/reference/tier-tabs.md に載せている)。
 TAB_OPEN_OPENING = "Tab opened by the client for its tier (the operator did not type this):"
@@ -132,9 +135,9 @@ CLIENT_OPENINGS = (*AGENT_MESSAGE_OPENINGS, ROLLOVER_OPENING, TAB_OPEN_OPENING, 
 
 
 def ticket_answer_envelope(ticket: str, answer: str, *, closed: bool = False) -> str:
-    """票 `ticket` への人の答えを、 その票を持つタブへ届ける封筒。 1 行目は backend の知らせの物なので、 受けたタブの
-    `last_operator_text` は拾わず、 `--operator-said` で先へ運べない (= 先へ運ぶのは票で行う)。 `closed` の時は、
-    答えが届くまでに票が閉じたことを 1 行で言う。 `answer` の中の封筒に似た文字列は潰す。"""
+    """票 `ticket` への人の答えを、 その票を持つタブへ届ける封筒。 1 行目は backend の知らせの物だが、 中の
+    `<operator-said>` は人の言葉として読む (= `operator_words_in`。 受けたタブの締めを止め、 `--operator-said` でも先へ運べる)。
+    `closed` の時は、 答えが届くまでに票が閉じたことを 1 行で言う。 `answer` の中の封筒に似た文字列は潰す。"""
     sentence = f"票 {ticket} への操作者の答えです。 全体は `tabs ticket show {ticket}`"
     if closed:
         sentence += "。 票は閉じています"
@@ -146,6 +149,74 @@ def ticket_answer_envelope(ticket: str, answer: str, *, closed: bool = False) ->
 def is_client_message(text) -> bool:
     """端末から入ったが人が打っていない発話か (= 別のタブからの連絡、 自動の入れ替えの発話、 階層のタブの最初の発話)。"""
     return isinstance(text, str) and unwrap_pasted(text).lstrip().startswith(CLIENT_OPENINGS)
+
+
+# The rows of a command the operator ran in the terminal with `!`: its input and what it printed. The operator typed the
+# input, but it is a command for the terminal, not words to the tab, and Claude does not answer it.
+TERMINAL_COMMAND_RE = re.compile(r"^\s*<(bash-input|bash-stdout|bash-stderr)\b")
+# The head of the block that follows a client's first line: `<name …>` up to `</name>`, or `<name …/>`.
+_BLOCK_HEAD_RE = re.compile(r"<([a-z][a-z0-9-]*)\b[^>]*?(/?)>")
+# The operator's answer inside a ticket's answer (`ticket_answer_envelope`).
+_TICKET_SAID_RE = re.compile(rf"<{OPERATOR_SAID_TAG}>\n?(.*?)\n?</{OPERATOR_SAID_TAG}>", re.S)
+
+
+def is_terminal_command(text) -> bool:
+    """Whether a prompt is a row of a command run in the terminal with `!` (its input or its output)."""
+    return isinstance(text, str) and bool(TERMINAL_COMMAND_RE.match(unwrap_pasted(text)))
+
+
+def operator_words_in(text) -> str:
+    """The words the operator said in a prompt that came in at the terminal, "" when it holds none. The one reading of
+    the operator's words: the envelope of a rollover (`routes/operator_last.py`), `--operator-said`
+    (`routes/agent_messages.py`) and the rollover's watch (`rollover/rollover.py`) all read them here.
+
+    The client's envelopes at the head of a prompt (another tab's message, a rollover's ask or start, a notice) are not
+    the operator's, and what follows them is: Claude Code puts what waited in the input back into it when a turn is
+    stopped, and the operator's next words are typed after it, so one prompt can hold an envelope and then the
+    operator's words. The operator's answer to a ticket (`<operator-said>` inside `<ticket-answer>`) is theirs. A
+    command run with `!` is not words. The first closing tag of a block is the block's own, since a body cannot write
+    one (the envelopes make such strings harmless)."""
+    if isinstance(text, str) and TERMINAL_COMMAND_RE.match(unwrap_pasted(text).strip()):
+        return ""
+    blocks, rest = client_blocks_in(text)
+    words = [said.group(1).strip() for _, tag, block in blocks
+             if tag == TICKET_ANSWER_TAG and (said := _TICKET_SAID_RE.search(block))]
+    words.append(rest)
+    return "\n".join(word for word in words if word)
+
+
+def client_blocks_in(text) -> tuple[list[tuple[str, str, str]], str]:
+    """The client's envelopes at the head of a prompt, oldest first, as `(first line, tag of the block, block up to its
+    closing tag)`, and what follows them. The one walk over the envelopes: `operator_words_in`, the ask to close and the
+    notice (`rollover_phases_in`) are read from it. An envelope quoted inside another one (a message that quotes an ask to
+    close) is part of that block and is not walked. An envelope that does not close ends the walk, and nothing after it
+    is read (it cannot be told apart)."""
+    rest = unwrap_pasted(text).strip() if isinstance(text, str) else ""
+    blocks: list[tuple[str, str, str]] = []
+    while rest.startswith(CLIENT_OPENINGS):
+        opening = next(head for head in CLIENT_OPENINGS if rest.startswith(head))
+        body = rest[len(opening):].lstrip()
+        head = _BLOCK_HEAD_RE.match(body)
+        closing = f"</{head.group(1)}>" if head is not None and not head.group(2) else None
+        if head is None or closing is not None and closing not in body:
+            return blocks, ""
+        block, rest = (body[:head.end()], body[head.end():]) if closing is None else body.split(closing, 1)
+        blocks.append((opening, head.group(1), block))
+        rest = rest.strip()
+    return blocks, rest
+
+
+def rollover_phases_in(text) -> list[tuple[str, str]]:
+    """The rollover's envelopes at the head of a prompt, as `(first line, phase)`: an ask to close is
+    `(ROLLOVER_OPENING, "close")`, a notice ahead of it `(CLIENT_NOTICE_OPENING, "notice")`, the start of a new
+    conversation `(ROLLOVER_OPENING, "start")`. One quoted inside another tab's message is not read."""
+    phases: list[tuple[str, str]] = []
+    for opening, tag, block in client_blocks_in(text)[0]:
+        head = _BLOCK_HEAD_RE.match(block)
+        phase = _PHASE_RE.search(head.group(0)) if tag == ROLLOVER_TAG and head is not None else None
+        if phase is not None:
+            phases.append((opening, phase.group(1)))
+    return phases
 
 
 def plain_text(text: str) -> str:

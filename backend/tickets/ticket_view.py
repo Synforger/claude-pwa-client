@@ -181,21 +181,21 @@ def first_line(text: object) -> str:
     return lines[0].strip() if lines else ""
 
 
-def written_since(entries: list[dict], tab: str, since: str) -> bool | None:
+def written_since(entries: list[dict], tab: str, since: str | None) -> bool | None:
     """Whether the tab `tab` wrote a line at or after `since` (= the tab itself: a line the client writes, or another tab, does
-    not count). None when `since` is not a time."""
+    not count). None when `since` is not given or is not a time."""
     start = parse_time(since)
     if start is None:
         return None
     return any(entry.get("tab") == tab and (at := parse_time(entry.get("at"))) is not None and at >= start for entry in entries)
 
 
-def held_item(ticket: str, *, status: str, origin: str, opener: str, holder: str, due: str | None, entries: list[dict],
-              title: str | None, next_step: str, writable: bool, since: str | None, today: date, now: datetime) -> dict:
-    """One ticket in the list of what the tab `holder` holds (`tabs ticket mine`). `entries` are the ticket's lines (= only
-    their tab and time are read); `title` and `next_step` are what the tab may read of the first line and of the last line a tab
-    wrote. `written_since` is None when no `since` was given."""
-    last = last_tab_time(entries)
+def held_item(ticket: str, *, status: str, origin: str, opener: str, holder: str, due: str | None, title: str | None,
+              next_step: str, last_at: str, written: bool | None, writable: bool, today: date, now: datetime) -> dict:
+    """One ticket in the list of what the tab `holder` holds (`tabs ticket mine`). `title` and `next_step` are what the tab may
+    read of the first line and of the last line a tab wrote; `last_at` is the time of that last line a tab wrote
+    (`last_tab_time`) and `written` whether the tab wrote since a time (`written_since`), None without one. The values come
+    from the ticket's lines, read here or on the machine that keeps the ticket."""
     return {"id": ticket, "title": title, "status": status, "source": source_of(origin, opener, holder), "due": due,
-            "marks": marks(status, due, last, today, now), "next": next_step, "last_at": last,
-            "written_since": written_since(entries, holder, since) if since else None, "writable": writable}
+            "marks": marks(status, due, last_at, today, now), "next": next_step, "last_at": last_at, "written_since": written,
+            "writable": writable}

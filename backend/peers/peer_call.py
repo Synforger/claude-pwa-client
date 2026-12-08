@@ -33,6 +33,8 @@ RELAYED_PATH = "/agent-messages/relayed"
 PEER_TABS_PATH = "/agent-messages/tabs"
 # The doors a ticket's commands cross by (`<path>/<ticket id>/<command>`, and the list at the path itself).
 TICKETS_PATH = "/agent-messages/tickets"
+# The door that lists the tickets a tab of the calling machine holds, each as one line of its list.
+TICKETS_HELD_PATH = f"{TICKETS_PATH}/held"
 
 
 @dataclass(frozen=True)

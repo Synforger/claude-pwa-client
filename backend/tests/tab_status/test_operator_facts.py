@@ -8,16 +8,17 @@ import backend.tab_status.operator_facts as operator_facts
 from backend.peers import peer_call
 from backend.routes.agent_messages import HIDDEN_SENDER
 from backend.tab_status.operator_view import OperatorTicket
-from backend.tab_status.ticket_facts import ask_machines
+from backend.tab_status.ticket_facts import machine_lists
 from backend.tests.async_run import run
 from backend.tests.tickets.samples import asked_at_of, relay_env, waiting_ticket, write_config  # noqa: F401
 from backend.tests.tickets.samples import ticket_env  # noqa: F401
-from backend.tickets import ticket_index, ticket_service
+from backend.tickets import ticket_index, ticket_peer_count, ticket_service
 
 
 def _read(tab: str = "ses_c"):
     async def read():
-        return await operator_facts.read_operator_tickets(tab, ask_machines(tab))
+        await ticket_peer_count.look_once()
+        return await operator_facts.read_operator_tickets(tab, machine_lists(tab))
 
     return run(read())
 
@@ -142,7 +143,8 @@ def test_a_slow_show_is_not_waited_for(relay_env, monkeypatch):
 
     async def read():
         try:
-            return await operator_facts.read_operator_tickets("ses_a", ask_machines("ses_a"))
+            await ticket_peer_count.look_once()
+            return await operator_facts.read_operator_tickets("ses_a", machine_lists("ses_a"))
         finally:
             release.set()           # the thread of the call ends before the loop is closed
 

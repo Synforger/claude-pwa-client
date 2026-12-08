@@ -1,0 +1,190 @@
+"""The load watch: the one place that decides the machine's state against the load line. Started by `backend/main.py`
+(`watch_loop`). See `docs/reference/load-watch.md`.
+
+Every `interval_minutes` of the settings (`line_config.py`, read again each time) it measures the machine
+(`machine_now.read_machine_with_bundles`), decides the state (`line_judge.next_state`) and writes the state file B
+(`line_state_writer.save_line_state`) that the agents' hooks, entry points and startup read. Every tab reads that file,
+so its bundles are written as a reader that has read no boundary may read them (`reader_masks.top_for_nobody`): the
+bundles of the tabs inside a boundary are hidden. A machine without a settings file is written as `under`, so its
+readers do not list it as `unknown`. Then:
+
+- above the line (`narrow` or `stop`), it tells the tabs that own heavy bundles that have run `age_minutes` or more,
+  one message per bundle at most every `notify_minutes` (`notice_routing.py` decides which tabs; `notice_record.py`
+  keeps what was told across a restart). A bundle's own tab reads it as it is; its parent and the platform's tab read it
+  as `tabs list` shows its tab to them (`reader_masks.top_for_tab`)
+- under the line, it wakes one tab a hook stopped while the machine was above the line (the record C,
+  `blocked_store.py`), with all its stopped calls in one message, and takes its rows out of C. A wake that did not
+  reach the tab puts its rows back. Above the line it wakes nobody
+
+A machine that cannot be measured is left as it was: nothing is written, and the state file grows stale, which its
+readers take as `unknown`.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from dataclasses import dataclass, field
+
+from backend.accounts.client_message import send_to_tab
+from backend.machine_load.blocked_store import put_back_blocked, take_blocked
+from backend.machine_load.bundles import Bundle
+from backend.machine_load.line_config import LineConfig, read_line_config
+from backend.machine_load.line_judge import UNDER, is_above, next_state, reading_of
+from backend.machine_load.line_state import read_line_state
+from backend.machine_load.line_state_writer import save_line_state
+from backend.machine_load.load_notice import (OWNER_ASLEEP, OWNER_GONE, STILL_RUNNING, heavy_bundle_notice,
+                                              wake_notice)
+from backend.machine_load.machine_now import read_machine_with_bundles
+from backend.machine_load.machine_sample import SampleError
+from backend.machine_load.notice_record import bundle_key, load_notices, save_notices
+from backend.machine_load.notice_routing import (OWNER, Recipient, TabPresence, is_told_about, notice_due,
+                                                 notice_recipients)
+from backend.machine_load.reader_masks import top_for_nobody, top_for_tab
+from backend.machine_load.watch_sensors import is_tab, parent_id_of, platform_tab, presence
+
+logger = logging.getLogger(__name__)
+
+#: How long after the backend starts the first look is made (not while it is still starting)
+STARTUP_DELAY_SEC = 5.0
+#: The shortest time between two looks, whatever the settings say
+MIN_INTERVAL_SEC = 1.0
+SECONDS_PER_MINUTE = 60.0
+
+#: The state of the last look; None until the first look, which takes the state file's (a restart keeps the state)
+_previous: str | None = None
+
+
+@dataclass
+class WatchLook:
+    """What one look did: the state it wrote, the tabs it told about heavy bundles and the tab it woke."""
+    state: str
+    told: list[str] = field(default_factory=list)
+    woken: str | None = None
+
+
+def forget_state() -> None:
+    """Forget the state of the last look (for the tests)."""
+    global _previous
+    _previous = None
+
+
+async def look_once(now: float | None = None) -> WatchLook | None:
+    """Measure, decide, write and tell once (see the module docstring). → what it did; None when the machine could
+    not be measured."""
+    global _previous
+    now = time.time() if now is None else now
+    config, is_config_found = read_line_config()
+    try:
+        machine, bundles = await asyncio.to_thread(read_machine_with_bundles, config)
+    except SampleError as error:
+        logger.warning("load watch: the machine could not be measured: %s", error)
+        return None
+    previous = _previous if _previous is not None else read_line_state(config, now=now)
+    state = next_state(previous, reading_of(machine), config, is_config_found=is_config_found)
+    try:
+        await asyncio.to_thread(_save_for_every_tab, machine, state)
+    except OSError:
+        logger.exception("load watch: the state file could not be written")
+    if state != _previous:
+        logger.info("load watch: state=%s (was %s) load1=%.2f tab_load=%.2f cores=%d pressure=%s settings=%s", state,
+                    previous, machine["load1"], machine["tab_load"], machine["cores"], machine["pressure"],
+                    "found" if is_config_found else "defaults")
+    _previous = state
+    look = WatchLook(state=state)
+    if is_above(state):
+        look.told = await _tell_owners(machine, bundles, state, config, now)
+    elif state == UNDER:
+        look.woken = await _wake_one()
+    return look
+
+
+async def watch_loop() -> None:
+    """Look every `interval_minutes` of the settings, the first time shortly after the start."""
+    logger.info("load watch started")
+    try:
+        await asyncio.sleep(STARTUP_DELAY_SEC)
+        while True:
+            try:
+                await look_once()
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("load watch: a look failed")
+            config, _ = read_line_config()
+            await asyncio.sleep(max(MIN_INTERVAL_SEC, config.interval_minutes * SECONDS_PER_MINUTE))
+    except asyncio.CancelledError:
+        logger.info("load watch cancelled")
+        raise
+
+
+async def _tell_owners(machine: dict, bundles: tuple[Bundle, ...], state: str, config: LineConfig,
+                       now: float) -> list[str]:
+    """Tell the tabs about the heavy bundles that are due a notice. → the tabs the notices reached."""
+    record = await asyncio.to_thread(load_notices, now)
+    reached: list[str] = []
+    for entry, bundle in zip(machine["top"], bundles):
+        if not is_told_about(entry, config):
+            continue
+        key = bundle_key(bundle)
+        count = notice_due(record.get(key), now, config)
+        if count is None:
+            continue
+        owner, recipients = await asyncio.to_thread(_recipients_of, entry, count, config)
+        for recipient in recipients:
+            why = None if recipient.role == OWNER else (
+                OWNER_GONE if owner is None else OWNER_ASLEEP if not owner.is_awake else STILL_RUNNING)
+            seen = entry if recipient.role == OWNER else (await asyncio.to_thread(top_for_tab, [entry], recipient.tab))[0]
+            text = heavy_bundle_notice(seen, bundle, machine, state, config, role=recipient.role, why=why, count=count)
+            is_sent = await send_to_tab(recipient.tab, text)
+            logger.info("load watch: heavy bundle group=%d pid=%d tab=%s notice=%d to=%s role=%s sent=%s",
+                        bundle.group_id, bundle.first.pid, entry["tab"], count, recipient.tab, recipient.role,
+                        is_sent)
+            if is_sent:
+                reached.append(recipient.tab)
+        if not recipients:
+            logger.warning("load watch: nobody to tell about heavy bundle group=%d tab=%s (no tab of platform_tier=%s)",
+                           bundle.group_id, entry["tab"], config.platform_tier)
+        record[key] = {"count": count, "last_at": now}
+    try:
+        await asyncio.to_thread(save_notices, record)
+    except OSError:
+        logger.exception("load watch: the record of notices could not be written")
+    return reached
+
+
+def _save_for_every_tab(machine: dict, state: str) -> None:
+    """Write the state file with the bundles a reader that has read no boundary may read. Blocking."""
+    save_line_state({**machine, "top": top_for_nobody(machine["top"])}, state)
+
+
+def _recipients_of(entry: dict, count: int,
+                   config: LineConfig) -> tuple[TabPresence | None, tuple[Recipient, ...]]:
+    """The bundle's own tab (None = gone) and the tabs to tell about it. Blocking."""
+    owner = presence(entry["tab"])
+    parent = presence(parent_id_of(entry["tab"], entry["parent"]))
+    return owner, notice_recipients(owner, parent, platform_tab(config), is_repeat=count > 1)
+
+
+async def _wake_one() -> str | None:
+    """Wake the next tab a hook stopped (see the module docstring). → the tab woken; None when there was none."""
+    try:
+        split = await asyncio.to_thread(take_blocked, is_tab)
+    except OSError:
+        logger.exception("load watch: the record of stopped calls could not be read")
+        return None
+    if split is None:
+        return None
+    if split.dropped_count:
+        logger.info("load watch: dropped %d stopped calls with no tab to wake", split.dropped_count)
+    if split.tab is None:
+        return None
+    is_sent = await send_to_tab(split.tab, wake_notice(split.taken))
+    logger.info("load watch: woke tab=%s calls=%d sent=%s", split.tab, len(split.taken), is_sent)
+    if is_sent:
+        return split.tab
+    try:
+        await asyncio.to_thread(put_back_blocked, split.taken)
+    except OSError:
+        logger.exception("load watch: the stopped calls of tab=%s could not be put back", split.tab)
+    return None

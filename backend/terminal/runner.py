@@ -113,7 +113,8 @@ _TMUX_NAME_SAFE = re.compile(r"[^A-Za-z0-9_-]")
 
 
 # backend がタブごとに決めて渡す環境変数 (= agent cfg の `env` では上書きさせない)
-_SESSION_ENV_RESERVED = frozenset({"PWA_SID", "PWA_FAVORITES", "PWA_NOTE", "AGENT_PLATFORM_ROOT", "AGENT_CHILD"})
+_SESSION_ENV_RESERVED = frozenset({"PWA_SID", "PWA_FAVORITES", "PWA_NOTE", "AGENT_PLATFORM_ROOT", "AGENT_CHILD",
+                                   "PWA_PARENT_SID"})
 
 
 def tmux_session_env_args(session_id: str, extra_env: dict | None) -> list[str]:
@@ -128,6 +129,8 @@ def tmux_session_env_args(session_id: str, extra_env: dict | None) -> list[str]:
       tmux の session は backend の環境をそのまま受け継ぐとは限らない)
     - `AGENT_CHILD=1` = 子のタブの時だけ (= `tabs report` はこれで子と知る。 子かどうかはタブの記録が決め、
       どの agent で立ったか・起動の命令が何かに依らない)
+    - `PWA_PARENT_SID` = 子のタブの時だけ、 親のタブの id (= 子が立てた process は親が切れた後もこれを持つので、
+      負荷の一覧と見張りがその束の親を引ける。 `backend/machine_load/`)
     - agent cfg の `env`
     """
     args = [
@@ -140,6 +143,8 @@ def tmux_session_env_args(session_id: str, extra_env: dict | None) -> list[str]:
     meta = state.sessions_meta.get(session_id)
     if meta is not None and meta.child:
         args.extend(["-e", "AGENT_CHILD=1"])
+        if meta.parent_id:
+            args.extend(["-e", f"PWA_PARENT_SID={meta.parent_id}"])
     for k, v in (extra_env or {}).items():
         if v is None or k in _SESSION_ENV_RESERVED:
             continue

@@ -100,8 +100,10 @@ effort=low
 ### 立てる前に、この機械の今を見る (`tabs capacity`)
 
 ```sh
-tabs capacity          # 人とエージェントが読む行
-tabs capacity --json   # 口 `GET /capacity` の答えのまま
+tabs capacity                    # 人とエージェントが読む行
+tabs capacity --json             # 口 `GET /capacity` の答えに、機械の負荷 (`machine_load`) を足した物
+tabs capacity --machine          # 機械の負荷と重い束の行だけ (backend に訊かない)
+tabs capacity --machine --json   # その JSON (`machine_load` の中身を、鍵で包まずに出す)
 ```
 
 子の上限の設定 (書いていなければ「上限なし」) とこのタブの子の数、タブの数 (Claude が動いている・眠り・Claude なし)、
@@ -117,8 +119,70 @@ tabs capacity --json   # 口 `GET /capacity` の答えのまま
 直近 7 日に、入れ替えの設定を持つタブで**入れ替えより先に自動の要約が走った**時 ([入れ替え](rollover.md#入れ替えより先に要約が走った時))、
 答えの `compacted_first` にその行 (時刻・タブ・要約の前の token・その時の線・頼みの数) を新しい順に入れ、人が読む行には件数と最新の 1 件を `warning: <件数> compaction(s) ran before the rollover's close in 7 days (latest …)` の 1 行で足します。無い時は空の配列で、行は出ません。
 
-出すのは素の値だけで、client は線を引きません。立てるかどうかは、これを読んだエージェントが決めます。
+ここまでは素の値で、上限の判定はしません。立てるかどうかは、これを読んだエージェントが決めます。機械の負荷の線は設定の
+file (`load-line.toml`) が引き、線に対する状態を決めるのは client の[負荷の見張り](load-watch.md) 1 か所です。
+
+#### 機械の負荷と重い束
+
+続けて機械の負荷を出します。`load:` の行は、1・5・15 分の load average、コア数、負荷の線 (コア数 × 設定の `ratio`)、
+タブが出した負荷 (1 分の load からタブの外の束の CPU% の合計 ÷ 100 を引いた値) とタブの外の負荷、
+OS のメモリの判定 (数と `normal` / `warning` / `critical`。読めない時は `?` と `UNKNOWN`)、
+負荷の見張りが書いた状態 (`under` / `narrow` / `stop`) です。状態の file (`$AGENT_PLATFORM_ROOT/state/platform/load-line.json`)
+が無い時と、設定の `stale_minutes` より古い時の状態は `unknown` です。
+
+その後に重い束を 1 行ずつ出します。束は 1 つの process group の process のまとまりで、立てた shell が終わった後も同じ
+group に残ります。CPU% の合計が設定の `cpu_percent` 以上の束を、多い順に 10 本まで並べます。1 行は、持ち主
+(`tab <名前> (<階層>, <id>, child of <親の id>)`) か `outside the tabs: <program の名前>`、作業場、命令の頭、
+process の数と CPU% の合計とメモリ、経過 (一番古い process の物)、タブの束なら親が生きているか
+(`parent running` / `orphaned (no parent)`) です。無い時は `heavy bundles 0` の 1 行です。メモリの判定が設定の
+`pressure_stop` 以上の時は、メモリの多い順の 10 本を `largest in memory` の下に足します。
+
+束の持ち主は、束の最初の process (group の先頭、居なければ一番古い物) の環境の `PWA_SID`、その祖先の `PWA_SID`、
+束のほかの process の `PWA_SID`、の順に引きます。どれでも引けない束は、並べる物に限って作業場 (`lsof`) を読み、
+その folder かその上で働くタブが 1 つに決まる時だけ、そのタブを持ち主にします。claude と、claude が動かし続ける子
+(MCP のサーバーなど。claude と同じ process group に居る物) は束に入れません。名前と階層は backend が保存している
+タブの一覧の file から読み、子の親は環境の `PWA_PARENT_SID`、無ければその一覧の親です。`ps` と `lsof` は文字を UTF-8 で
+読むので、日本語の名前の folder や命令もそのまま出ます。
+
+重い束は、打ったタブ (`PWA_SID`) に `tabs list` がそのタブを見せる形で出します。`tabs list` が階層を `別の境界` と伏せる
+タブの束は、階層を `別の境界`、名前を一覧の名前の欄と同じ物 (番人が外向きの名前を答えればその名前、無ければ
+`(別の境界のタブ)`) にし、作業場と命令の頭を出しません (行では `working folder and command hidden`、`--json` では `cwd` と
+`command` が null)。タブの id・process の数・CPU% の合計・メモリ・経過・親が生きているかは、そのまま出します。見えるタブの
+束とタブの外の束も、作業場が打ったタブの知らない境界の中に在る時は、作業場と命令の頭を出しません。タブの外の束は、
+作業場が読めない時も同じです。打ったタブ自身の束は伏せません。`--machine` (backend に訊かない) と、backend が一覧を
+返さない時は伏せるかを決められないので、打ったタブ自身と、その子と親 (`PWA_PARENT_SID`) の束のほかを全部伏せます。
+
+この部分は backend に訊かずに命令の中で測るので、`--machine` は backend が止まっていても出ます。`--json` は
+backend の答えに `machine_load` の鍵で足します (`machine` は機械の名前の鍵です)。`--machine --json` は
+`machine_load` の中身を、鍵で包まずにそのまま出します。形は負荷の見張りが書く状態の
+file と同じ (`at`・`cores`・`load1`・`load5`・`load15`・`pressure`・`outside_load`・`tab_load`・`tab_heavy_bundles`・`top`・`state`)
+で、`top` の 1 つは `outside`・`name`・`tier`・`tab`・`parent`・`cwd`・`command`・`processes`・`cpu_percent`・`rss_mb`・`age_seconds`・`orphaned` です。
+
+設定は `$AGENT_PLATFORM_ROOT/manifest/load-line.toml` に、機械ごとの `$AGENT_PLATFORM_ROOT/config/platform/load-line.toml`
+を鍵ごとに重ねて読みます。どちらも無い時は既定の値で、`load:` の行に `the defaults: no load-line.toml` と出ます。
+本物の機械に負荷を掛けずに値を差し替えて試す時は、環境変数 `CPC_LOAD_SAMPLE_FILE` に測りの JSON の file を指します
+(形は `backend/machine_load/machine_sample.py` の説明にあります)。
 口はこの機械の program だけが使え、`tailscale serve` を通った要求は `403` (`capacity_local_only`) で断ります。
+
+子のタブの端末には、親のタブの id が環境変数 `PWA_PARENT_SID` で入ります (エージェントの設定の `env` では上書き
+できません)。子が立てた process は、子の shell が終わった後もこれを持つので、一覧はその束の親を引けます。
+
+#### 画面の機械の負荷の帯 (`GET /machine-load`)
+
+機械が負荷の線の上に居る間 (状態が `narrow` か `stop` の間) だけ、画面の上の状態の行のすぐ下に帯が 1 本出ます。
+置き場と形はストレージの警告の帯と同じで、`narrow` は橙、`stop` は赤です。1 行目は状態の名前と意味
+(`narrow` = 重い流しは 1 本ずつ、`stop` = 新しい重い流しは止まる) と、1 分の load と線 (`load 13.2 / 線 12.0`)、
+2 行目は重い束を多い順に 3 本まで、持ち主 (タブの名前か `タブの外: <program の名前>`)・CPU%・経過で並べます。
+束が無い時は 2 行目を出しません。帯は状態を見せるだけで、押しても何も起きません。`under` と `unknown` では何も出ません。
+
+画面は、前に出た時に 1 回と、前に出ている間 1 分に 1 回、`GET /machine-load` を読みます。負荷の見張りが状態の file を
+1 分に 1 回書くので、それより速くは読みません。隠れている間は読まず、読めなかった時は前の答えのまま出します。
+
+口は負荷の見張りが書いた状態の file を、書かれたままの形で返し、線 (`line` = コア数 × 設定の `ratio`) を足します。
+file が無い・読めない・知らない状態を持つ・設定の `stale_minutes` より古い時は `{"state": "unknown"}` だけを返します。
+口は何も測らず、file も書きません。file を書くのは負荷の見張りだけです。状態の file はどのタブの hook も読むので、
+境界の中のタブの束を伏せて書かれています ([負荷の見張り](load-watch.md#状態-b))。画面は操作者の物なので、口はその束の
+タブの名前と階層を backend のタブの表から引き直して返します。作業場と命令の頭は file に無いので null のままです。
 
 ## 閉じる
 
@@ -136,6 +200,10 @@ tabs capacity --json   # 口 `GET /capacity` の答えのまま
 なっていても片付けます。 目次の部品を読む 1 行だけが足されたページも、 その行を除いて比べるので同じです。 指紋を持たない
 子と、 指紋が合わない時は、 今の雛形で埋めた中身との比較になります。
 
+閉じた子が立てた重い束 (CPU% の合計が設定の `cpu_percent` 以上) が閉じた後も走っていれば、client は 2 秒後に機械を測り、
+その一覧を親のタブへ 1 通 `<child-bundles-left … event="closed">` で送ります。束が無ければ何も送りません。宛先は
+[負荷の見張り](load-watch.md#閉じた子と眠った子が残した束) のとおりです。
+
 ## 題を替える
 
 渡した仕事が変わった子は、親のタブから `tabs rename <子のタブの id> <題>` で題を替えます。替えられるのは自分の子だけです。
@@ -148,6 +216,7 @@ tabs capacity --json   # 口 `GET /capacity` の答えのまま
 親のタブから `tabs sleep <子のタブの id>` を打ちます。その子の Claude が終わってメモリが空き、連絡が届くと同じ会話で起きます。
 口は `POST /sessions/<親のタブの id>/children/<子のタブの id>/sleep` です。条件と待ち方は
 [静かなタブの眠り](sleep.md#親が子のタブを眠らせる) にあります。眠った子も子の数に入ります。
+眠った子 (見回りが眠らせた子も) が重い束を残していれば、閉じた時と同じに一覧が親へ 1 通届きます (`event="asleep"`)。
 
 ## 子の一覧 (`tabs children`)
 

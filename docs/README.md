@@ -32,6 +32,7 @@ claude-pwa-client を **インストールして使うため**の文書です。
 | 承認の窓 (実行してよいかの問い) が開いたことを画面と通知で知りたい / 画面から答えたい | [reference/permission-window.md](reference/permission-window.md) |
 | 長くなった会話を自動で締めて、 新しい会話に入れ替えたい | [reference/rollover.md](reference/rollover.md) |
 | タブの中の Claude に、 仕事を渡す別のタブを立てさせたい | [reference/child-sessions.md](reference/child-sessions.md) |
+| 機械が重くなりすぎた時に、 長く走る重い流しの持ち主のタブへ知らせ、 止められたタブを後で起こしたい | [reference/load-watch.md](reference/load-watch.md) |
 | エージェントの階層ごとのタブを、 最初から一覧に並べておきたい | [reference/tier-tabs.md](reference/tier-tabs.md) |
 | 同じ Mac の program から、 タブの Claude Code に文を渡して答えを受け取りたい | [reference/ask.md](reference/ask.md) |
 | Claude Code ではなく、 Messages API を直に呼ぶ program の会話を、 見るだけのタブとして出したい | [reference/api-tabs.md](reference/api-tabs.md) |
