@@ -4,10 +4,14 @@ refuses while either is there, so that a tab spoken to while it closes answers i
 the answer to the next one.
 
 - A prompt is answered once a turn ended after it: an assistant row whose `stop_reason` is not `tool_use`, the end
-  `jsonl/session_status.py` reads. The row of an API error, a sub-agent's row and a row Claude Code writes by itself
-  (model `<synthetic>`) end nothing. The words an agent writes before a tool are a row of their own with `stop_reason`
-  `tool_use`, so they answer nothing either.
-- The prompt that began the turn in hand is not counted: the operator's "close now" is what the turn does.
+  `jsonl/session_status.py` reads, or the operator's interrupt (`[Request interrupted by user]`, also
+  `… for tool use]`). A voice and the stop button end the turn in hand before their words are typed, and Claude Code
+  begins a new turn with those words, which the tab reads first. The row of an API error, a sub-agent's row and a row
+  Claude Code writes by itself (model `<synthetic>`) end nothing. The words an agent writes before a tool are a row
+  of their own with `stop_reason` `tool_use`, so they answer nothing either.
+- The prompt that began the turn in hand is not counted when it holds the operator's words alone: the operator's
+  "close now" is what the turn does. One with a client's envelope at its head (an ask to close put back into the input,
+  with a voice's words typed after it) is counted, since the tab may read it as the ask it answers.
 - The operator's words are read with `jsonl_predicates.operator_words_in`, as the envelope of a rollover and the watch
   read them.
 - On their way: the operator's messages kept for the tab's launch or at a permission window
@@ -30,7 +34,9 @@ from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 
-from backend.jsonl.jsonl_predicates import is_sidechain, is_terminal_command, operator_words_in, queued_prompt_text
+from backend.jsonl.jsonl_predicates import (
+    is_client_message, is_sidechain, is_terminal_command, operator_words_in, queued_prompt_text,
+)
 from backend.jsonl.session_status import LineKind, classify_jsonl_line
 from backend.permission_window import window_hold
 from backend.routes.agent_messages import entered_text, lines_from_the_end
@@ -58,14 +64,18 @@ class OperatorWaiting:
 
 
 def is_turn_end(row: dict) -> bool:
-    """Whether a row of the record ends a turn of the model (not an API error, a sub-agent's or a synthetic one)."""
-    return (classify_jsonl_line(row) is LineKind.END and row.get("isApiErrorMessage") is not True
+    """Whether a row of the record ends a turn: an end of the model (not an API error, a sub-agent's or a synthetic
+    one), or the operator's interrupt."""
+    kind = classify_jsonl_line(row)
+    if kind is LineKind.INTERRUPT:
+        return True
+    return (kind is LineKind.END and row.get("isApiErrorMessage") is not True
             and not is_sidechain(row) and (row.get("message") or {}).get("model") != SYNTHETIC_MODEL)
 
 
 def unanswered_in(rows: Iterable[dict]) -> list[tuple[str, str]]:
-    """The operator's prompts after the last end of a turn, oldest first, without the one that began the turn in hand.
-    `rows`: the record's rows from its end (read only back to that end)."""
+    """The operator's prompts after the last end of a turn, oldest first, without the one that began the turn in hand
+    when it holds the operator's words alone. `rows`: the record's rows from its end (read only back to that end)."""
     since: list[dict] = []
     for row in rows:
         if is_turn_end(row):
@@ -79,7 +89,8 @@ def unanswered_in(rows: Iterable[dict]) -> list[tuple[str, str]]:
             continue
         if not is_begun and queued_prompt_text(row) is None:
             is_begun = True          # the prompt the turn began with; what came in during the turn is queued
-            continue
+            if not is_client_message(text):
+                continue
         if words := operator_words_in(text):
             found.append((str(row.get("timestamp") or ""), words))
     return found

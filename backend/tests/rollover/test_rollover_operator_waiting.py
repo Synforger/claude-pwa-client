@@ -127,8 +127,25 @@ def test_the_operator_s_close_now_that_began_the_turn_starts_the_tab_again(tab):
     assert _ask().status_code == 202
 
 
+def test_the_operator_s_close_now_said_by_voice_while_the_tab_works_starts_the_tab_again(tab):
+    """The voice stops the turn first (the interrupt ends it), and its words begin the next turn alone."""
+    _write(tab.record, [_prompt("ビルドして", "14:20:00"), _wrote("ビルドします", "14:20:05"), _result("14:25:00"),
+                        _prompt("[Request interrupted by user]", "14:40:00"), _prompt("[voice] 締めて", "14:40:01"),
+                        _wrote("journal を書きます", "14:40:05"), _result("14:41:00")])
+    assert _ask().status_code == 202
+
+
+def test_words_typed_after_the_stop_button_begin_a_turn_and_start_the_tab_again(tab):
+    _write(tab.record, [_prompt("ビルドして", "14:20:00"), _wrote("ビルドします", "14:20:05"),
+                        {**_result("14:25:00"), "toolUseResult": "Error"},
+                        _prompt("[Request interrupted by user for tool use]", "14:25:00"),
+                        _prompt("締めて", "14:30:00"), _wrote("journal を書きます", "14:30:05")])
+    assert _ask().status_code == 202
+
+
 def test_voice_words_typed_after_the_ask_to_close_in_one_prompt_are_counted(tab):
-    """The voice stops the turn, and Claude Code puts the queued ask back into the input; the words come after it."""
+    """The voice stops the turn, and Claude Code puts the queued ask back into the input; the words come after it. The
+    prompt begins a turn (the interrupt ended the one before), and is counted all the same: its head is the ask."""
     _write(tab.record, [_prompt("ビルドして", "14:20:00"), _queued(CLOSE, "14:30:00"),
                         _prompt("[Request interrupted by user]", "14:40:00"),
                         _prompt(f"{CLOSE} [voice] 待って、先にこれ", "14:41:00"), _wrote("締めます", "14:41:05")])

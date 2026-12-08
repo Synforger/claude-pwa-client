@@ -34,7 +34,8 @@ def _seconds(at: str) -> float:
     (_wrote("API Error", "14:00:00", stop="stop_sequence", isApiErrorMessage=True), False),
     (_wrote("sub-agent", "14:00:00", stop="end_turn", isSidechain=True), False),
     ({"type": "assistant", "message": {"model": "<synthetic>", "stop_reason": "stop_sequence", "content": []}}, False),
-    (_prompt("[Request interrupted by user]", "14:00:00"), False),
+    (_prompt("[Request interrupted by user]", "14:00:00"), True),                       # a voice or the stop button
+    (_prompt("[Request interrupted by user for tool use]", "14:00:00"), True),
 ])
 def test_what_ends_a_turn(row, ends):
     assert ow.is_turn_end(row) is ends
@@ -44,6 +45,12 @@ def test_the_prompt_that_began_the_turn_is_left_out_and_what_was_queued_in_it_is
     rows = [_wrote("済み", "13:00:00", stop="end_turn"), _prompt("締めて", "14:00:00"), _queued("あと 1 つ", "14:01:00"),
             _queued(RELAYED, "14:02:00"), _wrote("書きます", "14:03:00")]
     assert ow.unanswered_in(reversed(rows)) == [("2026-12-08T14:01:00.000Z", "あと 1 つ")]
+
+
+def test_a_turn_begun_by_an_envelope_with_the_operator_s_words_after_it_counts_them():
+    rows = [_prompt("[Request interrupted by user]", "14:00:00"), _prompt(f"{CLOSE} [voice] 待って", "14:00:01"),
+            _wrote("締めます", "14:00:05")]
+    assert [words for _, words in ow.unanswered_in(reversed(rows))] == ["[voice] 待って"]
 
 
 def test_a_record_without_an_end_of_a_turn_begins_its_turn_at_its_first_prompt():
