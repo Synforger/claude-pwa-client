@@ -133,6 +133,9 @@ BASE = f"http://127.0.0.1:{os.environ.get('PWA_PORT', '8765')}"
 PLATFORM_ROOT = Path(os.environ["AGENT_PLATFORM_ROOT"]).expanduser() if os.environ.get("AGENT_PLATFORM_ROOT") else None
 #: `--agent-dir` で渡されたエージェントの folder
 agent_dir_option: Path | None = None
+#: 起動し直しの口が、 操作者がタブに話しかけている間に返す断りの code (= `backend/rollover/operator_waiting.py` の `REFUSED`。
+#: この file は標準ライブラリだけで動くので、 backend の module を読まずに同じ文字列を持つ)
+OPERATOR_WAITING = "rollover_operator_waiting"
 # backend の検査は番人の上限 (= 180 秒) まで待つことがある。
 TIMEOUT_SEC = 240
 #: The two codes for a send that failed with no reason from the backend. They differ in whether the message may have
@@ -889,12 +892,18 @@ def rollover(mode: str, tier: str | None) -> int:
     if running:
         print(background_refusal(running), file=sys.stderr)
         return 1
-    status, body = call(f"/sessions/{urllib.parse.quote(me)}/rollover", {"text": f"tier={tier}\nmode={mode}\n"})
+    # 自分の会話の id: backend はそれがタブの今の記録の時だけ、 答えていない操作者の発話を数える
+    form = {"text": f"tier={tier}\nmode={mode}\n", "conversation": os.environ.get("CLAUDE_CODE_SESSION_ID") or ""}
+    status, body = call(f"/sessions/{urllib.parse.quote(me)}/rollover", form)
     if status == 202 and isinstance(body, dict) and body.get("rolling"):
         print(f"受け付けました: このタブは終了され、 {tier} で起動し直されます ({mode})")
         return 0
     detail = (body.get("detail") if isinstance(body, dict) else None) or {}
     detail = detail if isinstance(detail, dict) else {"message": str(detail)}
+    if detail.get("code") == OPERATOR_WAITING:
+        # 断りの文が次の手 (= この会話で答えて turn を返す) を言うので、 そのまま出す
+        print(f"tabs: {detail.get('message')}", file=sys.stderr)
+        return 1
     print(f"tabs: 起動し直せません [{detail.get('code', status)}]: {detail.get('message', body)}", file=sys.stderr)
     return 1
 

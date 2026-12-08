@@ -1,0 +1,28 @@
+"""Tests of `tabs rollover` against the door's refusal while the operator talks to the tab: the command sends its own
+conversation's id and prints the refusal's words as they are. Uses the fake backend and tabs of `test_tabs.py`."""
+from __future__ import annotations
+
+from backend.tests.cli.test_tabs import SESSION, backend, family, tabs  # noqa: F401 (= fixtures)
+
+REFUSAL = "操作者の発話にまだ答えていません (1 件、最後は 23:41)。締めを止めて、この会話で答えて turn を返してください。"
+
+
+def _roll(family) -> int:
+    note = family.note("ses_c", "# C\n\n- 状態: 作業中\n\n## 渡された仕事\n\nx\n\n## 引き継ぎ\n\n- 試験を 3 本足した所まで\n")
+    family.record.write_text("", encoding="utf-8")
+    family.used("Edit", note)
+    return family.run("rollover", "continue", PWA_SID="ses_c", AGENT_CHILD="1", PWA_NOTE=str(note))
+
+
+def test_the_command_sends_its_own_conversation_s_id(family):
+    family.backend.answers["rollover"] = (202, {"rolling": True})
+    assert _roll(family) == 0
+    [call] = family.backend.called("POST", "/sessions/ses_c/rollover")
+    assert call["form"]["conversation"] == SESSION
+
+
+def test_a_refusal_while_the_operator_waits_is_printed_as_it_is_and_ends_not_at_zero(family):
+    family.backend.answers["rollover"] = (409, {"detail": {"code": "rollover_operator_waiting", "message": REFUSAL}})
+    assert _roll(family) == 1
+    assert family.err.strip() == f"tabs: {REFUSAL}"
+    assert "受け付けました" not in family.out
