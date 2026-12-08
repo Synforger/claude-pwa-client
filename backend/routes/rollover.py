@@ -32,6 +32,12 @@
 会話で答えて turn を返す。 判定は届ける前の検査の後、 起動し直す task を作る直前に置く (= 遅いほど取りこぼしが減る)。
 数えるのは、 form の `conversation` がこのタブの今の記録の会話の時だけ (= 違う・無い時は数えずに log へ 1 行)。
 
+本文の最後の `mode=` の行が `wait` の時は、 その後に、 締めを頼まれたか操作者が締めてよいと言ったかを見て、 どちらでも
+なければ 409 (= `rollover_wait_not_asked`) で断る (= `backend/rollover/wait_asked.py`)。 知らせの後に自分から `wait` で
+締めると、 操作者に返した物を読んだ文脈を捨て、 答えを読んでいない会話に回すため。 子のタブ (= `wait` は 「続ける物が
+無い」 の意味) と、 本文に `mode=` が無い時と、 記録が読めない時 (= log へ 1 行) は判定しない。 断っても見張りの保留は
+外さない (= 締めの頼みが無ければ保留も無く、 在れば通る)。
+
 口は 202 を返してから終了に入る。 叩いた道具は終了されるタブの中で動いていて、 終了と一緒に落ちる。 封筒の
 `<operator-last>` は、 終了の直前に記録から読む (= 202 の後に打たれた発話も載る)。
 """
@@ -48,12 +54,13 @@ from fastapi import APIRouter, Form, HTTPException, Request
 from backend._common import child_role
 from backend._common.local_door import require_this_machine
 from backend.cli.child_start import settings_lines
-from backend.jsonl.jsonl_predicates import ROLLOVER_OPENING as OPENING
+from backend.jsonl.jsonl_predicates import ROLLOVER_OPENING as OPENING, ROLLOVER_TAG
 from backend._common.errors import raise_error
 from backend.jsonl import history as session_history
 from backend.routes.agent_messages import judge
 from backend.routes.operator_last import operator_last
 from backend.rollover.operator_waiting import REFUSED as OPERATOR_WAITING, is_waiting, operator_waiting, refusal
+from backend.rollover import wait_asked
 from backend._common.state import sessions_meta
 from backend.terminal.routes import pty_send
 from backend.terminal.runner import jsonl_path_for_session
@@ -61,7 +68,7 @@ from backend.terminal.runner import jsonl_path_for_session
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-TAG = "session-rollover"
+TAG = ROLLOVER_TAG
 # 封筒のタグと同じ形の文字列を、 本文の側から書けなくする (= 本文で封筒を閉じる / 別の封筒を装う)。
 _TAG_LIKE = re.compile(rf"<(/?)({TAG}|agent-message|operator-said|operator-last|said)")
 # 202 が呼び手に届いてから、 そのタブを終了するまでの間。
@@ -159,10 +166,12 @@ async def _judge_as_the_tab(session_id: str, text: str) -> None:
 @router.post("/sessions/{session_id}/rollover", status_code=202)
 async def post_rollover(request: Request, session_id: str, text: str = Form(...),
                         conversation: str | None = Form(None)) -> dict:
-    """タブの中の claude が、 自分の会話を終了して新しい会話を起動し直すよう頼む。 操作者が待っていれば 409 で断る。
+    """タブの中の claude が、 自分の会話を終了して新しい会話を起動し直すよう頼む。 操作者が待っていれば 409 で断り、
+    頼まれていない `wait` も 409 で断る。
 
     form:
-        text (str): 新しい会話の最初の発話に入れる本文 (= 次の会話が何から始めるか)
+        text (str): 新しい会話の最初の発話に入れる本文 (= 次の会話が何から始めるか)。 最後の `mode=` の行が `wait` なら、
+            締めを頼まれたか操作者が締めてよいと言ったかを見る
         conversation (str, optional): 頼む会話の id (= `CLAUDE_CODE_SESSION_ID`)。 このタブの今の記録の会話の時だけ、
             答えていない操作者の発話を数える
     """
@@ -176,10 +185,13 @@ async def post_rollover(request: Request, session_id: str, text: str = Form(...)
         await _judge_as_the_tab(session_id, text)
     meta = sessions_meta.get(session_id)       # 検査を待つ間に閉じられたタブは、 子の値を持たない物として包む
     settings, role = None, None
-    if meta is not None and meta.child:
+    is_child = meta is not None and meta.child
+    if is_child:
         settings = meta.child_settings
         role = child_role.rollover_lines(child_role.known_parent(meta.parent_id, sessions_meta))
     await _refuse_while_the_operator_waits(session_id, conversation)
+    if not is_child and wait_asked.mode_in(text) == wait_asked.WAIT:
+        await _refuse_a_wait_not_asked(session_id, conversation)
     task = asyncio.create_task(_roll(session_id, functools.partial(start_envelope, text, settings, role)))
     _rolling.add(task)
     task.add_done_callback(_rolling.discard)
@@ -205,3 +217,16 @@ async def _refuse_while_the_operator_waits(session_id: str, conversation: str | 
                 len(waiting.unanswered), waiting.on_the_way)
     raise_error(409, OPERATOR_WAITING, refusal(waiting), session=session_id, unanswered=len(waiting.unanswered),
                 on_the_way=waiting.on_the_way)
+
+
+async def _refuse_a_wait_not_asked(session_id: str, conversation: str | None) -> None:
+    """`wait` を締めの頼みも操作者の 「締めてよい」 も無しに選んだら 409 で断る。 見張りの保留は外さない。"""
+    asked = await asyncio.to_thread(wait_asked.wait_asked, session_id, conversation)
+    if asked is None:
+        logger.info("rollover: the wait not judged session=%s conversation=%s record=%s", session_id, conversation,
+                    getattr(jsonl_path_for_session(session_id), "stem", None))
+        return
+    if asked:
+        return
+    logger.info("rollover refused session=%s reason=%s", session_id, wait_asked.REFUSED)
+    raise_error(409, wait_asked.REFUSED, wait_asked.REFUSAL, session=session_id)

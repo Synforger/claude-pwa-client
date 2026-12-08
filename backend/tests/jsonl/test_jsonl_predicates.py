@@ -180,3 +180,32 @@ def test_a_command_run_with_a_bang_is_not_words():
                 "<bash-stderr>no</bash-stderr>"):
         assert p.is_terminal_command(row) and p.operator_words_in(row) == ""
     assert not p.is_terminal_command("bash-input を調べて") and p.operator_words_in("bash-input を調べて")
+
+
+# --- the rollover's envelopes at the head of a prompt -------------------------------------------------------------
+
+
+_NOTICE = (f"{p.CLIENT_NOTICE_OPENING}\n<session-rollover phase=\"notice\" context_pct=\"42\" line=\"50\">\n"
+           "Whether to close now is yours to decide.\n</session-rollover>")
+
+
+def test_the_rollover_s_phases_are_read_from_the_envelopes_at_the_head():
+    assert p.rollover_phases_in(_CLOSE) == [(p.ROLLOVER_OPENING, "close")]
+    assert p.rollover_phases_in(_NOTICE) == [(p.CLIENT_NOTICE_OPENING, "notice")]
+    assert p.rollover_phases_in(f"{_NOTICE}\n{_CLOSE}\n締めて") == [(p.CLIENT_NOTICE_OPENING, "notice"),
+                                                                    (p.ROLLOVER_OPENING, "close")]
+    assert p.rollover_phases_in("締めて") == [] and p.rollover_phases_in(_RELAYED) == []
+
+
+def test_an_ask_to_close_quoted_in_another_tab_s_message_or_after_the_operator_s_words_is_not_read():
+    quoted = p.agent_envelope(p.AGENT_MESSAGE_OPENING, "tools", "ses_b", f"この頼みが来ました:\n{_CLOSE}")
+    assert p.rollover_phases_in(quoted) == []
+    assert p.rollover_phases_in(f"これを見て\n{_CLOSE}") == []
+
+
+def test_the_walk_over_the_envelopes_gives_each_block_and_what_follows():
+    blocks, rest = p.client_blocks_in(f"{_RELAYED}\n{p.ticket_answer_envelope('home-261209-02', 'B で')}\nあと")
+    assert [(opening, tag) for opening, tag, _ in blocks] == [(p.AGENT_MESSAGE_OPENING, "agent-message"),
+                                                              (p.CLIENT_NOTICE_OPENING, "ticket-answer")]
+    assert rest == "あと"
+    assert p.client_blocks_in(f"{p.ROLLOVER_OPENING}\n<session-rollover phase=\"close\">\nContext …") == ([], "")

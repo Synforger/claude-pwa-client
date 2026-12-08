@@ -121,6 +121,9 @@ def is_agent_message(text) -> bool:
 # 締めを頼む発話と、 起動し直した会話の最初の発話の両方がこの行で始まる (= 封筒を作るのは
 # routes/rollover.py、 同じ行を docs/reference/rollover.md に載せている)。
 ROLLOVER_OPENING = "Automatic session rollover, sent by the client (the operator did not type this):"
+# The tag of the rollover's block (its ask to close, its start and the notice ahead of the close), and its phases.
+ROLLOVER_TAG = "session-rollover"
+_PHASE_RE = re.compile(r'\bphase="([^"]*)"')
 # backend がエージェントの階層ごとに立てたタブの、 最初の発話の 1 行目 (= 封筒を作るのは
 # backend/tier_tabs/envelope.py、 同じ行を docs/reference/tier-tabs.md に載せている)。
 TAB_OPEN_OPENING = "Tab opened by the client for its tier (the operator did not type this):"
@@ -173,24 +176,47 @@ def operator_words_in(text) -> str:
     operator's words. The operator's answer to a ticket (`<operator-said>` inside `<ticket-answer>`) is theirs. A
     command run with `!` is not words. The first closing tag of a block is the block's own, since a body cannot write
     one (the envelopes make such strings harmless)."""
-    rest = unwrap_pasted(text).strip() if isinstance(text, str) else ""
-    if TERMINAL_COMMAND_RE.match(rest):
+    if isinstance(text, str) and TERMINAL_COMMAND_RE.match(unwrap_pasted(text).strip()):
         return ""
-    words: list[str] = []
+    blocks, rest = client_blocks_in(text)
+    words = [said.group(1).strip() for _, tag, block in blocks
+             if tag == TICKET_ANSWER_TAG and (said := _TICKET_SAID_RE.search(block))]
+    words.append(rest)
+    return "\n".join(word for word in words if word)
+
+
+def client_blocks_in(text) -> tuple[list[tuple[str, str, str]], str]:
+    """The client's envelopes at the head of a prompt, oldest first, as `(first line, tag of the block, block up to its
+    closing tag)`, and what follows them. The one walk over the envelopes: `operator_words_in`, the ask to close and the
+    notice (`rollover_phases_in`) are read from it. An envelope quoted inside another one (a message that quotes an ask to
+    close) is part of that block and is not walked. An envelope that does not close ends the walk, and nothing after it
+    is read (it cannot be told apart)."""
+    rest = unwrap_pasted(text).strip() if isinstance(text, str) else ""
+    blocks: list[tuple[str, str, str]] = []
     while rest.startswith(CLIENT_OPENINGS):
         opening = next(head for head in CLIENT_OPENINGS if rest.startswith(head))
         body = rest[len(opening):].lstrip()
         head = _BLOCK_HEAD_RE.match(body)
         closing = f"</{head.group(1)}>" if head is not None and not head.group(2) else None
         if head is None or closing is not None and closing not in body:
-            rest = ""                    # an envelope that does not close: nothing after it can be told apart
-            break
+            return blocks, ""
         block, rest = (body[:head.end()], body[head.end():]) if closing is None else body.split(closing, 1)
-        if head.group(1) == TICKET_ANSWER_TAG and (said := _TICKET_SAID_RE.search(block)):
-            words.append(said.group(1).strip())
+        blocks.append((opening, head.group(1), block))
         rest = rest.strip()
-    words.append(rest)
-    return "\n".join(word for word in words if word)
+    return blocks, rest
+
+
+def rollover_phases_in(text) -> list[tuple[str, str]]:
+    """The rollover's envelopes at the head of a prompt, as `(first line, phase)`: an ask to close is
+    `(ROLLOVER_OPENING, "close")`, a notice ahead of it `(CLIENT_NOTICE_OPENING, "notice")`, the start of a new
+    conversation `(ROLLOVER_OPENING, "start")`. One quoted inside another tab's message is not read."""
+    phases: list[tuple[str, str]] = []
+    for opening, tag, block in client_blocks_in(text)[0]:
+        head = _BLOCK_HEAD_RE.match(block)
+        phase = _PHASE_RE.search(head.group(0)) if tag == ROLLOVER_TAG and head is not None else None
+        if phase is not None:
+            phases.append((opening, phase.group(1)))
+    return phases
 
 
 def plain_text(text: str) -> str:

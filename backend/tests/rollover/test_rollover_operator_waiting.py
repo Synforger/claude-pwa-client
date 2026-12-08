@@ -74,6 +74,9 @@ def tab(monkeypatch, tmp_path, isolated_state):
     record.write_text("", encoding="utf-8")
     monkeypatch.setattr(jsonl_watcher, "get_jsonl_for", lambda sid: record if sid == "ses_a" else None)
     monkeypatch.setattr("backend.terminal.tab_memo.tier_folder", lambda _sid: tmp_path / "tier")
+    # The times of the operator's sends are kept per tab id for the backend's life: a test that sends must not leave one
+    # newer than the next test's record.
+    monkeypatch.setattr(terminal_routes, "_person_queued_at", {})
     rolled: list = []
 
     def fake_roll(session_id, first):

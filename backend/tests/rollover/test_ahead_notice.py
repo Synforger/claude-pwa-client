@@ -102,7 +102,8 @@ def test_the_screen_reads_the_notice_as_the_client_s():
 def test_the_notice_asks_the_tab_to_close_itself_at_the_end_of_the_work_in_hand():
     words = ahead_envelope(42, 50)
     assert 'phase="notice" context_pct="42" line="50"' in words
-    assert "close this session yourself" in words and "If you are not at work, close now." in words
+    assert "close this session yourself" in words
+    assert "If you are already at a stopping point and nothing is asked of you, close now." in words
     assert "At 50% the ask to close comes" in words and "one-word" not in words
 
 
