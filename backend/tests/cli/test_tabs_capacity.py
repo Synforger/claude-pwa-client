@@ -137,7 +137,7 @@ def test_the_machine_alone_asks_no_backend_and_names_the_line_the_pressure_and_e
     assert _run(["--machine"], _no_backend) == 0
     lines = capsys.readouterr().out.splitlines()
     assert lines[0] == ("load: 14.00 / 10.00 / 7.00 (1, 5, 15 min) on 8 cores; line 12.0 (8 cores x 1.5, the defaults: "
-                        "no load-line.toml); tabs' own 12.85, outside the tabs 1.15; memory pressure 4 (critical); "
+                        "no load-line.toml); tabs' own 4.15, outside the tabs 1.15; memory pressure 4 (critical); "
                         "state unknown")
     assert lines[1:4] == [
         "heavy bundles 3 (50% CPU or more, most first):",
@@ -160,7 +160,7 @@ def test_the_machine_alone_as_json_is_the_state_files_shape(tmp_path, monkeypatc
     assert datetime.fromisoformat(machine["at"]).tzinfo is not None
     assert {key: machine[key] for key in machine if key not in ("at", "top")} == {
         "cores": 8, "load1": 14.0, "load5": 10.0, "load15": 7.0, "pressure": None, "outside_load": 1.15,
-        "tab_load": 12.85, "tab_heavy_bundles": 2, "state": "unknown"}
+        "tab_load": 4.15, "tab_heavy_bundles": 2, "state": "unknown"}
     assert [(entry["outside"], entry["name"], entry["orphaned"]) for entry in machine["top"]] == [
         (False, "load list", False), (True, "QEMULauncher", False), (False, "load list", True)]
 
