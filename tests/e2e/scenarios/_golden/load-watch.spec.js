@@ -6,8 +6,9 @@
 // the real processes of the run's tabs and a 1-minute load over the line (`helpers/load_sample.py`), so nothing loads
 // the machine but the one loop. The settings put the tabs' own line low (`tab_ratio`), so the one loop's CPU crosses it
 // and the tabs' CPU without the loop is under its line out. Then:
-//   - `tabs capacity --machine --json` lists the loop under the child's name, orphaned, with its parent
-//   - the state file goes to `stop`
+//   - `tabs capacity --machine --json` lists the loop to the parent tab under the child's name, orphaned, with its
+//     parent, and to any other reader under the name cell of a tab it may not see
+//   - the state file goes to `stop`, and names the child (the run lies in no boundary)
 //   - the child is told once, not again within `notify_minutes`, then again with its parent
 //   - with the load back under the line, the tabs a hook stopped are woken one a look, and the record is emptied
 // The loop is killed at the end, and by the teardown when a step failed.
@@ -27,6 +28,9 @@ const SOCKET = `cpc-e2e-${PORT}`
 const PARENT = 'ses_lw_parent0'
 const PLATFORM = 'ses_lw_platform'
 const CHILD_TITLE = 'busy child'
+// What a reader that may not see a tab gets in the name and tier cells (`backend/cli/hidden_tabs.py`)
+const HIDDEN_NAME = '(別の境界のタブ)'
+const HIDDEN_TIER = '別の境界'
 const PYTHON = [process.env.CPC_E2E_PYTHON, resolve(REPO, '.venv', 'bin', 'python3')]
   .find((path) => path && existsSync(path)) || 'python3'
 // Seconds instead of minutes: a look every 3 s, a bundle old enough after 3 s, a second notice after 30 s.
@@ -127,16 +131,26 @@ test.describe('golden: load-watch', () => {
     const cores = JSON.parse(execFileSync(PYTHON, ['-c', 'import os, json; print(json.dumps(os.cpu_count()))']))
     writeSample(cores * 2, [PARENT, PLATFORM, child])
 
-    // The list names the loop under the child's name, orphaned, with its parent.
-    const listed = JSON.parse(execFileSync(PYTHON, [resolve(REPO, 'backend', 'cli', 'tabs.py'), 'capacity', '--machine', '--json'], {
-      cwd: REPO, env: { ...process.env, AGENT_PLATFORM_ROOT: root, CPC_LOAD_SAMPLE_FILE: sample, CPC_DATA_DIR: backend.dataDir },
-    }))
-    const loop = listed.top.find((entry) => entry.tab === child)
+    // `--machine` asks the backend nothing, so it shows a bundle by name only to the tab that asks (`PWA_SID`), its
+    // children and its parent. The list names the loop to its parent under the child's name, orphaned; any other
+    // reader gets the name cell of a tab it may not see.
+    const capacity = (reader) => {
+      const { PWA_SID: _own, PWA_PARENT_SID: _parent, ...ambient } = process.env
+      const env = { ...ambient, AGENT_PLATFORM_ROOT: root, CPC_LOAD_SAMPLE_FILE: sample, CPC_DATA_DIR: backend.dataDir,
+        ...(reader ? { PWA_SID: reader } : {}) }
+      return JSON.parse(execFileSync(PYTHON, [resolve(REPO, 'backend', 'cli', 'tabs.py'), 'capacity', '--machine', '--json'],
+        { cwd: REPO, env })).top.find((entry) => entry.tab === child)
+    }
+    const loop = capacity(PARENT)
     expect(loop).toMatchObject({ name: CHILD_TITLE, parent: PARENT, orphaned: true, outside: false })
     expect(loop.cpu_percent).toBeGreaterThanOrEqual(50)
+    expect(capacity(null)).toMatchObject({ name: HIDDEN_NAME, tier: HIDDEN_TIER, cwd: null, command: null, orphaned: true })
 
     // The state file goes to stop.
     await until(() => state()?.state === 'stop')
+    // The run's platform root lies in no boundary of the guard, so the state file, written for a reader that has read
+    // none, still names the child.
+    expect(state().top.find((entry) => entry.tab === child)).toMatchObject({ name: CHILD_TITLE, tier: 'projects/Work' })
 
     // The child is told once, and not again within `notify_minutes`; its parent hears nothing yet.
     const first = await until(() => told(childRecord, 'heavy-bundle').length === 1 && Date.now())
