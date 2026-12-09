@@ -193,6 +193,11 @@ describe('an image path written in the three ways an agent writes a path', () =>
     expect(container.querySelector('p').textContent).toBe('see ~/out/a.png for it, and ~/out/b.webp now')
   })
 
+  it('draws a path a Japanese word follows without a blank, and not one a longer ASCII name goes on from', async () => {
+    const { container } = await drawnPaths('絵は~/out/箱庭/a.pngを見て、~/out/b.pngx は別', 1)
+    expect(alts(container)).toEqual(['a.png'])
+  })
+
   it('draws the images of a sentence that stands in a list item, under it', async () => {
     const { container } = await drawnPaths('- the shot is `~/out/a.png`\n- nothing here', 1)
     expect(container.querySelectorAll('li')).toHaveLength(2)

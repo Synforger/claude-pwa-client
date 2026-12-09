@@ -270,8 +270,9 @@ const isHostPath = (url) => url.startsWith('~/') || (url.startsWith('/') && !url
 // an image path is drawn (a line of its own, a line of its own in backticks, inside a sentence) all read it from here.
 const IMAGE_PATH = String.raw`(?:~\/|\/Users\/)\S*?\.(?:png|jpe?g|gif|webp)`
 const IMAGE_PATH_LINE = new RegExp(`^${IMAGE_PATH}$`, 'i')
-// Inside a sentence the path stops at the extension: a sentence mark may follow it, a longer name (`.png.bak`) may not.
-const IMAGE_PATH_IN_SENTENCE = new RegExp(`(?<![\\w:/.~-])${IMAGE_PATH}(?![\\p{L}\\p{N}_/-]|\\.[\\p{L}\\p{N}])`, 'giu')
+// Inside a sentence the path stops at the extension: a sentence mark or a Japanese word written on without a blank may
+// follow it, a longer ASCII name (`.png.bak`, `.pngx`) may not.
+const IMAGE_PATH_IN_SENTENCE = new RegExp(`(?<![\\w:/.~-])${IMAGE_PATH}(?![\\w/-]|\\.\\w)`, 'gi')
 
 // How many images one reply draws by itself from a path (what `![…](…)` writes is not counted). The fifth path on stays a link.
 export const AUTO_IMAGE_LIMIT = 4
