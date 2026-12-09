@@ -87,9 +87,9 @@ async def look_once(now: float | None = None) -> WatchLook | None:
     except OSError:
         logger.exception("load watch: the state file could not be written")
     if state != _previous:
-        logger.info("load watch: state=%s (was %s) load1=%.2f tab_load=%.2f cores=%d pressure=%s settings=%s", state,
-                    previous, machine["load1"], machine["tab_load"], machine["cores"], machine["pressure"],
-                    "found" if is_config_found else "defaults")
+        logger.info("load watch: state=%s (was %s) load1=%.2f tab_load=%.2f outside_load=%.2f cores=%d pressure=%s "
+                    "settings=%s", state, previous, machine["load1"], machine["tab_load"], machine["outside_load"],
+                    machine["cores"], machine["pressure"], "found" if is_config_found else "defaults")
     _previous = state
     look = WatchLook(state=state)
     if is_above(state):

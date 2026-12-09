@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// The machine's load band: shown only while the machine is over the load line (narrow / stop), with the 1-minute load
+// The machine's load band: shown only while the machine is over the load line (narrow / stop), with the machine's CPU
 // against the line and at most three bundles; read once at the front and then once a minute while the screen is shown.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, act, cleanup } from '@testing-library/react'
@@ -17,7 +17,8 @@ function bundle(name, extra = {}) {
 }
 
 function answer(state, top = [bundle('load band')]) {
-  return { state, at: '2026-12-07T19:00:00+09:00', cores: 8, line: 12, load1: 13.24, load5: 9.8, top }
+  return { state, at: '2026-12-07T19:00:00+09:00', cores: 8, line: 6, load1: 13.24, load5: 9.8,
+           tab_load: 0.04, outside_load: 6.5, top }
 }
 
 const band = (container) => container.querySelector('[data-testid="machine-load-band"]')
@@ -32,7 +33,7 @@ describe('MachineLoadBandView', () => {
     expect(band(container).dataset.state).toBe(state)
     expect(band(container).className).toContain(`machine-load-${state}`)
     expect(container.textContent).toContain(state)
-    expect(container.textContent).toContain('load 13.2 / 線 12.0')
+    expect(container.textContent).toContain('CPU 6.5 / 線 6.0')
     expect(bundles(container).textContent).toBe('load band 180% 15 分')
   })
 
@@ -54,7 +55,7 @@ describe('MachineLoadBandView', () => {
     const top = [bundle('Microsoft Word', { outside: true, age_seconds: 4800 }),
       bundle('x', { cpu_percent: null, age_seconds: null })]
     const { container } = render(<MachineLoadBandView answer={{ ...answer('narrow', top), line: null }} />)
-    expect(container.textContent).toContain('load 13.2')
+    expect(container.textContent).toContain('CPU 6.5')
     expect(container.textContent).not.toContain('線')
     expect(bundles(container).textContent).toBe('タブの外: Microsoft Word 180% 1 時間 20 分 ・ x')
   })

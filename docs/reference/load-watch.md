@@ -23,10 +23,8 @@
 
 ```toml
 [line]
-ratio = 1.5            # narrow の入る線: 1 分の load ≥ コア数 × ratio
-exit_ratio = 1.2       # narrow の出る線: 1 分の load < コア数 × exit_ratio で線の下に戻る
-tab_ratio = 0.75       # stop の入る線: タブの CPU (コア数で数える) ≥ コア数 × tab_ratio
-tab_exit_ratio = 0.6   # stop の出る線: タブの CPU < コア数 × tab_exit_ratio で線の下に戻る
+tab_ratio = 0.75       # stop と narrow の入る線: CPU (コア数で数える) ≥ コア数 × tab_ratio
+tab_exit_ratio = 0.6   # stop と narrow の出る線: CPU < コア数 × tab_exit_ratio で線の下に戻る
 pressure_stop = 4      # メモリの圧 (1 normal・2 warning・4 critical) がこの段以上で stop
 [bundles]
 cpu_percent = 50       # 重い束とみなす CPU% の合計の下限
@@ -63,15 +61,19 @@ B はどのタブの hook も読むので、`top` はどの境界も読んでい
 一時の file に書いてから置き換えるので、読み手が書きかけの file を読むことはありません。見張りが機械を測れなかった回は
 何も書かないので、file は古くなり、`stale_minutes` を過ぎると読み手には `unknown` になります。
 
-状態の決め方 (`stop` はタブの CPU の値、`narrow` は 1 分の load の値で決めます):
+状態の決め方。`stop` と `narrow` は、同じ測り (CPU をコア数で数えた値) の 2 つの読みで決めます。`tab_load` は全部の
+process の CPU% の合計から、タブの外の束の CPU% の合計を引いて 100 で割った値で、claude と MCP の server の分も入り、
+0 を下回りません。機械の CPU は `tab_load` + `outside_load` です。1 分の load (`load1`) は見せる数で、状態は決めません:
 
 | 状態 | 入る | 出る |
 |---|---|---|
-| `stop` | メモリの圧 ≥ `pressure_stop`、か、タブが出した負荷 (`tab_load` = 全部の process の CPU% の合計から、タブの外の束の CPU% の合計を引いて 100 で割った値。claude と MCP の server の分も入り、0 を下回らない) ≥ コア数 × `tab_ratio` | `tab_load` < コア数 × `tab_exit_ratio` で、圧 < `pressure_stop` |
-| `narrow` | 1 分の load ≥ コア数 × `ratio` だが `stop` でない | 1 分の load < コア数 × `exit_ratio` |
+| `stop` | メモリの圧 ≥ `pressure_stop`、か、`tab_load` ≥ コア数 × `tab_ratio` | `tab_load` < コア数 × `tab_exit_ratio` で、圧 < `pressure_stop` |
+| `narrow` | 機械の CPU ≥ コア数 × `tab_ratio` だが `stop` でない (タブの外の物が埋めている時) | 機械の CPU < コア数 × `tab_exit_ratio` |
 | `under` | ほかの時 | |
 
-`stop` は `narrow` の上の段です。`stop` を出た時に 1 分の load がまだコア数 × `exit_ratio` 以上なら `narrow` になります。
+`stop` は `narrow` の上の段です。`stop` を出た時に機械の CPU がまだコア数 × `tab_exit_ratio` 以上なら `narrow` になります。
+8 コアなら、入る線は 6.0・出る線は 4.8 です。Spotlight のように低い優先度の thread を多く持つ物は 1 分の load だけを押し上げるので、
+CPU で数えると線の下に収まり、`under` のままです。
 読めなかったメモリの圧は、`pressure_stop` の下として扱います。backend を起動し直した時は、B に書いてあった状態から続けます。
 
 ### 止めた記録 C
@@ -111,7 +113,7 @@ Sent by the client (the operator did not type this):
 <heavy-bundle tab="ses_…" name="<タブの名前>" state="stop" notice="1">
 A bundle of processes of this tab, process group 299, has run for 10 minutes or more while the machine is above its load line.
   - tab … | /srv/work/repo | python3 -c … | 1 process, 99% CPU, 12 MB | 20m00s | orphaned (no parent)
-The machine is at state stop: 1-minute load 14.00 on 8 cores, line 12.0 (8 cores x 1.5); the tabs' own load 13.00, …
+The machine is at state stop: CPU 7.93 of 8 cores (the tabs' own 6.93, outside the tabs 1.00), line 6.0 (8 cores x 0.75); 1-minute load 14.00; …
 Choose one: stop it, run it again with fewer processes in parallel, or answer with the reason it has to go on. …
 </heavy-bundle>
 ```

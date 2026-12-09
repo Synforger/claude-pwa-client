@@ -15,6 +15,18 @@ nearly idle. In it:
 - three tab claudes with their MCP servers (groups 100, 110, 120), 9 processes at 3.7% CPU together: in no bundle
 - Spotlight outside the tabs, three bundles at 301.8% CPU together: `mds` (group 600, 108.3%), `mds_stores`
   (group 610, 153.5%) and sixteen `mdworker_shared` (group 620, 2.5% each, 40.0%)
+
+`TODAY` is shaped after the machine of the operator's second report: 8 cores at a 1-minute load of 9.38, no tab running
+anything. In it:
+
+- one tab claude with its MCP server (group 100), 1.5% CPU together: in no bundle
+- Spotlight outside the tabs: `mds_stores` (group 610) at 194.0%, `mds` (group 600) at 68.0%, and `mdworker_shared`
+  (group 620) at 0.2%, 2.62 cores together
+
+`BUSY_OUTSIDE` is a machine whose 1-minute load is low while one program outside the tabs fills 6.5 of its 8 cores. In it:
+
+- one tab claude (group 100) at 1.0% CPU: in no bundle
+- a video encoder outside the tabs (group 700) at 650% CPU
 """
 from __future__ import annotations
 
@@ -77,6 +89,34 @@ SPOTLIGHT = {
                 elapsed_seconds=300.0),
         *(process(pid, 620, 1, 2.5, "mdworker_shared", "/System/Library/Frameworks/mdworker_shared -s mdworker",
                   elapsed_seconds=300.0) for pid in range(621, 636)),
+    ],
+    "cwds": {},
+}
+
+TODAY = {
+    "load": [9.38, 12.32, 13.81],
+    "cores": 8,
+    "pressure": 1,
+    "processes": [
+        process(100, 100, 50, 1.0, "claude", "claude --add-dir /work", tab=HEAD),
+        process(101, 100, 100, 0.5, "node", "node /mcp/server.js"),
+        process(600, 600, 1, 68.0, "mds", "/System/Library/Frameworks/CoreServices.framework/mds",
+                elapsed_seconds=7200.0),
+        process(610, 610, 1, 194.0, "mds_stores", "/System/Library/Frameworks/CoreServices.framework/mds_stores",
+                elapsed_seconds=7200.0),
+        process(620, 620, 1, 0.2, "mdworker_shared", "/System/Library/Frameworks/mdworker_shared -s mdworker",
+                elapsed_seconds=300.0),
+    ],
+    "cwds": {},
+}
+
+BUSY_OUTSIDE = {
+    "load": [3.0, 3.0, 3.0],
+    "cores": 8,
+    "pressure": 1,
+    "processes": [
+        process(100, 100, 50, 1.0, "claude", "claude --add-dir /work", tab=HEAD),
+        process(700, 700, 1, 650.0, "ffmpeg", "/opt/homebrew/bin/ffmpeg -i in.mov out.mp4", elapsed_seconds=600.0),
     ],
     "cwds": {},
 }

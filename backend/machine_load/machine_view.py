@@ -51,11 +51,13 @@ def machine_lines(machine: dict, config: LineConfig, *, is_config_found: bool) -
     """The `machine_load` part, with its `state`, as lines: one `load:` line, then the heavy bundles one a line (or one
     line saying there are none), then, at a memory pressure of `pressure_stop` or more, the largest in memory."""
     cores, pressure = machine["cores"], machine["pressure"]
+    machine_load = machine["tab_load"] + machine["outside_load"]
     lines = [
         f"load: {machine['load1']:.2f} / {machine['load5']:.2f} / {machine['load15']:.2f} (1, 5, 15 min) on {cores} "
-        f"cores; line {cores * config.ratio:.1f} ({cores} cores x {config.ratio:g}"
+        f"cores; CPU {machine_load:.2f} (tabs' own {machine['tab_load']:.2f}, outside the tabs "
+        f"{machine['outside_load']:.2f}); line {cores * config.tab_ratio:.1f} ({cores} cores x {config.tab_ratio:g}"
         + ("" if is_config_found else ", the defaults: no load-line.toml")
-        + f"); tabs' own {machine['tab_load']:.2f}, outside the tabs {machine['outside_load']:.2f}; memory pressure "
+        + "); memory pressure "
         + ("?" if pressure is None else str(pressure)) + f" ({pressure_name(pressure)}); state {machine.get('state')}"]
     top = machine["top"]
     limit = min(len(top), TOP_COUNT)

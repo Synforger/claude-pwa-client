@@ -14,6 +14,12 @@ function oneDecimal(value) {
   return typeof value === 'number' && Number.isFinite(value) ? value.toFixed(1) : null
 }
 
+// The machine's CPU in cores, the sum the line is measured against; null when the answer lacks either part.
+function machineCpu(answer) {
+  const parts = [answer.tab_load, answer.outside_load]
+  return parts.every((part) => typeof part === 'number' && Number.isFinite(part)) ? parts[0] + parts[1] : null
+}
+
 // The age of a bundle as whole minutes and hours, or null when the watch did not know it
 function ageOf(seconds) {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds) || seconds < 0) return null
@@ -33,15 +39,16 @@ function bundleOf(bundle) {
 
 /**
  * The band for an answer of `GET /machine-load`, or null when nothing is to be shown.
- * The band: { state, load1, line, bundles: [{ isOutside, name, cpuPercent, age: { hours, minutes } | null }] },
- * where `load1` and `line` are written with one decimal and are null when the answer has none.
+ * The band: { state, cpu, line, bundles: [{ isOutside, name, cpuPercent, age: { hours, minutes } | null }] },
+ * where `cpu` is the machine's CPU in cores (the tabs' own and outside the tabs, the measure the line is drawn on) and
+ * `cpu` and `line` are written with one decimal and are null when the answer has none.
  */
 export function machineLoadBand(answer) {
   if (!answer || !BAND_STATES.includes(answer.state)) return null
   const top = Array.isArray(answer.top) ? answer.top : []
   return {
     state: answer.state,
-    load1: oneDecimal(answer.load1),
+    cpu: oneDecimal(machineCpu(answer)),
     line: oneDecimal(answer.line),
     bundles: top.slice(0, BAND_BUNDLE_COUNT).map(bundleOf),
   }

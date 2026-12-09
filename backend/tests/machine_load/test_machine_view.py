@@ -46,13 +46,14 @@ def test_a_childs_parent_comes_from_the_saved_list_when_the_environment_names_no
     assert (unsaved["name"], unsaved["tier"], unsaved["parent"]) == (CHILD, None, None)
 
 
-def test_the_lines_name_the_load_the_line_the_pressure_the_state_and_each_bundle(monkeypatch):
+def test_the_lines_name_the_load_the_cpu_the_line_the_pressure_the_state_and_each_bundle(monkeypatch):
     monkeypatch.setenv("HOME", "/srv/home")
     machine = {**_view(OVERLOAD["processes"]), "state": "stop"}
     machine["top"][0]["cwd"] = "/srv/home"
     lines = machine_lines(machine, LineConfig(), is_config_found=True)
-    assert lines[0] == ("load: 14.00 / 10.00 / 7.00 (1, 5, 15 min) on 8 cores; line 12.0 (8 cores x 1.5); tabs' own "
-                        "4.15, outside the tabs 1.15; memory pressure 4 (critical); state stop")
+    assert lines[0] == ("load: 14.00 / 10.00 / 7.00 (1, 5, 15 min) on 8 cores; CPU 5.30 (tabs' own "
+                        "4.15, outside the tabs 1.15); line 6.0 (8 cores x 0.75); memory pressure 4 (critical); state "
+                        "stop")
     assert lines[1] == "heavy bundles 3 (50% CPU or more, most first):"
     assert lines[2] == ("  - tab load list (projects/AP, ses_child00001, child of ses_head000001) | ~ | "
                         "pytest -n 8 backend/tests | 4 processes, 270% CPU, 40 MB | 15m00s | parent running")
@@ -66,8 +67,8 @@ def test_the_lines_name_the_load_the_line_the_pressure_the_state_and_each_bundle
 def test_without_heavy_bundles_one_line_says_so_and_the_defaults_are_named():
     machine = {**_view([], pressure=None), "state": "unknown"}
     lines = machine_lines(machine, LineConfig(), is_config_found=False)
-    assert lines[0].endswith("line 12.0 (8 cores x 1.5, the defaults: no load-line.toml); tabs' own 0.00, outside the "
-                             "tabs 0.00; memory pressure ? (UNKNOWN); state unknown")
+    assert lines[0].endswith("CPU 0.00 (tabs' own 0.00, outside the tabs 0.00); line 6.0 (8 cores x 0.75, the "
+                             "defaults: no load-line.toml); memory pressure ? (UNKNOWN); state unknown")
     assert lines[1:] == ["heavy bundles 0 (none at 50% CPU or more)"]
 
 
