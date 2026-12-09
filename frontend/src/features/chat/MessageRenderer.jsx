@@ -266,26 +266,85 @@ function remarkFilePaths() {
 const HOST_IMAGE = 'cpc-image://'
 const isHostPath = (url) => url.startsWith('~/') || (url.startsWith('/') && !url.startsWith('//'))
 
-// A line that is nothing but the path of an image on the Mac, written without `![…](…)`. A path inside a sentence stays a
-// link (remarkFilePaths).
-const BARE_IMAGE_LINE = /^(?:~\/|\/Users\/)\S+\.(?:png|jpe?g|gif|webp)$/i
+// The path of an image on the Mac as an agent writes it: from `~/` or from the absolute path of the home folder, up to an image's extension. The three ways
+// an image path is drawn (a line of its own, a line of its own in backticks, inside a sentence) all read it from here.
+const IMAGE_PATH = String.raw`(?:~\/|\/Users\/)\S*?\.(?:png|jpe?g|gif|webp)`
+const IMAGE_PATH_LINE = new RegExp(`^${IMAGE_PATH}$`, 'i')
+// Inside a sentence the path stops at the extension: a sentence mark or a Japanese word written on without a blank may
+// follow it, a longer ASCII name (`.png.bak`, `.pngx`) may not.
+const IMAGE_PATH_IN_SENTENCE = new RegExp(`(?<![\\w:/.~-])${IMAGE_PATH}(?![\\w/-]|\\.\\w)`, 'gi')
 
-/** Show each line of a plain paragraph that is only an image's path as that image (= agents often write the path bare). */
-function showBareImageLines(paragraph) {
-  if (!paragraph.children.every((child) => child.type === 'text')) return
-  const lines = paragraph.children.map((child) => child.value).join('').split('\n')
-  if (!lines.some((line) => BARE_IMAGE_LINE.test(line.trim()))) return
-  const children = []
-  lines.forEach((line, i) => {
-    if (i > 0) children.push({ type: 'text', value: '\n' })
-    const path = line.trim()
-    if (BARE_IMAGE_LINE.test(path)) {
-      children.push({ type: 'image', url: HOST_IMAGE + encodeURIComponent(path), alt: path.split('/').pop() })
-    } else if (line) {
-      children.push({ type: 'text', value: line })
+// How many images one reply draws by itself from a path (what `![…](…)` writes is not counted). The fifth path on stays a link.
+export const AUTO_IMAGE_LIMIT = 4
+
+const hostImage = (path) => ({ type: 'image', url: HOST_IMAGE + encodeURIComponent(path), alt: path.split('/').pop() })
+
+// The lines of a paragraph, each with what stood before it (a soft break written as text, or a hard `break` node).
+function linesOf(paragraph) {
+  const lines = [{ separator: null, nodes: [] }]
+  for (const child of paragraph.children) {
+    if (child.type === 'break') {
+      lines.push({ separator: child, nodes: [] })
+    } else if (child.type !== 'text') {
+      lines.at(-1).nodes.push(child)
+    } else {
+      child.value.split('\n').forEach((piece, i) => {
+        if (i > 0) lines.push({ separator: { type: 'text', value: '\n' }, nodes: [] })
+        if (piece) lines.at(-1).nodes.push({ type: 'text', value: piece })
+      })
     }
+  }
+  return lines
+}
+
+// The path when a line is that and nothing else (a text or one inline code, blanks around it allowed), else null.
+function imagePathOfLine(nodes) {
+  const parts = nodes.filter((node) => !(node.type === 'text' && node.value.trim() === ''))
+  if (parts.length !== 1 || (parts[0].type !== 'text' && parts[0].type !== 'inlineCode')) return null
+  const path = parts[0].value.trim()
+  return IMAGE_PATH_LINE.test(path) ? path : null
+}
+
+// The image paths a line says inside its sentence, in the order written.
+function imagePathsInSentence(nodes) {
+  return nodes.flatMap((node) => {
+    if (node.type === 'text') return node.value.match(IMAGE_PATH_IN_SENTENCE) ?? []
+    if (node.type === 'inlineCode' && IMAGE_PATH_LINE.test(node.value.trim())) return [node.value.trim()]
+    return []
   })
-  paragraph.children = children
+}
+
+// Draw the image paths of a reply's paragraphs, up to AUTO_IMAGE_LIMIT, each path once, in the order of the reply. A line
+// that is only a path becomes the image; a path inside a sentence stays, and its image comes in a paragraph after it.
+function drawImagePaths(tree) {
+  const drawn = new Set()
+  const takes = (path) => {
+    if (drawn.size >= AUTO_IMAGE_LIMIT || drawn.has(path)) return false
+    drawn.add(path)
+    return true
+  }
+  visit(tree, 'paragraph', (paragraph, index, parent) => {
+    const lines = linesOf(paragraph)
+    const following = []
+    let replaced = false
+    for (const line of lines) {
+      const own = imagePathOfLine(line.nodes)
+      if (own) {
+        if (takes(own)) { line.image = hostImage(own); replaced = true }
+      } else {
+        following.push(...imagePathsInSentence(line.nodes).filter(takes).map(hostImage))
+      }
+    }
+    if (replaced) {
+      paragraph.children = lines.flatMap((line) => [...(line.separator ? [line.separator] : []), ...(line.image ? [line.image] : line.nodes)])
+    }
+    if (!following.length || !parent || index == null) return
+    parent.children.splice(index + 1, 0, {
+      type: 'paragraph',
+      children: following.flatMap((image, i) => (i ? [{ type: 'text', value: '\n' }, image] : [image])),
+    })
+    return index + 2
+  })
 }
 
 function remarkHostImages() {
@@ -298,7 +357,7 @@ function remarkHostImages() {
       if (!written || !isHostPath(written.url)) return
       Object.assign(node, { type: 'image', url: HOST_IMAGE + encodeURIComponent(written.url), title: written.title })
     })
-    visit(tree, 'paragraph', showBareImageLines)
+    drawImagePaths(tree)
   }
 }
 

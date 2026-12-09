@@ -4,7 +4,7 @@
 // 埋め込み (= data:) と相対の path は出さずに説明の文字を出す。 押すと、 Mac の画像は file のプレビューで開く。
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import MessageRenderer, { imageSource } from '../../../src/features/chat/MessageRenderer.jsx'
+import MessageRenderer, { imageSource, AUTO_IMAGE_LIMIT } from '../../../src/features/chat/MessageRenderer.jsx'
 import { apiUrl } from '../../../src/_common/api.js'
 import { installFakePictures } from './images/fakePictures.js'
 
@@ -135,13 +135,144 @@ describe('the path of an image written bare on a line of its own', () => {
     expect(container.textContent).toContain('the result:')
   })
 
-  it('keeps a path inside a sentence and a path that is not an image as links', () => {
+  it('keeps a path that is not an image as a link', () => {
     anyImage()
-    const { container } = render(
-      <MessageRenderer text={'see ~/out/A.png for it\n\n~/out/notes.md'} />)
-    expect(container.querySelector('img.md-image')).toBeNull()
+    const { container } = render(<MessageRenderer text={'~/out/notes.md\n\nsee ~/out/notes.md for it'} />)
+    expect(container.querySelector('img')).toBeNull()
     expect([...container.querySelectorAll('.file-link')].map((el) => el.textContent))
-      .toEqual(['~/out/A.png', '~/out/notes.md'])
+      .toEqual(['~/out/notes.md', '~/out/notes.md'])
+  })
+})
+
+// What a reply draws by itself from a path, counted as the <img> in the screen and read in the order the paths come.
+const drawnPaths = async (text, count, props = {}) => {
+  const fake = anyImage()
+  const { container } = render(<MessageRenderer text={text} onOpenFile={() => {}} {...props} />)
+  await waitFor(() => expect(container.querySelectorAll('img.md-image')).toHaveLength(count))
+  return { container, fake, links: [...container.querySelectorAll('.file-link')].map((el) => el.textContent) }
+}
+const alts = (container) => [...container.querySelectorAll('img.md-image')].map((img) => img.getAttribute('alt'))
+
+describe('an image path written in the three ways an agent writes a path', () => {
+  it('draws a path in backticks that is a line of its own, and no link stays', async () => {
+    const { container, links } = await drawnPaths('the shot:\n\n`~/out/a.png`\n\nlooks right', 1)
+    expect(alts(container)).toEqual(['a.png'])
+    expect(links).toEqual([])
+    expect(container.textContent).toContain('looks right')
+  })
+
+  it('draws a line of its own that stands among lines with links, backticks and bold', async () => {
+    const text = 'see `~/out/notes.md` and **this**\n~/out/b.png\nand [the page](https://example.com)'
+    const { container, links } = await drawnPaths(text, 1)
+    expect(alts(container)).toEqual(['b.png'])
+    expect(links).toEqual(['~/out/notes.md'])
+    expect(container.querySelector('a').getAttribute('href')).toBe('https://example.com')
+    expect(container.textContent).toContain('and the page')
+  })
+
+  it('draws a backticked line of its own that stands among other lines, and keeps a hard break', async () => {
+    const { container } = await drawnPaths('first  \n`~/out/c.PNG`  \nlast', 1)
+    expect(alts(container)).toEqual(['c.PNG'])
+    expect(container.querySelectorAll('br')).toHaveLength(2)
+  })
+
+  it('keeps a path in backticks inside a sentence as a link and draws it under the paragraph', async () => {
+    const { container, fake, links } = await drawnPaths('the shot is `~/out/a.png` as asked.\n\nnext paragraph', 1)
+    expect(links).toEqual(['~/out/a.png'])
+    expect(fake.asked).toEqual(['~/out/a.png'])
+    const paragraphs = [...container.querySelectorAll('p')]
+    expect(paragraphs[0].textContent).toBe('the shot is ~/out/a.png as asked.')
+    expect(paragraphs[1].querySelector('img.md-image')).not.toBeNull()
+    expect(paragraphs[2].textContent).toBe('next paragraph')
+  })
+
+  it('keeps a path without backticks inside a sentence as a link and draws it under the paragraph', async () => {
+    const { container, links } = await drawnPaths('see ~/out/a.png for it, and ~/out/b.webp now', 2)
+    expect(links).toEqual(['~/out/a.png', '~/out/b.webp'])
+    expect(alts(container)).toEqual(['a.png', 'b.webp'])
+    expect(container.querySelector('p').textContent).toBe('see ~/out/a.png for it, and ~/out/b.webp now')
+  })
+
+  it('draws a path a Japanese word follows without a blank, and not one a longer ASCII name goes on from', async () => {
+    const { container } = await drawnPaths('絵は~/out/箱庭/a.pngを見て、~/out/b.pngx は別', 1)
+    expect(alts(container)).toEqual(['a.png'])
+  })
+
+  it('draws the images of a sentence that stands in a list item, under it', async () => {
+    const { container } = await drawnPaths('- the shot is `~/out/a.png`\n- nothing here', 1)
+    expect(container.querySelectorAll('li')).toHaveLength(2)
+    expect(container.querySelector('li img.md-image')).not.toBeNull()
+  })
+
+  it('opens the file preview when a drawn image is tapped, as a written image does', async () => {
+    const onOpenFile = vi.fn()
+    const { container } = await drawnPaths('the shot is `~/out/a.png` as asked', 1, { onOpenFile })
+    fireEvent.click(container.querySelector('img.md-image'))
+    expect(onOpenFile).toHaveBeenCalledWith('~/out/a.png')
+  })
+
+  it('shows the name of the file where the image cannot be read, as a written image does', async () => {
+    const { container } = await drawnPaths('~/out/gone.png', 1)
+    fireEvent.error(container.querySelector('img.md-image'))
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('.md-image-missing').textContent).toBe('🖼 gone.png')
+  })
+})
+
+describe('how many images a reply draws from paths', () => {
+  const paths = (count) => Array.from({ length: count }, (_, i) => `~/out/p${i + 1}.png`)
+
+  it('draws the first four and leaves the fifth on as a link, whether the paths are lines or in sentences', async () => {
+    const lines = paths(AUTO_IMAGE_LIMIT + 1).join('\n\n')
+    const byLines = await drawnPaths(lines, AUTO_IMAGE_LIMIT)
+    expect(alts(byLines.container)).toEqual(['p1.png', 'p2.png', 'p3.png', 'p4.png'])
+    expect(byLines.links).toEqual(['~/out/p5.png'])
+    cleanup()
+    const inSentences = await drawnPaths(paths(AUTO_IMAGE_LIMIT + 1).map((path) => `it is \`${path}\` here`).join('\n\n'), AUTO_IMAGE_LIMIT)
+    expect(alts(inSentences.container)).toEqual(['p1.png', 'p2.png', 'p3.png', 'p4.png'])
+    expect(inSentences.links).toHaveLength(AUTO_IMAGE_LIMIT + 1)
+  })
+
+  it('counts the paths of one paragraph together, lines and sentence alike', async () => {
+    const { container, links } = await drawnPaths('~/out/p1.png\n~/out/p2.png\nboth ~/out/p3.png and ~/out/p4.png and ~/out/p5.png', AUTO_IMAGE_LIMIT)
+    expect(alts(container)).toEqual(['p1.png', 'p2.png', 'p3.png', 'p4.png'])
+    expect(links).toEqual(['~/out/p3.png', '~/out/p4.png', '~/out/p5.png'])
+  })
+
+  it('draws a path said twice once, and the second stays a link', async () => {
+    const { container, links } = await drawnPaths('`~/out/a.png`\n\nagain `~/out/a.png` and ~/out/a.png', 1)
+    expect(alts(container)).toEqual(['a.png'])
+    expect(links).toEqual(['~/out/a.png', '~/out/a.png'])
+  })
+
+  it('does not count an image written as ![](…), and puts no limit on it', async () => {
+    const written = paths(AUTO_IMAGE_LIMIT + 2).map((path) => `![w](${path})`).join('\n\n')
+    const { container } = await drawnPaths(`${written}\n\n~/out/q1.png\n\n~/out/q2.png\n\n~/out/q3.png\n\n~/out/q4.png\n\n~/out/q5.png`, AUTO_IMAGE_LIMIT + 2 + AUTO_IMAGE_LIMIT)
+    expect(alts(container).filter((alt) => alt === 'w')).toHaveLength(AUTO_IMAGE_LIMIT + 2)
+    expect(alts(container).filter((alt) => /^q\d\.png$/.test(alt))).toHaveLength(AUTO_IMAGE_LIMIT)
+  })
+})
+
+describe('what does not become an image', () => {
+  it('leaves a path inside a code block as it is', () => {
+    anyImage()
+    const text = '```\n~/out/a.png\n```\n\n```sh\nopen ~/out/b.png\n```'
+    const { container } = render(<MessageRenderer text={text} onOpenFile={() => {}} />)
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('leaves a path that is not an image as a link, alone or in a sentence', () => {
+    anyImage()
+    const text = '~/out/notes.md\n\n`~/out/data.png.bak`\n\nsee ~/out/notes.md and `~/out/report.pdf` and ~/out/a.png.bak'
+    const { container } = render(<MessageRenderer text={text} onOpenFile={() => {}} />)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelectorAll('.file-link').length).toBeGreaterThanOrEqual(5)
+  })
+
+  it('draws no image from a path that is not on the Mac', () => {
+    anyImage()
+    const { container } = render(<MessageRenderer text={'out/a.png\n\nsee out/b.png and https://example.com/shots/c.png'} onOpenFile={() => {}} />)
+    expect(container.querySelector('img')).toBeNull()
   })
 })
 
