@@ -207,7 +207,7 @@ export interface GetMachineLoadResponse {
   pressure?: number | null
   /** the CPU% of the bundles outside the tabs divided by 100 */
   outside_load?: number
-  /** load1 minus outside_load */
+  /** the tabs' own CPU in cores: the CPU% of all processes divided by 100, minus outside_load, never under 0 */
   tab_load?: number
   /** the tabs' heavy bundles that run now */
   tab_heavy_bundles?: number

@@ -165,7 +165,7 @@ class GetMachineLoadResponse(BaseModel):
     load15: Optional[float] = None  # the 15-minute load average
     pressure: Optional[int] = None  # the operating system's memory pressure: 1 normal, 2 warning, 4 critical, or null
     outside_load: Optional[float] = None  # the CPU% of the bundles outside the tabs divided by 100
-    tab_load: Optional[float] = None  # load1 minus outside_load
+    tab_load: Optional[float] = None  # the tabs' own CPU in cores: the CPU% of all processes divided by 100, minus outside_load, never under 0
     tab_heavy_bundles: Optional[int] = None  # the tabs' heavy bundles that run now
     top: Optional[list[dict[str, Any]]] = None  # the heaviest bundles, by CPU% first, at most 10
 

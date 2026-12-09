@@ -344,7 +344,7 @@ endpoints:
         load15:            { type: number, description: "the 15-minute load average" }
         pressure:          { type: integer, nullable: true, description: "the operating system's memory pressure: 1 normal, 2 warning, 4 critical, or null" }
         outside_load:      { type: number, description: "the CPU% of the bundles outside the tabs divided by 100" }
-        tab_load:          { type: number, description: "load1 minus outside_load" }
+        tab_load:          { type: number, description: "the tabs' own CPU in cores: the CPU% of all processes divided by 100, minus outside_load, never under 0" }
         tab_heavy_bundles: { type: integer, description: "the tabs' heavy bundles that run now" }
         top:
           type: array
