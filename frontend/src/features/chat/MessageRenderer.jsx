@@ -1,10 +1,10 @@
-import React, { useState, useDeferredValue, useMemo } from 'react'
+import React, { useState, useEffect, useDeferredValue, useMemo } from 'react'
 import { useT } from '../../i18n/t.js'
 import ReactMarkdown, { defaultUrlTransform } from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { visit } from 'unist-util-visit'
 import { useThrottledStreamingText } from './useThrottledStreamingText.js'
-import { apiUrl } from '../../_common/api.js'
+import { apiFetch, apiUrl } from '../../_common/api.js'
 import { openInBrowser } from '../../_common/externalBrowser.js'
 import { onScreenHost } from '../../_common/localUrl.js'
 import WebLink from './WebLink.jsx'
@@ -268,8 +268,12 @@ const isHostPath = (url) => url.startsWith('~/') || (url.startsWith('/') && !url
 
 // The path of an image on the Mac as an agent writes it: from `~/` or from the absolute path of the home folder, up to an image's extension. The three ways
 // an image path is drawn (a line of its own, a line of its own in backticks, inside a sentence) all read it from here.
-const IMAGE_PATH = String.raw`(?:~\/|\/Users\/)\S*?\.(?:png|jpe?g|gif|webp)`
+const IMAGE_EXTENSION = String.raw`\.(?:png|jpe?g|gif|webp)`
+const IMAGE_PATH = String.raw`(?:~\/|\/Users\/)\S*?${IMAGE_EXTENSION}`
 const IMAGE_PATH_LINE = new RegExp(`^${IMAGE_PATH}$`, 'i')
+// A line that is only a path may hold blanks (half-width or full-width) in it, since nothing else on the line can be told
+// from the path. An extension followed by a blank ends the path, so a line of two paths is not read as one.
+const IMAGE_PATH_OWN_LINE = new RegExp(String.raw`^(?:~\/|\/Users\/)(?:(?!${IMAGE_EXTENSION}\s).)+${IMAGE_EXTENSION}$`, 'i')
 // Inside a sentence the path stops at the extension: a sentence mark or a Japanese word written on without a blank may
 // follow it, a longer ASCII name (`.png.bak`, `.pngx`) may not.
 const IMAGE_PATH_IN_SENTENCE = new RegExp(`(?<![\\w:/.~-])${IMAGE_PATH}(?![\\w/-]|\\.\\w)`, 'gi')
@@ -302,7 +306,7 @@ function imagePathOfLine(nodes) {
   const parts = nodes.filter((node) => !(node.type === 'text' && node.value.trim() === ''))
   if (parts.length !== 1 || (parts[0].type !== 'text' && parts[0].type !== 'inlineCode')) return null
   const path = parts[0].value.trim()
-  return IMAGE_PATH_LINE.test(path) ? path : null
+  return IMAGE_PATH_OWN_LINE.test(path) ? path : null
 }
 
 // The image paths a line says inside its sentence, in the order written.
@@ -405,16 +409,40 @@ function urlTransform(url, key) {
   return defaultUrlTransform(url)
 }
 
+// The words that say why the backend would not show an image on the host, by the status it answered with. Any other
+// status (or none, when the backend was out of reach) has no reason to tell.
+const IMAGE_REFUSALS = { 403: 'markdown.image_forbidden', 404: 'markdown.image_file_gone' }
+
+// The mark of an image that cannot be shown: its description, and for an image on the host the reason the backend gives.
+// The reason is asked once, by reading the same address again when the mark first stands (the picture's own read does
+// not hand its status over), and the body of that answer is not taken.
+function MissingImage({ alt, local }) {
+  const t = useT()
+  const [status, setStatus] = useState(null)
+  useEffect(() => {
+    if (local == null) return undefined
+    let cancelled = false
+    apiFetch(`/file/raw?path=${encodeURIComponent(local)}`, { cache: 'no-cache', retry: 0 })
+      .then((response) => {
+        response.body?.cancel().catch(() => {})
+        if (!cancelled) setStatus(response.status)
+      })
+      .catch(() => {})
+    return () => { cancelled = true }
+  }, [local])
+  const reason = IMAGE_REFUSALS[status]
+  return <span className="md-image-missing">🖼 {alt || t('markdown.image_missing')}{reason && ` — ${t(reason)}`}</span>
+}
+
 // 返事の中の画像。 読めない時は説明の文字を出す。 押すと、 Mac の画像は file のプレビューで、 外の画像は外のブラウザで開く。
 // With `shrink` (the conversation's screen) an image on the host shows by its smaller picture, and the original is read
 // by the preview only. A web image is shown as it is (the screen may not read its bytes) with the name of its host on
 // it, taken from the address as written: nothing more is asked for it.
 function MarkdownImage({ src, alt, onOpenFile, shrink }) {
-  const t = useT()
   const [failed, setFailed] = useState(false)
-  const missing = <span className="md-image-missing">🖼 {alt || t('markdown.image_missing')}</span>
+  const local = src ? localPathOf(src) : null
+  const missing = <MissingImage alt={alt} local={local} />
   if (!src || failed) return missing
-  const local = localPathOf(src)
   const open = () => {
     if (local != null) onOpenFile(local)
     else openInBrowser(src)
