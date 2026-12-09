@@ -45,6 +45,9 @@ def test_a_closed_ticket_says_how_long_it_took_and_what_its_holder_cost(ticket_e
                  usage_yardstick=str(tmp_path / "yardstick.json"))
     monkeypatch.setattr(sessions_meta["ses_a"], "account_id", "personal")
     tab_records.add("ses_a", record)
+    # the close a second later: on a fast machine it can fall in the millisecond of the open, leaving no span to count
+    closed_at = (opened + timedelta(seconds=1)).isoformat(timespec="milliseconds")
+    monkeypatch.setattr(ticket_service, "now", lambda: closed_at)
     run(ticket_service.close("ses_a", ticket, "All done"))
     closed, tally = ticket_file.read(ticket_env.tickets, ticket)[-2:]
     assert (closed["kind"], tally["kind"], tally["tab"]) == ("closed", "tally", "")
