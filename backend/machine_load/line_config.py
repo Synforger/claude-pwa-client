@@ -6,8 +6,10 @@ The settings live in the platform's `manifest/load-line.toml`; a machine may ove
 are under `$AGENT_PLATFORM_ROOT`. The values are ratios of the core count and minutes, never a machine's numbers:
 
     [line]
-    ratio = 1.5            # the line in: the 1-minute load >= cores x ratio
-    exit_ratio = 1.2       # the line out: back under when the 1-minute load < cores x exit_ratio
+    ratio = 1.5            # the line in of `narrow`: the 1-minute load >= cores x ratio
+    exit_ratio = 1.2       # the line out of `narrow`: back under when the 1-minute load < cores x exit_ratio
+    tab_ratio = 0.75       # the line in of `stop`: the tabs' own CPU in cores >= cores x tab_ratio
+    tab_exit_ratio = 0.6   # the line out of `stop`: back under when the tabs' own CPU < cores x tab_exit_ratio
     pressure_stop = 4      # the memory pressure level (1 normal, 2 warning, 4 critical) that stops new heavy runs
     [bundles]
     cpu_percent = 50       # the CPU% sum from which a bundle is listed
@@ -38,7 +40,7 @@ MANIFEST_FILE = Path("manifest/load-line.toml")
 OVERRIDE_FILE = Path("config/platform/load-line.toml")
 #: The table of the file → the keys it holds (each key is a field of `LineConfig`)
 SECTIONS = {
-    "line": ("ratio", "exit_ratio", "pressure_stop"),
+    "line": ("ratio", "exit_ratio", "tab_ratio", "tab_exit_ratio", "pressure_stop"),
     "bundles": ("cpu_percent", "age_minutes", "notify_minutes"),
     "hook": ("note_minutes", "stale_minutes"),
     "wake": ("interval_minutes",),
@@ -53,6 +55,8 @@ class LineConfig:
     """The settings of the load line. See the module docstring for what each value means."""
     ratio: float = 1.5
     exit_ratio: float = 1.2
+    tab_ratio: float = 0.75
+    tab_exit_ratio: float = 0.6
     pressure_stop: int = 4
     cpu_percent: float = 50.0
     age_minutes: float = 10.0

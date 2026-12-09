@@ -125,7 +125,7 @@ file (`load-line.toml`) が引き、線に対する状態を決めるのは clie
 #### 機械の負荷と重い束
 
 続けて機械の負荷を出します。`load:` の行は、1・5・15 分の load average、コア数、負荷の線 (コア数 × 設定の `ratio`)、
-タブが出した負荷 (1 分の load からタブの外の束の CPU% の合計 ÷ 100 を引いた値) とタブの外の負荷、
+タブが出した負荷 (全部の process の CPU% の合計からタブの外の束の CPU% の合計を引いて ÷ 100 した値) とタブの外の負荷、
 OS のメモリの判定 (数と `normal` / `warning` / `critical`。読めない時は `?` と `UNKNOWN`)、
 負荷の見張りが書いた状態 (`under` / `narrow` / `stop`) です。状態の file (`$AGENT_PLATFORM_ROOT/state/platform/load-line.json`)
 が無い時と、設定の `stale_minutes` より古い時の状態は `unknown` です。

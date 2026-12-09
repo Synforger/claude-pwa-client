@@ -7,7 +7,7 @@ from backend.machine_load.line_config import LineConfig, read_line_config
 def test_without_a_file_the_values_are_the_defaults_of_the_sample(tmp_path):
     config, is_found = read_line_config(tmp_path)
     assert not is_found
-    assert config == LineConfig(ratio=1.5, exit_ratio=1.2, pressure_stop=4, cpu_percent=50, age_minutes=10,
+    assert config == LineConfig(ratio=1.5, exit_ratio=1.2, tab_ratio=0.75, tab_exit_ratio=0.6, pressure_stop=4, cpu_percent=50, age_minutes=10,
                                 notify_minutes=15, note_minutes=10, stale_minutes=3, interval_minutes=1)
 
 
@@ -26,6 +26,16 @@ def test_the_machines_file_overrides_single_keys_of_the_platforms(tmp_path):
     assert is_found
     assert (config.ratio, config.pressure_stop, config.cpu_percent, config.interval_minutes, config.exit_ratio) == (
         1.0, 2, 80, 2, 1.2)
+
+
+def test_the_stop_lines_are_read_from_their_own_keys_and_leave_the_narrow_lines_alone(tmp_path):
+    (tmp_path / "manifest").mkdir()
+    (tmp_path / "manifest/load-line.toml").write_text("[line]\ntab_ratio = 0.5\ntab_exit_ratio = 0.4\n")
+    (tmp_path / "config/platform").mkdir(parents=True)
+    (tmp_path / "config/platform/load-line.toml").write_text("[line]\ntab_exit_ratio = 0.3\n")
+    config, is_found = read_line_config(tmp_path)
+    assert is_found
+    assert (config.tab_ratio, config.tab_exit_ratio, config.ratio, config.exit_ratio) == (0.5, 0.3, 1.5, 1.2)
 
 
 def test_a_broken_file_and_a_value_that_is_not_a_number_add_nothing(tmp_path, monkeypatch):

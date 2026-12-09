@@ -8,6 +8,13 @@ critical memory pressure. In it:
 - a busy loop the child started whose shell is gone (group 299, its parent is 1): an orphaned bundle of the child
 - a virtual machine (group 400) at 110%: outside the tabs
 - a window server (group 500) at 5% with a large memory: listed by memory only, as the pressure is critical
+
+`SPOTLIGHT` is shaped after the machine of the operator's report: 8 cores at a 1-minute load of 15.4, with the tabs
+nearly idle. In it:
+
+- three tab claudes with their MCP servers (groups 100, 110, 120), 9 processes at 3.7% CPU together: in no bundle
+- Spotlight outside the tabs, three bundles at 301.8% CPU together: `mds` (group 600, 108.3%), `mds_stores`
+  (group 610, 153.5%) and sixteen `mdworker_shared` (group 620, 2.5% each, 40.0%)
 """
 from __future__ import annotations
 
@@ -46,6 +53,32 @@ OVERLOAD = {
         process(500, 500, 1, 5.0, "WindowServer", "/System/WindowServer -daemon", rss_kb=600 * 1024),
     ],
     "cwds": {"100": "/agents/main", "200": "/work/repo", "300": "/work/repo", "400": "/"},
+}
+
+SPOTLIGHT = {
+    "load": [15.4, 12.0, 8.0],
+    "cores": 8,
+    "pressure": 1,
+    "processes": [
+        process(100, 100, 50, 1.0, "claude", "claude --add-dir /work", tab=HEAD),
+        process(101, 100, 100, 0.9, "node", "node /mcp/server.js"),
+        process(102, 100, 100, 0.6, "node", "node /mcp/other.js"),
+        process(103, 100, 100, 0.2, "caffeinate", "caffeinate -i -t 300"),
+        process(110, 110, 50, 0.5, "claude", "claude --add-dir /work", tab=CHILD, parent_tab=HEAD),
+        process(111, 110, 110, 0.3, "node", "node /mcp/server.js"),
+        process(120, 120, 50, 0.2, "claude", "claude --add-dir /work", tab="ses_other00001"),
+        process(121, 120, 120, 0.0, "node", "node /mcp/server.js"),
+        process(122, 120, 120, 0.0, "caffeinate", "caffeinate -i -t 300"),
+        process(600, 600, 1, 108.3, "mds", "/System/Library/Frameworks/CoreServices.framework/mds",
+                elapsed_seconds=7200.0),
+        process(610, 610, 1, 153.5, "mds_stores", "/System/Library/Frameworks/CoreServices.framework/mds_stores",
+                elapsed_seconds=7200.0),
+        process(620, 620, 1, 2.5, "mdworker_shared", "/System/Library/Frameworks/mdworker_shared -s mdworker",
+                elapsed_seconds=300.0),
+        *(process(pid, 620, 1, 2.5, "mdworker_shared", "/System/Library/Frameworks/mdworker_shared -s mdworker",
+                  elapsed_seconds=300.0) for pid in range(621, 636)),
+    ],
+    "cwds": {},
 }
 
 #: The saved tab list (`session_meta.json`) that names the tabs of `OVERLOAD`

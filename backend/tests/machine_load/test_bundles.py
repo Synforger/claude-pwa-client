@@ -7,7 +7,7 @@ from backend.machine_load import bundles as bundles_module
 from backend.machine_load.bundles import bundles_of, cwd_pids, is_orphaned, shown, totals, with_cwd_owners
 from backend.machine_load.line_config import LineConfig
 from backend.machine_load.machine_sample import MachineSample, ProcessFacts
-from backend.tests.machine_load.load_samples import CHILD, HEAD, OVERLOAD, process
+from backend.tests.machine_load.load_samples import CHILD, HEAD, OVERLOAD, SPOTLIGHT, process
 
 
 def _sample(rows: list[dict], *, load1: float = 14.0, pressure: int | None = 1) -> MachineSample:
@@ -55,12 +55,34 @@ def test_a_group_whose_first_process_names_no_tab_takes_the_tab_another_names():
     assert (bundle.first.pid, bundle.tab, bundle.parent_tab, is_orphaned(bundle)) == (30, "ses_b", "ses_p", True)
 
 
-def test_the_heavy_bundles_are_listed_most_cpu_first_and_the_loads_split_at_the_tabs():
+def test_the_heavy_bundles_are_listed_most_cpu_first_and_the_cpu_splits_at_the_tabs():
     sample = _sample(OVERLOAD["processes"], pressure=1)
     summed = totals(bundles_of(sample), sample, LineConfig())
     assert [bundle.group_id for bundle in summed.top] == [200, 400, 299]
-    assert summed.outside_load == pytest.approx(1.15) and summed.tab_load == pytest.approx(12.85)
+    assert summed.outside_load == pytest.approx(1.15) and summed.tab_load == pytest.approx(4.15)
     assert summed.tab_heavy_bundles == 2
+
+
+def test_the_tabs_own_load_counts_claude_and_its_servers_but_not_the_outside():
+    sample = _sample(SPOTLIGHT["processes"], load1=15.4)
+    summed = totals(bundles_of(sample), sample, LineConfig())
+    assert summed.outside_load == pytest.approx(3.018)
+    assert summed.tab_load == pytest.approx(0.037)
+    assert [bundle.group_id for bundle in summed.top] == [610, 600]
+    assert summed.tab_heavy_bundles == 0
+
+
+def test_the_tabs_own_load_does_not_follow_the_one_minute_load():
+    quiet = _sample(OVERLOAD["processes"], load1=1.0)
+    busy = _sample(OVERLOAD["processes"], load1=40.0)
+    assert (totals(bundles_of(quiet), quiet, LineConfig()).tab_load
+            == totals(bundles_of(busy), busy, LineConfig()).tab_load)
+
+
+def test_the_tabs_own_load_is_never_under_zero():
+    rows = [process(400, 400, 1, 90.0, "QEMULauncher", "/Applications/UTM.app/QEMULauncher")]
+    sample = _sample(rows)
+    assert totals(bundles_of(sample), sample, LineConfig()).tab_load == 0.0
 
 
 def test_at_the_pressure_that_stops_the_largest_in_memory_follow():

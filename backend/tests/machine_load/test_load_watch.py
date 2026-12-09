@@ -21,7 +21,7 @@ from backend.machine_load.blocked_store import BLOCKED_FILE
 from backend.machine_load.line_state import STATE_FILE
 from backend.tests.async_run import run
 from backend.tests.machine_load.guard_world import GuardWorld
-from backend.tests.machine_load.load_samples import process, write_sample
+from backend.tests.machine_load.load_samples import SPOTLIGHT, process, write_sample
 
 SETTINGS = """
 [line]
@@ -39,13 +39,18 @@ platform_tier = "projects/platform"
 """
 
 
-def _machine(load1: float, child: str, parent: str, *, loop_age: float = 1200.0) -> dict:
-    """8 cores; the child's busy loop (group 299, its shell gone, 99% CPU) and a virtual machine outside the tabs."""
+#: How many busy loops the child runs by default: 7 at 99% CPU are 6.93 cores, over the 6.0 the tabs may use of 8
+LOOP_COUNT = 7
+
+
+def _machine(load1: float, child: str, parent: str, *, loop_age: float = 1200.0, loops: int = LOOP_COUNT) -> dict:
+    """8 cores; the child's busy loops (group 299, its shell gone, `loops` processes at 99% CPU) and a virtual machine
+    at 100% CPU outside the tabs."""
     return {
         "load": [load1, 8.0, 6.0], "cores": 8, "pressure": 1,
         "processes": [
-            process(300, 299, 1, 99.0, "python3", "python3 -c while True: pass", tab=child, parent_tab=parent,
-                    elapsed_seconds=loop_age),
+            *(process(300 + index, 299, 1, 99.0, "python3", "python3 -c while True: pass", tab=child,
+                      parent_tab=parent, elapsed_seconds=loop_age) for index in range(loops)),
             process(400, 400, 1, 100.0, "QEMULauncher", "/Applications/UTM.app/QEMULauncher",
                     elapsed_seconds=7200.0),
         ],
@@ -63,7 +68,7 @@ def guard(tmp_path, monkeypatch):
 @pytest.fixture
 def env(tmp_path, monkeypatch, isolated_state):
     """A parent tab, its child (which owns the busy loop) and the platform's tab, all awake, on a machine above the
-    line (1-minute load 14, the tabs' own 13)."""
+    line (1-minute load 14, the tabs' own 6.93 of the 6.0 that stops)."""
     root = tmp_path / "root"
     (root / "manifest").mkdir(parents=True)
     monkeypatch.setenv("AGENT_PLATFORM_ROOT", str(root))
@@ -119,7 +124,7 @@ def test_each_look_writes_the_machine_and_its_state(env):
     look = run(watch.look_once())
     written = _state_file(env)
     assert look.state == written["state"] == "stop"
-    assert written["load1"] == 14.0 and written["tab_load"] == 13.0 and written["cores"] == 8
+    assert written["load1"] == 14.0 and written["tab_load"] == 6.93 and written["cores"] == 8
     loop = next(entry for entry in written["top"] if entry["tab"] == env.child.id)
     assert written["at"] and loop["orphaned"] is True and loop["parent"] == env.parent.id
     assert not list((env.root / STATE_FILE).parent.glob("*.tmp"))     # no temporary file is left beside it
@@ -127,10 +132,26 @@ def test_each_look_writes_the_machine_and_its_state(env):
 
 def test_the_state_goes_down_by_the_line_out(env):
     assert run(watch.look_once()).state == "stop"
-    env.machine(10.0)                                                 # tabs' own 9.0: under the line out of 9.6
+    env.machine(10.0, loops=5)                                        # tabs' own 4.95: not under the line out of 4.8
+    assert run(watch.look_once()).state == "stop"
+    env.machine(10.0, loops=4)                                        # tabs' own 3.96: under the line out of 4.8
     assert run(watch.look_once()).state == "narrow"                   # the whole machine is still over 9.6
-    env.machine(9.0)
+    env.machine(9.0, loops=4)
     assert run(watch.look_once()).state == "under" and _state_file(env)["state"] == "under"
+
+
+def test_a_machine_busy_outside_the_tabs_is_narrow_and_not_stop(env):
+    env.machine(14.0, loops=1)                                        # the tabs' own 0.99, the machine 14 of 12
+    look = run(watch.look_once())
+    assert look.state == "narrow" and _state_file(env)["tab_load"] == 0.99
+
+
+def test_spotlight_busy_beside_idle_tabs_is_narrow_and_the_tabs_own_load_is_under_one(env, monkeypatch):
+    monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(write_sample(env.tmp, SPOTLIGHT)))
+    assert run(watch.look_once()).state == "narrow"
+    written = _state_file(env)
+    assert written["load1"] == 15.4 and written["tab_load"] < 1 and written["outside_load"] == 3.02
+    assert env.sent == []
 
 
 def test_a_machine_without_a_settings_file_is_written_under_and_nobody_is_told(env):
@@ -143,7 +164,7 @@ def test_a_machine_without_a_settings_file_is_written_under_and_nobody_is_told(e
 def test_a_restart_starts_from_the_state_it_wrote(env):
     run(watch.look_once())
     watch.forget_state()
-    env.machine(10.0)                                                 # under the line in, over the line out
+    env.machine(10.0, loops=4)                                        # under the line in, over the line out
     assert run(watch.look_once()).state == "narrow"
 
 
@@ -154,8 +175,8 @@ def test_the_state_file_hides_the_bundles_of_a_tab_inside_a_boundary_and_an_unkn
     loop, machine = top[env.child.id], top[None]
     assert {key: loop[key] for key in ("tier", "name", "cwd", "command")} == {
         "tier": "別の境界", "name": "(別の境界のタブ)", "cwd": None, "command": None}
-    assert loop["tab"] == env.child.id and loop["parent"] == env.parent.id and loop["cpu_percent"] == 99.0
-    assert loop["orphaned"] is True and loop["processes"] == 1
+    assert loop["tab"] == env.child.id and loop["parent"] == env.parent.id and loop["cpu_percent"] == 693.0
+    assert loop["orphaned"] is True and loop["processes"] == LOOP_COUNT
     # the virtual machine outside the tabs: its folder could not be read, so its command is not written either
     assert machine["name"] == "QEMULauncher" and machine["cwd"] is None and machine["command"] is None
 
@@ -273,7 +294,7 @@ def test_a_platform_tier_no_tab_works_in_tells_nobody(env):
 
 
 def test_under_the_line_nobody_is_told(env):
-    env.machine(4.0)
+    env.machine(4.0, loops=1)
     run(watch.look_once())
     assert env.sent == []
 
@@ -283,7 +304,7 @@ def test_under_the_line_nobody_is_told(env):
 def test_under_the_line_one_tab_is_woken_a_look_with_its_calls_at_once(env):
     _block(env, (env.child.id, "pytest -n 8"), (env.parent.id, "make build"), (env.child.id, "pytest -k x"),
            (None, "no tab"))
-    env.machine(4.0)
+    env.machine(4.0, loops=1)
     assert run(watch.look_once()).woken == env.child.id
     assert _to(env) == [env.child.id]
     text = env.sent[0][1]
@@ -303,7 +324,7 @@ def test_above_the_line_nobody_is_woken_and_the_rows_stay(env):
 
 def test_a_wake_that_did_not_arrive_is_tried_again_at_the_next_look(env):
     _block(env, (env.child.id, "pytest"))
-    env.machine(4.0)
+    env.machine(4.0, loops=1)
     env.deliver = False
     assert run(watch.look_once()).woken is None
     env.deliver = True

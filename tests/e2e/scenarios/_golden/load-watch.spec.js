@@ -4,7 +4,8 @@
 // opens a child through the real door, so the child's terminal is a real shell on the backend's tmux socket. From that
 // shell a busy loop is started by a shell that ends at once, so the loop has lost its parent. The sample file holds
 // the real processes of the run's tabs and a 1-minute load over the line (`helpers/load_sample.py`), so nothing loads
-// the machine but the one loop. Then:
+// the machine but the one loop. The settings put the tabs' own line low (`tab_ratio`), so the one loop's CPU crosses it
+// and the tabs' CPU without the loop is under its line out. Then:
 //   - `tabs capacity --machine --json` lists the loop under the child's name, orphaned, with its parent
 //   - the state file goes to `stop`
 //   - the child is told once, not again within `notify_minutes`, then again with its parent
@@ -33,6 +34,8 @@ const SETTINGS = `
 [line]
 ratio = 1.5
 exit_ratio = 1.2
+tab_ratio = 0.05
+tab_exit_ratio = 0.04
 pressure_stop = 4
 [bundles]
 cpu_percent = 50

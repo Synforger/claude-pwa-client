@@ -1,11 +1,11 @@
 """Decides the machine's state against the load line from the state before and one measurement, for the load watch
 (`load_watch.py`), the one place that decides it. Touches no file and runs no command.
 
-The states (see `line_state.py`) and how each is entered and left, all on the same 1-minute values:
+The states (see `line_state.py`) and how each is entered and left:
 
-    stop     entered when the memory pressure is at `pressure_stop` or more, or the tabs' own load (the 1-minute
-             load without the bundles outside the tabs) is at cores x `ratio` or more; left when the tabs' own load is
-             under cores x `exit_ratio` and the pressure is under `pressure_stop`
+    stop     entered when the memory pressure is at `pressure_stop` or more, or the tabs' own load (the CPU of all
+             processes without the bundles outside the tabs, in cores) is at cores x `tab_ratio` or more; left when
+             the tabs' own load is under cores x `tab_exit_ratio` and the pressure is under `pressure_stop`
     narrow   entered when the 1-minute load is at cores x `ratio` or more but the machine is not at `stop`; left when
              the 1-minute load is under cores x `exit_ratio`
     under    any other time
@@ -46,10 +46,12 @@ def next_state(previous: str, reading: LineReading, config: LineConfig, *, is_co
         return UNDER
     line_in = reading.cores * config.ratio
     line_out = reading.cores * config.exit_ratio
+    tab_line_in = reading.cores * config.tab_ratio
+    tab_line_out = reading.cores * config.tab_exit_ratio
     is_pressed = reading.pressure is not None and reading.pressure >= config.pressure_stop
-    if is_pressed or reading.tab_load >= line_in:
+    if is_pressed or reading.tab_load >= tab_line_in:
         return STOP
-    if previous == STOP and reading.tab_load >= line_out:
+    if previous == STOP and reading.tab_load >= tab_line_out:
         return STOP
     if reading.load1 >= line_in:
         return NARROW

@@ -19,7 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from backend.machine_load.machine_sample import SAMPLE_FILE_ENV, read_cwds, read_sample  # noqa: E402
 
-#: The memory pressure level written (normal: the scenario crosses the line by the load alone)
+#: The memory pressure level written (normal: the scenario crosses the line by the tabs' CPU alone)
 PRESSURE = 1
 
 

@@ -23,8 +23,10 @@
 
 ```toml
 [line]
-ratio = 1.5            # 入る線: 1 分の load ≥ コア数 × ratio
-exit_ratio = 1.2       # 出る線: 1 分の load < コア数 × exit_ratio で線の下に戻る
+ratio = 1.5            # narrow の入る線: 1 分の load ≥ コア数 × ratio
+exit_ratio = 1.2       # narrow の出る線: 1 分の load < コア数 × exit_ratio で線の下に戻る
+tab_ratio = 0.75       # stop の入る線: タブの CPU (コア数で数える) ≥ コア数 × tab_ratio
+tab_exit_ratio = 0.6   # stop の出る線: タブの CPU < コア数 × tab_exit_ratio で線の下に戻る
 pressure_stop = 4      # メモリの圧 (1 normal・2 warning・4 critical) がこの段以上で stop
 [bundles]
 cpu_percent = 50       # 重い束とみなす CPU% の合計の下限
@@ -49,7 +51,7 @@ A が無い機械では線を引かず、状態はいつも `under` です。そ
 
 ```json
 {"at": "2026-12-07T19:00:00+09:00", "cores": 8, "load1": 13.2, "load5": 9.8, "load15": 7.1, "pressure": 1,
- "outside_load": 2.1, "tab_load": 11.1, "tab_heavy_bundles": 1, "top": [ … ], "state": "stop"}
+ "outside_load": 2.1, "tab_load": 6.4, "tab_heavy_bundles": 1, "top": [ … ], "state": "stop"}
 ```
 
 B はどのタブの hook も読むので、`top` はどの境界も読んでいない読み手に見せる形で書きます。境界の中で働くタブ (境界を
@@ -61,11 +63,11 @@ B はどのタブの hook も読むので、`top` はどの境界も読んでい
 一時の file に書いてから置き換えるので、読み手が書きかけの file を読むことはありません。見張りが機械を測れなかった回は
 何も書かないので、file は古くなり、`stale_minutes` を過ぎると読み手には `unknown` になります。
 
-状態の決め方 (入る・出るとも同じ 1 分の値):
+状態の決め方 (`stop` はタブの CPU の値、`narrow` は 1 分の load の値で決めます):
 
 | 状態 | 入る | 出る |
 |---|---|---|
-| `stop` | メモリの圧 ≥ `pressure_stop`、か、タブが出した負荷 (`tab_load` = 1 分の load からタブの外の束の CPU% の合計 ÷ 100 を引いた値) ≥ コア数 × `ratio` | `tab_load` < コア数 × `exit_ratio` で、圧 < `pressure_stop` |
+| `stop` | メモリの圧 ≥ `pressure_stop`、か、タブが出した負荷 (`tab_load` = 全部の process の CPU% の合計から、タブの外の束の CPU% の合計を引いて 100 で割った値。claude と MCP の server の分も入り、0 を下回らない) ≥ コア数 × `tab_ratio` | `tab_load` < コア数 × `tab_exit_ratio` で、圧 < `pressure_stop` |
 | `narrow` | 1 分の load ≥ コア数 × `ratio` だが `stop` でない | 1 分の load < コア数 × `exit_ratio` |
 | `under` | ほかの時 | |
 
