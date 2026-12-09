@@ -71,7 +71,8 @@ class BundleTotals:
 
     outside_load:      the CPU% of the bundles outside the tabs, in cores (÷ 100)
     tab_load:          the tabs' own CPU in cores: the CPU% of all processes (÷ 100, claude and its MCP servers
-                       included) without `outside_load`, never under 0
+                       included) without `outside_load`, never under 0; the machine's CPU is `tab_load` plus
+                       `outside_load`
     tab_heavy_bundles: how many bundles of tabs reach `cpu_percent`
     top:               the bundles that reach `cpu_percent`, most CPU first, `TOP_COUNT` at most; at a memory
                        pressure of `pressure_stop` or more, followed by the `TOP_COUNT` largest in memory not in it yet

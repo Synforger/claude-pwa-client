@@ -189,15 +189,15 @@ export interface GetCapacityResponse {
 
 /** GET /machine-load response */
 export interface GetMachineLoadResponse {
-  /** under / narrow (the 1-minute load is over the line: one heavy run at a time) / stop (the tabs' own load or the memory pressure is over the line: no new heavy run) / unknown (the file is missing, cannot be read or is older than stale_minutes; then no other key is answered) */
+  /** under / narrow (the machine's CPU, tab_load plus outside_load, is over the line: one heavy run at a time) / stop (the tabs' own load or the memory pressure is over the line: no new heavy run) / unknown (the file is missing, cannot be read or is older than stale_minutes; then no other key is answered) */
   state: string
   /** when the watch measured (ISO 8601 with its offset) */
   at?: string
   /** the machine's cores */
   cores?: number
-  /** the load line, cores times the settings' ratio. null when the file holds no core count */
+  /** the load line in cores of CPU, cores times the settings' tab_ratio. null when the file holds no core count */
   line?: number | null
-  /** the 1-minute load average */
+  /** the 1-minute load average, shown only: no state is decided from it */
   load1?: number
   /** the 5-minute load average */
   load5?: number

@@ -32,8 +32,6 @@ const PYTHON = [process.env.CPC_E2E_PYTHON, resolve(REPO, '.venv', 'bin', 'pytho
 // Seconds instead of minutes: a look every 3 s, a bundle old enough after 3 s, a second notice after 30 s.
 const SETTINGS = `
 [line]
-ratio = 1.5
-exit_ratio = 1.2
 tab_ratio = 0.05
 tab_exit_ratio = 0.04
 pressure_stop = 4

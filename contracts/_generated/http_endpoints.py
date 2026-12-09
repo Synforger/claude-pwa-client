@@ -156,11 +156,11 @@ class GetCapacityResponse(BaseModel):
 class GetMachineLoadResponse(BaseModel):
     """GET /machine-load response"""
     model_config = ConfigDict(extra="forbid")
-    state: str  # under / narrow (the 1-minute load is over the line: one heavy run at a time) / stop (the tabs' own load or the memory pressure is over the line: no new heavy run) / unknown (the file is missing, cannot be read or is older than stale_minutes; then no other key is answered)
+    state: str  # under / narrow (the machine's CPU, tab_load plus outside_load, is over the line: one heavy run at a time) / stop (the tabs' own load or the memory pressure is over the line: no new heavy run) / unknown (the file is missing, cannot be read or is older than stale_minutes; then no other key is answered)
     at: Optional[str] = None  # when the watch measured (ISO 8601 with its offset)
     cores: Optional[int] = None  # the machine's cores
-    line: Optional[float] = None  # the load line, cores times the settings' ratio. null when the file holds no core count
-    load1: Optional[float] = None  # the 1-minute load average
+    line: Optional[float] = None  # the load line in cores of CPU, cores times the settings' tab_ratio. null when the file holds no core count
+    load1: Optional[float] = None  # the 1-minute load average, shown only: no state is decided from it
     load5: Optional[float] = None  # the 5-minute load average
     load15: Optional[float] = None  # the 15-minute load average
     pressure: Optional[int] = None  # the operating system's memory pressure: 1 normal, 2 warning, 4 critical, or null

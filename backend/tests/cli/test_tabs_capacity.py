@@ -77,7 +77,7 @@ def test_the_asking_tab_is_named_so_its_children_are_counted(monkeypatch, capsys
     assert "a running claude takes 250 MB (median of 2; 240-260 MB), so the available memory holds about 20 more" in printed
     assert "account work: 5h 11% (resets ?), 7d 87% (resets ?); claude running 2" in printed
     assert "account personal: no usage yet; claude running 0" in printed
-    assert "\nload: 2.50 / 2.00 / 1.50 (1, 5, 15 min) on 8 cores; line 12.0" in printed
+    assert "\nload: 2.50 / 2.00 / 1.50 (1, 5, 15 min) on 8 cores; CPU " in printed and "; line 6.0 (8 cores x 0.75" in printed
     assert printed.endswith("heavy bundles 0 (none at 50% CPU or more)\n")
 
 
@@ -136,9 +136,9 @@ def test_the_machine_alone_asks_no_backend_and_names_the_line_the_pressure_and_e
     monkeypatch.setenv("CPC_LOAD_SAMPLE_FILE", str(write_sample(tmp_path, OVERLOAD)))
     assert _run(["--machine"], _no_backend) == 0
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0] == ("load: 14.00 / 10.00 / 7.00 (1, 5, 15 min) on 8 cores; line 12.0 (8 cores x 1.5, the defaults: "
-                        "no load-line.toml); tabs' own 4.15, outside the tabs 1.15; memory pressure 4 (critical); "
-                        "state unknown")
+    assert lines[0] == ("load: 14.00 / 10.00 / 7.00 (1, 5, 15 min) on 8 cores; CPU 5.30 (tabs' own 4.15, outside the "
+                        "tabs 1.15); line 6.0 (8 cores x 0.75, the defaults: no load-line.toml); memory pressure 4 "
+                        "(critical); state unknown")
     assert lines[1:4] == [
         "heavy bundles 3 (50% CPU or more, most first):",
         "  - tab load list (projects/AP, ses_child00001, child of ses_head000001) | /work/repo | pytest -n 8 "
@@ -176,7 +176,7 @@ def test_the_backends_answer_as_json_carries_the_machine(tmp_path, monkeypatch, 
 
 def test_the_line_comes_from_the_settings_file_and_the_state_from_the_watchs_file(tmp_path, monkeypatch, capsys):
     (tmp_path / "manifest").mkdir()
-    (tmp_path / "manifest/load-line.toml").write_text("[line]\nratio = 1.0\n[bundles]\ncpu_percent = 100\n")
+    (tmp_path / "manifest/load-line.toml").write_text("[line]\ntab_ratio = 1.0\n[bundles]\ncpu_percent = 100\n")
     (tmp_path / "state/platform").mkdir(parents=True)
     (tmp_path / "state/platform/load-line.json").write_text(json.dumps(
         {"at": datetime.now().astimezone().isoformat(), "state": "narrow"}))

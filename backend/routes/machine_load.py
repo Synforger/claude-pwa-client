@@ -1,7 +1,7 @@
 """The endpoint the screen reads to show the machine's load band while the machine is over the load line.
 
 It answers what the load watch last wrote to its state file (`backend/machine_load/line_state.py`), as written, with
-`line`, the load line it is measured against (the cores times the settings' `ratio`), added. A file that is missing,
+`line`, the load line it is measured against (the cores times the settings' `tab_ratio`, in cores of CPU), added. A file that is missing,
 cannot be read or is older than `stale_minutes` says nothing about now, and the answer is `{"state": "unknown"}` alone.
 The endpoint only reads: it measures nothing and never writes the file, which is the watch's.
 
@@ -35,7 +35,7 @@ def get_machine_load() -> dict:
     is_number = isinstance(cores, (int, float)) and not isinstance(cores, bool)
     top = written.get("top")
     named = {"top": [_named(entry) for entry in top]} if isinstance(top, list) else {}
-    return {**written, **named, "line": cores * config.ratio if is_number else None}
+    return {**written, **named, "line": cores * config.tab_ratio if is_number else None}
 
 
 def _named(entry: object) -> object:

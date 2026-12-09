@@ -44,14 +44,14 @@ def test_a_fresh_file_comes_back_as_written_with_the_line(tmp_path, monkeypatch,
     _write(tmp_path, json.dumps(written))
     response = _client(tmp_path, monkeypatch).get("/machine-load")
     assert response.status_code == 200
-    assert response.json() == {**written, "line": 12.0}
+    assert response.json() == {**written, "line": 6.0}
     declared.GetMachineLoadResponse.model_validate(response.json())
 
 
-def test_the_line_follows_the_settings_ratio(tmp_path, monkeypatch):
+def test_the_line_follows_the_settings_tab_ratio(tmp_path, monkeypatch):
     _write(tmp_path, json.dumps(_written("narrow")))
     (tmp_path / "manifest").mkdir()
-    (tmp_path / "manifest/load-line.toml").write_text("[line]\nratio = 2\n", encoding="utf-8")
+    (tmp_path / "manifest/load-line.toml").write_text("[line]\ntab_ratio = 2\n", encoding="utf-8")
     assert _client(tmp_path, monkeypatch).get("/machine-load").json()["line"] == 16.0
 
 

@@ -6,10 +6,8 @@ The settings live in the platform's `manifest/load-line.toml`; a machine may ove
 are under `$AGENT_PLATFORM_ROOT`. The values are ratios of the core count and minutes, never a machine's numbers:
 
     [line]
-    ratio = 1.5            # the line in of `narrow`: the 1-minute load >= cores x ratio
-    exit_ratio = 1.2       # the line out of `narrow`: back under when the 1-minute load < cores x exit_ratio
-    tab_ratio = 0.75       # the line in of `stop`: the tabs' own CPU in cores >= cores x tab_ratio
-    tab_exit_ratio = 0.6   # the line out of `stop`: back under when the tabs' own CPU < cores x tab_exit_ratio
+    tab_ratio = 0.75       # the line in of `stop` (the tabs' own CPU in cores) and of `narrow` (the machine's CPU)
+    tab_exit_ratio = 0.6   # the line out of both: back under when that CPU < cores x tab_exit_ratio
     pressure_stop = 4      # the memory pressure level (1 normal, 2 warning, 4 critical) that stops new heavy runs
     [bundles]
     cpu_percent = 50       # the CPU% sum from which a bundle is listed
@@ -23,9 +21,10 @@ are under `$AGENT_PLATFORM_ROOT`. The values are ratios of the core count and mi
     [notify]
     platform_tier = "projects/platform"   # the tier whose tab hears what no other tab can be told (none: nobody)
 
-A missing file, or one that cannot be read or parsed, adds nothing; a key that is missing or is not a number keeps the
-value below it (`platform_tier` is read only as a string that is not empty, and has no value below it: without it the
-load watch has no last tab to tell). With neither file read, the values are the defaults of `LineConfig`, which are those of the sample.
+A missing file, or one that cannot be read or parsed, adds nothing; a key `LineConfig` does not hold is not read; a key
+that is missing or is not a number keeps the value below it (`platform_tier` is read only as a string that is not
+empty, and has no value below it: without it the load watch has no last tab to tell). With neither file read, the
+values are the defaults of `LineConfig`, which are those of the sample.
 """
 from __future__ import annotations
 
@@ -40,7 +39,7 @@ MANIFEST_FILE = Path("manifest/load-line.toml")
 OVERRIDE_FILE = Path("config/platform/load-line.toml")
 #: The table of the file → the keys it holds (each key is a field of `LineConfig`)
 SECTIONS = {
-    "line": ("ratio", "exit_ratio", "tab_ratio", "tab_exit_ratio", "pressure_stop"),
+    "line": ("tab_ratio", "tab_exit_ratio", "pressure_stop"),
     "bundles": ("cpu_percent", "age_minutes", "notify_minutes"),
     "hook": ("note_minutes", "stale_minutes"),
     "wake": ("interval_minutes",),
@@ -53,8 +52,6 @@ TEXT_KEYS = frozenset({"platform_tier"})
 @dataclass(frozen=True)
 class LineConfig:
     """The settings of the load line. See the module docstring for what each value means."""
-    ratio: float = 1.5
-    exit_ratio: float = 1.2
     tab_ratio: float = 0.75
     tab_exit_ratio: float = 0.6
     pressure_stop: int = 4

@@ -43,10 +43,11 @@ def _attr(value: str) -> str:
 def machine_summary(machine: dict, state: str, config: LineConfig) -> str:
     """The machine's load against its line in one sentence."""
     cores, pressure = machine["cores"], machine["pressure"]
-    return (f"The machine is at state {state}: 1-minute load {machine['load1']:.2f} on {cores} cores, line "
-            f"{cores * config.ratio:.1f} ({cores} cores x {config.ratio:g}); the tabs' own load "
-            f"{machine['tab_load']:.2f}, outside the tabs {machine['outside_load']:.2f}; memory pressure "
-            f"{'?' if pressure is None else pressure} ({pressure_name(pressure)}).")
+    return (f"The machine is at state {state}: CPU {machine['tab_load'] + machine['outside_load']:.2f} of {cores} "
+            f"cores (the tabs' own {machine['tab_load']:.2f}, outside the tabs {machine['outside_load']:.2f}), line "
+            f"{cores * config.tab_ratio:.1f} ({cores} cores x {config.tab_ratio:g}); 1-minute load "
+            f"{machine['load1']:.2f}; memory pressure {'?' if pressure is None else pressure} "
+            f"({pressure_name(pressure)}).")
 
 
 def heavy_bundle_notice(entry: dict, bundle: Bundle, machine: dict, state: str, config: LineConfig, *, role: str,
