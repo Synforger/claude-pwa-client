@@ -31,8 +31,8 @@ export function MachineLoadBandView({ answer }) {
   const band = machineLoadBand(answer)
   if (!band) return null
   const figures = band.line != null
-    ? t('machine_load.figures', { load: band.load1 ?? '?', line: band.line })
-    : t('machine_load.figures_no_line', { load: band.load1 ?? '?' })
+    ? t('machine_load.figures', { cpu: band.cpu ?? '?', line: band.line })
+    : t('machine_load.figures_no_line', { cpu: band.cpu ?? '?' })
   return (
     <div className={`machine-load machine-load-${band.state}`} data-testid="machine-load-band" data-state={band.state}>
       <span className="machine-load-icon">{ICONS[band.state]}</span>
