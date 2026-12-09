@@ -186,6 +186,8 @@
   "file_preview.loading": "Loading...",
   "file_preview.load_error": "Failed to load",
   "markdown.image_missing": "image",
+  "markdown.image_forbidden": "This location's images cannot be shown",
+  "markdown.image_file_gone": "The image file is missing",
   "file_preview.image_error": "Could not load the image (png / jpg / gif / webp up to 10 MB).",
   "file_preview.save_error": "Save failed: {detail}",
   "file_preview.overwrite_confirm": "Overwrite this file?\n{path}",

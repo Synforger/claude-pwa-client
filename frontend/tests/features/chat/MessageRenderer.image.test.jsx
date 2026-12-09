@@ -7,6 +7,7 @@ import { render, cleanup, fireEvent, waitFor } from '@testing-library/react'
 import MessageRenderer, { imageSource, AUTO_IMAGE_LIMIT } from '../../../src/features/chat/MessageRenderer.jsx'
 import { apiUrl } from '../../../src/_common/api.js'
 import { installFakePictures } from './images/fakePictures.js'
+import { setLang } from '../../../src/state/locale.js'
 
 afterEach(() => {
   cleanup()
@@ -309,5 +310,118 @@ describe('the path of an image, from what is written to what is asked of the bac
     expect(container.querySelector('img').getAttribute('src')).toBe('https://example.com/a%20b.png')
     expect(fake.asked).toEqual(['/srv/shots/r.png'])
     expect(container.querySelector('a').getAttribute('href')).toBe('/srv/shots/r.png')
+  })
+})
+
+// The mark of an image the backend does not give says why, read once from the status the same address answers with.
+describe('why an image on the Mac is not shown', () => {
+  const markOf = (container) => container.querySelector('.md-image-missing')
+  afterEach(() => setLang('ja'))
+
+  it.each([
+    ['ja', 403, '🖼 shot — この場所の絵は出せません'],
+    ['ja', 404, '🖼 shot — 絵の file がありません'],
+    ['en', 403, "🖼 shot — This location's images cannot be shown"],
+    ['en', 404, '🖼 shot — The image file is missing'],
+  ])('says it in %s for a %i', async (lang, status, label) => {
+    setLang(lang)
+    const path = `/srv/outside/why-${lang}-${status}.png`
+    const fake = installFakePictures({ [path]: { status } })
+    const { container } = render(<MessageRenderer text={`![shot](${path})`} onOpenFile={() => {}} />)
+    await waitFor(() => expect(markOf(container).textContent).toBe(label))
+    expect(container.querySelector('img')).toBeNull()
+    // the read of the picture, and the one read for the reason
+    expect(fake.asked).toEqual([path, path])
+  })
+
+  it('keeps the plain mark when the backend is out of reach or fails on its own side', async () => {
+    setLang('ja')
+    const down = installFakePictures({ '/srv/why/down.png': { status: 'unreachable' } })
+    const first = render(<MessageRenderer text="![down](/srv/why/down.png)" onOpenFile={() => {}} />)
+    await waitFor(() => expect(down.asked).toHaveLength(2))
+    await waitFor(() => expect(markOf(first.container)).not.toBeNull())
+    expect(markOf(first.container).textContent).toBe('🖼 down')
+    cleanup()
+    const broken = installFakePictures({ '/srv/why/broken.png': { status: 500 } })
+    const second = render(<MessageRenderer text="![broken](/srv/why/broken.png)" onOpenFile={() => {}} />)
+    await waitFor(() => expect(broken.asked).toHaveLength(2))
+    expect(markOf(second.container).textContent).toBe('🖼 broken')
+  })
+
+  it('asks for the reason once, and not again when the message is drawn again', async () => {
+    setLang('ja')
+    const fake = installFakePictures({ '/srv/outside/once.png': { status: 403 } })
+    const onOpenFile = () => {}
+    const { container, rerender } = render(<MessageRenderer text="![once](/srv/outside/once.png)" onOpenFile={onOpenFile} />)
+    await waitFor(() => expect(markOf(container).textContent).toBe('🖼 once — この場所の絵は出せません'))
+    rerender(<MessageRenderer text="![once](/srv/outside/once.png)" onOpenFile={onOpenFile} />)
+    expect(markOf(container).textContent).toBe('🖼 once — この場所の絵は出せません')
+    expect(fake.asked).toEqual(['/srv/outside/once.png', '/srv/outside/once.png'])
+  })
+
+  it('asks once for an image shown as it is written, after it failed to load', async () => {
+    setLang('ja')
+    const fake = installFakePictures({ '/srv/outside/written.png': { status: 404 } })
+    const { container } = render(<MessageRenderer text="![written](/srv/outside/written.png)" onOpenFile={() => {}} asWritten />)
+    expect(fake.asked).toEqual([])
+    fireEvent.error(container.querySelector('img.md-image'))
+    await waitFor(() => expect(markOf(container).textContent).toBe('🖼 written — 絵の file がありません'))
+    expect(fake.asked).toEqual(['/srv/outside/written.png'])
+  })
+
+  it('asks nothing for a web image that cannot be read', () => {
+    setLang('ja')
+    const fake = installFakePictures({})
+    const { container } = render(<MessageRenderer text="![gone](https://example.com/gone.png)" onOpenFile={() => {}} />)
+    fireEvent.error(container.querySelector('img.md-image'))
+    expect(markOf(container).textContent).toBe('🖼 gone')
+    expect(fake.asked).toEqual([])
+  })
+})
+
+describe('the path of an image that holds blanks', () => {
+  const SPACED = '~/shots/two words/a b.png'
+  const FULL_WIDTH = '~/写し/絵\u3000の　図 1.png'
+
+  it.each([
+    ['a line of its own', SPACED],
+    ['a line of its own in backticks', `\`${SPACED}\``],
+    ['a line of its own among other lines', `the shot:\n${SPACED}\nlooks right`],
+    ['a line of its own, with Japanese and full-width blanks', FULL_WIDTH],
+    ['a line of its own in backticks, with Japanese and full-width blanks', `\`${FULL_WIDTH}\``],
+  ])('draws %s', async (_name, text) => {
+    const wanted = text.includes('写し') ? FULL_WIDTH : SPACED
+    const { container, fake } = await drawnPaths(text, 1)
+    expect(fake.asked).toEqual([wanted])
+    expect(alts(container)).toEqual([wanted.split('/').pop()])
+  })
+
+  it('opens the file preview with the whole path when tapped', async () => {
+    const onOpenFile = vi.fn()
+    const { container } = await drawnPaths(SPACED, 1, { onOpenFile })
+    fireEvent.click(container.querySelector('img.md-image'))
+    expect(onOpenFile).toHaveBeenCalledWith(SPACED)
+  })
+
+  it.each([
+    ['in a sentence', `see ${SPACED} for it`],
+    ['in backticks in a sentence', `see \`${SPACED}\` for it`],
+    ['after text on its line', `the shot ${SPACED}`],
+  ])('does not draw it %s', (_name, text) => {
+    anyImage()
+    const { container } = render(<MessageRenderer text={text} onOpenFile={() => {}} />)
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('does not draw a written ![](…) whose destination holds a blank, as markdown reads it', () => {
+    anyImage()
+    const { container } = render(<MessageRenderer text={`![a](${SPACED})`} onOpenFile={() => {}} />)
+    expect(container.querySelector('img')).toBeNull()
+  })
+
+  it('still reads two paths on one line as two, and a path without blanks as before', async () => {
+    const { container, fake } = await drawnPaths('~/out/a.png ~/out/b.png', 2)
+    expect(fake.asked.sort()).toEqual(['~/out/a.png', '~/out/b.png'])
+    expect(alts(container).sort()).toEqual(['a.png', 'b.png'])
   })
 })
