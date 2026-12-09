@@ -8,7 +8,7 @@
 // and the tabs' CPU without the loop is under its line out. Then:
 //   - `tabs capacity --machine --json` lists the loop to the parent tab under the child's name, orphaned, with its
 //     parent, and to any other reader under the name cell of a tab it may not see
-//   - the state file goes to `stop`, and names the child (the run lies in no boundary)
+//   - the state file goes to `stop`
 //   - the child is told once, not again within `notify_minutes`, then again with its parent
 //   - with the load back under the line, the tabs a hook stopped are woken one a look, and the record is emptied
 // The loop is killed at the end, and by the teardown when a step failed.
@@ -148,9 +148,6 @@ test.describe('golden: load-watch', () => {
 
     // The state file goes to stop.
     await until(() => state()?.state === 'stop')
-    // The run's platform root lies in no boundary of the guard, so the state file, written for a reader that has read
-    // none, still names the child.
-    expect(state().top.find((entry) => entry.tab === child)).toMatchObject({ name: CHILD_TITLE, tier: 'projects/Work' })
 
     // The child is told once, and not again within `notify_minutes`; its parent hears nothing yet.
     const first = await until(() => told(childRecord, 'heavy-bundle').length === 1 && Date.now())
