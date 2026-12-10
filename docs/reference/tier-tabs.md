@@ -97,3 +97,85 @@ backend と同じ機械の中からだけです。 `tier_tabs` を入れてい�
 | `agent_dir` のエージェントが設定に無い (= 無いか、 2 つ以上ある) | `400 tier_tab_unknown_agent` |
 | その階層の folder が無い | `400 tier_tab_unknown_tier` |
 | その階層のタブが既にある | `409 tier_tab_exists` |
+
+## 階層の folder を改名する (`cpc retier`)
+
+エージェントの階層の folder を改名すると、 client はタブの階層を古い path のまま持っているので、 タブと階層の
+結び付きが切れます。 `cpc retier` は、 古い頭と新しい頭の対応の file 1 本で、 client が持つ階層を一度に付け替えます。
+
+```sh
+cpc retier --agent-dir <エージェントの folder> --map <対応の file> --dry-run            # 変わる物の数を見る
+cpc retier --agent-dir <エージェントの folder> --map <対応の file> -- <folder を移す命令> …  # 止めて、 移して、 書いて、 起こす
+```
+
+| 引数 | 意味 |
+|---|---|
+| `--agent-dir` | エージェントの folder (= 設定の `agents.<id>.cwd`)。 同じ folder を使う子のエージェントも一緒に移ります |
+| `--map` | 対応の file |
+| `--dry-run` | 変わる物の数を出すだけです。 backend を止めず、 移す命令も流さず、 何も書きません |
+| `--stopped` | 呼び手が backend を止めている時。 止めることも起こすこともしません。 backend の port が答えると、 何も書かずに断ります |
+| `--label` | backend の LaunchAgent の名前。 既定は、 `~/Library/LaunchAgents/` のうち、 この checkout を `WorkingDirectory` にして `backend.main:app` を起こす 1 本です。 0 本か 2 本以上なら、 この引数を求めて断ります |
+| `-- <命令>` | folder を移す命令。 backend を止めた後、 状態を書き換える前に流します。 失敗したら状態は書きません |
+
+### 対応の file
+
+1 行に `<古い頭> <新しい頭>` を空白で区切って書きます。 `#` で始まる行と空行は読みません。
+
+```
+projects/org-a                    tiers/org-a
+projects/org-a/subprojects/unit-b tiers/org-a/tiers/unit-b
+```
+
+- 階層が古い頭と同じか、 `<古い頭>/` で始まる時に、 頭を差し替えます。 一番長い古い頭が勝ちます
+- どの古い頭にも当たらない階層は変えません。 2 回打っても、 2 回目は 0 件です
+- 新しい頭が古い頭に当たる表 (= 打つたびに動き続ける表) と、 同じ古い頭が 2 回ある表は断ります
+
+### 順番
+
+backend は状態を持っていて書き戻すので、 書き換える間は止めます。
+
+1. `launchctl bootout` で止め、 launchd が忘れるまで待ちます (60 秒まで)
+2. port が答えないことを確かめます
+3. `--` の後の命令を流します
+4. 変える file の控えを取ります
+5. 書き換えます。 途中で失敗したら、 控えから戻します
+6. `launchctl bootstrap` で起こします。 **1〜5 のどこで断っても失敗しても、 必ず起こします**
+
+タブの Claude は tmux の中で動いているので、 backend を止めても落ちません。 タブの中からこの命令を打てます。
+
+### 書き換える物
+
+| 置き場 | 欄 |
+|---|---|
+| 状態の `session_meta.json` | そのエージェントのタブの `tier` と `tier_tab` |
+| 状態の `tier_tabs.json` | そのエージェントがタブを置いたことのある階層 |
+| `tickets/<id>.jsonl` (境界の外と、 エージェントの folder の下の境界の `tickets/`) | 各行の `tier`。 そのエージェントのタブの行と、 この機械が知らないタブ (= 閉じたタブ・別の機械のタブ) の行 |
+| 票の置き場の `index.json` | 移った境界の `tickets/` の置き場の鍵 (`place_key`。 folder の path の hash) |
+| `page-store/<hash>.json` | 移ったページの保存箱の file 名 (= ページの path の hash) |
+| 設定の `tier_accounts.tiers` | 行の鍵 (= 階層の path の hash で作る印。 [`tier_accounts`](config.md#tier_accounts-optional)) |
+| 設定の `extensions[].urls.tiers` | 行の鍵 (= 同じ印。 [拡張の宛先](extension-urls.md)) |
+| 設定の `agents.<id>.tiers` | そのエージェントの行の鍵 (= 階層の path) |
+| 設定の `page_origin.folders` | エージェントの folder の中の folder を名指す行 |
+| `favorites.txt` | エージェントの folder の中の path の行 |
+
+- 印からは階層の path を引けないので、 状態と folder から分かる階層の印を作って突き合わせます。 どれにも当たらない
+  印はそのまま残し、 本数を出します
+- 同じ階層をほかのエージェントも持つ時は、 印の行を消さずに、 新しい印の行を写して足します
+- 新しい鍵に別の値がもう在る行は変えず、 件数を出します
+- 票の本文や題、 メモなど、 人やエージェントが書いた文は変えません
+- `page_origin.folders` の `*` を含む行 (= `*/projects/**/pages` の形) は書き換えません。 移した後に配られなくなる
+  ページがあれば本数を出すので、 新しい形の行を手で足します
+
+### 出力と控え
+
+出力は置き場ごとの件数だけです。 path・階層の名前・印は出しません。
+
+控えは状態の置き場の `backups/retier-<年月日-時分秒>/` に、 `data/`・`tickets/`・`page-store/`・`config/` (= 設定と
+お気に入り) の形で置きます。 境界の票の file の控えは境界の外に出さず、 その `tickets/_backups/retier-<年月日-時分秒>/` に
+置きます。 戻す時は backend を止めて、 控えを元の場所へ置き直します。
+
+| 終了コード | 意味 |
+|---|---|
+| 0 | 書き換えた (か、 書き換える物が無い) |
+| 2 | 断った。 状態は何も書いていない |
+| 1 | 書き換えの途中で失敗して控えから戻した、 または backend を起こせなかった |
