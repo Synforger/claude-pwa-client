@@ -23,17 +23,25 @@
 
 ## どの階層にタブが置かれるか
 
-階層は `cwd` の folder から読みます。
+階層は `cwd` の folder から読みます。 folder の名前の付け方は 2 つの形があり、 どちらも読みます。
+
+- `tiers/<A>/tiers/<B>/…` (= どの段も同じ `tiers`)
+- `projects/<A>/subprojects/<B>/…`
 
 | 階層 | folder | タブの名前 |
 |---|---|---|
 | `normal` | `cwd` そのもの | エージェントの `display_name` |
-| `projects/<P>` | `cwd/projects/<P>/` | `<P>` |
-| `projects/<P>/subprojects/<S>` | `cwd/projects/<P>/subprojects/<S>/` | `<P>・<S>` |
-| `projects/<P>/subprojects/<S1>/subprojects/<S2>` | `cwd/projects/<P>/subprojects/<S1>/subprojects/<S2>/` | `<P>・<S1>・<S2>` |
+| `tiers/<A>`・`projects/<A>` | `cwd` の下の同じ path | `<A>` |
+| `tiers/<A>/tiers/<B>`・`projects/<A>/subprojects/<B>` | 同上 | `<A>・<B>` |
+| `tiers/<A>/tiers/<B>/tiers/<C>`・`projects/<A>/subprojects/<B>/subprojects/<C>` | 同上 | `<A>・<B>・<C>` |
 
-サブプロジェクトの下の `subprojects/` も、 何段でも階層です。 名前が `_` か `.` で始まる folder は階層ではありません
-(= `_archive` など)。
+下の段は何段でも階層です。 名前が `_` か `.` で始まる folder は階層ではありません (= `_archive` など)。 git が
+無視する folder も階層です。
+
+- 1 つの階層の中で 2 つの形は混ざりません (= `projects/<A>/tiers/<B>` は階層ではありません)
+- 形が違っても名前が同じなら、 タブの名前と、 一覧で入る folder (= `<A>`)、 そこへのピンと開閉は同じです
+- 動いている client の folder を片方の形からもう片方へ改名する時、 client が覚えている階層の path は自分では
+  書き換わりません
 
 A placed tab belongs to the account the [table of accounts by tier](account-fallback.md#accounts-by-tier) names for its
 tier. Where the table names none, it takes the account of the nearest tier above it that has a tab, and the default
@@ -56,7 +64,7 @@ account when no tier above has one.
 ```
 Tab opened by the client for its tier (the operator did not type this):
 <tab-open>
-tier=projects/<P>/subprojects/<S>
+tier=tiers/<A>/tiers/<B>
 </tab-open>
 ```
 
@@ -78,7 +86,7 @@ Claude がまだ動いていない置いたタブも、 `tabs list` に「未起
 閉じた階層のタブを戻す時は、 そのエージェントのタブの中で次を打ちます。
 
 ```sh
-tabs open projects/<P>
+tabs open tiers/<A>
 ```
 
 `tabs` は `POST /tier-tabs` を呼びます。
@@ -86,7 +94,7 @@ tabs open projects/<P>
 | 項目 | 中身 |
 |---|---|
 | `agent_dir` | エージェントの folder (= どれか 1 つのエージェントの `cwd`。 ほかのエージェントの `child_agent` に名指されたエージェントは数えません) |
-| `tier` | `normal` / `projects/<P>` / `projects/<P>/subprojects/<S>` (= `subprojects/<名前>` は何段でも続く。 そのエージェントに folder がある階層) |
+| `tier` | `normal` / `tiers/<A>/tiers/<B>` / `projects/<A>/subprojects/<B>` (= 下の段は何段でも続く。 そのエージェントに folder がある階層) |
 
 受け付けると、 置いたタブの記録 (= `GET /sessions` の 1 件と同じ形。 `tier_tab` に階層) を返します。 呼べるのは
 backend と同じ機械の中からだけです。 `tier_tabs` を入れていないエージェントでも使えます。

@@ -117,6 +117,7 @@ backend/fork/fork.py | backend/tests/fork/test_fork.py | A fork opens a new conv
 backend/fork/fork.py | backend/tests/fork/test_limit_cut.py | A conversation stopped by a usage limit is carried over with its tool results and without the limit row.
 backend/fork/lineage_hook.py | backend/tests/fork/test_lineage_hook.py | The configured command runs before a new record is opened, and a fork or move is refused and cleaned up when it fails.
 POST /tier-tabs | backend/tests/tier_tabs/test_tier_tabs.py | Each tier of an agent gets one tab, and the first message to it starts claude in that tier.
+backend/terminal/tier.py | backend/tests/tier_tabs/test_tier_forms.py | An agent's folders named `tiers/…/tiers/…` or `projects/…/subprojects/…` give the same tiers, tab names, accounts and pages, and a path that mixes the two is no tier.
 
 # --- command line ---
 backend/cli/child_start.py | backend/tests/cli/test_child_start.py | The `<child-start>` block carries the tier, model and effort, and a value that could break the block is refused.
