@@ -133,6 +133,9 @@ OPERATOR_SAID_OTHER_MACHINE = "other_machine"
 # A check refuses with an exit status alone, so only its line tells a refusal made whatever the words say (= the
 # receiver has not read what the sender has read) from one made because of what they say.
 BOUNDARY_NOT_READ_PHRASE = "what the operator typed in a session that has read inside"
+# The exit status by which a check says it could not judge the words (= the guard's scan did not run or did not finish in
+# time), apart from 1, by which it refused them.
+CHECK_UNJUDGED_STATUS = 2
 # 連絡の id (= `peers/seen_message_ids.py`)。 送り手の backend が付ける uuid4 の 32 桁
 MESSAGE_ID_RE = re.compile(r"^[0-9a-f]{32}$")
 LOCAL_TABS_PATH = "/agent-messages/local-tabs"
@@ -382,7 +385,7 @@ async def sender_title(sender_id: str, receiver_id: str) -> str:
 async def operator_said_for(sender_id: str, receiver_id: str) -> tuple[str | None, str | None]:
     """封筒に入れる人の発話と、 入れられない時の理由 (= 送り主へ返す)。 → (発話, None) か (None, 理由)。
     理由は `no_operator_words` (= 今の作業を始めたのが人の発話でない)、 `receiver_unknown` (= 宛先の会話の記録が
-    まだ無い)、 `check_failed` (= `agent_message_operator_check` が判定できなかった)、 `boundary_not_read` (=
+    まだ無い)、 `check_failed` (= `agent_message_operator_check` が判定できなかった。 走らない・時間切れ・exit 2)、 `boundary_not_read` (=
     検査の理由の行が `BOUNDARY_NOT_READ_PHRASE` を含む)、 `refused` (= それ以外で検査が通さなかった)。
     語の `{sender_session}` は送り主の claude の session id。"""
     from backend._common.config import AGENT_MESSAGE_OPERATOR_CHECK  # noqa: PLC0415
@@ -400,7 +403,7 @@ async def operator_said_for(sender_id: str, receiver_id: str) -> tuple[str | Non
     if status == 0:
         return said, None
     logger.info("agent message: operator's words left out sender=%s receiver=%s (%s)", sender_id, receiver_id, reason)
-    if status is None:
+    if status is None or status == CHECK_UNJUDGED_STATUS:
         return None, OPERATOR_SAID_CHECK_FAILED
     if BOUNDARY_NOT_READ_PHRASE in reason:
         return None, OPERATOR_SAID_BOUNDARY_NOT_READ

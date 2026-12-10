@@ -480,6 +480,8 @@ def _refusal(line: str) -> str:
     (_refusal("peers: not sent to session:x: the text holds a word of alpha"), am.OPERATOR_SAID_REFUSED),
     ("sys.exit(1)\n", am.OPERATOR_SAID_REFUSED),
     ("import time\ntime.sleep(30)\n", am.OPERATOR_SAID_CHECK_FAILED),
+    (_refusal("peers: not sent to session:x: the send scan did not finish within 180s").replace("exit(1)", "exit(2)"),
+     am.OPERATOR_SAID_CHECK_FAILED),
 ])
 def test_words_the_operator_check_does_not_let_through_are_left_out_and_the_message_still_goes(
         client, tabs, typed, monkeypatch, tmp_path, body, why):

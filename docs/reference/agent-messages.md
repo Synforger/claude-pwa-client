@@ -82,7 +82,7 @@ Message from another session, relayed by the client (the operator did not type t
   | `no_operator_words` | 今の作業を始めたのが人の発話でない |
   | `boundary_not_read` | 下の「人の発話を付けてよいか」のコマンドが、 送り主が読んだ境界 (= 資料の区切り) を宛先が読んでいないので通さなかった (= 発話の中身は関係しない) |
   | `refused` | そのコマンドが、 ほかの理由で通さなかった (= 宛先の境界の語や資料の写しに当たった) |
-  | `check_failed` | そのコマンドが判定できなかった (= 時間切れ・起動できない) |
+  | `check_failed` | そのコマンドが判定できなかった (= 時間切れ・起動できない・exit 2) |
   | `receiver_unknown` | 宛先の会話がまだ始まっていないので、 コマンドに渡す宛先が無い |
   | `other_machine` | 別の機械への連絡 |
 
