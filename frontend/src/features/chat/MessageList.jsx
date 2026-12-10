@@ -7,8 +7,10 @@
 // .messages のみ ChatPanel 配下に独立。 viewMode='terminal' 時の display:none gate は ChatPanel
 // 側の hidden wrapper で実現する (= 旧 inline style と同等)。 viewMode='page' (= 頁として開く拡張が
 // 出ている間) は、 container ごと畳んで場所を譲る (= mount は保つ)。
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import MessageItem from './MessageItem.jsx'
+import TabMessageFold from './TabMessageFold.jsx'
+import { tabMessageFolds } from './tabMessageFolds.js'
 import { TOP_REACH_PX } from './useReadingBack.js'
 import { AT_BOTTOM_THRESHOLD_PX } from './stickToBottom.js'
 import { useVoiceMarks } from '../voice/index.js'
@@ -32,6 +34,22 @@ export default function MessageList({
   const voiceMarks = useVoiceMarks()
   // 表示直前に時系列ソート (= 順序バグ根治)。 displayMessages 参照が変わった時だけ再計算。
   const orderedMessages = useMemo(() => sortByTs(displayMessages || []), [displayMessages])
+  // Messages from other tabs and the replies to them stand as one line until pressed. Which ones are open is kept by
+  // the ids of their rows and not saved: a reload shows them folded again.
+  const folds = useMemo(() => tabMessageFolds(orderedMessages), [orderedMessages])
+  const [openIds, setOpenIds] = useState(() => new Set())
+  const isOpen = (fold) => fold.ids.some((id) => openIds.has(id))
+  const toggleFold = (fold) => {
+    const open = isOpen(fold)
+    setOpenIds((prev) => {
+      const next = new Set(prev)
+      for (const id of fold.ids) {
+        if (open) next.delete(id)
+        else next.add(id)
+      }
+      return next
+    })
+  }
   const handleScroll = (event) => {
     onScroll?.(event)
     const list = event.currentTarget
@@ -54,19 +72,31 @@ export default function MessageList({
         onScroll={handleScroll}
         style={viewMode !== 'chat' ? { display: 'none' } : undefined}
       >
-        {orderedMessages.map((msg, i) => (
-          <MessageItem
-            key={msg.id}
-            msg={msg}
-            onOpenFile={onOpenFile}
-            onFork={onFork}
-            voiceMarks={voiceMarks}
-            // 「進行中の bubble か」 は msg.streaming 単体では決まらない (= tool を呼んだ
-            // 中間 message には result event が来ないので flag が落ちない)。 時系列
-            // ソート後の末尾かどうかと合わせて MessageItem 側で導出する。
-            isLast={i === orderedMessages.length - 1}
-          />
-        ))}
+        {orderedMessages.flatMap((msg, i) => {
+          const item = (
+            <MessageItem
+              key={msg.id}
+              msg={msg}
+              onOpenFile={onOpenFile}
+              onFork={onFork}
+              voiceMarks={voiceMarks}
+              // 「進行中の bubble か」 は msg.streaming 単体では決まらない (= tool を呼んだ
+              // 中間 message には result event が来ないので flag が落ちない)。 時系列
+              // ソート後の末尾かどうかと合わせて MessageItem 側で導出する。
+              isLast={i === orderedMessages.length - 1}
+            />
+          )
+          const fold = folds.get(i)
+          if (!fold) return [item]
+          const open = isOpen(fold)
+          const rows = open ? [item] : []
+          if (msg.id !== fold.ids[0]) return rows
+          // keyed by the last row: reading further back adds rows at the top, and the line in view has to stay
+          const line = (
+            <TabMessageFold key={`fold-${fold.ids.at(-1)}`} fold={fold} open={open} onToggle={() => toggleFold(fold)} />
+          )
+          return [line, ...rows]
+        })}
       </div>
 
       {viewMode === 'chat' && showScrollBtn && (
