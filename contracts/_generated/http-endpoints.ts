@@ -1065,6 +1065,46 @@ export interface GetAgentMessagesTabsResponse {
     })[]
 }
 
+/** GET /usage-cost response */
+export interface GetUsageCostResponse {
+  account: string
+  /** epoch seconds; an answer written at it is counted */
+  since: number
+  /** epoch seconds, not included; the time of counting when none was asked */
+  until: number
+  /** what the answers cost by the table of model prices (= the settings' model_prices) */
+  usd: number
+  /** the conversation records with at least one answer in the span */
+  sessions: number
+  answers: number
+  /** the tokens of the answers whose model the table does not hold; their cost is in no sum */
+  unpriced_tokens: number
+  /** model to its USD */
+  usd_by_model: Record<string, unknown>
+  /** the other accounts that write their records into the same folder, so that the sums are theirs too */
+  shared_with: string[]
+}
+
+/** GET /agent-messages/usage-cost response */
+export interface GetAgentMessagesUsageCostResponse {
+  account: string
+  /** epoch seconds; an answer written at it is counted */
+  since: number
+  /** epoch seconds, not included; the time of counting when none was asked */
+  until: number
+  /** what the answers cost by the table of model prices (= the settings' model_prices) */
+  usd: number
+  /** the conversation records with at least one answer in the span */
+  sessions: number
+  answers: number
+  /** the tokens of the answers whose model the table does not hold; their cost is in no sum */
+  unpriced_tokens: number
+  /** model to its USD */
+  usd_by_model: Record<string, unknown>
+  /** the other accounts that write their records into the same folder, so that the sums are theirs too */
+  shared_with: string[]
+}
+
 /** GET /agent-messages/local-tabs response */
 export interface GetAgentMessagesLocalTabsResponse {
   tabs: ({

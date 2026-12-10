@@ -1845,6 +1845,64 @@ endpoints:
     implementation: backend/routes/agent_messages.py
 
   - method: GET
+    path: /usage-cost
+    description: "what the conversations of an account cost within a span of time, on this machine or on another one (= `tabs usage-cost`). Only a program on this machine may ask"
+    request_query:
+      account: { type: string, description: "an account of the answering machine's settings" }
+      since:   { type: integer, description: "epoch seconds" }
+      until:   { type: integer, nullable: true, description: "epoch seconds (optional; the time of counting without it)" }
+      peer:    { type: string, nullable: true, description: "a name of agent_message_peers (optional): that machine is asked instead" }
+    response:
+      type: object
+      properties:
+        account:         { type: string }
+        since:           { type: integer, description: "epoch seconds; an answer written at it is counted" }
+        until:           { type: integer, description: "epoch seconds, not included; the time of counting when none was asked" }
+        usd:             { type: number, description: "what the answers cost by the table of model prices (= the settings' model_prices)" }
+        sessions:        { type: integer, description: "the conversation records with at least one answer in the span" }
+        answers:         { type: integer }
+        unpriced_tokens: { type: integer, description: "the tokens of the answers whose model the table does not hold; their cost is in no sum" }
+        usd_by_model:    { type: object, description: "model to its USD" }
+        shared_with:     { type: array, items: { type: string }, description: "the other accounts that write their records into the same folder, so that the sums are theirs too" }
+      required: [account, since, until, usd, sessions, answers, unpriced_tokens, usd_by_model, shared_with]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "a request that is not from this machine is 403 usage_cost_local_only"
+      - "since below 0, or until not later than since, is 400 usage_bad_span; an account that is not configured is 404 usage_account_unknown; a table of prices that cannot be read is 409 usage_prices_unset (never a sum of 0)"
+      - "with peer: a name that is not configured is 404 agent_message_unknown_peer; a machine that does not answer (or only the proxy in front of it does) is 503 agent_message_peer_offline or 503 agent_message_peer_unreachable, and nothing is kept; the other machine's refusal comes back with its status and code; an answer without these fields, or a machine without this door, is 502 agent_message_peer_failed; a stop of the backend during the wait is 503 usage_stopped"
+      - "only these fields are passed on from the other machine"
+    implementation: backend/routes/usage_cost.py
+
+  - method: GET
+    path: /agent-messages/usage-cost
+    description: "the same sums of this machine, for the backend of the other machine"
+    request_query:
+      account: { type: string }
+      since:   { type: integer, description: "epoch seconds" }
+      until:   { type: integer, nullable: true, description: "epoch seconds (optional)" }
+    response:
+      type: object
+      properties:
+        account:         { type: string }
+        since:           { type: integer, description: "epoch seconds; an answer written at it is counted" }
+        until:           { type: integer, description: "epoch seconds, not included; the time of counting when none was asked" }
+        usd:             { type: number, description: "what the answers cost by the table of model prices (= the settings' model_prices)" }
+        sessions:        { type: integer, description: "the conversation records with at least one answer in the span" }
+        answers:         { type: integer }
+        unpriced_tokens: { type: integer, description: "the tokens of the answers whose model the table does not hold; their cost is in no sum" }
+        usd_by_model:    { type: object, description: "model to its USD" }
+        shared_with:     { type: array, items: { type: string }, description: "the other accounts that write their records into the same folder, so that the sums are theirs too" }
+      required: [account, since, until, usd, sessions, answers, unpriced_tokens, usd_by_model, shared_with]
+    response_kind: json
+    auth: peer
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer)"
+      - "an account that is not among the accounts of that machine's entry is 403 agent_message_peer_not_allowed (an entry without accounts may ask about all of them)"
+      - "sums and counts alone leave the machine: no text, title, path or session id"
+    implementation: backend/routes/usage_cost.py
+
+  - method: GET
     path: /agent-messages/local-tabs
     description: "この機械の各タブへ連絡が届くかと、 最後の会話 (= tabs list が使う)"
     response:

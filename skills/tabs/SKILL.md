@@ -74,6 +74,9 @@ reason names the `tailscale serve` command that would).
 - `tabs list`, `tabs send`: skill `tabs-send`
 - A message that arrived, and tabs on other machines: skill `tabs-receive`
 - `tabs ticket`: skill `tabs-tickets`
+- `tabs usage-cost [--peer <machine>] --account <account> --since <epoch seconds> [--until <epoch seconds>]`: what the
+  account's conversations cost in USD on this machine, or on `<machine>`, as one line of JSON; exit 3 when that machine
+  does not answer, 1 for any other failure (`docs/reference/agent-messages.md`)
 - `tabs status`: three lines, counted when asked; another machine's tickets come from the list the client last read from
   it (at most a minute old), and a machine it has no list of is named as `not counted, no answer from: <machine>`. `tickets:` the tickets this tab holds (waiting, waiting-operator,
   marks); `operator_tickets:` every tab's tickets that wait for the operator: how many, the oldest one this tab may read

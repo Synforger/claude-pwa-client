@@ -31,6 +31,8 @@ main /healthz
 main /agent-messages/tabs
 main /agent-messages/local-tabs
 main /agent-messages/peers
+main /agent-messages/usage-cost
+main /usage-cost
 main /sessions
 main /sessions/overview
 main /agents
