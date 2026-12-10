@@ -30,7 +30,7 @@ READING_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 OWN_SITES = frozenset({NONE_LABEL, "same-origin", "none"})
 NAVIGATE = "navigate"
 # The GETs that change state. A page of a document keeps a bounded cache and is opened by navigating, so it is none.
-STATE_CHANGING_GETS = frozenset({"/stream/unified"})
+STATE_CHANGING_GETS = frozenset({"/stream/unified", "/ide/windows/{window}/actions"})
 LOOPBACK_NAMES = ("127.0.0.1", "localhost", "[::1]")
 TAILNET_SUFFIX = ".ts.net"
 # The router's own patterns: the table is asked before routing, and must take the paths the router takes.

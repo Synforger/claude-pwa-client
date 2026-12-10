@@ -99,3 +99,4 @@ reason names the `tailscale serve` command that would).
 - `tabs new`, `children`, `close`, `rename`, `sleep`, `capacity`, `report`, and working as a child: skill `tabs-children`
 - `tabs rollover`: skill `tabs-rollover`
 - A tab's conversation record: skill `tabs-records`
+- `tabs ide where`, `open`, `mark`, `clear`, on the VS Code window the operator talks from: skill `tabs-ide`

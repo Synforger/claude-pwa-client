@@ -46,6 +46,8 @@
     tabs    ticket <new|show|mine|add|ask|close|pass> ...
                                  requests that cross tabs, kept as one ticket each that tabs only add to (usage: `backend/cli/ticket.py`)
     tabs    status             two lines on this tab's own tickets and child tabs, counted now (usage: `backend/cli/tab_status.py`)
+    tabs    ide <where|open|mark|clear> ...
+                                 read and mark the VS Code window the operator last spoke to this tab from (usage: `backend/cli/ide.py`)
     tabs    page-url <file>      ページの origin (= client の設定の `page_origin`) の folder の中の <file> を、 操作者の端末で
                                  開ける tailnet の URL にして出す (= `tailscale serve` がページの port を出している口から組む)。
                                  folder の外の file・serve が無い時は、 理由を出して止まる。 操作者へページを渡す時の URL はこれ
@@ -122,6 +124,7 @@ from backend.rollover.tool_shells import (  # noqa: E402
     ProcessRow, ToolShell, elapsed_text, own_tool_shell, seconds_of_elapsed, tool_shells)
 from backend.cli import ask as ask_command  # noqa: E402
 from backend.cli import capacity as capacity_command  # noqa: E402
+from backend.cli import ide as ide_command  # noqa: E402
 from backend.cli import rename as rename_command  # noqa: E402
 from backend.cli import tab_status as tab_status_command  # noqa: E402
 from backend.cli import child_start  # noqa: E402
@@ -943,6 +946,8 @@ def main(argv: list[str]) -> int:
         return capacity_command.run(argv[1:], call, hidden_tab_names, viewer_session)
     if argv[:1] == ["rename"]:
         return rename_command.run(argv[1:], call)
+    if argv[:1] == ["ide"]:
+        return ide_command.run(argv[1:], call)
     if argv[:1] == ["status"]:
         return tab_status_command.run(argv[1:], call)
     if argv[:1] == ["usage-cost"]:

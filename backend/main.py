@@ -102,6 +102,7 @@ import backend.routes.extensions as extensions_routes  # noqa: E402
 import backend.routes.favorites as favorites_routes  # noqa: E402
 import backend.routes.files as files_routes  # noqa: E402
 import backend.routes.hooks as hooks_routes  # noqa: E402
+import backend.routes.ide as ide_routes  # noqa: E402
 import backend.routes.link_preview as link_preview_routes  # noqa: E402
 import backend.routes.notes as notes_routes  # noqa: E402
 import backend.routes.page_url as page_url_routes  # noqa: E402
@@ -417,13 +418,14 @@ async def lifespan(app: FastAPI):
     # uvicorn's timeout cancels them: tell them at the signal, since the end of this lifespan only runs after that
     # timeout.
     unified_stream_routes.accept_streams()
+    ide_routes.accept_streams()
     turn_waiters.accept_waits()
     accept_work()
     give_back_held = functools.partial(first_message.give_back_held, unified_stream_routes.put_in_streams)
     # The last one wrapped is the first to run: the held messages are told back before the streams end (= `_END` is
     # queued behind what `give_back_held` puts in the queues).
-    with on_stop_signal(unified_stream_routes.end_streams), on_stop_signal(turn_waiters.end_waits), \
-            on_stop_signal(end_work), on_stop_signal(give_back_held):
+    with on_stop_signal(unified_stream_routes.end_streams), on_stop_signal(ide_routes.end_streams), \
+            on_stop_signal(turn_waiters.end_waits), on_stop_signal(end_work), on_stop_signal(give_back_held):
         yield
 
     # 終了: 常時 tail task + uploads GC task + maintenance task + prompt detector を停止
@@ -527,6 +529,7 @@ app.include_router(extensions_routes.router)
 app.include_router(favorites_routes.router)
 app.include_router(files_routes.router)
 app.include_router(hooks_routes.router)
+app.include_router(ide_routes.router)
 app.include_router(jsonl_routes.router)
 app.include_router(link_preview_routes.router)
 app.include_router(notes_routes.router)

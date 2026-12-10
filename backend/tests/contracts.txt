@@ -132,6 +132,11 @@ backend/usage/cost_command.py | backend/tests/cli/test_tabs_usage_cost.py | `tab
 backend/machine_load/machine_now.py | backend/tests/cli/test_tabs_capacity.py | The machine is measured once into the state file's shape without `state`, while no backend runs.
 backend/cli/tab_status.py | backend/tests/cli/test_tabs_status.py | `tabs status` prints three lines and says on the line which count could not be read.
 backend/cli/ticket.py | backend/tests/cli/test_tabs_ticket.py | `tabs ticket` sends what its words and files say, prints what came back, and stops with a reason on anything it cannot send.
+backend/cli/ide.py | backend/tests/cli/test_tabs_ide.py | `tabs ide` reads the VS Code window or sends it an action with the file made absolute, and a refusal is one line that says why.
+
+# --- VS Code ---
+backend/routes/ide.py | backend/tests/routes/test_ide_routes.py | The editor extension keeps a window's place, takes its actions over a stream that makes the window alive and ends at a stop, and a program on this machine reads or marks the window its tab reaches, or is refused with a code that says why.
+POST /pty/{sid}/send | backend/tests/routes/test_ide_send.py | A message from a connected VS Code window carries its path and lines and gives the tab that window; one from elsewhere takes it away; answers, keys, repeats and failures change nothing; and the operator's words are read without the line.
 
 # --- gates over the code and the checked-in contracts ---
 backend/_common/config.py | backend/tests/architecture/test_config_read_at_use.py | No module binds a configured value at import, so a configuration read again takes effect.

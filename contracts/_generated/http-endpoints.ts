@@ -465,6 +465,8 @@ export interface PostPtySidSendRequest {
   key?: string
   /** 末尾 Enter 送信 */
   enter?: boolean
+  /** the id of the VS Code window the screen runs in (= the side panel of the editor extension); left out by every other screen */
+  ide_window?: string
 }
 
 /** POST /pty/{sid}/send response */
@@ -472,6 +474,8 @@ export interface PostPtySidSendResponse {
   ok: boolean
   delivered?: boolean
   incomplete?: boolean
+  /** only in the answer of a send that carried ide_window: the line that was added to the end of the text, null when none was */
+  ide_line?: string | null
 }
 
 /** POST /pty/{sid}/send-with-files request body */
@@ -481,6 +485,64 @@ export type PostPtySidSendWithFilesRequest = Record<string, unknown>
 export interface PostPtySidSendWithFilesResponse {
   ok: boolean
   saved_files?: string[]
+  /** only in the answer of a send that carried ide_window: the line that was added after the attachments, null when none was */
+  ide_line?: string | null
+}
+
+/** PUT /ide/windows/{window}/place request body */
+export interface PutIdeWindowsWindowPlaceRequest {
+  /** the window's name (= its workspace folder's name) */
+  name: string
+  /** the absolute path of the workspace folder, empty when no folder is open */
+  folder: string
+  /** the absolute path of the file shown, null when the window shows no file (no editor, an untitled one, a diff) */
+  file?: string | null
+  /** {start, end}: the selected lines, counted from 1 */
+  selection?: Record<string, unknown> | null
+  /** {start, end}: the lines on screen, counted from 1 */
+  visible?: Record<string, unknown> | null
+}
+
+/** PUT /ide/windows/{window}/place response */
+export interface PutIdeWindowsWindowPlaceResponse {
+  ok: boolean
+}
+
+/** DELETE /ide/windows/{window} response */
+export interface DeleteIdeWindowsWindowResponse {
+  ok: boolean
+}
+
+/** GET /sessions/{sid}/ide response */
+export interface GetSessionsSidIdeResponse {
+  window: string
+  name: string
+  folder: string
+  file?: string | null
+  /** {start, end} */
+  selection?: Record<string, unknown> | null
+  /** {start, end} */
+  visible?: Record<string, unknown> | null
+  /** when (epoch seconds) the window last said its place; null when it has not yet */
+  at?: number | null
+}
+
+/** POST /sessions/{sid}/ide/actions request body */
+export interface PostSessionsSidIdeActionsRequest {
+  kind: "open" | "mark" | "clear"
+  /** an absolute path */
+  file: string
+  /** open and mark: the first line, counted from 1 */
+  start?: number
+  /** mark: the last line. open: the start when left out */
+  end?: number
+  /** mark only; info when left out */
+  color?: "info" | "warn" | "ok"
+}
+
+/** POST /sessions/{sid}/ide/actions response */
+export interface PostSessionsSidIdeActionsResponse {
+  ok: boolean
 }
 
 /** POST /sessions/{sid}/rollover request body */
