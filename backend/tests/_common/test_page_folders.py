@@ -59,7 +59,7 @@ def test_a_name_is_the_same_in_either_unicode_form() -> None:
 
 
 def test_a_path_of_many_folders_is_judged() -> None:
-    assert not is_served("agent/projects/" + "x/" * 5000 + "index.html", TIERS)
+    assert not is_served("agent/tiers/" + "x/" * 5000 + "index.html", TIERS)
 
 
 @pytest.mark.parametrize("value, problem", [

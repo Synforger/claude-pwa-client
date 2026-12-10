@@ -39,7 +39,7 @@ def tier_folder(tier):
     if tier == "normal":
         return AGENT
     folder = AGENT / tier
-    return folder if tier.startswith("projects/") and folder.is_dir() else None
+    return folder if tier.startswith("tiers/") and folder.is_dir() else None
 
 
 def tier_of(message):
@@ -49,7 +49,7 @@ def tier_of(message):
 
 
 def first_message(config_dir, session):
-    for path in config_dir.glob(f"tiers/*/{session}.jsonl"):
+    for path in config_dir.glob(f"projects/*/{session}.jsonl"):
         for line in path.read_text(encoding="utf-8").splitlines():
             record = json.loads(line)
             if record.get("type") == "user":

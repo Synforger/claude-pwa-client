@@ -28,7 +28,7 @@ async def post_tier_tab(request: Request, agent_dir: str = Form(...), tier: str 
     form:
         agent_dir (str): the agent's folder (= the `cwd` of one agent in `config.json`)
         tier      (str): `normal`, or a folder of that agent in the grammar of `terminal/tier.py`: `tiers/<A>` with
-                         `tiers/<B>` repeated below it, or `projects/<A>` with `subprojects/<B>` repeated below it
+                         `tiers/<B>` repeated below it
     """
     require_this_machine(request, "tier_tab_local_only")
     agent_id = agent_for_folder(Path(agent_dir))
