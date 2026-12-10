@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from backend.cli import child_start, tier_account
+from backend.cli import child_start, tabs, tier_account
 
 APPLIED = {"rewritten": 3, "unchanged": 2, "pinned": 1, "busy": 0}
 
@@ -70,6 +70,13 @@ def test_a_tab_being_moved_is_said_with_what_to_do(capsys):
     assert tier_account.run(["ses_a", "--remove"], calls) == 0
     printed = capsys.readouterr().out
     assert "removed: L" in printed and "2 being moved right now" in printed
+
+
+def test_tabs_hands_the_command_word_to_it(monkeypatch):
+    calls = _Calls(body={"applied": APPLIED, "removed": True, "label": "L"})
+    monkeypatch.setattr(tabs, "call", calls)
+    assert tabs.main(["tier-account", "ses_a", "--remove"]) == 0
+    assert calls.made == [("/tier-accounts", {"tab": "ses_a", "remove": "true"})]
 
 
 def test_new_takes_an_account_that_is_not_written_into_the_block():
