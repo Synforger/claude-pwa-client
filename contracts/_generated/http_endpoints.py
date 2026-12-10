@@ -22,6 +22,8 @@ class GetSessionsResponseItem(BaseModel):
     created_at: Optional[str] = None
     tier: Optional[str] = None  # the tier the tab's agent started in (= its AGENT_TIER), else the tier a tier tab was placed for; null when not known
     tier_tab: Optional[str] = None  # the tier a tier tab was placed for (= its new conversations start in it); null for other tabs
+    child_account: Optional[str] = None  # the account the operator chose for the child tabs this tab opens; null = the table of accounts by tier (tier_accounts) decides
+    parent_home: Optional[str] = None  # for a child tab (and a fork of one), the account its parent belonged to when it opened it; another machine is open to the tab only when it is open to this account too. null for every other tab, and for a child opened before this was kept
     list_folder: Optional[str] = None  # the folder of the list this tab goes in (<agent id>/<folder>/...), ahead of its agent's list_folder; null for a tab placed by its agent
     list_in_other: Optional[bool] = None  # where the operator put the tab in the list: true = in the folder Other at the bottom, false = above it; null = no choice, so the screen decides by what the tab is (an API tab and a tab of an agent a program asks are in Other). A tab under a listed parent goes where its parent is
     landed_at: Optional[float] = None  # when (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count) or the operator sent to it. The list orders the tabs of a folder by it, newest first; null for a tab that has not landed since this was first kept (the list uses created_at)
@@ -61,6 +63,7 @@ class PatchSessionsSidRequest(BaseModel):
     title: Optional[str] = None
     notify_mode: Optional[str] = None  # always / mentions / never
     account_pinned: Optional[bool] = None
+    child_account: Optional[str] = None  # the account the child tabs this tab opens start on; null = follow the table of accounts by tier. Unlike the other fields, null is a value: leave the field out to leave it as it is
     list_folder: Optional[str] = None  # the folder of the list the tab goes in (<agent id>/<folder>/...); null or empty = placed by its agent again
     list_in_other: Optional[bool] = None  # true = put the tab in the list's folder Other, false = above it
 
@@ -184,6 +187,7 @@ class GetSettingsResponse(BaseModel):
     accounts: list[dict[str, Any]]
     agents: list[dict[str, Any]]
     child_sessions_max: Optional[int] = None  # 1 つのタブが同時に持てる子のタブの数。 null = 上限なし
+    tier_accounts: dict[str, Any]  # the table of accounts by tier as the client uses it, in the shape PUT /settings takes. No path of a tier is in it
     notification_title: str
     machine: dict[str, Any]  # version / backend_started_at / loop_stall ({ stood_still_sec, back_at } か null)
     limits: dict[str, Any]  # weekdays / line_pct_min / line_pct_max / ahead_pct_min / ahead_pct_max / context_pct_min / context_pct_max / minutes_min / warm_minutes_max
@@ -201,6 +205,28 @@ class PutSettingsResponse(BaseModel):
     """PUT /settings response"""
     model_config = ConfigDict(extra="forbid")
     pass
+
+
+class PostTierAccountsRequest(BaseModel):
+    """POST /tier-accounts request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: Optional[str] = None  # a tab's id or title
+    default: Optional[bool] = None
+    remove: Optional[bool] = None
+    label: Optional[str] = None  # the name the settings screen shows the row by
+    parent: Optional[str] = None  # account id of the tabs of the tier
+    child: Optional[str] = None  # account id their child tabs start on
+
+
+class PostTierAccountsResponse(BaseModel):
+    """POST /tier-accounts response"""
+    model_config = ConfigDict(extra="forbid")
+    default: bool
+    removed: bool  # true when there was a row and it was removed
+    label: Optional[str] = None
+    parent: Optional[str] = None
+    child: Optional[str] = None
+    applied: dict[str, Any]  # rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings
 
 
 class PutSettingsApiSourcesSourceRequest(BaseModel):

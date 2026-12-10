@@ -423,13 +423,18 @@ def split_peer(to: str) -> tuple[str | None, str]:
 
 
 def allowed_for_peer(peer: dict, tab_id: str) -> bool:
-    """そのタブが、 この相手と連絡してよいか (= 相手の設定の accounts。 書いていなければ全部のタブ)。"""
+    """そのタブが、 この相手と連絡してよいか (= 相手の設定の accounts。 書いていなければ全部のタブ)。 子のタブは、
+    自分の本来の口座と、 立てた時の親の本来の口座 (= `parent_home`) の両方が相手の accounts に在る時だけ。"""
     from backend._common.config import default_account_id  # noqa: PLC0415
     accounts = peer.get("accounts")
+    if accounts is None:
+        return True
     meta = sessions_meta[tab_id]
     # the account the tab belongs to, not the one it runs on for now: a tab the account fallback moved is not let
-    # through to a machine its own account may not talk to
-    return accounts is None or (meta.fallback_from or meta.account_id or default_account_id()) in accounts
+    # through to a machine its own account may not talk to. A child carries its parent's work, so it is let through
+    # only where its parent's account is too.
+    own = meta.fallback_from or meta.account_id or default_account_id()
+    return own in accounts and (meta.parent_home is None or meta.parent_home in accounts)
 
 
 def peer_refusal_message(peer_name: str, tab_id: str) -> str:
@@ -440,7 +445,9 @@ def peer_refusal_message(peer_name: str, tab_id: str) -> str:
     running_on = meta.account_id or default_account_id()
     own = meta.fallback_from or running_on
     for_now = f"。 今 {running_on} で動いているのは一時の移しで、 判定には使いません" if own != running_on else ""
-    return f"このタブは {peer_name} の機械と連絡できません (本来の口座={own}{for_now})"
+    parents = (f"。 子のタブは親の本来の口座={meta.parent_home} でも判定します"
+               if meta.parent_home and meta.parent_home != own else "")
+    return f"このタブは {peer_name} の機械と連絡できません (本来の口座={own}{for_now}{parents})"
 
 
 def peer_of_caller(request: Request) -> tuple[str, dict] | None:

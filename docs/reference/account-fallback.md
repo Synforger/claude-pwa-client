@@ -355,8 +355,70 @@ account fallback: back because personal is at its line session=ses_0123456789ab 
   - 会話を書き出せずに移せなかった時は、固定も付きません。移した先で開けなかった時は、移っているので固定が付きます
 - **印が付いた時に逃げ先で動いているタブは、次の区切りで元の口座へ戻します** (線を超えていても)
 - [上限が戻った時の続き](limit-resume.md) は、印に関係なく効きます
-- 子のタブは、立てた時に親の印を継ぎます。親が逃げ先で動いている時は、子も同じ本来の口座に属して、同じ逃げ先で
-  動きます
+- 子のタブは、子の本来の口座が親の本来の口座と同じ時だけ、立てた時に親の印を継ぎます ([Accounts by tier](#accounts-by-tier))
+- 印を外すと、タブの本来の口座は [段の口座の表](#accounts-by-tier) の口座に戻ります (表がそのタブに何も言わなければ、そのままです)
+
+## Accounts by tier
+
+An agent with a launcher works in tiers (a folder of the agent: `normal`, `projects/<P>`,
+`projects/<P>/subprojects/<S>`). The table of accounts by tier says, for each tier, which account its tab belongs to and
+which account the child tabs it opens start on. A typical use is to keep the tab that leads some work on the account that
+has that work's tools, and run its children on another one.
+
+Without the table, a tab stays on the account it has, a tab placed for a new tier takes the account of the tier above
+it, and **a child tab starts on the default account** (it does not take its parent's account).
+
+```json
+"tier_accounts": {
+  "default": { "parent": "personal", "child": "personal" },
+  "tiers": {
+    "3f2a9c01d4e7": { "label": "Company", "parent": "work", "child": "personal" }
+  }
+}
+```
+
+A row is keyed by a mark made from the tier's path (the first 12 hex digits of its sha256), so the path of a tier is
+written in no setting, answer or log. You do not make the mark yourself: name a tab that works in the tier.
+
+```sh
+tabs tier-account <tab id or name> --label Company --parent work --child personal
+tabs tier-account <tab id or name> --remove
+tabs tier-account --default --parent personal --child personal
+```
+
+The settings screen writes the same table (`tier_accounts` of `GET` / `PUT /settings`). A row covers its tier and the
+tiers in its folder, and the longest one wins. A tier no row covers takes `default`.
+
+### Which account a child starts on
+
+The first of these that names one:
+
+1. `tabs new ... --account <account>`
+2. the account chosen for the children of the parent tab (`child_account`, `PATCH /sessions/{id}`)
+3. `child` of the parent tier's row
+4. `child` of `default`, or the default account
+
+That account is the one the child belongs to. As with any new conversation, a child whose account has a
+[fallback](#設定) starts on the fallback while its own account is near its line. A child opened with `--account` naming
+an account that has a fallback is pinned to it, so that it does not start elsewhere without the tools it was opened for.
+`tabs new` prints the account the child runs on, and warns when that account is at its
+[hold line](account-hold.md), where the child would stop at once.
+
+### What writing the table does to the tabs that exist
+
+Every write of the table, also of the same values, sets which account the tabs belong to: every tab of a tier the table
+speaks for, except child tabs and pinned tabs. Nothing is stopped and no tab is moved by the write itself. A tab moves
+to the account it now belongs to the way it always does: at a break, when it wakes up, or at its rollover. The answer
+counts the tabs it changed, the tabs that already belonged there, the pinned tabs it left, and the tabs another part of
+the client was moving at that moment (write the table again to take those).
+
+A tab opened with the + button is not placed by tier; writing the table again brings it in line.
+
+### Talking to another machine
+
+`agent_message_peers.<name>.accounts` limits which tabs may talk to another machine, by the account a tab belongs to.
+A child tab passes only when both its own account and the account its parent belonged to are in that list, so running
+children on a different account does not open a way their parent does not have.
 
 ## 見え方
 

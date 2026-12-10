@@ -341,6 +341,17 @@ def test_new_writes_the_model_and_the_effort_the_parent_chose(tabs, tmp_path):
     assert call["form"]["text"].startswith("<child-start>\ntier=normal\nmodel=haiku\neffort=low\n</child-start>\n\nread the design")
 
 
+def test_new_sends_the_named_account_with_the_request(tabs, tmp_path):
+    task = tmp_path / "task.txt"
+    task.write_text("use the tool\n", encoding="utf-8")
+    assert tabs.run("new", "SUB: tool", str(task), "--account", "work") == 0
+    [named] = tabs.backend.called("POST", "/sessions/ses_parent/children")
+    assert named["form"]["account"] == "work" and "account" not in named["form"]["text"].split("</child-start>")[0]
+    assert tabs.run("new", "SUB: plain", str(task)) == 0
+    [plain] = tabs.backend.called("POST", "/sessions/ses_parent/children")
+    assert "account" not in plain["form"] and "口座=" in tabs.out
+
+
 def test_new_refuses_a_value_that_could_break_the_block(tabs, tmp_path):
     task = tmp_path / "task.txt"
     task.write_text("x\n", encoding="utf-8")

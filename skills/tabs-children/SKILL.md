@@ -12,6 +12,11 @@ running when the parent restarts. Use `tabs` from the parent:
 ```
 tabs new <title> <task file>      open a child; the task becomes its first message
          [--model <name>] [--effort <level>]   the child's model and effort (the agent's launch script takes only values it allows)
+         [--account <account>]    the account the child belongs to (see below); the answer prints the account it runs on
+tabs tier-account <tab> --label <name> --parent <account> --child <account> | <tab> --remove | --default ...
+                                  the account of the tab of a tier and of the children it opens, for the tier the named
+                                  tab works in; it also changes which account the existing tabs belong to. Change it
+                                  only when the operator asks. A child cannot run it
 tabs children [--summary]         list the children this tab opened (id, memo state, what its Claude is doing, title)
 tabs close <child id> [--force]   close a child and clear its memo and untouched top page; a child still working needs --force
 tabs rename <child id> <title>    give a child the title of the work it holds now
@@ -37,7 +42,12 @@ limit on the number of children by default: split the work by what does not over
 the ones that have reported. A positive `child_sessions_max` in the client's configuration stops `tabs new` at that
 number.
 Read `tabs capacity` before opening several children at once: it shows how many more claudes the free memory holds
-and how much of each account is used, and the children share the parent's account.
+and how much of each account is used.
+A child does not take its parent's account. It belongs to the account `--account` names, else the one chosen for this
+tab's children (the tab's ⋯ menu), else the one the table of accounts by tier gives this tier, else the default account.
+Name `--account` only for a child that needs what another account has (its tools or connections): a named account with a
+fallback pins the child to it. `tabs new` warns when the child's account is at its hold line and the child would stop at
+once.
 A child that has reported but will take the next piece of the same work can wait asleep instead of closed: `tabs
 sleep <child id>` ends its Claude and frees its memory at once, without the quiet minutes of the sleep patrol, and
 the next `tabs send` to it reopens the same conversation. A message the parent delivers to a child that has reported

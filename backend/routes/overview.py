@@ -212,6 +212,10 @@ def _build_sessions_overview() -> dict:
             "account_id": sessions_meta[sid].account_id,
             "fallback_from": sessions_meta[sid].fallback_from,
             "account_pinned": sessions_meta[sid].account_pinned,
+            # The account the operator chose for the children the tab opens (= null: the table of accounts by tier),
+            # and, for a child, the account its parent belonged to.
+            "child_account": sessions_meta[sid].child_account,
+            "parent_home": sessions_meta[sid].parent_home,
             # The account a sleeping tab runs on once it is woken (= null for a tab that is awake), which the list
             # shows beside the one it last ran on.
             "account_on_wake": on_wake.get(sid),

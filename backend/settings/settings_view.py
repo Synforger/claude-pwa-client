@@ -1,6 +1,6 @@
 """What the settings screen shows: the usage and the lines of each account, the API wallets and what they spent this
 month, the settings of the programs that list API tabs, the tabs the account hold stopped, the tabs pinned to an account, the sleep and rollover of each agent, the
-notification title, the child limit and the facts about the machine that runs the backend. Reads the settings and the
+table of accounts by tier, the notification title, the child limit and the facts about the machine that runs the backend. Reads the settings and the
 state; changes nothing.
 
 Used by `routes/settings.py`.
@@ -22,8 +22,11 @@ from backend.account_fallback.fallback_settings import AHEAD_PCT_MAX, AHEAD_PCT_
 from backend.account_hold import hold_settings
 from backend.account_hold.hold_judgement import hold_line_pct, is_over_line
 from backend.account_hold.hold_tabs import account_of, held_tabs
+from backend.accounts.tier_account_settings import read_table, tier_mark
+from backend.accounts.tier_accounts import takes_tier_accounts
 from backend.observability.loop_stall import STALL_FILE_NAME
 from backend.settings.settings_fields import CONTEXT_PCT_MAX, CONTEXT_PCT_MIN, MINUTES_MIN, WARM_MINUTES_MAX
+from backend.terminal.tab_tier import tab_tier
 from backend.usage.usage import latest_from_tail, read_all_rate_limits_tail
 
 # How much of the end of the stall log is read to find its last record.
@@ -120,6 +123,21 @@ def _agent_view(agent_id: str, entry: object) -> dict:
     }
 
 
+def _tier_accounts_view() -> dict:
+    """The table of accounts by tier as the client uses it, in the shape `PUT /settings` takes (`default.parent` is null
+    while tabs stay where they are). `tab_marks` gives the mark of the tier of each tab, not a child, that the table
+    speaks for: the screen offers a tier by a tab that works in it, named from the list of tabs, and writes the row under
+    its mark. No path of a tier is in the answer."""
+    table = read_table()
+    return {
+        "default": {"parent": table.default.parent, "child": table.default.child},
+        "tiers": {mark: {"label": row.label, "parent": row.parent, "child": row.child}
+                  for mark, row in table.rows.items()},
+        "tab_marks": {meta.id: tier_mark(tab_tier(meta.id)) for meta in list(state.sessions_meta.values())
+                      if not meta.child and takes_tier_accounts(meta)},
+    }
+
+
 def build_view(now: float | None = None) -> dict:
     """Everything the settings screen shows, from the settings now in force and the state now."""
     now = time.time() if now is None else now
@@ -131,6 +149,7 @@ def build_view(now: float | None = None) -> dict:
         # The settings of the programs that list API tabs: the fields each program declared (`backend/api_tabs/`).
         "api_sources": api_tabs.source_views(),
         "agents": [_agent_view(agent_id, entry) for agent_id, entry in config.AGENTS.items()],
+        "tier_accounts": _tier_accounts_view(),
         "child_sessions_max": config.CHILD_SESSIONS_MAX,
         "notification_title": config.NOTIFICATION_TITLE_DEFAULT,
         "machine": {"version": RUNNING_VERSION, "backend_started_at": state.backend_start_time,

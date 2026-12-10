@@ -53,6 +53,7 @@ backend/accounts/account_move.py | backend/tests/accounts/test_account_move_pin.
 backend/accounts/client_message.py | backend/tests/accounts/test_client_message.py | The client's own messages are typed into agents' tabs and never into a tab set up for a program to ask.
 backend/accounts/login_identity.py | backend/tests/accounts/test_login_identity.py | Two accounts are found to be one login from the `oauthAccount` of their `.claude.json`, accounts that cannot be read are not compared, and nothing of the login is returned or logged.
 backend/accounts/shared_reopen.py | backend/tests/accounts/test_shared_projects.py | Between accounts that share records a move reopens the same conversation, and a shared record is never deleted.
+backend/accounts/tier_accounts.py | backend/tests/accounts/test_tier_accounts.py | Writing the table of accounts by tier changes only which account the tabs of a tier belong to, never where they run, leaves children and pinned tabs alone, gives the same result when written again, and prints no tier's path.
 backend/error_resume/error_judgement.py | backend/tests/error_resume/test_error_judgement.py | After a passing API error a tab is continued, waited for or given up on according to its state and how many messages already met the error.
 backend/error_resume/error_patrol.py | backend/tests/error_resume/test_error_patrol.py | A tab stopped by a passing API error gets one message to carry on, a second if it does not show, and then one notice to the parent or the operator.
 backend/jsonl/jsonl_predicates.py | backend/tests/error_resume/test_error_rows.py | Only passing server and rate errors in a conversation record count as stops to carry on from, never usage limits or setup errors.
@@ -119,6 +120,7 @@ POST /tier-tabs | backend/tests/tier_tabs/test_tier_tabs.py | Each tier of an ag
 
 # --- command line ---
 backend/cli/child_start.py | backend/tests/cli/test_child_start.py | The `<child-start>` block carries the tier, model and effort, and a value that could break the block is refused.
+backend/cli/tier_account.py | backend/tests/cli/test_tabs_tier_account.py | `tabs tier-account` sends one of its three forms and refuses in a child tab, and `tabs new --account` goes with the request, never into the child's block.
 backend/cli/claude_launcher.py | backend/tests/cli/test_claude_launcher.py | The default launcher keeps the alias's arguments on every start, removes the first-message file and starts claude without API keys.
 backend/cli/tab_state.py | backend/tests/cli/test_tab_state.py | `tabs list` shows one state word for a tab, the same for tabs of this and another machine.
 bin/tabs | backend/tests/cli/test_tabs.py | `tabs` opens, lists, closes and reports child tabs, rolls over, lists and sends, and says why whenever it refuses or fails.
@@ -262,6 +264,7 @@ GET /machine-load | backend/tests/routes/test_machine_load_routes.py | The load 
 backend/routes/chat.py | backend/tests/routes/test_chat_routes.py | Session doors answer 404 for an unknown tab, and the overview and the account and agent lists show what is configured and running.
 backend/_internal/stop_signal.py | backend/tests/routes/test_checks_end_at_stop.py | A stop ends running check commands with their processes and closes the ticket stream quietly.
 POST /sessions/{id}/children | backend/tests/routes/test_child_sessions.py | A tab can open a child that starts with the parent's message, within the limit, from this machine only.
+POST /sessions/{id}/children | backend/tests/routes/test_child_account.py | A child starts on the account named, chosen by its parent or given by the table, never just its parent's, and reaches another machine only when its parent's account may too.
 POST /debug/e2e/seed | backend/tests/routes/test_debug_e2e.py | Seeding a tab again leaves nothing of the earlier seed.
 backend/routes/files.py | backend/tests/routes/test_documents_routes.py | Documents open as page images under the same limits as other files, with a screen while converting and on failure.
 GET /extensions | backend/tests/routes/test_extensions.py | Valid extensions are listed in order and each invalid one is dropped with a warning.

@@ -10,6 +10,9 @@ A placed tab remembers its tier (`SessionDef.tier_tab`) and starts no claude: th
 A tier that already has a tab when it is first seen (= a tab the operator opened by hand) is recorded without
 placing another one. A tab the operator closes is not placed again: `tabs open <tier>` does that.
 
+A placed tab belongs to the account the table of accounts by tier gives its tier (`accounts/tier_account_settings.py`);
+without one, to the account of the nearest tier above it that has a tab.
+
 The first look waits `SEED_DELAY_SEC` after the backend starts, so the tiers of the tabs already running are
 known by then (= `tab_tier` learns them when the backend finds each tab's claude).
 """
@@ -22,6 +25,8 @@ from pathlib import Path
 
 from backend._common.agent_roles import child_agent_ids
 from backend._common.state import SessionDef, register_session, sessions_meta
+from backend.accounts.tier_account_settings import read_table
+from backend.accounts.tier_accounts import agent_takes_tier_accounts
 from backend.terminal.tab_tier import tab_tier
 from backend.terminal.tier import DEFAULT_TIER
 from backend.tier_tabs import record
@@ -112,12 +117,19 @@ def parent_account(agent_id: str, tier: str) -> str | None:
     return None
 
 
+def account_of_new_tab(agent_id: str, tier: str) -> str | None:
+    """The account a tab placed for `tier` belongs to: the one the table of accounts by tier names, else the one of the
+    tiers around it (`parent_account`)."""
+    named = read_table().for_tier(tier).parent if agent_takes_tier_accounts(agent_id) else None
+    return named or parent_account(agent_id, tier)
+
+
 def place_tab(agent_id: str, tier: str) -> SessionDef:
     """Place a tab of `agent_id` for `tier` in the list (= no claude yet) and record the tier."""
     from backend._common.config import AGENTS  # noqa: PLC0415
     cfg = AGENTS[agent_id]
     meta = register_session(agent_id, tab_name(tier, cfg.get("display_name") or agent_id), tier_tab=tier,
-                            account_id=parent_account(agent_id, tier))
+                            account_id=account_of_new_tab(agent_id, tier))
     tiers = record.load()
     tiers.setdefault(agent_id, set()).add(tier)
     record.save(tiers)

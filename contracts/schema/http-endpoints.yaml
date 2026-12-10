@@ -37,6 +37,8 @@ endpoints:
           created_at:  { type: string }
           tier:        { type: string, nullable: true, description: "the tier the tab's agent started in (= its AGENT_TIER), else the tier a tier tab was placed for; null when not known" }
           tier_tab:    { type: string, nullable: true, description: "the tier a tier tab was placed for (= its new conversations start in it); null for other tabs" }
+          child_account: { type: string, nullable: true, description: "the account the operator chose for the child tabs this tab opens; null = the table of accounts by tier (tier_accounts) decides" }
+          parent_home: { type: string, nullable: true, description: "for a child tab (and a fork of one), the account its parent belonged to when it opened it; another machine is open to the tab only when it is open to this account too. null for every other tab, and for a child opened before this was kept" }
           list_folder: { type: string, nullable: true, description: "the folder of the list this tab goes in (<agent id>/<folder>/...), ahead of its agent's list_folder; null for a tab placed by its agent" }
           list_in_other: { type: boolean, nullable: true, description: "where the operator put the tab in the list: true = in the folder Other at the bottom, false = above it; null = no choice, so the screen decides by what the tab is (an API tab and a tab of an agent a program asks are in Other). A tab under a listed parent goes where its parent is" }
           landed_at:   { type: number, nullable: true, description: "when (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count) or the operator sent to it. The list orders the tabs of a folder by it, newest first; null for a tab that has not landed since this was first kept (the list uses created_at)" }
@@ -60,7 +62,7 @@ endpoints:
     description: "全セッションの作業中 / 最後に見た時刻 / 入力待ち / 階層 / 眠り / 口座を 1 回で返す (= stream の overview と同じ中身)"
     response:
       type: object
-      description: "sid → { busy, last_seen_at, waiting_input, tier, asleep, title, account_id, fallback_from, account_pinned, account_on_wake, list_in_other, landed_at, pin, pin_folder }。 the rows of the API tabs (= the same ids as GET /sessions) have the same keys plus kind (= api), context_tokens and context_window, and busy, waiting_input and asleep are always false"
+      description: "sid → { busy, last_seen_at, waiting_input, tier, asleep, title, account_id, fallback_from, account_pinned, child_account, parent_home, account_on_wake, list_in_other, landed_at, pin, pin_folder }。 the rows of the API tabs (= the same ids as GET /sessions) have the same keys plus kind (= api), context_tokens and context_window, and busy, waiting_input and asleep are always false"
     response_kind: json
     auth: tailnet
     invariants:
@@ -94,20 +96,23 @@ endpoints:
 
   - method: PATCH
     path: /sessions/{sid}
-    description: "title / notify_mode / account_pinned / list_folder / list_in_other 更新"
+    description: "title / notify_mode / account_pinned / child_account / list_folder / list_in_other 更新"
     request_body:
       type: object
       properties:
         title:       { type: string }
         notify_mode: { type: string, description: "always / mentions / never" }
         account_pinned: { type: boolean }
+        child_account: { type: string, nullable: true, description: "the account the child tabs this tab opens start on; null = follow the table of accounts by tier. Unlike the other fields, null is a value: leave the field out to leave it as it is" }
         list_folder: { type: string, nullable: true, description: "the folder of the list the tab goes in (<agent id>/<folder>/...); null or empty = placed by its agent again" }
         list_in_other: { type: boolean, description: "true = put the tab in the list's folder Other, false = above it" }
     response_kind: json
     auth: tailnet
     invariants:
-      - "title / notify_mode / account_pinned / list_folder / list_in_other のみ更新可、 他 field は無視"
+      - "title / notify_mode / account_pinned / child_account / list_folder / list_in_other のみ更新可、 他 field は無視"
       - "list_folder の形が違えば 400 invalid_list_folder で、 ほかの欄も変えない"
+      - "child_account が設定に無い口座なら 400 unknown_account で、 ほかの欄も変えない"
+      - "固定を外すと (= account_pinned を true から false へ)、 タブの本来の口座を段の口座の表の口座 (親は parent、 子は child) に書き直す (= 動いている口座は変えない。 表がそのタブに何も言わなければ本来の口座も変えない)。 書き直しが要るのに口座の見回りが手を掛けている間は 409 account_busy で、 何も変えない"
       - "存在しない sid は 404"
     implementation: backend/routes/sessions.py
 
@@ -156,6 +161,7 @@ endpoints:
       - "from_uuid 不在は 404、 無ければ 400"
       - "fork lineage は parent_id 保持、 resume_session_id は落とす (= fork 初回役目終了)"
       - "新 session の account_id は親と同じ (= lineage の置き場所と spawn 先を必ず揃える)"
+      - "child_account と parent_home も親から写す"
     implementation: backend/routes/sessions.py
 
   - method: POST
@@ -429,6 +435,14 @@ endpoints:
               warm:          { type: object, description: "minutes / times / min_context_pct (黙ったタブの温め。 書いていなければ null)" }
             required: [id, display_name, rollover, warm]
         child_sessions_max:   { type: integer, nullable: true, description: "1 つのタブが同時に持てる子のタブの数。 null = 上限なし" }
+        tier_accounts:
+          type: object
+          description: "the table of accounts by tier as the client uses it, in the shape PUT /settings takes. No path of a tier is in it"
+          properties:
+            default:   { type: object, description: "parent (account id, or null while the tabs of a tier without a row stay on the account they have) / child (the account their children start on)" }
+            tiers:     { type: object, description: "mark → { label, parent, child }. The mark of a tier is the first 12 hex digits of the sha256 of its path; a row covers its tier and the tiers in its folder" }
+            tab_marks: { type: object, description: "tab id → the mark of its tier, for each tab (not a child) the table speaks for. The screen offers a tier by a tab in it (its name is in GET /sessions) and writes the row under the mark. Read only" }
+          required: [default, tiers, tab_marks]
         notification_title:   { type: string }
         machine:              { type: object, description: "version / backend_started_at / loop_stall ({ stood_still_sec, back_at } か null)" }
         limits:               { type: object, description: "weekdays / line_pct_min / line_pct_max / ahead_pct_min / ahead_pct_max / context_pct_min / context_pct_max / minutes_min / warm_minutes_max" }
@@ -455,7 +469,7 @@ endpoints:
               reason:  { type: string, nullable: true, description: "with settings_unreadable: why the file cannot be read" }
               tabs_unreadable: { type: string, nullable: true, description: "why the tab list file could not be read the last time it changed (the tabs it listed last are shown); null when it was read or is missing" }
             required: [id, fields, values, problem, reason, tabs_unreadable]
-      required: [accounts, agents, child_sessions_max, notification_title, machine, limits]
+      required: [accounts, agents, child_sessions_max, tier_accounts, notification_title, machine, limits]
     response_kind: json
     auth: tailnet
     invariants:
@@ -467,10 +481,10 @@ endpoints:
     description: "設定の画面から、 許した欄だけを部分的に変える (= config.json と同じ形で、 変える欄だけを書く。 null はその欄を消す)"
     request_body:
       type: object
-      description: "accounts.<口座>.fallback.at_pct / .fallback.ahead_pct / .fallback.seven_day_at_pct.<曜日> / .hold.five_hour_at_pct / .hold.seven_day_at_pct.<曜日>、 agents.<エージェント>.sleep.minutes / .rollover の数の欄、 child_sessions_max、 notification_title だけ"
+      description: "accounts.<口座>.fallback.at_pct / .fallback.ahead_pct / .fallback.seven_day_at_pct.<曜日> / .hold.five_hour_at_pct / .hold.seven_day_at_pct.<曜日>、 agents.<エージェント>.sleep.minutes / .rollover の数の欄、 tier_accounts.default.parent / .child / tier_accounts.tiers.<mark>.label / .parent / .child (行・default・tiers・表ごと null で消す)、 child_sessions_max、 notification_title だけ"
     response:
       type: object
-      description: "変えた後の GET /settings と同じ中身"
+      description: "変えた後の GET /settings と同じ中身。 tier_accounts を含む変更には tier_accounts_applied ({ rewritten, unchanged, pinned, busy }) が付く"
     response_kind: json
     auth: tailnet
     invariants:
@@ -478,6 +492,41 @@ endpoints:
       - "config.json の他の欄は、 値も並びも字下げも変えない (= 一時 file に書いてから置き換える)"
       - "書いた後に設定を読み直し、 次の見回りから新しい値で動く"
       - "config.json を読めない・書けない時は 500 (code = settings_not_written)"
+      - "tier_accounts の行は label・parent・child の 3 つが揃い、 口座は設定の accounts の id だけ。 行の鍵は 12 桁の mark で、 理由の文に段の path を出さない"
+      - "tier_accounts を含む変更のたびに (値が変わらなくても)、 段の分かる launcher の agent のタブ (聞かれる用を除く) のうち子でない・固定していないタブの本来の口座を表の parent に書き直す。 動いている口座は変えない。 rewritten = 書き換えた / unchanged = もう同じ / pinned = 固定で残した / busy = 口座の見回りが手を掛けていて残した (もう一度書けば当たる)"
+    implementation: backend/routes/settings.py
+
+  - method: POST
+    path: /tier-accounts
+    description: "write one row, or the default, of the table of accounts by tier, naming the tier by a tab that works in it (`tabs tier-account`)"
+    request_body:
+      type: object
+      description: "a form. tab + label + parent + child writes the row of the tab's tier; tab + remove=true removes it; default=true + parent + child writes the default"
+      properties:
+        tab:     { type: string, description: "a tab's id or title" }
+        default: { type: boolean }
+        remove:  { type: boolean }
+        label:   { type: string, description: "the name the settings screen shows the row by" }
+        parent:  { type: string, description: "account id of the tabs of the tier" }
+        child:   { type: string, description: "account id their child tabs start on" }
+    response:
+      type: object
+      properties:
+        default: { type: boolean }
+        removed: { type: boolean, description: "true when there was a row and it was removed" }
+        label:   { type: string, nullable: true }
+        parent:  { type: string, nullable: true }
+        child:   { type: string, nullable: true }
+        applied: { type: object, description: "rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings" }
+      required: [default, removed, label, parent, child, applied]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "this machine only (403 tier_account_local_only)"
+      - "a form that is none of the three is 400 tier_account_bad_request; an account the settings do not have is 400 settings_rejected; nothing is written"
+      - "a tab whose tier is not known yet is 409 tier_account_no_tier; a tab of an agent the table does not speak for is 409 tier_account_not_taken; an unknown tab is 404 agent_message_unknown_receiver"
+      - "no answer and no log line carries the path of a tier"
+      - "writes through the same path as PUT /settings, and puts the table onto the tabs the same way"
     implementation: backend/routes/settings.py
 
   - method: PUT

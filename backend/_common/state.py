@@ -184,8 +184,16 @@ class SessionDef:
     # so that it is told about once.
     error_gave_up: str | None = None
     # The operator keeps this tab on its own account: the account fallback never moves it, and brings it back at the
-    # next break when it runs elsewhere. A child tab starts with its parent's mark.
+    # next break when it runs elsewhere. A child tab starts with its parent's mark when it belongs to the account its
+    # parent belongs to, or with its own when it was opened on a named account (`accounts/child_account.py`).
     account_pinned: bool = False
+    # The account the child tabs this tab opens start on, as the operator chose for this tab; None to follow the table
+    # of accounts by tier (`accounts/tier_account_settings.py`).
+    child_account: str | None = None
+    # For a child tab (and a fork of one): the account its parent belonged to when it opened it, kept after the parent
+    # is closed. Another machine is open to the tab only when it is open to this account too
+    # (`routes/agent_messages.py`). None for every other tab.
+    parent_home: str | None = None
     # When (epoch seconds) the account fallback asked this tab to come to a break because its account was at the
     # line while the tab kept answering (`backend/account_fallback/`). It is why no second request is sent during one
     # stay above the line, also after a restart; cleared when the usage is under the line or the tab has moved.
@@ -264,6 +272,8 @@ class SessionDef:
             "error_resumed": self.error_resumed.to_dict() if self.error_resumed is not None else None,
             "error_gave_up": self.error_gave_up,
             "account_pinned": self.account_pinned,
+            "child_account": self.child_account,
+            "parent_home": self.parent_home,
             "pause_asked_at": self.pause_asked_at,
             "held_at": self.held_at,
             "hold_asked_at": self.hold_asked_at,
@@ -360,6 +370,8 @@ def _load_sessions_meta() -> dict[str, SessionDef]:
                 error_resumed=ErrorResumeMark.from_dict(entry.get("error_resumed")),
                 error_gave_up=_optional_str(entry.get("error_gave_up")),
                 account_pinned=entry.get("account_pinned") is True,
+                child_account=_optional_str(entry.get("child_account")),
+                parent_home=_optional_str(entry.get("parent_home")),
                 pause_asked_at=_optional_number(entry.get("pause_asked_at")),
                 held_at=_optional_number(entry.get("held_at")),
                 hold_asked_at=_optional_number(entry.get("hold_asked_at")),
@@ -824,6 +836,8 @@ def register_session(
     fallback_from: str | None = None,
     list_folder: str | None = None,
     child_settings: dict[str, str] | None = None,
+    child_account: str | None = None,
+    parent_home: str | None = None,
 ) -> SessionDef:
     """新規セッションを登録して全状態 dict を初期化する。 永続化まで行う。
 
@@ -831,7 +845,9 @@ def register_session(
     (= 出自と、 初回 spawn で resume する claude session id)。 子のタブ (= child) は parent_id だけを持つ。
     tier_tab は階層のタブとして置くタブにだけ渡す (= 新しい会話をその階層で起動する)。
     tier は、 claude が起動する前から決まっている階層 (= 子のタブは親の階層で起動する)。
-    account_pinned / fallback_from は子のタブが親から継ぐ物 (= 口座の固定の印と、 親が逃げ先で動いている時の本来の口座)。
+    account_pinned は子のタブが固定つきで立つ時の印。 fallback_from は、 本来の口座と違う口座で立てるタブの本来の口座。
+    child_account は、 このタブが立てる子の口座 (= フォークは元のタブから写す)。 parent_home は子のタブ (とそのフォーク) の
+    親の本来の口座。
     list_folder は、 一覧でこのタブを並べる folder (= 確かめ済みの値。 `_common/list_folder.py`)。
     child_settings は、 親が子のタブに選んだ model と effort (= 子の最初の発話の `<child-start>` の塊から読んだ物)。
     account_id は config.json accounts の key (= 個人 / 会社 OAuth の選択)。 None は
@@ -851,7 +867,7 @@ def register_session(
         parent_id=parent_id, resume_session_id=resume_session_id,
         account_id=account_id, child=child, tier_tab=tier_tab, tier=tier,
         account_pinned=account_pinned, fallback_from=fallback_from, list_folder=list_folder,
-        child_settings=dict(child_settings or {}),
+        child_settings=dict(child_settings or {}), child_account=child_account, parent_home=parent_home,
     )
     if child:
         # 子のタブは親が仕事を渡すために立てる物で、 進みは親への報告で届く。 通知は切って立てる (= 画面の ⚙ で入れ直せる)
@@ -910,6 +926,18 @@ def set_account_pinned(session_id: str, pinned: bool) -> bool:
     if meta is None:
         return False
     meta.account_pinned = pinned
+    save_sessions_meta()
+    sessions_overview.notify()
+    return True
+
+
+def set_child_account(session_id: str, account_id: str | None) -> bool:
+    """The account the child tabs this tab opens start on (a checked account), None to follow the table of accounts by
+    tier again; kept with the tab. → False when there is no such tab."""
+    meta = sessions_meta.get(session_id)
+    if meta is None:
+        return False
+    meta.child_account = account_id
     save_sessions_meta()
     sessions_overview.notify()
     return True
