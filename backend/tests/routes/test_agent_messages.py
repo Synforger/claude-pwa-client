@@ -974,7 +974,7 @@ def test_a_message_to_a_tab_that_is_already_starting_waits_for_it(client, tabs, 
 
 def test_a_shell_in_the_pane_takes_a_message_when_the_tab_remembers_its_tier(client, tabs, typed, started, monkeypatch):
     monkeypatch.setattr(am, "uses_launcher", lambda sid: True)
-    tabs["ses_idle"].tier = "projects/P"
+    tabs["ses_idle"].tier = "tiers/P"
     assert _send(client, to="ses_idle").status_code == 200
     assert typed[0][0] == "ses_idle"
 

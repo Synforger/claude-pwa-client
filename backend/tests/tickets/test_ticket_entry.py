@@ -6,13 +6,13 @@ import json
 from backend.tickets import ticket_entry
 from backend.tickets.ticket_entry import Writer
 
-WRITER = Writer("ses_a", "client work", "projects/AP")
+WRITER = Writer("ses_a", "client work", "tiers/AP")
 
 
 def test_a_line_has_the_kind_the_time_the_writer_and_the_text():
     entry = ticket_entry.make_entry(ticket_entry.ADDED, WRITER, "done", at="2026-11-19T01:00:00.000+00:00")
     assert entry == {"kind": "added", "at": "2026-11-19T01:00:00.000+00:00", "tab": "ses_a", "tab_title": "client work",
-                     "tier": "projects/AP", "text": "done"}
+                     "tier": "tiers/AP", "text": "done"}
 
 
 def test_the_fields_only_some_kinds_have_come_with_the_line():

@@ -39,7 +39,7 @@ def tier_folder(tier):
     if tier == "normal":
         return AGENT
     folder = AGENT / tier
-    return folder if tier.startswith("projects/") and folder.is_dir() else None
+    return folder if tier.startswith("tiers/") and folder.is_dir() else None
 
 
 def tier_of(message):
@@ -115,7 +115,7 @@ class Backend:
                 if method == "POST" and self.path == "/tier-tabs":
                     if backend.answers.get("tier-tabs", 200) != 200:
                         return self.reply(backend.answers["tier-tabs"], {"detail": {"code": "tier_tab_exists", "message": "has one"}})
-                    return self.reply(200, {"id": "ses_tier", "title": "B", "child": False, "tier_tab": "projects/B"})
+                    return self.reply(200, {"id": "ses_tier", "title": "B", "child": False, "tier_tab": "tiers/B"})
                 if method == "POST" and self.path.endswith("/title"):
                     if backend.answers.get("title", 200) != 200:
                         return self.reply(backend.answers["title"], {"detail": {
@@ -276,7 +276,7 @@ def test_a_root_with_several_agents_gives_the_one_the_tab_works_in(tmp_path):
     two = add_launcher(root, "two")
     env = {"HOME": str(tmp_path), "AGENT_PLATFORM_ROOT": str(root)}
     assert placed(where(env, "nothing", cwd=two))["agent"] == str(two)
-    tier = two / "projects/P/subprojects/S"
+    tier = two / "tiers/P/tiers/S"
     tier.mkdir(parents=True)
     assert placed(where(env, "nothing", cwd=tier))["agent"] == str(two)
 
@@ -698,7 +698,7 @@ def test_a_conversation_rolls_over_once_its_journal_is_written_and_committed(tab
 
 
 def test_a_journal_in_a_repo_without_a_remote_needs_only_the_commit(tabs):
-    local = tabs.agent / "projects/local-tier"
+    local = tabs.agent / "tiers/local-tier"
     (local / "journal/2026-01-01").mkdir(parents=True)
     git(local, "init", "-q", "-b", "master")
     journal = local / "journal/2026-01-01/session-01.md"
@@ -780,15 +780,15 @@ def test_the_listing_hides_a_tab_working_in_a_boundary_this_tab_does_not_know(tm
 # --- 階層のタブ -----------------------------------------------------------------------------------------
 
 def test_open_asks_the_backend_for_the_tier_s_tab_of_this_agent(tabs):
-    assert tabs.run("open", "projects/B") == 0
+    assert tabs.run("open", "tiers/B") == 0
     [call] = tabs.backend.called("POST", "/tier-tabs")
-    assert call["form"] == {"agent_dir": str(tabs.agent), "tier": "projects/B"}
+    assert call["form"] == {"agent_dir": str(tabs.agent), "tier": "tiers/B"}
     assert "置きました: ses_tier (B)" in tabs.out
 
 
 def test_open_names_the_backend_s_refusal(tabs):
     tabs.backend.answers["tier-tabs"] = 409
-    assert tabs.run("open", "projects/B") == 1
+    assert tabs.run("open", "tiers/B") == 1
     assert "tier_tab_exists" in tabs.err
 
 
@@ -796,11 +796,11 @@ def test_the_listing_shows_a_placed_tier_tab_before_its_claude_starts(tabs):
     tabs.backend.tabs = [
         {"id": "ses_parent", "title": "main", "agent_id": "agent_a", "child": False, "parent_id": None},
         {"id": "ses_placed", "title": "P", "agent_id": "agent_a", "child": False, "parent_id": None,
-         "tier_tab": "projects/P"},
+         "tier_tab": "tiers/P"},
         {"id": "ses_theirs", "title": "Q", "agent_id": "agent_b", "child": False, "parent_id": None,
          "tier_tab": "normal"},
         {"id": "ses_hand", "title": "hand", "agent_id": "agent_a", "child": False, "parent_id": None,
-         "tier": "projects/P"},
+         "tier": "tiers/P"},
         {"id": "ses_fresh", "title": "desk", "agent_id": "agent_a", "child": False, "parent_id": None},
     ]
     tabs.backend.local_tabs = [
@@ -811,10 +811,10 @@ def test_the_listing_shows_a_placed_tier_tab_before_its_claude_starts(tabs):
     ]
     assert tabs.run("list") == 0
     lines = {line.split()[0]: line for line in tabs.out.splitlines() if line.strip()}
-    assert lines["ses_placed"].split("  ") == ["ses_placed", "projects/P", "口座=personal", "未起動", "境界=なし", "P"]
+    assert lines["ses_placed"].split("  ") == ["ses_placed", "tiers/P", "口座=personal", "未起動", "境界=なし", "P"]
     assert lines["ses_theirs"].split("  ")[1] == "別の agent"
     # a tab the operator opened, with no claude right now, is told apart from a tab that does not exist
-    assert lines["ses_hand"].split("  ") == ["ses_hand", "projects/P", "口座=personal", "未起動", "境界=なし", "hand"]
+    assert lines["ses_hand"].split("  ") == ["ses_hand", "tiers/P", "口座=personal", "未起動", "境界=なし", "hand"]
     # no tier: where it works cannot be checked, so its name stays hidden
     assert lines["ses_fresh"].split("  ") == ["ses_fresh", "別の境界", "口座=personal", "起こせない", "境界=なし", "(別の境界のタブ)"]
 
@@ -822,8 +822,8 @@ def test_the_listing_shows_a_placed_tier_tab_before_its_claude_starts(tabs):
 def test_the_listing_tells_a_tab_put_to_sleep_from_one_that_never_started(tabs):
     tabs.backend.tabs = [
         {"id": "ses_parent", "title": "main", "agent_id": "agent_a", "child": False, "parent_id": None},
-        {"id": "ses_nap", "title": "nap", "agent_id": "agent_a", "child": False, "parent_id": None, "tier": "projects/P"},
-        {"id": "ses_new", "title": "new", "agent_id": "agent_a", "child": False, "parent_id": None, "tier": "projects/P"},
+        {"id": "ses_nap", "title": "nap", "agent_id": "agent_a", "child": False, "parent_id": None, "tier": "tiers/P"},
+        {"id": "ses_new", "title": "new", "agent_id": "agent_a", "child": False, "parent_id": None, "tier": "tiers/P"},
     ]
     tabs.backend.local_tabs = [
         {"id": "ses_nap", "reachable": True, "conversation": "conv-nap", "asleep": True},
@@ -871,7 +871,7 @@ def test_the_listing_shows_an_api_tab_with_the_state_api_no_tier_and_its_name_as
 
 
 def test_the_listing_shows_only_the_account_a_sleeping_tab_wakes_on(tabs):
-    asleep = {"agent_id": "agent_a", "child": False, "parent_id": None, "tier": "projects/P"}
+    asleep = {"agent_id": "agent_a", "child": False, "parent_id": None, "tier": "tiers/P"}
     tabs.backend.tabs = [
         {"id": "ses_parent", "title": "main", "agent_id": "agent_a", "child": False, "parent_id": None},
         {**asleep, "id": "ses_back", "title": "back", "account_id": "personal", "account_on_wake": "work"},
@@ -929,7 +929,7 @@ class OutwardNamesWorld:
 
     def __init__(self, tabs: Tabs):
         self.tabs = tabs
-        self.folder = {name: tabs.agent / "projects" / name for name in ("B", "C", "D", "Open")}
+        self.folder = {name: tabs.agent / "tiers" / name for name in ("B", "C", "D", "Open")}
         for folder in self.folder.values():
             folder.mkdir(parents=True)
         sessions = tabs.home / ".claude/sessions"
@@ -974,9 +974,9 @@ def listed(tabs: Tabs) -> dict[str, list[str]]:
 
 
 def test_the_listing_names_a_hidden_tab_by_its_outward_name_only_when_its_folder_is_that_name_s(world):
-    world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"},
-              {"id": "ses_c", "title": "client C", "tier_tab": "projects/C"},
-              {"id": "ses_open", "title": "Open", "tier_tab": "projects/Open"})
+    world.put({"id": "ses_b", "title": "client B", "tier_tab": "tiers/B"},
+              {"id": "ses_c", "title": "client C", "tier_tab": "tiers/C"},
+              {"id": "ses_open", "title": "Open", "tier_tab": "tiers/Open"})
     world.install_guard({"role-b": str(world.folder["B"]), "role-open": str(world.folder["Open"])})
     lines = listed(world.tabs)
     # a hidden tab keeps the hidden tier; its name cell is the outward name itself
@@ -984,15 +984,15 @@ def test_the_listing_names_a_hidden_tab_by_its_outward_name_only_when_its_folder
     # another folder: the name does not apply
     assert lines["ses_c"][1:] == ["別の境界", "口座=personal", "未起動", "境界=なし", "(別の境界のタブ)"]
     # a tab that is not hidden shows its own name, even in the folder of an outward name
-    assert lines["ses_open"][1:] == ["projects/Open", "口座=personal", "未起動", "境界=なし", "Open"]
+    assert lines["ses_open"][1:] == ["tiers/Open", "口座=personal", "未起動", "境界=なし", "Open"]
     # the guard is asked once, with the viewer's folder and claude session
     assert world.roles_asked() == [["--roles", "--folder", str(world.tabs.agent), "--session", "viewer-conv"]]
 
 
 def test_capacity_hides_the_heavy_bundles_of_the_tabs_the_listing_hides_with_the_same_cells(world):
-    world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"},
-              {"id": "ses_c", "title": "client C", "tier_tab": "projects/C"},
-              {"id": "ses_open", "title": "Open", "tier_tab": "projects/Open"})
+    world.put({"id": "ses_b", "title": "client B", "tier_tab": "tiers/B"},
+              {"id": "ses_c", "title": "client C", "tier_tab": "tiers/C"},
+              {"id": "ses_open", "title": "Open", "tier_tab": "tiers/Open"})
     world.install_guard({"role-b": str(world.folder["B"])})
     busy = [{"pid": 500 + index, "parent_pid": 1, "group_id": 500 + index, "cpu_percent": 90.0 - index,
              "rss_kb": 1024, "elapsed_seconds": 600, "name": "python3", "command": f"python3 {tab}-secret-run.py",
@@ -1013,7 +1013,7 @@ def test_capacity_hides_the_heavy_bundles_of_the_tabs_the_listing_hides_with_the
 
 
 def test_the_listing_compares_the_outward_name_folder_by_its_real_path(world):
-    world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"})
+    world.put({"id": "ses_b", "title": "client B", "tier_tab": "tiers/B"})
     (world.tabs.work / "link").symlink_to(world.folder["B"])
     world.install_guard({"role-b": str(world.tabs.work / "link")})
     assert listed(world.tabs)["ses_b"][-1] == "role-b"
@@ -1021,7 +1021,7 @@ def test_the_listing_compares_the_outward_name_folder_by_its_real_path(world):
 
 @pytest.mark.parametrize("guard", ["missing", "old", "failing", "junk"])
 def test_without_an_answer_from_the_guard_the_listing_stays_as_it_was(world, guard):
-    world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"})
+    world.put({"id": "ses_b", "title": "client B", "tier_tab": "tiers/B"})
     if guard == "old":
         world.install_guard({}, exit_code=2)
     elif guard == "failing":
@@ -1067,7 +1067,7 @@ def send(tabs: Tabs, to: str) -> int:
 
 
 def test_a_tab_id_is_sent_as_it_is_without_asking_the_guard(world):
-    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "projects/B"})
+    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "tiers/B"})
     world.install_guard({"role-b": str(world.folder["B"])})
     assert send(world.tabs, "ses_b") == 0
     assert sent_to(world.tabs) == ["ses_b"]
@@ -1075,14 +1075,14 @@ def test_a_tab_id_is_sent_as_it_is_without_asking_the_guard(world):
 
 
 def test_a_message_kept_for_a_stopped_tab_says_so_instead_of_delivered(world):
-    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "projects/B"})
+    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "tiers/B"})
     world.tabs.backend.answers["send-body"] = {"kept": True}
     assert send(world.tabs, "ses_b") == 0
     assert "預かりました: ses_b" in world.tabs.out and "届きました" not in world.tabs.out
 
 
 def test_a_message_kept_while_a_window_is_open_says_so_instead_of_delivered(world):
-    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "projects/B"})
+    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "tiers/B"})
     world.tabs.backend.answers["send-body"] = {"held": "window"}
     assert send(world.tabs, "ses_b") == 0
     assert "預かりました: ses_b" in world.tabs.out and "窓が閉じたら届けます" in world.tabs.out
@@ -1090,7 +1090,7 @@ def test_a_message_kept_while_a_window_is_open_says_so_instead_of_delivered(worl
 
 
 def test_a_message_kept_for_a_machine_that_does_not_answer_says_so_with_the_reason(world):
-    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "projects/B"})
+    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "tiers/B"})
     world.tabs.backend.answers["send-body"] = {
         "outbox": True, "reason": "peer_offline", "message": "home の機械は tailnet に出ていません。 眠っているか、 電源か網が落ちています"}
     assert send(world.tabs, "ses_b") == 0
@@ -1100,14 +1100,14 @@ def test_a_message_kept_for_a_machine_that_does_not_answer_says_so_with_the_reas
 
 
 def test_a_message_the_other_machine_had_already_says_it_was_not_typed_again(world):
-    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "projects/B"})
+    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "tiers/B"})
     world.tabs.backend.answers["send-body"] = {"duplicate": True}
     assert send(world.tabs, "ses_b") == 0
     assert "届きました: ses_b" in world.tabs.out and "既に届いていた" in world.tabs.out
 
 
 def test_each_run_of_send_gives_the_message_a_new_id_of_32_hex_digits(world):
-    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "projects/B"})
+    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "tiers/B"})
     ids = []
     for _ in range(2):
         assert send(world.tabs, "ses_b") == 0
@@ -1118,7 +1118,7 @@ def test_each_run_of_send_gives_the_message_a_new_id_of_32_hex_digits(world):
 
 
 def test_an_outward_name_goes_to_the_only_tab_working_in_its_folder(world):
-    world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"}, {"id": "ses_c", "title": "client C", "tier_tab": "projects/C"})
+    world.put({"id": "ses_b", "title": "client B", "tier_tab": "tiers/B"}, {"id": "ses_c", "title": "client C", "tier_tab": "tiers/C"})
     world.install_guard({"role-b": str(world.folder["B"])})
     assert send(world.tabs, "role-b") == 0
     assert sent_to(world.tabs) == ["ses_b"]
@@ -1127,17 +1127,17 @@ def test_an_outward_name_goes_to_the_only_tab_working_in_its_folder(world):
 
 
 def test_an_outward_name_with_several_tabs_goes_to_the_tab_placed_for_its_tier(world):
-    world.put({"id": "ses_hand", "title": "hand", "tier": "projects/B"},
-              {"id": "ses_placed", "title": "placed", "tier_tab": "projects/B"},
-              {"id": "ses_child", "title": "child", "tier": "projects/B", "child": True, "parent_id": "ses_placed"})
+    world.put({"id": "ses_hand", "title": "hand", "tier": "tiers/B"},
+              {"id": "ses_placed", "title": "placed", "tier_tab": "tiers/B"},
+              {"id": "ses_child", "title": "child", "tier": "tiers/B", "child": True, "parent_id": "ses_placed"})
     world.install_guard({"role-b": str(world.folder["B"])})
     assert send(world.tabs, "role-b") == 0
     assert sent_to(world.tabs) == ["ses_placed"]
 
 
 @pytest.mark.parametrize("rows", [
-    [{"id": "ses_x", "title": "x", "tier": "projects/B"}, {"id": "ses_y", "title": "y", "tier": "projects/B"}],
-    [{"id": "ses_x", "title": "x", "tier_tab": "projects/B"}, {"id": "ses_y", "title": "y", "tier_tab": "projects/B"}],
+    [{"id": "ses_x", "title": "x", "tier": "tiers/B"}, {"id": "ses_y", "title": "y", "tier": "tiers/B"}],
+    [{"id": "ses_x", "title": "x", "tier_tab": "tiers/B"}, {"id": "ses_y", "title": "y", "tier_tab": "tiers/B"}],
 ], ids=["no placed tab", "two placed tabs"])
 def test_an_outward_name_with_several_tabs_and_no_single_placed_one_asks_for_an_id(world, rows):
     world.put(*rows)
@@ -1149,16 +1149,16 @@ def test_an_outward_name_with_several_tabs_and_no_single_placed_one_asks_for_an_
 
 
 def test_an_outward_name_without_a_placed_tab_goes_to_the_only_tab_that_is_not_a_child(world):
-    world.put({"id": "ses_hand", "title": "hand", "tier": "projects/B"},
-              {"id": "ses_child", "title": "child", "tier": "projects/B", "child": True, "parent_id": "ses_hand"})
+    world.put({"id": "ses_hand", "title": "hand", "tier": "tiers/B"},
+              {"id": "ses_child", "title": "child", "tier": "tiers/B", "child": True, "parent_id": "ses_hand"})
     world.install_guard({"role-b": str(world.folder["B"])})
     assert send(world.tabs, "role-b") == 0
     assert sent_to(world.tabs) == ["ses_hand"]
 
 
 def test_two_tabs_that_are_not_children_and_no_placed_tab_say_why_and_leave_out_the_children(world):
-    world.put({"id": "ses_x", "title": "x", "tier": "projects/B"}, {"id": "ses_y", "title": "y", "tier": "projects/B"},
-              {"id": "ses_child", "title": "child", "tier": "projects/B", "child": True, "parent_id": "ses_x"})
+    world.put({"id": "ses_x", "title": "x", "tier": "tiers/B"}, {"id": "ses_y", "title": "y", "tier": "tiers/B"},
+              {"id": "ses_child", "title": "child", "tier": "tiers/B", "child": True, "parent_id": "ses_x"})
     world.install_guard({"role-b": str(world.folder["B"])})
     assert send(world.tabs, "role-b") == 1
     assert "その階層に置かれたタブがありません" in world.tabs.err
@@ -1167,7 +1167,7 @@ def test_two_tabs_that_are_not_children_and_no_placed_tab_say_why_and_leave_out_
 
 
 def test_an_outward_name_without_a_tab_is_refused_without_the_hint_to_open_one(world):
-    world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"})
+    world.put({"id": "ses_b", "title": "client B", "tier_tab": "tiers/B"})
     world.install_guard({"role-d": str(world.folder["D"])})
     assert send(world.tabs, "role-d") == 1
     assert "その名前のタブが見つかりません" in world.tabs.err
@@ -1176,8 +1176,8 @@ def test_an_outward_name_without_a_tab_is_refused_without_the_hint_to_open_one(w
 
 
 def test_an_outward_name_that_is_also_the_name_of_a_visible_tab_goes_to_neither(world):
-    world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"},
-              {"id": "ses_open", "title": "role-b", "tier_tab": "projects/Open"})
+    world.put({"id": "ses_b", "title": "client B", "tier_tab": "tiers/B"},
+              {"id": "ses_open", "title": "role-b", "tier_tab": "tiers/Open"})
     world.install_guard({"role-b": str(world.folder["B"])})
     assert send(world.tabs, "role-b") == 1
     assert "agent_message_ambiguous_receiver" in world.tabs.err
@@ -1186,22 +1186,22 @@ def test_an_outward_name_that_is_also_the_name_of_a_visible_tab_goes_to_neither(
 
 
 def test_the_name_of_a_hidden_tab_does_not_stand_in_the_way_of_an_outward_name(world):
-    world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"},
-              {"id": "ses_c", "title": "role-b", "tier_tab": "projects/C"})
+    world.put({"id": "ses_b", "title": "client B", "tier_tab": "tiers/B"},
+              {"id": "ses_c", "title": "role-b", "tier_tab": "tiers/C"})
     world.install_guard({"role-b": str(world.folder["B"])})
     assert send(world.tabs, "role-b") == 0
     assert sent_to(world.tabs) == ["ses_b"]
 
 
 def test_a_name_that_is_not_an_outward_name_is_left_to_the_backend(world):
-    world.put({"id": "ses_open", "title": "Open", "tier_tab": "projects/Open"})
+    world.put({"id": "ses_open", "title": "Open", "tier_tab": "tiers/Open"})
     world.install_guard({"role-b": str(world.folder["B"])})
     assert send(world.tabs, "Open") == 0
     assert sent_to(world.tabs) == ["Open"]
 
 
 def test_without_a_guard_that_knows_outward_names_a_name_is_left_to_the_backend(world):
-    world.put({"id": "ses_b", "title": "client B", "tier_tab": "projects/B"})
+    world.put({"id": "ses_b", "title": "client B", "tier_tab": "tiers/B"})
     assert send(world.tabs, "role-b") == 0
     assert sent_to(world.tabs) == ["role-b"]
     world.install_guard({}, exit_code=2)

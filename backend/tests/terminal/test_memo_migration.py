@@ -30,21 +30,21 @@ def test_a_plain_file_goes_to_the_place_of_the_tab(tab, legacy, agent_folder):
 
 
 def test_a_plain_file_follows_the_tier_the_tab_was_started_in(tab, legacy, agent_folder, monkeypatch):
-    (agent_folder / "projects" / "alpha").mkdir(parents=True)
-    tab.tier = "projects/alpha"
+    (agent_folder / "tiers" / "alpha").mkdir(parents=True)
+    tab.tier = "tiers/alpha"
     (legacy / f"{tab.id}.md").write_text("x", encoding="utf-8")
     migrate_memos(legacy)
-    assert (agent_folder / "projects" / "alpha" / "pages" / tab.id / "memo.md").read_text(encoding="utf-8") == "x"
+    assert (agent_folder / "tiers" / "alpha" / "pages" / tab.id / "memo.md").read_text(encoding="utf-8") == "x"
 
 
 def test_a_link_into_a_tier_folder_keeps_the_memo_in_that_folder(tab, legacy, agent_folder):
     """The launcher of earlier versions linked each tab's memo to `<tier folder>/notes/<tab id>.md`."""
-    kept = agent_folder / "projects" / "alpha" / "notes" / f"{tab.id}.md"
+    kept = agent_folder / "tiers" / "alpha" / "notes" / f"{tab.id}.md"
     kept.parent.mkdir(parents=True)
     kept.write_text("続き\n", encoding="utf-8")
     (legacy / f"{tab.id}.md").symlink_to(kept)
     migrate_memos(legacy)
-    moved = agent_folder / "projects" / "alpha" / "pages" / tab.id / "memo.md"
+    moved = agent_folder / "tiers" / "alpha" / "pages" / tab.id / "memo.md"
     assert moved.read_text(encoding="utf-8") == "続き\n"
     assert not kept.exists()
     assert not (legacy / f"{tab.id}.md").exists()

@@ -46,7 +46,7 @@ notify_minutes = 0.5
 [wake]
 interval_minutes = 0.05
 [notify]
-platform_tier = "projects/platform"
+platform_tier = "tiers/platform"
 `
 const LOOK_MS = 3_000
 const NOTIFY_MS = 30_000
@@ -106,8 +106,8 @@ test.describe('golden: load-watch', () => {
       if (!res.ok()) throw new Error(`seed ${data.sid}: ${res.status()} ${await res.text()}`)
       return res.json()
     }
-    const parentRecord = (await seed({ sid: PARENT, title: 'load head', tier: 'projects/Work' })).jsonl_path
-    await seed({ sid: PLATFORM, title: 'platform', tier: 'projects/platform' })
+    const parentRecord = (await seed({ sid: PARENT, title: 'load head', tier: 'tiers/Work' })).jsonl_path
+    await seed({ sid: PLATFORM, title: 'platform', tier: 'tiers/platform' })
 
     // The parent opens a child through the real door: its terminal is a real shell carrying the parent's id. The
     // child has no record yet, so the first message cannot be written and the door answers 409; the tab stands.
@@ -117,7 +117,7 @@ test.describe('golden: load-watch', () => {
     await until(() => tmux('has-session', '-t', `pwa-${child}`).status === 0)
     expect(tmux('show-environment', '-t', `pwa-${child}`, 'PWA_PARENT_SID').stdout.trim()).toBe(`PWA_PARENT_SID=${PARENT}`)
     const childRecord = (await seed({ sid: child, title: CHILD_TITLE, child: true, parent_id: PARENT,
-      tier: 'projects/Work' })).jsonl_path
+      tier: 'tiers/Work' })).jsonl_path
 
     // From the child's shell, a shell that starts the busy loop and ends: the loop's parent is gone.
     const pidFile = resolve(root, 'loop.pid')

@@ -35,7 +35,7 @@ def template_file(agent_folder: Path) -> Path:
 def pages_root_from(agent_folder: Path, page_folder: Path) -> str:
     """The relative path from `page_folder` (= the folder a top page is written in) to the agent's `pages` folder,
     with `/` and no trailing one: `..` for a tab of the agent's own folder, `../../../../pages` for a tab of
-    `tiers/<name>` or `projects/<name>`. Only the paths are compared; nothing is read from the disk."""
+    `tiers/<name>`. Only the paths are compared; nothing is read from the disk."""
     return Path(os.path.relpath(agent_folder / PAGES_FOLDER, page_folder)).as_posix()
 
 

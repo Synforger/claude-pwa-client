@@ -36,7 +36,7 @@ stale_minutes = 3      # 状態 B がこれより古ければ、読み手は信�
 [wake]
 interval_minutes = 1   # 見張りが測る間 (止めたタブを起こすのも、この間に 1 本)
 [notify]
-platform_tier = "projects/platform"   # 最後の受け手のタブが働く階層 (書かなければ最後の受け手なし)
+platform_tier = "tiers/platform"   # 最後の受け手のタブが働く階層 (書かなければ最後の受け手なし)
 ```
 
 `platform_tier` だけは文字列で、空でない時だけ読みます。書かない時に当てはまる既定の値はありません。

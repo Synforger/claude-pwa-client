@@ -10,7 +10,7 @@ from backend.cli.child_start import NewChild, child_start_text, parse_new, read_
 
 def test_without_options_the_block_names_the_tier_only():
     assert parse_new(["t", "task.md"]) == NewChild("t", Path("task.md"), {})
-    assert child_start_text("projects/AP", {}, "do it") == "<child-start>\ntier=projects/AP\n</child-start>\n\ndo it"
+    assert child_start_text("tiers/AP", {}, "do it") == "<child-start>\ntier=tiers/AP\n</child-start>\n\ndo it"
 
 
 def test_the_model_and_the_effort_follow_the_tier_in_a_fixed_order():
@@ -39,7 +39,7 @@ def test_a_value_that_could_break_the_block_is_refused(value):
 
 def test_the_settings_written_into_the_block_are_read_back_as_they_were_chosen():
     for settings in ({}, {"model": "haiku"}, {"effort": "low"}, {"model": "opus", "effort": "xhigh"}):
-        assert read_settings(child_start_text("projects/AP", settings, "do it\nmodel=opus")) == settings
+        assert read_settings(child_start_text("tiers/AP", settings, "do it\nmodel=opus")) == settings
 
 
 @pytest.mark.parametrize("text", [

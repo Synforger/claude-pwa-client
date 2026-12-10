@@ -6,16 +6,16 @@ import pytest
 
 from backend._common.page_folders import folder_list_problem, is_served
 
-TIERS = ("*/pages", "*/projects/**/pages", "agent/projects/sample/research/explainer")
+TIERS = ("*/pages", "*/tiers/**/pages", "agent/tiers/sample/research/explainer")
 
 
 @pytest.mark.parametrize("path", [
     "agent/pages/tab/index.html",
     "agent/pages/_common/toc.js",
-    "agent/projects/sample/pages/tab/branch/guide.html",
-    "agent/projects/sample/subprojects/tool/subprojects/part/pages/tab/index.html",
-    "agent/projects/sample/research/explainer/index.html",
-    "agent/projects/sample/research/explainer/data/layout.json",
+    "agent/tiers/sample/pages/tab/branch/guide.html",
+    "agent/tiers/sample/tiers/tool/tiers/part/pages/tab/index.html",
+    "agent/tiers/sample/research/explainer/index.html",
+    "agent/tiers/sample/research/explainer/data/layout.json",
 ])
 def test_a_file_in_a_listed_folder_or_below_is_served(path: str) -> None:
     assert is_served(path, TIERS)
@@ -27,12 +27,12 @@ def test_a_file_in_a_listed_folder_or_below_is_served(path: str) -> None:
     "pages",
     "agent/pages",
     "agent/pages-old/index.html",
-    "agent/projects/sample/research/notes.html",
-    "agent/projects/sample/research/explainer-old/index.html",
+    "agent/tiers/sample/research/notes.html",
+    "agent/tiers/sample/research/explainer-old/index.html",
     "agent/_scratch/pages/index.html",
-    "agent/projects/_template/pages/index.html",
-    "agent/projects/sample/_scratch/copy/pages/index.html",
-    "agent/projects/sample/.hidden/pages/index.html",
+    "agent/tiers/_template/pages/index.html",
+    "agent/tiers/sample/_scratch/copy/pages/index.html",
+    "agent/tiers/sample/.hidden/pages/index.html",
     ".agent/pages/index.html",
     "_agent/pages/index.html",
 ])
@@ -59,7 +59,7 @@ def test_a_name_is_the_same_in_either_unicode_form() -> None:
 
 
 def test_a_path_of_many_folders_is_judged() -> None:
-    assert not is_served("agent/projects/" + "x/" * 5000 + "index.html", TIERS)
+    assert not is_served("agent/tiers/" + "x/" * 5000 + "index.html", TIERS)
 
 
 @pytest.mark.parametrize("value, problem", [

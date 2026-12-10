@@ -3,9 +3,9 @@
 
 An agent turns this on with `tier_tabs: true` in its configuration (it needs `launcher: true`, since only the
 launcher reads the tier from the first message). Its tiers are read from its folder (`cwd`) in the grammar of
-`terminal/tier.py`: `normal`, and every folder in a container of a tier, as deep as they go (= `tiers/<A>/tiers/<B>`,
-`projects/<A>/subprojects/<B>`; folders whose name starts with `_` or `.` are not tiers). Every `TICK_SEC` the backend
-places a tab for each tier that is not in the record yet (`record.py`).
+`terminal/tier.py`: `normal`, and every folder in the `tiers/` of a tier, as deep as they go (= `tiers/<A>/tiers/<B>`;
+folders whose name starts with `_` or `.` are not tiers). Every `TICK_SEC` the backend places a tab for each tier that
+is not in the record yet (`record.py`).
 A placed tab remembers its tier (`SessionDef.tier_tab`) and starts no claude: the first message sent to it
 (by the operator, or a message from another tab) starts its claude in that tier (`terminal/first_message.py`).
 A tier that already has a tab when it is first seen (= a tab the operator opened by hand) is recorded without
@@ -29,7 +29,7 @@ from backend._common.state import SessionDef, register_session, sessions_meta
 from backend.accounts.tier_account_settings import read_table
 from backend.accounts.tier_accounts import agent_takes_tier_accounts
 from backend.terminal.tab_tier import tab_tier
-from backend.terminal.tier import DEFAULT_TIER, child_tier, containers_below, parent_tier
+from backend.terminal.tier import DEFAULT_TIER, TIERS_FOLDER, child_tier, parent_tier
 from backend.tier_tabs import record
 from backend.tier_tabs.envelope import tab_name
 
@@ -51,16 +51,15 @@ def folder_tiers(folder: Path) -> list[str]:
 
 def _tiers_below(tier_folder: Path, tier: str, seen: set[Path]) -> list[str]:
     """Every tier below `tier`, whose folder is `tier_folder`, depth first. A folder reached a second time (= a link
-    back up the tree, or from one form's container to the other's) is left out, so the walk ends."""
+    back up the tree) is left out, so the walk ends."""
     tiers: list[str] = []
-    for container in containers_below(tier):
-        for folder in _tier_folders(tier_folder / container):
-            real = folder.resolve()
-            if real in seen:
-                continue
-            seen.add(real)
-            below = child_tier(tier, container, folder.name)
-            tiers += [below, *_tiers_below(folder, below, seen)]
+    for folder in _tier_folders(tier_folder / TIERS_FOLDER):
+        real = folder.resolve()
+        if real in seen:
+            continue
+        seen.add(real)
+        below = child_tier(tier, folder.name)
+        tiers += [below, *_tiers_below(folder, below, seen)]
     return tiers
 
 

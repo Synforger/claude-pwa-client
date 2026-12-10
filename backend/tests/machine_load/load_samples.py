@@ -123,8 +123,8 @@ BUSY_OUTSIDE = {
 
 #: The saved tab list (`session_meta.json`) that names the tabs of `OVERLOAD`
 SAVED_TABS = [
-    {"id": CHILD, "title": "load list", "tier": "projects/AP", "parent_id": HEAD, "child": True},
-    {"id": HEAD, "title": "AP", "tier": "projects/AP", "parent_id": None, "child": False},
+    {"id": CHILD, "title": "load list", "tier": "tiers/AP", "parent_id": HEAD, "child": True},
+    {"id": HEAD, "title": "AP", "tier": "tiers/AP", "parent_id": None, "child": False},
 ]
 
 

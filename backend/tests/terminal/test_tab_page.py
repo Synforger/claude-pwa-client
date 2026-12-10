@@ -38,8 +38,8 @@ def started_in(monkeypatch, tab, tier):
 # --- The fill-in (pure) ---
 
 def test_the_template_marks_are_filled_and_every_other_character_is_kept():
-    assert fill_template(TEMPLATE, title="設計", tier="projects/alpha", pages_root="../../../../pages") == (
-        '<html><title>設計</title><p>階層: projects/alpha</p><p>{{unknown}} {title} projects/alpha</p></html>')
+    assert fill_template(TEMPLATE, title="設計", tier="tiers/alpha", pages_root="../../../../pages") == (
+        '<html><title>設計</title><p>階層: tiers/alpha</p><p>{{unknown}} {title} tiers/alpha</p></html>')
 
 
 def test_the_title_and_tier_are_escaped_for_html():
@@ -55,8 +55,8 @@ def test_the_way_up_to_the_pages_folder_follows_the_depth_of_the_tier(tmp_path):
     def root(*tier):
         return pages_root_from(tmp_path, tmp_path.joinpath(*tier, "pages", "ses_1"))
     assert root() == ".."
-    assert root("projects", "P") == "../../../../pages"
-    assert root("projects", "P", "subprojects", "S") == "../../../../../../pages"
+    assert root("tiers", "P") == "../../../../pages"
+    assert root("tiers", "P", "tiers", "S") == "../../../../../../pages"
 
 
 def test_the_pages_root_mark_is_filled_and_escaped():
@@ -82,19 +82,19 @@ def test_a_tab_of_the_agent_folder_gets_its_page_from_the_template(tab, template
 
 
 def test_a_tab_started_in_a_tier_gets_its_page_in_that_tier_folder(tab, template, agent_folder, monkeypatch):
-    (agent_folder / "projects" / "alpha").mkdir(parents=True)
-    started_in(monkeypatch, tab, "projects/alpha")
+    (agent_folder / "tiers" / "alpha").mkdir(parents=True)
+    started_in(monkeypatch, tab, "tiers/alpha")
     made = make_page(tab.id)
-    assert made == agent_folder / "projects" / "alpha" / "pages" / tab.id / "index.html"
-    assert "階層: projects/alpha" in made.read_text(encoding="utf-8")
+    assert made == agent_folder / "tiers" / "alpha" / "pages" / tab.id / "index.html"
+    assert "階層: tiers/alpha" in made.read_text(encoding="utf-8")
     assert not (agent_folder / "pages" / tab.id).exists()
 
 
-def test_a_page_in_a_subproject_loads_the_shared_part_from_the_agents_own_pages_folder(tab, template, agent_folder, monkeypatch):
+def test_a_page_in_a_tier_below_a_tier_loads_the_shared_part_from_the_agents_own_pages_folder(tab, template, agent_folder, monkeypatch):
     # 意図: 雛形が {{pages_root}} で書く部品の path は、 どの深さの階層のページからもエージェントの根の pages/_common/ に届く
     template.write_text('<script src="{{pages_root}}/_common/toc-sidebar.js" defer></script>', encoding="utf-8")
-    (agent_folder / "projects" / "P" / "subprojects" / "S").mkdir(parents=True)
-    started_in(monkeypatch, tab, "projects/P/subprojects/S")
+    (agent_folder / "tiers" / "P" / "tiers" / "S").mkdir(parents=True)
+    started_in(monkeypatch, tab, "tiers/P/tiers/S")
     made = make_page(tab.id)
     src = made.read_text(encoding="utf-8").split('"')[1]
     assert src == "../../../../../../pages/_common/toc-sidebar.js"

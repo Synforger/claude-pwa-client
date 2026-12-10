@@ -10,8 +10,8 @@ def test_the_saved_tabs_are_read_with_their_tier_and_parent(tmp_path, monkeypatc
     monkeypatch.setattr(paths, "SESSION_META_PATH", write_saved_tabs(tmp_path))
     before = paths.SESSION_META_PATH.read_bytes()
     tabs = read_saved_tabs()
-    assert tabs[CHILD] == SavedTab(title="load list", tier="projects/AP", parent_id=HEAD, is_child=True)
-    assert tabs[HEAD] == SavedTab(title="AP", tier="projects/AP", parent_id=None, is_child=False)
+    assert tabs[CHILD] == SavedTab(title="load list", tier="tiers/AP", parent_id=HEAD, is_child=True)
+    assert tabs[HEAD] == SavedTab(title="AP", tier="tiers/AP", parent_id=None, is_child=False)
     assert paths.SESSION_META_PATH.read_bytes() == before
 
 

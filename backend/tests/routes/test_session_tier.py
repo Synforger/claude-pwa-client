@@ -33,28 +33,28 @@ def client(tabs):
 
 def test_every_row_has_a_tier_and_it_is_null_when_not_known(client, tabs):
     a, b = tabs
-    a.tier = "projects/alpha"
+    a.tier = "tiers/alpha"
     rows = {row["id"]: row for row in client.get("/sessions").json()}
-    assert rows[a.id]["tier"] == "projects/alpha"
+    assert rows[a.id]["tier"] == "tiers/alpha"
     assert "tier" in rows[b.id] and rows[b.id]["tier"] is None
 
 
 def test_the_title_stays_what_the_user_set(client, tabs):
     a, _ = tabs
-    a.tier = "projects/alpha"
+    a.tier = "tiers/alpha"
     renamed = client.patch(f"/sessions/{a.id}", json={"title": "my own name"}).json()
-    assert renamed["title"] == "my own name" and renamed["tier"] == "projects/alpha"
+    assert renamed["title"] == "my own name" and renamed["tier"] == "tiers/alpha"
     assert {row["id"]: row["title"] for row in client.get("/sessions").json()}[a.id] == "my own name"
 
 
 def test_the_tier_is_stored_with_the_tab_and_comes_back_when_the_backend_loads_it(tabs, isolated_state, tmp_path, monkeypatch):
     a, _ = tabs
-    a.tier = "projects/alpha"
+    a.tier = "tiers/alpha"
     path = tmp_path / "stored_meta.json"
     path.write_text(json.dumps([a.to_dict()]))
     monkeypatch.setattr(isolated_state, "SESSION_META_PATH", path)
     loaded = isolated_state._load_sessions_meta()
-    assert loaded[a.id].tier == "projects/alpha"
+    assert loaded[a.id].tier == "tiers/alpha"
 
 
 def test_the_overview_carries_the_tier_of_each_tab(tabs):
@@ -69,7 +69,7 @@ def test_finding_the_claude_of_a_tab_records_its_tier_and_wakes_the_overview(tab
     a, _ = tabs
     woken = []
     claude = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(60)"],
-                              env={"PATH": os.environ["PATH"], "AGENT_TIER": "projects/alpha"})
+                              env={"PATH": os.environ["PATH"], "AGENT_TIER": "tiers/alpha"})
     try:
         monkeypatch.setattr(pty_discover, "tmux_pane_pids", lambda sid: [111])
         monkeypatch.setattr(pty_discover, "_find_claude_descendant_info", lambda pid: (claude.pid, 1.0, "/work"))
@@ -81,5 +81,5 @@ def test_finding_the_claude_of_a_tab_records_its_tier_and_wakes_the_overview(tab
     finally:
         claude.kill()
         claude.wait()
-    assert tab_tier.tab_tier(a.id) == "projects/alpha"
+    assert tab_tier.tab_tier(a.id) == "tiers/alpha"
     assert woken == [True]

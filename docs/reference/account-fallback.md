@@ -360,8 +360,8 @@ account fallback: back because personal is at its line session=ses_0123456789ab 
 
 ## Accounts by tier
 
-An agent with a launcher works in tiers (a folder of the agent: `normal`, `projects/<P>`,
-`projects/<P>/subprojects/<S>`). The table of accounts by tier says, for each tier, which account its tab belongs to and
+An agent with a launcher works in tiers (a folder of the agent: `normal`, `tiers/<A>`,
+`tiers/<A>/tiers/<B>`). The table of accounts by tier says, for each tier, which account its tab belongs to and
 which account the child tabs it opens start on. A typical use is to keep the tab that leads some work on the account that
 has that work's tools, and run its children on another one.
 

@@ -1,6 +1,5 @@
 // The conversation list as a folder tree: each tab sits in the folder of the project its agent started in
-// (`tiers/Platform` and `tiers/Platform/tiers/Client` both -> Platform, as do `projects/Platform` and
-// `projects/Platform/subprojects/Client`), under a folder per agent when
+// (`tiers/Platform` and `tiers/Platform/tiers/Client` both -> Platform), under a folder per agent when
 // the list holds more than one agent. A subproject gets no folder of its own: it usually holds one tab, so there
 // would be nothing to open. Inside a folder, its tabs come first (forks and child tabs under their parent, see
 // `sessionTree`), then its subfolders by name. The folder of an agent starts open, and every folder below it and
@@ -28,10 +27,9 @@ export const OTHER_FOLDER_KEY = '~other'
 // A folded folder or parent shows the first of these that any tab it stands for has
 const BADGE_ORDER = ['pending', 'processing', 'new']
 
-// The folder a tier puts a tab in. A tier is pairs of a container and a name (`tiers/<name>/tiers/<name>` or
-// `projects/<name>/subprojects/<name>`, the grammar of the backend's `terminal/tier.py`); only the first name (= the
-// project) becomes a folder, whatever the containers are called, so both forms share the folder and its key. `normal`
-// and an unknown tier stay in the agent's own folder.
+// The folder a tier puts a tab in. A tier is `tiers/<name>/tiers/<name>/…` (the grammar of the backend's
+// `terminal/tier.py`); only the first name (= the project) becomes a folder. `normal` and an unknown tier stay in the
+// agent's own folder.
 export function tierFolders(tier) {
   if (typeof tier !== 'string' || tier === '' || tier === 'normal') return []
   const parts = tier.split('/').filter(Boolean)

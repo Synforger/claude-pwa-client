@@ -198,8 +198,8 @@ def test_pass_says_when_the_line_is_kept_for_a_stopped_tab(tab, capsys):
 
 def test_show_reads_with_the_tab_as_the_reader_and_prints_every_line(tab, capsys):
     body = {"ok": True, "id": "home-261119-01", "status": "waiting-operator", "wants": "decide", "holder": "ses_a", "entries": [
-        {"kind": "opened", "at": "t1", "tab_title": "client work", "tier": "projects/AP", "title": "Title", "text": "Request"},
-        {"kind": "operator", "at": "t1", "tab_title": "client work", "tier": "projects/AP", "text": "please"},
+        {"kind": "opened", "at": "t1", "tab_title": "client work", "tier": "tiers/AP", "title": "Title", "text": "Request"},
+        {"kind": "operator", "at": "t1", "tab_title": "client work", "tier": "tiers/AP", "text": "please"},
         {"kind": "added", "at": "t2", "hidden": True, "text": "読めない境界の書き足し"},
         {"kind": "asked", "at": "t3", "tab_title": "notes", "tier": "", "ask_kind": "decide", "text": "A or B?", "recommend": "A"},
         {"kind": "passed", "at": "t4", "tab_title": "notes", "tier": "", "to": "ses_c", "text": ""}]}
@@ -208,7 +208,7 @@ def test_show_reads_with_the_tab_as_the_reader_and_prints_every_line(tab, capsys
     assert calls.made == [("/tickets/home-261119-01?reader=ses_a", None, "GET", None)]
     out = capsys.readouterr().out
     assert out.startswith("票 home-261119-01 (waiting-operator / 求める物: decide) 持ち主: ses_a")
-    assert "--- t1 opened client work (projects/AP) 「Title」\nRequest" in out
+    assert "--- t1 opened client work (tiers/AP) 「Title」\nRequest" in out
     assert "--- t1 operator 操作者\nplease" in out
     assert "--- t2 読めない境界の書き足し" in out
     assert "--- t3 asked [decide] notes (-)\nA or B?\n\n推奨: A" in out

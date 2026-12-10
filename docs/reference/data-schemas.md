@@ -91,7 +91,7 @@ backup 先 = 同 PC の別 path (= `$AGENT_PLATFORM_ROOT/state/claude-pwa-client
 
 ## `backend/data/tier_tabs.json`
 
-**形式**: `dict[agent_id, list[str]]`。 [階層のタブ](tier-tabs.md) を入れたエージェントごとに、 タブを置いたことのある階層 (= `normal` / `projects/<P>` / `projects/<P>/subprojects/<S>` と、 その下の `subprojects/` の何段でも) を名前順で持つ。
+**形式**: `dict[agent_id, list[str]]`。 [階層のタブ](tier-tabs.md) を入れたエージェントごとに、 タブを置いたことのある階層 (= `normal` / `tiers/<A>` / `tiers/<A>/tiers/<B>` と、 その下の `tiers/` の何段でも) を名前順で持つ。
 
 **writer**: `backend/tier_tabs/record.py::save`。 backend が階層のタブを置いた時と、 既にタブのある階層を初めて見た時に書く。 ここに在る階層には、 タブが閉じられていても backend は置き直さない。
 
@@ -174,7 +174,7 @@ backup: 任意 (= 失っても、 もう一度 ⭐ を付け直せば戻る)。
 タブごとのメモ (= 📋)。 置き場は **そのタブのエージェントの folder の中** です。 階層の folder は、
 エージェントの folder (= `config.json` の `agents.<id>.cwd`) にそのタブの階層を足した所です
 (= 階層は、 エージェントを起動する側が環境変数 `AGENT_TIER` でエージェントに渡す値で、 `normal` なら足さず、
-`projects/<名前>` ならその下)。 階層が分からないタブは `normal` と同じ扱いです。 画面は
+`tiers/<名前>` ならその下)。 階層が分からないタブは `normal` と同じ扱いです。 画面は
 `GET` / `PUT /sessions/{sid}/note` から読み書きし、 そのタブのエージェントは file を直に書きます。 各タブの
 エージェントには、 自分のタブの file の path が環境変数 `PWA_NOTE` で渡ります。
 
@@ -182,7 +182,7 @@ backup: 任意 (= 失っても、 もう一度 ⭐ を付け直せば戻る)。
 
 - 同じ `pages/<タブの id>/` には、 そのタブの他のページを置けます。 `index.html` は、 そのタブのトップページです
 - メモが無いタブを開くと空で出ます。 メモの雛形は backend も書きません (= 書くのはエージェントと利用者です)
-- **トップページは backend が作ります**。 タブの階層を記録した時 (= タブを立てた時、 backend の起動時、 会話の開始の知らせを受けた時) に、 `index.html` が無ければ、 `<エージェントの folder>/pages/_template-tab/index.html` (= 雛形。 階層ごとではなくエージェントに 1 つ) を写して作ります。 雛形の `{{title}}` はタブの題に、 `{{tier}}` は階層 (= `normal` や `projects/<名前>`) に、 `{{pages_root}}` は書くページの folder からエージェントの `pages` folder への相対 path (末尾の / なし。 エージェントの folder のタブは `..`、 `projects/<名前>` のタブは ../../../../pages) に置き換わります (= HTML として escape。 他の文字はそのまま)。 全部のページで共有する部品 (例: 横の目次) を雛形から読む時は、 `<script src="{{pages_root}}/_common/<file>" defer></script>` と書くと、 どの階層のページからも同じ部品に届きます。 雛形が無いエージェントでは何もせず、 既に在るページには触りません
+- **トップページは backend が作ります**。 タブの階層を記録した時 (= タブを立てた時、 backend の起動時、 会話の開始の知らせを受けた時) に、 `index.html` が無ければ、 `<エージェントの folder>/pages/_template-tab/index.html` (= 雛形。 階層ごとではなくエージェントに 1 つ) を写して作ります。 雛形の `{{title}}` はタブの題に、 `{{tier}}` は階層 (= `normal` や `tiers/<名前>`) に、 `{{pages_root}}` は書くページの folder からエージェントの `pages` folder への相対 path (末尾の / なし。 エージェントの folder のタブは `..`、 `tiers/<名前>` のタブは ../../../../pages) に置き換わります (= HTML として escape。 他の文字はそのまま)。 全部のページで共有する部品 (例: 横の目次) を雛形から読む時は、 `<script src="{{pages_root}}/_common/<file>" defer></script>` と書くと、 どの階層のページからも同じ部品に届きます。 雛形が無いエージェントでは何もせず、 既に在るページには触りません
 - **子のタブと fork のタブ (= 別のタブから生まれたタブ) にはトップページを作りません**。 そのタブのページは、 生まれた元のタブのページの木へ書きます。 前の版が作った手つかずのトップページ (= 雛形を埋めたままの物) は、 backend の起動の時に消え、 それで空になった folder も消えます。 メモとほかのページは残ります。 閉じた後の fork のタブのページは、 どのタブの物か分からないので残ります
 - 📋 の画面は、 メモの本文とは別の固定の行で、 そのタブのトップページへのリンクを出します (= `GET /sessions/{sid}/note` の `page`。 ページがまだ無ければ `null` で、 行は出ません)。 子のタブと fork のタブは、 元のタブを親へ辿り、 別のタブから生まれていないタブのページを出します (= 途中のタブが閉じていれば `null`)
 - 空にしたメモ (= 画面の「リセット」、 か空文字の `PUT`) は file ごと消える

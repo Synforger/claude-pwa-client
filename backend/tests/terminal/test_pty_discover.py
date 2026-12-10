@@ -136,13 +136,13 @@ def test_refresh_tier_reads_the_tier_of_the_claude_now_in_the_pane_and_reports_a
 
     isolated_state.register_session("agent_a", title="A", sid="ses_a").tier = "normal"
     monkeypatch.setattr(pty_discover, "claude_pid_in_pane", lambda sid: 42 if sid == "ses_a" else None)
-    monkeypatch.setattr(tab_tier, "read_tier", lambda pid: "projects/alpha" if pid == 42 else None)
+    monkeypatch.setattr(tab_tier, "read_tier", lambda pid: "tiers/alpha" if pid == 42 else None)
     notified = []
     monkeypatch.setattr(pty_discover.sessions_overview, "notify", lambda: notified.append(1))
 
     asyncio.run(pty_discover.refresh_tier("ses_a"))
     asyncio.run(pty_discover.refresh_tier("ses_a"))
-    assert tab_tier.tab_tier("ses_a") == "projects/alpha"
+    assert tab_tier.tab_tier("ses_a") == "tiers/alpha"
     assert notified == [1]
 
 
@@ -150,10 +150,10 @@ def test_refresh_tier_keeps_what_is_known_when_no_claude_runs_in_the_pane(monkey
     import asyncio
     from backend.terminal import tab_tier
 
-    isolated_state.register_session("agent_a", title="A", sid="ses_a").tier = "projects/alpha"
+    isolated_state.register_session("agent_a", title="A", sid="ses_a").tier = "tiers/alpha"
     monkeypatch.setattr(pty_discover, "claude_pid_in_pane", lambda sid: None)
     asyncio.run(pty_discover.refresh_tier("ses_a"))
-    assert tab_tier.tab_tier("ses_a") == "projects/alpha"
+    assert tab_tier.tab_tier("ses_a") == "tiers/alpha"
 
 
 def test_claude_pid_in_pane_finds_the_claude_under_any_pane(monkeypatch):

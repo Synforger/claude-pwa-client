@@ -32,8 +32,8 @@ ACCOUNTS = {
              "fallback": {"to": "personal", "at_pct": 100}},
 }
 SECRET = "SecretClient"
-TOP = f"projects/{SECRET}"
-SUB = f"{TOP}/subprojects/S"
+TOP = f"tiers/{SECRET}"
+SUB = f"{TOP}/tiers/S"
 
 
 def mark(tier: str) -> str:
@@ -90,7 +90,7 @@ def family(env):
         there=env.tab("ses_there", account_id="work"),
         pinned=env.tab("ses_pinned", account_id="personal", account_pinned=True),
         child=env.tab("ses_child", account_id="personal", child=True, parent_id="ses_awake"),
-        other=env.tab("ses_other", tier="projects/Else", account_id="personal"),
+        other=env.tab("ses_other", tier="tiers/Else", account_id="personal"),
         asked=env.tab("ses_asked", agent="agent_ask", account_id="personal"),
         plain=env.tab("ses_plain", agent="agent_plain", account_id="personal"),
         unknown=env.tab("ses_unknown", tier=None, account_id="personal"),
@@ -218,7 +218,7 @@ def test_the_settings_refuse_a_table_the_client_would_not_use(env, update):
     assert env.written() == {}
 
 
-@pytest.mark.parametrize("tier, expected", [(TOP, "work"), (SUB, "work"), ("projects/Else", "personal")])
+@pytest.mark.parametrize("tier, expected", [(TOP, "work"), (SUB, "work"), ("tiers/Else", "personal")])
 def test_a_placed_tier_tab_belongs_to_the_account_its_tier_names(env, monkeypatch, tmp_path, tier, expected):
     monkeypatch.setattr(record, "TIER_TABS_PATH", tmp_path / "tier_tabs.json")
     env.tab("ses_root", tier="normal", account_id="personal")

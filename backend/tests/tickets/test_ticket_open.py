@@ -25,7 +25,7 @@ def test_without_a_guard_a_ticket_is_kept_outside_every_boundary(ticket_env):
     assert answer == {"ok": True, "id": f"home-{TODAY}-01", "place_outside": True, "operator_said": False}
     entries = ticket_file.read(ticket_env.tickets, answer["id"])
     assert [(entry["kind"], entry["tab"], entry["tab_title"], entry["tier"]) for entry in entries] == [
-        ("opened", "ses_a", "client work", "projects/AP")]
+        ("opened", "ses_a", "client work", "tiers/AP")]
     assert (entries[0]["title"], entries[0]["text"]) == ("Move the title", "Please move the title up.")
 
 

@@ -27,7 +27,7 @@ ACCOUNTS = {
     "work": {"display_name": "Work", "env": {"CLAUDE_CONFIG_DIR": "/nonexistent-work"},
              "fallback": {"to": "personal", "at_pct": 100, "ahead_pct": 5}},
 }
-TIER = "projects/C/subprojects/S"
+TIER = "tiers/C/tiers/S"
 
 
 def mark(tier: str) -> str:
@@ -122,9 +122,9 @@ def test_the_parent_s_choice_for_its_children_comes_before_the_table_and_a_named
 
 @pytest.mark.parametrize("rows, expected", [
     ({TIER: "work"}, "work"),                                     # the parent's own tier
-    ({"projects/C": "work"}, "work"),                             # only a tier above it
-    ({"projects/C": "work", TIER: "personal"}, "personal"),       # the longest wins
-    ({"projects/Other": "work"}, "personal"),                     # no row: `default`
+    ({"tiers/C": "work"}, "work"),                             # only a tier above it
+    ({"tiers/C": "work", TIER: "personal"}, "personal"),       # the longest wins
+    ({"tiers/Other": "work"}, "personal"),                     # no row: `default`
     ({"normal": "work"}, "personal"),                             # `normal` holds no project
 ])
 def test_the_row_of_the_parent_s_tier_names_the_account_of_its_children(env, rows, expected):
@@ -134,7 +134,7 @@ def test_the_row_of_the_parent_s_tier_names_the_account_of_its_children(env, row
 
 
 def test_without_a_default_in_the_table_a_child_of_another_tier_starts_on_the_default_account(env):
-    env.configure(tier_accounts={"tiers": {mark("projects/Other"): {"label": "L", "parent": "work", "child": "work"}}})
+    env.configure(tier_accounts={"tiers": {mark("tiers/Other"): {"label": "L", "parent": "work", "child": "work"}}})
     assert env.child().account_id == "personal"
 
 

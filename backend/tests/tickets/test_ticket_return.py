@@ -134,7 +134,7 @@ def test_a_ticket_handed_over_while_the_tab_was_being_told_is_not_taken_back(del
 
 def test_a_child_that_asked_first_has_its_memo_set_back_to_working(delivery_env):
     ticket = _open_held_by(delivery_env)
-    delivery_env.tabs["ses_a"] = SessionDef(id="ses_a", agent_id="agent_a", title="child", created_at=0, tier="projects/AP",
+    delivery_env.tabs["ses_a"] = SessionDef(id="ses_a", agent_id="agent_a", title="child", created_at=0, tier="tiers/AP",
                                             child=True, parent_id="ses_c")
     del delivery_env.tabs["ses_b"]
     run(ticket_return.tick())

@@ -81,7 +81,7 @@ Claude PWA Client の設定ファイル仕様。 backend / frontend それぞれ
   書いていなければ、 子も同じエージェントで立つ。 名指された別のエージェントは新しい会話の選択に出ない。
   詳細: [child-sessions.md](child-sessions.md)
 - `tier_tabs` (任意、 既定 `false`): `true` の時、 backend がこのエージェントの階層 (= `cwd` の folder と、 その下の
-  `projects/<P>`・`projects/<P>/subprojects/<S>`・その下の `subprojects/` の何段でも) ごとにタブを一覧に置く。 置いたタブは、 最初の発話が届いた時に
+  `tiers/<A>`・`tiers/<A>/tiers/<B>`・その下の `tiers/` の何段でも) ごとにタブを一覧に置く。 置いたタブは、 最初の発話が届いた時に
   その階層で Claude を起動する。 `launcher: true` が要る。
   詳細: [tier-tabs.md](tier-tabs.md)
 - `ask` (任意、 既定 `false`): `true` の時、 同じ機械の program がこのエージェントのタブに文を打ち、 その
@@ -98,7 +98,7 @@ Claude PWA Client の設定ファイル仕様。 backend / frontend それぞれ
 - `tiers` (任意): 階層ごとに `rollover`・`sleep`・`warm` を置き換える (= `{"<階層>": {"rollover": …, "sleep": …}}`)。 その階層で
   動くタブでは、 書いた鍵がエージェントの同じ鍵を**丸ごと**置き換える (= 中を重ねない。 `sleep` に `minutes` だけ書くと `pressure_minutes` は無い)。
   値が `null` なら、 その階層では入れ替えない・眠らない・温めない。 書いていない鍵と階層は、 エージェントの値のまま
-  - 階層の名前は `normal`・`projects/<名前>` などで、 完全一致だけを見る (= 下の段へ広げない)。 タブの階層は、 その Claude を
+  - 階層の名前は `normal`・`tiers/<名前>` などで、 完全一致だけを見る (= 下の段へ広げない)。 タブの階層は、 その Claude を
     最後に起動した階層 (= 階層のタブは置かれた階層、 分からなければ `normal`)。 子のタブは、 子のエージェント (`child_agent`) の値を読む
   - 例: normal のタブだけ眠らせず、 ほかの階層は 60 分で眠らせる
 
@@ -264,7 +264,7 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
     その下が配られる。 書かなければ folder の全部、 `[]` は何も配らない
     - `*` は 1 段、 `**` は何段でも (= 0 段も) の folder に当たる。 どちらも `.` か `_` で始まる名前には当たらない
       (= そういう folder を配る時は名前で書く。 配る folder の下に在る分は配られる)
-    - 例: `{"folder": "~/agents", "port": 8775, "folders": ["*/pages", "*/projects/**/pages"]}`
+    - 例: `{"folder": "~/agents", "port": 8775, "folders": ["*/pages", "*/tiers/**/pages"]}`
     - 一覧の外の file は、 その port では 403 (= 保存箱も)。 path をタップした時は `/file/view` で開き
       (= `localStorage` と保存箱は使えない)、 `tabs page-url` は URL を作らない。 symlink は解いた先で判定する
     - 一覧の形の書き損じは page_origin の書き損じと同じ (= 起動ログに理由を出し、 その port では何も配らない)

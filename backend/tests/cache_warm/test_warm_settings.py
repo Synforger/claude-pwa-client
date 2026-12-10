@@ -50,7 +50,7 @@ def test_the_places_miswritten_are_named_with_the_sleep_that_would_come_first():
 def test_a_tier_replaces_the_agent_s_warm(monkeypatch, isolated_state):
     monkeypatch.setattr(config_mod, "AGENTS", {"agent_b": {"cwd": "/b", "warm": {"minutes": 55, "times": 4},
                                                            "tiers": {"normal": {"warm": None}}}})
-    for tier, expected in (("normal", None), ("projects/AP", WarmConfig(55, 4, 0.0))):
+    for tier, expected in (("normal", None), ("tiers/AP", WarmConfig(55, 4, 0.0))):
         sid = f"ses_{tier.replace('/', '_')}"
         isolated_state.sessions_meta[sid] = SessionDef(id=sid, agent_id="agent_b", title=sid, created_at=0, tier=tier)
         assert warm_settings.warm_config(sid) == expected

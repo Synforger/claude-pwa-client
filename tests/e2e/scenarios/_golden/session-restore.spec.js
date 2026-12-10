@@ -13,8 +13,8 @@ import { openClient } from '../../helpers/pwa.js'
 test.use({ serviceWorkers: 'block' })
 
 const TABS = [
-  { sid: 'ses_e2erstpar', title: 'Restore parent', tier: 'projects/Restore Project' },
-  { sid: 'ses_e2erstchd', title: 'Restore child', tier: 'projects/Restore Project', parent_id: 'ses_e2erstpar', child: true },
+  { sid: 'ses_e2erstpar', title: 'Restore parent', tier: 'tiers/Restore Project' },
+  { sid: 'ses_e2erstchd', title: 'Restore child', tier: 'tiers/Restore Project', parent_id: 'ses_e2erstpar', child: true },
   { sid: 'ses_e2erstnrm', title: 'Restore plain', tier: 'normal' },
 ]
 const PROJECT = 'agent_e2e/Restore Project'

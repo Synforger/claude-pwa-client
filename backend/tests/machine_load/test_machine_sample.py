@@ -93,18 +93,18 @@ def _no_command(*args, **kwargs):
 
 def test_a_process_with_a_japanese_path_is_read_as_written():
     table = " 4400  4300  4400  99.2  2048       12:00 /opt/python/bin/python3\n"
-    commands = " 4400 python3 /srv/projects/client-x/subprojects/三番/回す.py\n"
-    environments = " 4400 python3 /srv/projects/client-x/subprojects/三番/回す.py PWD=/srv/作業 PWA_SID=ses_日本\n"
+    commands = " 4400 python3 /srv/tiers/client-x/tiers/三番/回す.py\n"
+    environments = " 4400 python3 /srv/tiers/client-x/tiers/三番/回す.py PWD=/srv/作業 PWA_SID=ses_日本\n"
     [row] = processes_of(table, commands, environments)
-    assert row.command == "python3 /srv/projects/client-x/subprojects/三番/回す.py" and row.cpu_percent == 99.2
+    assert row.command == "python3 /srv/tiers/client-x/tiers/三番/回す.py" and row.cpu_percent == 99.2
     assert row.tab == "ses_日本" and row.name == "python3"
 
 
 def test_lsof_s_names_are_read_with_its_escapes_turned_back():
-    text = ("p4400\nfcwd\nn/srv/projects/アプリ/subprojects/三番\n"
+    text = ("p4400\nfcwd\nn/srv/tiers/アプリ/tiers/三番\n"
             "p4401\nfcwd\nn/srv/\\xe6\\x97\\xa5\\xe6\\x9c\\xac/back\\\\slash\\ttab\n"
             "p4402\nfcwd\nn/srv/broken\\xff\n")
-    assert cwds_of(text) == {4400: "/srv/projects/アプリ/subprojects/三番", 4401: "/srv/日本/back\\slash\ttab",
+    assert cwds_of(text) == {4400: "/srv/tiers/アプリ/tiers/三番", 4401: "/srv/日本/back\\slash\ttab",
                              4402: "/srv/broken\ufffd"}
     assert lsof_name("/plain/path") == "/plain/path"
 

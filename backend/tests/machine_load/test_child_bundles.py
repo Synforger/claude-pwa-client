@@ -40,13 +40,13 @@ def env(tmp_path, monkeypatch, isolated_state):
     """A parent tab and its child, both awake; the child's busy loop runs on after it."""
     root = tmp_path / "root"
     (root / "manifest").mkdir(parents=True)
-    (root / "manifest" / "load-line.toml").write_text('[notify]\nplatform_tier = "projects/platform"\n',
+    (root / "manifest" / "load-line.toml").write_text('[notify]\nplatform_tier = "tiers/platform"\n',
                                                       encoding="utf-8")
     monkeypatch.setenv("AGENT_PLATFORM_ROOT", str(root))
     monkeypatch.setattr(paths, "SESSION_META_PATH", tmp_path / "session_meta.json")
-    parent = register_session("agent_a", title="Head", tier="projects/work")
-    child = register_session("agent_a", title="Busy child", child=True, parent_id=parent.id, tier="projects/work")
-    platform = register_session("agent_a", title="Platform", tier="projects/platform")
+    parent = register_session("agent_a", title="Head", tier="tiers/work")
+    child = register_session("agent_a", title="Busy child", child=True, parent_id=parent.id, tier="tiers/work")
+    platform = register_session("agent_a", title="Platform", tier="tiers/platform")
     env = SimpleNamespace(root=root, tmp=tmp_path, parent=parent, child=child, platform=platform, sent=[],
                           awake={parent.id, platform.id})
 

@@ -115,7 +115,7 @@ describe('parseTabOpen', () => {
   const opened = (tier) => `${TAB_OPEN_OPENING}\n<tab-open>\ntier=${tier}\n</tab-open>`
 
   it('reads the tier the client opened the tab for', () => {
-    expect(parseTabOpen(opened('projects/music/subprojects/demo'))).toEqual({ tier: 'projects/music/subprojects/demo' })
+    expect(parseTabOpen(opened('tiers/music/tiers/demo'))).toEqual({ tier: 'tiers/music/tiers/demo' })
     expect(parseTabOpen(opened('normal'))).toEqual({ tier: 'normal' })
   })
 

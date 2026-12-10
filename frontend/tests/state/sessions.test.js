@@ -119,9 +119,9 @@ describe('setSessionTiers (the tier each overview snapshot carries)', () => {
 
   it('sets the tier of the listed tabs and leaves the title alone', () => {
     setSessions([{ id: 'a', title: 'my own name' }, { id: 'b', title: 'B' }])
-    setSessionTiers({ a: { tier: 'projects/alpha' }, b: { tier: null } })
+    setSessionTiers({ a: { tier: 'tiers/alpha' }, b: { tier: null } })
     expect(getSnapshot().sessions).toEqual([
-      { id: 'a', title: 'my own name', tier: 'projects/alpha' },
+      { id: 'a', title: 'my own name', tier: 'tiers/alpha' },
       { id: 'b', title: 'B' },
     ])
   })

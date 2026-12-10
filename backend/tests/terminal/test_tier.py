@@ -13,16 +13,16 @@ from backend.terminal.tier import parse_tier, tier_path
 
 @pytest.mark.parametrize("value, tier", [
     ("normal", "normal"),
-    ("projects/alpha", "projects/alpha"),
-    ("projects/alpha/subprojects/beta", "projects/alpha/subprojects/beta"),
-    ("projects//alpha/", "projects/alpha"),
-    ("projects/アルファ", "projects/アルファ"),
+    ("tiers/alpha", "tiers/alpha"),
+    ("tiers/alpha/tiers/beta", "tiers/alpha/tiers/beta"),
+    ("tiers//alpha/", "tiers/alpha"),
+    ("tiers/アルファ", "tiers/アルファ"),
     (None, None),
     ("", None),
     ("/etc", None),
     ("..", None),
-    ("projects/../..", None),
-    ("projects/./alpha", "projects/alpha"),
+    ("tiers/../..", None),
+    ("tiers/./alpha", "tiers/alpha"),
     (".", None),
 ])
 def test_a_value_names_a_tier_only_when_it_stays_inside_the_folder(value, tier):
@@ -32,7 +32,7 @@ def test_a_value_names_a_tier_only_when_it_stays_inside_the_folder(value, tier):
 def test_a_tier_points_at_a_folder_below_the_agent_and_normal_at_the_agent_itself(tmp_path):
     assert tier_path(tmp_path, "normal") == tmp_path
     assert tier_path(tmp_path, None) == tmp_path
-    assert tier_path(tmp_path, "projects/alpha") == tmp_path / "projects" / "alpha"
+    assert tier_path(tmp_path, "tiers/alpha") == tmp_path / "tiers" / "alpha"
 
 
 def spawn_with(environment: dict[str, str]) -> subprocess.Popen:
@@ -66,7 +66,7 @@ def a_tab_named_ses_a(isolated_state):
 
 
 def test_the_tier_is_read_from_the_environment_of_the_claude_process(waiting):
-    assert tab_tier.read_tier(waiting(AGENT_TIER="projects/alpha")) == "projects/alpha"
+    assert tab_tier.read_tier(waiting(AGENT_TIER="tiers/alpha")) == "tiers/alpha"
     assert tab_tier.read_tier(waiting()) is None
     assert tab_tier.read_tier(waiting(AGENT_TIER="../outside")) is None
 
@@ -81,10 +81,10 @@ def test_a_process_that_is_gone_has_no_tier():
 
 
 def test_a_recorded_tier_is_what_the_tab_lists_and_a_new_value_is_reported_once(waiting):
-    pid = waiting(AGENT_TIER="projects/alpha")
+    pid = waiting(AGENT_TIER="tiers/alpha")
     assert tab_tier.tab_tier("ses_a") is None
     assert tab_tier.record_tier("ses_a", pid) is True
-    assert tab_tier.tab_tier("ses_a") == "projects/alpha"
+    assert tab_tier.tab_tier("ses_a") == "tiers/alpha"
     assert tab_tier.record_tier("ses_a", pid) is False
 
 
@@ -94,25 +94,25 @@ def test_a_tab_whose_claude_was_given_no_tier_has_none_and_nothing_is_reported(w
 
 
 def test_a_restarted_claude_replaces_the_tier(waiting):
-    tab_tier.record_tier("ses_a", waiting(AGENT_TIER="projects/alpha"))
+    tab_tier.record_tier("ses_a", waiting(AGENT_TIER="tiers/alpha"))
     assert tab_tier.record_tier("ses_a", waiting(AGENT_TIER="normal")) is True
     assert tab_tier.tab_tier("ses_a") == "normal"
 
 
 def test_a_claude_that_names_no_tier_leaves_what_is_known(waiting):
-    tab_tier.record_tier("ses_a", waiting(AGENT_TIER="projects/alpha"))
+    tab_tier.record_tier("ses_a", waiting(AGENT_TIER="tiers/alpha"))
     assert tab_tier.record_tier("ses_a", waiting()) is False
-    assert tab_tier.tab_tier("ses_a") == "projects/alpha"
+    assert tab_tier.tab_tier("ses_a") == "tiers/alpha"
 
 
 def test_a_recorded_tier_is_written_to_disk_and_read_back_when_the_backend_starts_again(waiting, isolated_state):
     """A restart of the backend or the machine ends every claude; the tab keeps its tier without one."""
-    tab_tier.record_tier("ses_a", waiting(AGENT_TIER="projects/alpha"))
+    tab_tier.record_tier("ses_a", waiting(AGENT_TIER="tiers/alpha"))
     isolated_state.sessions_meta.clear()
     assert tab_tier.tab_tier("ses_a") is None
 
     isolated_state.sessions_meta.update(isolated_state._load_sessions_meta())
-    assert tab_tier.tab_tier("ses_a") == "projects/alpha"
+    assert tab_tier.tab_tier("ses_a") == "tiers/alpha"
 
 
 def test_a_tab_the_backend_does_not_list_has_no_tier_and_records_none(waiting):

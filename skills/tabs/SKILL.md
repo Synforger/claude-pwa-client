@@ -18,7 +18,7 @@ client's configuration for this machine; `PWA_PORT` when it is not the default).
 ## Tier tabs
 
 An agent whose configuration has `tier_tabs: true` gets one tab per tier (`normal`, and the tier folders at any depth,
-named either `tiers/<A>/tiers/<B>` or `projects/<A>/subprojects/<B>`) placed in the list by the backend; a new tier folder gets its tab within a minute.
+named `tiers/<A>/tiers/<B>`) placed in the list by the backend; a new tier folder gets its tab within a minute.
 No Claude runs in a placed tab until a first message reaches it (the operator's, or a note sent with `tabs send`;
 `tabs list` shows such a tab as `未起動`). The backend then starts Claude with an envelope the client writes, not
 the operator's words: `Tab opened by the client for its tier (the operator did not type this):` followed by a

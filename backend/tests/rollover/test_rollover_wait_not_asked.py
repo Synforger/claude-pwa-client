@@ -25,8 +25,8 @@ from backend.tests.rollover.test_rollover_operator_waiting import (  # noqa: F40
 )
 
 NOTICE = ahead_envelope(43, 50)
-WAIT = "tier=projects/AP\nmode=wait\n"
-CONTINUE = "tier=projects/AP\nmode=continue\n"
+WAIT = "tier=tiers/AP\nmode=wait\n"
+CONTINUE = "tier=tiers/AP\nmode=continue\n"
 # 12-09 の形: 操作者が頼んだ物を返した turn は終わり、 その後の知らせで開いた turn で自分から `wait` を打つ
 ANSWERED = [_prompt("この文字起こしを読んで要点を返して", "15:30:00"), _wrote("読みます", "15:30:05"), _result("15:31:00"),
             _wrote("要点はこうです …", "15:36:00", stop="end_turn")]
@@ -74,7 +74,7 @@ def test_an_ask_to_close_quoted_in_another_tab_s_message_does_not_let_a_wait_thr
 
 @pytest.mark.parametrize("opening", [
     agent_envelope(AGENT_MESSAGE_OPENING, "normal", "ses_b", "締めて"),
-    ro.start_envelope("tier=projects/AP\nmode=continue"),
+    ro.start_envelope("tier=tiers/AP\nmode=continue"),
 ], ids=["another-tab", "start"])
 def test_a_wait_in_a_turn_not_begun_by_the_operator_is_refused(tab, opening):
     _write(tab.record, [*ANSWERED, _prompt(opening, "15:38:00"), _wrote("締めます", "15:38:05")])
@@ -124,7 +124,7 @@ def test_a_child_tab_s_wait_in_the_turn_the_notice_began_starts_the_tab_again(ta
     assert _ask().status_code == 202
 
 
-@pytest.mark.parametrize("text", [CONTINUE, "tier=projects/AP\n次は配備から"], ids=["continue", "no-mode"])
+@pytest.mark.parametrize("text", [CONTINUE, "tier=tiers/AP\n次は配備から"], ids=["continue", "no-mode"])
 def test_a_text_that_does_not_say_wait_is_not_judged(tab, text):
     _write(tab.record, [*ANSWERED, _prompt(NOTICE, "15:38:00"), _wrote("締めます", "15:38:05")])
     assert _ask(text).status_code == 202
