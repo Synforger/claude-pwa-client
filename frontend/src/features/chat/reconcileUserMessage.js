@@ -2,6 +2,7 @@ import { generateId } from '../../_common/id.js'
 import { isStaleFor } from './replayGuard.js'
 import { isClientMessage } from './agentMessage.js'
 import { hideVoiceInputMark } from '../voice/inputMark.js'
+import { hideIdeLine } from '../ide/ideLine.js'
 import { withPos } from './messagePos.js'
 
 // SSE 経由で受信した user_message を messages 配列に統合する純粋関数。
@@ -124,12 +125,12 @@ function _reconcile(cur, eventText, eventUuid, eventSendId, eventTs) {
   // 来ず、 その間に応答の bubble がいくつでも積まれる。 確定待ちのまま画面を開き直すと optimistic の
   // 印も落ちているので (= useChatStorage の pending)、 ここが最後の受け皿になる。 絞るのは時刻だけ:
   // その bubble より過去の event (= 履歴 replay) には確定させない (= 3 と同じ判定)。 同文が複数
-  // 待っている時は、 送った順 (= 古い方) から確定する。 声で聞いている印は外して比べる (= 印は backend が送信の口で
-  // 付けるので、 楽観 bubble の文には無く、 記録の文には在る)。
+  // 待っている時は、 送った順 (= 古い方) から確定する。 声で聞いている印と VS Code の場所の 1 行は外して比べる
+  // (= どちらも backend が送信の口で付けるので、 楽観 bubble の文には無く、 記録の文には在る)。
   if (text) {
-    const said = hideVoiceInputMark(text)
+    const said = _asTyped(text)
     const idx = cur.findIndex(
-      m => m && m.role === 'user' && !m.uuid && hideVoiceInputMark(m.text || '') === said
+      m => m && m.role === 'user' && !m.uuid && _asTyped(m.text || '') === said
         && !isStaleFor(eventTs, m.createdAt ?? m.ts),
     )
     if (idx >= 0) return _confirmAt(cur, idx, text, eventUuid, eventSendId || cur[idx].send_id, eventTs)
@@ -137,6 +138,11 @@ function _reconcile(cur, eventText, eventUuid, eventSendId, eventTs) {
 
   // 4. 新規 append (replay / proactive / fork lineage 復元)。
   return _append(cur, text, eventUuid, eventSendId, eventTs)
+}
+
+// The text without what the backend added to it at the send door.
+function _asTyped(text) {
+  return hideIdeLine(hideVoiceInputMark(text))
 }
 
 function _append(cur, text, eventUuid, eventSendId, eventTs) {
