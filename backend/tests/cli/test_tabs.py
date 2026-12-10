@@ -1217,6 +1217,12 @@ def test_send_says_whether_the_message_hands_work(family, flags, hands_work, ope
 @pytest.mark.parametrize("reason, says", [
     ("no_operator_words", "今の作業を始めたのが操作者の発話ではありません"),
     ("other_machine", "別の機械への連絡には付けません"),
+    ("boundary_not_read", "送ったタブが読んだ境界を宛先が読んでいないため (本文は届きました)"),
+    ("refused", "宛先の境界の語か資料の写しに当たったため (本文は届きました)"),
+    ("check_failed", "検査が判定できなかったため (本文は届きました)"),
+    ("receiver_unknown", "宛先の会話がまだ始まっていないため (本文は届きました)"),
+    # a word this command does not know, as a newer backend may answer, is printed as it is
+    ("a_newer_reason", "操作者の発話は付きませんでした: a_newer_reason。"),
 ])
 def test_send_says_why_the_operator_s_words_did_not_go(family, reason, says):
     family.backend.answers["send-body"] = {"operator_said": False, "operator_said_left_out": reason}

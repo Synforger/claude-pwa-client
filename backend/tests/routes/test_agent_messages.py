@@ -470,19 +470,44 @@ def test_the_operator_check_sees_the_words_and_both_sessions(client, tabs, typed
     assert seen.read_text() == "fix the title|0f0f0f0f-0000-4000-8000-000000000001|5e5e5e5e-0000-4000-8000-00000000000a"
 
 
-@pytest.mark.parametrize("body", ["sys.exit(1)\n", "import time\ntime.sleep(30)\n"])
+def _refusal(line: str) -> str:
+    return f"sys.stderr.write({line + chr(10)!r})\nsys.exit(1)\n"
+
+
+@pytest.mark.parametrize("body, why", [
+    (_refusal("peers: not sent to session:x: what the operator typed in a session that has read inside alpha "
+              "goes only to a session that has read there too"), am.OPERATOR_SAID_BOUNDARY_NOT_READ),
+    (_refusal("peers: not sent to session:x: the text holds a word of alpha"), am.OPERATOR_SAID_REFUSED),
+    ("sys.exit(1)\n", am.OPERATOR_SAID_REFUSED),
+    ("import time\ntime.sleep(30)\n", am.OPERATOR_SAID_CHECK_FAILED),
+    (_refusal("peers: not sent to session:x: the send scan did not finish within 180s").replace("exit(1)", "exit(2)"),
+     am.OPERATOR_SAID_CHECK_FAILED),
+])
 def test_words_the_operator_check_does_not_let_through_are_left_out_and_the_message_still_goes(
-        client, tabs, typed, monkeypatch, tmp_path, body):
+        client, tabs, typed, monkeypatch, tmp_path, body, why):
     _operator_checker(monkeypatch, tmp_path, body)
     monkeypatch.setattr(am, "CHECK_TIMEOUT_SEC", 0.3)
     _two_records(monkeypatch, tmp_path, [_human("fix the client's title")])
     r = _send(client, text="a title that wraps overlaps the body", operator_said="true")
     assert r.status_code == 200
     assert r.json()["operator_said"] is False
-    assert r.json()["operator_said_left_out"] == am.OPERATOR_SAID_REFUSED
+    assert r.json()["operator_said_left_out"] == why
     assert "operator-said" not in typed[0][1]["text"]
     assert "a title that wraps overlaps the body" in typed[0][1]["text"]
     assert list((tmp_path / "uploads").iterdir()) == []
+
+
+def test_words_for_a_receiver_with_no_record_yet_are_left_out_without_asking_the_check(
+        client, tabs, typed, monkeypatch, tmp_path):
+    seen = tmp_path / "seen.txt"
+    _operator_checker(monkeypatch, tmp_path, f"open({str(seen)!r}, 'w').write('ran')\n")
+    sender = _record(tmp_path, [_human("fix the title")], "5e5e5e5e-0000-4000-8000-00000000000a")
+    monkeypatch.setattr(am, "jsonl_path_for_session", {"ses_sender": sender}.get)
+    r = _send(client, operator_said="true")
+    assert r.status_code == 200
+    assert r.json()["operator_said_left_out"] == am.OPERATOR_SAID_RECEIVER_UNKNOWN
+    assert "operator-said" not in typed[0][1]["text"]
+    assert not seen.exists()
 
 
 def _sender_checker(monkeypatch, tmp_path, body: str) -> None:
