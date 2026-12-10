@@ -17,6 +17,9 @@ The first form (`選択中`) names the lines you selected; the second (`見て�
 nothing is selected. The line holds the path and line numbers only, never the file's content. The tab reads the file
 with its own tools, under the same permissions as always.
 
+The side panel shows the same place above the message box (`VS Code <window> · <file>:<start>-<end>`), so you can see
+what will be sent before you send it. It shows only the window's name while no file is in front.
+
 No line is added when:
 
 - the window shows no file (no editor open, an untitled one, a diff);
