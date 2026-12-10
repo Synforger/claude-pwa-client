@@ -8,6 +8,7 @@ import AccountsSection from './AccountsSection.jsx'
 import AgentsSection from './AgentsSection.jsx'
 import MachineSection from './MachineSection.jsx'
 import NotificationSection from './NotificationSection.jsx'
+import TierAccountsSection from './TierAccountsSection.jsx'
 import { DirtyContext } from './SettingsDirty.js'
 import { useSettings } from './useSettings.js'
 import '../../_common/Modal.css'
@@ -54,6 +55,7 @@ export default function SettingsScreen() {
                   view={view} sameLogins={sameLogins} nowSeconds={loadedAt} onSave={save} onSaveApiSource={saveApiSource}
                   onContinue={continueTabs} onUnpin={unpin}
                 />
+                <TierAccountsSection view={view} onSave={save} />
                 <AgentsSection view={view} onSave={save} />
                 <NotificationSection view={view} onSave={save} />
                 <MachineSection view={view} />

@@ -26,11 +26,14 @@ import {
   hasServerRows,
   renameSession,
   setAccountPinned,
+  setChildAccount,
   setListInOther,
   setNotifyMode,
 } from './useSessions.js'
 import { deriveSessionBadges } from '../push-notify/useSessionBadges.js'
 import { AccountPinMark, AccountPinMenuItem } from './AccountPin.jsx'
+import { TabAccountMenuItems } from './TabAccountMenuItems.jsx'
+import { keepMenuInReach } from './keepMenuInReach.js'
 import { OtherFolderMenuItem } from './OtherFolderMenuItem.jsx'
 import { PinMenuItems } from './PinMenuItems.jsx'
 import { orderFieldsOf } from './landingOrder.js'
@@ -602,6 +605,7 @@ export default function SessionDrawer() {
 
                 {isMenuOpen && !isApi && (
                   <div
+                    ref={keepMenuInReach}
                     className={`drawer-item-popup ${menuFlipUp ? 'flip-up' : ''}`}
                     onClick={e => e.stopPropagation()}
                   >
@@ -624,6 +628,12 @@ export default function SessionDrawer() {
                       session={s}
                       accountCount={accounts.length}
                       onSetPinned={(id, pinned) => { setMenuFor(null); onSetAccountPinned(id, pinned) }}
+                    />
+                    <TabAccountMenuItems
+                      session={s}
+                      accounts={accounts}
+                      defaultAccountId={defaultAccountId}
+                      onSetChildAccount={(id, accountId) => { setMenuFor(null); setChildAccount(id, accountId) }}
                     />
                     {/* A tab under a parent goes where its parent is, so only the top of a line is moved */}
                     {!isFork && (

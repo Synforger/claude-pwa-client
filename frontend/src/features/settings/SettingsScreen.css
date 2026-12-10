@@ -169,7 +169,8 @@
   align-items: center;
   gap: 4px;
 }
-.settings-field-input input {
+.settings-field-input input,
+.settings-field-input select {
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -237,6 +238,15 @@
   padding: 6px 14px;
   font-size: 13px;
 }
+
+/* Accounts by tier: the two choices of a row side by side */
+.settings-tier-accounts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+.settings-tier-path { overflow-wrap: anywhere; }
+.settings-tiers-hint { margin-bottom: 8px; }
 
 /* 固定しているタブ */
 .settings-tab-title {
