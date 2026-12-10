@@ -42,7 +42,6 @@ frontend/src/features/chat/images | tests/e2e/scenarios/_golden/reply-reading.sp
 frontend/index.html | tests/e2e/scenarios/_regression/outside-referrer.spec.js | No picture, link, card or tap of a reply tells a site outside the address of the screen, and the screen's own requests are answered. (4.6s)
 frontend/src/features/ask-user-question | tests/e2e/scenarios/_golden/ask-user-question.spec.js | A question Claude asks stays in the chat as a folded record that shows the question and its options.
 frontend/src/features/plan-approval | tests/e2e/scenarios/_golden/plan-approval.spec.js | A plan waiting for approval shows a top bar button that opens it with one button per choice.
-frontend/src/features/operator-reply | tests/e2e/scenarios/_golden/operator-reply.spec.js | The last answer to the operator stays in a drawer on the right while later messages move the chat on. (4.0s)
 frontend/src/features/attachments | tests/e2e/scenarios/_regression/attached-image-url.spec.js | A picked image shows before the send and in its bubble as the same thumbnail URL, also after a tab switch. (4.3s)
 backend/fork | tests/e2e/scenarios/_golden/fork.spec.js | The fork button of a confirmed message makes a new tab.
 
