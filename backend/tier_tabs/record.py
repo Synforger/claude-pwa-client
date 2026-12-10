@@ -2,7 +2,7 @@
 
 The backend opens a tab for a tier only when the tier is not in this record yet (= a new folder). A tab the
 operator closed stays closed: its tier stays in the record until `tabs open <tier>` opens it again. The file
-is `TIER_TABS_PATH` (= `{"<agent_id>": ["normal", "projects/<P>", ...]}`); a missing or unreadable file is
+is `TIER_TABS_PATH` (= `{"<agent_id>": ["normal", "tiers/<name>", ...]}`); a missing or unreadable file is
 an empty record.
 """
 

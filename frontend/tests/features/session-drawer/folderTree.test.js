@@ -44,6 +44,33 @@ describe('tierFolders', () => {
   })
 })
 
+// The same tabs with their tiers written in the other form (`tiers/<name>/tiers/<name>`)
+const inTiersForm = tabs => tabs.map(t => ({ ...t, tier: t.tier?.replace(/^projects\//, 'tiers/').replaceAll('/subprojects/', '/tiers/') ?? t.tier }))
+
+describe('a tier written as tiers/<name>', () => {
+  it('goes in the folder of its first name, whatever is below it', () => {
+    expect(tierFolders('tiers/Platform')).toEqual(['Platform'])
+    expect(tierFolders('tiers/Platform/tiers/Client')).toEqual(['Platform'])
+    expect(tierFolders('tiers/Platform/tiers/Client/tiers/App')).toEqual(['Platform'])
+  })
+
+  it('gives the same rows and folder keys as the same tiers under projects', () => {
+    const renamed = inTiersForm(ONE_AGENT)
+    expect(renamed.map(t => t.tier)).toContain('tiers/Platform/tiers/Client')
+    expect(shape(folderTree(renamed, { agents: AGENTS, ...OPEN })))
+      .toEqual(shape(folderTree(ONE_AGENT, { agents: AGENTS, ...OPEN })))
+  })
+
+  it('keeps a folder the operator opened and a tab they pinned in it', () => {
+    const order = { client: { pin: 0, pin_folder: 'main/Platform' } }
+    const toggledFolders = toggleFolder(new Set(), 'main/Platform', ONE_AGENT, AGENTS)
+    const before = folderTree(ONE_AGENT, { agents: AGENTS, toggledFolders, order })
+    const after = folderTree(inTiersForm(ONE_AGENT), { agents: AGENTS, toggledFolders: loadToggledFolders(), order })
+    expect(shape(after)).toEqual(shape(before))
+    expect(after.filter(r => r.pinned).map(r => r.session.id)).toEqual(['client'])
+  })
+})
+
 describe('folderTree', () => {
   it('puts each tab in the folder of its project, subprojects included, in list order', () => {
     expect(shape(folderTree(ONE_AGENT, { agents: AGENTS, ...OPEN }))).toEqual([

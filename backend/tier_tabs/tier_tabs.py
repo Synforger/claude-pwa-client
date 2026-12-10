@@ -2,9 +2,10 @@
 (`tier_tabs_loop`) and called by `routes/tier_tabs.py` (`place_tab`, for `tabs open <tier>`).
 
 An agent turns this on with `tier_tabs: true` in its configuration (it needs `launcher: true`, since only the
-launcher reads the tier from the first message). Its tiers are read from its folder (`cwd`): `normal`, every
-`projects/<P>`, and every `subprojects/<S>` below a tier, as deep as they go (= `projects/<P>/subprojects/<S1>/
-subprojects/<S2>`; folders whose name starts with `_` or `.` are not tiers). Every `TICK_SEC` the backend places a tab for each tier that is not in the record yet (`record.py`).
+launcher reads the tier from the first message). Its tiers are read from its folder (`cwd`) in the grammar of
+`terminal/tier.py`: `normal`, and every folder in a container of a tier, as deep as they go (= `tiers/<A>/tiers/<B>`,
+`projects/<A>/subprojects/<B>`; folders whose name starts with `_` or `.` are not tiers). Every `TICK_SEC` the backend
+places a tab for each tier that is not in the record yet (`record.py`).
 A placed tab remembers its tier (`SessionDef.tier_tab`) and starts no claude: the first message sent to it
 (by the operator, or a message from another tab) starts its claude in that tier (`terminal/first_message.py`).
 A tier that already has a tab when it is first seen (= a tab the operator opened by hand) is recorded without
@@ -28,7 +29,7 @@ from backend._common.state import SessionDef, register_session, sessions_meta
 from backend.accounts.tier_account_settings import read_table
 from backend.accounts.tier_accounts import agent_takes_tier_accounts
 from backend.terminal.tab_tier import tab_tier
-from backend.terminal.tier import DEFAULT_TIER
+from backend.terminal.tier import DEFAULT_TIER, child_tier, containers_below, parent_tier
 from backend.tier_tabs import record
 from backend.tier_tabs.envelope import tab_name
 
@@ -42,25 +43,24 @@ SEED_DELAY_SEC = 90.0
 
 
 def folder_tiers(folder: Path) -> list[str]:
-    """The tiers of the agent whose folder is `folder` (= `normal` first, then each project followed by its
-    subprojects, each subproject followed by its own, at any depth)."""
-    tiers = [DEFAULT_TIER]
+    """The tiers of the agent whose folder is `folder` (= `normal` first, then each outermost tier followed by the
+    tiers below it, depth first)."""
     seen: set[Path] = set()
-    for project in _tier_folders(folder / "projects"):
-        tiers += _tier_and_below(project, f"projects/{project.name}", seen)
-    return tiers
+    return [DEFAULT_TIER, *_tiers_below(folder, DEFAULT_TIER, seen)]
 
 
-def _tier_and_below(tier_folder: Path, tier: str, seen: set[Path]) -> list[str]:
-    """`tier` and every tier under its `subprojects/`, depth first. A folder reached a second time (= a link back up
-    the tree) is left out, so the walk ends."""
-    real = tier_folder.resolve()
-    if real in seen:
-        return []
-    seen.add(real)
-    tiers = [tier]
-    for sub in _tier_folders(tier_folder / "subprojects"):
-        tiers += _tier_and_below(sub, f"{tier}/subprojects/{sub.name}", seen)
+def _tiers_below(tier_folder: Path, tier: str, seen: set[Path]) -> list[str]:
+    """Every tier below `tier`, whose folder is `tier_folder`, depth first. A folder reached a second time (= a link
+    back up the tree, or from one form's container to the other's) is left out, so the walk ends."""
+    tiers: list[str] = []
+    for container in containers_below(tier):
+        for folder in _tier_folders(tier_folder / container):
+            real = folder.resolve()
+            if real in seen:
+                continue
+            seen.add(real)
+            below = child_tier(tier, container, folder.name)
+            tiers += [below, *_tiers_below(folder, below, seen)]
     return tiers
 
 
@@ -94,15 +94,6 @@ def tab_of(agent_id: str, tier: str) -> str | None:
     """The tab of `agent_id` already working in `tier` or placed for it (= not a child tab), or None."""
     return next((meta.id for meta in sessions_meta.values()
                  if meta.agent_id == agent_id and not meta.child and tab_tier(meta.id) == tier), None)
-
-
-def parent_tier(tier: str) -> str | None:
-    """The tier `tier` sits in (= `projects/<P>/subprojects/<S>` → `projects/<P>`, `projects/<P>` → `normal`), None for
-    `normal`."""
-    if tier == DEFAULT_TIER:
-        return None
-    parts = tier.split("/")
-    return "/".join(parts[:-2]) if len(parts) > 2 else DEFAULT_TIER
 
 
 def parent_account(agent_id: str, tier: str) -> str | None:
