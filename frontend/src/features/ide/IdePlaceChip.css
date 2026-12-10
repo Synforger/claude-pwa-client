@@ -6,6 +6,7 @@
 }
 
 .ide-place-chip {
+  display: flex;
   min-width: 0;
   padding: 4px 6px;
   background: var(--bg3);
@@ -14,6 +15,9 @@
   color: var(--text-dim);
   font-size: 11px;
   white-space: nowrap;
+}
+
+.ide-place-names {
   overflow: hidden;
   text-overflow: ellipsis;
 }
