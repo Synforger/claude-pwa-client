@@ -43,6 +43,7 @@ import MessageList from '../features/chat/MessageList.jsx'
 import { sortByTs } from '../features/chat/sortByTs.js'
 import { useReadingBack } from '../features/chat/useReadingBack.js'
 import AttachmentsBar from '../features/chat/AttachmentsBar.jsx'
+import IdePlaceChip from '../features/ide/IdePlaceChip.jsx'
 import PlanApprovalBubble from '../features/plan-approval/PlanApprovalBubble.jsx'
 import PermissionWindowDialog from '../features/permission-window/PermissionWindowDialog.jsx'
 import { usePageExtensionOpen } from '../features/extensions/useExtensions.js'
@@ -413,6 +414,8 @@ export default function ChatPanel({ sid }) {
           style={{ display: 'none' }}
           onChange={handleFileSelect}
         />
+        {/* VS Code の横の欄で開いた時だけ、 エディタで見ている場所を入力欄のすぐ上に出す */}
+        <IdePlaceChip />
         <ChatInput
           activeSid={activeSid}
           activeSession={activeSession}

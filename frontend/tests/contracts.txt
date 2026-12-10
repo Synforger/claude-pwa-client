@@ -38,6 +38,7 @@ src/i18n                                                      | tests/i18n/parit
 src/features                                                  | tests/features/__contracts__/no-lazy-component-static-import.test.js      | Screens that load on demand are never imported statically by a feature entry, so they stay out of the first download.
 
 # --- VS Code side panel ---
+src/features/ide/IdePlaceChip.jsx                             | tests/features/ide/IdePlaceChip.test.jsx                                  | The side panel shows the window, file and lines of the editor above the input, and any other screen shows nothing there.
 src/features/ide/ideWindow.js                                 | tests/features/ide/ideWindow.test.js                                      | A screen the editor extension opened knows its VS Code window, also after its address lost it, and any other screen has none.
 src/features/chat/useChatStream.js                            | tests/features/ide/ideSend.test.jsx                                       | A message sent from the VS Code side panel names its window, and an answer, a stop and a message from any other screen do not.
 src/features/ide/idePlace.js                                  | tests/features/ide/idePlace.test.js                                       | The place in the editor is taken only from the page that frames the screen, and a screen outside VS Code does not listen for it.
