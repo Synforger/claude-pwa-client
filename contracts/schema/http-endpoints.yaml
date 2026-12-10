@@ -564,6 +564,8 @@ endpoints:
           icon:  { type: string, description: "🧩 の一覧で名前の前に出す文字 (= 未指定なら 🧩)" }
           path:  { type: string, description: "/ext/<id>/ (= id から導出、 config には書かない)" }
           view:  { type: string, enum: [band, page], description: "開き方。 band = チャットの上の帯、 page = 入力欄の上を全部使う頁 (= 未指定なら band)" }
+          url:   { type: string, description: "枠に path の代わりに出す URL (= config の urls.default。 無ければ key ごと無い)" }
+          tab_urls: { type: object, description: "タブの id → そのタブの段の URL (= urls.tiers の行が当たるタブだけが並ぶ)。 urls.tiers を持つ拡張だけにある key" }
         required: [id, title, icon, path, view]
     response_kind: json
     auth: tailnet
@@ -572,6 +574,8 @@ endpoints:
       - "順序は config 定義順を保持"
       - "不正な id / 重複 id の entry はその 1 件だけ捨てる (= 理由は起動時に warn)"
       - "view の書き損じは捨てずに band で返す (= 指摘は起動時に warn)"
+      - "urls の書き損じ (= http(s) でない URL、 印でない key) はその値だけを外す (= 指摘は起動時に warn)"
+      - "段の行は一番近い段が勝つ。 段の path も印も答えに入れない"
       - "backend は拡張へ proxy しない (= 経路は Tailscale Serve、 到達判定は frontend の HEAD)"
     implementation: backend/routes/extensions.py
 

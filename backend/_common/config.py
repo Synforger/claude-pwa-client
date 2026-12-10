@@ -29,6 +29,7 @@ import socket
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
 from backend._common.page_folders import folder_list_problem
 from backend._common.paths import CONFIG_PATH, DOCUMENT_CACHE_DIR, RATE_LIMITS_LOG_DEFAULT, UPLOADS_TMP_DIR
@@ -264,13 +265,62 @@ EXTENSION_DEFAULT_ICON = "🧩"
 # 全部使う頁 (= 読み物。 開いている間はメッセージの一覧の場所に出る)。 書かなければ band。
 EXTENSION_VIEWS = ("band", "page")
 EXTENSION_DEFAULT_VIEW = "band"
+# The shape of the mark that keys a row of `urls.tiers` (what `accounts.tier_account_settings.tier_mark` makes; this
+# layer cannot import it).
+EXTENSION_TIER_MARK_RE = re.compile(r"^[0-9a-f]{12}$")
 
 
-def _scan_extensions() -> tuple[list[dict[str, str]], list[str]]:
+def _is_web_url(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    try:
+        parts = urlsplit(value)
+    except ValueError:  # e.g. an unclosed `[` of an IPv6 host
+        return False
+    return parts.scheme in ("http", "https") and bool(parts.netloc)
+
+
+def _scan_extension_urls(raw: object, where: str) -> tuple[dict[str, object], list[str]]:
+    """The `urls` of one extension, which put an address of its own in the frame instead of `/ext/<id>/`: `default` for
+    every tab, `tiers` for the tabs of a tier, keyed by the tier's mark as in `tier_accounts`.
+
+    Returns (the fields it adds to the extension: `url`, `tier_urls`; problems). A part that cannot be used is left out
+    and the extension stays.
+    """
+    if raw is None:
+        return {}, []
+    if not isinstance(raw, dict):
+        return {}, [f"{where}.urls: it must be an object"]
+    fields: dict[str, object] = {}
+    problems: list[str] = []
+    if "default" in raw:
+        if _is_web_url(raw["default"]):
+            fields["url"] = raw["default"]
+        else:
+            problems.append(f"{where}.urls.default: it must be an http(s) address")
+    tiers = raw.get("tiers", {})
+    if not isinstance(tiers, dict):
+        return fields, problems + [f"{where}.urls.tiers: it must be an object"]
+    rows: dict[str, str] = {}
+    for key, url in tiers.items():
+        if not EXTENSION_TIER_MARK_RE.match(key):
+            # a key that is not a mark may be a tier's path, so it is not repeated
+            problems.append(f"{where}.urls.tiers: a row is keyed by the mark of its tier")
+        elif not _is_web_url(url):
+            problems.append(f"{where}.urls.tiers.{key}: it must be an http(s) address")
+        else:
+            rows[key] = url
+    if rows:
+        fields["tier_urls"] = rows
+    return fields, problems
+
+
+def _scan_extensions() -> tuple[list[dict[str, object]], list[str]]:
     """config.json の `extensions` を (= 採用した拡張, 書き損じの指摘) に分ける。
 
     捨てるのは id が不正な 1 件だけで、 残りは生かす (= 1 件の書き損じで全拡張が消えない)。
     `view` の書き損じは捨てずに既定の開き方で採用する (= 拡張は使えるまま、 指摘だけ残す)。
+    `urls` の書き損じも同じで、 使えない所だけを外す (= `_scan_extension_urls`)。
     指摘の文面は起動時の warn にそのまま使う。
     """
     raw = get_config().get("extensions")
@@ -278,7 +328,7 @@ def _scan_extensions() -> tuple[list[dict[str, str]], list[str]]:
         return [], []
     if not isinstance(raw, list):
         return [], [f"config.extensions must be a list, got {type(raw).__name__}"]
-    accepted: list[dict[str, str]] = []
+    accepted: list[dict[str, object]] = []
     problems: list[str] = []
     seen: set[str] = set()
     for i, entry in enumerate(raw):
@@ -301,17 +351,20 @@ def _scan_extensions() -> tuple[list[dict[str, str]], list[str]]:
                 f"got {view!r}; using {EXTENSION_DEFAULT_VIEW!r}"
             )
             view = EXTENSION_DEFAULT_VIEW
+        url_fields, url_problems = _scan_extension_urls(entry.get("urls"), f"config.extensions[{i}]")
+        problems.extend(url_problems)
         accepted.append({
             "id": ext_id,
             "title": title if isinstance(title, str) and title else ext_id,
             "icon": icon if isinstance(icon, str) and icon else EXTENSION_DEFAULT_ICON,
             "path": f"/ext/{ext_id}/",
             "view": view,
+            **url_fields,
         })
     return accepted, problems
 
 
-def extensions() -> list[dict[str, str]]:
+def extensions() -> list[dict[str, object]]:
     """採用した拡張を config の順で返す (= path は id から導出済み)。"""
     return _scan_extensions()[0]
 
