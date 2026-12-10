@@ -354,7 +354,7 @@ function FilePreviewModalBody({ path, onClose }) {
   })
 
   return (
-    <div className="modal-overlay modal-overlay-preview" onClick={editMode ? undefined : onClose} data-testid="file-preview-modal">
+    <div className="modal-overlay modal-overlay-preview modal-overlay-file" onClick={editMode ? undefined : onClose} data-testid="file-preview-modal">
       <div className="modal" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <span className="modal-path" data-testid="file-preview-path">{path}</span>

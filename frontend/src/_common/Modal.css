@@ -20,6 +20,11 @@
   background: rgba(0,0,0,0.4);
   z-index: 50;
 }
+/* A file opened on a wide screen whose tab list is kept on the left covers the conversation only, not the list: the
+   list is the operator's way back, and covering all but its foot made the foot show through under the preview. */
+.app.drawer-docked .modal-overlay-file {
+  left: var(--docked-drawer-w);
+}
 .modal-overlay-preview .modal {
   /* overlay 自体が底空け済なので modal は overlay 全高を占める (= 90dvh 上限を外す)。 */
   height: 100%;
