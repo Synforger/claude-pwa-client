@@ -16,6 +16,10 @@ export interface GetSessionsResponseItem {
   tier?: string | null
   /** the tier a tier tab was placed for (= its new conversations start in it); null for other tabs */
   tier_tab?: string | null
+  /** the account the operator chose for the child tabs this tab opens; null = the table of accounts by tier (tier_accounts) decides */
+  child_account?: string | null
+  /** for a child tab (and a fork of one), the account its parent belonged to when it opened it; another machine is open to the tab only when it is open to this account too. null for every other tab, and for a child opened before this was kept */
+  parent_home?: string | null
   /** the folder of the list this tab goes in (<agent id>/<folder>/...), ahead of its agent's list_folder; null for a tab placed by its agent */
   list_folder?: string | null
   /** where the operator put the tab in the list: true = in the folder Other at the bottom, false = above it; null = no choice, so the screen decides by what the tab is (an API tab and a tab of an agent a program asks are in Other). A tab under a listed parent goes where its parent is */
@@ -63,6 +67,8 @@ export interface PatchSessionsSidRequest {
   /** always / mentions / never */
   notify_mode?: string
   account_pinned?: boolean
+  /** the account the child tabs this tab opens start on; null = follow the table of accounts by tier. Unlike the other fields, null is a value: leave the field out to leave it as it is */
+  child_account?: string | null
   /** the folder of the list the tab goes in (<agent id>/<folder>/...); null or empty = placed by its agent again */
   list_folder?: string | null
   /** true = put the tab in the list's folder Other, false = above it */
@@ -282,6 +288,15 @@ export interface GetSettingsResponse {
     })[]
   /** 1 つのタブが同時に持てる子のタブの数。 null = 上限なし */
   child_sessions_max?: number | null
+  /** the table of accounts by tier as the client uses it, in the shape PUT /settings takes. No path of a tier is in it */
+  tier_accounts: {
+    /** parent (account id, or null while the tabs of a tier without a row stay on the account they have) / child (the account their children start on) */
+    default: Record<string, unknown>
+    /** mark → { label, parent, child }. The mark of a tier is the first 12 hex digits of the sha256 of its path; a row covers its tier and the tiers in its folder */
+    tiers: Record<string, unknown>
+    /** tab id → the mark of its tier, for each tab (not a child) the table speaks for. The screen offers a tier by a tab in it (its name is in GET /sessions) and writes the row under the mark. Read only */
+    tab_marks: Record<string, unknown>
+  }
   notification_title: string
   /** version / backend_started_at / loop_stall ({ stood_still_sec, back_at } か null) */
   machine: Record<string, unknown>
@@ -316,6 +331,32 @@ export type PutSettingsRequest = Record<string, unknown>
 
 /** PUT /settings response */
 export type PutSettingsResponse = Record<string, unknown>
+
+/** POST /tier-accounts request body */
+export interface PostTierAccountsRequest {
+  /** a tab's id or title */
+  tab?: string
+  default?: boolean
+  remove?: boolean
+  /** the name the settings screen shows the row by */
+  label?: string
+  /** account id of the tabs of the tier */
+  parent?: string
+  /** account id their child tabs start on */
+  child?: string
+}
+
+/** POST /tier-accounts response */
+export interface PostTierAccountsResponse {
+  default: boolean
+  /** true when there was a row and it was removed */
+  removed: boolean
+  label?: string | null
+  parent?: string | null
+  child?: string | null
+  /** rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings */
+  applied: Record<string, unknown>
+}
 
 /** PUT /settings/api-sources/{source} request body */
 export interface PutSettingsApiSourcesSourceRequest {

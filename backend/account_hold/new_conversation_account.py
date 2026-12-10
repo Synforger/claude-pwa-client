@@ -9,7 +9,9 @@ wrote into the fallback account (`fallback_copy`; the file stays, as the record 
 history, and must not be deleted by a later move), the "carry on" owed (the rollover's first message hands the work
 over) and the requests for a break or a stop (the patrols ask the new conversation again when it still needs it).
 
-Used by `routes/sessions.py::restart_session`, between the end of the claude and the start of the new one.
+Used by `routes/sessions.py::restart_session`, between the end of the claude and the start of the new one, and by
+`routes/child_sessions.py`, which chooses the account of a new child tab the same way and asks `stops_at_once` for its
+answer.
 """
 from __future__ import annotations
 
@@ -17,6 +19,8 @@ import logging
 import time
 
 from backend._common.state import save_sessions_meta, sessions_meta
+from backend.account_fallback import fallback_settings
+from backend.account_hold.hold_judgement import is_over_line
 from backend.account_hold.hold_mail import clear_account_for
 from backend.account_hold.hold_settings import read_rules
 from backend.account_hold.hold_tabs import account_of
@@ -45,3 +49,19 @@ def choose_account_for_new_conversation(session_id: str) -> str | None:
         logger.info("new conversation: account session=%s from=%s to=%s", session_id, current, target)
     save_sessions_meta()
     return target if moved else None
+
+
+def stops_at_once(session_id: str) -> dict | None:
+    """For a tab just opened: the account it runs on when that account is at its hold line, so that the tab is stopped
+    at its first break, with the accounts that move their tabs to it (naming one of those keeps a tab off the line).
+    → `{"account": id, "name": …, "instead": [{"id": …, "name": …}]}`; None when the tab runs on (= or is pinned).
+    Blocking (the usage rows, the settings)."""
+    meta = sessions_meta.get(session_id)
+    account = account_of(meta) if meta is not None else None
+    if meta is None or account is None or meta.account_pinned:
+        return None
+    if is_over_line(read_all_rate_limits_tail(), read_rules().get(account), time.time()) is not True:
+        return None
+    instead = [{"id": name, "name": fallback_settings.display_name_of(name)}
+               for name, rule in fallback_settings.read_rules().items() if rule.to_account == account]
+    return {"account": account, "name": fallback_settings.display_name_of(account), "instead": instead}

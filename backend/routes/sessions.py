@@ -4,7 +4,8 @@ crosscut-F-04)。
 責務:
 - GET    /sessions                        : list
 - POST   /sessions                        : 作成
-- PATCH  /sessions/{sid}                  : title / notify_mode / account_pinned / list_folder / list_in_other 変更
+- PATCH  /sessions/{sid}                  : title / notify_mode / account_pinned / child_account / list_folder /
+                                            list_in_other 変更
 - POST   /sessions/{sid}/pin              : 一覧の folder の上に留める・1 つ上へ・1 つ下へ・外す
 - POST   /sessions/{sid}/fork             : フォーク (= jsonl 鎖を新 claude_sid で書き出し)
 - POST   /sessions/{sid}/restart          : claude プロセス kill + spawn (= 文脈リセット)
@@ -35,6 +36,7 @@ from backend._common.state import (
     sessions_meta,
     sessions_overview,
     set_account_pinned,
+    set_child_account,
     set_list_folder,
     set_list_in_other,
     set_notify_mode,
@@ -45,6 +47,7 @@ from backend._common.state import (
 from backend.accounts.account_move import move_tab_account
 from backend.accounts.tab_claim import claimed
 from backend.accounts.tab_restart import reset_tab_status, stop_tab_claude
+from backend.accounts.tier_accounts import return_to_tier
 from backend.fork.lineage import write_lineage
 from backend.ide import window_table
 from backend.machine_load.child_bundles import start_telling
@@ -137,20 +140,32 @@ def patch_session(session_id: str, payload: dict = Body(...), _: str = Depends(r
     notify_mode = payload.get("notify_mode")
     account_pinned = payload.get("account_pinned")
     list_in_other = payload.get("list_in_other")
-    # Checked before anything changes, so that a bad folder leaves the tab as it was.
+    # `null` is a value of `child_account` (= follow the table of accounts by tier again), so its presence is what counts.
+    child_account = payload.get("child_account")
+    # Checked before anything changes, so that a bad folder or account leaves the tab as it was.
     list_folder = _requested_list_folder(payload["list_folder"]) if "list_folder" in payload else None
+    if child_account is not None and (not isinstance(child_account, str) or child_account not in _config.ACCOUNTS):
+        raise_error(400, "unknown_account", "そのアカウントは設定にありません")
     touched = False
+    # The pin comes before the other changes: taking it off is refused while an account patrol works on the tab.
+    if account_pinned is not None:
+        if not isinstance(account_pinned, bool):
+            raise_error(400, "invalid_account_pinned", "account_pinned は true / false")
+        if account_pinned or not sessions_meta[session_id].account_pinned:
+            set_account_pinned(session_id, account_pinned)
+        elif not return_to_tier(session_id):
+            # the tab goes back to the account its tier names, which cannot be written while the tab is being moved
+            raise_error(409, "account_busy", "このタブは今、 口座の見回りが手を掛けています。 少し待ってからもう一度")
+        touched = True
+    if "child_account" in payload:
+        set_child_account(session_id, child_account)
+        touched = True
     if isinstance(title, str) and title.strip():
         rename_session(session_id, title.strip())
         touched = True
     if notify_mode is not None:
         if not set_notify_mode(session_id, notify_mode):
             raise_error(400, "invalid_notify_mode", "notify_mode は both / banner / off")
-        touched = True
-    if account_pinned is not None:
-        if not isinstance(account_pinned, bool):
-            raise_error(400, "invalid_account_pinned", "account_pinned は true / false")
-        set_account_pinned(session_id, account_pinned)
         touched = True
     if "list_folder" in payload:
         set_list_folder(session_id, list_folder)
@@ -162,7 +177,7 @@ def patch_session(session_id: str, payload: dict = Body(...), _: str = Depends(r
         touched = True
     if not touched:
         raise_error(400, "title_or_notify_required",
-                    "title / notify_mode / account_pinned / list_folder / list_in_other のどれかが必要")
+                    "title / notify_mode / account_pinned / child_account / list_folder / list_in_other のどれかが必要")
     return session_row(sessions_meta[session_id])
 
 
@@ -216,6 +231,14 @@ async def fork_session(session_id: str, payload: dict = Body(...), _: str = Depe
         # <new_claude_id>` が work 配下の lineage を見つけられず rc=0 即 exit → pane は zsh
         # プロンプトに残る (= fork は fallback watchdog も無いので永久に空タブ)。
         account_id=parent.account_id,
+        # The account the source belongs to: a fork of a tab that runs on the fallback belongs where its source does
+        # (without this it would belong to the fallback, and reach a machine the source's account may not talk to).
+        # The pin and the record written for the source's move stay with the source.
+        fallback_from=parent.fallback_from,
+        # The fork opens children as its source does, and a fork of a child stays held to its parent's account where
+        # other machines are concerned.
+        child_account=parent.child_account,
+        parent_home=parent.parent_home,
     )
     # 新タブの monitor tail を初回 bind 扱いに固定 (= 2026-06-30 stream-from-zero)。
     # fork は backend が事前に lineage 全行を書いた新 jsonl を register してから claude

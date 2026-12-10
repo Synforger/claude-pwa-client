@@ -6,12 +6,14 @@ A partial update has the shape of `config.json` and names only what changes:
 
     {"accounts": {"personal": {"hold": {"five_hour_at_pct": 95, "seven_day_at_pct": {"mon": 70, "tue": null}}}},
      "agents": {"agent_a": {"sleep": {"minutes": 30}}},
+     "tier_accounts": {"tiers": {"<mark>": {"label": "Company", "parent": "work", "child": "personal"}}},
      "child_sessions_max": 4}
 
 A field is set to a value, or removed with `null` (= a day of the week without a line, no line of the 5 hours for a
 `hold`, no width ahead of the line for a `fallback`, an agent that does not sleep (or not sooner while the machine is
 short of memory, for `pressure_minutes`), no limit on the child tabs for
-`child_sessions_max`, the default of `notification_title`). The rollover's retired `idle` line
+`child_sessions_max`, the default of `notification_title`; for the table of accounts by tier, one row, its `default`,
+all its rows or the whole table). The rollover's retired `idle` line
 (`agents.<agent>.rollover.idle.*`, which an older screen may still send) is passed over, not refused: nothing reads it
 (`retired_fields`, which the store logs). Every other field outside `FIELDS` is refused, and so is a value
 that the readers of the field (`fallback_settings`, `hold_settings`, the sleep and the rollover) would not use. The
@@ -28,6 +30,7 @@ from typing import Any, Iterator
 from backend.account_fallback import fallback_settings
 from backend.account_fallback.fallback_settings import WEEKDAYS, is_ahead_pct, is_pct
 from backend.account_hold import hold_settings
+from backend.accounts import tier_account_settings
 from backend.cache_warm.warm_settings import MINUTES_MAX as WARM_MINUTES_MAX
 
 # The numbers the rollover's field takes: the percentage of the context (1 to 100). The sleep's minutes: 1 or more.
@@ -49,6 +52,11 @@ CHANGEABLE_PATHS = (
     "agents.*.warm.minutes",
     "agents.*.warm.times",
     "agents.*.warm.min_context_pct",
+    "tier_accounts.default.parent",
+    "tier_accounts.default.child",
+    "tier_accounts.tiers.<mark>.label",
+    "tier_accounts.tiers.<mark>.parent",
+    "tier_accounts.tiers.<mark>.child",
     "child_sessions_max",
     "notification_title",
 )
@@ -92,6 +100,8 @@ def _problem_of(path: Path, value: object) -> str | None:
         return None if _is_whole(value, 0) and value <= WARM_MINUTES_MAX else f"a whole number from 0 to {WARM_MINUTES_MAX}"
     if kind == "count":
         return None if _is_whole(value, 0) else "a whole number of 0 or more"
+    if kind == "removal":
+        return "an object of its fields, or null to remove it"
     return None if isinstance(value, str) and value.strip() else "a text that is not empty"
 
 
@@ -114,6 +124,14 @@ def _kind_of(path: Path) -> str | None:
             return "warm_minutes"
         case ("agents", _, "warm", "times"):
             return "count"
+        case ("tier_accounts",) | ("tier_accounts", "default" | "tiers"):
+            return "removal"
+        case ("tier_accounts", "default", "parent" | "child"):
+            return "text"
+        case ("tier_accounts", "tiers", mark) if tier_account_settings.MARK.match(mark):
+            return "removal"
+        case ("tier_accounts", "tiers", mark, "label" | "parent" | "child") if tier_account_settings.MARK.match(mark):
+            return "text"
         case ("child_sessions_max",):
             return "count"
         case ("notification_title",):
@@ -174,7 +192,7 @@ def _write(settings: dict, path: Path, value: object) -> None:
 def _problems(settings: dict) -> list[str]:
     accounts = settings.get("accounts")
     return [*fallback_settings.parse_rules(accounts)[1], *hold_settings.parse_rules(accounts)[1],
-            *_sleep_problems(settings.get("agents"))]
+            *_sleep_problems(settings.get("agents")), *tier_account_settings.problems(settings)]
 
 
 def _sleep_problems(agents: object) -> list[str]:
@@ -211,7 +229,9 @@ def apply_update(settings: dict[str, Any], update: object) -> tuple[dict[str, An
         if _is_retired(path):
             continue
         if _kind_of(path) is None:
-            reasons.append(f"{_name(path)}: this field cannot be changed here (changeable: {', '.join(CHANGEABLE_PATHS)})")
+            # under `tier_accounts` an unknown name may be a tier's path, which no answer repeats
+            name = "tier_accounts" if path[0] == "tier_accounts" else _name(path)
+            reasons.append(f"{name}: this field cannot be changed here (changeable: {', '.join(CHANGEABLE_PATHS)})")
         elif (owner := _unknown_owner(path, settings)) is not None:
             reasons.append(owner)
         elif value is None and _is_required(path):

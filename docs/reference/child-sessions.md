@@ -19,12 +19,18 @@ curl -s http://127.0.0.1:8765/sessions/"$PWA_SID"/children \
 | `agent_id` (任意) | 子のタブのエージェント (= `config.json` の `agents` の key)。 省くと、 親のエージェントの `child_agent`。 それも無ければ親と同じエージェント |
 | `text` | 子のタブの最初の発話に入る本文 (= 渡す仕事) |
 | `title` (任意) | 子のタブの名前。 省くとエージェントの既定の名前 |
+| `account` (optional) | The account the child belongs to (a key of `accounts` in `config.json`); `tabs new --account` sends it. Without it, see below. An unknown account is refused with `400` (`child_account_unknown`) and no tab is opened |
 
 port は backend を起動した port に合わせてください。 受け付けると、 立てたタブの記録 (= `GET /sessions` の
 1 件と同じ形) に `started` (= 最初の発話を渡せたか) を足して返します。 呼べるのは backend と同じ機械の中から
 だけです。
 
-- 子のタブは親と同じアカウントで動きます
+- A child does not take its parent's account. It belongs to the first of these that names one: `account` of the request,
+  the account chosen for the children of the parent tab (`child_account`), the
+  [table of accounts by tier](account-fallback.md#accounts-by-tier), the default account. While that account is near its
+  fallback line the child starts on the fallback. The answer has `account_id` (the account it runs on), and
+  `stops_at_once` when that account is at its [hold line](account-hold.md), where the child would stop at its first break
+  (`null` otherwise)
 - 子のタブの通知は、 立てた時はオフです (= 進みは親への報告で届くため。 画面の ⚙ で入れ直せます)
 - 子の記録は `parent_id` に親のタブの id を、 `child` に `true` を持ちます
 - タブの id は自動の入れ替えでも変わりません。 子は親のタブの id 宛てに連絡を送れば、 親の今の会話に届きます
@@ -94,7 +100,8 @@ effort=low
 1 つのタブが同時に持てる子の数に、既定の上限はありません。仕事の分け方で数を決めます。止まった子は、client の見張りが
 親へ知らせます。`config.json` に `child_sessions_max` を正の整数で書くと、その数に届いた時点で子を立てる口が
 `409` (`child_session_limit`) で断ります。鍵が無い時と `null` の時は上限なしです。
-子は同じアカウントの使用量を分け合うので、一斉に立てた子の使用量が親のタブまで利用の制限に掛けることがあります。
+Children on one account share its usage, so many children opened at once can bring every tab of that account, the
+parent among them if it runs there, into the usage limit.
 閉じた子は数から外れます。
 
 ### 立てる前に、この機械の今を見る (`tabs capacity`)

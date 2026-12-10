@@ -78,6 +78,8 @@ def overview_row(tab: ApiTab, now: datetime) -> dict:
         "account_id": tab.account,
         "fallback_from": None,
         "account_pinned": False,
+        "child_account": None,
+        "parent_home": None,
         "account_on_wake": None,
         "list_in_other": None,
         "title": tab.title,

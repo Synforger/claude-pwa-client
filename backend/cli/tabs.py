@@ -48,6 +48,8 @@
     tabs    status             two lines on this tab's own tickets and child tabs, counted now (usage: `backend/cli/tab_status.py`)
     tabs    ide <where|open|mark|clear> ...
                                  read and mark the VS Code window the operator last spoke to this tab from (usage: `backend/cli/ide.py`)
+    tabs    tier-account <タブ> --label <名前> --parent <口座> --child <口座> | <タブ> --remove | --default ...
+                                 the accounts of the tab of a tier and of its child tabs (usage: `backend/cli/tier_account.py`)
     tabs    page-url <file>      ページの origin (= client の設定の `page_origin`) の folder の中の <file> を、 操作者の端末で
                                  開ける tailnet の URL にして出す (= `tailscale serve` がページの port を出している口から組む)。
                                  folder の外の file・serve が無い時は、 理由を出して止まる。 操作者へページを渡す時の URL はこれ
@@ -57,10 +59,11 @@
                                  (usage: `backend/usage/cost_command.py`)
 
     子のタブ (= このタブが仕事を渡すために立てるタブ。 手順は skill `pwa-client:tabs-children`):
-    tabs    new <題> <本文の file> [--model <名前>] [--effort <段>]
+    tabs    new <題> <本文の file> [--model <名前>] [--effort <段>] [--account <口座>]
                                  子のタブを立て、 本文を最初の発話として渡す (= --model・--effort は子の model と effort。
                                  起動の script がエージェントの設定に在る値だけを採る。 使い方: `backend/cli/child_start.py`)。 子はこのタブと同じ階層で起動し、
-                                 このタブの id を親として覚える。 渡した本文は子のタブのメモ (= 階層の
+                                 このタブの id を親として覚える。 子の口座は親から継がない (= --account > このタブの
+                                 子の口座の設定 > 段の口座の表。 答えに立った口座が出る)。 渡した本文は子のタブのメモ (= 階層の
                                  `pages/<子の id>/memo.md`) にも残る (= 子が入れ替わった後に読み直す)。 子のタブからは立てられない
     tabs    children [--summary] このタブが立てた子の一覧 (= id / メモの状態 / claude の欄 / 題)。 claude の欄は
                                  `作業中` (答えの途中) / `入力待ち` (claude は動いていて答えていない) / `眠り` / `Claude なし`。
@@ -129,6 +132,7 @@ from backend.cli import rename as rename_command  # noqa: E402
 from backend.cli import tab_status as tab_status_command  # noqa: E402
 from backend.cli import child_start  # noqa: E402
 from backend.cli import ticket as ticket_command  # noqa: E402
+from backend.cli import tier_account as tier_account_command  # noqa: E402
 from backend.cli.peer_tab_lines import peer_tab_lines  # noqa: E402
 from backend.cli.claude_sessions import running_claudes as running, status_of  # noqa: E402
 from backend.cli.tab_state import state_word  # noqa: E402
@@ -557,7 +561,7 @@ def page_url(file: Path) -> int:
     return 0
 
 
-def new_child(title: str, file: Path, settings: dict[str, str] | None = None) -> int:
+def new_child(title: str, file: Path, settings: dict[str, str] | None = None, account: str | None = None) -> int:
     """子のタブを立て、 本文を最初の発話として渡す。 子はこのタブと同じ階層で起動する (= 本文の検査は、 子が
     このタブと同じ境界を読む前提で通る。 違う階層に立てると、 このタブだけが読んだ物が子へ通る)。"""
     me = os.environ.get("PWA_SID")
@@ -575,7 +579,8 @@ def new_child(title: str, file: Path, settings: dict[str, str] | None = None) ->
     if not task:
         return fail(f"{file} が空です")
     text = child_start.child_start_text(tier, settings or {}, task)
-    status, body = call(f"/sessions/{urllib.parse.quote(me)}/children", {"text": text, "title": title})
+    form = {"text": text, "title": title, **({"account": account} if account else {})}
+    status, body = call(f"/sessions/{urllib.parse.quote(me)}/children", form)
     if status != 200 or not isinstance(body, dict) or not body.get("id"):
         return fail(f"子のタブを立てられません {refused(status, body)}")
     child = body["id"]
@@ -584,7 +589,7 @@ def new_child(title: str, file: Path, settings: dict[str, str] | None = None) ->
     note.write_text(f"# {title}\n\n- 親のタブ: {me}\n- 状態: {WORKING}\n- 階層: {tier}\n\n"
                     f"{HANDED}\n\n{task}\n\n{CARRY}\n\n{CARRY_EMPTY}\n", encoding="utf-8")
     started = "" if body.get("started") else " (= 最初の発話を渡せていません。 子のタブを開いて確かめてください)"
-    print(f"立てました: {child} ({title}){started}\n  メモ: {note}")
+    print(f"立てました: {child} ({title}){started}{child_start.account_lines(body)}\n  メモ: {note}")
     return 0
 
 
@@ -952,6 +957,8 @@ def main(argv: list[str]) -> int:
         return tab_status_command.run(argv[1:], call)
     if argv[:1] == ["usage-cost"]:
         return usage_cost_command.run(argv[1:], call)
+    if argv[:1] == ["tier-account"]:
+        return tier_account_command.run(argv[1:], call)
     if argv[:1] == ["ticket"]:
         return ticket_command.run(argv[1:], call, outward_receiver, own_record)
     if len(argv) == 2 and argv[0] == "page-url":
