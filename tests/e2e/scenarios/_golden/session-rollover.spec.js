@@ -44,7 +44,7 @@ test.describe('golden: session-rollover', () => {
       form: { to: tab.sid, from: sender.sid, text: 'The page builder drops the last row when a title wraps.' },
     })
     expect(relayed.ok()).toBeTruthy()
-    await expect(page.locator('[data-testid=relayed-from]')).toHaveCount(1, { timeout: 20_000 })
+    await expect(page.locator('[data-testid=tab-message-fold]')).toContainText('tab A', { timeout: 20_000 })
 
     // The backend asks the session to close: once while it works, once after it sat quiet.
     expect((await send(closeMessage(tab.sid, 'context', 62, 0, 'Context is at 62%.'))).ok()).toBeTruthy()
