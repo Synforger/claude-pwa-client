@@ -219,6 +219,7 @@ tasks:
     cmds:
       - task: test:backend
       - task: test:frontend
+      - task: vscode:test
       - task: test:engines
 
   test:engines:
