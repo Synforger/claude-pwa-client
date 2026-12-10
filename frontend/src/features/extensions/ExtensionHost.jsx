@@ -1,5 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
-import { subscribe as subscribeUi, getSnapshot as getUiSnapshot, setOverlay } from '../../state/ui.js'
+import { subscribe as subscribeUi, getSnapshot as getUiSnapshot } from '../../state/ui.js'
 import { subscribe as subscribeSessions, getSnapshot as getSessionsSnapshot } from '../../state/sessions.js'
 import { useT } from '../../i18n/t.js'
 import { frameUrl, useExtensionsForTab } from './useExtensions.js'
@@ -89,19 +89,6 @@ export default function ExtensionHost() {
           title={full ? t('extensions.exit_fullscreen') : t('extensions.enter_fullscreen')}
         >
           ⛶
-        </button>
-      )}
-      {/* ✕ = 帯を畳む (= 🧩 の一覧でもう一度選ぶのと同じ、 iframe は残るので音は止まらない)。
-          全画面の時は全画面も解く。 */}
-      {open && (
-        <button
-          className="extension-ctrl-btn extension-ctrl-close"
-          onClick={() => { setFullId(null); setOverlay('extensionOpen', null) }}
-          aria-label={t('extensions.close')}
-          title={t('extensions.close')}
-          data-testid="extension-close"
-        >
-          ✕
         </button>
       )}
       {open && !full && !page && (

@@ -60,8 +60,9 @@ test.describe('golden: extensions', () => {
     await expect(page.locator('[data-testid=chat-input]')).toBeVisible()
     await expect(born).toHaveText(bornAt)
 
-    // ✕ in the band's corner collapses it too, and the document still survives.
-    await page.locator('[data-testid=extension-close]').click()
+    // The band has no ✕: 🧩 is the one way to collapse it, and the document still survives.
+    await expect(page.locator('[data-testid=extension-close]')).toHaveCount(0)
+    await toggle()
     await expect(page.locator('[data-testid=extension-band]')).toHaveClass(/collapsed/)
     await expect(page.locator('[data-testid=extension-iframe-fixture]')).toHaveCount(1)
     await toggle()
@@ -180,8 +181,9 @@ test.describe('golden: extensions', () => {
     await input.fill('a note while reading')
     await page.locator('[data-testid=chat-send-button]').click()
 
-    // ✕ gives the place back to the conversation, with what was sent meanwhile in it.
-    await page.locator('[data-testid=extension-close]').click()
+    // 🧩 gives the place back to the conversation, with what was sent meanwhile in it.
+    await expect(page.locator('[data-testid=extension-close]')).toHaveCount(0)
+    await slot.click()
     await expect(band).toHaveClass(/collapsed/)
     await expect(messages).toBeVisible()
     await expect(page.locator('[data-testid=message-bubble-user]').filter({ hasText: 'a note while reading' }))
