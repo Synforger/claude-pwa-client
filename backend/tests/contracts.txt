@@ -121,6 +121,8 @@ backend/terminal/tier.py | backend/tests/tier_tabs/test_tier_forms.py | An agent
 
 # --- command line ---
 backend/cli/child_start.py | backend/tests/cli/test_child_start.py | The `<child-start>` block carries the tier, model and effort, and a value that could break the block is refused.
+backend/cli/retier.py | backend/tests/cli/test_retier.py | `cpc retier` moves every tier the client holds for one agent by a map file (tabs, records, tickets, page boxes, favorites and the rows of the configuration), leaves other agents' rows, changes nothing on a second run, copies each file before writing it and prints counts without any tier.
+backend/cli/retier_service.py | backend/tests/cli/test_retier_window.py | `cpc retier` stops the resident backend before it writes and starts it again on every way out, putting the files back when a write fails.
 backend/cli/tier_account.py | backend/tests/cli/test_tabs_tier_account.py | `tabs tier-account` sends one of its three forms and refuses in a child tab, and `tabs new --account` goes with the request, never into the child's block.
 backend/cli/claude_launcher.py | backend/tests/cli/test_claude_launcher.py | The default launcher keeps the alias's arguments on every start, removes the first-message file and starts claude without API keys.
 backend/cli/tab_state.py | backend/tests/cli/test_tab_state.py | `tabs list` shows one state word for a tab, the same for tabs of this and another machine.

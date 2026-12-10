@@ -34,6 +34,10 @@ tabs open <tier>
 It refuses when that tier already has a tab, or when the agent has no folder for it. See
 `docs/reference/tier-tabs.md`.
 
+When the tier folders of an agent are renamed, `cpc retier --agent-dir <folder> --map <file> [--dry-run] -- <command
+that renames them>` moves every tier the client holds to the new names; it stops the backend meanwhile and starts it
+again (`docs/reference/tier-tabs.md`).
+
 ## Asking a tab set up for a program: `tabs ask`
 
 A program on this machine can use a Claude Code tab as its model:
