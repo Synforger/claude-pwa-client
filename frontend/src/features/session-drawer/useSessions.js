@@ -283,6 +283,7 @@ export async function setNotifyMode(id, mode) {
 }
 
 // Writes one field of a tab, shown at once and taken back if the backend does not accept it.
+// Returns the answer that refused it, null otherwise (accepted, or the backend could not be reached).
 async function patchFieldOrTakeBack(id, field, value, before) {
   storePatchSession(id, { [field]: value })
   try {
@@ -294,17 +295,34 @@ async function patchFieldOrTakeBack(id, field, value, before) {
     if (!r || !r.ok) {
       console.warn(`[sessions] ${field} set failed:`, id, value, r?.status)
       storePatchSession(id, { [field]: before })
+      return r ?? null
     }
   } catch (e) {
     console.warn(`[sessions] ${field} set errored:`, id, value, e)
     storePatchSession(id, { [field]: before })
   }
+  return null
+}
+
+// Tells the operator why the backend refused a setting of a tab's accounts (e.g. a patrol is moving the tab right now,
+// so pressing again later works). Without it the mark just flips back.
+async function tellAccountRefusal(response) {
+  if (!response) return
+  let detail = `HTTP ${response.status}`
+  try { detail = translateHttpErrorDetail((await response.json())?.detail, detail) } catch { /* no body */ }
+  globalThis.alert?.(tRaw('alert.account_setting_failed', { detail }))
 }
 
 export async function setAccountPinned(id, pinned) {
   // 固定の印は口座の移し替えに効くので、 backend が受けなかった時は元に戻す。
   const before = getSnapshot().sessions.find((s) => s.id === id)?.account_pinned === true
-  await patchFieldOrTakeBack(id, 'account_pinned', pinned, before)
+  await tellAccountRefusal(await patchFieldOrTakeBack(id, 'account_pinned', pinned, before))
+}
+
+/** Chooses the account the child tabs this tab opens start on; null follows the table of accounts by tier. */
+export async function setChildAccount(id, accountId) {
+  const before = getSnapshot().sessions.find((s) => s.id === id)?.child_account ?? null
+  await tellAccountRefusal(await patchFieldOrTakeBack(id, 'child_account', accountId, before))
 }
 
 /** Puts the tab in the list's folder "Other" (true) or above it (false). */

@@ -220,3 +220,8 @@ src/features/permission-window/answerWindow.js | tests/features/permission-windo
 src/features/permission-window/windowView.js | tests/features/permission-window/windowView.test.js | A window's input is shown whole with its line breaks, the record's input beside a rewrite, and a position only for a queue.
 src/features/session-drawer/SessionDrawer.jsx | tests/features/session-drawer/permissionWindowRow.test.jsx | A tab whose window is open shows 🔐 on its row, and no other row and no API tab does.
 src/features/topbar/Topbar.jsx | tests/features/topbar/Topbar.permission.test.jsx | The 🔐 button stands after 📑 only while a Claude tab's chat has a window open, and opens its dialog.
+
+# --- accounts by tier ---
+src/features/settings/TierAccountsSection.jsx | tests/features/settings/TierAccountsSection.test.jsx | The rows of accounts by tier are shown, added and removed, keyed by the tier's mark, and a write shows what it did to the open tabs.
+src/features/session-drawer/keepMenuInReach.js | tests/features/session-drawer/keepMenuInReach.test.js | A tab's menu too tall to open upward opens downward and is scrolled into view, so none of its entries is out of reach.
+src/features/session-drawer/TabAccountMenuItems.jsx | tests/features/session-drawer/tabAccountMenu.test.jsx | A tab's menu says its account and pin and sends the account its child tabs start on, and shows none of it with one account.
