@@ -1,0 +1,73 @@
+{
+  "name": "claude-pwa-client",
+  "displayName": "Claude PWA Client",
+  "description": "Talk to your claude-pwa-client tabs beside your code: they see the file and lines you are looking at, and can open and highlight lines.",
+  "version": "0.1.0",
+  "publisher": "synforger",
+  "private": true,
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/synforger/claude-pwa-client.git",
+    "directory": "vscode"
+  },
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "main": "./dist/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": true
+    }
+  },
+  "contributes": {
+    "configuration": {
+      "title": "Claude PWA Client",
+      "properties": {
+        "claudePwaClient.url": {
+          "type": "string",
+          "default": "http://127.0.0.1:8765",
+          "scope": "machine",
+          "markdownDescription": "Address of the claude-pwa-client backend running on this computer. The side panel shows its screen, and the extension reports the file and lines you are looking at to it."
+        }
+      }
+    },
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "claudePwaClient",
+          "title": "Claude PWA Client",
+          "icon": "media/icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "claudePwaClient": [
+        {
+          "type": "webview",
+          "id": "claudePwaClient.chat",
+          "name": "Chat",
+          "icon": "media/icon.svg"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "build": "esbuild src/extension.ts --bundle --platform=node --format=cjs --target=node22 --external:vscode --outfile=dist/extension.js",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "vscode:prepublish": "pnpm run build",
+    "package": "cp ../LICENSE LICENSE && vsce package --no-dependencies --out claude-pwa-client.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "@types/vscode": "~1.106.1",
+    "@vscode/vsce": "^4.1.1",
+    "esbuild": "^0.28.2",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.2"
+  }
+}
