@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi } from 'vitest'
+import { useSyncExternalStore } from 'react'
+import { renderHook } from '@testing-library/react'
 
 const PLACE = { window: 'w-1', name: 'proj', file: '/home/me/proj/a.py', selection: { start: 3, end: 9 }, visible: { start: 1, end: 40 } }
 
@@ -22,6 +24,15 @@ describe('the place in the editor', () => {
     post({ type: 'ide-place', ...PLACE }, window.parent)
     expect(getIdePlace()).toEqual(PLACE)
     expect(told).toHaveBeenCalledTimes(1)
+  })
+
+  it('is there for what is drawn later, when it arrived before anything on the screen mounted', async () => {
+    vi.resetModules()
+    window.history.replaceState({}, '', '/?ide_window=w-1&ide_name=proj')
+    const { getIdePlace, subscribeIdePlace } = await import('../../../src/features/ide/index.js')
+    post({ type: 'ide-place', ...PLACE }, window.parent)
+    const { result } = renderHook(() => useSyncExternalStore(subscribeIdePlace, getIdePlace))
+    expect(result.current).toEqual(PLACE)
   })
 
   it('is not listened for on a screen outside VS Code', async () => {
