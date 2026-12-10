@@ -50,7 +50,7 @@ class TierTable:
     def for_tier(self, tier: str | None) -> TierAccounts:
         """The accounts of `tier`: the row of the longest folder that holds it, else `default` (also for a tier that is
         not known)."""
-        for covering in _tiers_holding(tier):
+        for covering in tiers_holding(tier):
             if (row := self.rows.get(tier_mark(covering))) is not None:
                 return row
         return self.default
@@ -61,7 +61,7 @@ def tier_mark(tier: str) -> str:
     return hashlib.sha256(tier.encode("utf-8")).hexdigest()[:MARK_LENGTH]
 
 
-def _tiers_holding(tier: str | None) -> list[str]:
+def tiers_holding(tier: str | None) -> list[str]:
     """`tier` and the tiers whose folder holds it, the nearest first (`projects/P/subprojects/S`, then `projects/P`).
     `normal` is a tier of its own and holds no project."""
     if not tier:

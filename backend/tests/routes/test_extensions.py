@@ -1,7 +1,7 @@
 """config.json の `extensions` の読み取りと GET /extensions の shape。
 
-拡張の置き場は `/ext/<id>/` に固定で、 config は id / title / icon / view だけを持つ。 不正な 1 件は
-その 1 件だけ捨て、 理由は起動時の warn に出る。
+拡張の置き場は `/ext/<id>/` に固定で、 config は id / title / icon / view / urls を持つ。 不正な 1 件は
+その 1 件だけ捨て、 理由は起動時の warn に出る。 `urls` は枠に出す URL を、 全部のタブの分と段ごとの分で持つ。
 """
 from __future__ import annotations
 
@@ -9,8 +9,13 @@ import json
 import logging
 
 import backend._common.config as config_mod
+from backend._common.state import SessionDef, sessions_meta
 from backend._generated import http_endpoints as http
+from backend.accounts.tier_account_settings import tier_mark
 from backend.routes.extensions import list_extensions
+
+PERSONAL_URL = "https://host.example:3456/"
+COMPANY_URL = "https://host.example:3457/"
 
 
 def _write_config(tmp_path, monkeypatch, cfg):
@@ -111,3 +116,87 @@ def test_route_is_served_by_the_app(tmp_path, monkeypatch):
     res = TestClient(app).get("/extensions")
     assert res.status_code == 200
     assert res.json() == [{"id": "notes", "title": "notes", "icon": "🧩", "path": "/ext/notes/", "view": "band"}]
+
+
+def _tabs_in(monkeypatch, tiers: dict[str, str | None]):
+    """The client's tabs, by id, each in the tier its claude was started in (None = not seen yet)."""
+    for tab_id in list(sessions_meta):
+        monkeypatch.delitem(sessions_meta, tab_id)
+    for tab_id, tier in tiers.items():
+        monkeypatch.setitem(sessions_meta, tab_id, SessionDef(id=tab_id, agent_id="a", title=tab_id, created_at=0, tier=tier))
+
+
+def _board(urls):
+    return {"extensions": [{"id": "board", "title": "Tasks", "view": "page", "urls": urls}]}
+
+
+def test_a_tab_gets_the_url_of_its_tier_and_the_others_get_the_default(tmp_path, monkeypatch):
+    _write_config(tmp_path, monkeypatch, _board(
+        {"default": PERSONAL_URL, "tiers": {tier_mark("projects/co"): COMPANY_URL}}))
+    _tabs_in(monkeypatch, {"company": "projects/co", "home": "projects/own", "normal": "normal", "new": None})
+    [board] = list_extensions()
+    assert board["url"] == PERSONAL_URL
+    assert board["tab_urls"] == {"company": COMPANY_URL}
+
+
+def test_a_row_covers_the_tiers_in_its_folder_and_the_nearest_row_wins(tmp_path, monkeypatch):
+    near = "https://host.example:3458/"
+    _write_config(tmp_path, monkeypatch, _board({"default": PERSONAL_URL, "tiers": {
+        tier_mark("projects/co"): COMPANY_URL,
+        tier_mark("projects/co/subprojects/lab"): near,
+    }}))
+    _tabs_in(monkeypatch, {
+        "under": "projects/co/subprojects/app",
+        "own-row": "projects/co/subprojects/lab",
+        "deeper": "projects/co/subprojects/lab/subprojects/x",
+        "beside": "projects/company",
+    })
+    [board] = list_extensions()
+    assert board["tab_urls"] == {"under": COMPANY_URL, "own-row": near, "deeper": near}
+
+
+def test_the_answer_names_no_tier(tmp_path, monkeypatch):
+    mark = tier_mark("projects/co")
+    _write_config(tmp_path, monkeypatch, _board({"tiers": {mark: COMPANY_URL}}))
+    _tabs_in(monkeypatch, {"t": "projects/co"})
+    said = json.dumps(list_extensions())
+    assert "projects/co" not in said and mark not in said
+    for item in list_extensions():
+        http.GetExtensionsResponseItem.model_validate(item)
+
+
+def test_without_a_default_the_other_tabs_keep_the_extensions_own_page(tmp_path, monkeypatch):
+    _write_config(tmp_path, monkeypatch, _board({"tiers": {tier_mark("projects/co"): COMPANY_URL}}))
+    _tabs_in(monkeypatch, {"company": "projects/co", "home": "normal"})
+    [board] = list_extensions()
+    assert "url" not in board
+    assert board["tab_urls"] == {"company": COMPANY_URL}
+
+
+def test_taking_the_urls_line_out_gives_the_extensions_own_page_back(tmp_path, monkeypatch):
+    _write_config(tmp_path, monkeypatch, {"extensions": [{"id": "board", "title": "Tasks", "view": "page"}]})
+    _tabs_in(monkeypatch, {"company": "projects/co"})
+    assert list_extensions() == [
+        {"id": "board", "title": "Tasks", "icon": "🧩", "path": "/ext/board/", "view": "page"},
+    ]
+
+
+def test_a_url_that_cannot_be_used_is_left_out_and_the_extension_stays(tmp_path, monkeypatch, caplog):
+    good = tier_mark("projects/co")
+    bad = tier_mark("projects/own")
+    _write_config(tmp_path, monkeypatch, {"agents": {"a": {}}, "extensions": [
+        {"id": "one", "urls": {"default": "javascript:alert(1)", "tiers": {
+            good: COMPANY_URL, bad: "/ext/other/", "projects/secret": PERSONAL_URL}}},
+        {"id": "two", "urls": PERSONAL_URL},
+        {"id": "three", "urls": {"default": "http://[", "tiers": []}},
+    ]})
+    _tabs_in(monkeypatch, {"company": "projects/co", "own": "projects/own", "secret": "projects/secret"})
+    one, two, three = list_extensions()
+    assert "url" not in one and one["tab_urls"] == {"company": COMPANY_URL}
+    assert "url" not in two and "tab_urls" not in two
+    assert "url" not in three and "tab_urls" not in three
+    with caplog.at_level(logging.WARNING):
+        config_mod.validate_runtime_paths()
+    said = [r.getMessage() for r in caplog.records if "config.extensions" in r.getMessage()]
+    assert len(said) == 6
+    assert not any("projects/secret" in line for line in said)

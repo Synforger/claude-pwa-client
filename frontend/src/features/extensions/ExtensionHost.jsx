@@ -1,7 +1,8 @@
 import { useRef, useState, useSyncExternalStore } from 'react'
 import { subscribe as subscribeUi, getSnapshot as getUiSnapshot, setOverlay } from '../../state/ui.js'
+import { subscribe as subscribeSessions, getSnapshot as getSessionsSnapshot } from '../../state/sessions.js'
 import { useT } from '../../i18n/t.js'
-import { useExtensions } from './useExtensions.js'
+import { frameUrl, useExtensionsForTab } from './useExtensions.js'
 import { loadBandPct, pctAfterDrag, saveBandPct } from './bandHeight.js'
 import './ExtensionHost.css'
 
@@ -15,12 +16,16 @@ import './ExtensionHost.css'
 // 帯の高さは下端の取っ手をドラッグして変え、 端末ごとに保存する (= 範囲と既定値は bandHeight.js)。
 // ドラッグ中は取っ手が pointer を capture し、 iframe に指を取られない。
 //
+// 拡張がタブの段ごとに URL を持つ時は、 今のタブの URL を映す。 iframe は URL ごとに 1 つ持ち、 タブを
+// 切り替えても前の物は破棄せず畳む (= 戻った時に読み直さない)。
+//
 // 宣言が `view: 'page'` の拡張は、 帯ではなく頁として開く (= 入力欄の上の残り全部を使う。 メッセージの
 // 一覧と端末は、 開いている間その場所を譲る)。 頁には決める高さが無いので、 取っ手も全画面も出さない。
 export default function ExtensionHost() {
-  const extensions = useExtensions()
   const openId = useSyncExternalStore(subscribeUi, () => getUiSnapshot().overlays.extensionOpen)
-  const [mountedIds, setMountedIds] = useState([])
+  const tabId = useSyncExternalStore(subscribeSessions, () => getSessionsSnapshot().activeId)
+  const extensions = useExtensionsForTab(tabId, openId)
+  const [frames, setFrames] = useState([])
   const [fullId, setFullId] = useState(null)
   const [bandPct, setBandPct] = useState(loadBandPct)
   const [resizing, setResizing] = useState(false)
@@ -45,13 +50,19 @@ export default function ExtensionHost() {
   }
 
   const open = extensions.find((ext) => ext.id === openId) || null
-  // 開かれた id を mount 済みに加える (= render 中の state 調整、 開いた瞬間の 1 回だけ走る)。
-  if (open && !mountedIds.includes(open.id)) {
-    setMountedIds([...mountedIds, open.id])
+  const openUrl = open ? frameUrl(open, tabId) : null
+  const isShown = (frame) => frame.id === open?.id && frame.url === openUrl
+  // 映す物を mount 済みに加える (= render 中の state 調整、 初めて映す時の 1 回だけ走る)。 並びは足した順の
+  // まま変えない (= iframe は DOM の中で動かすと読み直される)。
+  if (open && !frames.some(isShown)) {
+    setFrames([...frames, { id: open.id, url: openUrl }])
   }
   const page = open !== null && open.view === 'page'
   const full = open !== null && !page && fullId === open.id
-  const mounted = extensions.filter((ext) => mountedIds.includes(ext.id))
+  const mounted = frames.flatMap((frame) => {
+    const ext = extensions.find((other) => other.id === frame.id)
+    return ext ? [{ ...frame, title: ext.title }] : []
+  })
   if (mounted.length === 0) return null
 
   return (
@@ -60,14 +71,14 @@ export default function ExtensionHost() {
       style={open && !full && !page ? { height: `${bandPct}dvh` } : undefined}
       data-testid="extension-band"
     >
-      {mounted.map((ext) => (
+      {mounted.map((frame) => (
         <iframe
-          key={ext.id}
-          src={ext.path}
-          title={ext.title}
-          className={`extension-iframe ${ext.id === openId ? '' : 'inactive'}`}
+          key={`${frame.id} ${frame.url}`}
+          src={frame.url}
+          title={frame.title}
+          className={`extension-iframe ${isShown(frame) ? '' : 'inactive'}`}
           allow="autoplay; fullscreen"
-          data-testid={`extension-iframe-${ext.id}`}
+          data-testid={`extension-iframe-${frame.id}`}
         />
       ))}
       {open && !page && (

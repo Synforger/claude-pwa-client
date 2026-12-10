@@ -249,6 +249,8 @@ class GetExtensionsResponseItem(BaseModel):
     icon: str  # 🧩 の一覧で名前の前に出す文字 (= 未指定なら 🧩)
     path: str  # /ext/<id>/ (= id から導出、 config には書かない)
     view: Literal["band", "page"]  # 開き方。 band = チャットの上の帯、 page = 入力欄の上を全部使う頁 (= 未指定なら band)
+    url: Optional[str] = None  # 枠に path の代わりに出す URL (= config の urls.default。 無ければ key ごと無い)
+    tab_urls: Optional[dict[str, Any]] = None  # タブの id → そのタブの段の URL (= urls.tiers の行が当たるタブだけが並ぶ)。 urls.tiers を持つ拡張だけにある key
 
 
 class GetFileResponse(BaseModel):
