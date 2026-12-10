@@ -2,9 +2,12 @@
 //
 // backend の `GET /extensions` が config の宣言を返し、 各 path に HEAD を 1 回投げて 2xx の物だけを
 // 残す (= 画面共有の `useMoonlightAvailable` と同じ判定)。 宣言していても Tailscale Serve に載って
-// いない拡張はボタンを出さない。 🧩 の一覧 (= ExtensionMenu) と枠 (= ExtensionHost) が同じ結果を読むので、 取得は
-// module 内で 1 回だけ行う (= PWA の再読込で取り直す)。 タブの段ごとの URL だけは、 枠が取り直す
+// いない拡張はボタンを出さない。 🧩 の一覧 (= ExtensionMenu) と枠 (= ExtensionHost) が同じ結果を読むので、 取れた
+// 一覧は module に 1 つ持ち、 PWA の再読込まで使う。 タブの段ごとの URL だけは、 枠が取り直す
 // (= `useExtensionsForTab`)。
+//
+// 取れなかった時 (= backend が起き直している間など) は一覧を持たず、 backend とつながった時と 🧩 を押した時に
+// 取り直す。
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { apiFetch } from '../../_common/api.js'
 import { subscribe as subscribeUi, getSnapshot as getUiSnapshot } from '../../state/ui.js'
@@ -39,21 +42,57 @@ async function fetchDeclared() {
   }
 }
 
+// 取れなかった時は null (= 宣言が空で取れた空の一覧と分ける)。
 async function loadExtensions() {
-  return resolveReachable(await fetchDeclared(), headOk)
+  const declared = await fetchDeclared()
+  return declared === null ? null : resolveReachable(declared, headOk)
 }
 
-let pending = null
+const NO_EXTENSIONS = []
+// `list` は取れた一覧 (= 取れるまで null)、 `failed` は最後の回が取れなかったこと。
+let loaded = { list: null, failed: false }
+let loading = false
+let connectedWhileLoading = false
+const listeners = new Set()
+
+// 一覧がまだ無く、 取りに行っている最中でもなければ、 取りに行く。
+export function loadIfMissing() {
+  if (loaded.list || loading) return
+  loading = true
+  connectedWhileLoading = false
+  loadExtensions().then((list) => {
+    loading = false
+    loaded = { list, failed: list === null }
+    listeners.forEach((listener) => listener())
+    // 取っている間につながった合図はもう一度は来ないので、 この回が落ちたならここで取り直す。
+    if (connectedWhileLoading) loadIfMissing()
+  })
+}
+
+// `cpc:connected` は backend との接続が開くたびに出る (= transport/unified.ts)。
+function onConnected() {
+  if (loading) connectedWhileLoading = true
+  else loadIfMissing()
+}
+
+function subscribe(listener) {
+  if (listeners.size === 0) window.addEventListener('cpc:connected', onConnected)
+  listeners.add(listener)
+  loadIfMissing()
+  return () => {
+    listeners.delete(listener)
+    if (listeners.size === 0) window.removeEventListener('cpc:connected', onConnected)
+  }
+}
+
+const getLoaded = () => loaded
 
 export function useExtensions() {
-  const [extensions, setExtensions] = useState([])
-  useEffect(() => {
-    let cancelled = false
-    if (!pending) pending = loadExtensions()
-    pending.then((list) => { if (!cancelled) setExtensions(list) })
-    return () => { cancelled = true }
-  }, [])
-  return extensions
+  return useSyncExternalStore(subscribe, getLoaded).list ?? NO_EXTENSIONS
+}
+
+export function useExtensionsFailed() {
+  return useSyncExternalStore(subscribe, getLoaded).failed
 }
 
 // 枠に出す URL: そのタブの段の URL、 無ければ全部のタブの URL、 どちらも無ければ拡張の置き場。
