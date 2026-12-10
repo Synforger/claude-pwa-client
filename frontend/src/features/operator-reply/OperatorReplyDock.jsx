@@ -9,6 +9,7 @@ import { parseRollover } from '../chat/agentMessage.js'
 import MessageRenderer from '../chat/MessageRenderer.jsx'
 import { openLinkedPath } from '../file-preview/openPath.js'
 import { hideMarks, hideVoiceInputMark, useVoiceMarks } from '../voice/index.js'
+import { hideIdeLine } from '../ide/ideLine.js'
 import { lastOperatorReply, replyKeyOf } from './lastOperatorReply.js'
 import './OperatorReplyDock.css'
 
@@ -19,6 +20,9 @@ import './OperatorReplyDock.css'
 const SEEN_KEY_PREFIX = 'cpc_operator_reply_seen_'
 
 const firstLine = (text) => (text.split('\n').find((line) => line.trim() !== '') || '').trim()
+
+// 見出しに出す問いの 1 行 (= backend が送信の口で足した声の印と VS Code の場所は、 打った文ではないので外す)
+const promptHead = (text) => firstLine(hideIdeLine(hideVoiceInputMark(text)))
 
 function clockOf(ts) {
   if (typeof ts !== 'number') return null
@@ -53,7 +57,7 @@ export default function OperatorReplyDock() {
   if (!found || !chatShown) return null
   const { prompt, reply, ongoing, before } = found
   const rollover = parseRollover(prompt.text)
-  const promptLine = rollover ? t('chat.rollover_start') : firstLine(hideVoiceInputMark(prompt.text))
+  const promptLine = rollover ? t('chat.rollover_start') : promptHead(prompt.text)
   const promptClock = clockOf(prompt.ts)
   const unseen = !open && replyKey !== seenKey
 
@@ -92,7 +96,7 @@ export default function OperatorReplyDock() {
               <div className="operator-reply-before" data-testid="operator-reply-before">
                 <div className="operator-reply-head">
                   <span className="operator-reply-title">{t('operator_reply.before_rollover')}</span>
-                  <span className="operator-reply-prompt">{firstLine(hideVoiceInputMark(before.prompt.text))}</span>
+                  <span className="operator-reply-prompt">{promptHead(before.prompt.text)}</span>
                   {clockOf(before.prompt.ts) && <span className="operator-reply-clock">{clockOf(before.prompt.ts)}</span>}
                 </div>
                 <div className="bubble operator-reply-bubble">

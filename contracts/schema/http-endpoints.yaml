@@ -828,12 +828,14 @@ endpoints:
         text:  { type: string }
         key:   { type: string, description: "send-keys 経由の特殊キー名" }
         enter: { type: boolean, description: "末尾 Enter 送信" }
+        ide_window: { type: string, description: "the id of the VS Code window the screen runs in (= the side panel of the editor extension); left out by every other screen" }
     response:
       type: object
       properties:
         ok:         { type: boolean }
         delivered:  { type: boolean }
         incomplete: { type: boolean }
+        ide_line:   { type: string, nullable: true, description: "only in the answer of a send that carried ide_window: the line that was added to the end of the text, null when none was" }
       required: [ok]
     response_kind: json
     auth: tailnet
@@ -844,6 +846,8 @@ endpoints:
       - "そのタブの会話がどこかで開いている間 (= どれかの画面が op=voice で宣言している / app の通話がつながっている) は、 本文 (= text + enter) の頭に [voice] の印を付けてから打つ。 / ! # で始まる本文と、 印の付いた本文はそのまま。 別のタブからの連絡と自動の入れ替えは backend の中から印の無い経路で打つ"
       - "頭に [voice] の印が付いた本文は、 turn の実行中なら先に Escape で止め、 claude が中断の行を書くか入力欄へ前の発話を戻すのを見届けてから (= 上限 3 秒、 過ぎても打つ)、 入力欄を消さずに後ろへ打つ (= 戻された発話と空白 1 つで区切り、 1 つの発話になる)。 停止の印 (= user_stopped) は付けない"
       - "本文の無い key=Escape は停止ボタン: すぐ打って返り、 claude が受け終えるのを見届けてから、 本文の送信と順番に入力欄を消す"
+      - "a message with ide_window gets one line at its end, after one space, `[VS Code <window name>: <path from home>:<start>-<end> 選択中]` or `[VS Code <window name>: <path from home> 見ている行 <start>-<end>]`, only when all of these hold: it has text and enter, it is no answer (answers_choice, or a word that answers a permission window), the text does not begin with / ! #, it is not the message that starts the tab's conversation, and the window is connected now and shows a file with lines. The line holds no content of the file, and the operator's words are read without it"
+      - "a message (text and enter, no answer) that went in (ok, not deduped; a kept one included) decides the window the tab reaches: the one ide_window names, or none when it names none. A key, an answer, text without enter, a repeat and a failed send leave it as it was; another tab's message and the client's own messages do not come through this door"
     implementation: backend/terminal/routes.py
 
   - method: POST
@@ -851,12 +855,13 @@ endpoints:
     description: "ファイル添付込みテキスト送信 (= multipart)"
     request_body:
       type: object
-      description: "multipart/form-data: text + files[]"
+      description: "multipart/form-data: text + files[] + ide_window (optional, as in /pty/{sid}/send)"
     response:
       type: object
       properties:
         ok:          { type: boolean }
         saved_files: { type: array, items: { type: string } }
+        ide_line:    { type: string, nullable: true, description: "only in the answer of a send that carried ide_window: the line that was added after the attachments, null when none was" }
       required: [ok]
     response_kind: multipart
     auth: tailnet
@@ -864,7 +869,104 @@ endpoints:
       - "保存先 = uploads/tmp 配下"
       - "saved_files は backend 保存後の path 配列"
       - "会話が開いている間は、 本文と [添付ファイル: ...] の行を並べた後の頭に [voice] の印を付ける (= 写真だけの送信にも付く。 決まりは /pty/{sid}/send と同じ)"
+      - "ide_window works as in /pty/{sid}/send; the line goes after the [添付ファイル: ...] line"
     implementation: backend/terminal/routes.py
+
+  - method: PUT
+    path: /ide/windows/{window}/place
+    description: "the editor extension says where the operator is in one of its VS Code windows (= the window's latest place replaces the one before)"
+    request_body:
+      type: object
+      required: [name, folder]
+      properties:
+        name:      { type: string, description: "the window's name (= its workspace folder's name)" }
+        folder:    { type: string, description: "the absolute path of the workspace folder, empty when no folder is open" }
+        file:      { type: string, nullable: true, description: "the absolute path of the file shown, null when the window shows no file (no editor, an untitled one, a diff)" }
+        selection: { type: object, nullable: true, description: "{start, end}: the selected lines, counted from 1" }
+        visible:   { type: object, nullable: true, description: "{start, end}: the lines on screen, counted from 1" }
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+      required: [ok]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "{window} is 1 to 64 letters, digits, - or _ (400 ide_bad_window otherwise)"
+      - "a body of another shape is 400 ide_bad_place; start and end are integers with 1 <= start <= end"
+      - "kept in memory only; a window that is not connected (GET /ide/windows/{window}/actions) is forgotten 60 s after it was last heard from"
+    implementation: backend/routes/ide.py
+
+  - method: GET
+    path: /ide/windows/{window}/actions
+    description: "SSE of the actions meant for a VS Code window; the window is alive while this is connected"
+    response_kind: sse
+    auth: tailnet
+    invariants:
+      - "each frame is one `data:` line holding a flat JSON object, with no `event:` line"
+      - "an action is {type: ide-action, kind: open | mark | clear, file, start, end, color}: file is absolute; clear has start and end null; color is info | warn | ok for mark and null otherwise"
+      - "{type: ping} is sent at once and then every 15 s"
+      - "a window that connects again ends its stream from before; DELETE of the window and a stop of the backend end it too"
+    implementation: backend/routes/ide.py
+
+  - method: DELETE
+    path: /ide/windows/{window}
+    description: "the VS Code window closed: its stream ends and it is forgotten"
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+      required: [ok]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "an unknown window is ok too"
+    implementation: backend/routes/ide.py
+
+  - method: GET
+    path: /sessions/{sid}/ide
+    description: "where the operator is in the VS Code window the tab was last spoken to from (= `tabs ide where`)"
+    response:
+      type: object
+      properties:
+        window:    { type: string }
+        name:      { type: string }
+        folder:    { type: string }
+        file:      { type: string, nullable: true }
+        selection: { type: object, nullable: true, description: "{start, end}" }
+        visible:   { type: object, nullable: true, description: "{start, end}" }
+        at:        { type: number, nullable: true, description: "when (epoch seconds) the window last said its place; null when it has not yet" }
+      required: [window, name, folder]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "409 ide_not_from_vscode: the operator's last message to the tab did not come from a VS Code window, that window spoke to another tab since, the tab started a new conversation, or the backend restarted"
+      - "409 ide_window_gone: the window is not connected now"
+    implementation: backend/routes/ide.py
+
+  - method: POST
+    path: /sessions/{sid}/ide/actions
+    description: "open a file at a line, colour lines or take the colours off a file in the VS Code window the tab reaches (= `tabs ide open|mark|clear`; urlencoded form)"
+    request_body:
+      type: object
+      required: [kind, file]
+      properties:
+        kind:  { type: string, enum: [open, mark, clear] }
+        file:  { type: string, description: "an absolute path" }
+        start: { type: integer, description: "open and mark: the first line, counted from 1" }
+        end:   { type: integer, description: "mark: the last line. open: the start when left out" }
+        color: { type: string, enum: [info, warn, ok], description: "mark only; info when left out" }
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+      required: [ok]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "refused as GET /sessions/{sid}/ide is (409 ide_not_from_vscode / ide_window_gone)"
+      - "an action of another shape is 400 ide_bad_action and nothing is sent"
+    implementation: backend/routes/ide.py
 
   - method: POST
     path: /sessions/{sid}/rollover

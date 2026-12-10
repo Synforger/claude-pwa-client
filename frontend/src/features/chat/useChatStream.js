@@ -10,6 +10,7 @@ import { holdUserBubble } from './holdUserBubble.js'
 import { failUserBubble } from './failUserBubble.js'
 import { logSendFailed } from './sendFailedLog.js'
 import { postSend } from './postSend.js'
+import { ideWindow } from '../ide/index.js'
 import { fetchHistory, ingestHistory, removeSavedMessages } from './historyCatchUp.js'
 import { noteRecord } from './historyState.js'
 import { releaseOlder } from './clampMessages.js'
@@ -479,11 +480,16 @@ export function useChatStream({
       optimisticRef.current[to] = null
     }
     await earlier
+    // A message sent from the side panel of VS Code names its window. An answer to a question does not: the backend
+    // leaves the window of the tab as it was for an answer.
+    const ideWindowId = ideWindow()?.id
     if (files.length > 0) {
       // multipart: backend がファイルを uploads/tmp に保存して path を本文に追記して
       // tmux に送る (= claude が Read tool で読む)。
       const form = new FormData()
       form.append('text', text)
+      // this door has no field for an answer, so what goes through it is always a message
+      if (ideWindowId) form.append('ide_window', ideWindowId)
       for (const item of files) {
         form.append('files', item.file)
       }
@@ -537,7 +543,11 @@ export function useChatStream({
       try {
         const r = await postSend(`/pty/${encodeURIComponent(to)}/send`, {
           headers: { 'Content-Type': 'application/json', 'Idempotency-Key': send_id },
-          body: JSON.stringify({ text, enter: true, ...(answersChoice ? { answers_choice: true } : {}) }),
+          body: JSON.stringify({
+            text,
+            enter: true,
+            ...(answersChoice ? { answers_choice: true } : ideWindowId ? { ide_window: ideWindowId } : {}),
+          }),
         }, { onTry: n => { tries = n } })
         status = r ? r.status : null
         result = r ? await r.json().catch(() => ({ ok: false })) : { ok: false }

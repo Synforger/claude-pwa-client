@@ -15,6 +15,8 @@ from __future__ import annotations
 
 import re
 
+from backend.ide.ide_line import without_ide_line
+
 # claude が JSONL の user 行に書く harness 内部表現を検出するための regex (= 公開)。
 # 該当行はユーザ発話ではないので chat には出さない + busy 判定でも除外する。
 # 既知パターン (= 2026-05-24 実機 dump で確認):
@@ -174,14 +176,15 @@ def operator_words_in(text) -> str:
     the operator's, and what follows them is: Claude Code puts what waited in the input back into it when a turn is
     stopped, and the operator's next words are typed after it, so one prompt can hold an envelope and then the
     operator's words. The operator's answer to a ticket (`<operator-said>` inside `<ticket-answer>`) is theirs. A
-    command run with `!` is not words. The first closing tag of a block is the block's own, since a body cannot write
-    one (the envelopes make such strings harmless)."""
+    command run with `!` is not words, and neither is the line the client adds to a message sent from VS Code. The first
+    closing tag of a block is the block's own, since a body cannot write one (the envelopes make such strings
+    harmless)."""
     if isinstance(text, str) and TERMINAL_COMMAND_RE.match(unwrap_pasted(text).strip()):
         return ""
     blocks, rest = client_blocks_in(text)
     words = [said.group(1).strip() for _, tag, block in blocks
              if tag == TICKET_ANSWER_TAG and (said := _TICKET_SAID_RE.search(block))]
-    words.append(rest)
+    words.append(without_ide_line(rest))
     return "\n".join(word for word in words if word)
 
 

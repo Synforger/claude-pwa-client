@@ -13,3 +13,4 @@
 backend/tests/contracts.txt  | .        | backend/tests/**/test_*.py backend/tests/**/*_test.py
 frontend/tests/contracts.txt | frontend | frontend/tests/**/*.test.js frontend/tests/**/*.test.jsx frontend/tests/**/*.test.ts
 tests/e2e/contracts.txt      | .        | tests/e2e/**/*.spec.js tests/e2e/**/*.spec.ts
+vscode/tests/contracts.txt   | vscode   | vscode/tests/**/*.test.ts

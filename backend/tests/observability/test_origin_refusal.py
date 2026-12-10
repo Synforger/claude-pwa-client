@@ -38,6 +38,7 @@ main /sessions/overview
 main /agents
 main /accounts
 main /sessions/{session_id}/children
+main /sessions/{session_id}/ide
 main /capacity
 main /machine-load
 main /device/catalog
@@ -82,7 +83,7 @@ main /ext/fixture-page/
 page /.store/{page:path}
 page /{path:path}
 """.strip().splitlines())
-ROW_D = frozenset({"main /stream/unified"})
+ROW_D = frozenset({"main /stream/unified", "main /ide/windows/{window}/actions"})
 ROW_C = frozenset({"main /device/ws", "main /ws/pty/{session_id}"})
 
 

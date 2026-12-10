@@ -53,6 +53,7 @@ from backend._common.tab_landing import note_landed
 from backend._common.busy_mark import lower_busy_at_interrupt
 from backend.permission_window import answer_words, window_answer, window_hold, window_state
 from backend.permission_window.window_judgement import Action, Caller, INPUT_LOOKS_TO_RELEASE, WindowInTheWay
+from backend.ide import operator_send
 
 # 送信確認 (= JSONL カウント + wait + 救済再送) は pty_confirm に分離。
 # session 解決 + spawn は pty_session_resolver に分離。 ここは endpoint と pump のみ持つ。
@@ -72,9 +73,11 @@ from backend.terminal.first_message import hold_while_launching, launch_with_fir
 from backend.speech.speech import VOICE_INPUT_MARK, mark_voice_input
 from backend.terminal.input_ready import launching, wait_ready
 from backend.terminal.pane_order import in_typing_order
+from backend.terminal.pty_discover import claude_in_pane
 from backend.terminal.send_dedup import send_dedup
 from backend.terminal.session_resolver import (
     ensure_pty_session_for,
+    uses_launcher,
     last_resumable_claude_sid as _last_resumable_claude_sid,
     resolve_agent_cfg as _resolve_agent_cfg,
     resolve_autoresume_fallback as _resolve_autoresume_fallback,
@@ -674,17 +677,27 @@ async def pty_send_from_person(
     `state.is_voice_open`)、 本文の頭に声で聞いている印を付けてから渡す。 打った画面の 🔊 が切れていても、 別の
     画面や app の通話で開いていれば付く。 別のタブからの連絡と自動の入れ替えは `pty_send` を直に呼ぶので、 印は
     付かない (= 印は turn を止めて打つ合図も兼ねる)。
+
+    A message (= text + enter that answers nothing) also decides the VS Code window the tab reaches: the one its
+    `ide_window` names, or none (`ide/operator_send.py`). One sent from a connected window gets its line at its end.
     """
     text = payload.get("text")
     answers_choice = payload.get("answers_choice") is True
-    if isinstance(text, str) and payload.get("enter") and not answers_choice:
+    ide_window = operator_send.named_window(payload.get("ide_window"))
+    is_message = isinstance(text, str) and bool(text) and bool(payload.get("enter")) and not answers_choice
+    added = None
+    if is_message:
         # The words that answer a window are judged here and nowhere else (= not in `pty_send`, which another tab's message
         # and the client's own commands come through), on what was said, before the voice mark is put on.
         word = answer_words.answer_of(text)
         if word is not None and await window_answer.answer_with_word(session_id, word):
-            return {"ok": True, "answered": word, "message": "窓に答えました"}
+            return operator_send.with_ide_line({"ok": True, "answered": word, "message": "窓に答えました"}, ide_window, None)
+        added = await _ide_line_to_add(session_id, ide_window, text)
+        if added is not None:
+            text = f"{text.rstrip()} {added}"
         if is_voice_open(session_id):
-            payload = {**payload, "text": mark_voice_input(text)}
+            text = mark_voice_input(text)
+        payload = {**payload, "text": text}
     started_at = time.time()
     was_busy = _is_in_a_turn(session_id)
     result = await pty_send(session_id, payload, idempotency_key, hold=True, answers_choice=answers_choice)
@@ -692,7 +705,29 @@ async def pty_send_from_person(
         _note_operator_send(session_id, result)
         if not answers_choice and _is_queued_words(payload["text"], result, was_busy or _is_in_a_turn(session_id)):
             _person_queued_at[session_id] = started_at
-    return result
+    if is_message:
+        operator_send.note_sent(session_id, ide_window, result)
+    return operator_send.with_ide_line(result, ide_window, added)
+
+
+async def _ide_line_to_add(session_id: str, ide_window: str | None, text: str) -> str | None:
+    """The line the operator's message `text`, sent from the window `ide_window`, gets at its end; None for none."""
+    line = operator_send.line_from_window(ide_window, text)
+    if line is None or await _may_open_a_conversation(session_id):
+        return None
+    return line
+
+
+async def _may_open_a_conversation(session_id: str) -> bool:
+    """Whether a message typed now may be the first message the launcher starts a conversation with. The launcher picks
+    the tier from the folder names anywhere in that message, so the path of an added line would choose it. A tier tab,
+    a child and a sleeping tab start without reading it (= `first_message.py`)."""
+    if not uses_launcher(session_id) or launching(session_id):
+        return False
+    meta = sessions_meta.get(session_id)
+    if meta is not None and (meta.child or meta.tier_tab is not None or meta.sleeping_claude_sid() is not None):
+        return False
+    return not await asyncio.to_thread(claude_in_pane, session_id)
 
 
 def person_queued_at(session_id: str) -> float | None:
@@ -893,6 +928,7 @@ async def pty_send_with_files(
     text: str = Form(default=""),
     files: list[UploadFile] = File(default=[]),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ide_window: str | None = Form(default=None),
 ) -> dict:
     """添付ファイル付きで text を tmux session に送る。 file は uploads/tmp に保存して
     保存先 path を本文末尾に追記する形で claude に投入する (= claude が Read tool で
@@ -903,7 +939,9 @@ async def pty_send_with_files(
     payload (multipart/form-data):
         text  (str):              本文
         files (list[UploadFile]): 添付ファイル群 (画像 / テキスト / その他何でも)
+        ide_window (str, optional): the VS Code window it was sent from (= as in `pty_send_from_person`)
     """
+    ide_window = operator_send.named_window(ide_window)
     _require_session(session_id)
     if idempotency_key and send_dedup.check_and_mark(session_id, idempotency_key):
         # 添付経路は必ず本文送信 (= 空 form も含めて enter=True 相当)、 常に dedup 対象。
@@ -922,21 +960,30 @@ async def pty_send_with_files(
         paths = ", ".join(s["path"] for s in saved)
         parts.append(f"[添付ファイル: {paths}]")
     full_text = " ".join(parts)
+    if not full_text:
+        return {"ok": False, "reason": "empty"}
+    added = await _ide_line_to_add(session_id, ide_window, full_text)
+    if added is not None:
+        full_text = f"{full_text} {added}"
     # 声で聞いている印は、 本文と添付の行を並べた後に付ける (= 写真だけの発話にも付く。 決まりは pty_send_from_person)
     if is_voice_open(session_id):
         full_text = mark_voice_input(full_text)
-    if not full_text:
-        return {"ok": False, "reason": "empty"}
+    result = await _send_with_attachments(session_id, full_text, idempotency_key)
+    operator_send.note_sent(session_id, ide_window, result)
     saved_files = [{"name": s["name"], "path": s["path"]} for s in saved]
-    if (held := hold_while_launching(session_id, full_text, idempotency_key)) is not None:
-        return {**held, "saved_files": saved_files}
+    return operator_send.with_ide_line({**result, "saved_files": saved_files}, ide_window, added)
+
+
+async def _send_with_attachments(session_id: str, text: str, idempotency_key: str | None) -> dict:
+    """Send the text of a message with attachments, the way its tab takes it now."""
+    if (held := hold_while_launching(session_id, text, idempotency_key)) is not None:
+        return held
     # launcher の新しい会話: 最初の本文で claude を起動する (= `first_message.py`)。
-    if (launched := await launch_with_first_message(session_id, full_text, idempotency_key)) is not None:
-        return {**launched, "saved_files": saved_files}
+    if (launched := await launch_with_first_message(session_id, text, idempotency_key)) is not None:
+        return launched
     # text 経路と同じ共通部 (= 1 通ずつ、 2 段送信、 到達確認、 窓の見張り)。 添付経路は本文が長い (= path 追記で伸びる)
     # ので paste / Enter 競合の懸念はむしろ大きい。
-    result = await _send_message(session_id, full_text, None, hold=True, sender=None, answers_choice=False,
+    result = await _send_message(session_id, text, None, hold=True, sender=None, answers_choice=False,
                                  releasing=False, send_id=idempotency_key)
-    result["saved_files"] = saved_files
     _note_operator_send(session_id, result)
     return result

@@ -341,6 +341,7 @@ class PostPtySidSendRequest(BaseModel):
     text: Optional[str] = None
     key: Optional[str] = None  # send-keys 経由の特殊キー名
     enter: Optional[bool] = None  # 末尾 Enter 送信
+    ide_window: Optional[str] = None  # the id of the VS Code window the screen runs in (= the side panel of the editor extension); left out by every other screen
 
 
 class PostPtySidSendResponse(BaseModel):
@@ -349,6 +350,7 @@ class PostPtySidSendResponse(BaseModel):
     ok: bool
     delivered: Optional[bool] = None
     incomplete: Optional[bool] = None
+    ide_line: Optional[str] = None  # only in the answer of a send that carried ide_window: the line that was added to the end of the text, null when none was
 
 
 class PostPtySidSendWithFilesRequest(BaseModel):
@@ -362,6 +364,57 @@ class PostPtySidSendWithFilesResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ok: bool
     saved_files: Optional[list[str]] = None
+    ide_line: Optional[str] = None  # only in the answer of a send that carried ide_window: the line that was added after the attachments, null when none was
+
+
+class PutIdeWindowsWindowPlaceRequest(BaseModel):
+    """PUT /ide/windows/{window}/place request body"""
+    model_config = ConfigDict(extra="forbid")
+    name: str  # the window's name (= its workspace folder's name)
+    folder: str  # the absolute path of the workspace folder, empty when no folder is open
+    file: Optional[str] = None  # the absolute path of the file shown, null when the window shows no file (no editor, an untitled one, a diff)
+    selection: Optional[dict[str, Any]] = None  # {start, end}: the selected lines, counted from 1
+    visible: Optional[dict[str, Any]] = None  # {start, end}: the lines on screen, counted from 1
+
+
+class PutIdeWindowsWindowPlaceResponse(BaseModel):
+    """PUT /ide/windows/{window}/place response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+
+
+class DeleteIdeWindowsWindowResponse(BaseModel):
+    """DELETE /ide/windows/{window} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+
+
+class GetSessionsSidIdeResponse(BaseModel):
+    """GET /sessions/{sid}/ide response"""
+    model_config = ConfigDict(extra="forbid")
+    window: str
+    name: str
+    folder: str
+    file: Optional[str] = None
+    selection: Optional[dict[str, Any]] = None  # {start, end}
+    visible: Optional[dict[str, Any]] = None  # {start, end}
+    at: Optional[float] = None  # when (epoch seconds) the window last said its place; null when it has not yet
+
+
+class PostSessionsSidIdeActionsRequest(BaseModel):
+    """POST /sessions/{sid}/ide/actions request body"""
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["open", "mark", "clear"]
+    file: str  # an absolute path
+    start: Optional[int] = None  # open and mark: the first line, counted from 1
+    end: Optional[int] = None  # mark: the last line. open: the start when left out
+    color: Optional[Literal["info", "warn", "ok"]] = None  # mark only; info when left out
+
+
+class PostSessionsSidIdeActionsResponse(BaseModel):
+    """POST /sessions/{sid}/ide/actions response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
 
 
 class PostSessionsSidRolloverRequest(BaseModel):

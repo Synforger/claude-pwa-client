@@ -46,6 +46,7 @@ from backend.accounts.account_move import move_tab_account
 from backend.accounts.tab_claim import claimed
 from backend.accounts.tab_restart import reset_tab_status, stop_tab_claude
 from backend.fork.lineage import write_lineage
+from backend.ide import window_table
 from backend.machine_load.child_bundles import start_telling
 from backend.machine_load.load_notice import CLOSED
 from backend.terminal import input_ready
@@ -254,6 +255,8 @@ async def restart_session(session_id: str, _: str = Depends(require_session)):
     # 起動経路に合流させる。 fork の記録は通常タブの記録と同じに残す。 parent_id は派生履歴として残し、
     # ドロワー上の親子インデント表示は維持する。
     state.demote_fork_to_normal(session_id)
+    # A new conversation has no VS Code window: `tabs ide` works again after the next message from the side panel.
+    window_table.forget_tab(session_id)
     # 次の発話は新しい会話で始める (= claude の居ないタブへの発話は、 ふつうは最後の会話を開き直す)
     from backend.terminal.first_message import request_fresh  # noqa: PLC0415
     request_fresh(session_id)

@@ -219,6 +219,7 @@ tasks:
     cmds:
       - task: test:backend
       - task: test:frontend
+      - task: vscode:test
       - task: test:engines
 
   test:engines:
@@ -336,6 +337,29 @@ tasks:
           echo "fix: edit contracts/schema/*.yaml, re-run codegen, commit both" >&2
           exit 1
         fi
+
+  # ===========================================================================
+  # VS Code の拡張 (= vscode/)
+  # ===========================================================================
+
+  vscode:build:
+    desc: Build the VS Code extension (= vscode/dist/)
+    cmds:
+      - cd vscode && pnpm install --frozen-lockfile
+      - cd vscode && pnpm run build
+
+  vscode:test:
+    desc: Type check and unit tests of the VS Code extension (= no editor window opens)
+    cmds:
+      - cd vscode && pnpm install --frozen-lockfile
+      - cd vscode && pnpm run typecheck
+      - cd vscode && pnpm test
+
+  vscode:package:
+    desc: Package the VS Code extension (= vscode/claude-pwa-client.vsix, installed by hand)
+    cmds:
+      - cd vscode && pnpm install --frozen-lockfile
+      - cd vscode && pnpm run package
 
   cli:install:
     desc: Put the cpc and tabs commands on PATH (= links to bin/cpc and bin/tabs in ~/.local/bin)
