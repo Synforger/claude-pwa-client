@@ -53,8 +53,10 @@ only when that utterance is what caused this message ("tell them to fix it"). Ne
 decided to send, a reply, or a report: the receiver reads the attached text as the operator's own words in its tab.
 The backend reads that text from the conversation record; the sender cannot write it. It is the utterance that began
 the sender's current work, even when another tab's message was queued into that work afterwards. When the words could
-not go (the work began with another tab's message, the check refused them, or the receiver is on another machine),
-`tabs send` says so in a line after `届きました`; copy the operator's words into the body in quotes if they are needed.
+not go, the body still arrives, and `tabs send` says why in a line after `届きました`: the work began with another
+tab's message; the receiver has not read a boundary this tab has read, whatever the words say; the words hit the
+check; the check could not judge them; the receiver's conversation has not begun; or the receiver is on another
+machine. Copy the operator's words into the body in quotes if they are needed.
 
 If the guard that screens messages stops one, the reason line names what it objected to. Rewrite the body in
 your own words without the quoted material and send again.

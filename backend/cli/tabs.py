@@ -429,7 +429,10 @@ SEND_FLAGS = {"--operator-said", "--no-work"}
 # Why the operator's words did not go with a message that asked for them (= the backend's `operator_said_left_out`).
 OPERATOR_SAID_LEFT_OUT = {
     "no_operator_words": "今の作業を始めたのが操作者の発話ではありません (別のタブの連絡・入れ替え・記録に無い)",
-    "refused": "宛先が読めない境界の言葉として検査が通しませんでした",
+    "boundary_not_read": "送ったタブが読んだ境界を宛先が読んでいないため (本文は届きました)",
+    "refused": "宛先の境界の語か資料の写しに当たったため (本文は届きました)",
+    "check_failed": "検査が判定できなかったため (本文は届きました)",
+    "receiver_unknown": "宛先の会話がまだ始まっていないため (本文は届きました)",
     "other_machine": "別の機械への連絡には付けません",
 }
 

@@ -75,9 +75,16 @@ Message from another session, relayed by the client (the operator did not type t
   中の `<operator-said>`) も人の発話として入ります。 `!` で打った端末の命令とその出力は人の発話に数えません
 - 画面では、 連絡の吹き出しの上部に引用として出ます
 - 応答の `operator_said` が、 入れたかどうかです。 付けると書いたのに入らなかった時は、 応答の
-  `operator_said_left_out` が理由です: `no_operator_words` (今の作業を始めたのが人の発話でない)、
-  `refused` (下の「人の発話を付けてよいか」のコマンドが通さなかった)、 `other_machine` (別の機械への連絡)。
-  `tabs send` はこの理由を 1 行で出します
+  `operator_said_left_out` が理由です。 `tabs send` はこの理由を 1 行で出します
+
+  | `operator_said_left_out` | 理由 |
+  |---|---|
+  | `no_operator_words` | 今の作業を始めたのが人の発話でない |
+  | `boundary_not_read` | 下の「人の発話を付けてよいか」のコマンドが、 送り主が読んだ境界 (= 資料の区切り) を宛先が読んでいないので通さなかった (= 発話の中身は関係しない) |
+  | `refused` | そのコマンドが、 ほかの理由で通さなかった (= 宛先の境界の語や資料の写しに当たった) |
+  | `check_failed` | そのコマンドが判定できなかった (= 時間切れ・起動できない) |
+  | `receiver_unknown` | 宛先の会話がまだ始まっていないので、 コマンドに渡す宛先が無い |
+  | `other_machine` | 別の機械への連絡 |
 
 人が画面から送った発話には、 この 1 行目は付きません。 Claude の端末への入力を読む外部の道具で
 「人が打った発話」 と「別のタブから届いた連絡」 を分けたい時は、 この 1 行目で見分けられます。
@@ -439,6 +446,8 @@ backend は、 設定した相手ごとに様子を、 運用 state の置き場
 - `{file}` は人の発話を書いたファイルの path に、 `{session}` は宛先の、 `{sender_session}` は送り主の
   Claude の session id に置き換わります
 - 終了コードが 0 なら発話を付けます。 0 以外なら**発話を付けずに本文だけ届けます** (= 連絡は止めません)
+- 通さない時に、 標準エラーの最後の 1 行に `what the operator typed in a session that has read inside` を
+  含めると、 送り主へ返す理由が `boundary_not_read` になります。 含めなければ `refused` です
 - 書いていなければ、 送り主が付けると書いた発話はそのまま付きます
 
 封筒に送り主のタブ名を出してよいかも、 別のコマンドで決められます。 タブ名は送り主がどこで働いているかを
