@@ -32,9 +32,12 @@
 | `projects/<P>/subprojects/<S>` | `cwd/projects/<P>/subprojects/<S>/` | `<P>・<S>` |
 | `projects/<P>/subprojects/<S1>/subprojects/<S2>` | `cwd/projects/<P>/subprojects/<S1>/subprojects/<S2>/` | `<P>・<S1>・<S2>` |
 
-サブプロジェクトの下の `subprojects/` も、 何段でも階層です。 置いたタブは、 上の階層のタブのうち一番近いタブの口座で
-動きます (= 会社の口座の階層の下に置いたタブは、 会社の口座)。 上にタブが無ければ、 既定の口座です。 名前が `_` か `.` で始まる folder は階層ではありません
+サブプロジェクトの下の `subprojects/` も、 何段でも階層です。 名前が `_` か `.` で始まる folder は階層ではありません
 (= `_archive` など)。
+
+A placed tab belongs to the account the [table of accounts by tier](account-fallback.md#accounts-by-tier) names for its
+tier. Where the table names none, it takes the account of the nearest tier above it that has a tab, and the default
+account when no tier above has one.
 
 - backend は起動の 90 秒後に 1 回目を見て、 その後は 60 秒ごとに見ます。 1 回目を待つのは、 動いているタブの
   階層を backend が知るまでの間です

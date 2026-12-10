@@ -136,12 +136,34 @@ Claude PWA Client の設定ファイル仕様。 backend / frontend それぞれ
   自動では再開せず、 続けるのは画面の設定から。`fallback` を持つ口座には置けない。詳細: [`account-hold.md`](account-hold.md)
 
 画面の「設定」から、`accounts.*.fallback` の線と先回りの幅、`accounts.*.hold` の線、`agents.*.sleep.minutes` と `pressure_minutes`、
-`agents.*.rollover` の数、`child_sessions_max`、`notification_title` を変えられる。変えた値は `config.json` に書かれ、
+`agents.*.rollover` の数、`tier_accounts`、`child_sessions_max`、`notification_title` を変えられる。変えた値は `config.json` に書かれ、
 次の見回りから効く。それ以外の欄と、`config.json` を手で書き換えた時は、backend の再起動が要る。
 詳細: [`settings-screen.md`](settings-screen.md)
 
 タブ新規作成時にエージェント × アカウントの組み合わせを選択する。 会話一覧の ⋯ メニューから
 既存の会話を別アカウントで継続することもできる (= 会話をそのまま引き継いだタブが開く)。
+
+### `tier_accounts` (optional)
+
+The table of accounts by tier: for each tier of an agent with a launcher, the account its tab belongs to (`parent`) and
+the account the child tabs it opens start on (`child`).
+
+```json
+"tier_accounts": {
+  "default": { "parent": "personal", "child": "personal" },
+  "tiers": {
+    "3f2a9c01d4e7": { "label": "Company", "parent": "work", "child": "personal" }
+  }
+}
+```
+
+- `default` (optional): what a tier without a row takes. Without it, a tab stays on the account it has and a child starts
+  on the default account
+- `tiers`: one row per tier, keyed by the first 12 hex digits of the sha256 of the tier's path. `label`, `parent` and
+  `child` are all required; `parent` and `child` are keys of `accounts`. A row also covers the tiers in its folder
+
+Write it with `tabs tier-account` or the settings screen, which make the key from a tab that works in the tier and also
+bring the existing tabs in line. Details: [`account-fallback.md`](account-fallback.md#accounts-by-tier)
 
 > **想定している使い分け**: 勤務先から支給されたアカウントと自分のアカウント、 のように
 > **元々別の主体に属するアカウント**を持っている場合の切り替え。
