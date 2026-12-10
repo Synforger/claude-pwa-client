@@ -18,6 +18,7 @@ from starlette.testclient import TestClient
 import backend._common.config as config_mod
 from backend._common.state import SessionDef, SleepMark
 from backend.accounts.tab_claim import claimed
+from backend.routes import agent_messages
 from backend.routes import sessions as sessions_mod
 from backend.routes import settings as settings_route
 from backend.tier_tabs import record, tier_tabs
@@ -277,7 +278,9 @@ def test_a_pin_is_not_taken_off_while_the_tab_is_being_moved(env):
     assert (tab.account_pinned, tab.fallback_from, tab.title) == (True, None, "title of ses_t")
 
 
-def test_a_fork_opens_children_as_its_source_does_and_stays_held_to_the_parent_s_account(env, monkeypatch):
+@pytest.fixture
+def fork(monkeypatch):
+    """Forks a tab with no record written and no terminal started. → the new tab's row."""
     from backend.terminal import routes as terminal_routes  # noqa: PLC0415
     from backend.jsonl import routes as jsonl_routes  # noqa: PLC0415
 
@@ -287,6 +290,37 @@ def test_a_fork_opens_children_as_its_source_does_and_stays_held_to_the_parent_s
     monkeypatch.setattr(terminal_routes, "ensure_pty_session_for", fake_ensure)
     monkeypatch.setattr(jsonl_routes, "request_sid_tail_reset", lambda sid: None)
     monkeypatch.setattr(sessions_mod, "write_lineage", lambda *a, **k: SimpleNamespace(claude_id="new"))
+    return lambda sid: asyncio.run(sessions_mod.fork_session(sid, {"from_uuid": "u"}, sid))
+
+
+def test_a_fork_opens_children_as_its_source_does_and_stays_held_to_the_parent_s_account(env, fork):
     env.tab("ses_t", account_id="personal", child_account="work", parent_home="work", child=True)
-    forked = asyncio.run(sessions_mod.fork_session("ses_t", {"from_uuid": "u"}, "ses_t"))
+    forked = fork("ses_t")
     assert (forked["child_account"], forked["parent_home"]) == ("work", "work")
+
+
+def test_a_fork_of_a_tab_on_the_fallback_belongs_where_its_source_does(env, fork, monkeypatch):
+    settings = json.loads(env.path.read_text())
+    settings["agent_message_peers"] = {"home": {"url": "http://100.64.0.7:8765", "address": "100.64.0.7",
+                                                "accounts": ["personal"]}}
+    env.path.write_text(json.dumps(settings))
+    config_mod.get_config.cache_clear()
+    monkeypatch.setattr(agent_messages, "running_claudes", lambda: {})
+    monkeypatch.setattr(agent_messages, "_read_panes", lambda ids: {})
+    monkeypatch.setattr(agent_messages, "_reachable_in", lambda panes, sid: True)
+    env.tab("ses_own", account_id="personal")
+    env.tab("ses_t", account_id="personal", fallback_from="work", fallback_copy="/copy.jsonl", account_pinned=True)
+
+    forked = fork("ses_t")
+
+    # the pin is not copied, nor the record written for the source's move (a later move would delete it)
+    assert (forked["account_id"], forked["fallback_from"], forked["account_pinned"], forked["fallback_copy"]) == (
+        "personal", "work", False, None)
+    app = FastAPI()
+    app.include_router(agent_messages.router)
+    with TestClient(app) as here:
+        sent = here.post("/agent-messages", data={"to": "home:ses_far", "from": forked["id"], "text": "x"})
+    assert sent.status_code == 403 and sent.json()["detail"]["code"] == "agent_message_peer_not_allowed"
+    with TestClient(app, client=("100.64.0.7", 50000)) as there:
+        listed = [tab["id"] for tab in there.get(agent_messages.PEER_TABS_PATH).json()["tabs"]]
+    assert listed == ["ses_own"]

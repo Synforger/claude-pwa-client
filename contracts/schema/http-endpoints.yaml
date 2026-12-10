@@ -161,6 +161,7 @@ endpoints:
       - "from_uuid 不在は 404、 無ければ 400"
       - "fork lineage は parent_id 保持、 resume_session_id は落とす (= fork 初回役目終了)"
       - "新 session の account_id は親と同じ (= lineage の置き場所と spawn 先を必ず揃える)"
+      - "本来の口座 (fallback_from) も親から写すので、 逃げ先で動くタブの fork は親と同じ口座に属する。 固定 (account_pinned) は写さない"
       - "child_account と parent_home も親から写す"
     implementation: backend/routes/sessions.py
 

@@ -231,6 +231,10 @@ async def fork_session(session_id: str, payload: dict = Body(...), _: str = Depe
         # <new_claude_id>` が work 配下の lineage を見つけられず rc=0 即 exit → pane は zsh
         # プロンプトに残る (= fork は fallback watchdog も無いので永久に空タブ)。
         account_id=parent.account_id,
+        # The account the source belongs to: a fork of a tab that runs on the fallback belongs where its source does
+        # (without this it would belong to the fallback, and reach a machine the source's account may not talk to).
+        # The pin and the record written for the source's move stay with the source.
+        fallback_from=parent.fallback_from,
         # The fork opens children as its source does, and a fork of a child stays held to its parent's account where
         # other machines are concerned.
         child_account=parent.child_account,
