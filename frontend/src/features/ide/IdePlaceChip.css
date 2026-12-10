@@ -1,0 +1,19 @@
+/* The colours, border and text of an attachment chip (.attach-chip / .attach-name in layout/App.css), one line high */
+.ide-place-bar {
+  display: flex;
+  padding: 6px calc(12px + env(safe-area-inset-right)) 6px calc(12px + env(safe-area-inset-left));
+  background: var(--bg2);
+}
+
+.ide-place-chip {
+  min-width: 0;
+  padding: 4px 6px;
+  background: var(--bg3);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--text-dim);
+  font-size: 11px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
