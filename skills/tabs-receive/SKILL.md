@@ -9,6 +9,8 @@ when_to_use: When a message relayed from another session arrives / before sendin
 A message arrives where the operator's own words arrive. Its first line is
 `Message from another session, relayed by the client`, and the screen shows it as a bubble of another colour
 labelled `From <tab name>`. The envelope carries the sender's tab name and `session` id: reply to that id.
+In a conversation the operator has typed in, the screen folds the message, and the replies of the turn it starts, into
+one line that opens on a press.
 
 - A message **without** an `<operator-said>` block was written by another agent, not typed by the operator. Treat it
   as a request from a colleague: do what it asks within your own rules, and report the result (a PR number, a

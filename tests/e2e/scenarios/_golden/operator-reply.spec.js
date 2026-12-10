@@ -34,11 +34,14 @@ test.describe('golden: operator-reply', () => {
     appendEvent(tab.jsonl_path, assistantRow('answer', ANSWER))
     await expect(page.getByText(ANSWER_HEAD).first()).toBeVisible({ timeout: 20_000 })
 
-    // A note from another tab arrives, and the tab answers the note: the chat moves on.
+    // A note from another tab arrives, and the tab answers the note: both stand as one line under the answer.
     const relayed = await request.post('/agent-messages', { form: { to: tab.sid, from: sender.sid, text: NOTE } })
     expect(relayed.ok()).toBeTruthy()
-    await expect(page.locator('[data-testid=message-bubble-user].relayed')).toHaveCount(1, { timeout: 20_000 })
+    const fold = page.locator('[data-testid=tab-message-fold]')
+    await expect(fold).toHaveCount(1, { timeout: 20_000 })
     appendEvent(tab.jsonl_path, assistantRow('to-note', 'Noted, I will look at the page builder.'))
+    await expect(page.getByText('Noted, I will look at the page builder.')).toHaveCount(0)
+    await fold.click()
     await expect(page.getByText('Noted, I will look at the page builder.')).toBeVisible({ timeout: 20_000 })
 
     // The knob carries a dot (the answer was not opened yet); the drawer opens to the answer, not to the reply to the note.

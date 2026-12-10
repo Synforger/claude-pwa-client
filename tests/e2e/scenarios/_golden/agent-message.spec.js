@@ -40,11 +40,15 @@ test.describe('golden: agent-message', () => {
     await expect(relayed).not.toContainText('agent-message')
     await expect(relayed).not.toContainText('relayed by the client')
 
-    // What the operator types next is an ordinary bubble.
+    // What the operator types next is an ordinary bubble, and the message before it goes under one line.
     await page.locator('[data-testid=chat-input]').fill('thanks, I will look at page 3')
     await page.locator('[data-testid=chat-send-button]').click()
     const typed = page.locator('[data-testid=message-bubble-user]:not(.relayed)')
     await expect(typed.filter({ hasText: 'thanks, I will look at page 3' })).toHaveCount(1, { timeout: 20_000 })
+    const fold = page.locator('[data-testid=tab-message-fold]')
+    await expect(fold).toContainText('tab A')
+    await expect(page.locator('[data-testid=relayed-from]')).toHaveCount(0)
+    await fold.click()
     await expect(page.locator('[data-testid=relayed-from]')).toHaveCount(1)
 
     await page.screenshot({ path: testInfo.outputPath('agent-message.png') })
@@ -127,8 +131,12 @@ test.describe('golden: agent-message', () => {
 
     const relayed = page.locator('[data-testid=message-bubble-user].relayed')
     const typed = page.locator('[data-testid=message-bubble-user]:not(.relayed)').filter({ hasText: 'and check the footer too' })
+    // The message stands as one line in the operator's turn; a press shows its bubble.
+    const fold = page.locator('[data-testid=tab-message-fold]')
     const bothShown = async () => {
-      await expect(relayed).toHaveCount(1, { timeout: 20_000 })
+      await expect(fold).toContainText('tab A @home', { timeout: 20_000 })
+      await fold.click()
+      await expect(relayed).toHaveCount(1)
       await expect(relayed.locator('[data-testid=relayed-from]')).toContainText('tab A @home')
       await expect(relayed).toContainText('The page builder drops the last row')
       await expect(relayed).not.toContainText('pasted_content')
