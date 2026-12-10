@@ -13,7 +13,7 @@ from fastapi import APIRouter
 
 from backend._common.config import extensions
 from backend._common.state import sessions_meta
-from backend.accounts.tier_account_settings import _tiers_holding, tier_mark
+from backend.accounts.tier_account_settings import tiers_holding, tier_mark
 from backend.terminal.tab_tier import tab_tier
 
 router = APIRouter()
@@ -34,7 +34,7 @@ def _with_tab_urls(extension: dict) -> dict:
         return shown
     tab_urls = {}
     for tab_id in list(sessions_meta):
-        marks = (tier_mark(tier) for tier in _tiers_holding(tab_tier(tab_id)))
+        marks = (tier_mark(tier) for tier in tiers_holding(tab_tier(tab_id)))
         if url := next((rows[mark] for mark in marks if mark in rows), None):
             tab_urls[tab_id] = url
     return {**shown, "tab_urls": tab_urls}
