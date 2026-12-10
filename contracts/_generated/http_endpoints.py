@@ -852,6 +852,34 @@ class GetAgentMessagesTabsResponse(BaseModel):
     tabs: list[dict[str, Any]]
 
 
+class GetUsageCostResponse(BaseModel):
+    """GET /usage-cost response"""
+    model_config = ConfigDict(extra="forbid")
+    account: str
+    since: int  # epoch seconds; an answer written at it is counted
+    until: int  # epoch seconds, not included; the time of counting when none was asked
+    usd: float  # what the answers cost by the table of model prices (= the settings' model_prices)
+    sessions: int  # the conversation records with at least one answer in the span
+    answers: int
+    unpriced_tokens: int  # the tokens of the answers whose model the table does not hold; their cost is in no sum
+    usd_by_model: dict[str, Any]  # model to its USD
+    shared_with: list[str]  # the other accounts that write their records into the same folder, so that the sums are theirs too
+
+
+class GetAgentMessagesUsageCostResponse(BaseModel):
+    """GET /agent-messages/usage-cost response"""
+    model_config = ConfigDict(extra="forbid")
+    account: str
+    since: int  # epoch seconds; an answer written at it is counted
+    until: int  # epoch seconds, not included; the time of counting when none was asked
+    usd: float  # what the answers cost by the table of model prices (= the settings' model_prices)
+    sessions: int  # the conversation records with at least one answer in the span
+    answers: int
+    unpriced_tokens: int  # the tokens of the answers whose model the table does not hold; their cost is in no sum
+    usd_by_model: dict[str, Any]  # model to its USD
+    shared_with: list[str]  # the other accounts that write their records into the same folder, so that the sums are theirs too
+
+
 class GetAgentMessagesLocalTabsResponse(BaseModel):
     """GET /agent-messages/local-tabs response"""
     model_config = ConfigDict(extra="forbid")

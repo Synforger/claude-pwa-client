@@ -132,6 +132,7 @@ import backend.routes.settings as settings_routes  # noqa: E402
 import backend.routes.subagents as subagents_routes  # noqa: E402
 import backend.routes.tickets as tickets_routes  # noqa: E402
 import backend.routes.tier_tabs as tier_tabs_routes  # noqa: E402
+import backend.routes.usage_cost as usage_cost_routes  # noqa: E402
 import backend.tier_tabs.tier_tabs as tier_tabs  # noqa: E402
 import backend.tickets.answer_delivery as answer_delivery  # noqa: E402
 import backend.tickets.ticket_peer_count as ticket_peer_count  # noqa: E402
@@ -540,6 +541,7 @@ app.include_router(subagents_routes.router)
 app.include_router(tickets_routes.router)
 app.include_router(tier_tabs_routes.router)
 app.include_router(unified_stream_routes.router)
+app.include_router(usage_cost_routes.router)
 app.include_router(voice_routes.router)
 app.include_router(voice_call_routes.router)
 

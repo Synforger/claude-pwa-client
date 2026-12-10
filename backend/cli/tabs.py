@@ -49,6 +49,10 @@
     tabs    page-url <file>      ページの origin (= client の設定の `page_origin`) の folder の中の <file> を、 操作者の端末で
                                  開ける tailnet の URL にして出す (= `tailscale serve` がページの port を出している口から組む)。
                                  folder の外の file・serve が無い時は、 理由を出して止まる。 操作者へページを渡す時の URL はこれ
+    tabs    usage-cost [--peer <名前>] --account <口座> --since <epoch 秒> [--until <epoch 秒>]
+                                 what the account's conversations cost in USD on this machine, or on another one
+                                 (--peer), as one line of JSON; exit 3 when that machine does not answer
+                                 (usage: `backend/usage/cost_command.py`)
 
     子のタブ (= このタブが仕事を渡すために立てるタブ。 手順は skill `pwa-client:tabs-children`):
     tabs    new <題> <本文の file> [--model <名前>] [--effort <段>]
@@ -127,6 +131,7 @@ from backend.cli.claude_sessions import running_claudes as running, status_of  #
 from backend.cli.tab_state import state_word  # noqa: E402
 from backend.cli.hidden_tabs import (  # noqa: E402
     HIDDEN, MARKS, OTHER_AGENT, PEERS, Place, ask_outward_names, hidden_name, is_seen, read_areas, visible)
+from backend.usage import cost_command as usage_cost_command  # noqa: E402
 
 HOME = Path.home()
 BASE = f"http://127.0.0.1:{os.environ.get('PWA_PORT', '8765')}"
@@ -940,6 +945,8 @@ def main(argv: list[str]) -> int:
         return rename_command.run(argv[1:], call)
     if argv[:1] == ["status"]:
         return tab_status_command.run(argv[1:], call)
+    if argv[:1] == ["usage-cost"]:
+        return usage_cost_command.run(argv[1:], call)
     if argv[:1] == ["ticket"]:
         return ticket_command.run(argv[1:], call, outward_receiver, own_record)
     if len(argv) == 2 and argv[0] == "page-url":

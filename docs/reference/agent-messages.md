@@ -422,6 +422,57 @@ backend は、 設定した相手ごとに様子を、 運用 state の置き場
 | `last_error` | 答えなかった理由。 `unreachable` (繋がらなかった)・`no_answer` (繋がったが答えが来なかった)・`http_<状態>` (答えが 200 でなかった)。 答えた時は `null` |
 | `tailnet` | 答えなかった時だけ読む `tailscale status --json` の結果。 設定の `address` と同じ tailnet の住所を持つ機械の `online` と `last_seen`。 見つからない・読めない時、 答えた時は、 どちらも `null` |
 
+## 別の機械で使った量を訊く (`tabs usage-cost`)
+
+アカウントの公式の使用量は、 そのアカウントを使う全部の機械の合計です。 会話の記録は機械ごとに在るので、 金額に直して公式の
+使用量と突き合わせる道具は、 機械ごとに訊いて足します。
+
+```
+tabs usage-cost --account <口座> --since <epoch 秒> [--until <epoch 秒>]       # この機械の分
+tabs usage-cost --peer <相手の名前> --account <口座> --since <epoch 秒>         # 相手の機械の分
+```
+
+標準出力に JSON が 1 行出ます。
+
+```json
+{"account": "personal", "since": 1796000000, "until": 1796890000, "usd": 123.45, "sessions": 40, "answers": 812,
+ "unpriced_tokens": 0, "usd_by_model": {"<model>": 123.45}, "shared_with": []}
+```
+
+| 欄 | 中身 |
+|---|---|
+| `since` / `until` | 数えた期間 (`since` 以上 `until` 未満)。 `--until` を省くと、 数えた時刻 |
+| `usd` / `usd_by_model` | 応答の token を、 答える機械の単価の表 (設定の `model_prices`) で直した金額 |
+| `sessions` / `answers` | 期間の応答が 1 つ以上ある会話の記録の数と、 数えた応答の数 |
+| `unpriced_tokens` | 単価の表に無い model の token の数。 その分は金額に入っていません |
+| `shared_with` | 会話の記録の folder が同じほかの口座。 在れば、 金額はその口座の分も含みます (口座ごとに足すと二重になります) |
+
+会話の本文・題・path・id は返しません。 数えるのはその口座の会話の記録の folder の `*/*.jsonl` で、 `--since` より後に
+書かれていない file は読みません。 同じ file の中の同じ応答は 1 回だけ数えます (fork や再開で別の file に写った行は、
+file ごとに数えます)。
+
+相手の機械は `agent_message_peers` の名前で指します (下の「別の機械のタブへ送る」)。 相手の設定でこちらに `accounts` が
+書いてあれば、 訊けるのはその口座だけです。 連絡と違って預からないので、 相手が戻ってから打ち直します。
+
+| 終了コード | いつ |
+|---|---|
+| 0 | JSON を出した |
+| 1 | ほかの失敗 (下の code)。 理由が標準エラーに 1 行出ます |
+| 2 | 引数が読めない |
+| 3 | 相手の機械が答えない (眠っている・届かない・backend が止まっている) |
+
+| code | いつ |
+|---|---|
+| `usage_account_unknown` | 答える機械の設定に、 その口座が無い (404) |
+| `usage_prices_unset` | 答える機械の単価の表が読めない (409) |
+| `agent_message_unknown_peer` | `--peer` の名前が設定に無い (404)。 相手の側では、 こちらが相手の設定に無い (403) |
+| `agent_message_peer_not_allowed` | 相手の設定で、 その口座の数をこちらへ出せない (403) |
+| `agent_message_peer_offline` / `agent_message_peer_unreachable` | 相手の機械が答えない (503。 終了コード 3) |
+| `agent_message_peer_failed` | 相手の client が古くてこの口が無い、 または答えの形が違う (502) |
+
+口は `GET /usage-cost` (この機械の中からだけ) と、 相手の backend が呼ぶ `GET /agent-messages/usage-cost`
+(設定した相手の接続元からだけ) です。
+
 ## 届ける前に検査する (任意)
 
 連絡を届ける前に、 中身を自分のコマンドで検査できます。 `backend/config.json` の
