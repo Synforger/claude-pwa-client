@@ -32,6 +32,7 @@ W2 architecture overhaul (= 2026-06-29 着地) で frontend `state/` は **7 領
 | `frontend/src/features/operator-reply/` | sessions (activeId) + messages + ui (viewModes[sid]) | 帯の下の右端の 🔖。 見ているタブの会話の並びから、 操作者に返した最後の答え (= 操作者の発話か自動の入れ替えの起動で始まったターンの最後の agent の文) を選んで引き出しに出す。 最後の答えが入れ替えの起動のターンの物の時は、 その前の操作者の発話のターンの答えも下に並べる (= 新しい会話に前の答えを書き直させない)。 backend には何も足さない。 開いて見た答えの印は localStorage |
 | `frontend/src/features/chat/MessageList.jsx` | voice (marks[activeId]) | 声を持つ agent のタブで、 吹き出しの表示から言い方の印を外す |
 | `frontend/src/features/voice/` | voice | 上部の 🔊 (= `VoiceToggle.jsx`)。 チャットの event の受け口から届いた event のうち、 新しく届いた返事を文ごとに音にして鳴らす |
+| `frontend/src/features/ide/` | なし (= 窓の印は `sessionStorage`、 エディタの今の場所は feature の中の値) | VS Code の拡張が横の欄に開いた画面の分。 URL の `ide_window` / `ide_name` を覚えて人の発話の送信に `ide_window` を付け (= 問いへの答えと停止には付けない)、 親の frame の `postMessage` で今の場所を受ける。 backend が発話の末尾に足す `[VS Code …]` の 1 行は、 吹き出し・🔖・送った発話との突き合わせから外す |
 | `frontend/src/features/push-notify/` | push + ui (overlays.notifyMode) | Web Push 購読 / 解除、 通知 mode 切替 |
 | `frontend/src/features/app-effects/` | ui + push (= visibility 連動 desktopOpen close、 deep-link、 viewModes 永続化等) | app-wide effect (= 9 種類) を 1 経路で wire |
 | `frontend/src/layout/ChatPanel.jsx` | sessions (activeSid) + ui (viewModes) | chat view 主 container、 always-mount で hidden gate |

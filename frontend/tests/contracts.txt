@@ -42,6 +42,7 @@ src/features/ide/ideWindow.js                                 | tests/features/i
 src/features/chat/useChatStream.js                            | tests/features/ide/ideSend.test.jsx                                       | A message sent from the VS Code side panel names its window, and an answer, a stop and a message from any other screen do not.
 src/features/ide/idePlace.js                                  | tests/features/ide/idePlace.test.js                                       | The place in the editor is taken only from the page that frames the screen, and a screen outside VS Code does not listen for it.
 src/features/ide/ideLine.js                                   | tests/features/ide/ideLine.test.js                                        | The line a message from VS Code carries is told apart from typed text, and does not make the sent message a second bubble.
+src/features/ide/ideLine.js                                   | tests/features/ide/ideLineShown.test.jsx                                  | The bubble and the drawer of the last answer show a message from VS Code as it was typed.
 
 # --- state ---
 src/state/promptState.js                                      | tests/state/promptState.test.js                                           | A prompt_state frame from the backend replaces what the prompt banner of that tab is drawn from, and a frame without a tab or of another type changes nothing.

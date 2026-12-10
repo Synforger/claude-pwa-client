@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useState } from 'react'
 import MessageRenderer, { isOversizedMessage } from './MessageRenderer.jsx'
 import LinkCards from './linkCards/LinkCards.jsx'
 import { hideMarks, hideVoiceInputMark } from '../voice/index.js'
+import { hideIdeLine } from '../ide/ideLine.js'
 import AskUserQuestionBubble from '../ask-user-question/AskUserQuestionBubble.jsx'
 import AttachedImages from '../attachments/AttachedImages.jsx'
 import { getEntry as getMessageEntry } from '../../core/messageRegistry.js'
@@ -350,12 +351,12 @@ function AgentReply({ text, onOpenFile, live }) {
 }
 
 const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast, voiceMarks }) {
-  // 表示する文。 agent の文からは言い方の印を (= 声を持つ agent のタブだけ)、 人の文からは声で聞いている印を
-  // 外す (= 印が付くのは 🔊 を持つタブだけ。 印の一覧を書かない声の設定でも外れるよう、 一覧には頼らない)。
-  // 記録とコピーの文は msg.text のまま。
+  // 表示する文。 agent の文からは言い方の印を (= 声を持つ agent のタブだけ)、 人の文からは声で聞いている印と
+  // VS Code の場所の 1 行を外す (= 印が付くのは 🔊 を持つタブだけ。 印の一覧を書かない声の設定でも外れるよう、
+  // 一覧には頼らない)。 記録とコピーの文は msg.text のまま。
   const shownText = useMemo(() => {
     if (msg.role === 'agent') return hideMarks(msg.text, voiceMarks)
-    if (msg.role === 'user') return hideVoiceInputMark(msg.text)
+    if (msg.role === 'user') return hideIdeLine(hideVoiceInputMark(msg.text))
     return msg.text
   }, [msg.role, msg.text, voiceMarks])
   const t = useT()
