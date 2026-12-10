@@ -11,6 +11,27 @@ import { openClient } from '../../helpers/pwa.js'
 const SID = 'ses_e2echatgld'
 
 test.describe('golden: extensions', () => {
+  test('a screen loaded while the backend does not answer offers the extensions once it is back', async ({ page, request }, testInfo) => {
+    await seedSession(request, 'e2e-chat-golden')
+    // The list and the live connection both fail, as they do while the backend restarts.
+    let down = true
+    await page.route((url) => ['/extensions', '/stream/unified'].includes(url.pathname),
+      (route) => (down ? route.fulfill({ status: 502 }) : route.continue()))
+    const asksForTheList = (status) => page.waitForResponse(
+      (res) => new URL(res.url()).pathname === '/extensions' && res.status() === status, { timeout: 15_000 })
+    const refused = asksForTheList(502)
+    await openClient(page, { sid: SID })
+    await refused
+
+    // Back again: the screen asks for the list by itself once it is connected, with no reload and no tap.
+    const answered = asksForTheList(200)
+    down = false
+    await answered
+    await page.locator('[data-testid=extension-menu-toggle]').click({ button: 'right' })
+    await expect(page.locator('[data-testid=extension-item-fixture]')).toBeVisible()
+    await page.screenshot({ path: testInfo.outputPath('extensions-after-reconnect.png') })
+  })
+
   test('toggle opens the band, and collapsing keeps the iframe alive', async ({ page, request }) => {
     await seedSession(request, 'e2e-chat-golden')
     await openClient(page, { sid: SID })

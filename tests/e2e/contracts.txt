@@ -87,6 +87,7 @@ frontend/src/features/terminal | tests/e2e/scenarios/_golden/terminal.spec.js | 
 frontend/src/features/terminal | tests/e2e/scenarios/_regression/terminal-utf8-boundary.spec.js | A character split across two terminal frames is shown whole. (3.1s)
 frontend/src/features/screenshare | tests/e2e/scenarios/_golden/screenshare.spec.js | The screen sharing button shows the sharing frame.
 frontend/src/features/extensions | tests/e2e/scenarios/_golden/extensions.spec.js | An extension opens as a band or a page, stays alive while collapsed, and its band height is kept.
+frontend/src/features/extensions/useExtensions.js | tests/e2e/scenarios/_golden/extensions.spec.js | A screen loaded while the backend did not answer offers the extensions once it is back, without a reload.
 backend/push/push.py | tests/e2e/scenarios/_golden/push-notify.spec.js | `GET /push/vapid-public-key` answers a public key.
 
 # --- updates ---
