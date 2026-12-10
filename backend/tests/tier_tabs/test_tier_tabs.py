@@ -39,11 +39,11 @@ ROOT = Path(__file__).resolve().parents[3]
 
 
 def make_agent(folder: Path) -> Path:
-    """An agent folder with two projects, one subproject, and folders that are not tiers."""
-    for tier in ("projects/A/subprojects/S", "projects/B", "projects/_archive/old", "projects/.hidden",
-                 "projects/B/subprojects/_draft"):
+    """An agent folder with two tiers, one tier below them, and folders that are not tiers."""
+    for tier in ("tiers/A/tiers/S", "tiers/B", "tiers/_archive/old", "tiers/.hidden",
+                 "tiers/B/tiers/_draft"):
         (folder / tier).mkdir(parents=True, exist_ok=True)
-    (folder / "projects/notes.md").write_text("not a folder")
+    (folder / "tiers/notes.md").write_text("not a folder")
     return folder
 
 
@@ -86,18 +86,18 @@ def titles(state, tabs: list[str]) -> list[str]:
 # --- the envelope and the name -------------------------------------------------------------------------------
 
 def test_the_envelope_is_a_client_message_that_carries_the_tier():
-    text = envelope("projects/music/subprojects/demo")
-    assert text == f"{TAB_OPEN_OPENING}\n<tab-open>\ntier=projects/music/subprojects/demo\n</tab-open>"
+    text = envelope("tiers/music/tiers/demo")
+    assert text == f"{TAB_OPEN_OPENING}\n<tab-open>\ntier=tiers/music/tiers/demo\n</tab-open>"
     assert is_client_message(text) and not is_agent_message(text)
     # the agent's launcher reads the block the same way as `<child-start>` (= its `tier=` line)
     block = re.search(r"<tab-open>\n(.*?)\n</tab-open>", text, re.S).group(1)
-    assert block.splitlines() == ["tier=projects/music/subprojects/demo"]
+    assert block.splitlines() == ["tier=tiers/music/tiers/demo"]
 
 
 @pytest.mark.parametrize("tier, name", [
     ("normal", "MAIN"),
-    ("projects/music", "music"),
-    ("projects/music/subprojects/demo", "music・demo"),
+    ("tiers/music", "music"),
+    ("tiers/music/tiers/demo", "music・demo"),
 ])
 def test_a_tab_is_named_after_its_tier(tier, name):
     assert tab_name(tier, "MAIN") == name
@@ -120,31 +120,31 @@ def test_the_opening_line_is_the_same_everywhere_it_is_written():
 
 # --- the tiers of a folder -----------------------------------------------------------------------------------
 
-def test_the_tiers_are_the_agent_its_projects_and_their_subprojects(agent):
-    assert tier_tabs.folder_tiers(agent) == ["normal", "projects/A", "projects/A/subprojects/S", "projects/B"]
+def test_the_tiers_are_the_agent_its_tiers_and_those_below_them(agent):
+    assert tier_tabs.folder_tiers(agent) == ["normal", "tiers/A", "tiers/A/tiers/S", "tiers/B"]
 
 
-def test_subprojects_below_subprojects_are_tiers_at_any_depth(tmp_path):
-    for rel in ("projects/見本/subprojects/親/subprojects/子/subprojects/孫", "projects/見本/subprojects/親/subprojects/_skip",
-                "projects/見本/subprojects/兄"):
+def test_the_folders_below_a_tier_are_tiers_at_any_depth(tmp_path):
+    for rel in ("tiers/見本/tiers/親/tiers/子/tiers/孫", "tiers/見本/tiers/親/tiers/_skip",
+                "tiers/見本/tiers/兄"):
         (tmp_path / rel).mkdir(parents=True)
     assert tier_tabs.folder_tiers(tmp_path) == [
-        "normal", "projects/見本", "projects/見本/subprojects/兄", "projects/見本/subprojects/親",
-        "projects/見本/subprojects/親/subprojects/子", "projects/見本/subprojects/親/subprojects/子/subprojects/孫",
+        "normal", "tiers/見本", "tiers/見本/tiers/兄", "tiers/見本/tiers/親",
+        "tiers/見本/tiers/親/tiers/子", "tiers/見本/tiers/親/tiers/子/tiers/孫",
     ]
-    assert tab_name("projects/見本/subprojects/親/subprojects/子", "MAIN") == "見本・親・子"
+    assert tab_name("tiers/見本/tiers/親/tiers/子", "MAIN") == "見本・親・子"
 
 
 def test_a_link_back_up_the_tree_does_not_loop(tmp_path):
-    sub = tmp_path / "projects/見本/subprojects/親"
-    (sub / "subprojects").mkdir(parents=True)
-    (sub / "subprojects/戻り").symlink_to(tmp_path / "projects/見本")
+    sub = tmp_path / "tiers/見本/tiers/親"
+    (sub / "tiers").mkdir(parents=True)
+    (sub / "tiers/戻り").symlink_to(tmp_path / "tiers/見本")
     tiers = tier_tabs.folder_tiers(tmp_path)
-    assert tiers[:3] == ["normal", "projects/見本", "projects/見本/subprojects/親"]
+    assert tiers[:3] == ["normal", "tiers/見本", "tiers/見本/tiers/親"]
     assert len(tiers) < 10
 
 
-def test_a_folder_without_projects_has_only_normal(tmp_path):
+def test_a_folder_without_tiers_has_only_normal(tmp_path):
     assert tier_tabs.folder_tiers(tmp_path) == ["normal"]
 
 
@@ -154,9 +154,9 @@ def test_every_tier_gets_one_tab_placed_without_a_claude(configured, isolated_st
     tabs = tier_tabs.place_new_tiers()
     assert titles(isolated_state, tabs) == ["MAIN", "A", "A・S", "B"]
     metas = [isolated_state.sessions_meta[sid] for sid in tabs]
-    assert [m.tier_tab for m in metas] == ["normal", "projects/A", "projects/A/subprojects/S", "projects/B"]
+    assert [m.tier_tab for m in metas] == ["normal", "tiers/A", "tiers/A/tiers/S", "tiers/B"]
     assert all(m.agent_id == "agent_a" and not m.child for m in metas)
-    assert record.load() == {"agent_a": {"normal", "projects/A", "projects/A/subprojects/S", "projects/B"}}
+    assert record.load() == {"agent_a": {"normal", "tiers/A", "tiers/A/tiers/S", "tiers/B"}}
 
 
 def test_a_placed_tab_works_in_its_tier_before_its_claude_starts(configured, isolated_state):
@@ -164,29 +164,29 @@ def test_a_placed_tab_works_in_its_tier_before_its_claude_starts(configured, iso
     assert tab_tier.tab_tier(first) == "normal"
     assert isolated_state.sessions_meta[first].to_dict()["tier_tab"] == "normal"
     # once its claude runs, the tier the claude was given wins
-    isolated_state.sessions_meta[first].tier = "projects/B"
-    assert tab_tier.tab_tier(first) == "projects/B"
+    isolated_state.sessions_meta[first].tier = "tiers/B"
+    assert tab_tier.tab_tier(first) == "tiers/B"
 
 
 def test_a_closed_tab_is_not_placed_again_but_a_new_folder_gets_one(configured, isolated_state, agent):
     tabs = tier_tabs.place_new_tiers()
     del isolated_state.sessions_meta[tabs[1]]
     assert tier_tabs.place_new_tiers() == []
-    (agent / "projects/C").mkdir()
+    (agent / "tiers/C").mkdir()
     assert titles(isolated_state, tier_tabs.place_new_tiers()) == ["C"]
 
 
 def test_a_tier_that_already_has_a_tab_is_recorded_without_another(configured, isolated_state):
     isolated_state.sessions_meta["ses_hand"] = SessionDef(id="ses_hand", agent_id="agent_a", title="music",
-                                                          created_at=0, tier="projects/A")
+                                                          created_at=0, tier="tiers/A")
     assert titles(isolated_state, tier_tabs.place_new_tiers()) == ["MAIN", "A・S", "B"]
-    assert "projects/A" in record.load()["agent_a"]
+    assert "tiers/A" in record.load()["agent_a"]
 
 
 def test_a_child_tab_in_a_tier_does_not_count_as_its_tab(configured, isolated_state):
     isolated_state.sessions_meta["ses_kid"] = SessionDef(id="ses_kid", agent_id="agent_a", title="kid",
                                                          created_at=0, parent_id="ses_x", child=True,
-                                                         tier="projects/B")
+                                                         tier="tiers/B")
     assert "B" in titles(isolated_state, tier_tabs.place_new_tiers())
 
 
@@ -272,22 +272,22 @@ def test_the_operator_s_first_message_starts_claude_in_the_tab_s_tier(launched, 
     result = run(deliver(tabs[2], "what is left on the mix?"))
     assert result["ok"] and result["launched"] and result["hold_id"]      # the text is held, under the id the sender asks about
     # the envelope starts claude in the tier, and what was sent goes in as the next message, untouched
-    assert launched == [("launch", envelope("projects/A/subprojects/S")), ("send", "what is left on the mix?")]
+    assert launched == [("launch", envelope("tiers/A/tiers/S")), ("send", "what is left on the mix?")]
 
 
 def test_a_message_from_another_tab_also_goes_in_after_the_envelope(launched, isolated_state):
     tabs = tier_tabs.place_new_tiers()
     relayed = f'{AGENT_MESSAGE_OPENING}\n<agent-message from="MAIN" session="ses_n">\nplease check\n</agent-message>'
     run(deliver(tabs[3], relayed))
-    assert launched == [("launch", envelope("projects/B")), ("send", relayed)]
+    assert launched == [("launch", envelope("tiers/B")), ("send", relayed)]
 
 
 def test_a_message_to_a_tab_not_placed_for_a_tier_starts_in_the_tier_the_tab_remembers(launched, isolated_state):
     isolated_state.sessions_meta["ses_hand"] = SessionDef(
-        id="ses_hand", agent_id="agent_a", title="hand", created_at=0, tier="projects/B")
+        id="ses_hand", agent_id="agent_a", title="hand", created_at=0, tier="tiers/B")
     relayed = f'{AGENT_MESSAGE_OPENING}\n<agent-message from="MAIN" session="ses_n">\nplease check\n</agent-message>'
     run(deliver("ses_hand", relayed))
-    assert launched == [("launch", envelope("projects/B")), ("send", relayed)]
+    assert launched == [("launch", envelope("tiers/B")), ("send", relayed)]
 
 
 def test_a_message_to_a_tab_that_remembers_no_tier_starts_in_normal(launched, isolated_state):
@@ -300,9 +300,9 @@ def test_a_message_to_a_tab_that_remembers_no_tier_starts_in_normal(launched, is
 def test_a_child_s_first_message_starts_it_with_its_own_child_start_block(launched, isolated_state):
     isolated_state.sessions_meta["ses_kid"] = SessionDef(
         id="ses_kid", agent_id="agent_a", title="kid", created_at=0, child=True, parent_id="ses_p",
-        tier="projects/A/subprojects/S")
+        tier="tiers/A/tiers/S")
     first = (f'{AGENT_MESSAGE_OPENING}\n<agent-message from="lead" session="ses_p">\n'
-             "<child-start>\ntier=projects/A/subprojects/S\n</child-start>\n\nbuild it\n</agent-message>")
+             "<child-start>\ntier=tiers/A/tiers/S\n</child-start>\n\nbuild it\n</agent-message>")
     run(deliver("ses_kid", first))
     # no `<tab-open>` in front: the launcher reads the tier from the child's own block
     assert launched == [("launch", first)]
@@ -310,21 +310,21 @@ def test_a_child_s_first_message_starts_it_with_its_own_child_start_block(launch
 
 def test_a_child_start_line_in_a_message_to_another_tab_does_not_choose_its_tier(launched, isolated_state):
     isolated_state.sessions_meta["ses_hand"] = SessionDef(
-        id="ses_hand", agent_id="agent_a", title="hand", created_at=0, tier="projects/B")
+        id="ses_hand", agent_id="agent_a", title="hand", created_at=0, tier="tiers/B")
     relayed = (f'{AGENT_MESSAGE_OPENING}\n<agent-message from="MAIN" session="ses_n">\n'
-               "<child-start>\ntier=projects/A\n</child-start>\n</agent-message>")
+               "<child-start>\ntier=tiers/A\n</child-start>\n</agent-message>")
     run(deliver("ses_hand", relayed))
-    assert launched == [("launch", envelope("projects/B")), ("send", relayed)]
+    assert launched == [("launch", envelope("tiers/B")), ("send", relayed)]
 
 
 def test_a_message_that_wakes_a_child_with_no_tier_starts_it_in_its_parent_s(launched, isolated_state):
     isolated_state.sessions_meta["ses_p"] = SessionDef(
-        id="ses_p", agent_id="agent_a", title="lead", created_at=0, tier="projects/A/subprojects/S")
+        id="ses_p", agent_id="agent_a", title="lead", created_at=0, tier="tiers/A/tiers/S")
     isolated_state.sessions_meta["ses_kid"] = SessionDef(
         id="ses_kid", agent_id="agent_a", title="kid", created_at=0, child=True, parent_id="ses_p")
     relayed = f'{AGENT_MESSAGE_OPENING}\n<agent-message from="lead" session="ses_p">\nmore\n</agent-message>'
     run(deliver("ses_kid", relayed))
-    assert launched == [("launch", envelope("projects/A/subprojects/S", opening_lines("ses_p"))), ("send", relayed)]
+    assert launched == [("launch", envelope("tiers/A/tiers/S", opening_lines("ses_p"))), ("send", relayed)]
 
 
 @pytest.mark.parametrize("parent_exists", [True, False])
@@ -339,22 +339,22 @@ def test_whatever_starts_a_child_s_new_conversation_comes_after_the_child_s_enve
         isolated_state.sessions_meta["ses_p"] = SessionDef(id="ses_p", agent_id="agent_a", title="lead", created_at=0)
     isolated_state.sessions_meta["ses_kid"] = SessionDef(
         id="ses_kid", agent_id="agent_a", title="kid", created_at=0, child=True, parent_id="ses_p",
-        tier="projects/A/subprojects/S")
+        tier="tiers/A/tiers/S")
     run(deliver("ses_kid", sent))
     lines = opening_lines("ses_p" if parent_exists else None)
-    assert launched == [("launch", envelope("projects/A/subprojects/S", lines)), ("send", sent)]
+    assert launched == [("launch", envelope("tiers/A/tiers/S", lines)), ("send", sent)]
 
 
 def test_the_operator_s_words_still_choose_the_tier_in_a_tab_not_placed_for_one(launched, isolated_state):
     isolated_state.sessions_meta["ses_hand"] = SessionDef(
-        id="ses_hand", agent_id="agent_a", title="hand", created_at=0, tier="projects/B")
+        id="ses_hand", agent_id="agent_a", title="hand", created_at=0, tier="tiers/B")
     run(deliver("ses_hand", "projects A, please"))
     assert launched == [("launch", "projects A, please")]
 
 
 def test_a_rollover_carries_its_own_tier_and_starts_as_it_is(launched, isolated_state):
     tabs = tier_tabs.place_new_tiers()
-    rolled = f'{ROLLOVER_OPENING}\n<session-rollover phase="start">\ntier=projects/B\nmode=wait\n</session-rollover>'
+    rolled = f'{ROLLOVER_OPENING}\n<session-rollover phase="start">\ntier=tiers/B\nmode=wait\n</session-rollover>'
     run(deliver(tabs[3], rolled))
     assert launched == [("launch", rolled)]
 
@@ -362,8 +362,8 @@ def test_a_rollover_carries_its_own_tier_and_starts_as_it_is(launched, isolated_
 def test_a_tab_that_was_not_placed_starts_with_what_was_sent(launched, isolated_state):
     isolated_state.sessions_meta["ses_hand"] = SessionDef(id="ses_hand", agent_id="agent_a", title="hand",
                                                           created_at=0)
-    run(deliver("ses_hand", "projects/A please"))
-    assert launched == [("launch", "projects/A please")]
+    run(deliver("ses_hand", "tiers/A please"))
+    assert launched == [("launch", "tiers/A please")]
 
 
 # --- messages to a placed tab --------------------------------------------------------------------------------
@@ -400,20 +400,20 @@ def test_a_closed_tier_tab_is_placed_again_on_request(configured, isolated_state
     tabs = tier_tabs.place_new_tiers()
     del isolated_state.sessions_meta[tabs[3]]
     with client() as c:
-        r = c.post("/tier-tabs", data={"agent_dir": str(agent), "tier": "projects/B"})
+        r = c.post("/tier-tabs", data={"agent_dir": str(agent), "tier": "tiers/B"})
     assert r.status_code == 200
     body = r.json()
-    assert body["title"] == "B" and body["tier_tab"] == "projects/B" and body["child"] is False
+    assert body["title"] == "B" and body["tier_tab"] == "tiers/B" and body["child"] is False
 
 
 def test_a_tier_that_has_a_tab_is_refused(configured, isolated_state, agent):
     tier_tabs.place_new_tiers()
     with client() as c:
-        r = c.post("/tier-tabs", data={"agent_dir": str(agent), "tier": "projects/A"})
+        r = c.post("/tier-tabs", data={"agent_dir": str(agent), "tier": "tiers/A"})
     assert r.status_code == 409 and r.json()["detail"]["code"] == "tier_tab_exists"
 
 
-@pytest.mark.parametrize("tier", ["projects/Z", "projects/_archive", "../outside", "/abs"])
+@pytest.mark.parametrize("tier", ["tiers/Z", "tiers/_archive", "../outside", "/abs"])
 def test_a_tier_the_agent_has_no_folder_for_is_refused(configured, agent, tier):
     with client() as c:
         r = c.post("/tier-tabs", data={"agent_dir": str(agent), "tier": tier})
@@ -423,7 +423,7 @@ def test_a_tier_the_agent_has_no_folder_for_is_refused(configured, agent, tier):
 def test_the_agent_is_the_one_whose_folder_is_given_not_its_child_agent(configured, tmp_path, isolated_state):
     work = make_agent(tmp_path / "agents" / "work")
     with client() as c:
-        r = c.post("/tier-tabs", data={"agent_dir": str(work), "tier": "projects/A"})
+        r = c.post("/tier-tabs", data={"agent_dir": str(work), "tier": "tiers/A"})
         unknown = c.post("/tier-tabs", data={"agent_dir": str(tmp_path / "nobody"), "tier": "normal"})
     assert r.status_code == 200 and r.json()["agent_id"] == "agent_b"
     assert unknown.status_code == 400 and unknown.json()["detail"]["code"] == "tier_tab_unknown_agent"
@@ -437,19 +437,19 @@ def test_the_endpoint_answers_only_this_machine(configured, agent):
 
 def test_a_placed_tab_works_under_the_account_of_the_nearest_tier_above(configured, isolated_state):
     from backend._common.state import register_session  # noqa: PLC0415
-    register_session("agent_a", "見本", tier_tab="projects/見本", account_id="work")
-    sub = tier_tabs.place_tab("agent_a", "projects/見本/subprojects/親")
-    deeper = tier_tabs.place_tab("agent_a", "projects/見本/subprojects/親/subprojects/子")
-    alone = tier_tabs.place_tab("agent_a", "projects/別")
+    register_session("agent_a", "見本", tier_tab="tiers/見本", account_id="work")
+    sub = tier_tabs.place_tab("agent_a", "tiers/見本/tiers/親")
+    deeper = tier_tabs.place_tab("agent_a", "tiers/見本/tiers/親/tiers/子")
+    alone = tier_tabs.place_tab("agent_a", "tiers/別")
     assert sub.account_id == "work" and deeper.account_id == "work"
     assert alone.account_id is None
 
 
 @pytest.mark.parametrize("tier, parent", [
     ("normal", None),
-    ("projects/A", "normal"),
-    ("projects/A/subprojects/S", "projects/A"),
-    ("projects/A/subprojects/S/subprojects/T", "projects/A/subprojects/S"),
+    ("tiers/A", "normal"),
+    ("tiers/A/tiers/S", "tiers/A"),
+    ("tiers/A/tiers/S/tiers/T", "tiers/A/tiers/S"),
 ])
 def test_the_tier_above(tier, parent):
     assert tier_tabs.parent_tier(tier) == parent

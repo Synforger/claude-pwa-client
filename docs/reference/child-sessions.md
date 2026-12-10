@@ -57,7 +57,7 @@ backend は子を立てる時に塊の `model=`・`effort=` をタブの記録 (
 
 ```
 <child-start>
-tier=projects/AP
+tier=tiers/AP
 model=haiku
 effort=low
 </child-start>

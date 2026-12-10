@@ -35,7 +35,7 @@ notify_minutes = 15
 {notify}"""
 #: The settings' last tab to tell: the tab of this tier
 NOTIFY = """[notify]
-platform_tier = "projects/platform"
+platform_tier = "tiers/platform"
 """
 
 
@@ -75,10 +75,10 @@ def env(tmp_path, monkeypatch, isolated_state):
     monkeypatch.setenv("AGENT_PLATFORM_ROOT", str(root))
     monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "data")
     monkeypatch.setattr(paths, "SESSION_META_PATH", tmp_path / "data" / "session_meta.json")
-    parent = register_session("agent_a", title="Head", tier="projects/work/subprojects/S")
+    parent = register_session("agent_a", title="Head", tier="tiers/work/tiers/S")
     child = register_session("agent_a", title="Busy child", child=True, parent_id=parent.id,
-                             tier="projects/work/subprojects/S")
-    platform = register_session("agent_a", title="Platform", tier="projects/platform")
+                             tier="tiers/work/tiers/S")
+    platform = register_session("agent_a", title="Platform", tier="tiers/platform")
     env = SimpleNamespace(root=root, tmp=tmp_path, parent=parent, child=child, platform=platform, sent=[],
                           awake={parent.id, child.id, platform.id}, deliver=True)
 
@@ -297,7 +297,7 @@ def test_without_platform_tier_a_bundle_nobody_awake_owns_is_told_to_nobody(env,
 
 
 def test_a_platform_tier_no_tab_works_in_tells_nobody(env):
-    env.settings(notify='[notify]\nplatform_tier = "projects/elsewhere"\n')
+    env.settings(notify='[notify]\nplatform_tier = "tiers/elsewhere"\n')
     del sessions_meta[env.child.id]
     run(watch.look_once())
     assert env.sent == []

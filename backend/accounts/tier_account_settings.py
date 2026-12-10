@@ -62,7 +62,7 @@ def tier_mark(tier: str) -> str:
 
 
 def tiers_holding(tier: str | None) -> list[str]:
-    """`tier` and the tiers whose folder holds it, the nearest first (`projects/P/subprojects/S`, then `projects/P`).
+    """`tier` and the tiers whose folder holds it, the nearest first (`tiers/P/tiers/S`, then `tiers/P`).
     `normal` is a tier of its own and holds no project."""
     if not tier:
         return []

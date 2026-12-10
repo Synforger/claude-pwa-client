@@ -225,11 +225,11 @@ def test_the_limit_comes_from_the_settings_and_anything_else_is_no_limit(monkeyp
 
 
 def test_a_child_works_in_its_parent_s_tier_from_the_start(opened, isolated_state):
-    isolated_state.sessions_meta["ses_p"].tier = "projects/P/subprojects/S"
+    isolated_state.sessions_meta["ses_p"].tier = "tiers/P/tiers/S"
     with _client() as client:
         body = client.post("/sessions/ses_p/children", data={"text": "build it"}).json()
-    assert isolated_state.sessions_meta[body["id"]].tier == "projects/P/subprojects/S"
-    assert body["tier"] == "projects/P/subprojects/S"
+    assert isolated_state.sessions_meta[body["id"]].tier == "tiers/P/tiers/S"
+    assert body["tier"] == "tiers/P/tiers/S"
 
 
 # --- 親が子を眠らせる -----------------------------------------------------------------------------------------

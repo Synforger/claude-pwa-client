@@ -102,12 +102,12 @@ describe('MessageItem render smoke', () => {
   })
 
   it('the first message of a tier tab shows the tier, not the envelope', () => {
-    const text = `${TAB_OPEN_OPENING}\n<tab-open>\ntier=projects/music\n</tab-open>`
+    const text = `${TAB_OPEN_OPENING}\n<tab-open>\ntier=tiers/music\n</tab-open>`
     const { container, getByTestId } = render(
       <MessageItem {...baseProps} msg={{ id: 'u9', role: 'user', text }} />,
     )
     expect(getByTestId('tab-open-label').textContent).toBeTruthy()
-    expect(getByTestId('tab-open-body').textContent).toBe('projects/music')
+    expect(getByTestId('tab-open-body').textContent).toBe('tiers/music')
     expect(container.textContent).not.toContain('tab-open>')
     expect(container.querySelector('.message.user.relayed')).not.toBeNull()
   })

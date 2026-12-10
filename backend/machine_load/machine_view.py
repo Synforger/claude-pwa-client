@@ -7,7 +7,7 @@ The `machine_load` part:
     {"cores": 8, "load1": 13.2, "load5": 9.8, "load15": 7.1, "pressure": 1,
      "outside_load": 2.1, "tab_load": 11.1, "tab_heavy_bundles": 1,
      "top": [{"outside": false, "name": "<the tab's title, or the program of a bundle outside the tabs>",
-              "tier": "projects/AP", "tab": "ses_…", "parent": "ses_…" or null, "cwd": "…" or null,
+              "tier": "tiers/AP", "tab": "ses_…", "parent": "ses_…" or null, "cwd": "…" or null,
               "command": "<the head of the command>", "processes": 3, "cpu_percent": 180.0, "rss_mb": 512.0,
               "age_seconds": 900, "orphaned": false}]}
 

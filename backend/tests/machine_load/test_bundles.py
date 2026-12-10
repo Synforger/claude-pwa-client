@@ -110,10 +110,10 @@ def test_a_bundle_outside_the_tabs_takes_the_one_tab_working_in_its_folder():
     found = bundles_of(sample)
     asked = shown(found, LineConfig(), 1)
     assert sorted(cwd_pids(asked, sample)) == [10, 11, 40, 41, 42]
-    cwds = {10: "/agents/main", 11: "/agents/main/projects/AP", 40: "/agents/main/projects/AP/work", 41: "/agents/main/x",
+    cwds = {10: "/agents/main", 11: "/agents/main/tiers/AP", 40: "/agents/main/tiers/AP/work", 41: "/agents/main/x",
             42: "/elsewhere"}
     owners = {bundle.group_id: (bundle.tab, bundle.cwd) for bundle in with_cwd_owners(found, asked, cwds, sample)}
-    assert owners == {40: ("ses_b", "/agents/main/projects/AP/work"), 41: ("ses_a", "/agents/main/x"),
+    assert owners == {40: ("ses_b", "/agents/main/tiers/AP/work"), 41: ("ses_a", "/agents/main/x"),
                       42: (None, "/elsewhere")}
 
 

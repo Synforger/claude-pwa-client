@@ -6,7 +6,7 @@ const phone = { protocol: 'https:', hostname: 'mac.tail1234.ts.net' }
 
 describe('onScreenHost', () => {
   it('puts the screen\'s scheme and host in place of localhost and 127.0.0.1, keeping the port and the path', () => {
-    expect(onScreenHost('http://localhost:8776/projects/AP/pages/a.html', phone)).toBe('https://mac.tail1234.ts.net:8776/projects/AP/pages/a.html')
+    expect(onScreenHost('http://localhost:8776/tiers/AP/pages/a.html', phone)).toBe('https://mac.tail1234.ts.net:8776/tiers/AP/pages/a.html')
     expect(onScreenHost('http://127.0.0.1:8775/x?y=1#z', phone)).toBe('https://mac.tail1234.ts.net:8775/x?y=1#z')
     expect(onScreenHost('http://localhost:8776', phone)).toBe('https://mac.tail1234.ts.net:8776')
   })

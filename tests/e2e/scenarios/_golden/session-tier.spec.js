@@ -9,8 +9,8 @@ import { openClient } from '../../helpers/pwa.js'
 
 const TABS = [
   { sid: 'ses_e2etiernrm', title: 'Plain tab', tier: 'normal' },
-  { sid: 'ses_e2etierprj', title: 'Named by the user', tier: 'projects/Agent Platform' },
-  { sid: 'ses_e2etiersub', title: 'Deep tab', tier: 'projects/Agent Platform/subprojects/Client' },
+  { sid: 'ses_e2etierprj', title: 'Named by the user', tier: 'tiers/Agent Platform' },
+  { sid: 'ses_e2etiersub', title: 'Deep tab', tier: 'tiers/Agent Platform/tiers/Client' },
   { sid: 'ses_e2etierunk', title: 'Tier not known' },
 ]
 const PROJECT = 'agent_e2e/Agent Platform'
@@ -27,8 +27,8 @@ test.describe('golden: session-tier', () => {
     const listed = Object.fromEntries((await (await request.get('/sessions')).json()).map(s => [s.id, s.tier]))
     expect(listed).toMatchObject({
       ses_e2etiernrm: 'normal',
-      ses_e2etierprj: 'projects/Agent Platform',
-      ses_e2etiersub: 'projects/Agent Platform/subprojects/Client',
+      ses_e2etierprj: 'tiers/Agent Platform',
+      ses_e2etiersub: 'tiers/Agent Platform/tiers/Client',
       ses_e2etierunk: null,
     })
 

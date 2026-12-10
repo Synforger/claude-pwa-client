@@ -14,14 +14,14 @@ TEMPLATE = "<html><title>{{title}}</title><p>{{tier}}</p></html>"
 
 @pytest.fixture
 def family(isolated_state, agent_folder, monkeypatch):
-    """A parent working in `projects/P` and its child, with the agent's template and the tier folder."""
+    """A parent working in `tiers/P` and its child, with the agent's template and the tier folder."""
     monkeypatch.setattr(isolated_state, "save_sessions_meta", lambda: None)
-    (agent_folder / "projects" / "P").mkdir(parents=True)
+    (agent_folder / "tiers" / "P").mkdir(parents=True)
     template = template_file(agent_folder)
     template.parent.mkdir(parents=True)
     template.write_text(TEMPLATE, encoding="utf-8")
-    parent = isolated_state.register_session("agent_a", title="lead", tier="projects/P")
-    child = isolated_state.register_session("agent_a", title="kid", parent_id=parent.id, child=True, tier="projects/P")
+    parent = isolated_state.register_session("agent_a", title="lead", tier="tiers/P")
+    child = isolated_state.register_session("agent_a", title="kid", parent_id=parent.id, child=True, tier="tiers/P")
     return parent, child, agent_folder
 
 
@@ -37,8 +37,8 @@ def _write(folder, *, memo=True, page=None, more=None):
 
 def test_the_memo_the_untouched_page_and_the_empty_folder_go(family):
     _parent, child, agent = family
-    folder = agent / "projects" / "P" / "pages" / child.id
-    _write(folder, page=fill_template(TEMPLATE, title="kid", tier="projects/P", pages_root="../../../../pages"))
+    folder = agent / "tiers" / "P" / "pages" / child.id
+    _write(folder, page=fill_template(TEMPLATE, title="kid", tier="tiers/P", pages_root="../../../../pages"))
     clear_child_folder(child.id)
     assert not folder.exists()
 
@@ -48,8 +48,8 @@ def test_a_page_that_only_gained_a_script_line_is_untouched(family, monkeypatch)
     _parent, child, agent = family
     template = "<html>\n<head><title>{{title}}</title></head>\n<body><p>{{tier}}</p></body>\n</html>\n"
     template_file(agent).write_text(template, encoding="utf-8")
-    folder = agent / "projects" / "P" / "pages" / child.id
-    filled = fill_template(template, title="kid", tier="projects/P", pages_root="../../../../pages")
+    folder = agent / "tiers" / "P" / "pages" / child.id
+    filled = fill_template(template, title="kid", tier="tiers/P", pages_root="../../../../pages")
     _write(folder, page=filled.replace("</head>", '</head>\n<script src="../_common/toc-sidebar.js" defer></script>'))
     clear_child_folder(child.id)
     assert not folder.exists()
@@ -57,8 +57,8 @@ def test_a_page_that_only_gained_a_script_line_is_untouched(family, monkeypatch)
 
 def test_a_page_with_a_script_line_and_its_own_words_stays(family):
     _parent, child, agent = family
-    folder = agent / "projects" / "P" / "pages" / child.id
-    page = fill_template(TEMPLATE, title="kid", tier="projects/P", pages_root="../../../../pages") + '\n<script src="x.js"></script>\n<p>found</p>'
+    folder = agent / "tiers" / "P" / "pages" / child.id
+    page = fill_template(TEMPLATE, title="kid", tier="tiers/P", pages_root="../../../../pages") + '\n<script src="x.js"></script>\n<p>found</p>'
     _write(folder, page=page)
     clear_child_folder(child.id)
     assert (folder / "index.html").is_file()
@@ -66,7 +66,7 @@ def test_a_page_with_a_script_line_and_its_own_words_stays(family):
 
 def test_a_page_the_child_wrote_stays_and_so_does_its_folder(family):
     _parent, child, agent = family
-    folder = agent / "projects" / "P" / "pages" / child.id
+    folder = agent / "tiers" / "P" / "pages" / child.id
     _write(folder, page="<p>the child's own top page</p>", more=["findings.html"])
     clear_child_folder(child.id)
     assert sorted(path.name for path in folder.iterdir()) == ["findings.html", "index.html"]
@@ -77,7 +77,7 @@ def test_a_child_that_started_in_another_tier_is_cleared_there_too(family):
     child.tier = "normal"  # started in the wrong tier: its page is in the agent's folder, its memo in the parent's
     wrong = agent / "pages" / child.id
     _write(wrong, page=fill_template(TEMPLATE, title="kid", tier="normal", pages_root=".."))
-    right = agent / "projects" / "P" / "pages" / child.id
+    right = agent / "tiers" / "P" / "pages" / child.id
     _write(right)
     clear_child_folder(child.id)
     assert not wrong.exists() and not right.exists()
@@ -85,8 +85,8 @@ def test_a_child_that_started_in_another_tier_is_cleared_there_too(family):
 
 def test_a_tab_that_is_not_a_child_keeps_its_memo(family):
     parent, _child, agent = family
-    folder = agent / "projects" / "P" / "pages" / parent.id
-    _write(folder, page=fill_template(TEMPLATE, title="lead", tier="projects/P", pages_root="../../../../pages"))
+    folder = agent / "tiers" / "P" / "pages" / parent.id
+    _write(folder, page=fill_template(TEMPLATE, title="lead", tier="tiers/P", pages_root="../../../../pages"))
     assert clear_child_folder(parent.id) == []
     assert (folder / "memo.md").is_file() and (folder / "index.html").is_file()
 
@@ -96,7 +96,7 @@ def test_a_tab_that_is_not_a_child_keeps_its_memo(family):
 NEW_TEMPLATE = "<html><title>{{title}}</title><p>newer layout: {{tier}}</p></html>"
 
 
-def _earlier_page(tab, agent, tier="projects/P"):
+def _earlier_page(tab, agent, tier="tiers/P"):
     """The top page an earlier version of the client made for `tab` in `tier` from the template, with its fingerprint
     kept on the tab as that version kept it."""
     tab.tier = tier
@@ -165,8 +165,8 @@ def test_an_untouched_page_with_the_way_up_is_told_untouched_in_a_deeper_tier(fa
     # 意図: {{pages_root}} を埋めたページも、 指紋の無い子で今の雛形と比べて片付く (= 階層ごとに埋める値を合わせる)
     _parent, child, agent = family
     template_file(agent).write_text('<html><a href="{{pages_root}}/index.html">{{title}}</a></html>', encoding="utf-8")
-    (agent / "projects" / "P" / "subprojects" / "S").mkdir(parents=True)
-    page = _earlier_page(child, agent, "projects/P/subprojects/S")
+    (agent / "tiers" / "P" / "tiers" / "S").mkdir(parents=True)
+    page = _earlier_page(child, agent, "tiers/P/tiers/S")
     assert '"../../../../../../pages/index.html"' in page.read_text(encoding="utf-8")
     child.top_page_sha = None
     clear_child_folder(child.id)
@@ -180,7 +180,7 @@ def fork(family, isolated_state):
     """A fork of the parent, as `POST /sessions/<id>/fork` registers it (= `parent_id`, not a child)."""
     parent, _child, _agent = family
     return isolated_state.register_session("agent_a", title="lead fork", parent_id=parent.id, resume_session_id="c1",
-                                           tier="projects/P")
+                                           tier="tiers/P")
 
 
 def test_the_untouched_pages_of_a_child_and_a_fork_go_and_their_memos_stay(family, fork):

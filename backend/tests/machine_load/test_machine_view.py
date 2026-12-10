@@ -9,7 +9,7 @@ from backend.machine_load.machine_view import machine_lines, machine_view, press
 from backend.machine_load.saved_tabs import SavedTab
 from backend.tests.machine_load.load_samples import CHILD, HEAD, OVERLOAD, SPOTLIGHT, TOOL_SHELL, process
 
-TABS = {CHILD: SavedTab(title="load list", tier="projects/AP", parent_id=HEAD, is_child=True)}
+TABS = {CHILD: SavedTab(title="load list", tier="tiers/AP", parent_id=HEAD, is_child=True)}
 
 
 def _view(rows: list[dict], *, pressure: int | None = 4, tabs: dict | None = None, config=LineConfig()) -> dict:
@@ -24,7 +24,7 @@ def test_the_machine_part_has_the_shape_of_the_state_file_without_at_and_state()
         "cores": 8, "load1": 14.0, "load5": 10.0, "load15": 7.0, "pressure": 4, "outside_load": 1.15,
         "tab_load": 4.15, "tab_heavy_bundles": 2}
     assert view["top"][0] == {
-        "outside": False, "name": "load list", "tier": "projects/AP", "tab": CHILD, "parent": HEAD, "cwd": None,
+        "outside": False, "name": "load list", "tier": "tiers/AP", "tab": CHILD, "parent": HEAD, "cwd": None,
         "command": "pytest -n 8 backend/tests", "processes": 4, "cpu_percent": 270.0, "rss_mb": 40.0,
         "age_seconds": 900, "orphaned": False}
     assert view["top"][1]["outside"] and view["top"][1]["name"] == "QEMULauncher" and view["top"][1]["tab"] is None
@@ -55,7 +55,7 @@ def test_the_lines_name_the_load_the_cpu_the_line_the_pressure_the_state_and_eac
                         "4.15, outside the tabs 1.15); line 6.0 (8 cores x 0.75); memory pressure 4 (critical); state "
                         "stop")
     assert lines[1] == "heavy bundles 3 (50% CPU or more, most first):"
-    assert lines[2] == ("  - tab load list (projects/AP, ses_child00001, child of ses_head000001) | ~ | "
+    assert lines[2] == ("  - tab load list (tiers/AP, ses_child00001, child of ses_head000001) | ~ | "
                         "pytest -n 8 backend/tests | 4 processes, 270% CPU, 40 MB | 15m00s | parent running")
     assert lines[3] == "  - outside the tabs: QEMULauncher | cwd ? | QEMULauncher | 1 process, 110% CPU, 4096 MB | 2h00m"
     assert lines[4].endswith(

@@ -211,7 +211,7 @@ def test_a_writer_the_reader_may_not_know_is_not_named_while_its_line_is_shown(t
 
 def test_a_writers_tier_alone_hides_the_writer(ticket_env):
     ticket = _open()["id"]
-    ticket_env.guard.use("read", read={"refuse_containing": "projects/AP"})
+    ticket_env.guard.use("read", read={"refuse_containing": "tiers/AP"})
     first = run(ticket_service.show("ses_c", ticket))["entries"][0]
     assert (first["tab_title"], first["tier"], first["text"]) == ("別の境界のタブ", "", "Request")
 

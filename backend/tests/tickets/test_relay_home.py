@@ -251,7 +251,7 @@ def test_a_tab_here_passes_a_ticket_to_a_tab_of_the_other_machine(home):
     [(_url, payload)] = home.carried
     assert payload == {"to": "far tab", "from_machine": "home", "from_session": "ses_a", "from_title": "client work"}
     last = ticket_file.read(home.tickets, ticket)[-1]
-    assert (last["tab"], last["tab_title"], last["tier"], last["to"]) == ("ses_a", "client work", "projects/AP", "company:ses_far")
+    assert (last["tab"], last["tab_title"], last["tier"], last["to"]) == ("ses_a", "client work", "tiers/AP", "company:ses_far")
     assert home.handed == []
 
 

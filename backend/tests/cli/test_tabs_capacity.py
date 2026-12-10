@@ -141,10 +141,10 @@ def test_the_machine_alone_asks_no_backend_and_names_the_line_the_pressure_and_e
                         "(critical); state unknown")
     assert lines[1:4] == [
         "heavy bundles 3 (50% CPU or more, most first):",
-        "  - tab load list (projects/AP, ses_child00001, child of ses_head000001) | /work/repo | pytest -n 8 "
+        "  - tab load list (tiers/AP, ses_child00001, child of ses_head000001) | /work/repo | pytest -n 8 "
         "backend/tests | 4 processes, 270% CPU, 40 MB | 15m00s | parent running",
         "  - outside the tabs: QEMULauncher | / | QEMULauncher | 1 process, 110% CPU, 4096 MB | 2h00m"]
-    assert lines[4] == ("  - tab load list (projects/AP, ses_child00001, child of ses_head000001) | /work/repo | "
+    assert lines[4] == ("  - tab load list (tiers/AP, ses_child00001, child of ses_head000001) | /work/repo | "
                         "python3 -c while True: pass | 1 process, 60% CPU, 10 MB | 20m00s | orphaned (no parent)")
     assert lines[5:7] == ["largest in memory (pressure 4 reaches 4):",
                           "  - outside the tabs: WindowServer | working folder and command hidden | 1 process, 5% CPU, "

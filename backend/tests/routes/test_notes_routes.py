@@ -70,16 +70,16 @@ def test_what_the_agent_wrote_is_what_the_screen_reads(client, tabs):
 
 def test_a_tab_started_in_a_tier_has_its_memo_in_that_tier_folder(client, tabs, agent_folder, monkeypatch):
     a, b = tabs
-    (agent_folder / "projects" / "alpha").mkdir(parents=True)
-    started_in(monkeypatch, a, "projects/alpha")
+    (agent_folder / "tiers" / "alpha").mkdir(parents=True)
+    started_in(monkeypatch, a, "tiers/alpha")
     started_in(monkeypatch, b, "normal")
-    assert memo_path(a.id) == agent_folder / "projects" / "alpha" / "pages" / a.id / "memo.md"
+    assert memo_path(a.id) == agent_folder / "tiers" / "alpha" / "pages" / a.id / "memo.md"
     assert memo_path(b.id) == agent_folder / "pages" / b.id / "memo.md"
     client.put(f"/sessions/{a.id}/note", json={"content": "x"})
-    assert (agent_folder / "projects" / "alpha" / "pages" / a.id / "memo.md").read_text(encoding="utf-8") == "x"
+    assert (agent_folder / "tiers" / "alpha" / "pages" / a.id / "memo.md").read_text(encoding="utf-8") == "x"
 
 
-@pytest.mark.parametrize("tier", [None, "projects/not-a-folder"])
+@pytest.mark.parametrize("tier", [None, "tiers/not-a-folder"])
 def test_a_tier_that_is_unknown_or_has_no_folder_places_the_memo_like_normal(tabs, agent_folder, monkeypatch, tier):
     a, _ = tabs
     started_in(monkeypatch, a, tier)

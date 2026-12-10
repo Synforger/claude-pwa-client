@@ -14,7 +14,7 @@ from fastapi.testclient import TestClient
 from backend._generated import http_endpoints as declared
 from backend.machine_load.line_state import STATE_FILE
 
-BUNDLE = {"outside": False, "name": "load band", "tier": "projects/AP", "tab": "ses_a", "parent": "ses_p",
+BUNDLE = {"outside": False, "name": "load band", "tier": "tiers/AP", "tab": "ses_a", "parent": "ses_p",
           "cwd": "/tmp/work", "command": "pytest", "processes": 3, "cpu_percent": 180.0, "rss_mb": 512.0,
           "age_seconds": 900, "orphaned": False}
 
@@ -67,12 +67,12 @@ def test_a_missing_broken_or_old_file_is_unknown_alone(tmp_path, monkeypatch, te
 
 def test_a_bundle_the_file_hid_gets_back_its_tab_s_name_and_tier_but_no_place(tmp_path, monkeypatch, isolated_state):
     from backend._common.state import register_session  # noqa: PLC0415
-    tab = register_session("agent_a", title="Client work", tier="projects/client-x")
+    tab = register_session("agent_a", title="Client work", tier="tiers/client-x")
     hidden = {**BUNDLE, "tab": tab.id, "tier": "別の境界", "name": "(別の境界のタブ)", "cwd": None, "command": None}
     gone = {**hidden, "tab": "ses_gone"}
     outside = {**BUNDLE, "outside": True, "tab": None, "tier": None, "parent": None, "name": "python3", "cwd": None,
                "command": None}
     _write(tmp_path, json.dumps({**_written("stop"), "top": [hidden, gone, outside]}))
     answer = _client(tmp_path, monkeypatch).get("/machine-load").json()
-    assert answer["top"] == [{**hidden, "name": "Client work", "tier": "projects/client-x"}, gone, outside]
+    assert answer["top"] == [{**hidden, "name": "Client work", "tier": "tiers/client-x"}, gone, outside]
     declared.GetMachineLoadResponse.model_validate(answer)

@@ -331,7 +331,7 @@ effort=low
 
 ```
 <session-rollover phase="start">
-tier=projects/<P>
+tier=tiers/<A>
 mode=continue
 child=1
 parent=ses_0123456789ab

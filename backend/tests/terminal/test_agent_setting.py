@@ -42,10 +42,10 @@ def _read(sid: str) -> tuple:
 
 @pytest.mark.parametrize(("agent", "tier", "expected"), [
     ("agent_a", "normal", (NORMAL_ONLY, None, None)),
-    ("agent_a", "projects/music", (AGENT_DEFAULT, 60, 10)),
-    ("agent_a", "projects/game/subprojects/heads", (AGENT_DEFAULT, 60, 10)),
+    ("agent_a", "tiers/music", (AGENT_DEFAULT, 60, 10)),
+    ("agent_a", "tiers/game/tiers/heads", (AGENT_DEFAULT, 60, 10)),
     ("agent_b", "normal", (NARROW, 60, None)),
-    ("agent_b", "projects/tools", (AGENT_DEFAULT, 60, None)),
+    ("agent_b", "tiers/tools", (AGENT_DEFAULT, 60, None)),
     ("agent_sub", "normal", (AGENT_DEFAULT, 60, None)),
     ("agent_a", None, (NORMAL_ONLY, None, None)),
     ("agent_a", "Normal", (AGENT_DEFAULT, 60, 10)),
@@ -61,7 +61,7 @@ def test_a_child_of_an_agent_without_a_child_agent_reads_its_parent_s_tier(tab):
 
 
 def test_a_placed_tier_tab_not_started_yet_reads_its_tier(tab):
-    assert rollover.settings_for(tab("agent_a", None, tier_tab="projects/music")) == AGENT_DEFAULT
+    assert rollover.settings_for(tab("agent_a", None, tier_tab="tiers/music")) == AGENT_DEFAULT
 
 
 def test_a_section_the_tier_leaves_out_is_the_agent_s(tab, monkeypatch):
@@ -84,14 +84,14 @@ def test_a_tab_the_settings_do_not_know_reads_nothing(isolated_state):
 
 
 def test_what_is_miswritten_in_the_tiers_is_named(tmp_path):
-    (tmp_path / "projects" / "music").mkdir(parents=True)
-    agents = {"agent_a": {"cwd": str(tmp_path), "tiers": {"normal": {"rolover": {}}, "projects/music": {"sleep": None},
-                                                          "projects/gone": {}, "normal2": "off"}},
+    (tmp_path / "tiers" / "music").mkdir(parents=True)
+    agents = {"agent_a": {"cwd": str(tmp_path), "tiers": {"normal": {"rolover": {}}, "tiers/music": {"sleep": None},
+                                                          "tiers/gone": {}, "normal2": "off"}},
               "agent_b": {"cwd": str(tmp_path), "tiers": ["normal"]}, "agent_c": {"cwd": str(tmp_path)}}
     problems = config_mod.tier_setting_problems(agents)
     assert problems == [
         "config.agents.agent_a.tiers.normal.rolover: a tier replaces only rollover, sleep, warm",
-        f"config.agents.agent_a.tiers.projects/gone: no such tier folder: {tmp_path / 'projects' / 'gone'}",
+        f"config.agents.agent_a.tiers.tiers/gone: no such tier folder: {tmp_path / 'tiers' / 'gone'}",
         "config.agents.agent_a.tiers.normal2 must be an object",
         "config.agents.agent_b.tiers must be an object of tiers",
     ]
@@ -106,7 +106,7 @@ def test_a_tier_s_pressure_minutes_are_checked_as_the_agent_s():
 
 def test_the_retired_idle_line_is_named_where_it_is_left():
     agents = {"agent_a": {"rollover": {"working": {"context_pct": 40}, "idle": {"context_pct": 40, "minutes": 50}},
-                          "tiers": {"normal": {"rollover": {"idle": {}}}, "projects/x": {"sleep": None}}},
+                          "tiers": {"normal": {"rollover": {"idle": {}}}, "tiers/x": {"sleep": None}}},
               "agent_b": {"rollover": {"working": {"context_pct": 40}}}, "agent_c": "off"}
     assert config_mod.retired_idle_places(agents) == ["agents.agent_a.rollover.idle",
                                                       "agents.agent_a.tiers.normal.rollover.idle"]

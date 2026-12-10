@@ -80,8 +80,8 @@ describe('the order in each kind of folder of the tree', () => {
     const tabs = [
       tab('agent-old', { agent_id: 'main', tier: 'normal', landed_at: 10 }),
       tab('agent-new', { agent_id: 'main', tier: 'normal', landed_at: 20 }),
-      tab('proj-old', { agent_id: 'main', tier: 'projects/Platform', landed_at: 11 }),
-      tab('proj-new', { agent_id: 'main', tier: 'projects/Platform', landed_at: 21 }),
+      tab('proj-old', { agent_id: 'main', tier: 'tiers/Platform', landed_at: 11 }),
+      tab('proj-new', { agent_id: 'main', tier: 'tiers/Platform', landed_at: 21 }),
       tab('game-old', { agent_id: 'helper', list_folder: 'main/Game', landed_at: 12 }),
       tab('game-new', { agent_id: 'helper', list_folder: 'main/Game', landed_at: 22 }),
       tab('helper', { agent_id: 'helper', tier: 'normal', landed_at: 5 }),
@@ -95,8 +95,8 @@ describe('the order in each kind of folder of the tree', () => {
       tab('top', { tier: 'normal', landed_at: 1 }),
       tab('other-old', { tier: 'normal', list_in_other: true, landed_at: 10 }),
       tab('other-new', { tier: 'normal', list_in_other: true, landed_at: 20 }),
-      tab('inner-old', { tier: 'projects/Platform', list_in_other: true, landed_at: 11 }),
-      tab('inner-new', { tier: 'projects/Platform', list_in_other: true, landed_at: 21 }),
+      tab('inner-old', { tier: 'tiers/Platform', list_in_other: true, landed_at: 11 }),
+      tab('inner-new', { tier: 'tiers/Platform', list_in_other: true, landed_at: 21 }),
     ]
     expect(sessionIds(folderTree(tabs, { agents: [AGENTS[0]], ...open })))
       .toEqual(['top', 'other-new', 'other-old', 'inner-new', 'inner-old'])

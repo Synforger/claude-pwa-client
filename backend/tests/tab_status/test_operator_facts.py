@@ -54,7 +54,7 @@ def test_the_guard_is_run_once_for_each_waiting_ticket_with_its_title_question_a
     _read()
     [call] = ticket_env.guard.calls()
     assert call["flags"]["--to"] == "conv-ses_c"
-    assert all(part in call["text"] for part in ("Title", "Request", "A or B?", "client work", "projects/AP"))
+    assert all(part in call["text"] for part in ("Title", "Request", "A or B?", "client work", "tiers/AP"))
 
 
 def test_a_holder_the_tab_may_not_know_hides_the_ticket(ticket_env):

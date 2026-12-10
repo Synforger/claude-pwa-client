@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from backend.machine_load.bundle_mask import hidden_entry, is_hidden_tab_entry, is_kin, masked_top
 
-TAB_BUNDLE = {"outside": False, "name": "Client work", "tier": "projects/x", "tab": "ses_a", "parent": "ses_p",
+TAB_BUNDLE = {"outside": False, "name": "Client work", "tier": "tiers/x", "tab": "ses_a", "parent": "ses_p",
               "cwd": "/srv/x", "command": "pytest", "processes": 3, "cpu_percent": 180.0, "rss_mb": 512.0,
               "age_seconds": 900, "orphaned": True}
 

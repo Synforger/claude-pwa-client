@@ -5,7 +5,7 @@ describe('treeReport', () => {
   it('counts the tabs, the tabs with a tier, and the folders the tree made', () => {
     const sessions = [
       { id: 'ses_a', tier: 'normal' },
-      { id: 'ses_b', tier: 'projects/Platform' },
+      { id: 'ses_b', tier: 'tiers/Platform' },
       { id: 'ses_c', tier: null },
       { id: 'ses_d' },
     ]
@@ -24,7 +24,7 @@ describe('treeReport', () => {
       agentCount: 0,
       serverAnswered: false,
       folderCount: 1,
-      tiers: { ses_a: 'normal', ses_b: 'projects/Platform', ses_c: null, ses_d: null },
+      tiers: { ses_a: 'normal', ses_b: 'tiers/Platform', ses_c: null, ses_d: null },
     })
   })
 

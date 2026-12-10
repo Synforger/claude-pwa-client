@@ -584,9 +584,9 @@ def test_what_the_next_session_opens_with_is_checked_as_a_message_to_this_sessio
     seen = _seeing_check(monkeypatch, tmp_path)
     monkeypatch.setattr(ro, "jsonl_path_for_session", {"ses_a": tmp_path / "3f0c.jsonl"}.get)
     with _client() as client:
-        ok = client.post("/sessions/ses_a/rollover", data={"text": "tier=projects/client\nmode=wait"})
+        ok = client.post("/sessions/ses_a/rollover", data={"text": "tier=tiers/client\nmode=wait"})
         assert ok.status_code == 202
-        assert seen.read_text() == "3f0c|tier=projects/client\nmode=wait"
+        assert seen.read_text() == "3f0c|tier=tiers/client\nmode=wait"
         refused = client.post("/sessions/ses_a/rollover", data={"text": "the secret plan"})
     assert refused.status_code == 403
     assert len(rolled) == 1
@@ -631,7 +631,7 @@ def test_a_session_that_has_read_nothing_yet_rolls_over_as_the_tab_s_earlier_one
     monkeypatch.setattr(ro.session_history, "ended",
                         lambda sid: [(tmp_path / "oldest.jsonl", 0), (tmp_path / "older.jsonl", 10)])
     with _client() as client:
-        r = client.post("/sessions/ses_a/rollover", data={"text": "tier=projects/client\nmode=continue"})
+        r = client.post("/sessions/ses_a/rollover", data={"text": "tier=tiers/client\nmode=continue"})
     assert r.status_code == 202
     assert asked.read_text().split() == ["fresh", "older"]
     assert len(rolled) == 1
@@ -642,7 +642,7 @@ def test_when_every_session_of_the_tab_is_refused_the_current_one_s_reason_is_gi
     monkeypatch.setattr(ro, "jsonl_path_for_session", {"ses_a": tmp_path / "fresh.jsonl"}.get)
     monkeypatch.setattr(ro.session_history, "ended", lambda sid: [(None, 0), (tmp_path / "older.jsonl", 10)])
     with _client() as client:
-        r = client.post("/sessions/ses_a/rollover", data={"text": "tier=projects/client\nmode=continue"})
+        r = client.post("/sessions/ses_a/rollover", data={"text": "tier=tiers/client\nmode=continue"})
     assert r.status_code == 403
     detail = r.json()["detail"]
     assert detail["code"] == "agent_message_refused" and "fresh" in detail["params"]["reason"]

@@ -19,7 +19,7 @@ are under `$AGENT_PLATFORM_ROOT`. The values are ratios of the core count and mi
     [wake]
     interval_minutes = 1   # the time between two wakes of tabs that were stopped
     [notify]
-    platform_tier = "projects/platform"   # the tier whose tab hears what no other tab can be told (none: nobody)
+    platform_tier = "tiers/platform"   # the tier whose tab hears what no other tab can be told (none: nobody)
 
 A missing file, or one that cannot be read or parsed, adds nothing; a key `LineConfig` does not hold is not read; a key
 that is missing or is not a number keeps the value below it (`platform_tier` is read only as a string that is not

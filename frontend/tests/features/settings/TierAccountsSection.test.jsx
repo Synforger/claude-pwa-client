@@ -18,9 +18,9 @@ const TABLE = {
   tab_marks: { ses_company: COMPANY, ses_client: CLIENT, ses_client2: CLIENT },
 }
 const SESSIONS = [
-  { id: 'ses_company', title: 'C', tier: 'projects/company' },
-  { id: 'ses_client', title: 'A', tier: 'projects/AP/subprojects/client' },
-  { id: 'ses_client2', title: 'B', tier: 'projects/AP/subprojects/client' },
+  { id: 'ses_company', title: 'C', tier: 'tiers/company' },
+  { id: 'ses_client', title: 'A', tier: 'tiers/AP/tiers/client' },
+  { id: 'ses_client2', title: 'B', tier: 'tiers/AP/tiers/client' },
 ]
 const COUNTS = { rewritten: 2, unchanged: 3, pinned: 1, busy: 0 }
 
@@ -76,7 +76,7 @@ describe('the rows', () => {
     expect(card(COMPANY).getByTestId('settings-tier-label').value).toBe('会社の段')
     expect(card(COMPANY).getByTestId('settings-tier-parent').value).toBe('work')
     expect(card(COMPANY).getByTestId('settings-tier-child').value).toBe('personal')
-    expect(section.textContent).toContain('段: projects/company')
+    expect(section.textContent).toContain('段: tiers/company')
   })
 
   it('are not shown with one account, nor by a backend without the table', async () => {
@@ -152,7 +152,7 @@ describe('writing the table', () => {
     const add = card('add')
     const tiers = add.getByTestId('settings-tier-add-tier')
     // one entry per tier without a row: two tabs of one tier are one entry, and a tier with a row is not offered
-    expect([...tiers.options].map(o => o.textContent)).toEqual(['段を選ぶ', 'projects/AP/subprojects/client'])
+    expect([...tiers.options].map(o => o.textContent)).toEqual(['段を選ぶ', 'tiers/AP/tiers/client'])
     expect(add.queryByTestId('settings-tier-add-save')).toBeNull()
     choose(tiers, CLIENT)
     expect(add.getByTestId('settings-tier-add-label').value).toBe('client')

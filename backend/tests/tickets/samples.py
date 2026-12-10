@@ -84,7 +84,7 @@ def ticket_env(isolated_state, tmp_path, monkeypatch):
     ticket_add_refusals.remove_all()
     write_config(monkeypatch, tmp_path, machine_name="home")
     for tab, title in TABS.items():
-        isolated_state.sessions_meta[tab] = SessionDef(id=tab, agent_id="agent_a", title=title, created_at=0, tier="projects/AP")
+        isolated_state.sessions_meta[tab] = SessionDef(id=tab, agent_id="agent_a", title=title, created_at=0, tier="tiers/AP")
     guard = Guard(monkeypatch, tmp_path)
     guard.base = {"machine_name": "home"}
     yield SimpleNamespace(root=tmp_path, guard=guard, tickets=tmp_path / "state" / "tickets")

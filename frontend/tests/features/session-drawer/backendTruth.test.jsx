@@ -20,9 +20,9 @@ const OLD_COPY = [
 ]
 // What the backend says now.
 const SERVER_ROWS = [
-  { id: 'ses_a', agent_id: 'agent_a', title: 'Parent', created_at: 1, tier: 'projects/AP', child: false, parent_id: null },
-  { id: 'ses_b', agent_id: 'agent_a', title: 'Child', created_at: 2, tier: 'projects/AP', child: true, parent_id: 'ses_a' },
-  { id: 'ses_c', agent_id: 'agent_a', title: 'Elsewhere', created_at: 3, tier: 'projects/Harbor', child: false, parent_id: null },
+  { id: 'ses_a', agent_id: 'agent_a', title: 'Parent', created_at: 1, tier: 'tiers/AP', child: false, parent_id: null },
+  { id: 'ses_b', agent_id: 'agent_a', title: 'Child', created_at: 2, tier: 'tiers/AP', child: true, parent_id: 'ses_a' },
+  { id: 'ses_c', agent_id: 'agent_a', title: 'Elsewhere', created_at: 3, tier: 'tiers/Harbor', child: false, parent_id: null },
 ]
 const AGENTS = [{ id: 'agent_a', display_name: 'Agent A' }]
 
@@ -79,7 +79,7 @@ describe('the list after the page wakes with a copy an older build kept', () => 
     const { sessions, hook, tree } = await startPage()
     await hook.refetchFromBackend()
     const rows = sessions.getSnapshot().sessions
-    expect(rows.find(s => s.id === 'ses_b')).toMatchObject({ tier: 'projects/AP', child: true })
+    expect(rows.find(s => s.id === 'ses_b')).toMatchObject({ tier: 'tiers/AP', child: true })
     expect(sessions.getSnapshot().agents).toEqual(AGENTS)
     expect(folderNames(tree, sessions)).toEqual(['AP', 'Harbor'])
   })
@@ -113,7 +113,7 @@ describe('when the first fetch fails (= the network is not back yet as the page 
     serve({ '/sessions': SERVER_ROWS, '/agents': AGENTS })
     await hook.reconcileSessionIds(['ses_a', 'ses_b', 'ses_c'])
     expect(hook.hasServerRows()).toBe(true)
-    expect(sessions.getSnapshot().sessions.find(s => s.id === 'ses_c').tier).toBe('projects/Harbor')
+    expect(sessions.getSnapshot().sessions.find(s => s.id === 'ses_c').tier).toBe('tiers/Harbor')
   })
 
   it('takes the agents even when the list failed, and the list even when the agents failed', async () => {
