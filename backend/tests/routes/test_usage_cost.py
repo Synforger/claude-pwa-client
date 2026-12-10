@@ -25,6 +25,8 @@ ANSWER = {**ASKED, "usd": 12.5, "sessions": 2, "answers": 3, "unpriced_tokens": 
 @pytest.fixture(autouse=True)
 def machine(monkeypatch, tmp_path):
     """Two accounts with empty records, a table of prices, and one other machine that may ask about `personal`."""
+    # The default records folder is read too, so it must not be the real one of whoever runs the tests
+    monkeypatch.setenv("HOME", str(tmp_path / "home"))
     prices = tmp_path / "prices.toml"
     prices.write_text("[models.model-a]\ninput = 1.0\noutput = 1.0\ncache_read = 1.0\n", encoding="utf-8")
     config = {"accounts": {name: {"env": {"CLAUDE_CONFIG_DIR": str(tmp_path / name)}} for name in ("personal", "work")},
