@@ -1,0 +1,6 @@
+# esbuild's postinstall puts its platform binary in place. The two others belong to publishing and signing through
+# vsce, which `package` does not do.
+allowBuilds:
+  esbuild: true
+  '@vscode/vsce-sign': false
+  keytar: false

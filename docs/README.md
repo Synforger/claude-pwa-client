@@ -11,6 +11,7 @@ claude-pwa-client を **インストールして使うため**の文書です。
 | 自作のアプリを上部バーから開きたい (任意) | [setup/extensions.md](setup/extensions.md) |
 | Windows (WSL2) で動かしたい | [setup/windows-wsl.md](setup/windows-wsl.md) |
 | iPhone で、 裏に回っても声で話したい (任意) | [setup/ios-app.md](setup/ios-app.md) |
+| VS Code の横に画面を出して、 見ている file と行をタブに伝えたい (任意) | [setup/vscode.md](setup/vscode.md) |
 
 ## 運用ガイド
 
