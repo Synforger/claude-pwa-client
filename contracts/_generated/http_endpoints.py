@@ -1148,6 +1148,12 @@ class GetDeviceCatalogResponse(BaseModel):
     catalog: list[Any]  # 操作の並び (= name / kind / summary / params / timeout_s / foreground)
 
 
+class GetCalendarEventsResponse(BaseModel):
+    """GET /calendar/events response"""
+    model_config = ConfigDict(extra="forbid")
+    events: list[dict[str, Any]]
+
+
 class PostLinkPreviewRequest(BaseModel):
     """POST /link-preview request body"""
     model_config = ConfigDict(extra="forbid")

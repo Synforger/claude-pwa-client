@@ -1403,6 +1403,23 @@ export interface GetDeviceCatalogResponse {
   catalog: unknown[]
 }
 
+/** GET /calendar/events response */
+export interface GetCalendarEventsResponse {
+  events: ({
+      /** Google's id of the event */
+      id: string
+      /** the color of the calendar the event is in (#rrggbb) */
+      color?: string | null
+      /** empty for an event with no title */
+      title: string
+      /** a time with its offset; for an event of whole days a date */
+      start: string
+      /** as start; for an event of whole days the day after the last one */
+      end: string
+      all_day: boolean
+    })[]
+}
+
 /** POST /link-preview request body */
 export interface PostLinkPreviewRequest {
   /** an http or https URL of the open internet, 2048 characters at most (in the body, so that no log writes it) */

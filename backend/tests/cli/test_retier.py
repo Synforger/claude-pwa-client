@@ -102,6 +102,14 @@ def test_the_rows_of_the_configuration_get_the_new_marks_and_paths(moved):
     assert config["page_origin"]["folders"] == ["*/pages", f"main/{NEW_TOP}/research", "*/projects/**/pages"]
 
 
+def test_the_rows_of_the_calendar_get_the_new_marks_as_those_of_the_extensions_do(moved):
+    top = {"credentials_file": "/keys/top.json"}
+    assert moved.config()["calendar"] == {"default": {"credentials_file": "/keys/own.json"}, "tiers": {
+        tier_mark(NEW_BOUND): {"credentials_file": "/keys/walled.json"},
+        # the other agent has this tier too: its row is kept and copied
+        tier_mark(OLD_TOP): top, tier_mark(NEW_TOP): top}}
+
+
 def test_the_configuration_keeps_its_indent_and_its_mode(moved):
     assert paths.CONFIG_PATH.read_text(encoding="utf-8").startswith('{\n    "agents"')
     assert paths.CONFIG_PATH.stat().st_mode & 0o777 == 0o600
@@ -137,7 +145,7 @@ def test_a_dry_run_counts_the_same_before_and_after_the_folders_move_and_writes_
     out = capsys.readouterr().out
     for line in ["タブの階層 (session_meta.json): 3 件", "階層のタブの記録 (tier_tabs.json): 3 件",
                  "票の行の階層: 3 件 (うち持ち主のタブを知らない行 1)", "票の索引の置き場の鍵: 1 件",
-                 "ページの保存箱: 1 件", "設定: 階層ごとのアカウントの行: 2 件", "設定: 拡張の階層ごとの宛先の行: 1 件",
+                 "ページの保存箱: 1 件", "設定: 階層ごとのアカウントの行: 2 件", "設定: 拡張の階層ごとの宛先の行: 1 件", "設定: 暦の階層ごとの行: 2 件",
                  "設定: エージェントの階層ごとの値の行: 1 件", "設定: ページを配る folder の行: 1 件", "お気に入りの行: 1 件",
                  "段の分からない印 2 本 (そのまま)", "移した後に配られなくなるページ: 1 本"]:
         assert line in out

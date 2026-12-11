@@ -2463,6 +2463,40 @@ endpoints:
       - "一覧の真値は app の中 (= hello で受けた物を data/device_catalog.json に控える)"
     implementation: backend/routes/device.py
 
+  - method: GET
+    path: /calendar/events
+    description: "the events between two times of every Google calendar of the key the tab's tier has, for the calendar beside the ticket list"
+    request_query:
+      session: { type: string, description: "the id of the tab the screen has open" }
+      from: { type: string, description: "an ISO 8601 time with its offset" }
+      to:   { type: string, description: "a later one, 62 days after from at most" }
+    response:
+      type: object
+      properties:
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              id:      { type: string, description: "Google's id of the event" }
+              color:   { type: string, nullable: true, description: "the color of the calendar the event is in (#rrggbb)" }
+              title:   { type: string, description: "empty for an event with no title" }
+              start:   { type: string, description: "a time with its offset; for an event of whole days a date" }
+              end:     { type: string, description: "as start; for an event of whole days the day after the last one" }
+              all_day: { type: boolean }
+            required: [id, color, title, start, end, all_day]
+      required: [events]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "the key is that of the calendar.tiers row of the tab's tier, else of the nearest tier above it that has a row, else of calendar.default"
+      - "404 calendar_not_configured when none of these names a key (nothing is read then); 404 session_not_found for a session that is no tab"
+      - "502 calendar_unreachable when the key cannot be used or Google does not answer for any one calendar; the log names the kind of failure only"
+      - "400 calendar_bad_range for a time without an offset, or a range that is empty or longer than 62 days"
+      - "nothing of an event or a calendar is written to a file or a log, and the answer is marked Cache-Control: no-store"
+      - "a request from neither this machine nor a tailnet device is 403 calendar_local_only"
+    implementation: backend/routes/calendar_events.py
+
   - method: POST
     path: /link-preview
     description: "the title and the picture of a linked page, for the link cards under a reply (the screen asks for the cards that come into view)"

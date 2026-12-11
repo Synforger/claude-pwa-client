@@ -187,6 +187,8 @@ backend/link_preview/address_rules.py | backend/tests/link_preview/test_address_
 backend/link_preview/page_fetcher.py | backend/tests/link_preview/test_page_fetcher.py | A linked page gives its title and picture within a time and size limit, every redirect and the picture are checked again, and the connection goes to a checked address.
 backend/link_preview/link_preview_reader.py | backend/tests/link_preview/test_link_preview_reader.py | Previews are kept a day and failures an hour, a few pages are read at once, and the log names the host and never the rest of the URL.
 POST /link-preview | backend/tests/routes/test_link_preview.py | The link preview door answers this machine and tailnet devices, and answers an inside URL with nothing.
+backend/google_calendar/calendar_reader.py | backend/tests/google_calendar/test_calendar_reader.py | Each key file has a token of its own, kept in memory until shortly before it ends and bought again when Google takes it back or the key changes, and a file that is no key is never sent.
+GET /calendar/events | backend/tests/routes/test_calendar_events.py | The calendar door reads with the key of the tab's nearest tier that has one, else the default, reads nothing for a tab without a key (404), answers every calendar's events in six fields or 502, and nothing of an event or a key reaches a log or a file.
 
 # --- maintenance, sleep and rollover ---
 backend/maintenance/maintenance.py | backend/tests/maintenance/test_maintenance.py | Maintenance ends only idle unattached terminals of the client and deletes only old records that no tab is bound to.

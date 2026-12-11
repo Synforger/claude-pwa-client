@@ -154,6 +154,7 @@ backend は状態を持っていて書き戻すので、 書き換える間は�
 | `page-store/<hash>.json` | 移ったページの保存箱の file 名 (= ページの path の hash) |
 | 設定の `tier_accounts.tiers` | 行の鍵 (= 階層の path の hash で作る印。 [`tier_accounts`](config.md#tier_accounts-optional)) |
 | 設定の `extensions[].urls.tiers` | 行の鍵 (= 同じ印。 [拡張の宛先](extension-urls.md)) |
+| 設定の `calendar.tiers` | 行の鍵 (= 同じ印。 [カレンダー](calendar.md)) |
 | 設定の `agents.<id>.tiers` | そのエージェントの行の鍵 (= 階層の path) |
 | 設定の `page_origin.folders` | エージェントの folder の中の folder を名指す行 |
 | `favorites.txt` | エージェントの folder の中の path の行 |

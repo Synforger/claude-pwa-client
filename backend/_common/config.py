@@ -28,7 +28,7 @@ import re
 import socket
 from functools import lru_cache
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
 from backend._common.page_folders import folder_list_problem
@@ -369,6 +369,69 @@ def extensions() -> list[dict[str, object]]:
     return _scan_extensions()[0]
 
 
+# --- calendar (= the events beside the ticket list) ---
+
+CALENDAR_ROW_FIELDS = ("credentials_file",)
+
+
+class CalendarKeys(NamedTuple):
+    """The key files of the calendars: `by_tier` for the tabs of a tier and of the tiers below it, keyed by the tier's
+    mark as in `tier_accounts`; `default` for every other tab, None when there is none."""
+
+    by_tier: dict[str, Path]
+    default: Path | None
+
+
+def _scan_calendar_row(raw: object, where: str) -> tuple[Path | None, list[str]]:
+    """One row of `calendar`: the key file it names (None when it names none), and problems."""
+    if not isinstance(raw, dict):
+        return None, [f"{where}: it must be an object"]
+    problems = [f"{where}: unknown field {name!r}" for name in raw if name not in CALENDAR_ROW_FIELDS]
+    path = raw.get("credentials_file")
+    if not isinstance(path, str) or not path:
+        return None, problems + [f"{where}.credentials_file: it must be a path"]
+    return Path(path).expanduser(), problems
+
+
+def _scan_calendar() -> tuple[CalendarKeys, list[str]]:
+    """`calendar` of the configuration: `tiers` for the tabs of a tier, `default` for every other tab.
+
+    Returns (the key files, problems). A row that cannot be used is left out and the others stay.
+    """
+    raw = get_config().get("calendar")
+    if raw is None:
+        return CalendarKeys({}, None), []
+    if not isinstance(raw, dict):
+        return CalendarKeys({}, None), ["config.calendar: it must be an object"]
+    problems: list[str] = []
+    if set(raw) - {"tiers", "default"}:
+        # a key out of place may be a tier's path, so it is not repeated
+        problems.append("config.calendar: it takes `tiers` and `default` only")
+    default = None
+    if "default" in raw:
+        default, found = _scan_calendar_row(raw["default"], "config.calendar.default")
+        problems.extend(found)
+    tiers = raw.get("tiers", {})
+    if not isinstance(tiers, dict):
+        return CalendarKeys({}, default), problems + ["config.calendar.tiers: it must be an object"]
+    by_tier: dict[str, Path] = {}
+    for key, row in tiers.items():
+        if not EXTENSION_TIER_MARK_RE.match(key):
+            # a key that is not a mark may be a tier's path, so it is not repeated
+            problems.append("config.calendar.tiers: a row is keyed by the mark of its tier")
+            continue
+        path, found = _scan_calendar_row(row, f"config.calendar.tiers.{key}")
+        problems.extend(found)
+        if path is not None:
+            by_tier[key] = path
+    return CalendarKeys(by_tier, default), problems
+
+
+def calendar_keys() -> CalendarKeys:
+    """The key files of the calendars the configuration names."""
+    return _scan_calendar()[0]
+
+
 # --- ページの origin (= 指定の folder の HTML を、 sandbox を外して別の port から配る) ---
 
 def _scan_page_origin() -> tuple[tuple[Path, int] | None, list[str]]:
@@ -533,7 +596,7 @@ def validate_runtime_paths() -> None:
         logger.warning(
             "runtime check: tmux_session_map_dir does not exist: %s", map_dir
         )
-    for problem in (_scan_extensions()[1] + _scan_page_origin()[1] + _scan_documents()[1]
+    for problem in (_scan_extensions()[1] + _scan_calendar()[1] + _scan_page_origin()[1] + _scan_documents()[1]
                     + tier_setting_problems(cfg.get("agents"))
                     + _scan_message_receivers(cfg.get("agent_message_receivers"))[1]
                     + _scan_request_origin()[1]):

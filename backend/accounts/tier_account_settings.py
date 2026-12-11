@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import hashlib
 import re
-from collections.abc import Collection
+from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field
+from typing import TypeVar
 
 import backend._common.config as config
 
@@ -29,6 +30,7 @@ MARK_LENGTH = 12
 MARK = re.compile(rf"^[0-9a-f]{{{MARK_LENGTH}}}$")
 #: The fields of `default` and of a row that name an account
 ACCOUNT_FIELDS = ("parent", "child")
+Row = TypeVar("Row")
 
 
 @dataclass(frozen=True)
@@ -50,10 +52,8 @@ class TierTable:
     def for_tier(self, tier: str | None) -> TierAccounts:
         """The accounts of `tier`: the row of the longest folder that holds it, else `default` (also for a tier that is
         not known)."""
-        for covering in tiers_holding(tier):
-            if (row := self.rows.get(tier_mark(covering))) is not None:
-                return row
-        return self.default
+        row = row_of_tier(self.rows, tier)
+        return self.default if row is None else row
 
 
 def tier_mark(tier: str) -> str:
@@ -68,6 +68,13 @@ def tiers_holding(tier: str | None) -> list[str]:
         return []
     parts = tier.split("/")
     return [tier] + ["/".join(parts[:end]) for end in range(len(parts) - 2, 1, -2)]
+
+
+def row_of_tier(rows: Mapping[str, Row], tier: str | None) -> Row | None:
+    """The row of a table keyed by tier marks that covers `tier`: its own, else that of the nearest tier above it that
+    has one; None when no row covers it."""
+    marks = (tier_mark(holding) for holding in tiers_holding(tier))
+    return next((rows[mark] for mark in marks if mark in rows), None)
 
 
 def _entry_problem(entry: object, accounts: Collection[str], *, labelled: bool) -> str | None:
