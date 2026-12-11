@@ -2,6 +2,10 @@
 place the guard gives for the tab that opened them, once, when the backend starts."""
 from __future__ import annotations
 
+import logging
+
+from backend._internal.stop_signal import BackendStopping
+
 from backend.tests.async_run import run
 from backend.tests.tickets.samples import ticket_env  # noqa: F401
 from backend.tickets import ticket_file, ticket_index, ticket_places, ticket_relocate, ticket_service
@@ -95,3 +99,24 @@ def test_a_ticket_already_inside_a_boundary_is_not_judged(ticket_env):
     ticket = _unjudged_ticket()
     _judge(ticket_env, place)
     assert ticket not in run(ticket_relocate.relocate_outside_tickets())
+
+
+def _relocate_on_start_raising(monkeypatch, caplog, error: Exception) -> list[logging.LogRecord]:
+    async def raising() -> dict[str, str]:
+        raise error
+
+    monkeypatch.setattr(ticket_relocate, "relocate_outside_tickets", raising)
+    with caplog.at_level(logging.INFO, logger=ticket_relocate.logger.name):
+        run(ticket_relocate.relocate_on_start())
+    return [record for record in caplog.records if record.name == ticket_relocate.logger.name]
+
+
+def test_a_stop_of_the_backend_in_the_middle_of_the_start_is_logged_as_no_error(monkeypatch, caplog):
+    records = _relocate_on_start_raising(monkeypatch, caplog, BackendStopping())
+    assert [record.levelno for record in records] == [logging.INFO]
+    assert "next start" in records[0].getMessage()
+
+
+def test_a_failure_of_the_judging_at_the_start_is_logged_as_an_error_and_the_start_goes_on(monkeypatch, caplog):
+    records = _relocate_on_start_raising(monkeypatch, caplog, RuntimeError("broken"))
+    assert [record.levelno for record in records] == [logging.ERROR]
