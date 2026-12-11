@@ -351,6 +351,33 @@ program がタブの一覧を自分の file に書き、 client がその行を 
 書き損じは拡張を捨てずに帯として載せ、 起動ログに指摘を出す。 拡張の
 載せ方は [../setup/extensions.md](../setup/extensions.md)。
 
+### `calendar` (optional)
+
+The Google calendars shown beside the ticket list, by the tier the open tab works in. Without it the calendar panel says
+that none is connected.
+
+```json
+"calendar": {
+  "default": { "credentials_file": "~/secrets/google/own-calendar.json" },
+  "tiers": {
+    "3f2a9c01d4e7": { "credentials_file": "~/secrets/google/work-calendar.json" }
+  }
+}
+```
+
+- `tiers` (optional): one row per tier, keyed by the tier's mark as in [`tier_accounts`](#tier_accounts-optional) (the
+  first 12 hex digits of the sha256 of the tier's path: `printf %s 'tiers/work' | shasum -a 256 | cut -c1-12`). A row
+  also covers the tiers in its folder, and the nearest one wins. `cpc retier` moves the rows when you rename a tier's
+  folder
+- `default` (optional): the calendar of every tab no row covers. Without it such a tab has no calendar, and nothing is
+  asked of Google for it
+- `credentials_file` (in a row and in `default`): the key file, Google's OAuth form (`client_id`, `client_secret`,
+  `refresh_token`; scope `calendar.readonly`). It is the only field read
+
+A row that cannot be used is left out, so its tabs take the tier above or `default`; the startup log says why, without
+repeating a key that is not a mark. The key files are read at each request, and the setting when the backend starts.
+Details: [`calendar.md`](calendar.md)
+
 ## VAPID 鍵 (`backend/secrets/vapid.json`)
 
 Web Push 通知用の鍵ペア。 1 度だけ生成する:

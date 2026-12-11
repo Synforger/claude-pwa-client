@@ -8,6 +8,9 @@ import { applyTicketsSnapshot } from '../../../src/state/tickets.js'
 import { setOverlay } from '../../../src/state/ui.js'
 import * as sessions from '../../../src/state/sessions.js'
 
+// The calendar beside the list has tests of its own (tests/features/calendar/); here its answer never comes.
+vi.mock('../../../src/features/calendar/calendarApi.js', () => ({ fetchCalendarEvents: () => new Promise(() => {}) }))
+
 const row = (id, extra = {}) => ({
   id, title: `T ${id}`, status: 'open', wants: null, holder: 'ses_a', attention: null,
   last_at: new Date(Date.now() - 5 * 60_000).toISOString(), opened_at: null, origin: 'self', due: null, marks: [], next: '', ...extra,

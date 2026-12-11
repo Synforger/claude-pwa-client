@@ -88,6 +88,7 @@ def build_plan(agent_folder: Path, retier_map: RetierMap) -> Plan:
         "ページの保存箱": len(box_changes),
         "設定: 階層ごとのアカウントの行": config.account_count,
         "設定: 拡張の階層ごとの宛先の行": config.extension_count,
+        "設定: 暦の階層ごとの行": config.calendar_count,
         "設定: エージェントの階層ごとの値の行": config.agent_tier_count,
         "設定: ページを配る folder の行": config.page_folder_count,
         "お気に入りの行": favorite_count,

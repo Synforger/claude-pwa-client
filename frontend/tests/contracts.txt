@@ -190,6 +190,10 @@ src/features/settings/apiSourceDraft.js                       | tests/features/s
 src/features/settings/settingsApi.js                          | tests/features/settings/settingsApi.test.js                               | The settings requests send the change and report the reasons of a refusal.
 src/features/settings/settingsDraft.js                        | tests/features/settings/settingsDraft.test.js                             | Typed settings become a patch of only what changed, and a value out of range sends nothing.
 
+# --- calendar ---
+src/features/calendar/CalendarPanel.jsx                       | tests/features/calendar/ticketCalendar.test.jsx                           | The calendar of the open tab stands beside the ticket list on a wide screen and takes its place through 📅 on a narrow one, says in one line when the tier has none or it cannot be read, counts the calendars it could not read over the others' events, and never shows another tab's events.
+src/features/calendar/calendarView.js                         | tests/features/calendar/calendarView.test.js                              | Two weeks from today are read, and each event is drawn in its calendar's color with text that reads on it.
+
 # --- tickets ---
 src/features/tickets/TicketDrawer.jsx                         | tests/features/tickets/TicketDrawer.test.jsx                              | The ticket list groups tickets of all tabs by what they need and says what each machine has waiting.
 src/features/tickets/TicketView.jsx                           | tests/features/tickets/TicketView.test.jsx                                | A ticket can be answered, handed on and confirmed, a draft written for an earlier question is kept and not sent as it is, and HTML in its text is never rendered.

@@ -1,9 +1,10 @@
 """What changes in `config.json` when `cpc retier` moves an agent's tiers, as functions of what was read: no file is
 written here. Called by `retier_plan.py`.
 
-- `tier_accounts.tiers` and each `extensions[].urls.tiers`: rows keyed by the mark of a tier (`tier_mark`). A mark cannot
-  be turned back into its tier, so the marks of every tier the caller knows are made and compared. A row whose tier an
-  agent outside this move also has is kept and copied under the new mark; a mark of no known tier stays
+- `tier_accounts.tiers`, each `extensions[].urls.tiers` and `calendar.tiers`: rows keyed by the mark of a tier
+  (`tier_mark`). A mark cannot be turned back into its tier, so the marks of every tier the caller knows are made and
+  compared. A row whose tier an agent outside this move also has is kept and copied under the new mark; a mark of no
+  known tier stays
 - `agents.<id>.tiers` of the moving agents: keyed by the tier's path
 - `page_origin.folders`: a line that names a folder of the agent's that moves. A line with `*` above that folder names no
   folder of the agent's and is not rewritten; the pages it stops serving are counted (`unserved_pages`)
@@ -40,6 +41,7 @@ class ConfigMove:
     settings: dict
     account_count: int
     extension_count: int
+    calendar_count: int
     agent_tier_count: int
     page_folder_count: int
     unknown_mark_count: int
@@ -54,7 +56,7 @@ def moved_config(settings: dict, agent_folder: Path, retier_map: RetierMap, agen
     shared = {tier_mark(tier) for tier in tiers.elsewhere}
     known = {tier_mark(tier) for tier in tiers.every}
     unknown: set[str] = set()
-    conflicts = account_count = extension_count = agent_tier_count = 0
+    conflicts = account_count = extension_count = calendar_count = agent_tier_count = 0
 
     accounts = new.get("tier_accounts")
     if isinstance(accounts, dict) and isinstance(accounts.get("tiers"), dict):
@@ -68,6 +70,11 @@ def moved_config(settings: dict, agent_folder: Path, retier_map: RetierMap, agen
             urls["tiers"], count, left = _rekeyed(urls["tiers"], marks, shared)
             extension_count += count
             conflicts += left
+    calendar = new.get("calendar")
+    if isinstance(calendar, dict) and isinstance(calendar.get("tiers"), dict):
+        unknown |= set(calendar["tiers"]) - known
+        calendar["tiers"], calendar_count, left = _rekeyed(calendar["tiers"], marks, shared)
+        conflicts += left
     for agent_id in sorted(agents):
         agent = new["agents"][agent_id]
         if isinstance(agent.get("tiers"), dict):
@@ -76,7 +83,8 @@ def moved_config(settings: dict, agent_folder: Path, retier_map: RetierMap, agen
             agent_tier_count += count
             conflicts += left
     page_folder_count = _move_page_folders(new, agent_folder, retier_map)
-    return ConfigMove(new, account_count, extension_count, agent_tier_count, page_folder_count, len(unknown), conflicts)
+    return ConfigMove(new, account_count, extension_count, calendar_count, agent_tier_count, page_folder_count,
+                      len(unknown), conflicts)
 
 
 def unserved_pages(before: dict, after: dict, agent_folder: Path, retier_map: RetierMap, pages: list[Path]) -> int:

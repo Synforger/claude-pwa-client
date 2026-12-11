@@ -92,6 +92,7 @@ import backend.terminal.pty_discover as pty_discover  # noqa: E402
 import backend.routes.account_hold as account_hold_routes  # noqa: E402
 import backend.routes.agent_messages as agent_messages_routes  # noqa: E402
 import backend.routes.ask as ask_routes  # noqa: E402
+import backend.routes.calendar_events as calendar_events_routes  # noqa: E402
 import backend.routes.chat as chat_routes  # noqa: E402
 import backend.routes.child_sessions as child_sessions_routes  # noqa: E402
 import backend.routes.capacity as capacity_routes  # noqa: E402
@@ -519,6 +520,7 @@ async def healthz() -> dict:
 app.include_router(account_hold_routes.router)
 app.include_router(agent_messages_routes.router)
 app.include_router(ask_routes.router)
+app.include_router(calendar_events_routes.router)
 app.include_router(chat_routes.router)
 app.include_router(child_sessions_routes.router)
 app.include_router(capacity_routes.router)

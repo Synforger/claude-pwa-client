@@ -3,6 +3,7 @@
 // Boots the v2 backend on port 18765 (≠ prod 8765 LaunchAgent) with a tmp
 // data dir + minimal config + stub claude binary so the operator's real chat
 // history is never touched. SIGINT / SIGTERM tear the child down cleanly.
+import { createHash } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -112,7 +113,16 @@ if (API_TABS) {
 // below. A key of one of those replaces its entry and keeps its place in the order.
 const EXTRA_AGENTS = JSON.parse(process.env.CPC_E2E_AGENTS || '{}')
 
+// The one tier that has a calendar, with a key Google never sees (helpers/e2e_backend.py answers for Google). A tab of any
+// other tier has none.
+const CALENDAR_TIER = 'tiers/e2e-calendar'
+const CALENDAR_KEY = resolve(RUNTIME, 'calendar-key.json')
+writeFileSync(CALENDAR_KEY, JSON.stringify({ client_id: 'e2e', client_secret: 'e2e', refresh_token: 'e2e' }))
+
 const config = {
+  calendar: {
+    tiers: { [createHash('sha256').update(CALENDAR_TIER).digest('hex').slice(0, 12)]: { credentials_file: CALENDAR_KEY } },
+  },
   agents: {
     agent_e2e: {
       cwd: AGENT_DIR,

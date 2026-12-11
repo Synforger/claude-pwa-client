@@ -124,6 +124,10 @@ def _write_config(s: Sample) -> None:
             tier_mark(OLD_BOUND): "http://board.example/walled",
             UNKNOWN_MARKS[1]: "http://board.example/unknown",
         }}}],
+        "calendar": {"default": {"credentials_file": "/keys/own.json"}, "tiers": {
+            tier_mark(OLD_BOUND): {"credentials_file": "/keys/walled.json"},
+            tier_mark(OLD_TOP): {"credentials_file": "/keys/top.json"},
+        }},
         "page_origin": {"folder": str(s.root / "agents"), "port": 1,
                         "folders": ["*/pages", f"main/{OLD_TOP}/research", "*/projects/**/pages"]},
     }, indent=4) + "\n", encoding="utf-8")

@@ -1,0 +1,32 @@
+/* The calendar on the ticket list, in the colors of that screen. FullCalendar takes them through its own variables. */
+.calendar-panel {
+  flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: 8px;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--bg2);
+  --fc-neutral-bg-color: var(--bg3);
+  --fc-neutral-text-color: var(--text);
+  --fc-list-event-hover-bg-color: var(--bg3);
+  --fc-today-bg-color: rgba(124, 111, 255, .1);
+  --fc-now-indicator-color: var(--red);
+  --fc-button-text-color: var(--text);
+  --fc-button-bg-color: var(--bg3);
+  --fc-button-border-color: var(--border);
+  --fc-button-hover-bg-color: var(--border);
+  --fc-button-hover-border-color: var(--border);
+  --fc-button-active-bg-color: var(--accent);
+  --fc-button-active-border-color: var(--accent);
+}
+.calendar-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.calendar-name { font-size: 12px; color: var(--dim, #8a8f98); letter-spacing: .02em; }
+.calendar-reload { background: var(--bg3); color: var(--text); border: 1px solid var(--border); border-radius: 6px; padding: 2px 10px; font-size: 14px; cursor: pointer; }
+.calendar-reload:disabled { opacity: .5; cursor: default; }
+.calendar-note { font-size: 13px; color: var(--dim, #8a8f98); }
+.calendar-error { font-size: 13px; color: #e5534b; }
+.calendar-body { flex: 1; min-height: 0; }
+.calendar-grid { height: 100%; font-size: 12px; color: var(--text); }
+.calendar-panel .fc .fc-toolbar.fc-header-toolbar { margin-bottom: 8px; gap: 6px; }
+.calendar-panel .fc .fc-toolbar-title { font-size: 13px; font-weight: 600; }
+.calendar-panel .fc .fc-button { font-size: 12px; padding: 4px 10px; }
+/* A half hour is one line high: a long title is cut there, not wrapped out of the event. */
+.calendar-panel .fc .fc-timegrid-event-short .fc-event-main-frame { overflow: hidden; white-space: nowrap; }
