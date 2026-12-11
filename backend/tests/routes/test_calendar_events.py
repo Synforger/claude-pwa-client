@@ -87,7 +87,7 @@ def test_every_calendar_is_read_and_each_event_is_told_in_six_fields(google, con
          "end": "2026-03-03T11:00:00+09:00", "all_day": False},
         {"id": "h1", "color": None, "title": f"{MARK} trip", "start": "2026-03-04", "end": "2026-03-06",
          "all_day": True},
-    ]}
+    ], "unread_calendars": 0}
     event_queries = [query for path, query in google.asked if path.endswith("/events")]
     assert len(event_queries) == 3
     for query in event_queries:
@@ -170,12 +170,16 @@ def lose_the_key_file(google, key_file, monkeypatch):
     key_file.unlink()
 
 
-def fail_one_calendar(google, key_file, monkeypatch):
-    google.broken[HOME] = (500, f"{MARK} broke")
+def refuse_every_calendar(google, key_file, monkeypatch):
+    google.broken[WORK] = google.broken[HOME] = (403, f"{MARK} refused")
 
 
-def answer_with_no_json(google, key_file, monkeypatch):
-    google.broken[WORK] = (200, f"{MARK} not json")
+def refuse_the_list_of_calendars(google, key_file, monkeypatch):
+    google.broken_list = (403, f"{MARK} refused")
+
+
+def answer_the_list_with_no_json(google, key_file, monkeypatch):
+    google.broken_list = (200, f"{MARK} not json")
 
 
 def answer_nothing(google, key_file, monkeypatch):
@@ -185,8 +189,9 @@ def answer_nothing(google, key_file, monkeypatch):
 @pytest.mark.parametrize("break_it, reason", [
     (refuse_the_key, "token_http_400"),
     (lose_the_key_file, "credentials_unreadable"),
-    (fail_one_calendar, "api_http_500"),
-    (answer_with_no_json, "api_bad_answer"),
+    (refuse_every_calendar, "api_http_403"),
+    (refuse_the_list_of_calendars, "api_http_403"),
+    (answer_the_list_with_no_json, "api_bad_answer"),
     (answer_nothing, "token_network"),
 ])
 def test_a_calendar_that_cannot_be_read_is_a_502_whose_kind_alone_is_logged(google, configured, key_file, monkeypatch,
@@ -196,6 +201,25 @@ def test_a_calendar_that_cannot_be_read_is_a_502_whose_kind_alone_is_logged(goog
         response = asked()
     assert (response.status_code, response.json()["detail"]["code"]) == (502, "calendar_unreachable")
     assert f"calendar: unreachable reason={reason}" in caplog.messages
+    assert MARK not in caplog.text
+
+
+@pytest.mark.parametrize("calendar, answer, reason, left", [
+    (HOME, (403, f"{MARK} refused"), "api_http_403", ["w1", "w2"]),
+    (HOME, (500, f"{MARK} broke"), "api_http_500", ["w1", "w2"]),
+    (WORK, (200, f"{MARK} not json"), "api_bad_answer", ["h1"]),
+])
+def test_a_calendar_that_alone_cannot_be_read_is_left_out_and_counted(google, configured, caplog, calendar, answer,
+                                                                      reason, left):
+    google.broken[calendar] = answer
+    with caplog.at_level(logging.DEBUG):
+        response = asked()
+    assert response.status_code == 200
+    assert [event["id"] for event in response.json()["events"]] == left
+    assert response.json()["unread_calendars"] == 1
+    line = next(message for message in caplog.messages if message.startswith("calendar: calendars="))
+    assert line.startswith(f"calendar: calendars=2 events={len(left)} unread=1 ms=")
+    assert line.endswith(f" unread_reasons={reason}:1")
     assert MARK not in caplog.text
 
 
@@ -220,6 +244,8 @@ def test_nothing_of_an_event_a_calendar_or_the_key_reaches_a_log_or_a_file(googl
         try:
             assert MARK in asked().text
             google.broken[HOME] = (500, f"{MARK} broke")
+            asked()
+            google.broken[WORK] = (500, f"{MARK} broke")
             asked()
         finally:
             _written.pop()

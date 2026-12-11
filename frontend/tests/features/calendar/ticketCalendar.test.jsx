@@ -13,11 +13,13 @@ vi.mock('../../../src/features/calendar/CalendarGrid.jsx', () => ({
 }))
 
 const answer = (status, body) => new Response(JSON.stringify(body), { status })
-const events = (...titles) => answer(200, {
+const eventsWithUnread = (unread, ...titles) => answer(200, {
   events: titles.map((title, at) => ({
     id: `e${at}`, color: '#9fe1e7', title, start: '2026-03-02T10:00:00+09:00', end: '2026-03-02T11:00:00+09:00', all_day: false,
   })),
+  unread_calendars: unread,
 })
+const events = (...titles) => eventsWithUnread(0, ...titles)
 const notConnected = () => answer(404, { detail: { code: 'calendar_not_configured' } })
 const unreachable = () => answer(502, { detail: { code: 'calendar_unreachable' } })
 
@@ -83,6 +85,17 @@ it('says in one line that it cannot read the calendar, and reads again on ⟳', 
   fireEvent.click(screen.getByTestId('calendar-reload'))
   expect((await screen.findByTestId('calendar-grid')).textContent).toBe('moved review')
   expect(asked).toHaveLength(2)
+})
+
+it('shows the events it has under a line that counts the calendars it could not read', async () => {
+  widthOfTheScreen(1280)
+  answers.ses_a = () => eventsWithUnread(2, 'review')
+  render(<TicketDrawer />)
+  expect((await screen.findByTestId('calendar-grid')).textContent).toBe('review')
+  expect(screen.getByTestId('calendar-unread').textContent).toBe('2 calendar(s) could not be read')
+  answers.ses_a = () => events('review')
+  fireEvent.click(screen.getByTestId('calendar-reload'))
+  await vi.waitFor(() => expect(screen.queryByTestId('calendar-unread')).toBeNull())
 })
 
 it('says in a line of its own that the tier of the tab has no calendar connected', async () => {

@@ -17,7 +17,7 @@ SPAN = ("2026-03-01T00:00:00+09:00", "2026-03-15T00:00:00+09:00")
 
 
 def read(reader, key_file):
-    return [event.id for event in run(reader.load(key_file, *SPAN))]
+    return [event.id for event in run(reader.load(key_file, *SPAN)).events]
 
 
 def test_a_token_is_bought_once_and_again_shortly_before_it_ends(google, key_file):

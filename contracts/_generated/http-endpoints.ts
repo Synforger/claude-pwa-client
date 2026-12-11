@@ -1418,6 +1418,8 @@ export interface GetCalendarEventsResponse {
       end: string
       all_day: boolean
     })[]
+  /** how many calendars could not be read; their events are not in events */
+  unread_calendars: number
 }
 
 /** POST /link-preview request body */

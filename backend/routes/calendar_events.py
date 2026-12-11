@@ -32,8 +32,8 @@ reader = CalendarReader()
 async def get_calendar_events(request: Request, response: Response, session: str = Query(...),
                               time_from: str = Query(..., alias="from"),
                               time_to: str = Query(..., alias="to")) -> dict:
-    """The events between two times of every calendar the tab's tier has. → `{"events": [{"id", "color", "title",
-    "start", "end", "all_day"}]}`
+    """The events between two times of every calendar the tab's tier has, and how many of the calendars could not be
+    read. → `{"events": [{"id", "color", "title", "start", "end", "all_day"}], "unread_calendars": 0}`
 
     query:
         session (str): the id of the tab the screen has open
@@ -51,11 +51,11 @@ async def get_calendar_events(request: Request, response: Response, session: str
     if start is None or end is None or not timedelta(0) < end - start <= MAX_RANGE:
         raise_error(400, "calendar_bad_range", "予定を読む期間が正しくありません")
     try:
-        events = await reader.load(credentials_file, start.isoformat(), end.isoformat())
+        read = await reader.load(credentials_file, start.isoformat(), end.isoformat())
     except CalendarFailure:
         raise_error(502, "calendar_unreachable", "予定を読めません")
     response.headers["Cache-Control"] = "no-store"
-    return {"events": [event._asdict() for event in events]}
+    return {"events": [event._asdict() for event in read.events], "unread_calendars": read.unread_count}
 
 
 def _key_file_of(session: str) -> Path | None:

@@ -191,7 +191,7 @@ src/features/settings/settingsApi.js                          | tests/features/s
 src/features/settings/settingsDraft.js                        | tests/features/settings/settingsDraft.test.js                             | Typed settings become a patch of only what changed, and a value out of range sends nothing.
 
 # --- calendar ---
-src/features/calendar/CalendarPanel.jsx                       | tests/features/calendar/ticketCalendar.test.jsx                           | The calendar of the open tab stands beside the ticket list on a wide screen and takes its place through 📅 on a narrow one, says in one line when the tier has none or it cannot be read, and never shows another tab's events.
+src/features/calendar/CalendarPanel.jsx                       | tests/features/calendar/ticketCalendar.test.jsx                           | The calendar of the open tab stands beside the ticket list on a wide screen and takes its place through 📅 on a narrow one, says in one line when the tier has none or it cannot be read, counts the calendars it could not read over the others' events, and never shows another tab's events.
 src/features/calendar/calendarView.js                         | tests/features/calendar/calendarView.test.js                              | Two weeks from today are read, and each event is drawn in its calendar's color with text that reads on it.
 
 # --- tickets ---

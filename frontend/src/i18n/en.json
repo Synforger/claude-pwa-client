@@ -435,6 +435,7 @@
   "calendar.toggle": "Show the calendar",
   "calendar.reload": "Reload the calendar",
   "calendar.load_error": "Cannot read the calendar",
+  "calendar.unread": "{count} calendar(s) could not be read",
   "calendar.not_connected": "No calendar is connected to this tier yet",
   "calendar.three_days": "3 days",
   "calendar.week": "Week",

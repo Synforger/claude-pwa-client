@@ -2485,13 +2485,15 @@ endpoints:
               end:     { type: string, description: "as start; for an event of whole days the day after the last one" }
               all_day: { type: boolean }
             required: [id, color, title, start, end, all_day]
-      required: [events]
+        unread_calendars: { type: integer, description: "how many calendars could not be read; their events are not in events" }
+      required: [events, unread_calendars]
     response_kind: json
     auth: tailnet
     invariants:
       - "the key is that of the calendar.tiers row of the tab's tier, else of the nearest tier above it that has a row, else of calendar.default"
       - "404 calendar_not_configured when none of these names a key (nothing is read then); 404 session_not_found for a session that is no tab"
-      - "502 calendar_unreachable when the key cannot be used or Google does not answer for any one calendar; the log names the kind of failure only"
+      - "a calendar whose events cannot be read is left out and counted in unread_calendars"
+      - "502 calendar_unreachable when the key cannot be used, the list of calendars cannot be read, or not one calendar can; the log names the kinds of failure and their counts only"
       - "400 calendar_bad_range for a time without an offset, or a range that is empty or longer than 62 days"
       - "nothing of an event or a calendar is written to a file or a log, and the answer is marked Cache-Control: no-store"
       - "a request from neither this machine nor a tailnet device is 403 calendar_local_only"

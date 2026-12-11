@@ -3,8 +3,9 @@ import { useT } from '../../i18n/t.js'
 import './Calendar.css'
 
 // The calendar's frame on the ticket list: its name, ⟳, and the grid, or one line that says why there is none (no
-// calendar connected to the tab's tier, or one that cannot be read). FullCalendar is loaded only when there is a grid to
-// draw.
+// calendar connected to the tab's tier, or one that cannot be read). When only some of the calendars could not be read, a
+// line over the grid says how many, since their busy times look free in it. FullCalendar is loaded only when there is a
+// grid to draw.
 const CalendarGrid = lazy(() => import('./CalendarGrid.jsx'))
 
 function CalendarBody({ calendar, t }) {
@@ -13,11 +14,14 @@ function CalendarBody({ calendar, t }) {
   const loading = <span className="calendar-note">{t('common.loading')}</span>
   if (calendar.status === 'loading') return loading
   return (
-    <div className="calendar-body">
-      <Suspense fallback={loading}>
-        <CalendarGrid events={calendar.events} range={calendar.range} />
-      </Suspense>
-    </div>
+    <>
+      {calendar.unreadCount > 0 && <p className="calendar-error" data-testid="calendar-unread">{t('calendar.unread', { count: calendar.unreadCount })}</p>}
+      <div className="calendar-body">
+        <Suspense fallback={loading}>
+          <CalendarGrid events={calendar.events} range={calendar.range} />
+        </Suspense>
+      </div>
+    </>
   )
 }
 

@@ -48,6 +48,8 @@ class StandInGoogle:
         self.refused_tokens: set[str] = set()
         #: calendar id → the answer its events give instead: (status, body)
         self.broken: dict[str, tuple[int, str]] = {}
+        #: The answer the list of calendars gives instead: (status, body)
+        self.broken_list: tuple[int, str] | None = None
         #: (path, query) of every request of the calendar API
         self.asked: list[tuple[str, dict[str, str]]] = []
         self._server = ThreadingHTTPServer(("127.0.0.1", 0), _handler(self))
@@ -72,6 +74,8 @@ class StandInGoogle:
             return 401, "{}"
         self.keys_read_with.append(self._key_of_token[token])
         if path == "/calendar/v3/users/me/calendarList":
+            if self.broken_list:
+                return self.broken_list
             pages = self.calendar_pages
         else:
             calendar = unquote(path.removeprefix("/calendar/v3/calendars/").removesuffix("/events"))

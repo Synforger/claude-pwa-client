@@ -5,8 +5,10 @@ import { useCallback, useEffect, useState } from 'react'
 import { fetchCalendarEvents } from './calendarApi.js'
 import { rangeFrom } from './calendarView.js'
 
-/** → `{ status, events, range, busy, reload }`; status is 'loading' until the tab's first answer, then 'ready',
-    'unconnected' (the tab's tier has no calendar) or 'unreadable'. */
+const NOTHING_READ = { events: [], unreadCount: 0 }
+
+/** → `{ status, events, unreadCount, range, busy, reload }`; status is 'loading' until the tab's first answer, then
+    'ready', 'unconnected' (the tab's tier has no calendar) or 'unreadable'. */
 export function useCalendar(sessionId) {
   const [turn, setTurn] = useState(0)
   const [answer, setAnswer] = useState(null)
@@ -15,12 +17,12 @@ export function useCalendar(sessionId) {
     if (!sessionId) return undefined
     const abort = new AbortController()
     const range = rangeFrom(new Date())
-    const take = (status, events) => {
-      if (!abort.signal.aborted) setAnswer({ sessionId, turn, status, events, range })
+    const take = (status, read = NOTHING_READ) => {
+      if (!abort.signal.aborted) setAnswer({ sessionId, turn, status, ...read, range })
     }
     fetchCalendarEvents(sessionId, range, abort.signal).then(
-      (events) => take(events ? 'ready' : 'unconnected', events || []),
-      () => take('unreadable', []),
+      (read) => (read ? take('ready', read) : take('unconnected')),
+      () => take('unreadable'),
     )
     return () => abort.abort()
   }, [sessionId, turn])
@@ -30,7 +32,8 @@ export function useCalendar(sessionId) {
   const shown = answer?.sessionId === sessionId ? answer : null
   return {
     status: shown?.status ?? 'loading',
-    events: shown?.events ?? [],
+    events: shown?.events ?? NOTHING_READ.events,
+    unreadCount: shown?.unreadCount ?? NOTHING_READ.unreadCount,
     range: shown?.range ?? null,
     busy: shown?.turn !== turn,
     reload,

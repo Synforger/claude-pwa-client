@@ -1152,6 +1152,7 @@ class GetCalendarEventsResponse(BaseModel):
     """GET /calendar/events response"""
     model_config = ConfigDict(extra="forbid")
     events: list[dict[str, Any]]
+    unread_calendars: int  # how many calendars could not be read; their events are not in events
 
 
 class PostLinkPreviewRequest(BaseModel):

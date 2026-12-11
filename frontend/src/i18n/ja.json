@@ -435,6 +435,7 @@
   "calendar.toggle": "予定を表示",
   "calendar.reload": "予定を読み直す",
   "calendar.load_error": "予定を読めません",
+  "calendar.unread": "暦 {count} 本を読めません",
   "calendar.not_connected": "この段の暦はまだ繋がっていません",
   "calendar.three_days": "3 日",
   "calendar.week": "週",

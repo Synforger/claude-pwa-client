@@ -38,10 +38,11 @@ Every calendar in the list of the key's Google login is shown, each in its color
 | It shows | Why |
 |---|---|
 | the events | the tab's tier, or `default`, names a key that works |
+| "N calendar(s) could not be read", over the events | some calendars of the key could not be read; their events are missing, so a busy time may look free |
 | "No calendar is connected to this tier yet" | no row covers the tab's tier and there is no `default`; nothing was asked of Google |
-| "Cannot read the calendar" | the key cannot be used, or Google did not answer for one of the calendars |
+| "Cannot read the calendar" | the key cannot be used, the list of calendars cannot be read, or not one calendar can |
 
-When it cannot be read, the backend log has one line, `calendar: unreachable reason=<kind>`:
+When nothing can be read, the backend log has one line, `calendar: unreachable reason=<kind>`:
 
 | kind | |
 |---|---|
@@ -49,8 +50,8 @@ When it cannot be read, the backend log has one line, `calendar: unreachable rea
 | `token_http_400` and other `token_…` | Google refused the key, or the token's address did not answer |
 | `api_http_…`, `api_network`, `api_timeout`, `api_bad_answer` | reading a list of calendars or events failed |
 
-One calendar that cannot be read fails the whole read, since a list with a calendar missing would show a busy time as
-free.
+When only some calendars cannot be read (a subscription that is gone, a share that was taken back), the others show, and
+the line of that read counts them by kind: `calendar: calendars=5 events=12 unread=1 ms=840 unread_reasons=api_http_403:1`.
 
 ## What is kept
 
@@ -65,11 +66,13 @@ nothing but the access token, in memory.
 
 ```json
 { "events": [ { "id": "…", "color": "#9fe1e7", "title": "…", "start": "2026-03-02T10:00:00+09:00",
-                "end": "2026-03-02T11:00:00+09:00", "all_day": false } ] }
+                "end": "2026-03-02T11:00:00+09:00", "all_day": false } ],
+  "unread_calendars": 0 }
 ```
 
-For an event of whole days `start` and `end` are dates, and `end` is the day after the last one. `color` is null for a
-calendar that has none, and `title` is empty for an event that has none.
+`unread_calendars` counts the calendars that could not be read; their events are not in the list. For an event of whole
+days `start` and `end` are dates, and `end` is the day after the last one. `color` is null for a calendar that has none,
+and `title` is empty for an event that has none.
 
 | Status and code | |
 |---|---|
