@@ -223,13 +223,6 @@ async def _uploads_tmp_gc_loop(interval_sec: float = 3600.0) -> None:
             logger.exception("uploads tmp gc failed")
 
 
-async def _relocate_tickets() -> None:
-    try:
-        await ticket_relocate.relocate_outside_tickets()
-    except Exception:
-        logger.exception("ticket relocate failed")
-
-
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     # 起動: 古い tmp ファイル / 大きすぎるエラーログの掃除 + 各種 background task 起動
@@ -355,7 +348,7 @@ async def lifespan(app: FastAPI):
     ticket_return_task = asyncio.create_task(ticket_return.return_loop())
     # 票の判定が無いうちに境界の外の置き場へ書かれ、 そこに置けない中身を持つ票を、 開いたタブの置き場へ 1 回だけ移す
     # (= `backend/tickets/ticket_relocate.py`)。 移せない票は log に名前を出して残す。
-    ticket_relocate_task = asyncio.create_task(_relocate_tickets())
+    ticket_relocate_task = asyncio.create_task(ticket_relocate.relocate_on_start())
     # もう 1 台の機械が操作者の答えを待つ票の数を読む (= 画面の一覧の最後の 1 行。 `backend/tickets/ticket_peer_count.py`)
     ticket_peer_count_task = asyncio.create_task(ticket_peer_count.count_loop())
 

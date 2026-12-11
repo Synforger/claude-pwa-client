@@ -18,6 +18,7 @@ from fastapi import HTTPException
 
 from backend._common import config as _config
 from backend._common import paths
+from backend._internal.stop_signal import BackendStopping
 from backend.tickets import guard_command, ticket_checks, ticket_entry, ticket_file, ticket_index, ticket_places, ticket_wake
 
 logger = logging.getLogger(__name__)
@@ -102,3 +103,15 @@ async def relocate_outside_tickets() -> dict[str, str]:
     if any(outcome.startswith("moved") for outcome in outcomes.values()):
         ticket_wake.wake()
     return outcomes
+
+
+async def relocate_on_start() -> None:
+    """`relocate_outside_tickets` as the backend's start runs it, beside the other work: a failure is logged and the
+    backend goes on. A stop of the backend in the middle is no failure: it ends the judging quietly, before the ticket
+    being judged moves, and the next start judges the tickets left."""
+    try:
+        await relocate_outside_tickets()
+    except BackendStopping:
+        logger.info("ticket relocate: the backend is stopping; the next start judges the tickets left")
+    except Exception:
+        logger.exception("ticket relocate failed")
