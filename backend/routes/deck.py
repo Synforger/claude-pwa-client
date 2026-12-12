@@ -309,7 +309,7 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
     def work() -> ChangeResult:
         if State(body.to) is not State.DONE:
             return move()
-        return actual_fill.done_with_fill(database, caller.writer, item, move, at=body.at)
+        return actual_fill.done_with_fill(database, caller.writer, item, evidence=body.evidence, at=body.at)
 
     result = await _write(declaration, judged_text({}, body.reason, body.evidence), work)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item),

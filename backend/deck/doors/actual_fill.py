@@ -13,7 +13,7 @@ import logging
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Callable, Iterable
+from typing import Iterable, NamedTuple
 
 from backend._common import config as _config
 from backend.deck.item import ACTUAL_FIELDS
@@ -47,44 +47,51 @@ class _Counted:
     why: dict[str, str] = field(default_factory=dict)
 
 
-def done_with_fill(database: DeckDatabase, writer: Writer, item_id: int, move: Callable[[], ChangeResult], *,
-                   at: str | None = None) -> ChangeResult:
-    """Make the move to done (`move`) after filling the actuals it was given none for. A refusal for a missing actual says in its
-    codes why the value could not be filled, so that the refusal does not read as if nothing had been tried."""
-    reasons = fill_before_done(database, writer, item_id, at=at)
+class Fill(NamedTuple):
+    """What the cost records give for a done: `values` (`{actual field: value}`) for the actuals it was given none for that
+    could be counted, and `reasons` (`actuals_not_filled:<why>`) for those that could not."""
+
+    values: dict[str, float]
+    reasons: list[str]
+
+
+def done_with_fill(database: DeckDatabase, writer: Writer, item_id: int, *, evidence: str | None = None, at: str | None = None) -> ChangeResult:
+    """Move the row to done, the actuals it was given none for counted first from the records (outside the transaction, so that the
+    file is held only for the write) and written in the same transaction as the move: a done that is refused for any reason leaves
+    no value and no line of the record behind. A refusal for a missing actual says in its codes why the value could not be
+    filled."""
+    stamped = database.stamp(at)
+    fill = fill_values(database, item_id, at=stamped)
     try:
-        return move()
+        return item_service.move_state(database, writer, item_id, State.DONE, evidence=evidence, filled=fill.values, at=stamped)
     except Refused as error:
-        if reasons and any(code.startswith("missing_field:actual_") for code in error.codes):
-            raise Refused([*error.codes, *reasons]) from error
+        if fill.reasons and any(code.startswith("missing_field:actual_") for code in error.codes):
+            raise Refused([*error.codes, *fill.reasons]) from error
         raise
 
 
-def fill_before_done(database: DeckDatabase, writer: Writer, item_id: int, *, at: str | None = None) -> list[str]:
-    """Fill the actuals the done of the row `item_id` was given none for. → the codes that say why a value that is asked for could
-    not be filled (empty when nothing is asked or all were filled)."""
+def fill_values(database: DeckDatabase, item_id: int, *, at: str | None = None) -> Fill:
+    """Count the actuals the done of the row `item_id` at `at` was given none for. Reads only; nothing is written."""
     item = read_service.get_item(database, item_id)
     if item is None:
-        return []
+        return Fill({}, [])
     missing = [code.split(":", 1)[1] for code in entry_value_problems(item.with_changes(state=State.DONE))
                if code.startswith("missing_field:actual_")]
     if not missing:
-        return []
+        return Fill({}, [])
     starts = actual_span.start_points(read_service.events_of(database))
     done_at = parse_time(database.stamp(at))
     spans = actual_span.work_spans(starts, item_id, done_at) if done_at is not None else []
     if not spans:
-        return [f"{CODE}:no_stretch"]
+        return Fill({}, [f"{CODE}:no_stretch"])
     prices = record_cost.load_prices(_config.MODEL_PRICES_PATH)
     if prices is None:
-        return [f"{CODE}:no_price_table"]
+        return Fill({}, [f"{CODE}:no_price_table"])
     counted = _count(spans, prices)
     values = {"actual_head_usd": counted.head_usd, "actual_children_usd": counted.children_usd, "actual_hours": counted.hours}
     found = {name: round(value, USD_DECIMALS if name.endswith("_usd") else HOURS_DECIMALS)
              for name, value in values.items() if name in missing and value is not None}
-    if found:
-        item_service.fill_actuals(database, writer, item_id, found, at=at)
-    return [f"{CODE}:{counted.why[name]}" for name in ACTUAL_FIELDS if name in missing and name not in found and name in counted.why]
+    return Fill(found, [f"{CODE}:{counted.why[name]}" for name in ACTUAL_FIELDS if name in missing and name not in found and name in counted.why])
 
 
 def _count(spans: list[WorkSpan], prices: dict) -> _Counted:

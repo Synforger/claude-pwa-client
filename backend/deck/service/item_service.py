@@ -64,12 +64,17 @@ def update_item(database: DeckDatabase, writer: Writer, item_id: int, changes: M
 
 
 def move_state(database: DeckDatabase, writer: Writer, item_id: int, to_state: State | str, *, reason: str | None = None,
-               evidence: str | None = None, session_id: str | None = None, at: str | None = None) -> ChangeResult:
+               evidence: str | None = None, session_id: str | None = None, filled: Mapping[str, float] | None = None,
+               at: str | None = None) -> ChangeResult:
     """Move a row to `to_state`. `reason` is the line a cancel needs, `evidence` the proof a task needs to be done, and
     `session_id` (only when starting, `doing`) the conversation that takes the work up, kept in the record.
-    `at` names the time the record keeps."""
+    `filled` is the actuals the client counted from the cost records (`{actual field: value}`): each one the row has no value
+    for is written, with a line of the record that says it was filled in by itself (`"auto": "cost_record"`), in the same
+    transaction as the move, so a move that is refused leaves none of it. `at` names the time the record keeps."""
     now = database.stamp(at)
     with database.transaction() as connection:
+        if filled:
+            _fill_actuals(connection, now, writer, item_id, filled)
         return _move(connection, now, writer, item_id, State(to_state), reason, evidence, session_id)
 
 
@@ -97,19 +102,6 @@ def record_actual(database: DeckDatabase, writer: Writer, item_id: int, *, head_
     if not changes:
         raise Refused(["nothing_to_record"])
     return update_item(database, writer, item_id, changes, at=at)
-
-
-def fill_actuals(database: DeckDatabase, writer: Writer, item_id: int, values: Mapping[str, float], *, at: str | None = None) -> ChangeResult:
-    """Write the actuals counted from the cost records into the ones the row has no value for (a value that is there is not
-    touched), each a line of the record that says it was filled in by itself (`"auto": "cost_record"`), so that a person may
-    write over it later. `values` is `{actual field: value}`."""
-    now = database.stamp(at)
-    with database.transaction() as connection:
-        before, _ = _load(connection, item_id)
-        empty = {name: value for name, value in values.items() if name in ACTUAL_FIELDS and getattr(before, name) is None}
-        if not empty:
-            return ChangeResult(before)
-        return _update(connection, now, writer, item_id, empty, auto=AUTO_FILLED)
 
 
 def upsert_by_source(database: DeckDatabase, writer: Writer, source_name: str, source_id: str, fields: Mapping[str, Any], *,
@@ -168,6 +160,14 @@ def reorder_children(database: DeckDatabase, writer: Writer, parent_id: int | No
 def _inserted(made: Item, writer: Writer) -> ChangeResult:
     notice = assigned_notice(None, made, writer)
     return ChangeResult(made, (notice,) if notice else (), created=True)
+
+
+def _fill_actuals(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, values: Mapping[str, float]) -> None:
+    """Write the actuals of `values` that the row has no value for (a value that is there is not touched)."""
+    before, _ = _load(connection, item_id)
+    empty = {name: value for name, value in values.items() if name in ACTUAL_FIELDS and getattr(before, name) is None}
+    if empty:
+        _update(connection, now, writer, item_id, empty, auto=AUTO_FILLED)
 
 
 def _refuse(problems: list[str]) -> None:

@@ -221,7 +221,7 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckOpera
         return item_service.move_state(database, OPERATOR_WRITER, item, State(body.to), reason=body.reason, evidence=body.evidence, at=body.at)
 
     result = await _write(declaration, lambda: move() if State(body.to) is not State.DONE else actual_fill.done_with_fill(
-        database, OPERATOR_WRITER, item, move, at=body.at))
+        database, OPERATOR_WRITER, item, evidence=body.evidence, at=body.at))
     told = notice_sender.tell(declaration.name, database, result.notices)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item), "told": told}
 
