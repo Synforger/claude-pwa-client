@@ -15,7 +15,8 @@ from backend.jsonl.jsonl_predicates import TAB_OPEN_OPENING
 from backend.terminal.tier import tier_names
 
 TAG = "tab-open"
-#: Joins the names of a tier's folders in a tab's name (= the same mark the operator's tab names use)
+#: Joins the names of a tier's folders in the name earlier versions gave a tab (= the same mark the operator's tab names
+#: use). `earlier_tab_name` writes it so that the tabs still named so can be found
 NAME_JOINER = "・"
 
 
@@ -27,6 +28,13 @@ def envelope(tier: str, lines: Sequence[str] = ()) -> str:
 
 
 def tab_name(tier: str, agent_name: str) -> str:
-    """The name of the tab placed for `tier`: the agent's name for `normal`, else the names of the tier's folders
-    joined, outermost first (= `music`, `music・demo`)."""
+    """The name of the tab placed for `tier`: the agent's name for `normal`, else the name of the tier's own folder, the
+    lowest one (= `music`, `demo`). The list shows a tab under the folders of its tiers, so the names above it are not
+    repeated."""
+    return (tier_names(tier) or [agent_name])[-1]
+
+
+def earlier_tab_name(tier: str, agent_name: str) -> str:
+    """The name earlier versions gave the tab placed for `tier`: the names of the tier's folders joined, outermost
+    first (= `music`, `music・demo`). A tab that still has it was never renamed by a person."""
     return NAME_JOINER.join(tier_names(tier)) or agent_name
