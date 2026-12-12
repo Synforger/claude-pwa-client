@@ -3,7 +3,7 @@
 import * as vscode from 'vscode';
 import type { Feature, HandArgs } from './feature';
 import { fileOf } from './handFields';
-import { windowFile } from './windowFile';
+import { windowRealPath } from './windowFile';
 
 const CELL_LIMIT = 200;
 const TEXT_CHARS = 2000;
@@ -13,7 +13,7 @@ async function read(args: HandArgs) {
   if (!named) {
     throw new Error('args.file is required');
   }
-  const file = await windowFile(named);
+  const file = await windowRealPath(named);
   const open = vscode.workspace.notebookDocuments.find(
     (notebook) => notebook.uri.fsPath === file || notebook.uri.fsPath === named,
   );

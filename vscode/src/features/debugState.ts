@@ -7,7 +7,7 @@ import { realpath } from 'node:fs/promises';
 import * as vscode from 'vscode';
 import type { Feature, HandArgs } from './feature';
 import { fileOf } from './handFields';
-import { windowFile } from './windowFile';
+import { windowRealPath } from './windowFile';
 
 const FRAME_LIMIT = 50;
 const VARIABLE_LIMIT = 50;
@@ -88,7 +88,7 @@ async function read(args: HandArgs) {
   if (!named) {
     throw new Error('args.file is required');
   }
-  const file = await windowFile(named);
+  const file = await windowRealPath(named);
   const session = vscode.debug.activeDebugSession;
   const item = vscode.debug.activeStackItem;
   if (!session || !item || item.session.id !== session.id) {

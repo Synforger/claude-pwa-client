@@ -1,13 +1,13 @@
 /**
  * The queries a tab asks of the language servers in the window: where a name is defined, used, implemented or typed,
  * who calls a function and what it calls, the symbols of a file and its problems. Each is answered from what the
- * editor's own providers know, in the shapes of `languageAnswers.ts`, for a file inside the window (`windowFiles.ts`).
+ * editor's own providers know, in the shapes of `languageAnswers.ts`, for a file inside the window (`windowFile.ts`).
  */
 import * as vscode from 'vscode';
 import type { Feature, HandArgs } from './feature';
 import { namedPlacesOf, placesOf, problemsOf, symbolsOf } from './languageAnswers';
 import type { Found, FoundProblem, FoundSymbol } from './languageAnswers';
-import { windowFile } from './windowFiles';
+import { windowFile } from './windowFile';
 
 /** The editor's commands that find the places of a name, by the kind of the query. */
 const PLACE_COMMANDS = {
