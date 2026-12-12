@@ -13,6 +13,7 @@ import urllib.parse
 from collections.abc import Callable
 
 from backend.cli.ide_commands import Command, clear_marks, mark_lines, open_file, where
+from backend.cli.ide_commands import list_breakpoints, read_debug_state, tasks
 
 #: The word of the command → the command. A command is added by writing its file and putting one row here.
 COMMANDS: dict[str, Command] = {command.word: command for command in (
@@ -20,6 +21,9 @@ COMMANDS: dict[str, Command] = {command.word: command for command in (
     open_file.COMMAND,
     mark_lines.COMMAND,
     clear_marks.COMMAND,
+    list_breakpoints.COMMAND,
+    read_debug_state.COMMAND,
+    tasks.COMMAND,
 )}
 #: How long past the backend's own wait a command waits for the backend's answer.
 ANSWER_GRACE_SEC = 10.0
@@ -60,9 +64,10 @@ def run(argv: list[str], call: Callable[..., tuple[int, object]]) -> int:
 def _ask(call: Callable[..., tuple[int, object]], door: str, command: Command, asked: dict) -> tuple[int, object]:
     if command.door == "place":
         return call(door)
-    if command.wait_sec is None:
-        return call(f"{door}/{command.door}", body=asked)
-    return call(f"{door}/{command.door}", body=asked, timeout=command.wait_sec + ANSWER_GRACE_SEC)
+    reached = command.door_of(asked) if command.door_of else command.door
+    if reached == "actions" or command.wait_sec is None:
+        return call(f"{door}/{reached}", body=asked)
+    return call(f"{door}/{reached}", body=asked, timeout=command.wait_sec + ANSWER_GRACE_SEC)
 
 
 def _reason(status: int, body: object) -> str:

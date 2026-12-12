@@ -1022,6 +1022,7 @@ endpoints:
     invariants:
       - "refused as GET /sessions/{sid}/ide is (409 ide_not_from_vscode / ide_window_gone); 409 ide_extension_old when the window's extension is of the first protocol and the hand is not one of its three"
       - "a body that is not JSON with only kind and args, or whose kind is not an action row, is 400 ide_bad_action and nothing is sent; args of another shape than the row's (an unknown field, a relative path, a line below 1) is 400 ide_bad_args, the message naming the field"
+      - "run-task {name} asks the operator, in the window, to run the task of that name, and the window runs it only when they press the button of a modal that shows the task's name and its whole command line; a window that is not trusted, a name no task has and a name two tasks have run nothing and are the window's last error"
       - "a body of more than 1 MB is 413 ide_too_large, refused before it is read when it says its size"
     implementation: backend/routes/ide.py
 
@@ -1046,6 +1047,7 @@ endpoints:
       - "the window gets {type: ide-query, id, kind, args} and the answer is waited for as long as the row says (10 s unless it says otherwise); no answer is 504 ide_no_answer and the window gets {type: ide-query-cancel, id}"
       - "an answer {error: unsupported} is 501 ide_kind_unsupported; {error: failed, message} is 502 ide_query_failed with the message cut to 200 characters"
       - "a window that leaves while the tab waits ends the wait with 409 ide_window_gone, and the query is not sent again when it connects again"
+      - "breakpoints {} answers {breakpoints: [{file, line, condition, enabled}], dropped} (500 at most); debug-state {file} answers {stopped, frames: [{name, file, line}], variables: [{name, value, type}], dropped} (50 frames at most, and the variables, 50 of them with a value cut to 200 characters, only when the top frame is in file, which must be inside a folder the window has open); tasks {} answers {tasks: [{name, source}], trusted} and lists none in a window that is not trusted"
       - "a window has at most 4 queries waiting; the fifth is 429 ide_busy"
     implementation: backend/routes/ide.py
 

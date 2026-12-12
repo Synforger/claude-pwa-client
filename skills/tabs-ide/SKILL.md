@@ -35,12 +35,31 @@ tabs ide clear <file>                            take every colour off the file
 - Opening a file moves their screen. Open what your answer is about, not every file you read.
 - Clear colours you no longer talk about.
 
+## The debugger, tasks, links, review marks, timeline, files and notebooks
+
+```
+tabs ide breakpoints                             the breakpoints set in the window (file, line, condition, on or off)
+tabs ide debug <file>                            where the debugger is stopped (frames), and the variables of the top
+                                                 frame when it is stopped in <file>
+tabs ide tasks                                   the tasks the window can run
+tabs ide tasks --run <name>                      ask the operator to run one
+```
+
+- `breakpoints` and `debug` end with `dropped: N` when rows were left out: over the limit (500 breakpoints, 50 frames,
+  50 variables), no path, or a file you may not read. A variable's value is cut at 200 characters.
+- `debug` shows variables only for the file you name, and only while its top frame is in that file. The file must be
+  inside a folder the window has open.
+- `tasks --run` shows the operator a confirmation with the task's name and whole command line. It runs only when they
+  press its button, and nothing comes back: ask them in the chat whether they ran it. A window that is not trusted lists
+  and runs no task.
+
 ## When it refuses
 
 | Code | What happened and what to do |
 |---|---|
 | `ide_not_from_vscode` | The operator's last message did not come from VS Code: they wrote from a phone or a browser, or from the same window to another tab, or this conversation is new, or the backend restarted. Answer in the chat alone, with paths and line numbers. The next message from the side panel brings the window back. |
 | `ide_window_gone` | The window is closed, or the extension lost its connection. Answer in the chat alone. |
+| `ide_query_failed` | The window took the question and could not answer it. The message says why: no folder open, a file outside the folders it has open. Answer from the files you can read yourself. |
 
 Do not ask the operator to open VS Code for this: the chat is the answer when there is no window.
 

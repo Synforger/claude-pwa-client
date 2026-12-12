@@ -3,12 +3,17 @@ this folder and putting one row here. Read by the doors of `tabs ide` (`routes/i
 from __future__ import annotations
 
 from backend.ide.hands import clear_marks, mark_lines, open_file
+from backend.ide.hands import list_breakpoints, list_tasks, read_debug_state, run_task
 from backend.ide.hands._hand import Hand
 
 _ROWS: tuple[Hand, ...] = (
     open_file.HAND,
     mark_lines.HAND,
     clear_marks.HAND,
+    list_breakpoints.HAND,
+    read_debug_state.HAND,
+    list_tasks.HAND,
+    run_task.HAND,
 )
 
 #: The kind of the hand → the hand.

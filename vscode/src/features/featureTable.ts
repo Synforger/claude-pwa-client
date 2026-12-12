@@ -5,9 +5,17 @@
 import type { FeatureFactory } from './feature';
 import { markLines } from './markLines';
 import { openLines } from './openLines';
+import { breakpointList } from './breakpointList';
+import { debugState } from './debugState';
+import { runTask } from './runTask';
+import { taskList } from './taskList';
 
 /** The name of the feature → how it is made. The name is for the log; the hands a feature takes are its own. */
 export const FEATURES: Readonly<Record<string, FeatureFactory>> = {
   openLines,
   markLines,
+  breakpointList,
+  debugState,
+  taskList,
+  runTask,
 };
