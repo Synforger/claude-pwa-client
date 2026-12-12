@@ -4,9 +4,9 @@
 /** The ` › ` that stands between the steps of the way. */
 export const PATH_SEPARATOR = ' › '
 
-// The marks of the backend (contract: `marks` of a row) that colour the due day.
+// The marks of the backend (contract: `marks` of a row) that colour the due day (a due or a deadline that is close is `soon`).
 const OVERDUE_MARKS = ['overdue', 'due_passed']
-const SOON_MARK = 'date_soon'
+const SOON_MARKS = ['date_soon', 'deadline_soon']
 
 const clean = (text) => (typeof text === 'string' ? text.trim() : '')
 
@@ -14,7 +14,7 @@ const clean = (text) => (typeof text === 'string' ? text.trim() : '')
 export function dueMarkOf(marks) {
   if (!Array.isArray(marks)) return null
   if (marks.some((mark) => OVERDUE_MARKS.includes(mark))) return 'late'
-  return marks.includes(SOON_MARK) ? 'soon' : null
+  return marks.some((mark) => SOON_MARKS.includes(mark)) ? 'soon' : null
 }
 
 /**

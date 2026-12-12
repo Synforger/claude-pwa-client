@@ -8,7 +8,13 @@ import pytest
 
 from backend.cli import deck
 from backend.cli.deck_plan import BadWords, plan_of
+from backend.cli.deck_text import MARK_WORDS
+from backend.deck.vocabulary import Mark
 from backend.tests.deck.deck_env import deck_env, wait_for  # noqa: F401
+
+
+def test_every_mark_of_deck_has_its_words() -> None:
+    assert set(MARK_WORDS) == {mark.value for mark in Mark}
 
 
 def test_the_words_make_the_call_the_doors_expect() -> None:
