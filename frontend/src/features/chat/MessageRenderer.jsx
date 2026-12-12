@@ -292,9 +292,6 @@ const IMAGE_PATH_OWN_LINE = new RegExp(String.raw`^${IMAGE_PATH_START}(?:(?!${IM
 // follow it, a longer ASCII name (`.png.bak`, `.pngx`) may not.
 const IMAGE_PATH_IN_SENTENCE = new RegExp(`(?<![\\w:/.~-])${IMAGE_PATH}(?![\\w/-]|\\.\\w)`, 'gi')
 
-// How many images one reply draws by itself from a path (what `![…](…)` writes is not counted). The fifth path on stays a link.
-export const AUTO_IMAGE_LIMIT = 4
-
 const hostImage = (path) => ({ type: 'image', url: HOST_IMAGE + encodeURIComponent(path), alt: path.split('/').pop() })
 
 // The lines of a paragraph, each with what stood before it (a soft break written as text, or a hard `break` node).
@@ -332,12 +329,12 @@ function imagePathsInSentence(nodes) {
   })
 }
 
-// Draw the image paths of a reply's paragraphs, up to AUTO_IMAGE_LIMIT, each path once, in the order of the reply. A line
+// Draw every image path of a reply's paragraphs, each path once, in the order of the reply (as `![…](…)` draws every image). A line
 // that is only a path becomes the image; a path inside a sentence stays, and its image comes in a paragraph after it.
 function drawImagePaths(tree) {
   const drawn = new Set()
   const takes = (path) => {
-    if (drawn.size >= AUTO_IMAGE_LIMIT || drawn.has(path)) return false
+    if (drawn.has(path)) return false
     drawn.add(path)
     return true
   }
