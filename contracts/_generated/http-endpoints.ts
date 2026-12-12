@@ -1172,6 +1172,1765 @@ export interface GetAgentMessagesTicketsResponse {
   tickets: (Record<string, unknown>)[]
 }
 
+/** GET /deck/books response */
+export interface GetDeckBooksResponse {
+  ok: boolean
+  /** the book of the boundary the tab's tier works in; `personal` for a tier in no boundary */
+  default: string
+  books: ({
+      name: string
+      /** the boundary a tab must read to read the book; null for a book that has none */
+      boundary?: string | null
+    })[]
+  /** a line for each line of the declaration files that is not sound (= file:line: code); empty when all are */
+  problems: string[]
+}
+
+/** GET /deck/items response */
+export interface GetDeckItemsResponse {
+  ok: boolean
+  books: string[]
+  items: ({
+      id: number
+      book: string
+      level: "goal" | "project" | "task" | "subtask"
+      parent_id?: number | null
+      title: string
+      description?: string | null
+      purpose?: string | null
+      /** the tier id of the tab that owns a project */
+      owner?: string | null
+      /** `operator`, a tier id or a person's name */
+      assignee?: string | null
+      /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+      counterpart_tab?: string | null
+      waiting_on?: string | null
+      wait_condition?: string | null
+      deliverable?: string | null
+      done_condition?: string | null
+      done_evidence?: string | null
+      state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+      cancel_reason?: string | null
+      /** YYYY-MM-DD */
+      start_planned?: string | null
+      /** YYYY-MM-DD */
+      start_actual?: string | null
+      /** YYYY-MM-DD */
+      due?: string | null
+      /** YYYY-MM-DD */
+      deadline?: string | null
+      deadline_with?: string | null
+      health?: "on_track" | "at_risk" | "late" | null
+      /** the place among the rows of the same parent */
+      position: number
+      estimate_head_usd?: number | null
+      estimate_children_usd?: number | null
+      estimate_hours?: number | null
+      actual_head_usd?: number | null
+      actual_children_usd?: number | null
+      actual_hours?: number | null
+      needs_human?: boolean
+      conclusion?: string | null
+      recommendation?: string | null
+      candidates?: string[]
+      answer?: string | null
+      permanent_key?: string | null
+      source_name?: string | null
+      source_id?: string | null
+      created_at?: string
+      updated_at?: string
+      labels: string[]
+      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+      marks: string[]
+      /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+      rank?: number | null
+    })[]
+}
+
+/** GET /deck/items/{book}/{item} response */
+export interface GetDeckItemsBookItemResponse {
+  ok: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+  /** the rows above this one, the goal first */
+  path: ({
+      id: number
+      level: string
+      title: string
+    })[]
+  links: ({
+      id: number
+      kind: "depends" | "related" | "duplicate"
+      /** the row the line starts at; for `depends`, the row that waits */
+      item_id: number
+      other_id?: number | null
+      /** the book a wait names instead of a row: its name and nothing of what it holds */
+      external_db?: string | null
+    })[]
+  totals: {
+    /** {head_usd, children_usd, hours} added up from the leaves in and under the row; null when nothing is estimated */
+    estimate?: Record<string, unknown> | null
+    /** the same for the actuals */
+    actual?: Record<string, unknown> | null
+  }
+}
+
+/** GET /deck/items/{book}/{item}/record response */
+export interface GetDeckItemsBookItemRecordResponse {
+  ok: boolean
+  events: ({
+      id: number
+      at: string
+      writer_kind: "human" | "tab"
+      writer_id: string
+      kind: string
+      payload: Record<string, unknown>
+    })[]
+}
+
+/** GET /deck/items/{book}/{item}/totals response */
+export interface GetDeckItemsBookItemTotalsResponse {
+  ok: boolean
+  /** {head_usd, children_usd, hours}; null when nothing is estimated */
+  estimate?: Record<string, unknown> | null
+  /** {head_usd, children_usd, hours}; null when nothing is done */
+  actual?: Record<string, unknown> | null
+}
+
+/** GET /deck/mine response */
+export interface GetDeckMineResponse {
+  ok: boolean
+  /** the tier id the rows are held by */
+  tier: string
+  books: string[]
+  items: ({
+      id: number
+      book: string
+      level: "goal" | "project" | "task" | "subtask"
+      parent_id?: number | null
+      title: string
+      description?: string | null
+      purpose?: string | null
+      /** the tier id of the tab that owns a project */
+      owner?: string | null
+      /** `operator`, a tier id or a person's name */
+      assignee?: string | null
+      /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+      counterpart_tab?: string | null
+      waiting_on?: string | null
+      wait_condition?: string | null
+      deliverable?: string | null
+      done_condition?: string | null
+      done_evidence?: string | null
+      state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+      cancel_reason?: string | null
+      /** YYYY-MM-DD */
+      start_planned?: string | null
+      /** YYYY-MM-DD */
+      start_actual?: string | null
+      /** YYYY-MM-DD */
+      due?: string | null
+      /** YYYY-MM-DD */
+      deadline?: string | null
+      deadline_with?: string | null
+      health?: "on_track" | "at_risk" | "late" | null
+      /** the place among the rows of the same parent */
+      position: number
+      estimate_head_usd?: number | null
+      estimate_children_usd?: number | null
+      estimate_hours?: number | null
+      actual_head_usd?: number | null
+      actual_children_usd?: number | null
+      actual_hours?: number | null
+      needs_human?: boolean
+      conclusion?: string | null
+      recommendation?: string | null
+      candidates?: string[]
+      answer?: string | null
+      permanent_key?: string | null
+      source_name?: string | null
+      source_id?: string | null
+      created_at?: string
+      updated_at?: string
+      labels: string[]
+      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+      marks: string[]
+      /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+      rank?: number | null
+    })[]
+}
+
+/** GET /deck/order response */
+export interface GetDeckOrderResponse {
+  ok: boolean
+  books: string[]
+  items: ({
+      id: number
+      book: string
+      level: "goal" | "project" | "task" | "subtask"
+      parent_id?: number | null
+      title: string
+      description?: string | null
+      purpose?: string | null
+      /** the tier id of the tab that owns a project */
+      owner?: string | null
+      /** `operator`, a tier id or a person's name */
+      assignee?: string | null
+      /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+      counterpart_tab?: string | null
+      waiting_on?: string | null
+      wait_condition?: string | null
+      deliverable?: string | null
+      done_condition?: string | null
+      done_evidence?: string | null
+      state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+      cancel_reason?: string | null
+      /** YYYY-MM-DD */
+      start_planned?: string | null
+      /** YYYY-MM-DD */
+      start_actual?: string | null
+      /** YYYY-MM-DD */
+      due?: string | null
+      /** YYYY-MM-DD */
+      deadline?: string | null
+      deadline_with?: string | null
+      health?: "on_track" | "at_risk" | "late" | null
+      /** the place among the rows of the same parent */
+      position: number
+      estimate_head_usd?: number | null
+      estimate_children_usd?: number | null
+      estimate_hours?: number | null
+      actual_head_usd?: number | null
+      actual_children_usd?: number | null
+      actual_hours?: number | null
+      needs_human?: boolean
+      conclusion?: string | null
+      recommendation?: string | null
+      candidates?: string[]
+      answer?: string | null
+      permanent_key?: string | null
+      source_name?: string | null
+      source_id?: string | null
+      created_at?: string
+      updated_at?: string
+      labels: string[]
+      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+      marks: string[]
+      /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+      rank?: number | null
+    })[]
+}
+
+/** GET /deck/review response */
+export interface GetDeckReviewResponse {
+  ok: boolean
+  books: string[]
+  items: ({
+      item: {
+        id: number
+        book: string
+        level: "goal" | "project" | "task" | "subtask"
+        parent_id?: number | null
+        title: string
+        description?: string | null
+        purpose?: string | null
+        /** the tier id of the tab that owns a project */
+        owner?: string | null
+        /** `operator`, a tier id or a person's name */
+        assignee?: string | null
+        /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+        counterpart_tab?: string | null
+        waiting_on?: string | null
+        wait_condition?: string | null
+        deliverable?: string | null
+        done_condition?: string | null
+        done_evidence?: string | null
+        state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+        cancel_reason?: string | null
+        /** YYYY-MM-DD */
+        start_planned?: string | null
+        /** YYYY-MM-DD */
+        start_actual?: string | null
+        /** YYYY-MM-DD */
+        due?: string | null
+        /** YYYY-MM-DD */
+        deadline?: string | null
+        deadline_with?: string | null
+        health?: "on_track" | "at_risk" | "late" | null
+        /** the place among the rows of the same parent */
+        position: number
+        estimate_head_usd?: number | null
+        estimate_children_usd?: number | null
+        estimate_hours?: number | null
+        actual_head_usd?: number | null
+        actual_children_usd?: number | null
+        actual_hours?: number | null
+        needs_human?: boolean
+        conclusion?: string | null
+        recommendation?: string | null
+        candidates?: string[]
+        answer?: string | null
+        permanent_key?: string | null
+        source_name?: string | null
+        source_id?: string | null
+        created_at?: string
+        updated_at?: string
+        labels: string[]
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        marks: string[]
+        /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+        rank?: number | null
+      }
+      /** only the marks of the review */
+      marks: string[]
+    })[]
+}
+
+/** GET /deck/marks response */
+export interface GetDeckMarksResponse {
+  ok: boolean
+  marks: ({
+      book: string
+      item_id: number
+      marks: string[]
+    })[]
+}
+
+/** POST /deck/items request body */
+export interface PostDeckItemsRequest {
+  /** the id of the tab that writes */
+  tab: string
+  /** the book to write; left out, the tab's default book */
+  book?: string | null
+  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates. An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab), `operator`, a tier id, or the id or name of a tab */
+  fields: Record<string, unknown>
+  /** `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given; there is none, it is made */
+  source?: string | null
+  /** an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there */
+  at?: string | null
+}
+
+/** POST /deck/items response */
+export interface PostDeckItemsResponse {
+  ok: boolean
+  book: string
+  /** false when `source` named a row that was there and it was mended */
+  created: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+}
+
+/** PATCH /deck/items/{book}/{item} request body */
+export interface PatchDeckItemsBookItemRequest {
+  tab: string
+  /** only the fields that change; the level, the parent, the state, the position and the key of an outside list are not fields to change */
+  changes: Record<string, unknown>
+  /** the time the record keeps */
+  at?: string | null
+}
+
+/** PATCH /deck/items/{book}/{item} response */
+export interface PatchDeckItemsBookItemResponse {
+  ok: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+}
+
+/** POST /deck/items/{book}/{item}/state request body */
+export interface PostDeckItemsBookItemStateRequest {
+  tab: string
+  to: "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+  /** why, for a cancel */
+  reason?: string | null
+  /** what shows it is done (a commit, a PR, a URL, a file), for a task */
+  evidence?: string | null
+  at?: string | null
+}
+
+/** POST /deck/items/{book}/{item}/state response */
+export interface PostDeckItemsBookItemStateResponse {
+  ok: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+  /** the tabs (their ids) the backend has to tell of this write: a row whose wait ended */
+  told: string[]
+}
+
+/** POST /deck/items/{book}/{item}/start request body */
+export interface PostDeckItemsBookItemStartRequest {
+  tab: string
+  /** the Claude conversation that takes the work up; the actuals are counted from here */
+  session_id: string
+  at?: string | null
+}
+
+/** POST /deck/items/{book}/{item}/start response */
+export interface PostDeckItemsBookItemStartResponse {
+  ok: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+}
+
+/** POST /deck/items/{book}/{item}/actual request body */
+export interface PostDeckItemsBookItemActualRequest {
+  tab: string
+  head_usd?: number | null
+  children_usd?: number | null
+  hours?: number | null
+  at?: string | null
+}
+
+/** POST /deck/items/{book}/{item}/actual response */
+export interface PostDeckItemsBookItemActualResponse {
+  ok: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+}
+
+/** POST /deck/items/{book}/{item}/answer request body */
+export interface PostDeckItemsBookItemAnswerRequest {
+  tab: string
+  answer: string
+  at?: string | null
+}
+
+/** POST /deck/items/{book}/{item}/answer response */
+export interface PostDeckItemsBookItemAnswerResponse {
+  ok: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+}
+
+/** POST /deck/items/{book}/reorder request body */
+export interface PostDeckItemsBookReorderRequest {
+  tab: string
+  /** the parent; null for the goals */
+  parent_id?: number | null
+  /** every row under the parent, once each, in the new order */
+  ids: number[]
+  at?: string | null
+}
+
+/** POST /deck/items/{book}/reorder response */
+export interface PostDeckItemsBookReorderResponse {
+  ok: boolean
+  items: ({
+      id: number
+      book: string
+      level: "goal" | "project" | "task" | "subtask"
+      parent_id?: number | null
+      title: string
+      description?: string | null
+      purpose?: string | null
+      /** the tier id of the tab that owns a project */
+      owner?: string | null
+      /** `operator`, a tier id or a person's name */
+      assignee?: string | null
+      /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+      counterpart_tab?: string | null
+      waiting_on?: string | null
+      wait_condition?: string | null
+      deliverable?: string | null
+      done_condition?: string | null
+      done_evidence?: string | null
+      state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+      cancel_reason?: string | null
+      /** YYYY-MM-DD */
+      start_planned?: string | null
+      /** YYYY-MM-DD */
+      start_actual?: string | null
+      /** YYYY-MM-DD */
+      due?: string | null
+      /** YYYY-MM-DD */
+      deadline?: string | null
+      deadline_with?: string | null
+      health?: "on_track" | "at_risk" | "late" | null
+      /** the place among the rows of the same parent */
+      position: number
+      estimate_head_usd?: number | null
+      estimate_children_usd?: number | null
+      estimate_hours?: number | null
+      actual_head_usd?: number | null
+      actual_children_usd?: number | null
+      actual_hours?: number | null
+      needs_human?: boolean
+      conclusion?: string | null
+      recommendation?: string | null
+      candidates?: string[]
+      answer?: string | null
+      permanent_key?: string | null
+      source_name?: string | null
+      source_id?: string | null
+      created_at?: string
+      updated_at?: string
+      labels: string[]
+      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+      marks: string[]
+      /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+      rank?: number | null
+    })[]
+}
+
+/** POST /deck/links request body */
+export interface PostDeckLinksRequest {
+  tab: string
+  book?: string | null
+  /** for a dependency, the row that waits */
+  item_id: number
+  kind: "depends" | "related" | "duplicate"
+  /** the row it needs first (or is tied to) */
+  other_id?: number | null
+  /** instead of other_id: the name of another book the row waits on; its title is never written */
+  external_db?: string | null
+  at?: string | null
+}
+
+/** POST /deck/links response */
+export interface PostDeckLinksResponse {
+  ok: boolean
+  book: string
+  link: {
+    id: number
+    kind: string
+    item_id: number
+    other_id?: number | null
+    external_db?: string | null
+  }
+}
+
+/** DELETE /deck/links/{book}/{link} response */
+export interface DeleteDeckLinksBookLinkResponse {
+  ok: boolean
+  /** the tabs (their ids) the backend has to tell: the holder of a row that waits for nothing now */
+  told: string[]
+}
+
+/** POST /deck/items/{book}/{item}/labels request body */
+export interface PostDeckItemsBookItemLabelsRequest {
+  tab: string
+  name: string
+  at?: string | null
+}
+
+/** POST /deck/items/{book}/{item}/labels response */
+export interface PostDeckItemsBookItemLabelsResponse {
+  ok: boolean
+  /** false when the label was tied already; nothing is recorded then */
+  changed: boolean
+}
+
+/** DELETE /deck/items/{book}/{item}/labels/{name} response */
+export interface DeleteDeckItemsBookItemLabelsNameResponse {
+  ok: boolean
+  /** false when the label was not tied */
+  changed: boolean
+}
+
+/** POST /deck/decisions request body */
+export interface PostDeckDecisionsRequest {
+  tab: string
+  book?: string | null
+  /** title, due, recommendation and candidates are needed; conclusion and description may follow. The row is a subtask held by the operator, and the writing tab is its counterpart_tab (the tab that talks with the operator and writes the answer) */
+  fields: Record<string, unknown>
+  at?: string | null
+}
+
+/** POST /deck/decisions response */
+export interface PostDeckDecisionsResponse {
+  ok: boolean
+  book: string
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+}
+
+/** GET /deck/outlook response */
+export interface GetDeckOutlookResponse {
+  ok: boolean
+  accounts: ({
+      account: string
+      /** ISO 8601: seven days before the reset; null when the account's reset time is not known */
+      window_start?: string | null
+      /** ISO 8601: when the account's 7-day window resets (its seven_day_resets_at) */
+      window_end?: string | null
+      /** how much of the window is used now */
+      used_pct?: number | null
+      /** 100 less used_pct */
+      remaining_pct?: number | null
+      /** dollars that make 1% of the account's window (the usage yardstick file); null when it is not known, and then no figure in % is given */
+      usd_per_pct?: number | null
+      /** {head_usd, children_usd, hours, pct}: the estimates of the rows with a due in the window, cancelled ones left out */
+      planned: Record<string, unknown>
+      /** the same for the rows not done yet: what is still to be spent */
+      planned_open: Record<string, unknown>
+      /** {head_usd, children_usd, hours, pct}: what the same rows have cost so far */
+      actual: Record<string, unknown>
+      /** true when planned_open is more than remaining_pct; null when that cannot be said */
+      over?: boolean | null
+      /** how many rows count in the window */
+      rows: number
+    })[]
+  /** the day on this machine, YYYY-MM-DD */
+  today: string
+}
+
+/** GET /deck/calendar response */
+export interface GetDeckCalendarResponse {
+  /** id, color, title, start, end, all_day */
+  events: (Record<string, unknown>)[]
+  unread_calendars: number
+}
+
+/** GET /deck/operator/books response */
+export interface GetDeckOperatorBooksResponse {
+  ok: boolean
+  books: ({
+      name: string
+      boundary?: string | null
+    })[]
+  problems: string[]
+}
+
+/** GET /deck/operator/your-turn response */
+export interface GetDeckOperatorYourTurnResponse {
+  ok: boolean
+  /** not done and not cancelled, in the order of the due day, then by book and id */
+  open: ({
+      item: {
+        id: number
+        book: string
+        level: "goal" | "project" | "task" | "subtask"
+        parent_id?: number | null
+        title: string
+        description?: string | null
+        purpose?: string | null
+        /** the tier id of the tab that owns a project */
+        owner?: string | null
+        /** `operator`, a tier id or a person's name */
+        assignee?: string | null
+        /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+        counterpart_tab?: string | null
+        waiting_on?: string | null
+        wait_condition?: string | null
+        deliverable?: string | null
+        done_condition?: string | null
+        done_evidence?: string | null
+        state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+        cancel_reason?: string | null
+        /** YYYY-MM-DD */
+        start_planned?: string | null
+        /** YYYY-MM-DD */
+        start_actual?: string | null
+        /** YYYY-MM-DD */
+        due?: string | null
+        /** YYYY-MM-DD */
+        deadline?: string | null
+        deadline_with?: string | null
+        health?: "on_track" | "at_risk" | "late" | null
+        /** the place among the rows of the same parent */
+        position: number
+        estimate_head_usd?: number | null
+        estimate_children_usd?: number | null
+        estimate_hours?: number | null
+        actual_head_usd?: number | null
+        actual_children_usd?: number | null
+        actual_hours?: number | null
+        needs_human?: boolean
+        conclusion?: string | null
+        recommendation?: string | null
+        candidates?: string[]
+        answer?: string | null
+        permanent_key?: string | null
+        source_name?: string | null
+        source_id?: string | null
+        created_at?: string
+        updated_at?: string
+        labels: string[]
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        marks: string[]
+        /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+        rank?: number | null
+      }
+      /** goal, project, task above the subtask, the goal first */
+      path: ({
+          id: number
+          level: string
+          title: string
+        })[]
+    })[]
+  /** done, newest first, with the answer in the row (the screen shows them under `answered`) */
+  answered: ({
+      item: {
+        id: number
+        book: string
+        level: "goal" | "project" | "task" | "subtask"
+        parent_id?: number | null
+        title: string
+        description?: string | null
+        purpose?: string | null
+        /** the tier id of the tab that owns a project */
+        owner?: string | null
+        /** `operator`, a tier id or a person's name */
+        assignee?: string | null
+        /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+        counterpart_tab?: string | null
+        waiting_on?: string | null
+        wait_condition?: string | null
+        deliverable?: string | null
+        done_condition?: string | null
+        done_evidence?: string | null
+        state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+        cancel_reason?: string | null
+        /** YYYY-MM-DD */
+        start_planned?: string | null
+        /** YYYY-MM-DD */
+        start_actual?: string | null
+        /** YYYY-MM-DD */
+        due?: string | null
+        /** YYYY-MM-DD */
+        deadline?: string | null
+        deadline_with?: string | null
+        health?: "on_track" | "at_risk" | "late" | null
+        /** the place among the rows of the same parent */
+        position: number
+        estimate_head_usd?: number | null
+        estimate_children_usd?: number | null
+        estimate_hours?: number | null
+        actual_head_usd?: number | null
+        actual_children_usd?: number | null
+        actual_hours?: number | null
+        needs_human?: boolean
+        conclusion?: string | null
+        recommendation?: string | null
+        candidates?: string[]
+        answer?: string | null
+        permanent_key?: string | null
+        source_name?: string | null
+        source_id?: string | null
+        created_at?: string
+        updated_at?: string
+        labels: string[]
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        marks: string[]
+        /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+        rank?: number | null
+      }
+      path: ({
+          id: number
+          level: string
+          title: string
+        })[]
+    })[]
+  /** the rows in the state provisional: the operator confirms them (the line `confirm the provisional`) */
+  provisional: ({
+      item: {
+        id: number
+        book: string
+        level: "goal" | "project" | "task" | "subtask"
+        parent_id?: number | null
+        title: string
+        description?: string | null
+        purpose?: string | null
+        /** the tier id of the tab that owns a project */
+        owner?: string | null
+        /** `operator`, a tier id or a person's name */
+        assignee?: string | null
+        /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+        counterpart_tab?: string | null
+        waiting_on?: string | null
+        wait_condition?: string | null
+        deliverable?: string | null
+        done_condition?: string | null
+        done_evidence?: string | null
+        state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+        cancel_reason?: string | null
+        /** YYYY-MM-DD */
+        start_planned?: string | null
+        /** YYYY-MM-DD */
+        start_actual?: string | null
+        /** YYYY-MM-DD */
+        due?: string | null
+        /** YYYY-MM-DD */
+        deadline?: string | null
+        deadline_with?: string | null
+        health?: "on_track" | "at_risk" | "late" | null
+        /** the place among the rows of the same parent */
+        position: number
+        estimate_head_usd?: number | null
+        estimate_children_usd?: number | null
+        estimate_hours?: number | null
+        actual_head_usd?: number | null
+        actual_children_usd?: number | null
+        actual_hours?: number | null
+        needs_human?: boolean
+        conclusion?: string | null
+        recommendation?: string | null
+        candidates?: string[]
+        answer?: string | null
+        permanent_key?: string | null
+        source_name?: string | null
+        source_id?: string | null
+        created_at?: string
+        updated_at?: string
+        labels: string[]
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        marks: string[]
+        /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+        rank?: number | null
+      }
+      path: ({
+          id: number
+          level: string
+          title: string
+        })[]
+    })[]
+  /** how many rows are in `open` (the number on the screen's band) */
+  count: number
+}
+
+/** GET /deck/operator/items response */
+export interface GetDeckOperatorItemsResponse {
+  ok: boolean
+  /** the day on this machine, YYYY-MM-DD */
+  today: string
+  books: ({
+      name: string
+      items: ({
+          id: number
+          book: string
+          level: "goal" | "project" | "task" | "subtask"
+          parent_id?: number | null
+          title: string
+          description?: string | null
+          purpose?: string | null
+          /** the tier id of the tab that owns a project */
+          owner?: string | null
+          /** `operator`, a tier id or a person's name */
+          assignee?: string | null
+          /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+          counterpart_tab?: string | null
+          waiting_on?: string | null
+          wait_condition?: string | null
+          deliverable?: string | null
+          done_condition?: string | null
+          done_evidence?: string | null
+          state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+          cancel_reason?: string | null
+          /** YYYY-MM-DD */
+          start_planned?: string | null
+          /** YYYY-MM-DD */
+          start_actual?: string | null
+          /** YYYY-MM-DD */
+          due?: string | null
+          /** YYYY-MM-DD */
+          deadline?: string | null
+          deadline_with?: string | null
+          health?: "on_track" | "at_risk" | "late" | null
+          /** the place among the rows of the same parent */
+          position: number
+          estimate_head_usd?: number | null
+          estimate_children_usd?: number | null
+          estimate_hours?: number | null
+          actual_head_usd?: number | null
+          actual_children_usd?: number | null
+          actual_hours?: number | null
+          needs_human?: boolean
+          conclusion?: string | null
+          recommendation?: string | null
+          candidates?: string[]
+          answer?: string | null
+          permanent_key?: string | null
+          source_name?: string | null
+          source_id?: string | null
+          created_at?: string
+          updated_at?: string
+          labels: string[]
+          /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+          marks: string[]
+          /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+          rank?: number | null
+        })[]
+      links: ({
+          id: number
+          kind: "depends" | "related" | "duplicate"
+          item_id: number
+          other_id?: number | null
+          external_db?: string | null
+        })[]
+      /** by row id: the health Deck advises for a goal or project where it differs from what the owner set */
+      health_advice: Record<string, string>
+    })[]
+}
+
+/** GET /deck/operator/outlook response */
+export interface GetDeckOperatorOutlookResponse {
+  ok: boolean
+  accounts: ({
+      account: string
+      /** ISO 8601: seven days before the reset; null when the account's reset time is not known */
+      window_start?: string | null
+      /** ISO 8601: when the account's 7-day window resets (its seven_day_resets_at) */
+      window_end?: string | null
+      /** how much of the window is used now */
+      used_pct?: number | null
+      /** 100 less used_pct */
+      remaining_pct?: number | null
+      /** dollars that make 1% of the account's window (the usage yardstick file); null when it is not known, and then no figure in % is given */
+      usd_per_pct?: number | null
+      /** {head_usd, children_usd, hours, pct}: the estimates of the rows with a due in the window, cancelled ones left out */
+      planned: Record<string, unknown>
+      /** the same for the rows not done yet: what is still to be spent */
+      planned_open: Record<string, unknown>
+      /** {head_usd, children_usd, hours, pct}: what the same rows have cost so far */
+      actual: Record<string, unknown>
+      /** true when planned_open is more than remaining_pct; null when that cannot be said */
+      over?: boolean | null
+      /** how many rows count in the window */
+      rows: number
+    })[]
+  /** the day on this machine, YYYY-MM-DD */
+  today: string
+}
+
+/** GET /deck/operator/calendar response */
+export interface GetDeckOperatorCalendarResponse {
+  /** id, color, title, start, end, all_day */
+  events: (Record<string, unknown>)[]
+  unread_calendars: number
+}
+
+/** POST /deck/operator/answer request body */
+export interface PostDeckOperatorAnswerRequest {
+  book: string
+  item_id: number
+  /** the operator's words (not read when recommend is true) */
+  text?: string | null
+  /** true takes the row's recommendation as the answer */
+  recommend?: boolean | null
+}
+
+/** POST /deck/operator/answer response */
+export interface PostDeckOperatorAnswerResponse {
+  ok: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+  /** the tabs (their ids) the backend has to tell of the answer */
+  told: string[]
+}
+
+/** POST /deck/operator/confirm request body */
+export interface PostDeckOperatorConfirmRequest {
+  book: string
+  item_id: number
+}
+
+/** POST /deck/operator/confirm response */
+export interface PostDeckOperatorConfirmResponse {
+  ok: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+}
+
+/** POST /deck/operator/items request body */
+export interface PostDeckOperatorItemsRequest {
+  book: string
+  /** the fields of the row, as on POST /deck/items; a state of provisional is allowed here */
+  fields: Record<string, unknown>
+  source?: string | null
+  at?: string | null
+}
+
+/** POST /deck/operator/items response */
+export interface PostDeckOperatorItemsResponse {
+  ok: boolean
+  created: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+}
+
+/** PATCH /deck/operator/items/{book}/{item} request body */
+export interface PatchDeckOperatorItemsBookItemRequest {
+  changes: Record<string, unknown>
+  at?: string | null
+}
+
+/** PATCH /deck/operator/items/{book}/{item} response */
+export interface PatchDeckOperatorItemsBookItemResponse {
+  ok: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+}
+
+/** POST /deck/operator/items/{book}/{item}/state request body */
+export interface PostDeckOperatorItemsBookItemStateRequest {
+  to: "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+  reason?: string | null
+  evidence?: string | null
+  at?: string | null
+}
+
+/** POST /deck/operator/items/{book}/{item}/state response */
+export interface PostDeckOperatorItemsBookItemStateResponse {
+  ok: boolean
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+  }
+  told: string[]
+}
+
+/** POST /deck/operator/items/{book}/reorder request body */
+export interface PostDeckOperatorItemsBookReorderRequest {
+  parent_id?: number | null
+  ids: number[]
+}
+
+/** POST /deck/operator/items/{book}/reorder response */
+export interface PostDeckOperatorItemsBookReorderResponse {
+  ok: boolean
+  items: ({
+      id: number
+      book: string
+      level: "goal" | "project" | "task" | "subtask"
+      parent_id?: number | null
+      title: string
+      description?: string | null
+      purpose?: string | null
+      /** the tier id of the tab that owns a project */
+      owner?: string | null
+      /** `operator`, a tier id or a person's name */
+      assignee?: string | null
+      /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+      counterpart_tab?: string | null
+      waiting_on?: string | null
+      wait_condition?: string | null
+      deliverable?: string | null
+      done_condition?: string | null
+      done_evidence?: string | null
+      state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+      cancel_reason?: string | null
+      /** YYYY-MM-DD */
+      start_planned?: string | null
+      /** YYYY-MM-DD */
+      start_actual?: string | null
+      /** YYYY-MM-DD */
+      due?: string | null
+      /** YYYY-MM-DD */
+      deadline?: string | null
+      deadline_with?: string | null
+      health?: "on_track" | "at_risk" | "late" | null
+      /** the place among the rows of the same parent */
+      position: number
+      estimate_head_usd?: number | null
+      estimate_children_usd?: number | null
+      estimate_hours?: number | null
+      actual_head_usd?: number | null
+      actual_children_usd?: number | null
+      actual_hours?: number | null
+      needs_human?: boolean
+      conclusion?: string | null
+      recommendation?: string | null
+      candidates?: string[]
+      answer?: string | null
+      permanent_key?: string | null
+      source_name?: string | null
+      source_id?: string | null
+      created_at?: string
+      updated_at?: string
+      labels: string[]
+      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+      marks: string[]
+      /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+      rank?: number | null
+    })[]
+}
+
 /** POST /agent-messages/relayed request body */
 export interface PostAgentMessagesRelayedRequest {
   /** 宛先のタブの id か名前 (= この機械のタブ) */

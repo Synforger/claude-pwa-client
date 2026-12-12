@@ -942,6 +942,410 @@ class GetAgentMessagesTicketsResponse(BaseModel):
     tickets: list[dict[str, Any]]
 
 
+class GetDeckBooksResponse(BaseModel):
+    """GET /deck/books response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    default: str  # the book of the boundary the tab's tier works in; `personal` for a tier in no boundary
+    books: list[dict[str, Any]]
+    problems: list[str]  # a line for each line of the declaration files that is not sound (= file:line: code); empty when all are
+
+
+class GetDeckItemsResponse(BaseModel):
+    """GET /deck/items response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    books: list[str]
+    items: list[dict[str, Any]]
+
+
+class GetDeckItemsBookItemResponse(BaseModel):
+    """GET /deck/items/{book}/{item} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+    path: list[dict[str, Any]]  # the rows above this one, the goal first
+    links: list[dict[str, Any]]
+    totals: dict[str, Any]
+
+
+class GetDeckItemsBookItemRecordResponse(BaseModel):
+    """GET /deck/items/{book}/{item}/record response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    events: list[dict[str, Any]]
+
+
+class GetDeckItemsBookItemTotalsResponse(BaseModel):
+    """GET /deck/items/{book}/{item}/totals response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    estimate: Optional[dict[str, Any]] = None  # {head_usd, children_usd, hours}; null when nothing is estimated
+    actual: Optional[dict[str, Any]] = None  # {head_usd, children_usd, hours}; null when nothing is done
+
+
+class GetDeckMineResponse(BaseModel):
+    """GET /deck/mine response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    tier: str  # the tier id the rows are held by
+    books: list[str]
+    items: list[dict[str, Any]]
+
+
+class GetDeckOrderResponse(BaseModel):
+    """GET /deck/order response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    books: list[str]
+    items: list[dict[str, Any]]
+
+
+class GetDeckReviewResponse(BaseModel):
+    """GET /deck/review response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    books: list[str]
+    items: list[dict[str, Any]]
+
+
+class GetDeckMarksResponse(BaseModel):
+    """GET /deck/marks response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    marks: list[dict[str, Any]]
+
+
+class PostDeckItemsRequest(BaseModel):
+    """POST /deck/items request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str  # the id of the tab that writes
+    book: Optional[str] = None  # the book to write; left out, the tab's default book
+    fields: dict[str, Any]  # the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates. An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab), `operator`, a tier id, or the id or name of a tab
+    source: Optional[str] = None  # `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given; there is none, it is made
+    at: Optional[str] = None  # an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there
+
+
+class PostDeckItemsResponse(BaseModel):
+    """POST /deck/items response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    book: str
+    created: bool  # false when `source` named a row that was there and it was mended
+    item: dict[str, Any]
+
+
+class PatchDeckItemsBookItemRequest(BaseModel):
+    """PATCH /deck/items/{book}/{item} request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    changes: dict[str, Any]  # only the fields that change; the level, the parent, the state, the position and the key of an outside list are not fields to change
+    at: Optional[str] = None  # the time the record keeps
+
+
+class PatchDeckItemsBookItemResponse(BaseModel):
+    """PATCH /deck/items/{book}/{item} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+
+
+class PostDeckItemsBookItemStateRequest(BaseModel):
+    """POST /deck/items/{book}/{item}/state request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    to: Literal["todo", "doing", "waiting", "someday", "done", "cancelled"]
+    reason: Optional[str] = None  # why, for a cancel
+    evidence: Optional[str] = None  # what shows it is done (a commit, a PR, a URL, a file), for a task
+    at: Optional[str] = None
+
+
+class PostDeckItemsBookItemStateResponse(BaseModel):
+    """POST /deck/items/{book}/{item}/state response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+    told: list[str]  # the tabs (their ids) the backend has to tell of this write: a row whose wait ended
+
+
+class PostDeckItemsBookItemStartRequest(BaseModel):
+    """POST /deck/items/{book}/{item}/start request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    session_id: str  # the Claude conversation that takes the work up; the actuals are counted from here
+    at: Optional[str] = None
+
+
+class PostDeckItemsBookItemStartResponse(BaseModel):
+    """POST /deck/items/{book}/{item}/start response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+
+
+class PostDeckItemsBookItemActualRequest(BaseModel):
+    """POST /deck/items/{book}/{item}/actual request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    head_usd: Optional[float] = None
+    children_usd: Optional[float] = None
+    hours: Optional[float] = None
+    at: Optional[str] = None
+
+
+class PostDeckItemsBookItemActualResponse(BaseModel):
+    """POST /deck/items/{book}/{item}/actual response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+
+
+class PostDeckItemsBookItemAnswerRequest(BaseModel):
+    """POST /deck/items/{book}/{item}/answer request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    answer: str
+    at: Optional[str] = None
+
+
+class PostDeckItemsBookItemAnswerResponse(BaseModel):
+    """POST /deck/items/{book}/{item}/answer response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+
+
+class PostDeckItemsBookReorderRequest(BaseModel):
+    """POST /deck/items/{book}/reorder request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    parent_id: Optional[int] = None  # the parent; null for the goals
+    ids: list[int]  # every row under the parent, once each, in the new order
+    at: Optional[str] = None
+
+
+class PostDeckItemsBookReorderResponse(BaseModel):
+    """POST /deck/items/{book}/reorder response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    items: list[dict[str, Any]]
+
+
+class PostDeckLinksRequest(BaseModel):
+    """POST /deck/links request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    book: Optional[str] = None
+    item_id: int  # for a dependency, the row that waits
+    kind: Literal["depends", "related", "duplicate"]
+    other_id: Optional[int] = None  # the row it needs first (or is tied to)
+    external_db: Optional[str] = None  # instead of other_id: the name of another book the row waits on; its title is never written
+    at: Optional[str] = None
+
+
+class PostDeckLinksResponse(BaseModel):
+    """POST /deck/links response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    book: str
+    link: dict[str, Any]
+
+
+class DeleteDeckLinksBookLinkResponse(BaseModel):
+    """DELETE /deck/links/{book}/{link} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    told: list[str]  # the tabs (their ids) the backend has to tell: the holder of a row that waits for nothing now
+
+
+class PostDeckItemsBookItemLabelsRequest(BaseModel):
+    """POST /deck/items/{book}/{item}/labels request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    name: str
+    at: Optional[str] = None
+
+
+class PostDeckItemsBookItemLabelsResponse(BaseModel):
+    """POST /deck/items/{book}/{item}/labels response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    changed: bool  # false when the label was tied already; nothing is recorded then
+
+
+class DeleteDeckItemsBookItemLabelsNameResponse(BaseModel):
+    """DELETE /deck/items/{book}/{item}/labels/{name} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    changed: bool  # false when the label was not tied
+
+
+class PostDeckDecisionsRequest(BaseModel):
+    """POST /deck/decisions request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    book: Optional[str] = None
+    fields: dict[str, Any]  # title, due, recommendation and candidates are needed; conclusion and description may follow. The row is a subtask held by the operator, and the writing tab is its counterpart_tab (the tab that talks with the operator and writes the answer)
+    at: Optional[str] = None
+
+
+class PostDeckDecisionsResponse(BaseModel):
+    """POST /deck/decisions response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    book: str
+    item: dict[str, Any]
+
+
+class GetDeckOutlookResponse(BaseModel):
+    """GET /deck/outlook response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    accounts: list[dict[str, Any]]
+    today: str  # the day on this machine, YYYY-MM-DD
+
+
+class GetDeckCalendarResponse(BaseModel):
+    """GET /deck/calendar response"""
+    model_config = ConfigDict(extra="forbid")
+    events: list[dict[str, Any]]  # id, color, title, start, end, all_day
+    unread_calendars: int
+
+
+class GetDeckOperatorBooksResponse(BaseModel):
+    """GET /deck/operator/books response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    books: list[dict[str, Any]]
+    problems: list[str]
+
+
+class GetDeckOperatorYourTurnResponse(BaseModel):
+    """GET /deck/operator/your-turn response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    open: list[dict[str, Any]]  # not done and not cancelled, in the order of the due day, then by book and id
+    answered: list[dict[str, Any]]  # done, newest first, with the answer in the row (the screen shows them under `answered`)
+    provisional: list[dict[str, Any]]  # the rows in the state provisional: the operator confirms them (the line `confirm the provisional`)
+    count: int  # how many rows are in `open` (the number on the screen's band)
+
+
+class GetDeckOperatorItemsResponse(BaseModel):
+    """GET /deck/operator/items response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    today: str  # the day on this machine, YYYY-MM-DD
+    books: list[dict[str, Any]]
+
+
+class GetDeckOperatorOutlookResponse(BaseModel):
+    """GET /deck/operator/outlook response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    accounts: list[dict[str, Any]]
+    today: str  # the day on this machine, YYYY-MM-DD
+
+
+class GetDeckOperatorCalendarResponse(BaseModel):
+    """GET /deck/operator/calendar response"""
+    model_config = ConfigDict(extra="forbid")
+    events: list[dict[str, Any]]  # id, color, title, start, end, all_day
+    unread_calendars: int
+
+
+class PostDeckOperatorAnswerRequest(BaseModel):
+    """POST /deck/operator/answer request body"""
+    model_config = ConfigDict(extra="forbid")
+    book: str
+    item_id: int
+    text: Optional[str] = None  # the operator's words (not read when recommend is true)
+    recommend: Optional[bool] = None  # true takes the row's recommendation as the answer
+
+
+class PostDeckOperatorAnswerResponse(BaseModel):
+    """POST /deck/operator/answer response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+    told: list[str]  # the tabs (their ids) the backend has to tell of the answer
+
+
+class PostDeckOperatorConfirmRequest(BaseModel):
+    """POST /deck/operator/confirm request body"""
+    model_config = ConfigDict(extra="forbid")
+    book: str
+    item_id: int
+
+
+class PostDeckOperatorConfirmResponse(BaseModel):
+    """POST /deck/operator/confirm response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+
+
+class PostDeckOperatorItemsRequest(BaseModel):
+    """POST /deck/operator/items request body"""
+    model_config = ConfigDict(extra="forbid")
+    book: str
+    fields: dict[str, Any]  # the fields of the row, as on POST /deck/items; a state of provisional is allowed here
+    source: Optional[str] = None
+    at: Optional[str] = None
+
+
+class PostDeckOperatorItemsResponse(BaseModel):
+    """POST /deck/operator/items response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    created: bool
+    item: dict[str, Any]
+
+
+class PatchDeckOperatorItemsBookItemRequest(BaseModel):
+    """PATCH /deck/operator/items/{book}/{item} request body"""
+    model_config = ConfigDict(extra="forbid")
+    changes: dict[str, Any]
+    at: Optional[str] = None
+
+
+class PatchDeckOperatorItemsBookItemResponse(BaseModel):
+    """PATCH /deck/operator/items/{book}/{item} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+
+
+class PostDeckOperatorItemsBookItemStateRequest(BaseModel):
+    """POST /deck/operator/items/{book}/{item}/state request body"""
+    model_config = ConfigDict(extra="forbid")
+    to: Literal["todo", "doing", "waiting", "someday", "done", "cancelled"]
+    reason: Optional[str] = None
+    evidence: Optional[str] = None
+    at: Optional[str] = None
+
+
+class PostDeckOperatorItemsBookItemStateResponse(BaseModel):
+    """POST /deck/operator/items/{book}/{item}/state response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+    told: list[str]
+
+
+class PostDeckOperatorItemsBookReorderRequest(BaseModel):
+    """POST /deck/operator/items/{book}/reorder request body"""
+    model_config = ConfigDict(extra="forbid")
+    parent_id: Optional[int] = None
+    ids: list[int]
+
+
+class PostDeckOperatorItemsBookReorderResponse(BaseModel):
+    """POST /deck/operator/items/{book}/reorder response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    items: list[dict[str, Any]]
+
+
 class PostAgentMessagesRelayedRequest(BaseModel):
     """POST /agent-messages/relayed request body"""
     model_config = ConfigDict(extra="forbid")

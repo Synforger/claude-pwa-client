@@ -87,23 +87,23 @@ def _slow_guard(env, *modes: str) -> None:
 
 
 def test_a_guard_command_ends_at_the_stop_and_the_command_is_not_waited_for(ticket_env):
-    _slow_guard(ticket_env, "covers")
+    _slow_guard(ticket_env, "write")
 
     async def check():
         asyncio.get_running_loop().call_later(STOP_AFTER_SEC, stop_signal.end_work)
         began = time.monotonic()
         with pytest.raises(BackendStopping):
-            await ticket_checks.check_covers("ses_a", ticket_env.tickets)
+            await ticket_checks.check_write(ticket_env.tickets, "a line")
         return time.monotonic() - began
 
     _ends_within_the_grace(run(check()))
 
 
 def test_a_guard_command_asked_after_the_stop_is_not_started(ticket_env):
-    ticket_env.guard.use("covers")
+    ticket_env.guard.use("write")
     stop_signal.end_work()
     with pytest.raises(BackendStopping):
-        run(ticket_checks.check_covers("ses_a", ticket_env.tickets))
+        run(ticket_checks.check_write(ticket_env.tickets, "a line"))
     assert ticket_env.guard.calls() == []
 
 

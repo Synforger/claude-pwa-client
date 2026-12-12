@@ -1,4 +1,4 @@
-"""The guard's five commands as the tickets use them: 0, 1, 2 and no key, for the place, the write, the covers and the read."""
+"""The guard's four commands as the tickets use them: 0, 1, 2 and no key, for the place, the places, the write and the read."""
 from __future__ import annotations
 
 import json
@@ -150,27 +150,26 @@ OTHER_BOUNDARY_NAME = "OTHER-BOUNDARY-NAME"
 
 def test_a_tab_that_has_not_read_the_whole_boundary_may_add_ask_and_close_with_a_text_the_check_lets_through(ticket_env):
     ticket = _open()["id"]
-    ticket_env.guard.use("write", "covers", covers={"refuse_sessions": ["conv-ses_a"]})
+    ticket_env.guard.use("write")
+    ticket_env.guard.leave_covers_key()                    # a configuration of before the key was dropped refuses nobody
     run(ticket_service.add("ses_a", ticket, "a plain line"))
     run(ticket_service.ask("ses_a", ticket, "mac", "a plain question", None, due="2099-12-31"))
     run(ticket_service.withdraw("ses_a", ticket, "answered in the chat"))
     run(ticket_service.close("ses_a", ticket, "a plain last word"))
     assert [entry["kind"] for entry in ticket_file.read(ticket_env.tickets, ticket)] == [
         "opened", "added", "asked", "withdrawn", "closed", "tally"]
-    assert ticket_env.guard.calls("covers") == []
     assert [call["text"] for call in ticket_env.guard.calls("write")][-4:] == [
         "a plain line", "a plain question", "answered in the chat", "a plain last word"]
 
 
 def test_a_text_the_check_stops_is_stopped_by_it_whatever_the_sender_has_read(ticket_env):
-    ticket_env.guard.use("write", "covers", write={"refuse_containing": OTHER_BOUNDARY_NAME})
+    ticket_env.guard.use("write", write={"refuse_containing": OTHER_BOUNDARY_NAME})
     for change in (lambda ticket: ticket_service.add("ses_a", ticket, f"see {OTHER_BOUNDARY_NAME}"),
                    lambda ticket: ticket_service.ask("ses_a", ticket, "mac", f"is {OTHER_BOUNDARY_NAME} ok?", None, due="2099-12-31"),
                    lambda ticket: ticket_service.close("ses_a", ticket, f"done for {OTHER_BOUNDARY_NAME}")):
         ticket = _open()["id"]  # one ticket for each: a refused addition holds back the next change of its tab
         assert _code(change(ticket)) == "ticket_refused"
         assert [entry["kind"] for entry in ticket_file.read(ticket_env.tickets, ticket)] == ["opened"]
-    assert ticket_env.guard.calls("covers") == []
 
 
 def test_a_text_of_a_boundary_is_stopped_for_the_place_it_is_added_to_only(ticket_env):
@@ -181,7 +180,7 @@ def test_a_text_of_a_boundary_is_stopped_for_the_place_it_is_added_to_only(ticke
     assert _code(ticket_service.add("ses_a", ticket, f"see {OTHER_BOUNDARY_NAME}")) == "ticket_refused"
 
 
-def test_a_covers_check_that_cannot_run_does_not_stop_an_addition(ticket_env):
+def test_a_dropped_covers_key_that_names_a_program_that_cannot_run_does_not_stop_an_addition(ticket_env):
     ticket = _open()["id"]
     ticket_env.guard.base = {**ticket_env.guard.base, "ticket_covers_check": ["/no/such/program"]}
     ticket_env.guard.use("write")
@@ -321,13 +320,13 @@ def test_a_ticket_is_not_opened_unjudged_where_the_guard_judges_the_messages(tic
 
 def test_a_line_is_not_added_unjudged_where_the_guard_judges_the_messages(ticket_env):
     ticket = _open()["id"]
-    _guarded_without(ticket_env, "place", "places", "covers", "read")
+    _guarded_without(ticket_env, "place", "places", "read")
     assert _code(ticket_service.add("ses_a", ticket, "more")) == "ticket_check_missing"
 
 
 def test_a_ticket_is_not_shown_unjudged_where_the_guard_judges_the_messages(ticket_env):
     ticket = _open()["id"]
-    _guarded_without(ticket_env, "place", "places", "write", "covers")
+    _guarded_without(ticket_env, "place", "places", "write")
     assert _code(ticket_service.show("ses_a", ticket)) == "ticket_check_missing"
 
 

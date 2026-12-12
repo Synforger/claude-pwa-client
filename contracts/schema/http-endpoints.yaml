@@ -1586,7 +1586,7 @@ endpoints:
       - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/answer*), so only the operator's screen reaches it"
       - "the ticket must wait for the operator (409 ticket_not_waiting), asked_at must be the `at` of its last `asked` line (409 ticket_ask_changed), a tab must hold it (409 ticket_no_holder), a recommendation must be there when recommend is true (409 ticket_no_recommend), an empty text is 400 ticket_empty and a body without asked_at 400 ticket_bad_answer"
       - "the `answered` line and the row (open, wants nothing) are written together under the ticket's lock, then the answer is queued (answer-queue.json, key = ticket id + asked_at) and delivered in the background"
-      - "the answer is not judged by the guard (= the operator's own words); the holder only has to have read the ticket's boundary"
+      - "ticket_write_check does not judge the answer (= the operator's own words); when it is delivered, its text is judged as any message to the holder is (agent_message_check): words that check stops are not typed, the holder is typed one line saying an answer came and holds what it may not read, the answer stays in the ticket, and the `delivered` line says `notified`; a check that cannot run keeps the answer for another try"
       - "an answer is typed only while the holder's claude is not working and the conversation was not asked to close; a ticket cannot be handed over (409 ticket_answer_pending) until the answer has reached its holder"
     implementation: backend/routes/tickets.py
 
@@ -1612,7 +1612,7 @@ endpoints:
       - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/overturn*), so only the operator's screen reaches it"
       - "refused in this order: a ticket that is not there (404 ticket_unknown), a closed one (409 ticket_closed), one no tab holds (409 ticket_no_holder), a decided_at that is no decision of the ticket (409 ticket_no_decided), a decision already asked to be undone (409 ticket_already_overturned); a body without decided_at or with a text that is not a string is 400 ticket_bad_overturn; a ticket kept on the other machine is 409 ticket_elsewhere"
       - "the `overturned` line (decided_at, text) is written under the ticket's lock and the row does not change, then it is queued (answer-queue.json, key = ticket id + the decision's `at`) and typed into the tab that holds the ticket in the background, by the same rules as an answer"
-      - "the word is the operator's own, so the guard judges nothing; the holder only has to have read the ticket's boundary"
+      - "ticket_write_check does not judge the word (= the operator's own); the line typed to the holder is judged as an answer is, and one the message check stops is replaced by the one line that says the operator's request came"
     implementation: backend/routes/tickets.py
 
   - method: GET
@@ -2015,6 +2015,912 @@ endpoints:
       - "a ticket inside a boundary is not named at all, and no title is given (= a title is content)"
     implementation: backend/routes/tickets.py
 
+  # --- Deck: the tasks and the calendar of the tabs and the operator (docs/reference/deck.md) ---
+  # Why this shape: a tab reaches Deck through `tabs deck` only, which calls these doors with the tab's id (`tab`, a query word
+  # or a body field; `from` is left to the calendar's time range). The backend finds the tab's tier and makes the writer, so a
+  # caller never writes who it is. A row belongs to a book (= one Deck file; `book`), and a row is named by (book, id).
+  # The doors the operator's screen uses are all under /deck/operator/, which the guard closes to the tabs
+  # (= local:<port>/deck/operator*): the screen reads every book, a tab only those it may read.
+
+  - method: GET
+    path: /deck/books
+    description: "the books the tab may read, and the one it uses when it names none (= `tabs deck books`)"
+    request_query:
+      tab: { type: string, description: "the id of the tab that asks (its PWA_SID)" }
+    response:
+      type: object
+      properties:
+        ok:      { type: boolean }
+        default: { type: string, description: "the book of the boundary the tab's tier works in; `personal` for a tier in no boundary" }
+        books:
+          type: array
+          items:
+            type: object
+            properties:
+              name:     { type: string }
+              boundary: { type: string, nullable: true, description: "the boundary a tab must read to read the book; null for a book that has none" }
+            required: [name]
+        problems: { type: array, items: { type: string }, description: "a line for each line of the declaration files that is not sound (= file:line: code); empty when all are" }
+      required: [ok, default, books, problems]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "only a program on this machine may ask (403 deck_local_only); an id that is no tab is 400 deck_unknown_tab"
+      - "a book that declares a boundary is listed only when the guard says the tab may read the place of the book (peers.py --covers-place); a book the tab may not read is not told apart from one that is not declared"
+      - "the book of the tab's own boundary is listed without the guard's answer: the folder the tab works in counts as read"
+      - "the first call of a tab in a process makes the tab's standing rows in its default book (ensure_standing_rows)"
+    implementation: backend/routes/deck.py
+
+  - method: GET
+    path: /deck/items
+    description: "rows of the books the tab may read, by id, each with its labels, its marks and its place in the one order (= `tabs deck list`)"
+    request_query:
+      tab:      { type: string }
+      book:     { type: string, nullable: true, description: "book names separated by commas (= book=a,b); left out, the tab's default book" }
+      assignee: { type: string, nullable: true, description: "only rows of this assignee: `operator`, a tier id, or `me` for the asking tab's tier" }
+      level:    { type: string, nullable: true, enum: [goal, project, task, subtask] }
+      state:    { type: string, nullable: true, description: "`open` (= not done and not cancelled; the default), `all`, or one state" }
+      parent:   { type: integer, nullable: true, description: "only the rows just under this row (needs one book)" }
+      label:    { type: string, nullable: true }
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        books: { type: array, items: { type: string } }
+        items:
+          type: array
+          items:
+            type: object
+            properties: &deck_row
+              id:                    { type: integer }
+              book:                  { type: string }
+              level:                 { type: string, enum: [goal, project, task, subtask] }
+              parent_id:             { type: integer, nullable: true }
+              title:                 { type: string }
+              description:           { type: string, nullable: true }
+              purpose:               { type: string, nullable: true }
+              owner:                 { type: string, nullable: true, description: "the tier id of the tab that owns a project" }
+              assignee:              { type: string, nullable: true, description: "`operator`, a tier id or a person's name" }
+              counterpart_tab:       { type: string, nullable: true, description: "of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer" }
+              waiting_on:            { type: string, nullable: true }
+              wait_condition:        { type: string, nullable: true }
+              deliverable:           { type: string, nullable: true }
+              done_condition:        { type: string, nullable: true }
+              done_evidence:         { type: string, nullable: true }
+              state:                 { type: string, enum: [provisional, todo, doing, waiting, someday, done, cancelled] }
+              cancel_reason:         { type: string, nullable: true }
+              start_planned:         { type: string, nullable: true, description: "YYYY-MM-DD" }
+              start_actual:          { type: string, nullable: true, description: "YYYY-MM-DD" }
+              due:                   { type: string, nullable: true, description: "YYYY-MM-DD" }
+              deadline:              { type: string, nullable: true, description: "YYYY-MM-DD" }
+              deadline_with:         { type: string, nullable: true }
+              health:                { type: string, nullable: true, enum: [on_track, at_risk, late] }
+              position:              { type: integer, description: "the place among the rows of the same parent" }
+              estimate_head_usd:     { type: number, nullable: true }
+              estimate_children_usd: { type: number, nullable: true }
+              estimate_hours:        { type: number, nullable: true }
+              actual_head_usd:       { type: number, nullable: true }
+              actual_children_usd:   { type: number, nullable: true }
+              actual_hours:          { type: number, nullable: true }
+              needs_human:           { type: boolean }
+              conclusion:            { type: string, nullable: true }
+              recommendation:        { type: string, nullable: true }
+              candidates:            { type: array, items: { type: string } }
+              answer:                { type: string, nullable: true }
+              permanent_key:         { type: string, nullable: true }
+              source_name:           { type: string, nullable: true }
+              source_id:             { type: string, nullable: true }
+              created_at:            { type: string }
+              updated_at:            { type: string }
+              labels:                { type: array, items: { type: string } }
+              marks:                 { type: array, items: { type: string }, description: "the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale" }
+              rank:                  { type: integer, nullable: true, description: "the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row)" }
+            required: [id, book, level, title, state, position, labels, marks]
+      required: [ok, books, items]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "a book the tab may not read, or that is not declared, is 404 deck_unknown_book and nothing is read of the others"
+      - "rows come by book in the order of the names given, and by id inside a book; `rank` is the place of the row in its own book's one order"
+      - "a row is read as it is: the writer of its lines is not part of it (read the record for that)"
+    implementation: backend/routes/deck.py
+
+  - method: GET
+    path: /deck/items/{book}/{item}
+    description: "one row with the lines that tie it to others, its labels, its path from the goal, its totals and its marks (= `tabs deck show`)"
+    request_query:
+      tab: { type: string }
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+        path:
+          type: array
+          items:
+            type: object
+            properties:
+              id:    { type: integer }
+              level: { type: string }
+              title: { type: string }
+            required: [id, level, title]
+          description: "the rows above this one, the goal first"
+        links:
+          type: array
+          items:
+            type: object
+            properties:
+              id:          { type: integer }
+              kind:        { type: string, enum: [depends, related, duplicate] }
+              item_id:     { type: integer, description: "the row the line starts at; for `depends`, the row that waits" }
+              other_id:    { type: integer, nullable: true }
+              external_db: { type: string, nullable: true, description: "the book a wait names instead of a row: its name and nothing of what it holds" }
+            required: [id, kind, item_id]
+        totals:
+          type: object
+          properties:
+            estimate: { type: object, nullable: true, description: "{head_usd, children_usd, hours} added up from the leaves in and under the row; null when nothing is estimated" }
+            actual:   { type: object, nullable: true, description: "the same for the actuals" }
+      required: [ok, item, path, links, totals]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "an unreadable or undeclared book is 404 deck_unknown_book; a row that is not in the book is 404 deck_not_found"
+    implementation: backend/routes/deck.py
+
+  - method: GET
+    path: /deck/items/{book}/{item}/record
+    description: "the lines of the record of a row, oldest first, each with when, who wrote it (a human or a tab, and its id) and what happened (= `tabs deck record`)"
+    request_query:
+      tab: { type: string }
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              id:          { type: integer }
+              at:          { type: string }
+              writer_kind: { type: string, enum: [human, tab] }
+              writer_id:   { type: string }
+              kind:        { type: string }
+              payload:     { type: object }
+            required: [id, at, writer_kind, writer_id, kind, payload]
+      required: [ok, events]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "lines are only ever added, so a line read once does not change; the writer is what the backend recorded, never what the caller said"
+    implementation: backend/routes/deck.py
+
+  - method: GET
+    path: /deck/items/{book}/{item}/totals
+    description: "the estimates and the actuals added up from the leaves in and under the row (= `tabs deck totals`)"
+    request_query:
+      tab: { type: string }
+    response:
+      type: object
+      properties:
+        ok:       { type: boolean }
+        estimate: { type: object, nullable: true, description: "{head_usd, children_usd, hours}; null when nothing is estimated" }
+        actual:   { type: object, nullable: true, description: "{head_usd, children_usd, hours}; null when nothing is done" }
+      required: [ok, estimate, actual]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "only the leaves are added (a leaf is the lowest row that holds a value), so a task whose subtasks hold values is not counted twice"
+    implementation: backend/routes/deck.py
+
+  - method: GET
+    path: /deck/mine
+    description: "the rows that are the tab's tier's and not done, in the one order of what to do (= `tabs deck mine`, the question a tab asks when it starts and when it ends)"
+    request_query:
+      tab:  { type: string }
+      book: { type: string, nullable: true, description: "book names separated by commas; left out, the tab's default book" }
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        tier:  { type: string, description: "the tier id the rows are held by" }
+        books: { type: array, items: { type: string } }
+        items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] } }
+      required: [ok, tier, books, items]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "a row is the tab's when its assignee is the tab's tier id and it is neither done nor cancelled; the tab's id is not looked at, so a restarted or forked tab sees the same rows"
+      - "the rows of a book keep that book's one order and the books follow in the order given"
+    implementation: backend/routes/deck.py
+
+  - method: GET
+    path: /deck/order
+    description: "the open tasks and subtasks of the books in the one order of what to do (= `tabs deck order`)"
+    request_query:
+      tab:  { type: string }
+      book: { type: string, nullable: true }
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        books: { type: array, items: { type: string } }
+        items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] } }
+      required: [ok, books, items]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "the order is: what waits for an open row last; a deadline within three days first; then the operator's hand order (goal, project, task), the daily errands last; then the nearer due; closed and someday rows are left out"
+    implementation: backend/routes/deck.py
+
+  - method: GET
+    path: /deck/review
+    description: "the open rows with a mark of the review: a date past, a date within 3 days, a wait that names its condition, a wait quiet for 5 days, a someday row quiet for 14 (= `tabs deck review`)"
+    request_query:
+      tab:  { type: string }
+      book: { type: string, nullable: true }
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        books: { type: array, items: { type: string } }
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              item:  { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+              marks: { type: array, items: { type: string }, description: "only the marks of the review" }
+            required: [item, marks]
+      required: [ok, books, items]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "the days a row has been quiet are counted from the last line of its record"
+      - "a due past with no deadline past is the weaker mark due_passed, not overdue"
+    implementation: backend/routes/deck.py
+
+  - method: GET
+    path: /deck/marks
+    description: "the marks of the rows that have any (= `tabs deck marks`)"
+    request_query:
+      tab:  { type: string }
+      book: { type: string, nullable: true }
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+        marks:
+          type: array
+          items:
+            type: object
+            properties:
+              book:    { type: string }
+              item_id: { type: integer }
+              marks:   { type: array, items: { type: string } }
+            required: [book, item_id, marks]
+      required: [ok, marks]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "a mark only says; it never refuses a write"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/items
+    description: "a tab makes a row, or mends the row of an outside list (= `tabs deck add`)"
+    request_body:
+      type: object
+      properties:
+        tab:    { type: string, description: "the id of the tab that writes" }
+        book:   { type: string, nullable: true, description: "the book to write; left out, the tab's default book" }
+        fields: { type: object, description: "the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates. An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab), `operator`, a tier id, or the id or name of a tab" }
+        source: { type: string, nullable: true, description: "`<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given; there is none, it is made" }
+        at:     { type: string, nullable: true, description: "an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there" }
+      required: [tab, fields]
+    response:
+      type: object
+      properties:
+        ok:      { type: boolean }
+        book:    { type: string }
+        created: { type: boolean, description: "false when `source` named a row that was there and it was mended" }
+        item:    { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, book, created, item]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "the writer of the row's lines is made here from the tab: its kind (tab), its id and its tier id; a body names no writer"
+      - "the title and every text of the fields are judged by the guard as a message to the book's place (peers.py --to-place) before anything is written: a refusal is 403 deck_refused with the reason and, in params.hits, the lines that hit; a check that cannot run is 503 deck_check_failed, and with none configured on a machine whose messages the guard judges 503 deck_check_missing"
+      - "a row that the rules refuse (a field its level must hold, a loop, a parent of the wrong level) is 400 or 409 deck_refused with `codes`; nothing is written"
+      - "a row of the operator's (assignee operator) with no counterpart_tab gets the writing tab as its counterpart_tab"
+      - "the tab to tell after the write (an answer that was waited for) is told in one message and, when it cannot be told now, kept (a mark kept in the book, sent again at the start and by a patrol)"
+    implementation: backend/routes/deck.py
+
+  - method: PATCH
+    path: /deck/items/{book}/{item}
+    description: "a tab changes fields of a row (= `tabs deck set`); the state moves through its own door"
+    request_body:
+      type: object
+      properties:
+        tab:     { type: string }
+        changes: { type: object, description: "only the fields that change; the level, the parent, the state, the position and the key of an outside list are not fields to change" }
+        at:      { type: string, nullable: true, description: "the time the record keeps" }
+      required: [tab, changes]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, item]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "judged by the guard as the make door is; a tab may not write the answer of a row that needs a human answer, nor take its flag off (403 deck_refused human_answer_required)"
+      - "each field that changed is a line of the record with its old and new value"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/items/{book}/{item}/state
+    description: "a tab moves a row to a state, with the reason of a cancel or the proof of a done (= `tabs deck done`, `wait`, `cancel`, `someday`, `todo`)"
+    request_body:
+      type: object
+      properties:
+        tab:      { type: string }
+        to:       { type: string, enum: [todo, doing, waiting, someday, done, cancelled] }
+        reason:   { type: string, nullable: true, description: "why, for a cancel" }
+        evidence: { type: string, nullable: true, description: "what shows it is done (a commit, a PR, a URL, a file), for a task" }
+        at:       { type: string, nullable: true }
+      required: [tab, to]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+        told: { type: array, items: { type: string }, description: "the tabs (their ids) the backend has to tell of this write: a row whose wait ended" }
+      required: [ok, item, told]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "a state moves only along the table of moves: a provisional row leaves by the operator's hand alone (a tab may cancel it); a task is done only with its proof by its assignee's tier; a row that needs a human answer only by a human write; a project by its owner's tier; a goal by the operator; a cancel needs its reason; a standing row is never closed"
+      - "a done that ends the last wait of another row tells the tab that holds it, once"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/items/{book}/{item}/start
+    description: "a tab takes a row up: it moves to doing and the conversation that works on it is written in the record (= `tabs deck start`)"
+    request_body:
+      type: object
+      properties:
+        tab:        { type: string }
+        session_id: { type: string, description: "the Claude conversation that takes the work up; the actuals are counted from here" }
+        at:         { type: string, nullable: true }
+      required: [tab, session_id]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, item]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "a row that is already doing is not moved but the `started` line is added all the same, so that a conversation taking over leaves a point to cut the actuals at"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/items/{book}/{item}/actual
+    description: "a tab writes the actuals of a row: dollars of the head, dollars of the children, hours (= `tabs deck actual`)"
+    request_body:
+      type: object
+      properties:
+        tab:          { type: string }
+        head_usd:     { type: number, nullable: true }
+        children_usd: { type: number, nullable: true }
+        hours:        { type: number, nullable: true }
+        at:           { type: string, nullable: true }
+      required: [tab]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, item]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "the values are written as given; Deck counts nothing (the cost comes from the agent's side)"
+      - "none given is 400 deck_refused nothing_to_record; a negative one is refused"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/items/{book}/{item}/answer
+    description: "the tab that holds a question of the operator's writes the answer the operator gave it in the conversation, and the row is done (= `tabs deck answer`)"
+    request_body:
+      type: object
+      properties:
+        tab:    { type: string }
+        answer: { type: string }
+        at:     { type: string, nullable: true }
+      required: [tab, answer]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, item]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "a row that needs a human answer (a box-3 row: money, what reaches others, the guard's yes) is refused 403 deck_refused human_answer_required: only the operator's screen writes its answer"
+      - "judged by the guard as the make door is"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/items/{book}/reorder
+    description: "a tab puts the rows under a parent in a new order (= `tabs deck order-set`)"
+    request_body:
+      type: object
+      properties:
+        tab:       { type: string }
+        parent_id: { type: integer, nullable: true, description: "the parent; null for the goals" }
+        ids:       { type: array, items: { type: integer }, description: "every row under the parent, once each, in the new order" }
+        at:        { type: string, nullable: true }
+      required: [tab, ids]
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] } }
+      required: [ok, items]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "ids that are not exactly the children are 409 deck_refused not_exactly_the_children and nothing moves"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/links
+    description: "a tab ties two rows with a line: a dependency, a relation or a duplicate; a wait on another book is a line that names the book (= `tabs deck link`)"
+    request_body:
+      type: object
+      properties:
+        tab:         { type: string }
+        book:        { type: string, nullable: true }
+        item_id:     { type: integer, description: "for a dependency, the row that waits" }
+        kind:        { type: string, enum: [depends, related, duplicate] }
+        other_id:    { type: integer, nullable: true, description: "the row it needs first (or is tied to)" }
+        external_db: { type: string, nullable: true, description: "instead of other_id: the name of another book the row waits on; its title is never written" }
+        at:          { type: string, nullable: true }
+      required: [tab, item_id, kind]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        book: { type: string }
+        link: { type: object, properties: { id: { type: integer }, kind: { type: string }, item_id: { type: integer }, other_id: { type: integer, nullable: true }, external_db: { type: string, nullable: true } }, required: [id, kind, item_id] }
+      required: [ok, book, link]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "a dependency joins tasks and subtasks only and never closes a loop of any length (409 deck_refused); the same two rows tied again give the line that is there"
+    implementation: backend/routes/deck.py
+
+  - method: DELETE
+    path: /deck/links/{book}/{link}
+    description: "a tab cuts a line (= `tabs deck unlink`)"
+    request_query:
+      tab: { type: string }
+      at:  { type: string, nullable: true }
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        told: { type: array, items: { type: string }, description: "the tabs (their ids) the backend has to tell: the holder of a row that waits for nothing now" }
+      required: [ok, told]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "cutting the last wait of a row tells the tab that holds it, once"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/items/{book}/{item}/labels
+    description: "a tab ties a label (a name made on first use) to a row (= `tabs deck label`)"
+    request_body:
+      type: object
+      properties:
+        tab:  { type: string }
+        name: { type: string }
+        at:   { type: string, nullable: true }
+      required: [tab, name]
+    response:
+      type: object
+      properties:
+        ok:      { type: boolean }
+        changed: { type: boolean, description: "false when the label was tied already; nothing is recorded then" }
+      required: [ok, changed]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "the name is judged by the guard as the make door is"
+    implementation: backend/routes/deck.py
+
+  - method: DELETE
+    path: /deck/items/{book}/{item}/labels/{name}
+    description: "a tab lets a label go from a row (= `tabs deck unlabel`)"
+    request_query:
+      tab: { type: string }
+      at:  { type: string, nullable: true }
+    response:
+      type: object
+      properties:
+        ok:      { type: boolean }
+        changed: { type: boolean, description: "false when the label was not tied" }
+      required: [ok, changed]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "a line of the record is added only when a label really went"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/decisions
+    description: "a tab asks the operator for a decision that has no task of its own: the row goes under the tab's standing task `判断待ち` (= `tabs deck ask`)"
+    request_body:
+      type: object
+      properties:
+        tab:    { type: string }
+        book:   { type: string, nullable: true }
+        fields: { type: object, description: "title, due, recommendation and candidates are needed; conclusion and description may follow. The row is a subtask held by the operator, and the writing tab is its counterpart_tab (the tab that talks with the operator and writes the answer)" }
+        at:     { type: string, nullable: true }
+      required: [tab, fields]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        book: { type: string }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, book, item]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "the standing rows of the tab are made when they are missing; judged by the guard as the make door is"
+      - "the row appears on the operator's `your-turn` screen; the operator answers it there, and the counterpart_tab is told once"
+    implementation: backend/routes/deck.py
+
+  - method: GET
+    path: /deck/outlook
+    description: "for each account, the 7-day window now: when it resets, what the rows due in it are estimated at and have cost, and what is left of the account's window (= `tabs deck outlook`)"
+    request_query:
+      tab:  { type: string }
+      book: { type: string, nullable: true }
+    response: &deck_outlook
+      type: object
+      properties:
+        ok: { type: boolean }
+        accounts:
+          type: array
+          items:
+            type: object
+            properties:
+              account:       { type: string }
+              window_start:  { type: string, nullable: true, description: "ISO 8601: seven days before the reset; null when the account's reset time is not known" }
+              window_end:    { type: string, nullable: true, description: "ISO 8601: when the account's 7-day window resets (its seven_day_resets_at)" }
+              used_pct:      { type: number, nullable: true, description: "how much of the window is used now" }
+              remaining_pct: { type: number, nullable: true, description: "100 less used_pct" }
+              usd_per_pct:   { type: number, nullable: true, description: "dollars that make 1% of the account's window (the usage yardstick file); null when it is not known, and then no figure in % is given" }
+              planned:       { type: object, description: "{head_usd, children_usd, hours, pct}: the estimates of the rows with a due in the window, cancelled ones left out" }
+              planned_open:  { type: object, description: "the same for the rows not done yet: what is still to be spent" }
+              actual:        { type: object, description: "{head_usd, children_usd, hours, pct}: what the same rows have cost so far" }
+              over:          { type: boolean, nullable: true, description: "true when planned_open is more than remaining_pct; null when that cannot be said" }
+              rows:          { type: integer, description: "how many rows count in the window" }
+            required: [account, planned, planned_open, actual, rows]
+        today: { type: string, description: "the day on this machine, YYYY-MM-DD" }
+      required: [ok, accounts, today]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "only leaves count (the lowest row that holds a value), by the due of the leaf or, when it has none, of its nearest row above that has one; a leaf with no due counts in no window"
+      - "dollars of the head go to the account of the tab that holds the leaf (the table of accounts by tier, `parent`), dollars of the children to its `child` account; hours are counted with the head's account"
+      - "the figures are of the books the tab may read, as for every read of a tab"
+    implementation: backend/routes/deck.py
+
+  - method: GET
+    path: /deck/calendar
+    description: "the events of the calendars of the asking tab's tier between two times (= the reading of /calendar/events, until the events are kept in Deck)"
+    request_query:
+      tab:  { type: string }
+      from: { type: string, description: "an ISO 8601 time with its offset" }
+      to:   { type: string, description: "a later one, 62 days after `from` at most" }
+    response:
+      type: object
+      properties:
+        events:          { type: array, items: { type: object }, description: "id, color, title, start, end, all_day" }
+        unread_calendars: { type: integer }
+      required: [events, unread_calendars]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "the answer is `no-store` and nothing of an event is kept; the errors are those of /calendar/events (calendar_not_configured, calendar_bad_range, calendar_unreachable)"
+    implementation: backend/routes/deck.py
+
+  # --- the operator's doors: the screen reads every book and writes as the operator. The guard closes this whole prefix to the tabs ---
+
+  - method: GET
+    path: /deck/operator/books
+    description: "every book that is declared, for the operator's screen (= the screen's choice of books)"
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+        books:
+          type: array
+          items:
+            type: object
+            properties:
+              name:     { type: string }
+              boundary: { type: string, nullable: true }
+            required: [name]
+        problems: { type: array, items: { type: string } }
+      required: [ok, books, problems]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "under /deck/operator/, which the guard's destinations block for the tabs (= local:<port>/deck/operator*); a request from neither this machine nor a tailnet device is 403 deck_local_only"
+      - "no tab is asked about, and the operator reads everything: no judgement by the guard"
+    implementation: backend/routes/deck_operator.py
+
+  - method: GET
+    path: /deck/operator/your-turn
+    description: "the rows of every book that wait for the operator (assignee operator, a subtask), each with its way from the goal; and the answered ones, which stay with their answer"
+    request_query:
+      book: { type: string, nullable: true, description: "book names separated by commas; left out, every book" }
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+        open:
+          type: array
+          items:
+            type: object
+            properties:
+              item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+              path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string } }, required: [id, level, title] }, description: "goal, project, task above the subtask, the goal first" }
+            required: [item, path]
+          description: "not done and not cancelled, in the order of the due day, then by book and id"
+        answered:
+          type: array
+          items:
+            type: object
+            properties:
+              item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+              path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string } }, required: [id, level, title] } }
+            required: [item, path]
+          description: "done, newest first, with the answer in the row (the screen shows them under `answered`)"
+        provisional:
+          type: array
+          items:
+            type: object
+            properties:
+              item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+              path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string } }, required: [id, level, title] } }
+            required: [item, path]
+          description: "the rows in the state provisional: the operator confirms them (the line `confirm the provisional`)"
+        count: { type: integer, description: "how many rows are in `open` (the number on the screen's band)" }
+      required: [ok, open, answered, provisional, count]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "a row is the operator's when its assignee is `operator`; the rows of another assignee are not here"
+      - "a book that cannot be opened is left out and named in the log; the others are read"
+    implementation: backend/routes/deck_operator.py
+
+  - method: GET
+    path: /deck/operator/items
+    description: "every row of the books, with its labels, marks and place in the one order, and the lines between rows, for the list, today and week screens"
+    request_query:
+      book: { type: string, nullable: true, description: "book names separated by commas; left out, every book" }
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        today: { type: string, description: "the day on this machine, YYYY-MM-DD" }
+        books:
+          type: array
+          items:
+            type: object
+            properties:
+              name:  { type: string }
+              items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] } }
+              links:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:          { type: integer }
+                    kind:        { type: string, enum: [depends, related, duplicate] }
+                    item_id:     { type: integer }
+                    other_id:    { type: integer, nullable: true }
+                    external_db: { type: string, nullable: true }
+                  required: [id, kind, item_id]
+              health_advice: { type: object, additionalProperties: { type: string }, description: "by row id: the health Deck advises for a goal or project where it differs from what the owner set" }
+            required: [name, items, links, health_advice]
+      required: [ok, today, books]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "rows of a book are by id; `rank` and the marks are of that book's own order, which the screen puts together (a dependency, a wait or a goal never crosses a book)"
+    implementation: backend/routes/deck_operator.py
+
+  - method: GET
+    path: /deck/operator/outlook
+    description: "the outlook of /deck/outlook over every book (or the named ones): each account's 7-day window, what is due in it and what is left"
+    request_query:
+      book: { type: string, nullable: true }
+    response: *deck_outlook
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "the same figures and rules as /deck/outlook, with no tab's books to filter by"
+    implementation: backend/routes/deck_operator.py
+
+  - method: GET
+    path: /deck/operator/calendar
+    description: "the events of the calendars of the tab the screen has open between two times (= /calendar/events, behind Deck's own prefix)"
+    request_query:
+      session: { type: string, description: "the id of the tab the screen has open" }
+      from:    { type: string, description: "an ISO 8601 time with its offset" }
+      to:      { type: string, description: "a later one, 62 days after `from` at most" }
+    response:
+      type: object
+      properties:
+        events:           { type: array, items: { type: object }, description: "id, color, title, start, end, all_day" }
+        unread_calendars: { type: integer }
+      required: [events, unread_calendars]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "the answer is `no-store`; the errors are those of /calendar/events"
+    implementation: backend/routes/deck_operator.py
+
+  - method: POST
+    path: /deck/operator/answer
+    description: "the operator answers a row that waits for them: their words, or the row's recommendation; the row is done and its counterpart tab is told once"
+    request_body:
+      type: object
+      properties:
+        book:      { type: string }
+        item_id:   { type: integer }
+        text:      { type: string, nullable: true, description: "the operator's words (not read when recommend is true)" }
+        recommend: { type: boolean, nullable: true, description: "true takes the row's recommendation as the answer" }
+      required: [book, item_id]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+        told: { type: array, items: { type: string }, description: "the tabs (their ids) the backend has to tell of the answer" }
+      required: [ok, item, told]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "under /deck/operator/, closed to the tabs by the guard; the record says a human wrote the answer (writer kind human, id operator)"
+      - "an empty text with no recommend is 400 deck_empty; recommend with no recommendation in the row is 409 deck_refused no_recommendation; a row that is not the operator's is 409 deck_refused not_the_operators"
+      - "the answer is not judged by the guard (the operator's own words)"
+    implementation: backend/routes/deck_operator.py
+
+  - method: POST
+    path: /deck/operator/confirm
+    description: "the operator confirms a provisional row (= takes it out of `provisional`): it moves to todo"
+    request_body:
+      type: object
+      properties:
+        book:    { type: string }
+        item_id: { type: integer }
+      required: [book, item_id]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, item]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "only the operator takes a row out of provisional; the row must then hold what its level must hold (409 deck_refused missing_field:<name>), so the screen changes the fields first"
+    implementation: backend/routes/deck_operator.py
+
+  - method: POST
+    path: /deck/operator/items
+    description: "the operator makes a row (a goal included, which only the operator closes) or mends the row of an outside list"
+    request_body:
+      type: object
+      properties:
+        book:   { type: string }
+        fields: { type: object, description: "the fields of the row, as on POST /deck/items; a state of provisional is allowed here" }
+        source: { type: string, nullable: true }
+        at:     { type: string, nullable: true }
+      required: [book, fields]
+    response:
+      type: object
+      properties:
+        ok:      { type: boolean }
+        created: { type: boolean }
+        item:    { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, created, item]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "the writer is the operator's, a human; no judgement by the guard"
+    implementation: backend/routes/deck_operator.py
+
+  - method: PATCH
+    path: /deck/operator/items/{book}/{item}
+    description: "the operator changes fields of a row; the answer and the flag of a row that needs a human answer are theirs to write"
+    request_body:
+      type: object
+      properties:
+        changes: { type: object }
+        at:      { type: string, nullable: true }
+      required: [changes]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, item]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "the writer is a human; no judgement by the guard"
+    implementation: backend/routes/deck_operator.py
+
+  - method: POST
+    path: /deck/operator/items/{book}/{item}/state
+    description: "the operator moves a row to a state; a goal is closed here only"
+    request_body:
+      type: object
+      properties:
+        to:       { type: string, enum: [todo, doing, waiting, someday, done, cancelled] }
+        reason:   { type: string, nullable: true }
+        evidence: { type: string, nullable: true }
+        at:       { type: string, nullable: true }
+      required: [to]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+        told: { type: array, items: { type: string } }
+      required: [ok, item, told]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "the same table of moves as for a tab; a human may do the moves that are for a human alone (confirm a provisional row, close a goal, finish a row that needs a human answer)"
+    implementation: backend/routes/deck_operator.py
+
+  - method: POST
+    path: /deck/operator/items/{book}/reorder
+    description: "the operator puts the rows under a parent in a new order (a drag on the screen)"
+    request_body:
+      type: object
+      properties:
+        parent_id: { type: integer, nullable: true }
+        ids:       { type: array, items: { type: integer } }
+      required: [ids]
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] } }
+      required: [ok, items]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "ids that are not exactly the children are 409 deck_refused not_exactly_the_children and nothing moves"
+    implementation: backend/routes/deck_operator.py
+
   - method: POST
     path: /agent-messages/relayed
     description: "別の機械の backend が、 自分のタブから預かった連絡をこの機械のタブへ届ける (= json)"
@@ -2376,11 +3282,12 @@ endpoints:
 
   - method: GET
     path: /stream/unified
-    description: "統合 SSE (= jsonl / status / overview / subagents / tickets / sys を 1 接続に多重化、 2026-07-14 電力効率工事)"
+    description: "統合 SSE (= jsonl / status / overview / subagents / tickets / deck / sys を 1 接続に多重化、 2026-07-14 電力効率工事)"
     response_kind: sse
     auth: tailnet
     invariants:
-      - "frame は data 行 JSON の channel envelope: {ch: sys|jsonl|status|overview|subagents|tickets, ...}"
+      - "frame は data 行 JSON の channel envelope: {ch: sys|jsonl|status|overview|subagents|tickets|deck, ...}"
+      - "the deck channel is `{ch: deck, data: {revisions, your_turn}}`: `revisions` is, for each declared book, a number that changes whenever a write to the book went through this backend (the screen reads again the books whose number changed), and `your_turn` is how many rows wait for the operator in every book (= the count on the screen's band; the same as `count` of GET /deck/operator/your-turn). One is sent when the connection opens, and another each time a write changed a book, and only when the picture differs. It carries no title, text or name of a row: the screen reads those through /deck/operator/*"
       - "the tickets channel is `{ch: tickets, data: {tickets, peers}}`: `tickets` is this machine's tickets as GET /tickets lists them (= with answer_pending, last_at, last_delivery, attention, origin, due and marks), `peers` is each other machine's `{waiting: N}` (= its tickets waiting for the operator, read every 60 s; only the ones kept outside every boundary) or `{unreadable: true}`. One is sent when the connection opens, and another each time a ticket's file or row changed or a count changed, and only when the picture differs"
       - "jsonl channel は query `jsonl=sid:off,...` / control op で購読宣言した sid のみ配信 (= fan-out 遮断)。 the sids that can be subscribed are the Claude tabs and the API tabs (= the table of backend/api_tabs/)"
       - "the status channel is sid → row. A Claude tab's row has model / ctx_pct / 5h / 7d and the rest; a window the account does not have, or that is not known, is null (never 0). An API tab's row is of another kind and holds only { kind: api, context_tokens, spend } (= spend is its wallet's spend this month, null when there is no figure), never a Claude row with empty fields, so the bar draws no 5h, 7d or NaN%"

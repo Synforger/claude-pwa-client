@@ -97,10 +97,9 @@ def test_a_tab_that_does_not_exist_is_the_message_doors_unknown_receiver(ticket_
 def test_a_tab_that_has_not_read_the_whole_boundary_may_hand_over_and_take_a_ticket_the_check_lets_through(
         ticket_env, delivered, unread_tab):
     ticket = _ticket()
-    ticket_env.guard.use("covers", covers={"refuse_sessions": [f"conv-{unread_tab}"]})
+    ticket_env.guard.leave_covers_key()                    # a configuration of before the key was dropped refuses nobody
     assert run(ticket_pass.pass_ticket("ses_a", ticket, "ses_b")) == {"ok": True, "id": ticket, "to": "ses_b"}
     assert ticket_index.get(ticket).holder == "ses_b" and [tab for tab, _text in delivered] == ["ses_b"]
-    assert ticket_env.guard.calls("covers") == []
 
 
 def test_a_line_to_the_receiver_that_the_message_check_stops_stops_the_pass_and_nothing_moves(ticket_env, delivered, monkeypatch):
