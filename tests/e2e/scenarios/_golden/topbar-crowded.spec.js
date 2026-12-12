@@ -1,10 +1,10 @@
 // Golden path: the topbar in its most crowded form still fits a phone. Every button it can show is there at once:
-// ⭐, 🎫 with its number, 📋, 📑 (a plan waits for approval), 🔐 (a permission window is open), 🖥 (screen sharing is
+// ⭐, 📋, 📑 (a plan waits for approval), 🔐 (a permission window is open), 🖥 (screen sharing is
 // set up) and 🧩. The rightmost button must stay on the screen at 375 and 390 px, the widths of the phones the screen
 // is used on.
 //
 // The plan and the permission window are put into the tab's status through the e2e doors, screen sharing through the
-// e2e localStorage switch, and the number through a ticket that asks the operator.
+// e2e localStorage switch.
 
 import { test, expect } from '@playwright/test'
 import { seedSession } from '../../helpers/fixture.js'
@@ -20,12 +20,7 @@ test.describe('golden: topbar', () => {
     await page.evaluate(() => localStorage.setItem('cpc_e2e_moonlight', '1'))
     await page.reload({ waitUntil: 'domcontentloaded' })
 
-    const opened = await request.post('/tickets', { form: { from: SID, title: 'Crowded topbar', text: 'Asks the operator', due: '' } })
-    expect(opened.ok()).toBeTruthy()
-    const { id } = await opened.json()
     try {
-      const asked = await request.post(`/tickets/${id}/asks`, { form: { from: SID, kind: 'decide', text: 'Which one?', recommend: 'This one', due: '2099-12-31' } })
-      expect(asked.ok()).toBeTruthy()
       const plan = await request.post(`/debug/e2e/inject-pending-plan/${SID}`, {
         data: { plan: 'do step A', tool_use_id: 'tool_plan_topbar', choices: [{ key: '1', label: 'auto-accept' }] },
       })
@@ -38,7 +33,6 @@ test.describe('golden: topbar', () => {
       await expect(page.locator('[data-testid=plan-approval-open-button]')).toBeVisible({ timeout: 15_000 })
       await expect(page.locator('[data-testid=permission-window-open-button]')).toBeVisible()
       await expect(page.locator('[data-testid=screenshare-toggle]')).toBeVisible()
-      await expect(page.locator('[data-testid=tickets-count]')).toHaveText('1/1', { timeout: 20_000 })
 
       for (const width of PHONE_WIDTHS) {
         await page.setViewportSize({ width, height: 844 })
@@ -50,8 +44,6 @@ test.describe('golden: topbar', () => {
         expect(last.x + last.width).toBeLessThanOrEqual(width)
       }
     } finally {
-      const closed = await request.post(`/tickets/${id}/close`, { form: { from: SID, text: 'Done' } })
-      expect(closed.ok()).toBeTruthy()   // it waits for the operator, which the next scenario must not see
       await seedSession(request, 'e2e-chat-golden')   // seeding the tab again drops the plan and the window it was given
     }
   })

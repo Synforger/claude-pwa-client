@@ -220,14 +220,13 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
 - `usage_yardstick` (任意): 7 日枠の 1% が何 $ かの物差し (JSON) の path。 形は `{"<口座の id>:…": <$>}` で、 口座ごとに
   最後の値を使います。 書かない時、 費用に % は付きません
 - `machine_name` (任意): この機械の名前 (= 文字列)。 [票](tickets.md) の id の頭に付きます (`<機械の名前>-<YYMMDD>-<NN>`)。
-  書かない時は host 名の最初の `.` までです。 票を 2 台で使う時は、 相手の機械の `agent_message_peers` での呼び名と同じにします
-  ([2 台の機械にまたがる票](tickets.md#2-台の機械にまたがる票))
+  書かない時は host 名の最初の `.` までです。 別の機械の票を読む時は、 相手の機械の `agent_message_peers` での呼び名と同じにします
+  ([2 台の機械の読み方](tickets.md#2-台の機械の読み方))
 - `ticket_place_check` / `ticket_places_check` / `ticket_write_check` / `ticket_read_check`
-  (`agent_message_check` がある時は 4 つとも必須、 無い時は任意): 票を読み書きできるタブを絞る検査コマンド
+  (`agent_message_check` がある時は 4 つとも必須、 無い時は任意): 票を読めるタブを絞る検査コマンド
   (= それぞれ語のリスト)。 `agent_message_check` の無い機械では、 書かない鍵の検査はしません。 ある機械では、
   欠けた鍵の段を `ticket_check_missing` で断ります。 語・終了 code・使える
-  `{名前}` は [tickets.md](tickets.md) の「検査コマンドを設定する」 を参照。 操作者の答えを持つタブへ打つ時は、 答えの文を
-  `agent_message_check` に掛けます ([検査に止められた答え](tickets.md#検査に止められた答え))。 `ticket_covers_check`
+  `{名前}` は [tickets.md](tickets.md) の「検査コマンドを設定する」 を参照。 `ticket_covers_check`
   の鍵は読まれません (設定に書いてあっても無視します)
 - `child_sessions_max` (任意): 1 つのタブが同時に持てる子のタブの数 (= 0 以上の整数。 書かない時と `null` は上限なし)。
   詳細: [child-sessions.md](child-sessions.md)
@@ -355,7 +354,7 @@ program がタブの一覧を自分の file に書き、 client がその行を 
 
 ### `calendar` (optional)
 
-The Google calendars shown beside the ticket list, by the tier the open tab works in. Without it the calendar panel says
+The Google calendars shown on the calendar panel, by the tier the open tab works in. Without it the calendar panel says
 that none is connected.
 
 ```json

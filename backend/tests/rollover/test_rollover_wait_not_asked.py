@@ -17,7 +17,8 @@ from starlette.testclient import TestClient
 
 import backend.rollover.rollover as watch
 from backend._common.state import SessionDef
-from backend.jsonl.jsonl_predicates import agent_envelope, AGENT_MESSAGE_OPENING, ticket_answer_envelope
+from backend.jsonl.jsonl_predicates import agent_envelope, AGENT_MESSAGE_OPENING
+from backend.tests.ticket_answer_sample import ticket_answer_envelope
 from backend.rollover.ahead_envelope import ahead_envelope
 from backend.routes import rollover as ro
 from backend.tests.rollover.test_rollover_operator_waiting import (  # noqa: F401 (= the fixture `tab`)

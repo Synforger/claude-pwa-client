@@ -176,8 +176,6 @@ class GetMachineLoadResponse(BaseModel):
 class GetTabStatusResponse(BaseModel):
     """GET /tab-status response"""
     model_config = ConfigDict(extra="forbid")
-    tickets: dict[str, Any]  # held (the tickets not closed that the tab holds, on this machine and the other) / waiting / waiting_operator / marks (overdue, due_soon, waiting_stale, idle) / age_unread (open or waiting tickets whose last line's time could not be read, so the two marks of age are unknown for them) / unanswered (the machines whose tickets are missing because they gave no list in time)
-    operator_tickets: dict[str, Any]  # the tickets that wait for the operator, whichever tab holds them, on this machine and in the other's list (which holds only tickets outside every boundary): waiting / outside (those the asking tab may not read) / unread (not read or judged in time, or without a time of asking) / oldest (id, holder = the holding tab's name, waited_sec since the first question after the operator's last answer; the earliest among the tickets the tab may read, null when there is none) / unanswered (the machines that gave no list in time)
     children: dict[str, Any]  # count / oldest_activity_sec (the longest any child's conversation has done nothing, null without a record) / tokens (input, cache write, cache read and output tokens of the conversations the client keeps for the children, sub-agents included, each answer once; null without a record) / without_record (the children with no conversation record, left out of the two figures)
 
 
@@ -664,11 +662,7 @@ class PostTicketsRequest(BaseModel):
 class PostTicketsResponse(BaseModel):
     """POST /tickets response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str  # <machine>-<YYMMDD>-<NN>
-    place_outside: bool  # true when the ticket is kept outside every boundary of the guard
-    operator_said: bool  # whether the operator's words went in as the second line
-    operator_said_left_out: Optional[str] = None  # why the words asked for did not go in (= no_operator_words)
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostTicketsTicketEntriesRequest(BaseModel):
@@ -680,9 +674,7 @@ class PostTicketsTicketEntriesRequest(BaseModel):
 class PostTicketsTicketEntriesResponse(BaseModel):
     """POST /tickets/{ticket}/entries response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    status: str  # open, waiting, waiting-operator or closed
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostTicketsTicketAsksRequest(BaseModel):
@@ -694,9 +686,7 @@ class PostTicketsTicketAsksRequest(BaseModel):
 class PostTicketsTicketAsksResponse(BaseModel):
     """POST /tickets/{ticket}/asks response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    status: str  # waiting-operator
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostTicketsTicketWithdrawRequest(BaseModel):
@@ -708,80 +698,55 @@ class PostTicketsTicketWithdrawRequest(BaseModel):
 class PostTicketsTicketWithdrawResponse(BaseModel):
     """POST /tickets/{ticket}/withdraw response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    status: str  # open
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostTicketsTicketAnswerRequest(BaseModel):
     """POST /tickets/{ticket}/answer request body"""
     model_config = ConfigDict(extra="forbid")
-    asked_at: str  # the `at` of the `asked` line the screen was showing
-    text: Optional[str] = None  # the operator's words (= not read when recommend is true)
-    recommend: Optional[bool] = None  # true takes the recommendation of that `asked` line as the answer
+    pass
 
 
 class PostTicketsTicketAnswerResponse(BaseModel):
     """POST /tickets/{ticket}/answer response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    queued: bool  # true: the answer is written and waits for the tab that holds the ticket
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostTicketsTicketOverturnRequest(BaseModel):
     """POST /tickets/{ticket}/overturn request body"""
     model_config = ConfigDict(extra="forbid")
-    decided_at: str  # the `at` of the decision's `added` line (= the line with decided) the screen was showing
-    text: Optional[str] = None  # a word of the operator's (optional)
+    pass
 
 
 class PostTicketsTicketOverturnResponse(BaseModel):
     """POST /tickets/{ticket}/overturn response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    queued: bool  # true: the line is written and waits for the tab that holds the ticket
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class GetTicketsTicketAnswerResponse(BaseModel):
     """GET /tickets/{ticket}/answer response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    status: str
-    wants: Optional[str] = None
-    holder: str
-    opener: str
-    place_outside: bool
-    entries: list[dict[str, Any]]  # every line by time, the operator's own words and the client's `answered` / `delivered` / `returned` / `seen` lines in them
-    answer_pending: list[str]  # the `asked_at` of every answer given that has no `delivered` line yet
-    answer_waiting: Optional[dict[str, Any]] = None  # what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)
-    last_delivery: Optional[dict[str, Any]] = None  # {result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer)
-    attention: Optional[str] = None  # why the ticket wants a look: waiting, delivery or no_holder; null when it does not
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostTicketsTicketAnswerHolderRequest(BaseModel):
     """POST /tickets/{ticket}/answer/holder request body"""
     model_config = ConfigDict(extra="forbid")
-    to: str  # the id of the tab of this machine that takes the ticket
+    pass
 
 
 class PostTicketsTicketAnswerHolderResponse(BaseModel):
     """POST /tickets/{ticket}/answer/holder response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    to: str
-    kept: Optional[bool] = None  # true when the tab's line was kept because the account hold stopped it
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostTicketsTicketAnswerSeenResponse(BaseModel):
     """POST /tickets/{ticket}/answer/seen response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    written: bool  # false when there was nothing to look at (= the screen was old)
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostTicketsTicketCloseRequest(BaseModel):
@@ -793,9 +758,7 @@ class PostTicketsTicketCloseRequest(BaseModel):
 class PostTicketsTicketCloseResponse(BaseModel):
     """POST /tickets/{ticket}/close response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    status: str  # closed
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostTicketsTicketPassRequest(BaseModel):
@@ -807,10 +770,7 @@ class PostTicketsTicketPassRequest(BaseModel):
 class PostTicketsTicketPassResponse(BaseModel):
     """POST /tickets/{ticket}/pass response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    to: str  # the receiving tab's id
-    kept: Optional[bool] = None  # the tab is stopped by the account hold, so the line is kept and delivered once an account is clear
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class GetTicketsHeldResponse(BaseModel):
@@ -833,7 +793,6 @@ class GetTicketsTicketResponse(BaseModel):
     opener: str  # the tab that asked first
     place_outside: Optional[bool] = None
     entries: list[dict[str, Any]]  # the lines; one the reader may not read is {kind, at, hidden: true, text} (= ticket_read_check)
-    answer_waiting: Optional[dict[str, Any]] = None  # what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)
 
 
 class GetTicketsResponse(BaseModel):
@@ -843,74 +802,28 @@ class GetTicketsResponse(BaseModel):
     tickets: list[dict[str, Any]]
 
 
-class PostAgentMessagesTicketsTicketEntriesRequest(BaseModel):
-    """POST /agent-messages/tickets/{ticket}/entries request body"""
-    model_config = ConfigDict(extra="forbid")
-    from_session: str  # the tab's id on the other machine
-    from_title: str  # the tab's name
-    text: str  # the line
-    waiting: Optional[bool] = None  # true sets the ticket aside (optional)
-    due: Optional[str] = None  # YYYY-MM-DD (optional)
-    decided: Optional[bool] = None  # true says the line is a decision; its first paragraph must be three lines (optional)
-
-
 class PostAgentMessagesTicketsTicketEntriesResponse(BaseModel):
     """POST /agent-messages/tickets/{ticket}/entries response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    status: str
-
-
-class PostAgentMessagesTicketsTicketCloseRequest(BaseModel):
-    """POST /agent-messages/tickets/{ticket}/close request body"""
-    model_config = ConfigDict(extra="forbid")
-    from_session: str  # the tab's id on the other machine
-    from_title: str  # the tab's name
-    text: str  # the last word, which may be empty
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostAgentMessagesTicketsTicketCloseResponse(BaseModel):
     """POST /agent-messages/tickets/{ticket}/close response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    status: str  # closed
-
-
-class PostAgentMessagesTicketsTicketPassRequest(BaseModel):
-    """POST /agent-messages/tickets/{ticket}/pass request body"""
-    model_config = ConfigDict(extra="forbid")
-    from_session: str  # the tab's id on the other machine
-    from_title: str  # the tab's name
-    to_machine: str  # the machine the receiving tab is on
-    to: str  # the receiving tab's id or name on that machine
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostAgentMessagesTicketsTicketPassResponse(BaseModel):
     """POST /agent-messages/tickets/{ticket}/pass response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    id: str
-    to: str  # the holder as the other machine reads it
-    kept: Optional[bool] = None
-
-
-class PostAgentMessagesTicketsTicketNotifyRequest(BaseModel):
-    """POST /agent-messages/tickets/{ticket}/notify request body"""
-    model_config = ConfigDict(extra="forbid")
-    to: str  # the tab's id or name on this machine
-    from_machine: str  # the machine the handing tab is on (= this one or the caller)
-    from_session: str  # the handing tab's id
-    from_title: str  # the handing tab's name
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class PostAgentMessagesTicketsTicketNotifyResponse(BaseModel):
     """POST /agent-messages/tickets/{ticket}/notify response"""
     model_config = ConfigDict(extra="forbid")
-    ok: bool
-    to: str  # the tab's id here
-    kept: Optional[bool] = None
+    ok: Optional[bool] = None  # never true: every answer of this door is the 410
 
 
 class GetAgentMessagesTicketsHeldResponse(BaseModel):

@@ -101,10 +101,7 @@ backend/machine_load/bundle_mask.py | backend/tests/machine_load/test_bundle_mas
 backend/machine_load/reader_masks.py | backend/tests/machine_load/test_reader_masks.py | A tab the backend knows reads the heavy bundles with their tabs hidden as `tabs list` hides them from it, under an outward name when the guard gives one; the state file's reader reads them as one that has read no boundary.
 backend/tab_status/child_facts.py | backend/tests/tab_status/test_child_facts.py | The figures of a child tab come from its own conversation records, also while it sleeps.
 backend/tab_status/record_tokens.py | backend/tests/tab_status/test_record_tokens.py | The tokens of each answer in a record are counted once, however the record grows.
-backend/tab_status/status_view.py | backend/tests/tab_status/test_status_view.py | A tab's counts of tickets and children say what could not be read instead of showing zero.
-backend/tab_status/operator_view.py | backend/tests/tab_status/test_operator_view.py | Of the tickets that wait for the operator only one the tab may read is named, the one that has waited longest.
-backend/tab_status/operator_facts.py | backend/tests/tab_status/test_operator_facts.py | Every tab's tickets that wait for the operator are read from both machines and judged for the asking tab, and what cannot be read or judged is not shown as readable.
-backend/tab_status/ticket_facts.py | backend/tests/tab_status/test_ticket_facts.py | The tickets a tab holds on both machines are counted without asking the guard and without waiting for a slow machine.
+backend/tab_status/status_view.py | backend/tests/tab_status/test_status_view.py | A tab's counts of its child tabs say what could not be read instead of showing zero.
 
 # --- child tabs, forks and tier tabs ---
 backend/child_watch/child_memo.py | backend/tests/child_watch/test_child_memo.py | The state line of a child's memo is read and rewritten without losing anything else in the memo.
@@ -137,7 +134,7 @@ backend/cli/ask.py | backend/tests/cli/test_tabs_ask_stream.py | `tabs ask --str
 backend/cli/capacity.py | backend/tests/cli/test_tabs_capacity.py | `tabs capacity` prints the backend's numbers or its refusal, with the asking tab named, and the machine's load and heavy bundles, which `--machine` prints without asking the backend; a bundle of a tab the asking tab may not see is hidden, and without a judgement every one but its own, its children's and its parent's.
 backend/usage/cost_command.py | backend/tests/cli/test_tabs_usage_cost.py | `tabs usage-cost` prints the backend's answer as one line of JSON, and fails with one line on stderr: exit 3 when the other machine does not answer, 1 for every other failure, 2 for arguments that cannot be read.
 backend/machine_load/machine_now.py | backend/tests/cli/test_tabs_capacity.py | The machine is measured once into the state file's shape without `state`, while no backend runs.
-backend/cli/tab_status.py | backend/tests/cli/test_tabs_status.py | `tabs status` prints three lines and says on the line which count could not be read.
+backend/cli/tab_status.py | backend/tests/cli/test_tabs_status.py | `tabs status` prints the line of the child tabs and says on it which count could not be read.
 backend/cli/ticket.py | backend/tests/cli/test_tabs_ticket.py | `tabs ticket` sends what its words and files say, prints what came back, and stops with a reason on anything it cannot send.
 backend/cli/ide.py | backend/tests/cli/test_tabs_ide.py | `tabs ide` reads the VS Code window or sends it a hand as `{kind, args}` with the file made absolute, prints what the window last failed to do, and a refusal is one line that says why.
 backend/cli/ide_commands/guard.py | backend/tests/cli/test_ide_guard.py | The paths a command returns that the guard says the tab may not read are left out and counted, and all of them are left out when the guard cannot be asked or its answer names no path asked about.
@@ -245,7 +242,6 @@ POST /agent-messages | backend/tests/routes/test_agent_messages_peer_outbox.py |
 POST /agent-messages | backend/tests/routes/test_agent_messages_stop.py | A stop of the backend ends a delivery, and the sender is told whether anything was typed.
 POST /agent-messages | backend/tests/routes/test_agent_messages_wake.py | A woken tab is typed to only once its screen is ready, and a message it did not take is not reported as arrived.
 agent_message_receivers | backend/tests/message_guards/test_sender_gate.py | A tab configured with named senders refuses all others, saying where to write instead, and nothing is typed or woken.
-agent_message_receivers | backend/tests/message_guards/test_sender_gate_tickets.py | Passing a ticket to a guarded tab is refused like a message, while the operator's own actions go through.
 backend/message_guards/wake_burst.py | backend/tests/message_guards/test_wake_burst.py | A sender that reaches three different tabs inside the window counts as a burst.
 backend/message_guards/wake_watch.py | backend/tests/message_guards/test_wake_watch.py | A burst writes one log line and stops no message.
 backend/peers/outbox_flush.py | backend/tests/peers/test_outbox_flush.py | Kept messages are sent oldest first when the machine answers, and the sender is told what became of each one.
@@ -308,8 +304,8 @@ GET /sessions | backend/tests/routes/test_sessions_account_on_wake.py | A sleepi
 GET /sessions/overview | backend/tests/routes/test_sessions_overview_get.py | The overview door returns the same content as the stream.
 backend/_common/state.py | backend/tests/routes/test_sessions_overview_membership.py | Adding or removing a tab updates every open list at once.
 GET /sessions/{id}/subagents | backend/tests/routes/test_subagents_routes.py | Sub-agents and workflows of a tab are listed with their state and transcripts, and ids that leave the folder are refused.
-GET /tab-status | backend/tests/routes/test_tab_status_routes.py | A tab on this machine gets the counts of its own tickets and children and of the tickets that wait for the operator, with none it may not read named.
-backend/routes/tickets.py | backend/tests/routes/test_ticket_routes.py | The ticket doors validate their forms and answer only this machine, except where the operator's screen reads and answers.
+GET /tab-status | backend/tests/routes/test_tab_status_routes.py | A tab on this machine gets the counts of its own child tabs, and only a program on this machine may ask.
+backend/routes/tickets.py | backend/tests/routes/test_ticket_routes.py | The doors that read validate their forms and answer only this machine; every door that wrote answers that tickets moved to Deck.
 GET /stream/unified | backend/tests/routes/test_unified_stream.py | One stream carries the subscribed tabs from their positions without losing events, and stops cleanly.
 
 # --- settings screen ---
@@ -407,39 +403,27 @@ backend/terminal/routes.py | backend/tests/terminal/test_voice_interrupt.py | A 
 ws /ws/pty/{id} | backend/tests/transport/test_heartbeat.py | A terminal ping is answered with a pong in the contract's shape.
 
 # --- tickets ---
-backend/tickets/answer_delivery.py | backend/tests/tickets/test_answer_delivery.py | The operator's answer is typed once into the holder when it can take it, and otherwise waits and is tried again; words the message check stops are told to the holder in one line instead, and the answer stays in the ticket.
-backend/tickets/answer_judgement.py | backend/tests/tickets/test_answer_judgement.py | Whether an answer is typed, kept or returned follows the state of its holder.
-backend/tickets/answer_queue.py | backend/tests/tickets/test_answer_queue.py | The queue file holds each answer once, as keys without any words.
 backend/tickets/guard_command.py | backend/tests/tickets/test_guard_command.py | The guard's command receives its values, the text in a private file that is removed afterwards.
-backend/tickets/relay_home.py | backend/tests/tickets/test_relay_home.py | The other machine can work only on tickets outside every boundary and never receives the operator's own words, and each list it asks for leaves one log line of the tickets read and the seconds it took.
+backend/tickets/relay_home.py | backend/tests/tickets/test_relay_home.py | The other machine can read only tickets outside every boundary and never receives the operator's own words, and the doors that wrote answer that tickets moved to Deck.
 backend/tickets/relay_home.py | backend/tests/tickets/test_relay_home_held.py | The other machine's list of what a tab holds gives only that tab's open tickets outside every boundary, with only their title and next step judged.
 backend/tickets/relay_judgement.py | backend/tests/tickets/test_relay_judgement.py | Ticket ids and tab names say which machine they belong to, as each reader sees them.
-POST /tickets/{id}/answer | backend/tests/tickets/test_ticket_answer.py | The operator's answer is accepted only for the question that is waiting, written once and queued.
-backend/tickets/ticket_service.py | backend/tests/tickets/test_ticket_changes.py | Lines can be added to, asked on and listed from an open ticket, a closed one takes none, and parallel writes are all kept.
-backend/tickets/ticket_checks.py | backend/tests/tickets/test_ticket_checks.py | Nothing is written or read that the guard refuses or cannot judge, and each reading leaves one log line of how many lines and writers were judged, how many hidden and the seconds it took.
+backend/tickets/ticket_service.py | backend/tests/tickets/test_ticket_changes.py | A closed ticket takes no line, a ticket is read back with its lines and listed with its title, and parallel writes are all kept.
+backend/tickets/ticket_checks.py | backend/tests/tickets/test_ticket_checks.py | Nothing is read that the guard refuses or cannot judge, the place command is told what it needs, and each reading leaves one log line of how many lines and writers were judged.
 backend/_common/config.py | backend/tests/tickets/test_ticket_config.py | Missing or miswritten ticket settings are named.
 backend/tickets/ticket_headline.py | backend/tests/tickets/test_ticket_headline.py | A ticket is headed by the first paragraph of its newest opening or added line, or by the question it waits on, and `show` prints it first.
 backend/tickets/ticket_tally.py | backend/tests/tickets/test_ticket_tally.py | A closed ticket gets one line with the time from open to close and each holder's cost, and no cost is made up without a price table.
 backend/tickets/ticket_entry.py | backend/tests/tickets/test_ticket_entry.py | A ticket is a file of one JSON line per entry, read back in time order, with unreadable lines masked.
-backend/tickets/ticket_feed.py | backend/tests/tickets/test_ticket_feed.py | The tickets sent to the screen carry the same fields as the list.
 backend/tickets/ticket_held.py | backend/tests/tickets/test_ticket_held.py | `tabs ticket mine` gives exactly the tickets a tab holds, with what it may read and write.
 backend/tickets/ticket_held.py | backend/tests/tickets/test_ticket_held_parallel.py | Looking at held tickets a few at once gives the same result as one by one.
 backend/tickets/ticket_held.py | backend/tests/tickets/test_ticket_held_peer_cost.py | Listing a tab's tickets kept on the other machine costs one call there and the guard's commands for 2 lines of each ticket.
 backend/tickets/ticket_id.py | backend/tests/tickets/test_ticket_id.py | Only a well-formed ticket id is ever used as a file name.
 backend/tickets/ticket_view.py | backend/tests/tickets/test_ticket_marks.py | Overdue, due soon, stale and idle marks appear exactly at their limits.
-POST /tickets/{id}/overturn | backend/tests/tickets/test_ticket_decided.py | A decision is an added line whose first paragraph is exactly three lines, the operator's asking for it to be undone is written once and typed into the holder, and nothing of it leaves for the other machine.
-backend/tickets/ticket_service.py | backend/tests/tickets/test_ticket_open.py | A new ticket gets an unused id, its place and its origin, with the operator's words only when they started the work.
-backend/tickets/ticket_operator.py | backend/tests/tickets/test_ticket_operator.py | The operator reads whole tickets, hands unheld ones to a tab and is notified of questions.
-backend/tickets/ticket_pass.py | backend/tests/tickets/test_ticket_pass.py | A passed ticket moves only when the receiving tab was told.
-backend/tickets/ticket_add_refusals.py | backend/tests/tickets/test_ticket_add_refusals.py | While a tab's addition to a ticket stands refused by the check, its pass, ask and close of that ticket are refused and change nothing, on either machine.
+backend/tickets/ticket_index.py | backend/tests/tickets/test_ticket_index.py | The index holds a ticket's place key, holder, state and origin and no title or text, and an older row is read with its defaults.
 backend/tickets/ticket_places.py | backend/tests/tickets/test_ticket_places.py | A boundary's folder is never written to the index, only its key.
-backend/tickets/ticket_relay.py | backend/tests/tickets/test_ticket_relay.py | A command on the other machine's ticket returns that machine's answer, keeps nothing, and says when it may have been done.
+backend/tickets/ticket_relay.py | backend/tests/tickets/test_ticket_relay.py | A read of the other machine's ticket returns that machine's answer, keeps nothing, and the doors that wrote are refused before they look at whose ticket it is.
 backend/tickets/ticket_relocate.py | backend/tests/tickets/test_ticket_relocate.py | At start, tickets that may not stay outside every boundary move to their opener's place with every line.
-backend/tickets/ticket_return.py | backend/tests/tickets/test_ticket_return.py | A ticket whose holder is gone returns to the tab that asked first.
-backend/tickets/ticket_stop.py | backend/tests/tickets/test_ticket_stop.py | A stop of the backend ends ticket waits and says whether anything was changed.
-backend/tickets/ticket_state.py | backend/tests/tickets/test_ticket_transitions.py | Each action moves a ticket to the state the table of states says, even when two arrive together.
-backend/tickets/ticket_view.py | backend/tests/tickets/test_ticket_view.py | The screen shows pending and failed answers, and an unreadable machine is not counted as zero.
-backend/tickets/ticket_wake.py | backend/tests/tickets/test_ticket_wake.py | Every ticket change and every new count of the other machine updates connected screens.
+backend/tickets/ticket_stop.py | backend/tests/tickets/test_ticket_stop.py | A stop of the backend ends the waits of the doors that read and says nothing was changed.
+backend/tickets/ticket_view.py | backend/tests/tickets/test_ticket_view.py | The time of a ticket's last line is read from its lines.
 
 # --- the page server and tools outside the backend ---
 backend/main.py | backend/tests/main/test_main_page_server.py | The page origin gets its own listener, and a busy port leaves the backend running.

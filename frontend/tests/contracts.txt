@@ -15,7 +15,6 @@
 # --- service worker and build ---
 public/sw.js                                                  | tests/__sw__/sw.test.js                                                   | The app shell is cached under one key and its entry page comes from the network, while API requests, frames and embedded apps are left alone.
 public/sw.js                                                  | tests/__sw__/sw.test.js                                                   | A new worker reloads only the screens that cannot move themselves, after a wait, and records what it did.
-public/sw.js                                                  | tests/__sw__/sw.test.js                                                   | A ticket notification is silent on the screen that shows that ticket, and tapping it opens the ticket on a running screen or starts the app there.
 build/publishDist.js                                          | tests/build/publishDist.test.js                                           | Publishing a build never serves an entry page with missing files, and keeps the files of the build it replaces for screens still on it.
 build/stampServiceWorker.js                                   | tests/build/stampServiceWorker.test.js                                    | The cache name of the service worker changes exactly when the bundle or the worker changes, and a worker without the placeholder is not shipped.
 
@@ -122,7 +121,7 @@ src/tools/_shared.js                                          | tests/tools/file
 # --- tab list ---
 src/features/session-drawer/AccountPin.jsx                    | tests/features/session-drawer/accountPin.test.jsx                         | The account pin and its menu entry appear only when two or more accounts are configured.
 src/features/session-drawer/SessionDrawer.jsx                 | tests/features/session-drawer/apiTabRow.test.jsx                          | The row of an API tab shows its name and context amount, and no mark or menu of a Claude tab.
-src/features/session-drawer/appLinks.js                       | tests/features/session-drawer/appLinks.test.js                            | A link that opens the app shows the tab or ticket it names.
+src/features/session-drawer/appLinks.js                       | tests/features/session-drawer/appLinks.test.js                            | A link that opens the app shows the tab it names.
 src/features/session-drawer/applyOverviewSnapshot.js          | tests/features/session-drawer/applyOverviewSnapshot.test.js               | The stop button follows the backend, holding what was just pressed until the backend catches up.
 src/features/session-drawer/useSessions.js                    | tests/features/session-drawer/backendTruth.test.jsx                       | The tab list becomes what the backend says even when the screen woke with an old copy or the first fetch failed.
 src/features/session-drawer/SessionDrawer.jsx                 | tests/features/session-drawer/dockedDrawer.test.jsx                       | On a wide screen with a mouse the tab list stays on the left until closed, and elsewhere it covers the screen and closes after use.
@@ -140,12 +139,12 @@ src/features/session-drawer/sessionAsleep.js                  | tests/features/s
 src/features/session-drawer/sessionContext.js                 | tests/features/session-drawer/sessionContext.test.js                      | A tab row follows renames, moves into or out of Other and, for an API tab, its context figures.
 src/features/session-drawer/sessionIds.js                     | tests/features/session-drawer/sessionIds.test.js                          | A tab opened or closed elsewhere is noticed, and a change of order alone is not.
 src/features/session-drawer/treeReport.js                     | tests/features/session-drawer/treeReport.test.js                          | The report sent about the tab tree says how many tabs, tiers and folders the screen had and what caused it.
-src/features/session-drawer/useDeepLink.js                    | tests/features/session-drawer/useDeepLink.test.jsx                        | A tab, ticket or file named in the page address opens once and the mark leaves the address.
+src/features/session-drawer/useDeepLink.js                    | tests/features/session-drawer/useDeepLink.test.jsx                        | A tab or file named in the page address opens once and the mark leaves the address.
 src/features/push-notify/useSessionBadges.js                  | tests/features/push-notify/deriveSessionBadges.test.js                    | A tab shows one badge for working, waiting or unread by priority, and an API tab none.
 src/features/push-notify/usePushSubscription.js               | tests/features/push-notify/pushIntent.test.jsx                            | Notifications turned off stay off even when the device answers late, and ones left on are subscribed again.
 
 # --- bars ---
-src/features/topbar/Topbar.jsx                                | tests/features/topbar/Topbar.api.test.jsx                                 | The top bar offers notes and plan approval only for a Claude tab, and counts the tickets that want a look.
+src/features/topbar/Topbar.jsx                                | tests/features/topbar/Topbar.api.test.jsx                                 | The top bar offers notes and plan approval only for a Claude tab.
 src/features/topbar/Topbar.jsx                                | tests/features/topbar/Topbar.docked.test.jsx                              | The menu button opens and shuts a docked tab list and remembers it, and elsewhere only opens the list.
 src/features/machine-load/MachineLoadBand.jsx                 | tests/features/machine-load/MachineLoadBand.test.jsx                      | The machine's load band shows the state, the load against the line and at most three bundles only while the machine is over the line, read at the front and once a minute.
 src/features/status-bar/MoreMenu.jsx                          | tests/features/status-bar/MoreMenu.api.test.jsx                           | The more menu exists only for a Claude tab.
@@ -189,16 +188,6 @@ src/features/settings/ApiWalletCard.jsx                       | tests/features/s
 src/features/settings/apiSourceDraft.js                       | tests/features/settings/apiSourceDraft.test.js                            | The card of an API tab program sends only changed and valid values.
 src/features/settings/settingsApi.js                          | tests/features/settings/settingsApi.test.js                               | The settings requests send the change and report the reasons of a refusal.
 src/features/settings/settingsDraft.js                        | tests/features/settings/settingsDraft.test.js                             | Typed settings become a patch of only what changed, and a value out of range sends nothing.
-
-# --- tickets ---
-src/features/tickets/TicketDrawer.jsx                         | tests/features/tickets/TicketDrawer.test.jsx                              | The ticket list groups tickets of all tabs by what they need and says what each machine has waiting.
-src/features/tickets/TicketView.jsx                           | tests/features/tickets/TicketView.test.jsx                                | A ticket can be answered, handed on and confirmed, a draft written for an earlier question is kept and not sent as it is, and HTML in its text is never rendered.
-src/features/tickets/TicketView.jsx                           | tests/features/tickets/useFollowLatest.test.jsx                           | A ticket opens on its newest line and follows it unless the user has scrolled up.
-src/features/tickets/ticketDecided.js                       | tests/features/tickets/ticketDecided.test.js                              | A decision is read as its three lines and what follows, with the operator's asking for an undo attached, and a line that is not three lines is no decision.
-src/features/tickets/TicketDecided.jsx                        | tests/features/tickets/TicketDecided.test.jsx                             | A decision shows under the head as three lines with its candidates folded, is undone from its own frame in one step, and an undone one moves to the folded earlier decisions.
-src/features/tickets/ticketGroups.js                          | tests/features/tickets/ticketGroups.test.js                               | Tickets that need the user come first and are counted, and old closed ones are left out.
-src/features/tickets/ticketLower.js                           | tests/features/tickets/ticketLower.test.js                                | The bottom of a ticket offers only what can be done in its current state.
-src/state/tickets.js                                          | tests/features/tickets/ticketsState.test.js                               | A malformed ticket snapshot leaves the list as it was, and a draft stays with its question.
 
 # --- deck ---
 src/features/deck/yourTurnRow.js                              | tests/features/deck/yourTurnRow.test.js                                   | A row of "your turn" shows the way from the goal above its title, the conclusion, the recommendation and the due day, and one button for each candidate answer with the recommended one marked.

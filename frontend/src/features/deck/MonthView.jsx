@@ -4,7 +4,7 @@
 
 import { Suspense, lazy, useCallback, useRef, useState } from 'react'
 import { useT } from '../../i18n/t.js'
-import { useIsWide } from '../tickets/useIsWide.js'
+import { useIsWide } from '../../_common/useIsWide.js'
 import CalendarBar from './CalendarBar.jsx'
 import OutlookBand from './OutlookBand.jsx'
 import { tierLabel } from './tierId.js'

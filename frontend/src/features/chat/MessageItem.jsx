@@ -11,7 +11,6 @@ import { diffLines, compactDiff } from '../../_common/diff.js'
 import { apiFetch } from '../../_common/api.js'
 import { TOOL_RESULT_DISPLAY_CHARS } from '../../_common/constants.js'
 import { useT } from '../../i18n/t.js'
-import { setOverlay } from '../../state/ui.js'
 import {
   noticeLabel, noticeSentence, parseAgentMessage, parseClientNotice, parseInterrupt, parseRollover, parseTabOpen,
 } from './agentMessage.js'
@@ -56,8 +55,6 @@ function LinkifiedResult({ text, onOpenFile, errorClass }) {
 // どこに居るか」 なので、 一度取れた値はセッション中変わらない前提で保持してよい。
 // ファイル取得自体の失敗 (ネットワーク / abort) はキャッシュしない (= 次の mount で再試行)。
 const editBaseLineCache = new Map()
-// The client's notices that name a ticket: pressing the line opens the ticket screen
-const TICKET_LINK_NOTICES = new Set(['ticket-answer', 'ticket-returned', 'ticket-overturn'])
 const EDIT_BASELINE_CACHE_MAX = 500
 
 // ファイル本体は path 単位で持つ (= 基準行キャッシュとは別レイヤ)。 1 つのファイルを複数回
@@ -304,7 +301,7 @@ function MetaLine({ meta, streaming, trailing }) {
   )
 }
 
-// 別のタブから届いた伝言 (= 票でない物) の吹き出し。 既定は「送り主 + 本文の頭の 1 行」 だけに畳み、
+// 別のタブから届いた伝言の吹き出し。 既定は「送り主 + 本文の頭の 1 行」 だけに畳み、
 // 1 行を押すと操作者の発話の引用と本文が開く。 開閉はこの吹き出しの中だけで持ち、 保存しない。
 function firstFilledLine(text) {
   const line = text.split('\n').find((l) => l.trim() !== '')
@@ -317,8 +314,8 @@ function FoldedRelayed({ relayed, onOpenFile }) {
   return (
     <div className="relayed-block">
       <div className="relayed-from" data-testid="relayed-from">{t('chat.relayed_from', { name: relayed.from })}</div>
-      {/* 畳んだ 1 行は、 票を渡す連絡の 1 行 (.relayed-ticket-link) と同じ形と色にする */}
-      <button type="button" className="relayed-ticket-link relayed-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="relayed-toggle">
+      {/* 畳んだ 1 行は、 連絡の 1 行 (.relayed-line-link) と同じ形と色にする */}
+      <button type="button" className="relayed-line-link relayed-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="relayed-toggle">
         {!open && <span className="relayed-head" data-testid="relayed-head">{firstFilledLine(relayed.text)}</span>}
         <span className="relayed-mark" aria-hidden="true">{open ? '▾' : '▸'}</span>
       </button>
@@ -565,14 +562,6 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast,
           <StopReasonChip meta={msg.meta} streaming={live} />
           <MetaLine meta={msg.meta} streaming={live} trailing={agentForkBtn} />
         </div>
-      ) : relayed && relayed.ticket ? (
-        <div className="relayed-block">
-          <div className="relayed-from" data-testid="relayed-from">{t('chat.relayed_from', { name: relayed.from })}</div>
-          {/* 票を渡す連絡は、 本文が決まった 1 行なので、 押すと票の画面が開く 1 行にする (= 畳まない) */}
-          <button type="button" className="relayed-ticket-link" onClick={() => setOverlay('ticket', relayed.ticket)} data-testid="relayed-ticket-link">
-            {t('chat.ticket_handed', { id: relayed.ticket })}
-          </button>
-        </div>
       ) : relayed ? (
         <FoldedRelayed relayed={relayed} onOpenFile={onOpenFile} />
       ) : rollover ? (
@@ -593,12 +582,6 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast,
         <div className="relayed-block">
           <div className="relayed-from" data-testid="tab-open-label">{t('chat.tab_open')}</div>
           <span className="bubble" data-testid="tab-open-body">{tabOpen.tier ?? '?'}</span>
-        </div>
-      ) : notice && TICKET_LINK_NOTICES.has(notice.kind) && notice.ticket ? (
-        <div className="relayed-block">
-          <button type="button" className="relayed-ticket-link" onClick={() => setOverlay('ticket', notice.ticket)} data-testid="ticket-answer-link">
-            {noticeLabel(notice, t)}
-          </button>
         </div>
       ) : notice ? (
         <div className="relayed-block">

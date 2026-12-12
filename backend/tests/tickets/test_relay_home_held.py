@@ -8,11 +8,13 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+from backend._common import paths
 from backend.routes import tickets as ticket_routes
 from backend.tests.async_run import run
-from backend.tests.tickets.samples import PEER_ADDRESS, asked_at_of, outside_ticket, relay_env  # noqa: F401
+from backend.tests.tickets.samples import PEER_ADDRESS, add_line, ask_line, outside_ticket, relay_env  # noqa: F401
 from backend.tests.tickets.samples import ticket_env  # noqa: F401
-from backend.tickets import relay_home, ticket_answer, ticket_entry, ticket_file, ticket_index, ticket_service
+from backend.tickets import relay_home, ticket_entry, ticket_file, ticket_index, ticket_service
+from backend.tickets.ticket_entry import Writer
 
 READER = "ses_x"
 #: How the index names the reader's tab (= a tab of the machine `company`)
@@ -39,7 +41,9 @@ def _held(since: str | None = None) -> list[dict]:
 
 
 def _relayed_line(ticket: str, text: str) -> None:
-    run(relay_home.add("company", ticket, READER, "notes", text))
+    """A line of the other machine's tab, as this machine keeps it (= `<machine>:<tab>` and `<title> @<machine>`)."""
+    entry = ticket_entry.make_entry(ticket_entry.ADDED, Writer(HELD_BY_READER, "notes @company", ""), text, at=ticket_service.now())
+    ticket_service.write_entry(ticket, paths.TICKETS_DIR, entry)
 
 
 def test_only_the_open_tickets_outside_every_boundary_the_tab_holds_are_given_newest_first(home):
@@ -64,7 +68,7 @@ def test_a_line_gives_the_title_the_next_step_and_the_times_and_no_other_line(ho
 def test_only_the_title_and_the_next_step_are_judged_for_the_tab_however_long_the_ticket_is(home):
     ticket = outside_ticket(holder=HELD_BY_READER)
     for number in range(LONG_TICKET_LINES):
-        run(ticket_service.add("ses_b", ticket, f"step {number}"))
+        add_line(ticket, "ses_b", f"step {number}")
     home.guard.use("read")
     [item] = _held()
     judged = home.guard.calls("read")
@@ -74,7 +78,7 @@ def test_only_the_title_and_the_next_step_are_judged_for_the_tab_however_long_th
 
 def test_a_title_and_a_next_step_the_tab_may_not_read_are_not_given(home):
     ticket = outside_ticket(title="secret title", holder=HELD_BY_READER)
-    run(ticket_service.add("ses_b", ticket, "a secret step"))
+    add_line(ticket, "ses_b", "a secret step")
     home.guard.use("read", read={"refuse_containing": "secret"})
     [item] = _held()
     assert (item["title"], item["next"]) == (None, ticket_entry.HIDDEN_TEXT)
@@ -82,8 +86,10 @@ def test_a_title_and_a_next_step_the_tab_may_not_read_are_not_given(home):
 
 def test_the_operators_words_give_no_line_of_a_tab_and_no_word(home):
     ticket = outside_ticket()
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", "A", due="2099-12-31"))
-    run(ticket_answer.answer(ticket, asked_at_of(home.tickets, ticket), "Take B", False))
+    ask_line(ticket, "ses_a", "A or B?", recommend="A", due="2099-12-31")
+    asked_at = ticket_file.read(home.tickets, ticket)[-1]["at"]
+    ticket_service.record(ticket, home.tickets, ticket_entry.make_entry(
+        ticket_entry.ANSWERED, ticket_entry.CLIENT_WRITER, "Take B", at=ticket_service.now(), asked_at=asked_at))
     ticket_index.put(ticket, ticket_index.get(ticket)._replace(holder=HELD_BY_READER, status="open"))
     [item] = _held()
     assert "Take B" not in str(item) and item["next"] == "A or B?"
@@ -91,7 +97,7 @@ def test_the_operators_words_give_no_line_of_a_tab_and_no_word(home):
 
 def test_written_since_counts_the_tabs_own_lines_only_and_is_none_without_a_time(home):
     ticket = outside_ticket(holder=HELD_BY_READER)
-    run(ticket_service.add("ses_b", ticket, "another tab"))
+    add_line(ticket, "ses_b", "another tab")
     assert _held("2000-01-01T00:00:00.000Z")[0]["written_since"] is False
     _relayed_line(ticket, "mine")
     assert _held("2000-01-01T00:00:00.000Z")[0]["written_since"] is True

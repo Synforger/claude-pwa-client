@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// The Deck button of the top bar stands between 🎫 and 📋, shows how many rows wait for the operator, and opens the Deck screen.
+// The Deck button of the top bar stands between ⭐ and 📋, shows how many rows wait for the operator, and opens the Deck screen.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, act } from '@testing-library/react'
 
@@ -26,19 +26,19 @@ afterEach(() => {
 })
 
 describe('the Deck button', () => {
-  it('stands between 🎫 and 📋, and 🎫 stays', () => {
+  it('stands between ⭐ and 📋', () => {
     const { getByTestId } = render(<Topbar />)
     const deck = getByTestId('deck-open-button')
-    expect(deck.previousElementSibling).toBe(getByTestId('tickets-open-button'))
+    expect(deck.previousElementSibling).toBe(getByTestId('favorites-open-button'))
     expect(deck.nextElementSibling).toBe(getByTestId('notes-open-button'))
   })
 
-  it('stands between 🎫 and the next button of a tab with no notes too', () => {
+  it('stands after ⭐ of a tab with no notes too', () => {
     setSessions([{ id: 'api_bot', agent_id: 'agent_a', title: 'Bot', created_at: 0, kind: 'api' }])
     setActiveId('api_bot')
     const { getByTestId, queryByTestId } = render(<Topbar />)
     expect(queryByTestId('notes-open-button')).toBeNull()
-    expect(getByTestId('deck-open-button').previousElementSibling).toBe(getByTestId('tickets-open-button'))
+    expect(getByTestId('deck-open-button').previousElementSibling).toBe(getByTestId('favorites-open-button'))
   })
 
   it('shows no number while nothing waits, then the number the channel carries', () => {

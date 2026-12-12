@@ -25,7 +25,8 @@ import backend.rollover.rollover as watch
 import backend.terminal.first_message as first_message
 import backend.terminal.routes as terminal_routes
 from backend._common.state import SessionDef, StreamState
-from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENING, CLIENT_NOTICE_OPENING, ticket_answer_envelope
+from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENING, CLIENT_NOTICE_OPENING
+from backend.tests.ticket_answer_sample import ticket_answer_envelope
 from backend.permission_window import window_hold
 from backend.rollover.ahead_envelope import ahead_envelope
 from backend.routes import rollover as ro

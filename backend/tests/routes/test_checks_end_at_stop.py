@@ -82,17 +82,3 @@ def test_a_stop_ends_the_check_and_what_it_started(run_check: Callable[[list[str
                     os.kill(pid, signal.SIGKILL)
 
     assert asyncio.run(scenario()) == []
-
-
-def test_a_stop_ends_the_ticket_channel_without_an_error(monkeypatch: pytest.MonkeyPatch) -> None:
-    async def stopped() -> dict:
-        raise BackendStopping
-
-    monkeypatch.setattr(unified_stream.ticket_feed, "snapshot", stopped)
-
-    async def scenario() -> None:
-        changed = asyncio.Event()
-        changed.set()
-        await asyncio.wait_for(unified_stream._tickets_pump(object(), changed, ""), WAIT_SEC)
-
-    asyncio.run(scenario())

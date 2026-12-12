@@ -1,7 +1,6 @@
-"""Refuse a message, or the line of a ticket's pass, to a tab that takes them only from named senders
-(`agent_message_receivers`). Called before anything is typed and before the receiver is woken, by
-`routes/agent_messages.py` (a message from a tab of this machine or of another) and by the tickets (`ticket_pass.py`,
-`relay_home.py`). What the operator types or answers, and the client's own lines, do not come this way.
+"""Refuse a message to a tab that takes messages only from named senders (`agent_message_receivers`). Called before anything
+is typed and before the receiver is woken, by `routes/agent_messages.py` (a message from a tab of this machine or of another).
+What the operator types or answers, and the client's own lines, do not come this way.
 
 The sender is the id the caller gives, so this keeps tabs that work together to the intended route; it does not
 authenticate them.

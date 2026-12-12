@@ -8,7 +8,7 @@ from fastapi import HTTPException
 
 from backend._common import paths
 from backend.tests.async_run import run
-from backend.tests.tickets.samples import ticket_env  # noqa: F401
+from backend.tests.tickets.samples import make_ticket, ticket_env  # noqa: F401
 from backend.tickets import ticket_index, ticket_places, ticket_service
 
 
@@ -31,7 +31,7 @@ def test_the_place_outside_every_boundary_is_known_without_asking_the_guard(tick
 def test_a_boundarys_folder_is_never_written_to_the_index_only_its_key(ticket_env):
     folder = _boundary(ticket_env, "company")
     ticket_env.guard.use("place", place={"stdout": str(folder)})
-    ticket = run(ticket_service.open_ticket("ses_a", "t", "x", operator_said=False))["id"]
+    ticket = make_ticket(folder=folder)
     raw = (ticket_env.tickets / "index.json").read_text(encoding="utf-8")
     assert str(folder) not in raw and "company" not in raw
     assert ticket_index.get(ticket).place_key == ticket_places.key_of(folder)
@@ -40,7 +40,7 @@ def test_a_boundarys_folder_is_never_written_to_the_index_only_its_key(ticket_en
 def test_after_a_restart_the_places_are_listed_again_by_the_guard_and_the_ticket_is_found(ticket_env):
     folder = _boundary(ticket_env, "company")
     ticket_env.guard.use("place", "places", place={"stdout": str(folder)}, places={"stdout": f"{folder}\n/elsewhere/tickets"})
-    ticket = run(ticket_service.open_ticket("ses_a", "A title", "x", operator_said=False))["id"]
+    ticket = make_ticket(title="A title", folder=folder)
     ticket_places.forget_all()                                                   # = the backend started again
     assert run(ticket_service.show("ses_b", ticket))["entries"][0]["title"] == "A title"
     assert len(ticket_env.guard.calls("places")) == 1
@@ -49,7 +49,7 @@ def test_after_a_restart_the_places_are_listed_again_by_the_guard_and_the_ticket
 def test_the_guard_is_asked_for_the_places_once_per_start_not_per_ticket(ticket_env):
     folder = _boundary(ticket_env, "company")
     ticket_env.guard.use("place", "places", place={"stdout": str(folder)}, places={"stdout": str(folder)})
-    ticket = run(ticket_service.open_ticket("ses_a", "t", "x", operator_said=False))["id"]
+    ticket = make_ticket(folder=folder)
     ticket_places.forget_all()
     for _ in range(3):
         run(ticket_service.show("ses_b", ticket))

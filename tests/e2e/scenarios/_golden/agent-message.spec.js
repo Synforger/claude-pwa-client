@@ -188,30 +188,6 @@ test.describe('golden: agent-message', () => {
     await expect(relayed).not.toContainText(BODY_REST)
   })
 
-  test('a ticket handed to the tab stays one line and is not folded', async ({ page, request }) => {
-    const receiver = await seedSession(request, 'e2e-tab-b')
-    await openClient(page, { sid: receiver.sid })
-
-    // The line the backend writes when it hands a ticket on: the envelope carries ticket="<id>".
-    const envelope = [
-      'Message from another session, relayed by the client (the operator did not type this):',
-      '<agent-message from="tab A" session="ses_far" ticket="tk-fold-1">',
-      'ticket tk-fold-1 is yours now',
-      '</agent-message>',
-    ].join('\n')
-    appendEvent(receiver.jsonl_path, {
-      type: 'attachment',
-      uuid: 'e2e-queued-ticket',
-      isSidechain: false,
-      timestamp: new Date().toISOString(),
-      attachment: { type: 'queued_command', prompt: envelope, commandMode: 'prompt', origin: { kind: 'human' }, humanTurn: true },
-    })
-    const relayed = page.locator('[data-testid=message-bubble-user].relayed')
-    await expect(relayed).toHaveCount(1, { timeout: 20_000 })
-    await expect(relayed.locator('[data-testid=relayed-ticket-link]')).toContainText('tk-fold-1')
-    await expect(relayed.locator('[data-testid=relayed-toggle]')).toHaveCount(0)
-  })
-
   test('a title no tab carries is refused, and nothing arrives', async ({ page, request }) => {
     const sender = await seedSession(request, 'e2e-tab-a')
     const receiver = await seedSession(request, 'e2e-tab-b')

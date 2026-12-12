@@ -136,18 +136,6 @@ CLIENT_NOTICE_OPENING = "Sent by the client (the operator did not type this):"
 CLIENT_OPENINGS = (*AGENT_MESSAGE_OPENINGS, ROLLOVER_OPENING, TAB_OPEN_OPENING, CLIENT_NOTICE_OPENING)
 
 
-def ticket_answer_envelope(ticket: str, answer: str, *, closed: bool = False) -> str:
-    """票 `ticket` への人の答えを、 その票を持つタブへ届ける封筒。 1 行目は backend の知らせの物だが、 中の
-    `<operator-said>` は人の言葉として読む (= `operator_words_in`。 受けたタブの締めを止め、 `--operator-said` でも先へ運べる)。
-    `closed` の時は、 答えが届くまでに票が閉じたことを 1 行で言う。 `answer` の中の封筒に似た文字列は潰す。"""
-    sentence = f"票 {ticket} への操作者の答えです。 全体は `tabs ticket show {ticket}`"
-    if closed:
-        sentence += "。 票は閉じています"
-    return (f'{CLIENT_NOTICE_OPENING}\n<{TICKET_ANSWER_TAG} ticket="{_attr(ticket)}">\n'
-            f"<{OPERATOR_SAID_TAG}>\n{_plain(answer)}\n</{OPERATOR_SAID_TAG}>\n"
-            f"{sentence}\n</{TICKET_ANSWER_TAG}>")
-
-
 def is_client_message(text) -> bool:
     """端末から入ったが人が打っていない発話か (= 別のタブからの連絡、 自動の入れ替えの発話、 階層のタブの最初の発話)。"""
     return isinstance(text, str) and unwrap_pasted(text).lstrip().startswith(CLIENT_OPENINGS)
@@ -158,7 +146,7 @@ def is_client_message(text) -> bool:
 TERMINAL_COMMAND_RE = re.compile(r"^\s*<(bash-input|bash-stdout|bash-stderr)\b")
 # The head of the block that follows a client's first line: `<name …>` up to `</name>`, or `<name …/>`.
 _BLOCK_HEAD_RE = re.compile(r"<([a-z][a-z0-9-]*)\b[^>]*?(/?)>")
-# The operator's answer inside a ticket's answer (`ticket_answer_envelope`).
+# The operator's answer inside a ticket's answer (= the `<ticket-answer>` block that earlier conversations hold).
 _TICKET_SAID_RE = re.compile(rf"<{OPERATOR_SAID_TAG}>\n?(.*?)\n?</{OPERATOR_SAID_TAG}>", re.S)
 
 

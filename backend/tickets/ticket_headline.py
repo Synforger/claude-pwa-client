@@ -1,7 +1,6 @@
 """What a ticket says first: the first paragraph of the newest line that opened, added to or closed it with words
 (= where the work is now), the question and the recommendation while it waits for the operator, and the time and cost
-written once it closed. Pure: no file, no clock. Called by `ticket_service.py`, `ticket_operator.py` (the operator's
-screen) and `cli/ticket.py` (`show`).
+written once it closed. Pure: no file, no clock. Called by `ticket_service.py` and `cli/ticket.py` (`show`).
 """
 from __future__ import annotations
 

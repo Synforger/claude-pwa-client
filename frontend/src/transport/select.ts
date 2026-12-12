@@ -12,7 +12,6 @@ import {
   unifiedJsonl,
   unifiedOverviewSse,
   unifiedStatusSse,
-  unifiedTicketsSse,
   unifiedDeckSse,
   unifiedTransport,
   unifiedViews,
@@ -23,7 +22,6 @@ export const chatTransport = unifiedJsonl
 
 export const statusSse = unifiedStatusSse
 export const overviewSse = unifiedOverviewSse
-export const ticketsSse = unifiedTicketsSse
 export const deckSse = unifiedDeckSse
 export const viewsChannel = unifiedViews
 

@@ -3,12 +3,14 @@ place the guard gives for the tab that opened them, once, when the backend start
 from __future__ import annotations
 
 import logging
+from pathlib import Path
 
 from backend._internal.stop_signal import BackendStopping
 
 from backend.tests.async_run import run
-from backend.tests.tickets.samples import ticket_env  # noqa: F401
-from backend.tickets import ticket_file, ticket_index, ticket_places, ticket_relocate, ticket_service
+from backend._common import paths
+from backend.tests.tickets.samples import make_ticket, ticket_env, writer  # noqa: F401
+from backend.tickets import ticket_entry, ticket_file, ticket_index, ticket_places, ticket_relocate, ticket_service
 
 SECRET = "a line copied from inside a boundary"
 
@@ -20,7 +22,11 @@ def _boundary(env) -> str:
 
 def _unjudged_ticket(text: str = SECRET, *, operator_said: bool = False) -> str:
     """A ticket opened while no judgement of the tickets was configured (= it sits outside every boundary)."""
-    return run(ticket_service.open_ticket("ses_a", "Title", text, operator_said=operator_said))["id"]
+    ticket = make_ticket("ses_a", "Title", text, origin="operator" if operator_said else "self")
+    if operator_said:
+        ticket_service.record(ticket, paths.TICKETS_DIR, ticket_entry.make_entry(
+            ticket_entry.OPERATOR, writer("ses_a"), "please fix the title", at=ticket_service.now(), typed_in="ses_a"))
+    return ticket
 
 
 def _judge(env, place: str, *, place_answer: dict | None = None, refuse_at: dict | None = None) -> None:
@@ -95,8 +101,7 @@ def test_nothing_is_judged_or_moved_without_the_place_and_write_judgements(ticke
 
 def test_a_ticket_already_inside_a_boundary_is_not_judged(ticket_env):
     place = _boundary(ticket_env)
-    ticket_env.guard.use("place", place={"stdout": place})
-    ticket = _unjudged_ticket()
+    ticket = make_ticket("ses_a", "Title", SECRET, folder=Path(place))
     _judge(ticket_env, place)
     assert ticket not in run(ticket_relocate.relocate_outside_tickets())
 

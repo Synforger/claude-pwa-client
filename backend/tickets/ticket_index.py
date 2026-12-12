@@ -16,7 +16,7 @@ from backend._common import paths
 
 INDEX_NAME = "index.json"
 OPEN = "open"
-#: A ticket its holder set aside until something else happens (= `tabs ticket add --waiting`); the text says what it waits for
+#: A ticket its holder set aside until something else happens ; the text says what it waits for
 WAITING = "waiting"
 WAITING_OPERATOR = "waiting-operator"
 CLOSED = "closed"

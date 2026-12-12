@@ -19,7 +19,7 @@ from fastapi import HTTPException
 from backend._common import config as _config
 from backend._common import paths
 from backend._internal.stop_signal import BackendStopping
-from backend.tickets import guard_command, ticket_checks, ticket_entry, ticket_file, ticket_index, ticket_places, ticket_wake
+from backend.tickets import guard_command, ticket_checks, ticket_entry, ticket_file, ticket_index, ticket_places
 
 logger = logging.getLogger(__name__)
 
@@ -100,8 +100,6 @@ async def relocate_outside_tickets() -> dict[str, str]:
             logger.warning("ticket relocate: %s %s", ticket, outcomes[ticket])
         elif outcomes[ticket].startswith("moved"):
             logger.info("ticket relocate: %s %s", ticket, outcomes[ticket])
-    if any(outcome.startswith("moved") for outcome in outcomes.values()):
-        ticket_wake.wake()
     return outcomes
 
 

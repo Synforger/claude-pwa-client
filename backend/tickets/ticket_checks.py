@@ -84,23 +84,6 @@ async def list_places() -> list[Path]:
     return [Path(line.strip()) for line in result.stdout.splitlines() if Path(line.strip()).is_absolute()]
 
 
-async def check_write(place: Path, text: str, typed_in_tab: str | None = None) -> None:
-    """Judge a text before it is added to the ticket kept in `place` (= as a message to a reader that has read the whole
-    place). Exit 1 refuses it with the reason; any other failure is `ticket_check_failed`."""
-    command = _command("TICKET_WRITE_CHECK")
-    if not command:
-        return
-    names = {"place": str(place), "typed_in": session_of(typed_in_tab) if typed_in_tab else ""}
-    result = await guard_command.run_command(command, names, text)
-    if result.status == 0:
-        return
-    if result.status == 1:
-        where = "".join(f"\n  {hit}" for hit in result.hits)
-        raise_error(403, "ticket_refused", f"票に書き足せませんでした: {result.reason}{where}", reason=result.reason,
-                    **({"hits": result.hits} if result.hits else {}))
-    raise_error(503, "ticket_check_failed", f"票への書き足しの検査を実行できませんでした: {result.reason}")
-
-
 async def filter_for_reader(reader_tab: str, entries: list[dict]) -> list[dict]:
     """The lines as `reader_tab` may see them: each line the guard does not let it read is replaced by
     `ticket_entry.hidden` (= a failed or missing run counts as not allowed)."""

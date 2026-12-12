@@ -24,7 +24,7 @@ def reads(monkeypatch, isolated_state, tmp_path):
     answers = {"sleep": SleepFacts(claude_running=True, starting=False, turn_open=False, record_found=True,
                                    quiet_minutes=56, context_pct=25, foreign_processes=(), on_voice_call=False,
                                    rollover_asks=0, answered_since_start=True, record=RecordFacts()),
-               "clear": True, "short": False, "voice": False, "box": "", "held": False, "answer": False,
+               "clear": True, "short": False, "voice": False, "box": "", "held": False,
                "settings": {"working": {"context_pct": 40}}, "agent": {}, "sleep_minutes": 60}
     monkeypatch.setattr(sensors, "gather", lambda sid, minutes, read_all=False: answers["sleep"])
     monkeypatch.setattr(sensors, "account_is_clear", lambda *args: answers["clear"])
@@ -33,7 +33,6 @@ def reads(monkeypatch, isolated_state, tmp_path):
     monkeypatch.setattr(sensors, "is_voice_open", lambda sid: answers["voice"])
     monkeypatch.setattr(sensors, "read_input_box", lambda sid: answers["box"])
     monkeypatch.setattr(sensors.first_message, "holds_messages", lambda sid: answers["held"])
-    monkeypatch.setattr(sensors.answer_delivery, "waits_for", lambda sid: answers["answer"])
     monkeypatch.setattr(sensors.rollover, "settings_for", lambda sid: answers["settings"])
     monkeypatch.setattr(sensors, "resolve_agent_cfg", lambda sid: answers["agent"])
     monkeypatch.setattr(sensors, "sleep_minutes", lambda sid: answers["sleep_minutes"])
@@ -60,7 +59,6 @@ def test_a_quiet_tab_at_a_break_reads_as_one_to_warm(reads):
     ("box", "draft", j.TYPING),
     ("box", None, j.TYPING),
     ("held", True, j.MAIL_WAITING),
-    ("answer", True, j.MAIL_WAITING),
     ("agent", {"ask": True}, j.ASK_TAB),
     ("sleep_minutes", 30, j.SLEEPS_FIRST),
 ])

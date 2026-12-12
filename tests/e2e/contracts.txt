@@ -66,10 +66,6 @@ backend/api_tabs | tests/e2e/scenarios/_golden/api-tab-source.spec.js | Tabs a p
 # --- deck ---
 frontend/src/features/deck | tests/e2e/scenarios/_golden/deck-views.spec.js | Over the sample notebook the list shows the goal, projects and tasks as a tree, the week draws its grid with the calendar and, when asked, the rows that have a day, with the rows to do now beside it, and a row moved in the list keeps its place after a reload.
 
-# --- tickets ---
-frontend/src/features/tickets | tests/e2e/scenarios/_golden/tickets.spec.js | Tickets that want a look are counted and listed by group, can be answered on their screen with the draft kept, and a handed ticket links from the chat. (4.5s)
-frontend/src/features/tickets/useFollowLatest.js | tests/e2e/scenarios/_golden/tickets.spec.js | A ticket opens on its newest line and follows new ones unless the past is being read.
-
 # --- files, pages and notes ---
 frontend/src/features/file-tree | tests/e2e/scenarios/_regression/file-tree-fetch-and-render.spec.js | The file tree menu entry fetches the folder and lists its entries without an error.
 backend/routes/favorites.py | tests/e2e/scenarios/_golden/file-tree.spec.js | Favorites are one file on the host that the screen and a line appended by hand both change. (4.5s)

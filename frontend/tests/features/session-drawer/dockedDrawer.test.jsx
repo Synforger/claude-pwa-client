@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
-// The tab list on a wide screen with a mouse stays on the left: no curtain, it stays after a tab, the tickets or the settings
-// are opened, and only its ✕ (and the ☰ of the top bar) shut it. On a narrow screen it is laid over the screen as it was:
+// The tab list on a wide screen with a mouse stays on the left: no curtain, it stays after a tab, the settings
+// is opened, and only its ✕ (and the ☰ of the top bar) shut it. On a narrow screen it is laid over the screen as it was:
 // a curtain, and it shuts after each of those. The window that changes size is followed.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, cleanup, fireEvent, act, waitFor } from '@testing-library/react'
@@ -19,13 +19,11 @@ import SessionDrawer from '../../../src/features/session-drawer/SessionDrawer.js
 import { useDockedDrawerRestore } from '../../../src/features/session-drawer/useDockedDrawer.js'
 import { setSessions, setActiveId, getSnapshot as getSessionsSnapshot } from '../../../src/state/sessions.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
-import { applyTicketsSnapshot } from '../../../src/state/tickets.js'
 import { LS_DRAWER_DOCKED } from '../../../src/_common/constants.js'
 import { installFakeScreen, installFakeStorage, removeFakeScreen } from './fakeDockedScreen.js'
 
 const DESK = { id: 'ses_desk', agent_id: 'agent_a', title: 'Desk', created_at: 2, account_id: 'personal' }
 const OTHER = { id: 'ses_other', agent_id: 'agent_a', title: 'Other', created_at: 1, account_id: 'personal' }
-const HELD = { id: 't1', title: 'T1', status: 'open', holder: 'ses_desk', attention: null, marks: [] }
 
 const drawerOpen = () => getUiSnapshot().overlays.drawer
 const stored = () => localStorage.getItem(LS_DRAWER_DOCKED)
@@ -41,16 +39,12 @@ beforeEach(() => {
   installFakeStorage()
   setSessions([DESK, OTHER])
   setActiveId('ses_desk')
-  act(() => applyTicketsSnapshot({ tickets: [HELD], peers: {} }))
 })
 afterEach(() => {
   cleanup()
   setOverlay('drawer', false)
-  setOverlay('tickets', false)
-  setOverlay('ticket', null)
   setOverlay('settings', false)
   setSessions([])
-  act(() => applyTicketsSnapshot({ tickets: [], peers: {} }))
   removeFakeScreen()
 })
 
@@ -68,32 +62,8 @@ describe('the tab list kept on the left (a wide screen with a mouse)', () => {
     expect(drawerOpen()).toBe(true)
   })
 
-  it('has the tickets on its first row, and no mark of a ticket on a tab', () => {
-    const { getByTestId, container } = mount(true)
-    expect(container.querySelector('.drawer-list').firstElementChild).toBe(getByTestId('drawer-tickets-open'))
-    expect(container.textContent.split('🎫')).toHaveLength(2)   // the row's, and no other
-    expect(container.textContent).not.toContain(HELD.title)
-  })
-
-  it('counts on that row the tickets of all tabs that want a look, and no number while none does', () => {
+  it('stays open after the settings are opened', () => {
     const { getByTestId } = mount(true)
-    const count = () => getByTestId('drawer-tickets-open').querySelector('.drawer-item-hidden')
-    expect(count()).toBeNull()
-    act(() => applyTicketsSnapshot({ tickets: [
-      HELD, { ...HELD, id: 't2', attention: 'waiting' }, { ...HELD, id: 't3', holder: 'ses_other', marks: ['overdue'] },
-    ], peers: {} }))
-    expect(count().textContent).toBe('2')
-  })
-
-  it('has that row also when there is no tab', () => {
-    setSessions([])
-    expect(mount(true).getByTestId('drawer-tickets-open')).toBeTruthy()
-  })
-
-  it('stays open after the list of tickets or the settings is opened', () => {
-    const { getByTestId } = mount(true)
-    fireEvent.click(getByTestId('drawer-tickets-open'))
-    expect(getUiSnapshot().overlays.tickets).toBe(true)
     fireEvent.click(getByTestId('drawer-settings'))
     fireEvent.click(getByTestId('open-settings'))
     expect(getUiSnapshot().overlays.settings).toBe(true)
@@ -121,16 +91,11 @@ describe('the tab list laid over the screen (a narrow screen, or a touch screen)
     expect(drawerOpen()).toBe(false)
   })
 
-  it('shuts after the tickets or the settings are opened', () => {
-    for (const open of [
-      (view) => fireEvent.click(view.getByTestId('drawer-tickets-open')),
-      (view) => { fireEvent.click(view.getByTestId('drawer-settings')); fireEvent.click(view.getByTestId('open-settings')) },
-    ]) {
-      const view = mount(false)
-      open(view)
-      expect(drawerOpen()).toBe(false)
-      cleanup()
-    }
+  it('shuts after the settings are opened', () => {
+    const view = mount(false)
+    fireEvent.click(view.getByTestId('drawer-settings'))
+    fireEvent.click(view.getByTestId('open-settings'))
+    expect(drawerOpen()).toBe(false)
   })
 
   it('shuts by the curtain or by its ✕, and remembers neither', () => {
