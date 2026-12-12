@@ -7,7 +7,7 @@ from backend.deck.refused import Refused
 from backend.deck.service import item_service, label_service, link_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, EventKind, LinkKind, NoticeKind, State
-from backend.tests.deck.builders import HUMAN, build_tree, subtask, tab, task
+from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, build_tree, subtask, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")
@@ -24,7 +24,14 @@ def lines(database: DeckDatabase, item_id: int, kind: EventKind):
 
 
 def another_task(database: DeckDatabase, ids: dict, tier: str = "alpha", **more) -> int:
-    return item_service.create_item(database, tab(tier), task(parent_id=ids["project"], assignee=tier, **more)).id
+    return item_service.create_item(database, tab(tier), task(
+        parent_id=ids["project"], assignee=tier, **ESTIMATES, **ACTUALS, **more)).id
+
+
+def finish(database: DeckDatabase, writer, item_id: int, **more):
+    """Write the actuals a task is done with, then move it to done."""
+    item_service.record_actual(database, writer, item_id, head_usd=1.5, children_usd=2.5, hours=3.5)
+    return item_service.move_state(database, writer, item_id, State.DONE, **more)
 
 
 def question(database: DeckDatabase, ids: dict, **more) -> int:
@@ -49,13 +56,14 @@ def test_a_state_given_as_text_is_read_and_a_wrong_word_is_refused(database: Dec
 
 def test_a_task_is_done_with_its_proof_and_the_proof_is_a_line_of_its_own(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    done = item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="commit 9")
+    done = finish(database, ALPHA, ids["task"], evidence="commit 9")
     assert (done.item.state, done.item.done_evidence) == (State.DONE, "commit 9")
     assert lines(database, ids["task"], EventKind.EVIDENCE_CHANGED)[0].payload == {"done_evidence": {"from": None, "to": "commit 9"}}
 
 
 def test_a_task_is_not_done_without_proof_by_a_stranger_or_twice_and_nothing_is_written(database: DeckDatabase) -> None:
     ids = build_tree(database)
+    item_service.record_actual(database, ALPHA, ids["task"], head_usd=1.5, children_usd=2.5, hours=3.5)
     count = len(read_service.events_of(database))
     assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.DONE)) == ["evidence_required"]
     assert codes(lambda: item_service.move_state(database, BETA, ids["task"], State.DONE, evidence="x")) == ["not_the_closer:task"]
@@ -149,7 +157,7 @@ def test_when_the_last_thing_a_row_waited_for_is_done_the_tab_that_holds_it_is_t
     ids = build_tree(database)
     waiting = another_task(database, ids, "beta")
     link_service.add_link(database, BETA, waiting, LinkKind.DEPENDS, ids["task"])
-    result = item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x")
+    result = finish(database, ALPHA, ids["task"], evidence="x")
     assert [(n.kind, n.to, n.item_id, n.detail) for n in result.notices] == [(NoticeKind.UNBLOCKED, "beta", waiting, "task")]
     assert lines(database, waiting, EventKind.DEPENDENCY_RESOLVED)[0].payload == {"prerequisite_id": ids["task"], "prerequisite_title": "task"}
 
@@ -160,9 +168,9 @@ def test_no_notice_while_the_row_still_waits_for_another_thing_but_the_resolve_i
     waiting = another_task(database, ids, "beta")
     link_service.add_link(database, BETA, waiting, LinkKind.DEPENDS, ids["task"])
     link_service.add_link(database, BETA, waiting, LinkKind.DEPENDS, other)
-    result = item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x")
+    result = finish(database, ALPHA, ids["task"], evidence="x")
     assert result.notices == () and len(lines(database, waiting, EventKind.DEPENDENCY_RESOLVED)) == 1
-    assert [n.item_id for n in item_service.move_state(database, ALPHA, other, State.DONE, evidence="y").notices] == [waiting]
+    assert [n.item_id for n in finish(database, ALPHA, other, evidence="y").notices] == [waiting]
 
 
 def test_a_wait_on_another_file_keeps_the_row_waiting_and_no_notice_goes(database: DeckDatabase) -> None:
@@ -170,14 +178,14 @@ def test_a_wait_on_another_file_keeps_the_row_waiting_and_no_notice_goes(databas
     waiting = another_task(database, ids, "beta")
     link_service.add_link(database, BETA, waiting, LinkKind.DEPENDS, ids["task"])
     link_service.add_link(database, BETA, waiting, LinkKind.DEPENDS, external_db="shared")
-    assert item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x").notices == ()
+    assert finish(database, ALPHA, ids["task"], evidence="x").notices == ()
 
 
 def test_a_row_held_by_the_operator_or_closed_is_not_told(database: DeckDatabase) -> None:
     ids = build_tree(database)
     held = question(database, ids)
     link_service.add_link(database, ALPHA, held, LinkKind.DEPENDS, ids["task"])
-    assert item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x").notices == ()
+    assert finish(database, ALPHA, ids["task"], evidence="x").notices == ()
 
 
 def test_a_cancelled_thing_does_not_free_the_rows_that_waited_for_it(database: DeckDatabase) -> None:
@@ -233,7 +241,7 @@ def test_every_write_that_adds_a_line_takes_a_time_for_it(database: DeckDatabase
     held = question(database, ids)
     when = iter(f"2026-10-{day:02d}T00:00:00+00:00" for day in range(1, 20))
     item_service.start_item(database, ALPHA, ids["task"], "s1", at=next(when))
-    item_service.record_actual(database, ALPHA, ids["task"], hours=1.0, at=next(when))
+    item_service.record_actual(database, ALPHA, ids["task"], head_usd=1.0, children_usd=1.0, hours=1.0, at=next(when))
     item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x", at=next(when))
     item_service.answer_item(database, HUMAN, held, "a", at=next(when))
     link_service.add_link(database, BETA, other, LinkKind.DEPENDS, external_db="shared", at=next(when))
@@ -242,3 +250,20 @@ def test_every_write_that_adds_a_line_takes_a_time_for_it(database: DeckDatabase
     times = [event.at for event in read_service.events_of(database) if event.at.startswith("2026-10-")]
     assert len(times) >= 9 and times == sorted(times)
     assert {event.at[:7] for event in read_service.events_of(database, ids["task"])[3:]} == {"2026-10"}
+
+
+def test_a_row_is_not_taken_up_without_its_estimates_nor_done_without_its_actuals_and_nothing_is_written(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    bare = another_task(database, ids)
+    item_service.update_item(database, ALPHA, bare, {"estimate_hours": None, "actual_hours": None})
+    count = len(read_service.events_of(database))
+    assert codes(lambda: item_service.start_item(database, ALPHA, bare, "s1")) == ["missing_field:estimate_hours"]
+    assert codes(lambda: item_service.move_state(database, ALPHA, bare, State.DOING)) == ["missing_field:estimate_hours"]
+    assert read_service.get_item(database, bare).state is State.TODO and len(read_service.events_of(database)) == count
+    item_service.update_item(database, ALPHA, bare, {"estimate_hours": 2.0})
+    item_service.start_item(database, ALPHA, bare, "s1")
+    count = len(read_service.events_of(database))
+    assert codes(lambda: item_service.move_state(database, ALPHA, bare, State.DONE, evidence="x")) == ["missing_field:actual_hours"]
+    assert read_service.get_item(database, bare).state is State.DOING and len(read_service.events_of(database)) == count
+    item_service.record_actual(database, ALPHA, bare, hours=2.0)
+    assert item_service.move_state(database, ALPHA, bare, State.DONE, evidence="x").item.state is State.DONE

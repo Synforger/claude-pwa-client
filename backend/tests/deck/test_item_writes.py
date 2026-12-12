@@ -8,7 +8,7 @@ from backend.deck.refused import Refused
 from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, EventKind, Health, State, WriterKind
-from backend.tests.deck.builders import HUMAN, build_tree, goal, subtask, tab, task
+from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, build_tree, goal, subtask, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
 
@@ -80,7 +80,7 @@ def test_changing_a_field_writes_it_and_adds_one_line_for_it_with_the_old_and_th
 def test_each_changed_field_is_a_line_of_the_kind_that_belongs_to_it(database: DeckDatabase) -> None:
     ids = build_tree(database)
     item_service.update_item(database, ALPHA, ids["task"], {
-        "assignee": "beta", "estimate_hours": 3.0, "actual_hours": 2.0, "due": "2026-12-20", "done_evidence": "pr 1", "waiting_on": "x"})
+        "assignee": "beta", "estimate_hours": 4.0, "actual_hours": 2.0, "due": "2026-12-20", "done_evidence": "pr 1", "waiting_on": "x"})
     kinds = sorted(kind.value for kind, _ in record(database, ids["task"])[1:])
     assert kinds == sorted(["assignee_changed", "estimate_changed", "actual_changed", "dates_changed", "evidence_changed",
                             "fields_changed"])
@@ -227,10 +227,11 @@ def test_a_key_is_one_row_for_the_source_name_and_the_id_together(database: Deck
 def test_the_state_of_the_outside_row_moves_the_row_by_the_rules(database: DeckDatabase) -> None:
     ids = build_tree(database)
     item_service.upsert_by_source(database, ALPHA, "vikunja", "42", source_fields(ids["project"]))
-    done = item_service.upsert_by_source(database, ALPHA, "vikunja", "42",
-                                         source_fields(ids["project"], state="done", done_evidence="closed there"))
+    done = item_service.upsert_by_source(database, ALPHA, "vikunja", "42", source_fields(
+        ids["project"], state="done", done_evidence="closed there", **ACTUALS))
     assert done.item.state is State.DONE and done.item.done_evidence == "closed there"
-    reopened = item_service.upsert_by_source(database, ALPHA, "vikunja", "42", source_fields(ids["project"], state="doing"))
+    reopened = item_service.upsert_by_source(database, ALPHA, "vikunja", "42", source_fields(
+        ids["project"], state="doing", **ESTIMATES))
     assert reopened.item.state is State.DOING
 
 
@@ -238,7 +239,7 @@ def test_a_state_of_the_outside_row_that_the_rules_refuse_is_refused_and_the_fie
     ids = build_tree(database)
     item_service.upsert_by_source(database, ALPHA, "vikunja", "42", source_fields(ids["project"]))
     assert codes(lambda: item_service.upsert_by_source(
-        database, ALPHA, "vikunja", "42", source_fields(ids["project"], title="renamed", state="done"))) == ["evidence_required"]
+        database, ALPHA, "vikunja", "42", source_fields(ids["project"], title="renamed", state="done", **ACTUALS))) == ["evidence_required"]
     assert read_service.list_items(database)[-1].title == "from the list"
 
 
