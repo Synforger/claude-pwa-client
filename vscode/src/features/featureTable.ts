@@ -3,6 +3,7 @@
  * file and putting one row here. Read by `featureSet.ts`, which refuses two rows that take the same hand.
  */
 import type { FeatureFactory } from './feature';
+import { languageQueries } from './languageQueries';
 import { markLines } from './markLines';
 import { openLines } from './openLines';
 
@@ -10,4 +11,5 @@ import { openLines } from './openLines';
 export const FEATURES: Readonly<Record<string, FeatureFactory>> = {
   openLines,
   markLines,
+  languageQueries,
 };
