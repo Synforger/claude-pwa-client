@@ -634,6 +634,7 @@
   "deck.week_load_error": "予定を読めません",
   "deck.week_no_tab": "タブを開くと、その段の予定が出ます",
   "deck.week_unknown_tab": "このタブは Deck に知られていないため、予定を出せません",
+  "deck.week_no_book": "このタブの段の帳面はまだありません",
   "deck.week_unread": "暦 {count} 本を読めません",
   "deck.week_reload": "予定を読み直す"
 }
