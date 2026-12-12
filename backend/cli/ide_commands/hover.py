@@ -2,17 +2,15 @@
 from __future__ import annotations
 
 from backend.cli.ide_commands._command import Command
-from backend.cli.ide_commands.forms import absolute, lines_of
+from backend.cli.ide_commands.forms import span_of
 
 
 def _parse(words: list[str]) -> dict | None:
-    if len(words) != 2:
+    span = span_of(words[0]) if len(words) == 2 else None
+    if span is None:
         return None
-    file, _, text = words[0].rpartition(":")
-    lines = lines_of(text)
-    if not file or lines is None:
-        return None
-    return {"kind": "hover", "args": {"file": absolute(file), "start": lines[0], "end": lines[1], "text": words[1]}}
+    file, start, end = span
+    return {"kind": "hover", "args": {"file": file, "start": start, "end": end, "text": words[1]}}
 
 
 def _show(asked: dict, _body: dict) -> str:

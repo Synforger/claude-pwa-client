@@ -2,18 +2,15 @@
 from __future__ import annotations
 
 from backend.cli.ide_commands._command import Command
-from backend.cli.ide_commands.forms import absolute, line_of
+from backend.cli.ide_commands.forms import place_of
 
 
 def _parse(words: list[str]) -> dict | None:
-    if len(words) != 2:
+    place = place_of(words[0]) if len(words) == 2 else None
+    if place is None or place[2] is None:
         return None
-    rest, _, column_text = words[0].rpartition(":")
-    file, _, line_text = rest.rpartition(":")
-    line, column = line_of(line_text), line_of(column_text)
-    if not file or line is None or column is None:
-        return None
-    return {"kind": "hint", "args": {"file": absolute(file), "line": line, "column": column, "text": words[1]}}
+    file, line, column = place
+    return {"kind": "hint", "args": {"file": file, "line": line, "column": column, "text": words[1]}}
 
 
 def _show(asked: dict, _body: dict) -> str:
