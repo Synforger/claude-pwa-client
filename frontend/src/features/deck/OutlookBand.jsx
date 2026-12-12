@@ -1,4 +1,5 @@
-// The 7-day outlook over the list and the week: one card for each account with the time its window resets, what is planned in it,
+// The 7-day outlook over the task seat and the calendar seat, a band that folds to its title (the mark of a plan over what is left stays on it
+// when folded): one card for each account with the time its window resets, what is planned in it,
 // what it has cost and what is left, and a mark when the plan is more than what is left. On a narrow view (an iPhone) each account is
 // one line (its name, what is left, the plan and the mark) that opens to the card when pressed, so the screen below keeps its room.
 
@@ -6,6 +7,7 @@ import { useRef, useState } from 'react'
 import { useIsWide } from '../../_common/useIsWide.js'
 import { labelOr } from './labelOr.js'
 import { accountCells } from './outlookData.js'
+import { useSeats } from './seatState.js'
 
 // From this width of the view the cards stand open; below it each account is a line.
 const CARDS_PX = 640
@@ -79,7 +81,17 @@ function Accounts({ accounts, t }) {
 }
 
 export default function OutlookBand({ outlook, failed, t }) {
+  const { outlookOpen, choose } = useSeats()
   if (failed) return <p className="deck-note" data-testid="deck-outlook-failed">{t('deck.outlook_failed')}</p>
   if (!outlook || !Array.isArray(outlook.accounts) || outlook.accounts.length === 0) return null
-  return <Accounts accounts={outlook.accounts} t={t} />
+  const anyOver = outlook.accounts.some((account) => accountCells(account).over)
+  return (
+    <div className="deck-outlook-fold" data-testid="deck-outlook-fold">
+      <button type="button" className="deck-outlook-fold-toggle" aria-expanded={outlookOpen} onClick={() => choose({ outlookOpen: !outlookOpen })} data-testid="deck-outlook-fold-toggle">
+        <span aria-hidden="true">{outlookOpen ? '▾' : '▸'}</span> {t('deck.outlook_title')}
+        {!outlookOpen && anyOver && <span className="deck-outlook-over" data-testid="deck-outlook-fold-over">⚠ {t('deck.outlook_over')}</span>}
+      </button>
+      {outlookOpen && <Accounts accounts={outlook.accounts} t={t} />}
+    </div>
+  )
 }

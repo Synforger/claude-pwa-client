@@ -3,7 +3,10 @@
 import { useListBook } from './ListContext.js'
 
 export function DragHandle({ item }) {
-  const { t, handlers } = useListBook()
+  const { t, handlers, canDrag } = useListBook()
+  if (!canDrag) {
+    return <button type="button" className="deck-list-handle" disabled aria-label={t('deck.drag_handle', { title: item.title })} title={t('deck.drag_off_hint')} data-testid="deck-list-handle">⠿</button>
+  }
   return (
     <button type="button" className="deck-list-handle" aria-label={t('deck.drag_handle', { title: item.title })} title={t('deck.drag_hint')} data-testid="deck-list-handle" {...handlers}>⠿</button>
   )

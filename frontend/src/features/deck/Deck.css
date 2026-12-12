@@ -22,7 +22,7 @@
 .deck-nav-item:disabled { opacity: .4; cursor: default; }
 .deck-nav-item-active { background: var(--bg3); border-color: var(--accent); }
 .deck-nav-band .deck-nav-item { flex: 1; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 11px; text-align: center; }
-/* Six seats share the band: a name stays on one line, its size following the width of the screen down from 11px. */
+/* The seats share the band: a name stays on one line, its size following the width of the screen down from 11px. */
 .deck-nav-band .deck-nav-label { white-space: nowrap; font-size: min(11px, 2.7vw); }
 .deck-nav-band .deck-nav-glyph { font-size: 18px; }
 .deck-nav-count {
@@ -66,3 +66,44 @@
 .deck-choice:disabled { opacity: .5; cursor: default; }
 .deck-choice-recommended { background: var(--accent); color: #fff; border-color: var(--accent); }
 .deck-row-error { margin: 0; font-size: 13px; color: #e5534b; overflow-wrap: anywhere; }
+
+/* A seat: its bar, the outlook band and the view stand one under the other. */
+.deck-seat { display: flex; flex-direction: column; gap: 12px; }
+
+/* The bar of the task seat and of the calendar seat: the view switch first, then the choices. One line when wide, two lines when narrow. */
+.deck-task-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.deck-task-bar-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+/* One line: the two lines of the markup dissolve and the parts stand in the order view, tiers, order, check, "?". */
+.deck-task-bar:not(.deck-task-bar-two) .deck-task-bar-line { display: contents; }
+.deck-task-bar:not(.deck-task-bar-two) .deck-task-views { order: 1; }
+.deck-task-bar:not(.deck-task-bar-two) .deck-task-select:nth-of-type(1) { order: 2; }
+.deck-task-bar:not(.deck-task-bar-two) .deck-task-select:nth-of-type(2) { order: 3; }
+.deck-task-bar:not(.deck-task-bar-two) .deck-task-closed { order: 4; }
+.deck-task-bar:not(.deck-task-bar-two) .deck-task-help { order: 5; margin-left: auto; }
+.deck-task-bar-two { flex-direction: column; align-items: stretch; }
+.deck-task-bar-two .deck-task-bar-first { justify-content: space-between; flex-wrap: nowrap; }
+.deck-task-bar-two .deck-task-bar-second { flex-wrap: nowrap; }
+.deck-task-bar-two .deck-task-help { margin-left: auto; }
+.deck-task-views { display: flex; gap: 4px; }
+.deck-task-view { padding: 4px 12px; font-size: 13px; }
+.deck-task-view[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+.deck-task-select { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim, #8a8f98); min-width: 0; }
+.deck-task-select select {
+  min-width: 0; max-width: 100%; padding: 4px 6px; font-size: 12px; color: var(--text);
+  background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 6px;
+}
+.deck-task-bar-two .deck-task-select { flex: 1 1 0; }
+.deck-task-closed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim, #8a8f98); cursor: pointer; white-space: nowrap; }
+.deck-task-help {
+  width: 28px; height: 28px; flex: 0 0 auto; padding: 0; font-size: 13px; cursor: pointer; color: var(--dim, #8a8f98);
+  background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 50%;
+}
+.deck-task-help[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
+.deck-task-legend { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--dim, #8a8f98); }
+
+/* The outlook band folds to its title. */
+.deck-outlook-fold { display: flex; flex-direction: column; gap: 6px; }
+.deck-outlook-fold-toggle {
+  display: flex; align-items: center; gap: 6px; align-self: flex-start; padding: 2px 0; font: inherit; font-size: 12px;
+  color: var(--dim, #8a8f98); background: none; border: none; cursor: pointer;
+}

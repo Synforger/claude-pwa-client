@@ -22,7 +22,7 @@ function landingOf(nodes, drag) {
   return brothers.length > 0 ? { id: brothers[brothers.length - 1].item.id, side: 'after' } : null
 }
 
-export default function BookSection({ book, facts, nodes, today, withAgent, toggle, onProblem, onRefused, t }) {
+export default function BookSection({ book, facts, nodes, today, withAgent, canDrag, toggle, onProblem, onRefused, t }) {
   const onDrop = useCallback(async ({ parent, id, index, visibleIds }) => {
     const parentId = parent === ROOT ? null : Number(parent)
     const ids = orderAfterDrag(siblingIds(book.items, parentId), visibleIds, id, index)
@@ -39,9 +39,9 @@ export default function BookSection({ book, facts, nodes, today, withAgent, togg
   const shared = useMemo(
     () => ({
       t, today, withAgent, facts, advice: book.health_advice, obstacles: book.obstacles || NONE,
-      workingChildren: book.working_children || NONE, handlers, drag, dropAt, toggle,
+      workingChildren: book.working_children || NONE, handlers, canDrag, drag, dropAt, toggle,
     }),
-    [t, today, withAgent, facts, book.health_advice, book.obstacles, book.working_children, handlers, drag, dropAt, toggle],
+    [t, today, withAgent, facts, book.health_advice, book.obstacles, book.working_children, handlers, canDrag, drag, dropAt, toggle],
   )
 
   if (nodes.length === 0) return null
