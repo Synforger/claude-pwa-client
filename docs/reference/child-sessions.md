@@ -305,11 +305,13 @@ child watch: session=ses_a1b2 parent=ses_parent reason=idle sent=True
 下にタブを持つ行は畳んだ形で始まります。 左の `▸` を押すとその下が開き、 `▾` で畳みます。 畳んだ行には
 隠れているタブの数と、 自分と隠れたタブのうち一番急ぐ印 (= 質問待ち・処理中・未読の順) が出ます。
 開いたかどうかは、 端末ごとに覚えます。 一覧の folder も同じで、 エージェントの段だけが開いて始まり、
-その下の folder (= プロジェクトと `list_folder` の folder) は畳んだ形で始まります。
+その下の folder (= 階層の folder と `list_folder` の folder) は畳んだ形で始まります。
+階層の folder は、 タブの階層の path の段ごとに入れ子で並び (= `tiers/<A>/tiers/<B>` のタブは `<A>` の中の `<B>`)、
+タブは自分の階層の folder に入ります。
 
 ### folder の中の並び
 
-どの folder の中も同じ決まりで並びます (= エージェントの folder・プロジェクトの folder・`list_folder` の folder・
+どの folder の中も同じ決まりで並びます (= エージェントの folder・階層の folder・`list_folder` の folder・
 「その他」とその中の folder)。 folder どうしの順と、 タブの後に名前の順で並ぶ下の folder は変わりません。
 
 - 上に**留めた**タブが先で、 操作者が並べた順です

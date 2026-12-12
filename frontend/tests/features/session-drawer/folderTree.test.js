@@ -35,36 +35,80 @@ const shape = rows => rows.map(r => (r.kind === 'folder'
 beforeEach(() => store.clear())
 
 describe('tierFolders', () => {
-  it('turns the names of a tier into folders, and leaves normal and unknown tiers in the agent folder', () => {
-    expect(tierFolders(CLIENT)).toEqual(['Platform'])        // a tier below another gets no folder of its own
-    expect(tierFolders(`${CLIENT}/tiers/App`)).toEqual(['Platform'])
-    expect(tierFolders(Platform)).toEqual(['Platform'])
+  it('makes a folder of every name of a tier, outermost first', () => {
+    expect(tierFolders(`${CLIENT}/tiers/App`)).toEqual(['Platform', 'Client', 'App'])   // three tiers
+    expect(tierFolders(CLIENT)).toEqual(['Platform', 'Client'])                          // two
+    expect(tierFolders(Platform)).toEqual(['Platform'])                                  // one
+  })
+
+  it('gives a path outside the grammar one folder, and normal, empty and missing tiers none', () => {
+    expect(tierFolders('Platform')).toEqual(['Platform'])             // does not start with `tiers`
+    expect(tierFolders('tiers//Client')).toEqual(['Client'])          // a name is empty (= the first name left)
+    expect(tierFolders('tiers/Platform/Client')).toEqual(['Platform']) // `tiers` missing between the names
+    expect(tierFolders('tiers/Platform/tiers')).toEqual(['Platform']) // ends without a name
     expect(tierFolders('normal')).toEqual([])
-    expect(tierFolders(null)).toEqual([])
     expect(tierFolders('')).toEqual([])
+    expect(tierFolders(null)).toEqual([])
+    expect(tierFolders(undefined)).toEqual([])
   })
 })
 
 describe('folderTree', () => {
-  it('puts each tab in the folder of its outermost tier, the tiers below it included, in list order', () => {
+  it('puts each tab in the folder of its own tier, the folders of the tiers above it around it, in list order', () => {
     expect(shape(folderTree(ONE_AGENT, { agents: AGENTS, ...OPEN }))).toEqual([
       ['top', 0, false],
       ['unknown', 0, false],
       ['folder', 'main/Platform', 0, false, 4],
-      ['client', 1, false],
-      ['child', 2, true],          // a child tab stays under its parent, one step further in
-      ['slides', 1, false],
       ['ap', 1, false],
+      ['folder', 'main/Platform/Client', 1, false, 2],
+      ['client', 2, false],
+      ['child', 3, true],          // a child tab stays under its parent, one step further in
+      ['folder', 'main/Platform/Slides', 1, false, 1],
+      ['slides', 2, false],
     ])
+  })
+
+  it('nests the folders of a tab three tiers deep, and gives the folder of the first tier the key it always had', () => {
+    const tabs = [tab('app', `${CLIENT}/tiers/App`), tab('client', CLIENT), tab('ap', Platform)]
+    const rows = folderTree(tabs, { agents: AGENTS, ...OPEN })
+    expect(shape(rows)).toEqual([
+      ['folder', 'main/Platform', 0, false, 3],
+      ['ap', 1, false],
+      ['folder', 'main/Platform/Client', 1, false, 2],
+      ['client', 2, false],
+      ['folder', 'main/Platform/Client/App', 2, false, 1],
+      ['app', 3, false],
+    ])
+    expect(rows.filter(r => r.kind === 'folder').map(r => r.name)).toEqual(['Platform', 'Client', 'App'])
+  })
+
+  it('starts with the folders below an agent folded, so a folded tier hides the tiers in it', () => {
+    const tabs = [tab('app', `${CLIENT}/tiers/App`), tab('client', CLIENT)]
+    expect(shape(folderTree(tabs, { agents: AGENTS }))).toEqual([['folder', 'main/Platform', 0, true, 2]])
+    const platform = new Set(['main/Platform'])
+    expect(shape(folderTree(tabs, { agents: AGENTS, toggledFolders: platform }))).toEqual([
+      ['folder', 'main/Platform', 0, false, 2],
+      ['folder', 'main/Platform/Client', 1, true, 2],
+    ])
+  })
+
+  it('carries the badge of a tab in a deep tier up to every folded folder above it', () => {
+    const tabs = [tab('app', `${CLIENT}/tiers/App`), tab('client', CLIENT)]
+    const pending = { kind: 'pending', label: '?' }
+    const badges = { app: pending }
+    const rows = folderTree(tabs, { agents: AGENTS, badges, toggledFolders: new Set(['main/Platform']) })
+    expect(rows.find(r => r.key === 'main/Platform/Client').badge).toEqual(pending)
+    expect(rows.find(r => r.key === 'main/Platform').badge).toBeNull()
   })
 
   it('keeps a fork or child tab under its parent even when its own tier is unknown or different', () => {
     const tabs = [tab('client', CLIENT), tab('fork', null, { parent: 'client' }), tab('child', 'normal', { parent: 'fork' })]
     expect(shape(folderTree(tabs, { agents: AGENTS, ...OPEN }))).toEqual([
       ['folder', 'main/Platform', 0, false, 3],
-      ['client', 1, false],
-      ['fork', 2, true],
-      ['child', 3, true],
+      ['folder', 'main/Platform/Client', 1, false, 3],
+      ['client', 2, false],
+      ['fork', 3, true],
+      ['child', 4, true],
     ])
   })
 
@@ -74,7 +118,8 @@ describe('folderTree', () => {
       ['folder', 'main', 0, false, 2],
       ['top', 1, false],
       ['folder', 'main/Platform', 1, false, 1],
-      ['client', 2, false],
+      ['folder', 'main/Platform/Client', 2, false, 1],
+      ['client', 3, false],
       ['folder', 'helper', 0, false, 1],
       ['helper-top', 1, false],
     ])
@@ -111,6 +156,27 @@ describe('folderTree', () => {
     // folding the project folds the heads with it
     expect(shape(folderTree(tabs, { agents }))).toEqual([
       ['folder', 'main/Platform', 0, true, 3],
+    ])
+  })
+
+  it('puts the folders of every tier below the folder list_folder names', () => {
+    const agents = [...AGENTS, { id: 'head', display_name: 'Head', list_folder: 'main/Platform/Heads' }]
+    const tabs = [
+      tab('h2', `${CLIENT}/tiers/App`, { agent: 'head' }),
+      tab('h1', CLIENT, { agent: 'head' }),
+      { ...tab('own', Platform, { agent: 'head' }), list_folder: 'main/Game' },
+    ]
+    expect(shape(folderTree(tabs, { agents, ...OPEN }))).toEqual([
+      ['folder', 'main/Game', 0, false, 1],
+      ['folder', 'main/Game/Platform', 1, false, 1],
+      ['own', 2, false],
+      ['folder', 'main/Platform', 0, false, 2],
+      ['folder', 'main/Platform/Heads', 1, false, 2],
+      ['folder', 'main/Platform/Heads/Platform', 2, false, 2],
+      ['folder', 'main/Platform/Heads/Platform/Client', 3, false, 2],
+      ['h1', 4, false],
+      ['folder', 'main/Platform/Heads/Platform/Client/App', 4, false, 1],
+      ['h2', 5, false],
     ])
   })
 
@@ -237,6 +303,20 @@ describe('the folder "Other"', () => {
       ['folder', `${OTHER_FOLDER_KEY}:main/Game`, 2, false, 1],
       ['folder', `${OTHER_FOLDER_KEY}:main/Game/World`, 3, false, 1],
       ['a1', 4, false],
+    ])
+  })
+
+  it('nests the folders of a tier inside it the same way as above, with keys of its own', () => {
+    const deep = [{ ...tab('app', `${CLIENT}/tiers/App`), list_in_other: true }, tab('top', 'normal'), tab('helper-top', 'normal', { agent: 'helper' })]
+    const open = new Set([OTHER_FOLDER_KEY, `${OTHER_FOLDER_KEY}:main/Platform`, `${OTHER_FOLDER_KEY}:main/Platform/Client`,
+      `${OTHER_FOLDER_KEY}:main/Platform/Client/App`])
+    expect(shape(folderTree(deep, { agents, toggledFolders: open })).slice(4)).toEqual([
+      ['folder', OTHER_FOLDER_KEY, 0, false, 1],
+      ['folder', `${OTHER_FOLDER_KEY}:main`, 1, false, 1],
+      ['folder', `${OTHER_FOLDER_KEY}:main/Platform`, 2, false, 1],
+      ['folder', `${OTHER_FOLDER_KEY}:main/Platform/Client`, 3, false, 1],
+      ['folder', `${OTHER_FOLDER_KEY}:main/Platform/Client/App`, 4, false, 1],
+      ['app', 5, false],
     ])
   })
 
