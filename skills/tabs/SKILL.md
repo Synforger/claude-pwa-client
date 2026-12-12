@@ -77,16 +77,12 @@ reason names the `tailscale serve` command that would).
 
 - `tabs list`, `tabs send`: skill `tabs-send`
 - A message that arrived, and tabs on other machines: skill `tabs-receive`
-- `tabs ticket` (the tickets kept before Deck; read with `show` and `mine`): the end of skill `tabs-deck`
+- `tabs ticket` (the tickets kept before Deck; read with `show` and `mine`, every word that wrote is refused): the end of skill `tabs-deck`
 - `tabs deck`: skill `tabs-deck`
 - `tabs usage-cost [--peer <machine>] --account <account> --since <epoch seconds> [--until <epoch seconds>]`: what the
   account's conversations cost in USD on this machine, or on `<machine>`, as one line of JSON; exit 3 when that machine
   does not answer, 1 for any other failure (`docs/reference/agent-messages.md`)
-- `tabs status`: three lines, counted when asked; another machine's tickets come from the list the client last read from
-  it (at most a minute old), and a machine it has no list of is named as `not counted, no answer from: <machine>`. `tickets:` the tickets this tab holds (waiting, waiting-operator,
-  marks); `operator_tickets:` every tab's tickets that wait for the operator: how many, the oldest one this tab may read
-  (id, holding tab, time waited) and how many it may not read (`境界の外`); `UNKNOWN` or `not read` is never zero;
-  `children:` its child tabs (the longest time one has been still, `all-tokens` of their conversations)
+- `tabs status`: one line, counted when asked: `children:` its child tabs (the longest time one has been still, `all-tokens` of their conversations); `UNKNOWN` is never zero
 - `tabs capacity [--machine] [--json]`: after the client's numbers, a `load:` line (the 1, 5 and 15 minute load, the
   cores, the load line, the memory pressure and the load watch's state, `unknown` when its state file is missing or
   stale) and the heavy bundles of processes one a line (owning tab or `outside the tabs: <program>`, working folder,

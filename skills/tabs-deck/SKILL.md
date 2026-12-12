@@ -82,14 +82,15 @@ Details of every word and what the backend does: `docs/reference/deck.md`.
 
 ## Tickets kept before Deck: `tabs ticket`
 
-Requests used to cross tabs as tickets. Deck took that over: `tabs ticket new`, `pass` and `ask` are refused with
-`ticket_moved_to_deck`, and the sentence names the Deck command that does it now (`tabs deck add`, `tabs deck ask`, with a `tabs send`
-for the news). A ticket already written stays as a record and is read with
+Requests used to cross tabs as tickets. Deck took that over, and a ticket is now only a record. Every word of `tabs ticket` that wrote
+(`new`, `add`, `ask`, `pass`, `withdraw`, `close`) is refused with `ticket_moved_to_deck`, and the sentence names the Deck command that does
+it now (`tabs deck add` and `tabs deck set` for a request and its progress, `tabs deck ask` for a question to the operator, `tabs deck answer`
+for an answer, `tabs deck done` to close, with a `tabs send` for the news). A ticket already written stays as a record and is read with
 
 ```
 tabs ticket show <id> [--since-mine]      read all of it, by time (--since-mine: only what came after this tab's last line)
 tabs ticket mine [--json] [--unsettled]   the tickets this tab holds that are not closed
 ```
 
-`tabs ticket add` and `close` stay only to move an open ticket into Deck and close it. A ticket passed to you before is read with `show`;
-do what it asks as a Deck row. `mine --unsettled` lists the open tickets this conversation has not written to; close the old ones. Codes and the record's form: `docs/reference/tickets.md`.
+A ticket passed to you before is read with `show`; do what it asks as a Deck row. The backend moves a ticket that is still open into a Deck
+row and closes it when it starts, so `mine` is empty once that is done. Codes and the record's form: `docs/reference/tickets.md`.

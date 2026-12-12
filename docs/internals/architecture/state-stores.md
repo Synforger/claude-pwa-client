@@ -28,7 +28,7 @@ W2 architecture overhaul (= 2026-06-29 着地) で frontend `state/` は **7 領
 | `frontend/src/features/chat/useChatStream.js` | sessions (activeId) + 自前 useRef (= optimisticRef) | `/jsonl/stream/{sid}` SSE 接続 + `endSession` (= restart) 経路 |
 | `frontend/src/features/session-drawer/` | sessions + ui (overlays.drawer) | タブ一覧 / 切替 / 削除 / fork、 ☰ ボタンで開閉。 PC の広い画面 (= 幅 1024px 以上でマウスがある) では左に置いたままにし、 帯より下の本文をその幅だけ右へ寄せる。 開け閉めは `localStorage` の `cpc_drawer_docked` に機械ごとに覚える (= 無ければ開く) |
 | `frontend/src/features/status-bar/useStatus.js` | sessions (status[sid]) | StatusBar (モデル / 残予算 / 5h/7d/ctx) の描画、 `/sessions/status/stream` SSE 由来 |
-| `frontend/src/features/topbar/` | sessions (activeSession) + ui (viewModes[sid] / overlays) | header の各種アイコン (= ⭐ / 📋 / 💬 toggle 等) と、 ☰ に付く「見てほしい」 票の数 |
+| `frontend/src/features/topbar/` | sessions (activeSession) + ui (viewModes[sid] / overlays) | header の各種アイコン (= ⭐ / 📋 / 💬 toggle 等) |
 | `frontend/src/features/chat/MessageList.jsx` | voice (marks[activeId]) | 声を持つ agent のタブで、 吹き出しの表示から言い方の印を外す |
 | `frontend/src/features/voice/` | voice | 上部の 🔊 (= `VoiceToggle.jsx`)。 チャットの event の受け口から届いた event のうち、 新しく届いた返事を文ごとに音にして鳴らす |
 | `frontend/src/features/ide/` | なし (= 窓の印は `sessionStorage`、 エディタの今の場所は feature の中の値) | VS Code の拡張が横の欄に開いた画面の分。 URL の `ide_window` / `ide_name` を覚えて人の発話の送信に `ide_window` を付け (= 問いへの答えと停止には付けない)、 親の frame の `postMessage` で今の場所を受けて、 入力欄のすぐ上の 1 行 (= `IdePlaceChip.jsx`) に出す。 backend が発話の末尾に足す `[VS Code …]` の 1 行は、 吹き出し・送った発話との突き合わせから外す |

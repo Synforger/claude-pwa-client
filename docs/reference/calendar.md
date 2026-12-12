@@ -1,7 +1,7 @@
 # Google calendars by tier (`/calendar/events`)
 
 `GET /calendar/events` reads the Google calendars of the key that a tab's tier names (`calendar.tiers`, else `calendar.default`) and
-answers their events. The ticket list does not draw them any more. The week of the Deck screen shows the events that Deck keeps in its
+answers their events. The week of the Deck screen shows the events that Deck keeps in its
 own books, which are read with the keys of `deck_calendars` (one for each book), so `calendar.tiers` does not decide what the week
 shows: see [the calendar of Deck](deck.md#予定).
 
