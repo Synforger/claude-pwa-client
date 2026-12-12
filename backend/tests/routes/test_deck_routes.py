@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 from backend.deck.doors import notice_sender, open_books
+from backend.deck.rules.judged_text import ASK_DONE_CONDITION
 from backend.deck.service import calendar_service
 from backend.deck.store.book_declarations import read_declarations
 from backend.tests.deck.deck_env import CLIENT_TIER_ID, DECK_TIER_ID, deck_env, make_tree, wait_for  # noqa: F401
@@ -99,6 +100,20 @@ def test_what_a_tab_writes_is_judged_for_the_place_of_the_book_and_a_refused_tex
     state = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "done", "evidence": "SECRET proof"})
     assert _error(state) == (403, "deck_refused")
     assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["state"] == "todo"
+
+
+def test_the_done_condition_the_client_writes_for_a_question_is_not_judged_but_the_tabs_words_are(deck_env):
+    make_tree(deck_env)
+    deck_env.guard.answer(write={"refuse_containing": ASK_DONE_CONDITION, "reason": "a copy of a boundary's file"})
+    asked = deck_env.client.post("/deck/decisions", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "title": "Spend?", "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"],
+        "done_condition": ASK_DONE_CONDITION}})
+    assert asked.status_code == 200 and asked.json()["item"]["done_condition"] == ASK_DONE_CONDITION
+    assert deck_env.guard.calls("write")[-1]["text"] == "Spend?\n\nyes\n\nyes\n\nno"
+    refused = deck_env.client.post("/deck/decisions", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "title": "Spend?", "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"],
+        "done_condition": f"{ASK_DONE_CONDITION}, and the tab's own words"}})
+    assert _error(refused) == (403, "deck_refused")
 
 
 def test_a_write_to_another_book_is_judged_for_that_books_place_and_a_check_that_cannot_run_is_a_503(deck_env):
