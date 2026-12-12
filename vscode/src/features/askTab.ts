@@ -1,5 +1,5 @@
 /**
- * The command "このタブに訊く" in the editor's context menu: the person types a question and it goes, with the place
+ * The command "Ask this tab" in the editor's context menu: the person types a question and it goes, with the place
  * they are looking at, to the tab this window talks to. It sends only what the person typed now, so it takes no
  * argument and is hidden from the command palette.
  */
@@ -9,10 +9,10 @@ import type { Feature, FeatureHost } from './feature';
 
 const COMMAND = 'claudePwaClient.askTab';
 const MARK = '[VS Code 選んだ所について]';
-const NO_TAB = '横の欄で先にタブに話しかけてください';
-const HELD = 'タブが窓の返事待ちです。答えてからもう一度送ってください';
-const AGAIN = 'もう一度';
-const PROMPT = 'このタブに訊く';
+const NO_TAB = 'Talk to a tab in the side panel first.';
+const HELD = 'The tab is waiting for your answer in a window of the client. Answer it, then ask again.';
+const AGAIN = 'Try again';
+const PROMPT = 'Ask this tab';
 
 /** The question as the tab reads it: a fixed mark, then the person's words. */
 export function questionOf(text: string): string {
@@ -39,10 +39,10 @@ async function send(host: FeatureHost, text: string): Promise<string | null> {
   }
   const outcome: SendOutcome = await host.backend.send(tab.sid, questionOf(text), { ideWindow: true });
   if (outcome.status === 'sent') {
-    void vscode.window.showInformationMessage(`${tab.name || 'タブ'}に送りました`);
+    void vscode.window.showInformationMessage(`Sent to ${tab.name || 'the tab'}.`);
     return null;
   }
-  return outcome.status === 'held' ? HELD : `送れませんでした: ${outcome.message}`;
+  return outcome.status === 'held' ? HELD : `Could not send: ${outcome.message}`;
 }
 
 export function askTab(host: FeatureHost): Feature {

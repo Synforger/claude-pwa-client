@@ -26,7 +26,7 @@ test('the hand talker asks again, and a window that talks to no tab says so', as
   expect(item().text).toBe('$(comment-discussion) the tab');
   await set.handle(event({ kind: 'talker' }));
 
-  expect(item().text).toBe('$(comment) タブなし');
+  expect(item().text).toBe('$(comment) No tab');
   expect(backend.talker).toHaveBeenCalledTimes(2);
 });
 
@@ -36,7 +36,7 @@ test('a backend that cannot be asked is shown as not connected', async () => {
 
   await set.handle(event({ kind: 'talker' }));
 
-  expect(item().text).toBe('$(debug-disconnect) 未接続');
+  expect(item().text).toBe('$(debug-disconnect) Not connected');
 });
 
 test('an answer that comes after a newer one is not shown', async () => {

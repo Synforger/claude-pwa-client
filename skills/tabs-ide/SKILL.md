@@ -61,7 +61,7 @@ tabs ide pick <title> <option>... [--multi]      ask them to choose among at mos
   the operator starts talking to another tab.
 - A tour file that is not UTF-8 text, not JSON, without a `steps` list or over 1 MB ends the command with one line
   before anything is sent; fix the file.
-- The operator can also ask you from the editor: right-clicking and choosing "このタブに訊く" sends their question
+- The operator can also ask you from the editor: right-clicking and choosing "Ask this tab" sends their question
   to the tab the window talks to, as `[VS Code 選んだ所について] <question>` followed by the usual line with the place.
 
 ## When it refuses

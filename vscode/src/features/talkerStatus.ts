@@ -22,14 +22,14 @@ export function talkerStatus(host: FeatureHost): Feature {
       return;
     }
     if (tab === undefined) {
-      item.text = '$(debug-disconnect) 未接続';
-      item.tooltip = 'Claude PWA Client の backend につながっていません';
+      item.text = '$(debug-disconnect) Not connected';
+      item.tooltip = 'The Claude PWA Client backend cannot be reached';
     } else if (tab === null) {
-      item.text = '$(comment) タブなし';
-      item.tooltip = '横の欄でタブに話しかけると、ここに名前が出ます';
+      item.text = '$(comment) No tab';
+      item.tooltip = 'Talk to a tab in the side panel and its name shows here';
     } else {
       item.text = `$(comment-discussion) ${plain(tab.name || tab.sid)}`;
-      item.tooltip = `この窓は「${tab.name || tab.sid}」と話しています`;
+      item.tooltip = `This window talks to "${tab.name || tab.sid}"`;
     }
   };
   item.show();
