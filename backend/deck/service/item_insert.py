@@ -10,7 +10,7 @@ from backend.deck.item import Item
 from backend.deck.refused import Refused
 from backend.deck.rules.required_fields import item_problems
 from backend.deck.store import event_log, item_rows
-from backend.deck.vocabulary import CLOSED_STATES, EventKind
+from backend.deck.vocabulary import CLOSED_STATES, EventKind, Level, State
 from backend.deck.writer import Writer
 
 
@@ -25,6 +25,9 @@ def checked_insert(connection: sqlite3.Connection, now: str, writer: Writer, ite
         problems.append("permanent_key_not_allowed")
     if item.needs_human and item.answer and not writer.is_human:
         problems.append("human_answer_required")
+    # A goal is the operator's to make; a tab may only put one forward as provisional, for the operator to confirm.
+    if item.level is Level.GOAL and not standing and not writer.is_human and item.state is not State.PROVISIONAL:
+        problems.append("operator_only:make_goal")
     if problems:
         raise Refused(list(dict.fromkeys(problems)))
     return insert_with_record(connection, now, writer, item)

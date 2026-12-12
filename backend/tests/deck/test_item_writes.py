@@ -55,6 +55,14 @@ def test_a_row_cannot_be_made_closed_or_standing_or_with_an_answer_a_tab_wrote_f
         database, ALPHA, subtask(parent_id=ids["task"], needs_human=True, answer="yes"))) == ["human_answer_required"]
 
 
+def test_a_tab_puts_a_goal_forward_only_as_provisional_and_the_operator_makes_it_outright(database: DeckDatabase) -> None:
+    assert codes(lambda: item_service.create_item(database, ALPHA, goal())) == ["operator_only:make_goal"]
+    assert codes(lambda: item_service.upsert_by_source(
+        database, ALPHA, "list", "1", {"level": "goal", "title": "g", "due": "2026-12-31", "done_condition": "x"})) == ["operator_only:make_goal"]
+    assert item_service.create_item(database, ALPHA, goal(state=State.PROVISIONAL)).state is State.PROVISIONAL
+    assert item_service.create_item(database, HUMAN, goal()).state is State.TODO
+
+
 def test_a_row_under_a_parent_that_is_not_there_is_refused(database: DeckDatabase) -> None:
     assert codes(lambda: item_service.create_item(database, ALPHA, task(parent_id=77))) == ["parent_must_be:project"]
 

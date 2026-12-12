@@ -125,6 +125,6 @@ def test_a_write_that_raises_leaves_nothing_behind(database: DeckDatabase) -> No
 
 def test_a_write_takes_its_time_from_the_clock_it_was_opened_with(database: DeckDatabase) -> None:
     # Opening the file stamped its first step (09:01); each write reads the clock once.
-    made = item_service.create_item(database, tab("alpha"), goal())
+    made = item_service.create_item(database, HUMAN, goal())
     assert made.created_at == made.updated_at == "2026-12-01T09:02:00+00:00"
-    assert item_service.create_item(database, tab("alpha"), goal()).created_at == "2026-12-01T09:03:00+00:00"
+    assert item_service.create_item(database, HUMAN, goal()).created_at == "2026-12-01T09:03:00+00:00"
