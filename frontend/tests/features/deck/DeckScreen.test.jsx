@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The Deck screen: the seats in a column beside the view on a wide screen, as a band at the foot on a narrow one; each seat opens its
-// own view (your turn, the list, the week, the month). It stands where an extension's page stands, and gives way to an extension when one opens.
+// own view (your turn, the list, the kanban, the gantt, the week, the month). It stands where an extension's page stands, and gives way to an extension when one opens.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, renderHook, cleanup, screen, act, fireEvent } from '@testing-library/react'
 
@@ -28,12 +28,12 @@ afterEach(() => {
 beforeEach(() => act(() => setOverlay('deck', true)))
 
 describe('the layout', () => {
-  it('puts the seats as a band under the view on a narrow screen, in the order your turn, list, week, month', () => {
+  it('puts the seats as a band under the view on a narrow screen, in the order your turn, list, kanban, gantt, week, month', () => {
     render(<DeckScreen />)
     const nav = screen.getByTestId('deck-nav')
     expect(nav.className).toContain('deck-nav-band')
     expect(nav.compareDocumentPosition(screen.getByTestId('deck-your-turn')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
-    expect([...nav.querySelectorAll('button')].map((button) => button.getAttribute('data-testid'))).toEqual(['deck-nav-your_turn', 'deck-nav-list', 'deck-nav-week', 'deck-nav-month'])
+    expect([...nav.querySelectorAll('button')].map((button) => button.getAttribute('data-testid'))).toEqual(['deck-nav-your_turn', 'deck-nav-list', 'deck-nav-kanban', 'deck-nav-gantt', 'deck-nav-week', 'deck-nav-month'])
   })
 
   it('puts the seats in a column before the view on a wide screen', () => {
@@ -47,7 +47,7 @@ describe('the layout', () => {
   it('opens on "your turn", and a press on a seat opens its view', () => {
     render(<DeckScreen />)
     expect(screen.getByTestId('deck-nav-your_turn').getAttribute('aria-current')).toBe('page')
-    for (const [id, view] of [['list', 'deck-list'], ['week', 'deck-week'], ['month', 'deck-month'], ['your_turn', 'deck-your-turn']]) {
+    for (const [id, view] of [['list', 'deck-list'], ['kanban', 'deck-kanban'], ['gantt', 'deck-gantt'], ['week', 'deck-week'], ['month', 'deck-month'], ['your_turn', 'deck-your-turn']]) {
       expect(screen.getByTestId(`deck-nav-${id}`).disabled).toBe(false)
       fireEvent.click(screen.getByTestId(`deck-nav-${id}`))
       expect(screen.getByTestId(`deck-nav-${id}`).getAttribute('aria-current')).toBe('page')
