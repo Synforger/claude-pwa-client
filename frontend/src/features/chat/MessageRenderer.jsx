@@ -17,7 +17,19 @@ import FigureBlock from './figure/FigureBlock.jsx'
 import { FIGURE_LANGUAGES, figureLines, lengthWithoutFigures } from './figure/figureFences.js'
 import './MessageRenderer.css'
 
-const PATH_RE = /(?<![(`])(~\/[^\s`"')\]]+|\/Users\/[^\s`"')\]]+)/g
+// The scratchpad the harness gives a session (`/tmp/claude-<uid>/s/<session>/scratchpad/`, which macOS spells
+// with `/private` in front). The backend reads a picture there in the same form, so a picture path from it is a path on the Mac.
+const SCRATCHPAD_PREFIX = String.raw`\/(?:private\/)?tmp\/claude-\d+\/s\/[A-Za-z0-9]+\/scratchpad\/`
+const IMAGE_EXTENSION = String.raw`\.(?:png|jpe?g|gif|webp)`
+// A path in a sentence becomes a link: from `~/` or the home folder up to a blank or a closing quote or bracket, and from the
+// scratchpad only a picture up to its extension (what else is there is not read, so a link to it would only fail).
+// (\x60 is the backtick, which a template string cannot hold.)
+const PATH_RE = new RegExp(
+  String.raw`(?<![(\x60])(~\/[^\s\x60"')\]]+|\/Users\/[^\s\x60"')\]]+|`
+  + String.raw`${SCRATCHPAD_PREFIX}[^\s\x60"')\]]+?${IMAGE_EXTENSION}(?![\w/-]|\.\w))`,
+  'gi',
+)
+const SCRATCHPAD_IMAGE_PATH = new RegExp(String.raw`^${SCRATCHPAD_PREFIX}\S+?${IMAGE_EXTENSION}$`, 'i')
 
 // 長いメッセージの扱いは 2 段。 役割ごとに閾値を分ける (= 1 つの数字で兼ねると、 守りたい
 // degeneration と畳みたい長文が 2 桁離れているので両立しない)。
@@ -251,7 +263,7 @@ function remarkFilePaths() {
     // インラインコード（`~/...`）もリンクに変換
     visit(tree, 'inlineCode', (node, index, parent) => {
       if (!parent || index == null) return
-      if (!/^(~\/|\/Users\/)/.test(node.value)) return
+      if (!/^(~\/|\/Users\/)/.test(node.value) && !SCRATCHPAD_IMAGE_PATH.test(node.value)) return
       parent.children.splice(index, 1, {
         type: 'link',
         url: `cpc-file://${encodeURIComponent(node.value)}`,
@@ -266,14 +278,16 @@ function remarkFilePaths() {
 const HOST_IMAGE = 'cpc-image://'
 const isHostPath = (url) => url.startsWith('~/') || (url.startsWith('/') && !url.startsWith('//'))
 
-// The path of an image on the Mac as an agent writes it: from `~/` or from the absolute path of the home folder, up to an image's extension. The three ways
-// an image path is drawn (a line of its own, a line of its own in backticks, inside a sentence) all read it from here.
-const IMAGE_EXTENSION = String.raw`\.(?:png|jpe?g|gif|webp)`
-const IMAGE_PATH = String.raw`(?:~\/|\/Users\/)\S*?${IMAGE_EXTENSION}`
+// The path of an image on the Mac as an agent writes it: from `~/`, from the absolute path of the home folder, or from the
+// scratchpad the harness gives a session (`/tmp/claude-<uid>/s/<session>/scratchpad/`, which macOS spells with `/private` in front;
+// the backend reads a picture there too, in the same form), up to an image's extension. The three ways an image path is
+// drawn (a line of its own, a line of its own in backticks, inside a sentence) all read it from here.
+const IMAGE_PATH_START = String.raw`(?:~\/|\/Users\/|${SCRATCHPAD_PREFIX})`
+const IMAGE_PATH = String.raw`${IMAGE_PATH_START}\S*?${IMAGE_EXTENSION}`
 const IMAGE_PATH_LINE = new RegExp(`^${IMAGE_PATH}$`, 'i')
 // A line that is only a path may hold blanks (half-width or full-width) in it, since nothing else on the line can be told
 // from the path. An extension followed by a blank ends the path, so a line of two paths is not read as one.
-const IMAGE_PATH_OWN_LINE = new RegExp(String.raw`^(?:~\/|\/Users\/)(?:(?!${IMAGE_EXTENSION}\s).)+${IMAGE_EXTENSION}$`, 'i')
+const IMAGE_PATH_OWN_LINE = new RegExp(String.raw`^${IMAGE_PATH_START}(?:(?!${IMAGE_EXTENSION}\s).)+${IMAGE_EXTENSION}$`, 'i')
 // Inside a sentence the path stops at the extension: a sentence mark or a Japanese word written on without a blank may
 // follow it, a longer ASCII name (`.png.bak`, `.pngx`) may not.
 const IMAGE_PATH_IN_SENTENCE = new RegExp(`(?<![\\w:/.~-])${IMAGE_PATH}(?![\\w/-]|\\.\\w)`, 'gi')

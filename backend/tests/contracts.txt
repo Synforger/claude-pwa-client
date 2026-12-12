@@ -116,7 +116,7 @@ backend/child_watch/watch_patrol.py | backend/tests/child_watch/test_watch_patro
 backend/fork/fork.py | backend/tests/fork/test_fork.py | A fork opens a new conversation holding exactly the chosen line of the old one, and is refused at a point that cannot be cut.
 backend/fork/fork.py | backend/tests/fork/test_limit_cut.py | A conversation stopped by a usage limit is carried over with its tool results and without the limit row.
 backend/fork/lineage_hook.py | backend/tests/fork/test_lineage_hook.py | The configured command runs before a new record is opened, and a fork or move is refused and cleaned up when it fails.
-POST /tier-tabs | backend/tests/tier_tabs/test_tier_tabs.py | Each tier of an agent gets one tab, and the first message to it starts claude in that tier.
+POST /tier-tabs | backend/tests/tier_tabs/test_tier_tabs.py | Each tier of an agent gets one tab named after its own folder, a tier whose tab is already there is recorded whether or not the agent places tabs, a tab still named the earlier joined way is renamed, and the first message to it starts claude in that tier.
 backend/terminal/tier.py | backend/tests/tier_tabs/test_tier_forms.py | Only an agent's folders named `tiers/…/tiers/…` are tiers; a folder named any other way gets no tab, and `tabs open` refuses it.
 
 # --- command line ---
@@ -277,7 +277,7 @@ POST /debug/e2e/seed | backend/tests/routes/test_debug_e2e.py | Seeding a tab ag
 backend/routes/files.py | backend/tests/routes/test_documents_routes.py | Documents open as page images under the same limits as other files, with a screen while converting and on failure.
 GET /extensions | backend/tests/routes/test_extensions.py | Valid extensions are listed in order, each invalid one is dropped with a warning, and each tab gets the address of the nearest tier that has one, with no tier named.
 GET /favorites | backend/tests/routes/test_favorites_routes.py | Favorites are one path per line in a file that both the screen and agents edit, and hand-written lines are kept.
-backend/routes/files.py | backend/tests/routes/test_files_routes.py | The file doors read only inside the home folder and outside secret paths, serve pages sandboxed or on their own origin, and never run what they open.
+backend/routes/files.py | backend/tests/routes/test_files_routes.py | The file doors read only inside the home folder (and, for pictures, the user's own scratchpad) and outside secret paths, serve pages sandboxed or on their own origin, and never run what they open.
 POST /hooks/event | backend/tests/routes/test_hooks_router.py | Hooks from this machine bind a tab to its record and push its answers and notices.
 GET /sessions/{id}/note | backend/tests/routes/test_notes_routes.py | A tab's memo is one file in its tier folder, and a write over a version that changed since the read is refused.
 backend/routes/overview.py | backend/tests/routes/test_overview_usage.py | A usage window that is not known is null in the status.
