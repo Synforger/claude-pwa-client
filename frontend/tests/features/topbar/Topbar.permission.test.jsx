@@ -9,6 +9,8 @@ const mockStatus = vi.fn()
 vi.mock('../../../src/features/status-bar/useStatus.js', () => ({ useStatus: (...a) => mockStatus(...a) }))
 vi.mock('../../../src/features/screenshare/useMoonlightAvailable.js', () => ({ useMoonlightAvailable: () => false }))
 vi.mock('../../../src/features/extensions/ExtensionMenu.jsx', () => ({ default: () => null }))
+// The Deck button takes the unified stream in; these tests have no stream (jsdom has no EventSource).
+vi.mock('../../../src/features/deck/useDeckChannel.js', () => ({ useDeckChannel: () => {} }))
 
 import Topbar from '../../../src/features/topbar/Topbar.jsx'
 import { setSessions, setActiveId } from '../../../src/state/sessions.js'
