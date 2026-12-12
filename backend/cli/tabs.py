@@ -137,7 +137,7 @@ from backend.cli.peer_tab_lines import peer_tab_lines  # noqa: E402
 from backend.cli.claude_sessions import running_claudes as running, status_of  # noqa: E402
 from backend.cli.tab_state import state_word  # noqa: E402
 from backend.cli.hidden_tabs import (  # noqa: E402
-    HIDDEN, MARKS, OTHER_AGENT, PEERS, Place, ask_outward_names, hidden_name, is_seen, read_areas, visible)
+    HIDDEN, MARKS, OTHER_AGENT, PEERS, Place, Sight, ask_outward_names, hidden_name, read_areas, visible)
 from backend.usage import cost_command as usage_cost_command  # noqa: E402
 
 HOME = Path.home()
@@ -288,6 +288,11 @@ def listed(tabs: list[dict]) -> Listed:
                   (live.get(me) or {}).get("sessionId"))
 
 
+def is_own_tab(tab: dict, seen: Listed) -> bool:
+    """Whether `tab` is the tab that asks: the one of `PWA_SID`, while a claude of it runs."""
+    return seen.live.get(tab["id"]) is not None and tab["id"] == seen.me
+
+
 def hidden_tab_names(tab_ids: set[str]) -> dict[str, str | None] | None:
     """For `tabs capacity`: each of `tab_ids` the backend lists → None when this tab sees it as `tabs list` shows it,
     else the name cell the list gives it hidden. A tab the backend does not list is left out; None when nothing can
@@ -302,12 +307,15 @@ def hidden_tab_names(tab_ids: set[str]) -> dict[str, str | None] | None:
     if status != 200 or not isinstance(tabs, list):
         return None
     seen, outward, names = listed(tabs), None, {}
-    for tab in seen.tabs:
-        if tab["id"] not in tab_ids or tab.get("kind") == API_KIND:
-            continue
-        claude = seen.live.get(tab["id"])
-        place = place_of(launch, tab, claude, seen.my_agent, seen.asleep.get(tab["id"]) or {})
-        if is_seen(place, is_self=claude is not None and tab["id"] == seen.me, mine=seen.mine):
+    judged = [tab for tab in seen.tabs if tab["id"] in tab_ids and tab.get("kind") != API_KIND]
+    sight = Sight(seen.mine)
+    places = {tab["id"]: place_of(launch, tab, seen.live.get(tab["id"]), seen.my_agent, seen.asleep.get(tab["id"]) or {})
+              for tab in judged}
+    sight.prefetch(places[tab["id"]].conversation for tab in judged
+                   if sight.asks_guard(places[tab["id"]], is_self=is_own_tab(tab, seen)))
+    for tab in judged:
+        place = places[tab["id"]]
+        if sight.is_seen(place, is_self=is_own_tab(tab, seen)):
             names[tab["id"]] = None
             continue
         outward = viewer_outward_names(launch, seen.mine) if outward is None else outward
@@ -327,17 +335,23 @@ def listing() -> int:
               file=sys.stderr)
         return 1
     seen = listed(tabs)
-    launch, live, me, mine = launcher(), seen.live, seen.me, seen.mine
-    outward = viewer_outward_names(launch, mine)
+    launch, live, me = launcher(), seen.live, seen.me
+    outward = viewer_outward_names(launch, seen.mine)
+    sight = Sight(seen.mine)
+    places = {tab["id"]: place_of(launch, tab, live.get(tab["id"]), seen.my_agent, seen.asleep.get(tab["id"]) or {})
+              for tab in seen.tabs if tab.get("kind") != API_KIND}
+    # Ask the guard about every tab it decides on before the first line is printed: one by one costs a wait per tab.
+    sight.prefetch(places[tab["id"]].conversation for tab in seen.tabs
+                   if tab["id"] in places and sight.asks_guard(places[tab["id"]], is_self=is_own_tab(tab, seen)))
     for tab in seen.tabs:
         if tab.get("kind") == API_KIND:
             print(api_tab_line(tab))
             continue
         claude, answer = live.get(tab["id"]), seen.asleep.get(tab["id"]) or {}
-        place = place_of(launch, tab, claude, seen.my_agent, answer)
+        place = places[tab["id"]]
         # このタブが知らない境界で働くタブ (と、 階層の分からないこのエージェントのタブ) は、 階層と名前を伏せる
         # (= 宛先は id で指す)。 伏せたタブが外向きの名前の folder で働いていれば、 名前の欄にその名前を出す
-        shown = is_seen(place, is_self=claude is not None and tab["id"] == me, mine=mine)
+        shown = sight.is_seen(place, is_self=is_own_tab(tab, seen))
         state = state_word(status_of(claude), asleep=bool(answer.get("asleep")), reachable=bool(answer.get("reachable")))
         cells = [
             tab["id"],

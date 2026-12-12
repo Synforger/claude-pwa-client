@@ -36,7 +36,7 @@ import urllib.parse
 from collections.abc import Callable
 from pathlib import Path
 
-from backend.cli.hidden_tabs import hidden_name, works_unknown
+from backend.cli.hidden_tabs import Sight, hidden_name
 from backend.machine_load.bundle_mask import is_kin, masked_top
 from backend.machine_load.line_config import read_line_config
 from backend.machine_load.line_state import read_line_state
@@ -96,6 +96,7 @@ def seen_top(top: list[dict], tab_names: dict[str, str | None] | None, viewer: s
     bundles' tabs; None when the tabs cannot be judged, which hides every tab but the asking one's kin."""
     me, my_parent = os.environ.get("PWA_SID"), os.environ.get("PWA_PARENT_SID")
     unjudged = hidden_name({}, None)
+    sight = Sight(viewer)
 
     def hidden_name_of(entry: dict) -> str | None:
         if tab_names is not None and entry["tab"] in tab_names:
@@ -103,7 +104,7 @@ def seen_top(top: list[dict], tab_names: dict[str, str | None] | None, viewer: s
         return None if is_kin(entry, me, my_parent) else unjudged
 
     return masked_top(top, own_tab=me, hidden_name_of=hidden_name_of,
-                      is_folder_hidden=lambda cwd: works_unknown(viewer, Path(cwd)))
+                      is_folder_hidden=lambda cwd: sight.works_unknown(Path(cwd)))
 
 
 def lines_of(view: dict) -> list[str]:
