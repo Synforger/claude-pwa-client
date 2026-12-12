@@ -15,13 +15,17 @@ DECLARATION_PATTERN = "*.txt"
 DEFAULT_ROOT_FOLDER = "agent-platform"
 
 
+def platform_root() -> Path:
+    """The platform root: `AGENT_PLATFORM_ROOT`, else `~/agent-platform` where there is no root."""
+    return paths.PLATFORM_ROOT if paths.PLATFORM_ROOT is not None else Path.home() / DEFAULT_ROOT_FOLDER
+
+
 def declaration_folder() -> Path:
     """Where the declaration files are: the configuration's `deck_books_dir`, else the default."""
     configured = _config.get_config().get("deck_books_dir")
     if isinstance(configured, str) and configured.strip():
         return Path(configured).expanduser()
-    root = paths.PLATFORM_ROOT if paths.PLATFORM_ROOT is not None else Path.home() / DEFAULT_ROOT_FOLDER
-    return root / "config" / "deck" / "books"
+    return platform_root() / "config" / "deck" / "books"
 
 
 def read_declarations(folder: Path | None = None, *, home: Path | None = None) -> BookDeclarations:
