@@ -1,0 +1,56 @@
+// The month's grid, drawn by FullCalendar: the days of the month in cells on a screen wide enough for them, else the month as a list. It
+// moves from month to month and says which days it shows (`onRange`) each time, so that the calendars are read for them.
+
+import { useEffect, useRef, useSyncExternalStore } from 'react'
+import { Calendar } from '@fullcalendar/core'
+import jaLocale from '@fullcalendar/core/locales/ja'
+import dayGridPlugin from '@fullcalendar/daygrid'
+import listPlugin from '@fullcalendar/list'
+import { useT } from '../../i18n/t.js'
+import { subscribe, getSnapshot } from '../../state/locale.js'
+
+const MONDAY = 1
+
+/** @param {{ events: object[], narrow: boolean, onRange: (range: { start: Date, end: Date }) => void, onReload?: () => void }} props `events` are in
+    FullCalendar's form; with `onReload` a ⟳ button stands in the toolbar. */
+export default function MonthGrid({ events, narrow, onRange, onReload }) {
+  const t = useT()
+  const { lang } = useSyncExternalStore(subscribe, getSnapshot)
+  const hostRef = useRef(null)
+  const calendarRef = useRef(null)
+  // The latest functions, so that the grid need not be built again when the caller's change.
+  const reloadRef = useRef(onReload)
+  const rangeRef = useRef(onRange)
+  useEffect(() => {
+    reloadRef.current = onReload
+    rangeRef.current = onRange
+  }, [onReload, onRange])
+  const hasReload = !!onReload
+
+  useEffect(() => {
+    const calendar = new Calendar(hostRef.current, {
+      plugins: [dayGridPlugin, listPlugin],
+      locale: lang === 'ja' ? jaLocale : 'en',
+      initialView: narrow ? 'listMonth' : 'dayGridMonth',
+      customButtons: { reload: { text: '⟳', hint: t('deck.month_reload'), click: () => reloadRef.current?.() } },
+      headerToolbar: { left: 'prev,next today', center: 'title', right: hasReload ? 'reload' : '' },
+      firstDay: MONDAY,
+      // A month is as many weeks as it has, not six.
+      fixedWeekCount: false,
+      height: '100%',
+      expandRows: true,
+      dayMaxEvents: true,
+      datesSet: ({ start, end }) => rangeRef.current({ start, end }),
+    })
+    calendar.render()
+    calendarRef.current = calendar
+    return () => calendar.destroy()
+  }, [lang, t, narrow, hasReload])
+
+  useEffect(() => {
+    calendarRef.current.removeAllEventSources()
+    calendarRef.current.addEventSource(events)
+  }, [events, lang, t, narrow, hasReload])
+
+  return <div className="deck-week-grid" ref={hostRef} data-testid="deck-month-grid" />
+}
