@@ -133,11 +133,34 @@ describe('what the calendar says', () => {
     widthOfTheView(1280)
     api.fetchCalendar.mockRejectedValue(new DeckApiError('calendar_unreachable', '', 502))
     render(<WeekView />)
-    expect((await screen.findByTestId('deck-week-note')).textContent).toBe('Cannot read the calendar')
+    const note = await screen.findByTestId('deck-week-note')
+    expect(note.textContent).toBe('Cannot read the calendar')
+    expect(note.className).toContain('deck-note-error')
+    expect(note.getAttribute('data-code')).toBe('calendar_unreachable')
     cleanup()
     api.fetchCalendar.mockResolvedValue({ ...CALENDAR_RESPONSE, unread_calendars: 2 })
     render(<WeekView />)
     expect((await screen.findByTestId('deck-week-unread')).textContent).toBe('2 calendar(s) could not be read')
+  })
+
+  it('says in one line, not in red, any other failure with its code, and still draws the rows that have a day', async () => {
+    widthOfTheView(1280)
+    const failures = [
+      [new DeckApiError('calendar_bad_range', '', 400), 'calendar_bad_range'],
+      [new DeckApiError('http_503', '', 503), 'http_503'],
+      [new DeckApiError('network', '', 0), 'network'],
+      [new Error('no code'), 'network'],
+    ]
+    for (const [error, code] of failures) {
+      api.fetchCalendar.mockRejectedValue(error)
+      render(<WeekView />)
+      const note = await screen.findByTestId('deck-week-note')
+      expect(note.textContent).toBe(`The calendar could not be read (${code})`)
+      expect(note.className).not.toContain('deck-note-error')
+      expect(note.getAttribute('data-code')).toBe(code)
+      await gridText(TASKS)
+      cleanup()
+    }
   })
 
   it('says in one line that Deck does not know the open tab (either code), and still draws the rows that have a day', async () => {
