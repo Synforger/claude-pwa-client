@@ -42,9 +42,10 @@ def _data(frame: str) -> dict:
     return json.loads(frame[len("data: "):])
 
 
-def _act(client: TestClient, tab: str = "ses_x", **form):
-    return client.post(f"/sessions/{tab}/ide/actions", data={"kind": "open", "file": "/work/app/a.py", "start": 7,
-                                                             **form})
+def _act(client: TestClient, tab: str = "ses_x", kind: str = "open", **args):
+    """`tabs ide` asks for the hand `kind` with `args`: a JSON body."""
+    return client.post(f"/sessions/{tab}/ide/actions",
+                       json={"kind": kind, "args": {"file": "/work/app/a.py", "start": 7, **args}})
 
 
 def test_a_tab_spoken_to_from_a_connected_window_reads_its_place(client):
@@ -87,35 +88,38 @@ def test_the_doors_of_a_tab_take_only_programs_on_this_machine(client):
     handed_on = {"x-forwarded-for": "100.64.0.9"}
     for response in (
         client.get("/sessions/ses_x/ide", headers=handed_on),
-        client.post("/sessions/ses_x/ide/actions", data={"kind": "clear", "file": "/a"}, headers=handed_on),
+        client.post("/sessions/ses_x/ide/actions", json={"kind": "clear", "args": {"file": "/a"}}, headers=handed_on),
     ):
         assert (response.status_code, _code(response)) == (403, "ide_local_only")
 
 
-@pytest.mark.parametrize(("form", "sent"), [
-    ({"kind": "open", "start": 7}, {"kind": "open", "start": 7, "end": 7, "color": None}),
-    ({"kind": "mark", "start": 3, "end": 5}, {"kind": "mark", "start": 3, "end": 5, "color": "info"}),
-    ({"kind": "mark", "start": 3, "end": 5, "color": "warn"},
-     {"kind": "mark", "start": 3, "end": 5, "color": "warn"}),
-    ({"kind": "clear"}, {"kind": "clear", "start": None, "end": None, "color": None}),
+@pytest.mark.parametrize(("kind", "args", "sent"), [
+    ("open", {"start": 7}, {"kind": "open", "start": 7, "end": 7, "color": None}),
+    ("mark", {"start": 3, "end": 5}, {"kind": "mark", "start": 3, "end": 5, "color": "info"}),
+    ("mark", {"start": 3, "end": 5, "color": "warn"}, {"kind": "mark", "start": 3, "end": 5, "color": "warn"}),
+    ("clear", {}, {"kind": "clear", "start": None, "end": None, "color": None}),
 ])
-def test_an_action_reaches_the_window_in_the_stream(client, form, sent):
+def test_an_action_reaches_the_window_in_the_stream(client, kind, args, sent):
     actions = window_table.connect("win-1")
     window_table.speak("ses_x", "win-1")
-    response = client.post("/sessions/ses_x/ide/actions", data={"file": "/work/app/a.py", **form})
+    assert actions.get_nowait() == window_table.TALKER_CHANGED
+    response = client.post("/sessions/ses_x/ide/actions",
+                           json={"kind": kind, "args": {"file": "/work/app/a.py", **args}})
     assert response.json() == {"ok": True}
     assert actions.get_nowait() == {"file": "/work/app/a.py", **sent}
 
 
-@pytest.mark.parametrize("form", [
-    {"kind": "delete"}, {"file": "a.py"}, {"start": 0}, {"kind": "mark", "start": 5, "end": 3},
-    {"kind": "mark", "start": 5}, {"kind": "mark", "start": 3, "end": 5, "color": "red"},
+@pytest.mark.parametrize(("kind", "args", "code"), [
+    ("delete", {}, "ide_bad_action"), ("open", {"file": "a.py"}, "ide_bad_args"),
+    ("open", {"start": 0}, "ide_bad_args"), ("mark", {"start": 5, "end": 3}, "ide_bad_args"),
+    ("mark", {"start": 5}, "ide_bad_args"), ("mark", {"start": 3, "end": 5, "color": "red"}, "ide_bad_args"),
 ])
-def test_an_action_of_the_wrong_shape_is_refused_and_not_sent(client, form):
+def test_an_action_of_the_wrong_shape_is_refused_and_not_sent(client, kind, args, code):
     actions = window_table.connect("win-1")
     window_table.speak("ses_x", "win-1")
-    response = _act(client, **form)
-    assert (response.status_code, _code(response)) == (400, "ide_bad_action")
+    assert actions.get_nowait() == window_table.TALKER_CHANGED
+    response = _act(client, kind=kind, **args)
+    assert (response.status_code, _code(response)) == (400, code)
     assert actions.empty()
 
 
@@ -128,6 +132,7 @@ def test_the_stream_pings_at_once_then_carries_actions_and_the_window_lives_whil
         stream = response.body_iterator
         assert _data(await anext(stream)) == {"type": "ping"}
         window_table.speak("ses_x", "win-1")
+        assert _data(await anext(stream)) == {"type": "ide-action", "kind": "talker", "args": {}}
         assert window_table.spoken_window("ses_x").window == "win-1"
         window_table.send_action("ses_x", {"kind": "mark", "file": "/a.py", "start": 3, "end": 5, "color": "warn"})
         assert _data(await anext(stream)) == {

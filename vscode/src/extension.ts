@@ -4,9 +4,11 @@
  */
 import * as vscode from 'vscode';
 import { BackendLink } from './backend/backendLink';
+import { PROTOCOL } from './backend/protocol';
 import { FeatureSet } from './features/featureSet';
 import { FEATURES } from './features/featureTable';
 import { readPlace, watchPlace } from './place/editorWatch';
+import type { ReportedPlace } from './place/place';
 import { Throttle } from './place/throttle';
 import { placeMessage, screenUrl } from './panel/panelPage';
 import { PanelView } from './panel/panelView';
@@ -25,8 +27,15 @@ export function activate(context: vscode.ExtensionContext): void {
   const features = new FeatureSet(FEATURES, {
     host: { log, subscribe: (...parts) => context.subscriptions.push(...parts) },
     answer: (id, answer) => link?.answer(id, answer) ?? Promise.resolve(),
+    onFailure: () => report.request(),
   });
   const currentPlace = () => readPlace(identity);
+  // What the backend is told of this window: where the person is, the protocol, and the hand that last failed.
+  const reportedPlace = (): ReportedPlace => ({
+    ...currentPlace(),
+    protocol: PROTOCOL,
+    ...(features.lastError ? { last_error: features.lastError } : {}),
+  });
 
   const panel: PanelView = new PanelView(
     () => screenUrl(link?.baseUrl ?? readClientUrl(), identity),
@@ -37,7 +46,7 @@ export function activate(context: vscode.ExtensionContext): void {
     new BackendLink({
       baseUrl: readClientUrl(),
       windowId: identity.id,
-      readPlace: currentPlace,
+      readPlace: reportedPlace,
       onData: (data) => void features.handle(data),
       onFirstReached: () => panel.reload(),
       log,
@@ -53,9 +62,8 @@ export function activate(context: vscode.ExtensionContext): void {
   };
 
   const report = new Throttle(() => {
-    const place = currentPlace();
-    link?.savePlace(place);
-    panel.showPlace(placeMessage(identity.id, place));
+    link?.savePlace(reportedPlace());
+    panel.showPlace(placeMessage(identity.id, currentPlace()));
   }, PLACE_WAIT_MS);
 
   context.subscriptions.push(

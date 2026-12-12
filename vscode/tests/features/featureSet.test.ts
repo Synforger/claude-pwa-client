@@ -23,11 +23,11 @@ test('an action goes to the feature that takes its kind, with the fields it carr
   const run = vi.fn();
   await featuresOf({ probe: ONE_ACTION(run) }).set.handle(actionEvent({ kind: 'probe', file: '/a', start: 3 }));
 
-  expect(run).toHaveBeenCalledWith({ type: 'ide-action', kind: 'probe', file: '/a', start: 3 });
+  expect(run).toHaveBeenCalledWith({ file: '/a', start: 3 });
 });
 
-test('an action that fails is written to the log and does not reach the stream', async () => {
-  const { set, log } = featuresOf({
+test('an action that fails is written to the log, kept as the last error and does not reach the stream', async () => {
+  const { set, log, onFailure } = featuresOf({
     probe: ONE_ACTION(() => {
       throw new Error('no such file');
     }),
@@ -35,6 +35,53 @@ test('an action that fails is written to the log and does not reach the stream',
 
   await expect(set.handle(actionEvent({ kind: 'probe', file: '/a' }))).resolves.toBeUndefined();
   expect(log).toHaveBeenCalledWith('could not probe /a: Error: no such file');
+  expect(set.lastError).toEqual({ kind: 'probe', message: 'no such file' });
+  expect(onFailure).toHaveBeenCalledTimes(1);
+});
+
+test('the hands that ask nothing back run one after the other in the order they came', async () => {
+  const order: string[] = [];
+  const slow = () => new Promise<void>((resolve) => setTimeout(() => (order.push('slow'), resolve()), 30));
+  const { set } = featuresOf({
+    probe: () => ({
+      actions: { slow, quick: () => void order.push('quick') },
+    }),
+  });
+
+  await Promise.all([set.handle(actionEvent({ kind: 'slow' })), set.handle(actionEvent({ kind: 'quick' }))]);
+
+  expect(order).toEqual(['slow', 'quick']);
+});
+
+test('a query the tab stops waiting for is told to stop and is not answered', async () => {
+  let aborted = false;
+  const { set, answers } = featuresOf({
+    probe: () => ({
+      queries: {
+        pick: (_args, { signal }) =>
+          new Promise((resolve) => signal.addEventListener('abort', () => ((aborted = true), resolve('closed')))),
+      },
+    }),
+  });
+
+  const asked = set.handle(queryEvent({ kind: 'pick' }, 'q9'));
+  await set.handle(JSON.stringify({ type: 'ide-query-cancel', id: 'q9' }));
+  await asked;
+
+  expect(aborted).toBe(true);
+  expect(answers).toEqual([]);
+});
+
+test('a query that fails is kept as the last error too', async () => {
+  const { set } = featuresOf({
+    ask: ONE_QUERY(() => {
+      throw new Error('no editor');
+    }),
+  });
+
+  await set.handle(queryEvent({ kind: 'ask' }));
+
+  expect(set.lastError).toEqual({ kind: 'ask', message: 'no editor' });
 });
 
 test('a query is answered with what the feature returns, under the id it came with', async () => {

@@ -5,7 +5,7 @@ A window is alive only while its stream of actions is connected. A row that is n
 `KEEP_UNCONNECTED_SEC`, so that an extension that reconnects finds it, and is dropped after that.
 
 A tab reaches a window only while both point at each other: the operator's last message to the tab came from it, and
-the last message sent from it went to that tab.
+the last message sent from it went to that tab. That tab is the window's talker; the window is told when it changes.
 
 In memory only: after a restart of the backend the extension connects and reports its place again, and a tab gets its
 window back with the next message sent from it.
@@ -17,6 +17,8 @@ import re
 import time
 from dataclasses import dataclass
 
+from backend.ide import query_table
+
 #: How long a row that is not connected is kept.
 KEEP_UNCONNECTED_SEC = 60.0
 #: The codes of the two refusals of `spoken_window`.
@@ -24,6 +26,11 @@ NOT_FROM_VSCODE = "ide_not_from_vscode"
 WINDOW_GONE = "ide_window_gone"
 #: What ends a window's stream of actions when it is put in its queue.
 END = object()
+#: The protocol of the extension this backend speaks. An extension that reports none (or an older one) takes only the
+#: three hands of the first version, in their flat frames; every other hand needs this one.
+CURRENT_PROTOCOL = 2
+#: The action that tells a window the tab it talks to changed. Only this table sends it.
+TALKER_CHANGED = {"kind": "talker", "args": {}}
 # An id the extension makes (a UUID), loosely: it goes into a URL path and keys the table.
 _WINDOW_ID = re.compile(r"[A-Za-z0-9_-]{1,64}\Z")
 
@@ -37,15 +44,26 @@ class LineRange:
 
 
 @dataclass(frozen=True)
+class LastError:
+    """The last hand the window could not carry out: its kind and what VS Code said."""
+
+    kind: str
+    message: str
+
+
+@dataclass(frozen=True)
 class Place:
     """Where the operator is in a window. `file` is None when the window shows no file (no editor, an untitled one, a
-    diff)."""
+    diff). `protocol` is the protocol of the extension that reports it, None for the first version, which did not
+    say."""
 
     name: str
     folder: str
     file: str | None
     selection: LineRange | None
     visible: LineRange | None
+    protocol: int | None = None
+    last_error: LastError | None = None
 
 
 @dataclass(frozen=True)
@@ -64,6 +82,26 @@ class NoWindow(Exception):
     def __init__(self, code: str) -> None:
         super().__init__(code)
         self.code = code
+
+
+class ExtensionOld(Exception):
+    """The window's extension is of an older protocol than the hand needs."""
+
+
+@dataclass(frozen=True)
+class QueryFrame:
+    """A query put in a window's queue."""
+
+    id: str
+    kind: str
+    args: dict
+
+
+@dataclass(frozen=True)
+class QueryCancel:
+    """The tab stopped waiting for the query `id`: the window may drop what it began for it."""
+
+    id: str
 
 
 @dataclass
@@ -107,6 +145,7 @@ def disconnect(window: str, actions: asyncio.Queue) -> None:
     row = _rows.get(window)
     if row is not None and row.actions is actions:
         row.actions, row.unconnected_since = None, time.monotonic()
+        query_table.end_window(window)
 
 
 def remove(window: str) -> None:
@@ -114,6 +153,7 @@ def remove(window: str) -> None:
     row = _rows.pop(window, None)
     if row is not None and row.actions is not None:
         row.actions.put_nowait(END)
+    query_table.end_window(window)
 
 
 def end_streams() -> None:
@@ -131,16 +171,30 @@ def connected_place(window: str) -> Place | None:
 
 def speak(tab: str, window: str | None) -> None:
     """The operator's message to `tab` came from `window`; None: it came from somewhere else, so the tab has none."""
+    before = _talkers(_window_of_tab.get(tab), window)
     if window is None:
         _window_of_tab.pop(tab, None)
-        return
-    _window_of_tab[tab] = window
-    _row(window).last_tab = tab
+    else:
+        _window_of_tab[tab] = window
+        _row(window).last_tab = tab
+    _tell_changed_talkers(before)
 
 
 def forget_tab(tab: str) -> None:
     """The tab starts a new conversation, which has no window."""
+    before = _talkers(_window_of_tab.get(tab))
     _window_of_tab.pop(tab, None)
+    _tell_changed_talkers(before)
+
+
+def talking_tab(window: str) -> str | None:
+    """The tab `window` talks to: the window's last tab, while that tab's window is this one and this one is connected.
+    None when there is none. Every door that reaches from a tab to a window, and the one that names the tab, decide by
+    this."""
+    row = _rows.get(window)
+    if row is None or row.actions is None or row.last_tab is None or _window_of_tab.get(row.last_tab) != window:
+        return None
+    return row.last_tab
 
 
 def spoken_window(tab: str) -> SpokenWindow:
@@ -150,17 +204,43 @@ def spoken_window(tab: str) -> SpokenWindow:
         raise NoWindow(NOT_FROM_VSCODE)
     _drop_old_rows()
     row = _rows.get(window)
-    if row is None or row.actions is None:
-        raise NoWindow(WINDOW_GONE)
-    if row.last_tab != tab:
-        raise NoWindow(NOT_FROM_VSCODE)
-    return SpokenWindow(window, row.place, row.placed_at)
+    if talking_tab(window) == tab:
+        return SpokenWindow(window, row.place, row.placed_at)
+    raise NoWindow(WINDOW_GONE if row is None or row.actions is None else NOT_FROM_VSCODE)
+
+
+def protocol_of(window: str) -> int:
+    """The protocol of the extension of `window`: 1 for the first version, which reported none."""
+    row = _rows.get(window)
+    return row.place.protocol or 1 if row is not None and row.place is not None else 1
 
 
 def send_action(tab: str, action: dict) -> None:
-    """Hand `action` to the window `tab` reaches. Raises `NoWindow`."""
-    window = spoken_window(tab).window
-    _rows[window].actions.put_nowait(action)
+    """Hand `action` (the frame of the hand without its `type`) to the window `tab` reaches. Raises `NoWindow`."""
+    _rows[spoken_window(tab).window].actions.put_nowait(action)
+
+
+def send_query(tab: str, query: QueryFrame) -> None:
+    """Hand `query` to the window `tab` reaches. Raises `NoWindow`."""
+    _rows[spoken_window(tab).window].actions.put_nowait(query)
+
+
+def cancel_query(window: str, query_id: str) -> None:
+    """Tell `window`, when it is connected, that the tab no longer waits for the query `query_id`."""
+    row = _rows.get(window)
+    if row is not None and row.actions is not None:
+        row.actions.put_nowait(QueryCancel(query_id))
+
+
+def _talkers(*windows: str | None) -> dict[str, str | None]:
+    return {window: talking_tab(window) for window in windows if window is not None}
+
+
+def _tell_changed_talkers(before: dict[str, str | None]) -> None:
+    for window, was in before.items():
+        row = _rows.get(window)
+        if talking_tab(window) != was and row is not None and row.actions is not None:
+            row.actions.put_nowait(dict(TALKER_CHANGED))
 
 
 def _row(window: str) -> _Row:

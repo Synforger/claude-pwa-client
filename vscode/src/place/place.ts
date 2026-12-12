@@ -19,6 +19,13 @@ export interface Place {
   visible: LineRange | null;
 }
 
+/** The place of a window as it is reported: where the person is, and what the extension tells the backend of itself. */
+export interface ReportedPlace extends Place {
+  protocol: number;
+  /** The last hand the window could not carry out; left out until there is one. */
+  last_error?: { kind: string; message: string };
+}
+
 /** A position as the editor counts it: both numbers from 0. */
 interface EditorPosition {
   line: number;

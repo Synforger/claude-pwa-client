@@ -938,6 +938,8 @@ endpoints:
         file:      { type: string, nullable: true, description: "the absolute path of the file shown, null when the window shows no file (no editor, an untitled one, a diff)" }
         selection: { type: object, nullable: true, description: "{start, end}: the selected lines, counted from 1" }
         visible:   { type: object, nullable: true, description: "{start, end}: the lines on screen, counted from 1" }
+        protocol:  { type: integer, description: "the protocol of the extension (2 for the second version). Left out by the first version, which counts as 1: it gets only open, mark and clear, in their flat frames, and every other hand is refused 409 ide_extension_old" }
+        last_error: { type: object, nullable: true, description: "{kind, message}: the last hand the window could not carry out. Left out until there is one" }
     response:
       type: object
       properties:
@@ -947,7 +949,7 @@ endpoints:
     auth: tailnet
     invariants:
       - "{window} is 1 to 64 letters, digits, - or _ (400 ide_bad_window otherwise)"
-      - "a body of another shape is 400 ide_bad_place; start and end are integers with 1 <= start <= end"
+      - "a body of another shape is 400 ide_bad_place; start and end are integers with 1 <= start <= end; protocol is an integer from 1; last_error is {kind: string, message: string}"
       - "kept in memory only; a window that is not connected (GET /ide/windows/{window}/actions) is forgotten 60 s after it was last heard from"
     implementation: backend/routes/ide.py
 
@@ -958,7 +960,9 @@ endpoints:
     auth: tailnet
     invariants:
       - "each frame is one `data:` line holding a flat JSON object, with no `event:` line"
-      - "an action is {type: ide-action, kind: open | mark | clear, file, start, end, color}: file is absolute; clear has start and end null; color is info | warn | ok for mark and null otherwise"
+      - "a hand that asks nothing back is {type: ide-action, kind, args}; a hand the window answers is {type: ide-query, id, kind, args} (answered at POST /ide/windows/{window}/answers/{id}); {type: ide-query-cancel, id} says the tab stopped waiting for that query. The kinds and the args of each are the rows of the table of hands in backend/ide/hands/hand_table.py"
+      - "to a window of the first protocol (it reported none) the three first hands go flat instead: {type: ide-action, kind: open | mark | clear, file, start, end, color}, with file absolute, start and end null for clear, and color info | warn | ok for mark and null otherwise"
+      - "{type: ide-action, kind: talker, args: {}} says the tab the window talks to changed: the window asks GET /ide/windows/{window}/talker again. It goes to the window that lost the tab and to the one that got it"
       - "{type: ping} is sent at once and then every 15 s"
       - "a window that connects again ends its stream from before; DELETE of the window and a stop of the backend end it too"
     implementation: backend/routes/ide.py
@@ -990,6 +994,7 @@ endpoints:
         selection: { type: object, nullable: true, description: "{start, end}" }
         visible:   { type: object, nullable: true, description: "{start, end}" }
         at:        { type: number, nullable: true, description: "when (epoch seconds) the window last said its place; null when it has not yet" }
+        last_error: { type: object, nullable: true, description: "{kind, message}: the last hand the window could not carry out; left out until there is one" }
       required: [window, name, folder]
     response_kind: json
     auth: localhost
@@ -1000,16 +1005,13 @@ endpoints:
 
   - method: POST
     path: /sessions/{sid}/ide/actions
-    description: "open a file at a line, colour lines or take the colours off a file in the VS Code window the tab reaches (= `tabs ide open|mark|clear`; urlencoded form)"
+    description: "tell the VS Code window the tab reaches to do something that asks nothing back (= `tabs ide open|mark|clear|...`; JSON body {kind, args})"
     request_body:
       type: object
-      required: [kind, file]
+      required: [kind]
       properties:
-        kind:  { type: string, enum: [open, mark, clear] }
-        file:  { type: string, description: "an absolute path" }
-        start: { type: integer, description: "open and mark: the first line, counted from 1" }
-        end:   { type: integer, description: "mark: the last line. open: the start when left out" }
-        color: { type: string, enum: [info, warn, ok], description: "mark only; info when left out" }
+        kind: { type: string, description: "the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version" }
+        args: { type: object, description: "the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out)" }
     response:
       type: object
       properties:
@@ -1018,8 +1020,69 @@ endpoints:
     response_kind: json
     auth: localhost
     invariants:
-      - "refused as GET /sessions/{sid}/ide is (409 ide_not_from_vscode / ide_window_gone)"
-      - "an action of another shape is 400 ide_bad_action and nothing is sent"
+      - "refused as GET /sessions/{sid}/ide is (409 ide_not_from_vscode / ide_window_gone); 409 ide_extension_old when the window's extension is of the first protocol and the hand is not one of its three"
+      - "a body that is not JSON with only kind and args, or whose kind is not an action row, is 400 ide_bad_action and nothing is sent; args of another shape than the row's (an unknown field, a relative path, a line below 1) is 400 ide_bad_args, the message naming the field"
+      - "a body of more than 1 MB is 413 ide_too_large, refused before it is read when it says its size"
+    implementation: backend/routes/ide.py
+
+  - method: POST
+    path: /sessions/{sid}/ide/queries
+    description: "ask the VS Code window the tab reaches for something and wait for its answer (= `tabs ide def|refs|...`; JSON body {kind, args})"
+    request_body:
+      type: object
+      required: [kind]
+      properties:
+        kind: { type: string, description: "the kind of a query row of the table of hands" }
+        args: { type: object, description: "the args of that row, checked as POST /sessions/{sid}/ide/actions does" }
+    response:
+      type: object
+      properties:
+        result: { description: "what the window answered, a JSON value of the row's shape" }
+      required: [result]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "refused as POST /sessions/{sid}/ide/actions is (400 ide_bad_action, 400 ide_bad_args, 413 ide_too_large, 409 ide_not_from_vscode / ide_window_gone / ide_extension_old)"
+      - "the window gets {type: ide-query, id, kind, args} and the answer is waited for as long as the row says (10 s unless it says otherwise); no answer is 504 ide_no_answer and the window gets {type: ide-query-cancel, id}"
+      - "an answer {error: unsupported} is 501 ide_kind_unsupported; {error: failed, message} is 502 ide_query_failed with the message cut to 200 characters"
+      - "a window that leaves while the tab waits ends the wait with 409 ide_window_gone, and the query is not sent again when it connects again"
+      - "a window has at most 4 queries waiting; the fifth is 429 ide_busy"
+    implementation: backend/routes/ide.py
+
+  - method: POST
+    path: /ide/windows/{window}/answers/{id}
+    description: "the extension answers a query it was sent (= {type: ide-query, id})"
+    request_body:
+      type: object
+      properties:
+        result: { description: "what the window found, a JSON value; sent without error" }
+        error:  { type: string, enum: [unsupported, failed], description: "sent instead of result: unsupported = this extension does not take the kind, failed = it took it and could not carry it out" }
+        message: { type: string, description: "with error: what VS Code said" }
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+      required: [ok]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "an id that no query of this window waits under (never was, answered already, the wait is over, or sent to another window) is 404 ide_query_unknown"
+      - "an answer of another shape is 400 ide_bad_args; one of more than 256 KB is 413 ide_answer_too_large, refused before it is read when it says its size"
+    implementation: backend/routes/ide.py
+
+  - method: GET
+    path: /ide/windows/{window}/talker
+    description: "the tab the VS Code window talks to now (= the tab the operator last spoke to from this window, while that tab still reaches it)"
+    response:
+      type: object
+      properties:
+        sid:  { type: string, nullable: true, description: "the tab's id, null when the window talks to no tab" }
+        name: { type: string, description: "the tab's name; left out when sid is null" }
+      required: [sid]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "decided by the same function as GET /sessions/{sid}/ide (backend/ide/window_table.py talking_tab), so a tab that cannot reach the window is never named"
     implementation: backend/routes/ide.py
 
   - method: POST

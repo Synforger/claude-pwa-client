@@ -39,6 +39,7 @@ main /agents
 main /accounts
 main /sessions/{session_id}/children
 main /sessions/{session_id}/ide
+main /ide/windows/{window}/talker
 main /calendar/events
 main /capacity
 main /machine-load
