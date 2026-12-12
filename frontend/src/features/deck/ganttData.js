@@ -9,6 +9,8 @@ export const DAYS_AFTER = 35
 
 const DAY_MS = 86_400_000
 const NO_BAR_STATES = new Set(['someday', 'cancelled'])
+// A cancelled task has a bar, drawn pale, when done and cancelled rows are asked for.
+const NO_BAR_STATES_SHOWING_CLOSED = new Set(['someday'])
 
 const dayOf = (moment) => (typeof moment === 'string' ? moment.slice(0, 10) : '')
 
@@ -62,20 +64,22 @@ export function placeBar(span, range) {
 /**
  * @param {import('./taskEntries.js').TaskEntry[]} entries the tasks, in the order the list draws them
  * @param {string} today YYYY-MM-DD
+ * @param {{ showClosed?: boolean }} [options] `showClosed` draws the cancelled tasks and keeps the done ones that lie outside the days (an arrow at the edge)
  * @returns {{ range: ReturnType<typeof rangeOf>, groups: { key: string, project: import('./boardData.js').Item | null, book: string,
  *   rows: ({ key: string, span: NonNullable<ReturnType<typeof spanOf>>, bar: ReturnType<typeof placeBar> } & import('./taskEntries.js').TaskEntry)[] }[] }}
  *   a group for each project (its tasks one row each, in the order of the list); a task put away or cancelled has no bar, and a done task
  *   whose bar lies wholly outside the range is left out (an open task keeps its row, with an arrow at the edge)
  */
-export function ganttGroups(entries, today) {
+export function ganttGroups(entries, today, { showClosed = false } = {}) {
   const range = rangeOf(today)
+  const noBar = showClosed ? NO_BAR_STATES_SHOWING_CLOSED : NO_BAR_STATES
   const groups = new Map()
   for (const entry of entries) {
     const { item, project, book } = entry
-    const span = NO_BAR_STATES.has(item.state) ? null : spanOf(item)
+    const span = noBar.has(item.state) ? null : spanOf(item)
     if (!span) continue
     const bar = placeBar(span, range)
-    if (item.state === 'done' && bar.edge) continue
+    if (item.state === 'done' && bar.edge && !showClosed) continue
     const key = `${book}:${project ? project.id : 'none'}`
     if (!groups.has(key)) groups.set(key, { key, project, book, rows: [] })
     groups.get(key).rows.push({ ...entry, key: `${book}:${item.id}`, span, bar })

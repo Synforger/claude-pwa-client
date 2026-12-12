@@ -41,7 +41,7 @@
 .deck-gantt-bar-doing { background: var(--accent); opacity: 1; }
 .deck-gantt-bar-waiting { background: #d9a03b; }
 .deck-gantt-bar-provisional { background: transparent; border: 1.5px dashed var(--deck-level-task); }
-.deck-gantt-bar-done { opacity: .3; }
+.deck-gantt-bar-done, .deck-gantt-bar-cancelled { opacity: .3; }
 .deck-gantt-bar-point { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: 12px; height: 12px; border-radius: 50%; }
 .deck-gantt-bar-cut-before { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .deck-gantt-bar-cut-after { border-top-right-radius: 0; border-bottom-right-radius: 0; }

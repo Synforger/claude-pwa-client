@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 //
 // The list: every book's rows as one tree (a band for a goal, a card for a project with its tasks inside, a row for a task, its
-// subtasks folded under it), the tier that holds a row as a tag at its right, a switch that narrows it to the open tab's tier, and a
-// row put in a new place among its brothers by the keys or by the pointer.
+// subtasks folded under it), the tier that holds a row as a tag at its right, the narrowing and the order the bar of the task seat chose
+// (here set straight in seatState.js; the bar itself is tried in TaskSeat.test.jsx), and a row put in a new place among its brothers by the keys or by the pointer.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
@@ -13,7 +13,8 @@ import ListView from '../../../src/features/deck/ListView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
-import { setActiveId, setSessions } from '../../../src/state/sessions.js'
+import { PRIORITY, choose, resetSeats } from '../../../src/features/deck/seatState.js'
+import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
 
 beforeEach(() => {
@@ -23,7 +24,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
   vi.restoreAllMocks()
   vi.resetAllMocks()
 })
@@ -42,11 +43,8 @@ const DEFAULT_TITLES = [
 ]
 const DECK_TITLES = ['Ship Deck', 'Deck core', 'Tables and rules', 'Maybe a map screen', 'Check the sample']
 
-// The open tab works in `tier` of the agent `agent_a`.
-const openTab = (tier) => act(() => {
-  setSessions([{ id: 'ses_a', title: 'work', created_at: 1, agent_id: 'agent_a', tier }])
-  setActiveId('ses_a')
-})
+// The bar of the task seat narrows the list to `tier` of the agent `agent_a` and the tiers below it.
+const narrowTo = (tier) => act(() => choose({ scope: `agent_a:${tier}` }))
 
 const respondWith = (items, links = [], advice = {}) => api.fetchItems.mockResolvedValue({
   ok: true, today: TODAY, books: [{ name: 'personal', items, links, health_advice: advice }],
@@ -132,14 +130,9 @@ describe('the tree', () => {
   it('leaves done and cancelled rows out until asked', async () => {
     await show()
     expect(titles()).not.toContain('Own calendar widget')
-    fireEvent.click(screen.getByTestId('deck-list-closed'))
+    act(() => choose({ showClosed: true }))
     expect(titles()).toContain('Own calendar widget')
     expect(titles()).toContain('Write the plan')
-  })
-
-  it('shows the outlook over the rows', async () => {
-    await show()
-    expect(screen.getByTestId('deck-list').firstElementChild).toBe(screen.getByTestId('deck-outlook'))
   })
 
   it('says so when there is no row, and offers a new read when the rows cannot be read', async () => {
@@ -243,44 +236,72 @@ describe('what each row shows', () => {
 })
 
 describe('the list narrowed to a tier', () => {
-  it('shows every row and no switch when no tab is open', async () => {
+  it('shows every row when nothing is chosen, whatever tab is open', async () => {
+    act(() => setSessions([{ id: 'ses_a', title: 'work', created_at: 1, agent_id: 'agent_a', tier: 'tiers/AP/tiers/Deck' }]))
     await show()
-    expect(screen.queryByTestId('deck-list-scope')).toBeNull()
     expect(titles()).toEqual(DEFAULT_TITLES)
   })
 
-  it('keeps the rows of the open tab\'s tier and the rows above them, those above drawn as the way, and the other tiers\' rows go', async () => {
-    openTab('tiers/AP/tiers/Deck')
+  it('keeps the rows of the chosen tier and the rows above them, those above drawn as the way, and the other tiers\' rows go', async () => {
+    narrowTo('tiers/AP/tiers/Deck')
     await show()
-    expect(screen.getByTestId('deck-list-scope-mine').textContent).toBe('AP / Deck and below')
-    expect(screen.getByTestId('deck-list-scope-mine').getAttribute('aria-pressed')).toBe('true')
     expect(titles()).toEqual(DECK_TITLES)
     expect(rowOf('Ship Deck').getAttribute('data-way')).toBe('true')
     expect(rowOf('Deck core').getAttribute('data-way')).toBeNull()
     expect(rowOf('Tables and rules').getAttribute('data-way')).toBeNull()
   })
 
-  it('takes the tiers below the open tab\'s tier in with it', async () => {
-    openTab('tiers/AP')
+  it('takes the tiers below the chosen tier in with it', async () => {
+    narrowTo('tiers/AP')
     await show()
     expect(titles()).toEqual(DEFAULT_TITLES.filter((title) => !['Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?'].includes(title)))
   })
 
-  it('shows every row again with "All", and narrows again with the tier', async () => {
-    openTab('tiers/AP/tiers/Deck')
+  it('shows every row again when "all" is chosen, and narrows again with the tier', async () => {
+    narrowTo('tiers/AP/tiers/Deck')
     await show()
-    fireEvent.click(screen.getByTestId('deck-list-scope-all'))
+    act(() => choose({ scope: 'all' }))
     expect(titles()).toEqual(DEFAULT_TITLES)
-    expect(screen.getByTestId('deck-list-scope-all').getAttribute('aria-pressed')).toBe('true')
-    fireEvent.click(screen.getByTestId('deck-list-scope-mine'))
+    narrowTo('tiers/AP/tiers/Deck')
     expect(titles()).toEqual(DECK_TITLES)
   })
 
-  it('says so when the tier holds no row', async () => {
-    openTab('tiers/Home')
-    render(<ListView />)
-    expect(await screen.findByTestId('deck-list-none-shown')).toBeTruthy()
-    expect(screen.queryAllByTestId('deck-list-row')).toEqual([])
+  it('shows every row for a tier no row stands in any more', async () => {
+    narrowTo('tiers/Home')
+    await show()
+    expect(titles()).toEqual(DEFAULT_TITLES)
+  })
+
+  it('keeps the rows given to the operator and the rows above them, those above drawn as the way, when "you" is chosen', async () => {
+    act(() => choose({ scope: 'you' }))
+    await show()
+    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?'])
+    expect(rowOf('Spend on the extra seat?').getAttribute('data-way')).toBeNull()
+    expect(rowOf('Tables and rules').getAttribute('data-way')).toBe('true')
+    fireEvent.click(foldOf('Tables and rules'))
+    expect(titles()).toContain('Where do the books live?')
+    expect(titles()).not.toContain('Write the migration')
+  })
+})
+
+describe('the order', () => {
+  // The rows that have a place in the backend's one order (`rank`) come first among their brothers, in that order; the rest follow in the hand's order.
+  it('puts a row of a better rank before one the operator put first', async () => {
+    respondWith(PERSONAL_ITEMS.map((item) => (item.id === 6 ? { ...item, position: 0 } : item)))
+    await show()
+    expect(titles().slice(2, 4)).toEqual(['Doors for the tabs', 'Tables and rules'])
+    act(() => choose({ order: PRIORITY }))
+    expect(titles().slice(2, 4)).toEqual(['Tables and rules', 'Doors for the tabs'])
+  })
+
+  it('stops the drag handles when the order is not the hand\'s, and a key on a handle then asks for nothing', async () => {
+    api.postReorder.mockImplementation(answerFor(2))
+    await show()
+    expect(handleOf('Tables and rules').disabled).toBe(false)
+    act(() => choose({ order: PRIORITY }))
+    expect(handleOf('Tables and rules').disabled).toBe(true)
+    fireEvent.keyDown(handleOf('Tables and rules'), { key: 'ArrowDown' })
+    expect(api.postReorder).not.toHaveBeenCalled()
   })
 })
 
@@ -295,7 +316,7 @@ describe('the new place of a row', () => {
 
   it('moves a row among the brothers that are on the screen, so a row the tier leaves out keeps its place', async () => {
     api.postReorder.mockImplementation(answerFor(2))
-    openTab('tiers/AP/tiers/Deck')
+    narrowTo('tiers/AP/tiers/Deck')
     await show()
     fireEvent.keyDown(handleOf('Tables and rules'), { key: 'ArrowDown' })
     await waitFor(() => expect(api.postReorder).toHaveBeenCalledWith({ book: 'personal', parentId: 2, ids: [4, 6, 7, 8, 5, 16] }))

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 //
 // The gantt: each project with its tasks as bars over the days around today, a line for today, a flag line for a deadline, an arrow where
-// a bar runs past the edge, a pale done bar, and the same bar of tiers as the list.
+// a bar runs past the edge, a pale done bar, and the narrowing and the check of done rows the bar of the task seat chose (set straight in seatState.js).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
+import { render, cleanup, screen, act, within } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
@@ -11,7 +11,8 @@ vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ..
 import GanttView from '../../../src/features/deck/GanttView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
-import { setActiveId, setSessions } from '../../../src/state/sessions.js'
+import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
+import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, TODAY, row } from './sampleBoard.js'
 
 beforeEach(() => {
@@ -21,7 +22,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
   vi.resetAllMocks()
 })
 
@@ -114,17 +115,30 @@ describe('a bar', () => {
 })
 
 describe('the tiers', () => {
-  const openTab = (tier) => act(() => {
-    setSessions([{ id: 'ses_a', title: 'work', created_at: 1, agent_id: 'agent_a', tier }])
-    setActiveId('ses_a')
-  })
-
-  it('narrow the rows to the open tab\'s tier and the tiers below it until "All" is pressed, with no check for done and cancelled rows', async () => {
-    openTab('tiers/AP/tiers/Deck')
+  it('narrow the rows to the chosen tier and the tiers below it until "all" is chosen', async () => {
+    act(() => choose({ scope: 'agent_a:tiers/AP/tiers/Deck' }))
     await show()
     expect(screen.getAllByTestId('deck-gantt-project').map((node) => node.textContent)).toEqual(['PJDeck core'])
-    expect(screen.queryByTestId('deck-list-closed')).toBeNull()
-    fireEvent.click(screen.getByTestId('deck-list-scope-all'))
+    act(() => choose({ scope: 'all' }))
     expect(screen.getAllByTestId('deck-gantt-project')).toHaveLength(2)
+  })
+
+  it('keep the tasks given to the operator and the tasks with a subtask given to the operator when "you" is chosen', async () => {
+    act(() => choose({ scope: 'you' }))
+    await show()
+    expect(screen.getAllByTestId('deck-gantt-title').map((node) => node.textContent)).toEqual(['Tables and rules'])
+  })
+
+  it('draw a cancelled task pale, and keep a done task that lies outside the days, when done and cancelled rows are asked for', async () => {
+    respondWith([
+      row(1, 'project', null, 1, 'P'),
+      row(2, 'task', 1, 1, 'put away', { state: 'cancelled', start_actual: '2026-12-10', due: '2026-12-20' }),
+      row(3, 'task', 1, 2, 'done long ago', { state: 'done', start_actual: '2026-11-01', due: '2026-11-20' }),
+    ])
+    render(<GanttView />)
+    await screen.findByTestId('deck-gantt-none-shown')
+    act(() => choose({ showClosed: true }))
+    expect(within(rowOf('put away')).getByTestId('deck-gantt-bar').className).toContain('deck-gantt-bar-cancelled')
+    expect(within(rowOf('done long ago')).getByTestId('deck-gantt-edge').getAttribute('data-edge')).toBe('before')
   })
 })

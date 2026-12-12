@@ -3,7 +3,7 @@
 // The kanban: the tasks as cards in four columns of state, a provisional task a dashed card among the not started, done tasks of the last
 // seven days only, the subtasks of a task one count, and the same bar of tiers as the list.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
+import { render, cleanup, screen, act, within } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
@@ -11,7 +11,8 @@ vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ..
 import KanbanView from '../../../src/features/deck/KanbanView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
-import { setActiveId, setSessions } from '../../../src/state/sessions.js'
+import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
+import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, TODAY, row } from './sampleBoard.js'
 
 beforeEach(() => {
@@ -21,14 +22,12 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
   vi.resetAllMocks()
 })
 
-const openTab = (tier) => act(() => {
-  setSessions([{ id: 'ses_a', title: 'work', created_at: 1, agent_id: 'agent_a', tier }])
-  setActiveId('ses_a')
-})
+// The bar of the task seat narrows the cards to `tier` of the agent `agent_a` and the tiers below it.
+const narrowTo = (tier) => act(() => choose({ scope: `agent_a:${tier}` }))
 const columnOf = (state) => screen.getAllByTestId('deck-kanban-column').find((node) => node.getAttribute('data-state') === state)
 const cardTitles = (state) => within(columnOf(state)).queryAllByTestId('deck-kanban-title').map((node) => node.textContent)
 const cardOf = (title) => screen.getAllByTestId('deck-kanban-card').find((node) => within(node).getByTestId('deck-kanban-title').textContent === title)
@@ -93,20 +92,37 @@ describe('a card', () => {
 })
 
 describe('the tiers', () => {
-  it('narrow the cards to the open tab\'s tier and the tiers below it until "All" is pressed', async () => {
-    openTab('tiers/AP/tiers/Deck')
+  it('narrow the cards to the chosen tier and the tiers below it until "all" is chosen', async () => {
+    narrowTo('tiers/AP/tiers/Deck')
     await show()
     expect(cardTitles('todo')).toEqual(['Tables and rules', 'Maybe a map screen', 'Check the sample'])
     expect(cardTitles('waiting')).toEqual([])
-    fireEvent.click(screen.getByTestId('deck-list-scope-all'))
+    act(() => choose({ scope: 'all' }))
     expect(cardTitles('waiting')).toEqual(['Phone signing'])
     expect(cardTitles('todo')).toHaveLength(6)
   })
 
-  it('show every card, with no bar of tiers, when no tab is open', async () => {
+  it('show every card when nothing is chosen, whatever tab is open', async () => {
+    act(() => setSessions([{ id: 'ses_a', title: 'work', created_at: 1, agent_id: 'agent_a', tier: 'tiers/AP/tiers/Deck' }]))
     await show()
-    expect(screen.queryByTestId('deck-list-scope')).toBeNull()
-    expect(screen.getByTestId('deck-list-bar')).toBeTruthy()
+    expect(cardTitles('todo')).toHaveLength(6)
+  })
+
+  it('keep the tasks given to the operator and the tasks with a subtask given to the operator when "you" is chosen', async () => {
+    act(() => choose({ scope: 'you' }))
+    await show()
+    expect(screen.getAllByTestId('deck-kanban-title').map((node) => node.textContent)).toEqual(['Tables and rules'])
+  })
+
+  it('show done tasks of any age and the cancelled ones in the done column when done and cancelled rows are asked for', async () => {
+    api.fetchItems.mockResolvedValue({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: [
+      ...ITEMS_RESPONSE.books[0].items,
+      row(30, 'task', 2, 7, 'Done long ago', { state: 'done', updated_at: '2026-12-01T09:00:00+09:00' }),
+    ] }] })
+    act(() => choose({ showClosed: true }))
+    await show()
+    expect(cardTitles('done')).toEqual(['Write the plan', 'Own calendar widget', 'Done long ago'])
+    expect(within(cardOf('Own calendar widget')).getByTestId('deck-kanban-cancelled').textContent).toBe('Cancelled')
   })
 
   it('say so when the cut leaves no card', async () => {

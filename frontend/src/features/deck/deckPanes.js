@@ -3,11 +3,8 @@
 
 export const PANES = [
   { id: 'your_turn', glyph: '👤' },
-  { id: 'list', glyph: '📃' },
-  { id: 'kanban', glyph: '🗂️' },
-  { id: 'gantt', glyph: '📊' },
-  { id: 'week', glyph: '🗓️' },
-  { id: 'month', glyph: '📅' },
+  { id: 'tasks', glyph: '📒' },
+  { id: 'calendar', glyph: '🗓️' },
 ]
 
 export const FIRST_PANE = PANES[0].id

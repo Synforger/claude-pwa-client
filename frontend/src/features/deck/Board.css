@@ -30,13 +30,7 @@
 .deck-outlook-label { font-size: 10px; color: var(--dim, #8a8f98); }
 .deck-outlook-value { font-size: 12px; overflow-wrap: anywhere; }
 
-/* The list: a bar over it, a band for each goal, a card for each project with its tasks inside, a row for each task. */
-.deck-list-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
-.deck-list-scope { display: flex; gap: 4px; }
-.deck-list-scope .deck-choice { padding: 4px 10px; font-size: 12px; }
-.deck-list-scope .deck-choice[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
-.deck-list-closed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim, #8a8f98); cursor: pointer; }
-.deck-list-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--dim, #8a8f98); }
+/* The list: a band for each goal, a card for each project with its tasks inside, a row for each task. */
 .deck-list-book { gap: 8px; }
 /* The one place the colour of each level is set: the name tag and the thin line at the left of the row take the same one (a tag's text is
    its `-ink`, dark on a filled tag; a subtask tag is an outline in the colour itself). Text is 4.5:1 against its ground, the line 3:1. */

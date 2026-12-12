@@ -3,7 +3,8 @@
 // no request.
 
 import { childrenByParent, isClosed, isOpen } from './boardData.js'
-import { isInScope, tierResolver } from './tierId.js'
+import { rowMatcher } from './rowScope.js'
+import { tierResolver } from './tierId.js'
 
 export const ROOT = 'root'
 
@@ -17,13 +18,13 @@ export const ROOT = 'root'
  * @property {ListNode[]} children every child that is shown, drawn or folded
  */
 
-/** The ids of the rows that hold the tier (or every row when `scope` is null) and of the rows above them. */
-function keptIds(items, tierOf, scope) {
-  if (!scope) return null
+/** The ids of the rows `matches` (or every row when it is null) and of the rows above them. */
+function keptIds(items, matches) {
+  if (!matches) return null
   const byId = new Map(items.map((item) => [item.id, item]))
   const kept = new Set()
   for (const item of items) {
-    if (!isInScope(tierOf(item), scope)) continue
+    if (!matches(item)) continue
     for (let row = item; row && !kept.has(row.id); row = byId.get(row.parent_id)) kept.add(row.id)
   }
   return kept
@@ -31,14 +32,16 @@ function keptIds(items, tierOf, scope) {
 
 /**
  * @param {import('./boardData.js').Item[]} items every row of one book
- * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, pressed: Map<string, boolean> }} view `scope` is the tier
- *   the list is narrowed to (null for every row); done and cancelled rows, and the rows under them, are left out unless `showClosed`
+ * @param {{ scope: import('./tierId.js').Tier | null, onlyYou?: boolean, showClosed: boolean, pressed: Map<string, boolean> }} view `scope` is
+ *   the tier the list is narrowed to (null for every row), `onlyYou` keeps the rows given to the operator; done and cancelled rows, and the
+ *   rows under them, are left out unless `showClosed`
  * @returns {ListNode[]} the goals
  */
-export function listTree(items, { scope, showClosed, pressed }) {
+export function listTree(items, { scope, onlyYou = false, showClosed, pressed }) {
   const groups = childrenByParent(items)
   const tierOf = tierResolver(items)
-  const kept = keptIds(items, tierOf, scope)
+  const matches = rowMatcher({ tier: scope, onlyYou }, tierOf)
+  const kept = keptIds(items, matches)
   const shown = (item) => (showClosed || !isClosed(item)) && (!kept || kept.has(item.id))
   const grow = (parentId) => (groups.get(parentId) || []).filter(shown).map((item) => {
     const tier = tierOf(item)
@@ -46,7 +49,7 @@ export function listTree(items, { scope, showClosed, pressed }) {
       item,
       parent: parentId === null ? ROOT : String(parentId),
       tier,
-      isWay: !!scope && !isInScope(tier, scope),
+      isWay: !!matches && !matches(item),
       open: isOpen(item, pressed),
       children: grow(item.id),
     }

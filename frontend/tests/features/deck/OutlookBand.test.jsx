@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 //
 // The 7-day outlook band: a card for each account with the time its window resets, the plan, the cost and what is left; a mark when
-// the plan is over what is left; only dollars and hours for an account with no yardstick.
+// the plan is over what is left; only dollars and hours for an account with no yardstick; the band folds to its title and keeps the mark when folded.
 import { describe, it, expect, afterEach, beforeEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, screen, within } from '@testing-library/react'
+import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
+import { resetSeats } from '../../../src/features/deck/seatState.js'
 import OutlookBand from '../../../src/features/deck/OutlookBand.jsx'
 import { tRaw as t } from '../../../src/i18n/t.js'
 import { OUTLOOK_RESPONSE, OVER_OUTLOOK } from './sampleBoard.js'
@@ -15,10 +16,36 @@ beforeEach(() => widthOfTheView(1000))
 
 afterEach(() => {
   cleanup()
+  act(() => resetSeats())
   vi.restoreAllMocks()
 })
 
 const cell = (card, id) => within(card).getByTestId(`deck-outlook-${id}`).textContent
+
+describe('the fold', () => {
+  it('stands open at first, folds to its title with a press and opens again with another', () => {
+    render(<OutlookBand outlook={OUTLOOK_RESPONSE} failed={false} t={t} />)
+    const toggle = screen.getByTestId('deck-outlook-fold-toggle')
+    expect(toggle.textContent).toContain('7-day window outlook')
+    expect(toggle.getAttribute('aria-expanded')).toBe('true')
+    fireEvent.click(toggle)
+    expect(toggle.getAttribute('aria-expanded')).toBe('false')
+    expect(screen.queryByTestId('deck-outlook')).toBeNull()
+    fireEvent.click(toggle)
+    expect(screen.getAllByTestId('deck-outlook-account')).toHaveLength(2)
+  })
+
+  it('shows the mark of a plan over what is left on the title only when folded, and none for an outlook that is not over', () => {
+    render(<OutlookBand outlook={OVER_OUTLOOK} failed={false} t={t} />)
+    expect(screen.queryByTestId('deck-outlook-fold-over')).toBeNull()
+    fireEvent.click(screen.getByTestId('deck-outlook-fold-toggle'))
+    expect(screen.getByTestId('deck-outlook-fold-over')).toBeTruthy()
+    cleanup()
+    render(<OutlookBand outlook={OUTLOOK_RESPONSE} failed={false} t={t} />)
+    fireEvent.click(screen.getByTestId('deck-outlook-fold-toggle'))
+    expect(screen.queryByTestId('deck-outlook-fold-over')).toBeNull()
+  })
+})
 
 describe('the outlook band', () => {
   it('shows the account\'s reset, plan, cost and what is left', () => {
