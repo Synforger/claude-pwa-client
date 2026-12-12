@@ -4,11 +4,14 @@ Used by `store/deck_database.py`.
 """
 from __future__ import annotations
 
-from backend.deck.store.migration_steps import step_001_core, step_002_pending_notices, step_003_calendar
+from backend.deck.store.migration_steps import (
+    step_001_core, step_002_pending_notices, step_003_calendar, step_004_request_text,
+)
 from backend.deck.store.migrations import Migration
 
 MIGRATIONS: tuple[Migration, ...] = (
     step_001_core.STEP,
     step_002_pending_notices.STEP,
     step_003_calendar.STEP,
+    step_004_request_text.STEP,
 )

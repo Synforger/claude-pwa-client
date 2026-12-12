@@ -195,8 +195,7 @@ async def post_item(request: Request, body: PostDeckOperatorItemsRequest) -> dic
         if body.source:
             name, source_id = split_source_key(body.source)
             return item_service.upsert_by_source(database, OPERATOR_WRITER, name, source_id, body.fields, at=body.at)
-        made = item_service.create_item(database, OPERATOR_WRITER, item_service.item_from_fields(body.fields), at=body.at)
-        return ChangeResult(made, created=True)
+        return item_service.make_item(database, OPERATOR_WRITER, item_service.item_from_fields(body.fields), at=body.at)
 
     result = await _write(declaration, work)
     notice_sender.tell(declaration.name, database, result.notices)

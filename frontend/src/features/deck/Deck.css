@@ -21,7 +21,9 @@
 }
 .deck-nav-item:disabled { opacity: .4; cursor: default; }
 .deck-nav-item-active { background: var(--bg3); border-color: var(--accent); }
-.deck-nav-band .deck-nav-item { flex: 1; flex-direction: column; gap: 2px; padding: 6px 4px; font-size: 11px; text-align: center; }
+.deck-nav-band .deck-nav-item { flex: 1; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 11px; text-align: center; }
+/* Six seats share the band: a name stays on one line, its size following the width of the screen down from 11px. */
+.deck-nav-band .deck-nav-label { white-space: nowrap; font-size: min(11px, 2.7vw); }
 .deck-nav-band .deck-nav-glyph { font-size: 18px; }
 .deck-nav-count {
   min-width: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent); color: #fff;

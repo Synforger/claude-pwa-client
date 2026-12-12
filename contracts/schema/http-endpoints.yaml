@@ -1981,6 +1981,8 @@ endpoints:
               source_id:             { type: string, nullable: true }
               created_at:            { type: string }
               updated_at:            { type: string }
+              request_text:          { type: string, nullable: true, description: "the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it" }
+              held_by:               { type: array, items: { type: string, enum: [assignee, owner] }, description: "only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold" }
               labels:                { type: array, items: { type: string } }
               marks:                 { type: array, items: { type: string }, description: "the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale" }
               rank:                  { type: integer, nullable: true, description: "the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row)" }
@@ -2095,12 +2097,12 @@ endpoints:
         ok:    { type: boolean }
         tier:  { type: string, description: "the tier id the rows are held by" }
         books: { type: array, items: { type: string } }
-        items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] } }
+        items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks, held_by] } }
       required: [ok, tier, books, items]
     response_kind: json
     auth: localhost
     invariants:
-      - "a row is the tab's when its assignee is the tab's tier id and it is neither done nor cancelled; the tab's id is not looked at, so a restarted or forked tab sees the same rows; a child tab (a tab with a parent) counts under the agent of its parent, so it sees the rows of its parent's tier"
+      - "a row is the tab's when its assignee is the tab's tier id, or it is a task under a project whose owner is the tab's tier id, and it is neither done nor cancelled; each row says which (`held_by`); the tab's id is not looked at, so a restarted or forked tab sees the same rows; a child tab (a tab with a parent) counts under the agent of its parent, so it sees the rows of its parent's tier"
       - "the rows of a book keep that book's one order and the books follow in the order given"
     implementation: backend/routes/deck.py
 
@@ -2184,7 +2186,7 @@ endpoints:
       properties:
         tab:    { type: string, description: "the id of the tab that writes" }
         book:   { type: string, nullable: true, description: "the book to write; left out, the tab's default book" }
-        fields: { type: object, description: "the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates. An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab" }
+        fields: { type: object, description: "the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab" }
         source: { type: string, nullable: true, description: "`<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional`" }
         at:     { type: string, nullable: true, description: "an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there" }
       required: [tab, fields]
@@ -2203,7 +2205,8 @@ endpoints:
       - "the title and every text of the fields are judged by the guard as a message to the book's place (peers.py --to-place) before anything is written, but a field that holds only the client's own fixed words (the done condition tabs deck ask writes) is left out: a refusal is 403 deck_refused with the reason and, in params.hits, the lines that hit; a check that cannot run is 503 deck_check_failed, and with none configured on a machine whose messages the guard judges 503 deck_check_missing"
       - "a row that the rules refuse (a field its level must hold, a loop, a parent of the wrong level) is 400 or 409 deck_refused with `codes`; nothing is written"
       - "a row of the operator's (assignee operator) with no counterpart_tab gets the writing tab as its counterpart_tab"
-      - "the tab to tell after the write (an answer that was waited for) is told in one message and, when it cannot be told now, kept (a mark kept in the book, sent again at the start and by a patrol)"
+      - "the tab to tell after the write (an answer that was waited for, or the tier a row was made for: an assignee that is a tier other than the writer's own and not the operator) is told in one message and, when it cannot be told now, kept (a mark kept in the book, sent again at the start and by a patrol)"
+      - "`request_text` is written only here, when the row is made (from a row of an outside list that is mended it is left as it was when it is the same words, and refused as `request_text_fixed` when it differs)"
     implementation: backend/routes/deck.py
 
   - method: PATCH
@@ -2227,6 +2230,8 @@ endpoints:
     invariants:
       - "judged by the guard as the make door is; a tab may not write the answer of a row that needs a human answer, nor take its flag off (403 deck_refused human_answer_required)"
       - "each field that changed is a line of the record with its old and new value"
+      - "an assignee changed to a tier other than the writer's own (not the operator) tells that tier's tab in one message, as a made row does"
+      - "`request_text` is not changed by any write: naming it is 400 or 409 deck_refused `request_text_fixed`"
     implementation: backend/routes/deck.py
 
   - method: POST

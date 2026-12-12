@@ -1,5 +1,5 @@
-"""Whom a write tells: the tab whose row was blocked once the last thing it waited for is done, and
-the tab that holds a question of the operator's once the operator answers. Pure: it names the tab, the mouth sends.
+"""Whom a write tells: the tab whose row was blocked once the last thing it waited for is done, the tab that holds a question
+of the operator's once the operator answers, and the tab of the tier a row was given to. Pure: it names the tab, the mouth sends.
 Used by `service/item_service.py`.
 """
 from __future__ import annotations
@@ -11,6 +11,7 @@ from backend.deck.link import Link
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, LinkKind, NoticeKind, State
 from backend.deck.notice import Notice
+from backend.deck.writer import Writer
 
 
 def dependents_of(done_id: int, links: Sequence[Link], items_by_id: Mapping[int, Item]) -> list[Item]:
@@ -46,6 +47,16 @@ def answer_notice(before: Item, after: Item, parent: Item | None) -> Notice | No
     if parent is not None and parent.level is Level.TASK and not is_blank(parent.assignee) and parent.assignee != OPERATOR:
         return Notice(NoticeKind.ANSWERED, parent.assignee or "", after.id or 0, after.answer or "")
     return None
+
+
+def assigned_notice(before: Item | None, after: Item, writer: Writer) -> Notice | None:
+    """The notice to the tier that was given `after` (made with an assignee, or changed to one): None when the assignee did not
+    change, is nobody or the operator, or is the writer's own tier (it knows). `before` is `None` for a row being made."""
+    if is_blank(after.assignee) or after.assignee == OPERATOR or after.assignee == writer.tier:
+        return None
+    if before is not None and before.assignee == after.assignee:
+        return None
+    return Notice(NoticeKind.ASSIGNED, after.assignee or "", after.id or 0, after.title)
 
 
 def _still_waits(item: Item, links: Sequence[Link], items_by_id: Mapping[int, Item]) -> bool:

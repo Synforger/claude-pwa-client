@@ -12,6 +12,7 @@ MARK_WORDS = {
     "too_many_goals": "開いている目標が 7 つを超えた", "open_too_long": "開いて 3 日を超えた", "size_off_guide": "大きさが目安の外",
     "wait_has_condition": "待ちの条件が書いてある", "wait_stale": "待ちが 5 日動いていない", "someday_stale": "「いつか」が 14 日動いていない",
 }
+HOLDING_WORDS = {"assignee": "担当", "owner": "持ち主"}
 STATE_WORDS = {"provisional": "仮", "todo": "未着手", "doing": "進行中", "waiting": "待ち", "someday": "いつか", "done": "済", "cancelled": "取りやめ"}
 LEVEL_WORDS = {"goal": "目標", "project": "プロジェクト", "task": "タスク", "subtask": "サブタスク"}
 
@@ -21,8 +22,9 @@ def row_line(row: dict[str, Any]) -> str:
     due = f"  期限 {row['deadline']}" if row.get("deadline") else (f"  due {row['due']}" if row.get("due") else "")
     marks = f"  ({', '.join(MARK_WORDS.get(mark, mark) for mark in row.get('marks') or [])})" if row.get("marks") else ""
     holder = row.get("assignee") or row.get("owner") or "-"
+    held = f"  [{'・'.join(HOLDING_WORDS.get(kind, kind) for kind in row['held_by'])}]" if row.get("held_by") else ""
     return (f"{row['book']}#{row['id']}  {LEVEL_WORDS.get(row['level'], row['level'])}  {STATE_WORDS.get(row['state'], row['state'])}"
-            f"  {holder}  {row['title']}{due}{marks}")
+            f"  {holder}  {row['title']}{due}{marks}{held}")
 
 
 def rows_text(rows: list[dict[str, Any]], empty: str) -> str:

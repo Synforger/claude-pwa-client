@@ -1,0 +1,58 @@
+/* The gantt: a title column that stays at the left and, beside it, a track whose columns are the days of the range. A bar, a dot, an arrow
+   and a deadline's flag line are items of that grid placed by their place among the days (`--from`, `--span`, `--at`, as counts of days), and
+   today's line is the track's own background, so nothing is positioned over the chart. A narrow view (the list's own width) narrows the title
+   column and the days scroll inside the chart. The colours of the levels are those of `.deck-list` (Board.css), which the view takes as its own class. */
+.deck-gantt-scroll { overflow-x: auto; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
+.deck-gantt-chart {
+  --gantt-title: 220px; --gantt-day: 14px;
+  min-width: calc(var(--gantt-title) + var(--gantt-days) * var(--gantt-day));
+}
+@container (max-width: 680px) {
+  .deck-gantt-chart { --gantt-title: 108px; }
+}
+.deck-gantt-axis, .deck-gantt-group-head, .deck-gantt-row { display: grid; grid-template-columns: var(--gantt-title) minmax(0, 1fr); }
+.deck-gantt-title {
+  position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: 6px; min-width: 0; box-sizing: border-box; padding: 0 8px;
+  background: var(--surface, #202024); font-size: 12px; white-space: nowrap; overflow: hidden;
+}
+/* A title that does not fit ends in an ellipsis (a flex container cannot cut its own text), and the whole of it is the title attribute. */
+.deck-gantt-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.deck-gantt-project-name { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
+.deck-gantt-group-head { background: var(--bg3, #26282d); }
+.deck-gantt-group-head .deck-gantt-title { background: var(--bg3, #26282d); min-height: 26px; }
+.deck-gantt-row { border-top: 1px solid var(--border, #333); }
+.deck-gantt-row .deck-gantt-title { min-height: 28px; }
+
+/* One column for each day; the line of today is drawn once, in the background of every track, at the middle of today's column. */
+.deck-gantt-track {
+  display: grid; grid-template-columns: repeat(var(--gantt-days), minmax(0, 1fr)); align-items: center; min-height: 28px;
+  background-image: linear-gradient(var(--accent), var(--accent)); background-repeat: no-repeat; background-size: 2px 100%;
+  background-position: calc((var(--gantt-today) + .5) / var(--gantt-days) * 100%) 0;
+}
+.deck-gantt-days { align-items: stretch; min-height: 24px; }
+.deck-gantt-day { min-width: 0; border-left: 1px solid transparent; }
+.deck-gantt-day-monday { border-left-color: var(--border, #333); }
+.deck-gantt-day-label { display: block; padding: 5px 0 0 3px; font-size: 10px; line-height: 14px; color: var(--dim, #8a8f98); white-space: nowrap; }
+
+.deck-gantt-bar {
+  grid-row: 1; grid-column: calc(var(--from) + 1) / span var(--span); display: flex; align-items: center; justify-content: space-between;
+  height: 16px; box-sizing: border-box; border-radius: 4px; background: var(--deck-level-task); opacity: .85;
+}
+.deck-gantt-bar-doing { background: var(--accent); opacity: 1; }
+.deck-gantt-bar-waiting { background: #d9a03b; }
+.deck-gantt-bar-provisional { background: transparent; border: 1.5px dashed var(--deck-level-task); }
+.deck-gantt-bar-done { opacity: .3; }
+.deck-gantt-bar-point { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: 12px; height: 12px; border-radius: 50%; }
+.deck-gantt-bar-cut-before { border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.deck-gantt-bar-cut-after { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+.deck-gantt-arrow { padding: 0 2px; font-size: 10px; font-style: normal; line-height: 16px; color: #0b1f16; }
+.deck-gantt-arrow-after { margin-left: auto; }
+.deck-gantt-bar-provisional .deck-gantt-arrow { color: var(--deck-level-task); }
+.deck-gantt-edge { grid-row: 1; font-size: 12px; line-height: 16px; color: var(--dim, #8a8f98); }
+.deck-gantt-edge-before { grid-column: 1; justify-self: start; padding-left: 3px; }
+.deck-gantt-edge-after { grid-column: -2; justify-self: end; padding-right: 3px; }
+/* The flag line of a deadline: a line as tall as the row at the middle of the day, the flag at its top. */
+.deck-gantt-deadline {
+  grid-row: 1; grid-column: calc(var(--at) + 1) / span 1; justify-self: center; align-self: stretch; width: 0;
+  border-left: 2px solid #e5534b; color: #e5534b; font-size: 12px; line-height: 12px; white-space: nowrap;
+}
