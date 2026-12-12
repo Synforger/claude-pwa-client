@@ -141,26 +141,50 @@ def test_a_close_without_a_last_word_and_a_pass_have_nothing_to_judge(ticket_env
     assert ticket_env.guard.calls("write") == []
 
 
-# --- who may take part ------------------------------------------------------------------------------------------------
+# --- what the sender has read does not decide a change: the text does ----------------------------------------------------
+
+#: A word the fake guard takes for the name of another boundary (= a sample, never a real name)
+OTHER_BOUNDARY_NAME = "OTHER-BOUNDARY-NAME"
 
 
-def test_a_tab_that_has_not_read_the_boundary_cannot_add_ask_or_close(ticket_env):
+def test_a_tab_that_has_not_read_the_whole_boundary_may_add_ask_and_close_with_a_text_the_check_lets_through(ticket_env):
     ticket = _open()["id"]
-    ticket_env.guard.use("covers", covers={"refuse_sessions": ["conv-ses_b"]})
-    for change in (ticket_service.add("ses_b", ticket, "x"), ticket_service.ask("ses_b", ticket, "mac", "x", None, due="2099-12-31"),
-                   ticket_service.close("ses_b", ticket, "")):
-        assert _code(change) == "ticket_outside_place"
-    assert [entry["kind"] for entry in ticket_file.read(ticket_env.tickets, ticket)] == ["opened"]
-    run(ticket_service.add("ses_c", ticket, "this one may"))
-    flags = ticket_env.guard.calls("covers")[0]["flags"]
-    assert flags == {"--to": "conv-ses_b", "--covers-place": str(ticket_env.tickets), "--folder": str(tier_folder("ses_b"))}
+    ticket_env.guard.use("write", "covers", covers={"refuse_sessions": ["conv-ses_a"]})
+    run(ticket_service.add("ses_a", ticket, "a plain line"))
+    run(ticket_service.ask("ses_a", ticket, "mac", "a plain question", None, due="2099-12-31"))
+    run(ticket_service.withdraw("ses_a", ticket, "answered in the chat"))
+    run(ticket_service.close("ses_a", ticket, "a plain last word"))
+    assert [entry["kind"] for entry in ticket_file.read(ticket_env.tickets, ticket)] == [
+        "opened", "added", "asked", "withdrawn", "closed", "tally"]
+    assert ticket_env.guard.calls("covers") == []
+    assert [call["text"] for call in ticket_env.guard.calls("write")][-4:] == [
+        "a plain line", "a plain question", "answered in the chat", "a plain last word"]
 
 
-def test_a_covers_check_that_cannot_run_is_a_failed_check_not_an_outside_place(ticket_env):
-    from backend.tests.tickets.samples import write_config  # noqa: PLC0415
+def test_a_text_the_check_stops_is_stopped_by_it_whatever_the_sender_has_read(ticket_env):
+    ticket_env.guard.use("write", "covers", write={"refuse_containing": OTHER_BOUNDARY_NAME})
+    for change in (lambda ticket: ticket_service.add("ses_a", ticket, f"see {OTHER_BOUNDARY_NAME}"),
+                   lambda ticket: ticket_service.ask("ses_a", ticket, "mac", f"is {OTHER_BOUNDARY_NAME} ok?", None, due="2099-12-31"),
+                   lambda ticket: ticket_service.close("ses_a", ticket, f"done for {OTHER_BOUNDARY_NAME}")):
+        ticket = _open()["id"]  # one ticket for each: a refused addition holds back the next change of its tab
+        assert _code(change(ticket)) == "ticket_refused"
+        assert [entry["kind"] for entry in ticket_file.read(ticket_env.tickets, ticket)] == ["opened"]
+    assert ticket_env.guard.calls("covers") == []
+
+
+def test_a_text_of_a_boundary_is_stopped_for_the_place_it_is_added_to_only(ticket_env):
     ticket = _open()["id"]
-    write_config(ticket_env.guard._monkeypatch, ticket_env.root, ticket_covers_check=["/no/such/program"])
-    assert _code(ticket_service.add("ses_b", ticket, "x")) == "ticket_check_failed"
+    ticket_env.guard.use("write", write={"refuse_at": {"/another/place": OTHER_BOUNDARY_NAME}})
+    run(ticket_service.add("ses_a", ticket, f"see {OTHER_BOUNDARY_NAME}"))
+    ticket_env.guard.answer(write={"refuse_at": {str(ticket_env.tickets): OTHER_BOUNDARY_NAME}})
+    assert _code(ticket_service.add("ses_a", ticket, f"see {OTHER_BOUNDARY_NAME}")) == "ticket_refused"
+
+
+def test_a_covers_check_that_cannot_run_does_not_stop_an_addition(ticket_env):
+    ticket = _open()["id"]
+    ticket_env.guard.base = {**ticket_env.guard.base, "ticket_covers_check": ["/no/such/program"]}
+    ticket_env.guard.use("write")
+    run(ticket_service.add("ses_a", ticket, "x"))
 
 
 # --- what is read -------------------------------------------------------------------------------------------------------

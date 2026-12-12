@@ -131,14 +131,14 @@ async def open_ticket(sender: str, title: str, text: str, *, operator_said: bool
 
 async def _prepare(sender: str, ticket: str, judged: str, *, held_back: str = "",
                    judging: AbstractContextManager | None = None) -> tuple[IndexRow, Path]:
-    """What every change needs first: the ticket is open, `sender` has read its place's boundary, and `judged` may be
-    added there (= nothing is judged when it is empty). `held_back` names the command that a refused addition of `sender`
-    stops (`ticket_add_refused`), and `judging` is entered around the judgement of the text."""
+    """What every change needs first: the ticket is open, and `judged` may be added there (= nothing is judged when it is
+    empty). Who the sender is makes no difference to that: the text is judged as a message to a reader that has read the
+    whole place (`ticket_checks.check_write`), whatever `sender` has read. `held_back` names the command that a refused
+    addition of `sender` stops (`ticket_add_refused`), and `judging` is entered around the judgement of the text."""
     row = row_of(ticket, open_only=True)
     if held_back:
         ticket_add_refusals.refuse_while_remembered(ticket, sender, held_back)
     folder = await ticket_places.folder_for(row.place_key)
-    await ticket_checks.check_covers(sender, folder)
     if judged.strip():
         with judging or nullcontext():
             await ticket_checks.check_write(folder, judged)

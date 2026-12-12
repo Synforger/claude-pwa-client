@@ -226,7 +226,8 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
   (`agent_message_check` がある時は 5 つとも必須、 無い時は任意): 票を読み書きできるタブを絞る検査コマンド
   (= それぞれ語のリスト)。 `agent_message_check` の無い機械では、 書かない鍵の検査はしません。 ある機械では、
   欠けた鍵の段を `ticket_check_missing` で断ります。 語・終了 code・使える
-  `{名前}` は [tickets.md](tickets.md) の「検査コマンドを設定する」 を参照
+  `{名前}` は [tickets.md](tickets.md) の「検査コマンドを設定する」 を参照。 `ticket_covers_check` は、 本文を検査しない
+  `pass` と操作者の答えを打つ時だけ呼ばれます (= 書き足し・求める・取り下げ・閉じるには使われなくなりました)
 - `child_sessions_max` (任意): 1 つのタブが同時に持てる子のタブの数 (= 0 以上の整数。 書かない時と `null` は上限なし)。
   詳細: [child-sessions.md](child-sessions.md)
 - `rate_limits_log`: 使用率 (5h / 7d / context) を記録する JSONL の path。 **このファイルを
