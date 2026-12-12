@@ -6,10 +6,9 @@
 // `sessionTree`), then its subfolders by name. The folder of an agent starts open, and every folder below it and
 // every parent tab starts folded. A folded folder or parent hides everything below it and carries the most urgent
 // badge of what it hides. An agent with `list_folder` (`<agent id>/<folder>/...`) puts its tabs in that
-// folder instead of its own, with the folders of the tier below it; so the tabs of several agents that serve one
-// project fold together; a tab with its own
-// `list_folder` (set by whoever made it) goes there ahead of its agent's, so tabs of one agent can sit in different
-// folders. Below all of these sits the folder "Other", for the tabs the operator does not work in: it starts folded
+// folder instead of its own, with the folders of their tiers below it, so the tabs of several agents that serve one
+// project fold together; a tab with its own `list_folder` (set by whoever made it) goes there ahead of its agent's,
+// so tabs of one agent can sit in different folders. Below all of these sits the folder "Other", for the tabs the operator does not work in: it starts folded
 // and holds the same tree of folders, and is not there while it would be empty. The operator's choice for a tab
 // (`list_in_other`) puts it in or above that folder; without one, API tabs and the tabs of an agent a program asks
 // (`asked_by_program`) are in it. As with folders, the tab at the top of a line of parents decides for the whole line.
