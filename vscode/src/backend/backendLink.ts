@@ -2,6 +2,7 @@
 import type { ReportedPlace } from '../place/place';
 import { ActionStream } from './actionStream';
 import { BackendClient } from './backendClient';
+import type { HostBackend } from './hostBackend';
 
 export interface BackendLinkOptions {
   baseUrl: string;
@@ -10,10 +11,12 @@ export interface BackendLinkOptions {
   onData: (data: string) => void;
   /** The backend answered for the first time after not answering: what was loaded from it before is not there. */
   onFirstReached: () => void;
+  /** The stream of hands opened, the first time and each time after it ended. */
+  onOpen: () => void;
   log: (line: string) => void;
 }
 
-export class BackendLink {
+export class BackendLink implements HostBackend {
   readonly baseUrl: string;
   private readonly client: BackendClient;
   private readonly stream: ActionStream;
@@ -27,7 +30,7 @@ export class BackendLink {
     this.baseUrl = options.baseUrl;
     this.client = new BackendClient(options.baseUrl, options.windowId);
     this.stream = new ActionStream(this.client.actionsUrl, {
-      onAnnounce: () => this.send(options.readPlace()),
+      onAnnounce: () => this.sendPlace(options.readPlace()),
       onData: options.onData,
       onOpen: () => this.noteOpen(),
       onClose: (reason) => this.noteClose(reason),
@@ -38,7 +41,7 @@ export class BackendLink {
   /** Report the place if it differs from what was reported last. */
   savePlace(place: ReportedPlace): void {
     if (JSON.stringify(place) !== this.sentPlace) {
-      void this.send(place);
+      void this.sendPlace(place);
     }
   }
 
@@ -46,6 +49,12 @@ export class BackendLink {
   answer(id: string, answer: unknown): Promise<void> {
     return this.client.answer(id, answer);
   }
+
+  /** Who this window talks to now. Rejects when the backend cannot be reached. */
+  talker: HostBackend['talker'] = () => this.client.talker();
+
+  /** Send what the person typed to a tab. Never rejects. */
+  send: HostBackend['send'] = (sid, text, options) => this.client.send(sid, text, options);
 
   /** Stop listening and tell the backend the window is gone. */
   async close(): Promise<void> {
@@ -57,7 +66,7 @@ export class BackendLink {
     }
   }
 
-  private async send(place: ReportedPlace): Promise<void> {
+  private async sendPlace(place: ReportedPlace): Promise<void> {
     const sent = JSON.stringify(place);
     this.sentPlace = sent;
     try {
@@ -80,6 +89,7 @@ export class BackendLink {
       this.options.onFirstReached();
     }
     this.hasConnected = true;
+    this.options.onOpen();
   }
 
   private noteClose(reason: string): void {

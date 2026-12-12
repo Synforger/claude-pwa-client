@@ -1,0 +1,318 @@
+"""What `tabs deck <word> ...` asks of the backend: the words after `deck` turned into one call (a method, a path, a query or a JSON
+body) or a refusal that says what is wrong with them. No call is made here and nothing is read but the files an option names
+(`@file`). The doors are those of `routes/deck.py`; the words and the forms are in `docs/reference/deck.md`. Used by
+`cli/deck.py`.
+"""
+from __future__ import annotations
+
+import urllib.parse
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+from backend.deck.item import EDITABLE_FIELDS
+from backend.deck.vocabulary import LinkKind
+
+# What an option may be given: the fields of a row (their names with `-`), written as `--due 2026-12-24`; `--needs-human` takes none.
+FIELD_OPTIONS = {name.replace("_", "-"): name for name in EDITABLE_FIELDS | {"state"}}
+NUMBER_FIELDS = {"estimate_head_usd", "estimate_children_usd", "estimate_hours"}
+SWITCH_FIELDS = {"needs_human"}
+LIST_FIELDS = {"candidates"}
+STATE_WORDS = {"todo": "todo", "wait": "waiting", "someday": "someday", "done": "done", "cancel": "cancelled"}
+ASK_DEFAULT_CONDITION = "操作者の答えが行に記録される"
+# Where a command that names no `--book` leaves the book in a path: `cli/deck.py` fills it with the tab's default book, which the
+# backend names (`GET /deck/books`). No book of a declaration is spelled so.
+BOOK_HOLE = "{book}"
+
+
+@dataclass(frozen=True, slots=True)
+class Plan:
+    """One call: `method`, `path` (with its query), the JSON `body` and whether the caller's tab id goes in the body (`tab`)."""
+
+    method: str
+    path: str
+    body: dict[str, Any] | None = None
+
+
+class BadWords(Exception):
+    """The words are not one of the forms; `str(error)` says which part."""
+
+
+def plan_of(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
+    """The call for `word` and its arguments. Raises `BadWords`."""
+    handler = _HANDLERS.get(word)
+    if handler is None:
+        raise BadWords(f"deck の命令にない語です: {word or '(なし)'}")
+    return handler(rest, tab, session)
+
+
+def _options(words: list[str], valued: set[str], switches: set[str] = frozenset()) -> tuple[list[str], dict[str, str], set[str]]:
+    """`words` as (the plain words, the valued options, the switches given), the options in any order. Raises `BadWords` for an
+    option that is not known, given twice, or left without its value."""
+    plain: list[str] = []
+    given: dict[str, str] = {}
+    on: set[str] = set()
+    index = 0
+    while index < len(words):
+        word = words[index]
+        index += 1
+        if word in switches and word not in on:
+            on.add(word)
+        elif word in valued and word not in given:
+            if index >= len(words):
+                raise BadWords(f"{word} の値がありません")
+            given[word], index = _text(words[index]), index + 1
+        elif word.startswith("--"):
+            raise BadWords(f"使えない・重複した・値の足りない指定です: {word}")
+        else:
+            plain.append(word)
+    return plain, given, on
+
+
+def _text(value: str) -> str:
+    """A value, or the text of the file when it is written `@<file>`."""
+    if not value.startswith("@"):
+        return value
+    try:
+        return Path(value[1:]).read_text(encoding="utf-8").rstrip("\n")
+    except OSError as error:
+        raise BadWords(f"{value[1:]} を読めません: {error.strerror}") from error
+
+
+def _number(text: str, name: str) -> int:
+    try:
+        return int(text)
+    except ValueError as error:
+        raise BadWords(f"{name} は整数で書いてください: {text}") from error
+
+
+def _real(text: str, name: str) -> float:
+    try:
+        return float(text)
+    except ValueError as error:
+        raise BadWords(f"{name} は数で書いてください: {text}") from error
+
+
+def _field_values(given: dict[str, str], on: set[str]) -> dict[str, Any]:
+    """The fields of a row the field options name, with each value of its kind."""
+    fields: dict[str, Any] = {}
+    for option, text in given.items():
+        name = FIELD_OPTIONS.get(option[2:])
+        if name is None:
+            continue
+        if name in NUMBER_FIELDS:
+            fields[name] = _real(text, option)
+        elif name in LIST_FIELDS:
+            fields[name] = [part.strip() for part in text.split(",") if part.strip()]
+        else:
+            fields[name] = text
+    for switch in on:
+        if (name := switch[2:].replace("-", "_")) in SWITCH_FIELDS:
+            fields[name] = True
+    return fields
+
+
+def _field_flags(creating: bool) -> tuple[set[str], set[str]]:
+    """The valued options and the switches that name a field of a row (`state` only when a row is made)."""
+    names = {name for name in FIELD_OPTIONS.values() if creating or name != "state"}
+    valued = {f"--{option}" for option, name in FIELD_OPTIONS.items() if name in names and name not in SWITCH_FIELDS}
+    switches = {f"--{option}" for option, name in FIELD_OPTIONS.items() if name in SWITCH_FIELDS}
+    return valued, switches
+
+
+def _id(text: str) -> int:
+    return _number(text, "行の番号")
+
+
+def _book_segment(given: dict[str, str]) -> str:
+    """The book of a path: the one `--book` names, else the hole `cli/deck.py` fills with the default book."""
+    return urllib.parse.quote(given["--book"], safe="") if "--book" in given else BOOK_HOLE
+
+
+def _item_path(item: int, given: dict[str, str], tail: str = "") -> str:
+    """`/deck/items/<book>/<id>`."""
+    return f"/deck/items/{_book_segment(given)}/{item}{tail}"
+
+
+# --- the words ---
+
+
+def _read(path: str, rest: list[str], tab: str, valued: set[str]) -> Plan:
+    plain, given, _ = _options(rest, {"--book", *valued})
+    if plain:
+        raise BadWords(f"余計な語があります: {' '.join(plain)}")
+    query = {"tab": tab, **({"book": given["--book"]} if "--book" in given else {}),
+             **{name[2:]: given[name] for name in valued if name in given}}
+    return Plan("GET", f"{path}?{urllib.parse.urlencode(query)}")
+
+
+def _list(rest: list[str], tab: str, session: str | None) -> Plan:
+    return _read("/deck/items", rest, tab, {"--assignee", "--level", "--state", "--parent", "--label"})
+
+
+def _one(path_tail: str, rest: list[str], tab: str) -> Plan:
+    plain, given, _ = _options(rest, {"--book"})
+    if len(plain) != 1:
+        raise BadWords("行の番号を 1 つ書いてください")
+    return Plan("GET", f"{_item_path(_id(plain[0]), given, path_tail)}?tab={urllib.parse.quote(tab)}")
+
+
+def _add(rest: list[str], tab: str, session: str | None) -> Plan:
+    valued, switches = _field_flags(creating=True)
+    plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", *valued}, switches)
+    if len(plain) != 2 or plain[0] not in ("goal", "project", "task", "subtask"):
+        raise BadWords("使い方: tabs deck add <goal|project|task|subtask> <題> [--parent <番号>] [--book <名>] ...")
+    parent = {"parent_id": _number(given["--parent"], "--parent")} if "--parent" in given else {}
+    fields = {"level": plain[0], "title": plain[1], **parent, **_field_values(given, on)}
+    return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", source="--source", at="--at"), "fields": fields})
+
+
+def _set(rest: list[str], tab: str, session: str | None) -> Plan:
+    valued, switches = _field_flags(creating=False)
+    plain, given, on = _options(rest, {"--book", "--at", *valued}, switches)
+    if len(plain) != 1:
+        raise BadWords("使い方: tabs deck set <番号> [--book <名>] --<欄> <値> ...")
+    changes = _field_values(given, on)
+    if not changes:
+        raise BadWords("直す欄がありません (--due、--assignee など)")
+    return Plan("PATCH", _item_path(_id(plain[0]), given),
+                {"tab": tab, "changes": changes, **_given(given, at="--at")})
+
+
+def _state(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, given, _ = _options(rest, {"--book", "--at", "--reason", "--evidence"})
+    if len(plain) != 1:
+        raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>]" + (" --evidence <文か @file>" if word == "done" else ""))
+    body = {"tab": tab, "to": STATE_WORDS[word], **_given(given, reason="--reason", evidence="--evidence", at="--at")}
+    return Plan("POST", _item_path(_id(plain[0]), given, "/state"), body)
+
+
+def _wait(rest: list[str], tab: str, session: str | None) -> Plan:
+    return _state("wait", rest, tab, session)
+
+
+def _start(rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, given, _ = _options(rest, {"--book", "--at", "--session"})
+    if len(plain) != 1:
+        raise BadWords("使い方: tabs deck start <番号> [--book <名>] [--session <会話の id>]")
+    conversation = given.get("--session") or session
+    if not conversation:
+        raise BadWords("この会話の id (CLAUDE_CODE_SESSION_ID) が分かりません。 --session で渡してください")
+    return Plan("POST", _item_path(_id(plain[0]), given, "/start"),
+                {"tab": tab, "session_id": conversation, **_given(given, at="--at")})
+
+
+def _actual(rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, given, _ = _options(rest, {"--book", "--at", "--head", "--children", "--hours"})
+    if len(plain) != 1 or not {"--head", "--children", "--hours"} & given.keys():
+        raise BadWords("使い方: tabs deck actual <番号> [--book <名>] [--head <$>] [--children <$>] [--hours <時間>]")
+    body = {"tab": tab, **{key: _real(given[name], name) for key, name in
+                           (("head_usd", "--head"), ("children_usd", "--children"), ("hours", "--hours")) if name in given},
+            **_given(given, at="--at")}
+    return Plan("POST", _item_path(_id(plain[0]), given, "/actual"), body)
+
+
+def _answer(rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, given, _ = _options(rest, {"--book", "--at"})
+    if len(plain) != 2:
+        raise BadWords("使い方: tabs deck answer <番号> <答えの文か @file> [--book <名>]")
+    return Plan("POST", _item_path(_id(plain[0]), given, "/answer"),
+                {"tab": tab, "answer": _text(plain[1]), **_given(given, at="--at")})
+
+
+def _ask(rest: list[str], tab: str, session: str | None) -> Plan:
+    valued, switches = _field_flags(creating=True)
+    plain, given, on = _options(rest, {"--book", "--at", "--under", *valued}, switches)
+    if len(plain) != 1:
+        raise BadWords("使い方: tabs deck ask <題> --due <日> --recommendation <文> --candidates <a,b> [--conclusion <文>] "
+                       "[--under <タスクの番号>] [--book <名>]")
+    fields = {"title": plain[0], "done_condition": ASK_DEFAULT_CONDITION, **_field_values(given, on)}
+    if "--under" not in given:
+        return Plan("POST", "/deck/decisions", {"tab": tab, **_given(given, book="--book", at="--at"), "fields": fields})
+    fields = {"level": "subtask", "parent_id": _number(given["--under"], "--under"), "assignee": "operator", **fields}
+    return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", at="--at"), "fields": fields})
+
+
+def _link(rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, given, _ = _options(rest, {"--book", "--at", "--external"})
+    kinds = {kind.value for kind in LinkKind}
+    if len(plain) != 2 + ("--external" not in given) or plain[1] not in kinds:
+        raise BadWords("使い方: tabs deck link <番号> <depends|related|duplicate> <相手の番号 | --external <別の帳面の名>> [--book <名>]")
+    other = {"external_db": given["--external"]} if "--external" in given else {"other_id": _id(plain[2])}
+    return Plan("POST", "/deck/links", {"tab": tab, "item_id": _id(plain[0]), "kind": plain[1], **other,
+                                       **_given(given, book="--book", at="--at")})
+
+
+def _unlink(rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, given, _ = _options(rest, {"--book", "--at"})
+    if len(plain) != 1:
+        raise BadWords("使い方: tabs deck unlink <線の番号> [--book <名>]")
+    query = {"tab": tab, **({"at": given["--at"]} if "--at" in given else {})}
+    return Plan("DELETE", f"/deck/links/{_book_segment(given)}/{_id(plain[0])}?{urllib.parse.urlencode(query)}")
+
+
+def _label(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, given, _ = _options(rest, {"--book", "--at"})
+    if len(plain) != 2:
+        raise BadWords(f"使い方: tabs deck {word} <番号> <名> [--book <名>]")
+    path = _item_path(_id(plain[0]), given, "/labels")
+    if word == "label":
+        return Plan("POST", path, {"tab": tab, "name": plain[1], **_given(given, at="--at")})
+    query = {"tab": tab, **({"at": given["--at"]} if "--at" in given else {})}
+    return Plan("DELETE", f"{path}/{urllib.parse.quote(plain[1], safe='')}?{urllib.parse.urlencode(query)}")
+
+
+def _reorder(rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, given, _ = _options(rest, {"--book", "--at"})
+    if len(plain) < 2:
+        raise BadWords("使い方: tabs deck reorder <親の番号 | root> <子の番号を新しい順に全部> [--book <名>]")
+    parent = None if plain[0] == "root" else _id(plain[0])
+    return Plan("POST", f"/deck/items/{_book_segment(given)}/reorder",
+                {"tab": tab, "parent_id": parent, "ids": [_id(word) for word in plain[1:]], **_given(given, at="--at")})
+
+
+def _given(given: dict[str, str], **names: str) -> dict[str, str]:
+    """The options named in `names` (`field=option`) that were given, as `field: value`."""
+    return {field: given[option] for field, option in names.items() if option in given}
+
+
+def _calendar(rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, _, _ = _options(rest, set())
+    if len(plain) != 2:
+        raise BadWords("使い方: tabs deck calendar <from の ISO 時刻> <to の ISO 時刻>")
+    return Plan("GET", f"/deck/calendar?{urllib.parse.urlencode({'tab': tab, 'from': plain[0], 'to': plain[1]})}")
+
+
+_HANDLERS = {
+    "books": lambda rest, tab, session: _books(rest, tab),
+    "mine": lambda rest, tab, session: _read("/deck/mine", rest, tab, set()),
+    "order": lambda rest, tab, session: _read("/deck/order", rest, tab, set()),
+    "review": lambda rest, tab, session: _read("/deck/review", rest, tab, set()),
+    "marks": lambda rest, tab, session: _read("/deck/marks", rest, tab, set()),
+    "outlook": lambda rest, tab, session: _read("/deck/outlook", rest, tab, set()),
+    "list": _list,
+    "show": lambda rest, tab, session: _one("", rest, tab),
+    "record": lambda rest, tab, session: _one("/record", rest, tab),
+    "totals": lambda rest, tab, session: _one("/totals", rest, tab),
+    "add": _add,
+    "set": _set,
+    "start": _start,
+    "actual": _actual,
+    "answer": _answer,
+    "ask": _ask,
+    "link": _link,
+    "unlink": _unlink,
+    "label": lambda rest, tab, session: _label("label", rest, tab, session),
+    "unlabel": lambda rest, tab, session: _label("unlabel", rest, tab, session),
+    "reorder": _reorder,
+    "calendar": _calendar,
+    "wait": _wait,
+    **{word: (lambda word: lambda rest, tab, session: _state(word, rest, tab, session))(word)
+       for word in STATE_WORDS if word != "wait"},
+}
+
+
+def _books(rest: list[str], tab: str) -> Plan:
+    if rest:
+        raise BadWords(f"余計な語があります: {' '.join(rest)}")
+    return Plan("GET", f"/deck/books?{urllib.parse.urlencode({'tab': tab})}")

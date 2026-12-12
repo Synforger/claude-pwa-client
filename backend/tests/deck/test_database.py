@@ -12,7 +12,7 @@ from backend.deck.store.migration_list import MIGRATIONS
 from backend.deck.store.migrations import Migration, UnsupportedVersion, current_version
 from backend.tests.deck.builders import HUMAN, build_tree, goal, tab
 
-EXTRA = Migration(2, "extra", "CREATE TABLE extra_notes (id INTEGER PRIMARY KEY, note TEXT);")
+EXTRA = Migration(len(MIGRATIONS) + 1, "extra", "CREATE TABLE extra_notes (id INTEGER PRIMARY KEY, note TEXT);")
 
 
 def tables(database: DeckDatabase) -> set[str]:
@@ -48,7 +48,7 @@ def test_a_later_piece_adds_its_step_and_a_file_made_before_takes_only_that_step
     with DeckDatabase.open(path, migrations_to_take=(*MIGRATIONS, EXTRA)) as second:
         assert "extra_notes" in tables(second)
         with second.reading() as connection:
-            assert [row[0] for row in connection.execute("SELECT version FROM schema_version ORDER BY version")] == [1, 2]
+            assert [row[0] for row in connection.execute("SELECT version FROM schema_version ORDER BY version")] == list(range(1, len(MIGRATIONS) + 2))
             assert connection.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
 
 
@@ -71,13 +71,13 @@ def test_steps_that_skip_or_repeat_a_number_are_refused() -> None:
 def test_a_step_that_fails_leaves_nothing_of_itself_and_the_version_before(tmp_path) -> None:
     path = tmp_path / "deck.sqlite"
     DeckDatabase.open(path).close()
-    broken = Migration(2, "broken", "CREATE TABLE half_made (id INTEGER); THIS IS NOT SQL;")
+    broken = Migration(len(MIGRATIONS) + 1, "broken", "CREATE TABLE half_made (id INTEGER); THIS IS NOT SQL;")
     with pytest.raises(sqlite3.Error):
         DeckDatabase.open(path, migrations_to_take=(*MIGRATIONS, broken))
     with DeckDatabase.open(path) as database:
         assert "half_made" not in tables(database)
         with database.reading() as connection:
-            assert current_version(connection) == 1
+            assert current_version(connection) == len(MIGRATIONS)
 
 
 def test_a_line_of_the_record_is_never_changed_or_removed(database: DeckDatabase) -> None:

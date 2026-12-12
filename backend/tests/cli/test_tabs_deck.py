@@ -1,0 +1,131 @@
+"""`tabs deck`: the words it takes and the call each makes, what it prints, and the command run against the real doors of the
+backend (a test client stands in for the connection), so that the words and the doors cannot drift apart."""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from backend.cli import deck
+from backend.cli.deck_plan import BadWords, plan_of
+from backend.tests.deck.deck_env import deck_env, wait_for  # noqa: F401
+
+
+def test_the_words_make_the_call_the_doors_expect() -> None:
+    def plan(*words: str):
+        made = plan_of(words[0], list(words[1:]), "ses_a", "conv-1")
+        return made.method, made.path, made.body
+
+    assert plan("mine", "--book", "a,b") == ("GET", "/deck/mine?tab=ses_a&book=a%2Cb", None)
+    assert plan("show", "7", "--book", "company") == ("GET", "/deck/items/company/7?tab=ses_a", None)
+    assert plan("add", "task", "Title", "--parent", "3", "--assignee", "me", "--candidates", "a,b", "--needs-human", "--due", "2026-12-20") == (
+        "POST", "/deck/items", {"tab": "ses_a", "fields": {"level": "task", "title": "Title", "parent_id": 3, "assignee": "me",
+                                                          "candidates": ["a", "b"], "needs_human": True, "due": "2026-12-20"}})
+    assert plan("add", "task", "T", "--source", "list:12:3", "--at", "2026-11-01T00:00:00+09:00", "--book", "personal")[2] == {
+        "tab": "ses_a", "source": "list:12:3", "at": "2026-11-01T00:00:00+09:00", "book": "personal",
+        "fields": {"level": "task", "title": "T"}}
+    assert plan("done", "5", "--evidence", "a commit")[1:] == ("/deck/items/{book}/5/state", {"tab": "ses_a", "to": "done", "evidence": "a commit"})
+    assert plan("cancel", "5", "--reason", "gone")[2] == {"tab": "ses_a", "to": "cancelled", "reason": "gone"}
+    assert plan("start", "5")[2] == {"tab": "ses_a", "session_id": "conv-1"}
+    assert plan("actual", "5", "--head", "1.5", "--hours", "2")[2] == {"tab": "ses_a", "head_usd": 1.5, "hours": 2.0}
+    assert plan("link", "3", "depends", "4")[2] == {"tab": "ses_a", "item_id": 3, "kind": "depends", "other_id": 4}
+    assert plan("link", "3", "depends", "--external", "shared")[2]["external_db"] == "shared"
+    assert plan("reorder", "root", "2", "1")[2] == {"tab": "ses_a", "parent_id": None, "ids": [2, 1]}
+    assert plan("unlabel", "3", "a b")[:2] == ("DELETE", "/deck/items/{book}/3/labels/a%20b?tab=ses_a")
+    assert plan("ask", "Pick?", "--due", "2026-12-20", "--recommendation", "a", "--candidates", "a,b")[1] == "/deck/decisions"
+    assert plan("ask", "Pick?", "--under", "9", "--due", "2026-12-20")[2]["fields"]["assignee"] == "operator"
+
+
+def test_a_value_written_at_a_file_is_the_text_of_the_file(tmp_path) -> None:
+    (tmp_path / "proof.txt").write_text("many lines\nof proof\n")
+    assert plan_of("done", ["5", "--evidence", f"@{tmp_path / 'proof.txt'}"], "t", None).body["evidence"] == "many lines\nof proof"
+    with pytest.raises(BadWords):
+        plan_of("done", ["5", "--evidence", "@/nowhere/proof.txt"], "t", None)
+
+
+@pytest.mark.parametrize("words", [["bogus"], ["set", "3"], ["done"], ["add", "task"], ["add", "epic", "x"], ["mine", "extra"],
+                                   ["show", "x"], ["link", "3", "owns", "4"], ["start", "5"], ["actual", "5"], ["add", "task", "T", "--nope", "1"]])
+def test_words_that_are_not_one_of_the_forms_are_refused_with_the_usage(words, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("PWA_SID", "ses_a")
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    assert deck.run(words, lambda *args, **kwargs: (200, {"ok": True})) == 2
+    assert "使い方" in capsys.readouterr().err
+
+
+def test_a_tab_outside_the_client_is_told_where_to_run_it(monkeypatch, capsys) -> None:
+    monkeypatch.delenv("PWA_SID", raising=False)
+    assert deck.run(["mine"], lambda *args, **kwargs: (200, {"ok": True})) == 1
+    assert "PWA_SID" in capsys.readouterr().err
+
+
+def _through(env, tab: str, monkeypatch):
+    """A `call` that sends to the real doors, and the way to run a word as `tab`."""
+    monkeypatch.setenv("PWA_SID", tab)
+    monkeypatch.setenv("CLAUDE_CODE_SESSION_ID", f"conv-{tab}")
+
+    def call(path, form=None, method=None, timeout=None, body=None):
+        answer = env.client.request(method or "GET", path, json=body)
+        return answer.status_code, answer.json()
+
+    return call
+
+
+def _run(call, capsys, *words: str) -> tuple[int, str, str]:
+    code = deck.run(list(words), call)
+    out, err = capsys.readouterr()
+    return code, out, err
+
+
+def test_a_tab_makes_works_and_closes_a_row_with_the_words_against_the_real_doors(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    goal = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
+        "level": "goal", "title": "Goal", "deadline": "2099-12-31", "due": "2099-12-28", "done_condition": "shipped"}}).json()["item"]["id"]
+    code, out, err = _run(call, capsys, "add", "project", "Project", "--parent", str(goal), "--owner", "me", "--deliverable", "a repo",
+                          "--done-condition", "merged", "--purpose", "to ship")
+    assert (code, err) == (0, "") and out.startswith("書きました: personal#") and "プロジェクト" in out
+    project = int(out.split("#")[1].split()[0])
+    code, out, err = _run(call, capsys, "add", "task", "Write it", "--parent", str(project), "--assignee", "me", "--due", "2000-01-01",
+                          "--deadline", "2000-01-02", "--done-condition", "it works", "--estimate-hours", "2")
+    task = int(out.split("#")[1].split()[0])
+    assert code == 0 and "期限 2000-01-02" in out
+    code, out, _ = _run(call, capsys, "mine")
+    assert code == 0 and f"personal#{task}" in out and "期限を過ぎた" in out
+    assert _run(call, capsys, "start", str(task))[0] == 0
+    code, out, _ = _run(call, capsys, "show", str(task))
+    assert "道筋: Goal › Project" in out and "見積もり: 頭 $0.00 / 子 $0.00 / 2.0 時間" in out
+    code, out, _ = _run(call, capsys, "review")
+    assert f"personal#{task}" in out and "期限を過ぎた" in out
+    refused = _run(call, capsys, "done", str(task))
+    assert refused[0] == 1 and "[deck_refused]" in refused[2] and "evidence_required" in refused[2]
+    done = _run(call, capsys, "done", str(task), "--evidence", "commit abc")
+    assert done[0] == 0 and "済にしました" in done[1] and "済" in done[1]
+    assert _run(call, capsys, "mine")[1].count(f"personal#{task}") == 0
+
+
+def test_a_decision_asked_with_the_words_shows_on_the_operators_screen_and_its_answer_comes_back(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    code, out, err = _run(call, capsys, "ask", "Which one?", "--due", "2099-12-01", "--recommendation", "A", "--candidates", "A,B",
+                          "--conclusion", "Pick one")
+    assert (code, err) == (0, "") and "操作者に訊きました" in out
+    turn = deck_env.screen.get("/deck/operator/your-turn").json()
+    (waiting,) = [entry["item"] for entry in turn["open"]]
+    assert waiting["title"] == "Which one?" and waiting["counterpart_tab"] == "ses_deck"
+    deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": waiting["id"], "recommend": True})
+    assert wait_for(lambda: deck_env.typed)
+    code, out, _ = _run(call, capsys, "show", str(waiting["id"]))
+    assert "answer: A" in out
+    assert _run(call, capsys, "books")[1].strip() == "personal  (既定)"
+
+
+def test_json_is_what_the_backend_answered_and_a_failure_names_the_code(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    code, out, _ = _run(call, capsys, "books", "--json")
+    assert code == 0 and json.loads(out)["default"] == "personal"
+    code, _, err = _run(call, capsys, "show", "9999")
+    assert code == 1 and "[deck_not_found]" in err
+    code, _, err = _run(call, capsys, "mine", "--book", "company")
+    assert code == 1 and "[deck_unknown_book]" in err
+    code, _, err = _run(lambda *args, **kwargs: (0, {"detail": {"message": "backend に繋がりません"}}), capsys, "mine")
+    assert code == 1 and "deck_not_sent" in err
+    code, _, err = _run(lambda *args, **kwargs: (0, {"detail": {"message": "backend に繋がりません"}}), capsys, "show", "3")
+    assert code == 1 and "既定の帳面を読めませんでした" in err

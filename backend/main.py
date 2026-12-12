@@ -132,10 +132,14 @@ import backend.terminal.session_resolver as session_resolver  # noqa: E402
 import backend.routes.rollover as rollover_routes  # noqa: E402
 import backend.routes.settings as settings_routes  # noqa: E402
 import backend.routes.subagents as subagents_routes  # noqa: E402
+import backend.routes.deck as deck_routes  # noqa: E402
+import backend.routes.deck_operator as deck_operator_routes  # noqa: E402
 import backend.routes.tickets as tickets_routes  # noqa: E402
 import backend.routes.tier_tabs as tier_tabs_routes  # noqa: E402
 import backend.routes.usage_cost as usage_cost_routes  # noqa: E402
 import backend.tier_tabs.tier_tabs as tier_tabs  # noqa: E402
+import backend.deck.doors.open_books as deck_open_books  # noqa: E402
+import backend.deck.loops as deck_loops  # noqa: E402
 import backend.tickets.answer_delivery as answer_delivery  # noqa: E402
 import backend.tickets.ticket_peer_count as ticket_peer_count  # noqa: E402
 import backend.tickets.ticket_return as ticket_return  # noqa: E402
@@ -352,6 +356,9 @@ async def lifespan(app: FastAPI):
     # もう 1 台の機械が操作者の答えを待つ票の数を読む (= 画面の一覧の最後の 1 行。 `backend/tickets/ticket_peer_count.py`)
     ticket_peer_count_task = asyncio.create_task(ticket_peer_count.count_loop())
 
+    # Deck: the day's copy of each book, and the patrol that sends again the notices still owed to tabs (= `backend/deck/loops.py`).
+    deck_tasks = deck_loops.start_loops()
+
     # The load line: measure the machine every interval of its settings, decide its state and write the state file;
     # above the line tell the tabs that own long heavy runs, under it wake the stopped tabs one at a time
     # (= `backend/machine_load/load_watch.py`).
@@ -440,6 +447,8 @@ async def lifespan(app: FastAPI):
     ticket_return_task.cancel()
     ticket_relocate_task.cancel()
     ticket_peer_count_task.cancel()
+    for _deck_task in deck_tasks:
+        _deck_task.cancel()
     load_watch_task.cancel()
     engine_wake_task.cancel()
     tier_tabs_task.cancel()
@@ -449,7 +458,7 @@ async def lifespan(app: FastAPI):
     loop_stall_task.cancel()
     served_names_task.cancel()
     for _t in (blocker_monitor_task, uploads_gc_task, maintenance_task, rollover_task, sleep_task, warm_task, fallback_task,
-               hold_task, resume_task, error_resume_task, child_watch_task, answer_task, ticket_return_task, ticket_relocate_task, ticket_peer_count_task, load_watch_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, prompt_detector_task,
+               hold_task, resume_task, error_resume_task, child_watch_task, answer_task, ticket_return_task, ticket_relocate_task, ticket_peer_count_task, *deck_tasks, load_watch_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, prompt_detector_task,
                loop_stall_task, served_names_task):
         try:
             await _t
@@ -461,6 +470,7 @@ async def lifespan(app: FastAPI):
     if page_server is not None:
         page_server[0].should_exit = True
         await page_server[1]
+    deck_open_books.close_all()
     await pty_runner.shutdown_all()
     jsonl_watcher.stop_watcher()
 
@@ -536,6 +546,8 @@ app.include_router(rollover_routes.router)
 app.include_router(settings_routes.router)
 app.include_router(push.router)
 app.include_router(subagents_routes.router)
+app.include_router(deck_routes.router)
+app.include_router(deck_operator_routes.router)
 app.include_router(tickets_routes.router)
 app.include_router(tier_tabs_routes.router)
 app.include_router(unified_stream_routes.router)

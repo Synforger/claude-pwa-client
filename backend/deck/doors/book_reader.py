@@ -1,0 +1,43 @@
+"""Reading a book into the rows the doors answer: every row with its labels, its marks and its place in the one order, the
+path from the goal to a row, and a row's whole picture (its lines, totals and marks). Reads only. Used by `routes/deck.py`,
+`routes/deck_operator.py` and the pictures of the screens.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+from backend.deck.doors.row_view import link_json, row_json, totals_json
+from backend.deck.item import Item
+from backend.deck.refused import Refused
+from backend.deck.service import read_service
+from backend.deck.store.deck_database import DeckDatabase
+
+
+def read_rows(database: DeckDatabase, book: str) -> list[dict[str, Any]]:
+    """Every row of the book, by id."""
+    marks = read_service.marks_of_all(database)
+    labels = read_service.labels_by_item(database)
+    ranks = {item.id: place for place, item in enumerate(read_service.ordered_items(database))}
+    return [row_json(book, item, labels.get(item.id or 0, ()), marks.get(item.id or 0, ()), ranks.get(item.id))
+            for item in read_service.list_items(database)]
+
+
+def path_of(item: Item, by_id: dict[int | None, Item]) -> list[dict[str, Any]]:
+    """The rows above `item`, the goal first."""
+    above: list[dict[str, Any]] = []
+    current = by_id.get(item.parent_id) if item.parent_id is not None else None
+    while current is not None:
+        above.append({"id": current.id, "level": current.level.value, "title": current.title})
+        current = by_id.get(current.parent_id) if current.parent_id is not None else None
+    return list(reversed(above))
+
+
+def read_one(database: DeckDatabase, book: str, item_id: int) -> dict[str, Any]:
+    """The picture of one row: the row, the rows above it, its lines and its totals. Raises `Refused(["not_found"])`."""
+    rows = {row["id"]: row for row in read_rows(database, book)}
+    if item_id not in rows:
+        raise Refused(["not_found"])
+    by_id = {item.id: item for item in read_service.list_items(database)}
+    return {"ok": True, "item": rows[item_id], "path": path_of(by_id[item_id], by_id),
+            "links": [link_json(link) for link in read_service.links_of(database, item_id)],
+            "totals": totals_json(read_service.totals_under(database, item_id))}

@@ -1,0 +1,117 @@
+"""What `tabs deck` prints of an answer of the backend: the rows one to a line, one row in full, the review with its marks said
+in words, the outlook of each account, and what a write did. Pure. Used by `cli/deck.py`.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+# The marks of a row said in words (the codes are those of `backend/deck/vocabulary.py`).
+MARK_WORDS = {
+    "late_start": "開始が遅れている", "overdue": "期限を過ぎた", "due_passed": "due を過ぎた", "date_soon": "期限が 3 日以内",
+    "due_after_deadline": "due が deadline より後", "open_too_long": "開いて 3 日を超えた", "size_off_guide": "大きさが目安の外",
+    "wait_has_condition": "待ちの条件が書いてある", "wait_stale": "待ちが 5 日動いていない", "someday_stale": "「いつか」が 14 日動いていない",
+}
+STATE_WORDS = {"provisional": "仮", "todo": "未着手", "doing": "進行中", "waiting": "待ち", "someday": "いつか", "done": "済", "cancelled": "取りやめ"}
+LEVEL_WORDS = {"goal": "目標", "project": "プロジェクト", "task": "タスク", "subtask": "サブタスク"}
+
+
+def row_line(row: dict[str, Any]) -> str:
+    """`book#id  level  state  holder  title  [due ...]  (marks)` for a row as the doors answer it."""
+    due = f"  期限 {row['deadline']}" if row.get("deadline") else (f"  due {row['due']}" if row.get("due") else "")
+    marks = f"  ({', '.join(MARK_WORDS.get(mark, mark) for mark in row.get('marks') or [])})" if row.get("marks") else ""
+    holder = row.get("assignee") or row.get("owner") or "-"
+    return (f"{row['book']}#{row['id']}  {LEVEL_WORDS.get(row['level'], row['level'])}  {STATE_WORDS.get(row['state'], row['state'])}"
+            f"  {holder}  {row['title']}{due}{marks}")
+
+
+def rows_text(rows: list[dict[str, Any]], empty: str) -> str:
+    return "\n".join(row_line(row) for row in rows) if rows else empty
+
+
+def one_text(body: dict[str, Any]) -> str:
+    """One row in full: the way from the goal, the fields it holds, its lines and its totals."""
+    row = body["item"]
+    way = " › ".join(step["title"] for step in body.get("path") or [])
+    lines = [row_line(row), *([f"道筋: {way}"] if way else [])]
+    for name, value in row.items():
+        if name in ("id", "book", "level", "title", "marks", "labels", "rank", "created_at", "updated_at") or value in (None, "", [], False):
+            continue
+        lines.append(f"  {name}: {', '.join(value) if isinstance(value, list) else value}")
+    if row.get("labels"):
+        lines.append(f"  labels: {', '.join(row['labels'])}")
+    for link in body.get("links") or []:
+        other = f"#{link['other_id']}" if link.get("other_id") is not None else f"別の帳面 {link.get('external_db')}"
+        lines.append(f"  線 {link['id']}: #{link['item_id']} {link['kind']} {other}")
+    lines += _totals_lines(body.get("totals") or {})
+    return "\n".join(lines)
+
+
+def _totals_lines(totals: dict[str, Any]) -> list[str]:
+    lines: list[str] = []
+    for name, label in (("estimate", "見積もり"), ("actual", "実績")):
+        found = totals.get(name)
+        if found:
+            lines.append(f"  {label}: 頭 ${found['head_usd']:.2f} / 子 ${found['children_usd']:.2f} / {found['hours']:.1f} 時間")
+    return lines
+
+
+def totals_text(body: dict[str, Any]) -> str:
+    lines = _totals_lines(body)
+    return "\n".join(lines) if lines else "見積もりも実績もまだありません"
+
+
+def record_text(body: dict[str, Any]) -> str:
+    events = body.get("events") or []
+    return "\n".join(f"{event['at']}  {event['writer_kind']}:{event['writer_id']}  {event['kind']}  {event['payload']}"
+                     for event in events) or "記録はありません"
+
+
+def review_text(body: dict[str, Any]) -> str:
+    lines = [f"{row_line(entry['item'])}\n    → " + ", ".join(MARK_WORDS.get(mark, mark) for mark in entry["marks"])
+             for entry in body.get("items") or []]
+    return "\n".join(lines) if lines else "見直す行はありません"
+
+
+def marks_text(body: dict[str, Any]) -> str:
+    lines = [f"{entry['book']}#{entry['item_id']}  " + ", ".join(MARK_WORDS.get(mark, mark) for mark in entry["marks"])
+             for entry in body.get("marks") or []]
+    return "\n".join(lines) if lines else "印の付いた行はありません"
+
+
+def books_text(body: dict[str, Any]) -> str:
+    lines = [f"{book['name']}{'  (既定)' if book['name'] == body.get('default') else ''}"
+             f"{'  境界 ' + book['boundary'] if book.get('boundary') else ''}" for book in body.get("books") or []]
+    lines += [f"宣言の誤り: {problem}" for problem in body.get("problems") or []]
+    return "\n".join(lines)
+
+
+def outlook_text(body: dict[str, Any]) -> str:
+    lines: list[str] = []
+    for account in body.get("accounts") or []:
+        window = f"{account['window_start'][:10]} → {account['window_end'][:10]}" if account.get("window_end") else "窓の終わりが分かりません"
+        left = f"残り {account['remaining_pct']:.0f}%" if account.get("remaining_pct") is not None else "残り不明"
+        over = "  ⚠ 予定が残りを超えています" if account.get("over") else ""
+        lines.append(f"{account['account']}  {window}  {left}{over}")
+        for name, label in (("planned", "予定"), ("planned_open", "これから"), ("actual", "実績")):
+            found = account[name]
+            pct = f" ({found['pct']:.1f}%)" if found.get("pct") is not None else ""
+            lines.append(f"    {label}: 頭 ${found['head_usd']:.2f} / 子 ${found['children_usd']:.2f} / {found['hours']:.1f} 時間{pct}")
+        lines.append(f"    数えた行: {account['rows']}")
+    return "\n".join(lines) if lines else "口座の窓がありません"
+
+
+def calendar_text(body: dict[str, Any]) -> str:
+    lines = [f"{event['start']} → {event['end']}  {event['title']}" for event in body.get("events") or []]
+    if body.get("unread_calendars"):
+        lines.append(f"読めなかった暦: {body['unread_calendars']}")
+    return "\n".join(lines) if lines else "予定はありません"
+
+
+def wrote_text(body: dict[str, Any], verb: str) -> str:
+    """The line a write prints: what was done, to which row, and whom the backend tells."""
+    told = f"  (知らせる相手: {', '.join(body['told'])})" if body.get("told") else ""
+    if "item" in body:
+        return f"{verb}: {row_line(body['item'])}{told}"
+    if "link" in body:
+        return f"{verb}: 線 {body['link']['id']} ({body['link']['kind']})"
+    return f"{verb}{told}"

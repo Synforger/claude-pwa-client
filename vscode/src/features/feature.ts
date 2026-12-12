@@ -3,6 +3,7 @@
  * window: it lives in one file of this folder and takes one row in `featureTable.ts`. Called by `featureSet.ts`.
  */
 import type * as vscode from 'vscode';
+import type { HostBackend } from '../backend/hostBackend';
 
 /** The `args` of one hand as they arrived: JSON of an unknown shape, which a hand checks for itself. */
 export type HandArgs = Readonly<Record<string, unknown>>;
@@ -14,6 +15,10 @@ export interface FeatureHost {
   log: (line: string) => void;
   /** Keep a thing alive for as long as the window is, and dispose of it when the window closes. */
   subscribe: (...parts: vscode.Disposable[]) => void;
+  /** What a feature may ask of the backend for this window (who it talks to, a message of the person to a tab). */
+  backend: HostBackend;
+  /** Calls `listener` each time the window's stream of hands opens, the first time and after every break. */
+  onConnect: (listener: () => void) => vscode.Disposable;
 }
 
 export interface QueryContext {

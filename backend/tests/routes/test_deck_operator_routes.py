@@ -1,0 +1,99 @@
+"""The doors of Deck for the operator's screen: every book is read, the operator writes as a human (so what only a human may write
+goes in), a question answered tells the tab that holds it, and nothing the operator writes is judged by the guard."""
+from __future__ import annotations
+
+from backend.tests.deck.deck_env import deck_env, make_tree, wait_for  # noqa: F401
+
+
+def _ask(env, ids, *, needs_human=False, title="Where?") -> int:
+    return env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "subtask", "parent_id": ids["task"], "title": title, "assignee": "operator", "due": "2099-12-01",
+        "recommendation": "yes", "candidates": ["yes", "no"], "done_condition": "decided", "needs_human": needs_human,
+        "conclusion": "one sentence"}}).json()["item"]["id"]
+
+
+def test_your_turn_lists_the_operators_subtasks_with_their_way_from_the_goal_and_the_answered_ones_stay(deck_env):
+    ids = make_tree(deck_env)
+    asked, other = _ask(deck_env, ids), _ask(deck_env, ids, title="Later")
+    deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": other, "text": "no"})
+    turn = deck_env.screen.get("/deck/operator/your-turn").json()
+    assert [entry["item"]["id"] for entry in turn["open"]] == [asked] and turn["count"] == 1
+    assert [step["title"] for step in turn["open"][0]["path"]] == ["Goal", "Project", "Task"]
+    assert [entry["item"]["id"] for entry in turn["answered"]] == [other] and turn["answered"][0]["item"]["answer"] == "no"
+    assert turn["provisional"] == []
+
+
+def test_the_operator_answers_with_words_or_with_the_recommendation_and_the_record_says_a_human_wrote_it(deck_env):
+    ids = make_tree(deck_env)
+    asked, recommended = _ask(deck_env, ids), _ask(deck_env, ids, title="Second")
+    said = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": asked, "text": " go ahead "})
+    assert said.status_code == 200 and said.json()["item"]["answer"] == "go ahead" and said.json()["item"]["state"] == "done"
+    taken = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": recommended, "recommend": True})
+    assert taken.json()["item"]["answer"] == "yes"
+    record = deck_env.client.get(f"/deck/items/personal/{asked}/record", params={"tab": "ses_deck"}).json()["events"]
+    assert {(event["writer_kind"], event["writer_id"]) for event in record if event["kind"] == "answered"} == {("human", "operator")}
+    assert deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": asked, "text": ""}).status_code in (400, 409)
+
+
+def test_the_operator_answers_a_row_that_needs_a_human_and_the_tab_that_holds_it_is_told(deck_env):
+    ids = make_tree(deck_env)
+    asked = _ask(deck_env, ids, needs_human=True)
+    done = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": asked, "text": "yes, pay"})
+    assert done.status_code == 200 and done.json()["told"] == ["ses_deck"]
+    assert wait_for(lambda: deck_env.typed)
+    (tab, text), = deck_env.typed
+    assert tab == "ses_deck" and 'kind="answered"' in text and f'item="{asked}"' in text and "yes, pay" not in text
+
+
+def test_a_row_that_is_not_the_operators_is_not_answered_and_an_empty_answer_is_refused(deck_env):
+    ids = make_tree(deck_env)
+    refused = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": ids["task"], "text": "x"})
+    assert refused.status_code == 409 and "not_the_operators" in refused.json()["detail"]["params"]["codes"]
+    asked = _ask(deck_env, ids)
+    empty = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": asked, "text": "  "})
+    assert empty.status_code == 400 and empty.json()["detail"]["code"] == "deck_empty"
+    assert deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": 9999, "text": "x"}).status_code == 404
+
+
+def test_only_the_operator_confirms_a_provisional_row_and_it_shows_in_your_turn_until_then(deck_env):
+    ids = make_tree(deck_env)
+    maybe = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "Maybe", "state": "provisional"}}).json()["item"]["id"]
+    assert [entry["item"]["id"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["provisional"]] == [maybe]
+    missing = deck_env.screen.post("/deck/operator/confirm", json={"book": "personal", "item_id": maybe})
+    assert missing.status_code == 400 and any(code.startswith("missing_field") for code in missing.json()["detail"]["params"]["codes"])
+    deck_env.screen.patch(f"/deck/operator/items/personal/{maybe}", json={"changes": {"assignee": "agent_a:tiers/AP/tiers/Deck", "done_condition": "x"}})
+    confirmed = deck_env.screen.post("/deck/operator/confirm", json={"book": "personal", "item_id": maybe})
+    assert confirmed.status_code == 200 and confirmed.json()["item"]["state"] == "todo"
+    assert deck_env.screen.get("/deck/operator/your-turn").json()["provisional"] == []
+
+
+def test_the_operator_closes_a_goal_and_orders_rows_and_nothing_they_write_is_judged(deck_env):
+    ids = make_tree(deck_env)
+    deck_env.guard.answer(write={"refuse_containing": "SECRET"})
+    judged_before = len(deck_env.guard.calls("write"))
+    made = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
+        "level": "goal", "title": "About SECRET", "deadline": "2099-12-31", "due": "2099-12-30", "done_condition": "x"}})
+    assert made.status_code == 200 and len(deck_env.guard.calls("write")) == judged_before
+    goals = [row["id"] for row in deck_env.screen.get("/deck/operator/items").json()["books"][0]["items"] if row["level"] == "goal"]
+    reversed_goals = list(reversed(goals))
+    moved = deck_env.screen.post("/deck/operator/items/personal/reorder", json={"parent_id": None, "ids": reversed_goals})
+    assert [row["id"] for row in moved.json()["items"]] == reversed_goals and made.json()["item"]["id"] in goals
+    closed = deck_env.screen.post(f"/deck/operator/items/personal/{made.json()['item']['id']}/state", json={"to": "done", "evidence": "x"})
+    assert closed.status_code == 200 and closed.json()["item"]["state"] == "done"
+    by_tab = deck_env.client.post(f"/deck/items/personal/{ids['goal']}/state", json={"tab": "ses_deck", "to": "done"})
+    assert by_tab.status_code == 403
+
+
+def test_the_screen_reads_every_book_with_the_picture_of_each_and_a_book_that_is_not_there_yet_is_left_out(deck_env):
+    make_tree(deck_env)
+    deck_env.client.post("/deck/items", json={"tab": "ses_company", "book": "company", "fields": {
+        "level": "goal", "title": "Company goal", "state": "provisional"}})
+    picture = deck_env.screen.get("/deck/operator/items").json()
+    assert [book["name"] for book in picture["books"]] == ["company", "personal"] and picture["today"]
+    personal = next(book for book in picture["books"] if book["name"] == "personal")
+    assert {"Goal", "Project", "Task"} <= {row["title"] for row in personal["items"]} and personal["health_advice"] == {}
+    only = deck_env.screen.get("/deck/operator/items", params={"book": "personal"}).json()
+    assert [book["name"] for book in only["books"]] == ["personal"]
+    assert deck_env.screen.get("/deck/operator/items", params={"book": "nope"}).status_code == 404
+    assert [entry["item"]["title"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["provisional"]] == ["Company goal"]
