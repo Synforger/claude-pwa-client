@@ -642,6 +642,8 @@
   "deck.list_blocked_by": "止めている物: {title}",
   "deck.list_blocked_by_book": "止めている物: 帳面 {book} の行",
   "deck.list_waiting": "待ち: {text}",
+  "deck.list_marks_count": "印 {count}",
+  "deck.list_marks_hint": "印を全部出す・たたむ",
   "deck.list_subs_count": "{count} 件",
   "deck.list_your_turn": "あなたの番 {count}",
   "deck.list_question": "「{title}」",

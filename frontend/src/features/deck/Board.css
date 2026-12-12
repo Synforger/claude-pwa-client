@@ -38,6 +38,18 @@
 .deck-list-closed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim, #8a8f98); cursor: pointer; }
 .deck-list-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--dim, #8a8f98); }
 .deck-list-book { gap: 8px; }
+/* The one place the colour of each level is set: the name tag and the thin line at the left of the row take the same one (a tag's text is
+   its `-ink`, dark on a filled tag; a subtask tag is an outline in the colour itself). Text is 4.5:1 against its ground, the line 3:1. */
+.deck-list {
+  --deck-level-goal: #e0b341; --deck-level-goal-ink: #1a1a1c;
+  --deck-level-project: #4fa3e0; --deck-level-project-ink: #0d1b26;
+  --deck-level-task: #3fb27f; --deck-level-task-ink: #0b1f16;
+  --deck-level-subtask: #a79ccf;
+  /* The width of each column at the right of a task row and a subtask row. */
+  --deck-col-state: 76px; --deck-col-due: 72px; --deck-col-deadline: 64px; --deck-col-marks: 176px; --deck-col-tier: 116px;
+  /* The list's own width, not the screen's, decides when the columns go to two lines (see `@container` below). */
+  container-type: inline-size;
+}
 /* A row that stands only for the way to the rows of the tier the list is narrowed to. */
 .deck-list-way { opacity: .55; }
 /* A goal holds no tier of its own, so it is always the way when the list is narrowed: its band stays as it is. */
@@ -59,22 +71,22 @@
 
 /* The name tag of a level: its colour and shape differ, so a goal, a project, a task and a subtask are told apart at a glance. */
 .deck-level { flex: none; display: inline-block; padding: 1px 6px; font-size: 10px; font-weight: 700; line-height: 1.4; border-radius: 4px; }
-.deck-level-goal { color: #1a1a1c; background: #e0b341; }
-.deck-level-project { color: #0d1b26; background: #4fa3e0; }
-.deck-level-task { color: var(--text); border: 1px solid #777; }
-.deck-level-subtask { color: #9aa0a8; border: 1px dashed #666; }
+.deck-level-goal { color: var(--deck-level-goal-ink); background: var(--deck-level-goal); }
+.deck-level-project { color: var(--deck-level-project-ink); background: var(--deck-level-project); }
+.deck-level-task { color: var(--deck-level-task-ink); background: var(--deck-level-task); }
+.deck-level-subtask { color: var(--deck-level-subtask); border: 1px dashed var(--deck-level-subtask); }
 .deck-tag { flex: none; padding: 1px 8px; font-size: 11px; color: #b9c3d6; background: #2b2f3a; border-radius: 10px; white-space: nowrap; }
 .deck-tag-operator { color: var(--accent); }
 .deck-standing { color: #cdbb85; }
 
 .deck-goal {
   display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 12px 6px 4px; margin-top: 6px;
-  background: #2a2617; border: 1px solid #4a3f1c; border-radius: 8px;
+  background: #2a2617; border: 1px solid #4a3f1c; border-left: 4px solid var(--deck-level-goal); border-radius: 8px;
 }
 .deck-goal .deck-list-title { font-size: 15px; font-weight: 700; }
 .deck-goal-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-left: auto; font-size: 12px; color: #cdbb85; }
 
-.deck-project { margin-left: 14px; padding: 6px 12px 6px 4px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 4px solid #4fa3e0; border-radius: 8px; }
+.deck-project { margin-left: 14px; padding: 6px 12px 6px 4px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 4px solid var(--deck-level-project); border-radius: 8px; }
 .deck-project-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .deck-project-head .deck-list-title { font-size: 14px; font-weight: 700; }
 .deck-project-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-left: auto; font-size: 12px; color: var(--dim, #8a8f98); }
@@ -83,7 +95,7 @@
 .deck-progress-bar { width: 70px; height: 6px; background: #333; border-radius: 3px; overflow: hidden; }
 .deck-progress-bar i { display: block; height: 100%; background: #3fb27f; }
 
-.deck-task { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 0; border-top: 1px solid var(--border, #333); }
+.deck-task { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 0 6px 6px; border-top: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-task); }
 .deck-task:first-child { border-top: none; }
 .deck-box { flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 1.5px solid #888; border-radius: 3px; font-size: 10px; line-height: 11px; text-align: center; color: #3fb27f; }
 .deck-box-done { border-color: #3fb27f; }
@@ -91,7 +103,28 @@
 .deck-task-main { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .deck-task-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .deck-task-note { font-size: 12px; color: var(--dim, #8a8f98); }
-.deck-task-right { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-left: auto; font-size: 12px; color: var(--dim, #8a8f98); }
+/* The columns at the right: fixed widths in a fixed order, so a value sits at the same place in every row whether the cells before it are full or empty. */
+.deck-task-right {
+  flex: none; display: grid; align-items: start; gap: 2px 10px; margin-left: auto; font-size: 12px; color: var(--dim, #8a8f98);
+  grid-template-columns: var(--deck-col-state) var(--deck-col-due) var(--deck-col-deadline) var(--deck-col-marks) var(--deck-col-tier);
+  grid-template-areas: "state due deadline marks tier";
+}
+.deck-col { min-width: 0; overflow-wrap: anywhere; }
+.deck-col-state { grid-area: state; }
+.deck-col-due { grid-area: due; }
+.deck-col-deadline { grid-area: deadline; }
+.deck-col-marks { grid-area: marks; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
+.deck-col-tier { grid-area: tier; }
+.deck-col-tier .deck-tag { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: top; box-sizing: border-box; }
+.deck-marks-fold { padding: 0 6px; font: inherit; font-size: 11px; color: #d29922; background: none; border: 1px dashed #d29922; border-radius: 8px; cursor: pointer; }
+/* A list narrower than its five columns need (the widths above and the room of a row's own handle, box and indent): two lines, state / due /
+   deadline over marks / tier, and the row never grows sideways. */
+@container (max-width: 680px) {
+  .deck-task-right {
+    flex: 1 1 100%; margin-left: 0; grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: "state due deadline" "marks marks tier";
+  }
+}
 .deck-row-state-doing { color: #7cc4ff; }
 .deck-row-state-waiting { color: #d9a03b; }
 .deck-row-deadline { color: #e5534b; }
@@ -105,7 +138,7 @@
 .deck-subs-fold { flex: none; width: auto; height: auto; padding: 0; font-size: 12px; color: inherit; }
 .deck-you { color: var(--accent); font-weight: 700; }
 .deck-subs-question { min-width: 0; overflow-wrap: anywhere; }
-.deck-subtask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; }
+.deck-subtask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0 4px 6px; border-left: 3px solid var(--deck-level-subtask); }
 .deck-subtask .deck-list-title { font-size: 13px; font-weight: 500; }
 .deck-mark { padding: 0 6px; font-size: 11px; color: #d29922; border: 1px solid #d29922; border-radius: 8px; }
 .deck-health { padding: 0 6px; font-size: 11px; border-radius: 8px; border: 1px solid var(--border, #333); }

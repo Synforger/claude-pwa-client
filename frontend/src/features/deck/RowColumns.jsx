@@ -1,0 +1,44 @@
+// The columns at the right of a task row and a subtask row: state, due day, deadline, marks and the tier that holds the row. Every row has
+// all five cells in this order, an empty cell where it has no value, so a column keeps its place from row to row.
+
+import { useState } from 'react'
+import { describeRow } from './boardRow.js'
+import { useListBook } from './ListContext.js'
+import { labelOr } from './labelOr.js'
+import { Deadline, Due, StateText } from './RowFacts.jsx'
+import TierTag from './TierTag.jsx'
+
+/** How many marks a row shows on its own; more than this fold into one button that shows them all when it is pressed. */
+export const MARKS_SHOWN = 2
+
+function MarkCell({ item }) {
+  const { t } = useListBook()
+  const [open, setOpen] = useState(false)
+  const { marks } = describeRow(item)
+  const folds = marks.length > MARKS_SHOWN
+  return (
+    <>
+      {folds && (
+        <button type="button" className="deck-marks-fold" onClick={() => setOpen(!open)} aria-expanded={open} title={t('deck.list_marks_hint')} data-testid="deck-list-marks-fold">
+          {t('deck.list_marks_count', { count: marks.length })}
+        </button>
+      )}
+      {(!folds || open) && marks.map((mark) => (
+        <span key={mark} className="deck-mark" title={labelOr(t, `deck.mark_${mark}_hint`, mark)} data-testid="deck-list-mark" data-mark={mark}>{labelOr(t, `deck.mark_${mark}`, mark)}</span>
+      ))}
+    </>
+  )
+}
+
+export default function RowColumns({ node }) {
+  const { item } = node
+  return (
+    <div className="deck-task-right" data-testid="deck-list-columns">
+      <span className="deck-col deck-col-state" data-col="state"><StateText item={item} /></span>
+      <span className="deck-col deck-col-due" data-col="due"><Due item={item} /></span>
+      <span className="deck-col deck-col-deadline" data-col="deadline"><Deadline item={item} /></span>
+      <span className="deck-col deck-col-marks" data-col="marks"><MarkCell item={item} /></span>
+      <span className="deck-col deck-col-tier" data-col="tier"><TierTag node={node} /></span>
+    </div>
+  )
+}
