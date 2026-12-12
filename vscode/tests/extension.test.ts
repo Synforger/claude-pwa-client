@@ -47,8 +47,12 @@ test('a window reports its place, follows it, does what is asked and says when i
   await vi.waitFor(() =>
     expect(places().at(-1)!.body).toMatchObject({ file: '/work/project/b.py', selection: { start: 5, end: 7 } }),
   );
-  expect(view.webview.postMessage).toHaveBeenLastCalledWith(
-    expect.objectContaining({ type: 'ide-place', window: id, file: '/work/project/b.py' }),
+  // The place put to the backend and the place posted to the page are two outputs: the stream announces the window
+  // again when it opens, which can put the new place before the throttled report posts it, so the post is waited for.
+  await vi.waitFor(() =>
+    expect(view.webview.postMessage).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'ide-place', window: id, file: '/work/project/b.py' }),
+    ),
   );
 
   backend.send({ type: 'ide-action', kind: 'open', args: { file: '/work/project/c.py', start: 3, end: 3 } });
