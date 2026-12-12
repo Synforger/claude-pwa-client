@@ -38,6 +38,16 @@ export class Disposable {
 }
 
 export const OverviewRulerLane = { Full: 7 };
+export const CommentMode = { Editing: 0, Preview: 1 };
+export const CommentThreadCollapsibleState = { Collapsed: 0, Expanded: 1 };
+
+/** What the editor throws for a command the person gave up: it is not reported to the person as a failure. */
+export class CancellationError extends Error {
+  constructor() {
+    super('Canceled');
+    this.name = 'Canceled';
+  }
+}
 export const TextEditorRevealType = { InCenter: 1 };
 
 export const events = {
@@ -84,6 +94,43 @@ export const window = {
   registerWebviewViewProvider: vi.fn((_id: string, _provider: unknown, _options: unknown) => ({ dispose: vi.fn() })),
   showTextDocument: vi.fn(async (uri: { fsPath: string }, _options: unknown) => fakeEditor(uri.fsPath)),
   showWarningMessage: vi.fn(),
+  showInformationMessage: vi.fn(),
+  showErrorMessage: vi.fn(),
+};
+
+export interface FakeCommentThread {
+  uri: { fsPath: string };
+  range: Range;
+  comments: { body: string; mode: number; author: { name: string } }[];
+  label: string | undefined;
+  collapsibleState: number | undefined;
+  dispose: ReturnType<typeof vi.fn>;
+}
+
+/** The threads each comment controller has made, in order, whether or not they were disposed since. */
+export const commentThreads: FakeCommentThread[] = [];
+
+export const comments = {
+  createCommentController: vi.fn((id: string, label: string) => ({
+    id,
+    label,
+    createCommentThread: vi.fn((uri: { fsPath: string }, range: Range, thread: FakeCommentThread['comments']) => {
+      const made: FakeCommentThread = { uri, range, comments: thread, label: undefined, collapsibleState: undefined, dispose: vi.fn() };
+      commentThreads.push(made);
+      return made;
+    }),
+    dispose: vi.fn(),
+  })),
+};
+
+/** The commands an extension registered, by id, for a test to run as the editor does. */
+export const registeredCommands = new Map<string, (...args: unknown[]) => unknown>();
+
+export const commands = {
+  registerCommand: vi.fn((id: string, handler: (...args: unknown[]) => unknown) => {
+    registeredCommands.set(id, handler);
+    return { dispose: () => registeredCommands.delete(id) };
+  }),
 };
 
 export const workspace = {

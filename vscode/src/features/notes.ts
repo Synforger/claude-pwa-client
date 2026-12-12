@@ -7,7 +7,7 @@ export const CONTROLLER_ID = 'claudePwaClient.notes';
 const AUTHOR_TAB = 'Tab';
 const AUTHOR_PERSON = 'You';
 
-/** What is kept of a note besides what the thread shows: where it is and which tab wrote it, the tab its reply goes to. */
+/** What a note keeps besides what its thread shows: its place, and the tab that wrote it, where its reply goes. */
 export interface Note {
   id: string;
   file: string;
@@ -22,9 +22,9 @@ export class Notes {
   /** Shows `text` beside the line of the note, in place of the note that was there. */
   put(note: Note, text: string): void {
     this.threads.get(note.id)?.thread.dispose();
-    const thread = this.controller.createCommentThread(vscode.Uri.file(note.file), lineRange({ start: note.line, end: note.line }), [
-      this.comment(text, AUTHOR_TAB),
-    ]);
+    const range = lineRange({ start: note.line, end: note.line });
+    const first = this.comment(text, AUTHOR_TAB);
+    const thread = this.controller.createCommentThread(vscode.Uri.file(note.file), range, [first]);
     thread.label = 'Note of a tab';
     thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded;
     this.threads.set(note.id, { thread, note });

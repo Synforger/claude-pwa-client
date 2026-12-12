@@ -20,7 +20,7 @@ class NoteArgs(HandArgs):
     line: Line
     text: Annotated[str, Field(min_length=1)]
 
-    @computed_field
+    @computed_field  # type: ignore[prop-decorator]  # pydantic's documented form; mypy does not know it
     @property
     def id(self) -> str:
         """The place of the note, `<file>:<line>`, shortened: a note put at the same place replaces the one there."""

@@ -1,4 +1,4 @@
-/** The hands `note` and `note-clear`: a tab's note beside a line, which the person can reply to, and taking the notes off. */
+/** The hands `note` and `note-clear`: a tab's note beside a line that the person can reply to, and taking them off. */
 import * as vscode from 'vscode';
 import type { Feature, FeatureHost, HandArgs } from './feature';
 import { fileOf } from './handFields';
@@ -23,10 +23,11 @@ export function noteLines(host: FeatureHost): Feature {
       },
       'note-clear': (args: HandArgs) => {
         // Only a hand that names no file clears them all: a file of another shape clears nothing.
+        const file = fileOf(args);
         if (args.file === undefined || args.file === null) {
           notes.clear();
-        } else if (fileOf(args)) {
-          notes.clear(fileOf(args)!);
+        } else if (file) {
+          notes.clear(file);
         }
       },
     },

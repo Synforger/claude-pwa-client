@@ -10,12 +10,12 @@ import type { Notes } from './notes';
 export const REPLY_COMMAND = 'claudePwaClient.replyToNote';
 
 const SENT = 'Sent to the tab.';
-const HELD = 'The tab is waiting for your answer in a window of the client. Your reply is kept and goes in after it.';
+const HELD = 'The tab waits for your answer in a window of the client. Your reply is kept and goes in after it.';
 
 /**
- * Sends what the person typed in the reply box. The button gives the thread and the typed text; a thread that is not one
- * of the notes, or no words, send nothing. A failure is shown and rejected, which is what keeps the typed words in the
- * box (the editor empties it only after the command went well).
+ * Sends what the person typed in the reply box. The button gives the thread and the typed text; a thread that is not
+ * one of the notes, or no words, send nothing. A failure is shown and rejected, which is what keeps the typed words in
+ * the box (the editor empties it only after the command went well).
  */
 export async function replyToNote(backend: HostBackend, notes: Notes, reply: unknown): Promise<void> {
   const { thread, text } = (reply ?? {}) as { thread?: vscode.CommentThread; text?: unknown };
