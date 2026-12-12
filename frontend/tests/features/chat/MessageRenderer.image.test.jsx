@@ -425,3 +425,55 @@ describe('the path of an image that holds blanks', () => {
     expect(alts(container).sort()).toEqual(['a.png', 'b.png'])
   })
 })
+
+describe('the path of a picture in the scratchpad the harness gives a session', () => {
+  // macOS spells /tmp with /private in front, which is what the backend sees after it resolves the link
+  const PRIVATE = '/private'
+  const PAD = `${PRIVATE}/tmp/claude-501/s/1a2b3c4d5e6f/scratchpad`
+
+  it.each([
+    ['a line of its own', `${PAD}/shot.png`],
+    ['a line of its own in backticks', `\`${PAD}/shot.png\``],
+    ['a line of its own among other lines', `the shot:\n${PAD}/shot.png\nlooks right`],
+    ['a line of its own, spelled from /tmp', '/tmp/claude-501/s/1a2b3c4d5e6f/scratchpad/shot.png'],
+    ['a line of its own, in a folder below the scratchpad', `${PAD}/out/two words/shot.png`],
+  ])('draws %s, read through the image endpoint', async (_name, text) => {
+    const wanted = text.replaceAll('`', '').split('\n').find((line) => line.includes('scratchpad'))
+    const { container, fake } = await drawnPaths(text, 1)
+    expect(fake.asked).toEqual([wanted])
+    expect(alts(container)).toEqual([wanted.split('/').pop()])
+  })
+
+  it('draws the path inside a sentence under it and leaves the link', async () => {
+    const { container, fake, links } = await drawnPaths(`I put it in ${PAD}/shot.png for you`, 1)
+    expect(fake.asked).toEqual([`${PAD}/shot.png`])
+    expect(alts(container)).toEqual(['shot.png'])
+    expect(links).toEqual([`${PAD}/shot.png`])
+  })
+
+  it('links a path in backticks and one with a capital extension inside a sentence, and draws both', async () => {
+    const { container, links } = await drawnPaths(`the first is \`${PAD}/a.png\` and the second ${PAD}/b.JPG now`, 2)
+    expect(links).toEqual([`${PAD}/a.png`, `${PAD}/b.JPG`])
+    expect(alts(container)).toEqual(['a.png', 'b.JPG'])
+  })
+
+  it('opens the file preview with the whole path when tapped', async () => {
+    const onOpenFile = vi.fn()
+    const { container } = await drawnPaths(`${PAD}/shot.png`, 1, { onOpenFile })
+    fireEvent.click(container.querySelector('img.md-image'))
+    expect(onOpenFile).toHaveBeenCalledWith(`${PAD}/shot.png`)
+  })
+
+  it.each([
+    ['a picture in /tmp outside the scratchpad', '/tmp/x.png'],
+    ['a picture in the scratchpad folder of the user, not below scratchpad', `${PRIVATE}/tmp/claude-501/s/1a2b3c4d5e6f/x.png`],
+    ['a scratchpad path with a session name that is not letters and digits', `${PRIVATE}/tmp/claude-501/s/a-b/scratchpad/x.png`],
+    ['an svg in the scratchpad', `${PAD}/logo.svg`],
+    ['a text file in the scratchpad', `${PAD}/note.txt`],
+    ['a longer name than the extension in the scratchpad', `${PAD}/a.png.bak`],
+  ])('draws no image from %s', (_name, path) => {
+    anyImage()
+    const { container } = render(<MessageRenderer text={`${path}\n\nsee ${path} for it`} onOpenFile={() => {}} />)
+    expect(container.querySelector('img')).toBeNull()
+  })
+})

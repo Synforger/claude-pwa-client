@@ -607,7 +607,7 @@ endpoints:
     auth: tailnet
     invariants:
       - "png / jpg / jpeg / gif / webp のみ (= 拡張子で判定、 SVG は script を持てるので 415)"
-      - "HOME 配下外 / deny list 該当は 403 (= /file と同じ境界)"
+      - "HOME 配下外 / deny list 該当は 403 (= /file と同じ境界)。 例外は harness の scratchpad (= /tmp/claude-<backend の uid>/s/<id>/scratchpad/) の下の絵だけで、 resolve() 後の path と file の持ち主の uid で判定する"
       - "10MB 超は 413"
       - "Content-Type は拡張子の画像型、 X-Content-Type-Options: nosniff"
     implementation: backend/routes/files.py

@@ -65,7 +65,7 @@ def get_file(path: str = Query(...)):
 
 # 画像の生バイト (= プレビューの <img> 用)。 `/file` は中身を文字として読んで JSON で返すので、
 # 画像はここで返す。 対象は添付と同じ 4 形式だけで、 SVG は外す (= スクリプトを持てるので、 同じ
-# origin で直に開かれると script が走る)。 HOME 配下 / deny list の制限は `/file` と同じ。
+# origin で直に開かれると script が走る)。 HOME 配下 / deny list の制限は `/file` と同じで、 例外は下の scratchpad の絵だけ。
 _IMAGE_MEDIA_TYPES = {
     ".png": "image/png",
     ".jpg": "image/jpeg",
@@ -77,9 +77,35 @@ _IMAGE_MEDIA_TYPES = {
 IMAGE_SIZE_LIMIT = 10 * 1024 * 1024
 
 
+# harness が返事の絵などを置く scratchpad (= `/tmp/claude-<uid>/s/<session>/scratchpad/`)。 HOME の外にあるので
+# `/file/raw` は断っていたが、 返事に貼った絵が画面で絵にならなかった。 task の出力の例外
+# (`_TASK_OUTPUT_RE`) と同じ狭い例外として、 この下の絵だけを読めるようにする (= 読むだけで、 書く口は無い)。
+# `<uid>` の folder は backend を動かす利用者の物だけ。 macOS は resolve() で /tmp → /private/tmp になり、
+# Linux (WSL2) は /tmp のままなので、 先頭の /private は任意にする。
+_SCRATCHPAD_RE = re.compile(r"^/(?:private/)?tmp/claude-(\d+)/s/[A-Za-z0-9]+/scratchpad/.+$")
+
+
+def _backend_uid() -> int:
+    return os.getuid()
+
+
+def _is_scratchpad_image(resolved: Path) -> bool:
+    """resolve() 済 path が、 backend の利用者の scratchpad の下の、 その利用者が持つ絵 (= `_IMAGE_MEDIA_TYPES` の
+    拡張子) か。 resolve() の後で見るので、 scratchpad の中から外へ向く symlink はここに当たらない。"""
+    found = _SCRATCHPAD_RE.match(str(resolved))
+    if found is None or int(found.group(1)) != _backend_uid():
+        return False
+    if resolved.suffix.lower() not in _IMAGE_MEDIA_TYPES:
+        return False
+    # /tmp は OS 共有領域なので、 file の持ち主が利用者の物だけ通す (= 無い file は 404 に回す)
+    return not resolved.exists() or resolved.stat().st_uid == _backend_uid()
+
+
 @router.get("/file/raw")
 def get_file_raw(path: str = Query(...)):
-    resolved = _resolve_safe(path)
+    resolved = Path(path).expanduser().resolve()
+    if not _is_scratchpad_image(resolved):
+        resolved = _resolve_safe(path)
     media_type = _IMAGE_MEDIA_TYPES.get(resolved.suffix.lower())
     if media_type is None:
         raise HTTPException(status_code=415, detail="Unsupported media type")
@@ -564,7 +590,7 @@ def _resolve_task_output_path(path: str) -> Path:
         raise HTTPException(status_code=400, detail="Not a file")
     # /tmp は OS 共有領域なので、 自分が起動した claude プロセスが書いたファイルだけ通す
     # (= 別ユーザ / 攻撃者制御のシンボリックリンクを介した読み取りを塞ぐ)。
-    if resolved.stat().st_uid != os.getuid():
+    if resolved.stat().st_uid != _backend_uid():
         raise HTTPException(status_code=403, detail="Access denied")
     return resolved
 
