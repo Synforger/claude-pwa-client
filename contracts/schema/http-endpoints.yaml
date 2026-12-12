@@ -2643,7 +2643,7 @@ endpoints:
     auth: localhost
     invariants:
       - "the answer is `no-store`; the first read after the screen is opened reads the book's calendars again when the book's last try is ten minutes old, and when that read fails the events kept are shown"
-      - "the errors are those of /calendar/events: 404 calendar_not_configured for a book with no key file and no event of its own, 400 calendar_bad_range, 502 calendar_unreachable for a book never read well"
+      - "the errors are those of /calendar/events: 404 calendar_not_configured for a book with no key file and no event of its own, 400 calendar_bad_range, 502 calendar_unreachable for a book with a key file that was never read well, at every open (also when the open tried no read)"
     implementation: backend/routes/deck.py
 
   # --- the operator's doors: the screen reads every book and writes as the operator. The guard closes this whole prefix to the tabs ---

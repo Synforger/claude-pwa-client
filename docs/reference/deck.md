@@ -69,7 +69,7 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
   窓に due が入る葉 (見積もりか実績を持つ最も下の行。 due が無ければ上の行の due) の、 見積もり・これからの分・実績を足し、
   口座の残りと比べます。 頭の $ と時間は担当の段の口座 (`tier_accounts` の `parent`)、 子の $ は `child` の口座に数えます。 % は
   口座の `usage_yardstick` (1% の $) で割り、 値が無ければ出しません。
-- `/deck/calendar`・`/deck/operator/calendar`: タブが使う帳面が持つ予定を読んで答えます (取り込みと形は下の「The calendar」)。
+- `/deck/calendar`・`/deck/operator/calendar`: タブが使う帳面が持つ予定を読んで答えます (取り込みと形は下の「予定」)。
 
 ## 命令
 
@@ -93,16 +93,15 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 | `deck_write_check` / `deck_covers_check` | 番人の 2 つの命令の言葉 (無ければ番人の `peers.py`) |
 | `usage_yardstick` | 口座ごとの 1% の $ (見通しの % に使う。 無ければ % を出さない) |
 
-## The calendar
+## 予定
 
-Deck keeps the events of the calendars in the book (the SQLite file) of each tab's tier, and the doors `/deck/calendar` (for
-a tab) and `/deck/operator/calendar` (for the screen) answer from there. Google's calendars are read, never written: an event
-made in Deck stays in Deck.
+Deck は、 暦の予定を段ごとの帳面 (SQLite の file) に持ち、 `/deck/calendar` (タブ用) と `/deck/operator/calendar` (画面用) はそこから答えます。
+Google の暦は読むだけで、 書きません。 Deck で作った予定は Deck の中にだけ残ります。
 
-### Setting it
+### 設定
 
-Name the key file of the calendars of each book in `config.json`, a row the same as the `default` of [`calendar`](calendar.md)
-(Google's OAuth form, scope `calendar.readonly`):
+帳面ごとの暦の鍵の file を `config.json` に書きます。 行の形は [`calendar`](calendar.md) の `default` と同じです (Google の OAuth の形、
+scope は `calendar.readonly`)。
 
 ```json
 "deck_calendars": {
@@ -111,62 +110,54 @@ Name the key file of the calendars of each book in `config.json`, a row the same
 }
 ```
 
-A book with no row is skipped: nothing is asked of Google for it, and the log says how many books are skipped
-(`deck calendar: books without a key file=N`) whenever that count changes. A row that cannot be used is left out. The
-setting is read at each look, and the key files at each read.
+行の無い帳面は飛ばします。 Google には何も尋ねず、 飛ばした帳面の数だけを log に出します (`deck calendar: books without a key file=N`。
+数が変わった時だけ)。 使えない行は無いものとして扱います。 設定は見回りのたびに、 鍵の file は読みのたびに読み直します。
 
-### When the calendars are read
+### いつ読むか
 
-| When | How often |
+| いつ | どれだけの間隔で |
 |---|---|
-| a weekday, 7:00 to 23:00 | every half hour |
-| a weekday, 5:00 to 7:00 | once |
-| a weekend | every three hours |
-| the screen is opened | again, when the book's last try is ten minutes old or more |
+| 平日の 7:00〜23:00 | 30 分ごと |
+| 平日の 5:00〜7:00 | 1 回 |
+| 土日 | 3 時間ごと |
+| 画面を開いた時 | その帳面の前の試みが 10 分以上前なら、 もう 1 回 |
 
-The times are the machine's. The timer runs in the backend's own loop; it looks every minute and reads the
-books whose read is due.
+時刻はこの機械のものです。 見回りは backend 自身の loop で動き、 1 分ごとに、 読みの時が来た帳面を読みます。
 
-### What a read does
+### 読みの中身
 
-The first read of a calendar takes the events from 30 days before today to 180 days after it, repeating events as single
-instances. Google answers with a sync token, and each later read sends that token and gets only what changed since, deleted
-events included. Google refuses a token it no longer knows (HTTP 410); the calendar is then read in full again and the
-events kept before are replaced. A calendar is read in full again once its last full read is 30 days old, so that the range
-ahead does not run out. Google does not take `timeMin`, `timeMax` or `orderBy` beside a sync token, so only the full read
-has a window.
+暦の最初の読みは、 今日の 30 日前から 180 日先までの予定を、 繰り返しの予定も 1 つずつの予定に開いて取ります。 Google は同期の印
+(sync token) を返し、 次からはその印を送って、 前の読みから変わった物だけを受け取ります (削除された予定も入ります)。 Google が覚えていない印は
+HTTP 410 で断られ、 その暦は全件を取り直して、 前に持っていた予定を置き換えます。 全件の最後の読みから 30 日たった暦も取り直すので、 先の範囲は尽きません。
+Google は同期の印の隣に `timeMin`・`timeMax`・`orderBy` を置くことを受け付けないので、 範囲を持つのは全件の読みだけです。
 
-What is asked for each event is its id, status, last update, title, start, end and the id of its series; no description,
-place or guest reaches this machine. Nothing an event or a calendar says is written to a log: a read leaves one line with
-counts (`deck calendar: calendars=2 unread=0 full=0 changes=3 ms=210`), and a failure leaves its kind
-(`deck calendar: unreachable reason=api_http_500`).
+予定ごとに頼むのは id・状態・最後の更新・題・始まり・終わり・繰り返しの id だけで、 説明・場所・参加者はこの機械に届きません。 予定や暦の中身は
+log に書かず、 読みは件数の 1 行 (`deck calendar: calendars=2 unread=0 full=0 changes=3 ms=210`)、 失敗は種類の 1 行
+(`deck calendar: unreachable reason=api_http_500`) を残します。
 
-A calendar that cannot be read keeps the events it had and is counted in `unread_calendars`; the others are read. The read as
-a whole fails when the key cannot be used, when the list of calendars cannot be read, or when not one calendar can. A
-calendar the key's owner has left is let go with its events.
+読めない暦は前の予定を残したまま `unread_calendars` に数え、 ほかの暦は読みます。 鍵が使えない時、 暦の一覧が読めない時、 1 つの暦も読めない時は、
+読み全体が失敗です。 持ち主が外した暦は、 予定ごと手放します。
 
-### Events only Deck has
+### Deck だけの予定
 
-An event no calendar holds (a standing meeting) is added with `calendar_service.add_deck_entry`: a title, a start and an end
-(times with an offset, or dates for whole days, where the end is the day after the last one). It is marked as Deck's own, a
-read never overwrites or deletes it, and it is never written to a calendar outside. The calendar `deck` holds them.
+どの暦にも無い予定 (定例の会議など) は `calendar_service.add_deck_entry` で足します。 題と、 始まりと終わり (offset 付きの時刻、 終日なら日付で、
+終わりは最後の日の翌日) を渡します。 Deck だけの予定として印を付け、 読みは上書きも削除もせず、 外の暦へは書きません。 暦の名前は `deck` です。
 
-### The doors
+### 口
 
-`GET /deck/calendar?tab=<tab id>&from=<ISO>&to=<ISO>` and `GET /deck/operator/calendar?session=<tab id>&from=<ISO>&to=<ISO>`
-answer the same as [`/calendar/events`](calendar.md#the-endpoint), from the book the tab uses:
+`GET /deck/calendar?tab=<tab id>&from=<ISO>&to=<ISO>` と `GET /deck/operator/calendar?session=<tab id>&from=<ISO>&to=<ISO>` は、
+タブが使う帳面から [`/calendar/events`](calendar.md#the-endpoint) と同じ形で答えます。
 
-| Status and code | |
+| 状態と code | |
 |---|---|
-| 400 `calendar_bad_range` | a time without an offset, or a range that is empty or longer than 62 days |
-| 404 `calendar_not_configured` | the book has no key file and no event of its own |
-| 502 `calendar_unreachable` | the book was never read well and the read on opening failed |
+| 400 `calendar_bad_range` | offset の無い時刻、 空の範囲、 62 日より長い範囲 |
+| 404 `calendar_not_configured` | 帳面に鍵の file も、 その帳面だけの予定も無い |
+| 502 `calendar_unreachable` | 鍵の file がある帳面が、 一度も読めていない (開いた時に読みを試さなかった時も、 試みが 10 分以内だった時も、 見回りの読みだけが失敗している時も同じ) |
 
-When the read on opening fails and the book was read well before, the events kept are shown.
+開いた時の読みが失敗しても、 前に一度でも読めた帳面は、 持っている予定を出します。
 
-### The tables
+### 表
 
-The second step of the tables makes `calendar_entries` (an event: its id, the calendar's id, title, start, end, whole days or
-not, the id of its series, Google's time of its last update, and whether only Deck has it), `calendar_syncs` (the token, the
-color, the times of the last read and of the last full read, and the kind of the last failure of each calendar) and
-`calendar_book_sync` (the time of the book's last try and of its last good read).
+予定の表は 3 番目の step (`step_003_calendar.py`) が作ります。 `calendar_entries` (予定の id・暦の id・題・始まり・終わり・終日か・繰り返しの id・Google の
+最後の更新の時刻・Deck だけの予定か)、 `calendar_syncs` (暦ごとの印・色・最後の読みと最後の全件の読みの時刻・最後の失敗の種類)、
+`calendar_book_sync` (帳面の最後の試みと最後の成功の時刻) です。

@@ -11,7 +11,7 @@ from fastapi import HTTPException, Response
 
 from backend._common import config as _config
 from backend.deck import calendar_door
-from backend.deck.service import calendar_service
+from backend.deck.service import calendar_service, calendar_sync_service
 from backend.deck.store.deck_database import MEMORY_PATH, DeckDatabase
 from backend.google_calendar.calendar_failure import CalendarFailure
 from backend.tests.async_run import run
@@ -91,6 +91,40 @@ def test_when_the_read_on_opening_fails_the_entries_of_the_book_are_shown_and_a_
         answer, _ = ask(book, source, clock)
     assert [event["id"] for event in answer["events"]] == ["w1"] and answer["unread_calendars"] == 1
     assert MARK not in caplog.text
+
+
+def test_a_book_never_read_well_is_unreachable_at_every_open_even_when_the_open_does_not_try_a_read(
+        book: DeckDatabase, clock: MovingClock, keyed: None) -> None:
+    broken = StandInSource([WORK], {WORK.id: [CalendarFailure("api_http_500", 500)]})
+    with pytest.raises(HTTPException):
+        ask(book, broken, clock)
+    clock.pass_time(timedelta(minutes=1))
+    quiet = StandInSource([WORK], {WORK.id: []})
+    with pytest.raises(HTTPException) as again:
+        ask(book, quiet, clock)
+    assert (again.value.status_code, again.value.detail["code"]) == (502, "calendar_unreachable")
+    assert len(broken.asked) == 1 and quiet.asked == []
+
+
+def test_a_book_whose_only_reads_were_the_timers_and_failed_is_unreachable_at_the_open_too(
+        book: DeckDatabase, clock: MovingClock, keyed: None) -> None:
+    with pytest.raises(CalendarFailure):
+        calendar_sync_service.sync_book(book, KEY_FILE, StandInSource([WORK], {WORK.id: [CalendarFailure("api_http_500", 500)]}))
+    quiet = StandInSource([WORK], {WORK.id: []})
+    with pytest.raises(HTTPException) as raised:
+        ask(book, quiet, clock)
+    assert (raised.value.status_code, raised.value.detail["code"]) == (502, "calendar_unreachable")
+    assert quiet.asked == []
+
+
+def test_a_book_never_read_well_is_unreachable_while_another_read_runs_and_a_deck_only_entry_does_not_hide_it(
+        book: DeckDatabase, clock: MovingClock, keyed: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    calendar_service.add_deck_entry(book, title="standing meeting", starts_at="2026-12-15T15:00:00+09:00",
+                                    ends_at="2026-12-15T16:00:00+09:00")
+    monkeypatch.setattr(calendar_sync_service, "sync_book", lambda *arguments: None)
+    with pytest.raises(HTTPException) as raised:
+        ask(book, None, clock)
+    assert (raised.value.status_code, raised.value.detail["code"]) == (502, "calendar_unreachable")
 
 
 def test_a_calendar_that_could_not_be_read_is_counted_in_the_answer(book: DeckDatabase, clock: MovingClock, keyed: None) -> None:
