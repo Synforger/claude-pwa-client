@@ -25,13 +25,15 @@ class Hand:
     """`flow` is `action` (the window is told and nothing comes back) or `query` (the window answers, and the answer
     goes back to the tab). `args` is the model the tab's args must fit; what the window gets are the args as the model
     holds them, defaults filled. `wait_sec` is how long a query waits for its answer. `flat` is set only for the three
-    hands of the first protocol: it gives the flat frame an extension of that protocol reads."""
+    hands of the first protocol: it gives the flat frame an extension of that protocol reads. `min_gap_sec` is the least
+    time between two of this hand to one window (an action only); what comes sooner is dropped and counted."""
 
     kind: str
     flow: Literal["action", "query"]
     args: type[BaseModel]
     wait_sec: float = DEFAULT_WAIT_SEC
     flat: Callable[[dict], dict] | None = None
+    min_gap_sec: float = 0.0
 
     def check(self, args: object) -> dict:
         """The args the window gets for the tab's `args`. Raises `BadArgs`."""

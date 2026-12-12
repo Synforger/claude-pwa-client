@@ -1010,8 +1010,8 @@ endpoints:
       type: object
       required: [kind]
       properties:
-        kind: { type: string, description: "the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version" }
-        args: { type: object, description: "the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out)" }
+        kind: { type: string, description: "the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version, decorate, tour and notify among the later ones" }
+        args: { type: object, description: "the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out); decorate {files: [{file, badge (1 to 2 code points), tooltip?}]} (replaces the set), tour {title, steps: [{file, line, text}]} (replaces the tour, no steps takes it away), notify {text, level?: info | warn | error} (info when left out)" }
     response:
       type: object
       properties:
@@ -1023,6 +1023,7 @@ endpoints:
       - "refused as GET /sessions/{sid}/ide is (409 ide_not_from_vscode / ide_window_gone); 409 ide_extension_old when the window's extension is of the first protocol and the hand is not one of its three"
       - "a body that is not JSON with only kind and args, or whose kind is not an action row, is 400 ide_bad_action and nothing is sent; args of another shape than the row's (an unknown field, a relative path, a line below 1) is 400 ide_bad_args, the message naming the field"
       - "a body of more than 1 MB is 413 ide_too_large, refused before it is read when it says its size"
+      - "a window is shown one notify in 2 seconds: a notify that comes sooner than that after the one before to the same window is dropped, counted, and answered ok like the one that went"
     implementation: backend/routes/ide.py
 
   - method: POST
@@ -1032,8 +1033,8 @@ endpoints:
       type: object
       required: [kind]
       properties:
-        kind: { type: string, description: "the kind of a query row of the table of hands" }
-        args: { type: object, description: "the args of that row, checked as POST /sessions/{sid}/ide/actions does" }
+        kind: { type: string, description: "the kind of a query row of the table of hands: pick among the later ones" }
+        args: { type: object, description: "the args of that row, checked as POST /sessions/{sid}/ide/actions does; pick {title, options: [string] (1 to 50), multi?} answers {picked: [string]} or {picked: null} when the operator closed the list, and waits 100 seconds for the operator" }
     response:
       type: object
       properties:

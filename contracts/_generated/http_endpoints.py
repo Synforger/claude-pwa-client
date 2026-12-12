@@ -435,8 +435,8 @@ class GetSessionsSidIdeResponse(BaseModel):
 class PostSessionsSidIdeActionsRequest(BaseModel):
     """POST /sessions/{sid}/ide/actions request body"""
     model_config = ConfigDict(extra="forbid")
-    kind: str  # the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version
-    args: Optional[dict[str, Any]] = None  # the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out)
+    kind: str  # the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version, decorate, tour and notify among the later ones
+    args: Optional[dict[str, Any]] = None  # the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out); decorate {files: [{file, badge (1 to 2 code points), tooltip?}]} (replaces the set), tour {title, steps: [{file, line, text}]} (replaces the tour, no steps takes it away), notify {text, level?: info | warn | error} (info when left out)
 
 
 class PostSessionsSidIdeActionsResponse(BaseModel):
@@ -448,8 +448,8 @@ class PostSessionsSidIdeActionsResponse(BaseModel):
 class PostSessionsSidIdeQueriesRequest(BaseModel):
     """POST /sessions/{sid}/ide/queries request body"""
     model_config = ConfigDict(extra="forbid")
-    kind: str  # the kind of a query row of the table of hands
-    args: Optional[dict[str, Any]] = None  # the args of that row, checked as POST /sessions/{sid}/ide/actions does
+    kind: str  # the kind of a query row of the table of hands: pick among the later ones
+    args: Optional[dict[str, Any]] = None  # the args of that row, checked as POST /sessions/{sid}/ide/actions does; pick {title, options: [string] (1 to 50), multi?} answers {picked: [string]} or {picked: null} when the operator closed the list, and waits 100 seconds for the operator
 
 
 class PostSessionsSidIdeQueriesResponse(BaseModel):
