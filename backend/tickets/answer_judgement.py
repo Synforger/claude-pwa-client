@@ -31,6 +31,8 @@ DROP_NO_TICKET = "drop_no_ticket"
 # What `after_failure` answers
 RETRY = "retry"
 UNCONFIRMED = "unconfirmed"
+
+#: What a `delivered` line says of an answer that has nobody to be typed to (= its ticket closed and its holder is gone)
 REFUSED = "refused"
 
 # What `return_step` answers
@@ -40,8 +42,6 @@ CLEAR_HOLDER = "clear_holder"
 
 #: Codes of a delivery that may have arrived: it is not typed again (= two answers are worse than one the operator checks)
 _AFTER_TYPING = ("agent_message_unconfirmed", "agent_message_not_taken")
-#: The tab never read the boundary of the ticket's place: it is not given the answer
-_NOT_ALLOWED = ("ticket_outside_place",)
 
 
 class AnswerFacts(NamedTuple):
@@ -85,12 +85,10 @@ def next_step(facts: AnswerFacts) -> str:
 
 def after_failure(code: str) -> str:
     """What is left of the answer after a delivery failed with `code`: `RETRY` (nothing was typed, so it is tried again
-    after the wait), `UNCONFIRMED` (it may have arrived, so it is not typed again) or `REFUSED` (the tab may not have it).
-    A code nobody foresaw is `RETRY`: the answer is the operator's words, and they are kept until they arrive."""
+    after the wait) or `UNCONFIRMED` (it may have arrived, so it is not typed again). A code nobody foresaw is `RETRY`: the
+    answer is the operator's words, and they are kept until they arrive."""
     if code in _AFTER_TYPING:
         return UNCONFIRMED
-    if code in _NOT_ALLOWED:
-        return REFUSED
     return RETRY
 
 

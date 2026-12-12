@@ -31,7 +31,6 @@ COMMANDS = {
     "place": ["--place-for", "{session}", "--typed-in", "{typed_in}"],
     "places": ["--places"],
     "write": ["--to-place", "{place}", "--text", "{text_file}", "--typed-in", "{typed_in}"],
-    "covers": ["--to", "{session}", "--covers-place", "{place}", "--folder", "{folder}"],
     "read": ["--to", "{session}", "--text", "{text_file}"],
 }
 TABS = {"ses_a": "client work", "ses_b": "notes", "ses_c": "slides"}
@@ -52,15 +51,22 @@ class Guard:
         self._monkeypatch, self._tmp = monkeypatch, tmp_path
         self.rules_file, self.log_file = tmp_path / "rules.json", tmp_path / "guard.log"
         self.base: dict = {}                       # what the configuration holds besides the guard's commands
+        self.keys: dict = {}                       # the guard's commands `use` configured
         self.rules: dict = {"log": str(self.log_file)}
         self.rules_file.write_text(json.dumps(self.rules))
 
     def use(self, *modes: str, **answers: dict) -> None:
         """Configure the commands of `modes` (= keys of `COMMANDS`), answering as `answers[<mode>]` says."""
         self.answer(**answers)
-        keys = {f"ticket_{mode}_check": [sys.executable, str(FAKE_GUARD), mode, str(self.rules_file), *COMMANDS[mode]]
-                for mode in modes}
-        write_config(self._monkeypatch, self._tmp, **self.base, **keys)
+        self.keys = {f"ticket_{mode}_check": [sys.executable, str(FAKE_GUARD), mode, str(self.rules_file), *COMMANDS[mode]]
+                     for mode in modes}
+        write_config(self._monkeypatch, self._tmp, **self.base, **self.keys)
+
+    def leave_covers_key(self) -> None:
+        """Configure `ticket_covers_check` as an older configuration still has it, a command that refuses every tab: the key is
+        not read any more, so nothing is stopped by it."""
+        self.base = {**self.base, "ticket_covers_check": [sys.executable, "-c", "import sys; sys.exit(1)"]}
+        write_config(self._monkeypatch, self._tmp, **self.base, **self.keys)
 
     def answer(self, **answers: dict) -> None:
         self.rules.update(answers)
