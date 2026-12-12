@@ -1,9 +1,8 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { reviewScm } from '../../src/features/reviewScm';
-import { scm } from '../fakes/vscodeRest';
+import { scm } from '../fakes/vscode';
 import { actionEvent, featuresOf } from './support';
 
-vi.mock('vscode', () => import('../fakes/vscodeRest'));
 
 beforeEach(() => {
   vi.clearAllMocks();

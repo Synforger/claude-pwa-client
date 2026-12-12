@@ -1,9 +1,8 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { findFiles } from '../../src/features/findFiles';
-import { findFiles as findFilesOfEditor, Uri, workspace } from '../fakes/vscodeRest';
+import { findFiles as findFilesOfEditor, Uri, workspace } from '../fakes/vscode';
 import { featuresOf, queryEvent } from './support';
 
-vi.mock('vscode', () => import('../fakes/vscodeRest'));
 
 beforeEach(() => {
   vi.clearAllMocks();

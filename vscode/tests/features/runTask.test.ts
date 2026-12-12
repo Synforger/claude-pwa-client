@@ -1,10 +1,9 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { runTask } from '../../src/features/runTask';
 import { taskList } from '../../src/features/taskList';
-import { fakeTask, setTrusted, tasks, window } from '../fakes/vscodeRest';
+import { fakeTask, setTrusted, tasks, window } from '../fakes/vscode';
 import { actionEvent, featuresOf, queryEvent } from './support';
 
-vi.mock('vscode', () => import('../fakes/vscodeRest'));
 
 const build = fakeTask('build', { commandLine: 'make -j8 && make deploy' });
 

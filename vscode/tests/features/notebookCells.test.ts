@@ -3,10 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { notebookCells } from '../../src/features/notebookCells';
-import { fakeNotebook, notebookDocuments, openNotebookDocument, Uri, workspace } from '../fakes/vscodeRest';
+import { fakeNotebook, notebookDocuments, openNotebookDocument, Uri, workspace } from '../fakes/vscode';
 import { featuresOf, queryEvent } from './support';
 
-vi.mock('vscode', () => import('../fakes/vscodeRest'));
 
 let folder: string;
 let outside: string;

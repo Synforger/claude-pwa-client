@@ -1,9 +1,8 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { timelineRows } from '../../src/features/timelineRows';
-import { registerTimelineProvider, timelineProviders } from '../fakes/vscodeRest';
+import { registerTimelineProvider, timelineProviders } from '../fakes/vscode';
 import { actionEvent, featuresOf } from './support';
 
-vi.mock('vscode', () => import('../fakes/vscodeRest'));
 
 beforeEach(() => {
   vi.clearAllMocks();

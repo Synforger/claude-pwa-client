@@ -1,9 +1,8 @@
 import { beforeEach, expect, test, vi } from 'vitest';
 import { openUrl } from '../../src/features/openUrl';
-import { env, window } from '../fakes/vscodeRest';
+import { env, window } from '../fakes/vscode';
 import { actionEvent, featuresOf } from './support';
 
-vi.mock('vscode', () => import('../fakes/vscodeRest'));
 
 beforeEach(() => {
   vi.clearAllMocks();

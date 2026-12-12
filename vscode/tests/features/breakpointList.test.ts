@@ -1,9 +1,8 @@
-import { beforeEach, expect, test, vi } from 'vitest';
+import { beforeEach, expect, test } from 'vitest';
 import { breakpointList } from '../../src/features/breakpointList';
-import { debug, SourceBreakpoint, Uri } from '../fakes/vscodeRest';
+import { debug, SourceBreakpoint, Uri } from '../fakes/vscode';
 import { featuresOf, queryEvent } from './support';
 
-vi.mock('vscode', () => import('../fakes/vscodeRest'));
 
 const at = (path: string, line: number, enabled = true, condition?: string) =>
   new SourceBreakpoint({ uri: Uri.file(path), range: { start: { line } } }, enabled, condition);

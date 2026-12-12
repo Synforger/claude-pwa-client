@@ -3,11 +3,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { languageQueries } from '../../src/features/languageQueries';
-import { Uri, workspace } from '../fakes/vscode';
-import { commands, languages } from './languageFake';
+import { commands, languages, Uri, workspace } from '../fakes/vscode';
 import { featuresOf, queryEvent } from './support';
 
-vi.mock('vscode', async (original) => (await import('./languageFake')).withLanguage(await original()));
 
 const AT = (line: number, character = 0) => ({ line, character });
 const range = (startLine: number, endLine = startLine) => ({ start: AT(startLine), end: AT(endLine) });
