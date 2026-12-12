@@ -112,6 +112,16 @@ describe('what the calendar says', () => {
     }
   })
 
+  it('says in one line, not in red, that the tab\'s tier has no book yet, and still draws the rows that have a day', async () => {
+    widthOfTheView(1280)
+    api.fetchCalendar.mockRejectedValue(new DeckApiError('deck_unknown_book', '', 404))
+    render(<WeekView />)
+    const note = await screen.findByTestId('deck-week-note')
+    expect(note.textContent).toBe("This tab's tier has no book yet")
+    expect(note.className).not.toContain('deck-note-error')
+    await gridText(TASKS)
+  })
+
   it('asks for nothing and says a tab is needed when no tab is open', async () => {
     widthOfTheView(1280)
     act(() => setActiveId(null))

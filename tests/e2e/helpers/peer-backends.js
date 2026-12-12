@@ -51,6 +51,9 @@ export class PeerBackend {
         CPC_E2E_PEERS: JSON.stringify(this.peers),
         CPC_TMUX_SOCKET: `cpc-e2e-${this.port}`,
         CPC_PEER_CHECK_INTERVAL_SEC: String(this.checkIntervalSec),
+        // A scenario that gives its backend a platform root of its own names it `AGENT_PLATFORM_ROOT` in `extraEnv`;
+        // `run-backend.mjs` takes the root from `CPC_E2E_PLATFORM_ROOT` and ignores the starter's own.
+        ...(this.extraEnv.AGENT_PLATFORM_ROOT ? { CPC_E2E_PLATFORM_ROOT: this.extraEnv.AGENT_PLATFORM_ROOT } : {}),
         ...this.extraEnv,
       },
       stdio: ['ignore', 'inherit', 'inherit'],

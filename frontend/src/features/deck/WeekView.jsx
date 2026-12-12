@@ -22,7 +22,7 @@ const SEVEN_DAYS_PX = 640
 const SIDE_BY_SIDE_PX = 960
 const DEADLINE_PREFIX = '⚑ '
 
-const calendarNote = (status) => ({ unconnected: 'deck.week_not_connected', unreadable: 'deck.week_load_error', no_tab: 'deck.week_no_tab', unknown_tab: 'deck.week_unknown_tab' })[status]
+const calendarNote = (status) => ({ unconnected: 'deck.week_not_connected', unreadable: 'deck.week_load_error', no_tab: 'deck.week_no_tab', unknown_tab: 'deck.week_unknown_tab', no_book: 'deck.week_no_book' })[status]
 
 export default function WeekView() {
   const t = useT()

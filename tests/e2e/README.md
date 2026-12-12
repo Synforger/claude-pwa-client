@@ -12,6 +12,7 @@ tests/e2e/
 ├── .gitignore               ← node_modules / test-results / playwright-report / fixtures/_runtime
 ├── helpers/
 │   ├── run-backend.mjs      ← test-mode backend launcher (uvicorn + stub config + tmp data dir)
+│   ├── platform-root.mjs    ← the backend's own empty platform root, and its environment without the starter's places
 │   ├── global-setup.js      ← seed fixtures into the runtime data dir
 │   ├── global-teardown.js   ← purge tmp dir after the run
 │   ├── pwa.js               ← `openClient(page)` boilerplate (mount frontend, wait for first SSE)
