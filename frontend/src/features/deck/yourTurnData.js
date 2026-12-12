@@ -3,6 +3,8 @@
 //
 // The shape is the one of `GET /deck/operator/your-turn` (contracts/_generated/http-endpoints.ts):
 // `{open, answered, provisional}`, each a list of `{item, path}` where `path` is the goal, project and task above a subtask.
+// An `open` entry also holds `order_key`: the key the backend puts the rows of every book in the one order of what to do by.
+// The screen sorts the open rows by it, so rows read from different books at different times stand where the backend would put them.
 
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorYourTurnResponse} YourTurnResponse */
 /** @typedef {YourTurnResponse['open'][number]} Entry */
@@ -11,20 +13,22 @@
 /** @type {YourTurn} */
 export const EMPTY_TURN = Object.freeze({ open: [], answered: [], provisional: [] })
 
-/** Rows without a due day go last, as the backend orders them. */
-const FAR_DAY = '9999-12-31'
-
 const entryKey = (entry) => `${entry.item.book}:${entry.item.id}`
 const sameRow = (entry, book, id) => entry.item.book === book && entry.item.id === id
 
-const byDueThenBookThenId = (a, b) =>
-  (a.item.due || FAR_DAY).localeCompare(b.item.due || FAR_DAY)
-  || a.item.book.localeCompare(b.item.book)
-  || a.item.id - b.item.id
+/** Two keys part by part: numbers as numbers, texts by their characters (as the backend compares them). */
+const compareKeys = (a, b) => {
+  for (let at = 0; at < Math.min(a.length, b.length); at += 1) {
+    if (a[at] !== b[at]) return a[at] < b[at] ? -1 : 1
+  }
+  return a.length - b.length
+}
+const byOrderKey = (a, b) => compareKeys(a.order_key, b.order_key)
 
 const newestFirst = (a, b) => (b.item.updated_at || '').localeCompare(a.item.updated_at || '')
 
 const readable = (list) => (Array.isArray(list) ? list.filter((entry) => entry && entry.item && Array.isArray(entry.path)) : [])
+const readableOpen = (list) => readable(list).filter((entry) => Array.isArray(entry.order_key))
 
 /** The books whose revision differs from the one last read (all books of `revisions` when nothing was read yet). */
 export function booksToRead(revisions, readRevisions) {
@@ -41,7 +45,7 @@ export function booksToRead(revisions, readRevisions) {
  */
 export function mergeRead(turn, books, response) {
   const keep = (list) => (books === null ? [] : list.filter((entry) => !books.includes(entry.item.book)))
-  const open = [...keep(turn.open), ...readable(response.open)].sort(byDueThenBookThenId)
+  const open = [...keep(turn.open), ...readableOpen(response.open)].sort(byOrderKey)
   const answered = [...keep(turn.answered), ...readable(response.answered)].sort(newestFirst)
   const provisional = [...keep(turn.provisional), ...readable(response.provisional)]
     .sort((a, b) => a.item.book.localeCompare(b.item.book) || a.item.id - b.item.id)

@@ -32,6 +32,7 @@ export const QUESTION = {
     candidates: ['Under the boundary', 'In the state folder'], done_condition: 'The place is decided',
   }),
   path: WAY_BLOCKING,
+  order_key: [0, 1, 1, '2026-12-13', 'personal', 13],
 }
 
 export const DECISION = {
@@ -40,12 +41,14 @@ export const DECISION = {
     recommendation: 'Yes', candidates: ['Yes', 'No'], done_condition: 'A decision is written',
   }),
   path: WAY_STANDING,
+  order_key: [0, 1, 2, '2026-12-15', 'personal', 19],
 }
 
 // An open row with no candidate: it is answered in the conversation.
 export const OPEN_TALK = {
   item: subtask(23, { title: 'How should the week look on a phone?', counterpart_tab: 'tab-gone', due: '2026-12-09', marks: ['overdue'], state: 'waiting' }),
   path: WAY_BLOCKING,
+  order_key: [0, 1, 0, '2026-12-09', 'personal', 23],
 }
 
 export const ANSWERED = {
