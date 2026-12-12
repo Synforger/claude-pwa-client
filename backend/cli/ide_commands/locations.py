@@ -8,7 +8,7 @@ from collections.abc import Callable
 from backend.cli.ide_commands._command import Command
 from backend.cli.ide_commands.forms import place_of
 from backend.cli.ide_commands.path_rows import dropped_line, readable_rows, span
-from backend.ide.hands import HANDS
+from backend.ide.hand_limits import wait_sec_of
 
 #: The word of the command → the kind of the hand it asks.
 KINDS = {"def": "definition", "refs": "references", "impl": "implementation", "type": "type-definition"}
@@ -34,6 +34,6 @@ def _show(_asked: dict, body: dict) -> str:
 COMMANDS = tuple(
     Command(
         word=word, usage=f"tabs ide {word} <file>:<line>[:<column>]", door="queries", parse=_parse(kind), show=_show,
-        wait_sec=HANDS[kind].wait_sec)
+        wait_sec=wait_sec_of(kind))
     for word, kind in KINDS.items()
 )

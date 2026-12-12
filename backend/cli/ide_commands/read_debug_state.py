@@ -6,13 +6,16 @@ from backend.cli.ide_commands._command import Command
 from backend.cli.ide_commands.forms import absolute
 from backend.cli.ide_commands.one_line import one_line
 from backend.cli.ide_commands.path_rows import dropped_line, readable_rows
-from backend.ide.hands.read_debug_state import HAND
+from backend.ide.hand_limits import wait_sec_of
+
+#: The kind of the hand this command sends.
+KIND = "debug-state"
 
 
 def _parse(words: list[str]) -> dict | None:
     if len(words) != 1:
         return None
-    return {"kind": HAND.kind, "args": {"file": absolute(words[0])}}
+    return {"kind": KIND, "args": {"file": absolute(words[0])}}
 
 
 def _show(_asked: dict, body: dict) -> str:
@@ -33,4 +36,4 @@ def _show(_asked: dict, body: dict) -> str:
 
 
 COMMAND = Command(
-    word="debug", usage="tabs ide debug <file>", door="queries", parse=_parse, show=_show, wait_sec=HAND.wait_sec)
+    word="debug", usage="tabs ide debug <file>", door="queries", parse=_parse, show=_show, wait_sec=wait_sec_of(KIND))

@@ -6,23 +6,27 @@ from typing import Literal
 
 from backend.cli.ide_commands._command import Command
 from backend.cli.ide_commands.one_line import one_line
-from backend.ide.hands import list_tasks, run_task
+from backend.ide.hand_limits import wait_sec_of
+
+#: The kinds of the hands this command sends: the list of tasks, and the run of one.
+LIST_KIND = "tasks"
+RUN_KIND = "run-task"
 
 
 def _parse(words: list[str]) -> dict | None:
     if words == []:
-        return {"kind": list_tasks.HAND.kind, "args": {}}
+        return {"kind": LIST_KIND, "args": {}}
     if len(words) == 2 and words[0] == "--run":
-        return {"kind": run_task.HAND.kind, "args": {"name": words[1]}}
+        return {"kind": RUN_KIND, "args": {"name": words[1]}}
     return None
 
 
 def _door(asked: dict) -> Literal["actions", "queries"]:
-    return "actions" if asked["kind"] == run_task.HAND.kind else "queries"
+    return "actions" if asked["kind"] == RUN_KIND else "queries"
 
 
 def _show(asked: dict, body: dict) -> str:
-    if asked["kind"] == run_task.HAND.kind:
+    if asked["kind"] == RUN_KIND:
         return f"asked: run the task {asked['args']['name']} (it runs only if the operator accepts in VS Code)"
     result = body.get("result") or {}
     if not result.get("trusted"):
@@ -33,4 +37,4 @@ def _show(asked: dict, body: dict) -> str:
 
 COMMAND = Command(
     word="tasks", usage="tabs ide tasks [--run <name>]", door="queries", parse=_parse, show=_show,
-    wait_sec=list_tasks.HAND.wait_sec, door_of=_door)
+    wait_sec=wait_sec_of(LIST_KIND), door_of=_door)

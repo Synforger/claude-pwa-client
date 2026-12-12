@@ -13,7 +13,7 @@ class Command:
     back) or `queries` (a hand the window answers). `parse` turns the words after the command's word into the body of
     the request, `{kind, args}` (`{}` for `place`), or None when the words are not a form of this command. `show` is
     the text printed for the backend's answer. `wait_sec` is how long the backend waits for the window's answer (the
-    row of the hand's `wait_sec` in `backend/ide/hands/`); only a `queries` command has one. `door_of` is set by a word
+    row of the hand's kind in `backend/ide/hand_limits.py`); only a `queries` command has one. `door_of` is set by a word
     whose forms reach both doors (`tasks` lists, `tasks --run` asks nothing back): it gives the door of the request
     `parse` made, and `door` is then the door of the form that has no other."""
 

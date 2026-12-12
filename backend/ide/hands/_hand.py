@@ -8,8 +8,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ValidationError
 
-#: How long a query waits for the window's answer unless its hand says otherwise.
-DEFAULT_WAIT_SEC = 10.0
+from backend.ide.hand_limits import DEFAULT_WAIT_SEC
 
 
 class BadArgs(Exception):

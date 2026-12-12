@@ -3,7 +3,7 @@ what they chose. The wait is as long as the hand's row says."""
 from __future__ import annotations
 
 from backend.cli.ide_commands._command import Command
-from backend.ide.hands.pick_options import PICK_WAIT_SEC
+from backend.ide.hand_limits import wait_sec_of
 
 MULTI_FLAG = "--multi"
 
@@ -25,4 +25,4 @@ def _show(_asked: dict, body: dict) -> str:
 
 COMMAND = Command(
     word="pick", usage="tabs ide pick <title> <option>... [--multi]", door="queries", parse=_parse, show=_show,
-    wait_sec=PICK_WAIT_SEC)
+    wait_sec=wait_sec_of("pick"))

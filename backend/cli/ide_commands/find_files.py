@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from backend.cli.ide_commands._command import Command
 from backend.cli.ide_commands.path_rows import dropped_line, readable_rows
-from backend.ide.hands.find_files import FIND_MAX_DEFAULT, FIND_MAX_LIMIT, HAND
+from backend.ide.hand_limits import FIND_MAX_DEFAULT, FIND_MAX_LIMIT, wait_sec_of
+
+#: The kind of the hand this command sends.
+KIND = "find-files"
 
 
 def _parse(words: list[str]) -> dict | None:
@@ -16,7 +19,7 @@ def _parse(words: list[str]) -> dict | None:
         limit = FIND_MAX_DEFAULT
     else:
         return None
-    return {"kind": HAND.kind, "args": {"glob": words[0], "max": limit}}
+    return {"kind": KIND, "args": {"glob": words[0], "max": limit}}
 
 
 def _show(_asked: dict, body: dict) -> str:
@@ -28,4 +31,4 @@ def _show(_asked: dict, body: dict) -> str:
 
 COMMAND = Command(
     word="find", usage="tabs ide find <glob> [--max N]", door="queries", parse=_parse, show=_show,
-    wait_sec=HAND.wait_sec)
+    wait_sec=wait_sec_of(KIND))

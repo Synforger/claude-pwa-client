@@ -5,7 +5,7 @@ from __future__ import annotations
 from backend.cli.ide_commands._command import Command
 from backend.cli.ide_commands.forms import place_of
 from backend.cli.ide_commands.path_rows import dropped_line, readable_rows, span
-from backend.ide.hands import HANDS
+from backend.ide.hand_limits import wait_sec_of
 
 
 def _parse(words: list[str]) -> dict | None:
@@ -26,4 +26,4 @@ def _show(asked: dict, body: dict) -> str:
 
 COMMAND = Command(
     word="calls", usage="tabs ide calls <file>:<line>[:<column>] [--out]", door="queries", parse=_parse, show=_show,
-    wait_sec=HANDS["calls"].wait_sec)
+    wait_sec=wait_sec_of("calls"))
