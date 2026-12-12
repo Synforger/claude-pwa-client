@@ -61,7 +61,7 @@ describe('the grid', () => {
     expect(Math.round((range.end - range.start) / 86_400_000)).toBe(35)
   })
 
-  it('draws the days of the tasks (due days and deadlines of goals, projects, tasks and subtasks) in place of the events when "Task days" is pressed, and the events again when "Events" is', async () => {
+  it('draws the days of the tasks (due days and deadlines of goals, projects, tasks and subtasks) in place of the events when "Tasks" is pressed, and the events again when "Events" is', async () => {
     widthOfTheView(1280)
     render(<WeekView />)
     await gridText(EVENTS)
@@ -166,7 +166,7 @@ describe('what the calendar says', () => {
     render(<WeekView />)
     expect((await screen.findByTestId('deck-week-note')).textContent).toBe('No calendar is connected to this tier yet')
     await gridText('')
-    // the days of the tasks need no calendar: pressing "Task days" draws them and takes the line away
+    // the days of the tasks need no calendar: pressing "Tasks" draws them and takes the line away
     showTasks()
     await gridText(TASKS)
     expect(screen.queryByTestId('deck-week-note')).toBeNull()

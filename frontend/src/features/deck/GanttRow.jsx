@@ -34,7 +34,7 @@ export default function GanttRow({ row, today, t }) {
   const label = `${item.title}: ${dayText(span.start, today)}${span.isPoint ? '' : ` → ${dayText(span.end, today)}`}`
   return (
     <div className="deck-gantt-row" data-testid="deck-gantt-row" data-row-id={item.id} data-state={item.state}>
-      <span className="deck-gantt-title" title={label} data-testid="deck-gantt-title">{item.title}</span>
+      <span className="deck-gantt-title" title={label} data-testid="deck-gantt-title"><span className="deck-gantt-title-text">{item.title}</span></span>
       <div className="deck-gantt-track">
         <Bar row={row} label={label} />
         {bar.deadlineAt !== null && (

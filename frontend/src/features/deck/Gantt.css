@@ -13,8 +13,10 @@
 .deck-gantt-axis, .deck-gantt-group-head, .deck-gantt-row { display: grid; grid-template-columns: var(--gantt-title) minmax(0, 1fr); }
 .deck-gantt-title {
   position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: 6px; min-width: 0; box-sizing: border-box; padding: 0 8px;
-  background: var(--surface, #202024); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--surface, #202024); font-size: 12px; white-space: nowrap; overflow: hidden;
 }
+/* A title that does not fit ends in an ellipsis (a flex container cannot cut its own text), and the whole of it is the title attribute. */
+.deck-gantt-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .deck-gantt-project-name { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
 .deck-gantt-group-head { background: var(--bg3, #26282d); }
 .deck-gantt-group-head .deck-gantt-title { background: var(--bg3, #26282d); min-height: 26px; }

@@ -77,6 +77,11 @@ describe('a bar', () => {
     expect(bar.style.getPropertyValue('--span')).toBe('4')
   })
 
+  it('names the whole title in the title attribute of its row, whatever the title column cuts', async () => {
+    await show()
+    expect(within(rowOf('Doors for the tabs')).getByTestId('deck-gantt-title').getAttribute('title')).toContain('Doors for the tabs')
+  })
+
   it('is a dot for a task with no end day, and pale for a done task', async () => {
     await show()
     expect(within(rowOf('Check the sample')).getByTestId('deck-gantt-bar').className).toContain('deck-gantt-bar-point')

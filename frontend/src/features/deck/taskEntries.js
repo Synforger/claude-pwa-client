@@ -1,6 +1,7 @@
 // The tasks of every book as the kanban and the gantt both read them: in the order the list draws them (goals, their projects, the
 // tasks of each project, each in the hand's order), each with the project it stands in and its subtasks, cut to the tier the screen
-// is narrowed to. No screen, no request.
+// is narrowed to. A standing row (one with a `permanent_key`, such as "waiting for a decision") is never closed and holds no day, so it is
+// no task of these screens, as it is none of the day's. No screen, no request.
 
 import { childrenByParent } from './boardData.js'
 import { isInScope, tierResolver } from './tierId.js'
@@ -30,6 +31,7 @@ export function taskEntries(books, scope) {
           walk(item.id, item.level === 'project' ? item : project)
           continue
         }
+        if (item.permanent_key) continue
         const tier = tierOf(item)
         if (scope && !isInScope(tier, scope)) continue
         entries.push({ item, project, subtasks: groups.get(item.id) || [], tier, book: book.name })

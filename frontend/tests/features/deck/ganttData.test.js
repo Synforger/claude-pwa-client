@@ -78,6 +78,12 @@ describe('the groups of bars', () => {
     expect(found[0].rows.map((entry) => [entry.item.title, entry.bar.edge])).toEqual([['old open', 'before']])
   })
 
+  it('leave out a standing row, a task with a `permanent_key`', () => {
+    const items = [row(1, 'project', null, 1, 'P'), row(2, 'task', 1, 1, 'standing', { state: 'doing', permanent_key: 'waiting_for_a_decision' }), row(3, 'task', 1, 2, 'ordinary', { due: '2026-12-14' })]
+    const { groups: found } = ganttGroups(taskEntries([{ name: 'personal', items, links: [], health_advice: {} }], null), TODAY)
+    expect(found[0].rows.map((entry) => entry.item.title)).toEqual(['ordinary'])
+  })
+
   it('put a task with no project in a group of its own', () => {
     const { groups: found } = ganttGroups(taskEntries([{ name: 'personal', items: [row(1, 'task', null, 1, 'loose', { due: '2026-12-14' })], links: [], health_advice: {} }], null), TODAY)
     expect(found).toHaveLength(1)

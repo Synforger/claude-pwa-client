@@ -57,6 +57,14 @@ describe('the cards of the sample', () => {
   })
 })
 
+describe('a standing row', () => {
+  it('is no card, as it is closed never and holds no day (a task with a `permanent_key`)', () => {
+    const items = [row(1, 'task', null, 1, 'ordinary'), row(2, 'task', null, 2, 'standing', { state: 'doing', permanent_key: 'waiting_for_a_decision' })]
+    expect(titlesOf(columnsOf(items), 'doing')).toEqual([])
+    expect(titlesOf(columnsOf(items), 'todo')).toEqual(['ordinary'])
+  })
+})
+
 describe('the tier a kanban is narrowed to', () => {
   it('keeps the tasks that tier holds and the tiers below it, a task with none of its own taking the tier above', () => {
     const columns = columnsOf(PERSONAL_ITEMS, parseTierId(TIER_CLIENT))

@@ -32,7 +32,7 @@ export default function GanttChart({ range, groups, today, t }) {
             <div className="deck-gantt-group-head" data-testid="deck-gantt-project">
               <span className="deck-gantt-title">
                 {group.project && <LevelTag level="project" />}
-                <span className="deck-gantt-project-name">{group.project ? group.project.title : t('deck.gantt_no_project')}</span>
+                <span className="deck-gantt-project-name" title={group.project ? group.project.title : undefined}>{group.project ? group.project.title : t('deck.gantt_no_project')}</span>
               </span>
               <div className="deck-gantt-track" />
             </div>
