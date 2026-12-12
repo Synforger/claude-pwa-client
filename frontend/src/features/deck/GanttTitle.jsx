@@ -1,0 +1,44 @@
+// The title cell of a row of the gantt, as the list draws the same row: a line at the left for each level down to its own, the fold of its
+// children (a goal, a project; a task's are folded on the line of its subtasks), the name tag, the mark of its state and its title.
+// The line of a task's subtasks holds their fold, their number and how many wait for the operator.
+
+import LevelTag from './LevelTag.jsx'
+
+const STATE_MARKS = { doing: '▶', waiting: '⏸', done: '✓', provisional: '仮' }
+const FOLDING_KINDS = new Set(['goal', 'project'])
+const STATE_KINDS = new Set(['task', 'subtask'])
+
+function Fold({ node, toggle, t, children }) {
+  const { item, open } = node
+  return (
+    <button type="button" className="deck-list-fold deck-gantt-fold" onClick={() => toggle(item)} aria-expanded={open} aria-label={t(open ? 'deck.fold' : 'deck.unfold', { title: item.title })} data-testid="deck-gantt-fold">
+      {open ? '▾' : '▸'}{children}
+    </button>
+  )
+}
+
+export default function GanttTitle({ row, label, toggle, t }) {
+  const { kind, item, node } = row
+  const mark = STATE_MARKS[item.state]
+  return (
+    <span className={`deck-gantt-title deck-gantt-level-${kind}`} title={label} data-testid="deck-gantt-title" data-level={kind}>
+      {row.guides.map((level, at) => <i key={at} className={`deck-gantt-guide deck-gantt-guide-${level}`} aria-hidden="true" />)}
+      {kind === 'subs' ? (
+        <>
+          <LevelTag level="subtask" />
+          <Fold node={node} toggle={toggle} t={t}> <span data-testid="deck-gantt-count">{t('deck.list_subs_count', { count: node.children.length })}</span></Fold>
+          {row.asked.count > 0 && <span className="deck-you" data-testid="deck-gantt-your-turn">{t('deck.list_your_turn', { count: row.asked.count })}</span>}
+        </>
+      ) : (
+        <>
+          {FOLDING_KINDS.has(kind) && node.children.length > 0
+            ? <Fold node={node} toggle={toggle} t={t} />
+            : <span className="deck-list-fold deck-list-fold-none" aria-hidden="true" />}
+          {kind !== 'subtask' && <LevelTag level={kind} />}
+          {STATE_KINDS.has(kind) && mark && <span className="deck-gantt-state" title={t(`deck.state_${item.state}`)} data-testid="deck-gantt-state">{mark}</span>}
+          <span className="deck-gantt-title-text">{item.title}</span>
+        </>
+      )}
+    </span>
+  )
+}

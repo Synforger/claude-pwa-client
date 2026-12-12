@@ -1,0 +1,114 @@
+import { describe, it, expect } from 'vitest'
+import { foldKey } from '../../../src/features/deck/boardData.js'
+import { rangeOf } from '../../../src/features/deck/ganttRange.js'
+import { ganttRows } from '../../../src/features/deck/ganttRows.js'
+import { TODAY, row } from './sampleBoard.js'
+
+const range = rangeOf(TODAY, 'quarter')
+const ITEMS = [
+  row(1, 'goal', null, 1, 'G', { deadline: '2026-12-31' }),
+  row(2, 'project', 1, 1, 'P1'),
+  row(3, 'task', 2, 1, 'T1', { state: 'doing', start_planned: '2026-12-08', due: '2026-12-14' }),
+  row(4, 'subtask', 3, 1, 'S1', { start_planned: '2026-12-09', due: '2026-12-10', assignee: 'operator' }),
+  row(5, 'task', 2, 2, 'T2', { start_planned: '2026-12-15', due: '2026-12-20' }),
+  row(6, 'project', 1, 2, 'P2'),
+]
+const rowsOf = (items, view = {}) => ganttRows([{ name: 'personal', items, links: [] }], { scope: null, showClosed: false, pressed: new Map(), ...view }, range)
+const kinds = (rows) => rows.map((entry) => `${entry.kind}:${entry.item.title}`)
+
+describe('the rows of the tree', () => {
+  it('are goals, their projects, the tasks and, under a task, one line for its subtasks that are folded', () => {
+    expect(kinds(rowsOf(ITEMS))).toEqual(['goal:G', 'project:P1', 'task:T1', 'subs:T1', 'task:T2', 'project:P2'])
+  })
+
+  it('show the subtasks under their line when the fold of the task is pressed open, as the list does', () => {
+    const rows = rowsOf(ITEMS, { pressed: new Map([[foldKey(ITEMS[2]), true]]) })
+    expect(kinds(rows)).toEqual(['goal:G', 'project:P1', 'task:T1', 'subs:T1', 'subtask:S1', 'task:T2', 'project:P2'])
+  })
+
+  it('hide what stands under a goal or a project that is pressed shut', () => {
+    expect(kinds(rowsOf(ITEMS, { pressed: new Map([[foldKey(ITEMS[1]), false]]) }))).toEqual(['goal:G', 'project:P1', 'project:P2'])
+  })
+
+  it('have a line at the left for each level down to their own', () => {
+    const rows = rowsOf(ITEMS, { pressed: new Map([[foldKey(ITEMS[2]), true]]) })
+    expect(rows.map((entry) => entry.guides)).toEqual([
+      ['goal'], ['goal', 'project'], ['goal', 'project', 'task'], ['goal', 'project', 'task'], ['goal', 'project', 'task', 'subtask'], ['goal', 'project', 'task'], ['goal', 'project'],
+    ])
+  })
+
+  it('say on the line of subtasks how many wait for the operator', () => {
+    expect(rowsOf(ITEMS).find((entry) => entry.kind === 'subs').asked).toEqual({ count: 1, first: 'S1' })
+  })
+
+  it('leave out a standing row and what is under it', () => {
+    const items = [...ITEMS, row(7, 'goal', null, 3, 'Standing', { permanent_key: 'standing' }), row(8, 'project', 7, 1, 'Questions')]
+    expect(kinds(rowsOf(items))).toEqual(['goal:G', 'project:P1', 'task:T1', 'subs:T1', 'task:T2', 'project:P2'])
+  })
+
+  it('leave out done and cancelled rows until they are asked for', () => {
+    const items = [...ITEMS, row(9, 'task', 2, 3, 'Done one', { state: 'done', due: '2026-12-11' })]
+    expect(kinds(rowsOf(items))).not.toContain('task:Done one')
+    expect(kinds(rowsOf(items, { showClosed: true }))).toContain('task:Done one')
+  })
+
+  it('keep a row put away with no bar', () => {
+    const rows = rowsOf([...ITEMS, row(9, 'task', 2, 3, 'Maybe', { state: 'someday' })])
+    const maybe = rows.find((entry) => entry.item.title === 'Maybe')
+    expect(maybe.span).toBeNull()
+    expect(maybe.bar).toBeNull()
+  })
+})
+
+describe('the bar of a row', () => {
+  const rows = rowsOf(ITEMS)
+  const by = (title, kind) => rows.find((entry) => entry.item.title === title && (!kind || entry.kind === kind))
+
+  it('of a task is its own days, placed among the days', () => {
+    expect(by('T1', 'task').bar).toMatchObject({ from: 3, to: 9 })
+    expect(by('T1', 'task').isSummary).toBe(false)
+  })
+
+  it('of a project runs from the earliest start of the rows under it to their latest end', () => {
+    expect(by('P1').isSummary).toBe(true)
+    expect(by('P1').span).toMatchObject({ start: '2026-12-08', end: '2026-12-20' })
+    expect(by('P1').bar).toMatchObject({ from: 3, to: 15 })
+  })
+
+  it('of a goal sums up the subtasks too, and its own deadline is a flag apart from the days', () => {
+    const goal = rowsOf([row(1, 'goal', null, 1, 'G', { deadline: '2026-12-31' }), row(2, 'task', 1, 1, 'T', { start_planned: '2026-12-09', due: '2026-12-10' }),
+      row(3, 'subtask', 2, 1, 'S', { start_planned: '2026-12-01', due: '2026-12-02' })])[0]
+    expect(goal.span).toMatchObject({ start: '2026-12-01', end: '2026-12-10', deadline: '2026-12-31' })
+    expect(goal.bar.deadlineAt).toBe(26)
+  })
+
+  it('of a goal does not move when a fold is pressed, for it sums up the rows that are folded away too', () => {
+    const folded = rowsOf(ITEMS, { pressed: new Map([[foldKey(ITEMS[1]), false]]) })
+    expect(folded.find((entry) => entry.item.title === 'P1').bar).toMatchObject({ from: 3, to: 15 })
+  })
+
+  it('of a project with nothing dated under it is none', () => {
+    expect(by('P2').bar).toBeNull()
+  })
+
+  it('is no bar on the line of subtasks', () => {
+    expect(by('T1', 'subs').bar).toBeNull()
+  })
+
+  it('is late for an open row that carries the mark of a due day or a deadline passed, and for no done row', () => {
+    const marked = rowsOf([row(1, 'task', null, 1, 'late', { marks: ['overdue'], due: '2026-12-01' }), row(2, 'task', null, 2, 'past', { marks: ['due_passed'], due: '2026-12-01' }),
+      row(3, 'task', null, 3, 'on time', { due: '2026-12-20' }), row(4, 'task', null, 4, 'done', { state: 'done', marks: ['overdue'], due: '2026-12-01' })], { showClosed: true })
+    expect(marked.map((entry) => entry.isLate)).toEqual([true, true, false, false])
+  })
+})
+
+describe('the rows of a tier', () => {
+  it('are narrowed as the list is: the rows the tier holds and the rows above them, which stand only as the way (a goal holds no tier, so it is always the way)', () => {
+    const items = [row(1, 'goal', null, 1, 'G'), row(2, 'project', 1, 1, 'P'), row(3, 'task', 2, 1, 'mine', { assignee: 'agent_a:tiers/AP/tiers/Deck', due: '2026-12-14' }),
+      row(4, 'task', 2, 2, 'other', { assignee: 'agent_a:tiers/AP/tiers/Client', due: '2026-12-14' })]
+    const scope = { id: 'agent_a:tiers/AP/tiers/Deck', agent: 'agent_a', names: ['AP', 'Deck'] }
+    const rows = rowsOf(items, { scope })
+    expect(kinds(rows)).toEqual(['goal:G', 'project:P', 'task:mine'])
+    expect(rows.map((entry) => entry.node.isWay)).toEqual([true, true, false])
+  })
+})

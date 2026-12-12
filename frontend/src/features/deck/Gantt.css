@@ -1,54 +1,83 @@
-/* The gantt: a title column that stays at the left and, beside it, a track whose columns are the days of the range. A bar, a dot, an arrow
-   and a deadline's flag line are items of that grid placed by their place among the days (`--from`, `--span`, `--at`, as counts of days), and
-   today's line is the track's own background, so nothing is positioned over the chart. A narrow view (the list's own width) narrows the title
-   column and the days scroll inside the chart. The colours of the levels are those of `.deck-list` (Board.css), which the view takes as its own class. */
+/* The gantt: a title column that stays at the left and, beside it, a track whose columns are the days of the width chosen. Every row is one
+   height (`--gantt-row`). A bar, a dot, an arrow and a deadline's flag line are items of the track's grid placed by days (`--from`, `--span`,
+   `--at`, as counts of days), and today's line is the track's own background. The lines of dependence are one layer over the rows with the grid
+   of the days and of the rows, so they too are placed by days and rows. A narrow view (the list's own width) narrows the title column and the
+   days scroll inside the chart. The colours of the levels are those of `.deck-list` (Board.css), which the view takes as its own class. */
+.deck-gantt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
+.deck-gantt-heading { font-size: 14px; font-weight: 700; }
 .deck-gantt-scroll { overflow-x: auto; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
 .deck-gantt-chart {
-  --gantt-title: 220px; --gantt-day: 14px;
+  --gantt-title: 268px; --gantt-row: 28px;
   min-width: calc(var(--gantt-title) + var(--gantt-days) * var(--gantt-day));
 }
 @container (max-width: 680px) {
-  .deck-gantt-chart { --gantt-title: 108px; }
+  .deck-gantt-chart { --gantt-title: 176px; }
+  .deck-gantt-guide { width: 8px; }
 }
-.deck-gantt-axis, .deck-gantt-group-head, .deck-gantt-row { display: grid; grid-template-columns: var(--gantt-title) minmax(0, 1fr); }
+.deck-gantt-axis, .deck-gantt-row { display: grid; grid-template-columns: var(--gantt-title) minmax(0, 1fr); }
+.deck-gantt-row { height: var(--gantt-row); box-sizing: border-box; border-top: 1px solid var(--border, #333); background: var(--surface, #202024); }
+.deck-gantt-row-goal { background: #2a2617; }
+.deck-gantt-row-project { background: var(--bg3, #26282d); }
+/* A goal holds no tier of its own, so it is always the way when the view is narrowed: its row stays as it is, as the list's band does. */
+.deck-gantt-row-goal.deck-list-way { opacity: 1; }
+
 .deck-gantt-title {
-  position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: 6px; min-width: 0; box-sizing: border-box; padding: 0 8px;
-  background: var(--surface, #202024); font-size: 12px; white-space: nowrap; overflow: hidden;
+  position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: 4px; min-width: 0; box-sizing: border-box; padding: 0 8px 0 0;
+  background: inherit; font-size: 12px; white-space: nowrap; overflow: hidden;
 }
-/* A title that does not fit ends in an ellipsis (a flex container cannot cut its own text), and the whole of it is the title attribute. */
+.deck-gantt-axis .deck-gantt-title { background: var(--surface, #202024); }
+/* The lines at the left, one for each level down to the row's own, in that level's colour as the list's rows have theirs. */
+.deck-gantt-guide { flex: none; align-self: stretch; width: 12px; box-sizing: border-box; border-left: 3px solid var(--deck-level-task); }
+.deck-gantt-guide-goal { border-left-color: var(--deck-level-goal); }
+.deck-gantt-guide-project { border-left-color: var(--deck-level-project); }
+.deck-gantt-guide-task { border-left-color: var(--deck-level-task); }
+.deck-gantt-guide-subtask { border-left-color: var(--deck-level-subtask); }
+.deck-gantt-fold { width: auto; padding: 0 2px; color: var(--dim, #8a8f98); }
+.deck-gantt-title .deck-list-fold { flex: none; height: auto; }
+.deck-gantt-title .deck-list-fold-none { width: 14px; }
 .deck-gantt-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.deck-gantt-project-name { overflow: hidden; text-overflow: ellipsis; font-weight: 700; }
-.deck-gantt-group-head { background: var(--bg3, #26282d); }
-.deck-gantt-group-head .deck-gantt-title { background: var(--bg3, #26282d); min-height: 26px; }
-.deck-gantt-row { border-top: 1px solid var(--border, #333); }
-.deck-gantt-row .deck-gantt-title { min-height: 28px; }
+.deck-gantt-row-goal .deck-gantt-title-text, .deck-gantt-row-project .deck-gantt-title-text { font-weight: 700; }
+.deck-gantt-row-task .deck-gantt-title-text { font-weight: 600; }
+.deck-gantt-row-subs .deck-gantt-title { color: #9aa0a8; }
+.deck-gantt-title .deck-you { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.deck-gantt-state { flex: none; width: 12px; text-align: center; color: var(--dim, #8a8f98); font-size: 10px; }
+
+.deck-gantt-level-goal { --gantt-ink: var(--deck-level-goal); }
+.deck-gantt-level-project { --gantt-ink: var(--deck-level-project); }
+.deck-gantt-level-task, .deck-gantt-level-subs { --gantt-ink: var(--deck-level-task); }
+.deck-gantt-level-subtask { --gantt-ink: var(--deck-level-subtask); }
 
 /* One column for each day; the line of today is drawn once, in the background of every track, at the middle of today's column. */
 .deck-gantt-track {
-  display: grid; grid-template-columns: repeat(var(--gantt-days), minmax(0, 1fr)); align-items: center; min-height: 28px;
+  display: grid; grid-template-columns: repeat(var(--gantt-days), minmax(0, 1fr)); align-items: center; height: 100%;
   background-image: linear-gradient(var(--accent), var(--accent)); background-repeat: no-repeat; background-size: 2px 100%;
   background-position: calc((var(--gantt-today) + .5) / var(--gantt-days) * 100%) 0;
 }
-.deck-gantt-days { align-items: stretch; min-height: 24px; }
+.deck-gantt-days { align-items: stretch; height: 24px; overflow: hidden; }
 .deck-gantt-day { min-width: 0; border-left: 1px solid transparent; }
-.deck-gantt-day-monday { border-left-color: var(--border, #333); }
+.deck-gantt-day-tick { border-left-color: var(--border, #333); }
 .deck-gantt-day-label { display: block; padding: 5px 0 0 3px; font-size: 10px; line-height: 14px; color: var(--dim, #8a8f98); white-space: nowrap; }
 
+/* A bar's colour is its level's; its form says the state: open (todo), filled (doing), hatched (waiting), pale (done), dashed (provisional). */
 .deck-gantt-bar {
-  grid-row: 1; grid-column: calc(var(--from) + 1) / span var(--span); display: flex; align-items: center; justify-content: space-between;
-  height: 16px; box-sizing: border-box; border-radius: 4px; background: var(--deck-level-task); opacity: .85;
+  grid-row: 1; grid-column: calc(var(--from) + 1) / span var(--span); height: 14px; box-sizing: border-box; border: 2px solid var(--gantt-ink);
+  border-radius: 4px; background: transparent;
 }
-.deck-gantt-bar-doing { background: var(--accent); opacity: 1; }
-.deck-gantt-bar-waiting { background: #d9a03b; }
-.deck-gantt-bar-provisional { background: transparent; border: 1.5px dashed var(--deck-level-task); }
-.deck-gantt-bar-done { opacity: .3; }
+.deck-gantt-bar-doing { background: var(--gantt-ink); }
+.deck-gantt-bar-waiting { background: repeating-linear-gradient(135deg, var(--gantt-ink) 0 3px, transparent 3px 6px); }
+.deck-gantt-bar-done { background: var(--gantt-ink); opacity: .35; }
+.deck-gantt-bar-provisional { border-style: dashed; }
+.deck-gantt-bar-late { border-color: #e5534b; }
 .deck-gantt-bar-point { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: 12px; height: 12px; border-radius: 50%; }
 .deck-gantt-bar-cut-before { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .deck-gantt-bar-cut-after { border-top-right-radius: 0; border-bottom-right-radius: 0; }
-.deck-gantt-arrow { padding: 0 2px; font-size: 10px; font-style: normal; line-height: 16px; color: #0b1f16; }
-.deck-gantt-arrow-after { margin-left: auto; }
-.deck-gantt-bar-provisional .deck-gantt-arrow { color: var(--deck-level-task); }
-.deck-gantt-edge { grid-row: 1; font-size: 12px; line-height: 16px; color: var(--dim, #8a8f98); }
+/* A goal's or a project's bar: a thin one that sums up the rows under it, with a cap at each end where it really ends. */
+.deck-gantt-bar-sum { position: relative; height: 6px; border: 0; border-radius: 0; background: var(--gantt-ink); }
+.deck-gantt-bar-sum::before, .deck-gantt-bar-sum::after { content: ''; position: absolute; top: -3px; width: 2px; height: 12px; background: var(--gantt-ink); }
+.deck-gantt-bar-sum::before { left: 0; }
+.deck-gantt-bar-sum::after { right: 0; }
+.deck-gantt-bar-sum.deck-gantt-bar-cut-before::before, .deck-gantt-bar-sum.deck-gantt-bar-cut-after::after { display: none; }
+.deck-gantt-edge { grid-row: 1; font-size: 12px; line-height: 16px; color: var(--gantt-ink); }
 .deck-gantt-edge-before { grid-column: 1; justify-self: start; padding-left: 3px; }
 .deck-gantt-edge-after { grid-column: -2; justify-self: end; padding-right: 3px; }
 /* The flag line of a deadline: a line as tall as the row at the middle of the day, the flag at its top. */
@@ -56,3 +85,14 @@
   grid-row: 1; grid-column: calc(var(--at) + 1) / span 1; justify-self: center; align-self: stretch; width: 0;
   border-left: 2px solid #e5534b; color: #e5534b; font-size: 12px; line-height: 12px; white-space: nowrap;
 }
+
+.deck-gantt-body { position: relative; }
+.deck-gantt-links {
+  position: absolute; top: 0; right: 0; bottom: 0; left: var(--gantt-title); z-index: 2; display: grid; pointer-events: none;
+  grid-template-columns: repeat(var(--gantt-days), minmax(0, 1fr));
+}
+.deck-gantt-link { color: #9aa0a8; }
+.deck-gantt-link-broken { color: #e5534b; }
+.deck-gantt-link-run { align-self: center; height: 0; border-top: 2px solid currentColor; }
+.deck-gantt-link-drop { justify-self: start; width: 0; margin: calc(var(--gantt-row) / 2) 0; border-left: 2px solid currentColor; }
+.deck-gantt-link-head { justify-self: start; align-self: center; margin-left: -9px; font-size: 10px; font-style: normal; line-height: 1; }

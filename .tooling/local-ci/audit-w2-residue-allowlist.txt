@@ -27,6 +27,8 @@ C:frontend/src/layout/App.css:225:.action-menu
 C:frontend/src/layout/App.css:547:.topbar-plan-dot
 # Deck の釦の数の印も同じ形: 同じ file の .deck-topbar-btn (= position: relative) に重ねる。
 C:frontend/src/features/deck/DeckButton.css:3:.deck-topbar-count
+# ガントの依存の線の層も同じ形: 同じ Gantt.css の .deck-gantt-body (= position: relative) に重ねる。
+C:frontend/src/features/deck/Gantt.css:90:.deck-gantt-links
 C:frontend/src/layout/App.css:649:.attach-remove
 C:frontend/src/features/chat/MessageItem.css:23:.scroll-btn
 C:frontend/src/features/chat/MessageItem.css:41:.scroll-dot

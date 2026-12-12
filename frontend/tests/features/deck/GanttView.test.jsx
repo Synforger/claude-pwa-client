@@ -1,7 +1,8 @@
 // @vitest-environment jsdom
 //
-// The gantt: each project with its tasks as bars over the days around today, a line for today, a flag line for a deadline, an arrow where
-// a bar runs past the edge, a pale done bar, and the same bar of tiers as the list.
+// The gantt: the rows as the list's tree (goals down to subtasks, the folds the list's), a thin summary bar for a goal and a project, a
+// bar for a task whose form says its state, the width the operator picks, a line from a row to the rows that wait for it, a line for today,
+// a flag line for a deadline, an arrow where a bar runs past the edge, and the same bar of tiers as the list.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
 
@@ -9,107 +10,245 @@ const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
 import GanttView from '../../../src/features/deck/GanttView.jsx'
+import ListView from '../../../src/features/deck/ListView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
+import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
-import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, TODAY, row } from './sampleBoard.js'
+import { OUTLOOK_RESPONSE, TODAY, row } from './sampleBoard.js'
+
+const ITEMS = [
+  row(1, 'goal', null, 1, 'Ship', { deadline: '2026-12-31' }),
+  row(2, 'project', 1, 1, 'Core'),
+  row(3, 'task', 2, 1, 'Write', { state: 'doing', start_planned: '2026-12-08', due: '2026-12-14', deadline: '2026-12-14' }),
+  row(4, 'subtask', 3, 1, 'Sketch', { start_planned: '2026-12-09', due: '2026-12-10', assignee: 'operator' }),
+  row(5, 'task', 2, 2, 'Check', { start_planned: '2026-12-15', due: '2026-12-20' }),
+  row(6, 'task', 2, 3, 'Wait', { state: 'waiting', start_planned: '2026-12-16', due: '2026-12-22' }),
+  row(7, 'task', 2, 4, 'Maybe', { state: 'provisional', start_planned: '2026-12-17', due: '2026-12-19' }),
+  row(8, 'task', 2, 5, 'Dot', { start_planned: '2026-12-18', due: '2026-12-18' }),
+  row(9, 'project', 1, 2, 'Empty'),
+]
+const LINKS = [{ id: 1, kind: 'depends', item_id: 5, other_id: 3, external_db: null }]
+
+const respondWith = (items = ITEMS, links = LINKS) => api.fetchItems.mockResolvedValue({ ok: true, today: TODAY, books: [{ name: 'personal', items, links, health_advice: {} }] })
+const rowOf = (title) => screen.getAllByTestId('deck-gantt-row').find((node) => node.querySelector('[data-testid="deck-gantt-title"] .deck-gantt-title-text')?.textContent === title)
+const barOf = (title) => within(rowOf(title)).getByTestId('deck-gantt-bar')
 
 beforeEach(() => {
-  api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
+  respondWith()
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
 })
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetFolds(); setSessions([]) })
   vi.resetAllMocks()
 })
-
-const respondWith = (items) => api.fetchItems.mockResolvedValue({ ok: true, today: TODAY, books: [{ name: 'personal', items, links: [], health_advice: {} }] })
-const rowOf = (title) => screen.getAllByTestId('deck-gantt-row').find((node) => within(node).getByTestId('deck-gantt-title').textContent === title)
 
 async function show() {
   render(<GanttView />)
   await screen.findByTestId('deck-gantt-chart')
 }
 
-describe('the chart', () => {
-  it('has a header for each project with its tasks under it, one row each in the order of the list', async () => {
+describe('the tree', () => {
+  it('has a row for each goal, project and task in the order of the list, and one line for the subtasks of a task, folded', async () => {
     await show()
-    expect(screen.getAllByTestId('deck-gantt-project').map((node) => node.textContent)).toEqual(['PJDeck core', 'PJDeploy'])
+    expect(screen.getAllByTestId('deck-gantt-row').map((node) => node.getAttribute('data-kind'))).toEqual(['goal', 'project', 'task', 'subs', 'task', 'task', 'task', 'task', 'project'])
     expect(screen.getAllByTestId('deck-gantt-title').map((node) => node.textContent)).toEqual([
-      'Write the plan', 'Tables and rules', 'Doors for the tabs', 'Maybe a map screen', 'Check the sample', 'Phone signing', 'Release notes', 'Mirror of an outside row',
+      '▾GoalShip', '▾PJCore', 'Task▶Write', 'Sub▸ 1 subYour turn 1', 'TaskCheck', 'Task⏸Wait', 'Task仮Maybe', 'TaskDot', 'PJEmpty',
     ])
   })
 
-  it('shows the 43 days from a week before today to five weeks after it, with a date over each Monday and a line at today', async () => {
+  it('names the whole title in the title attribute of its row, whatever the title column cuts', async () => {
     await show()
-    const days = screen.getAllByTestId('deck-gantt-day')
-    expect(days).toHaveLength(43)
-    expect(days[0].getAttribute('data-day')).toBe('2026-12-05')
-    expect(days[42].getAttribute('data-day')).toBe('2027-01-16')
-    expect(days[2].textContent).toBe('12/7')
-    expect(days[3].textContent).toBe('')
-    expect(screen.getByTestId('deck-gantt-chart').style.getPropertyValue('--gantt-today')).toBe('7')
-    expect(days[7].getAttribute('data-today')).toBe('true')
-    expect(days.filter((day) => day.getAttribute('data-today'))).toHaveLength(1)
+    expect(within(rowOf('Write')).getByTestId('deck-gantt-title').getAttribute('title')).toContain('Write')
   })
 
-  it('leaves out a task put away or cancelled and says nothing is drawn when there is no bar', async () => {
+  it('draws a line at the left for each level down to the row\'s own', async () => {
     await show()
-    const shown = screen.getAllByTestId('deck-gantt-title').map((node) => node.textContent)
-    expect(shown).not.toContain('Own calendar widget')
-    expect(shown).not.toContain('Widget on the lock screen')
+    const guides = (title) => [...rowOf(title).querySelectorAll('.deck-gantt-guide')].map((node) => node.className.replace('deck-gantt-guide ', ''))
+    expect(guides('Ship')).toEqual(['deck-gantt-guide-goal'])
+    expect(guides('Write')).toEqual(['deck-gantt-guide-goal', 'deck-gantt-guide-project', 'deck-gantt-guide-task'])
+  })
+
+  it('opens the subtasks under their line when it is pressed, and folds a project with its fold', async () => {
+    await show()
+    expect(screen.queryByText('Sketch')).toBeNull()
+    fireEvent.click(within(screen.getAllByTestId('deck-gantt-row')[3]).getByTestId('deck-gantt-fold'))
+    expect(rowOf('Sketch').getAttribute('data-kind')).toBe('subtask')
+    fireEvent.click(within(rowOf('Core')).getByTestId('deck-gantt-fold'))
+    expect(screen.getAllByTestId('deck-gantt-row').map((node) => node.getAttribute('data-kind'))).toEqual(['goal', 'project', 'project'])
+  })
+
+  it('shares the folds with the list: a fold pressed here stands in the list, and the other way', async () => {
+    await show()
+    fireEvent.click(within(rowOf('Core')).getByTestId('deck-gantt-fold'))
     cleanup()
-    respondWith([row(1, 'task', null, 1, 'later', { state: 'someday' })])
+    render(<ListView />)
+    await screen.findAllByTestId('deck-list-row')
+    expect(screen.getAllByTestId('deck-list-title').map((node) => node.textContent)).toEqual(['Ship', 'Core', 'Empty'])
+    fireEvent.click(screen.getAllByTestId('deck-list-fold')[1])
+    cleanup()
+    await show()
+    expect(screen.getAllByTestId('deck-gantt-row')).toHaveLength(9)
+  })
+
+  it('says nothing is drawn when the view leaves no row', async () => {
+    respondWith([row(1, 'task', null, 1, 'Done one', { state: 'done', due: '2026-12-14' })], [])
     render(<GanttView />)
     expect(await screen.findByTestId('deck-gantt-none-shown')).toBeTruthy()
   })
 })
 
-describe('a bar', () => {
-  it('runs from the day the task was made to its due day when nothing says it started, and is placed by the days', async () => {
+describe('the bars', () => {
+  it('sum up what stands under a goal or a project: from the earliest start to the latest end, thin, and none for a project with no day under it', async () => {
     await show()
-    // made 12-10 (place 5), due 12-13 (place 8)
-    const bar = within(rowOf('Tables and rules')).getByTestId('deck-gantt-bar')
-    expect(bar.getAttribute('data-from')).toBe('5')
-    expect(bar.getAttribute('data-to')).toBe('8')
-    expect(bar.style.getPropertyValue('--span')).toBe('4')
+    const project = barOf('Core')
+    expect(project.getAttribute('data-summary')).toBe('true')
+    expect(project.getAttribute('data-from')).toBe('3')
+    expect(project.getAttribute('data-to')).toBe('17')
+    expect(barOf('Ship').getAttribute('data-to')).toBe('17')
+    expect(within(rowOf('Empty')).queryByTestId('deck-gantt-bar')).toBeNull()
   })
 
-  it('names the whole title in the title attribute of its row, whatever the title column cuts', async () => {
+  it('is the days of a task, placed by its first and last day', async () => {
     await show()
-    expect(within(rowOf('Doors for the tabs')).getByTestId('deck-gantt-title').getAttribute('title')).toContain('Doors for the tabs')
+    const bar = barOf('Write')
+    expect(bar.getAttribute('data-from')).toBe('3')
+    expect(bar.getAttribute('data-to')).toBe('9')
+    expect(bar.style.getPropertyValue('--span')).toBe('7')
   })
 
-  it('is a dot for a task with no end day, and pale for a done task', async () => {
+  it('says the state by its form, with the colour that of the level alone', async () => {
     await show()
-    expect(within(rowOf('Check the sample')).getByTestId('deck-gantt-bar').className).toContain('deck-gantt-bar-point')
-    expect(within(rowOf('Write the plan')).getByTestId('deck-gantt-bar').className).toContain('deck-gantt-bar-done')
+    expect(barOf('Write').className).toContain('deck-gantt-bar-doing')
+    expect(barOf('Check').className).toContain('deck-gantt-bar-todo')
+    expect(barOf('Wait').className).toContain('deck-gantt-bar-waiting')
+    expect(barOf('Maybe').className).toContain('deck-gantt-bar-provisional')
+    expect(barOf('Dot').className).toContain('deck-gantt-bar-point')
+    expect(barOf('Write').className).toContain('deck-gantt-level-task')
+    expect(barOf('Core').className).toContain('deck-gantt-level-project')
+    expect(barOf('Ship').className).toContain('deck-gantt-level-goal')
   })
 
-  it('has a flag line on the deadline\'s day', async () => {
+  it('has a mark of the state in the title: ▶ doing, ⏸ waiting, 仮 provisional, ✓ done', async () => {
     await show()
-    const flag = within(rowOf('Doors for the tabs')).getByTestId('deck-gantt-deadline')
-    expect(flag.getAttribute('data-at')).toBe('9')
-    expect(within(rowOf('Tables and rules')).queryByTestId('deck-gantt-deadline')).toBeNull()
+    expect(within(rowOf('Write')).getByTestId('deck-gantt-state').textContent).toBe('▶')
+    expect(within(rowOf('Wait')).getByTestId('deck-gantt-state').textContent).toBe('⏸')
+    expect(within(rowOf('Maybe')).getByTestId('deck-gantt-state').textContent).toBe('仮')
+    expect(within(rowOf('Check')).queryByTestId('deck-gantt-state')).toBeNull()
   })
 
-  it('is cut at the edge with an arrow when it runs past the range, and is an arrow alone when it lies wholly outside', async () => {
+  it('is red only when the row is open and past its day', async () => {
+    respondWith([row(1, 'task', null, 1, 'Late', { marks: ['overdue'], due: '2026-12-06', start_planned: '2026-12-06' }), row(2, 'task', null, 2, 'Fine', { due: '2026-12-20' })], [])
+    await show()
+    expect(barOf('Late').className).toContain('deck-gantt-bar-late')
+    expect(barOf('Fine').className).not.toContain('deck-gantt-bar-late')
+  })
+
+  it('has a flag line on the deadline\'s day, on a task and on a goal, and none where there is no deadline', async () => {
+    await show()
+    expect(within(rowOf('Write')).getByTestId('deck-gantt-deadline').getAttribute('data-at')).toBe('9')
+    expect(within(rowOf('Ship')).getByTestId('deck-gantt-deadline').getAttribute('data-at')).toBe('26')
+    expect(within(rowOf('Check')).queryByTestId('deck-gantt-deadline')).toBeNull()
+  })
+
+  it('is cut at the edge with an arrow when it runs past the days, and is an arrow alone when it lies wholly outside', async () => {
     respondWith([
-      row(1, 'project', null, 1, 'P'),
-      row(2, 'task', 1, 1, 'runs on', { start_actual: '2026-12-10', due: '2027-03-01' }),
-      row(3, 'task', 1, 2, 'came before', { start_actual: '2026-11-01', due: '2026-11-20' }),
-      row(4, 'task', 1, 3, 'from before', { start_actual: '2026-11-01', due: '2026-12-08' }),
-    ])
+      row(1, 'task', null, 1, 'runs on', { start_actual: '2026-12-10', due: '2027-09-01' }),
+      row(2, 'task', null, 2, 'came before', { start_actual: '2026-11-01', due: '2026-11-20' }),
+      row(3, 'task', null, 3, 'from before', { start_actual: '2026-11-01', due: '2026-12-08' }),
+    ], [])
     await show()
-    const cut = within(rowOf('runs on')).getByTestId('deck-gantt-bar')
-    expect(cut.className).toContain('deck-gantt-bar-cut-after')
-    expect(cut.getAttribute('data-to')).toBe('42')
-    expect(within(rowOf('from before')).getByTestId('deck-gantt-bar').className).toContain('deck-gantt-bar-cut-before')
-    const edge = within(rowOf('came before')).getByTestId('deck-gantt-edge')
-    expect(edge.getAttribute('data-edge')).toBe('before')
+    expect(barOf('runs on').className).toContain('deck-gantt-bar-cut-after')
+    expect(barOf('runs on').getAttribute('data-to')).toBe('90')
+    expect(barOf('from before').className).toContain('deck-gantt-bar-cut-before')
+    expect(within(rowOf('came before')).getByTestId('deck-gantt-edge').getAttribute('data-edge')).toBe('before')
     expect(within(rowOf('came before')).queryByTestId('deck-gantt-bar')).toBeNull()
+  })
+})
+
+describe('the width', () => {
+  const days = () => screen.getAllByTestId('deck-gantt-day')
+  const labels = () => days().map((day) => day.textContent).filter(Boolean)
+
+  it('opens on three months, with a date over each Monday and a line at today', async () => {
+    await show()
+    expect(screen.getByTestId('deck-gantt-width-quarter').getAttribute('aria-pressed')).toBe('true')
+    expect(days()).toHaveLength(91)
+    expect(days()[0].getAttribute('data-day')).toBe('2026-12-05')
+    expect(labels().slice(0, 3)).toEqual(['12/7', '12/14', '12/21'])
+    expect(screen.getByTestId('deck-gantt-chart').style.getPropertyValue('--gantt-today')).toBe('7')
+    expect(days().filter((day) => day.getAttribute('data-today'))).toHaveLength(1)
+  })
+
+  it.each([
+    ['week', 7, 1],
+    ['month', 31, 3],
+    ['quarter', 91, 7],
+    ['half', 182, 14],
+    ['year', 365, 28],
+  ])('of a %s holds %i days and puts today at the place %i', async (width, count, todayAt) => {
+    await show()
+    fireEvent.click(screen.getByTestId(`deck-gantt-width-${width}`))
+    expect(screen.getByTestId('deck-gantt-chart').getAttribute('data-width')).toBe(width)
+    expect(days()).toHaveLength(count)
+    expect(screen.getByTestId('deck-gantt-chart').style.getPropertyValue('--gantt-today')).toBe(String(todayAt))
+    expect(days()[todayAt].getAttribute('data-today')).toBe('true')
+  })
+
+  it('has a date over every day for a week, over each Monday for a month and three months, and over each month for half a year and a year', async () => {
+    await show()
+    fireEvent.click(screen.getByTestId('deck-gantt-width-week'))
+    expect(labels()).toHaveLength(7)
+    fireEvent.click(screen.getByTestId('deck-gantt-width-month'))
+    expect(labels()).toEqual(['12/14', '12/21', '12/28', "'27 1/4"])
+    fireEvent.click(screen.getByTestId('deck-gantt-width-half'))
+    expect(labels().slice(0, 3)).toEqual(['Month 12', 'Month 1', 'Month 2'])
+  })
+
+  it('moves the bars with the width: the same task is placed by the days of the width', async () => {
+    await show()
+    fireEvent.click(screen.getByTestId('deck-gantt-width-week'))
+    expect(barOf('Write').getAttribute('data-from')).toBe('0')
+    fireEvent.click(screen.getByTestId('deck-gantt-width-year'))
+    expect(barOf('Write').getAttribute('data-from')).toBe('24')
+  })
+
+  it('stands at the right of the gantt\'s own heading, above the chart', async () => {
+    await show()
+    const head = screen.getByTestId('deck-gantt-head')
+    expect(head.firstElementChild.textContent).toBe('Gantt')
+    expect(head.contains(screen.getByTestId('deck-gantt-width'))).toBe(true)
+    expect(head.nextElementSibling).toBe(screen.getByTestId('deck-gantt-scroll'))
+  })
+})
+
+describe('the lines of dependence', () => {
+  it('run from the end of the row that comes first to the start of the row that waits, with an arrow at the start of its bar', async () => {
+    respondWith(ITEMS, [...LINKS, { id: 2, kind: 'depends', item_id: 6, other_id: 3, external_db: null }])
+    await show()
+    const [near, far] = screen.getAllByTestId('deck-gantt-link')
+    expect(near.getAttribute('data-broken')).toBeNull()
+    // `Write` ends on day 9 (column 10); `Check` starts the next day (column 11), so the line only drops and the arrow stands at column 11.
+    expect(near.querySelector('.deck-gantt-link-run')).toBeNull()
+    expect(near.querySelector('.deck-gantt-link-drop').style.gridColumn).toBe('11')
+    expect(near.querySelector('.deck-gantt-link-head').style.gridColumn).toBe('11')
+    // `Wait` starts on day 11 (column 12): the line runs along the row of `Write` over column 11 and drops at column 12.
+    expect(far.querySelector('.deck-gantt-link-run').style.gridColumn).toBe('11 / 12')
+    expect(far.querySelector('.deck-gantt-link-drop').style.gridColumn).toBe('12')
+  })
+
+  it('are red where the row that waits starts before the first is done', async () => {
+    respondWith(ITEMS.map((item) => (item.id === 5 ? { ...item, start_planned: '2026-12-12' } : item)))
+    await show()
+    expect(screen.getByTestId('deck-gantt-link').getAttribute('data-broken')).toBe('true')
+  })
+
+  it('are none when no row depends on another', async () => {
+    respondWith(ITEMS, [])
+    await show()
+    expect(screen.queryByTestId('deck-gantt-links')).toBeNull()
   })
 })
 
@@ -119,12 +258,25 @@ describe('the tiers', () => {
     setActiveId('ses_a')
   })
 
-  it('narrow the rows to the open tab\'s tier and the tiers below it until "All" is pressed, with no check for done and cancelled rows', async () => {
+  it('narrow the rows to the open tab\'s tier and the tiers below it until "All" is pressed', async () => {
+    respondWith([
+      row(1, 'goal', null, 1, 'G'), row(2, 'project', 1, 1, 'P'),
+      row(3, 'task', 2, 1, 'mine', { assignee: 'agent_a:tiers/AP/tiers/Deck', due: '2026-12-14' }),
+      row(4, 'task', 2, 2, 'other', { assignee: 'agent_a:tiers/AP/tiers/Client', due: '2026-12-14' }),
+    ], [])
     openTab('tiers/AP/tiers/Deck')
     await show()
-    expect(screen.getAllByTestId('deck-gantt-project').map((node) => node.textContent)).toEqual(['PJDeck core'])
-    expect(screen.queryByTestId('deck-list-closed')).toBeNull()
+    expect(screen.getAllByTestId('deck-gantt-row').map((node) => node.getAttribute('data-kind'))).toEqual(['goal', 'project', 'task'])
     fireEvent.click(screen.getByTestId('deck-list-scope-all'))
-    expect(screen.getAllByTestId('deck-gantt-project')).toHaveLength(2)
+    expect(screen.getAllByTestId('deck-gantt-row')).toHaveLength(4)
+  })
+
+  it('leave out done and cancelled rows until the check is pressed', async () => {
+    respondWith([row(1, 'task', null, 1, 'open', { due: '2026-12-14' }), row(2, 'task', null, 2, 'finished', { state: 'done', due: '2026-12-14' })], [])
+    await show()
+    expect(screen.queryByText('finished')).toBeNull()
+    fireEvent.click(screen.getByTestId('deck-list-closed'))
+    expect(barOf('finished').className).toContain('deck-gantt-bar-done')
+    expect(within(rowOf('finished')).getByTestId('deck-gantt-state').textContent).toBe('✓')
   })
 })

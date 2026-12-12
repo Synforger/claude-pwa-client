@@ -5,7 +5,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useT } from '../../i18n/t.js'
 import BookSection from './BookSection.jsx'
-import { foldKey, isOpen } from './boardData.js'
+import { useFolds } from './foldState.js'
 import ListScope from './ListScope.jsx'
 import { bookFacts } from './listStats.js'
 import { listTree } from './listTree.js'
@@ -22,12 +22,9 @@ export default function ListView() {
   const withAgent = useMemo(() => hasSeveralAgents(books), [books])
   const [showClosed, setShowClosed] = useState(false)
   const [scopeAll, setScopeAll] = useState(false)
-  const [pressed, setPressed] = useState(() => new Map())
+  const { pressed, toggle } = useFolds()
   const [problem, setProblem] = useState(null)
 
-  const toggle = useCallback((item) => {
-    setPressed((was) => new Map(was).set(foldKey(item), !isOpen(item, was)))
-  }, [])
   const clearProblem = useCallback(() => setProblem(null), [])
   const scope = open && !scopeAll ? open : null
   const sections = useMemo(

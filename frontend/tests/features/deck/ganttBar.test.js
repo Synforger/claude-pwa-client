@@ -1,0 +1,70 @@
+import { describe, it, expect } from 'vitest'
+import { coverOf, placeBar, spanOf } from '../../../src/features/deck/ganttBar.js'
+import { rangeOf } from '../../../src/features/deck/ganttRange.js'
+import { TODAY, row } from './sampleBoard.js'
+
+const item = (extra) => row(1, 'task', null, 1, 't', { created_at: '2026-12-10T09:00:00+09:00', ...extra })
+const range = rangeOf(TODAY, 'quarter')
+const placed = (extra) => placeBar(spanOf(item(extra)), range)
+
+describe('the days of a bar', () => {
+  it('start on the day the task started, else the day it was planned to start, else the day it was made', () => {
+    expect(spanOf(item({ start_actual: '2026-12-11', start_planned: '2026-12-09', due: '2026-12-20' })).start).toBe('2026-12-11')
+    expect(spanOf(item({ start_planned: '2026-12-09', due: '2026-12-20' })).start).toBe('2026-12-09')
+    expect(spanOf(item({ due: '2026-12-20' })).start).toBe('2026-12-10')
+  })
+
+  it('end on the due day, else the deadline', () => {
+    expect(spanOf(item({ due: '2026-12-20', deadline: '2026-12-25' })).end).toBe('2026-12-20')
+    expect(spanOf(item({ deadline: '2026-12-25' })).end).toBe('2026-12-25')
+  })
+
+  it('are the one day it starts on, a point, with neither day', () => {
+    expect(spanOf(item({}))).toMatchObject({ start: '2026-12-10', end: '2026-12-10', isPoint: true, deadline: null })
+  })
+
+  it('begin on the earlier of the two when the end comes before the start', () => {
+    expect(spanOf(item({ start_planned: '2026-12-20', due: '2026-12-15' }))).toMatchObject({ start: '2026-12-15', end: '2026-12-20' })
+  })
+
+  it('are none for a row put away or cancelled', () => {
+    expect(spanOf(item({ state: 'someday' }))).toBeNull()
+    expect(spanOf(item({ state: 'cancelled' }))).toBeNull()
+  })
+})
+
+describe('the span that sums up the rows under a goal or a project', () => {
+  const span = (start, end) => ({ start, end, isPoint: start === end, deadline: null })
+
+  it('runs from the earliest start to the latest end, whatever order they come in', () => {
+    expect(coverOf([span('2026-12-09', '2026-12-10'), span('2026-12-08', '2026-12-14'), span('2026-12-15', '2026-12-20')])).toMatchObject({ start: '2026-12-08', end: '2026-12-20' })
+  })
+
+  it('leaves out a row with no bar, has none when no row has one, and keeps the deadline it is given', () => {
+    expect(coverOf([null, span('2026-12-09', '2026-12-10')], '2026-12-31')).toMatchObject({ start: '2026-12-09', end: '2026-12-10', deadline: '2026-12-31' })
+    expect(coverOf([null])).toBeNull()
+    expect(coverOf([])).toBeNull()
+  })
+})
+
+describe('the place of a bar among the days', () => {
+  it('is the places of its first and last day inside the range', () => {
+    expect(placed({ start_planned: '2026-12-08', due: '2026-12-14' })).toMatchObject({ edge: null, from: 3, to: 9, cutBefore: false, cutAfter: false })
+  })
+
+  it('is cut at the edge with an arrow where it goes on past the range', () => {
+    expect(placed({ start_planned: '2026-11-20', due: '2026-12-14' })).toMatchObject({ from: 0, to: 9, cutBefore: true, cutAfter: false })
+    expect(placed({ start_planned: '2026-12-14', due: '2027-06-20' })).toMatchObject({ from: 9, to: 90, cutBefore: false, cutAfter: true })
+  })
+
+  it('is at an edge, whole, when it lies wholly before or after the range', () => {
+    expect(placed({ start_planned: '2026-11-01', due: '2026-12-04' }).edge).toBe('before')
+    expect(placed({ start_planned: '2027-03-07', due: '2027-04-01' }).edge).toBe('after')
+  })
+
+  it('gives the place of the deadline only when it falls inside the range', () => {
+    expect(placed({ due: '2026-12-14', deadline: '2026-12-16' }).deadlineAt).toBe(11)
+    expect(placed({ due: '2026-12-14', deadline: '2027-09-01' }).deadlineAt).toBeNull()
+    expect(placed({ due: '2026-12-14' }).deadlineAt).toBeNull()
+  })
+})

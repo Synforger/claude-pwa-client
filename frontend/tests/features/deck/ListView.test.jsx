@@ -13,6 +13,7 @@ import ListView from '../../../src/features/deck/ListView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
+import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
 
@@ -23,7 +24,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetFolds(); setSessions([]) })
   vi.restoreAllMocks()
   vi.resetAllMocks()
 })
