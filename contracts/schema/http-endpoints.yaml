@@ -2630,11 +2630,12 @@ endpoints:
 
   - method: GET
     path: /deck/calendar
-    description: "the events of the calendars of the asking tab's tier between two times, read from the events the tab's book keeps (those of its calendars and those only Deck has)"
+    description: "the events of the calendars of a book (the asking tab's tier's by default) between two times, read from the events the book keeps (those of its calendars and those only Deck has)"
     request_query:
       tab:  { type: string }
       from: { type: string, description: "an ISO 8601 time with its offset" }
       to:   { type: string, description: "a later one, 62 days after `from` at most" }
+      book: { type: string, nullable: true, description: "the book to read, one the tab may read; the tab's own book when left out" }
     response:
       type: object
       properties:
@@ -2645,7 +2646,44 @@ endpoints:
     auth: localhost
     invariants:
       - "the answer is `no-store`; the first read after the screen is opened reads the book's calendars again when the book's last try is ten minutes old, and when that read fails the events kept are shown"
+      - "a book the tab may not read, or several, is 404 deck_unknown_book (the answer of a book that is not declared), as in POST /deck/calendar"
       - "the errors are those of /calendar/events: 404 calendar_not_configured for a book with no key file and no event of its own, 400 calendar_bad_range, 502 calendar_unreachable for a book with a key file that was never read well, at every open (also when the open tried no read)"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/calendar
+    description: "a tab adds an event only Deck has to the calendar of its book (a meeting no calendar holds; = `tabs deck calendar add`). Nothing is written to a calendar outside"
+    request_body:
+      type: object
+      properties:
+        tab:       { type: string }
+        book:      { type: string, nullable: true, description: "the book the event is kept in; the tab's own book when left out" }
+        title:     { type: string }
+        starts_at: { type: string, description: "an ISO 8601 time with its offset, or `YYYY-MM-DD` for an all-day event" }
+        ends_at:   { type: string, description: "an ISO 8601 time with its offset not before `starts_at`, or for an all-day event the day after the last one" }
+        all_day:   { type: boolean, nullable: true, description: "true when both times are dates (false when left out)" }
+      required: [tab, title, starts_at, ends_at]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        book: { type: string }
+        event:
+          type: object
+          properties:
+            id:      { type: string }
+            title:   { type: string }
+            start:   { type: string }
+            end:     { type: string }
+            all_day: { type: boolean }
+          required: [id, title, start, end, all_day]
+      required: [ok, book, event]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "the event is kept in the book marked `deck_only`; a sync of the book's calendars never overwrites or deletes it, and it comes in the answer of GET /deck/calendar by the same id, title, start, end and all_day"
+      - "a book the tab may not read is 404 deck_unknown_book (the answer of a book that is not declared); the title is judged by the guard as a message to the place of the book, as the words of a row are (403 deck_refused with the guard's reason, 503 deck_check_failed when the check did not run)"
+      - "an empty title, a time that is not one of the two forms, an end before the start (for an all-day event, not after it) is 400 deck_refused with `missing_field:title`, `invalid_time:starts_at`, `invalid_time:ends_at` or `end_before_start` in `params.codes`; nothing is kept"
     implementation: backend/routes/deck.py
 
   # --- the operator's doors: the screen reads every book and writes as the operator. The guard closes this whole prefix to the tabs ---

@@ -1212,6 +1212,25 @@ class GetDeckCalendarResponse(BaseModel):
     unread_calendars: int
 
 
+class PostDeckCalendarRequest(BaseModel):
+    """POST /deck/calendar request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    book: Optional[str] = None  # the book the event is kept in; the tab's own book when left out
+    title: str
+    starts_at: str  # an ISO 8601 time with its offset, or `YYYY-MM-DD` for an all-day event
+    ends_at: str  # an ISO 8601 time with its offset not before `starts_at`, or for an all-day event the day after the last one
+    all_day: Optional[bool] = None  # true when both times are dates (false when left out)
+
+
+class PostDeckCalendarResponse(BaseModel):
+    """POST /deck/calendar response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    book: str
+    event: dict[str, Any]
+
+
 class GetDeckOperatorBooksResponse(BaseModel):
     """GET /deck/operator/books response"""
     model_config = ConfigDict(extra="forbid")

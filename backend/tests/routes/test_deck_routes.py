@@ -311,3 +311,89 @@ def test_the_calendar_doors_answer_from_the_book_the_tab_uses(deck_env):
         assert answer.json()["unread_calendars"] == 0
     other_book = deck_env.client.get("/deck/calendar", params={"tab": "ses_company", **window})
     assert _error(other_book) == (404, "calendar_not_configured")
+
+
+def _event(title: str = "standing meeting", **changes) -> dict:
+    return {"tab": "ses_deck", "title": title, "starts_at": "2026-12-15T15:00:00+09:00", "ends_at": "2026-12-15T16:00:00+09:00", **changes}
+
+
+def test_a_tab_adds_an_event_to_the_calendar_of_its_book_and_reads_it_back_by_the_same_id(deck_env):
+    window = {"from": "2026-12-14T00:00:00+09:00", "to": "2026-12-21T00:00:00+09:00"}
+    made = deck_env.client.post("/deck/calendar", json=_event())
+    assert made.status_code == 200 and made.json()["book"] == "personal"
+    event = made.json()["event"]
+    assert event["title"] == "standing meeting" and event["all_day"] is False
+    assert (event["start"], event["end"]) == ("2026-12-15T15:00:00+09:00", "2026-12-15T16:00:00+09:00")
+    whole = deck_env.client.post("/deck/calendar", json=_event("trip", starts_at="2026-12-17", ends_at="2026-12-19", all_day=True))
+    assert whole.status_code == 200 and whole.json()["event"]["all_day"] is True
+    read = deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window})
+    assert read.status_code == 200
+    assert {(row["id"], row["title"], row["start"], row["end"], row["all_day"]) for row in read.json()["events"]} == {
+        (row["id"], row["title"], row["start"], row["end"], row["all_day"]) for row in (event, whole.json()["event"])}
+    assert deck_env.client.get("/deck/calendar", params={"tab": "ses_company", **window}).status_code == 404
+
+
+def test_an_event_is_kept_in_the_book_named_and_a_book_the_tab_may_not_read_is_answered_as_not_declared(deck_env):
+    window = {"from": "2026-12-14T00:00:00+09:00", "to": "2026-12-21T00:00:00+09:00"}
+    refused = deck_env.client.post("/deck/calendar", json=_event(book="company"))
+    nowhere = deck_env.client.post("/deck/calendar", json=_event(book="nowhere"))
+    assert _error(refused) == _error(nowhere) == (404, "deck_unknown_book")
+    assert deck_env.client.post("/deck/calendar", json=_event(book="personal,company")).status_code == 404
+    assert _error(deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window})) == (404, "calendar_not_configured")
+    own = deck_env.client.post("/deck/calendar", json={**_event(), "tab": "ses_company"})
+    assert own.status_code == 200 and own.json()["book"] == "company"
+    other = deck_env.client.post("/deck/calendar", json={**_event("shared", book="personal"), "tab": "ses_company"})
+    assert other.status_code == 200 and other.json()["book"] == "personal"
+    assert [row["title"] for row in deck_env.client.get("/deck/calendar", params={"tab": "ses_company", **window}).json()["events"]] == [
+        "standing meeting"]
+
+
+def test_a_title_the_guard_refuses_is_not_kept_and_a_check_that_did_not_run_is_told(deck_env):
+    window = {"from": "2026-12-14T00:00:00+09:00", "to": "2026-12-21T00:00:00+09:00"}
+    deck_env.guard.answer(write={"refuse_containing": "SECRET", "reason": "names a boundary"})
+    refused = deck_env.client.post("/deck/calendar", json=_event("SECRET meeting"))
+    assert _error(refused) == (403, "deck_refused")
+    assert _error(deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window})) == (404, "calendar_not_configured")
+    assert deck_env.client.post("/deck/calendar", json=_event("fine")).status_code == 200
+    deck_env.guard.answer(write={"status": 2})
+    assert _error(deck_env.client.post("/deck/calendar", json=_event("again"))) == (503, "deck_check_failed")
+
+
+def test_an_event_with_no_title_or_a_wrong_time_is_refused_with_the_code_and_keeps_nothing(deck_env):
+    window = {"from": "2026-12-14T00:00:00+09:00", "to": "2026-12-28T00:00:00+09:00"}
+    cases = [({"title": "  "}, "missing_field:title"), ({"starts_at": "tomorrow"}, "invalid_time:starts_at"),
+             ({"ends_at": "later"}, "invalid_time:ends_at"), ({"ends_at": "2026-12-15T14:00:00+09:00"}, "end_before_start"),
+             ({"starts_at": "2026-12-20", "ends_at": "2026-12-20", "all_day": True}, "end_before_start"),
+             ({"starts_at": "2026-12-20T09:00:00+09:00", "ends_at": "2026-12-21", "all_day": True}, "invalid_time:starts_at")]
+    for changes, code in cases:
+        refused = deck_env.client.post("/deck/calendar", json=_event(**changes))
+        assert _error(refused) == (400, "deck_refused") and code in _codes(refused), changes
+    assert _error(deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window})) == (404, "calendar_not_configured")
+    assert deck_env.client.post("/deck/calendar", json={"tab": "ses_deck", "title": "x"}).status_code == 422
+    assert _error(deck_env.client.post("/deck/calendar", json=_event(tab="nobody"))) == (400, "deck_unknown_tab")
+    assert _error(deck_env.public.post("/deck/calendar", json=_event())) == (403, "deck_local_only")
+
+
+def test_a_time_with_no_offset_is_refused_by_the_door_itself_and_all_day_dates_are_not_asked_for_one(deck_env):
+    window = {"from": "2026-12-14T00:00:00+09:00", "to": "2026-12-28T00:00:00+09:00"}
+    for changes, code in (({"starts_at": "2026-12-15T15:00:00"}, "invalid_time:starts_at"), ({"ends_at": "2026-12-15T16:00:00"}, "invalid_time:ends_at")):
+        refused = deck_env.client.post("/deck/calendar", json=_event(**changes))
+        assert _error(refused) == (400, "deck_refused") and _codes(refused) == [code]
+    assert _error(deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window})) == (404, "calendar_not_configured")
+    assert deck_env.client.post("/deck/calendar", json=_event(starts_at="2026-12-15T15:00:00Z", ends_at="2026-12-15T16:00:00Z")).status_code == 200
+
+
+def test_the_calendar_is_read_from_the_book_it_names_when_the_tab_may_read_it(deck_env):
+    window = {"from": "2026-12-14T00:00:00+09:00", "to": "2026-12-28T00:00:00+09:00"}
+    deck_env.client.post("/deck/calendar", json={**_event("in personal"), "tab": "ses_company", "book": "personal"})
+    deck_env.client.post("/deck/calendar", json={**_event("in company"), "tab": "ses_company"})
+
+    def titles(book: str | None) -> list[str]:
+        asked = deck_env.client.get("/deck/calendar", params={"tab": "ses_company", **window, **({"book": book} if book else {})})
+        return [row["title"] for row in asked.json()["events"]]
+
+    assert titles(None) == titles("company") == ["in company"] and titles("personal") == ["in personal"]
+    assert [row["title"] for row in deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window, "book": "personal"}).json()["events"]] == [
+        "in personal"]
+    for book in ("company", "nowhere", "personal,company"):
+        assert _error(deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window, "book": book})) == (404, "deck_unknown_book")
