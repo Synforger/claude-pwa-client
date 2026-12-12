@@ -7,7 +7,8 @@ import asyncio
 from backend.deck.doors import notice_sender, open_books
 from backend.deck.service import calendar_service
 from backend.deck.store.book_declarations import read_declarations
-from backend.tests.deck.deck_env import CLIENT_TIER_ID, DECK_TIER_ID, deck_env, make_tree, wait_for  # noqa: F401
+from backend.tests.deck.deck_env import (CHILD_AGENT, CLIENT_TIER_ID, DECK_TIER_ID, add_child_tab, deck_env,  # noqa: F401
+                                         make_tree, wait_for)
 
 
 def _error(response) -> tuple[int, str]:
@@ -84,6 +85,32 @@ def test_a_tab_names_a_party_as_me_a_tab_or_a_person_and_the_tab_that_asks_holds
     handed = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "subtask", "parent_id": ids["task"], "title": "Hand", "assignee": "client", "done_condition": "one line"}}).json()["item"]
     assert handed["assignee"] == CLIENT_TIER_ID
+
+
+def test_a_child_tab_holds_rows_under_its_parents_tier_while_the_writer_stays_the_child(deck_env):
+    ids = make_tree(deck_env)
+    child = add_child_tab(deck_env)
+    mine = deck_env.client.get("/deck/mine", params={"tab": child}).json()
+    assert mine["tier"] == DECK_TIER_ID and ids["task"] in [row["id"] for row in mine["items"]]
+    made = deck_env.client.post("/deck/items", json={"tab": child, "book": "personal", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "By the child", "assignee": "me", "done_condition": "x"}}).json()["item"]
+    assert made["assignee"] == DECK_TIER_ID
+    named = deck_env.client.post("/deck/items", json={"tab": "ses_client", "book": "personal", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "Handed", "assignee": child, "done_condition": "x"}}).json()["item"]
+    assert named["assignee"] == DECK_TIER_ID
+    record = deck_env.client.get(f"/deck/items/personal/{made['id']}/record", params={"tab": child}).json()["events"]
+    assert (record[0]["writer_kind"], record[0]["writer_id"]) == ("tab", child)
+    done = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": child, "to": "done", "evidence": "a commit"})
+    assert done.status_code == 200 and done.json()["item"]["state"] == "done"
+
+
+def test_a_tab_with_no_parent_or_whose_parent_is_gone_holds_rows_under_its_own_agent(deck_env):
+    ids = make_tree(deck_env)
+    orphan = add_child_tab(deck_env, "ses_orphan", parent="ses_gone")
+    own = f"{CHILD_AGENT}:tiers/AP/tiers/Deck"
+    assert deck_env.client.get("/deck/mine", params={"tab": orphan}).json()["tier"] == own
+    refused = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": orphan, "to": "done", "evidence": "x"})
+    assert _error(refused) == (403, "deck_refused") and "not_the_closer:task" in _codes(refused)
 
 
 def test_what_a_tab_writes_is_judged_for_the_place_of_the_book_and_a_refused_text_writes_nothing(deck_env):
@@ -231,6 +258,22 @@ def test_a_row_of_an_outside_list_is_made_once_and_mended_after_with_the_time_it
     events = deck_env.client.get(f"/deck/items/personal/{first['item']['id']}/record", params={"tab": "ses_deck"}).json()["events"]
     assert events[0]["at"] == "2026-11-01T00:00:00+00:00"
     assert deck_env.client.post("/deck/items", json={**body, "source": "nocolon"}).status_code == 400
+
+
+def test_a_row_of_an_outside_list_made_with_no_state_comes_in_provisional_and_a_mend_keeps_the_state(deck_env):
+    ids = make_tree(deck_env)
+    body = {"tab": "ses_deck", "book": "personal", "source": "vikunja:12:9", "fields": {
+        "level": "subtask", "parent_id": ids["task"], "title": "Moved", "assignee": "operator", "done_condition": "answered"}}
+    first = deck_env.client.post("/deck/items", json=body)
+    item = first.json()["item"]
+    assert first.status_code == 200 and first.json()["created"] is True and item["state"] == "provisional"
+    assert not item["recommendation"] and not item["candidates"] and not item["due"]
+    mended = deck_env.client.post("/deck/items", json={**body, "fields": {**body["fields"], "title": "Moved again"}}).json()
+    assert mended["created"] is False and mended["item"]["title"] == "Moved again" and mended["item"]["state"] == "provisional"
+    cancelled = deck_env.client.post(f"/deck/items/personal/{item['id']}/state", json={"tab": "ses_deck", "to": "cancelled", "reason": "x"})
+    assert cancelled.status_code == 200
+    again = deck_env.client.post("/deck/items", json={**body, "fields": {**body["fields"], "title": "Moved once more"}}).json()
+    assert again["created"] is False and again["item"]["state"] == "cancelled"
 
 
 def test_the_calendar_doors_answer_from_the_book_the_tab_uses(deck_env):

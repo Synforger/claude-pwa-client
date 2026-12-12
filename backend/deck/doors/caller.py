@@ -29,9 +29,20 @@ class Caller:
         return Writer(WriterKind.TAB, self.tab_id, tier=self.tier_id)
 
 
+def tier_id_of_tab(tab_id: str) -> str:
+    """The id of the tier the tab `tab_id` holds rows for. A tab that has a parent (a child tab, a fork) holds its parent's
+    work by hand, so it counts under the agent of the tab at the top of its parents, not under the agent it runs as; a tab
+    with no parent, or whose parent is gone, under its own. The one place that makes this id from a tab."""
+    seen = {tab_id}
+    top = sessions_meta[tab_id]
+    while top.parent_id is not None and top.parent_id in sessions_meta and top.parent_id not in seen:
+        seen.add(top.parent_id)
+        top = sessions_meta[top.parent_id]
+    return make_tier_id(top.agent_id, tab_tier(tab_id))
+
+
 def caller_of(tab_id: str) -> Caller:
     """The caller of the tab `tab_id`. `deck_unknown_tab` (400) for an id that is no tab of this backend."""
-    meta = sessions_meta.get(tab_id)
-    if meta is None:
+    if tab_id not in sessions_meta:
         raise_error(400, "deck_unknown_tab", f"タブが見つかりません: {tab_id}", tab=tab_id)
-    return Caller(tab_id, make_tier_id(meta.agent_id, tab_tier(tab_id)), tier_folder(tab_id))
+    return Caller(tab_id, tier_id_of_tab(tab_id), tier_folder(tab_id))

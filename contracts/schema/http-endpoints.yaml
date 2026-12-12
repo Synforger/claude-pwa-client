@@ -2231,7 +2231,7 @@ endpoints:
     response_kind: json
     auth: localhost
     invariants:
-      - "a row is the tab's when its assignee is the tab's tier id and it is neither done nor cancelled; the tab's id is not looked at, so a restarted or forked tab sees the same rows"
+      - "a row is the tab's when its assignee is the tab's tier id and it is neither done nor cancelled; the tab's id is not looked at, so a restarted or forked tab sees the same rows; a child tab (a tab with a parent) counts under the agent of its parent, so it sees the rows of its parent's tier"
       - "the rows of a book keep that book's one order and the books follow in the order given"
     implementation: backend/routes/deck.py
 
@@ -2315,8 +2315,8 @@ endpoints:
       properties:
         tab:    { type: string, description: "the id of the tab that writes" }
         book:   { type: string, nullable: true, description: "the book to write; left out, the tab's default book" }
-        fields: { type: object, description: "the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates. An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab), `operator`, a tier id, or the id or name of a tab" }
-        source: { type: string, nullable: true, description: "`<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given; there is none, it is made" }
+        fields: { type: object, description: "the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates. An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab" }
+        source: { type: string, nullable: true, description: "`<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional`" }
         at:     { type: string, nullable: true, description: "an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there" }
       required: [tab, fields]
     response:

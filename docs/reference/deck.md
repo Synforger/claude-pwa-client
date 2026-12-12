@@ -32,8 +32,10 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 - 記録 (`record`) の各行に、 書き手の種類 (`human` / `tab`)、 id (タブの id、 操作者は `operator`)、 時刻が入ります。 記録は足すだけで、
   消せません (表が変更も削除も断ります)。
 - **段の id** (`owner`・`assignee` が持つ値) は `<エージェントの id>:<階層>` (例 `agent_a:tiers/AP/tiers/Deck`、 `agent_a:normal`)
-  です。 タブは `me` と書き、 タブの id や名前も書けます (その タブが働く階層の id になります)。 段の id を作るのは
-  `backend/deck/doors/tier_id.py` の 1 本です。
+  です。 タブは `me` と書き、 タブの id や名前も書けます (その タブが働く階層の id になります)。 親を持つタブ (子のタブ) は
+  親の仕事を手で持つ物なので、 エージェントの id は親のタブの物で作ります (書き手の印の tab の id は子のタブのままです)。
+  親が見つからないタブは自分の物のままです。 段の id の形を作るのは `backend/deck/doors/tier_id.py` の 1 本、 タブから段の id を
+  求めるのは `backend/deck/doors/caller.py` の `tier_id_of_tab` の 1 本です。
 - 人にしか書けない物 (仮の行を外す・目標を閉じる・`--needs-human` の行の答え) は、 タブの口が `403 deck_refused` で断り、
   画面の口 (`/deck/operator/`) からだけ入ります。 画面の口は番人がタブから閉じます (`local:<port>/deck/operator*`)。
 - 初めて Deck を呼んだタブには、 常設の行 (目標「日々の用事」・タブのプロジェクト・常設のタスク「判断待ち」) が backend の

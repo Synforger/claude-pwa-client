@@ -96,9 +96,10 @@ def upsert_by_source(database: DeckDatabase, writer: Writer, source_name: str, s
                      at: str | None = None) -> ChangeResult:
     """Make the row of an outside list, or mend it: the row with this source key is changed in the fields named in `fields`
     (a line of the record for each field that changed), and when there is none it is made from them (the level and the
-    parent are then named in `fields`). A state in `fields` moves the row. The level and the parent of a row that is
-    there cannot change. `at` names the time the record keeps (a row moved from another list keeps the day it was written
-    there)."""
+    parent are then named in `fields`; a row made with no state is made `provisional`, since what is moved from another
+    list has no recommendation or candidates yet). A state in `fields` moves a row that is there. The level and the parent
+    of a row that is there cannot change. `at` names the time the record keeps (a row moved from another list keeps the
+    day it was written there)."""
     if not source_name.strip() or not source_id.strip():
         raise Refused(["source_needs_name_and_id"])
     unknown = [name for name in fields if name not in FIELD_NAMES or name in ("id", "source_name", "source_id")]
@@ -108,7 +109,8 @@ def upsert_by_source(database: DeckDatabase, writer: Writer, source_name: str, s
     with database.transaction() as connection:
         existing = item_rows.find_by_source(connection, source_name, source_id)
         if existing is None:
-            made = checked_insert(connection, now, writer, Item(source_name=source_name, source_id=source_id, **_coerce_values(fields)))
+            made_from = {**fields, "state": fields.get("state") or State.PROVISIONAL.value}
+            made = checked_insert(connection, now, writer, Item(source_name=source_name, source_id=source_id, **_coerce_values(made_from)))
             return ChangeResult(made, created=True)
         return _mend(connection, now, writer, existing, dict(fields))
 
