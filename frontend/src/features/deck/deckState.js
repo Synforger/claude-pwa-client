@@ -1,0 +1,63 @@
+// The copy of Deck the screen keeps (the truth is the notebook files behind the backend): the count and revisions the
+// `deck` channel carries, and the picture of "your turn" read through the operator's doors. The steps that change the
+// picture are in yourTurnData.js; this file holds the store and sets it.
+
+import { createStore } from '../../state/_store.js'
+import { EMPTY_TURN, mergeRead, moveToAnswered, takeConfirmed } from './yourTurnData.js'
+
+const INITIAL = {
+  count: null,          // how many rows wait for the operator (from the channel; null until its first picture)
+  revisions: {},        // by book, a number that changes whenever a write went through the backend
+  loaded: false,        // the first read of "your turn" has come back
+  readRevisions: {},    // the revisions the picture was read at
+  turn: EMPTY_TURN,
+  readFailure: null,    // the code of the failure of the last read, null after one that went through
+}
+
+const store = createStore(INITIAL, { name: 'deck' })
+
+export const getSnapshot = () => store.getSnapshot()
+export const subscribe = (listener) => store.subscribe(listener)
+
+const isCount = (value) => Number.isInteger(value) && value >= 0
+const isRevisions = (value) => !!value && typeof value === 'object' && !Array.isArray(value)
+  && Object.values(value).every((number) => typeof number === 'number')
+
+/** Take in a picture of the `deck` channel. A malformed one leaves what is there (an old screen against a newer backend must not fall). */
+export function applyDeckFrame(data) {
+  if (!data || typeof data !== 'object' || !isCount(data.your_turn) || !isRevisions(data.revisions)) return
+  store.setState((prev) => ({ ...prev, count: data.your_turn, revisions: data.revisions }))
+}
+
+/** A read of the books named (null = all) came back, asked for when the books stood at `revisions`. */
+export function applyRead(books, revisions, response) {
+  store.setState((prev) => ({
+    ...prev,
+    loaded: true,
+    readFailure: null,
+    readRevisions: books === null ? revisions : { ...prev.readRevisions, ...Object.fromEntries(books.map((book) => [book, revisions[book]])) },
+    turn: mergeRead(prev.turn, books, response),
+  }))
+}
+
+export function applyReadFailure(code) {
+  store.setState((prev) => ({ ...prev, readFailure: code }))
+}
+
+/** The operator answered `item`: its row moves to "answered" now, and the count of the band goes down with it. */
+export function applyAnswered(item) {
+  store.setState((prev) => {
+    const turn = moveToAnswered(prev.turn, item)
+    if (turn === prev.turn) return prev
+    return { ...prev, turn, count: prev.count === null ? null : Math.max(0, prev.count - 1) }
+  })
+}
+
+export function applyConfirmed(item) {
+  store.setState((prev) => ({ ...prev, turn: takeConfirmed(prev.turn, item) }))
+}
+
+/** Forget everything (a test starts from the same place). */
+export function resetDeck() {
+  store.setState(INITIAL)
+}
