@@ -23,7 +23,7 @@ tabs deck mine [--book a,b]            the rows this tab's tier holds that are n
 tabs deck review [--book a,b]          open rows with a mark: a date past or within 3 days, a wait with its condition, a wait quiet 5 days, "someday" quiet 14
 tabs deck show <id> | record <id> | totals <id>     one row in full / what happened to it / its estimates and actuals
 tabs deck list [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
-tabs deck add <goal|project|task|subtask> <title> --parent N --assignee me --done-condition "..." [--due D] [--estimate-hours H] [--request <text|@file>] ...
+tabs deck add <goal|project|task|subtask> <title> --parent N --assignee me --done-condition "..." [--due D] [--estimate-hours H] [--request <text|@file>] [--next-step "..."] ...
 tabs deck set <id> --<field> <value> ...
 tabs deck start <id> [--estimate-head-usd $] [--estimate-children-usd $] [--estimate-hours H]
                                        take it up: it becomes `doing` and this conversation is written down (the actuals are counted from here)
@@ -72,6 +72,8 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   answer comes back, empty `waiting_on` (`set <id> --waiting-on ""`), then done.
 - **The first words of a request are kept as they were said.** When a row comes from the operator's words in your conversation, make
   it with `--request <their words|@file>`; it is written once with the row and no later write changes it (`request_text_fixed`).
+- **Keep the next step of your tasks written.** Each task you hold has `--next-step "<one sentence>"`: what is done next on it. Set it
+  when you take the task up and rewrite it as the work moves (`set <id> --next-step "..."`); the operator's list shows it under the task.
 - **A row you give to another tier tells that tier's tab** in one line (`<deck-notice kind="assigned" ...>`: read it with `tabs deck show`);
   you are not told of a row you give yourself, and the operator is not told by this.
 - **A question about what reaches people or outside, cannot be undone, money, keys or sudo (box 3) is always put with `--box3`.** The row

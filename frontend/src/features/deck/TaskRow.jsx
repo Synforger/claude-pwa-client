@@ -1,38 +1,30 @@
-// A task in the list: a box for its state, its title, what holds it back, the columns of its facts at the right, and under it its
-// subtasks, folded into one line or drawn as rows.
+// A task in the list: its title, what it does next and what holds it back under the title, the columns of its facts at the right, and under
+// it its subtasks, folded into one line or drawn as rows. Pressing the row does nothing: it is a row to read.
 
 import { useListBook } from './ListContext.js'
 import LevelTag from './LevelTag.jsx'
 import { DragHandle } from './RowControls.jsx'
 import RowColumns from './RowColumns.jsx'
+import { Blockers, CancelReason, NextStep, SubtaskProgress } from './RowNotes.jsx'
 import SubtaskSummary from './SubtaskSummary.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
-import { blockersOf } from './listStats.js'
-
-function Blockers({ item }) {
-  const { t, facts } = useListBook()
-  return blockersOf(item, facts).map((blocker) => {
-    const text = blocker.kind === 'row' ? t('deck.list_blocked_by', { title: blocker.title })
-      : blocker.kind === 'book' ? t('deck.list_blocked_by_book', { book: blocker.book })
-        : t('deck.list_waiting', { text: blocker.text })
-    return <div key={`${blocker.kind}:${blocker.title || blocker.book || blocker.text}`} className="deck-task-note" data-testid="deck-list-blocker">{text}</div>
-  })
-}
 
 export default function TaskRow({ node, children }) {
   const book = useListBook()
   const { item } = node
   return (
-    <div className={rowClasses('deck-task', node, book)} {...rowAttributes(node)}>
+    <div className={`${rowClasses('deck-task', node, book)}${item.state === 'provisional' ? ' deck-task-provisional' : ''}`} {...rowAttributes(node)}>
       <DragHandle item={item} />
-      <span className={`deck-box deck-box-${item.state}`} aria-hidden="true">{item.state === 'done' ? '✓' : ''}</span>
       <div className="deck-task-main">
         <span className="deck-task-name">
           <LevelTag level="task" />
           <span className="deck-list-title" data-testid="deck-list-title">{item.title}</span>
         </span>
+        <NextStep item={item} />
+        <SubtaskProgress item={item} />
         <Blockers item={item} />
         {item.labels.length > 0 && <div className="deck-task-note">{item.labels.map((label) => <span key={label} className="deck-row-label">#{label}</span>)}</div>}
+        <CancelReason item={item} />
       </div>
       <RowColumns node={node} />
       {node.children.length > 0 && <SubtaskSummary node={node}>{children}</SubtaskSummary>}

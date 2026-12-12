@@ -10,6 +10,8 @@ import { createContext, useContext } from 'react'
  * @property {boolean} withAgent more than one agent holds rows, so a tier's name has its agent in front
  * @property {import('./listStats.js').BookFacts} facts
  * @property {Record<string, string>} advice `health_advice` of the book
+ * @property {Record<string, string[]>} obstacles the titles of the late tasks under a goal or a project, by row id
+ * @property {Record<string, number>} workingChildren by the id of a subtask: how many child tabs that took it up are working now
  * @property {object} handlers the handlers of a drag handle
  * @property {{ id: number } | null} drag the row being dragged
  * @property {{ id: number, side: 'before' | 'after' } | null} dropAt where it would land

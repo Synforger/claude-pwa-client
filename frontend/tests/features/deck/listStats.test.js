@@ -51,14 +51,14 @@ describe('what holds a task back', () => {
   const linked = bookFacts({ items: ITEMS, links })
 
   it('names the rows it depends on that are not closed, and the book it waits for', () => {
-    expect(blockersOf(at(6), linked)).toEqual([{ kind: 'row', title: 'With subtasks' }])
+    expect(blockersOf(at(6), linked)).toEqual([{ kind: 'row', title: 'With subtasks', tier: null }])
     expect(blockersOf(at(7), linked)).toEqual([{ kind: 'book', book: 'company' }])
     expect(blockersOf(at(3), linked)).toEqual([])
   })
 
   it('says what a waiting task waits for, after the lines it depends on', () => {
     const waiting = { ...at(6), state: 'waiting', wait_condition: 'the review', waiting_on: 'Apple' }
-    expect(blockersOf(waiting, linked)).toEqual([{ kind: 'row', title: 'With subtasks' }, { kind: 'wait', text: 'the review / Apple' }])
+    expect(blockersOf(waiting, linked)).toEqual([{ kind: 'row', title: 'With subtasks', tier: null }, { kind: 'wait', text: 'the review / Apple' }])
     expect(blockersOf({ ...at(7), state: 'waiting' }, linked)).toEqual([{ kind: 'book', book: 'company' }])
   })
 })

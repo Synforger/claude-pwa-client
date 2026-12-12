@@ -1111,6 +1111,8 @@ export interface GetDeckItemsResponse {
       updated_at?: string
       /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
       request_text?: string | null
+      /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+      next_step?: string | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -1175,6 +1177,8 @@ export interface GetDeckItemsBookItemResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1285,6 +1289,8 @@ export interface GetDeckMineResponse {
       updated_at?: string
       /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
       request_text?: string | null
+      /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+      next_step?: string | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by: ("assignee" | "owner")[]
       labels: string[]
@@ -1350,6 +1356,8 @@ export interface GetDeckOrderResponse {
       updated_at?: string
       /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
       request_text?: string | null
+      /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+      next_step?: string | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -1416,6 +1424,8 @@ export interface GetDeckReviewResponse {
         updated_at?: string
         /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
         request_text?: string | null
+        /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+        next_step?: string | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -1445,7 +1455,7 @@ export interface PostDeckItemsRequest {
   tab: string
   /** the book to write; left out, the tab's default book */
   book?: string | null
-  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
+  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
   fields: Record<string, unknown>
   /** `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional` */
   source?: string | null
@@ -1510,6 +1520,8 @@ export interface PostDeckItemsResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1583,6 +1595,8 @@ export interface PatchDeckItemsBookItemResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1658,6 +1672,8 @@ export interface PostDeckItemsBookItemStateResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1732,6 +1748,8 @@ export interface PostDeckItemsBookItemStartResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1805,6 +1823,8 @@ export interface PostDeckItemsBookItemActualResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1876,6 +1896,8 @@ export interface PostDeckItemsBookItemAnswerResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1950,6 +1972,8 @@ export interface PostDeckItemsBookReorderResponse {
       updated_at?: string
       /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
       request_text?: string | null
+      /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+      next_step?: string | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -2079,6 +2103,8 @@ export interface PostDeckDecisionsResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2219,6 +2245,8 @@ export interface GetDeckOperatorYourTurnResponse {
         updated_at?: string
         /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
         request_text?: string | null
+        /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+        next_step?: string | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -2289,6 +2317,8 @@ export interface GetDeckOperatorYourTurnResponse {
         updated_at?: string
         /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
         request_text?: string | null
+        /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+        next_step?: string | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -2356,6 +2386,8 @@ export interface GetDeckOperatorYourTurnResponse {
         updated_at?: string
         /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
         request_text?: string | null
+        /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+        next_step?: string | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -2432,6 +2464,8 @@ export interface GetDeckOperatorItemsResponse {
           updated_at?: string
           /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
           request_text?: string | null
+          /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+          next_step?: string | null
           /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
           held_by?: ("assignee" | "owner")[]
           labels: string[]
@@ -2449,6 +2483,10 @@ export interface GetDeckOperatorItemsResponse {
         })[]
       /** by row id: the health Deck advises for a goal or project where it differs from what the owner set */
       health_advice: Record<string, string>
+      /** by row id of a goal or project that has late tasks (open, past their due) under it: their titles, by the ids of the tasks */
+      obstacles: Record<string, string[]>
+      /** by row id of an open subtask: how many child tabs that took it up (a `started` line of its record) are working now; a subtask with none is left out */
+      working_children: Record<string, number>
     })[]
 }
 
@@ -2553,6 +2591,8 @@ export interface PostDeckOperatorAnswerResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2625,6 +2665,8 @@ export interface PostDeckOperatorConfirmResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2699,6 +2741,8 @@ export interface PostDeckOperatorItemsResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2769,6 +2813,8 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2841,6 +2887,8 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     updated_at?: string
     /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
     request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2912,6 +2960,8 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       updated_at?: string
       /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
       request_text?: string | null
+      /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+      next_step?: string | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]

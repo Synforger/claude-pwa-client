@@ -10,7 +10,7 @@ export const TIER_CLIENT = 'agent_a:tiers/AP/tiers/Client'
 
 const fields = {
   description: null, purpose: null, owner: null, assignee: null, counterpart_tab: null, waiting_on: null, wait_condition: null,
-  deliverable: null, done_condition: null, done_evidence: null, cancel_reason: null, start_planned: null, start_actual: null,
+  deliverable: null, done_condition: null, done_evidence: null, cancel_reason: null, next_step: null, start_planned: null, start_actual: null,
   due: null, deadline: null, deadline_with: null, health: null, estimate_head_usd: null, estimate_children_usd: null, estimate_hours: null,
   actual_head_usd: null, actual_children_usd: null, actual_hours: null, needs_human: false, conclusion: null, recommendation: null,
   candidates: [], answer: null, permanent_key: null, source_name: null, source_id: null, labels: [], marks: [], rank: null,

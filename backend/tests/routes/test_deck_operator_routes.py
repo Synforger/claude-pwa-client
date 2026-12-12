@@ -95,6 +95,7 @@ def test_the_screen_reads_every_book_with_the_picture_of_each_and_a_book_that_is
     assert [book["name"] for book in picture["books"]] == ["company", "personal"] and picture["today"]
     personal = next(book for book in picture["books"] if book["name"] == "personal")
     assert {"Goal", "Project", "Task"} <= {row["title"] for row in personal["items"]} and personal["health_advice"] == {}
+    assert personal["obstacles"] == {} and personal["working_children"] == {}
     only = deck_env.screen.get("/deck/operator/items", params={"book": "personal"}).json()
     assert [book["name"] for book in only["books"]] == ["personal"]
     assert deck_env.screen.get("/deck/operator/items", params={"book": "nope"}).status_code == 404

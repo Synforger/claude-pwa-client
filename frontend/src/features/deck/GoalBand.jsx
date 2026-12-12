@@ -1,10 +1,12 @@
-// A goal in the list: a band with its term, how many of its projects are done and its health; its projects stand under it.
+// A goal in the list: a band with its term, how many of its projects are done, its health and the late tasks under it; its projects stand inside
+// it, so the yellow line at its left runs down the whole of what it holds.
 
 import { dayText } from './listFormat.js'
 import { useListBook } from './ListContext.js'
 import LevelTag from './LevelTag.jsx'
 import { DragHandle, FoldButton } from './RowControls.jsx'
 import { HealthChips } from './RowFacts.jsx'
+import { Obstacle } from './RowNotes.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
 import { progressOf } from './listStats.js'
 
@@ -15,8 +17,8 @@ export default function GoalBand({ node, children }) {
   const term = item.deadline || item.due
   const projects = progressOf(item, facts, 'project')
   return (
-    <>
-      <div className={rowClasses('deck-goal', node, book)} {...rowAttributes(node)}>
+    <section className={rowClasses('deck-goal', node, book)} {...rowAttributes(node)}>
+      <div className="deck-goal-head">
         <DragHandle item={item} />
         <FoldButton node={node} />
         <LevelTag level="goal" />
@@ -32,8 +34,9 @@ export default function GoalBand({ node, children }) {
             )}
           <HealthChips item={item} />
         </div>
+        <Obstacle item={item} />
       </div>
-      {children}
-    </>
+      {children && <div className="deck-goal-body">{children}</div>}
+    </section>
   )
 }

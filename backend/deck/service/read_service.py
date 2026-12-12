@@ -4,15 +4,17 @@ only; writes none. Called by the HTTP and command mouths and by the screens.
 from __future__ import annotations
 
 from datetime import date, datetime
+from typing import Callable
 
 from backend.deck.event import Event
 from backend.deck.item import Item
 from backend.deck.link import Link
 from backend.deck.rules import marks as marks_rules
 from backend.deck.rules.dates import parse_time
-from backend.deck.rules.health_advice import advised_health
+from backend.deck.rules.health_advice import advised_health, late_tasks
 from backend.deck.rules.priority_order import priority_order
 from backend.deck.rules.totals import Totals, totals_of
+from backend.deck.rules.working_children import working_children
 from backend.deck.store import event_log, item_rows, label_rows, link_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import Health, Holding, Mark
@@ -105,6 +107,19 @@ def health_advice(database: DeckDatabase, *, today: date | None = None) -> dict[
         if advice is not None and advice is not item.health:
             found[item.id or 0] = advice
     return found
+
+
+def late_task_titles(database: DeckDatabase, *, today: date | None = None) -> dict[int, list[str]]:
+    """For each goal and project that has late tasks under it, their titles (the obstacle it shows)."""
+    everything = list_items(database)
+    day = today or database.today()
+    found = {item.id or 0: [row.title for row in late_tasks(item, everything, day)] for item in everything}
+    return {item_id: titles for item_id, titles in found.items() if titles}
+
+
+def working_children_of_subtasks(database: DeckDatabase, is_working_child: Callable[[str], bool]) -> dict[int, int]:
+    """For each open subtask, how many child tabs that took it up are working now (`is_working_child` says it of a conversation)."""
+    return working_children(list_items(database), events_of(database), is_working_child)
 
 
 def totals_under(database: DeckDatabase, item_id: int) -> Totals:

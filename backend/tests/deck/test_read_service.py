@@ -7,7 +7,7 @@ from datetime import date, datetime, timezone
 from backend.deck.rules.totals import Amounts
 from backend.deck.service import item_service, link_service, read_service
 from backend.deck.vocabulary import OPERATOR, Health, Level, Mark, State
-from backend.tests.deck.builders import tab
+from backend.tests.deck.builders import ESTIMATES, tab
 
 TODAY = date(2026, 12, 12)
 NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
@@ -102,6 +102,27 @@ def test_a_goal_and_a_project_with_a_late_open_task_are_advised_at_risk_until_th
     assert advice == {rows.goal: Health.AT_RISK, rows.project_deck: Health.AT_RISK}
     item_service.update_item(database, tab("deck", "tab-deck"), rows.project_deck, {"health": "at_risk"})
     assert read_service.health_advice(database, today=TODAY) == {rows.goal: Health.AT_RISK}
+
+
+def test_a_goal_and_a_project_name_the_late_open_tasks_under_them_and_a_task_names_none(sample) -> None:
+    database, rows = sample
+    assert read_service.late_task_titles(database, today=TODAY) == {}
+    item_service.update_item(database, tab("deck", "tab-deck"), rows.task_blocking, {"due": "2026-12-10"})
+    title = read_service.get_item(database, rows.task_blocking).title
+    assert read_service.late_task_titles(database, today=TODAY) == {rows.goal: [title], rows.project_deck: [title]}
+
+
+def test_a_subtask_counts_the_child_tabs_that_took_it_up_and_are_working_now_and_a_cancelled_one_counts_none(sample) -> None:
+    database, rows = sample
+    writer = tab("deck", "tab-deck")
+    item_service.update_item(database, writer, rows.subtask_own, dict(ESTIMATES))
+    for session_id in ("child-1", "child-2", "tier-tab"):
+        item_service.start_item(database, writer, rows.subtask_own, session_id)
+    is_working_child = lambda session_id: session_id == "child-1"  # noqa: E731
+    assert read_service.working_children_of_subtasks(database, is_working_child) == {rows.subtask_own: 1}
+    assert read_service.working_children_of_subtasks(database, lambda session_id: False) == {}
+    item_service.move_state(database, writer, rows.subtask_own, "cancelled", reason="not needed")
+    assert read_service.working_children_of_subtasks(database, lambda session_id: True) == {}
 
 
 def test_totals_add_the_leaves_under_a_row(sample) -> None:

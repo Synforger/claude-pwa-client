@@ -14,6 +14,7 @@ from fastapi import APIRouter, Query, Request, Response
 
 from backend._common.errors import raise_error
 from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_its_screen
+from backend._common.state import sessions_meta
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors import book_reader, deck_wake, notice_sender
@@ -31,6 +32,7 @@ from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, State
+from backend.routes.overview import is_busy
 from backend._generated.http_endpoints import (
     PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorConfirmRequest,
     PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest)
@@ -122,10 +124,19 @@ async def get_items(request: Request, book: str | None = None) -> dict:
             "books": [await asyncio.to_thread(_book_picture, declaration, database) for declaration, database in books]}
 
 
+def _is_working_child(session_id: str) -> bool:
+    """Whether the conversation is a child tab (one a tab opened to hand work to) whose claude is working now."""
+    tab = sessions_meta.get(session_id)
+    return tab is not None and tab.child and is_busy(session_id)
+
+
 def _book_picture(book: BookDeclaration, database: DeckDatabase) -> dict[str, Any]:
     return {"name": book.name, "items": book_reader.read_rows(database, book.name),
             "links": [link_json(link) for link in read_service.list_links(database)],
-            "health_advice": {str(item_id): health.value for item_id, health in read_service.health_advice(database).items()}}
+            "health_advice": {str(item_id): health.value for item_id, health in read_service.health_advice(database).items()},
+            "obstacles": {str(item_id): titles for item_id, titles in read_service.late_task_titles(database).items()},
+            "working_children": {str(item_id): count for item_id, count
+                                 in read_service.working_children_of_subtasks(database, _is_working_child).items()}}
 
 
 @router.get("/deck/operator/outlook")

@@ -11,6 +11,9 @@ import ListNode from './ListNode.jsx'
 import { brothersInView, ROOT } from './listTree.js'
 import { useRowDrag } from './useRowDrag.js'
 
+/** What a book that sends no obstacles or working children has of them. */
+const NONE = Object.freeze({})
+
 /** Where the dragged row would land: before the brother at its index, else after the last. */
 function landingOf(nodes, drag) {
   if (!drag) return null
@@ -34,8 +37,11 @@ export default function BookSection({ book, facts, nodes, today, withAgent, togg
   const { drag, handlers } = useRowDrag({ onDrop })
   const dropAt = useMemo(() => landingOf(nodes, drag), [nodes, drag])
   const shared = useMemo(
-    () => ({ t, today, withAgent, facts, advice: book.health_advice, handlers, drag, dropAt, toggle }),
-    [t, today, withAgent, facts, book.health_advice, handlers, drag, dropAt, toggle],
+    () => ({
+      t, today, withAgent, facts, advice: book.health_advice, obstacles: book.obstacles || NONE,
+      workingChildren: book.working_children || NONE, handlers, drag, dropAt, toggle,
+    }),
+    [t, today, withAgent, facts, book.health_advice, book.obstacles, book.working_children, handlers, drag, dropAt, toggle],
   )
 
   if (nodes.length === 0) return null
