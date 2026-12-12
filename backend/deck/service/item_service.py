@@ -1,0 +1,229 @@
+"""Make a row, change its fields, move its state, answer a question of the operator's, put the siblings in a new order. Every
+write takes the writer (a kind and an id; the mouth that received the write decides them, this file records them), is
+judged by `rules/`, is written in one transaction together with its lines of the record, and gives back the tabs to tell.
+A refused write raises `Refused` and writes nothing. Called by the HTTP and command mouths.
+"""
+from __future__ import annotations
+
+import sqlite3
+from typing import Any, Mapping, Sequence
+
+from backend.deck.item import ACTUAL_FIELDS, FIELD_NAMES, Item
+from backend.deck.notice import Notice
+from backend.deck.refused import Refused
+from backend.deck.rules import change_events
+from backend.deck.rules.dates import parse_time
+from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
+from backend.deck.rules.notices import answer_notice, dependents_of, unblocked_notices
+from backend.deck.rules.state_moves import move_problems
+from backend.deck.service.change_result import ChangeResult
+from backend.deck.service.item_insert import checked_insert
+from backend.deck.store import event_log, item_rows, link_rows
+from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.vocabulary import EventKind, Health, Level, State
+from backend.deck.writer import Writer
+
+
+def create_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | None = None) -> Item:
+    """Add a row at the end of its siblings. `item` carries the level, the parent and the fields; the id, the position and
+    the times are set here (`at` names the time the record keeps, the time now when left out). A tab may make a row in any
+    open state; a standing row is made by `permanent_service` only."""
+    now = database.stamp(at)
+    with database.transaction() as connection:
+        return checked_insert(connection, now, writer, item)
+
+
+def update_item(database: DeckDatabase, writer: Writer, item_id: int, changes: Mapping[str, Any], *, at: str | None = None) -> ChangeResult:
+    """Change fields of a row. `changes` names only what changes (`EDITABLE_FIELDS`; the state moves with `move_state`).
+    `at` names the time the record keeps (the time now when left out)."""
+    now = database.stamp(at)
+    with database.transaction() as connection:
+        return _update(connection, now, writer, item_id, changes)
+
+
+def move_state(database: DeckDatabase, writer: Writer, item_id: int, to_state: State | str, *, reason: str | None = None,
+               evidence: str | None = None, session_id: str | None = None, at: str | None = None) -> ChangeResult:
+    """Move a row to `to_state`. `reason` is the line a cancel needs, `evidence` the proof a task needs to be done, and
+    `session_id` (only when starting, `doing`) the conversation that takes the work up, kept in the record.
+    `at` names the time the record keeps."""
+    now = database.stamp(at)
+    with database.transaction() as connection:
+        return _move(connection, now, writer, item_id, State(to_state), reason, evidence, session_id)
+
+
+def start_item(database: DeckDatabase, writer: Writer, item_id: int, session_id: str, *, at: str | None = None) -> ChangeResult:
+    """Take a row up: move it to `doing` and write `session_id`, the conversation that takes the work, into the record as a
+    `started` line. A row that is already `doing` is not moved; the line is added all the same, so that a
+    session taking over from another leaves a point to cut the actuals at."""
+    if not session_id.strip():
+        raise Refused(["session_id_required"])
+    now = database.stamp(at)
+    with database.transaction() as connection:
+        before, _ = _load(connection, item_id)
+        if before.state is not State.DOING:
+            return _move(connection, now, writer, item_id, State.DOING, None, None, session_id)
+        event_log.append(connection, item_id, now, writer, EventKind.STARTED, {"session_id": session_id})
+        return ChangeResult(before)
+
+
+def record_actual(database: DeckDatabase, writer: Writer, item_id: int, *, head_usd: float | None = None,
+                  children_usd: float | None = None, hours: float | None = None, at: str | None = None) -> ChangeResult:
+    """Write the actuals of a row: dollars of the head, dollars of the children, hours (the value is given, never counted
+    here). Only the numbers given are written; each change is a line of the record."""
+    given = dict(zip(ACTUAL_FIELDS, (head_usd, children_usd, hours)))
+    changes = {name: value for name, value in given.items() if value is not None}
+    if not changes:
+        raise Refused(["nothing_to_record"])
+    return update_item(database, writer, item_id, changes, at=at)
+
+
+def upsert_by_source(database: DeckDatabase, writer: Writer, source_name: str, source_id: str, fields: Mapping[str, Any], *,
+                     at: str | None = None) -> ChangeResult:
+    """Make the row of an outside list, or mend it: the row with this source key is changed in the fields named in `fields`
+    (a line of the record for each field that changed), and when there is none it is made from them (the level and the
+    parent are then named in `fields`). A state in `fields` moves the row. The level and the parent of a row that is
+    there cannot change. `at` names the time the record keeps (a row moved from another list keeps the day it was written
+    there)."""
+    if not source_name.strip() or not source_id.strip():
+        raise Refused(["source_needs_name_and_id"])
+    unknown = [name for name in fields if name not in FIELD_NAMES or name in ("id", "source_name", "source_id")]
+    if unknown:
+        raise Refused([f"field_not_allowed:{name}" for name in unknown])
+    now = database.stamp(at)
+    with database.transaction() as connection:
+        existing = item_rows.find_by_source(connection, source_name, source_id)
+        if existing is None:
+            made = checked_insert(connection, now, writer, Item(source_name=source_name, source_id=source_id, **_coerce_values(fields)))
+            return ChangeResult(made, created=True)
+        return _mend(connection, now, writer, existing, dict(fields))
+
+
+def answer_item(database: DeckDatabase, writer: Writer, item_id: int, answer: str, *, at: str | None = None) -> ChangeResult:
+    """Record the answer to a row and close it, in one write: the operator deciding on the screen, or the tab that holds the
+    question writing what the operator said in its conversation (refused for a row that needs a human answer)."""
+    now = database.stamp(at)
+    with database.transaction() as connection:
+        answered = _update(connection, now, writer, item_id, {"answer": answer})
+        if answered.item.state is State.DONE:
+            return answered
+        closed = _move(connection, now, writer, item_id, State.DONE, None, None, None)
+        return ChangeResult(closed.item, (*answered.notices, *closed.notices))
+
+
+def reorder_children(database: DeckDatabase, writer: Writer, parent_id: int | None, ordered_ids: Sequence[int], *,
+                     at: str | None = None) -> list[Item]:
+    """Put the rows under `parent_id` (the goals for `None`) in the order of `ordered_ids`, which must name each of them
+    once. → the rows in their new order. `at` names the time the record keeps."""
+    now = database.stamp(at)
+    with database.transaction() as connection:
+        children = item_rows.list_children(connection, parent_id)
+        if sorted(ordered_ids) != sorted(child.id or 0 for child in children):
+            raise Refused(["not_exactly_the_children"])
+        by_id = {child.id: child for child in children}
+        for position, item_id in enumerate(ordered_ids):
+            child = by_id[item_id]
+            if child.position != position:
+                item_rows.replace(connection, child.with_changes(position=position, updated_at=now))
+                event_log.append(connection, item_id, now, writer, EventKind.REORDERED, {"from": child.position, "to": position})
+        return item_rows.list_children(connection, parent_id)
+
+
+def _refuse(problems: list[str]) -> None:
+    if problems:
+        raise Refused(list(dict.fromkeys(problems)))
+
+
+def _load(connection: sqlite3.Connection, item_id: int) -> tuple[Item, Item | None]:
+    item = item_rows.get(connection, item_id)
+    if item is None:
+        raise Refused(["not_found"])
+    return item, item_rows.get(connection, item.parent_id) if item.parent_id is not None else None
+
+
+def _coerce_values(changes: Mapping[str, Any]) -> dict[str, Any]:
+    """The values of `changes` as an `Item` holds them (a health given as text, a list of candidates)."""
+    try:
+        return _typed(changes)
+    except ValueError as error:
+        raise Refused([f"invalid_value:{error}"]) from error
+
+
+def _typed(changes: Mapping[str, Any]) -> dict[str, Any]:
+    values = dict(changes)
+    for name, kind in (("level", Level), ("state", State)):
+        if name in values:
+            values[name] = kind(values[name])
+    if values.get("health") is not None:
+        values["health"] = Health(values["health"])
+    if "candidates" in values:
+        values["candidates"] = tuple(values["candidates"] or ())
+    if "needs_human" in values:
+        values["needs_human"] = bool(values["needs_human"])
+    return values
+
+
+def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, changes: Mapping[str, Any]) -> ChangeResult:
+    before, parent = _load(connection, item_id)
+    _refuse(unknown_or_fixed_fields(changes))
+    values = _coerce_values(changes)
+    after = before.with_changes(**values)
+    if after == before:
+        return ChangeResult(before)
+    _refuse(edit_problems(before, after, parent, writer))
+    after = after.with_changes(updated_at=now)
+    item_rows.replace(connection, after)
+    for kind, details in change_events.field_events(before, after, frozenset(values)):
+        event_log.append(connection, item_id, now, writer, kind, details)
+    notice = answer_notice(before, after, parent)
+    return ChangeResult(after, (notice,) if notice else ())
+
+
+def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, to_state: State,
+          reason: str | None, evidence: str | None, session_id: str | None) -> ChangeResult:
+    before, parent = _load(connection, item_id)
+    if session_id is not None and to_state is not State.DOING:
+        raise Refused(["session_id_only_when_starting"])
+    changes: dict[str, Any] = {"state": to_state, "updated_at": now}
+    changes["cancel_reason"] = reason if to_state is State.CANCELLED else None
+    if evidence is not None:
+        changes["done_evidence"] = evidence
+    if to_state is State.DOING and before.start_actual is None:
+        changes["start_actual"] = parse_time(now).astimezone().date().isoformat()
+    after = before.with_changes(**changes)
+    _refuse(move_problems(before, after, parent, writer))
+    item_rows.replace(connection, after)
+    state_details: dict[str, Any] = {"from": before.state.value, "to": to_state.value}
+    if to_state is State.CANCELLED:
+        state_details["reason"] = reason
+    event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED, state_details)
+    for kind, details in change_events.field_events(before, after, {"done_evidence", "start_actual"}):
+        event_log.append(connection, item_id, now, writer, kind, details)
+    if session_id is not None:
+        event_log.append(connection, item_id, now, writer, EventKind.STARTED, {"session_id": session_id})
+    notices = _resolve_dependents(connection, now, writer, after) if to_state is State.DONE else []
+    return ChangeResult(after, tuple(notices))
+
+
+def _resolve_dependents(connection: sqlite3.Connection, now: str, writer: Writer, done: Item) -> list[Notice]:
+    """Record on every open row that waited for `done` that the wait is over, and name the tabs whose rows wait for nothing
+    else now."""
+    links = link_rows.list_all(connection)
+    by_id = {item.id: item for item in item_rows.list_all(connection)}
+    for dependent in dependents_of(done.id or 0, links, by_id):
+        event_log.append(connection, dependent.id or 0, now, writer, EventKind.DEPENDENCY_RESOLVED,
+                         {"prerequisite_id": done.id, "prerequisite_title": done.title})
+    return unblocked_notices(done, links, by_id)
+
+
+def _mend(connection: sqlite3.Connection, now: str, writer: Writer, existing: Item, fields: dict[str, Any]) -> ChangeResult:
+    """Change the row of a source key to what `fields` says (the state last, so that its proof and reason are in)."""
+    typed = _coerce_values(fields)
+    for name in ("level", "parent_id"):
+        if name in typed and typed.pop(name) != getattr(existing, name):
+            raise Refused([f"field_not_editable:{name}"])
+    state, reason = typed.pop("state", None), typed.pop("cancel_reason", None)
+    result = _update(connection, now, writer, existing.id or 0, typed) if typed else ChangeResult(existing)
+    if state is None or state is result.item.state:
+        return result
+    moved = _move(connection, now, writer, existing.id or 0, state, reason, None, None)
+    return ChangeResult(moved.item, (*result.notices, *moved.notices))

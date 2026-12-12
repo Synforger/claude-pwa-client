@@ -1,0 +1,106 @@
+"""Reading Deck: one row, the rows under a parent, the rows of one assignee that are not done, the one order of what to do, the marks, the totals, the record and the lines of a row. Reads
+only; writes none. Called by the HTTP and command mouths and by the screens.
+"""
+from __future__ import annotations
+
+from datetime import date, datetime
+
+from backend.deck.event import Event
+from backend.deck.item import Item
+from backend.deck.link import Link
+from backend.deck.rules import marks as marks_rules
+from backend.deck.rules.dates import parse_time
+from backend.deck.rules.health_advice import advised_health
+from backend.deck.rules.priority_order import priority_order
+from backend.deck.rules.totals import Totals, totals_of
+from backend.deck.store import event_log, item_rows, label_rows, link_rows
+from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.vocabulary import Health, Mark
+
+
+def get_item(database: DeckDatabase, item_id: int) -> Item | None:
+    with database.reading() as connection:
+        return item_rows.get(connection, item_id)
+
+
+def list_items(database: DeckDatabase) -> list[Item]:
+    """Every row, by id."""
+    with database.reading() as connection:
+        return item_rows.list_all(connection)
+
+
+def list_children(database: DeckDatabase, parent_id: int | None) -> list[Item]:
+    """The rows under `parent_id` (the goals for `None`), in their position."""
+    with database.reading() as connection:
+        return item_rows.list_children(connection, parent_id)
+
+
+def list_assigned(database: DeckDatabase, assignee: str, *, today: date | None = None) -> list[Item]:
+    """The rows whose assignee is `assignee` and that are neither done nor cancelled, in the one order of what to do
+    (tasks and subtasks first, in their order; a goal or a project after them)."""
+    with database.reading() as connection:
+        mine = item_rows.list_assigned_open(connection, assignee)
+        everything = item_rows.list_all(connection)
+        links = link_rows.list_all(connection)
+    rank = {item.id: place for place, item in enumerate(priority_order(everything, links, today or database.today()))}
+    return sorted(mine, key=lambda item: (item.id not in rank, rank.get(item.id, 0), item.id or 0))
+
+
+def ordered_items(database: DeckDatabase, *, today: date | None = None) -> list[Item]:
+    """The open tasks and subtasks of the whole file in the one order of what to do."""
+    with database.reading() as connection:
+        everything = item_rows.list_all(connection)
+        links = link_rows.list_all(connection)
+    return priority_order(everything, links, today or database.today())
+
+
+def marks_of_all(database: DeckDatabase, *, today: date | None = None, now: datetime | None = None) -> dict[int, list[Mark]]:
+    """The marks of every row that has any, by id. The days a row has been quiet are counted from the last line of its
+    record."""
+    with database.reading() as connection:
+        everything = item_rows.list_all(connection)
+        last_times = event_log.last_times(connection)
+    last_changed = {item_id: moment for item_id, text in last_times.items() if (moment := parse_time(text)) is not None}
+    return marks_rules.all_marks(everything, today or database.today(), now or parse_time(database.now()), last_changed)
+
+
+def review(database: DeckDatabase, *, today: date | None = None, now: datetime | None = None) -> list[tuple[Item, list[Mark]]]:
+    """The rows that are not done and have a mark of the review (past its date, a date within 3 days, a wait that names its
+    condition, a wait quiet for 5 days, a `someday` quiet for 14), each with those marks; by id."""
+    marks = marks_of_all(database, today=today, now=now)
+    shown = {item_id: [mark for mark in found if mark in marks_rules.REVIEW_MARKS] for item_id, found in marks.items()}
+    return [(item, shown[item.id]) for item in list_items(database) if item.id in shown and shown[item.id]]
+
+
+def health_advice(database: DeckDatabase, *, today: date | None = None) -> dict[int, Health]:
+    """The health Deck advises for each goal and project where it differs from what the owner set."""
+    everything = list_items(database)
+    day = today or database.today()
+    found: dict[int, Health] = {}
+    for item in everything:
+        advice = advised_health(item, everything, day)
+        if advice is not None and advice is not item.health:
+            found[item.id or 0] = advice
+    return found
+
+
+def totals_under(database: DeckDatabase, item_id: int) -> Totals:
+    """The estimates and the actuals added up from the leaves under (and in) the row."""
+    return totals_of(item_id, list_items(database))
+
+
+def events_of(database: DeckDatabase, item_id: int | None = None) -> list[Event]:
+    """The record of one row (of every row for `None`), oldest first."""
+    with database.reading() as connection:
+        return event_log.read(connection, item_id)
+
+
+def links_of(database: DeckDatabase, item_id: int) -> list[Link]:
+    """The lines that start at, or end at, the row."""
+    with database.reading() as connection:
+        return link_rows.list_of_item(connection, item_id)
+
+
+def labels_of(database: DeckDatabase, item_id: int) -> list[str]:
+    with database.reading() as connection:
+        return label_rows.names_of(connection, item_id)

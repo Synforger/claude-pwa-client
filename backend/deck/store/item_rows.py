@@ -1,0 +1,90 @@
+"""Rows of `items` as `Item` values: read one or all, add one, replace one, move positions. Reads and writes the table
+only; judging whether a write is allowed is `rules/`, deciding to write is `service/`. Used by `service/`.
+"""
+from __future__ import annotations
+
+import json
+import sqlite3
+from typing import Any
+
+from backend.deck.item import FIELD_NAMES, Item
+from backend.deck.vocabulary import Health, Level, State
+
+_COLUMNS = ", ".join(FIELD_NAMES)
+_WRITTEN = [name for name in FIELD_NAMES if name != "id"]
+
+
+def to_item(row: sqlite3.Row) -> Item:
+    values: dict[str, Any] = {name: row[name] for name in FIELD_NAMES}
+    values["level"] = Level(values["level"])
+    values["state"] = State(values["state"])
+    values["health"] = Health(values["health"]) if values["health"] is not None else None
+    values["needs_human"] = bool(values["needs_human"])
+    values["candidates"] = tuple(json.loads(values["candidates"]))
+    return Item(**values)
+
+
+def _parameters(item: Item) -> dict[str, Any]:
+    values: dict[str, Any] = {name: getattr(item, name) for name in FIELD_NAMES}
+    for name in ("level", "state", "health"):
+        values[name] = values[name].value if values[name] is not None else None
+    values["needs_human"] = int(item.needs_human)
+    values["candidates"] = json.dumps(list(item.candidates), ensure_ascii=False)
+    return values
+
+
+def get(connection: sqlite3.Connection, item_id: int) -> Item | None:
+    row = connection.execute(f"SELECT {_COLUMNS} FROM items WHERE id = ?", (item_id,)).fetchone()
+    return to_item(row) if row is not None else None
+
+
+def list_all(connection: sqlite3.Connection) -> list[Item]:
+    """Every row, by id."""
+    return [to_item(row) for row in connection.execute(f"SELECT {_COLUMNS} FROM items ORDER BY id")]
+
+
+def list_children(connection: sqlite3.Connection, parent_id: int | None) -> list[Item]:
+    """The rows under `parent_id` (the goals for `None`), in their position."""
+    rows = connection.execute(
+        f"SELECT {_COLUMNS} FROM items WHERE parent_id IS ? ORDER BY position, id", (parent_id,)
+    )
+    return [to_item(row) for row in rows]
+
+
+def find_by_permanent_key(connection: sqlite3.Connection, key: str) -> Item | None:
+    row = connection.execute(f"SELECT {_COLUMNS} FROM items WHERE permanent_key = ?", (key,)).fetchone()
+    return to_item(row) if row is not None else None
+
+
+def find_by_source(connection: sqlite3.Connection, source_name: str, source_id: str) -> Item | None:
+    row = connection.execute(
+        f"SELECT {_COLUMNS} FROM items WHERE source_name = ? AND source_id = ?", (source_name, source_id)
+    ).fetchone()
+    return to_item(row) if row is not None else None
+
+
+def list_assigned_open(connection: sqlite3.Connection, assignee: str) -> list[Item]:
+    """The rows whose assignee is `assignee` and that are neither done nor cancelled, by id."""
+    rows = connection.execute(
+        f"SELECT {_COLUMNS} FROM items WHERE assignee = ? AND state NOT IN (?, ?) ORDER BY id",
+        (assignee, State.DONE.value, State.CANCELLED.value),
+    )
+    return [to_item(row) for row in rows]
+
+
+def next_position(connection: sqlite3.Connection, parent_id: int | None) -> int:
+    row = connection.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM items WHERE parent_id IS ?", (parent_id,)).fetchone()
+    return row[0]
+
+
+def add(connection: sqlite3.Connection, item: Item) -> int:
+    """Add a row. → its id."""
+    placeholders = ", ".join(f":{name}" for name in _WRITTEN)
+    cursor = connection.execute(f"INSERT INTO items ({', '.join(_WRITTEN)}) VALUES ({placeholders})", _parameters(item))
+    return int(cursor.lastrowid)
+
+
+def replace(connection: sqlite3.Connection, item: Item) -> None:
+    """Write every field of the row `item.id`."""
+    assignments = ", ".join(f"{name} = :{name}" for name in _WRITTEN)
+    connection.execute(f"UPDATE items SET {assignments} WHERE id = :id", _parameters(item))

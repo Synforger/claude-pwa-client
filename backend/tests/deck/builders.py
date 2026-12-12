@@ -1,0 +1,52 @@
+"""Valid rows of each level and the writers the tests use, so that a test names only what it is about. Used by the tests of
+`backend/deck/`."""
+from __future__ import annotations
+
+from typing import Any
+
+from backend.deck.item import Item
+from backend.deck.vocabulary import OPERATOR, Level, State, WriterKind
+from backend.deck.writer import Writer
+
+HUMAN = Writer(WriterKind.HUMAN, "operator")
+
+
+def tab(tier: str, tab_id: str | None = None) -> Writer:
+    return Writer(WriterKind.TAB, tab_id or f"tab-{tier}", tier=tier)
+
+
+def goal(**changes: Any) -> Item:
+    values: dict[str, Any] = dict(level=Level.GOAL, title="goal", deadline="2026-12-31", due="2026-12-28", done_condition="shipped")
+    return Item(**{**values, **changes})
+
+
+def project(**changes: Any) -> Item:
+    values: dict[str, Any] = dict(level=Level.PROJECT, parent_id=1, title="project", owner="alpha", deliverable="a repo",
+                                  done_condition="merged", purpose="to ship")
+    return Item(**{**values, **changes})
+
+
+def task(**changes: Any) -> Item:
+    values: dict[str, Any] = dict(level=Level.TASK, parent_id=2, title="task", assignee="alpha", done_condition="it works")
+    return Item(**{**values, **changes})
+
+
+def subtask(**changes: Any) -> Item:
+    values: dict[str, Any] = dict(level=Level.SUBTASK, parent_id=3, title="subtask", assignee="alpha", done_condition="one line")
+    return Item(**{**values, **changes})
+
+
+def operator_subtask(**changes: Any) -> Item:
+    values: dict[str, Any] = dict(assignee=OPERATOR, due="2026-12-14", recommendation="yes", candidates=("yes", "no"),
+                                  counterpart_tab="tab-alpha", state=State.TODO)
+    return subtask(**{**values, **changes})
+
+
+def build_tree(database) -> dict[str, int]:
+    """A goal, a project of `alpha` under it and a task of `alpha` under that, made through the service. → their ids."""
+    from backend.deck.service import item_service
+
+    goal_id = item_service.create_item(database, HUMAN, goal()).id
+    project_id = item_service.create_item(database, tab("alpha"), project(parent_id=goal_id)).id
+    task_id = item_service.create_item(database, tab("alpha"), task(parent_id=project_id)).id
+    return {"goal": goal_id, "project": project_id, "task": task_id}

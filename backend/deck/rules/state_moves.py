@@ -1,0 +1,63 @@
+"""Which state a row may move to, and who may move it. Pure: it takes the row before and after the
+move, the parent and the writer, and answers with the codes of what is wrong, an empty list when the move may go.
+
+The moves: a provisional row leaves only by the operator's hand (a tab may still cancel its own mistake), a task is done
+only with its proof, a row that needs a human answer is done only by a human write, a project is closed by its owner, a
+task by its assignee, a goal by the operator, a row is cancelled only with a reason, and a standing row is never closed.
+Used by `service/item_service.py`.
+"""
+from __future__ import annotations
+
+from backend.deck.item import Item
+from backend.deck.rules.required_fields import item_problems
+from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, State
+from backend.deck.writer import Writer
+
+ALLOWED_MOVES: dict[State, frozenset[State]] = {
+    State.PROVISIONAL: frozenset({State.TODO, State.DOING, State.WAITING, State.SOMEDAY, State.CANCELLED}),
+    State.TODO: frozenset({State.DOING, State.WAITING, State.SOMEDAY, State.DONE, State.CANCELLED}),
+    State.DOING: frozenset({State.TODO, State.WAITING, State.DONE, State.CANCELLED}),
+    State.WAITING: frozenset({State.TODO, State.DOING, State.SOMEDAY, State.DONE, State.CANCELLED}),
+    State.SOMEDAY: frozenset({State.TODO, State.DOING, State.CANCELLED}),
+    State.DONE: frozenset({State.DOING}),
+    State.CANCELLED: frozenset({State.TODO}),
+}
+
+
+def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer) -> list[str]:
+    """The codes of everything wrong with moving `before` to `after` (the same row with the new state and what the move
+    carries: the proof of a done, the reason of a cancel) by `writer`."""
+    if after.state is before.state:
+        return ["already_in_state"]
+    if after.state not in ALLOWED_MOVES[before.state]:
+        return [f"move_not_allowed:{before.state.value}>{after.state.value}"]
+    if before.permanent_key is not None and after.state in CLOSED_STATES:
+        return ["permanent_cannot_close"]
+    problems = _permission_problems(before, after, writer)
+    return problems or item_problems(after, parent)
+
+
+def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]:
+    if before.state is State.PROVISIONAL and after.state is not State.CANCELLED and not writer.is_human:
+        return ["operator_only:confirm_provisional"]
+    if after.state is State.DONE and before.needs_human and not writer.is_human:
+        return ["human_answer_required"]
+    if after.state is State.DONE and not writer.is_human and not _may_close(before, writer):
+        return [f"not_the_closer:{before.level.value}"]
+    if before.level is Level.GOAL and after.state in CLOSED_STATES and not writer.is_human:
+        return ["operator_only:close_goal"]
+    return []
+
+
+def _may_close(item: Item, writer: Writer) -> bool:
+    """Whether a tab may mark `item` done: the owner for a project, the assignee for a task. A subtask: its assignee, or the
+    tab that holds a question of the operator's (`counterpart_tab`). A goal is the operator's."""
+    if item.level is Level.PROJECT:
+        return writer.tier is not None and writer.tier == item.owner
+    if item.level is Level.TASK:
+        return writer.tier is not None and writer.tier == item.assignee
+    if item.level is Level.SUBTASK:
+        if writer.tier is not None and writer.tier == item.assignee:
+            return True
+        return item.assignee == OPERATOR and item.counterpart_tab is not None and writer.id == item.counterpart_tab
+    return False

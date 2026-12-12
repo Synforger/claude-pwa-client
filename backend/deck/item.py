@@ -1,0 +1,74 @@
+"""One row of Deck as a value: the same set of fields for a goal, a project, a task and a subtask. Which of them a level
+must fill is decided by `rules/required_fields.py`. Dates are `YYYY-MM-DD` text, times are ISO 8601 text with an offset.
+Used by the rules and by the readers and writers of `store/`.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, fields, replace
+from typing import Any
+
+from backend.deck.vocabulary import Health, Level, State
+
+
+@dataclass(frozen=True, slots=True)
+class Item:
+    """The fields are in the order the table keeps them. `owner` and `assignee` hold a tier's stable id (or the operator,
+    or a person's name for `assignee`). `wait_condition` is the one line that says what must happen for a waiting row to
+    go on. `source_name` and `source_id` are the key of a row that mirrors a row of an outside list: one pair names one
+    row in a file."""
+
+    id: int | None = None
+    level: Level = Level.TASK
+    parent_id: int | None = None
+    title: str = ""
+    description: str | None = None
+    purpose: str | None = None
+    owner: str | None = None
+    assignee: str | None = None
+    counterpart_tab: str | None = None
+    waiting_on: str | None = None
+    wait_condition: str | None = None
+    deliverable: str | None = None
+    done_condition: str | None = None
+    done_evidence: str | None = None
+    state: State = State.TODO
+    cancel_reason: str | None = None
+    start_planned: str | None = None
+    start_actual: str | None = None
+    due: str | None = None
+    deadline: str | None = None
+    deadline_with: str | None = None
+    health: Health | None = None
+    position: int = 0
+    estimate_head_usd: float | None = None
+    estimate_children_usd: float | None = None
+    estimate_hours: float | None = None
+    actual_head_usd: float | None = None
+    actual_children_usd: float | None = None
+    actual_hours: float | None = None
+    needs_human: bool = False
+    conclusion: str | None = None
+    recommendation: str | None = None
+    candidates: tuple[str, ...] = ()
+    answer: str | None = None
+    permanent_key: str | None = None
+    source_name: str | None = None
+    source_id: str | None = None
+    created_at: str = ""
+    updated_at: str = ""
+
+    def with_changes(self, **changes: Any) -> Item:
+        """A copy with the named fields replaced."""
+        return replace(self, **changes)
+
+
+FIELD_NAMES: tuple[str, ...] = tuple(field.name for field in fields(Item))
+# What `update_item` may change. The rest moves through its own mouth: the level and the parent are fixed when the row is
+# made, the state and the reason of a cancel move with `move_state`, the position with `reorder_children`.
+EDITABLE_FIELDS: frozenset[str] = frozenset(FIELD_NAMES) - {
+    "id", "level", "parent_id", "state", "cancel_reason", "position", "permanent_key", "source_name", "source_id",
+    "created_at", "updated_at",
+}
+ESTIMATE_FIELDS = ("estimate_head_usd", "estimate_children_usd", "estimate_hours")
+ACTUAL_FIELDS = ("actual_head_usd", "actual_children_usd", "actual_hours")
+DATE_FIELDS = ("start_planned", "start_actual", "due", "deadline")

@@ -1,0 +1,121 @@
+"""What each level must hold, where each level may sit, and what a provisional row may leave empty."""
+from __future__ import annotations
+
+import pytest
+
+from backend.deck.rules.required_fields import item_problems
+from backend.deck.vocabulary import Level, State
+from backend.tests.deck.builders import goal, operator_subtask, project, subtask, task
+
+
+def test_a_complete_row_of_each_level_passes() -> None:
+    assert item_problems(goal(), None) == []
+    assert item_problems(project(), goal(id=1)) == []
+    assert item_problems(task(), project(id=2)) == []
+    assert item_problems(subtask(), task(id=3)) == []
+    assert item_problems(operator_subtask(), task(id=3)) == []
+
+
+def test_a_goal_without_its_achieved_state_is_refused() -> None:
+    assert "missing_field:done_condition" in item_problems(goal(done_condition=None), None)
+
+
+def test_a_goal_needs_a_deadline_or_a_due_and_either_is_enough() -> None:
+    assert "missing_field:deadline_or_due" in item_problems(goal(deadline=None, due=None), None)
+    assert item_problems(goal(deadline=None), None) == []
+
+
+def test_a_goal_with_a_deadline_must_have_a_due() -> None:
+    assert "deadline_needs_due" in item_problems(goal(due=None), None)
+
+
+@pytest.mark.parametrize("name", ["owner", "deliverable", "done_condition", "purpose"])
+def test_a_project_without_a_required_field_is_refused(name: str) -> None:
+    assert f"missing_field:{name}" in item_problems(project(**{name: "  "}), goal(id=1))
+
+
+def test_a_project_must_sit_under_a_goal() -> None:
+    assert "parent_must_be:goal" in item_problems(project(), None)
+    assert "parent_must_be:goal" in item_problems(project(), task(id=3))
+
+
+@pytest.mark.parametrize("name", ["assignee", "done_condition"])
+def test_a_task_without_a_required_field_is_refused(name: str) -> None:
+    assert f"missing_field:{name}" in item_problems(task(**{name: None}), project(id=2))
+
+
+@pytest.mark.parametrize("name", ["assignee", "done_condition"])
+def test_a_subtask_without_a_required_field_is_refused(name: str) -> None:
+    assert f"missing_field:{name}" in item_problems(subtask(**{name: None}), task(id=3))
+
+
+@pytest.mark.parametrize("name", ["due", "recommendation", "candidates"])
+def test_a_subtask_of_the_operator_needs_a_due_a_recommendation_and_candidates(name: str) -> None:
+    empty = () if name == "candidates" else None
+    assert f"missing_field:{name}" in item_problems(operator_subtask(**{name: empty}), task(id=3))
+
+
+def test_levels_must_sit_under_their_own_parent_level() -> None:
+    assert "parent_not_allowed" in item_problems(goal(), goal(id=9))
+    assert "parent_must_be:project" in item_problems(task(), goal(id=1))
+    assert "parent_must_be:task" in item_problems(subtask(), project(id=2))
+
+
+def test_a_provisional_row_may_leave_the_required_fields_empty() -> None:
+    bare = task(assignee=None, done_condition=None, state=State.PROVISIONAL)
+    assert item_problems(bare, project(id=2)) == []
+    assert item_problems(task(title="", state=State.PROVISIONAL), project(id=2)) == ["empty_title"]
+
+
+def test_a_provisional_row_is_still_kept_to_its_place_and_dates() -> None:
+    bare = task(state=State.PROVISIONAL, due="12/13")
+    assert item_problems(bare, project(id=2)) == ["invalid_date:due"]
+    assert "parent_must_be:project" in item_problems(task(state=State.PROVISIONAL), None)
+
+
+def test_a_done_task_needs_its_proof_and_a_done_subtask_does_not() -> None:
+    assert "evidence_required" in item_problems(task(state=State.DONE), project(id=2))
+    assert item_problems(task(state=State.DONE, done_evidence="commit 1"), project(id=2)) == []
+    assert item_problems(subtask(state=State.DONE), task(id=3)) == []
+
+
+def test_a_cancelled_row_needs_its_reason() -> None:
+    assert item_problems(task(state=State.CANCELLED), project(id=2)) == ["cancel_reason_required"]
+    assert item_problems(task(state=State.CANCELLED, cancel_reason="not needed"), project(id=2)) == []
+
+
+def test_a_row_put_away_for_someday_holds_no_date() -> None:
+    assert "someday_has_no_dates" in item_problems(task(state=State.SOMEDAY, due="2026-12-20"), project(id=2))
+    assert item_problems(task(state=State.SOMEDAY), project(id=2)) == []
+
+
+def test_a_subtask_of_the_operator_put_away_for_someday_needs_no_due() -> None:
+    assert item_problems(operator_subtask(state=State.SOMEDAY, due=None), task(id=3)) == []
+
+
+def test_a_malformed_date_is_refused_and_a_real_one_passes() -> None:
+    assert "invalid_date:due" in item_problems(task(due="2026-02-30"), project(id=2))
+    assert "invalid_date:start_planned" in item_problems(task(start_planned="20261212"), project(id=2))
+    assert item_problems(task(due="2026-12-30", start_planned="2026-12-01"), project(id=2)) == []
+
+
+def test_fields_that_belong_to_other_levels_are_refused() -> None:
+    assert "health_only_goal_or_project" in item_problems(task(health="late"), project(id=2))
+    assert "goal_has_no_estimate" in item_problems(goal(estimate_hours=3.0), None)
+    assert "counterpart_only_operator_subtask" in item_problems(subtask(counterpart_tab="tab-x"), task(id=3))
+    assert "counterpart_only_operator_subtask" in item_problems(task(counterpart_tab="tab-x"), project(id=2))
+
+
+def test_a_negative_amount_is_refused() -> None:
+    assert "negative_amount:actual_hours" in item_problems(task(actual_hours=-1.0), project(id=2))
+
+
+def test_a_source_key_needs_both_its_name_and_its_id() -> None:
+    assert "source_needs_name_and_id" in item_problems(task(source_name="list"), project(id=2))
+    assert item_problems(task(source_name="list", source_id="7"), project(id=2)) == []
+
+
+def test_the_standing_goal_needs_no_date() -> None:
+    standing = goal(deadline=None, due=None, permanent_key="goal:daily")
+    assert item_problems(standing, None) == []
+    assert Level.GOAL is standing.level
