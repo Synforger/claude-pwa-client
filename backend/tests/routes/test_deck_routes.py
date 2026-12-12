@@ -229,3 +229,13 @@ def test_a_row_of_an_outside_list_is_made_once_and_mended_after_with_the_time_it
     events = deck_env.client.get(f"/deck/items/personal/{first['item']['id']}/record", params={"tab": "ses_deck"}).json()["events"]
     assert events[0]["at"] == "2026-11-01T00:00:00+00:00"
     assert deck_env.client.post("/deck/items", json={**body, "source": "nocolon"}).status_code == 400
+
+
+def test_the_calendar_doors_hand_the_reading_to_the_calendar_reader_of_the_tab(deck_env):
+    window = {"from": "2026-12-14T00:00:00+09:00", "to": "2026-12-21T00:00:00+09:00"}
+    asked = deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window})
+    assert _error(asked) == (404, "calendar_not_configured")
+    on_screen = deck_env.screen.get("/deck/operator/calendar", params={"session": "ses_deck", **window})
+    assert _error(on_screen) == (404, "calendar_not_configured")
+    assert _error(deck_env.client.get("/deck/calendar", params={"tab": "nobody", **window})) == (400, "deck_unknown_tab")
+    assert _error(deck_env.public.get("/deck/operator/calendar", params={"session": "ses_deck", **window})) == (403, "deck_local_only")
