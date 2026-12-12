@@ -141,6 +141,7 @@ import backend.tier_tabs.tier_tabs as tier_tabs  # noqa: E402
 import backend.deck.doors.open_books as deck_open_books  # noqa: E402
 import backend.deck.doors.ticket_mover as deck_ticket_mover  # noqa: E402
 import backend.deck.loops as deck_loops  # noqa: E402
+import backend.deck.store.default_declaration as deck_default_declaration  # noqa: E402
 import backend.tickets.ticket_relocate as ticket_relocate  # noqa: E402
 import backend.routes.unified_stream as unified_stream_routes  # noqa: E402
 import backend.routes.voice as voice_routes  # noqa: E402
@@ -352,6 +353,8 @@ async def lifespan(app: FastAPI):
     ticket_move_task = asyncio.create_task(deck_ticket_mover.move_on_start(after=ticket_relocate_task))
 
     # Deck: the day's copy of each book, and the patrol that sends again the notices still owed to tabs (= `backend/deck/loops.py`).
+    # A machine with no declaration of a book gets that of `personal` (= `backend/deck/store/default_declaration.py`), before the loops read them.
+    deck_default_declaration.place_default_declaration()
     deck_tasks = deck_loops.start_loops()
 
     # The load line: measure the machine every interval of its settings, decide its state and write the state file;
