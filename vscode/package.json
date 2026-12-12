@@ -52,6 +52,44 @@
           "name": "Chat",
           "icon": "media/icon.svg"
         }
+      ],
+      "explorer": [
+        {
+          "id": "claudePwaClient.tour",
+          "name": "タブの道順",
+          "when": "claudePwaClient.hasTour"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "claudePwaClient.askTab",
+        "title": "このタブに訊く",
+        "category": "Claude PWA Client"
+      },
+      {
+        "command": "claudePwaClient.tour.openStep",
+        "title": "タブの道順の場所を開く",
+        "category": "Claude PWA Client"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "claudePwaClient.askTab",
+          "when": "editorTextFocus",
+          "group": "navigation@100"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "claudePwaClient.askTab",
+          "when": "false"
+        },
+        {
+          "command": "claudePwaClient.tour.openStep",
+          "when": "false"
+        }
       ]
     }
   },
