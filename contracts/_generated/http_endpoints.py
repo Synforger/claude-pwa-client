@@ -448,14 +448,14 @@ class PostSessionsSidIdeActionsResponse(BaseModel):
 class PostSessionsSidIdeQueriesRequest(BaseModel):
     """POST /sessions/{sid}/ide/queries request body"""
     model_config = ConfigDict(extra="forbid")
-    kind: str  # the kind of a query row of the table of hands
-    args: Optional[dict[str, Any]] = None  # the args of that row, checked as POST /sessions/{sid}/ide/actions does
+    kind: str  # the kind of a query row of the table of hands: definition, references, implementation, type-definition, calls, symbols, problems
+    args: Optional[dict[str, Any]] = None  # the args of that row, checked as POST /sessions/{sid}/ide/actions does: definition, references, implementation and type-definition {file, line, column?}; calls {file, line, column?, direction: in | out}; symbols and problems {file}. file is an absolute path; line and column count from 1 (the column is in UTF-16 units, the first character that is not a space when left out)
 
 
 class PostSessionsSidIdeQueriesResponse(BaseModel):
     """POST /sessions/{sid}/ide/queries response"""
     model_config = ConfigDict(extra="forbid")
-    result: Any  # what the window answered, a JSON value of the row's shape
+    result: Any  # what the window answered, a JSON value of the row's shape: {locations: [{file, start, end}], dropped} for definition, references, implementation and type-definition (500 at most); {calls: [{name, file, start, end}], dropped} for calls (the first item of the place, one step, 500 at most); {symbols: [{name, kind, start, end, parent}]} for symbols (1000 at most, kind is the name of the editor's SymbolKind, parent the name of the enclosing symbol or null); {problems: [{start, end, severity, message, source}]} for problems (500 at most, severity is error | warning | info | hint, message cut at 300 characters). Lines count from 1 and end is the last line included; dropped counts what the window found and left out (more than the cap, not a file on disk)
 
 
 class PostIdeWindowsWindowAnswersIdRequest(BaseModel):

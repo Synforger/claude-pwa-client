@@ -1032,12 +1032,12 @@ endpoints:
       type: object
       required: [kind]
       properties:
-        kind: { type: string, description: "the kind of a query row of the table of hands" }
-        args: { type: object, description: "the args of that row, checked as POST /sessions/{sid}/ide/actions does" }
+        kind: { type: string, description: "the kind of a query row of the table of hands: definition, references, implementation, type-definition, calls, symbols, problems" }
+        args: { type: object, description: "the args of that row, checked as POST /sessions/{sid}/ide/actions does: definition, references, implementation and type-definition {file, line, column?}; calls {file, line, column?, direction: in | out}; symbols and problems {file}. file is an absolute path; line and column count from 1 (the column is in UTF-16 units, the first character that is not a space when left out)" }
     response:
       type: object
       properties:
-        result: { description: "what the window answered, a JSON value of the row's shape" }
+        result: { description: "what the window answered, a JSON value of the row's shape: {locations: [{file, start, end}], dropped} for definition, references, implementation and type-definition (500 at most); {calls: [{name, file, start, end}], dropped} for calls (the first item of the place, one step, 500 at most); {symbols: [{name, kind, start, end, parent}]} for symbols (1000 at most, kind is the name of the editor's SymbolKind, parent the name of the enclosing symbol or null); {problems: [{start, end, severity, message, source}]} for problems (500 at most, severity is error | warning | info | hint, message cut at 300 characters). Lines count from 1 and end is the last line included; dropped counts what the window found and left out (more than the cap, not a file on disk)" }
       required: [result]
     response_kind: json
     auth: localhost
@@ -1047,6 +1047,7 @@ endpoints:
       - "an answer {error: unsupported} is 501 ide_kind_unsupported; {error: failed, message} is 502 ide_query_failed with the message cut to 200 characters"
       - "a window that leaves while the tab waits ends the wait with 409 ide_window_gone, and the query is not sent again when it connects again"
       - "a window has at most 4 queries waiting; the fifth is 429 ide_busy"
+      - "a query that names a file (every row of the language queries) is answered only for a file inside a folder the window has open, judged after links are followed; a file outside it, a missing file and a window with no folder open are 502 ide_query_failed"
     implementation: backend/routes/ide.py
 
   - method: POST

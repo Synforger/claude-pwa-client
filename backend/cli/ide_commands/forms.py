@@ -25,3 +25,21 @@ def lines_of(text: str) -> tuple[int, int] | None:
 def line_of(text: str) -> int | None:
     """A line number counted from 1; None when `text` is not one."""
     return int(text) if _LINE.match(text) else None
+
+
+_PLACE = re.compile(r"(.+?):([1-9]\d*)(?::([1-9]\d*))?\Z")
+
+
+def place_of(text: str) -> tuple[str, int, int | None] | None:
+    """`<file>:<line>[:<column>]` as the absolute file, the line and the column (None when it is left out); None when
+    it is not that."""
+    found = _PLACE.match(text)
+    if found is None:
+        return None
+    return absolute(found[1]), int(found[2]), int(found[3]) if found[3] else None
+
+
+def single_file(words: list[str]) -> str | None:
+    """The one file `words` name, made absolute; None when they are not exactly one word, or the word is an option
+    (`--help`): a file whose name begins with `--` is written `./--name`."""
+    return absolute(words[0]) if len(words) == 1 and words[0] and not words[0].startswith("--") else None
