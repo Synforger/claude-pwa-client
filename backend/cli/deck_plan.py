@@ -11,6 +11,7 @@ from pathlib import Path
 from typing import Any
 
 from backend.deck.item import EDITABLE_FIELDS
+from backend.deck.rules.judged_text import ASK_DONE_CONDITION
 from backend.deck.vocabulary import LinkKind
 
 # What an option may be given: the fields of a row (their names with `-`), written as `--due 2026-12-24`; `--needs-human` takes none.
@@ -19,7 +20,6 @@ NUMBER_FIELDS = {"estimate_head_usd", "estimate_children_usd", "estimate_hours"}
 SWITCH_FIELDS = {"needs_human"}
 LIST_FIELDS = {"candidates"}
 STATE_WORDS = {"todo": "todo", "wait": "waiting", "someday": "someday", "done": "done", "cancel": "cancelled"}
-ASK_DEFAULT_CONDITION = "操作者の答えが行に記録される"
 # Where a command that names no `--book` leaves the book in a path: `cli/deck.py` fills it with the tab's default book, which the
 # backend names (`GET /deck/books`). No book of a declaration is spelled so.
 BOOK_HOLE = "{book}"
@@ -226,7 +226,7 @@ def _ask(rest: list[str], tab: str, session: str | None) -> Plan:
     if len(plain) != 1:
         raise BadWords("使い方: tabs deck ask <題> --due <日> --recommendation <文> --candidates <a,b> [--conclusion <文>] "
                        "[--under <タスクの番号>] [--book <名>]")
-    fields = {"title": plain[0], "done_condition": ASK_DEFAULT_CONDITION, **_field_values(given, on)}
+    fields = {"title": plain[0], "done_condition": ASK_DONE_CONDITION, **_field_values(given, on)}
     if "--under" not in given:
         return Plan("POST", "/deck/decisions", {"tab": tab, **_given(given, book="--book", at="--at"), "fields": fields})
     fields = {"level": "subtask", "parent_id": _number(given["--under"], "--under"), "assignee": "operator", **fields}
