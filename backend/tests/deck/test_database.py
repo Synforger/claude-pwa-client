@@ -20,12 +20,13 @@ def tables(database: DeckDatabase) -> set[str]:
         return {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
 
 
-def test_a_new_file_is_made_with_the_tables_of_step_one_and_no_table_of_a_later_piece(tmp_path) -> None:
+def test_a_new_file_is_made_with_the_tables_of_every_step_in_order(tmp_path) -> None:
     with DeckDatabase.open(tmp_path / "deck" / "personal.sqlite") as database:
         assert {"items", "links", "labels", "item_labels", "events", "schema_version"} <= tables(database)
-        assert not {"calendar_events", "calendar_entries"} & tables(database)
+        assert {"calendar_entries", "calendar_syncs", "calendar_book_sync"} <= tables(database)
         with database.reading() as connection:
-            assert connection.execute("SELECT version, name FROM schema_version").fetchall()[0][:] == (1, "core")
+            steps = [tuple(row) for row in connection.execute("SELECT version, name FROM schema_version ORDER BY version")]
+            assert steps[:3] == [(1, "core"), (2, "pending_notices"), (3, "calendar")]
 
 
 def test_the_file_is_made_in_a_folder_that_is_made_too(tmp_path) -> None:

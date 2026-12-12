@@ -57,4 +57,4 @@ def test_a_file_made_before_the_table_existed_takes_the_step_and_keeps_its_rows(
     with DeckDatabase.open(path) as now, now.reading() as connection:
         assert connection.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
         assert connection.execute("SELECT COUNT(*) FROM pending_notices").fetchone()[0] == 0
-        assert [row[0] for row in connection.execute("SELECT version FROM schema_version ORDER BY version")] == [1, 2]
+        assert [row[0] for row in connection.execute("SELECT version FROM schema_version ORDER BY version")] == list(range(1, len(MIGRATIONS) + 1))

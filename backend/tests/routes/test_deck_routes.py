@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import asyncio
 
-from backend.deck.doors import notice_sender
+from backend.deck.doors import notice_sender, open_books
+from backend.deck.service import calendar_service
+from backend.deck.store.book_declarations import read_declarations
 from backend.tests.deck.deck_env import CLIENT_TIER_ID, DECK_TIER_ID, deck_env, make_tree, wait_for  # noqa: F401
 
 
@@ -231,7 +233,7 @@ def test_a_row_of_an_outside_list_is_made_once_and_mended_after_with_the_time_it
     assert deck_env.client.post("/deck/items", json={**body, "source": "nocolon"}).status_code == 400
 
 
-def test_the_calendar_doors_hand_the_reading_to_the_calendar_reader_of_the_tab(deck_env):
+def test_the_calendar_doors_answer_from_the_book_the_tab_uses(deck_env):
     window = {"from": "2026-12-14T00:00:00+09:00", "to": "2026-12-21T00:00:00+09:00"}
     asked = deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window})
     assert _error(asked) == (404, "calendar_not_configured")
@@ -239,3 +241,14 @@ def test_the_calendar_doors_hand_the_reading_to_the_calendar_reader_of_the_tab(d
     assert _error(on_screen) == (404, "calendar_not_configured")
     assert _error(deck_env.client.get("/deck/calendar", params={"tab": "nobody", **window})) == (400, "deck_unknown_tab")
     assert _error(deck_env.public.get("/deck/operator/calendar", params={"session": "ses_deck", **window})) == (403, "deck_local_only")
+
+    personal = open_books.database_of(read_declarations().find("personal"))
+    calendar_service.add_deck_entry(personal, title="standing meeting", starts_at="2026-12-15T15:00:00+09:00",
+                                    ends_at="2026-12-15T16:00:00+09:00")
+    for answer in (deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window}),
+                   deck_env.screen.get("/deck/operator/calendar", params={"session": "ses_deck", **window})):
+        assert answer.status_code == 200 and answer.headers["cache-control"] == "no-store"
+        assert [event["title"] for event in answer.json()["events"]] == ["standing meeting"]
+        assert answer.json()["unread_calendars"] == 0
+    other_book = deck_env.client.get("/deck/calendar", params={"tab": "ses_company", **window})
+    assert _error(other_book) == (404, "calendar_not_configured")

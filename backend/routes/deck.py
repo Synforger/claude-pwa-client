@@ -15,6 +15,7 @@ from fastapi import APIRouter, Query, Request, Response
 
 from backend._common.errors import raise_error
 from backend._common.local_door import require_this_machine
+from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors import book_reader, deck_wake, notice_sender
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
@@ -36,7 +37,6 @@ from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, State
-from backend.routes import calendar_events
 from backend._generated.http_endpoints import (
     PatchDeckItemsBookItemRequest, PostDeckDecisionsRequest, PostDeckItemsBookItemActualRequest,
     PostDeckItemsBookItemAnswerRequest, PostDeckItemsBookItemLabelsRequest, PostDeckItemsBookItemStartRequest,
@@ -248,9 +248,10 @@ async def get_outlook(request: Request, tab: str, book: str | None = None) -> di
 @router.get("/deck/calendar")
 async def get_calendar(request: Request, response: Response, tab: str, time_from: str = Query(..., alias="from"),
                        time_to: str = Query(..., alias="to")) -> dict:
-    """The events of the calendars of the tab's tier between two times (the reading of `/calendar/events`)."""
-    await _serve(request, tab)
-    return await calendar_events.get_calendar_events(request, response, session=tab, time_from=time_from, time_to=time_to)
+    """The events of the calendars of the book the tab uses between two times (kept in the book, read by `calendar_door.py`)."""
+    caller = await _serve(request, tab)
+    book, database = await _book(caller, default_book_name(caller))
+    return await calendar_door.read_calendar(response, book.name, database, time_from, time_to)
 
 
 # --- writing ---

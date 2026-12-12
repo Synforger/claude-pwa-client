@@ -14,9 +14,11 @@ from fastapi import APIRouter, Query, Request, Response
 
 from backend._common.errors import raise_error
 from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_its_screen
+from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors import book_reader, deck_wake, notice_sender
-from backend.deck.doors.caller import OPERATOR_WRITER
+from backend.deck.doors.book_access import default_book_name
+from backend.deck.doors.caller import OPERATOR_WRITER, caller_of
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.refusal import raise_refused
@@ -29,7 +31,6 @@ from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, State
-from backend.routes import calendar_events
 from backend._generated.http_endpoints import (
     PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorConfirmRequest,
     PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest)
@@ -138,9 +139,11 @@ async def get_outlook(request: Request, book: str | None = None) -> dict:
 @router.get("/deck/operator/calendar")
 async def get_calendar(request: Request, response: Response, session: str, time_from: str = Query(..., alias="from"),
                        time_to: str = Query(..., alias="to")) -> dict:
-    """The events of the calendars of the tab the screen has open between two times (the reading of `/calendar/events`)."""
+    """The events of the calendars of the book the tab the screen has open uses, between two times (the answer of `/deck/calendar`)."""
     _from_the_operators_screen(request)
-    return await calendar_events.get_calendar_events(request, response, session=session, time_from=time_from, time_to=time_to)
+    book, = _declared(default_book_name(caller_of(session)))
+    database = await asyncio.to_thread(database_of, book)
+    return await calendar_door.read_calendar(response, book.name, database, time_from, time_to)
 
 
 # --- writing, as the operator ---
