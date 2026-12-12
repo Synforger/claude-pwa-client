@@ -611,6 +611,7 @@
   "deck.outlook_failed": "7 日枠の見通しを読めません",
   "deck.outlook_reset": "枠の戻り",
   "deck.outlook_planned": "予定 (これから使う分)",
+  "deck.outlook_planned_short": "予定",
   "deck.outlook_actual": "実績",
   "deck.outlook_remaining": "残り",
   "deck.outlook_unknown": "不明",

@@ -13,6 +13,18 @@
 .deck-outlook-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .deck-outlook-name { font-size: 12px; font-weight: 600; }
 .deck-outlook-over { font-size: 12px; color: #d29922; }
+/* A narrow view: one line for each account, pressed open to its card. */
+.deck-outlook-compact { flex-direction: column; gap: 6px; }
+.deck-outlook-compact .deck-outlook-card { flex: none; padding: 0 12px; }
+.deck-outlook-compact .deck-outlook-card:has(.deck-outlook-cells) { padding-bottom: 6px; }
+.deck-outlook-toggle {
+  display: flex; align-items: center; gap: 8px; width: 100%; padding: 8px 0; min-height: 36px; box-sizing: border-box;
+  background: none; border: none; color: var(--text); font: inherit; text-align: left; cursor: pointer;
+}
+.deck-outlook-brief { flex: 1; min-width: 0; font-size: 12px; color: var(--dim, #8a8f98); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-outlook-toggle .deck-outlook-name { flex: 0 0 auto; }
+.deck-outlook-over-icon { color: #d29922; font-size: 13px; }
+.deck-outlook-chevron { margin-left: auto; color: var(--dim, #8a8f98); font-size: 12px; }
 .deck-outlook-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 2px 12px; }
 .deck-outlook-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .deck-outlook-label { font-size: 10px; color: var(--dim, #8a8f98); }

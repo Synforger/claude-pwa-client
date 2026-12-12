@@ -31,7 +31,8 @@ claude-pwa-client を **インストールして使うため**の文書です。
 | タブの中の Claude どうしで連絡させたい | [reference/agent-messages.md](reference/agent-messages.md) |
 | VS Code からタブに話して、 コードの行を開かせたり色を付けさせたりしたい | [reference/ide.md](reference/ide.md) |
 | 別のタブへ頼んだ仕事を、 書き直さずに 1 枚の票で回したい | [reference/tickets.md](reference/tickets.md) |
-| Deck の週に、 タブの段ごとの Google カレンダーを出したい | [reference/calendar.md](reference/calendar.md) |
+| Deck の週に、 帳面ごとの Google カレンダーの予定を出したい | [reference/deck.md](reference/deck.md#予定) |
+| タブの段ごとの Google カレンダーの鍵 (`calendar.tiers`) で、 `/calendar/events` から予定を読みたい | [reference/calendar.md](reference/calendar.md) |
 | 承認の窓 (実行してよいかの問い) が開いたことを画面と通知で知りたい / 画面から答えたい | [reference/permission-window.md](reference/permission-window.md) |
 | 長くなった会話を自動で締めて、 新しい会話に入れ替えたい | [reference/rollover.md](reference/rollover.md) |
 | タブの中の Claude に、 仕事を渡す別のタブを立てさせたい | [reference/child-sessions.md](reference/child-sessions.md) |

@@ -611,6 +611,7 @@
   "deck.outlook_failed": "Cannot read the 7-day outlook",
   "deck.outlook_reset": "Window resets",
   "deck.outlook_planned": "Planned (still to spend)",
+  "deck.outlook_planned_short": "Plan",
   "deck.outlook_actual": "Spent",
   "deck.outlook_remaining": "Left",
   "deck.outlook_unknown": "Unknown",
