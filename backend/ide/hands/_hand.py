@@ -25,13 +25,16 @@ class Hand:
     """`flow` is `action` (the window is told and nothing comes back) or `query` (the window answers, and the answer
     goes back to the tab). `args` is the model the tab's args must fit; what the window gets are the args as the model
     holds them, defaults filled. `wait_sec` is how long a query waits for its answer. `flat` is set only for the three
-    hands of the first protocol: it gives the flat frame an extension of that protocol reads."""
+    hands of the first protocol: it gives the flat frame an extension of that protocol reads. `adds_tab` is set for a
+    hand whose args carry the tab that sent it as `tab`, so that the window can answer that tab: the tab does not write
+    it, the backend adds it (`tell_window.py`)."""
 
     kind: str
     flow: Literal["action", "query"]
     args: type[BaseModel]
     wait_sec: float = DEFAULT_WAIT_SEC
     flat: Callable[[dict], dict] | None = None
+    adds_tab: bool = False
 
     def check(self, args: object) -> dict:
         """The args the window gets for the tab's `args`. Raises `BadArgs`."""

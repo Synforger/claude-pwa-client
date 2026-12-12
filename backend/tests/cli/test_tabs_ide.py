@@ -49,6 +49,9 @@ def test_where_reads_the_window_and_prints_the_file_and_lines(asked, capsys):
     (["mark", "src/a.py", "3-5"], "mark", {"start": 3, "end": 5, "color": "info"}),
     (["mark", "src/a.py", "3-5", "--color", "ok"], "mark", {"start": 3, "end": 5, "color": "ok"}),
     (["clear", "src/a.py"], "clear", {}),
+    (["note", "src/a.py:12", "why", "this?"], "note", {"line": 12, "text": "why this?"}),
+    (["note", "src/a.py:12", "why this?"], "note", {"line": 12, "text": "why this?"}),
+    (["note", "--clear", "src/a.py"], "note-clear", {}),
 ])
 def test_an_action_is_sent_with_the_file_made_absolute(asked, tmp_path, argv, kind, args):
     assert _run(*argv) == 0
@@ -56,7 +59,19 @@ def test_an_action_is_sent_with_the_file_made_absolute(asked, tmp_path, argv, ki
     assert asked == [("/sessions/ses_x/ide/actions", {"kind": kind, "args": {"file": file, **args}})]
 
 
+def test_clearing_the_notes_with_no_file_clears_every_file(asked, capsys):
+    assert _run("note", "--clear") == 0
+    assert asked == [("/sessions/ses_x/ide/actions", {"kind": "note-clear", "args": {}})]
+    assert capsys.readouterr().out == "notes cleared: every file\n"
+
+
+def test_the_usage_of_a_wrong_form_names_both_forms_of_note(asked, capsys):
+    assert _run("note", "--help") == 2
+    assert "tabs ide note <file>:<line> <text> | --clear [<file>]" in capsys.readouterr().err
+
+
 @pytest.mark.parametrize("argv", [
+    ["note"], ["note", "a.py:3"], ["note", "a.py", "text"], ["note", "a.py:0", "text"], ["note", "--clear", "a", "b"], ["note", "--help"],
     [], ["open", "a.py"], ["open", "a.py:0"], ["open", ":3"], ["mark", "a.py", "5-3"], ["mark", "a.py", "5"],
     ["mark", "a.py", "3-5", "--color", "red"], ["clear"], ["where", "x"],
 ])

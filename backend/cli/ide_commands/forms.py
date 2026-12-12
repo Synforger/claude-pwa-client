@@ -25,3 +25,10 @@ def lines_of(text: str) -> tuple[int, int] | None:
 def line_of(text: str) -> int | None:
     """A line number counted from 1; None when `text` is not one."""
     return int(text) if _LINE.match(text) else None
+
+
+def file_line_of(text: str) -> tuple[str, int] | None:
+    """`<file>:<line>` as the file (made absolute) and the line; None when it is not that."""
+    file, separator, line = text.rpartition(":")
+    number = line_of(line)
+    return (absolute(file), number) if separator and file and number is not None else None
