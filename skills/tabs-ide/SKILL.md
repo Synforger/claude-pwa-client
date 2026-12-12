@@ -29,7 +29,34 @@ tabs ide diff <file> <proposal file> [--title <title>]
                                                  show them the file beside a proposal for it
 tabs ide note <file>:<line> <text>               leave a note beside that line, where they can reply to it
 tabs ide note --clear [<file>]                   take your notes off the file, or off every file
+tabs ide review <file> <JSON file>               the problems of a file, from a JSON list (replaces the file's list)
+tabs ide review --clear [<file>]                 take problems, lenses, hints and hovers off a file, or off every file
+tabs ide lens <file>:<line> <text>               a line of text above that line
+tabs ide hint <file>:<line>:<column> <text>      a short text inside that line, at that column
+tabs ide hover <file>:<start>-<end> <text>       a text shown when the cursor is over those lines
+tabs ide def <file>:<line>[:<column>]            where the name there is defined
+tabs ide refs <file>:<line>[:<column>]           where it is used
+tabs ide impl <file>:<line>[:<column>]           where an interface or abstract method is implemented
+tabs ide type <file>:<line>[:<column>]           where its type is defined
+tabs ide calls <file>:<line>[:<column>] [--out]  who calls the function there; with --out, what it calls (one step)
+tabs ide symbols <file>                          the classes, functions and variables of the file, with their lines
+tabs ide problems <file>                         the errors, warnings and hints the editor shows for the file
+tabs ide decorate <file> <badge> [--tip <text>] [<file> <badge> [--tip <text>]]...
+                                                 a badge of one or two characters on those files in the explorer
+tabs ide tour <json file>                        a path through files as a tree, one step for each place
+tabs ide notify [--warn | --error] <text>        a short message in a corner of the editor
+tabs ide pick <title> <option>... [--multi]      ask them to choose among at most 50 options; prints what they chose
+tabs ide breakpoints                             the breakpoints set in the window (file, line, condition, on or off)
+tabs ide debug <file>                            where the debugger is stopped, and the variables of the top frame
+tabs ide tasks [--run <name>]                    the tasks the window can run; with --run, ask them to run one
+tabs ide open-url <URL>                          ask them to open a link (http or https) in their browser
+tabs ide scm <JSON file>                         the files that wait for their review, in the Source Control view
+tabs ide timeline <file> <JSON file>             rows in the Timeline of a file
+tabs ide find <glob> [--max N]                   the files in the window's folders that match a glob
+tabs ide notebook <file>                         the cells of a notebook: kind, language and text
 ```
+
+The sections below say how each group is used.
 
 `<file>` may be relative to the folder the command runs in. Lines count from 1.
 
