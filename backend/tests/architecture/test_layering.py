@@ -44,6 +44,7 @@ LEVELS: dict[str, int] = {
     "page_url": 0,
     "message_guards": 0,
     "link_preview": 0,
+    "deck": 0,
     "google_calendar": 0,
     "ide": 0,
     "api_tabs.api_tab_table": 0,
