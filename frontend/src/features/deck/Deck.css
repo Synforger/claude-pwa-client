@@ -99,7 +99,7 @@
   background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 50%;
 }
 .deck-task-help[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
-.deck-task-legend { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-task-legend { order: 9; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--dim, #8a8f98); }
 
 /* The outlook band folds to its title. */
 .deck-outlook-fold { display: flex; flex-direction: column; gap: 6px; }
