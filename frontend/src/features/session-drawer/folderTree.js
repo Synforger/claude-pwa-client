@@ -1,11 +1,13 @@
-// The conversation list as a folder tree: each tab sits in the folder of the project its agent started in
-// (`tiers/Platform` and `tiers/Platform/tiers/Client` both -> Platform), under a folder per agent when
-// the list holds more than one agent. A subproject gets no folder of its own: it usually holds one tab, so there
-// would be nothing to open. Inside a folder, its tabs come first (forks and child tabs under their parent, see
+// The conversation list as a folder tree: each tab sits in the folder of its tier, and every name of a tier path
+// is a folder of its own, nested (`tiers/Platform` -> Platform, `tiers/Platform/tiers/Client` -> Platform/Client,
+// `tiers/Platform/tiers/Client/tiers/App` -> Platform/Client/App), under a folder per agent when the list holds
+// more than one agent. A tab in a tier sits in the folder of that tier, so the list shows how the tiers nest.
+// Inside a folder, its tabs come first (forks and child tabs under their parent, see
 // `sessionTree`), then its subfolders by name. The folder of an agent starts open, and every folder below it and
 // every parent tab starts folded. A folded folder or parent hides everything below it and carries the most urgent
 // badge of what it hides. An agent with `list_folder` (`<agent id>/<folder>/...`) puts its tabs in that
-// folder instead of its own, so the tabs of several agents that serve one project fold together; a tab with its own
+// folder instead of its own, with the folders of the tier below it; so the tabs of several agents that serve one
+// project fold together; a tab with its own
 // `list_folder` (set by whoever made it) goes there ahead of its agent's, so tabs of one agent can sit in different
 // folders. Below all of these sits the folder "Other", for the tabs the operator does not work in: it starts folded
 // and holds the same tree of folders, and is not there while it would be empty. The operator's choice for a tab
@@ -24,17 +26,23 @@ export const TOGGLED_FOLDERS_KEY = 'cpc.drawer.toggled-folders'
 // The key of the folder "Other"; the key of a folder inside it is this, `:` and the key it would have above
 export const OTHER_FOLDER_KEY = '~other'
 
+// The folder that holds the tiers below an agent or a tier (= the grammar of `terminal/tier.py`)
+const TIERS_FOLDER = 'tiers'
+
 // A folded folder or parent shows the first of these that any tab it stands for has
 const BADGE_ORDER = ['pending', 'processing', 'new']
 
-// The folder a tier puts a tab in. A tier is `tiers/<name>/tiers/<name>/…` (the grammar of the backend's
-// `terminal/tier.py`); only the first name (= the project) becomes a folder. `normal` and an unknown tier stay in the
-// agent's own folder.
+// The folders a tier puts a tab in, outermost first: one per name of the tier. A tier is
+// `tiers/<name>/tiers/<name>/…` (the grammar of the backend's `terminal/tier.py`), so its names are the parts at the
+// odd places. A path that does not follow the grammar gets one folder, named by its first name after a leading
+// `tiers`. `normal` and an empty or missing tier stay in the agent's own folder.
 export function tierFolders(tier) {
   if (typeof tier !== 'string' || tier === '' || tier === 'normal') return []
-  const parts = tier.split('/').filter(Boolean)
-  const project = parts.length >= 2 ? parts[1] : parts[0]
-  return [project]
+  const parts = tier.split('/')
+  const isGrammatical = parts.length % 2 === 0 && parts.every((part, i) => part !== '' && (i % 2 === 1 || part === TIERS_FOLDER))
+  if (isGrammatical) return parts.filter((_, i) => i % 2 === 1)
+  const named = parts.filter(Boolean)
+  return [named.length >= 2 ? named[1] : named[0]]
 }
 
 // The tab at the top of `s`'s line of parents among the listed tabs (= `s` itself when its parent is not listed)
