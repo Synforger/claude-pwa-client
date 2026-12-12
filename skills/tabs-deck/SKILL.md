@@ -22,8 +22,10 @@ tabs deck show <id> | record <id> | totals <id>     one row in full / what happe
 tabs deck list [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
 tabs deck add <goal|project|task|subtask> <title> --parent N --assignee me --done-condition "..." [--due D] [--estimate-hours H] ...
 tabs deck set <id> --<field> <value> ...
-tabs deck start <id>                   take it up: it becomes `doing` and this conversation is written down (the actuals are counted from here)
-tabs deck done <id> --evidence <text|@file>        a task is done only with its proof (a commit, a PR, a URL, a file)
+tabs deck start <id> [--estimate-head-usd $] [--estimate-children-usd $] [--estimate-hours H]
+                                       take it up: it becomes `doing` and this conversation is written down (the actuals are counted from here)
+tabs deck done <id> --evidence <text|@file> [--actual-head-usd $] [--actual-children-usd $] [--actual-hours H]
+                                       a task is done only with its proof (a commit, a PR, a URL, a file) and its three actuals
 tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
 tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>]
 tabs deck answer <id> <text|@file>     write the answer the operator gave you in this conversation, and close the row
@@ -48,6 +50,12 @@ tabs deck outlook                      each account's 7-day window: what is due 
   last thing it waited for is done. A tab that is asleep or restarting is told when it can be.
 - **Every text you write is judged by the guard** as a message to the place of the book, as a ticket's is: a refusal names the
   reason and the lines that hit, and nothing is written. Say it in words that fit the boundary the book belongs to.
+- **Estimates at the start, actuals at the end.** A task or subtask is taken up (`start`: when it enters `doing`) only with its three estimates
+  (`--estimate-head-usd`, `--estimate-children-usd`, `--estimate-hours`; the dollars the head and the children are expected to cost, and the hours) and
+  done (when it enters `done`) only with its three actuals (`--actual-head-usd`, `--actual-children-usd`, `--actual-hours`). Only the
+  move is asked, not a row that is already there: other fields of a row in `doing` may be mended. Give them in the same command
+  (written first; if they are refused the state does not move) or write them before with `set` / `actual`. A missing one is refused as
+  `missing_field:<name>`; 0 is a value. A provisional row, a question of the operator's and a standing row are not asked.
 - **A row needs what its level must hold**: a goal a deadline or due and the state it is achieved in; a project an owner, a
   deliverable and a condition; a task an assignee and a condition; a question of the operator's a due day, a recommendation
   and candidates. A refusal names the missing field (`missing_field:<name>`).

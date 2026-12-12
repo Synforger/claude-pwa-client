@@ -128,6 +128,34 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 | `deck_check_failed` / `deck_check_missing` | 番人の判定を実行できなかった / 番人が判定する機械に命令が無い |
 | `deck_not_sent` | backend に繋がらなかった (書いたかもしれない時は `show` で確かめる) |
 
+### 着手で見積もり、 済で実績
+
+タスクとサブタスクは、 **着手 (`doing` へ移る時) に見積もりの 3 つ** (`estimate_head_usd`・`estimate_children_usd`・`estimate_hours`) が、
+**済 (`done` へ移る時) に実績の 3 つ** (`actual_head_usd`・`actual_children_usd`・`actual_hours`) が無ければ断られます。 断りの code は
+必須の欄と同じ形で、 欠けた欄ごとに `missing_field:<欄>` が `codes` に並びます。 0 は値です (書いていない欄だけが欠けです)。
+縛りが掛かるのは、 その状態へ **入る時だけ** です: 状態を動かす時 (待ちから `doing` へ戻る時・`done` から開き直す時も入る時です。
+外の一覧の行の状態を動かす時も同じ)、 初めから `doing` で行を作る時。 すでに `doing` か `done` にいる行のほかの欄の直しには掛けません
+(見積もりの無い進行中の行も、 説明などを直せます)。 縛られない行は、 仮の行・取り消した行・担当が操作者のサブタスク (操作者への問い)・常設の行です。
+画面の口 (操作者の書き) も同じ縛りです。
+
+値は着手・済の前に `set` か `actual` で書くか、 同じ命令で渡します。 命令は値の書きを先に打ち、 通ってから状態を動かします (値が断られたら
+状態は動きません)。
+
+```
+tabs deck start <番号> --estimate-head-usd <$> --estimate-children-usd <$> --estimate-hours <時間>
+tabs deck done <番号> --evidence <文か @file> --actual-head-usd <$> --actual-children-usd <$> --actual-hours <時間>
+```
+
+`start` の値は `PATCH /deck/items/{book}/{item}` で、 `done` の値は `POST /deck/items/{book}/{item}/actual` で書いてから、
+`/start`・`/state` を呼びます (口は 1 回で 1 つの書きだけを受けます)。 `set` の `--actual-*` も数として読みます。
+
+### あなたの番の順
+
+`your-turn` の `open` は、 全タスクとサブタスクの優先の 1 本の順 (`backend/deck/rules/priority_order.py`) で並びます。 依存で止められた物が下、
+deadline が 3 日以内の物 (止めている行は、 止められている行の deadline を引き継ぎます) が上、 次に手の並び (目標・プロジェクト・タスクの順)、
+同じ位置は due の近い順です。 帳面をまたぐ時は、 各帳面の中の順 (行の `rank`) を保って並べ、 同じ位置は近い日、 次に帳面の名の順です
+(今日の画面の合わせ方と同じです)。 順に入らない行 (「いつか」に置いた問い) は最後です。 `answered` (新しい順) と `provisional` は変わりません。
+
 ## 設定
 
 | key | 意味 |

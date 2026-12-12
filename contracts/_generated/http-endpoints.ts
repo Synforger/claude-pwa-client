@@ -2217,7 +2217,7 @@ export interface GetDeckOperatorBooksResponse {
 /** GET /deck/operator/your-turn response */
 export interface GetDeckOperatorYourTurnResponse {
   ok: boolean
-  /** not done and not cancelled, in the order of the due day, then by book and id */
+  /** not done and not cancelled, in the one order of what to do (blocked last, a deadline within 3 days first, then the hand order, then the due day); the books are put together by the place (`rank`) of a row in its own book, a tie by the nearer due day, then by the name of the book and the id */
   open: ({
       item: {
         id: number

@@ -3,9 +3,9 @@ from __future__ import annotations
 
 import pytest
 
-from backend.deck.rules.required_fields import item_problems
+from backend.deck.rules.required_fields import entry_value_problems, item_problems
 from backend.deck.vocabulary import Level, State
-from backend.tests.deck.builders import goal, operator_subtask, project, subtask, task
+from backend.tests.deck.builders import ACTUALS, ESTIMATES, goal, operator_subtask, project, subtask, task
 
 
 def test_a_complete_row_of_each_level_passes() -> None:
@@ -74,9 +74,9 @@ def test_a_provisional_row_is_still_kept_to_its_place_and_dates() -> None:
 
 
 def test_a_done_task_needs_its_proof_and_a_done_subtask_does_not() -> None:
-    assert "evidence_required" in item_problems(task(state=State.DONE), project(id=2))
-    assert item_problems(task(state=State.DONE, done_evidence="commit 1"), project(id=2)) == []
-    assert item_problems(subtask(state=State.DONE), task(id=3)) == []
+    assert "evidence_required" in item_problems(task(state=State.DONE, **ACTUALS), project(id=2))
+    assert item_problems(task(state=State.DONE, done_evidence="commit 1", **ACTUALS), project(id=2)) == []
+    assert item_problems(subtask(state=State.DONE, **ACTUALS), task(id=3)) == []
 
 
 def test_a_cancelled_row_needs_its_reason() -> None:
@@ -119,3 +119,36 @@ def test_the_standing_goal_needs_no_date() -> None:
     standing = goal(deadline=None, due=None, permanent_key="goal:daily")
     assert item_problems(standing, None) == []
     assert Level.GOAL is standing.level
+
+
+@pytest.mark.parametrize("name", ESTIMATES)
+def test_a_task_or_subtask_entering_doing_is_asked_for_its_estimates(name: str) -> None:
+    left = {**ESTIMATES, name: None}
+    assert entry_value_problems(task(state=State.DOING, **left)) == [f"missing_field:{name}"]
+    assert entry_value_problems(subtask(state=State.DOING, **left)) == [f"missing_field:{name}"]
+
+
+@pytest.mark.parametrize("name", ACTUALS)
+def test_a_task_or_subtask_entering_done_is_asked_for_its_actuals(name: str) -> None:
+    left = {**ACTUALS, name: None}
+    assert entry_value_problems(subtask(state=State.DONE, **left)) == [f"missing_field:{name}"]
+    assert entry_value_problems(task(state=State.DONE, done_evidence="x", **left)) == [f"missing_field:{name}"]
+
+
+@pytest.mark.parametrize("state", [State.TODO, State.WAITING, State.SOMEDAY, State.PROVISIONAL, State.CANCELLED])
+def test_the_values_are_asked_for_only_on_entering_doing_or_done(state: State) -> None:
+    assert entry_value_problems(task(state=state)) == []
+
+
+def test_a_row_that_stays_in_doing_or_done_is_not_asked_again_for_the_values_so_its_other_fields_may_be_mended() -> None:
+    assert item_problems(task(state=State.DOING), project(id=2)) == []
+    assert item_problems(subtask(state=State.DOING), task(id=3)) == []
+    assert item_problems(task(state=State.DONE, done_evidence="x"), project(id=2)) == []
+
+
+def test_a_standing_row_a_question_of_the_operator_a_project_and_a_goal_are_asked_for_no_values() -> None:
+    assert entry_value_problems(task(state=State.DOING, permanent_key="task:waiting:alpha")) == []
+    assert entry_value_problems(operator_subtask(state=State.DOING)) == []
+    assert entry_value_problems(operator_subtask(state=State.DONE)) == []
+    assert entry_value_problems(project(state=State.DOING)) == []
+    assert entry_value_problems(goal(state=State.DOING)) == []

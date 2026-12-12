@@ -43,6 +43,7 @@ def test_a_row_that_blocks_a_near_deadline_comes_first_in_the_whole_order_and_th
 def test_a_row_waits_no_more_once_everything_it_needed_is_done_or_cut(sample) -> None:
     database, rows = sample
     writer = tab("deck", "tab-deck")
+    item_service.record_actual(database, writer, rows.task_blocking, head_usd=3.0, children_usd=9.0, hours=7.0)
     item_service.move_state(database, writer, rows.task_blocking, State.DONE, evidence="merged")
     assert [item.id for item in read_service.ordered_items(database, today=TODAY)][-1] == rows.task_blocked
     outside = next(link for link in read_service.links_of(database, rows.task_blocked) if link.external_db)
@@ -104,7 +105,7 @@ def test_a_goal_and_a_project_with_a_late_open_task_are_advised_at_risk_until_th
 def test_totals_add_the_leaves_under_a_row(sample) -> None:
     database, rows = sample
     assert read_service.totals_under(database, rows.task_done).actual == Amounts(1.5, 3.0, 3.5)
-    assert read_service.totals_under(database, rows.project_deck).estimate == Amounts(4.0, 10.0, 8.0 + 4.0)
+    assert read_service.totals_under(database, rows.project_deck).estimate == Amounts(4.0 + 1.0, 10.0 + 2.0, 8.0 + 4.0)
     assert read_service.totals_under(database, rows.goal).actual == Amounts(1.5, 3.0, 3.5)
 
 
