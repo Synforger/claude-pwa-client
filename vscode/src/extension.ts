@@ -4,6 +4,7 @@
  */
 import * as vscode from 'vscode';
 import { BackendLink } from './backend/backendLink';
+import type { HostBackend } from './backend/hostBackend';
 import { PROTOCOL } from './backend/protocol';
 import { FeatureSet } from './features/featureSet';
 import { FEATURES } from './features/featureTable';
@@ -24,8 +25,22 @@ export function activate(context: vscode.ExtensionContext): void {
   const identity = newWindowIdentity();
   const output = vscode.window.createOutputChannel('Claude PWA Client');
   const log = (line: string): void => output.appendLine(line);
+  const connectListeners = new Set<() => void>();
+  const backend: HostBackend = {
+    talker: () => (link ? link.talker() : Promise.reject(new Error('this window is closing'))),
+    send: (sid, text, options) =>
+      link ? link.send(sid, text, options) : Promise.resolve({ status: 'failed', message: 'this window is closing' }),
+  };
   const features = new FeatureSet(FEATURES, {
-    host: { log, subscribe: (...parts) => context.subscriptions.push(...parts) },
+    host: {
+      log,
+      subscribe: (...parts) => context.subscriptions.push(...parts),
+      backend,
+      onConnect: (listener) => {
+        connectListeners.add(listener);
+        return new vscode.Disposable(() => connectListeners.delete(listener));
+      },
+    },
     answer: (id, answer) => link?.answer(id, answer) ?? Promise.resolve(),
     onFailure: () => report.request(),
   });
@@ -49,6 +64,7 @@ export function activate(context: vscode.ExtensionContext): void {
       readPlace: reportedPlace,
       onData: (data) => void features.handle(data),
       onFirstReached: () => panel.reload(),
+      onOpen: () => connectListeners.forEach((listener) => listener()),
       log,
     });
   link = openLink();
