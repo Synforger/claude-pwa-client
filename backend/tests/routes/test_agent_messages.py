@@ -470,23 +470,29 @@ def test_the_operator_check_sees_the_words_and_both_sessions(client, tabs, typed
     assert seen.read_text() == "fix the title|0f0f0f0f-0000-4000-8000-000000000001|5e5e5e5e-0000-4000-8000-00000000000a"
 
 
+#: How long the operator check may take in these tests: long enough for a check that answers to start its python
+#: on a busy machine, and short for the one case that is meant to run out of time
+ANSWER_WAIT_SEC = 30.0
+TIMEOUT_WAIT_SEC = 0.3
+
+
 def _refusal(line: str) -> str:
     return f"sys.stderr.write({line + chr(10)!r})\nsys.exit(1)\n"
 
 
-@pytest.mark.parametrize("body, why", [
+@pytest.mark.parametrize("body, why, wait_sec", [
     (_refusal("peers: not sent to session:x: what the operator typed in a session that has read inside alpha "
-              "goes only to a session that has read there too"), am.OPERATOR_SAID_BOUNDARY_NOT_READ),
-    (_refusal("peers: not sent to session:x: the text holds a word of alpha"), am.OPERATOR_SAID_REFUSED),
-    ("sys.exit(1)\n", am.OPERATOR_SAID_REFUSED),
-    ("import time\ntime.sleep(30)\n", am.OPERATOR_SAID_CHECK_FAILED),
+              "goes only to a session that has read there too"), am.OPERATOR_SAID_BOUNDARY_NOT_READ, ANSWER_WAIT_SEC),
+    (_refusal("peers: not sent to session:x: the text holds a word of alpha"), am.OPERATOR_SAID_REFUSED, ANSWER_WAIT_SEC),
+    ("sys.exit(1)\n", am.OPERATOR_SAID_REFUSED, ANSWER_WAIT_SEC),
+    ("import time\ntime.sleep(30)\n", am.OPERATOR_SAID_CHECK_FAILED, TIMEOUT_WAIT_SEC),
     (_refusal("peers: not sent to session:x: the send scan did not finish within 180s").replace("exit(1)", "exit(2)"),
-     am.OPERATOR_SAID_CHECK_FAILED),
+     am.OPERATOR_SAID_CHECK_FAILED, ANSWER_WAIT_SEC),
 ])
 def test_words_the_operator_check_does_not_let_through_are_left_out_and_the_message_still_goes(
-        client, tabs, typed, monkeypatch, tmp_path, body, why):
+        client, tabs, typed, monkeypatch, tmp_path, body, why, wait_sec):
     _operator_checker(monkeypatch, tmp_path, body)
-    monkeypatch.setattr(am, "CHECK_TIMEOUT_SEC", 0.3)
+    monkeypatch.setattr(am, "CHECK_TIMEOUT_SEC", wait_sec)
     _two_records(monkeypatch, tmp_path, [_human("fix the client's title")])
     r = _send(client, text="a title that wraps overlaps the body", operator_said="true")
     assert r.status_code == 200
