@@ -90,7 +90,7 @@ def test_pick_asks_with_the_wait_of_its_row_and_prints_the_choice_or_that_the_li
 
 @pytest.mark.parametrize("argv", [
     ["decorate"], ["decorate", "a.py"], ["decorate", "a.py", "M", "--tip"], ["decorate", "a.py", "--tip", "x"],
-    ["tour"], ["tour", "missing.json"], ["tour", "a", "b"], ["notify"], ["notify", "--warn"],
+    ["tour"], ["tour", "a", "b"], ["notify"], ["notify", "--warn"],
     ["pick"], ["pick", "only a title"],
 ])
 def test_a_form_the_command_does_not_have_prints_the_usage_and_asks_nothing(asked, capsys, argv):
@@ -98,10 +98,23 @@ def test_a_form_the_command_does_not_have_prints_the_usage_and_asks_nothing(aske
     assert asked == [] and capsys.readouterr().err.startswith("usage: tabs ide ")
 
 
-def test_a_tour_file_that_is_not_json_or_has_no_steps_is_not_a_form(asked, tmp_path):
-    (tmp_path / "bad.json").write_text("{not json")
-    (tmp_path / "flat.json").write_text('{"title": "t"}')
-    assert [_run("tour", "bad.json"), _run("tour", "flat.json")] == [2, 2]
+@pytest.mark.parametrize(("content", "said"), [
+    (None, "cannot read the tour file tour.json"),
+    (b"\xff\xfe", "is not UTF-8 text"),
+    (b"{not json", "is not JSON"),
+    (b"[1]", "must be a JSON object"),
+    (b'{"title": "t"}', 'needs a "steps" list'),
+    (b'{"title": "t", "steps": [{"line": 1}]}', 'needs a "steps" list'),
+    (b'{"title": "t", "steps": [{"file": "/a.py", "line": 1, "text": "' + b"x" * (1024 * 1024) + b'"}]}',
+     "too large"),
+])
+def test_a_tour_file_the_command_cannot_send_ends_it_with_one_line_before_anything_is_asked(
+        asked, tmp_path, content, said):
+    if content is not None:
+        (tmp_path / "tour.json").write_bytes(content)
+    with pytest.raises(SystemExit) as refused:
+        _run("tour", "tour.json")
+    assert str(refused.value).startswith("tabs: ") and said in str(refused.value)
     assert asked == []
 
 
