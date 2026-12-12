@@ -1,0 +1,21 @@
+// What every row of one book's list reads from the book: the words, the lookups its figures come from, the drag in progress and the
+// fold. The book's section provides it, so a row takes only its own node.
+
+import { createContext, useContext } from 'react'
+
+/**
+ * @typedef {object} ListBook
+ * @property {(key: string, values?: object) => string} t
+ * @property {string | null} today
+ * @property {boolean} withAgent more than one agent holds rows, so a tier's name has its agent in front
+ * @property {import('./listStats.js').BookFacts} facts
+ * @property {Record<string, string>} advice `health_advice` of the book
+ * @property {object} handlers the handlers of a drag handle
+ * @property {{ id: number } | null} drag the row being dragged
+ * @property {{ id: number, side: 'before' | 'after' } | null} dropAt where it would land
+ * @property {(item: import('./boardData.js').Item) => void} toggle press or release the fold of a row
+ */
+
+export const ListContext = createContext(/** @type {ListBook | null} */ (null))
+
+export const useListBook = () => useContext(ListContext)

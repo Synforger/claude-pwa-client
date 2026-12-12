@@ -1,0 +1,68 @@
+// A book's rows as the one tree the list draws: goals, their projects, the tasks of each project and the subtasks of each task, in the
+// hand's order, each row once. A tier narrows the tree to the rows it holds and the rows above them (the way, drawn faint). No screen,
+// no request.
+
+import { childrenByParent, isClosed, isOpen } from './boardData.js'
+import { isInScope, tierResolver } from './tierId.js'
+
+export const ROOT = 'root'
+
+/**
+ * @typedef {object} ListNode
+ * @property {import('./boardData.js').Item} item
+ * @property {string} parent the id of the row above, or `ROOT` for a goal and for a row whose parent is not among the rows
+ * @property {import('./tierId.js').Tier | null} tier the tier the row stands in (its own, else that of the row above)
+ * @property {boolean} isWay the row stands only for the way to the rows of the tier the list is narrowed to
+ * @property {boolean} open the children are drawn under the row
+ * @property {ListNode[]} children every child that is shown, drawn or folded
+ */
+
+/** The ids of the rows that hold the tier (or every row when `scope` is null) and of the rows above them. */
+function keptIds(items, tierOf, scope) {
+  if (!scope) return null
+  const byId = new Map(items.map((item) => [item.id, item]))
+  const kept = new Set()
+  for (const item of items) {
+    if (!isInScope(tierOf(item), scope)) continue
+    for (let row = item; row && !kept.has(row.id); row = byId.get(row.parent_id)) kept.add(row.id)
+  }
+  return kept
+}
+
+/**
+ * @param {import('./boardData.js').Item[]} items every row of one book
+ * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, pressed: Map<string, boolean> }} view `scope` is the tier
+ *   the list is narrowed to (null for every row); done and cancelled rows, and the rows under them, are left out unless `showClosed`
+ * @returns {ListNode[]} the goals
+ */
+export function listTree(items, { scope, showClosed, pressed }) {
+  const groups = childrenByParent(items)
+  const tierOf = tierResolver(items)
+  const kept = keptIds(items, tierOf, scope)
+  const shown = (item) => (showClosed || !isClosed(item)) && (!kept || kept.has(item.id))
+  const grow = (parentId) => (groups.get(parentId) || []).filter(shown).map((item) => {
+    const tier = tierOf(item)
+    return {
+      item,
+      parent: parentId === null ? ROOT : String(parentId),
+      tier,
+      isWay: !!scope && !isInScope(tier, scope),
+      open: isOpen(item, pressed),
+      children: grow(item.id),
+    }
+  })
+  return grow(null)
+}
+
+/** The rows that stand on the screen under one parent, from the top: the brothers a drag lands among. */
+export function brothersInView(nodes, parent) {
+  const found = []
+  const walk = (list) => {
+    for (const node of list) {
+      if (node.parent === parent) found.push(node)
+      if (node.open) walk(node.children)
+    }
+  }
+  walk(nodes)
+  return found
+}

@@ -1,10 +1,14 @@
-// The list view: every book's rows from the goals down in the hand's order (Things 3's form), under the 7-day outlook. One screen
-// for all books, each under its name and cut into the trees of its tiers. A row is dragged among its brothers to put it in a new place.
+// The list view: every book's rows as one tree, goals down to subtasks, under the 7-day outlook. A goal is a band, a project a card
+// with its tasks inside, a task a row with its subtasks folded under it; the tier that holds a row is a tag at its right, and a switch
+// narrows the list to the open tab's tier and the tiers below it. A row is dragged among its brothers to put it in a new place.
 
 import { useCallback, useMemo, useState } from 'react'
 import { useT } from '../../i18n/t.js'
 import BookSection from './BookSection.jsx'
 import { foldKey, isOpen } from './boardData.js'
+import ListScope from './ListScope.jsx'
+import { bookFacts } from './listStats.js'
+import { listTree } from './listTree.js'
 import OutlookBand from './OutlookBand.jsx'
 import { hasSeveralAgents } from './tierId.js'
 import { useOpenTier } from './useOpenTier.js'
@@ -13,18 +17,25 @@ import './Board.css'
 
 export default function ListView() {
   const t = useT()
-  const { loaded, books, outlook, outlookFailed, readFailure, reload } = useBoard()
+  const { loaded, today, books, outlook, outlookFailed, readFailure, reload } = useBoard()
   const open = useOpenTier()
   const withAgent = useMemo(() => hasSeveralAgents(books), [books])
   const [showClosed, setShowClosed] = useState(false)
+  const [scopeAll, setScopeAll] = useState(false)
   const [pressed, setPressed] = useState(() => new Map())
   const [problem, setProblem] = useState(null)
 
-  const toggle = useCallback((row, scope) => {
-    setPressed((was) => new Map(was).set(foldKey(row.item, scope), !isOpen(row.item, was, scope)))
+  const toggle = useCallback((item) => {
+    setPressed((was) => new Map(was).set(foldKey(item), !isOpen(item, was)))
   }, [])
   const clearProblem = useCallback(() => setProblem(null), [])
+  const scope = open && !scopeAll ? open : null
+  const sections = useMemo(
+    () => books.map((book) => ({ book, facts: bookFacts(book), nodes: listTree(book.items, { scope, showClosed, pressed }) })),
+    [books, scope, showClosed, pressed],
+  )
   const hasRows = books.some((book) => book.items.length > 0)
+  const hasShown = sections.some(({ nodes }) => nodes.length > 0)
 
   return (
     <div className="deck-pane deck-pane-board deck-list" data-testid="deck-list">
@@ -44,20 +55,18 @@ export default function ListView() {
       {!loaded && !readFailure && <span className="dim" data-testid="deck-loading">{t('deck.loading')}</span>}
       {loaded && !hasRows && <p className="dim" data-testid="deck-list-empty">{t('deck.list_empty')}</p>}
       {hasRows && (
-        <label className="deck-list-closed">
-          <input type="checkbox" checked={showClosed} onChange={(event) => setShowClosed(event.target.checked)} data-testid="deck-list-closed" />
-          {t('deck.list_show_closed')}
-        </label>
+        <ListScope open={open} withAgent={withAgent} scopeAll={scopeAll} onScope={setScopeAll} showClosed={showClosed} onShowClosed={setShowClosed} t={t} />
       )}
-      {books.map((book) => (
+      {hasRows && !hasShown && <p className="dim" data-testid="deck-list-none-shown">{t('deck.list_none_shown')}</p>}
+      {sections.map(({ book, facts, nodes }) => (
         <BookSection
           key={book.name}
           book={book}
-          open={open}
+          facts={facts}
+          nodes={nodes}
+          today={today}
           withAgent={withAgent}
-          showClosed={showClosed}
-          pressed={pressed}
-          onToggle={toggle}
+          toggle={toggle}
           onProblem={setProblem}
           onRefused={reload}
           t={t}
