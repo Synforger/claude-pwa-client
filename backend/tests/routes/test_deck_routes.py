@@ -231,7 +231,7 @@ def test_the_questions_a_tab_asks_come_in_the_one_order_with_their_marks(deck_en
     review = deck_env.client.get("/deck/review", params={"tab": "ses_deck"}).json()["items"]
     assert [entry["item"]["id"] for entry in review] == [late] and "overdue" in review[0]["marks"]
     marks = deck_env.client.get("/deck/marks", params={"tab": "ses_deck"}).json()["marks"]
-    assert {"book": "personal", "item_id": late, "marks": marks[0]["marks"]} in marks
+    assert [entry["marks"] for entry in marks if entry["item_id"] == late] == [["overdue"]]
     order = deck_env.client.get("/deck/order", params={"tab": "ses_deck"}).json()["items"]
     assert order[0]["id"] == late and [row["rank"] for row in order] == sorted(row["rank"] for row in order)
     shown = deck_env.client.get(f"/deck/items/personal/{late}", params={"tab": "ses_deck"}).json()
@@ -242,7 +242,8 @@ def test_a_tab_starts_a_row_writes_its_actuals_orders_the_rows_and_ties_labels(d
     ids = make_tree(deck_env)
     started = deck_env.client.post(f"/deck/items/personal/{ids['task']}/start", json={"tab": "ses_deck", "session_id": "conv-1"})
     assert started.json()["item"]["state"] == "doing"
-    deck_env.client.post(f"/deck/items/personal/{ids['task']}/actual", json={"tab": "ses_deck", "head_usd": 1.5, "hours": 2})
+    deck_env.client.post(f"/deck/items/personal/{ids['task']}/actual", json={
+        "tab": "ses_deck", "head_usd": 1.5, "children_usd": 0, "hours": 2})
     totals = deck_env.client.get(f"/deck/items/personal/{ids['task']}/totals", params={"tab": "ses_deck"}).json()
     assert totals["actual"] == {"head_usd": 1.5, "children_usd": 0.0, "hours": 2.0}
     kinds = [event["kind"] for event in deck_env.client.get(f"/deck/items/personal/{ids['task']}/record", params={"tab": "ses_deck"}).json()["events"]]

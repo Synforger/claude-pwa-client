@@ -9,6 +9,10 @@ from backend.deck.vocabulary import OPERATOR, Level, State, WriterKind
 from backend.deck.writer import Writer
 
 HUMAN = Writer(WriterKind.HUMAN, "operator")
+# The estimates a task or subtask is taken up with and the actuals it is done with: a test of a move spreads them into the row
+# (`task(**ESTIMATES, **ACTUALS)`), so that it names only what it is about.
+ESTIMATES: dict[str, Any] = dict(estimate_head_usd=1.0, estimate_children_usd=2.0, estimate_hours=3.0)
+ACTUALS: dict[str, Any] = dict(actual_head_usd=1.5, actual_children_usd=2.5, actual_hours=3.5)
 
 
 def tab(tier: str, tab_id: str | None = None) -> Writer:
@@ -43,10 +47,11 @@ def operator_subtask(**changes: Any) -> Item:
 
 
 def build_tree(database) -> dict[str, int]:
-    """A goal, a project of `alpha` under it and a task of `alpha` under that, made through the service. → their ids."""
+    """A goal, a project of `alpha` under it and a task of `alpha` under that (with its estimates, so that it may be taken up),
+    made through the service. → their ids."""
     from backend.deck.service import item_service
 
     goal_id = item_service.create_item(database, HUMAN, goal()).id
     project_id = item_service.create_item(database, tab("alpha"), project(parent_id=goal_id)).id
-    task_id = item_service.create_item(database, tab("alpha"), task(parent_id=project_id)).id
+    task_id = item_service.create_item(database, tab("alpha"), task(parent_id=project_id, **ESTIMATES)).id
     return {"goal": goal_id, "project": project_id, "task": task_id}

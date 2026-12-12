@@ -3,13 +3,14 @@ move, the parent and the writer, and answers with the codes of what is wrong, an
 
 The moves: a provisional row leaves only by the operator's hand (a tab may still cancel its own mistake), a task is done
 only with its proof, a row that needs a human answer is done only by a human write, a project is closed by its owner, a
-task by its assignee, a goal by the operator, a row is cancelled only with a reason, and a standing row is never closed.
+task by its assignee, a goal by the operator, a row is cancelled only with a reason, a task or subtask enters `doing` only with
+its estimates and `done` only with its actuals, and a standing row is never closed.
 Used by `service/item_service.py`.
 """
 from __future__ import annotations
 
 from backend.deck.item import Item
-from backend.deck.rules.required_fields import item_problems
+from backend.deck.rules.required_fields import entry_value_problems, item_problems
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, State
 from backend.deck.writer import Writer
 
@@ -34,7 +35,7 @@ def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer
     if before.permanent_key is not None and after.state in CLOSED_STATES:
         return ["permanent_cannot_close"]
     problems = _permission_problems(before, after, writer)
-    return problems or item_problems(after, parent)
+    return problems or [*item_problems(after, parent), *entry_value_problems(after)]
 
 
 def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]:

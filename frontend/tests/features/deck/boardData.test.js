@@ -1,36 +1,22 @@
 import { describe, it, expect } from 'vitest'
-import { applyOrder, dropIndex, moveBefore, orderAfterDrag, siblingIds, visibleRows, wayOf } from '../../../src/features/deck/boardData.js'
+import { applyOrder, dropIndex, foldKey, isOpen, moveBefore, orderAfterDrag, siblingIds, wayOf } from '../../../src/features/deck/boardData.js'
 import { PERSONAL_ITEMS, row } from './sampleBoard.js'
 
-const titlesOf = (rows) => rows.map((entry) => entry.item.title)
 const none = new Map()
 
-describe('the rows of the list', () => {
-  it('puts the brothers in the hand\'s order and opens goals and projects, folding the subtasks of a task', () => {
-    const rows = visibleRows(PERSONAL_ITEMS, { showClosed: false, pressed: none })
-    expect(titlesOf(rows)).toEqual([
-      'Ship Deck', 'Deck core', 'Tables and rules', 'Doors for the tabs', 'Maybe a map screen', 'Check the sample',
-      'Deploy', 'Phone signing', 'Widget on the lock screen', 'Release notes', 'Mirror of an outside row',
-      'Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?',
-    ])
-    expect(rows.map((entry) => entry.depth)).toEqual([0, 1, 2, 2, 2, 2, 1, 2, 2, 2, 2, 0, 1, 2])
-    const tables = rows.find((entry) => entry.item.id === 5)
-    expect([tables.childCount, tables.open]).toEqual([2, false])
-  })
-
-  it('opens what was pressed and closes what was pressed open, and leaves done and cancelled rows out unless asked', () => {
-    const pressed = new Map([['personal:5', true], ['personal:2', false]])
-    expect(titlesOf(visibleRows(PERSONAL_ITEMS, { showClosed: false, pressed }))).not.toContain('Tables and rules')
-    const open = visibleRows(PERSONAL_ITEMS, { showClosed: true, pressed: new Map([['personal:5', true]]) })
-    expect(titlesOf(open).slice(0, 8)).toEqual(['Ship Deck', 'Deck core', 'Write the plan', 'Tables and rules', 'Write the migration', 'Where do the books live?', 'Name of the table', 'Doors for the tabs'])
-    expect(titlesOf(open)).toContain('Own calendar widget')
-  })
-
-  it('takes a row whose parent is not among the rows for a goal, and orders brothers of one place by id', () => {
+describe('the rows of a book', () => {
+  it('orders the brothers of one place by their position, then by id, and a row whose parent is not among the rows stands with the goals', () => {
     const items = [row(7, 'task', 99, 1, 'Orphan'), row(3, 'goal', null, 1, 'Second'), row(2, 'goal', null, 1, 'First')]
-    expect(titlesOf(visibleRows(items, { showClosed: false, pressed: none }))).toEqual(['First', 'Second', 'Orphan'])
     expect(siblingIds(items, null)).toEqual([2, 3, 7])
     expect(siblingIds(items, 99)).toEqual([2, 3, 7])
+  })
+
+  it('folds the rows of a task until it is pressed, and opens a goal and a project until they are', () => {
+    const [goal, project, task] = [row(1, 'goal', null, 1, 'G'), row(2, 'project', 1, 1, 'P'), row(3, 'task', 2, 1, 'T')]
+    expect([goal, project, task].map((item) => isOpen(item, none))).toEqual([true, true, false])
+    expect(isOpen(task, new Map([[foldKey(task), true]]))).toBe(true)
+    expect(isOpen(project, new Map([[foldKey(project), false]]))).toBe(false)
+    expect(foldKey(task)).toBe('personal:3')
   })
 
   it('gives the way from the goal down to the row above it', () => {
