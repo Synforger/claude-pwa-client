@@ -9,7 +9,8 @@ when_to_use: When a tab starts or ends its work / when it takes up, finishes or 
 Deck is where the work of every tab and the operator is kept: four levels of rows (a **goal** that holds **projects**, a project
 that holds **tasks**, a task that holds **subtasks**), each with who holds it, when it is due, what shows it is done. A row
 belongs to a **book** (one Deck file per boundary; `tabs deck books` says which this tab may read and which it uses when it
-names none). A row is named by its book and its number, `personal#12`; leave `--book` out for this tab's own book.
+names none). A row is named by its book and its number, `personal#12`; every argument that takes a row number accepts that form and the bare
+number `12` (its book is `--book`, else this tab's own). A `personal#12` whose book differs from `--book`, or from another number of the same command, is refused naming both books.
 
 Put in Deck what does not end in this turn, or involves someone else (another tab, the operator, a person). What ends in the
 turn stays in the journal. A request that another tab is to act on is a subtask with that tab as its assignee (`tabs deck add subtask
