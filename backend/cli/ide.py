@@ -12,7 +12,9 @@ import sys
 import urllib.parse
 from collections.abc import Callable
 
-from backend.cli.ide_commands import Command, clear_marks, diff_proposal, mark_lines, open_file, where
+from backend.cli.ide_commands import (
+    Command, clear_marks, diff_proposal, hint, hover, lens, mark_lines, open_file, review, where,
+)
 
 #: The word of the command → the command. A command is added by writing its file and putting one row here.
 COMMANDS: dict[str, Command] = {command.word: command for command in (
@@ -21,6 +23,10 @@ COMMANDS: dict[str, Command] = {command.word: command for command in (
     mark_lines.COMMAND,
     clear_marks.COMMAND,
     diff_proposal.COMMAND,
+    review.COMMAND,
+    lens.COMMAND,
+    hint.COMMAND,
+    hover.COMMAND,
 )}
 #: How long past the backend's own wait a command waits for the backend's answer.
 ANSWER_GRACE_SEC = 10.0

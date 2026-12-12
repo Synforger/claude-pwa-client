@@ -1023,6 +1023,9 @@ endpoints:
       - "refused as GET /sessions/{sid}/ide is (409 ide_not_from_vscode / ide_window_gone); 409 ide_extension_old when the window's extension is of the first protocol and the hand is not one of its three"
       - "a body that is not JSON with only kind and args, or whose kind is not an action row, is 400 ide_bad_action and nothing is sent; args of another shape than the row's (an unknown field, a relative path, a line below 1) is 400 ide_bad_args, the message naming the field"
       - "a body of more than 1 MB is 413 ide_too_large, refused before it is read when it says its size"
+      - "review {file, items: [{start, end, severity, message}]} puts the items in the window's problems list for the file in place of the list it had, and an empty items takes the file out of it; severity is error | warning | info | hint, start and end are lines counted from 1 with end not before start"
+      - "lens {file, line, text}, hint {file, line, column, text} and hover {file, start, end, text} put a text above a line, inside a line at a column (counted from 1, in UTF-16 units) and over lines; a second one for the same line, position or lines takes the first one's place; the text is shown as plain text"
+      - "review-clear {file?} takes the problems, lenses, hints and hovers off the file, or off every file when it names none; these marks do not depend on the tab that sent them and stay until review-clear or a second mark of their place, and a reload of VS Code clears them"
     implementation: backend/routes/ide.py
 
   - method: POST

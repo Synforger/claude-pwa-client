@@ -52,6 +52,29 @@ on the right, and decide there. Nothing is written to `<file>`: they apply what 
   file that changes in a smaller file, or say it in the chat.
 - `<file>` has to exist: a file that is not there yet has no left side to show. When the window cannot open the diff,
   `tabs ide where` prints why as `last error`.
+## Review marks: problems, lenses, hints and hovers
+
+Say what you found about the code where the code is, so the operator reads it on the line it is about.
+
+```
+tabs ide review <file> <JSON file>          the problems of a file, from a JSON list (replaces the file's list)
+tabs ide lens <file>:<line> <text>          a line of text above that line
+tabs ide hint <file>:<line>:<column> <text> a short text inside that line, at that column
+tabs ide hover <file>:<start>-<end> <text>  a text shown when the cursor is over those lines
+tabs ide review --clear [<file>]            take all four off a file (every file when none is named)
+```
+
+- `review` reads a JSON file holding a list: `[{"start": 3, "end": 5, "severity": "error", "message": "..."}]`.
+  `severity` is `error`, `warning`, `info` or `hint`. Each run replaces the file's whole list, and `[]` takes the file
+  out of the problems list.
+- A second `lens` for the same line, `hint` at the same position or `hover` over the same lines replaces the first.
+  Lines and columns count from 1.
+- Every text is shown as plain text: no markup, link, HTML or picture is read from it. Keep a lens and a hint to a
+  few words; put the longer reason in a `hover` or in the chat.
+- The marks belong to the window, not to the tab that put them. They stay when the operator talks to another tab, and
+  go only with `review --clear`, a replacing mark, or a reload of VS Code. Clear what you no longer talk about.
+- A file that does not exist is refused by the window and shows in `tabs ide where` as `last error`. A `review`
+  JSON file that is not a list makes the command print why and ask nothing.
 
 ## When it refuses
 

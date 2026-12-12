@@ -6,10 +6,12 @@ import { diffProposal } from './diffProposal';
 import type { FeatureFactory } from './feature';
 import { markLines } from './markLines';
 import { openLines } from './openLines';
+import { reviewMarks } from './reviewMarks';
 
 /** The name of the feature → how it is made. The name is for the log; the hands a feature takes are its own. */
 export const FEATURES: Readonly<Record<string, FeatureFactory>> = {
   openLines,
   markLines,
   diffProposal,
+  reviewMarks,
 };
