@@ -11,7 +11,8 @@ def tell(tab: str, hand: Hand, args: dict) -> None:
     hands it knows in their flat frames and no other. Raises `window_table.NoWindow` and `window_table.ExtensionOld`."""
     window = window_table.spoken_window(tab).window
     if window_table.protocol_of(window) >= window_table.CURRENT_PROTOCOL:
-        window_table.send_action(tab, {"kind": hand.kind, "args": args})
+        sent = {**args, "tab": tab} if hand.adds_tab else args
+        window_table.send_action(tab, {"kind": hand.kind, "args": sent})
     elif hand.flat is not None:
         window_table.send_action(tab, hand.flat(args))
     else:

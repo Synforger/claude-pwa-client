@@ -3,8 +3,8 @@ this folder and putting one row here. Read by the doors of `tabs ide` (`routes/i
 from __future__ import annotations
 
 from backend.ide.hands import (
-    call_hierarchy, clear_marks, diff_proposal, file_facts, hint, hover, lens, locate, mark_lines, open_file,
-    review, review_clear,
+    add_note, call_hierarchy, clear_marks, clear_notes, diff_proposal, file_facts, hint, hover, lens, locate,
+    mark_lines, open_file, review, review_clear,
 )
 from backend.ide.hands._hand import Hand
 
@@ -22,6 +22,8 @@ _ROWS: tuple[Hand, ...] = (
     call_hierarchy.HAND,
     file_facts.SYMBOLS,
     file_facts.PROBLEMS,
+    add_note.HAND,
+    clear_notes.HAND,
 )
 
 #: The kind of the hand → the hand.

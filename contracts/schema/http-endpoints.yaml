@@ -1010,8 +1010,8 @@ endpoints:
       type: object
       required: [kind]
       properties:
-        kind: { type: string, description: "the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark, clear and diff" }
-        args: { type: object, description: "the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}, diff {file, proposal, title?}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out); proposal is the whole text the window shows beside the file (it is never written to the file), title is the name of the diff (the file's name and \"(proposal)\" when left out)" }
+        kind: { type: string, description: "the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version; diff, note and note-clear since the second" }
+        args: { type: object, description: "the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}, diff {file, proposal, title?}, note {file, line, text}, note-clear {file?}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out); proposal is the whole text the window shows beside the file (it is never written to the file), title is the name of the diff (the file's name and \"(proposal)\" when left out). The window gets a note with two fields more: id (the place of the note, <file>:<line>, shortened to 12 characters of its sha256, so that a note at the same place replaces the one there) and tab (the tab that wrote it, which the backend adds and the tab cannot write)" }
     response:
       type: object
       properties:

@@ -27,6 +27,8 @@ tabs ide mark <file> <start>-<end> [--color info|warn|ok]
 tabs ide clear <file>                            take every colour off the file
 tabs ide diff <file> <proposal file> [--title <title>]
                                                  show them the file beside a proposal for it
+tabs ide note <file>:<line> <text>               leave a note beside that line, where they can reply to it
+tabs ide note --clear [<file>]                   take your notes off the file, or off every file
 ```
 
 `<file>` may be relative to the folder the command runs in. Lines count from 1.
@@ -102,6 +104,20 @@ tabs ide problems <file>                    the errors, warnings and hints the e
   a language server that has not looked at the file yet may give nothing for it, so an empty answer is not proof that
   the file is clean: open it with `tabs ide open` and ask again.
 - Ask the place the operator is at (`tabs ide where`) rather than a place you guessed from an old message.
+## Notes the operator can reply to
+
+`tabs ide note src/a.py:12 "why does this retry three times?"` puts your words beside that line as a comment thread.
+Use it for a question or a remark that belongs to one line and that the operator may answer there, not for what the
+chat already says.
+
+- A note at the same place (the same file and line) replaces the one there, and with it the replies shown under it.
+  Another line keeps its note. Write the text as plain words: no Markdown or HTML is drawn.
+- Their reply comes to you as a message that begins `[VS Code 注釈 <file name>:<line> への返事]` and then their words.
+  It goes to the tab that wrote the note, so write notes from the tab that should hear the answer. Answer in the chat;
+  the note stays until you take it off.
+- Notes stay when you talk to another window or the operator talks to another tab. Only `note --clear` or a note at the
+  same place removes one, and reloading VS Code removes them all: they live only in the editor's memory.
+- Take your notes off when the question is answered or you no longer ask it.
 
 ## When it refuses
 
@@ -112,6 +128,7 @@ tabs ide problems <file>                    the errors, warnings and hints the e
 | `ide_no_answer` | The window did not answer in 10 seconds: a language server is still starting, or the window is busy. Ask again once; if it fails again, read the code yourself. |
 | `ide_kind_unsupported` | The extension in the window is older than this query. Say so, and read the code yourself. |
 | `ide_query_failed` | The window could not carry the query out; its message follows the code. Common ones: the file is outside the folders the window has open, the file does not exist, the line is past the end, the window has no folder open. Fix the argument, or read the code yourself. |
+| `ide_extension_old` | The window's extension is of the first version and cannot show notes. Tell the operator to install the extension again, and say the same in the chat. |
 
 Do not ask the operator to open VS Code for this: the chat is the answer when there is no window.
 
