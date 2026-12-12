@@ -2217,7 +2217,7 @@ export interface GetDeckOperatorBooksResponse {
 /** GET /deck/operator/your-turn response */
 export interface GetDeckOperatorYourTurnResponse {
   ok: boolean
-  /** not done and not cancelled, in the one order of what to do (blocked last, a deadline within 3 days first, then the hand order, then the due day); the books are put together by the place (`rank`) of a row in its own book, a tie by the nearer due day, then by the name of the book and the id */
+  /** not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last */
   open: ({
       item: {
         id: number
@@ -2280,6 +2280,8 @@ export interface GetDeckOperatorYourTurnResponse {
           level: string
           title: string
         })[]
+      /** [blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it */
+      order_key: (number | string)[]
     })[]
   /** done, newest first, with the answer in the row (the screen shows them under `answered`) */
   answered: ({

@@ -1,7 +1,8 @@
 """The one order of what to do: a lexicographic key of (is it blocked, is a deadline within 3 days, the place in
 the operator's hand order, the due date). A row that blocks others takes the earliest deadline of the rows it blocks. Pure:
 it takes every row and every line and returns the open tasks and subtasks (not the ones put away for someday) in order. Every tab takes its own rows from the
-top of the same order. Used by `service/read_service.py`.
+top of the same order. `order_heads` gives the first two parts of the key, so that a screen that puts several books together
+judges "blocked" and "a deadline within 3 days" as this order does. Used by `service/read_service.py` and `doors/your_turn.py`.
 """
 from __future__ import annotations
 
@@ -25,22 +26,29 @@ def priority_order(items: Sequence[Item], links: Sequence[Link], today: date) ->
     """The open tasks and subtasks of `items` in the order to take them. `items` holds every row (the parents give the
     place), `links` every line. A row waits behind a dependency that is not done, or that points at another Deck file."""
     by_id = {item.id: item for item in items if item.id is not None}
+    heads = order_heads(items, links, today)
+    ranked = [item for item in items if item.id in heads]
+
+    def key(item: Item) -> tuple:
+        return (*heads[item.id or 0], hand_position(item, by_id), parse_date(item.due) or _NO_DATE, item.id or 0)
+
+    return sorted(ranked, key=key)
+
+
+def order_heads(items: Sequence[Item], links: Sequence[Link], today: date) -> dict[int, tuple[int, int]]:
+    """For each open task and subtask of `items` (the rows `priority_order` returns), the first two parts of its key:
+    `(1 when it is blocked, 1 when no deadline within 3 days is on it or on a row it blocks)`; `0` otherwise."""
+    by_id = {item.id: item for item in items if item.id is not None}
     prerequisites = _prerequisites(links)
     blocks = _blocked_by_me(links)
     soon_limit = today + timedelta(days=DATE_SOON_DAYS)
-    ranked = [item for item in items if item.level in RANKED_LEVELS and item.state not in _NOT_RANKED]
-
-    def key(item: Item) -> tuple:
+    heads: dict[int, tuple[int, int]] = {}
+    for item in items:
+        if item.id is None or item.level not in RANKED_LEVELS or item.state in _NOT_RANKED:
+            continue
         deadline = _inherited_deadline(item, by_id, blocks)
-        return (
-            _is_blocked(item, by_id, prerequisites),
-            not (deadline is not None and deadline <= soon_limit),
-            hand_position(item, by_id),
-            parse_date(item.due) or _NO_DATE,
-            item.id or 0,
-        )
-
-    return sorted(ranked, key=key)
+        heads[item.id] = (int(_is_blocked(item, by_id, prerequisites)), int(not (deadline is not None and deadline <= soon_limit)))
+    return heads
 
 
 def _prerequisites(links: Sequence[Link]) -> dict[int, list[Link]]:

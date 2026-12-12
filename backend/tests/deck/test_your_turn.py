@@ -1,7 +1,10 @@
 """The questions that wait for the operator come in the one order of what to do: a question held back by a dependency is last, one
-whose deadline is within three days is first, then the hand order, then the due day; books are put together by the place each
-row has in its own book, a tie by the nearer day and then by the name of the book."""
+whose deadline is within three days is first, then the hand order, then the due day. The order holds across books too: each row
+carries an `order_key` (blocked, no deadline near, the place in its book, the due day, the book, the id) and the books are put
+together by it, so a blocked row of one book is below an unblocked row of another, whatever their places in their own books."""
 from __future__ import annotations
+
+from typing import Callable
 
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.sample.ticking_clock import TickingClock
@@ -50,7 +53,70 @@ def test_the_count_and_the_answered_and_provisional_rows_are_not_changed_by_the_
     assert [entry["item"]["id"] for entry in turn["provisional"]] == [maybe]
 
 
-def test_books_are_put_together_by_the_place_in_their_own_order_then_the_nearer_day_then_the_name_of_the_book() -> None:
+def two_books(first: Callable[[DeckDatabase, dict], None], second: Callable[[DeckDatabase, dict], None], extra_tasks: int = 0) -> tuple:
+    """Two open books, "alpha" and "beta": `first` and `second` ask their questions in the tree each one is given. `beta` has
+    `extra_tasks` more tasks before the one its question is under, so the place of its question in its own book is further down."""
+    alpha, beta = DeckDatabase.open(MEMORY_PATH, clock=TickingClock()), DeckDatabase.open(MEMORY_PATH, clock=TickingClock())
+    first(alpha, build_tree(alpha))
+    beta_ids = build_tree(beta)
+    for _ in range(extra_tasks):
+        another_task(beta, beta_ids)
+    second(beta, beta_ids)
+    return alpha, beta
+
+
+def test_a_blocked_row_of_one_book_is_below_an_unblocked_row_of_another_whatever_their_places_in_their_own_books() -> None:
+    def blocked_in_alpha(database: DeckDatabase, ids: dict) -> None:
+        link_service.add_link(database, ALPHA, ask(database, ids["task"], "A blocked", "2026-12-01"), LinkKind.DEPENDS, another_task(database, ids))
+
+    def free_in_beta(database: DeckDatabase, ids: dict) -> None:
+        ask(database, another_task(database, ids), "B free", "2026-12-30")
+
+    alpha, beta = two_books(blocked_in_alpha, free_in_beta, extra_tasks=3)
+    try:
+        turn = read_your_turn([("alpha", alpha), ("beta", beta)])
+        assert [entry["item"]["title"] for entry in turn["open"]] == ["B free", "A blocked"]
+        blocked, free = turn["open"][1], turn["open"][0]
+        assert blocked["item"]["rank"] < free["item"]["rank"], "the place in its own book alone would put the blocked row first"
+        assert [blocked["order_key"][0], free["order_key"][0]] == [1, 0]
+    finally:
+        alpha.close()
+        beta.close()
+
+
+def test_a_deadline_within_three_days_is_above_the_hand_order_of_another_book() -> None:
+    def first_in_hand(database: DeckDatabase, ids: dict) -> None:
+        ask(database, ids["task"], "A first in hand", "2026-12-05")
+
+    def urgent_far_down(database: DeckDatabase, ids: dict) -> None:
+        ask(database, another_task(database, ids), "B urgent", "2026-12-30", deadline="2026-12-03")
+
+    alpha, beta = two_books(first_in_hand, urgent_far_down, extra_tasks=3)
+    try:
+        turn = read_your_turn([("alpha", alpha), ("beta", beta)])
+        assert [entry["item"]["title"] for entry in turn["open"]] == ["B urgent", "A first in hand"]
+        assert [entry["order_key"][:2] for entry in turn["open"]] == [[0, 0], [0, 1]]
+    finally:
+        alpha.close()
+        beta.close()
+
+
+def test_in_one_book_the_rows_keep_the_order_of_their_places_and_the_key_names_them() -> None:
+    database = DeckDatabase.open(MEMORY_PATH, clock=TickingClock())
+    try:
+        ids = build_tree(database)
+        second = another_task(database, ids)
+        ask(database, ids["task"], "first in hand", "2026-12-20")
+        later = ask(database, second, "second in hand", "2026-12-02")
+        open_rows = read_your_turn([("personal", database)])["open"]
+        assert [entry["item"]["title"] for entry in open_rows] == ["first in hand", "second in hand"]
+        assert open_rows[1]["order_key"] == [0, 1, open_rows[1]["item"]["rank"], "2026-12-02", "personal", later]
+        assert open_rows[0]["order_key"][2] < open_rows[1]["order_key"][2]
+    finally:
+        database.close()
+
+
+def test_books_of_the_same_place_are_put_together_by_the_nearer_day_then_the_name_of_the_book() -> None:
     def book(due: str, **more) -> DeckDatabase:
         database = DeckDatabase.open(MEMORY_PATH, clock=TickingClock())
         ask(database, build_tree(database)["task"], "q", due, **more)
@@ -65,8 +131,10 @@ def test_books_are_put_together_by_the_place_in_their_own_order_then_the_nearer_
             database.close()
 
 
-def test_a_row_without_a_place_in_the_order_comes_after_the_rows_that_have_one(database: DeckDatabase) -> None:
+def test_a_row_without_a_place_in_the_order_comes_after_the_rows_that_have_one_even_the_blocked_ones(database: DeckDatabase) -> None:
     ids = build_tree(database)
     item_service.create_item(database, ALPHA, operator_subtask(parent_id=ids["task"], title="someday", due=None, state=State.SOMEDAY))
+    blocked = ask(database, ids["task"], "blocked", "2026-12-25")
+    link_service.add_link(database, ALPHA, blocked, LinkKind.DEPENDS, another_task(database, ids))
     ask(database, ids["task"], "later", "2026-12-25")
-    assert titles(("personal", database)) == ["personal:later", "personal:someday"]
+    assert titles(("personal", database)) == ["personal:later", "personal:blocked", "personal:someday"]

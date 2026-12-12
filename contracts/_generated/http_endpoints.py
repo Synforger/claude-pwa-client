@@ -1224,7 +1224,7 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     """GET /deck/operator/your-turn response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    open: list[dict[str, Any]]  # not done and not cancelled, in the one order of what to do (blocked last, a deadline within 3 days first, then the hand order, then the due day); the books are put together by the place (`rank`) of a row in its own book, a tie by the nearer due day, then by the name of the book and the id
+    open: list[dict[str, Any]]  # not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last
     answered: list[dict[str, Any]]  # done, newest first, with the answer in the row (the screen shows them under `answered`)
     provisional: list[dict[str, Any]]  # the rows in the state provisional: the operator confirms them (the line `confirm the provisional`)
     count: int  # how many rows are in `open` (the number on the screen's band)

@@ -19,6 +19,8 @@ def test_your_turn_lists_the_operators_subtasks_with_their_way_from_the_goal_and
     turn = deck_env.screen.get("/deck/operator/your-turn").json()
     assert [entry["item"]["id"] for entry in turn["open"]] == [asked] and turn["count"] == 1
     assert [step["title"] for step in turn["open"][0]["path"]] == ["Goal", "Project", "Task"]
+    assert turn["open"][0]["order_key"] == [0, 1, turn["open"][0]["item"]["rank"], "2099-12-01", "personal", asked]
+    assert all("order_key" not in entry for entry in turn["answered"] + turn["provisional"])
     assert [entry["item"]["id"] for entry in turn["answered"]] == [other] and turn["answered"][0]["item"]["answer"] == "no"
     assert turn["provisional"] == []
 

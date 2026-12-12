@@ -4,7 +4,7 @@ from __future__ import annotations
 from datetime import date
 
 from backend.deck.link import Link
-from backend.deck.rules.priority_order import priority_order
+from backend.deck.rules.priority_order import order_heads, priority_order
 from backend.deck.vocabulary import LinkKind, State
 from backend.tests.deck.builders import goal, project, subtask, task
 
@@ -121,3 +121,12 @@ def test_inside_the_daily_errands_the_hand_order_comes_before_the_due_date() -> 
 def test_the_same_input_gives_the_same_order() -> None:
     rows = tree(t10=dict(parent_id=3), t11=dict(parent_id=3), t12=dict(parent_id=3))
     assert titles(rows) == titles(list(reversed(rows))) == ["t10", "t11", "t12"]
+
+
+def test_the_heads_say_blocked_and_no_deadline_near_for_each_open_task_and_subtask_and_not_for_the_rest() -> None:
+    rows = tree(t10=dict(parent_id=3, deadline="2026-12-14"), t11=dict(parent_id=3), t12=dict(parent_id=3), t13=dict(parent_id=3, state=State.SOMEDAY))
+    rows.append(subtask(id=20, parent_id=11, title="s20"))
+    links = [Link(LinkKind.DEPENDS, 10, 12), Link(LinkKind.DEPENDS, 12, 11)]
+    # t10 waits for t12, which waits for t11: the two below take t10's deadline, which is within 3 days. Put away for someday: no head.
+    assert order_heads(rows, links, TODAY) == {10: (1, 0), 11: (0, 0), 12: (1, 0), 20: (0, 1)}
+    assert titles(rows, links) == ["t11", "s20", "t10", "t12"]
