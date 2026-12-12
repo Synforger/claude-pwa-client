@@ -1,4 +1,4 @@
-/* The week view: the grid by the hour in the colors of the Deck screen (FullCalendar takes them through its own variables), the
+/* The week and the month views: the grid by the hour (the week) or in day cells (the month) in the colors of the Deck screen (FullCalendar takes them through its own variables), the
    rows to do today beside it on a wide screen and under it on a narrow one. */
 .deck-week {
   --fc-border-color: var(--border);
@@ -37,3 +37,6 @@
 .deck-week-scope { display: flex; gap: 4px; }
 .deck-week-scope .deck-choice { padding: 4px 10px; font-size: 12px; }
 .deck-week-scope .deck-choice[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* The month's cells: a task's day stands as one line, cut, like the events of a day. */
+.deck-month .fc .fc-daygrid-event { font-size: 11px; }
+.deck-month .fc .fc-daygrid-day-number { font-size: 11px; }
