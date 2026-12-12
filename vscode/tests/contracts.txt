@@ -10,6 +10,8 @@
 src/extension.ts             | tests/extension.test.ts              | A window reports its place under the id its screen carries, reports it again when it changes, does what the backend asks, moves with the address setting and says when it closes.
 src/place/throttle.ts        | tests/place/throttle.test.ts         | However fast the place changes, it is reported once per 300 ms and the report holds the latest place.
 src/place/place.ts           | tests/place/place.test.ts            | Lines are counted from 1, and what is not a file on disk (no editor, untitled, output, diff) is reported with no file.
-src/actions/performAction.ts | tests/actions/performAction.test.ts  | `open` shows the lines without taking the focus, `mark` colours them in one of three colours and `clear` takes the colours off that file.
+src/features/openLines.ts    | tests/features/openLines.test.ts     | `open` shows the file at the lines without taking the focus, in the column it is already in.
+src/features/markLines.ts    | tests/features/markLines.test.ts     | `mark` colours lines in one of three colours, again when the file comes back on screen, and `clear` takes the colours off that file.
+src/features/featureSet.ts   | tests/features/featureSet.test.ts    | An action goes to the feature that takes its kind and a kind no one takes is dropped; a query is answered with the result, `unsupported` or `failed`; two features cannot take the same hand.
 src/backend/actionStream.ts  | tests/backend/actionStream.test.ts   | A stream that ends is opened again with the window announced, and a stopped one stays stopped.
 src/panel/panelView.ts       | tests/panel/panelView.test.ts        | The screen is framed with the window's id and clipboard access, and is told the current place each time it loads.

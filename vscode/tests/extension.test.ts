@@ -68,3 +68,22 @@ test('a window reports its place, follows it, does what is asked and says when i
   expect(moved.requests.at(-1)).toEqual({ method: 'DELETE', path: `/ide/windows/${id}`, body: null });
   await moved.stop();
 });
+
+test('a query of a kind no feature takes is answered to the backend as unsupported', async () => {
+  const own = await startBackend();
+  settings.url = own.url;
+  activate({ subscriptions: [] } as unknown as vscode.ExtensionContext);
+  await vi.waitFor(() => expect(own.streams).toHaveLength(1));
+
+  own.send({ type: 'ide-query', id: 'q7', kind: 'no-feature-takes-this' });
+
+  await vi.waitFor(() =>
+    expect(own.requests.at(-1)).toEqual({
+      method: 'POST',
+      path: expect.stringMatching(/^\/ide\/windows\/[A-Za-z0-9_-]+\/answers\/q7$/),
+      body: { error: 'unsupported', message: expect.any(String) },
+    }),
+  );
+  await deactivate();
+  await own.stop();
+});

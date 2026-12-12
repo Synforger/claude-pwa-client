@@ -1,12 +1,11 @@
 /**
  * Entry of the extension, called by the editor when the side panel is first shown. It ties together the panel, the
- * watch on the person's place and the link to the backend.
+ * watch on the person's place, the link to the backend and the features that carry out what tabs ask.
  */
 import * as vscode from 'vscode';
-import { parseIdeAction } from './actions/ideAction';
-import { Marks } from './actions/marks';
-import { performAction } from './actions/performAction';
 import { BackendLink } from './backend/backendLink';
+import { FeatureSet } from './features/featureSet';
+import { FEATURES } from './features/featureTable';
 import { readPlace, watchPlace } from './place/editorWatch';
 import { Throttle } from './place/throttle';
 import { placeMessage, screenUrl } from './panel/panelPage';
@@ -23,7 +22,10 @@ export function activate(context: vscode.ExtensionContext): void {
   const identity = newWindowIdentity();
   const output = vscode.window.createOutputChannel('Claude PWA Client');
   const log = (line: string): void => output.appendLine(line);
-  const marks = new Marks();
+  const features = new FeatureSet(FEATURES, {
+    host: { log, subscribe: (...parts) => context.subscriptions.push(...parts) },
+    answer: (id, answer) => link?.answer(id, answer) ?? Promise.resolve(),
+  });
   const currentPlace = () => readPlace(identity);
 
   const panel: PanelView = new PanelView(
@@ -36,14 +38,7 @@ export function activate(context: vscode.ExtensionContext): void {
       baseUrl: readClientUrl(),
       windowId: identity.id,
       readPlace: currentPlace,
-      onData: (data) => {
-        const action = parseIdeAction(data);
-        if (action) {
-          performAction(action, marks).catch((error: unknown) => {
-            log(`could not ${action.kind} ${action.file}: ${String(error)}`);
-          });
-        }
-      },
+      onData: (data) => void features.handle(data),
       onFirstReached: () => panel.reload(),
       log,
     });
@@ -65,10 +60,8 @@ export function activate(context: vscode.ExtensionContext): void {
 
   context.subscriptions.push(
     output,
-    marks,
     report,
     watchPlace(() => report.request()),
-    vscode.window.onDidChangeVisibleTextEditors((editors) => marks.paint(editors)),
     vscode.window.registerWebviewViewProvider(VIEW_ID, panel, {
       // The client's screen keeps its conversation and scroll position while the side bar is hidden.
       webviewOptions: { retainContextWhenHidden: true },

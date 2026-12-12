@@ -1,4 +1,4 @@
-/** The requests one window makes to the backend: report its place, and say it is closing. */
+/** The requests one window makes to the backend: report its place, answer a query and say it is closing. */
 import type { Place } from '../place/place';
 
 const REQUEST_TIMEOUT_MS = 5_000;
@@ -16,6 +16,16 @@ export class BackendClient {
   /** Where the backend streams what tabs ask this window to do. */
   get actionsUrl(): string {
     return `${this.windowUrl}/actions`;
+  }
+
+  /** Gives the backend what the window answers to the query `id`. */
+  async answer(id: string, answer: unknown): Promise<void> {
+    await this.request(`${this.windowUrl}/answers/${encodeURIComponent(id)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(answer),
+      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+    });
   }
 
   async savePlace(place: Place): Promise<void> {

@@ -42,6 +42,11 @@ export class BackendLink {
     }
   }
 
+  /** Give the backend the answer of the query `id`. Rejects when the backend cannot be reached. */
+  answer(id: string, answer: unknown): Promise<void> {
+    return this.client.answer(id, answer);
+  }
+
   /** Stop listening and tell the backend the window is gone. */
   async close(): Promise<void> {
     this.stream.stop();
