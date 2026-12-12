@@ -112,6 +112,9 @@ def wrote_text(body: dict[str, Any], verb: str) -> str:
     told = f"  (知らせる相手: {', '.join(body['told'])})" if body.get("told") else ""
     if "item" in body:
         return f"{verb}: {row_line(body['item'])}{told}"
+    if "event" in body:
+        event = body["event"]
+        return f"{verb}: {event['start']} → {event['end']}  {event['title']}  ({event['id']})"
     if "link" in body:
         return f"{verb}: 線 {body['link']['id']} ({body['link']['kind']})"
     return f"{verb}{told}"

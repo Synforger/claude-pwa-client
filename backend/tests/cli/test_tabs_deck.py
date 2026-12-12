@@ -118,6 +118,30 @@ def test_a_value_written_at_a_file_is_the_text_of_the_file(tmp_path) -> None:
         plan_of("done", ["5", "--evidence", "@/nowhere/proof.txt"], "t", None)
 
 
+def test_calendar_add_makes_one_call_with_its_times_and_an_all_day_one_with_dates() -> None:
+    timed = plan_of("calendar", ["add", "Standup", "2026-12-15T15:00:00+09:00", "2026-12-15T15:30:00+09:00"], "ses_a", None)
+    assert (timed.method, timed.path, timed.body) == ("POST", "/deck/calendar", {
+        "tab": "ses_a", "title": "Standup", "starts_at": "2026-12-15T15:00:00+09:00", "ends_at": "2026-12-15T15:30:00+09:00", "all_day": False})
+    whole = plan_of("calendar", ["add", "Trip", "2026-12-20", "2026-12-23", "--all-day", "--book", "company"], "ses_a", None)
+    assert whole.body == {"tab": "ses_a", "title": "Trip", "starts_at": "2026-12-20", "ends_at": "2026-12-23", "all_day": True, "book": "company"}
+    assert plan_of("calendar", ["2026-12-14T00:00:00+09:00", "2026-12-21T00:00:00+09:00"], "ses_a", None).method == "GET"
+
+
+@pytest.mark.parametrize("words", [["calendar", "add"], ["calendar", "add", "T", "2026-12-15T15:00:00+09:00"],
+                                   ["calendar", "add", "T", "2026-12-15", "2026-12-16", "--all-day", "--nope"],
+                                   ["calendar", "add", "T", "2026-12-15T15:00:00", "2026-12-15T16:00:00+09:00"],
+                                   ["calendar", "add", "T", "2026-12-15T15:00:00+09:00", "later"],
+                                   ["calendar", "add", "T", "2026-12-15T09:00:00+09:00", "2026-12-16", "--all-day"],
+                                   ["calendar", "add", "T", "2026-13-01", "2026-13-02", "--all-day"],
+                                   ["calendar", "add", "T", "2026-12-15", "2026-12-16", "--all-day", "--book"]])
+def test_calendar_add_refuses_missing_words_and_times_of_the_wrong_form(words, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("PWA_SID", "ses_a")
+    monkeypatch.delenv("CLAUDE_CODE_SESSION_ID", raising=False)
+    called: list[str] = []
+    assert deck.run(words, lambda *args, **kwargs: called.append(args[0]) or (200, {"ok": True})) == 2
+    assert "使い方" in capsys.readouterr().err and called == []
+
+
 @pytest.mark.parametrize("words", [["bogus"], ["set", "3"], ["done"], ["add", "task"], ["add", "epic", "x"], ["mine", "extra"],
                                    ["show", "x"], ["link", "3", "owns", "4"], ["start", "5"], ["actual", "5"], ["add", "task", "T", "--nope", "1"]])
 def test_words_that_are_not_one_of_the_forms_are_refused_with_the_usage(words, monkeypatch, capsys) -> None:
@@ -210,3 +234,26 @@ def test_json_is_what_the_backend_answered_and_a_failure_names_the_code(deck_env
     assert code == 1 and "deck_not_sent" in err
     code, _, err = _run(lambda *args, **kwargs: (0, {"detail": {"message": "backend に繋がりません"}}), capsys, "show", "3")
     assert code == 1 and "既定の帳面を読めませんでした" in err
+
+
+def test_a_tab_adds_an_event_with_the_words_and_reads_it_back_in_the_calendar(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    code, out, err = _run(call, capsys, "calendar", "add", "Standup", "2026-12-15T15:00:00+09:00", "2026-12-15T15:30:00+09:00")
+    assert (code, err) == (0, "") and out.startswith("予定を足しました: 2026-12-15T15:00:00+09:00 → 2026-12-15T15:30:00+09:00  Standup  (deck-")
+    code, out, _ = _run(call, capsys, "calendar", "add", "Trip", "2026-12-20", "2026-12-23", "--all-day")
+    assert code == 0 and "Trip" in out
+    code, out, err = _run(call, capsys, "calendar", "2026-12-14T00:00:00+09:00", "2026-12-28T00:00:00+09:00")
+    assert (code, err) == (0, "")
+    assert out.splitlines() == ["2026-12-15T15:00:00+09:00 → 2026-12-15T15:30:00+09:00  Standup", "2026-12-20 → 2026-12-23  Trip"]
+    code, out, _ = _run(call, capsys, "calendar", "2026-12-14T00:00:00+09:00", "2026-12-28T00:00:00+09:00", "--json")
+    assert code == 0 and [event["title"] for event in json.loads(out)["events"]] == ["Standup", "Trip"]
+
+
+def test_an_event_the_backend_refuses_is_told_with_its_code(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    code, _, err = _run(call, capsys, "calendar", "add", "Late", "2026-12-15T16:00:00+09:00", "2026-12-15T15:00:00+09:00")
+    assert code == 1 and "[deck_refused]" in err and "end_before_start" in err
+    code, _, err = _run(call, capsys, "calendar", "add", "Trip", "2026-12-20", "2026-12-20", "--all-day")
+    assert code == 1 and "end_before_start" in err
+    code, _, err = _run(call, capsys, "calendar", "add", "Standup", "2026-12-15T15:00:00+09:00", "2026-12-15T16:00:00+09:00", "--book", "company")
+    assert code == 1 and "[deck_unknown_book]" in err

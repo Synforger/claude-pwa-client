@@ -249,6 +249,10 @@ log に書かず、 読みは件数の 1 行 (`deck calendar: calendars=2 unread
 どの暦にも無い予定 (定例の会議など) は `calendar_service.add_deck_entry` で足します。 題と、 始まりと終わり (offset 付きの時刻、 終日なら日付で、
 終わりは最後の日の翌日) を渡します。 Deck だけの予定として印を付け、 読みは上書きも削除もせず、 外の暦へは書きません。 暦の名前は `deck` です。
 
+タブは `tabs deck calendar add <題> <開始> <終わり> [--all-day] [--book <帳面>]` で足します。 開始と終わりは offset 付きの ISO 8601 の時刻で、
+`--all-day` の時は `YYYY-MM-DD` (終わりは最後の日の翌日) です。 `--book` を省くと、 呼んだタブの段の既定の帳面に入ります。
+足した予定は `tabs deck calendar <from> <to>` の読みにそのまま出ます。
+
 ### 口
 
 `GET /deck/calendar?tab=<tab id>&from=<ISO>&to=<ISO>` と `GET /deck/operator/calendar?session=<tab id>&from=<ISO>&to=<ISO>` は、
@@ -263,6 +267,13 @@ log に書かず、 読みは件数の 1 行 (`deck calendar: calendars=2 unread
 | 502 `calendar_unreachable` | 鍵の file がある帳面が、 一度も読めていない (開いた時に読みを試さなかった時も、 試みが 10 分以内だった時も、 見回りの読みだけが失敗している時も同じ) |
 
 開いた時の読みが失敗しても、 前に一度でも読めた帳面は、 持っている予定を出します。
+
+`POST /deck/calendar` は、 タブが Deck だけの予定を帳面に足します (`tabs deck calendar add`)。 body は `tab`・`title`・`starts_at`・`ends_at`・
+`all_day` (省くと false)・`book` (省くとタブの段の既定の帳面) で、 答えは `{ok, book, event: {id, title, start, end, all_day}}`、 `event` は
+`GET /deck/calendar` の予定と同じ id・形です。 帳面を読めないタブには 404 `deck_unknown_book` (宣言の無い帳面と同じ答え) を返します。
+題は行の書きと同じく番人が帳面の置き場への文として照らし、 断られたら 403 `deck_refused` (理由と当たった行つき)、 照らしが走らなかった時は 503
+`deck_check_failed` です。 題が空・時刻の形が違う・終わりが始まりより前の時は 400 `deck_refused` で、 `params.codes` に `missing_field:title`・
+`invalid_time:starts_at`・`invalid_time:ends_at`・`end_before_start` を返し、 何も残しません。 外の暦 (Google・CalDAV) へは書きません。
 
 ### 表
 

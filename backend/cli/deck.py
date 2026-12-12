@@ -25,6 +25,9 @@
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
     tabs deck outlook [--book a,b]           each account's 7-day window: what is due in it, what it costs, what is left
     tabs deck calendar <from> <to>           the events of this tier's calendars between two ISO 8601 times
+    tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
+                                             keep an event only Deck has in the book (a meeting no calendar holds; nothing is written to a
+                                             calendar outside). Times carry their offset; with --all-day they are dates and the end is the day after the last one
     Every word that reads takes --json (what the backend answered). A row of another book than the default is named with --book or as `book#12`.
 
 `tabs.py` reads the command word and hands the rest here with its way of calling the backend. The caller is the tab's
@@ -51,7 +54,7 @@ JSON_SWITCH = "--json"
 WROTE = {"add": "書きました", "set": "直しました", "start": "着手しました", "done": "済にしました", "wait": "待ちにしました",
          "todo": "未着手にしました", "someday": "いつかにしました", "cancel": "取りやめにしました", "answer": "答えを書きました",
          "ask": "操作者に訊きました", "actual": "実績を書きました", "label": "ラベルを付けました", "unlabel": "ラベルを外しました",
-         "link": "線を引きました", "unlink": "線を切りました", "reorder": "並べ替えました"}
+         "link": "線を引きました", "unlink": "線を切りました", "reorder": "並べ替えました", "calendar": "予定を足しました"}
 READERS: dict[str, Callable[[dict[str, Any]], str]] = {
     "books": deck_text.books_text,
     "mine": lambda body: deck_text.rows_text(body["items"], "担当の行はありません"),
@@ -81,35 +84,36 @@ def run(argv: list[str], call: Call) -> int:
     except BadWords as error:
         print(f"tabs: {error}\n使い方: {USAGE}", file=sys.stderr)
         return 2
-    if as_json and word not in READING:
+    reads = word in READING and plan.method == "GET"
+    if as_json and not reads:
         as_json = False
     plan = _with_default_book(plan, tab, call)
     if isinstance(plan, str):
         print(plan, file=sys.stderr)
         return 1
     if plan.first is not None:
-        status, body = _send(plan.first, word, call)
+        status, body = _send(plan.first, reads, call)
         if not _answered(status, body):
             print(_failure(f"{word} (値の書き込み)", status, body), file=sys.stderr)
             return 1
-    status, body = _send(plan, word, call)
+    status, body = _send(plan, reads, call)
     if _answered(status, body):
-        print(json.dumps(body, ensure_ascii=False, indent=1) if as_json else _printed(word, body))
+        print(json.dumps(body, ensure_ascii=False, indent=1) if as_json else _printed(word, body, reads))
         return 0
     print(_failure(word, status, body), file=sys.stderr)
     return 1
 
 
-def _send(plan: Plan, word: str, call: Call) -> tuple[int, object]:
-    return call(plan.path, None, plan.method, **_timeout(word), **({"body": plan.body} if plan.body is not None else {}))
+def _send(plan: Plan, reads: bool, call: Call) -> tuple[int, object]:
+    return call(plan.path, None, plan.method, **_timeout(reads), **({"body": plan.body} if plan.body is not None else {}))
 
 
 def _answered(status: int, body: object) -> bool:
     return status == 200 and isinstance(body, dict) and bool(body.get("ok", True))
 
 
-def _timeout(word: str) -> dict[str, float]:
-    return {} if word in READING else {"timeout": LONG_TIMEOUT_SEC}
+def _timeout(reads: bool) -> dict[str, float]:
+    return {} if reads else {"timeout": LONG_TIMEOUT_SEC}
 
 
 def _with_default_book(plan: Plan, tab: str, call: Call) -> Plan | str:
@@ -125,8 +129,8 @@ def _with_default_book(plan: Plan, tab: str, call: Call) -> Plan | str:
     return Plan(plan.method, plan.path.replace(BOOK_HOLE, book), plan.body, first)
 
 
-def _printed(word: str, body: dict[str, Any]) -> str:
-    if word in READERS:
+def _printed(word: str, body: dict[str, Any], reads: bool) -> str:
+    if reads and word in READERS:
         return READERS[word](body)
     return deck_text.wrote_text(body, WROTE.get(word, "書きました"))
 
