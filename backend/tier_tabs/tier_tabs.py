@@ -15,6 +15,9 @@ A placed tab remembers its tier (`SessionDef.tier_tab`) and starts no claude: th
 A tier that already has a tab when it is first seen is recorded without placing another one. A tab the operator closes
 is not placed again: `tabs open <tier>` does that.
 
+A placed tab gets its tier's standing rows in Deck at once (`deck/doors/standing.py`, in the background; a failure there
+is logged and does not stop the tab).
+
 A placed tab belongs to the account the table of accounts by tier gives its tier (`accounts/tier_account_settings.py`);
 without one, to the account of the nearest tier above it that has a tab.
 
@@ -32,6 +35,7 @@ from backend._common.agent_roles import child_agent_ids
 from backend._common.state import SessionDef, register_session, rename_session, sessions_meta
 from backend.accounts.tier_account_settings import read_table
 from backend.accounts.tier_accounts import agent_takes_tier_accounts
+from backend.deck.doors.standing import ensure_for_new_tab
 from backend.terminal.tab_tier import tab_tier
 from backend.terminal.tier import DEFAULT_TIER, TIERS_FOLDER, child_tier, parent_tier
 from backend.tier_tabs import record
@@ -132,6 +136,7 @@ def place_tab(agent_id: str, tier: str) -> SessionDef:
     meta = register_session(agent_id, tab_name(tier, cfg.get("display_name") or agent_id), tier_tab=tier,
                             account_id=account_of_new_tab(agent_id, tier))
     record.add(agent_id, tier)
+    ensure_for_new_tab(meta.id)
     logger.info("tier tab placed agent=%s tier=%s session=%s", agent_id, tier, meta.id)
     return meta
 
