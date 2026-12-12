@@ -986,8 +986,7 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["rename"]:
         return rename_command.run(argv[1:], call)
     if argv[:1] == ["ide"]:
-        # `tabs ide` alone needs the backend's dependencies (its hands are pydantic models); every other command runs
-        # on a bare python3, so the import waits until this command is typed.
+        # The table of `tabs ide` is the longest import of the command; it is read only when this command is typed.
         from backend.cli import ide as ide_command
         return ide_command.run(argv[1:], call)
     if argv[:1] == ["status"]:
