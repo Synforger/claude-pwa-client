@@ -1434,8 +1434,7 @@ endpoints:
     response_kind: json
     auth: localhost
     invariants:
-      - "a tab that has not read the whole boundary of the ticket's place is refused with 403 ticket_outside_place (ticket_covers_check)"
-      - "the text is judged by ticket_write_check; lines are only ever added, and two added at once do not mix"
+      - "the text is judged by ticket_write_check alone, as a message to a reader that has read the whole place: what the sending tab has read does not decide (a tab that has not read the whole boundary may add a text the check lets through, and a text the check stops is 403 ticket_refused whoever sends it); lines are only ever added, and two added at once do not mix"
       - "the state follows what was added, worked out from the row under the ticket's lock: a line with waiting makes it `waiting`, a plain line makes an open or waiting ticket `open`, a ticket that waits for the operator stays so (only due changes); due sets the due day when given and is 400 ticket_bad_due when it is not a day"
       - "a line with decided is written with `decided: true`, and its first paragraph (= up to the first blank line) must be exactly three lines (what was decided, why, how to undo it), else 400 ticket_decided_shape before anything is judged, sent or written; what follows the blank line is free"
       - "a closed ticket takes no line (409 ticket_closed); an id that is not in the index is 404 ticket_unknown; an empty text is 400 ticket_empty"
@@ -1682,7 +1681,7 @@ endpoints:
               next:    { type: string, description: "the first line of the text of the last line a tab wrote that has text, as the tab may read it" }
               last_at: { type: string, description: "the time of the last line a tab wrote (the client's lines do not count)" }
               written_since: { type: boolean, nullable: true, description: "whether the tab itself wrote a line at or after since; null without since" }
-              writable: { type: boolean, description: "whether the tab has read the ticket's place's boundary (ticket_covers_check)" }
+              writable: { type: boolean, description: "true while the ticket's place can be found (= what a tab adds is judged by its text, not by what the tab has read); false when the place is not known now" }
             required: [id, status, source, marks, next, last_at, writable]
         peer_unreachable: { type: array, items: { type: string }, description: "the machines that did not answer; their tickets are left out" }
       required: [ok, tab, tickets, peer_unreachable]

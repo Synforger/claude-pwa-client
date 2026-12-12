@@ -947,7 +947,7 @@ export interface GetTicketsHeldResponse {
       last_at: string
       /** whether the tab itself wrote a line at or after since; null without since */
       written_since?: boolean | null
-      /** whether the tab has read the ticket's place's boundary (ticket_covers_check) */
+      /** true while the ticket's place can be found (= what a tab adds is judged by its text, not by what the tab has read); false when the place is not known now */
       writable: boolean
     })[]
   /** the machines that did not answer; their tickets are left out */
