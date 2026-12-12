@@ -97,7 +97,8 @@ def test_the_envelope_is_a_client_message_that_carries_the_tier():
 @pytest.mark.parametrize("tier, name", [
     ("normal", "MAIN"),
     ("tiers/music", "music"),
-    ("tiers/music/tiers/demo", "music・demo"),
+    ("tiers/music/tiers/demo", "demo"),
+    ("tiers/music/tiers/demo/tiers/take", "take"),
 ])
 def test_a_tab_is_named_after_its_tier(tier, name):
     assert tab_name(tier, "MAIN") == name
@@ -132,7 +133,7 @@ def test_the_folders_below_a_tier_are_tiers_at_any_depth(tmp_path):
         "normal", "tiers/見本", "tiers/見本/tiers/兄", "tiers/見本/tiers/親",
         "tiers/見本/tiers/親/tiers/子", "tiers/見本/tiers/親/tiers/子/tiers/孫",
     ]
-    assert tab_name("tiers/見本/tiers/親/tiers/子", "MAIN") == "見本・親・子"
+    assert tab_name("tiers/見本/tiers/親/tiers/子", "MAIN") == "子"
 
 
 def test_a_link_back_up_the_tree_does_not_loop(tmp_path):
@@ -152,7 +153,7 @@ def test_a_folder_without_tiers_has_only_normal(tmp_path):
 
 def test_every_tier_gets_one_tab_placed_without_a_claude(configured, isolated_state):
     tabs = tier_tabs.place_new_tiers()
-    assert titles(isolated_state, tabs) == ["MAIN", "A", "A・S", "B"]
+    assert titles(isolated_state, tabs) == ["MAIN", "A", "S", "B"]
     metas = [isolated_state.sessions_meta[sid] for sid in tabs]
     assert [m.tier_tab for m in metas] == ["normal", "tiers/A", "tiers/A/tiers/S", "tiers/B"]
     assert all(m.agent_id == "agent_a" and not m.child for m in metas)
@@ -179,8 +180,47 @@ def test_a_closed_tab_is_not_placed_again_but_a_new_folder_gets_one(configured, 
 def test_a_tier_that_already_has_a_tab_is_recorded_without_another(configured, isolated_state):
     isolated_state.sessions_meta["ses_hand"] = SessionDef(id="ses_hand", agent_id="agent_a", title="music",
                                                           created_at=0, tier="tiers/A")
-    assert titles(isolated_state, tier_tabs.place_new_tiers()) == ["MAIN", "A・S", "B"]
+    assert titles(isolated_state, tier_tabs.place_new_tiers()) == ["MAIN", "S", "B"]
     assert "tiers/A" in record.load()["agent_a"]
+
+
+def test_a_tier_with_a_tab_is_recorded_for_an_agent_that_places_no_tabs(configured, isolated_state, tmp_path):
+    """A tab opened by hand (or by `tabs open`) is recorded by the look whether or not the agent has `tier_tabs`; a tier
+    with no tab is left alone, and the agent's child agent has no record of its own."""
+    for tier in ("tiers/X", "tiers/Y"):
+        (tmp_path / "agents" / "work" / tier).mkdir(parents=True)
+    isolated_state.sessions_meta["ses_hand"] = SessionDef(id="ses_hand", agent_id="agent_b", title="hand", created_at=0,
+                                                          tier="tiers/X")
+    placed = tier_tabs.place_new_tiers()
+    assert {isolated_state.sessions_meta[sid].agent_id for sid in placed} == {"agent_a"}
+    assert record.load()["agent_b"] == {"tiers/X"}
+    assert "agent_sub" not in record.load()
+    # the tab of another tier appears later: the next look records it
+    isolated_state.sessions_meta["ses_later"] = SessionDef(id="ses_later", agent_id="agent_b", title="later",
+                                                           created_at=0, tier="tiers/Y")
+    assert tier_tabs.place_new_tiers() == []
+    assert record.load()["agent_b"] == {"tiers/X", "tiers/Y"}
+
+
+def _tab(state, session_id: str, agent_id: str, title: str, tier: str, **extra) -> None:
+    state.sessions_meta[session_id] = SessionDef(id=session_id, agent_id=agent_id, title=title, created_at=0, tier=tier,
+                                                 **extra)
+
+
+def test_a_tab_still_named_the_earlier_way_gets_the_name_of_its_own_folder(configured, isolated_state):
+    """Earlier versions joined the folders' names (= `A・S`); a name a person wrote stays, and so does a child tab's."""
+    _tab(isolated_state, "ses_old", "agent_a", "A・S", "tiers/A/tiers/S")
+    _tab(isolated_state, "ses_mine", "agent_a", "my own name", "tiers/A/tiers/S")
+    _tab(isolated_state, "ses_kid", "agent_a", "A・S", "tiers/A/tiers/S", parent_id="ses_x", child=True)
+    _tab(isolated_state, "ses_other", "agent_b", "A・S", "tiers/A/tiers/S")
+    _tab(isolated_state, "ses_top", "agent_a", "A", "tiers/A")
+    isolated_state.sessions_meta["ses_placed"] = SessionDef(id="ses_placed", agent_id="agent_a", title="A・S",
+                                                            created_at=0, tier_tab="tiers/A/tiers/S")
+    assert sorted(tier_tabs.rename_earlier_names()) == ["ses_old", "ses_other", "ses_placed"]
+    assert titles(isolated_state, ["ses_old", "ses_mine", "ses_kid", "ses_other", "ses_top", "ses_placed"]) == [
+        "S", "my own name", "A・S", "S", "A", "S"]
+    # a second look finds nothing left to rename
+    assert tier_tabs.rename_earlier_names() == []
 
 
 def test_a_child_tab_in_a_tier_does_not_count_as_its_tab(configured, isolated_state):

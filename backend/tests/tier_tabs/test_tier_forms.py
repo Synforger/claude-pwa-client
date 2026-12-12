@@ -52,12 +52,12 @@ def test_only_the_folders_named_tiers_are_tiers(agent):
 
 def test_no_tab_is_placed_for_a_folder_that_is_no_tier(configured, isolated_state):
     placed = tier_tabs.place_new_tiers()
-    assert [isolated_state.sessions_meta[sid].title for sid in placed] == ["MAIN", "A", "A・S"]
+    assert [isolated_state.sessions_meta[sid].title for sid in placed] == ["MAIN", "A", "S"]
 
 
 def test_tabs_open_places_a_tier(configured, agent):
     opened = open_tier(agent, "tiers/A/tiers/S")
-    assert (opened.status_code, opened.json()["title"]) == (200, "A・S")
+    assert (opened.status_code, opened.json()["title"]) == (200, "S")
 
 
 @pytest.mark.parametrize("folder", [*NO_TIERS, "tiers"])
