@@ -24,6 +24,10 @@ NUMBER_FIELDS = {*ESTIMATE_FIELDS, *ACTUAL_FIELDS}
 ESTIMATE_OPTIONS = {f"--{name.replace('_', '-')}": name for name in ESTIMATE_FIELDS}
 ACTUAL_OPTIONS = {f"--{name.replace('_', '-')}": name.removeprefix("actual_") for name in ACTUAL_FIELDS}
 SWITCH_FIELDS = {"needs_human"}
+# `add` takes the first words of a request (the field `request_text`, which no later write changes); `ask` takes `--box3`, which
+# stands the question as one only a human answers (`needs_human`).
+REQUEST_OPTION = "--request"
+BOX3_SWITCH = "--box3"
 LIST_FIELDS = {"candidates"}
 STATE_WORDS = {"todo": "todo", "wait": "waiting", "someday": "someday", "done": "done", "cancel": "cancelled"}
 # Where a command that names no `--book` leaves the book in a path: `cli/deck.py` fills it with the tab's default book, which the
@@ -177,14 +181,15 @@ def _one(path_tail: str, rest: list[str], tab: str) -> Plan:
 
 def _add(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=True)
-    plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", *valued}, switches)
+    plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, *valued}, switches)
     if len(plain) != 2 or plain[0] not in ("goal", "project", "task", "subtask"):
-        raise BadWords("使い方: tabs deck add <goal|project|task|subtask> <題> [--parent <番号>] [--book <名>] ...")
+        raise BadWords("使い方: tabs deck add <goal|project|task|subtask> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] ...")
     parent = {}
     if "--parent" in given:
         given, (parent_id,) = _rows(given, given["--parent"], name="--parent")
         parent = {"parent_id": parent_id}
-    fields = {"level": plain[0], "title": plain[1], **parent, **_field_values(given, on)}
+    request = {"request_text": given[REQUEST_OPTION]} if REQUEST_OPTION in given else {}
+    fields = {"level": plain[0], "title": plain[1], **parent, **request, **_field_values(given, on)}
     return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", source="--source", at="--at"), "fields": fields})
 
 
@@ -256,11 +261,12 @@ def _answer(rest: list[str], tab: str, session: str | None) -> Plan:
 
 def _ask(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=True)
-    plain, given, on = _options(rest, {"--book", "--at", "--under", *valued}, switches)
+    plain, given, on = _options(rest, {"--book", "--at", "--under", *valued}, {*switches, BOX3_SWITCH})
     if len(plain) != 1:
         raise BadWords("使い方: tabs deck ask <題> --due <日> --recommendation <文> --candidates <a,b> [--conclusion <文>] "
-                       "[--under <タスクの番号>] [--book <名>]")
-    fields = {"title": plain[0], "done_condition": ASK_DONE_CONDITION, **_field_values(given, on)}
+                       "[--under <タスクの番号>] [--box3] [--book <名>]")
+    box3 = {"needs_human": True} if BOX3_SWITCH in on else {}
+    fields = {"title": plain[0], "done_condition": ASK_DONE_CONDITION, **_field_values(given, on), **box3}
     if "--under" not in given:
         return Plan("POST", "/deck/decisions", {"tab": tab, **_given(given, book="--book", at="--at"), "fields": fields})
     given, (parent_id,) = _rows(given, given["--under"], name="--under")

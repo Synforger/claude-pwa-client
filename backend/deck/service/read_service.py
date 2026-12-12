@@ -15,7 +15,7 @@ from backend.deck.rules.priority_order import priority_order
 from backend.deck.rules.totals import Totals, totals_of
 from backend.deck.store import event_log, item_rows, label_rows, link_rows
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import Health, Mark
+from backend.deck.vocabulary import Health, Holding, Mark
 
 
 def get_item(database: DeckDatabase, item_id: int) -> Item | None:
@@ -42,8 +42,31 @@ def list_assigned(database: DeckDatabase, assignee: str, *, today: date | None =
         mine = item_rows.list_assigned_open(connection, assignee)
         everything = item_rows.list_all(connection)
         links = link_rows.list_all(connection)
-    rank = {item.id: place for place, item in enumerate(priority_order(everything, links, today or database.today()))}
-    return sorted(mine, key=lambda item: (item.id not in rank, rank.get(item.id, 0), item.id or 0))
+    return _in_the_one_order(mine, priority_order(everything, links, today or database.today()))
+
+
+def list_mine(database: DeckDatabase, tier_id: str, *, today: date | None = None) -> list[tuple[Item, tuple[Holding, ...]]]:
+    """The rows a tier holds that are neither done nor cancelled, each with how it holds it: the rows assigned to it
+    (`list_assigned`) and the tasks under a project it owns, a row that is both having both words. In the one order of what to do."""
+    with database.reading() as connection:
+        assigned = item_rows.list_assigned_open(connection, tier_id)
+        owned = item_rows.list_open_tasks_under_owner(connection, tier_id)
+        everything = item_rows.list_all(connection)
+        links = link_rows.list_all(connection)
+    holding: dict[int, set[Holding]] = {}
+    found: dict[int, Item] = {}
+    for kind, rows in ((Holding.ASSIGNEE, assigned), (Holding.OWNER, owned)):
+        for item in rows:
+            found[item.id or 0] = item
+            holding.setdefault(item.id or 0, set()).add(kind)
+    ordered = _in_the_one_order(list(found.values()), priority_order(everything, links, today or database.today()))
+    return [(item, tuple(kind for kind in Holding if kind in holding[item.id or 0])) for item in ordered]
+
+
+def _in_the_one_order(rows: list[Item], ranked: list[Item]) -> list[Item]:
+    """`rows` in the order of `ranked` (the one order of what to do); the rows it leaves out come after, by id."""
+    rank = {item.id: place for place, item in enumerate(ranked)}
+    return sorted(rows, key=lambda item: (item.id not in rank, rank.get(item.id, 0), item.id or 0))
 
 
 def ordered_items(database: DeckDatabase, *, today: date | None = None) -> list[Item]:

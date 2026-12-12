@@ -8,9 +8,9 @@ import pytest
 
 from backend.cli import deck
 from backend.cli.deck_plan import BadWords, plan_of
-from backend.cli.deck_text import MARK_WORDS
+from backend.cli.deck_text import MARK_WORDS, one_text, row_line
 from backend.deck.vocabulary import Mark
-from backend.tests.deck.deck_env import deck_env, wait_for  # noqa: F401
+from backend.tests.deck.deck_env import CLIENT_TIER_ID, deck_env, make_tree, wait_for  # noqa: F401
 
 
 def test_every_mark_of_deck_has_its_words() -> None:
@@ -165,6 +165,38 @@ def test_a_tab_outside_the_client_is_told_where_to_run_it(monkeypatch, capsys) -
     assert "PWA_SID" in capsys.readouterr().err
 
 
+def test_add_keeps_the_first_words_of_a_request_and_no_other_word_can_write_them(tmp_path) -> None:
+    said = plan_of("add", ["task", "T", "--request", "Make it by Friday"], "t", None).body["fields"]
+    assert said == {"level": "task", "title": "T", "request_text": "Make it by Friday"}
+    (tmp_path / "said.txt").write_text("many words\nof a request\n")
+    assert plan_of("add", ["task", "T", "--request", f"@{tmp_path / 'said.txt'}"], "t", None).body["fields"]["request_text"] == (
+        "many words\nof a request")
+    assert "request_text" not in plan_of("add", ["task", "T"], "t", None).body["fields"]
+    for words in (["set", "5", "--request", "x"], ["ask", "Q", "--request", "x"]):
+        with pytest.raises(BadWords):
+            plan_of(words[0], words[1:], "t", None)
+
+
+def test_ask_with_box3_stands_the_question_as_one_only_a_human_answers_whichever_door_it_goes_by() -> None:
+    plain = plan_of("ask", ["Spend?", "--due", "2099-12-01"], "t", None)
+    assert "needs_human" not in plain.body["fields"]
+    box3 = plan_of("ask", ["Spend?", "--due", "2099-12-01", "--box3"], "t", None)
+    assert (box3.path, box3.body["fields"]["needs_human"]) == ("/deck/decisions", True)
+    under = plan_of("ask", ["Spend?", "--box3", "--under", "5", "--due", "2099-12-01"], "t", None)
+    assert (under.path, under.body["fields"]["needs_human"]) == ("/deck/items", True)
+    with pytest.raises(BadWords):
+        plan_of("add", ["task", "T", "--box3"], "t", None)
+
+
+def test_a_row_of_mine_says_how_it_is_held_and_a_row_in_full_shows_its_request() -> None:
+    row = {"book": "personal", "id": 3, "level": "task", "state": "todo", "title": "T", "assignee": "a:b", "marks": []}
+    assert row_line(row) == "personal#3  タスク  未着手  a:b  T"
+    assert row_line({**row, "held_by": ["assignee"]}).endswith("T  [担当]")
+    assert row_line({**row, "held_by": ["owner"]}).endswith("T  [持ち主]")
+    assert row_line({**row, "held_by": ["assignee", "owner"]}).endswith("T  [担当・持ち主]")
+    assert "request_text: Make it by Friday" in one_text({"item": {**row, "request_text": "Make it by Friday"}})
+
+
 def _through(env, tab: str, monkeypatch):
     """A `call` that sends to the real doors, and the way to run a word as `tab`."""
     monkeypatch.setenv("PWA_SID", tab)
@@ -269,3 +301,34 @@ def test_an_event_the_backend_refuses_is_told_with_its_code(deck_env, monkeypatc
     assert code == 1 and "[deck_unknown_book]" in err
     code, _, err = _run(call, capsys, "calendar", "2026-12-14T00:00:00+09:00", "2026-12-28T00:00:00+09:00", "--book", "company")
     assert code == 1 and "[deck_unknown_book]" in err
+
+
+def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answered_by_a_tab(deck_env, monkeypatch, capsys) -> None:
+    ids = make_tree(deck_env)
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    code, out, err = _run(call, capsys, "add", "task", "Asked for", "--parent", str(ids["project"]), "--assignee", "me",
+                          "--done-condition", "done", "--request", "Do this by Friday")
+    assert (code, err) == (0, "")
+    row = int(out.split("#")[1].split()[0])
+    assert "request_text: Do this by Friday" in _run(call, capsys, "show", str(row))[1]
+    assert _run(call, capsys, "set", str(row), "--title", "Renamed")[0] == 0
+    code, _, err = _run(call, capsys, "set", str(row), "--request", "other")
+    assert code == 2 and "--request" in err
+    code, _, err = _run(call, capsys, "ask", "Spend the money?", "--due", "2099-12-01", "--recommendation", "no", "--candidates", "yes,no",
+                        "--box3")
+    assert (code, err) == (0, "")
+    (waiting,) = [entry["item"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]]
+    assert waiting["needs_human"] is True
+    code, _, err = _run(call, capsys, "answer", str(waiting["id"]), "no")
+    assert code == 1 and "human_answer_required" in err
+
+
+def test_mine_says_which_rows_are_assigned_and_which_are_under_an_owned_project(deck_env, monkeypatch, capsys) -> None:
+    ids = make_tree(deck_env)
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    other = deck_env.client.post("/deck/items", json={"tab": "ses_client", "book": "personal", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "Client task", "assignee": "me", "done_condition": "x"}}).json()["item"]["id"]
+    code, out, err = _run(call, capsys, "mine")
+    assert (code, err) == (0, "")
+    lines = {int(line.split("#")[1].split()[0]): line for line in out.splitlines()}
+    assert lines[ids["task"]].endswith("[担当・持ち主]") and lines[other].endswith("[持ち主]") and CLIENT_TIER_ID in lines[other]

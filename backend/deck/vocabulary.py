@@ -95,11 +95,20 @@ class Mark(StrEnum):
     SOMEDAY_STALE = "someday_stale"
 
 
+class Holding(StrEnum):
+    """How a row comes to be a tab's in `mine`: it is assigned to the tab's tier, or it is a task under a project the tier owns."""
+
+    ASSIGNEE = "assignee"
+    OWNER = "owner"
+
+
 class NoticeKind(StrEnum):
-    """Why a tab is told something: its row was blocked and no longer is, or the operator's row got an answer."""
+    """Why a tab is told something: its row was blocked and no longer is, the operator's row got an answer, or it was given a
+    row."""
 
     UNBLOCKED = "unblocked"
     ANSWERED = "answered"
+    ASSIGNED = "assigned"
 
 
 # The states a row leaves its work behind in.

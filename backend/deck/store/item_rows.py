@@ -72,6 +72,17 @@ def list_assigned_open(connection: sqlite3.Connection, assignee: str) -> list[It
     return [to_item(row) for row in rows]
 
 
+def list_open_tasks_under_owner(connection: sqlite3.Connection, owner: str) -> list[Item]:
+    """The tasks, neither done nor cancelled, under a project whose owner is `owner`, by id."""
+    columns = ", ".join(f"task.{name}" for name in FIELD_NAMES)
+    rows = connection.execute(
+        f"SELECT {columns} FROM items AS task JOIN items AS project ON task.parent_id = project.id "
+        "WHERE project.level = ? AND project.owner = ? AND task.level = ? AND task.state NOT IN (?, ?) ORDER BY task.id",
+        (Level.PROJECT.value, owner, Level.TASK.value, State.DONE.value, State.CANCELLED.value),
+    )
+    return [to_item(row) for row in rows]
+
+
 def next_position(connection: sqlite3.Connection, parent_id: int | None) -> int:
     row = connection.execute("SELECT COALESCE(MAX(position), -1) + 1 FROM items WHERE parent_id IS ?", (parent_id,)).fetchone()
     return row[0]

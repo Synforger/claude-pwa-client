@@ -51,10 +51,12 @@ def test_a_notice_older_than_a_week_is_given_up_and_the_line_stays(database) -> 
 def test_a_file_made_before_the_table_existed_takes_the_step_and_keeps_its_rows(tmp_path) -> None:
     path = tmp_path / "old.sqlite"
     with DeckDatabase.open(path, migrations_to_take=MIGRATIONS[:1]) as old:
-        item_service.create_item(old, HUMAN, goal())
+        with old.transaction() as connection:
+            connection.execute("INSERT INTO items (level, title, state, created_at, updated_at) VALUES ('goal', 'old goal', 'todo', 'x', 'x')")
         with old.reading() as connection:
             assert not connection.execute("SELECT name FROM sqlite_master WHERE name = 'pending_notices'").fetchall()
     with DeckDatabase.open(path) as now, now.reading() as connection:
         assert connection.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
+        assert connection.execute("SELECT request_text FROM items").fetchone()[0] is None
         assert connection.execute("SELECT COUNT(*) FROM pending_notices").fetchone()[0] == 0
         assert [row[0] for row in connection.execute("SELECT version FROM schema_version ORDER BY version")] == list(range(1, len(MIGRATIONS) + 1))

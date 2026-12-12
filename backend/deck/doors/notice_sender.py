@@ -1,5 +1,5 @@
-"""Telling the tab that holds a row after a write that named it: a wait that ended (the tier that holds the row), or a question of
-the operator's that was answered (the tab that holds the question). The notice is kept in the book first (`pending_notices`,
+"""Telling the tab that holds a row after a write that named it: a wait that ended (the tier that holds the row), a question of
+the operator's that was answered (the tab that holds the question), or a row given to a tier (the tab of that tier). The notice is kept in the book first (`pending_notices`,
 the mark of what is owed), then sent as one message with `deliver_or_keep` (which wakes a sleeping tab, and keeps the line
 for a tab the account hold stops), and marked delivered when that took it. A notice that could not be sent stays owed: the
 patrol of `loops.py` sends it again, at the start of the backend and every few minutes, for a week. The message carries
@@ -32,6 +32,7 @@ TAG = "deck-notice"
 SENTENCES = {
     NoticeKind.UNBLOCKED: "Deck の行 {item} (帳面 {book}) が待っていた物が全部済みました。 続けてよい状態です",
     NoticeKind.ANSWERED: "Deck の行 {item} (帳面 {book}) に操作者の答えが入りました",
+    NoticeKind.ASSIGNED: "Deck の行 {item} (帳面 {book}) があなたの段の担当になりました",
 }
 
 _tasks: set[asyncio.Task] = set()
