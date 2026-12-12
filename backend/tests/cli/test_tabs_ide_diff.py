@@ -7,7 +7,7 @@ import json
 import pytest
 
 from backend.cli import tabs
-from backend.cli.ide_commands import diff_proposal
+from backend.cli.ide_commands import json_file
 from backend.routes import ide as door
 
 
@@ -97,7 +97,7 @@ def _body_of_size(size: int, file: str) -> str:
 
 
 def test_the_command_says_the_size_the_backend_takes_before_the_backend_has_to(asked, tmp_path):
-    assert diff_proposal.MAX_BODY_BYTES == door.MAX_BODY_BYTES
+    assert json_file.MAX_BODY_BYTES == door.MAX_BODY_BYTES
     file = str(tmp_path.resolve() / "a.py")
 
     (tmp_path / "fits.txt").write_text(_body_of_size(door.MAX_BODY_BYTES, file))

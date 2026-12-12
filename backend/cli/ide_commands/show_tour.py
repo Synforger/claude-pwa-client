@@ -2,14 +2,9 @@
 `{"title": ..., "steps": [{"file": ..., "line": ..., "text": ...}]}`; no steps takes the tour away."""
 from __future__ import annotations
 
-import json
-
 from backend.cli.ide_commands._command import Command
 from backend.cli.ide_commands.forms import absolute
-
-#: What a hand may weigh as the backend reads it (`MAX_BODY_BYTES` of `backend/routes/ide.py`), said here before the
-#: backend has to refuse it.
-MAX_BODY_BYTES = 1024 * 1024
+from backend.cli.ide_commands.json_file import read_json, refuse_over_size
 
 
 def _parse(words: list[str]) -> dict | None:
@@ -21,30 +16,16 @@ def _parse(words: list[str]) -> dict | None:
                                               for step in steps):
         raise SystemExit(f"tabs: the tour in {words[0]} needs a \"steps\" list of objects that each name a \"file\"")
     asked = {"kind": "tour", "args": {**tour, "steps": [{**step, "file": absolute(step["file"])} for step in steps]}}
-    # The size the backend reads is the JSON the call sends, in which a quote or a non-ASCII letter weighs more.
-    if len(json.dumps(asked).encode()) > MAX_BODY_BYTES:
-        raise _too_large(words[0])
+    refuse_over_size(asked, _too_large(words[0]))
     return asked
 
 
-def _too_large(path: str) -> SystemExit:
-    return SystemExit(f"tabs: the tour in {path} is too large to show: the window takes at most 1 MB")
+def _too_large(path: str) -> str:
+    return f"tabs: the tour in {path} is too large to show: the window takes at most 1 MB"
 
 
 def _tour_in(path: str) -> dict:
-    try:
-        with open(absolute(path), "rb") as opened:
-            content = opened.read(MAX_BODY_BYTES + 1)
-    except OSError as refused:
-        raise SystemExit(f"tabs: cannot read the tour file {path}: {refused.strerror}") from None
-    if len(content) > MAX_BODY_BYTES:
-        raise _too_large(path)
-    try:
-        tour = json.loads(content.decode())
-    except UnicodeDecodeError:
-        raise SystemExit(f"tabs: the tour file {path} is not UTF-8 text") from None
-    except ValueError:
-        raise SystemExit(f"tabs: the tour file {path} is not JSON") from None
+    tour = read_json(path, "tour file", _too_large(path))
     if not isinstance(tour, dict):
         raise SystemExit(f"tabs: the tour in {path} must be a JSON object with a \"title\" and \"steps\"")
     return tour
