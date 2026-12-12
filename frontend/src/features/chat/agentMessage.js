@@ -16,12 +16,11 @@ const OPERATOR_SAID = /^<operator-said>\n([\s\S]*?)\n<\/operator-said>\n?/
 // backend は中身の側の「封筒のタグと同じ形」 を &lt; に替えて届ける。 表示では元に戻す。
 const restore = (text) => text.replace(/&lt;(\/?)(agent-message|operator-said|session-rollover|ticket-answer)/g, '<$1$2')
 
-// 票を渡す 1 行 (= backend の `tickets/ticket_pass.py`) は、 タグに `ticket="<id>"` を 1 つ足して届く。
-const ENVELOPE = /^<agent-message from="([^"\n]*)" session="([^"\n]*)"(?: ticket="([^"\n]*)")?>\n([\s\S]*)\n<\/agent-message>\s*$/
+// 以前の記録に残る、 票を渡した 1 行は、 タグに `ticket="<id>"` が 1 つ付いている。 今は付かないが、 読めるようにしておく。
+const ENVELOPE = /^<agent-message from="([^"\n]*)" session="([^"\n]*)"(?: ticket="[^"\n]*")?>\n([\s\S]*)\n<\/agent-message>\s*$/
 
-/** 封筒の付いた発話なら { from, session, text, operatorSaid, remote, ticket } (= 送り主のタブ名 / タブ id /
- *  本文 / 送り主のタブで人が打った発話、 無ければ null / 別の機械から届いたか / 渡された票の id、 無ければ null)、
- *  違えば null。 */
+/** 封筒の付いた発話なら { from, session, text, operatorSaid, remote } (= 送り主のタブ名 / タブ id /
+ *  本文 / 送り主のタブで人が打った発話、 無ければ null / 別の機械から届いたか)、 違えば null。 */
 export function parseAgentMessage(text) {
   if (typeof text !== 'string') return null
   // 端末への貼り付けを claude が包んで記録した分は、 backend が外してから渡す (= jsonl/events.py)。
@@ -32,11 +31,10 @@ export function parseAgentMessage(text) {
   if (!m) return null
   const remote = opening === AGENT_MESSAGE_REMOTE_OPENING
   // 人の発話は機械を跨がない。 別の機械からの封筒に同じ形の物が在っても、 本文として出す。
-  const said = remote ? null : OPERATOR_SAID.exec(m[4])
-  const body = said ? m[4].slice(said[0].length) : m[4]
+  const said = remote ? null : OPERATOR_SAID.exec(m[3])
+  const body = said ? m[3].slice(said[0].length) : m[3]
   return {
     from: m[1], session: m[2], text: restore(body), operatorSaid: said ? restore(said[1]) : null, remote,
-    ticket: m[3] ?? null,
   }
 }
 
@@ -94,7 +92,7 @@ export function parseTabOpen(text) {
 }
 
 // backend が自分で書いて打つ連絡 (= 口座を移した時の続けての連絡、 上限が戻った時の連絡、 口座の止める線で止める連絡と続ける連絡、
-// 裏の命令で入れ替えを待たせた連絡、 報告せずに止まった子の連絡、 別の機械への預かりの連絡、 操作者の答えを票を持つタブへ届けた連絡、 持つタブが閉じられて票が戻った連絡、 操作者が決めを戻すよう求めた連絡)。 1 行目は backend の
+// 裏の命令で入れ替えを待たせた連絡、 報告せずに止まった子の連絡、 別の機械への預かりの連絡、 以前の記録に残る票の連絡 (= `ticket-answer`・`ticket-returned`・`ticket-overturn`、 今は届かない))。 1 行目は backend の
 // `jsonl/jsonl_predicates.py` と同じ文字列で、 backend の test が両者の一致を見ている。 連絡の種類は次の block が言う。
 export const CLIENT_NOTICE_OPENING = 'Sent by the client (the operator did not type this):'
 
@@ -103,7 +101,7 @@ const NOTICE = /^<(account-move|account-hold|limit-resume|rollover-held|session-
 
 /** client の連絡なら { kind, from, to, account, phase, title, contextPct, commandCount, ticket, text } (= 連絡の種類 (block の名前) /
  *  口座を移した連絡の移る前と後の口座、 別の機械への連絡の宛先 / 止める線の連絡と上限が戻った連絡の口座 / 止める線の連絡の
- *  `stop` か `continue` / 止まった子の題 / 入れ替えを待たせた連絡の context の割合と待っている命令の数 / 答えを届けた票・戻ってきた票・決めを戻すよう求めた票の id (= `ticket-answer`・`ticket-returned`・`ticket-overturn`)、 無い欄は null / 本文)、 違えば null。 */
+ *  `stop` か `continue` / 止まった子の題 / 入れ替えを待たせた連絡の context の割合と待っている命令の数 / 以前の票の連絡が名指す票の id、 無い欄は null / 本文)、 違えば null。 */
 export function parseClientNotice(text) {
   if (typeof text !== 'string') return null
   const trimmed = text.trimStart()

@@ -122,7 +122,7 @@ describe('messages from other tabs in the conversation', () => {
       answered('続きから始めます'),
     ])
     expect(foldLines(view)).toHaveLength(1)
-    expect(view.getByTestId('ticket-answer-link')).toBeTruthy()
+    expect(view.getByTestId('client-notice-label')).toBeTruthy()
     expect(view.getByTestId('rollover-label')).toBeTruthy()
     expect(view.container.textContent).toContain('答えを受けて進めます')
     expect(view.container.textContent).toContain('続きから始めます')

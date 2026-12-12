@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, renderHook, cleanup, screen, act, fireEvent } from '@testing-library/react'
 
 const wide = vi.hoisted(() => ({ value: false }))
-vi.mock('../../../src/features/tickets/useIsWide.js', () => ({ useIsWide: () => wide.value }))
+vi.mock('../../../src/_common/useIsWide.js', () => ({ useIsWide: () => wide.value }))
 vi.mock('../../../src/features/deck/yourTurnReader.js', () => ({ readYourTurn: () => Promise.resolve(false) }))
 vi.mock('../../../src/features/deck/boardReader.js', () => ({ readBoard: () => Promise.resolve(false) }))
 // FullCalendar is tried in a browser; the grids of the week and the month are not drawn here.

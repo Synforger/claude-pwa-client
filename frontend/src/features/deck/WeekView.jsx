@@ -5,7 +5,7 @@
 
 import { Suspense, lazy, useMemo, useRef } from 'react'
 import { useT } from '../../i18n/t.js'
-import { useIsWide } from '../tickets/useIsWide.js'
+import { useIsWide } from '../../_common/useIsWide.js'
 import CalendarBar from './CalendarBar.jsx'
 import OutlookBand from './OutlookBand.jsx'
 import TodayList from './TodayList.jsx'

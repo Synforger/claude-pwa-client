@@ -3,7 +3,7 @@
 // one line (its name, what is left, the plan and the mark) that opens to the card when pressed, so the screen below keeps its room.
 
 import { useRef, useState } from 'react'
-import { useIsWide } from '../tickets/useIsWide.js'
+import { useIsWide } from '../../_common/useIsWide.js'
 import { labelOr } from './labelOr.js'
 import { accountCells } from './outlookData.js'
 

@@ -1,5 +1,5 @@
 /* The Deck screen: a flex item of the app body that takes what is left between the title band and the input field, as an extension's
-   page does (ExtensionHost.css). The header is _common/Modal.css (the same as the ticket list). A view that runs past it scrolls in
+   page does (ExtensionHost.css). The header is _common/Modal.css. A view that runs past it scrolls in
    .deck-view; nothing here lets the page scroll. */
 .deck-screen { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg2); }
 .deck-heading { font-size: 13px; color: var(--text); }

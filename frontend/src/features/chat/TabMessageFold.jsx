@@ -11,8 +11,8 @@ export default function TabMessageFold({ fold, open, onToggle }) {
   return (
     <div className="message user relayed">
       <div className="relayed-block">
-        {/* the same shape and colour as the line of a handed ticket and of a folded message */}
-        <button type="button" className="relayed-ticket-link relayed-toggle" aria-expanded={open} onClick={onToggle} data-testid="tab-message-fold">
+        {/* the same shape and colour as the line of a folded message */}
+        <button type="button" className="relayed-line-link relayed-toggle" aria-expanded={open} onClick={onToggle} data-testid="tab-message-fold">
           <span className="relayed-head">📨 {parts.join(' · ')}</span>
           <span className="relayed-mark" aria-hidden="true">{open ? '▾' : '▸'}</span>
         </button>

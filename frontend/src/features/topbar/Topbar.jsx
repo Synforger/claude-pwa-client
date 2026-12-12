@@ -22,8 +22,6 @@ import { useStatus } from '../status-bar/useStatus.js'
 import { isApiTab } from '../../_common/apiTab.js'
 import { useMoonlightAvailable } from '../screenshare/useMoonlightAvailable.js'
 import ExtensionMenu from '../extensions/ExtensionMenu.jsx'
-import { subscribe as subscribeTickets, getSnapshot as getTicketsSnapshot } from '../../state/tickets.js'
-import { attentionCounts } from '../tickets/ticketGroups.js'
 import { useDockedDrawer } from '../session-drawer/useDockedDrawer.js'
 import { setDrawerOpen } from '../session-drawer/dockedDrawerOpen.js'
 import DeckButton from '../deck/DeckButton.jsx'
@@ -34,7 +32,6 @@ export default function Topbar() {
   const t = useT()
   // The list stays on the left of a wide screen, so ☰ toggles it there; on any other screen it only opens it, as before
   const docked = useDockedDrawer()
-  const { tickets } = useSyncExternalStore(subscribeTickets, getTicketsSnapshot)
 
   const activeSession = useMemo(
     () => sessionsState.sessions.find(s => s.id === sessionsState.activeId) || null,
@@ -43,8 +40,6 @@ export default function Topbar() {
   const activeSid = activeSession?.id || null
   // An API tab has no Claude Code: no notes, no plan approval (and no terminal to come back from)
   const claudeSid = isApiTab(activeSession) ? null : activeSid
-  // 🎫 の数 = このタブ / 全体 (= 操作者が動く票だけ。 全体が 0 なら数は出さない)
-  const ticketCounts = useMemo(() => attentionCounts(tickets, activeSid), [tickets, activeSid])
   const activeViewMode = useMemo(
     () => (activeSid ? (ui.viewModes[activeSid] || 'chat') : 'chat'),
     [activeSid, ui.viewModes],
@@ -77,10 +72,9 @@ export default function Topbar() {
           💬
         </button>
       )}
-      {/* topbar 右側のアイコン群。 並びは左→右で ⭐ お気に入り → 🎫 票 → 🗂 Deck → 📋 メモ →
+      {/* topbar 右側のアイコン群。 並びは左→右で ⭐ お気に入り → 🗂 Deck → 📋 メモ →
           (📑 plan 承認、 条件付き) → (🔊 声、 声を持つ agent のタブだけ) →
-          🖥 モニター → 🧩 拡張。 🎫 は ⭐ の右で、
-          票の一覧の入口はここだけなので、 タブが無い時も端末の表示の時も出す。 */}
+          🖥 モニター → 🧩 拡張。 */}
       {activeViewMode === 'chat' && activeSid && (
         <button
           className="topbar-icon-btn"
@@ -92,20 +86,6 @@ export default function Topbar() {
           ⭐
         </button>
       )}
-      <button
-        className="topbar-icon-btn topbar-tickets-btn"
-        onClick={() => setOverlay('tickets', true)}
-        aria-label={t('topbar.tickets_label', ticketCounts)}
-        title={t('topbar.tickets_label', ticketCounts)}
-        data-testid="tickets-open-button"
-      >
-        🎫
-        {ticketCounts.total > 0 && (
-          <span className="topbar-tickets-count" data-testid="tickets-count">
-            {activeSid ? `${ticketCounts.own}/${ticketCounts.total}` : ticketCounts.total}
-          </span>
-        )}
-      </button>
       <DeckButton />
       {activeViewMode === 'chat' && claudeSid && (
         <button

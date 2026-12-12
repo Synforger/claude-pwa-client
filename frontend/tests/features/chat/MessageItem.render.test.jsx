@@ -11,7 +11,6 @@
 // 「throw せず render できる + 代表要素が存在する」 の 2 点だけ見る。
 import { describe, it, expect, afterEach } from 'vitest'
 import { render, cleanup, fireEvent } from '@testing-library/react'
-import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
 import MessageItem from '../../../src/features/chat/MessageItem.jsx'
 import { AGENT_MESSAGE_OPENING, CLIENT_NOTICE_OPENING, ROLLOVER_OPENING, TAB_OPEN_OPENING } from '../../../src/features/chat/agentMessage.js'
 import { setLang } from '../../../src/state/locale.js'
@@ -45,48 +44,18 @@ describe('MessageItem render smoke', () => {
     expect(container.querySelector('.message.user.relayed')).not.toBeNull()
   })
 
-  it('a ticket handed over shows as one line that opens the ticket screen, not as its body', () => {
+  it('a ticket handed over in an earlier record shows as a folded relayed line, like any relayed message', () => {
     const text = `${AGENT_MESSAGE_OPENING}\n<agent-message from="tools" session="ses_sender" ticket="home-261119-01">\n票 home-261119-01 を渡されました。\n</agent-message>`
-    const { getByTestId, container } = render(<MessageItem {...baseProps} msg={{ id: 'u3', role: 'user', text }} />)
+    const { getByTestId } = render(<MessageItem {...baseProps} msg={{ id: 'u3', role: 'user', text }} />)
     expect(getByTestId('relayed-from').textContent).toContain('tools')
-    const link = getByTestId('relayed-ticket-link')
-    expect(link.textContent).toContain('home-261119-01')
-    expect(container.querySelector('.bubble')).toBeNull()
-    fireEvent.click(link)
-    expect(getUiSnapshot().overlays.ticket).toBe('home-261119-01')
-    setOverlay('ticket', null)
+    expect(getByTestId('relayed-head').textContent).toContain('home-261119-01')
   })
 
-  it('the notice that an answer reached the holder shows as one line that opens the ticket screen', () => {
-    const text = `${CLIENT_NOTICE_OPENING}\n<ticket-answer ticket="home-261119-02">\n<operator-said>\nTake B\n</operator-said>\nsentence\n</ticket-answer>`
-    const { getByTestId, container } = render(<MessageItem {...baseProps} msg={{ id: 'u4', role: 'user', text }} />)
-    const link = getByTestId('ticket-answer-link')
-    expect(link.textContent).toContain('home-261119-02')
-    expect(container.textContent).not.toContain('Take B')
-    fireEvent.click(link)
-    expect(getUiSnapshot().overlays.ticket).toBe('home-261119-02')
-    setOverlay('ticket', null)
-  })
-
-  it('the notice that a decision was asked to be undone shows as one line that opens the ticket screen', () => {
-    const text = `${CLIENT_NOTICE_OPENING}\n<ticket-overturn ticket="home-261207-03">\n票 home-261207-03 の決めを操作者が戻すよう求めました: Keep it / 戻し方: Revert PR 12\n</ticket-overturn>`
-    const { getByTestId, container } = render(<MessageItem {...baseProps} msg={{ id: 'u6', role: 'user', text }} />)
-    const link = getByTestId('ticket-answer-link')
-    expect(link.textContent).toContain('home-261207-03')
-    expect(container.textContent).not.toContain('Revert PR 12')
-    fireEvent.click(link)
-    expect(getUiSnapshot().overlays.ticket).toBe('home-261207-03')
-    setOverlay('ticket', null)
-  })
-
-  it('the notice that a ticket came back shows as one line that opens the ticket screen', () => {
+  it('the notice of a ticket in an earlier record shows its label and words like any notice of the client', () => {
     const text = `${CLIENT_NOTICE_OPENING}\n<ticket-returned ticket="home-261119-04">\nthe tab that held it was closed\n</ticket-returned>`
     const { getByTestId } = render(<MessageItem {...baseProps} msg={{ id: 'u5', role: 'user', text }} />)
-    const link = getByTestId('ticket-answer-link')
-    expect(link.textContent).toContain('home-261119-04')
-    fireEvent.click(link)
-    expect(getUiSnapshot().overlays.ticket).toBe('home-261119-04')
-    setOverlay('ticket', null)
+    expect(getByTestId('client-notice-label').textContent).toContain('home-261119-04')
+    expect(getByTestId('client-notice-body').textContent).toContain('the tab that held it was closed')
   })
 
   it('a relayed message, once opened, shows what the operator said above its body', () => {

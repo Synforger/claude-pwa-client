@@ -3,7 +3,7 @@
 // 統合 transport (= unified.ts) の unit test (= 2026-07-14 電力効率工事)。
 //
 // 担保する不変条件:
-// 1. channel 振分 (= jsonl / status / overview / tickets) + 遅参 subscriber への
+// 1. channel 振分 (= jsonl / status / overview) + 遅参 subscriber への
 //    直近 payload 再配布 (= #184 と同規約)
 // 2. jsonl frame の pos で offsets が前進し、 永続化は debounce + flush 経路
 // 3. 購読 sid 差替 / view / stop が control POST になる + 404 で張り直し
@@ -109,22 +109,6 @@ describe('unified transport', () => {
     // status は従来通り受信で write-through。
     expect(JSON.parse(localStorage.getItem('cpc_last_all_status')).ses_a.model).toBe('Fable 5')
     u1(); u2()
-  })
-
-  it('tickets channel: 絵を handler に渡し、 遅参 subscriber に最後の 1 枚を即渡し、 外すと接続を閉じる', async () => {
-    const { unifiedTicketsSse } = await freshTransport()
-    const seen = []
-    const u1 = unifiedTicketsSse.subscribe(d => seen.push(d))
-    const es = FakeEventSource.instances.at(-1)
-    es.open()
-    es.emit({ ch: 'tickets', data: { tickets: [{ id: 'home-261119-01' }], peers: {} } })
-    es.emit({ ch: 'tickets', data: { tickets: [], peers: { company: { waiting: 1 } } } })
-    expect(seen).toHaveLength(2)
-    const late = []
-    const u2 = unifiedTicketsSse.subscribe(d => late.push(d))
-    expect(late).toEqual([{ tickets: [], peers: { company: { waiting: 1 } } }])
-    u1(); u2()
-    expect(es.readyState).toBe(2)
   })
 
   it('遅参 subscriber に直近 payload を即再配布 (= #184 規約)', async () => {

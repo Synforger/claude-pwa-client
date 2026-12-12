@@ -111,7 +111,7 @@
   max-width: 80%;
 }
 .relayed-block .bubble { max-width: 100%; }
-.relayed-ticket-link {
+.relayed-line-link {
   align-self: flex-end;
   padding: 8px 12px;
   background: var(--bg3);
@@ -127,7 +127,7 @@
   color: var(--text-dim);
   margin-bottom: 2px;
 }
-/* 別のタブからの伝言の畳んだ 1 行: 見た目は票の 1 行 (.relayed-ticket-link) のまま、 本文の頭 + 開閉の印を 1 行に並べ、
+/* 別のタブからの伝言の畳んだ 1 行: 見た目は連絡の 1 行 (.relayed-line-link) のまま、 本文の頭 + 開閉の印を 1 行に並べ、
    収まらない分は ellipsis で切る */
 .relayed-toggle {
   display: flex;
