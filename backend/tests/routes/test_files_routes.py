@@ -1,4 +1,5 @@
 """files_routes.py の _resolve_safe (= path injection 防御) の unit test。"""
+import os
 import pathlib
 import subprocess
 
@@ -258,6 +259,88 @@ def test_file_raw_missing_and_too_large(tmp_path, monkeypatch):
     monkeypatch.setattr(files_mod, "IMAGE_SIZE_LIMIT", 8)
     (tmp_path / "big.png").write_bytes(_PNG_BYTES)
     assert client.get("/file/raw", params={"path": str(tmp_path / "big.png")}).status_code == 413
+
+
+# --- /file/raw の scratchpad の絵 (= HOME の外の、 harness が返事の絵を置く場所) ---
+
+_BACKEND_UID = os.getuid()
+
+
+def _scratchpad(tmp_path, monkeypatch, uid=_BACKEND_UID, backend_uid=_BACKEND_UID):
+    """偽の scratchpad (= `<root>/claude-<uid>/s/<session>/scratchpad/`) を HOME の外に作った client と、 その folder。
+    実 path の代わりに root を許可するよう regex を差し替え、 backend の uid も差し替えられる (= file の持ち主は
+    この test を流す利用者なので、 差し替えると持ち主が backend の uid と違う file になる)。"""
+    client, files_mod = _raw_client(tmp_path / "home", monkeypatch)
+    root = tmp_path / "tmp"
+    pad = root / f"claude-{uid}" / "s" / "abc123" / "scratchpad"
+    pad.mkdir(parents=True)
+    monkeypatch.setattr(
+        files_mod, "_SCRATCHPAD_RE",
+        __import__("re").compile(rf"^{root}/claude-(\d+)/s/[A-Za-z0-9]+/scratchpad/.+$"),
+    )
+    monkeypatch.setattr(files_mod, "_backend_uid", lambda: backend_uid)
+    return client, pad
+
+
+def _raw_status(client, path):
+    return client.get("/file/raw", params={"path": str(path)}).status_code
+
+
+def test_file_raw_reads_an_image_in_the_scratchpad(tmp_path, monkeypatch):
+    client, pad = _scratchpad(tmp_path, monkeypatch)
+    (pad / "sub").mkdir()
+    (pad / "sub" / "shot.PNG").write_bytes(_PNG_BYTES)
+    res = client.get("/file/raw", params={"path": str(pad / "sub" / "shot.PNG")})
+    assert res.status_code == 200
+    assert res.content == _PNG_BYTES
+
+
+def test_file_raw_reads_the_scratchpad_by_its_symlink_spelling(tmp_path, monkeypatch):
+    # /tmp が /private/tmp への link な macOS と同じに、 link の綴りで来ても resolve() の後で当たる
+    client, pad = _scratchpad(tmp_path, monkeypatch)
+    (pad / "a.png").write_bytes(_PNG_BYTES)
+    (tmp_path / "link").symlink_to(tmp_path / "tmp")
+    spelled = tmp_path / "link" / pad.relative_to(tmp_path / "tmp") / "a.png"
+    assert _raw_status(client, spelled) == 200
+
+
+@pytest.mark.parametrize("name", ["note.txt", "page.html", "memo.md", "data.json", "logo.svg"])
+def test_file_raw_keeps_refusing_what_is_not_a_picture_in_the_scratchpad(tmp_path, monkeypatch, name):
+    client, pad = _scratchpad(tmp_path, monkeypatch)
+    (pad / name).write_text("x")
+    assert _raw_status(client, pad / name) == 403
+
+
+def test_file_raw_refuses_the_scratchpad_of_another_user(tmp_path, monkeypatch):
+    client, pad = _scratchpad(tmp_path, monkeypatch, uid=_BACKEND_UID + 1)
+    (pad / "a.png").write_bytes(_PNG_BYTES)
+    assert _raw_status(client, pad / "a.png") == 403
+
+
+def test_file_raw_refuses_a_file_another_user_owns_in_the_scratchpad(tmp_path, monkeypatch):
+    client, pad = _scratchpad(tmp_path, monkeypatch, uid=_BACKEND_UID + 1, backend_uid=_BACKEND_UID + 1)
+    (pad / "a.png").write_bytes(_PNG_BYTES)
+    assert _raw_status(client, pad / "a.png") == 403
+
+
+def test_file_raw_refuses_a_symlink_from_the_scratchpad_to_outside(tmp_path, monkeypatch):
+    client, pad = _scratchpad(tmp_path, monkeypatch)
+    outside = tmp_path / "elsewhere"
+    outside.mkdir()
+    (outside / "secret.png").write_bytes(_PNG_BYTES)
+    (pad / "out.png").symlink_to(outside / "secret.png")
+    (pad / "dir").symlink_to(outside)
+    assert _raw_status(client, pad / "out.png") == 403
+    assert _raw_status(client, pad / "dir" / "secret.png") == 403
+
+
+def test_file_raw_refuses_the_rest_of_tmp_and_a_missing_scratchpad_image_is_404(tmp_path, monkeypatch):
+    client, pad = _scratchpad(tmp_path, monkeypatch)
+    (tmp_path / "tmp" / "other.png").write_bytes(_PNG_BYTES)
+    (tmp_path / "tmp" / f"claude-{_BACKEND_UID}" / "x.png").write_bytes(_PNG_BYTES)
+    assert _raw_status(client, tmp_path / "tmp" / "other.png") == 403
+    assert _raw_status(client, tmp_path / "tmp" / f"claude-{_BACKEND_UID}" / "x.png") == 403
+    assert _raw_status(client, pad / "gone.png") == 404
 
 
 # --- /file/open と /file/view (= HTML を隣の file ごとブラウザで開く) ---

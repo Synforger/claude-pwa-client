@@ -29,33 +29,52 @@ const rowsOf = (container) => [...container.querySelector('.messages').children]
 const foldLines = (view) => view.queryAllByTestId('tab-message-fold').map((node) => node.textContent)
 
 describe('messages from other tabs in the conversation', () => {
-  it('three messages that arrive after the answer leave the answer last, with one line under it', () => {
+  it('three messages that arrive after the answer each get a line, and the reply that ends each turn stands under it', () => {
     const view = show([
       asked('進みはどうですか'), answered('半分まで終わりました'),
       sent('統括', '進み 1'), answered('受け取り 1'),
       sent('番人', '進み 2'), working('確かめます 2'), answered('受け取り 2'),
       sent('資料', '進み 3'), answered('受け取り 3'),
     ])
+    expect(foldLines(view)).toEqual(['📨 統括 から連絡▸', '📨 番人 から連絡 · 返事 1 件▸', '📨 資料 から連絡▸'])
     const rows = rowsOf(view.container)
-    expect(rows).toHaveLength(3)
+    expect(rows).toHaveLength(8)
     expect(rows[1]).toContain('半分まで終わりました')
-    expect(rows[2]).toContain('📨 連絡 3 件 · 返事 3 件')
-    expect(view.container.textContent).not.toContain('受け取り')
+    expect([rows[3], rows[5], rows[7]]).toEqual([
+      expect.stringContaining('受け取り 1'), expect.stringContaining('受け取り 2'), expect.stringContaining('受け取り 3'),
+    ])
+    expect(view.container.textContent).not.toContain('確かめます 2')
     expect(view.container.textContent).not.toContain('進み 1')
   })
 
+  it('the reply that ends the turn a message started stands outside the line, and what came before it stays in', () => {
+    const view = show([
+      asked('問い'), answered('答え'),
+      sent('統括', '直してください'), working('原因を調べます'), answered('直して入れました。次は配備です'),
+    ])
+    expect(foldLines(view)).toEqual(['📨 統括 から連絡 · 返事 1 件▸'])
+    expect(view.container.textContent).not.toContain('原因を調べます')
+    const rows = rowsOf(view.container)
+    expect(rows).toHaveLength(4)
+    expect(rows[3]).toContain('直して入れました。次は配備です')
+  })
+
   it('the line opens on a press and folds again on the next, and stays open as more arrives', () => {
-    const messages = [asked('問い'), answered('答え'), sent('統括', '進み 1'), answered('受け取り 1')]
+    const messages = [asked('問い'), answered('答え'), sent('統括', '進み 1'), working('調べます 1'), answered('受け取り 1')]
     const view = show(messages)
     expect(foldLines(view)).toEqual(['📨 統括 から連絡 · 返事 1 件▸'])
+    expect(view.container.textContent).toContain('受け取り 1')
+    expect(view.container.textContent).not.toContain('調べます 1')
     fireEvent.click(view.getByTestId('tab-message-fold'))
     expect(view.getByTestId('relayed-from').textContent).toContain('統括')
-    expect(view.container.textContent).toContain('受け取り 1')
-    view.rerender(list([...messages, sent('番人', '進み 2'), answered('受け取り 2')]))
+    expect(view.container.textContent).toContain('調べます 1')
+    view.rerender(list([...messages, sent('番人', '進み 2'), working('調べます 2'), answered('受け取り 2')]))
+    expect(view.container.textContent).toContain('調べます 1')
+    expect(view.container.textContent).not.toContain('調べます 2')
     expect(view.container.textContent).toContain('受け取り 2')
-    fireEvent.click(view.getByTestId('tab-message-fold'))
-    expect(view.container.textContent).not.toContain('受け取り')
-    expect(view.getByTestId('tab-message-fold').getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(view.getAllByTestId('tab-message-fold')[0])
+    expect(view.container.textContent).not.toContain('調べます 1')
+    expect(view.getAllByTestId('tab-message-fold')[0].getAttribute('aria-expanded')).toBe('false')
   })
 
   it("a message that arrives in the middle of the operator's turn folds alone, and the replies stay", () => {
@@ -76,7 +95,9 @@ describe('messages from other tabs in the conversation', () => {
       sent('統括', '頼み'), working('直します'), sent('統括', '追いの連絡'), answered('直しました'),
     ])
     expect(foldLines(view)).toEqual(['📨 連絡 2 件 · 返事 1 件▸'])
-    expect(rowsOf(view.container)).toHaveLength(3)
+    expect(rowsOf(view.container)).toHaveLength(4)
+    expect(view.container.textContent).toContain('直しました')
+    expect(view.container.textContent).not.toContain('直します')
   })
 
   it("the report of a child folds like any message, and the operator's next turn does not", () => {
@@ -85,7 +106,8 @@ describe('messages from other tabs in the conversation', () => {
       sent('票14 連絡を畳む', '## やったこと'), answered('子の報告を確かめました'),
       asked('どうなりましたか'), answered('入りました'),
     ])
-    expect(foldLines(view)).toEqual(['📨 票14 連絡を畳む から連絡 · 返事 1 件▸'])
+    expect(foldLines(view)).toEqual(['📨 票14 連絡を畳む から連絡▸'])
+    expect(view.container.textContent).toContain('子の報告を確かめました')
     expect(view.container.textContent).toContain('どうなりましたか')
     expect(view.container.textContent).toContain('入りました')
   })
@@ -125,7 +147,7 @@ describe('messages from other tabs in the conversation', () => {
       answered('試験は全部通りました'),
     ])
     expect(view.container.textContent).toContain('試験は全部通りました')
-    expect(view.container.textContent).not.toContain('受け取り')
+    expect(foldLines(view)).toEqual(['📨 統括 から連絡▸'])
   })
 
   it('a conversation the operator never typed in shows everything', () => {
