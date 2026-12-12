@@ -13,9 +13,9 @@ from backend.deck.refused import Refused
 _NOT_FOUND = {"not_found": "deck_not_found", "unknown_book": "deck_unknown_book"}
 # Why the actuals of a done were not filled in from the cost records (`actual_fill.py`), said in words after the codes.
 _NOT_FILLED = {
-    "no_stretch": "着手の記録にどの会話で始めたかが無い、または着手から済までの間が無い",
+    "no_stretch": "着手の記録が無い、または着手から済までの間が無い",
     "no_price_table": "cost の単価の表が読めなかった",
-    "no_record": "着手した会話の記録が読めなかった",
+    "no_record": "着手したタブの会話の記録が読めなかった",
     "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件)",
     "unplaced_records": "区間の中に親の分からない会話の記録がある ({n} 本)",
 }

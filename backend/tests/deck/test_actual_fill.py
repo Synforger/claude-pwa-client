@@ -73,7 +73,7 @@ def actuals(database: DeckDatabase, row: int) -> tuple:
 
 
 def work_in_one_tree(database: DeckDatabase, records: Records) -> int:
-    """A task taken up at minute 0 in `sess-a` of `tab-alpha`, with a child and a grandchild opened in its stretch and a child
+    """A task taken up at minute 0 by `tab-alpha`, with a child and a grandchild opened in its stretch and a child
     opened before it."""
     ids = build_tree(database)
     row = started(database, ids["project"])
@@ -119,7 +119,7 @@ def test_a_zero_that_was_given_is_a_value_and_stays(database: DeckDatabase, reco
     assert actuals(database, row) == (0.0, 0.0, 0.0)
 
 
-def test_two_rows_taken_up_in_one_conversation_share_its_cost_by_their_stretches(database: DeckDatabase, records: Records) -> None:
+def test_two_rows_taken_up_by_one_tab_share_its_cost_by_their_stretches(database: DeckDatabase, records: Records) -> None:
     ids = build_tree(database)
     first = started(database, ids["project"], "first", 0)
     second = started(database, ids["project"], "second", 20)
@@ -131,7 +131,28 @@ def test_two_rows_taken_up_in_one_conversation_share_its_cost_by_their_stretches
     assert actuals(database, second)[2] == pytest.approx((5 + 10) / 60, abs=1e-4)
 
 
-def test_a_row_taken_over_by_another_conversation_is_counted_in_each_conversation_up_to_the_take_over(database: DeckDatabase, records: Records) -> None:
+def test_a_row_taken_up_in_one_conversation_and_done_in_the_next_of_the_same_tab_is_counted_through_both(database: DeckDatabase, records: Records) -> None:
+    ids = build_tree(database)
+    row = started(database, ids["project"], "through a rollover", 0, "sess-a")
+    tab_records.add("tab-alpha", records.write("sess-a", [(5, DOLLAR), (20, DOLLAR)]))
+    tab_records.add("tab-alpha", records.write("sess-b", [(30, DOLLAR), (45, DOLLAR), (80, DOLLAR)]))
+    assert actual_fill.fill_before_done(database, ALPHA, row, at=iso(50)) == []
+    assert actuals(database, row)[0] == 4.0
+    assert actuals(database, row)[2] == pytest.approx((5 + 10 + 10 + 10) / 60, abs=1e-4)
+
+
+def test_two_rows_of_one_tab_are_cut_where_the_second_was_taken_up_even_when_that_was_after_a_rollover(database: DeckDatabase, records: Records) -> None:
+    ids = build_tree(database)
+    first = started(database, ids["project"], "first", 0, "sess-a")
+    second = started(database, ids["project"], "second", 40, "sess-b")
+    tab_records.add("tab-alpha", records.write("sess-a", [(5, DOLLAR), (35, DOLLAR)]))
+    tab_records.add("tab-alpha", records.write("sess-b", [(45, DOLLAR), (55, DOLLAR)]))
+    assert actual_fill.fill_before_done(database, ALPHA, first, at=iso(60)) == []
+    assert actual_fill.fill_before_done(database, ALPHA, second, at=iso(60)) == []
+    assert actuals(database, first)[0] == 2.0 and actuals(database, second)[0] == 2.0
+
+
+def test_a_row_taken_over_by_another_tab_is_counted_for_each_tab_up_to_the_take_over(database: DeckDatabase, records: Records) -> None:
     ids = build_tree(database)
     row = started(database, ids["project"], "handed on", 0, "sess-a")
     item_service.start_item(database, tab("beta", "tab-beta"), row, "sess-b", at=iso(30))
@@ -148,18 +169,17 @@ def test_without_a_price_table_nothing_is_counted_and_the_reason_is_said(databas
     assert actuals(database, row) == (None, None, None)
 
 
-def test_a_row_taken_up_without_a_conversation_has_nothing_to_count_from(database: DeckDatabase, records: Records) -> None:
+def test_a_row_taken_up_without_a_started_line_has_nothing_to_count_from(database: DeckDatabase, records: Records) -> None:
     ids = build_tree(database)
     row = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="no session", **ESTIMATES)).id
     item_service.move_state(database, ALPHA, row, State.DOING)
     assert actual_fill.fill_before_done(database, ALPHA, row, at=iso(50)) == ["actuals_not_filled:no_stretch"]
 
 
-def test_when_the_record_of_the_conversation_cannot_be_found_the_head_and_the_hours_are_not_made_up_but_the_children_are_counted(
+def test_when_the_tab_has_no_record_at_all_the_head_and_the_hours_are_not_made_up_but_the_children_are_counted(
         database: DeckDatabase, records: Records) -> None:
     ids = build_tree(database)
     row = started(database, ids["project"])
-    tab_records.add("tab-alpha", records.write("another-conversation", [(5, DOLLAR)]))
     tab_records.add("ses_child", records.write("child", [(12, DOLLAR // 2)], first=10), "tab-alpha")
     assert actual_fill.fill_before_done(database, ALPHA, row, at=iso(50)) == [
         "actuals_not_filled:no_record", "actuals_not_filled:no_record"]

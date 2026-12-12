@@ -1,6 +1,6 @@
 """Filling the actuals of a row that is being done from the cost records of the conversations it was worked in: the head's dollars
-are what the conversation that took the row up cost in the stretch (`rules/actual_span.py`), the children's dollars what the child
-tabs it opened in the stretch (and theirs) cost, the hours the time that conversation answered in it. Only the values the done
+are what the conversations of the tab that took the row up cost in the stretch (`rules/actual_span.py`), the children's dollars what the child
+tabs it opened in the stretch (and theirs) cost, the hours the time that tab answered in it. Only the values the done
 was given none for are filled, so a value that was given wins, and each is a line of the record that says it was filled in by
 itself. When a value cannot be counted (no record, no price table, an answer with no price, a record in the stretch whose parent is
 not known) nothing is written for it and the reason is a code (`actuals_not_filled:<reason>`) that is added to the refusal that
@@ -90,7 +90,7 @@ def fill_before_done(database: DeckDatabase, writer: Writer, item_id: int, *, at
 def _count(spans: list[WorkSpan], prices: dict) -> _Counted:
     counted = _Counted()
     for span in spans:
-        head = _head_records(span.tab, span.session)
+        head = _head_records(span.tab)
         if not head:
             counted.head_usd = counted.hours = None
             counted.why.update(actual_head_usd="no_record", actual_hours="no_record")
@@ -128,11 +128,12 @@ def _count_children(counted: _Counted, span: WorkSpan, prices: dict) -> None:
         counted.children_usd += usd
 
 
-def _head_records(tab: str, session: str) -> list[Path]:
-    """The records of the conversation `session` of `tab`: those noted for the tab, its ended conversations and the one it runs."""
+def _head_records(tab: str) -> list[Path]:
+    """The records of every conversation of `tab`: those noted for the tab, its ended conversations and the one it runs (a tab
+    changes its conversation at a rollover, so the stretch of a row may run through several)."""
     now = jsonl_watcher.get_jsonl_for(tab)
     found = [*tab_records.of(tab), *(path for path, _base in history.ended(tab) if path is not None), *([now] if now is not None else [])]
-    return list({str(path): path for path in found if path.stem == session and path.is_file()}.values())
+    return list({str(path): path for path in found if path.is_file()}.values())
 
 
 def _created_in(record: Path, span: WorkSpan) -> bool:
