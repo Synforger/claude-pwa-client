@@ -20,7 +20,7 @@ def tab(tier: str, tab_id: str | None = None) -> Writer:
 
 
 def goal(**changes: Any) -> Item:
-    values: dict[str, Any] = dict(level=Level.GOAL, title="goal", deadline="2026-12-31", due="2026-12-28", done_condition="shipped")
+    values: dict[str, Any] = dict(level=Level.GOAL, title="goal", deadline="2026-12-31", deadline_with="the operator", due="2026-12-28", done_condition="shipped")
     return Item(**{**values, **changes})
 
 

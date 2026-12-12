@@ -303,3 +303,46 @@ def test_a_row_of_a_source_made_and_mended_with_a_time_keeps_the_day_it_was_writ
     mended = item_service.upsert_by_source(database, ALPHA, "vikunja", "7", source_fields(ids["project"], title="n"),
                                            at="2026-10-02T00:00:00+00:00")
     assert mended.item.created_at == "2026-10-01T00:00:00+00:00" and mended.item.updated_at == "2026-10-02T00:00:00+00:00"
+
+
+def test_a_tab_makes_a_row_with_a_deadline_only_when_it_names_whom_it_was_promised_to(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    unnamed = task(parent_id=ids["project"], deadline="2026-12-20", due="2026-12-19")
+    assert codes(lambda: item_service.create_item(database, ALPHA, unnamed)) == ["deadline_with_required"]
+    named = item_service.create_item(database, ALPHA, unnamed.with_changes(deadline_with="the client"))
+    assert (named.deadline, named.deadline_with) == ("2026-12-20", "the client")
+
+
+def test_a_tab_puts_a_deadline_on_a_row_without_one_and_then_cannot_move_it_but_a_human_can(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    assert codes(lambda: item_service.update_item(database, ALPHA, ids["task"], {"deadline": "2026-12-20", "due": "2026-12-19"})) == [
+        "deadline_with_required"]
+    item_service.update_item(database, ALPHA, ids["task"], {"deadline": "2026-12-20", "due": "2026-12-19", "deadline_with": "the client"})
+    before = record(database, ids["task"])
+    for changes in ({"deadline": "2026-12-25"}, {"deadline": None}):
+        assert codes(lambda: item_service.update_item(database, ALPHA, ids["task"], changes)) == ["deadline_fixed"]
+    assert read_service.get_item(database, ids["task"]).deadline == "2026-12-20" and record(database, ids["task"]) == before
+    moved = item_service.update_item(database, HUMAN, ids["task"], {"deadline": "2026-12-25", "due": "2026-12-24"})
+    assert moved.item.deadline == "2026-12-25"
+    assert item_service.update_item(database, HUMAN, ids["task"], {"deadline": None}).item.deadline is None
+
+
+def test_a_row_made_before_the_rule_with_a_deadline_and_nobody_named_is_mended_until_its_deadline_is_touched(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    with database.transaction() as connection:
+        connection.execute("UPDATE items SET deadline = '2026-12-20', due = '2026-12-19' WHERE id = ?", (ids["task"],))
+    assert item_service.update_item(database, ALPHA, ids["task"], {"title": "renamed"}).item.title == "renamed"
+    assert codes(lambda: item_service.update_item(database, ALPHA, ids["task"], {"deadline": "2026-12-22"})) == ["deadline_fixed", "deadline_with_required"]
+    assert codes(lambda: item_service.update_item(database, HUMAN, ids["task"], {"deadline": "2026-12-22"})) == ["deadline_with_required"]
+    assert item_service.update_item(database, HUMAN, ids["task"], {"deadline": "2026-12-22", "deadline_with": "the client"}).item.deadline == "2026-12-22"
+
+
+def test_a_row_that_waits_on_someone_is_done_only_after_the_wait_is_emptied(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    item_service.start_item(database, ALPHA, ids["task"], "session-a")
+    item_service.update_item(database, ALPHA, ids["task"], {"waiting_on": "the operator's unlock", **ACTUALS})
+    item_service.move_state(database, ALPHA, ids["task"], State.WAITING)
+    assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x")) == ["waiting_on_left"]
+    assert read_service.get_item(database, ids["task"]).state is State.WAITING
+    item_service.update_item(database, ALPHA, ids["task"], {"waiting_on": ""})
+    assert item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x").item.state is State.DONE

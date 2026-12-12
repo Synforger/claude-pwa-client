@@ -8,7 +8,13 @@ import pytest
 
 from backend.cli import deck
 from backend.cli.deck_plan import BadWords, plan_of
+from backend.cli.deck_text import MARK_WORDS
+from backend.deck.vocabulary import Mark
 from backend.tests.deck.deck_env import deck_env, wait_for  # noqa: F401
+
+
+def test_every_mark_of_deck_has_its_words() -> None:
+    assert set(MARK_WORDS) == {mark.value for mark in Mark}
 
 
 def test_the_words_make_the_call_the_doors_expect() -> None:
@@ -180,13 +186,13 @@ def _run(call, capsys, *words: str) -> tuple[int, str, str]:
 def test_a_tab_makes_works_and_closes_a_row_with_the_words_against_the_real_doors(deck_env, monkeypatch, capsys) -> None:
     call = _through(deck_env, "ses_deck", monkeypatch)
     goal = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
-        "level": "goal", "title": "Goal", "deadline": "2099-12-31", "due": "2099-12-28", "done_condition": "shipped"}}).json()["item"]["id"]
+        "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}}).json()["item"]["id"]
     code, out, err = _run(call, capsys, "add", "project", "Project", "--parent", str(goal), "--owner", "me", "--deliverable", "a repo",
                           "--done-condition", "merged", "--purpose", "to ship")
     assert (code, err) == (0, "") and out.startswith("書きました: personal#") and "プロジェクト" in out
     project = int(out.split("#")[1].split()[0])
     code, out, err = _run(call, capsys, "add", "task", "Write it", "--parent", str(project), "--assignee", "me", "--due", "2000-01-01",
-                          "--deadline", "2000-01-02", "--done-condition", "it works", "--estimate-hours", "2")
+                          "--deadline", "2000-01-02", "--deadline-with", "the client", "--done-condition", "it works", "--estimate-hours", "2")
     task = int(out.split("#")[1].split()[0])
     assert code == 0 and "期限 2000-01-02" in out
     code, out, _ = _run(call, capsys, "mine")

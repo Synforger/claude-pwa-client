@@ -64,6 +64,11 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **A row needs what its level must hold**: a goal a deadline or due and the state it is achieved in; a project an owner, a
   deliverable and a condition; a task an assignee and a condition; a question of the operator's a due day, a recommendation
   and candidates. A refusal names the missing field (`missing_field:<name>`).
+- **A deadline is a promise and does not move.** You may put one on a row that has none, and every write that puts one names whom
+  it was promised to (`deadline_with`); changing or removing a deadline that is there is the operator's (`deadline_fixed`), and a
+  write that puts a deadline with no `deadline_with` is refused (`deadline_with_required`). A due day you may move.
+- **A row that still names whom it waits on is not done.** With `waiting_on` set, `done` is refused (`waiting_on_left`): when the
+  answer comes back, empty `waiting_on` (`set <id> --waiting-on ""`), then done.
 - **Moving rows from another list** (`--source <list>:<id>`, `--at <time written there>`): a row with that key is mended, one
   that is not there is made, and the record keeps the day it was first written.
 - **"Put it in the calendar"** is `tabs deck calendar add <title> <start> <end>`: times carry their offset
