@@ -1,13 +1,9 @@
-# The calendar beside the ticket list
+# Google calendars by tier (`/calendar/events`)
 
-The ticket list (🎫) shows your Google calendars next to it. On a wide screen (1100 px or more) the calendar is a panel
-to the right of the list; on a narrow one 📅 in the list's head puts it in the list's place.
-
-- Three days by the hour from today (8:00 to 20:00), or the week as a list (weeks start on Monday; an event outside
-  those hours shows in the list only)
-- Two weeks from today are read: when the ticket list opens, when you switch to another tab and when you press ⟳
-- Which calendar shows depends on the tier of the tab you have open: your own calendar for your own tabs, another for the
-  tabs of a work project
+`GET /calendar/events` reads the Google calendars of the key that a tab's tier names (`calendar.tiers`, else `calendar.default`) and
+answers their events. The ticket list does not draw them any more. The week of the Deck screen shows the events that Deck keeps in its
+own books, which are read with the keys of `deck_calendars` (one for each book), so `calendar.tiers` does not decide what the week
+shows: see [the calendar of Deck](deck.md#予定).
 
 ## Setting it
 
@@ -31,16 +27,9 @@ to the right of the list; on a narrow one 📅 in the list's head puts it in the
 
 3. Restart the backend. **To take the calendar out again, delete the `calendar` setting** and restart.
 
-Every calendar in the list of the key's Google login is shown, each in its color there.
+Every calendar in the list of the key's Google login is read, each with the color it has there.
 
-## What the panel says
-
-| It shows | Why |
-|---|---|
-| the events | the tab's tier, or `default`, names a key that works |
-| "N calendar(s) could not be read", over the events | some calendars of the key could not be read; their events are missing, so a busy time may look free |
-| "No calendar is connected to this tier yet" | no row covers the tab's tier and there is no `default`; nothing was asked of Google |
-| "Cannot read the calendar" | the key cannot be used, the list of calendars cannot be read, or not one calendar can |
+## What is in the log
 
 When nothing can be read, the backend log has one line, `calendar: unreachable reason=<kind>`:
 
@@ -50,13 +39,14 @@ When nothing can be read, the backend log has one line, `calendar: unreachable r
 | `token_http_400` and other `token_…` | Google refused the key, or the token's address did not answer |
 | `api_http_…`, `api_network`, `api_timeout`, `api_bad_answer` | reading a list of calendars or events failed |
 
-When only some calendars cannot be read (a subscription that is gone, a share that was taken back), the others show, and
+When only some calendars cannot be read (a subscription that is gone, a share that was taken back), the others are read, and
 the line of that read counts them by kind: `calendar: calendars=5 events=12 unread=1 ms=840 unread_reasons=api_http_403:1`.
 
 ## What is kept
 
-Nothing of an event or a calendar is written to a file or a log, on the backend or in the browser. The backend asks
-Google for an event's id, title, start and end only (no description, place or guest), hands them to the screen and keeps
+This door keeps nothing of an event or a calendar in a file or a log, on the backend or in the browser (Deck keeps the events of its
+own books: see [the calendar of Deck](deck.md#予定)). The backend asks
+Google for an event's id, title, start and end only (no description, place or guest), hands them to the caller and keeps
 nothing but the access token, in memory.
 
 ## The endpoint

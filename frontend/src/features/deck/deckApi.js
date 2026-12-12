@@ -1,5 +1,5 @@
 // The doors of the operator's side of Deck (`/deck/operator/*`) the screen calls: read "your turn", answer a row, confirm a
-// provisional one. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
+// provisional one, read the rows and the 7-day outlook and the calendar, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
 // The tab doors (`/deck/*`) are not used here: the guard closes the operator's doors to the tabs, and the screen is the only caller.
 
 import { apiFetch } from '../../_common/api.js'
@@ -8,6 +8,12 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorYourTurnResponse} YourTurnResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorAnswerResponse} AnswerResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorConfirmResponse} ConfirmResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsResponse} ItemsResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorOutlookResponse} OutlookResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookReorderResponse} ReorderResponse */
+
+// The backend asks Google for every calendar, so the calendar gets longer than the usual request.
+const CALENDAR_TIMEOUT_MS = 20_000
 
 export class DeckApiError extends Error {
   constructor(code, message, status) {
@@ -66,4 +72,45 @@ export function postAnswer({ book, id, text, recommend }) {
  */
 export function postConfirm({ book, id }) {
   return call('/deck/operator/confirm', postJson({ book, item_id: id }))
+}
+
+/**
+ * Every row of the books named (all books when `books` is null), with the lines between rows and the advice on health.
+ * @param {string[] | null} books
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<ItemsResponse>}
+ */
+export function fetchItems(books, signal) {
+  const query = books ? `?book=${encodeURIComponent(books.join(','))}` : ''
+  return call(`/deck/operator/items${query}`, { signal })
+}
+
+/**
+ * Each account's 7-day window: when it resets, what is planned in it, what it has cost and what is left.
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<OutlookResponse>}
+ */
+export function fetchOutlook(signal) {
+  return call('/deck/operator/outlook', { signal })
+}
+
+/**
+ * The events of the calendars of the tab `sessionId` between two times. A tier with no calendar is `DeckApiError('calendar_not_configured')`.
+ * @param {string} sessionId
+ * @param {{ start: Date, end: Date }} range
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<{ events: Array<{ id: string, color: string | null, title: string, start: string, end: string, all_day: boolean }>, unread_calendars: number }>}
+ */
+export function fetchCalendar(sessionId, { start, end }, signal) {
+  const query = new URLSearchParams({ session: sessionId, from: start.toISOString(), to: end.toISOString() })
+  return call(`/deck/operator/calendar?${query}`, { signal, timeoutMs: CALENDAR_TIMEOUT_MS, retry: 0, cache: 'no-store' })
+}
+
+/**
+ * Put the rows under a parent (null for the goals) in a new order; `ids` are exactly its children.
+ * @param {{ book: string, parentId: number | null, ids: number[] }} order
+ * @returns {Promise<ReorderResponse>}
+ */
+export function postReorder({ book, parentId, ids }) {
+  return call(`/deck/operator/items/${encodeURIComponent(book)}/reorder`, postJson({ parent_id: parentId, ids }))
 }

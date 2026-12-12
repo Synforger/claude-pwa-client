@@ -1,13 +1,16 @@
 // @vitest-environment jsdom
 //
-// The Deck screen: the seats in a column beside the view on a wide screen, as a band at the foot on a narrow one; only "your turn"
-// can be pressed for now, the other seats stand dim.
+// The Deck screen: the seats in a column beside the view on a wide screen, as a band at the foot on a narrow one; each seat opens its
+// own view (your turn, the list, today, the week).
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, screen, act, fireEvent } from '@testing-library/react'
 
 const wide = vi.hoisted(() => ({ value: false }))
 vi.mock('../../../src/features/tickets/useIsWide.js', () => ({ useIsWide: () => wide.value }))
 vi.mock('../../../src/features/deck/yourTurnReader.js', () => ({ readYourTurn: () => Promise.resolve(false) }))
+vi.mock('../../../src/features/deck/boardReader.js', () => ({ readBoard: () => Promise.resolve(false) }))
+// FullCalendar is tried in a browser; the week's grid is not drawn here.
+vi.mock('../../../src/features/deck/WeekGrid.jsx', () => ({ default: () => <div data-testid="deck-week-grid" /> }))
 
 import DeckScreen from '../../../src/features/deck/DeckScreen.jsx'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
@@ -38,10 +41,15 @@ describe('the layout', () => {
     expect(nav.compareDocumentPosition(screen.getByTestId('deck-your-turn')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
-  it('opens on "your turn", with the seats that have no screen yet dim', () => {
+  it('opens on "your turn", and a press on a seat opens its view', () => {
     render(<DeckScreen />)
     expect(screen.getByTestId('deck-nav-your_turn').getAttribute('aria-current')).toBe('page')
-    for (const id of ['list', 'today', 'week']) expect(screen.getByTestId(`deck-nav-${id}`).disabled).toBe(true)
+    for (const [id, view] of [['list', 'deck-list'], ['today', 'deck-today'], ['week', 'deck-week'], ['your_turn', 'deck-your-turn']]) {
+      expect(screen.getByTestId(`deck-nav-${id}`).disabled).toBe(false)
+      fireEvent.click(screen.getByTestId(`deck-nav-${id}`))
+      expect(screen.getByTestId(`deck-nav-${id}`).getAttribute('aria-current')).toBe('page')
+      expect(screen.getByTestId(view)).toBeTruthy()
+    }
   })
 })
 
