@@ -24,6 +24,21 @@ from backend.deck.vocabulary import EventKind, Health, Level, State
 from backend.deck.writer import Writer
 
 
+# What a mouth may not set when it makes a row from the fields it received: the row's own bookkeeping and the keys the service
+# fills in (a standing row is made by `permanent_service`, an outside list's key through `upsert_by_source`).
+NOT_FROM_FIELDS = frozenset({"id", "position", "created_at", "updated_at", "permanent_key", "source_name", "source_id"})
+
+
+def item_from_fields(fields: Mapping[str, Any]) -> Item:
+    """A new row from the fields a mouth received (`level`, `parent_id`, `title` and the rest, as words: a state or a health as
+    its text, the candidates as a list). Raises `Refused` for a field that is not one of the row's or that the mouth may not
+    set, and for a value that is not of its kind."""
+    unknown = [name for name in fields if name not in FIELD_NAMES or name in NOT_FROM_FIELDS]
+    if unknown:
+        raise Refused([f"field_not_allowed:{name}" for name in unknown])
+    return Item(**_coerce_values(fields))
+
+
 def create_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | None = None) -> Item:
     """Add a row at the end of its siblings. `item` carries the level, the parent and the fields; the id, the position and
     the times are set here (`at` names the time the record keeps, the time now when left out). A tab may make a row in any

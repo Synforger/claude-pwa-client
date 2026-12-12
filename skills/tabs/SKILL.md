@@ -78,6 +78,7 @@ reason names the `tailscale serve` command that would).
 - `tabs list`, `tabs send`: skill `tabs-send`
 - A message that arrived, and tabs on other machines: skill `tabs-receive`
 - `tabs ticket`: skill `tabs-tickets`
+- `tabs deck`: skill `tabs-deck`
 - `tabs usage-cost [--peer <machine>] --account <account> --since <epoch seconds> [--until <epoch seconds>]`: what the
   account's conversations cost in USD on this machine, or on `<machine>`, as one line of JSON; exit 3 when that machine
   does not answer, 1 for any other failure (`docs/reference/agent-messages.md`)

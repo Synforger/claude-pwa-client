@@ -7,6 +7,7 @@
         + api_tabs の表・額・文脈の量・program が並べるタブの一覧 (api_tab_table / api_spend / context_tokens / log_throttle /
           api_tab_sources / api_tab_source_file)
         + permission_window の窓の表・画面の読み・判定・答えの語・窓の状態・預かり (window_table / window_screen / window_judgement / answer_words / window_state / window_hold)
+    (deck の核 = 表・規則・口 (service) は L0。 タブ・番人・連絡に触る口 (deck.doors) と、 それを呼ぶ周期 (deck.loops) は L3)
     L1: terminal   (= tmux / PTY の入力口。 L0 のみ import 可)
         + permission_window.window_answer (= 画面から選びを読んで打つ。 terminal を読む)
     L2: jsonl      (= JSONL tail → SSE の出力口。 L0 / L1 を import 可)
@@ -45,6 +46,8 @@ LEVELS: dict[str, int] = {
     "message_guards": 0,
     "link_preview": 0,
     "deck": 0,
+    "deck.doors": 3,
+    "deck.loops": 3,
     "google_calendar": 0,
     "ide": 0,
     "api_tabs.api_tab_table": 0,
