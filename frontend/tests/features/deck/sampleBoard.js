@@ -1,0 +1,74 @@
+// What `GET /deck/operator/items` and `/deck/operator/outlook` answer for the sample notebook of the backend (backend/deck/sample/sample_deck.py),
+// as the tests and the screens' pictures use it. Written by hand from that file, in the shape of the contract; `rank` is what the
+// backend's one order gives (0 first) to the rows that are open.
+
+export const TODAY = '2026-12-12'
+
+const fields = {
+  description: null, purpose: null, owner: null, assignee: null, counterpart_tab: null, waiting_on: null, wait_condition: null,
+  deliverable: null, done_condition: null, done_evidence: null, cancel_reason: null, start_planned: null, start_actual: null,
+  due: null, deadline: null, deadline_with: null, health: null, estimate_head_usd: null, estimate_children_usd: null, estimate_hours: null,
+  actual_head_usd: null, actual_children_usd: null, actual_hours: null, needs_human: false, conclusion: null, recommendation: null,
+  candidates: [], answer: null, permanent_key: null, source_name: null, source_id: null, labels: [], marks: [], rank: null,
+  created_at: '2026-12-10T09:00:00+09:00', updated_at: '2026-12-10T09:00:00+09:00', state: 'todo', book: 'personal',
+}
+
+export const row = (id, level, parentId, position, title, extra = {}) => ({ ...fields, id, level, parent_id: parentId, position, title, ...extra })
+
+export const PERSONAL_ITEMS = [
+  row(1, 'goal', null, 1, 'Ship Deck', { deadline: '2026-12-31', due: '2026-12-28', health: 'on_track' }),
+  row(20, 'goal', null, 2, 'Standing: deck tab'),
+  row(2, 'project', 1, 1, 'Deck core', { due: '2026-12-20', health: 'on_track', owner: 'deck' }),
+  row(3, 'project', 1, 2, 'Deploy', { health: 'on_track', owner: 'client-app' }),
+  row(21, 'project', 20, 1, 'Questions to the operator'),
+  row(4, 'task', 2, 1, 'Write the plan', { state: 'done', assignee: 'deck' }),
+  row(5, 'task', 2, 2, 'Tables and rules', { due: '2026-12-13', assignee: 'deck', labels: ['backend'], rank: 0, marks: ['date_soon'] }),
+  row(6, 'task', 2, 3, 'Doors for the tabs', { due: '2026-12-14', deadline: '2026-12-14', assignee: 'client-app', labels: ['backend'], rank: 3, marks: ['date_soon'] }),
+  row(7, 'task', 2, 4, 'Maybe a map screen', { state: 'provisional' }),
+  row(8, 'task', 2, 5, 'Own calendar widget', { state: 'cancelled', assignee: 'deck' }),
+  row(9, 'task', 3, 1, 'Phone signing', { state: 'waiting', assignee: 'client-app', wait_condition: 'the phone is on the desk', marks: ['wait_has_condition'] }),
+  row(10, 'task', 3, 2, 'Widget on the lock screen', { state: 'someday', assignee: 'client-app' }),
+  row(11, 'task', 3, 3, 'Release notes', { due: '2026-12-20', assignee: 'client-app', rank: 5 }),
+  row(15, 'task', 3, 4, 'Mirror of an outside row', { assignee: 'client-app', rank: 6 }),
+  row(12, 'subtask', 5, 1, 'Write the migration', { state: 'doing', assignee: 'deck', rank: 1 }),
+  row(13, 'subtask', 5, 2, 'Where do the books live?', { assignee: 'operator', counterpart_tab: 'tab-deck', due: '2026-12-13', needs_human: true, rank: 2 }),
+  row(14, 'subtask', 5, 3, 'Name of the table', { state: 'done', assignee: 'operator' }),
+  row(19, 'subtask', 21, 1, 'Spend on the extra seat?', { assignee: 'operator', due: '2026-12-15', needs_human: true, rank: 4 }),
+]
+
+export const ITEMS_RESPONSE = {
+  ok: true,
+  today: TODAY,
+  books: [{ name: 'personal', items: PERSONAL_ITEMS, links: [], health_advice: { 3: 'at_risk' } }],
+}
+
+const block = (head, children, hours, pct) => ({ head_usd: head, children_usd: children, hours, ...(pct === undefined ? {} : { pct }) })
+
+export const OUTLOOK_RESPONSE = {
+  ok: true,
+  today: TODAY,
+  accounts: [
+    {
+      account: 'personal', window_start: null, window_end: new Date(2026, 11, 16, 18, 0).toISOString(), used_pct: 38, remaining_pct: 62, usd_per_pct: 18,
+      planned: block(5.5, 13, 12, 1), planned_open: block(4, 10, 8, 0.8), actual: block(1.5, 3, 3.5, 0.25), over: false, rows: 3,
+    },
+    {
+      // No yardstick: only the dollars and the hours, no figure in %, and nothing to say whether the plan is over.
+      account: 'company', window_start: null, window_end: new Date(2026, 11, 17, 19, 0).toISOString(), used_pct: null, remaining_pct: null, usd_per_pct: null,
+      planned: block(2, 6, 5), planned_open: block(2, 6, 5), actual: block(0, 0, 0), over: null, rows: 1,
+    },
+  ],
+}
+
+export const OVER_OUTLOOK = {
+  ...OUTLOOK_RESPONSE,
+  accounts: [{ ...OUTLOOK_RESPONSE.accounts[0], remaining_pct: 0.5, planned_open: block(40, 80, 30, 6.7), over: true }],
+}
+
+export const CALENDAR_RESPONSE = {
+  events: [
+    { id: 'e1', color: '#9fe1e7', title: 'Review', start: '2026-12-14T10:00:00+09:00', end: '2026-12-14T11:00:00+09:00', all_day: false },
+    { id: 'e2', color: null, title: '', start: '2026-12-15', end: '2026-12-16', all_day: true },
+  ],
+  unread_calendars: 0,
+}

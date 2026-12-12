@@ -15,9 +15,6 @@ backend/routes/debug_healthcheck.py | tests/e2e/scenarios/_contract/healthcheck-
 backend/terminal/routes.py | tests/e2e/scenarios/_contract/heartbeat-dead-but-open.spec.js | The terminal socket `/ws/pty/{sid}` answers a ping with a pong.
 frontend/src/features/chat | tests/e2e/scenarios/_contract/refresh-syncs-chat.spec.js | After a page reload the messages are still shown and later ones keep arriving. (4.5s)
 
-# --- calendar ---
-frontend/src/features/calendar | tests/e2e/scenarios/_golden/ticket-calendar.spec.js | The calendar of the open tab's tier stands beside the ticket list on a wide screen and takes its place through 📅 on a narrow one, and a tab whose tier has none says so. (5s)
-
 # --- chat ---
 frontend/src/features/chat | tests/e2e/scenarios/_golden/chat.spec.js | A sent message and its reply show as one bubble each and are still there after a reload. (6.2s)
 frontend/src/features/chat/useInputSizing.js | tests/e2e/scenarios/_golden/chat.spec.js | The input grows up to three lines, up to six with its toggle, and folds back after a send.
@@ -65,6 +62,9 @@ frontend/src/features/session-drawer/useSessions.js | tests/e2e/scenarios/_golde
 frontend/src/features/session-drawer/useDockedDrawer.js | tests/e2e/scenarios/_golden/docked-drawer.spec.js | On a wide screen the tab list stays on the left beside the content until it is shut, which the device remembers, and on a phone it lies over the screen.
 backend/api_tabs | tests/e2e/scenarios/_golden/api-tab.spec.js | A tab without Claude Code shows its record and context amount, follows new rows, and offers no input.
 backend/api_tabs | tests/e2e/scenarios/_golden/api-tab-source.spec.js | Tabs a program lists show its context and spend, follow the list it rewrites, and the settings screen writes its settings file.
+
+# --- deck ---
+frontend/src/features/deck | tests/e2e/scenarios/_golden/deck-views.spec.js | Over the sample notebook the list shows the goal, projects and tasks as a tree, today picks the rows to do now, the week draws its grid with the rows that have a day, and a row moved in the list keeps its place after a reload.
 
 # --- tickets ---
 frontend/src/features/tickets | tests/e2e/scenarios/_golden/tickets.spec.js | Tickets that want a look are counted and listed by group, can be answered on their screen with the draft kept, and a handed ticket links from the chat. (4.5s)

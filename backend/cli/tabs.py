@@ -986,8 +986,8 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["rename"]:
         return rename_command.run(argv[1:], call)
     if argv[:1] == ["ide"]:
-        # The hands of `tabs ide` check their args with pydantic, which the system python that runs `tabs` may lack:
-        # read them only for this command, so that every other command runs on the standard library alone
+        # `tabs ide` alone needs the backend's dependencies (its hands are pydantic models); every other command runs
+        # on a bare python3, so the import waits until this command is typed.
         from backend.cli import ide as ide_command
         return ide_command.run(argv[1:], call)
     if argv[:1] == ["status"]:

@@ -1,0 +1,33 @@
+/* The week view: the grid by the hour in the colors of the Deck screen (FullCalendar takes them through its own variables), the
+   rows to do today beside it on a wide screen and under it on a narrow one. */
+.deck-week {
+  --fc-border-color: var(--border);
+  --fc-page-bg-color: var(--bg2);
+  --fc-neutral-bg-color: var(--bg3);
+  --fc-neutral-text-color: var(--text);
+  --fc-list-event-hover-bg-color: var(--bg3);
+  --fc-today-bg-color: rgba(124, 111, 255, .1);
+  --fc-now-indicator-color: var(--red);
+  --fc-button-text-color: var(--text);
+  --fc-button-bg-color: var(--bg3);
+  --fc-button-border-color: var(--border);
+  --fc-button-hover-bg-color: var(--border);
+  --fc-button-hover-border-color: var(--border);
+  --fc-button-active-bg-color: var(--accent);
+  --fc-button-active-border-color: var(--accent);
+}
+.deck-week-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
+.deck-week-body { display: flex; flex-direction: column; gap: 18px; }
+.deck-week-body-side { flex-direction: row; align-items: flex-start; }
+.deck-week-calendar { flex: none; min-width: 0; height: 640px; }
+.deck-week-body-side .deck-week-calendar { flex: 1; }
+.deck-week-today { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.deck-week-body-side .deck-week-today { flex: 0 0 300px; }
+.deck-week-grid { height: 100%; font-size: 12px; color: var(--text); }
+.deck-week .fc .fc-toolbar.fc-header-toolbar { margin-bottom: 8px; gap: 6px; }
+.deck-week .fc .fc-toolbar-title { font-size: 13px; font-weight: 600; }
+.deck-week .fc .fc-button { font-size: 12px; padding: 4px 10px; }
+/* A half hour is one line high: a long title is cut there, not wrapped out of the event. */
+.deck-week .fc .fc-timegrid-event-short .fc-event-main-frame { overflow: hidden; white-space: nowrap; }
+/* A task on its day stands in the all-day row: one line, cut, like the events. */
+.deck-week .fc .deck-week-task { cursor: default; }

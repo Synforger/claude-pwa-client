@@ -3,7 +3,6 @@
 // Boots the v2 backend on port 18765 (≠ prod 8765 LaunchAgent) with a tmp
 // data dir + minimal config + stub claude binary so the operator's real chat
 // history is never touched. SIGINT / SIGTERM tear the child down cleanly.
-import { createHash } from 'node:crypto'
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
@@ -31,6 +30,11 @@ const USER_DIR = resolve(RUNTIME, 'user')
 const AGENT_DIR = resolve(RUNTIME, 'agent')
 const CONFIG_PATH = resolve(RUNTIME, 'config.json')
 const RATE_LIMITS_LOG = resolve(RUNTIME, 'rate-limits.jsonl')
+// The one notebook of Deck this backend knows (`deck_books_dir`): declared here, left empty. A scenario of the Deck screens fills it
+// (= helpers/deck-sample.js). Without this key a machine with a platform root would read the operator's real books.
+const DECK_DIR = resolve(RUNTIME, 'deck')
+const DECK_BOOKS_DIR = resolve(DECK_DIR, 'books')
+const DECK_BOOK = 'e2e'
 
 const PORT = process.env.CPC_E2E_PORT || '18765'
 // The page origin's folder and port (= the setting `page_origin`): HTML in this folder opens from its own port. The
@@ -47,6 +51,9 @@ mkdirSync(SECRETS_DIR, { recursive: true, mode: 0o700 })
 mkdirSync(USER_DIR, { recursive: true })
 mkdirSync(PAGE_ORIGIN_DIR, { recursive: true })
 mkdirSync(AGENT_DIR, { recursive: true })
+mkdirSync(DECK_BOOKS_DIR, { recursive: true })
+// One line of a declaration file: <book name> <database file> <place folder> <readable boundary> (- = none).
+writeFileSync(resolve(DECK_BOOKS_DIR, 'e2e.txt'), `${DECK_BOOK} ${resolve(DECK_DIR, 'e2e.sqlite3')} ${resolve(DECK_DIR, 'place')} -\n`)
 
 // Isolate the e2e account's claude config dir to fixtures/_runtime/.claude
 // so the resolved projects dir is fixtures/_runtime/.claude/projects, NOT
@@ -113,16 +120,7 @@ if (API_TABS) {
 // below. A key of one of those replaces its entry and keeps its place in the order.
 const EXTRA_AGENTS = JSON.parse(process.env.CPC_E2E_AGENTS || '{}')
 
-// The one tier that has a calendar, with a key Google never sees (helpers/e2e_backend.py answers for Google). A tab of any
-// other tier has none.
-const CALENDAR_TIER = 'tiers/e2e-calendar'
-const CALENDAR_KEY = resolve(RUNTIME, 'calendar-key.json')
-writeFileSync(CALENDAR_KEY, JSON.stringify({ client_id: 'e2e', client_secret: 'e2e', refresh_token: 'e2e' }))
-
 const config = {
-  calendar: {
-    tiers: { [createHash('sha256').update(CALENDAR_TIER).digest('hex').slice(0, 12)]: { credentials_file: CALENDAR_KEY } },
-  },
   agents: {
     agent_e2e: {
       cwd: AGENT_DIR,
@@ -172,6 +170,7 @@ const config = {
   // The usage log is the run's own file: without this key, a machine with a platform root makes the test backend read
   // the operator's real log, and what the screens show then depends on their plan.
   rate_limits_log: RATE_LIMITS_LOG,
+  deck_books_dir: DECK_BOOKS_DIR,
   claude_path: '/usr/bin/true',
   cors_allow_origins: ['*'],
   ...(API_TABS ? {
