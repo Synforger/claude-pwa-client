@@ -22,7 +22,7 @@ export function describeRow(item, adviceByRow) {
     marks: Array.isArray(item.marks) ? item.marks : [],
     labels: Array.isArray(item.labels) ? item.labels : [],
     isOperator: item.assignee === OPERATOR,
-    // A tier is named by the heading it stands under, so only a person is named on the row.
+    // A tier is named by the tag at the right of the row (`TierTag`), so only a person is named here.
     assignee: item.assignee && item.assignee !== OPERATOR && !parseTierId(item.assignee) ? item.assignee : null,
     // Health is for the rows that hold work: a goal or a project.
     health: GROUP_LEVELS.has(item.level) ? item.health || null : null,

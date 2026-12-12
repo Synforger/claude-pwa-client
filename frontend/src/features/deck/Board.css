@@ -30,36 +30,83 @@
 .deck-outlook-label { font-size: 10px; color: var(--dim, #8a8f98); }
 .deck-outlook-value { font-size: 12px; overflow-wrap: anywhere; }
 
-/* The list: a row is a handle, a fold, and the title over the facts. */
-.deck-list-book { gap: 4px; }
-.deck-list-tier { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
-/* A row that stands in a tier's tree only for the way to its rows (it is assigned to no row of the tier). */
-.deck-list-row-way .deck-list-main { opacity: .5; }
-.deck-list-rows { display: flex; flex-direction: column; }
+/* The list: a bar over it, a band for each goal, a card for each project with its tasks inside, a row for each task. */
+.deck-list-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.deck-list-scope { display: flex; gap: 4px; }
+.deck-list-scope .deck-choice { padding: 4px 10px; font-size: 12px; }
+.deck-list-scope .deck-choice[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 .deck-list-closed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim, #8a8f98); cursor: pointer; }
-.deck-list-row {
-  position: relative; display: flex; align-items: flex-start; gap: 4px; padding-top: 6px; padding-bottom: 6px; padding-right: 4px;
-  border-bottom: 1px solid var(--border, #333);
+.deck-list-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-list-book { gap: 8px; }
+/* A row that stands only for the way to the rows of the tier the list is narrowed to. */
+.deck-list-way { opacity: .55; }
+/* A goal holds no tier of its own, so it is always the way when the list is narrowed: its band stays as it is. */
+.deck-goal.deck-list-way { opacity: 1; }
+.deck-list-dragging { opacity: .45; }
+.deck-goal, .deck-project, .deck-task, .deck-subtask { position: relative; }
+.deck-list-drop-before::before, .deck-list-drop-after::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 1;
 }
-.deck-list-row-goal .deck-list-title { font-size: 15px; font-weight: 700; }
-.deck-list-row-project .deck-list-title { font-size: 14px; font-weight: 600; }
-.deck-list-row-dragging { opacity: .45; }
-.deck-list-row-drop-before::before, .deck-list-row-drop-after::after {
-  content: ''; position: absolute; left: 0; right: 0; height: 2px; background: var(--accent);
-}
-.deck-list-row-drop-before::before { top: -1px; }
-.deck-list-row-drop-after::after { bottom: -1px; }
+.deck-list-drop-before::before { top: -1px; }
+.deck-list-drop-after::after { bottom: -1px; }
 .deck-list-handle, .deck-list-fold {
-  flex: 0 0 28px; height: 28px; padding: 0; background: none; border: none; color: var(--dim, #8a8f98); font-size: 15px; cursor: pointer;
+  flex: 0 0 24px; height: 28px; padding: 0; background: none; border: none; color: var(--dim, #8a8f98); font-size: 14px; cursor: pointer;
 }
 .deck-list-handle { cursor: grab; touch-action: none; user-select: none; }
 .deck-list-handle:active { cursor: grabbing; }
 .deck-list-fold-none { cursor: default; }
-.deck-list-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 3px; }
-.deck-list-title { font-size: 14px; overflow-wrap: anywhere; }
-.deck-list-count { margin-left: 6px; padding: 0 6px; font-size: 11px; color: var(--dim, #8a8f98); background: var(--bg3); border-radius: 8px; }
-.deck-row-deadline { color: #d29922; }
+.deck-list-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+
+/* The name tag of a level: its colour and shape differ, so a goal, a project, a task and a subtask are told apart at a glance. */
+.deck-level { flex: none; display: inline-block; padding: 1px 6px; font-size: 10px; font-weight: 700; line-height: 1.4; border-radius: 4px; }
+.deck-level-goal { color: #1a1a1c; background: #e0b341; }
+.deck-level-project { color: #0d1b26; background: #4fa3e0; }
+.deck-level-task { color: var(--text); border: 1px solid #777; }
+.deck-level-subtask { color: #9aa0a8; border: 1px dashed #666; }
+.deck-tag { flex: none; padding: 1px 8px; font-size: 11px; color: #b9c3d6; background: #2b2f3a; border-radius: 10px; white-space: nowrap; }
+.deck-tag-operator { color: var(--accent); }
+.deck-standing { color: #cdbb85; }
+
+.deck-goal {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 12px 6px 4px; margin-top: 6px;
+  background: #2a2617; border: 1px solid #4a3f1c; border-radius: 8px;
+}
+.deck-goal .deck-list-title { font-size: 15px; font-weight: 700; }
+.deck-goal-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-left: auto; font-size: 12px; color: #cdbb85; }
+
+.deck-project { margin-left: 14px; padding: 6px 12px 6px 4px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 4px solid #4fa3e0; border-radius: 8px; }
+.deck-project-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.deck-project-head .deck-list-title { font-size: 14px; font-weight: 700; }
+.deck-project-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-left: auto; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-project-body { display: flex; flex-direction: column; margin-left: 8px; }
+.deck-progress { display: inline-flex; align-items: center; gap: 6px; }
+.deck-progress-bar { width: 70px; height: 6px; background: #333; border-radius: 3px; overflow: hidden; }
+.deck-progress-bar i { display: block; height: 100%; background: #3fb27f; }
+
+.deck-task { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 0; border-top: 1px solid var(--border, #333); }
+.deck-task:first-child { border-top: none; }
+.deck-box { flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 1.5px solid #888; border-radius: 3px; font-size: 10px; line-height: 11px; text-align: center; color: #3fb27f; }
+.deck-box-done { border-color: #3fb27f; }
+.deck-box-provisional { border-style: dashed; }
+.deck-task-main { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.deck-task-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.deck-task-note { font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-task-right { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; margin-left: auto; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-row-state-doing { color: #7cc4ff; }
+.deck-row-state-waiting { color: #d9a03b; }
+.deck-row-deadline { color: #e5534b; }
+.deck-row-due-late { color: #e5534b; }
+.deck-row-due-soon { color: #d9a03b; }
+.deck-row-label { margin-right: 6px; }
 .deck-row-assignee { color: var(--dim, #8a8f98); }
+
+.deck-subs { flex: 1 0 100%; display: flex; flex-direction: column; gap: 2px; padding-left: 36px; font-size: 12px; color: #9aa0a8; }
+.deck-subs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.deck-subs-fold { flex: none; width: auto; height: auto; padding: 0; font-size: 12px; color: inherit; }
+.deck-you { color: var(--accent); font-weight: 700; }
+.deck-subs-question { min-width: 0; overflow-wrap: anywhere; }
+.deck-subtask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; }
+.deck-subtask .deck-list-title { font-size: 13px; font-weight: 500; }
 .deck-mark { padding: 0 6px; font-size: 11px; color: #d29922; border: 1px solid #d29922; border-radius: 8px; }
 .deck-health { padding: 0 6px; font-size: 11px; border-radius: 8px; border: 1px solid var(--border, #333); }
 .deck-health-on_track { color: #3fb950; border-color: #3fb950; }
@@ -67,7 +114,7 @@
 .deck-health-late { color: #e5534b; border-color: #e5534b; }
 .deck-health-advice { border-style: dashed; }
 
-/* A tier's name over its rows, in the list, today and beside the week. */
+/* A tier's name over its rows, today and beside the week. */
 .deck-tier-title { font-size: 13px; font-weight: 600; padding-top: 6px; }
 
 /* Today: a group for each tier, the rows in the order of the one list of what to do. */

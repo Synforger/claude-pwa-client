@@ -1,38 +1,50 @@
-// One book in the list: its name over the trees of its tiers (the open tab's tier and the tiers below it first, "no tier" last).
+// One book in the list: its name over its one tree, goals down to subtasks. A drag among brothers asks the backend to put them in
+// the new order; when it refuses, the book is read again and the operator is told. The order sent is the one of every child of the
+// parent in the book: brothers that are folded, hidden or left out by the tier keep the places they have.
 
-import { useMemo } from 'react'
-import { visibleRows } from './boardData.js'
-import { tierSections } from './listTiers.js'
-import { tierLabel } from './tierId.js'
-import TierSection from './TierSection.jsx'
+import { useCallback, useMemo } from 'react'
+import { orderAfterDrag, siblingIds } from './boardData.js'
+import { reorderRows } from './boardReader.js'
 import { labelOr } from './labelOr.js'
+import { ListContext } from './ListContext.js'
+import ListNode from './ListNode.jsx'
+import { brothersInView, ROOT } from './listTree.js'
+import { useRowDrag } from './useRowDrag.js'
 
-export default function BookSection({ book, open, withAgent, showClosed, pressed, onToggle, onProblem, onRefused, t }) {
-  const shown = useMemo(
-    () => tierSections(book.items, open)
-      .map((section) => ({ section, rows: visibleRows(section.items, { showClosed, pressed, scope: section.tier?.id ?? '' }) }))
-      .filter(({ rows }) => rows.length > 0),
-    [book.items, open, showClosed, pressed],
+/** Where the dragged row would land: before the brother at its index, else after the last. */
+function landingOf(nodes, drag) {
+  if (!drag) return null
+  const brothers = brothersInView(nodes, drag.parent).filter((node) => node.item.id !== drag.id)
+  if (drag.index < brothers.length) return { id: brothers[drag.index].item.id, side: 'before' }
+  return brothers.length > 0 ? { id: brothers[brothers.length - 1].item.id, side: 'after' } : null
+}
+
+export default function BookSection({ book, facts, nodes, today, withAgent, toggle, onProblem, onRefused, t }) {
+  const onDrop = useCallback(async ({ parent, id, index, visibleIds }) => {
+    const parentId = parent === ROOT ? null : Number(parent)
+    const ids = orderAfterDrag(siblingIds(book.items, parentId), visibleIds, id, index)
+    if (!ids) return
+    const refusal = await reorderRows({ book: book.name, parentId, ids })
+    if (refusal) {
+      onProblem(refusal)
+      onRefused()
+    }
+  }, [book.items, book.name, onProblem, onRefused])
+
+  const { drag, handlers } = useRowDrag({ onDrop })
+  const dropAt = useMemo(() => landingOf(nodes, drag), [nodes, drag])
+  const shared = useMemo(
+    () => ({ t, today, withAgent, facts, advice: book.health_advice, handlers, drag, dropAt, toggle }),
+    [t, today, withAgent, facts, book.health_advice, handlers, drag, dropAt, toggle],
   )
 
-  if (shown.length === 0) return null
+  if (nodes.length === 0) return null
   return (
-    <section className="deck-group deck-list-book" data-testid="deck-list-book" data-book={book.name}>
+    <section className="deck-group deck-list-book" data-drag-container data-testid="deck-list-book" data-book={book.name}>
       <div className="deck-group-title" data-testid="deck-list-book-name">{labelOr(t, `deck.book_${book.name}`, book.name)}</div>
-      {shown.map(({ section, rows }) => (
-        <TierSection
-          key={section.tier?.id ?? ''}
-          book={book}
-          section={section}
-          rows={rows}
-          name={section.tier ? tierLabel(section.tier, { withAgent }) : t('deck.tier_none')}
-          advice={book.health_advice}
-          onToggle={onToggle}
-          onProblem={onProblem}
-          onRefused={onRefused}
-          t={t}
-        />
-      ))}
+      <ListContext.Provider value={shared}>
+        {nodes.map((node) => <ListNode key={node.item.id} node={node} />)}
+      </ListContext.Provider>
     </section>
   )
 }
