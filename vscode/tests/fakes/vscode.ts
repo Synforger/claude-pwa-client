@@ -25,7 +25,23 @@ export class Range {
   ) {}
 }
 
-export const Uri = { file: (path: string) => ({ scheme: 'file', fsPath: path }) };
+export const Uri = {
+  file: (path: string) => ({ scheme: 'file', fsPath: path }),
+  from: ({ scheme, path }: { scheme: string; path: string }) => ({
+    scheme,
+    path,
+    fsPath: path,
+    toString: () => `${scheme}:${path}`,
+  }),
+};
+
+/** The commands of the editor: a test reads what a feature asked it to run. */
+export const commands = { executeCommand: vi.fn(async (..._call: unknown[]): Promise<unknown> => undefined) };
+
+type ContentProvider = { provideTextDocumentContent: (uri: { toString: () => string }) => string };
+
+/** The providers of the text of documents that are not files, by scheme. */
+export const contentProviders = new Map<string, ContentProvider>();
 
 export class TabInputTextDiff {}
 
@@ -92,6 +108,10 @@ export const workspace = {
     | { name: string; uri: { scheme: string; fsPath: string } }[]
     | undefined,
   getConfiguration: () => ({ get: (key: string, fallback: string) => settings[key] ?? fallback }),
+  registerTextDocumentContentProvider: (scheme: string, provider: ContentProvider) => {
+    contentProviders.set(scheme, provider);
+    return { dispose: () => contentProviders.delete(scheme) };
+  },
   onDidChangeConfiguration: events.configuration.subscribe,
 };
 
