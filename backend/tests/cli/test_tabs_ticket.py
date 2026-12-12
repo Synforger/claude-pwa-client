@@ -340,26 +340,6 @@ def test_unsettled_ends_with_3_when_it_could_not_look(tab, capsys):
     assert "[ticket_not_read]" in capsys.readouterr().err
 
 
-def test_the_refusal_a_rollover_uses_is_the_same_sentence_for_the_same_tickets(tab, tmp_path):
-    record = _record(tmp_path, {"type": "user", "timestamp": "2026-11-21T01:00:00.000Z"})
-    calls = _Calls(body=_held(_item("home-261119-01", title="Move the title")))
-    refusal = ticket.unsettled_refusal(calls, record)
-    assert refusal is not None and "home-261119-01  Move the title" in refusal
-    assert calls.made == [("/tickets/held?tab=ses_a&since=2026-11-21T01%3A00%3A00.000Z", None, "GET", None)]
-    assert ticket.unsettled_refusal(_Calls(body=_held(_item(written_since=True))), record) is None
-
-
-def test_the_refusal_is_none_and_the_restart_goes_on_when_the_tickets_cannot_be_looked_at(tab, tmp_path, monkeypatch, capsys):
-    record = _record(tmp_path, {"type": "user", "timestamp": "2026-11-21T01:00:00.000Z"})
-    assert ticket.unsettled_refusal(_Calls(status=404, body={}), record) is None
-    assert "起動し直しは止めません" in capsys.readouterr().err
-    calls = _Calls()
-    assert ticket.unsettled_refusal(calls, None) is None and calls.made == []                       # no record
-    assert ticket.unsettled_refusal(calls, _record(tmp_path, {"type": "summary"})) is None and calls.made == []   # no time in it
-    monkeypatch.delenv("PWA_SID")
-    assert ticket.unsettled_refusal(calls, record) is None and calls.made == []
-
-
 def test_the_start_of_a_conversation_is_the_time_of_the_first_line_that_has_one(tmp_path, capsys):
     record = tmp_path / "record.jsonl"
     record.write_text('{"type": "summary"}\nnot json\n[1]\n{"timestamp": ""}\n{"timestamp": "T1"}\n{"timestamp": "T2"}\n', encoding="utf-8")

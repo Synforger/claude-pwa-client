@@ -223,22 +223,6 @@ def unsettled_text(tickets: list[dict]) -> str:
         " 終えたなら `tabs ticket close` にしてください"])
 
 
-def unsettled_refusal(call: Call, record: Path | None) -> str | None:
-    """The sentence that says a restart waits for tickets this tab has not written to, or None when there is none. Called by
-    `tabs rollover` before it checks the journal. When the tickets cannot be looked at (= no `PWA_SID`, no record, a backend
-    that does not answer or has no such door) it says so on stderr and does not stop the restart: the restart is not
-    held by a check that cannot run."""
-    sender, since = os.environ.get("PWA_SID"), conversation_start(record)
-    if not sender or since is None:
-        return None
-    status, body = call(_held_path(sender, since), None, "GET")
-    if status != 200 or not isinstance(body, dict) or not body.get("ok"):
-        print(f"tabs: 票を確かめられませんでした ({failure(status, body, reads=True)[1][:120]})。 起動し直しは止めません", file=sys.stderr)
-        return None
-    found = unsettled_of(body)
-    return unsettled_text(found) if found else None
-
-
 def _mine(rest: list[str], call: Call, find_record: FindRecord | None) -> int:
     """`tabs ticket mine [--json] [--unsettled]` (see the head of this file)."""
     split = _split(rest, ("--json", "--unsettled"), ())

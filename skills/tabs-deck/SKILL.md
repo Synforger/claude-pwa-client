@@ -70,5 +70,4 @@ tabs ticket mine [--json] [--unsettled]   the tickets this tab holds that are no
 ```
 
 `tabs ticket add` and `close` stay only to move an open ticket into Deck and close it. A ticket passed to you before is read with `show`;
-do what it asks as a Deck row. `tabs rollover` still names an open ticket this conversation has not written to (`mine --unsettled`),
-so close the old ones. Codes and the record's form: `docs/reference/tickets.md`.
+do what it asks as a Deck row. `mine --unsettled` lists the open tickets this conversation has not written to; close the old ones. Codes and the record's form: `docs/reference/tickets.md`.

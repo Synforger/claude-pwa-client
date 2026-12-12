@@ -22,7 +22,7 @@
     tabs    rollover <continue|wait> [--tier <階層>]
                                  このタブを終了して起動し直す (= 自動の入れ替え。 締めを終えた最後の 1 手)。
                                  この会話が Write / Edit で書いた journal に `## 今の状態と次の 1 手` (旧い形は `## 入れ替えの時点`) が在り、 commit が
-                                 済んでいる時だけ頼む (= 欠けていれば、 欠けた段を名指して止まる。 push は見ない)。 先に票も見る (= `ticket mine --unsettled`)。
+                                 済んでいる時だけ頼む (= 欠けていれば、 欠けた段を名指して止まる。 push は見ない)。
                                  continue は起動の後に引き継いだ作業を続け、 wait はブリーフィングで待つ。
                                  階層は --tier、 無ければ `AGENT_TIER`、 それも無い会話 (= 再開や fork で始まった
                                  会話) は、 一覧と同じにその会話の最初の発話から導く。
@@ -937,8 +937,8 @@ def rollover(mode: str, tier: str | None) -> int:
     if launcher().tier_folder(tier) is None:
         print(f"tabs: 階層が見つかりません: {tier} (= normal / tiers/<A>/tiers/<B>、 下の段は何段でも)", file=sys.stderr)
         return 1
-    # 終了された後では書けないので、 票 (= 書き足していない動いている票) と締め (= journal と commit) が済んだかを先に見る
-    missing = ticket_command.unsettled_refusal(call, own_record()) or not_handed_over()
+    # 終了された後では書けないので、 締め (= journal と commit) が済んだかを先に見る
+    missing = not_handed_over()
     if missing:
         print(f"tabs: まだ起動し直せません: {missing}", file=sys.stderr)
         return 1
