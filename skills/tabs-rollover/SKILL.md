@@ -14,8 +14,7 @@ tabs rollover continue    # the next session carries on with the handed-over wor
 tabs rollover wait        # the next session greets and waits for the operator
 ```
 
-with `--tier <tier>` when the tab's tier cannot be found. The command first checks that this conversation has written to every open ticket it holds
-(`tabs ticket mine --unsettled`), then that the closing is done (the
+with `--tier <tier>` when the tab's tier cannot be found. The command first checks that the closing is done (the
 handover note is written and committed, and for a child, that its memo's handover section is filled), and names
 the missing step when it is not. It asks the backend to end this conversation and start the next one in the same
 tier, so run it last.

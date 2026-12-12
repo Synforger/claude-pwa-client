@@ -1,9 +1,11 @@
-"""The doors of the tickets, the requests that cross tabs (`docs/reference/tickets.md`): open one, add to it, ask the operator
-through it, take that question back, answer for the operator, close it, hand it to another tab, read it, list them, and list what a tab holds. The work is `backend/tickets/`; this
-file reads the forms and checks the values. `tabs ticket` calls them, and they answer calls from this machine only.
+"""The doors of the tickets, the requests that cross tabs (`docs/reference/tickets.md`): add to one, take back its question to the
+operator, answer for the operator, close it, read it, list them, and list what a tab holds. Opening one (`new`), handing it to
+another tab (`pass`) and asking the operator through it (`ask`) moved to Deck: those three doors answer `ticket_moved_to_deck`
+(`ticket_moved_to_deck.py`). The work is `backend/tickets/`; this file reads the forms and checks the values. `tabs ticket`
+calls them, and they answer calls from this machine only.
 
-A ticket kept on the other machine (= the machine named in its id) is carried there: the same doors send `add`, `close`, `show`
-and `pass` to that machine's backend (`ticket_relay.py`), and `ask` is refused (`ticket_ask_elsewhere`). The doors under
+A ticket kept on the other machine (= the machine named in its id) is carried there: the same doors send `add`, `close` and
+`show` to that machine's backend (`ticket_relay.py`), and `withdraw` is refused (`ticket_ask_elsewhere`). The doors under
 `/agent-messages/tickets` are the receiving end on the machine that keeps the ticket: they answer the configured other machine
 only, and are the same ones the other machine's backend calls (`relay_home.py`).
 
@@ -18,8 +20,8 @@ from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_
 from backend._common.errors import raise_error
 from backend._common.state import sessions_meta
 from backend.routes.agent_messages import require_peer
-from backend.tickets import (relay_home, ticket_answer, ticket_entry, ticket_held, ticket_id, ticket_operator, ticket_overturn,
-                             ticket_pass, ticket_relay, ticket_service, ticket_state, ticket_view)
+from backend.tickets import (relay_home, ticket_answer, ticket_entry, ticket_held, ticket_id, ticket_moved_to_deck, ticket_operator,
+                             ticket_overturn, ticket_relay, ticket_service, ticket_state, ticket_view)
 from backend.tickets.ticket_stop import StopAnsweringRoute
 
 router = APIRouter(route_class=StopAnsweringRoute)
@@ -63,20 +65,11 @@ def _not_empty(text: str, what: str) -> str:
 
 
 @router.post("/tickets")
-async def post_ticket(
-    request: Request,
-    sender: str = Form(..., alias="from"),
-    title: str = Form(""),
-    text: str = Form(""),
-    operator_said: bool = Form(False),
-    due: str = Form(""),
-) -> dict:
-    """Open a ticket. form: from (= the opening tab's id), title, text, operator_said (= true puts the operator's last words
-    in that tab into the ticket, as the conversation's record has them), due (= `YYYY-MM-DD`, optional).
-    → `{ok, id, place_outside, operator_said}` and `operator_said_left_out` when the words could not go in."""
+async def post_ticket(request: Request, sender: str = Form(..., alias="from")) -> dict:
+    """Refused: opening a ticket moved to Deck (`ticket_moved_to_deck`, naming `tabs deck add`). The form's other fields are
+    not read."""
     _from_this_machine(request)
-    return await ticket_service.open_ticket(_known_tab(sender), _not_empty(title, "題"), _not_empty(text, "本文"),
-                                            operator_said=operator_said, due=_due(due))
+    ticket_moved_to_deck.refuse("new")
 
 
 @router.post("/tickets/{ticket}/entries")
@@ -93,27 +86,11 @@ async def post_entry(request: Request, ticket: str, sender: str = Form(..., alia
 
 
 @router.post("/tickets/{ticket}/asks")
-async def post_ask(
-    request: Request,
-    ticket: str,
-    sender: str = Form(..., alias="from"),
-    kind: str = Form(""),
-    text: str = Form(""),
-    recommend: str | None = Form(None),
-    due: str = Form(""),
-    urgent: bool = Form(False),
-) -> dict:
-    """Put the ticket in front of the operator. form: from, kind (= decide, mac or report), text, recommend (optional), due
-    (= `YYYY-MM-DD`; needed when the ticket has no due day yet), urgent (= tell the operator's devices; a danger now)."""
+async def post_ask(request: Request, ticket: str, sender: str = Form(..., alias="from")) -> dict:
+    """Refused: putting a question to the operator moved to Deck (`ticket_moved_to_deck`, naming `tabs deck ask`). The form's
+    other fields are not read."""
     _from_this_machine(request)
-    if ticket_relay.home_of(_known_ticket(ticket)) is not None:
-        raise_error(409, "ticket_ask_elsewhere",
-                    "この票は別の機械にあります。 操作者に訊けるのは、 票がある機械のタブだけです。 票をその機械のタブへ渡すか、 この機械で票を開いて訊いてください",
-                    id=ticket)
-    if kind not in ticket_entry.ASK_KINDS:
-        raise_error(400, "ticket_bad_kind", f"求める物は {', '.join(ticket_entry.ASK_KINDS)} のどれかで書いてください", kind=kind)
-    return await ticket_service.ask(_known_tab(sender), _known_ticket(ticket), kind, _not_empty(text, "本文"),
-                                    recommend if recommend and recommend.strip() else None, due=_due(due), urgent=urgent)
+    ticket_moved_to_deck.refuse("ask")
 
 
 @router.post("/tickets/{ticket}/withdraw")
@@ -198,14 +175,11 @@ async def post_close(request: Request, ticket: str, sender: str = Form(..., alia
 
 
 @router.post("/tickets/{ticket}/pass")
-async def post_pass(request: Request, ticket: str, sender: str = Form(..., alias="from"), to: str = Form("")) -> dict:
-    """Hand the ticket to the tab `to` (= its id or name; `<machine>:<tab>` for a tab of the other machine) and tell it in one
-    line. form: from, to."""
+async def post_pass(request: Request, ticket: str, sender: str = Form(..., alias="from")) -> dict:
+    """Refused: handing a ticket to a tab moved to Deck (`ticket_moved_to_deck`, naming `tabs deck add` and `tabs send`). The
+    form's other fields are not read."""
     _from_this_machine(request)
-    tab, known = _known_tab(sender), _known_ticket(ticket)
-    if (home := ticket_relay.home_of(known)) is not None:
-        return await ticket_relay.pass_ticket(home, tab, known, _not_empty(to, "宛先"))
-    return await ticket_pass.pass_ticket(tab, known, _not_empty(to, "宛先"))
+    ticket_moved_to_deck.refuse("pass")
 
 
 @router.get("/tickets/held")
@@ -269,11 +243,10 @@ async def post_relayed_close(request: Request, ticket: str, body: dict = Body(..
 
 
 @router.post("/agent-messages/tickets/{ticket}/pass")
-async def post_relayed_pass(request: Request, ticket: str, body: dict = Body(...)) -> dict:
-    """The other machine's tab hands a ticket kept here to a tab (= json: from_session, from_title, to_machine, to)."""
-    peer_name, _peer = require_peer(request)
-    return await ticket_pass.pass_from_peer(peer_name, _relay_text(body, "from_session"), _relay_text(body, "from_title"),
-                                            _known_ticket(ticket), _relay_text(body, "to_machine"), _relay_text(body, "to"))
+async def post_relayed_pass(request: Request, ticket: str) -> dict:
+    """Refused as `/tickets/{ticket}/pass` is: the other machine's tab can no longer hand a ticket kept here."""
+    require_peer(request)
+    ticket_moved_to_deck.refuse("pass")
 
 
 @router.post("/agent-messages/tickets/{ticket}/notify")

@@ -209,7 +209,7 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
   同じ節を参照
 - `agent_message_sender_check` (任意): 連絡の封筒に送り主のタブ名を出してよいかを決めるコマンド
   (= 語のリスト)。 同じ節を参照
-- `agent_message_receivers` (任意): 受けるタブの id ごとに、 連絡と票の `pass` を受ける送り主を名指す
+- `agent_message_receivers` (任意): 受けるタブの id ごとに、 連絡を受ける送り主を名指す
   (= `{"<タブの id>": {"senders": [...], "refusal": "..."}}`)。 書かないタブは誰からでも受けます。 詳細:
   [agent-messages.md](agent-messages.md#受けるタブが送り主を絞る-任意)
 - `operator_last` (任意): 自動の入れ替えの起動の発話に載せる、 前の会話の操作者の発話の上限

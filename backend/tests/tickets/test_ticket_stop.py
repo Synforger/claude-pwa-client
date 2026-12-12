@@ -140,7 +140,6 @@ def test_a_read_of_a_ticket_of_the_other_machine_ends_at_the_stop(slow_peer):
 @pytest.mark.parametrize("path, fields", [
     ("/entries", {"from": "ses_a", "text": "step"}),
     ("/close", {"from": "ses_a", "text": "done"}),
-    ("/asks", {"from": "ses_a", "kind": "decide", "text": "A or B?", "due": "2099-12-31"}),
 ])
 def test_a_write_stopped_while_the_guard_judges_it_wrote_nothing(ticket_env, path, fields):
     ticket = outside_ticket()
@@ -149,26 +148,6 @@ def test_a_write_stopped_while_the_guard_judges_it_wrote_nothing(ticket_env, pat
     (code, detail, took) = run(_door("POST", f"/tickets/{ticket}{path}", **fields))
     assert code == NOT_SENT and detail["params"]["reason"] == STOPPING
     assert ticket_file.read(ticket_env.tickets, ticket) == before and ticket_index.get(ticket).status == "open"
-    _ends_within_the_grace(took)
-
-
-def test_a_ticket_is_not_opened_when_the_stop_comes_while_the_guard_names_its_place(ticket_env):
-    _slow_guard(ticket_env, "place", "write")
-    (code, _detail, took) = run(_door("POST", "/tickets", **{"from": "ses_a", "title": "Title", "text": "Request"}))
-    assert code == NOT_SENT and ticket_index.rows() == {}
-    _ends_within_the_grace(took)
-
-
-def test_a_pass_stopped_while_the_guard_judges_its_line_leaves_the_ticket_with_its_holder(ticket_env, monkeypatch):
-    ticket = outside_ticket()
-    monkeypatch.setattr(ticket_pass, "tab_reachable", AsyncMock(return_value=True))
-
-    async def slow_check(tab_id, text):
-        await stop_signal.until_stop(asyncio.sleep(RUNS_ON_SEC))  # the message check, which runs as the guard's command does
-
-    monkeypatch.setattr(ticket_pass, "check", slow_check)
-    (code, _detail, took) = run(_door("POST", f"/tickets/{ticket}/pass", **{"from": "ses_a", "to": "ses_b"}))
-    assert code == NOT_SENT and ticket_index.get(ticket).holder == "ses_a"
     _ends_within_the_grace(took)
 
 
@@ -222,58 +201,6 @@ def test_only_a_call_that_changes_the_other_machines_ticket_may_have_been_made_w
         return stopped.value
 
     assert isinstance(run(carry()), ticket_stop.StoppedAfterSending) is may_have_been_done
-
-
-# --- what the delivery of a notice says at a stop is said in the ticket's words ---
-
-
-def test_a_pass_whose_notice_was_not_typed_before_the_stop_is_not_sent(ticket_env, monkeypatch):
-    ticket = outside_ticket()
-
-    async def stopped(tab_id, text):
-        raise refusal_with_reason(503, "agent_message_not_sent")
-
-    monkeypatch.setattr(ticket_pass, "deliver_or_keep", stopped)
-    monkeypatch.setattr(ticket_pass, "tab_reachable", AsyncMock(return_value=True))
-    (code, detail, _took) = run(_door("POST", f"/tickets/{ticket}/pass", stop=False, **{"from": "ses_a", "to": "ses_b"}))
-    assert code == NOT_SENT and detail["params"]["reason"] == STOPPING and ticket_index.get(ticket).holder == "ses_a"
-
-
-def test_a_pass_whose_notice_may_have_been_typed_before_the_stop_may_have_been_done(ticket_env, monkeypatch):
-    ticket = outside_ticket()
-
-    async def stopped(tab_id, text):
-        raise refusal_with_reason(500, "agent_message_unconfirmed")
-
-    monkeypatch.setattr(ticket_pass, "deliver_or_keep", stopped)
-    monkeypatch.setattr(ticket_pass, "tab_reachable", AsyncMock(return_value=True))
-    (code, _detail, _took) = run(_door("POST", f"/tickets/{ticket}/pass", stop=False, **{"from": "ses_a", "to": "ses_b"}))
-    assert code == UNCONFIRMED and ticket_index.get(ticket).holder == "ses_a"
-
-
-def test_a_check_that_failed_because_the_backend_was_stopping_is_not_sent(ticket_env, monkeypatch):
-    ticket = outside_ticket()
-    monkeypatch.setattr(ticket_pass, "tab_reachable", AsyncMock(return_value=True))
-
-    async def check(tab_id, text):
-        stop_signal.end_work()
-        raise refusal(503, "agent_message_check_failed")
-
-    monkeypatch.setattr(ticket_pass, "check", check)
-    (code, _detail, _took) = run(_door("POST", f"/tickets/{ticket}/pass", stop=False, **{"from": "ses_a", "to": "ses_b"}))
-    assert code == NOT_SENT
-
-
-def test_a_check_that_failed_while_the_backend_runs_keeps_its_own_code(ticket_env, monkeypatch):
-    ticket = outside_ticket()
-    monkeypatch.setattr(ticket_pass, "tab_reachable", AsyncMock(return_value=True))
-
-    async def check(tab_id, text):
-        raise refusal(503, "agent_message_check_failed")
-
-    monkeypatch.setattr(ticket_pass, "check", check)
-    (code, _detail, _took) = run(_door("POST", f"/tickets/{ticket}/pass", stop=False, **{"from": "ses_a", "to": "ses_b"}))
-    assert code == (503, "agent_message_check_failed")
 
 
 def test_a_refusal_of_a_door_is_not_changed_by_a_stop_that_has_nothing_to_do_with_it(ticket_env):

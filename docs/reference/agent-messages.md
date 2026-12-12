@@ -551,8 +551,8 @@ tabs usage-cost --peer <相手の名前> --account <口座> --since <epoch 秒> 
 | `senders` | 受ける送り主のタブの id の並び。 この機械のタブは id のまま、 別の機械のタブは `相手の名前:id` (= `agent_message_peers` の呼び名) |
 | `refusal` | (任意) 断った送り主へ返す理由に添える文。 どこへ送ればよいかを書く |
 
-- 見るのは、 タブから届く連絡 (この機械の `tabs send`、 別の機械からの中継) と、 [票](tickets.md) の `pass` が宛先に打つ
-  1 行です。 断る時は宛先を起こさず、 検査コマンドも走らせません。 断られた `pass` の票は変わりません
+- 見るのは、 タブから届く連絡 (この機械の `tabs send`、 別の機械からの中継) です。 断る時は宛先を起こさず、
+  検査コマンドも走らせません
 - 送り主には 403 `agent_message_sender_not_allowed` を返します。 相手の機械が預かっていた連絡は、 相手が送り主へ
   断られたことを知らせます
 - **受けるタブの子のタブは、 書かなくても通ります** (= 子の `tabs report` も同じ道で届くため)。 フォークのタブと、
@@ -582,5 +582,5 @@ agent message burst: sender=ses_x tabs=3 window_sec=6 own_children=0 receivers=s
 | `receivers` | 届いた順の宛先 |
 
 - 数えるのは届いた連絡です (別の機械へ送った物と、 別の機械から届いた物を含む)。 預かった物 (`kept` / `outbox`)、
-  同じ `message_id` の送り直し、 断られた連絡は数えません。 票の `pass` の 1 行も数えません
+  同じ `message_id` の送り直し、 断られた連絡は数えません
 - 数は backend の memory にだけ持ちます (= 起動し直すと空)

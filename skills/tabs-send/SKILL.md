@@ -47,6 +47,8 @@ pick up, a decision that affects it. Do not wait for the operator to carry it.
 
 3. Write the body so it stands alone: the request, the facts from the sender's side, and what the receiver is free
    to decide. Give a reproduction in terms of a sample, not of material the receiver is not allowed to see.
+   A request that outlasts the turn is a Deck subtask with the receiver as its assignee (`tabs deck add`, skill `tabs-deck`), and
+   this message is the one line that names its number: the row does not tell its assignee.
 
 `tabs send <to> <file> --operator-said` also attaches the operator's last utterance in the sender's tab. Use it
 only when that utterance is what caused this message ("tell them to fix it"). Never for a message the sender
@@ -84,7 +86,7 @@ learn at all (the backend's answer is missing or has no code) prints `agent_mess
 | Code | Meaning and what to do |
 |---|---|
 | `agent_message_refused` | The body contains material the receiver may not read. Rewrite it in your own words. |
-| `agent_message_sender_not_allowed` | The receiver takes messages and tickets only from the senders it names. Nothing was typed. Do not send it again: send it where the message says. |
+| `agent_message_sender_not_allowed` | The receiver takes messages only from the senders it names. Nothing was typed. Do not send it again: send it where the message says. |
 | `agent_message_unknown_receiver` | No tab has that id or name, or the tab was closed. Run `tabs list` for the tab that owns the thing now and send again to it. |
 | `agent_message_ambiguous_receiver` | Several tabs share the name, or an outward name has several tabs, or an outward name is also a tab's name. Use the id from `tabs list` (the message lists them). |
 | `agent_message_to_self` | The receiver is this tab. |
