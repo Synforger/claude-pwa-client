@@ -137,11 +137,14 @@ backend/usage/cost_command.py | backend/tests/cli/test_tabs_usage_cost.py | `tab
 backend/machine_load/machine_now.py | backend/tests/cli/test_tabs_capacity.py | The machine is measured once into the state file's shape without `state`, while no backend runs.
 backend/cli/tab_status.py | backend/tests/cli/test_tabs_status.py | `tabs status` prints three lines and says on the line which count could not be read.
 backend/cli/ticket.py | backend/tests/cli/test_tabs_ticket.py | `tabs ticket` sends what its words and files say, prints what came back, and stops with a reason on anything it cannot send.
-backend/cli/ide.py | backend/tests/cli/test_tabs_ide.py | `tabs ide` reads the VS Code window or sends it an action with the file made absolute, and a refusal is one line that says why.
+backend/cli/ide.py | backend/tests/cli/test_tabs_ide.py | `tabs ide` reads the VS Code window or sends it a hand as `{kind, args}` with the file made absolute, prints what the window last failed to do, and a refusal is one line that says why.
+backend/cli/ide_commands/guard.py | backend/tests/cli/test_ide_guard.py | The paths a command returns that the guard says the tab may not read are left out and counted, and all of them are left out when the guard cannot be asked or its answer names no path asked about.
 
 # --- VS Code ---
 backend/routes/ide.py | backend/tests/routes/test_ide_routes.py | The editor extension keeps a window's place, takes its actions over a stream that makes the window alive and ends at a stop, and a program on this machine reads or marks the window its tab reaches, or is refused with a code that says why.
 POST /pty/{sid}/send | backend/tests/routes/test_ide_send.py | A message from a connected VS Code window carries its path and lines and gives the tab that window; one from elsewhere takes it away; answers, keys, repeats and failures change nothing; and the operator's words are read without the line.
+backend/ide/hands/hand_table.py | backend/tests/ide/test_hands.py | Each row of the table of hands takes args of its own shape and names the field of args that is not, and the three first hands still give an extension of the first protocol the flat frames it always got.
+POST /sessions/{sid}/ide/queries | backend/tests/routes/test_ide_queries.py | A tab's query reaches the window it reaches and the window's answer comes back, with a code for no answer, an unsupported or failed query, a window that left, too many queries and an old extension; the window is told which tab it talks to when that changes; a request over 1 MB and an answer over 256 KB are refused.
 
 # --- gates over the code and the checked-in contracts ---
 backend/_common/config.py | backend/tests/architecture/test_config_read_at_use.py | No module binds a configured value at import, so a configuration read again takes effect.

@@ -1,12 +1,12 @@
 /** This window's tie to one backend, from the moment it starts until the window closes or the address changes. */
-import type { Place } from '../place/place';
+import type { ReportedPlace } from '../place/place';
 import { ActionStream } from './actionStream';
 import { BackendClient } from './backendClient';
 
 export interface BackendLinkOptions {
   baseUrl: string;
   windowId: string;
-  readPlace: () => Place;
+  readPlace: () => ReportedPlace;
   onData: (data: string) => void;
   /** The backend answered for the first time after not answering: what was loaded from it before is not there. */
   onFirstReached: () => void;
@@ -36,10 +36,15 @@ export class BackendLink {
   }
 
   /** Report the place if it differs from what was reported last. */
-  savePlace(place: Place): void {
+  savePlace(place: ReportedPlace): void {
     if (JSON.stringify(place) !== this.sentPlace) {
       void this.send(place);
     }
+  }
+
+  /** Give the backend the answer of the query `id`. Rejects when the backend cannot be reached. */
+  answer(id: string, answer: unknown): Promise<void> {
+    return this.client.answer(id, answer);
   }
 
   /** Stop listening and tell the backend the window is gone. */
@@ -52,7 +57,7 @@ export class BackendLink {
     }
   }
 
-  private async send(place: Place): Promise<void> {
+  private async send(place: ReportedPlace): Promise<void> {
     const sent = JSON.stringify(place);
     this.sentPlace = sent;
     try {

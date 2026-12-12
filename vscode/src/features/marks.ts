@@ -1,8 +1,11 @@
 /** The lines tabs have coloured in this window, painted again whenever their file comes back on screen. */
 import * as vscode from 'vscode';
 import type { LineRange } from '../place/place';
-import { MARK_COLORS, type MarkColor } from './ideAction';
 import { lineRange } from './lineRange';
+
+export type MarkColor = 'info' | 'warn' | 'ok';
+
+export const MARK_COLORS: readonly MarkColor[] = ['info', 'warn', 'ok'];
 
 /** Translucent, so that the code stays readable on a light and on a dark theme. */
 const BACKGROUNDS: Record<MarkColor, string> = {

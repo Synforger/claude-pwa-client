@@ -36,6 +36,7 @@ test('a window reports its place, follows it, does what is asked and says when i
       file: '/work/project/a.py',
       selection: null,
       visible: { start: 1, end: 40 },
+      protocol: 2,
     },
   });
   expect(backend.requests.some((request) => request.path === `/ide/windows/${id}/actions`)).toBe(true);
@@ -50,7 +51,7 @@ test('a window reports its place, follows it, does what is asked and says when i
     expect.objectContaining({ type: 'ide-place', window: id, file: '/work/project/b.py' }),
   );
 
-  backend.send({ type: 'ide-action', kind: 'open', file: '/work/project/c.py', start: 3, end: 3 });
+  backend.send({ type: 'ide-action', kind: 'open', args: { file: '/work/project/c.py', start: 3, end: 3 } });
   await vi.waitFor(() => expect(window.showTextDocument).toHaveBeenCalled());
 
   // Two changes of the address in a row: the window leaves the old backend and ends up with one stream on the new one.
@@ -67,4 +68,41 @@ test('a window reports its place, follows it, does what is asked and says when i
   await deactivate();
   expect(moved.requests.at(-1)).toEqual({ method: 'DELETE', path: `/ide/windows/${id}`, body: null });
   await moved.stop();
+});
+
+test('a query of a kind no feature takes is answered to the backend as unsupported', async () => {
+  const own = await startBackend();
+  settings.url = own.url;
+  activate({ subscriptions: [] } as unknown as vscode.ExtensionContext);
+  await vi.waitFor(() => expect(own.streams).toHaveLength(1));
+
+  own.send({ type: 'ide-query', id: 'q7', kind: 'no-feature-takes-this' });
+
+  await vi.waitFor(() =>
+    expect(own.requests.at(-1)).toEqual({
+      method: 'POST',
+      path: expect.stringMatching(/^\/ide\/windows\/[A-Za-z0-9_-]+\/answers\/q7$/),
+      body: { error: 'unsupported', message: expect.any(String) },
+    }),
+  );
+  await deactivate();
+  await own.stop();
+});
+
+test('the hand that last failed is reported with the window place, and nothing is reported before one fails', async () => {
+  const own = await startBackend();
+  settings.url = own.url;
+  window.showTextDocument.mockRejectedValueOnce(new Error('no such file'));
+  activate({ subscriptions: [] } as unknown as vscode.ExtensionContext);
+  await vi.waitFor(() => expect(own.streams).toHaveLength(1));
+  const reported = () => own.requests.filter((request) => request.method === 'PUT').map((request) => request.body);
+  expect(reported().every((place) => !('last_error' in (place as object)))).toBe(true);
+
+  own.send({ type: 'ide-action', kind: 'open', args: { file: '/work/project/gone.py', start: 1 } });
+
+  await vi.waitFor(() =>
+    expect(reported().at(-1)).toMatchObject({ protocol: 2, last_error: { kind: 'open', message: 'no such file' } }),
+  );
+  await deactivate();
+  await own.stop();
 });

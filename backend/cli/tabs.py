@@ -46,8 +46,8 @@
     tabs    ticket <new|show|mine|add|ask|close|pass> ...
                                  requests that cross tabs, kept as one ticket each that tabs only add to (usage: `backend/cli/ticket.py`)
     tabs    status             two lines on this tab's own tickets and child tabs, counted now (usage: `backend/cli/tab_status.py`)
-    tabs    ide <where|open|mark|clear> ...
-                                 read and mark the VS Code window the operator last spoke to this tab from (usage: `backend/cli/ide.py`)
+    tabs    ide <command> ...
+                                 read, mark and ask the VS Code window the operator last spoke to this tab from (the commands are the table of `backend/cli/ide.py`; with no word it prints them)
     tabs    tier-account <タブ> --label <名前> --parent <口座> --child <口座> | <タブ> --remove | --default ...
                                  the accounts of the tab of a tier and of its child tabs (usage: `backend/cli/tier_account.py`)
     tabs    page-url <file>      ページの origin (= client の設定の `page_origin`) の folder の中の <file> を、 操作者の端末で
@@ -196,11 +196,14 @@ def launcher():
 
 
 def call(path: str, form: dict | None = None, method: str | None = None,
-         timeout: float = TIMEOUT_SEC) -> tuple[int, object]:
-    """backend を 1 回呼ぶ。 → (HTTP の status、 JSON の中身)。 繋がらなければ status 0。"""
+         timeout: float = TIMEOUT_SEC, body: object | None = None) -> tuple[int, object]:
+    """backend を 1 回呼ぶ。 → (HTTP の status、 JSON の中身)。 繋がらなければ status 0。 `body` は JSON で送る (form とは併用しない)。"""
     data = urllib.parse.urlencode(form).encode() if form is not None else None
+    headers = {}
+    if body is not None:
+        data, headers = json.dumps(body).encode(), {"Content-Type": "application/json"}
     try:
-        request = urllib.request.Request(BASE + path, data=data, method=method)
+        request = urllib.request.Request(BASE + path, data=data, method=method, headers=headers)
         with urllib.request.urlopen(request, timeout=timeout) as r:
             return r.status, json.loads(r.read().decode("utf-8"))
     except urllib.error.HTTPError as error:

@@ -65,3 +65,54 @@ its window back with your next message from the side panel.
 The extension reaches the backend at the same address as the screen. `tabs ide` works only from the tabs on the
 backend's own machine, so the VS Code window and the files it shows should be on that machine too: a tab reads the
 path the window reports.
+
+## Adding a hand (for contributors)
+
+A hand is one thing a tab can do in a window: `open`, `mark`, `clear` today. A hand is added by writing one file in
+each of three places and putting one row in each of three tables. The doors (`backend/routes/ide.py`), the stream and
+the router of the extension do not change, so two hands added at the same time touch no file in common except the
+tables and the lists below.
+
+| Flow | What the tab gets | The window's part | Door of the command | Wire |
+|---|---|---|---|---|
+| A | nothing back | `actions` of a feature | `actions` | `{type: ide-action, kind, args}` |
+| B | the window's answer | `queries` of a feature | `queries` | `{type: ide-query, id, kind, args}` → answer at `POST /ide/windows/{window}/answers/{id}` |
+| C | (the operator speaks to a tab) | a feature of the extension | none | the extension sends like the screen does, `POST /pty/{sid}/send` with `ide_window` |
+
+### Files to touch for one new hand
+
+| Where | New file | One row or line in | Test |
+|---|---|---|---|
+| Extension | `vscode/src/features/<feature>.ts`: a function `(host) => { actions?, queries? }` | the table `FEATURES` in `vscode/src/features/featureTable.ts`; `contributes` in `vscode/package.json` when the feature adds a command or a view | `vscode/tests/features/<feature>.test.ts` and a line in `vscode/tests/contracts.txt` |
+| Backend | `backend/ide/hands/<hand>.py`: the model of the args (from `HandArgs`) and `HAND = Hand(kind, flow, args, ...)` | the tuple `_ROWS` in `backend/ide/hands/hand_table.py` | `backend/tests/ide/test_hands.py` (and a line in `backend/tests/contracts.txt` for a new test file) |
+| Command | `backend/cli/ide_commands/<command>.py`: `parse` and `show` and `COMMAND = Command(...)` | the tuple of `COMMANDS` in `backend/cli/ide.py` | `backend/tests/cli/test_tabs_ide.py` |
+| Contract | none | the `kind` and `args` of `POST /sessions/{sid}/ide/actions` or `/queries` in `contracts/schema/http-endpoints.yaml`, then the generated files (`task contracts:check` regenerates and compares) | — |
+| Plugin skill | none | one line in the commands and one section in `skills/tabs-ide/SKILL.md` | — |
+| Docs | none | the commands in the list "What the tab can do there" above | — |
+| i18n | none | nothing: the refusals of `tabs ide` carry their own message (`raise_error`) and are read by the command, not by the screen | — |
+
+What each file holds:
+
+- **Args model** (`backend/ide/hands/<hand>.py`): the fields of `args`, from `HandArgs` (unknown fields refused, no
+  conversion of types) and the types of `backend/ide/hands/shared_args.py` (`AbsoluteFile`, `Line`). A mistake in the args becomes
+  `400 ide_bad_args` naming the field, so the hand never checks args itself. A hand that reads a range of lines checks
+  `end >= start` in a model validator.
+- **Wait** (flow B): `wait_sec` of the row, 10 seconds unless the hand says otherwise (a hand that waits for the
+  operator says more, and the command says the same in `Command.wait_sec`). Past it the tab gets
+  `504 ide_no_answer` and the window gets `{type: ide-query-cancel, id}`; the `signal` of the query handler is aborted.
+  A window holds 4 queries at a time (`429 ide_busy`), a request is at most 1 MB and an answer at most 256 KB.
+- **Extension handler**: `actions` run one after the other in the order they came; `queries` run side by side. A
+  handler checks its own args (they are JSON of an unknown shape) and does nothing for a shape that is not its own. A
+  throw is logged and kept as the window's last error, which `tabs ide where` prints; a query that throws is answered
+  `failed`. A kind no feature takes is dropped (action) or answered `unsupported` (query). To place a range of whole
+  lines use `wholeLines` of `vscode/src/features/lineRange.ts`.
+- **Command**: `parse` turns the words after the command's word into `{kind, args}` (None for a form it does not
+  have, which prints the usage); a file is made absolute from where the command runs (`backend/cli/ide_commands/forms.py`). A
+  command that returns paths of files it did not name passes them through `readable` of `backend/cli/ide_commands/guard.py`, which asks
+  the guard what the tab may read and counts the left-out paths in `dropped`.
+- **Old extensions**: an extension reports its `protocol` with its place. A hand is sent only to an extension of
+  protocol 2; the three first hands also carry a `flat` function so that an extension of the first version still gets
+  them. A new hand needs no `flat`; its tab gets `409 ide_extension_old` from an old extension.
+- **Flow C**: there is no hand. The extension sends the operator's own words, only when the operator has just typed
+  them in VS Code, to `POST /pty/{sid}/send` with `ide_window`; the tab to send to is `GET /ide/windows/{window}/talker`,
+  asked just before sending. Keep the first word of the text a fixed mark such as `[VS Code <what it answers>]`.

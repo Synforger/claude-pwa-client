@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from backend.cli import ide, tabs
+from backend.cli.ide_commands import Command
 
 
 @pytest.fixture
@@ -14,9 +15,11 @@ def asked(monkeypatch, tmp_path) -> list[tuple]:
     monkeypatch.chdir(tmp_path)
     calls = _Calls()
     calls.answer = (200, {"ok": True})
+    calls.timeouts = []
 
-    def call(path, form=None, method=None):
-        calls.append((path, form))
+    def call(path, form=None, method=None, timeout=None, body=None):
+        calls.append((path, body))
+        calls.timeouts.append(timeout)
         return calls.answer
 
     monkeypatch.setattr(tabs, "call", call)
@@ -25,6 +28,7 @@ def asked(monkeypatch, tmp_path) -> list[tuple]:
 
 class _Calls(list):
     answer: tuple[int, dict]
+    timeouts: list
 
 
 def _run(*argv: str) -> int:
@@ -40,15 +44,16 @@ def test_where_reads_the_window_and_prints_the_file_and_lines(asked, capsys):
         "window:    app", "folder:    /work/app", "file:      /work/app/a.py", "selection: none", "visible:   1-40"]
 
 
-@pytest.mark.parametrize(("argv", "form"), [
-    (["open", "src/a.py:12"], {"kind": "open", "start": 12, "end": 12}),
-    (["mark", "src/a.py", "3-5"], {"kind": "mark", "start": 3, "end": 5, "color": "info"}),
-    (["mark", "src/a.py", "3-5", "--color", "ok"], {"kind": "mark", "start": 3, "end": 5, "color": "ok"}),
-    (["clear", "src/a.py"], {"kind": "clear"}),
+@pytest.mark.parametrize(("argv", "kind", "args"), [
+    (["open", "src/a.py:12"], "open", {"start": 12, "end": 12}),
+    (["mark", "src/a.py", "3-5"], "mark", {"start": 3, "end": 5, "color": "info"}),
+    (["mark", "src/a.py", "3-5", "--color", "ok"], "mark", {"start": 3, "end": 5, "color": "ok"}),
+    (["clear", "src/a.py"], "clear", {}),
 ])
-def test_an_action_is_sent_with_the_file_made_absolute(asked, tmp_path, argv, form):
+def test_an_action_is_sent_with_the_file_made_absolute(asked, tmp_path, argv, kind, args):
     assert _run(*argv) == 0
-    assert asked == [("/sessions/ses_x/ide/actions", {**form, "file": str(tmp_path.resolve() / "src" / "a.py")})]
+    file = str(tmp_path.resolve() / "src" / "a.py")
+    assert asked == [("/sessions/ses_x/ide/actions", {"kind": kind, "args": {"file": file, **args}})]
 
 
 @pytest.mark.parametrize("argv", [
@@ -78,3 +83,25 @@ def test_outside_a_tab_it_does_nothing(asked, monkeypatch, capsys):
     monkeypatch.delenv("PWA_SID")
     assert _run("where") == 1
     assert asked == [] and "PWA_SID" in capsys.readouterr().err
+
+
+def test_where_also_prints_the_last_hand_the_window_could_not_carry_out(asked, capsys):
+    asked.answer = (200, {"window": "w", "name": "app", "folder": "/work/app", "file": None, "selection": None,
+                          "visible": None, "at": 1.0, "last_error": {"kind": "diff", "message": "no such file"}})
+    assert _run("where") == 0
+    assert capsys.readouterr().out.splitlines()[-1] == "last error: diff: no such file"
+
+
+def test_a_command_of_the_queries_door_asks_with_a_wait_longer_than_the_backends_and_prints_the_result(
+        asked, monkeypatch, capsys):
+    monkeypatch.setitem(ide.COMMANDS, "probe", Command(
+        word="probe", usage="tabs ide probe", door="queries", wait_sec=100.0,
+        parse=lambda words: {"kind": "probe", "args": {}} if not words else None,
+        show=lambda _asked, body: f"found {body['result']['n']}"))
+    asked.answer = (200, {"result": {"n": 3}})
+
+    assert _run("probe") == 0
+
+    assert capsys.readouterr().out == "found 3\n"
+    assert asked == [("/sessions/ses_x/ide/queries", {"kind": "probe", "args": {}})]
+    assert asked.timeouts == [100.0 + ide.ANSWER_GRACE_SEC]

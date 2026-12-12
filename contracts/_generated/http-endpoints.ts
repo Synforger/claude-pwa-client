@@ -546,6 +546,10 @@ export interface PutIdeWindowsWindowPlaceRequest {
   selection?: Record<string, unknown> | null
   /** {start, end}: the lines on screen, counted from 1 */
   visible?: Record<string, unknown> | null
+  /** the protocol of the extension (2 for the second version). Left out by the first version, which counts as 1: it gets only open, mark and clear, in their flat frames, and every other hand is refused 409 ide_extension_old */
+  protocol?: number
+  /** {kind, message}: the last hand the window could not carry out. Left out until there is one */
+  last_error?: Record<string, unknown> | null
 }
 
 /** PUT /ide/windows/{window}/place response */
@@ -570,24 +574,58 @@ export interface GetSessionsSidIdeResponse {
   visible?: Record<string, unknown> | null
   /** when (epoch seconds) the window last said its place; null when it has not yet */
   at?: number | null
+  /** {kind, message}: the last hand the window could not carry out; left out until there is one */
+  last_error?: Record<string, unknown> | null
 }
 
 /** POST /sessions/{sid}/ide/actions request body */
 export interface PostSessionsSidIdeActionsRequest {
-  kind: "open" | "mark" | "clear"
-  /** an absolute path */
-  file: string
-  /** open and mark: the first line, counted from 1 */
-  start?: number
-  /** mark: the last line. open: the start when left out */
-  end?: number
-  /** mark only; info when left out */
-  color?: "info" | "warn" | "ok"
+  /** the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version */
+  kind: string
+  /** the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out) */
+  args?: Record<string, unknown>
 }
 
 /** POST /sessions/{sid}/ide/actions response */
 export interface PostSessionsSidIdeActionsResponse {
   ok: boolean
+}
+
+/** POST /sessions/{sid}/ide/queries request body */
+export interface PostSessionsSidIdeQueriesRequest {
+  /** the kind of a query row of the table of hands */
+  kind: string
+  /** the args of that row, checked as POST /sessions/{sid}/ide/actions does */
+  args?: Record<string, unknown>
+}
+
+/** POST /sessions/{sid}/ide/queries response */
+export interface PostSessionsSidIdeQueriesResponse {
+  /** what the window answered, a JSON value of the row's shape */
+  result: unknown
+}
+
+/** POST /ide/windows/{window}/answers/{id} request body */
+export interface PostIdeWindowsWindowAnswersIdRequest {
+  /** what the window found, a JSON value; sent without error */
+  result?: unknown
+  /** sent instead of result: unsupported = this extension does not take the kind, failed = it took it and could not carry it out */
+  error?: "unsupported" | "failed"
+  /** with error: what VS Code said */
+  message?: string
+}
+
+/** POST /ide/windows/{window}/answers/{id} response */
+export interface PostIdeWindowsWindowAnswersIdResponse {
+  ok: boolean
+}
+
+/** GET /ide/windows/{window}/talker response */
+export interface GetIdeWindowsWindowTalkerResponse {
+  /** the tab's id, null when the window talks to no tab */
+  sid?: string | null
+  /** the tab's name; left out when sid is null */
+  name?: string
 }
 
 /** POST /sessions/{sid}/rollover request body */

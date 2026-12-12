@@ -403,6 +403,8 @@ class PutIdeWindowsWindowPlaceRequest(BaseModel):
     file: Optional[str] = None  # the absolute path of the file shown, null when the window shows no file (no editor, an untitled one, a diff)
     selection: Optional[dict[str, Any]] = None  # {start, end}: the selected lines, counted from 1
     visible: Optional[dict[str, Any]] = None  # {start, end}: the lines on screen, counted from 1
+    protocol: Optional[int] = None  # the protocol of the extension (2 for the second version). Left out by the first version, which counts as 1: it gets only open, mark and clear, in their flat frames, and every other hand is refused 409 ide_extension_old
+    last_error: Optional[dict[str, Any]] = None  # {kind, message}: the last hand the window could not carry out. Left out until there is one
 
 
 class PutIdeWindowsWindowPlaceResponse(BaseModel):
@@ -427,22 +429,54 @@ class GetSessionsSidIdeResponse(BaseModel):
     selection: Optional[dict[str, Any]] = None  # {start, end}
     visible: Optional[dict[str, Any]] = None  # {start, end}
     at: Optional[float] = None  # when (epoch seconds) the window last said its place; null when it has not yet
+    last_error: Optional[dict[str, Any]] = None  # {kind, message}: the last hand the window could not carry out; left out until there is one
 
 
 class PostSessionsSidIdeActionsRequest(BaseModel):
     """POST /sessions/{sid}/ide/actions request body"""
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["open", "mark", "clear"]
-    file: str  # an absolute path
-    start: Optional[int] = None  # open and mark: the first line, counted from 1
-    end: Optional[int] = None  # mark: the last line. open: the start when left out
-    color: Optional[Literal["info", "warn", "ok"]] = None  # mark only; info when left out
+    kind: str  # the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version
+    args: Optional[dict[str, Any]] = None  # the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out)
 
 
 class PostSessionsSidIdeActionsResponse(BaseModel):
     """POST /sessions/{sid}/ide/actions response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
+
+
+class PostSessionsSidIdeQueriesRequest(BaseModel):
+    """POST /sessions/{sid}/ide/queries request body"""
+    model_config = ConfigDict(extra="forbid")
+    kind: str  # the kind of a query row of the table of hands
+    args: Optional[dict[str, Any]] = None  # the args of that row, checked as POST /sessions/{sid}/ide/actions does
+
+
+class PostSessionsSidIdeQueriesResponse(BaseModel):
+    """POST /sessions/{sid}/ide/queries response"""
+    model_config = ConfigDict(extra="forbid")
+    result: Any  # what the window answered, a JSON value of the row's shape
+
+
+class PostIdeWindowsWindowAnswersIdRequest(BaseModel):
+    """POST /ide/windows/{window}/answers/{id} request body"""
+    model_config = ConfigDict(extra="forbid")
+    result: Optional[Any] = None  # what the window found, a JSON value; sent without error
+    error: Optional[Literal["unsupported", "failed"]] = None  # sent instead of result: unsupported = this extension does not take the kind, failed = it took it and could not carry it out
+    message: Optional[str] = None  # with error: what VS Code said
+
+
+class PostIdeWindowsWindowAnswersIdResponse(BaseModel):
+    """POST /ide/windows/{window}/answers/{id} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+
+
+class GetIdeWindowsWindowTalkerResponse(BaseModel):
+    """GET /ide/windows/{window}/talker response"""
+    model_config = ConfigDict(extra="forbid")
+    sid: Optional[str] = None  # the tab's id, null when the window talks to no tab
+    name: Optional[str] = None  # the tab's name; left out when sid is null
 
 
 class PostSessionsSidRolloverRequest(BaseModel):
