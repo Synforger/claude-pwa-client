@@ -19,17 +19,18 @@ operator is a Deck row too (below).
 
 ```
 tabs deck mine [--book a,b]            the rows this tab's tier holds that are not done, in the one order of what to do: start here
+                                       (the rows assigned to it, `[担当]`, and the tasks under a project it owns, `[持ち主]`)
 tabs deck review [--book a,b]          open rows with a mark: a date past or within 3 days, a wait with its condition, a wait quiet 5 days, "someday" quiet 14
 tabs deck show <id> | record <id> | totals <id>     one row in full / what happened to it / its estimates and actuals
 tabs deck list [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
-tabs deck add <goal|project|task|subtask> <title> --parent N --assignee me --done-condition "..." [--due D] [--estimate-hours H] ...
+tabs deck add <goal|project|task|subtask> <title> --parent N --assignee me --done-condition "..." [--due D] [--estimate-hours H] [--request <text|@file>] ...
 tabs deck set <id> --<field> <value> ...
 tabs deck start <id> [--estimate-head-usd $] [--estimate-children-usd $] [--estimate-hours H]
                                        take it up: it becomes `doing` and this conversation is written down (the actuals are counted from here)
 tabs deck done <id> --evidence <text|@file> [--actual-head-usd $] [--actual-children-usd $] [--actual-hours H]
                                        a task is done only with its proof (a commit, a PR, a URL, a file) and its three actuals
 tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
-tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>]
+tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>] [--box3]
 tabs deck answer <id> <text|@file>     write the answer the operator gave you in this conversation, and close the row
 tabs deck actual <id> --head $ --children $ --hours H
 tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / unlabel / reorder
@@ -69,6 +70,12 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   write that puts a deadline with no `deadline_with` is refused (`deadline_with_required`). A due day you may move.
 - **A row that still names whom it waits on is not done.** With `waiting_on` set, `done` is refused (`waiting_on_left`): when the
   answer comes back, empty `waiting_on` (`set <id> --waiting-on ""`), then done.
+- **The first words of a request are kept as they were said.** When a row comes from the operator's words in your conversation, make
+  it with `--request <their words|@file>`; it is written once with the row and no later write changes it (`request_text_fixed`).
+- **A row you give to another tier tells that tier's tab** in one line (`<deck-notice kind="assigned" ...>`: read it with `tabs deck show`);
+  you are not told of a row you give yourself, and the operator is not told by this.
+- **A question about what reaches people or outside, cannot be undone, money, keys or sudo (box 3) is always put with `--box3`.** The row
+  then needs a human answer: only the operator's screen closes it, and `answer` from a tab is refused.
 - **Moving rows from another list** (`--source <list>:<id>`, `--at <time written there>`): a row with that key is mended, one
   that is not there is made, and the record keeps the day it was first written.
 - **"Put it in the calendar"** is `tabs deck calendar add <title> <start> <end>`: times carry their offset

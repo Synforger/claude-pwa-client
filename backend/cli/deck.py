@@ -1,7 +1,8 @@
 """`tabs deck`: the tasks and the calendar of the tabs and the operator, kept in books (`docs/reference/deck.md`).
 
     tabs deck books                          the books this tab may read, and its default one
-    tabs deck mine [--book a,b]              the rows held by this tab's tier that are not done, in the one order of what to do
+    tabs deck mine [--book a,b]              the rows held by this tab's tier that are not done, in the one order of what to do: the rows
+                                             assigned to it and the tasks under a project it owns (each says which: 担当 / 持ち主)
     tabs deck order | review | marks [--book a,b]
                                              the open rows in the one order / those with a mark of the review / the marks
     tabs deck list [--book a,b] [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
@@ -9,7 +10,9 @@
     tabs deck add <goal|project|task|subtask> <title> [--parent N] [--book B] [--source <name>:<id>] [--at <time>] [--<field> <value>]...
                                              make a row (or mend the row of an outside list with --source). A field is its name with `-`:
                                              --assignee me|operator|<tier>|<tab>, --owner, --due, --deadline, --done-condition,
-                                             --candidates a,b, --needs-human ... A value `@file` is the file's text
+                                             --candidates a,b, --needs-human ... A value `@file` is the file's text.
+                                             --request <text|@file> keeps the first words of a request as they were said (written
+                                             once, with the row; no later write changes it)
     tabs deck set <id> [--book B] --<field> <value>...    change fields
     tabs deck start <id> [--session S] [--estimate-head-usd $] [--estimate-children-usd $] [--estimate-hours H]
                                              take a row up (this conversation is written in the record). A task or subtask is taken
@@ -17,8 +20,10 @@
     tabs deck done <id> --evidence <text|@file> [--actual-head-usd $] [--actual-children-usd $] [--actual-hours H]
                                              close a task or subtask, only with its three actuals: written before with `actual`, or given here
     tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state
-    tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>]
-                                             put a decision in front of the operator (it shows on their `your turn`)
+    tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>] [--box3]
+                                             put a decision in front of the operator (it shows on their `your turn`). --box3 stands a
+                                             question about what reaches people or outside, cannot be undone, money, keys or sudo:
+                                             only a human's answer closes it
     tabs deck answer <id> <text|@file>       write the answer the operator gave you in this conversation, and close the row
     tabs deck actual <id> [--head $] [--children $] [--hours H]
     tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>

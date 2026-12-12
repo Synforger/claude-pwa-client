@@ -36,7 +36,7 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
   親の仕事を手で持つ物なので、 エージェントの id は親のタブの物で作ります (書き手の印の tab の id は子のタブのままです)。
   親が見つからないタブは自分の物のままです。 段の id の形を作るのは `backend/deck/doors/tier_id.py` の 1 本、 タブから段の id を
   求めるのは `backend/deck/doors/caller.py` の `tier_id_of_tab` の 1 本です。
-- 人にしか書けない物 (仮の行を外す・目標を閉じる・`--needs-human` の行の答え) は、 タブの口が `403 deck_refused` で断り、
+- 人にしか書けない物 (仮の行を外す・目標を閉じる・`--needs-human` の行の答え。 箱 3 の問い `ask --box3` は `needs_human` が立ちます) は、 タブの口が `403 deck_refused` で断り、
   画面の口 (`/deck/operator/`) からだけ入ります。 画面の口は番人がタブから閉じます (`local:<port>/deck/operator*`)。
 - 段のタブには、 常設の行 (目標「日々の用事」・タブのプロジェクト・常設のタスク「判断待ち」) が、 そのタブが置かれた時に、
   既定の帳面へ裏で作られます (`backend/deck/doors/standing.py` の `ensure_for_new_tab`)。 タブが 1 度も Deck を呼ばないうちに
@@ -55,11 +55,13 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 
 ## 知らせ
 
-次の 2 つの時に、 backend が持ち手のタブへ 1 通送ります。 中身は「帳面・行の番号・種類」だけで、 題も答えも載せません (タブが
+次の 3 つの時に、 backend が持ち手のタブへ 1 通送ります。 中身は「帳面・行の番号・種類」だけで、 題も答えも載せません (タブが
 `tabs deck show` で、 読める範囲を読みます)。
 
 - 待っていた物が全部済み、 待ちが解けた行を持つ段のタブ (`unblocked`)
 - 操作者が答えた行の相手のタブ (`answered`。 相手のタブは行の `counterpart_tab`。 自分が書いた答えは自分に知らせません)
+- 行の担当 (`assignee`) が段のタブに決まった時の、 その段のタブ (`assigned`。 行を作る時に付けた時も、 後で付け替えた時も。 担当が操作者の時、
+  書いた段が自分の段を担当にした時、 担当が変わらない書きの時は送りません)
 
 送る前に帳面に「未配達」の印 (`pending_notices`) を書き、 届いたら届いた印を付けます。 眠っている・再起動中・口座の線で止まった
 タブには `deliver_or_keep` が起こすか預かります。 届かなかった知らせは backend の起動の 30 秒後と、 その後 5 分ごとの見回りで
@@ -150,12 +152,18 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 `12` の帳面は `--book`、 無ければこのタブの帳面です。 `personal#12` の帳面は `#` の前です。 帳面が `--book` や同じ命令の別の番号と違う時は、 両方の帳面を名指して断ります (= 1 つの命令で書く帳面は 1 つ)。
 番号の部分が整数でない時と `#` の前が空の時 (`#12`) も、 語の形が違うとして 2 で終わります。
 
+`mine` は、 担当 (`assignee`) が自分の段の、 済でも取り消しでもない行に加えて、 持ち主 (`owner`) が自分の段のプロジェクトの下の、 済でも取り消しでもない
+タスクも出します。 並びは全部で 1 本の優先の順で、 行ごとに持ち方 (`held_by`: `assignee` が担当、 `owner` が持ち主) が付き、 両方に当たる行は 2 つとも付きます
+(端末の表示は `[担当]`・`[持ち主]`・`[担当・持ち主]`)。 `list --assignee` と `order` は変わりません。
+
+`ask --box3` は、 人や外へ届く物・戻せない物・お金・暗号・sudo の問いに付けます。 行の `needs_human` が立ち、 人の答え (操作者の画面) でだけ済になります。
+
 | code | 意味 |
 |---|---|
 | `deck_unknown_tab` / `deck_local_only` | 呼んだ id がタブでない / 同じ機械の外から呼んだ (画面の口は tailnet まで) |
 | `deck_unknown_book` | 宣言が無い、 または読めない帳面 |
 | `deck_not_found` | その帳面にその番号の行が無い |
-| `deck_refused` | 規則か番人が断った。 規則は `codes` (`missing_field:<欄>`・`not_the_closer:task`・`human_answer_required`・`operator_only:*`・`move_not_allowed:*`…)、 番人は理由と当たった行 |
+| `deck_refused` | 規則か番人が断った。 規則は `codes` (`missing_field:<欄>`・`not_the_closer:task`・`human_answer_required`・`request_text_fixed`・`operator_only:*`・`move_not_allowed:*`…)、 番人は理由と当たった行 |
 | `deck_check_failed` / `deck_check_missing` | 番人の判定を実行できなかった / 番人が判定する機械に命令が無い |
 | `deck_not_sent` | backend に繋がらなかった (書いたかもしれない時は `show` で確かめる) |
 
@@ -180,7 +188,11 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-usd <$> --actual
 `start` の値は `PATCH /deck/items/{book}/{item}` で、 `done` の値は `POST /deck/items/{book}/{item}/actual` で書いてから、
 `/start`・`/state` を呼びます (口は 1 回で 1 つの書きだけを受けます)。 `set` の `--actual-*` も数として読みます。
 
-### 締切・待ち・済の証拠・印
+### 頼みの原文・締切・待ち・済の証拠・印
+
+- **頼みの原文 (`request_text`) は一度だけ書けます**。 行を作る時に `add --request <文か @file>` (HTTP は `fields.request_text`) で渡した文が、 操作者の発話から作る行では
+  発話のままの形で残ります。 その後の書きは、 人もタブも `request_text_fixed` で断られます (同じ文でも、 空にしても)。 外の一覧の行を同じ原文で直す書きだけは、
+  変わらないので通ります。 原文を持たない行 (この欄ができる前に作った行を含む) は空のまま、 後から足せません。
 
 - **締切 (`deadline`) は動かせません**。 タブは締切の無い行に締切を置けますが、 置いてある締切を変える・消すのは人 (操作者の画面) だけで、
   タブが触ると `deadline_fixed` で断られます。 締切を置く書き (作る時も直す時も) は、 誰との約束か `deadline_with` を必ず持ち、

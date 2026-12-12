@@ -189,14 +189,15 @@ def _known(database: DeckDatabase, item_id: int) -> None:
 
 @router.get("/deck/mine")
 async def get_mine(request: Request, tab: str, book: str | None = None) -> dict:
-    """The rows held by the tab's tier that are not done, in the one order of what to do."""
+    """The rows held by the tab's tier that are not done, in the one order of what to do: the rows assigned to it and the tasks under
+    a project it owns, each with how it holds it (`held_by`)."""
     caller = await _serve(request, tab)
     chosen = await _books(caller, book)
     items: list[dict[str, Any]] = []
     for declaration, database in chosen:
         rows = {row["id"]: row for row in await asyncio.to_thread(_rows, declaration, database)}
-        mine = await asyncio.to_thread(read_service.list_assigned, database, caller.tier_id)
-        items.extend(rows[found.id] for found in mine)
+        mine = await asyncio.to_thread(read_service.list_mine, database, caller.tier_id)
+        items.extend({**rows[found.id], "held_by": [kind.value for kind in held_by]} for found, held_by in mine)
     return {"ok": True, "tier": caller.tier_id, "books": [declaration.name for declaration, _ in chosen], "items": items}
 
 
@@ -277,8 +278,7 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
         if body.source:
             name, source_id = split_source_key(body.source)
             return item_service.upsert_by_source(database, caller.writer, name, source_id, fields, at=body.at)
-        return ChangeResult(item_service.create_item(database, caller.writer, item_service.item_from_fields(fields), at=body.at),
-                            created=True)
+        return item_service.make_item(database, caller.writer, item_service.item_from_fields(fields), at=body.at)
 
     result = await _write(declaration, judged_text(fields), work)
     _tell(caller, declaration, database, result)

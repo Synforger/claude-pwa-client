@@ -14,7 +14,7 @@ from backend.deck.refused import Refused
 from backend.deck.rules import change_events
 from backend.deck.rules.dates import parse_time
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
-from backend.deck.rules.notices import answer_notice, dependents_of, unblocked_notices
+from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, unblocked_notices
 from backend.deck.rules.state_moves import move_problems
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.item_insert import checked_insert
@@ -43,9 +43,14 @@ def create_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str |
     """Add a row at the end of its siblings. `item` carries the level, the parent and the fields; the id, the position and
     the times are set here (`at` names the time the record keeps, the time now when left out). A tab may make a row in any
     open state; a standing row is made by `permanent_service` only."""
+    return make_item(database, writer, item, at=at).item
+
+
+def make_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | None = None) -> ChangeResult:
+    """`create_item` that also gives back the tab to tell: the tier the row was given to (not the operator, not the writer's own)."""
     now = database.stamp(at)
     with database.transaction() as connection:
-        return checked_insert(connection, now, writer, item)
+        return _inserted(checked_insert(connection, now, writer, item), writer)
 
 
 def update_item(database: DeckDatabase, writer: Writer, item_id: int, changes: Mapping[str, Any], *, at: str | None = None) -> ChangeResult:
@@ -111,7 +116,7 @@ def upsert_by_source(database: DeckDatabase, writer: Writer, source_name: str, s
         if existing is None:
             made_from = {**fields, "state": fields.get("state") or State.PROVISIONAL.value}
             made = checked_insert(connection, now, writer, Item(source_name=source_name, source_id=source_id, **_coerce_values(made_from)))
-            return ChangeResult(made, created=True)
+            return _inserted(made, writer)
         return _mend(connection, now, writer, existing, dict(fields))
 
 
@@ -143,6 +148,11 @@ def reorder_children(database: DeckDatabase, writer: Writer, parent_id: int | No
                 item_rows.replace(connection, child.with_changes(position=position, updated_at=now))
                 event_log.append(connection, item_id, now, writer, EventKind.REORDERED, {"from": child.position, "to": position})
         return item_rows.list_children(connection, parent_id)
+
+
+def _inserted(made: Item, writer: Writer) -> ChangeResult:
+    notice = assigned_notice(None, made, writer)
+    return ChangeResult(made, (notice,) if notice else (), created=True)
 
 
 def _refuse(problems: list[str]) -> None:
@@ -191,8 +201,8 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
     item_rows.replace(connection, after)
     for kind, details in change_events.field_events(before, after, frozenset(values)):
         event_log.append(connection, item_id, now, writer, kind, details)
-    notice = answer_notice(before, after, parent)
-    return ChangeResult(after, (notice,) if notice else ())
+    notices = [notice for notice in (answer_notice(before, after, parent), assigned_notice(before, after, writer)) if notice]
+    return ChangeResult(after, tuple(notices))
 
 
 def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, to_state: State,
@@ -235,6 +245,8 @@ def _resolve_dependents(connection: sqlite3.Connection, now: str, writer: Writer
 def _mend(connection: sqlite3.Connection, now: str, writer: Writer, existing: Item, fields: dict[str, Any]) -> ChangeResult:
     """Change the row of a source key to what `fields` says (the state last, so that its proof and reason are in)."""
     typed = _coerce_values(fields)
+    if "request_text" in typed and typed["request_text"] == existing.request_text:
+        typed.pop("request_text")
     for name in ("level", "parent_id"):
         if name in typed and typed.pop(name) != getattr(existing, name):
             raise Refused([f"field_not_editable:{name}"])

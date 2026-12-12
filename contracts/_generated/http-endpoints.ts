@@ -1239,6 +1239,10 @@ export interface GetDeckItemsResponse {
       source_id?: string | null
       created_at?: string
       updated_at?: string
+      /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+      request_text?: string | null
+      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+      held_by?: ("assignee" | "owner")[]
       labels: string[]
       /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
       marks: string[]
@@ -1299,6 +1303,10 @@ export interface GetDeckItemsBookItemResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -1405,6 +1413,10 @@ export interface GetDeckMineResponse {
       source_id?: string | null
       created_at?: string
       updated_at?: string
+      /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+      request_text?: string | null
+      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+      held_by: ("assignee" | "owner")[]
       labels: string[]
       /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
       marks: string[]
@@ -1466,6 +1478,10 @@ export interface GetDeckOrderResponse {
       source_id?: string | null
       created_at?: string
       updated_at?: string
+      /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+      request_text?: string | null
+      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+      held_by?: ("assignee" | "owner")[]
       labels: string[]
       /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
       marks: string[]
@@ -1528,6 +1544,10 @@ export interface GetDeckReviewResponse {
         source_id?: string | null
         created_at?: string
         updated_at?: string
+        /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+        request_text?: string | null
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+        held_by?: ("assignee" | "owner")[]
         labels: string[]
         /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
         marks: string[]
@@ -1555,7 +1575,7 @@ export interface PostDeckItemsRequest {
   tab: string
   /** the book to write; left out, the tab's default book */
   book?: string | null
-  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates. An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
+  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
   fields: Record<string, unknown>
   /** `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional` */
   source?: string | null
@@ -1618,6 +1638,10 @@ export interface PostDeckItemsResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -1687,6 +1711,10 @@ export interface PatchDeckItemsBookItemResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -1758,6 +1786,10 @@ export interface PostDeckItemsBookItemStateResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -1828,6 +1860,10 @@ export interface PostDeckItemsBookItemStartResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -1897,6 +1933,10 @@ export interface PostDeckItemsBookItemActualResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -1964,6 +2004,10 @@ export interface PostDeckItemsBookItemAnswerResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -2034,6 +2078,10 @@ export interface PostDeckItemsBookReorderResponse {
       source_id?: string | null
       created_at?: string
       updated_at?: string
+      /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+      request_text?: string | null
+      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+      held_by?: ("assignee" | "owner")[]
       labels: string[]
       /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
       marks: string[]
@@ -2159,6 +2207,10 @@ export interface PostDeckDecisionsResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -2295,6 +2347,10 @@ export interface GetDeckOperatorYourTurnResponse {
         source_id?: string | null
         created_at?: string
         updated_at?: string
+        /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+        request_text?: string | null
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+        held_by?: ("assignee" | "owner")[]
         labels: string[]
         /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
         marks: string[]
@@ -2361,6 +2417,10 @@ export interface GetDeckOperatorYourTurnResponse {
         source_id?: string | null
         created_at?: string
         updated_at?: string
+        /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+        request_text?: string | null
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+        held_by?: ("assignee" | "owner")[]
         labels: string[]
         /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
         marks: string[]
@@ -2424,6 +2484,10 @@ export interface GetDeckOperatorYourTurnResponse {
         source_id?: string | null
         created_at?: string
         updated_at?: string
+        /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+        request_text?: string | null
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+        held_by?: ("assignee" | "owner")[]
         labels: string[]
         /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
         marks: string[]
@@ -2496,6 +2560,10 @@ export interface GetDeckOperatorItemsResponse {
           source_id?: string | null
           created_at?: string
           updated_at?: string
+          /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+          request_text?: string | null
+          /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+          held_by?: ("assignee" | "owner")[]
           labels: string[]
           /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
           marks: string[]
@@ -2613,6 +2681,10 @@ export interface PostDeckOperatorAnswerResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -2681,6 +2753,10 @@ export interface PostDeckOperatorConfirmResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -2751,6 +2827,10 @@ export interface PostDeckOperatorItemsResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -2817,6 +2897,10 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -2885,6 +2969,10 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     source_id?: string | null
     created_at?: string
     updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
     labels: string[]
     /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
     marks: string[]
@@ -2952,6 +3040,10 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       source_id?: string | null
       created_at?: string
       updated_at?: string
+      /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+      request_text?: string | null
+      /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+      held_by?: ("assignee" | "owner")[]
       labels: string[]
       /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
       marks: string[]

@@ -15,7 +15,8 @@ class Item:
     """The fields are in the order the table keeps them. `owner` and `assignee` hold a tier's stable id (or the operator,
     or a person's name for `assignee`). `wait_condition` is the one line that says what must happen for a waiting row to
     go on. `source_name` and `source_id` are the key of a row that mirrors a row of an outside list: one pair names one
-    row in a file."""
+    row in a file. `request_text` is the first words of a request as they were said: written when the row is made, never
+    changed after."""
 
     id: int | None = None
     level: Level = Level.TASK
@@ -56,6 +57,7 @@ class Item:
     source_id: str | None = None
     created_at: str = ""
     updated_at: str = ""
+    request_text: str | None = None
 
     def with_changes(self, **changes: Any) -> Item:
         """A copy with the named fields replaced."""
@@ -64,10 +66,11 @@ class Item:
 
 FIELD_NAMES: tuple[str, ...] = tuple(field.name for field in fields(Item))
 # What `update_item` may change. The rest moves through its own mouth: the level and the parent are fixed when the row is
-# made, the state and the reason of a cancel move with `move_state`, the position with `reorder_children`.
+# made, the state and the reason of a cancel move with `move_state`, the position with `reorder_children`, and the first words of
+# a request (`request_text`) are written once and kept.
 EDITABLE_FIELDS: frozenset[str] = frozenset(FIELD_NAMES) - {
     "id", "level", "parent_id", "state", "cancel_reason", "position", "permanent_key", "source_name", "source_id",
-    "created_at", "updated_at",
+    "created_at", "updated_at", "request_text",
 }
 ESTIMATE_FIELDS = ("estimate_head_usd", "estimate_children_usd", "estimate_hours")
 ACTUAL_FIELDS = ("actual_head_usd", "actual_children_usd", "actual_hours")
