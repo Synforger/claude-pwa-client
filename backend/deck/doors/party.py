@@ -8,10 +8,9 @@ from __future__ import annotations
 from typing import Any, Mapping
 
 from backend._common.state import sessions_meta
-from backend.deck.doors.caller import Caller
-from backend.deck.doors.tier_id import make_tier_id, split_tier_id
+from backend.deck.doors.caller import Caller, tier_id_of_tab
+from backend.deck.doors.tier_id import split_tier_id
 from backend.deck.vocabulary import OPERATOR
-from backend.terminal.tab_tier import tab_tier
 
 ME = "me"
 TIER_FIELDS = ("owner", "assignee")
@@ -37,7 +36,7 @@ def _tier_of(text: str, caller: Caller) -> str:
         return text
     tab = _tab_named(text)
     if tab is not None:
-        return make_tier_id(sessions_meta[tab].agent_id, tab_tier(tab))
+        return tier_id_of_tab(tab)
     return text
 
 

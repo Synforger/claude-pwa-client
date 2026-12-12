@@ -23,6 +23,7 @@ from backend.routes import deck_operator as deck_operator_routes
 
 FAKE_GUARD = Path(__file__).with_name("fake_deck_guard.py")
 AGENT = "agent_a"
+CHILD_AGENT = "agent_sub"
 DECK_TIER = "tiers/AP/tiers/Deck"
 CLIENT_TIER = "tiers/AP/tiers/Client"
 COMPANY_TIER = "tiers/Company"
@@ -88,7 +89,7 @@ def deck_env(isolated_state, tmp_path, monkeypatch):
         isolated_state.sessions_meta[tab_id] = SessionDef(id=tab_id, agent_id=AGENT, title=title, created_at=0, tier=tier)
     folders = {"ses_deck": tmp_path / "agents" / "agent_a", "ses_client": tmp_path / "agents" / "agent_a",
                "ses_company": tmp_path / "firm" / "company-tier"}
-    monkeypatch.setattr(caller_module, "tier_folder", lambda tab_id: folders[tab_id])
+    monkeypatch.setattr(caller_module, "tier_folder", lambda tab_id: folders.get(tab_id, folders["ses_deck"]))
     monkeypatch.setattr("backend.deck.doors.book_access.session_of", lambda tab_id: f"conv-{tab_id}")
     typed: list[tuple[str, str]] = []
     fail: dict[str, Exception] = {}
@@ -114,6 +115,12 @@ def deck_env(isolated_state, tmp_path, monkeypatch):
     standing.forget_all()
     deck_wake.forget_all()
     config_mod.get_config.cache_clear()
+
+
+def add_child_tab(env, tab_id: str = "ses_child", parent: str | None = "ses_deck") -> str:
+    """A child tab of `parent` (`ses_deck`), run as the agent that child tabs run as, in the parent's tier. → its id."""
+    env.tabs[tab_id] = SessionDef(id=tab_id, agent_id=CHILD_AGENT, title=tab_id, created_at=0, parent_id=parent, child=True, tier=DECK_TIER)
+    return tab_id
 
 
 def make_tree(env) -> dict[str, int]:
