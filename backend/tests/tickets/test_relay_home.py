@@ -335,7 +335,7 @@ def test_the_doors_take_the_other_machines_commands(home, door):
     assert [item["id"] for item in door.get("/agent-messages/tickets").json()["tickets"]] == [ticket]
     passed = door.post(f"/agent-messages/tickets/{ticket}/pass",
                        json={"from_session": "ses_x", "from_title": "notes", "to_machine": "home", "to": "ses_b"})
-    assert passed.json() == {"ok": True, "id": ticket, "to": "home:ses_b"}
+    assert _error(passed) == (410, "ticket_moved_to_deck")
     closed = door.post(f"/agent-messages/tickets/{ticket}/close", json={"from_session": "ses_x", "from_title": "notes", "text": ""})
     assert closed.json()["status"] == "closed"
 

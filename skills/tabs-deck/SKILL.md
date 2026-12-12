@@ -12,8 +12,9 @@ belongs to a **book** (one Deck file per boundary; `tabs deck books` says which 
 names none). A row is named by its book and its number, `personal#12`; leave `--book` out for this tab's own book.
 
 Put in Deck what does not end in this turn, or involves someone else (another tab, the operator, a person). What ends in the
-turn stays in the journal. A request that another tab is to act on is still a ticket (skill `tabs-tickets`); a question for the operator is a Deck row
-(below).
+turn stays in the journal. A request that another tab is to act on is a subtask with that tab as its assignee (`tabs deck add subtask
+... --assignee <tab>`) and a one-line `tabs send` that names its number (the assignee is not told by the row); a question for the
+operator is a Deck row too (below).
 
 ```
 tabs deck mine [--book a,b]            the rows this tab's tier holds that are not done, in the one order of what to do: start here
@@ -46,7 +47,7 @@ tabs deck outlook                      each account's 7-day window: what is due 
   with `--needs-human`; `answer` is refused for it (the operator's screen writes it), and you wait.
 - **A wait that ends.** A row that depends on another (`link <id> depends <other>`) is told to the tab that holds it when the
   last thing it waited for is done. A tab that is asleep or restarting is told when it can be.
-- **Every text you write is judged by the guard** as a message to the place of the book, as a ticket's is: a refusal names the
+- **Every text you write is judged by the guard** as a message to the place of the book: a refusal names the
   reason and the lines that hit, and nothing is written. Say it in words that fit the boundary the book belongs to.
 - **A row needs what its level must hold**: a goal a deadline or due and the state it is achieved in; a project an owner, a
   deliverable and a condition; a task an assignee and a condition; a question of the operator's a due day, a recommendation
@@ -56,3 +57,18 @@ tabs deck outlook                      each account's 7-day window: what is due 
 - The operator's own screens (list, today, week, "your turn") read the same rows; there is nothing to sync.
 
 Details of every word and what the backend does: `docs/reference/deck.md`.
+
+## Tickets kept before Deck: `tabs ticket`
+
+Requests used to cross tabs as tickets. Deck took that over: `tabs ticket new`, `pass` and `ask` are refused with
+`ticket_moved_to_deck`, and the sentence names the Deck command that does it now (`tabs deck add`, `tabs deck ask`, with a `tabs send`
+for the news). A ticket already written stays as a record and is read with
+
+```
+tabs ticket show <id> [--since-mine]      read all of it, by time (--since-mine: only what came after this tab's last line)
+tabs ticket mine [--json] [--unsettled]   the tickets this tab holds that are not closed
+```
+
+`tabs ticket add` and `close` stay only to move an open ticket into Deck and close it. A ticket passed to you before is read with `show`;
+do what it asks as a Deck row. `tabs rollover` still names an open ticket this conversation has not written to (`mine --unsettled`),
+so close the old ones. Codes and the record's form: `docs/reference/tickets.md`.

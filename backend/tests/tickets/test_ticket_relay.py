@@ -1,5 +1,5 @@
 """A command on a ticket the other machine keeps: it is judged here, carried to that machine's backend and its answer comes
-back as it was; nothing is kept for later, and `ask` is refused."""
+back as it was; nothing is kept for later, and `withdraw` is refused."""
 from __future__ import annotations
 
 import sys
@@ -14,7 +14,7 @@ from backend.routes import tickets as ticket_routes
 from backend.tests.async_run import run
 from backend.tests.tickets.samples import PEER_URL, relay_env  # noqa: F401
 from backend.tests.tickets.samples import ticket_env  # noqa: F401
-from backend.tickets import ticket_relay
+from backend.tickets import ticket_relay, ticket_service
 
 REMOTE = "home-261119-07"       # kept on `home`; this machine is `company`
 
@@ -92,9 +92,10 @@ def test_show_asks_the_home_with_the_tab_as_the_reader_and_prints_what_it_answer
     assert company.carried == [(f"{PEER_URL}/agent-messages/tickets/{REMOTE}?reader=ses_a", None)]
 
 
-def test_pass_carries_the_destination_as_the_tab_spelled_it(company, client):
-    client.post(f"/tickets/{REMOTE}/pass", data={"from": "ses_a", "to": "notes"})
-    client.post(f"/tickets/{REMOTE}/pass", data={"from": "ses_a", "to": "home:slides"})
+def test_pass_carries_the_destination_as_the_tab_spelled_it(company):
+    home = ticket_relay.home_of(REMOTE)
+    run(ticket_relay.pass_ticket(home, "ses_a", REMOTE, "notes"))
+    run(ticket_relay.pass_ticket(home, "ses_a", REMOTE, "home:slides"))
     assert [payload for _url, payload in company.carried] == [
         {"from_session": "ses_a", "from_title": "client work", "to_machine": "company", "to": "notes"},
         {"from_session": "ses_a", "from_title": "client work", "to_machine": "home", "to": "slides"}]
@@ -107,9 +108,9 @@ def test_withdraw_is_refused_for_a_ticket_of_the_other_machine_and_nothing_is_ca
     assert company.carried == []
 
 
-def test_ask_is_refused_for_a_ticket_of_the_other_machine_and_nothing_is_carried(company, client):
+def test_ask_is_refused_for_deck_before_it_looks_at_whose_ticket_it_is_and_nothing_is_carried(company, client):
     answer = client.post(f"/tickets/{REMOTE}/asks", data={"from": "ses_a", "kind": "decide", "text": "A or B?", "due": "2099-12-31"})
-    assert _error(answer) == (409, "ticket_ask_elsewhere")
+    assert _error(answer) == (410, "ticket_moved_to_deck")
     assert company.carried == []
 
 
@@ -180,8 +181,7 @@ def test_a_tab_whose_account_may_not_talk_to_that_machine_carries_nothing(compan
 
 
 def test_a_ticket_of_this_machine_is_not_carried(company, client):
-    answer = client.post("/tickets", data={"from": "ses_a", "title": "T", "text": "x"})
-    ticket = answer.json()["id"]
+    ticket = run(ticket_service.open_ticket("ses_a", "T", "x", operator_said=False))["id"]
     assert ticket.startswith("company-")
     assert client.post(f"/tickets/{ticket}/entries", data={"from": "ses_a", "text": "more"}).status_code == 200
     assert company.carried == []
@@ -190,11 +190,9 @@ def test_a_ticket_of_this_machine_is_not_carried(company, client):
 def test_a_ticket_of_a_machine_that_is_not_configured_is_404_on_every_door(company, client):
     ticket = "office-261119-01"
     answers = [client.post(f"/tickets/{ticket}/entries", data={"from": "ses_a", "text": "x"}),
-               client.post(f"/tickets/{ticket}/asks", data={"from": "ses_a", "kind": "mac", "text": "x", "due": "2099-12-31"}),
                client.post(f"/tickets/{ticket}/close", data={"from": "ses_a"}),
-               client.post(f"/tickets/{ticket}/pass", data={"from": "ses_a", "to": "ses_b"}),
                client.get(f"/tickets/{ticket}", params={"reader": "ses_a"})]
-    assert [_error(answer) for answer in answers] == [(404, "ticket_unknown")] * 5 and company.carried == []
+    assert [_error(answer) for answer in answers] == [(404, "ticket_unknown")] * 3 and company.carried == []
 
 
 @pytest.mark.parametrize("answer, expected", [

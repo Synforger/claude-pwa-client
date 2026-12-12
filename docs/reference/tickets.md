@@ -1,5 +1,11 @@
 # タブを渡る頼みを 1 枚の票で運ぶ (`tabs ticket`)
 
+> **票は畳みました。** タブどうしの頼みと操作者への問いは [Deck](deck.md) の行になりました (`tabs deck add` で担当を付けた
+> サブタスク、 `tabs deck ask`)。 票を新しく開く `new`、 持ち主を移す `pass`、 操作者の前に出す `ask` は、 backend の口も
+> `tabs ticket` も `410 ticket_moved_to_deck` で断り、 Deck の使う命令を名指します。 残るのは、 すでに書かれた票を読む口
+> (`show`・`mine`) と、 開いている票を Deck へ移して閉じるための `add`・`close`、 操作者の答えを受ける口です。 以下は、
+> 残る口の記録です。
+
 あるタブが別のタブに仕事を頼み、 受けたタブがさらに別のタブへ回す時、 頼みを毎回書き直して伝えると、 回るたびに
 要約が入って、 最後のタブには一言しか届きません。 票 (ticket) はその代わりです。 1 つの頼みに 1 枚の file を作り、
 関わるタブは **書き足すだけ** で、 誰も消さず、 言い換えません。 最後のタブも、 最初に頼んだ人の言葉をそのまま読めます。
@@ -11,16 +17,21 @@
 ## 使う
 
 ```sh
-tabs ticket new <題> <本文の file> [--operator-said] [--due YYYY-MM-DD]   # 票を開き、 id を出す
 tabs ticket show <id> [--since-mine]                    # 票を全部、 時刻の順に読む (--since-mine: このタブが書いた件までを省く)
 tabs ticket mine [--json] [--unsettled]                 # このタブが持つ、 閉じていない票を読む
 tabs ticket add <id> <file> [--waiting] [--decided] [--due YYYY-MM-DD]   # やったことを書き足す (--decided: 自分で決めて進めた物)
-tabs ticket ask <id> --kind decide|mac|report <file> [--recommend <file>] [--due YYYY-MM-DD] [--urgent]
-                                                        # 票を操作者の前に出す
 tabs ticket withdraw <id> <file>                        # 操作者が別の所 (= チャット) で答えた問いを下ろす
 tabs ticket close <id> [<file>]                         # 票を閉じる (= 残る。 閉じた後は書き足せない)
-tabs ticket pass <id> <宛先>                            # 票の持ち主を移し、 宛先に 1 行で知らせる (= タブの id・外向きの名前・名前を `tabs send` と同じ順で引く。 別の機械は <機械>:<タブ>)
+tabs ticket new | ask | pass ...                        # 断る (= `ticket_moved_to_deck`。 backend の文をそのまま出す)
 ```
+
+| 断る口 | 断りの文が名指す Deck の命令 |
+|---|---|
+| `new` (`POST /tickets`) | `tabs deck add` (頼みは、 担当を付けたサブタスク) |
+| `pass` (`POST /tickets/{id}/pass`、 別の機械からの `/agent-messages/tickets/{id}/pass`) | `tabs deck add` のサブタスクと、 知らせの `tabs send` |
+| `ask` (`POST /tickets/{id}/asks`) | `tabs deck ask` |
+
+断る口は、 形の検査より先に断ります (= 他の欄は読みません。 コードは `backend/tickets/ticket_moved_to_deck.py`)。
 
 - 送り主は、 打ったタブ自身です (`PWA_SID`。 [tabs](../../skills/tabs/SKILL.md) と同じ)。 タブの外では動きません
 - `new --operator-said`: 頼みが操作者の言葉から出た時に付けます。 そのタブで操作者が最後に打った発話を、 backend が
@@ -55,6 +66,7 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 
 | code | 意味と次の手 |
 |---|---|
+| `ticket_moved_to_deck` | `new`・`pass`・`ask` は畳みました (HTTP 410)。 文が、 代わりに使う Deck の命令を名指します |
 | `ticket_unknown` | その id の票がありません。 id を確かめてください |
 | `ticket_closed` | 票は閉じていて、 書き足せません |
 | `ticket_waiting_operator` | 票は操作者の返事を待っていて、 渡せません |

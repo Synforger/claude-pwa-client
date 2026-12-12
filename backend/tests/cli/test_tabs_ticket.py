@@ -40,20 +40,6 @@ def _file(tmp_path, name, text):
     return str(path)
 
 
-def test_new_sends_the_title_and_the_text_and_prints_the_id(tab, tmp_path, capsys):
-    calls = _Calls(body={"ok": True, "id": "home-261119-01", "place_outside": True, "operator_said": False})
-    assert ticket.run(["new", "Move the title", _file(tmp_path, "b.txt", "Please.")], calls) == 0
-    assert calls.made == [("/tickets", {"from": "ses_a", "title": "Move the title", "text": "Please."}, None, None)]
-    assert capsys.readouterr().out == "home-261119-01 (操作者の発話なし)\n"
-
-
-def test_new_with_the_operators_words_asks_for_them_and_says_when_they_did_not_go_in(tab, tmp_path, capsys):
-    calls = _Calls(body={"ok": True, "id": "home-261119-01", "operator_said": False, "operator_said_left_out": "no_operator_words"})
-    assert ticket.run(["new", "T", _file(tmp_path, "b.txt", "x"), "--operator-said"], calls) == 0
-    assert calls.made[0][1]["operator_said"] == "true"
-    assert "操作者の発話は入りませんでした" in capsys.readouterr().out
-
-
 def test_add_and_close_send_their_files_and_the_close_file_is_optional(tab, tmp_path):
     calls = _Calls()
     assert ticket.run(["add", "home-261119-01", _file(tmp_path, "a.txt", "did it")], calls) == 0
@@ -72,54 +58,13 @@ def test_withdraw_sends_why_from_its_file_and_prints_the_state(tab, tmp_path, ca
     assert capsys.readouterr().out == "home-261119-01 (open)\n"
 
 
-@pytest.mark.parametrize("words", [["--kind", "decide", "{q}"], ["{q}", "--kind", "decide"]])
-def test_ask_takes_its_kind_before_or_after_the_file(tab, tmp_path, words):
-    calls = _Calls()
-    question = _file(tmp_path, "q.txt", "A or B?")
-    assert ticket.run(["ask", "home-261119-01", *[question if w == "{q}" else w for w in words]], calls) == 0
-    assert calls.made[0][:2] == ("/tickets/home-261119-01/asks", {"from": "ses_a", "kind": "decide", "text": "A or B?"})
-
-
-def test_ask_sends_its_due_day(tab, tmp_path):
-    calls = _Calls()
-    words = ["ask", "home-261119-01", "--due", "2026-12-01", "--kind", "decide", _file(tmp_path, "q.txt", "A or B?")]
-    assert ticket.run(words, calls) == 0
-    assert calls.made[0][:2] == ("/tickets/home-261119-01/asks", {"from": "ses_a", "kind": "decide", "due": "2026-12-01", "text": "A or B?"})
-
-
-def test_ask_sends_urgent_only_when_given(tab, tmp_path):
-    calls = _Calls()
-    question = _file(tmp_path, "q.txt", "A or B?")
-    assert ticket.run(["ask", "home-261119-01", "--kind", "decide", question, "--urgent"], calls) == 0
-    assert calls.made[0][1]["urgent"] == "true"
-
-
-def test_ask_sends_the_recommendation_from_its_file(tab, tmp_path):
-    calls = _Calls()
-    words = ["ask", "home-261119-01", "--kind", "mac", _file(tmp_path, "q.txt", "plug it in"), "--recommend",
-             _file(tmp_path, "r.txt", "now")]
-    assert ticket.run(words, calls) == 0
-    assert calls.made[0][1] == {"from": "ses_a", "kind": "mac", "text": "plug it in", "recommend": "now"}
-
-
-def test_pass_waits_as_long_as_a_message_that_wakes_a_tab_and_prints_who_has_it(tab, capsys):
-    calls = _Calls(body={"ok": True, "id": "home-261119-01", "to": "ses_b"})
-    assert ticket.run(["pass", "home-261119-01", "client work"], calls) == 0
-    assert calls.made == [("/tickets/home-261119-01/pass", {"from": "ses_a", "to": "client work"}, None, ticket.LONG_TIMEOUT_SEC)]
-    assert capsys.readouterr().out == "渡しました: home-261119-01 → ses_b\n"
-
-
-def test_a_ticket_of_the_other_machine_is_used_with_the_same_commands_to_this_machines_backend(tab, tmp_path, capsys):
-    calls = _Calls(body={"ok": True, "id": "company-261119-03", "status": "open", "to": "company:ses_x"})
+def test_a_ticket_of_the_other_machine_is_used_with_the_same_commands_to_this_machines_backend(tab, tmp_path):
+    calls = _Calls(body={"ok": True, "id": "company-261119-03", "status": "open"})
     note = _file(tmp_path, "n.txt", "did it")
     assert ticket.run(["add", "company-261119-03", note], calls) == 0
     assert ticket.run(["close", "company-261119-03", note], calls) == 0
-    assert ticket.run(["pass", "company-261119-03", "company:notes"], calls) == 0
     assert [(path, timeout) for path, _form, _method, timeout in calls.made] == [
-        ("/tickets/company-261119-03/entries", ticket.LONG_TIMEOUT_SEC), ("/tickets/company-261119-03/close", ticket.LONG_TIMEOUT_SEC),
-        ("/tickets/company-261119-03/pass", ticket.LONG_TIMEOUT_SEC)]
-    assert calls.made[2][1] == {"from": "ses_a", "to": "company:notes"}
-    assert "渡しました: company-261119-03 → company:ses_x" in capsys.readouterr().out
+        ("/tickets/company-261119-03/entries", ticket.LONG_TIMEOUT_SEC), ("/tickets/company-261119-03/close", ticket.LONG_TIMEOUT_SEC)]
 
 
 def test_show_of_a_ticket_of_the_other_machine_says_whose_it_is(tab, capsys):
@@ -148,52 +93,13 @@ def test_show_has_no_wait_line_when_no_answer_is_on_its_way(tab, capsys):
     assert "答えの届け待ち" not in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("word, code", [("ask", "ticket_ask_elsewhere"), ("add", "ticket_peer_down"), ("pass", "ticket_inside_boundary")])
+@pytest.mark.parametrize("word, code", [("withdraw", "ticket_ask_elsewhere"), ("add", "ticket_peer_down")])
 def test_what_the_other_machines_ticket_refuses_is_printed_with_its_code(tab, tmp_path, capsys, word, code):
     refused = _Calls(status=409, body={"detail": {"code": code, "message": "the reason"}})
-    words = {"ask": ["ask", "company-261119-03", "--kind", "decide", _file(tmp_path, "q.txt", "x")],
-             "add": ["add", "company-261119-03", _file(tmp_path, "a.txt", "x")], "pass": ["pass", "company-261119-03", "ses_b"]}[word]
+    words = {"withdraw": ["withdraw", "company-261119-03", _file(tmp_path, "q.txt", "x")],
+             "add": ["add", "company-261119-03", _file(tmp_path, "a.txt", "x")]}[word]
     assert ticket.run(words, refused) == 1
     assert f"[{code}]: the reason" in capsys.readouterr().err
-
-
-def test_pass_finds_an_outward_name_the_way_send_does(tab, capsys):
-    calls = _Calls(body={"ok": True, "id": "company-261121-11", "to": "ses_0365e1ffdd91"})
-    resolved = []
-
-    def resolve(to):
-        resolved.append(to)
-        return ("ses_0365e1ffdd91", None) if to == "まとめの階層" else (to, None)
-
-    assert ticket.run(["pass", "company-261121-11", "まとめの階層"], calls, resolve) == 0
-    assert resolved == ["まとめの階層"]
-    assert calls.made[0][1] == {"from": "ses_a", "to": "ses_0365e1ffdd91"}
-
-
-def test_pass_stops_before_the_backend_when_the_name_cannot_be_found(tab, capsys):
-    calls = _Calls()
-
-    def resolve(to):
-        return "", ("agent_message_ambiguous_receiver", "id で指定してください: ses_x, ses_y")
-
-    assert ticket.run(["pass", "company-261121-11", "まとめの階層"], calls, resolve) == 1
-    assert calls.made == []
-    assert "票を渡せませんでした [agent_message_ambiguous_receiver]: id で指定してください" in capsys.readouterr().err
-
-
-def test_only_pass_resolves_a_receiver(tab, tmp_path):
-    calls = _Calls()
-    note = _file(tmp_path, "n.txt", "did it")
-
-    def resolve(to):
-        raise AssertionError("only pass names a receiver")
-
-    assert ticket.run(["add", "home-261119-01", note], calls, resolve) == 0
-
-
-def test_pass_says_when_the_line_is_kept_for_a_stopped_tab(tab, capsys):
-    ticket.run(["pass", "home-261119-01", "ses_b"], _Calls(body={"ok": True, "id": "x", "to": "ses_b", "kept": True}))
-    assert "口座の線で止まっています" in capsys.readouterr().out
 
 
 def test_show_reads_with_the_tab_as_the_reader_and_prints_every_line(tab, capsys):
@@ -216,15 +122,30 @@ def test_show_reads_with_the_tab_as_the_reader_and_prints_every_line(tab, capsys
 
 
 @pytest.mark.parametrize("words", [
-    [], ["unknown"], ["new"], ["new", "T"], ["new", "T", "b", "--loud"], ["show"], ["show", "a", "b"], ["add", "id"],
-    ["ask", "id", "f"], ["ask", "id", "--kind", "later", "f"], ["ask", "id", "--kind", "decide"],
-    ["ask", "id", "--kind", "decide", "f", "g"], ["ask", "id", "--kind", "decide", "--kind", "mac", "f"],
-    ["close"], ["close", "id", "f", "g"], ["pass", "id"], ["withdraw", "id"], ["withdraw", "id", "f", "g"],
+    [], ["unknown"], ["show"], ["show", "a", "b"], ["add", "id"], ["close"], ["close", "id", "f", "g"], ["withdraw", "id"],
+    ["withdraw", "id", "f", "g"],
 ])
 def test_words_that_are_not_a_form_print_the_usage_and_call_nothing(tab, capsys, words):
     calls = _Calls()
     assert ticket.run(words, calls) == 2
-    assert calls.made == [] and "tabs ticket new" in capsys.readouterr().err
+    assert calls.made == [] and "tabs ticket show" in capsys.readouterr().err
+
+
+@pytest.mark.parametrize(("words", "path"), [
+    (["new", "Title", "body.txt", "--operator-said"], "/tickets"),
+    (["new"], "/tickets"),
+    (["ask", "home-261119-01", "--kind", "decide", "q.txt", "--urgent"], "/tickets/home-261119-01/asks"),
+    (["ask"], "/tickets/_/asks"),
+    (["pass", "home-261119-01", "client work"], "/tickets/home-261119-01/pass"),
+    (["pass"], "/tickets/_/pass"),
+])
+def test_new_ask_and_pass_call_the_backend_with_the_sender_only_and_print_what_it_refuses_with(tab, capsys, words, path):
+    refused = _Calls(status=410, body={"detail": {"code": "ticket_moved_to_deck", "message": "`tabs deck add` を使ってください"}})
+    assert ticket.run(words, refused) == 1
+    assert refused.made == [(path, {"from": "ses_a"}, None, None)]
+    err = capsys.readouterr().err
+    assert err.endswith("[ticket_moved_to_deck]: `tabs deck add` を使ってください\n")
+    assert err.startswith(f"tabs: {ticket.HEADINGS[words[0]]} ")
 
 
 def test_without_a_tab_id_nothing_is_called(monkeypatch, capsys):
@@ -241,9 +162,8 @@ def test_a_file_that_cannot_be_read_is_said_and_nothing_is_called(tab, tmp_path,
 
 
 @pytest.mark.parametrize(("word", "heading"), [
-    (["new", "T", "{f}"], "票を開けませんでした"), (["show", "id"], "票を読めませんでした"),
-    (["add", "id", "{f}"], "票に書き足せませんでした"), (["ask", "id", "--kind", "mac", "{f}"], "票を操作者の前に出せませんでした"),
-    (["withdraw", "id", "{f}"], "操作者への問いを下ろせませんでした"), (["close", "id"], "票を閉じられませんでした"), (["pass", "id", "ses_b"], "票を渡せませんでした"),
+    (["show", "id"], "票を読めませんでした"), (["add", "id", "{f}"], "票に書き足せませんでした"),
+    (["withdraw", "id", "{f}"], "操作者への問いを下ろせませんでした"), (["close", "id"], "票を閉じられませんでした"),
     (["mine"], "持っている票を読めませんでした"),
 ])
 def test_a_failure_goes_to_stderr_with_the_heading_and_the_code_and_ends_with_1(tab, tmp_path, capsys, word, heading):
@@ -293,14 +213,6 @@ def test_the_code_the_backend_answers_at_a_stop_is_printed_as_it_is_with_its_sen
 # --- --due and --waiting ---
 
 
-def test_new_sends_the_due_day_with_the_other_options_in_any_order(tab, tmp_path):
-    calls = _Calls(body={"ok": True, "id": "home-261119-01", "operator_said": True})
-    body = _file(tmp_path, "b.txt", "x")
-    assert ticket.run(["new", "--due", "2026-12-01", "T", body, "--operator-said"], calls) == 0
-    assert calls.made == [("/tickets", {"from": "ses_a", "title": "T", "operator_said": "true", "due": "2026-12-01", "text": "x"},
-                           None, None)]
-
-
 def test_add_sends_the_waiting_mark_and_the_due_day_and_neither_when_not_given(tab, tmp_path):
     calls = _Calls()
     text = _file(tmp_path, "a.txt", "waits for the review")
@@ -332,8 +244,7 @@ def test_a_refusal_of_the_shape_of_a_decision_is_printed_with_its_code(tab, tmp_
 
 @pytest.mark.parametrize("words", [
     ["add", "id", "{f}", "--decided", "--decided"],
-    ["new", "T", "{f}", "--due"], ["new", "T", "{f}", "--due", "2026-12-01", "--due", "2026-12-02"], ["new", "T", "{f}", "--waiting"],
-    ["add", "id", "{f}", "--due"], ["add", "id", "{f}", "--operator-said"], ["add", "id", "--waiting", "--waiting", "{f}"],
+    ["add", "id", "{f}", "--due"], ["add", "id", "{f}", "--operator-said"], ["add", "id", "{f}", "--due", "x", "--due", "y"], ["add", "id", "--waiting", "--waiting", "{f}"],
     ["mine", "extra"], ["mine", "--waiting"], ["mine", "--json", "--json"],
 ])
 def test_an_option_that_is_not_there_is_given_twice_or_has_no_value_is_the_usage(tab, tmp_path, capsys, words):
@@ -367,7 +278,7 @@ def test_mine_asks_for_the_tab_with_the_start_of_its_conversation_and_prints_a_l
         _item("home-261119-03", status="waiting"), _item("home-261119-04", status="waiting")))
     record = _record(tmp_path, {"type": "summary"}, {"type": "user", "timestamp": "2026-11-21T01:00:00.000Z"},
                      {"type": "assistant", "timestamp": "2026-11-21T02:00:00.000Z"})
-    assert ticket.run(["mine"], calls, None, lambda: record) == 0
+    assert ticket.run(["mine"], calls, lambda: record) == 0
     assert calls.made == [("/tickets/held?tab=ses_a&since=2026-11-21T01%3A00%3A00.000Z", None, "GET", None)]
     assert capsys.readouterr().out.splitlines() == [
         "home-261119-01  open  操作者  [overdue idle 期限 2026-11-01]  Move the title — plan the move",
@@ -377,7 +288,7 @@ def test_mine_asks_for_the_tab_with_the_start_of_its_conversation_and_prints_a_l
 
 def test_mine_without_a_record_asks_without_since_and_says_so_when_there_is_nothing(tab, capsys):
     calls = _Calls(body=_held())
-    assert ticket.run(["mine"], calls, None, lambda: None) == 0
+    assert ticket.run(["mine"], calls, lambda: None) == 0
     assert calls.made == [("/tickets/held?tab=ses_a", None, "GET", None)]
     assert capsys.readouterr().out == "持っている票はありません\n"
 
@@ -499,7 +410,7 @@ def test_the_real_command_reaches_the_backend_through_tabs(tmp_path):
         env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "PWA_PORT": str(backend.server.server_port),
                "PWA_SID": "ses_a", "PYTHONDONTWRITEBYTECODE": "1"}
         body = _file(tmp_path, "body.txt", "Please move it.")
-        opened = subprocess.run([sys.executable, str(TABS), "ticket", "new", "Move it", body], capture_output=True, text=True,
+        opened = subprocess.run([sys.executable, str(TABS), "ticket", "add", "home-261119-01", body], capture_output=True, text=True,
                                 timeout=60, env=env)
         shown = subprocess.run([sys.executable, str(TABS), "ticket", "show", "home-261119-01"], capture_output=True, text=True,
                                timeout=60, env=env)
@@ -508,8 +419,8 @@ def test_the_real_command_reaches_the_backend_through_tabs(tmp_path):
         backend.close()
     assert opened.returncode == 0, opened.stderr
     assert shown.returncode == 0, shown.stderr
-    assert misused.returncode == 2 and "tabs ticket new" in misused.stderr
-    assert backend.calls == [("POST", "/tickets", {"from": "ses_a", "title": "Move it", "text": "Please move it."}),
+    assert misused.returncode == 2 and "tabs ticket show" in misused.stderr
+    assert backend.calls == [("POST", "/tickets/home-261119-01/entries", {"from": "ses_a", "text": "Please move it."}),
                              ("GET", "/tickets/home-261119-01?reader=ses_a", {"reader": "ses_a"})]
 
 
