@@ -101,7 +101,9 @@ describe('the colour of a level', () => {
   it('tells the four levels apart by the class of the tag and of the row', async () => {
     await show()
     const levels = ['Goal', 'Project', 'Bare task', 'Bare sub']
-    const tags = levels.map((title) => within(rowOf(title)).getAllByTestId('deck-list-level')[0].className)
+    // The subtask has no tag of its own: the head line of the subtasks, under its task, carries it.
+    const tags = [...levels.slice(0, 3).map((title) => within(rowOf(title)).getAllByTestId('deck-list-level')[0].className),
+      within(rowOf('Bare task')).getAllByTestId('deck-list-level')[1].className]
     const rows = levels.map((title) => rowOf(title).className.split(' ')[0])
     expect(new Set(tags).size).toBe(4)
     expect(new Set(rows).size).toBe(4)

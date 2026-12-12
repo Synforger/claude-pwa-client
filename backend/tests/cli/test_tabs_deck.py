@@ -177,6 +177,11 @@ def test_add_keeps_the_first_words_of_a_request_and_no_other_word_can_write_them
             plan_of(words[0], words[1:], "t", None)
 
 
+def test_the_next_step_of_a_task_is_written_with_add_and_changed_with_set() -> None:
+    assert plan_of("add", ["task", "T", "--next-step", "Read the list"], "t", None).body["fields"]["next_step"] == "Read the list"
+    assert plan_of("set", ["5", "--next-step", "Run the test"], "t", None).body["changes"] == {"next_step": "Run the test"}
+
+
 def test_ask_with_box3_stands_the_question_as_one_only_a_human_answers_whichever_door_it_goes_by() -> None:
     plain = plan_of("ask", ["Spend?", "--due", "2099-12-01"], "t", None)
     assert "needs_human" not in plain.body["fields"]

@@ -3,16 +3,17 @@
 // operator. The sums are the ones of `backend/deck/rules/totals.py`, so the screen and `tabs deck totals` say the same. No screen, no request.
 
 import { childrenByParent, isClosed } from './boardData.js'
+import { tierResolver } from './tierId.js'
 
 const OPERATOR = 'operator'
 const ESTIMATE_FIELDS = ['estimate_head_usd', 'estimate_children_usd', 'estimate_hours']
 const ACTUAL_FIELDS = ['actual_head_usd', 'actual_children_usd', 'actual_hours']
 
-/** @typedef {{ groups: Map<number | null, import('./boardData.js').Item[]>, byId: Map<number, import('./boardData.js').Item>, links: object[] }} BookFacts */
+/** @typedef {{ groups: Map<number | null, import('./boardData.js').Item[]>, byId: Map<number, import('./boardData.js').Item>, links: object[], tierOf: (item: object) => import('./tierId.js').Tier | null }} BookFacts */
 
 /** The lookups every figure below is worked out from, made once for a book as it is read. */
 export function bookFacts(book) {
-  return { groups: childrenByParent(book.items), byId: new Map(book.items.map((item) => [item.id, item])), links: book.links || [] }
+  return { groups: childrenByParent(book.items), byId: new Map(book.items.map((item) => [item.id, item])), links: book.links || [], tierOf: tierResolver(book.items) }
 }
 
 /** The numbers under `item` that `names` hold, from the lowest rows that hold a value (a row with estimated subtasks counts as them, not twice); null when none is held. */
@@ -48,16 +49,16 @@ export function progressOf(item, { groups }, level) {
 }
 
 /**
- * What holds a task back: the rows it depends on that are not closed, the books it waits for (named, nothing of what they hold) and,
- * while it is waiting, what it waits for.
- * @returns {({ kind: 'row', title: string } | { kind: 'book', book: string } | { kind: 'wait', text: string })[]}
+ * What holds a row back: the rows it depends on that are not closed (with the tier that holds each), the books it waits for (named,
+ * nothing of what they hold) and, while it is waiting, what it waits for.
+ * @returns {({ kind: 'row', title: string, tier: import('./tierId.js').Tier | null } | { kind: 'book', book: string } | { kind: 'wait', text: string })[]}
  */
-export function blockersOf(item, { byId, links }) {
+export function blockersOf(item, { byId, links, tierOf }) {
   const held = []
   for (const link of links) {
     if (link.kind !== 'depends' || link.item_id !== item.id) continue
     const other = byId.get(link.other_id)
-    if (other && !isClosed(other)) held.push({ kind: 'row', title: other.title })
+    if (other && !isClosed(other)) held.push({ kind: 'row', title: other.title, tier: tierOf(other) })
     else if (!other && link.external_db) held.push({ kind: 'book', book: link.external_db })
   }
   const waiting = item.state === 'waiting' ? [item.wait_condition, item.waiting_on].filter(Boolean).join(' / ') : ''

@@ -11,6 +11,9 @@ import TierTag from './TierTag.jsx'
 /** How many marks a row shows on its own; more than this fold into one button that shows them all when it is pressed. */
 export const MARKS_SHOWN = 2
 
+/** The marks that are red: a date passed (late) or a deadline that is near or passed. The rest of the marks are not coloured. */
+const RED_MARKS = new Set(['late_start', 'overdue', 'due_passed', 'deadline_soon'])
+
 function MarkCell({ item }) {
   const { t } = useListBook()
   const [open, setOpen] = useState(false)
@@ -24,7 +27,7 @@ function MarkCell({ item }) {
         </button>
       )}
       {(!folds || open) && marks.map((mark) => (
-        <span key={mark} className="deck-mark" title={labelOr(t, `deck.mark_${mark}_hint`, mark)} data-testid="deck-list-mark" data-mark={mark}>{labelOr(t, `deck.mark_${mark}`, mark)}</span>
+        <span key={mark} className={`deck-mark${RED_MARKS.has(mark) ? ' deck-mark-late' : ''}`} title={labelOr(t, `deck.mark_${mark}_hint`, mark)} data-testid="deck-list-mark" data-mark={mark}>{labelOr(t, `deck.mark_${mark}`, mark)}</span>
       ))}
     </>
   )

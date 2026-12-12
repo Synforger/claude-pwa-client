@@ -79,11 +79,15 @@
 .deck-tag-operator { color: var(--accent); }
 .deck-standing { color: #cdbb85; }
 
-.deck-goal {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 12px 6px 4px; margin-top: 6px;
-  background: #2a2617; border: 1px solid #4a3f1c; border-left: 4px solid var(--deck-level-goal); border-radius: 8px;
-}
+/* A goal holds its projects inside, so the yellow line at its left runs down the whole of what it holds (as a project's blue line does). */
+.deck-goal { margin-top: 6px; padding-bottom: 6px; background: #2a2617; border: 1px solid #4a3f1c; border-left: 4px solid var(--deck-level-goal); border-radius: 8px; }
+.deck-goal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 12px 0 4px; }
+.deck-goal-body { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 0 8px; }
+.deck-goal-body > .deck-project { margin-left: 0; }
 .deck-goal .deck-list-title { font-size: 15px; font-weight: 700; }
+/* The obstacle of a goal or a project: the late tasks under it, on a line of their own. */
+.deck-obstacle { flex: 1 0 100%; padding-left: 32px; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-late { color: #e5534b; }
 .deck-goal-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 12px; margin-left: auto; font-size: 12px; color: #cdbb85; }
 
 .deck-project { margin-left: 14px; padding: 6px 12px 6px 4px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 4px solid var(--deck-level-project); border-radius: 8px; }
@@ -97,9 +101,8 @@
 
 .deck-task { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 0 6px 6px; border-top: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-task); }
 .deck-task:first-child { border-top: none; }
-.deck-box { flex: none; width: 14px; height: 14px; box-sizing: border-box; border: 1.5px solid #888; border-radius: 3px; font-size: 10px; line-height: 11px; text-align: center; color: #3fb27f; }
-.deck-box-done { border-color: #3fb27f; }
-.deck-box-provisional { border-style: dashed; }
+/* A provisional task (awaiting confirmation) is a dashed row: the state is told by a shape and a sign, never by a box that looks pressable. */
+.deck-task-provisional { border: 1px dashed var(--deck-level-task); border-left-style: dashed; border-radius: 6px; }
 .deck-task-main { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .deck-task-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .deck-task-note { font-size: 12px; color: var(--dim, #8a8f98); }
@@ -116,7 +119,7 @@
 .deck-col-marks { grid-area: marks; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
 .deck-col-tier { grid-area: tier; }
 .deck-col-tier .deck-tag { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: top; box-sizing: border-box; }
-.deck-marks-fold { padding: 0 6px; font: inherit; font-size: 11px; color: #d29922; background: none; border: 1px dashed #d29922; border-radius: 8px; cursor: pointer; }
+.deck-marks-fold { padding: 0 6px; font: inherit; font-size: 11px; color: inherit; background: none; border: 1px dashed currentColor; border-radius: 8px; cursor: pointer; }
 /* A list narrower than its five columns need (the widths above and the room of a row's own handle, box and indent): two lines, state / due /
    deadline over marks / tier, and the row never grows sideways. */
 @container (max-width: 680px) {
@@ -125,11 +128,14 @@
     grid-template-areas: "state due deadline" "marks marks tier";
   }
 }
-.deck-row-state-doing { color: #7cc4ff; }
-.deck-row-state-waiting { color: #d9a03b; }
+/* The colours belong to the four levels, so a state is told by a sign and a shape (▶ doing, ❚❚ waiting, ✓ done), and red is only a day
+   that has passed or a deadline. */
+.deck-row-state-doing::before { content: '▶ '; font-size: 10px; }
+.deck-row-state-waiting::before { content: '❚❚ '; font-size: 9px; }
+.deck-row-state-done::before { content: '✓ '; }
 .deck-row-deadline { color: #e5534b; }
 .deck-row-due-late { color: #e5534b; }
-.deck-row-due-soon { color: #d9a03b; }
+.deck-list .deck-row-due-soon { color: inherit; font-weight: 700; }
 .deck-row-label { margin-right: 6px; }
 .deck-row-assignee { color: var(--dim, #8a8f98); }
 
@@ -139,11 +145,12 @@
 .deck-you { color: var(--accent); font-weight: 700; }
 .deck-subs-question { min-width: 0; overflow-wrap: anywhere; }
 .deck-subtask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0 4px 6px; border-left: 3px solid var(--deck-level-subtask); }
+.deck-subtask .deck-task-main { flex: 1 1 180px; }
 .deck-subtask .deck-list-title { font-size: 13px; font-weight: 500; }
-.deck-mark { padding: 0 6px; font-size: 11px; color: #d29922; border: 1px solid #d29922; border-radius: 8px; }
+.deck-mark { padding: 0 6px; font-size: 11px; color: var(--text); border: 1px solid currentColor; border-radius: 8px; }
+.deck-mark-late { color: #e5534b; }
 .deck-health { padding: 0 6px; font-size: 11px; border-radius: 8px; border: 1px solid var(--border, #333); }
-.deck-health-on_track { color: #3fb950; border-color: #3fb950; }
-.deck-health-at_risk { color: #d29922; border-color: #d29922; }
+.deck-health-at_risk::before, .deck-health-late::before { content: '▲ '; font-size: 9px; }
 .deck-health-late { color: #e5534b; border-color: #e5534b; }
 .deck-health-advice { border-style: dashed; }
 

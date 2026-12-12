@@ -16,7 +16,8 @@ class Item:
     or a person's name for `assignee`). `wait_condition` is the one line that says what must happen for a waiting row to
     go on. `source_name` and `source_id` are the key of a row that mirrors a row of an outside list: one pair names one
     row in a file. `request_text` is the first words of a request as they were said: written when the row is made, never
-    changed after."""
+    changed after. `next_step` is the one sentence that says what is done next on a task: the owner of the row rewrites it
+    as the work moves."""
 
     id: int | None = None
     level: Level = Level.TASK
@@ -58,6 +59,7 @@ class Item:
     created_at: str = ""
     updated_at: str = ""
     request_text: str | None = None
+    next_step: str | None = None
 
     def with_changes(self, **changes: Any) -> Item:
         """A copy with the named fields replaced."""
