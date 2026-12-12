@@ -1,0 +1,187 @@
+"""Filling the actuals of a row that is being done from the cost records of the conversations it was worked in: the head's dollars
+are what the conversation that took the row up cost in the stretch (`rules/actual_span.py`), the children's dollars what the child
+tabs it opened in the stretch (and theirs) cost, the hours the time that conversation answered in it. Only the values the done
+was given none for are filled, so a value that was given wins, and each is a line of the record that says it was filled in by
+itself. When a value cannot be counted (no record, no price table, an answer with no price, a record in the stretch whose parent is
+not known) nothing is written for it and the reason is a code (`actuals_not_filled:<reason>`) that is added to the refusal that
+follows. Reads the conversation records and the price table; called by `routes/deck.py` and `routes/deck_operator.py`.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from dataclasses import dataclass, field
+from datetime import datetime
+from pathlib import Path
+from typing import Callable, Iterable
+
+from backend._common import config as _config
+from backend.deck.item import ACTUAL_FIELDS
+from backend.deck.refused import Refused
+from backend.deck.rules import actual_span
+from backend.deck.rules.actual_span import WorkSpan
+from backend.deck.rules.dates import parse_time
+from backend.deck.rules.required_fields import entry_value_problems
+from backend.deck.service import item_service, read_service
+from backend.deck.service.change_result import ChangeResult
+from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.vocabulary import State
+from backend.deck.writer import Writer
+from backend.jsonl import history, jsonl_watcher, tab_records
+from backend.usage import record_cost
+
+logger = logging.getLogger(__name__)
+
+CODE = "actuals_not_filled"
+USD_DECIMALS = 4
+HOURS_DECIMALS = 4
+
+
+@dataclass
+class _Counted:
+    """What the stretches of one done add up to. A value is None when it could not be counted, and `why` says why (by field)."""
+
+    head_usd: float | None = 0.0
+    children_usd: float | None = 0.0
+    hours: float | None = 0.0
+    why: dict[str, str] = field(default_factory=dict)
+
+
+def done_with_fill(database: DeckDatabase, writer: Writer, item_id: int, move: Callable[[], ChangeResult], *,
+                   at: str | None = None) -> ChangeResult:
+    """Make the move to done (`move`) after filling the actuals it was given none for. A refusal for a missing actual says in its
+    codes why the value could not be filled, so that the refusal does not read as if nothing had been tried."""
+    reasons = fill_before_done(database, writer, item_id, at=at)
+    try:
+        return move()
+    except Refused as error:
+        if reasons and any(code.startswith("missing_field:actual_") for code in error.codes):
+            raise Refused([*error.codes, *reasons]) from error
+        raise
+
+
+def fill_before_done(database: DeckDatabase, writer: Writer, item_id: int, *, at: str | None = None) -> list[str]:
+    """Fill the actuals the done of the row `item_id` was given none for. → the codes that say why a value that is asked for could
+    not be filled (empty when nothing is asked or all were filled)."""
+    item = read_service.get_item(database, item_id)
+    if item is None:
+        return []
+    missing = [code.split(":", 1)[1] for code in entry_value_problems(item.with_changes(state=State.DONE))
+               if code.startswith("missing_field:actual_")]
+    if not missing:
+        return []
+    starts = actual_span.start_points(read_service.events_of(database))
+    done_at = parse_time(database.stamp(at))
+    spans = actual_span.work_spans(starts, item_id, done_at) if done_at is not None else []
+    if not spans:
+        return [f"{CODE}:no_stretch"]
+    prices = record_cost.load_prices(_config.MODEL_PRICES_PATH)
+    if prices is None:
+        return [f"{CODE}:no_price_table"]
+    counted = _count(spans, prices)
+    values = {"actual_head_usd": counted.head_usd, "actual_children_usd": counted.children_usd, "actual_hours": counted.hours}
+    found = {name: round(value, USD_DECIMALS if name.endswith("_usd") else HOURS_DECIMALS)
+             for name, value in values.items() if name in missing and value is not None}
+    if found:
+        item_service.fill_actuals(database, writer, item_id, found, at=at)
+    return [f"{CODE}:{counted.why[name]}" for name in ACTUAL_FIELDS if name in missing and name not in found and name in counted.why]
+
+
+def _count(spans: list[WorkSpan], prices: dict) -> _Counted:
+    counted = _Counted()
+    for span in spans:
+        head = _head_records(span.tab, span.session)
+        if not head:
+            counted.head_usd = counted.hours = None
+            counted.why.update(actual_head_usd="no_record", actual_hours="no_record")
+        else:
+            usd, unpriced = record_cost.spent(head, [(span.start, span.end)], prices)
+            if unpriced:
+                counted.head_usd = None
+                counted.why["actual_head_usd"] = f"unpriced_answers:{unpriced}"
+            elif counted.head_usd is not None:
+                counted.head_usd += usd
+            if counted.hours is not None:
+                counted.hours += actual_span.worked_hours(_answer_times(head), span)
+        _count_children(counted, span, prices)
+    return counted
+
+
+def _count_children(counted: _Counted, span: WorkSpan, prices: dict) -> None:
+    family = tab_records.descendants_of(span.tab)
+    known = {row.tab for row in family}
+    unplaced = {row.path for row in tab_records.unplaced()
+                if row.tab != span.tab and row.tab not in known and _created_in(row.path, span)}
+    if unplaced:
+        counted.children_usd = None
+        counted.why["actual_children_usd"] = f"unplaced_records:{len(unplaced)}"
+        return
+    by_tab: dict[str, list[Path]] = {}
+    for row in family:
+        by_tab.setdefault(row.tab, []).append(row.path)
+    included = [path for paths in by_tab.values() if any(_created_in(path, span) for path in paths) for path in paths]
+    usd, unpriced = record_cost.spent([path for path in included if path.is_file()], [(span.start, span.end)], prices)
+    if unpriced:
+        counted.children_usd = None
+        counted.why["actual_children_usd"] = f"unpriced_answers:{unpriced}"
+    elif counted.children_usd is not None:
+        counted.children_usd += usd
+
+
+def _head_records(tab: str, session: str) -> list[Path]:
+    """The records of the conversation `session` of `tab`: those noted for the tab, its ended conversations and the one it runs."""
+    now = jsonl_watcher.get_jsonl_for(tab)
+    found = [*tab_records.of(tab), *(path for path, _base in history.ended(tab) if path is not None), *([now] if now is not None else [])]
+    return list({str(path): path for path in found if path.stem == session and path.is_file()}.values())
+
+
+def _created_in(record: Path, span: WorkSpan) -> bool:
+    """Whether the first line of `record` that has a time falls in the stretch: the tab was opened in it."""
+    try:
+        if record.stat().st_mtime < span.start.timestamp():
+            return False
+    except OSError:
+        return False
+    first = _first_time(record)
+    return first is not None and span.start <= first < span.end
+
+
+def _first_time(record: Path) -> datetime | None:
+    try:
+        with record.open(encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    stamp = json.loads(line).get("timestamp")
+                except (ValueError, AttributeError):
+                    continue
+                if (moment := parse_time(stamp if isinstance(stamp, str) else None)) is not None:
+                    return moment
+    except OSError:
+        logger.info("record not read for its first time: %s", record, exc_info=True)
+    return None
+
+
+def _answer_times(records: Iterable[Path]) -> list[datetime]:
+    """The times of the answers the records hold, each answer once (a resumed conversation copies lines)."""
+    seen: set[str] = set()
+    found: list[datetime] = []
+    for record in records:
+        try:
+            with record.open(encoding="utf-8") as handle:
+                for line in handle:
+                    if '"assistant"' not in line:
+                        continue
+                    try:
+                        row = json.loads(line)
+                    except ValueError:
+                        continue
+                    message = row.get("message")
+                    if row.get("type") != "assistant" or not isinstance(message, dict) or message.get("id") in seen:
+                        continue
+                    moment = parse_time(row.get("timestamp") if isinstance(row.get("timestamp"), str) else None)
+                    if moment is not None:
+                        seen.add(message.get("id"))
+                        found.append(moment)
+        except OSError:
+            logger.info("record not read for its answers: %s", record, exc_info=True)
+    return found

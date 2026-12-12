@@ -17,7 +17,7 @@ from backend._common.errors import raise_error
 from backend._common.local_door import require_this_machine
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import book_reader, deck_wake, notice_sender
+from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
 from backend.deck.doors.caller import Caller, caller_of
 from backend.deck.doors.open_books import database_of
@@ -303,8 +303,15 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
     """Move a row to a state, with the reason of a cancel and the proof of a done."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    result = await _write(declaration, judged_text({}, body.reason, body.evidence), lambda: item_service.move_state(
-        database, caller.writer, item, State(body.to), reason=body.reason, evidence=body.evidence, at=body.at))
+    def move() -> ChangeResult:
+        return item_service.move_state(database, caller.writer, item, State(body.to), reason=body.reason, evidence=body.evidence, at=body.at)
+
+    def work() -> ChangeResult:
+        if State(body.to) is not State.DONE:
+            return move()
+        return actual_fill.done_with_fill(database, caller.writer, item, move, at=body.at)
+
+    result = await _write(declaration, judged_text({}, body.reason, body.evidence), work)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item),
             "told": _tell(caller, declaration, database, result)}
 

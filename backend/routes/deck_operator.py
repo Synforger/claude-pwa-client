@@ -16,7 +16,7 @@ from backend._common.errors import raise_error
 from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_its_screen
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import book_reader, deck_wake, notice_sender
+from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender
 from backend.deck.doors.book_access import default_book_name
 from backend.deck.doors.caller import OPERATOR_WRITER, caller_of
 from backend.deck.doors.open_books import database_of
@@ -217,8 +217,11 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckOpera
     """The operator moves a row to a state (a goal is closed here only)."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    result = await _write(declaration, lambda: item_service.move_state(
-        database, OPERATOR_WRITER, item, State(body.to), reason=body.reason, evidence=body.evidence, at=body.at))
+    def move() -> ChangeResult:
+        return item_service.move_state(database, OPERATOR_WRITER, item, State(body.to), reason=body.reason, evidence=body.evidence, at=body.at)
+
+    result = await _write(declaration, lambda: move() if State(body.to) is not State.DONE else actual_fill.done_with_fill(
+        database, OPERATOR_WRITER, item, move, at=body.at))
     told = notice_sender.tell(declaration.name, database, result.notices)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item), "told": told}
 

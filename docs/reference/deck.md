@@ -180,6 +180,17 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 値は着手・済の前に `set` か `actual` で書くか、 同じ命令で渡します。 命令は値の書きを先に打ち、 通ってから状態を動かします (値が断られたら
 状態は動きません)。
 
+**済の実績は、 省くと記録から入ります**。 済に入る時に実績の値が無い欄は、 backend が会話の記録から数えて埋めます (渡された値はそのままで、 渡した値が勝ちます)。
+数える区間は、 着手 (`start` の出来事の時刻) から済の時刻までです。 同じ会話で別の行が後から着手されていたら、 その着手の時刻で区間を切り、 同じ行を別の会話が
+引き継いだ時もそこで切ります (区間は重なりません)。 頭の $ は着手した会話の区間の cost、 子の $ はそのタブが区間の中に立てた子のタブ (子の子も) の区間の cost、
+工数は区間の中で頭の会話が応答していた時間の和です (応答と応答の間が 10 分より空いた所は 10 分までしか数えません。 定数 `ACTIVE_GAP_MAX_MINUTES`)。
+cost は票の集計と同じ単価の表 (`model_prices`) と会話の記録 (`backend/usage/record_cost.py`) から出し、 子のタブは記録の控え (`backend/jsonl/tab_records.py` の
+`parent`) で辿ります。 埋めた値は記録の行に `"auto": "cost_record"` が付き、 後から人が直せます。
+数えられない時は何も埋めず、 今まで通り `missing_field:actual_*` で断り、 断りの `codes` に理由 `actuals_not_filled:<理由>` が付きます:
+`no_stretch` (着手の記録に会話の印が無い・区間が無い)・`no_price_table` (単価の表が読めない)・`no_record` (着手した会話の記録が読めない。 頭の $ と工数)・
+`unpriced_answers:<件数>` (単価の無い応答がある)・`unplaced_records:<本数>` (区間の中に親の分からない会話の記録がある。 子の $ だけ。
+`parent` の鍵を持つ前の控えの行です)。 理由の 1 つだけが数えられない時、 ほかの値は埋まります。
+
 ```
 tabs deck start <番号> --estimate-head-usd <$> --estimate-children-usd <$> --estimate-hours <時間>
 tabs deck done <番号> --evidence <文か @file> --actual-head-usd <$> --actual-children-usd <$> --actual-hours <時間>
