@@ -1,5 +1,6 @@
-"""What a ticket says, read out of its lines: the facts `row_draft.py` makes a Deck row from. Pure: no backend, no file.
-Used by `ticket_mover.py` and the tests.
+"""What a ticket says, read out of its lines (as the file keeps them): the facts `row_draft.py` makes a Deck row from. Pure: no
+backend, no file.
+Used by `doors/ticket_mover.py` and the tests.
 """
 from __future__ import annotations
 
@@ -42,17 +43,14 @@ class TicketFacts:
 
 
 def facts_of(summary: Mapping[str, Any], entries: Sequence[Mapping[str, Any]]) -> TicketFacts:
-    """The facts of the ticket whose row of the list is `summary` and whose lines (as its holder reads them) are `entries`. A line
-    the guard hid from the reader has no words, so it gives none."""
-    readable = [entry for entry in entries if not entry.get("hidden")]
-    first = next((entry for entry in readable if entry.get("kind") == OPENED), None)
+    """The facts of the ticket whose row of the index is `summary` (`id`, `status`, `due`) and whose lines are `entries`."""
+    first = next((entry for entry in entries if entry.get("kind") == OPENED), None)
     body = _text(first.get("text")) if first else ""
-    title = _text(first.get("title")) if first else ""
-    title = title or _text(summary.get("title")) or _first_line(body) or str(summary["id"])
-    asked = [entry for entry in readable if entry.get("kind") == ASKED]
+    title = (_text(first.get("title")) if first else "") or _first_line(body) or str(summary["id"])
+    asked = [entry for entry in entries if entry.get("kind") == ASKED]
     return TicketFacts(
         ticket=str(summary["id"]), status=str(summary.get("status", "")), title=_first_line(title), body=body,
-        due=_text(summary.get("due")) or None, latest=_latest_line(readable), ask=_ask_of(asked[-1]) if asked else None)
+        due=_text(summary.get("due")) or None, latest=_latest_line(entries), ask=_ask_of(asked[-1]) if asked else None)
 
 
 def _ask_of(entry: Mapping[str, Any]) -> AskFacts:

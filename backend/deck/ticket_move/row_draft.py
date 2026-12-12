@@ -1,6 +1,6 @@
 """The Deck row a ticket becomes: its kind, state and fields. A ticket waiting for the operator becomes a question under the
 standing task `判断待ち` of its holder's tier, in the operator's hands; any other open ticket becomes a task of that tier under
-its standing project. Pure: the ids of the parents are given. Used by `ticket_mover.py` and the tests.
+its standing project. Pure: the ids of the parents are given. Used by `doors/ticket_mover.py` and the tests.
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from backend.deck.rules.judged_text import ASK_DONE_CONDITION
-from scripts.ticket_move.ticket_facts import WAITING, WAITING_OPERATOR, TicketFacts
+from backend.deck.ticket_move.ticket_facts import WAITING, WAITING_OPERATOR, TicketFacts
 
 #: How much of a ticket's words go into the row. A row is read on a phone in one screen, and the whole ticket stays readable with
 #: `tabs ticket show` (a closed ticket is kept), so the row carries its head and the ticket's id.
