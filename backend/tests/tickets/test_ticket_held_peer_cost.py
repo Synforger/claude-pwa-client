@@ -9,11 +9,12 @@ import urllib.parse
 
 import pytest
 
+from backend._common import paths
 from backend.peers import peer_call
 from backend.tests.async_run import run
 from backend.tests.tickets.samples import PEER_URL, outside_ticket, relay_env  # noqa: F401
 from backend.tests.tickets.samples import ticket_env  # noqa: F401
-from backend.tickets import guard_command, relay_home, relay_judgement, ticket_entry, ticket_file, ticket_held, ticket_service
+from backend.tickets import guard_command, relay_home, ticket_entry, ticket_file, ticket_held, ticket_service
 
 TICKET_COUNT = 2
 LINES_PER_TICKET = 10
@@ -60,12 +61,12 @@ def company(relay_env, monkeypatch):
 
 def _long_ticket(number: int) -> str:
     """A ticket kept outside every boundary, held by the caller's tab, with `LINES_PER_TICKET` lines by 3 writers."""
-    ticket = outside_ticket(title=f"Ticket {number}", holder=relay_judgement.tab_of(CALLER, HOLDER))
-    holder_tab, holder_title = relay_judgement.writer_name(CALLER, HOLDER, "AP")
+    ticket = outside_ticket(title=f"Ticket {number}", holder=f"{CALLER}:{HOLDER}")
+    holder_tab, holder_title = f"{CALLER}:{HOLDER}", f"AP @{CALLER}"
     writers = [ticket_entry.Writer(holder_tab, holder_title, ""), ticket_entry.Writer("ses_b", "notes", "tiers/B")]
     for line in range(LINES_PER_TICKET - 1):
         entry = ticket_entry.make_entry(ticket_entry.ADDED, writers[line % 2], f"step {line}", at=ticket_service.now())
-        ticket_file.append(ticket_service.paths.TICKETS_DIR, ticket, entry)
+        ticket_file.append(paths.TICKETS_DIR, ticket, entry)
     return ticket
 
 

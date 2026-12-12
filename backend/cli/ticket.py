@@ -1,4 +1,4 @@
-"""`tabs ticket`: the requests that cross tabs, kept as one ticket each that tabs only add to (`docs/reference/tickets.md`).
+"""`tabs ticket`: read the requests that crossed tabs before Deck took them over, each kept as one ticket (`docs/reference/tickets.md`).
 
     tabs ticket show <id> [--since-mine]
                                 read the whole ticket by time; a line the guard does not let this tab read is one line saying so.
@@ -9,37 +9,19 @@
                                 the tickets this tab holds that are not closed, one line each (id, state, where it came from,
                                 marks, title, next step), the waiting ones counted on one line, and a machine that did not answer
                                 named. --json prints what the backend answered. --unsettled lists the open tickets this tab has
-                                not written to since its conversation began and that it may write to (= the ones a restart would
-                                drop): it ends with 1 when there are any, 0 and nothing printed when there are none, 3 when it
-                                could not look
-    tabs ticket add <id> <file> [--waiting] [--decided] [--due YYYY-MM-DD]
-                                add what you did (= nothing is removed or reworded; the holder does not change). --waiting sets
-                                the ticket aside until something happens (the text says what), and a plain add puts a waiting
-                                ticket back to open. --decided says you decided this and went on: the first paragraph of the
-                                file (up to the first blank line) must be exactly three lines (what you decided, why, how to
-                                undo it), else nothing is written (ticket_decided_shape). The operator sees it at the head of
-                                the ticket screen and can ask for it to be undone there. --due is the day it is due
-    tabs ticket withdraw <id> <file>
-                                take the question back when the operator answered it elsewhere (= in this tab's chat): the
-                                ticket is open again, and <file> (why, not empty) stays in it as a `withdrawn` line. Only the
-                                tab that holds the ticket, and only while it waits for the operator (ticket_not_waiting)
-    tabs ticket close <id> [<file>]
-                                close the ticket (= it stays; nothing can be added after). <file> is the last word
+                                not written to since its conversation began and that it may write to: it ends with 1 when there
+                                are any, 0 and nothing printed when there are none, 3 when it could not look
 
-    tabs ticket new | ask | pass ...
+    tabs ticket new | add | ask | pass | withdraw | close ...
                                 refused: the backend answers `ticket_moved_to_deck` and names the Deck command that does it now
-                                (`tabs deck add`, `tabs deck ask`), and this prints its sentence as it was given. Nothing else
-                                of the line is read
+                                (`tabs deck add`, `tabs deck set`, `tabs deck ask`, `tabs deck answer`, `tabs deck done`), and this
+                                prints its sentence as it was given. Nothing else of the line is read
 
-A ticket kept on the other machine (= the machine named at the head of its id) is used with the same commands: this machine's
-backend carries `show`, `add` and `close` to it. `withdraw` is refused there (`ticket_ask_elsewhere`), and a machine that
-does not answer is `ticket_peer_down` (= nothing was done; try again when it is back).
+A ticket kept on the other machine (= the machine named at the head of its id) is read with the same commands: this machine's
+backend carries `show` to it. A machine that does not answer is `ticket_peer_down` (= try again when it is back).
 
-A backend that is asked to stop answers a command that reads (`show`, `mine`) `ticket_backend_stopping`, and one that changes
-a ticket `ticket_not_sent` (nothing was written) or `ticket_unconfirmed` (it may have been: look with `show`). When no answer
-with a code came at all, the command says the same of what it could not tell: a read changed nothing (`ticket_not_read`), a
-write that never connected wrote nothing (`ticket_not_sent`) and one whose answer was lost may have been written
-(`ticket_unconfirmed`).
+A backend that is asked to stop answers a command that reads `ticket_backend_stopping`. When no answer with a code came at all,
+the command says so: a read changed nothing (`ticket_not_read`).
 
 `tabs.py` reads the command word and hands the rest here with its way of calling the backend and of finding this tab's
 conversation record. The sender is the tab's `PWA_SID`. A failure goes to stderr as `tabs: <heading> [<code>]: <reason>` and
@@ -56,13 +38,8 @@ from pathlib import Path
 
 from backend.tickets import ticket_headline
 
-#: What the call waits for a command that may be carried to the other machine: the backend judges the text and waits for the
-#: other machine's own check
-LONG_TIMEOUT_SEC = 300.0
-#: The words whose call waits that long
-LONG_WORDS = ("add", "close")
 #: The words whose door is refused (`ticket_moved_to_deck`): the call carries the sender only, and the backend's sentence is printed
-MOVED_WORDS = ("new", "ask", "pass")
+MOVED_WORDS = ("new", "add", "ask", "pass", "withdraw", "close")
 #: What `mine --unsettled` ends with when it found open tickets the tab has not written to, and when it could not look
 UNSETTLED_FOUND = 1
 UNSETTLED_NOT_LOOKED = 3
@@ -75,20 +52,13 @@ SINCE_MINE = "--since-mine"
 ALWAYS_SHOWN = ("opened", "operator")
 #: How `mine` names where a ticket came from, by the backend's `source`
 SOURCES = {"operator": "操作者", "tab": "別のタブ", "self": "自分"}
-NOT_SENT_CODE = "ticket_not_sent"
-UNCONFIRMED_CODE = "ticket_unconfirmed"
 NOT_READ_CODE = "ticket_not_read"
-#: The words whose command only reads: a failure of these changed nothing
-READING_WORDS = ("show", "mine")
 USAGE = (
     "tabs ticket show <id> [--since-mine]\n"
-    "       tabs ticket mine [--json] [--unsettled]\n"
-    "       tabs ticket add <id> <file> [--waiting] [--decided] [--due YYYY-MM-DD]\n"
-    "       tabs ticket withdraw <id> <file>\n"
-    "       tabs ticket close <id> [<file>]"
+    "       tabs ticket mine [--json] [--unsettled]"
 )
 #: The sentence at the head of a failure, per word
-HEADINGS = {"new": "票を開けませんでした", "show": "票を読めませんでした", "mine": "持っている票を読めませんでした",
+HEADINGS = {"show": "票を読めませんでした", "mine": "持っている票を読めませんでした", "new": "票を開けませんでした",
             "add": "票に書き足せませんでした", "ask": "票を操作者の前に出せませんでした",
             "withdraw": "操作者への問いを下ろせませんでした", "close": "票を閉じられませんでした", "pass": "票を渡せませんでした"}
 
@@ -105,82 +75,46 @@ def run(argv: list[str], call: Call, find_record: FindRecord | None = None) -> i
         return _mine(rest, call, find_record)
     since_mine = word == "show" and SINCE_MINE in rest
     rest = [w for w in rest if w != SINCE_MINE] if since_mine else rest
-    plan = _plan(word, rest)
-    if plan is None:
+    if word != "show" and word not in MOVED_WORDS or word == "show" and len(rest) != 1:
         print(f"使い方: {USAGE}", file=sys.stderr)
         return 2
     sender = os.environ.get("PWA_SID")
     if not sender:
         print("tabs: このタブの id (= PWA_SID) がありません。 PWA のタブの中から打ってください", file=sys.stderr)
         return 1
-    try:
-        path, form, method, files = plan
-        texts = {name: Path(file).read_text(encoding="utf-8") for name, file in files.items()}
-    except OSError as error:
-        print(f"tabs: {error.filename} を読めません: {error.strerror}", file=sys.stderr)
-        return 1
-    form = {**form, **texts}
-    if method == "GET":
-        status, body = call(f"{path}?reader={urllib.parse.quote(sender, safe='')}", None, "GET")
+    if word == "show":
+        status, body = call(f"/tickets/{urllib.parse.quote(rest[0], safe='')}?reader={urllib.parse.quote(sender, safe='')}", None, "GET")
     else:
-        timeout = LONG_TIMEOUT_SEC if word in LONG_WORDS else None
-        status, body = call(path, {"from": sender, **form}, **({"timeout": timeout} if timeout else {}))
+        status, body = call(_moved_path(word, rest), {"from": sender})
     if status == 200 and isinstance(body, dict) and body.get("ok"):
-        if word == "show":
-            # read from every line, before `--since-mine` leaves some out
-            body = {**body, "now": ticket_headline.headline(body.get("entries") or [], str(body.get("status"))),
-                    "delivery_waits": _delivery_waits(body)}
-        print(_shown(word, since_mine_of(body, sender) if since_mine else body))
+        body = {**body, "now": ticket_headline.headline(body.get("entries") or [], str(body.get("status")))}
+        print(_ticket_text(since_mine_of(body, sender) if since_mine else body))
         return 0
-    code, message = failure(status, body, reads=word in READING_WORDS)
+    code, message = failure(status, body)
     print(f"tabs: {HEADINGS[word]} [{code}]: {message}", file=sys.stderr)
     return 1
 
 
-def _plan(word: str, rest: list[str]) -> tuple[str, dict, str, dict[str, str]] | None:
-    """What to call for `word` and its arguments: (path, form fields, method, {form field: file to read}). None when the
-    words are not one of the forms of the usage."""
-    quoted = urllib.parse.quote(rest[0], safe="") if rest else ""
-    if word == "show" and len(rest) == 1:
-        return f"/tickets/{quoted}", {}, "GET", {}
-    if word == "add" and (split := _split(rest, ("--waiting", "--decided"), ("--due",))) and len(split[0]) == 2:
-        (_ticket, file), on, given = split
-        form = {**({"waiting": "true"} if "--waiting" in on else {}), **({"decided": "true"} if "--decided" in on else {}),
-                **({"due": given["--due"]} if given else {})}
-        return f"/tickets/{urllib.parse.quote(split[0][0], safe='')}/entries", form, "POST", {"text": file}
-    if word in MOVED_WORDS:
-        return _moved_plan(word, quoted)
-    if word == "withdraw" and len(rest) == 2:
-        return f"/tickets/{quoted}/withdraw", {}, "POST", {"text": rest[1]}
-    if word == "close" and len(rest) in (1, 2):
-        return f"/tickets/{quoted}/close", {}, "POST", {"text": rest[1]} if len(rest) == 2 else {}
-    return None
+def _moved_path(word: str, rest: list[str]) -> str:
+    """The door of a refused word, with the id as typed (any, since the backend refuses before it looks)."""
+    ticket = urllib.parse.quote(rest[0], safe="") if rest else "_"
+    return {"new": "/tickets", "add": f"/tickets/{ticket}/entries", "ask": f"/tickets/{ticket}/asks", "pass": f"/tickets/{ticket}/pass",
+            "withdraw": f"/tickets/{ticket}/withdraw", "close": f"/tickets/{ticket}/close"}[word]
 
 
-def _split(words: list[str], switches: tuple[str, ...], valued: tuple[str, ...]) -> tuple[list[str], set[str], dict[str, str]] | None:
-    """`words` as (the words that are no option, the `switches` given, the `valued` options with their value), the options
-    in any order. None for an option that is not one of them, one given twice, or one left without its value."""
+def _split(words: list[str], switches: tuple[str, ...]) -> tuple[list[str], set[str]] | None:
+    """`words` as (the words that are no option, the `switches` given), the options in any order. None for an option that is not
+    one of them or one given twice."""
     plain: list[str] = []
     on: set[str] = set()
-    given: dict[str, str] = {}
-    while words:
-        word, words = words[0], words[1:]
+    for word in words:
         if word in switches and word not in on:
             on.add(word)
-        elif word in valued and words and word not in given:
-            given[word], words = words[0], words[1:]
         elif word.startswith("--"):
             return None
         else:
             plain.append(word)
-    return plain, on, given
-
-
-def _moved_plan(word: str, quoted: str) -> tuple[str, dict, str, dict[str, str]]:
-    """The call of a refused word: its door with the id as typed (any, since the backend refuses before it looks), and no form."""
-    ticket = quoted or "_"
-    path = {"new": "/tickets", "ask": f"/tickets/{ticket}/asks", "pass": f"/tickets/{ticket}/pass"}[word]
-    return path, {}, "POST", {}
+    return plain, on
 
 
 def conversation_start(record: Path | None) -> str | None:
@@ -215,21 +149,20 @@ def unsettled_of(body: dict) -> list[dict]:
 
 
 def unsettled_text(tickets: list[dict]) -> str:
-    """What is said of tickets this tab has not written to: each one's id and title, and what to do before the conversation ends."""
+    """What is said of tickets this tab has not written to: each one's id and title, and where its work goes now."""
     lines = [f"  {ticket['id']}  {ticket.get('title') or '(題を読めません)'}" for ticket in tickets]
     return "\n".join([
-        "この会話がまだ書き足していない、 動いている票があります (= 起動し直すと、 次の会話は票の続きを知りません):", *lines,
-        "票ごとに `tabs ticket add <id> <file>` で今どこまで進んだかを書き (= 待つなら `--waiting`)、 渡すなら `tabs ticket pass`、"
-        " 終えたなら `tabs ticket close` にしてください"])
+        "この会話がまだ書き足していない、 動いている票があります (= 票は読むだけの記録になり、 書く口は畳みました):", *lines,
+        "続きは Deck の行に書いてください (`tabs deck add` で行を作り、 `tabs deck set` で進みを書きます)。 票は `tabs ticket show <id>` で読めます"])
 
 
 def _mine(rest: list[str], call: Call, find_record: FindRecord | None) -> int:
     """`tabs ticket mine [--json] [--unsettled]` (see the head of this file)."""
-    split = _split(rest, ("--json", "--unsettled"), ())
+    split = _split(rest, ("--json", "--unsettled"))
     if split is None or split[0]:
         print(f"使い方: {USAGE}", file=sys.stderr)
         return 2
-    _plain, on, _given = split
+    _plain, on = split
     sender = os.environ.get("PWA_SID")
     if not sender:
         print("tabs: このタブの id (= PWA_SID) がありません。 PWA のタブの中から打ってください", file=sys.stderr)
@@ -237,7 +170,7 @@ def _mine(rest: list[str], call: Call, find_record: FindRecord | None) -> int:
     since = conversation_start(find_record() if find_record else None)
     status, body = call(_held_path(sender, since), None, "GET")
     if status != 200 or not isinstance(body, dict) or not body.get("ok"):
-        code, message = failure(status, body, reads=True)
+        code, message = failure(status, body)
         print(f"tabs: {HEADINGS['mine']} [{code}]: {message}", file=sys.stderr)
         return UNSETTLED_NOT_LOOKED if "--unsettled" in on else 1
     if "--unsettled" in on:
@@ -271,13 +204,6 @@ def _mine_text(body: dict) -> str:
     return "\n".join(lines) if lines else "持っている票はありません"
 
 
-def _shown(word: str, body: dict) -> str:
-    """The line a success prints (= for `show`, the whole ticket)."""
-    if word == "show":
-        return _ticket_text(body)
-    return f"{body.get('id')} ({body.get('status')})"
-
-
 def since_mine_of(body: dict, me: str) -> dict:
     """The ticket with the lines up to this tab's last one left out, the request and the operator's words kept, and the
     number left out in `left_out`. Unchanged when this tab wrote no line."""
@@ -289,38 +215,12 @@ def since_mine_of(body: dict, me: str) -> dict:
     return {**body, "entries": kept, "left_out": len(entries) - len(kept)}
 
 
-#: What an answer of the operator's waits for (`answer_waiting` of the backend) → the end of its line in `show`
-WAIT_SENTENCES = {
-    "working": "持ち主のタブが作業中です。 turn の終わりで打ちます",
-    "no_holder": "持つタブがいません",
-    "queued": "次の見回りで打ちます",
-}
-
-
-def _delivery_waits(body: dict) -> list[str]:
-    """One line for each answer of the operator's still on its way: when it was given and what it waits for now. The time is
-    the `answered` line's (= the question's time when that line is not among the ones read)."""
-    given = {entry.get("asked_at"): entry.get("at") for entry in body.get("entries") or [] if entry.get("kind") == "answered"}
-    lines = []
-    for asked_at, waiting in (body.get("answer_waiting") or {}).items():
-        reason = waiting.get("reason")
-        if reason == "retry":
-            sentence = f"打ち直しを待っています (あと {waiting.get('retry_in_sec', 0)} 秒)"
-        elif reason in WAIT_SENTENCES:
-            sentence = WAIT_SENTENCES[reason]
-        else:
-            continue
-        lines.append(f"答えの届け待ち ({given.get(asked_at) or asked_at}): {sentence}")
-    return lines
-
-
 def _ticket_text(body: dict) -> str:
     wants = f" / 求める物: {body['wants']}" if body.get("wants") else ""
     home = f" ({body['home']} の機械の票)" if body.get("home") else ""
     lines = [f"票 {body.get('id')} ({body.get('status')}{wants}){home} 持ち主: {body.get('holder')}"]
     if body.get("now"):
         lines.append(f"今: {body['now']}")
-    lines += body.get("delivery_waits") or []
     lines.append("")
     if body.get("left_out"):
         lines += [f"(このタブが最後に書いた件までの {body['left_out']} 件は省いています。 全部は {SINCE_MINE} を外して読む)", ""]
@@ -339,18 +239,13 @@ def _ticket_text(body: dict) -> str:
     return "\n".join(lines).rstrip()
 
 
-def failure(status: int, body: object, *, reads: bool = False) -> tuple[str, str]:
-    """The code and the sentence of an answer that is not a success: the backend's own, or one made from the call. `reads` is
-    for a command that only reads: what it could not tell changed nothing, so it never says a ticket may have been written."""
+def failure(status: int, body: object) -> tuple[str, str]:
+    """The code and the sentence of an answer that is not a success: the backend's own, or one made from the call. What could not
+    be told changed nothing, since every word that is not refused only reads."""
     detail = body.get("detail") if isinstance(body, dict) else None
     if isinstance(detail, dict) and detail.get("code"):
         return str(detail["code"]), str(detail.get("message", ""))
     raw = str(detail.get("message")) if isinstance(detail, dict) and detail.get("message") else str(body)[:200]
-    if reads:
-        said = f"{raw}" if status == 0 else f"backend から答えを受け取れませんでした (HTTP {status}): {raw}"
-        return NOT_READ_CODE, (f"{said}。 読むだけの命令なので、 何も変わっていません。 backend が起動し直している間かもしれません。 "
-                               "少し待って、 同じ命令をもう一度打ってください")
-    if status == 0 and not (isinstance(detail, dict) and detail.get("may_have_arrived")):
-        return NOT_SENT_CODE, f"{raw}。 何も書いていません。 backend が起動し直している間かもしれません。 少し待ってやり直してください"
-    return UNCONFIRMED_CODE, (f"backend から答えを受け取れませんでした (HTTP {status}): {raw}。 票に書けているかもしれません。 "
-                              "やり直す前に `tabs ticket show` で確かめてください")
+    said = f"{raw}" if status == 0 else f"backend から答えを受け取れませんでした (HTTP {status}): {raw}"
+    return NOT_READ_CODE, (f"{said}。 読むだけの命令なので、 何も変わっていません。 backend が起動し直している間かもしれません。 "
+                           "少し待って、 同じ命令をもう一度打ってください")

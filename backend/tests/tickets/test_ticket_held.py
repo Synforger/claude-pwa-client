@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 import pytest
 
 from backend.tests.async_run import run
-from backend.tests.tickets.samples import outside_ticket, relay_env  # noqa: F401
+from backend.tests.tickets.samples import add_line, make_ticket, outside_ticket, relay_env, writer  # noqa: F401
 from backend.tests.tickets.samples import ticket_env  # noqa: F401
 from backend.tickets import ticket_entry, ticket_file, ticket_held, ticket_index, ticket_service
 
@@ -28,8 +28,8 @@ def _hold(ticket: str, holder: str, **row) -> None:
 
 
 def _line(folder, ticket: str, tab: str, text: str, *, at: str | None = None, kind: str = "added") -> None:
-    writer = ticket_service.writer_of(tab) if tab else ticket_entry.CLIENT_WRITER
-    ticket_file.append(folder, ticket, ticket_entry.make_entry(kind, writer, text, at=at or ticket_service.now()))
+    who = writer(tab) if tab else ticket_entry.CLIENT_WRITER
+    ticket_file.append(folder, ticket, ticket_entry.make_entry(kind, who, text, at=at or ticket_service.now()))
 
 
 def test_a_tab_is_given_the_tickets_it_holds_that_are_not_closed_and_no_other(ticket_env):
@@ -43,9 +43,8 @@ def test_a_tab_is_given_the_tickets_it_holds_that_are_not_closed_and_no_other(ti
 
 
 def test_a_ticket_is_given_with_its_title_state_source_due_day_marks_next_step_and_last_time(ticket_env):
-    ticket = run(ticket_service.open_ticket("ses_a", "Move the title", "Please move it.", operator_said=False,
-                                            due="2000-01-01"))["id"]
-    run(ticket_service.add("ses_b", ticket, "I looked at it\nand it is hard"))
+    ticket = make_ticket("ses_a", "Move the title", "Please move it.", due="2000-01-01")
+    add_line(ticket, "ses_b", "I looked at it\nand it is hard")
     _hold(ticket, "ses_b")
     item = _held("ses_b")["tickets"][0]
     last = [entry for entry in ticket_file.read(ticket_env.tickets, ticket) if entry["kind"] == "added"][0]["at"]
@@ -56,7 +55,7 @@ def test_a_ticket_is_given_with_its_title_state_source_due_day_marks_next_step_a
 
 def test_a_ticket_the_holder_opened_comes_from_itself_and_one_with_the_operators_words_from_the_operator(ticket_env):
     own = outside_ticket()
-    said = run(ticket_service.open_ticket("ses_a", "Said", "Request", operator_said=True))["id"]
+    said = make_ticket("ses_a", "Said", "Request", origin="operator")
     sources = {ticket["id"]: ticket["source"] for ticket in _held()["tickets"]}
     assert sources == {own: "self", said: "operator"}
 
@@ -110,8 +109,8 @@ def test_the_times_are_compared_as_times_whatever_offset_they_are_written_with(t
 
 def test_a_title_the_tab_may_not_read_is_not_given_and_only_the_two_lines_it_shows_are_judged(ticket_env):
     ticket = outside_ticket(title="a secret title")
-    run(ticket_service.add("ses_a", ticket, "middle one"))
-    run(ticket_service.add("ses_a", ticket, "a secret next step"))
+    add_line(ticket, "ses_a", "middle one")
+    add_line(ticket, "ses_a", "a secret next step")
     ticket_env.guard.use("read", read={"refuse_containing": "secret"})
     item = _held()["tickets"][0]
     assert (item["title"], item["next"]) == (None, ticket_entry.HIDDEN_TEXT)

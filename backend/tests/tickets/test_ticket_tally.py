@@ -6,8 +6,7 @@ from datetime import datetime, timedelta, timezone
 
 from backend._common.state import sessions_meta
 from backend.jsonl import tab_records
-from backend.tests.async_run import run
-from backend.tests.tickets.samples import ticket_env, write_config  # noqa: F401
+from backend.tests.tickets.samples import close_line, make_ticket, ticket_env, write_config  # noqa: F401
 from backend.tickets import ticket_file, ticket_service, ticket_tally
 
 OPENED_AT = datetime(2026, 11, 19, 9, 0, tzinfo=timezone.utc)
@@ -32,7 +31,7 @@ def test_each_holder_is_counted_from_the_line_that_gave_it_the_ticket():
 
 
 def test_a_closed_ticket_says_how_long_it_took_and_what_its_holder_cost(ticket_env, monkeypatch, tmp_path):
-    ticket = run(ticket_service.open_ticket("ses_a", "Title", "Request", operator_said=False))["id"]
+    ticket = make_ticket()
     opened = datetime.fromisoformat(ticket_file.read(ticket_env.tickets, ticket)[0]["at"])
     record = tmp_path / "record.jsonl"
     inside = opened.isoformat()
@@ -48,7 +47,7 @@ def test_a_closed_ticket_says_how_long_it_took_and_what_its_holder_cost(ticket_e
     # the close a second later: on a fast machine it can fall in the millisecond of the open, leaving no span to count
     closed_at = (opened + timedelta(seconds=1)).isoformat(timespec="milliseconds")
     monkeypatch.setattr(ticket_service, "now", lambda: closed_at)
-    run(ticket_service.close("ses_a", ticket, "All done"))
+    close_line(ticket, "ses_a", "All done")
     closed, tally = ticket_file.read(ticket_env.tickets, ticket)[-2:]
     assert (closed["kind"], tally["kind"], tally["tab"]) == ("closed", "tally", "")
     assert tally["text"].startswith("かかった時間 0 分 ・ 費用 $1.00 (7 日枠の約 0.2%)\n\n- ses_a ・ 0 分 ・ $1.00")
@@ -56,7 +55,7 @@ def test_a_closed_ticket_says_how_long_it_took_and_what_its_holder_cost(ticket_e
 
 
 def test_without_a_price_table_the_time_is_written_and_no_cost_is_made_up(ticket_env):
-    ticket = run(ticket_service.open_ticket("ses_a", "Title", "Request", operator_said=False))["id"]
-    run(ticket_service.close("ses_a", ticket, ""))
+    ticket = make_ticket()
+    close_line(ticket, "ses_a", "")
     text = ticket_file.read(ticket_env.tickets, ticket)[-1]["text"]
     assert text.startswith("かかった時間 0 分 ・ 費用は数えていません") and "単価の表が未設定" in text and "$" not in text

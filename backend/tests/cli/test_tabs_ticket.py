@@ -40,66 +40,10 @@ def _file(tmp_path, name, text):
     return str(path)
 
 
-def test_add_and_close_send_their_files_and_the_close_file_is_optional(tab, tmp_path):
-    calls = _Calls()
-    assert ticket.run(["add", "home-261119-01", _file(tmp_path, "a.txt", "did it")], calls) == 0
-    assert ticket.run(["close", "home-261119-01", _file(tmp_path, "c.txt", "all done")], calls) == 0
-    assert ticket.run(["close", "home-261119-01"], calls) == 0
-    assert [(path, form) for path, form, *_ in calls.made] == [
-        ("/tickets/home-261119-01/entries", {"from": "ses_a", "text": "did it"}),
-        ("/tickets/home-261119-01/close", {"from": "ses_a", "text": "all done"}),
-        ("/tickets/home-261119-01/close", {"from": "ses_a"})]
-
-
-def test_withdraw_sends_why_from_its_file_and_prints_the_state(tab, tmp_path, capsys):
-    calls = _Calls()
-    assert ticket.run(["withdraw", "home-261119-01", _file(tmp_path, "w.txt", "answered A in the chat")], calls) == 0
-    assert calls.made == [("/tickets/home-261119-01/withdraw", {"from": "ses_a", "text": "answered A in the chat"}, None, None)]
-    assert capsys.readouterr().out == "home-261119-01 (open)\n"
-
-
-def test_a_ticket_of_the_other_machine_is_used_with_the_same_commands_to_this_machines_backend(tab, tmp_path):
-    calls = _Calls(body={"ok": True, "id": "company-261119-03", "status": "open"})
-    note = _file(tmp_path, "n.txt", "did it")
-    assert ticket.run(["add", "company-261119-03", note], calls) == 0
-    assert ticket.run(["close", "company-261119-03", note], calls) == 0
-    assert [(path, timeout) for path, _form, _method, timeout in calls.made] == [
-        ("/tickets/company-261119-03/entries", ticket.LONG_TIMEOUT_SEC), ("/tickets/company-261119-03/close", ticket.LONG_TIMEOUT_SEC)]
-
-
 def test_show_of_a_ticket_of_the_other_machine_says_whose_it_is(tab, capsys):
     body = {"ok": True, "id": "company-261119-03", "status": "open", "home": "company", "holder": "company:ses_x", "entries": []}
     assert ticket.run(["show", "company-261119-03"], _Calls(body=body)) == 0
     assert capsys.readouterr().out.splitlines()[0] == "票 company-261119-03 (open) (company の機械の票) 持ち主: company:ses_x"
-
-
-@pytest.mark.parametrize("waiting, sentence", [
-    ({"reason": "working"}, "持ち主のタブが作業中です。 turn の終わりで打ちます"),
-    ({"reason": "no_holder"}, "持つタブがいません"),
-    ({"reason": "retry", "retry_in_sec": 40}, "打ち直しを待っています (あと 40 秒)"),
-    ({"reason": "queued"}, "次の見回りで打ちます")])
-def test_show_says_for_each_answer_on_its_way_what_it_waits_for(tab, capsys, waiting, sentence):
-    entries = [{"kind": "asked", "at": "2026-12-07T01:00:00.000+00:00"},
-               {"kind": "answered", "at": "2026-12-07T01:05:00.000+00:00", "asked_at": "2026-12-07T01:00:00.000+00:00", "text": "B"}]
-    body = {"ok": True, "id": "home-261119-01", "status": "open", "holder": "ses_a", "entries": entries,
-            "answer_waiting": {"2026-12-07T01:00:00.000+00:00": waiting}}
-    assert ticket.run(["show", "home-261119-01"], _Calls(body=body)) == 0
-    assert f"答えの届け待ち (2026-12-07T01:05:00.000+00:00): {sentence}" in capsys.readouterr().out.splitlines()
-
-
-def test_show_has_no_wait_line_when_no_answer_is_on_its_way(tab, capsys):
-    body = {"ok": True, "id": "home-261119-01", "status": "open", "holder": "ses_a", "entries": [], "answer_waiting": {}}
-    assert ticket.run(["show", "home-261119-01"], _Calls(body=body)) == 0
-    assert "答えの届け待ち" not in capsys.readouterr().out
-
-
-@pytest.mark.parametrize("word, code", [("withdraw", "ticket_ask_elsewhere"), ("add", "ticket_peer_down")])
-def test_what_the_other_machines_ticket_refuses_is_printed_with_its_code(tab, tmp_path, capsys, word, code):
-    refused = _Calls(status=409, body={"detail": {"code": code, "message": "the reason"}})
-    words = {"withdraw": ["withdraw", "company-261119-03", _file(tmp_path, "q.txt", "x")],
-             "add": ["add", "company-261119-03", _file(tmp_path, "a.txt", "x")]}[word]
-    assert ticket.run(words, refused) == 1
-    assert f"[{code}]: the reason" in capsys.readouterr().err
 
 
 def test_show_reads_with_the_tab_as_the_reader_and_prints_every_line(tab, capsys):
@@ -122,8 +66,7 @@ def test_show_reads_with_the_tab_as_the_reader_and_prints_every_line(tab, capsys
 
 
 @pytest.mark.parametrize("words", [
-    [], ["unknown"], ["show"], ["show", "a", "b"], ["add", "id"], ["close"], ["close", "id", "f", "g"], ["withdraw", "id"],
-    ["withdraw", "id", "f", "g"],
+    [], ["unknown"], ["show"], ["show", "a", "b"],
 ])
 def test_words_that_are_not_a_form_print_the_usage_and_call_nothing(tab, capsys, words):
     calls = _Calls()
@@ -134,12 +77,18 @@ def test_words_that_are_not_a_form_print_the_usage_and_call_nothing(tab, capsys,
 @pytest.mark.parametrize(("words", "path"), [
     (["new", "Title", "body.txt", "--operator-said"], "/tickets"),
     (["new"], "/tickets"),
+    (["add", "home-261119-01", "a.txt", "--waiting", "--due", "2026-12-01"], "/tickets/home-261119-01/entries"),
+    (["add"], "/tickets/_/entries"),
+    (["withdraw", "home-261119-01", "w.txt"], "/tickets/home-261119-01/withdraw"),
+    (["withdraw"], "/tickets/_/withdraw"),
+    (["close", "home-261119-01", "c.txt"], "/tickets/home-261119-01/close"),
+    (["close"], "/tickets/_/close"),
     (["ask", "home-261119-01", "--kind", "decide", "q.txt", "--urgent"], "/tickets/home-261119-01/asks"),
     (["ask"], "/tickets/_/asks"),
     (["pass", "home-261119-01", "client work"], "/tickets/home-261119-01/pass"),
     (["pass"], "/tickets/_/pass"),
 ])
-def test_new_ask_and_pass_call_the_backend_with_the_sender_only_and_print_what_it_refuses_with(tab, capsys, words, path):
+def test_the_words_that_wrote_call_the_backend_with_the_sender_only_and_print_what_it_refuses_with(tab, capsys, words, path):
     refused = _Calls(status=410, body={"detail": {"code": "ticket_moved_to_deck", "message": "`tabs deck add` を使ってください"}})
     assert ticket.run(words, refused) == 1
     assert refused.made == [(path, {"from": "ses_a"}, None, None)]
@@ -155,16 +104,8 @@ def test_without_a_tab_id_nothing_is_called(monkeypatch, capsys):
     assert calls.made == [] and "PWA_SID" in capsys.readouterr().err
 
 
-def test_a_file_that_cannot_be_read_is_said_and_nothing_is_called(tab, tmp_path, capsys):
-    calls = _Calls()
-    assert ticket.run(["add", "home-261119-01", str(tmp_path / "missing.txt")], calls) == 1
-    assert calls.made == [] and "missing.txt を読めません" in capsys.readouterr().err
-
-
 @pytest.mark.parametrize(("word", "heading"), [
-    (["show", "id"], "票を読めませんでした"), (["add", "id", "{f}"], "票に書き足せませんでした"),
-    (["withdraw", "id", "{f}"], "操作者への問いを下ろせませんでした"), (["close", "id"], "票を閉じられませんでした"),
-    (["mine"], "持っている票を読めませんでした"),
+    (["show", "id"], "票を読めませんでした"), (["mine"], "持っている票を読めませんでした"),
 ])
 def test_a_failure_goes_to_stderr_with_the_heading_and_the_code_and_ends_with_1(tab, tmp_path, capsys, word, heading):
     body = {"detail": {"code": "ticket_closed", "message": "その票は閉じています"}}
@@ -172,16 +113,6 @@ def test_a_failure_goes_to_stderr_with_the_heading_and_the_code_and_ends_with_1(
     assert ticket.run(words, _Calls(status=409, body=body)) == 1
     captured = capsys.readouterr()
     assert captured.out == "" and captured.err == f"tabs: {heading} [ticket_closed]: その票は閉じています\n"
-
-
-@pytest.mark.parametrize(("status", "body", "code"), [
-    (0, {"detail": {"message": "refused", "may_have_arrived": False}}, ticket.NOT_SENT_CODE),
-    (0, {"detail": {"message": "timed out", "may_have_arrived": True}}, ticket.UNCONFIRMED_CODE),
-    (500, {}, ticket.UNCONFIRMED_CODE),
-])
-def test_an_answer_with_no_code_gets_one_that_says_whether_the_line_may_be_in_the_ticket(tab, capsys, status, body, code):
-    assert ticket.run(["close", "id"], _Calls(status=status, body=body)) == 1
-    assert f"[{code}]" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("words", [["show", "id"], ["mine"], ["mine", "--unsettled"]])
@@ -196,61 +127,17 @@ def test_a_command_that_only_reads_never_says_a_ticket_may_have_been_written(tab
     ticket.run(words, _Calls(status=status, body=body))
     err = capsys.readouterr().err
     assert f"[{ticket.NOT_READ_CODE}]" in err and "何も変わっていません" in err and "もう一度打って" in err
-    assert "書けている" not in err and ticket.UNCONFIRMED_CODE not in err and ticket.NOT_SENT_CODE not in err
+    assert "書けている" not in err
 
 
 @pytest.mark.parametrize(("words", "code"), [
     (["show", "id"], "ticket_backend_stopping"), (["mine"], "ticket_backend_stopping"),
-    (["close", "id"], "ticket_not_sent"), (["add", "id", "{f}"], "ticket_unconfirmed"),
 ])
 def test_the_code_the_backend_answers_at_a_stop_is_printed_as_it_is_with_its_sentence(tab, tmp_path, capsys, words, code):
     body = {"detail": {"code": code, "message": "backend が止まる所です", "params": {"reason": "backend_stopping"}}}
     words = [str(_file(tmp_path, "f.txt", "x")) if w == "{f}" else w for w in words]
     assert ticket.run(words, _Calls(status=503, body=body)) == 1
     assert f"[{code}]: backend が止まる所です\n" in capsys.readouterr().err
-
-
-# --- --due and --waiting ---
-
-
-def test_add_sends_the_waiting_mark_and_the_due_day_and_neither_when_not_given(tab, tmp_path):
-    calls = _Calls()
-    text = _file(tmp_path, "a.txt", "waits for the review")
-    assert ticket.run(["add", "home-261119-01", text, "--waiting", "--due", "2026-12-01"], calls) == 0
-    assert ticket.run(["add", "--waiting", "home-261119-01", text], calls) == 0
-    assert ticket.run(["add", "home-261119-01", text], calls) == 0
-    assert [(path, form) for path, form, _method, _timeout in calls.made] == [
-        ("/tickets/home-261119-01/entries", {"from": "ses_a", "waiting": "true", "due": "2026-12-01", "text": "waits for the review"}),
-        ("/tickets/home-261119-01/entries", {"from": "ses_a", "waiting": "true", "text": "waits for the review"}),
-        ("/tickets/home-261119-01/entries", {"from": "ses_a", "text": "waits for the review"})]
-
-
-def test_add_sends_decided_and_it_goes_with_the_other_options_in_any_order(tab, tmp_path):
-    calls = _Calls()
-    text = _file(tmp_path, "d.txt", "kept it\nit works\nrevert PR 3")
-    assert ticket.run(["add", "--decided", "home-261119-01", text, "--due", "2026-12-01", "--waiting"], calls) == 0
-    assert ticket.run(["add", "home-261119-01", text, "--decided"], calls) == 0
-    assert [(path, form) for path, form, _method, _timeout in calls.made] == [
-        ("/tickets/home-261119-01/entries", {"from": "ses_a", "waiting": "true", "decided": "true", "due": "2026-12-01",
-                                             "text": "kept it\nit works\nrevert PR 3"}),
-        ("/tickets/home-261119-01/entries", {"from": "ses_a", "decided": "true", "text": "kept it\nit works\nrevert PR 3"})]
-
-
-def test_a_refusal_of_the_shape_of_a_decision_is_printed_with_its_code(tab, tmp_path, capsys):
-    calls = _Calls(status=400, body={"detail": {"code": "ticket_decided_shape", "message": "3 行にしてください"}})
-    assert ticket.run(["add", "home-261119-01", _file(tmp_path, "d.txt", "one\ntwo"), "--decided"], calls) == 1
-    assert "[ticket_decided_shape]: 3 行にしてください" in capsys.readouterr().err
-
-
-@pytest.mark.parametrize("words", [
-    ["add", "id", "{f}", "--decided", "--decided"],
-    ["add", "id", "{f}", "--due"], ["add", "id", "{f}", "--operator-said"], ["add", "id", "{f}", "--due", "x", "--due", "y"], ["add", "id", "--waiting", "--waiting", "{f}"],
-    ["mine", "extra"], ["mine", "--waiting"], ["mine", "--json", "--json"],
-])
-def test_an_option_that_is_not_there_is_given_twice_or_has_no_value_is_the_usage(tab, tmp_path, capsys, words):
-    calls = _Calls()
-    assert ticket.run([_file(tmp_path, "f.txt", "x") if w == "{f}" else w for w in words], calls) == 2
-    assert calls.made == [] and "使い方" in capsys.readouterr().err
 
 
 # --- mine ---
@@ -332,7 +219,7 @@ def test_unsettled_lists_the_open_writable_tickets_the_tab_has_not_written_to_an
     assert ticket.run(["mine", "--unsettled"], _Calls(body=body)) == 1
     out = capsys.readouterr().out
     assert "  home-261119-01  Move the title\n" in out and "  home-261119-03  (題を読めません)\n" in out
-    assert "home-261119-02" not in out and "tabs ticket add" in out and "--waiting" in out and "tabs ticket pass" in out
+    assert "home-261119-02" not in out and "tabs deck add" in out and "tabs deck set" in out and "tabs ticket show" in out
 
 
 def test_unsettled_ends_with_3_when_it_could_not_look(tab, capsys):
@@ -350,7 +237,7 @@ def test_the_start_of_a_conversation_is_the_time_of_the_first_line_that_has_one(
 
 
 class _Backend:
-    """A stand-in backend that answers `{"ok": true, ...}` and remembers each call."""
+    """A stand-in backend that answers a read with `{"ok": true, ...}`, a write with `ticket_moved_to_deck`, and remembers each call."""
 
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, dict]] = []
@@ -362,8 +249,10 @@ class _Backend:
 
             def _answer(self, form):
                 backend.calls.append((self.command, self.path, form))
-                body = json.dumps({"ok": True, "id": "home-261119-01", "status": "open", "entries": []}).encode()
-                self.send_response(200)
+                moved = self.command == "POST"
+                body = json.dumps({"detail": {"code": "ticket_moved_to_deck", "message": "Deck の行に書いてください"}} if moved else
+                                  {"ok": True, "id": "home-261119-01", "status": "open", "entries": []}).encode()
+                self.send_response(410 if moved else 200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
@@ -389,18 +278,17 @@ def test_the_real_command_reaches_the_backend_through_tabs(tmp_path):
     try:
         env = {"PATH": os.environ["PATH"], "HOME": str(tmp_path), "PWA_PORT": str(backend.server.server_port),
                "PWA_SID": "ses_a", "PYTHONDONTWRITEBYTECODE": "1"}
-        body = _file(tmp_path, "body.txt", "Please move it.")
-        opened = subprocess.run([sys.executable, str(TABS), "ticket", "add", "home-261119-01", body], capture_output=True, text=True,
-                                timeout=60, env=env)
+        refused = subprocess.run([sys.executable, str(TABS), "ticket", "add", "home-261119-01", "--waiting"], capture_output=True,
+                                 text=True, timeout=60, env=env)
         shown = subprocess.run([sys.executable, str(TABS), "ticket", "show", "home-261119-01"], capture_output=True, text=True,
                                timeout=60, env=env)
         misused = subprocess.run([sys.executable, str(TABS), "ticket", "show"], capture_output=True, text=True, timeout=60, env=env)
     finally:
         backend.close()
-    assert opened.returncode == 0, opened.stderr
+    assert refused.returncode == 1 and "[ticket_moved_to_deck]: Deck の行に書いてください" in refused.stderr
     assert shown.returncode == 0, shown.stderr
     assert misused.returncode == 2 and "tabs ticket show" in misused.stderr
-    assert backend.calls == [("POST", "/tickets/home-261119-01/entries", {"from": "ses_a", "text": "Please move it."}),
+    assert backend.calls == [("POST", "/tickets/home-261119-01/entries", {"from": "ses_a"}),
                              ("GET", "/tickets/home-261119-01?reader=ses_a", {"reader": "ses_a"})]
 
 

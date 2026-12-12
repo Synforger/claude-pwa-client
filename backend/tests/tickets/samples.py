@@ -4,13 +4,12 @@ commands replaced by `fake_guard.py`. A test file takes the fixtures with
 """
 from __future__ import annotations
 
-import asyncio
 import json
 import sys
 import urllib.error
+from datetime import datetime
 from pathlib import Path
 from types import SimpleNamespace
-from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
@@ -20,10 +19,9 @@ from backend._common import paths
 from backend._common.state import SessionDef, sessions_meta
 from backend.peers import peer_call
 from backend.tests.async_run import run
-from backend.tickets import (answer_delivery, answer_queue, relay_home, ticket_add_refusals, ticket_answer, ticket_checks,
-                             ticket_file, ticket_index, ticket_pass, ticket_peer_count, ticket_places, ticket_relay, ticket_return,
-                             ticket_service)
-from backend.tickets.answer_queue import AnswerKey
+from backend.tickets import ticket_checks, ticket_entry, ticket_file, ticket_id, ticket_index, ticket_places, ticket_relay, ticket_service
+from backend.tickets.ticket_entry import Writer
+from backend.tickets.ticket_index import CLOSED, OPEN, ORIGIN_SELF, WAITING, WAITING_OPERATOR, IndexRow
 
 FAKE_GUARD = Path(__file__).with_name("fake_guard.py")
 #: The words of each of the guard's commands, as the configuration lists them (= the flags the guard's note names)
@@ -85,9 +83,7 @@ def ticket_env(isolated_state, tmp_path, monkeypatch):
     is `conv-<tab>` to the guard."""
     monkeypatch.setattr(paths, "TICKETS_DIR", tmp_path / "state" / "tickets")
     monkeypatch.setattr(ticket_checks, "session_of", lambda tab: f"conv-{tab}")
-    monkeypatch.setattr(ticket_service, "last_operator_text", lambda record: "please fix the title")
     ticket_places.forget_all()
-    ticket_add_refusals.remove_all()
     write_config(monkeypatch, tmp_path, machine_name="home")
     for tab, title in TABS.items():
         isolated_state.sessions_meta[tab] = SessionDef(id=tab, agent_id="agent_a", title=title, created_at=0, tier="tiers/AP")
@@ -95,7 +91,6 @@ def ticket_env(isolated_state, tmp_path, monkeypatch):
     guard.base = {"machine_name": "home"}
     yield SimpleNamespace(root=tmp_path, guard=guard, tickets=tmp_path / "state" / "tickets")
     ticket_places.forget_all()
-    ticket_add_refusals.remove_all()
 
 
 def refusal(status: int, code: str) -> HTTPException:
@@ -103,68 +98,59 @@ def refusal(status: int, code: str) -> HTTPException:
     return HTTPException(status, detail={"code": code, "message": code})
 
 
-@pytest.fixture
-def delivery_env(ticket_env, monkeypatch):
-    """`ticket_env` and stand-ins for the claude of each tab: what was typed into which tab (`typed`), which tabs are working
-    (`busy`), were asked to close (`close_asked`), cannot be reached (`unreachable`) or are stopped by the account hold
-    (`kept`), what typing into a tab fails with (`fail`), the clock of the delivery in seconds (`clock`), the answers
-    started in the background (`started`), the children whose memo was set back to working (`handed`) and the tabs of the backend (`tabs`, to close one)."""
-    env = SimpleNamespace(**vars(ticket_env), typed=[], busy=set(), close_asked=set(), unreachable=set(), kept=set(), fail={},
-                          clock=[1000.0], started=[], handed=[], tabs=sessions_meta)
-
-    async def deliver_or_keep(tab_id, text):
-        await asyncio.sleep(0)
-        if tab_id in env.fail:
-            raise env.fail[tab_id]
-        env.typed.append((tab_id, text))
-        return {"ok": True, "kept": True} if tab_id in env.kept else {"ok": True}
-
-    async def hand_over_work(sender, receiver):
-        env.handed.append((sender, receiver))
-
-    monkeypatch.setattr(answer_delivery, "deliver_or_keep", deliver_or_keep)
-    monkeypatch.setattr(ticket_return, "deliver_or_keep", deliver_or_keep)
-    monkeypatch.setattr(ticket_return, "hand_over_work", hand_over_work)
-    monkeypatch.setattr(answer_delivery, "hand_over_work", hand_over_work)
-    monkeypatch.setattr(answer_delivery, "tab_reachable",
-                        AsyncMock(side_effect=lambda tab_id: tab_id not in env.unreachable))
-    monkeypatch.setattr(answer_delivery, "is_busy", lambda tab_id: tab_id in env.busy)
-    monkeypatch.setattr(answer_delivery, "jsonl_path_for_session", lambda tab_id: Path(f"/records/{tab_id}.jsonl"))
-    monkeypatch.setattr(answer_delivery.rollover, "asked", lambda record: record.stem in env.close_asked)
-    monkeypatch.setattr(answer_delivery, "time", SimpleNamespace(monotonic=lambda: env.clock[0]))
-    monkeypatch.setattr(answer_delivery, "start_delivery", env.started.append)
-    for state in (answer_delivery._locks, answer_delivery._retry_after, answer_delivery._last_waiting):
-        state.clear()
-    monkeypatch.setattr(answer_delivery, "_quiet_until", 0.0)
-    yield env
-    for state in (answer_delivery._locks, answer_delivery._retry_after, answer_delivery._last_waiting):
-        state.clear()
+def make_ticket(opener: str = "ses_a", title: str = "Title", text: str = "Request", *, holder: str | None = None,
+                folder: Path | None = None, status: str = OPEN, due: str | None = None, origin: str = ORIGIN_SELF,
+                at: str | None = None) -> str:
+    """A ticket as the tickets that were kept before Deck took the requests over look: its first line, written by `opener` in
+    `folder` (= the place outside every boundary by default), and its row (held by `holder`, the opener by default). The id is
+    the next free one of this machine and day."""
+    folder = folder or paths.TICKETS_DIR
+    key = ticket_places.remember(folder)
+    number = 1
+    while ticket_index.get(candidate := ticket_id.machine_part(config_mod.MACHINE_NAME) + f"-{datetime.now():%y%m%d}-{number:02d}") \
+            is not None:
+        number += 1
+    entry = ticket_entry.make_entry(ticket_entry.OPENED, writer(opener), text, at=at or ticket_service.now(), title=title,
+                                    **({"due": due} if due else {}))
+    folder.mkdir(parents=True, exist_ok=True)
+    ticket_file.append(folder, candidate, entry)
+    ticket_index.put(candidate, IndexRow(key, holder or opener, opener, status, None, origin, due))
+    return candidate
 
 
-def waiting_ticket(*, recommend: str | None = "A", holder: str = "ses_a") -> str:
-    """A ticket opened by `ses_a`, held by `holder` and waiting for the operator's answer to a question."""
-    ticket = run(ticket_service.open_ticket("ses_a", "Title", "Request", operator_said=False))["id"]
-    run(ticket_service.ask("ses_a", ticket, "decide", "A or B?", recommend, due="2099-12-31"))
-    if holder != "ses_a":
-        ticket_index.put(ticket, ticket_index.get(ticket)._replace(holder=holder))
-    return ticket
+def writer(tab: str) -> Writer:
+    """The tab as a line names it (= its name and tier as the sample tabs have them)."""
+    meta = sessions_meta[tab]
+    return Writer(tab, meta.title, meta.tier or "")
 
 
-def asked_at_of(folder: Path, ticket: str) -> str:
-    """The time of the last `asked` line of the ticket (= what the screen sends back with the answer)."""
-    return [entry for entry in ticket_file.read(folder, ticket) if entry["kind"] == "asked"][-1]["at"]
+def add_line(ticket: str, tab: str, text: str, *, waiting: bool = False, due: str | None = None, at: str | None = None) -> None:
+    """What `add` wrote: a line of `tab`, and the row's state following it (= `waiting` sets it aside, a plain line opens it)."""
+    row = ticket_index.get(ticket)
+    folder = run(ticket_places.folder_for(row.place_key))
+    entry = ticket_entry.make_entry(ticket_entry.ADDED, writer(tab), text, at=at or ticket_service.now(),
+                                    **({"waiting": True} if waiting else {}), **({"due": due} if due else {}))
+    moved = {} if row.status == WAITING_OPERATOR else {"status": WAITING if waiting else OPEN}
+    ticket_service.write_entry(ticket, folder, entry, {**moved, **({"due": due} if due else {})})
 
 
-def answered_ticket(env, *, text: str = "Take B", holder: str = "ses_a") -> AnswerKey:
-    """A ticket held by `holder` that the operator answered with `text`: its answer is in the queue, not yet delivered."""
-    ticket = waiting_ticket(holder=holder)
-    asked_at = asked_at_of(env.tickets, ticket)
-    run(ticket_answer.answer(ticket, asked_at, text, False))
-    return AnswerKey(ticket, asked_at)
+def ask_line(ticket: str, tab: str, text: str, *, kind: str = "decide", recommend: str | None = None, due: str | None = None,
+             at: str | None = None) -> None:
+    """What `ask` wrote: the question of `tab`, and the row waiting for the operator."""
+    row = ticket_index.get(ticket)
+    folder = run(ticket_places.folder_for(row.place_key))
+    extra = {"ask_kind": kind, **({"recommend": recommend} if recommend else {}), **({"due": due} if due else {})}
+    entry = ticket_entry.make_entry(ticket_entry.ASKED, writer(tab), text, at=at or ticket_service.now(), **extra)
+    ticket_service.write_entry(ticket, folder, entry, {"status": WAITING_OPERATOR, "wants": kind, **({"due": due} if due else {})})
 
 
-def queued() -> list[AnswerKey]:
-    return answer_queue.keys()
+def close_line(ticket: str, tab: str, text: str = "", *, at: str | None = None) -> None:
+    """What `close` wrote: the closing line of `tab`, the row closed, and the tally the client adds."""
+    row = ticket_index.get(ticket)
+    folder = run(ticket_places.folder_for(row.place_key))
+    entry = ticket_entry.make_entry(ticket_entry.CLOSED, writer(tab), text, at=at or ticket_service.now())
+    ticket_service.write_entry(ticket, folder, entry, {"status": CLOSED, "wants": None})
+    run(ticket_service.add_tally(ticket, folder))
 
 
 PEER_ADDRESS = "203.0.113.9"
@@ -175,10 +161,9 @@ PEER_URL = "http://peer.test"
 def relay_env(ticket_env, monkeypatch):
     """Two machines, seen from one of them: `ticket_env`, and the other machine's backend replaced by `peer_says` (= what each
     path ending answers: `(status, body)`, or an exception that the call raises), with every call recorded in `carried` as
-    `(url, payload)`. What was typed into which tab of this machine is in `typed`. `configure(own, peer)` names this
-    machine and the other (`accounts` limits the peer's tabs, `values` are more configuration). The patrol of the other
-    machine's list starts with no look taken (`ticket_peer_count`)."""
-    env = SimpleNamespace(**vars(ticket_env), carried=[], peer_says={}, typed=[], handed=[])
+    `(url, payload)`. `configure(own, peer)` names this machine and the other (`accounts` limits the peer's tabs, `values` are
+    more configuration)."""
+    env = SimpleNamespace(**vars(ticket_env), carried=[], peer_says={})
 
     def configure(own: str = "home", peer: str = "company", *, accounts=None, **values) -> None:
         entry = {"url": PEER_URL, "address": PEER_ADDRESS, **({"accounts": accounts} if accounts is not None else {})}
@@ -194,13 +179,6 @@ def relay_env(ticket_env, monkeypatch):
                 return answer
         return 200, {"ok": True}
 
-    async def deliver_or_keep(tab_id, text):
-        env.typed.append((tab_id, text))
-        return {"ok": True}
-
-    async def hand_over_work(sender, receiver):
-        env.handed.append((sender, receiver))
-
     async def record_reply(name, peer, reply):
         return None
 
@@ -208,20 +186,11 @@ def relay_env(ticket_env, monkeypatch):
     env.down = urllib.error.URLError("no route")
     monkeypatch.setattr(peer_call, "_call_peer", call_peer)
     monkeypatch.setattr(ticket_relay.peer_health, "record_reply", record_reply)
-    for module in (ticket_pass, relay_home):
-        monkeypatch.setattr(module, "deliver_or_keep", deliver_or_keep)
-        monkeypatch.setattr(module, "tab_reachable", AsyncMock(return_value=True))
-    monkeypatch.setattr(ticket_pass, "hand_over_work", hand_over_work)
     monkeypatch.setattr(ticket_checks, "session_of", lambda tab: f"conv-{tab}")
     configure()
-    ticket_peer_count.forget_all()
     yield env
-    ticket_peer_count.forget_all()
 
 
 def outside_ticket(*, title: str = "Title", holder: str | None = None) -> str:
     """A ticket opened by `ses_a` on this machine (outside every boundary), held by `holder` when given."""
-    ticket = run(ticket_service.open_ticket("ses_a", title, "Request", operator_said=False))["id"]
-    if holder is not None:
-        ticket_index.put(ticket, ticket_index.get(ticket)._replace(holder=holder))
-    return ticket
+    return make_ticket("ses_a", title, "Request", holder=holder)

@@ -48,7 +48,6 @@ from backend.cache_warm import warm_mark, warm_patrol
 from backend.cache_warm.warm_envelope import is_warm_prompt
 from backend.permission_window import window_state
 from backend.permission_window.window_table import PLAN_TOOL, QUESTION_TOOL
-from backend.tickets import answer_delivery
 
 # backend-F-40 注記: jsonl_watcher は hooks を import しない (= confirm_bind → _save_bindings
 # のみ、 hook 経路と無関係) ので module-level import で循環しない。 旧版は防御的に関数内
@@ -357,9 +356,6 @@ async def _handle_stop(ctx: HookContext) -> dict:
     else:
         # The tab landed (= what the conversation list orders its folder by); a warm's turn is no landing.
         note_landed(ctx.pwa_session_id)
-    # The tab is at a break: an answer of the operator's that waited for this tab is typed now (= in the background, so the
-    # hook is not kept waiting).
-    asyncio.create_task(answer_delivery.on_stop(ctx.pwa_session_id))
     # 設定した言語でない地の文は、 画面と同じく通知にも出さない (= 言い直させる hook が在れば、
     # 言い直した返事の turn 完了で改めて届く)。
     if warmed_at is not None:

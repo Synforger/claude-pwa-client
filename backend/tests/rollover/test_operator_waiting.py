@@ -10,7 +10,7 @@ from pathlib import Path
 import pytest
 
 import backend.rollover.rollover as watch
-from backend.jsonl.jsonl_predicates import ticket_answer_envelope
+from backend.tests.ticket_answer_sample import ticket_answer_envelope
 from backend.rollover import operator_waiting as ow
 from backend.routes import operator_last as ol
 from backend.routes.agent_messages import last_operator_text

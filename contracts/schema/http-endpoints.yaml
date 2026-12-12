@@ -381,22 +381,18 @@ endpoints:
 
   - method: GET
     path: /tab-status
-    description: "the tickets a tab holds, the tickets of any tab that wait for the operator and the tab's child tabs, counted when asked (= `tabs status`). Only a program on this machine may ask"
+    description: "the tab's child tabs, counted when asked (= `tabs status`). Only a program on this machine may ask"
     request_query:
       tab: { type: string, description: "the asking tab's id" }
     response:
       type: object
       properties:
-        tickets:  { type: object, description: "held (the tickets not closed that the tab holds, on this machine and the other) / waiting / waiting_operator / marks (overdue, due_soon, waiting_stale, idle) / age_unread (open or waiting tickets whose last line's time could not be read, so the two marks of age are unknown for them) / unanswered (the machines whose tickets are missing because they gave no list in time)" }
-        operator_tickets: { type: object, description: "the tickets that wait for the operator, whichever tab holds them, on this machine and in the other's list (which holds only tickets outside every boundary): waiting / outside (those the asking tab may not read) / unread (not read or judged in time, or without a time of asking) / oldest (id, holder = the holding tab's name, waited_sec since the first question after the operator's last answer; the earliest among the tickets the tab may read, null when there is none) / unanswered (the machines that gave no list in time)" }
         children: { type: object, description: "count / oldest_activity_sec (the longest any child's conversation has done nothing, null without a record) / tokens (input, cache write, cache read and output tokens of the conversations the client keeps for the children, sub-agents included, each answer once; null without a record) / without_record (the children with no conversation record, left out of the two figures)" }
-      required: [tickets, operator_tickets, children]
+      required: [children]
     response_kind: json
     auth: localhost
     invariants:
-      - "no title and no text of a ticket: tickets and children are numbers and machine names, for which the guard judges no line"
-      - "a ticket is named (id and holder) in operator_tickets only when the guard's read check, run once for each waiting ticket, lets the asking tab read it"
-      - "counted when asked; another machine's list is waited for 0.3 seconds, the guard 5 seconds and the other machine's showing of a waiting ticket 3 seconds"
+      - "counted when asked, from the children of the asking tab and their conversation records"
       - "a request handed on by tailscale serve is 403 (code = tab_status_local_only); an unknown tab is 404 session_not_found"
     implementation: backend/routes/tab_status.py
 
@@ -1464,268 +1460,194 @@ endpoints:
 
   - method: POST
     path: /tickets
-    description: "a tab opens a ticket, the one file that a request crossing tabs is kept in (= multipart / urlencoded form)"
+    description: "refused: opening a ticket moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck add`"
     request_body:
       type: object
-      description: "form: from (= the opening tab's id) + title + text + operator_said (= true puts the operator's last words in that tab into the ticket, as the conversation's record has them) + due (= YYYY-MM-DD, optional)"
+      description: "form: from (= the sending tab's id); the other fields are not read"
     response:
       type: object
       properties:
-        ok:            { type: boolean }
-        id:            { type: string, description: "<machine>-<YYMMDD>-<NN>" }
-        place_outside: { type: boolean, description: "true when the ticket is kept outside every boundary of the guard" }
-        operator_said: { type: boolean, description: "whether the operator's words went in as the second line" }
-        operator_said_left_out: { type: string, description: "why the words asked for did not go in (= no_operator_words)" }
-      required: [ok, id, place_outside, operator_said]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: localhost
     invariants:
-      - "the place of the ticket is decided once, when it opens, by the guard's ticket_place_check (= none configured: the place outside every boundary); it moves only when the backend starts, from the place outside every boundary to its opener's place, if its lines may not stay outside (= written before the checks were configured)"
-      - "on a machine with agent_message_check, a ticket check left out of the configuration is 503 ticket_check_missing, never no check"
-      - "the first lines are judged by ticket_write_check before anything is written; a refusal is 403 ticket_refused, a check that cannot run 503 ticket_check_failed"
-      - "a refusal names, under its reason and in params.hits, the indented lines the check wrote before its last one (= where in the text it hit), as a refused message does"
-      - "a place that does not fit one folder is 409 ticket_place_split and an undecidable one 503 ticket_place_unknown; nothing is written"
-      - "the operator's words come from the tab's conversation record, never from the form"
-      - "the ticket's origin is `operator` only when the operator's words went in as the second line, else `self`; it is set here and never changes. due is a day that exists, in the form YYYY-MM-DD, else 400 ticket_bad_due"
-      - "index.json holds each ticket's place key, holder, opener, state, what it wants, its origin and its due day, and no title, text or folder path"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: opening a ticket is done in Deck now (`tabs deck add`)"
+      - "only a program on this machine reaches it (403 ticket_local_only for any other)"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /tickets/{ticket}/entries
-    description: "a tab adds what it did to a ticket (= form: from, text, waiting, due, decided); the holder does not change"
+    description: "refused: adding to a ticket moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck set`"
     request_body:
       type: object
-      description: "form: from (= the writing tab's id) + text + waiting (= true sets the ticket aside; the text says what it waits for) + due (= YYYY-MM-DD, optional) + decided (= true says the line is a decision the tab went on with)"
+      description: "form: from (= the sending tab's id); the other fields are not read"
     response:
       type: object
       properties:
-        ok:     { type: boolean }
-        id:     { type: string }
-        status: { type: string, description: "open, waiting, waiting-operator or closed" }
-      required: [ok, id, status]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: localhost
     invariants:
-      - "the text is judged by ticket_write_check alone, as a message to a reader that has read the whole place: what the sending tab has read does not decide (a tab that has not read the whole boundary may add a text the check lets through, and a text the check stops is 403 ticket_refused whoever sends it); lines are only ever added, and two added at once do not mix"
-      - "the state follows what was added, worked out from the row under the ticket's lock: a line with waiting makes it `waiting`, a plain line makes an open or waiting ticket `open`, a ticket that waits for the operator stays so (only due changes); due sets the due day when given and is 400 ticket_bad_due when it is not a day"
-      - "a line with decided is written with `decided: true`, and its first paragraph (= up to the first blank line) must be exactly three lines (what was decided, why, how to undo it), else 400 ticket_decided_shape before anything is judged, sent or written; what follows the blank line is free"
-      - "a closed ticket takes no line (409 ticket_closed); an id that is not in the index is 404 ticket_unknown; an empty text is 400 ticket_empty"
-      - "a text the check refuses (403 ticket_refused, 503 ticket_check_failed) is remembered for that tab and ticket until an entry of the same tab goes through: meanwhile its ask, close and pass of the ticket are 409 ticket_add_refused (= kept in the backend's memory, a restart forgets)"
-      - "a ticket kept on the other machine (= the machine at the head of its id) is carried there: the text is judged as a message to <machine>:<ticket id> and sent to that machine's /agent-messages/tickets/{ticket}/entries, with waiting, due and decided when given; its answer or refusal comes back as it was, a machine that does not answer is 503 ticket_peer_down and nothing is kept; a machine that is not configured is 404 ticket_unknown"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: adding to a ticket is done in Deck now (`tabs deck set`)"
+      - "only a program on this machine reaches it (403 ticket_local_only for any other)"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /tickets/{ticket}/asks
-    description: "a tab puts a ticket in front of the operator (= form: from, kind, text, recommend, due)"
+    description: "refused: putting a question to the operator moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck ask`"
     request_body:
       type: object
-      description: "form: from + kind (= decide, mac or report) + text + recommend (optional; the operator may take it as it stands) + due (YYYY-MM-DD; needed when the ticket has no due day) + urgent (optional; tells the operator's devices)"
+      description: "form: from (= the sending tab's id); the other fields are not read"
     response:
       type: object
       properties:
-        ok:     { type: boolean }
-        id:     { type: string }
-        status: { type: string, description: "waiting-operator" }
-      required: [ok, id, status]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: localhost
     invariants:
-      - "the ticket waits for the operator from here (waiting-operator) and the index says what it wants"
-      - "an unknown kind is 400 ticket_bad_kind; the same refusals as an entry apply"
-      - "a ticket with no due day and no due given is refused with 400 ticket_ask_needs_due (= a question to the operator always has a day it is late after); a due given becomes the ticket's due day"
-      - "a ticket kept on the other machine is refused with 409 ticket_ask_elsewhere (= only a tab of the machine that keeps the ticket asks the operator)"
-      - "only the tab that holds the ticket may ask (409 ticket_not_holder): the answer goes to the holder, so another tab's question would put it where nobody reads it"
-      - "a tab whose entry to the ticket stands refused does not ask (409 ticket_add_refused)"
-      - "the operator's devices are told only when urgent is true (a notification with the ticket's id, `push.broadcast_push(ticket=…)`); every question shows on the ticket screen either way"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: putting a question to the operator is done in Deck now (`tabs deck ask`)"
+      - "only a program on this machine reaches it (403 ticket_local_only for any other)"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /tickets/{ticket}/withdraw
-    description: "the tab that holds a ticket takes back its question to the operator, when the operator answered it elsewhere (= form: from, text)"
+    description: "refused: taking a question back moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck answer`"
     request_body:
       type: object
-      description: "form: from + text (= why the question is taken back; not empty)"
+      description: "form: from (= the sending tab's id); the other fields are not read"
     response:
       type: object
       properties:
-        ok:     { type: boolean }
-        id:     { type: string }
-        status: { type: string, description: "open" }
-      required: [ok, id, status]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: localhost
     invariants:
-      - "the ticket is open again with nothing wanted, and a `withdrawn` line keeps the text and the `asked_at` of the last `asked` line"
-      - "a ticket that does not wait for the operator is refused with 409 ticket_not_waiting; the same refusals as an entry apply"
-      - "only the tab that holds the ticket may take its question back (409 ticket_not_holder)"
-      - "a ticket kept on the other machine is refused with 409 ticket_ask_elsewhere"
-      - "an empty text is refused with 400 ticket_empty"
-      - "nothing is delivered and no answer is written: the operator's screen can no longer answer the question (409 ticket_not_waiting on its answer door)"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: taking a question back is done in Deck now (`tabs deck answer`)"
+      - "only a program on this machine reaches it (403 ticket_local_only for any other)"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /tickets/{ticket}/answer
-    description: "the operator's answer to a ticket that waits for it (= json: asked_at, and text or recommend), called by the operator's screen"
+    description: "refused: the operator's answer moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck answer`"
     request_body:
       type: object
-      properties:
-        asked_at:  { type: string, description: "the `at` of the `asked` line the screen was showing" }
-        text:      { type: string, description: "the operator's words (= not read when recommend is true)" }
-        recommend: { type: boolean, description: "true takes the recommendation of that `asked` line as the answer" }
-      required: [asked_at]
+      description: "json body, not read"
     response:
       type: object
       properties:
-        ok:     { type: boolean }
-        id:     { type: string }
-        queued: { type: boolean, description: "true: the answer is written and waits for the tab that holds the ticket" }
-      required: [ok, id, queued]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: localhost
     invariants:
-      - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/answer*), so only the operator's screen reaches it"
-      - "the ticket must wait for the operator (409 ticket_not_waiting), asked_at must be the `at` of its last `asked` line (409 ticket_ask_changed), a tab must hold it (409 ticket_no_holder), a recommendation must be there when recommend is true (409 ticket_no_recommend), an empty text is 400 ticket_empty and a body without asked_at 400 ticket_bad_answer"
-      - "the `answered` line and the row (open, wants nothing) are written together under the ticket's lock, then the answer is queued (answer-queue.json, key = ticket id + asked_at) and delivered in the background"
-      - "ticket_write_check does not judge the answer (= the operator's own words); when it is delivered, its text is judged as any message to the holder is (agent_message_check): words that check stops are not typed, the holder is typed one line saying an answer came and holds what it may not read, the answer stays in the ticket, and the `delivered` line says `notified`; a check that cannot run keeps the answer for another try"
-      - "an answer is typed only while the holder's claude is not working and the conversation was not asked to close; a ticket cannot be handed over (409 ticket_answer_pending) until the answer has reached its holder"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: the operator's answer is done in Deck now (`tabs deck answer`)"
+      - "only this machine or the operator's screen reaches it (403 ticket_local_only for any other), as before"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /tickets/{ticket}/overturn
-    description: "the operator asks for a decision a tab went on with to be undone (= json: decided_at, text optional), called by the operator's screen"
+    description: "refused: asking for a decision to be undone moved to Deck; the door answers 410 ticket_moved_to_deck and names Deck (the decision is a Deck row)"
     request_body:
       type: object
-      properties:
-        decided_at: { type: string, description: "the `at` of the decision's `added` line (= the line with decided) the screen was showing" }
-        text:       { type: string, description: "a word of the operator's (optional)" }
-      required: [decided_at]
+      description: "json body, not read"
     response:
       type: object
       properties:
-        ok:     { type: boolean }
-        id:     { type: string }
-        queued: { type: boolean, description: "true: the line is written and waits for the tab that holds the ticket" }
-      required: [ok, id, queued]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: localhost
     invariants:
-      - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/overturn*), so only the operator's screen reaches it"
-      - "refused in this order: a ticket that is not there (404 ticket_unknown), a closed one (409 ticket_closed), one no tab holds (409 ticket_no_holder), a decided_at that is no decision of the ticket (409 ticket_no_decided), a decision already asked to be undone (409 ticket_already_overturned); a body without decided_at or with a text that is not a string is 400 ticket_bad_overturn; a ticket kept on the other machine is 409 ticket_elsewhere"
-      - "the `overturned` line (decided_at, text) is written under the ticket's lock and the row does not change, then it is queued (answer-queue.json, key = ticket id + the decision's `at`) and typed into the tab that holds the ticket in the background, by the same rules as an answer"
-      - "ticket_write_check does not judge the word (= the operator's own); the line typed to the holder is judged as an answer is, and one the message check stops is replaced by the one line that says the operator's request came"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: asking for a decision to be undone is done in Deck now (Deck (the decision is a Deck row))"
+      - "only this machine or the operator's screen reaches it (403 ticket_local_only for any other), as before"
     implementation: backend/routes/tickets.py
 
   - method: GET
     path: /tickets/{ticket}/answer
-    description: "the ticket as the operator reads it: every line by time, nothing judged, and what the screen draws its lower part from (= called by the operator's screen)"
+    description: "refused: reading a ticket to answer it moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck answer`"
     response:
       type: object
       properties:
-        ok:             { type: boolean }
-        id:             { type: string }
-        status:         { type: string }
-        wants:          { type: string, nullable: true }
-        holder:         { type: string }
-        opener:         { type: string }
-        place_outside:  { type: boolean }
-        entries:        { type: array, items: { type: object }, description: "every line by time, the operator's own words and the client's `answered` / `delivered` / `returned` / `seen` lines in them" }
-        answer_pending: { type: array, items: { type: string }, description: "the `asked_at` of every answer given that has no `delivered` line yet" }
-        answer_waiting: { type: object, additionalProperties: { type: object }, description: "what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)" }
-        last_delivery:  { type: object, nullable: true, description: "{result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer)" }
-        attention:      { type: string, nullable: true, description: "why the ticket wants a look: waiting, delivery or no_holder; null when it does not" }
-      required: [ok, id, status, holder, opener, place_outside, entries, answer_pending, attention]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: localhost
     invariants:
-      - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/answer*), so only the operator's screen reaches it; it judges no line because the operator reads everything"
-      - "a ticket kept on the other machine is refused with 409 ticket_elsewhere (= it is read on that machine's screen)"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: reading a ticket to answer it is done in Deck now (`tabs deck answer`)"
+      - "only a program on this machine reaches it (403 ticket_local_only for any other)"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /tickets/{ticket}/answer/holder
-    description: "the operator hands a ticket no tab holds to a tab (= json: to, the tab's id), called by the operator's screen"
+    description: "refused: handing a ticket no tab holds to a tab moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck answer`"
     request_body:
       type: object
-      properties:
-        to: { type: string, description: "the id of the tab of this machine that takes the ticket" }
-      required: [to]
+      description: "json body, not read"
     response:
       type: object
       properties:
-        ok:   { type: boolean }
-        id:   { type: string }
-        to:   { type: string }
-        kept: { type: boolean, description: "true when the tab's line was kept because the account hold stopped it" }
-      required: [ok, id, to]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: localhost
     invariants:
-      - "under the path the guard blocks for the tabs (= /tickets/*/answer*)"
-      - "only a ticket no tab holds is handed (409 ticket_has_holder otherwise); a ticket waiting for the operator, or with an answer still on its way, is let through (the answer goes to the new holder)"
-      - "the tab is told first, in one line from `operator` that the message check judges as any message to it; nothing is written when it cannot be told. The `passed` line is the client's (= no tab)"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: handing a ticket no tab holds to a tab is done in Deck now (`tabs deck answer`)"
+      - "only this machine or the operator's screen reaches it (403 ticket_local_only for any other), as before"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /tickets/{ticket}/answer/seen
-    description: "the operator looked at an answer that did not arrive (or may not have): the ticket stops wanting a look"
+    description: "refused: marking an answer that did not arrive as seen moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck answer`"
     response:
       type: object
       properties:
-        ok:      { type: boolean }
-        id:      { type: string }
-        written: { type: boolean, description: "false when there was nothing to look at (= the screen was old)" }
-      required: [ok, id, written]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: localhost
     invariants:
-      - "under the path the guard blocks for the tabs (= /tickets/*/answer*)"
-      - "writes a `seen` line (the client's, no text) when the last delivery was refused or unconfirmed and no line came after it; a closed ticket takes it too"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: marking an answer that did not arrive as seen is done in Deck now (`tabs deck answer`)"
+      - "only this machine or the operator's screen reaches it (403 ticket_local_only for any other), as before"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /tickets/{ticket}/close
-    description: "a tab closes a ticket (= form: from, text optional); the ticket stays as the record of the request"
+    description: "refused: closing a ticket moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck done`"
     request_body:
       type: object
-      description: "form: from + text (optional last word)"
+      description: "form: from (= the sending tab's id); the other fields are not read"
     response:
       type: object
       properties:
-        ok:     { type: boolean }
-        id:     { type: string }
-        status: { type: string, description: "closed" }
-      required: [ok, id, status]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: localhost
     invariants:
-      - "a closed ticket is not closed again (409 ticket_closed); the same refusals as an entry apply"
-      - "a tab whose entry to the ticket stands refused does not close it (409 ticket_add_refused); for a ticket of the other machine, a text this machine refused before it left counts as well"
-      - "a ticket kept on the other machine is carried there as an entry is (/agent-messages/tickets/{ticket}/close)"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: closing a ticket is done in Deck now (`tabs deck done`)"
+      - "only a program on this machine reaches it (403 ticket_local_only for any other)"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /tickets/{ticket}/pass
-    description: "a tab hands a ticket to another tab (= form: from, to = the tab's id or name, or <machine>:<tab> on the other machine): the holder moves and the tab is told in one line"
+    description: "refused: handing a ticket to a tab moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck add` and `tabs send`"
     request_body:
       type: object
-      description: "form: from + to"
+      description: "form: from (= the sending tab's id); the other fields are not read"
     response:
       type: object
       properties:
-        ok:   { type: boolean }
-        id:   { type: string }
-        to:   { type: string, description: "the receiving tab's id" }
-        kept: { type: boolean, description: "the tab is stopped by the account hold, so the line is kept and delivered once an account is clear" }
-      required: [ok, id, to]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: localhost
     invariants:
-      - "what the two tabs have read of the ticket's place's boundary does not decide (the pass writes no text); the receiver is told in one line that the message check judges as any message to it (403 agent_message_refused), and each line it reads is judged then"
-      - "a ticket waiting for the operator is not handed over (409 ticket_waiting_operator), nor while the operator's answer has not reached its holder (409 ticket_answer_pending)"
-      - "a tab whose entry to the ticket stands refused does not hand it over (409 ticket_add_refused), and nothing is typed to the receiver; for a ticket of the other machine, a text this machine refused before it left counts as well; the operator's handing over is not held back"
-      - "to is a tab of this machine, or <machine>:<tab> for a tab of the other machine; the machine that keeps the ticket always does the pass, whichever machines the two tabs are on (= this door carries it there for a ticket of the other machine), and a ticket inside a boundary is not passed to or from the other machine (403 ticket_inside_boundary)"
-      - "the tab is told through the way messages between tabs go (= the usual envelope, with the ticket's id as an attribute of its tag, the usual first line); the ticket changes only after that delivery"
-      - "a waiting ticket is `open` again once it is handed on (= the tab it goes to acts on it); the holder and the state change together under the ticket's lock"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: handing a ticket to a tab is done in Deck now (`tabs deck add` and `tabs send`)"
+      - "only a program on this machine reaches it (403 ticket_local_only for any other)"
     implementation: backend/routes/tickets.py
 
   - method: GET
@@ -1783,7 +1705,6 @@ endpoints:
         opener:        { type: string, description: "the tab that asked first" }
         place_outside: { type: boolean }
         entries:       { type: array, items: { type: object }, description: "the lines; one the reader may not read is {kind, at, hidden: true, text} (= ticket_read_check)" }
-        answer_waiting: { type: object, additionalProperties: { type: object }, description: "what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)" }
       required: [ok, id, status, holder, opener, entries]
     response_kind: json
     auth: localhost
@@ -1794,7 +1715,7 @@ endpoints:
 
   - method: GET
     path: /tickets
-    description: "every ticket with its title and state, for the operator's screen"
+    description: "every ticket with its title and state, read as the operator reads them (= every line, none judged)"
     response:
       type: object
       properties:
@@ -1816,125 +1737,73 @@ endpoints:
               due:           { type: string, nullable: true, description: "YYYY-MM-DD" }
               marks:         { type: array, items: { type: string }, description: "overdue, due_soon, waiting_stale, idle, in that order (= none for a closed ticket)" }
               next:          { type: string, description: "the first line of the last line a tab wrote (= not a line the client wrote, nor the operator's words); empty when there is none" }
-              answer_pending: { type: array, items: { type: string }, description: "the `asked_at` of every answer given that has no `delivered` line yet" }
-              answer_waiting: { type: object, additionalProperties: { type: object }, description: "what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it)" }
               last_at:       { type: string, description: "the time of the last line" }
-              last_delivery: { type: object, nullable: true, description: "{result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer)" }
-              attention:     { type: string, nullable: true, description: "why the ticket wants a look (waiting, delivery or no_holder), or null" }
             required: [id, status, holder, opener, place_outside]
       required: [ok, tickets]
     response_kind: json
     auth: localhost
     invariants:
-      - "read by the operator, who reads everything, so no line is judged"
+      - "every line is read, none judged: it names no answer on its way, since no answer is delivered any more"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /agent-messages/tickets/{ticket}/entries
-    description: "the other machine's tab adds a line to a ticket kept here (= json)"
-    request_body:
-      type: object
-      properties:
-        from_session: { type: string, description: "the tab's id on the other machine" }
-        from_title: { type: string, description: "the tab's name" }
-        text: { type: string, description: "the line" }
-        waiting: { type: boolean, description: "true sets the ticket aside (optional)" }
-        due: { type: string, description: "YYYY-MM-DD (optional)" }
-        decided: { type: boolean, description: "true says the line is a decision; its first paragraph must be three lines (optional)" }
-      required: [from_session, from_title, text]
+    description: "refused: the other machine's tab adding to a ticket kept here moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck set`"
     response:
       type: object
       properties:
-        ok:     { type: boolean }
-        id:     { type: string }
-        status: { type: string }
-      required: [ok, id, status]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: peer
     invariants:
-      - "answered only to the configured other machine's address (403 agent_message_unknown_peer); a ticket kept inside a boundary is 403 ticket_inside_boundary and an id that is not here is 404 ticket_unknown"
-      - "the line is written as <machine>:<tab> / <title> @<machine> with no tier, and judged by ticket_write_check as the addition of a reader that has read no boundary"
-      - "a closed ticket is 409 ticket_closed; a body that cannot be read is 400 ticket_bad_relay"
-      - "a text the check refuses is remembered for that tab of the other machine (<machine>:<tab>) until an entry of it goes through: meanwhile its close and pass of the ticket are 409 ticket_add_refused"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: the other machine's tab adding to a ticket kept here is done in Deck now (`tabs deck set`)"
+      - "only the configured other machine reaches it (403 agent_message_unknown_peer for any other address)"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /agent-messages/tickets/{ticket}/close
-    description: "the other machine's tab closes a ticket kept here (= json; text may be empty)"
-    request_body:
-      type: object
-      properties:
-        from_session: { type: string, description: "the tab's id on the other machine" }
-        from_title: { type: string, description: "the tab's name" }
-        text: { type: string, description: "the last word, which may be empty" }
-      required: [from_session, from_title, text]
+    description: "refused: the other machine's tab closing a ticket kept here moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck done`"
     response:
       type: object
       properties:
-        ok:     { type: boolean }
-        id:     { type: string }
-        status: { type: string, description: "closed" }
-      required: [ok, id, status]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: peer
     invariants:
-      - "answered only to the configured other machine's address (403 agent_message_unknown_peer); a ticket kept inside a boundary is 403 ticket_inside_boundary and an id that is not here is 404 ticket_unknown"
-      - "a last word is judged like an added line; an empty one is not judged"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: the other machine's tab closing a ticket kept here is done in Deck now (`tabs deck done`)"
+      - "only the configured other machine reaches it (403 agent_message_unknown_peer for any other address)"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /agent-messages/tickets/{ticket}/pass
-    description: "the other machine's tab hands a ticket kept here to a tab (= json): this machine does the pass"
-    request_body:
-      type: object
-      properties:
-        from_session: { type: string, description: "the tab's id on the other machine" }
-        from_title: { type: string, description: "the tab's name" }
-        to_machine: { type: string, description: "the machine the receiving tab is on" }
-        to: { type: string, description: "the receiving tab's id or name on that machine" }
-      required: [from_session, from_title, to_machine, to]
+    description: "refused: the other machine's tab handing a ticket kept here moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck add` and `tabs send`"
     response:
       type: object
       properties:
-        ok:   { type: boolean }
-        id:   { type: string }
-        to:   { type: string, description: "the holder as the other machine reads it" }
-        kept: { type: boolean }
-      required: [ok, id, to]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: peer
     invariants:
-      - "answered only to the configured other machine's address (403 agent_message_unknown_peer); a ticket kept inside a boundary is 403 ticket_inside_boundary and an id that is not here is 404 ticket_unknown"
-      - "to_machine is this machine or the caller's; a third machine is 409 ticket_to_third_machine"
-      - "the receiving tab is told first (typed here, or by the other machine through /notify, which turns the name into an id), and the line and the holder are written after: a tab that cannot be told leaves the ticket as it was"
-      - "a ticket waiting for the operator or for its answer is refused as for a tab of this machine"
-      - "a tab whose entry to the ticket stands refused is refused as for a tab of this machine (409 ticket_add_refused)"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: the other machine's tab handing a ticket kept here is done in Deck now (`tabs deck add` and `tabs send`)"
+      - "only the configured other machine reaches it (403 agent_message_unknown_peer for any other address)"
     implementation: backend/routes/tickets.py
 
   - method: POST
     path: /agent-messages/tickets/{ticket}/notify
-    description: "the machine that keeps a ticket asks this one to tell a tab here the ticket was handed to it (= json)"
-    request_body:
-      type: object
-      properties:
-        to: { type: string, description: "the tab's id or name on this machine" }
-        from_machine: { type: string, description: "the machine the handing tab is on (= this one or the caller)" }
-        from_session: { type: string, description: "the handing tab's id" }
-        from_title: { type: string, description: "the handing tab's name" }
-      required: [to, from_machine, from_session, from_title]
+    description: "refused: the line that told a tab of this machine a ticket of the other machine was handed to it moved to Deck; the door answers 410 ticket_moved_to_deck and names `tabs deck add` and `tabs send`"
     response:
       type: object
       properties:
-        ok:   { type: boolean }
-        to:   { type: string, description: "the tab's id here" }
-        kept: { type: boolean }
-      required: [ok, to]
+        ok: { type: boolean, description: "never true: every answer of this door is the 410" }
+      required: []
     response_kind: json
     auth: peer
     invariants:
-      - "answered only to the configured other machine's address (403 agent_message_unknown_peer)"
-      - "the name is turned into an id here; the line goes through this machine's agent_message_check and the peer's accounts like any message from the other machine, with the other machine's first line"
-      - "a sender on a third machine is 409 ticket_to_third_machine"
+      - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: the line that told a tab of this machine a ticket of the other machine was handed to it is done in Deck now (`tabs deck add` and `tabs send`)"
+      - "only the configured other machine reaches it (403 agent_message_unknown_peer for any other address)"
     implementation: backend/routes/tickets.py
 
   - method: GET
@@ -3324,13 +3193,12 @@ endpoints:
 
   - method: GET
     path: /stream/unified
-    description: "統合 SSE (= jsonl / status / overview / subagents / tickets / deck / sys を 1 接続に多重化、 2026-07-14 電力効率工事)"
+    description: "統合 SSE (= jsonl / status / overview / subagents / deck / sys を 1 接続に多重化、 2026-07-14 電力効率工事)"
     response_kind: sse
     auth: tailnet
     invariants:
-      - "frame は data 行 JSON の channel envelope: {ch: sys|jsonl|status|overview|subagents|tickets|deck, ...}"
+      - "frame は data 行 JSON の channel envelope: {ch: sys|jsonl|status|overview|subagents|deck, ...}"
       - "the deck channel is `{ch: deck, data: {revisions, your_turn}}`: `revisions` is, for each declared book, a number that changes whenever a write to the book went through this backend (the screen reads again the books whose number changed), and `your_turn` is how many rows wait for the operator in every book (= the count on the screen's band; the same as `count` of GET /deck/operator/your-turn). One is sent when the connection opens, and another each time a write changed a book, and only when the picture differs. It carries no title, text or name of a row: the screen reads those through /deck/operator/*"
-      - "the tickets channel is `{ch: tickets, data: {tickets, peers}}`: `tickets` is this machine's tickets as GET /tickets lists them (= with answer_pending, last_at, last_delivery, attention, origin, due and marks), `peers` is each other machine's `{waiting: N}` (= its tickets waiting for the operator, read every 60 s; only the ones kept outside every boundary) or `{unreadable: true}`. One is sent when the connection opens, and another each time a ticket's file or row changed or a count changed, and only when the picture differs"
       - "jsonl channel は query `jsonl=sid:off,...` / control op で購読宣言した sid のみ配信 (= fan-out 遮断)。 the sids that can be subscribed are the Claude tabs and the API tabs (= the table of backend/api_tabs/)"
       - "the status channel is sid → row. A Claude tab's row has model / ctx_pct / 5h / 7d and the rest; a window the account does not have, or that is not known, is null (never 0). An API tab's row is of another kind and holds only { kind: api, context_tokens, spend } (= spend is its wallet's spend this month, null when there is no figure), never a Claude row with empty fields, so the bar draws no 5h, 7d or NaN%"
       - "an API tab's events (jsonl channel) and its context_tokens (overview) follow the rows appended to its record file, looked at every 0.5 s. Rows already there when the backend started are not streamed; a file that appears later is read from 0; a file that got shorter, or vanished, is read from 0 again and history_refetch is sent"
@@ -3485,7 +3353,7 @@ endpoints:
 
   - method: GET
     path: /calendar/events
-    description: "the events between two times of every Google calendar of the key the tab's tier has, for the calendar beside the ticket list"
+    description: "the events between two times of every Google calendar of the key the tab's tier has, for the calendar beside the Deck rows"
     request_query:
       session: { type: string, description: "the id of the tab the screen has open" }
       from: { type: string, description: "an ISO 8601 time with its offset" }

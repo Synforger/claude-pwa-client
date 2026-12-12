@@ -243,10 +243,6 @@ export interface GetMachineLoadResponse {
 
 /** GET /tab-status response */
 export interface GetTabStatusResponse {
-  /** held (the tickets not closed that the tab holds, on this machine and the other) / waiting / waiting_operator / marks (overdue, due_soon, waiting_stale, idle) / age_unread (open or waiting tickets whose last line's time could not be read, so the two marks of age are unknown for them) / unanswered (the machines whose tickets are missing because they gave no list in time) */
-  tickets: Record<string, unknown>
-  /** the tickets that wait for the operator, whichever tab holds them, on this machine and in the other's list (which holds only tickets outside every boundary): waiting / outside (those the asking tab may not read) / unread (not read or judged in time, or without a time of asking) / oldest (id, holder = the holding tab's name, waited_sec since the first question after the operator's last answer; the earliest among the tickets the tab may read, null when there is none) / unanswered (the machines that gave no list in time) */
-  operator_tickets: Record<string, unknown>
   /** count / oldest_activity_sec (the longest any child's conversation has done nothing, null without a record) / tokens (input, cache write, cache read and output tokens of the conversations the client keeps for the children, sub-agents included, each answer once; null without a record) / without_record (the children with no conversation record, left out of the two figures) */
   children: Record<string, unknown>
 }
@@ -817,15 +813,8 @@ export type PostTicketsRequest = Record<string, unknown>
 
 /** POST /tickets response */
 export interface PostTicketsResponse {
-  ok: boolean
-  /** <machine>-<YYMMDD>-<NN> */
-  id: string
-  /** true when the ticket is kept outside every boundary of the guard */
-  place_outside: boolean
-  /** whether the operator's words went in as the second line */
-  operator_said: boolean
-  /** why the words asked for did not go in (= no_operator_words) */
-  operator_said_left_out?: string
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /tickets/{ticket}/entries request body */
@@ -833,10 +822,8 @@ export type PostTicketsTicketEntriesRequest = Record<string, unknown>
 
 /** POST /tickets/{ticket}/entries response */
 export interface PostTicketsTicketEntriesResponse {
-  ok: boolean
-  id: string
-  /** open, waiting, waiting-operator or closed */
-  status: string
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /tickets/{ticket}/asks request body */
@@ -844,10 +831,8 @@ export type PostTicketsTicketAsksRequest = Record<string, unknown>
 
 /** POST /tickets/{ticket}/asks response */
 export interface PostTicketsTicketAsksResponse {
-  ok: boolean
-  id: string
-  /** waiting-operator */
-  status: string
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /tickets/{ticket}/withdraw request body */
@@ -855,88 +840,47 @@ export type PostTicketsTicketWithdrawRequest = Record<string, unknown>
 
 /** POST /tickets/{ticket}/withdraw response */
 export interface PostTicketsTicketWithdrawResponse {
-  ok: boolean
-  id: string
-  /** open */
-  status: string
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /tickets/{ticket}/answer request body */
-export interface PostTicketsTicketAnswerRequest {
-  /** the `at` of the `asked` line the screen was showing */
-  asked_at: string
-  /** the operator's words (= not read when recommend is true) */
-  text?: string
-  /** true takes the recommendation of that `asked` line as the answer */
-  recommend?: boolean
-}
+export type PostTicketsTicketAnswerRequest = Record<string, unknown>
 
 /** POST /tickets/{ticket}/answer response */
 export interface PostTicketsTicketAnswerResponse {
-  ok: boolean
-  id: string
-  /** true: the answer is written and waits for the tab that holds the ticket */
-  queued: boolean
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /tickets/{ticket}/overturn request body */
-export interface PostTicketsTicketOverturnRequest {
-  /** the `at` of the decision's `added` line (= the line with decided) the screen was showing */
-  decided_at: string
-  /** a word of the operator's (optional) */
-  text?: string
-}
+export type PostTicketsTicketOverturnRequest = Record<string, unknown>
 
 /** POST /tickets/{ticket}/overturn response */
 export interface PostTicketsTicketOverturnResponse {
-  ok: boolean
-  id: string
-  /** true: the line is written and waits for the tab that holds the ticket */
-  queued: boolean
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** GET /tickets/{ticket}/answer response */
 export interface GetTicketsTicketAnswerResponse {
-  ok: boolean
-  id: string
-  status: string
-  wants?: string | null
-  holder: string
-  opener: string
-  place_outside: boolean
-  /** every line by time, the operator's own words and the client's `answered` / `delivered` / `returned` / `seen` lines in them */
-  entries: (Record<string, unknown>)[]
-  /** the `asked_at` of every answer given that has no `delivered` line yet */
-  answer_pending: string[]
-  /** what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it) */
-  answer_waiting?: Record<string, Record<string, unknown>>
-  /** {result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer) */
-  last_delivery?: Record<string, unknown> | null
-  /** why the ticket wants a look: waiting, delivery or no_holder; null when it does not */
-  attention?: string | null
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /tickets/{ticket}/answer/holder request body */
-export interface PostTicketsTicketAnswerHolderRequest {
-  /** the id of the tab of this machine that takes the ticket */
-  to: string
-}
+export type PostTicketsTicketAnswerHolderRequest = Record<string, unknown>
 
 /** POST /tickets/{ticket}/answer/holder response */
 export interface PostTicketsTicketAnswerHolderResponse {
-  ok: boolean
-  id: string
-  to: string
-  /** true when the tab's line was kept because the account hold stopped it */
-  kept?: boolean
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /tickets/{ticket}/answer/seen response */
 export interface PostTicketsTicketAnswerSeenResponse {
-  ok: boolean
-  id: string
-  /** false when there was nothing to look at (= the screen was old) */
-  written: boolean
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /tickets/{ticket}/close request body */
@@ -944,10 +888,8 @@ export type PostTicketsTicketCloseRequest = Record<string, unknown>
 
 /** POST /tickets/{ticket}/close response */
 export interface PostTicketsTicketCloseResponse {
-  ok: boolean
-  id: string
-  /** closed */
-  status: string
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /tickets/{ticket}/pass request body */
@@ -955,12 +897,8 @@ export type PostTicketsTicketPassRequest = Record<string, unknown>
 
 /** POST /tickets/{ticket}/pass response */
 export interface PostTicketsTicketPassResponse {
-  ok: boolean
-  id: string
-  /** the receiving tab's id */
-  to: string
-  /** the tab is stopped by the account hold, so the line is kept and delivered once an account is clear */
-  kept?: boolean
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** GET /tickets/held response */
@@ -1006,8 +944,6 @@ export interface GetTicketsTicketResponse {
   place_outside?: boolean
   /** the lines; one the reader may not read is {kind, at, hidden: true, text} (= ticket_read_check) */
   entries: (Record<string, unknown>)[]
-  /** what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it) */
-  answer_waiting?: Record<string, Record<string, unknown>>
 }
 
 /** GET /tickets response */
@@ -1032,99 +968,33 @@ export interface GetTicketsResponse {
       marks?: string[]
       /** the first line of the last line a tab wrote (= not a line the client wrote, nor the operator's words); empty when there is none */
       next?: string
-      /** the `asked_at` of every answer given that has no `delivered` line yet */
-      answer_pending?: string[]
-      /** what each answer in answer_pending waits for, by its `asked_at`: {reason, retry_in_sec?}. reason is working (the holder is working or was asked to close: it is typed when its turn ends), no_holder (no tab holds the ticket, or the holder is on another machine), retry (refused before anything was typed or the tab cannot be reached: tried again after a wait; retry_in_sec is the whole seconds left) or queued (none of those: the next look types it) */
-      answer_waiting?: Record<string, Record<string, unknown>>
       /** the time of the last line */
       last_at?: string
-      /** {result, followed, overturn}: how the last delivery ended, whether any line came after it, and whether what was delivered was a request to undo a decision (not an answer) */
-      last_delivery?: Record<string, unknown> | null
-      /** why the ticket wants a look (waiting, delivery or no_holder), or null */
-      attention?: string | null
     })[]
-}
-
-/** POST /agent-messages/tickets/{ticket}/entries request body */
-export interface PostAgentMessagesTicketsTicketEntriesRequest {
-  /** the tab's id on the other machine */
-  from_session: string
-  /** the tab's name */
-  from_title: string
-  /** the line */
-  text: string
-  /** true sets the ticket aside (optional) */
-  waiting?: boolean
-  /** YYYY-MM-DD (optional) */
-  due?: string
-  /** true says the line is a decision; its first paragraph must be three lines (optional) */
-  decided?: boolean
 }
 
 /** POST /agent-messages/tickets/{ticket}/entries response */
 export interface PostAgentMessagesTicketsTicketEntriesResponse {
-  ok: boolean
-  id: string
-  status: string
-}
-
-/** POST /agent-messages/tickets/{ticket}/close request body */
-export interface PostAgentMessagesTicketsTicketCloseRequest {
-  /** the tab's id on the other machine */
-  from_session: string
-  /** the tab's name */
-  from_title: string
-  /** the last word, which may be empty */
-  text: string
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /agent-messages/tickets/{ticket}/close response */
 export interface PostAgentMessagesTicketsTicketCloseResponse {
-  ok: boolean
-  id: string
-  /** closed */
-  status: string
-}
-
-/** POST /agent-messages/tickets/{ticket}/pass request body */
-export interface PostAgentMessagesTicketsTicketPassRequest {
-  /** the tab's id on the other machine */
-  from_session: string
-  /** the tab's name */
-  from_title: string
-  /** the machine the receiving tab is on */
-  to_machine: string
-  /** the receiving tab's id or name on that machine */
-  to: string
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /agent-messages/tickets/{ticket}/pass response */
 export interface PostAgentMessagesTicketsTicketPassResponse {
-  ok: boolean
-  id: string
-  /** the holder as the other machine reads it */
-  to: string
-  kept?: boolean
-}
-
-/** POST /agent-messages/tickets/{ticket}/notify request body */
-export interface PostAgentMessagesTicketsTicketNotifyRequest {
-  /** the tab's id or name on this machine */
-  to: string
-  /** the machine the handing tab is on (= this one or the caller) */
-  from_machine: string
-  /** the handing tab's id */
-  from_session: string
-  /** the handing tab's name */
-  from_title: string
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** POST /agent-messages/tickets/{ticket}/notify response */
 export interface PostAgentMessagesTicketsTicketNotifyResponse {
-  ok: boolean
-  /** the tab's id here */
-  to: string
-  kept?: boolean
+  /** never true: every answer of this door is the 410 */
+  ok?: boolean
 }
 
 /** GET /agent-messages/tickets/held response */

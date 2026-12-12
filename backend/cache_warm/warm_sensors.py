@@ -27,7 +27,6 @@ from backend.sleep.sleep_settings import sleep_minutes
 from backend.terminal import first_message
 from backend.terminal.runner import read_input_box
 from backend.terminal.session_resolver import resolve_agent_cfg
-from backend.tickets import answer_delivery
 from backend.usage.usage import read_all_rate_limits_tail
 
 # How far back from its end a record is read for the usage of its last answer (= a warm's turn is a few rows).
@@ -78,8 +77,7 @@ def read_facts(meta: SessionDef, config: WarmConfig, record: Path | None, facts:
         short_of_memory=sleep_patrol.machine_is_short_of_memory(),
         voice_open=is_voice_open(session_id),
         input_box=read_input_box(session_id),
-        mail_waiting=bool(meta.kept_messages) or first_message.holds_messages(session_id)
-        or answer_delivery.waits_for(session_id),
+        mail_waiting=bool(meta.kept_messages) or first_message.holds_messages(session_id),
     )
 
 

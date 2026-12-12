@@ -17,7 +17,8 @@ from backend._common import paths
 from backend.deck.doors import ticket_mover
 from backend.tests.async_run import run
 from backend.tests.deck.deck_env import CLIENT_TIER_ID, DECK_TIER_ID, deck_env  # noqa: F401
-from backend.tickets import ticket_add_refusals, ticket_file, ticket_index, ticket_places, ticket_service
+from backend.tests.tickets.samples import add_line, ask_line, close_line, make_ticket
+from backend.tickets import ticket_file, ticket_index, ticket_places
 
 QUESTION = "One line or two?\n\n- `one line`: shorter title\n- `two lines`: keeps every word"
 FAR_DAY = "2099-12-31"
@@ -38,23 +39,22 @@ def moving(deck_env, monkeypatch):  # noqa: F811
     monkeypatch.setattr(paths, "TICKETS_DIR", deck_env.root / "tickets")
     monkeypatch.setattr(paths, "DATA_DIR", deck_env.root / "data")
     ticket_places.forget_all()
-    ticket_add_refusals.remove_all()
     _set_key(deck_env, True)
     ids = {}
 
     def open_ticket(name: str, tab: str, title: str, text: str, due: str | None = None) -> str:
-        ids[name] = run(ticket_service.open_ticket(tab, title, text, operator_said=False, due=due))["id"]
+        ids[name] = make_ticket(tab, title, text, due=due)
         return ids[name]
 
     open_ticket("open", "ses_client", SECRET_TITLE, "The title wraps on page 3.\nKeep it on one line.", due="2099-12-30")
     waiting = open_ticket("waiting", "ses_deck", "Wait for the sample deck", "Needs the sample deck.")
-    run(ticket_service.add("ses_deck", waiting, "Waiting for the sample deck", waiting=True))
+    add_line(waiting, "ses_deck", "Waiting for the sample deck", waiting=True)
     asked = open_ticket("asked", "ses_client", "Shorten the title?", "A question follows.")
-    run(ticket_service.ask("ses_client", asked, "decide", QUESTION, "one line", due=FAR_DAY))
+    ask_line(asked, "ses_client", QUESTION, recommend="one line", due=FAR_DAY)
     bare = open_ticket("bare", "ses_client", "Which colour?", "No choices here.")
-    run(ticket_service.ask("ses_client", bare, "decide", "Which colour?", None, due=FAR_DAY))
+    ask_line(bare, "ses_client", "Which colour?", due=FAR_DAY)
     done = open_ticket("closed", "ses_client", "Already done", "Done long ago.")
-    run(ticket_service.close("ses_client", done, "done"))
+    close_line(done, "ses_client", "done")
     open_ticket("company", "ses_company", "A company matter", "Kept in the company's book.")
     deck_env.ids = ids
     return deck_env
@@ -114,7 +114,7 @@ def test_the_marker_is_placed_when_no_ticket_is_left_and_a_start_after_it_does_n
     _start()
     marker = json.loads(ticket_mover.marker_path().read_text())
     assert (marker["created"], marker["existed"]) == (5, 0)
-    later = run(ticket_service.open_ticket("ses_client", "Opened after", "Later.", operator_said=False))["id"]
+    later = make_ticket("ses_client", "Opened after", "Later.")
     _start()
     assert _status(later) == "open" and later not in _rows(moving)
 

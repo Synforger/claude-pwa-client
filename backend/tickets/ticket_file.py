@@ -22,17 +22,6 @@ def path_of(folder: Path, ticket_id: str) -> Path:
     return folder / f"{ticket_id}.jsonl"
 
 
-def create(folder: Path, ticket_id: str, entries: list[dict]) -> bool:
-    """Write the first lines of a new ticket. → False when a file of that id is there already (= nothing is written)."""
-    folder.mkdir(parents=True, exist_ok=True)
-    try:
-        with path_of(folder, ticket_id).open("x", encoding="utf-8") as file:
-            file.write("".join(ticket_entry.to_line(entry) for entry in entries))
-    except FileExistsError:
-        return False
-    return True
-
-
 def append(folder: Path, ticket_id: str, entry: dict) -> None:
     """Add one line. The caller holds `lock_for(ticket_id)` when the row of the index changes with it."""
     with path_of(folder, ticket_id).open("a", encoding="utf-8") as file:

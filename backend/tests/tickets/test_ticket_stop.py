@@ -1,28 +1,23 @@
 """A stop of the backend ends the waits of the ticket doors (`tickets/ticket_stop.py`): uvicorn gives the responses 3 seconds,
 and a door that waits for the guard's command or for the other machine used to be cut at that time, with a traceback in the log
-and a bare 500 for `tabs`. The door now answers what is true of the stage the stop came in: a read changed nothing
-(`ticket_backend_stopping`), a write that stopped before anything was written (`ticket_not_sent`) or one whose call to another
-machine or to a tab was made (`ticket_unconfirmed`)."""
+and a bare 500 for `tabs`. A door that reads now answers that nothing was changed (`ticket_backend_stopping`)."""
 from __future__ import annotations
 
 import asyncio
-import logging
 import time
-from unittest.mock import AsyncMock
 
 import httpx2
 import pytest
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI
 
 from backend._internal import stop_signal
 from backend._internal.stop_signal import BackendStopping
 from backend.peers import peer_call
 from backend.routes import tickets as ticket_routes
 from backend.tests.async_run import run
-from backend.tests.tickets.samples import answered_ticket, outside_ticket, queued, refusal, relay_env  # noqa: F401
-from backend.tests.tickets.samples import delivery_env, ticket_env  # noqa: F401
-from backend.tickets import (answer_delivery, ticket_checks, ticket_file, ticket_index, ticket_pass, ticket_relay, ticket_return,
-                             ticket_service, ticket_stop)
+from backend.tests.tickets.samples import outside_ticket, relay_env  # noqa: F401
+from backend.tests.tickets.samples import ticket_env  # noqa: F401
+from backend.tickets import ticket_checks, ticket_entry
 
 #: How long a guard command or a call to the other machine takes when nothing ends it: much longer than a stop needs
 RUNS_ON_SEC = 2.5
@@ -32,8 +27,6 @@ ENDS_WITHIN_SEC = 1.0
 REMOTE = "home-261119-07"       # kept on `home`; this machine is `company`
 STOPPING = "backend_stopping"
 READ = (503, "ticket_backend_stopping")
-NOT_SENT = (503, "ticket_not_sent")
-UNCONFIRMED = (500, "ticket_unconfirmed")
 
 
 @pytest.fixture(autouse=True)
@@ -73,9 +66,8 @@ def slow_peer(relay_env, monkeypatch):
     return relay_env
 
 
-def refusal_with_reason(status: int, code: str) -> HTTPException:
-    """The error the delivery of a message raises when the stop ends it (`routes/agent_messages.py: refuse_by_stop`)."""
-    return HTTPException(status, detail={"code": code, "message": code, "params": {"reason": STOPPING}})
+def _line() -> dict:
+    return ticket_entry.make_entry(ticket_entry.ADDED, ticket_entry.CLIENT_WRITER, "a line", at="2026-12-01T00:00:00.000+00:00")
 
 
 def _slow_guard(env, *modes: str) -> None:
@@ -87,23 +79,23 @@ def _slow_guard(env, *modes: str) -> None:
 
 
 def test_a_guard_command_ends_at_the_stop_and_the_command_is_not_waited_for(ticket_env):
-    _slow_guard(ticket_env, "write")
+    _slow_guard(ticket_env, "read")
 
     async def check():
         asyncio.get_running_loop().call_later(STOP_AFTER_SEC, stop_signal.end_work)
         began = time.monotonic()
         with pytest.raises(BackendStopping):
-            await ticket_checks.check_write(ticket_env.tickets, "a line")
+            await ticket_checks.filter_for_reader("ses_b", [_line()])
         return time.monotonic() - began
 
     _ends_within_the_grace(run(check()))
 
 
 def test_a_guard_command_asked_after_the_stop_is_not_started(ticket_env):
-    ticket_env.guard.use("write")
+    ticket_env.guard.use("read")
     stop_signal.end_work()
     with pytest.raises(BackendStopping):
-        run(ticket_checks.check_write(ticket_env.tickets, "a line"))
+        run(ticket_checks.filter_for_reader("ses_b", [_line()]))
     assert ticket_env.guard.calls() == []
 
 
@@ -134,73 +126,21 @@ def test_a_read_of_a_ticket_of_the_other_machine_ends_at_the_stop(slow_peer):
     _ends_within_the_grace(took)
 
 
-# --- the doors that write: before the write nothing changed, after the call it may have ---
+# --- the doors that wrote are refused at once, so a stop makes no difference to them ---
 
 
-@pytest.mark.parametrize("path, fields", [
-    ("/entries", {"from": "ses_a", "text": "step"}),
-    ("/close", {"from": "ses_a", "text": "done"}),
-])
-def test_a_write_stopped_while_the_guard_judges_it_wrote_nothing(ticket_env, path, fields):
+def test_a_door_that_wrote_is_refused_for_deck_whether_or_not_the_backend_is_stopping(ticket_env):
     ticket = outside_ticket()
-    before = ticket_file.read(ticket_env.tickets, ticket)
-    _slow_guard(ticket_env, "write")
-    (code, detail, took) = run(_door("POST", f"/tickets/{ticket}{path}", **fields))
-    assert code == NOT_SENT and detail["params"]["reason"] == STOPPING
-    assert ticket_file.read(ticket_env.tickets, ticket) == before and ticket_index.get(ticket).status == "open"
-    _ends_within_the_grace(took)
-
-
-def test_a_write_asked_after_the_stop_is_not_started(ticket_env):
-    ticket = outside_ticket()
-    ticket_env.guard.use("write")
-    before = ticket_file.read(ticket_env.tickets, ticket)
     stop_signal.end_work()
     (code, _detail, _took) = run(_door("POST", f"/tickets/{ticket}/entries", stop=False, **{"from": "ses_a", "text": "step"}))
-    assert code == NOT_SENT and ticket_file.read(ticket_env.tickets, ticket) == before
+    assert code == (410, "ticket_moved_to_deck")
 
 
-def test_a_local_write_is_not_cut_by_a_stop_that_comes_once_the_guard_has_judged(ticket_env, monkeypatch):
-    """The write is a few file operations: it is done, and the sender is told it was, whatever the stop does meanwhile."""
-    ticket = outside_ticket()
-    ticket_env.guard.use("write")
-    original = ticket_service.write_entry
-
-    def stopped_during_the_write(*args, **options):
-        stop_signal.end_work()
-        return original(*args, **options)
-
-    monkeypatch.setattr(ticket_service, "write_entry", stopped_during_the_write)
-    (code, _detail, _took) = run(_door("POST", f"/tickets/{ticket}/entries", stop=False, **{"from": "ses_a", "text": "step"}))
-    assert code == (200, None) and [entry["kind"] for entry in ticket_file.read(ticket_env.tickets, ticket)] == ["opened", "added"]
-
-
-def test_a_write_to_the_other_machine_cut_by_the_stop_may_have_been_done(slow_peer):
-    (code, detail, took) = run(_door("POST", f"/tickets/{REMOTE}/entries", **{"from": "ses_a", "text": "I did it"}))
-    assert code == UNCONFIRMED and detail["params"]["reason"] == STOPPING and "tabs ticket show" in detail["message"]
-    _ends_within_the_grace(took)
-
-
-def test_a_write_to_the_other_machine_asked_after_the_stop_was_not_sent(relay_env):
+def test_a_read_of_the_other_machines_ticket_asked_after_the_stop_is_not_sent(relay_env):
     relay_env.configure("company", "home")
     stop_signal.end_work()
-    (code, _detail, _took) = run(_door("POST", f"/tickets/{REMOTE}/entries", stop=False, **{"from": "ses_a", "text": "I did it"}))
-    assert code == NOT_SENT and relay_env.carried == []
-
-
-@pytest.mark.parametrize("operation, may_have_been_done", [("add", True), ("close", True), ("pass", True), ("notify", True),
-                                                          ("show", False)])
-def test_only_a_call_that_changes_the_other_machines_ticket_may_have_been_made_when_the_stop_cuts_it(
-        slow_peer, operation, may_have_been_done):
-    home = ticket_relay.home_of(REMOTE)
-
-    async def carry():
-        asyncio.get_running_loop().call_later(STOP_AFTER_SEC, stop_signal.end_work)
-        with pytest.raises(BackendStopping) as stopped:
-            await ticket_relay._carry(operation, home.name, home.peer, "/path", {}, REMOTE)
-        return stopped.value
-
-    assert isinstance(run(carry()), ticket_stop.StoppedAfterSending) is may_have_been_done
+    (code, _detail, _took) = run(_door("GET", f"/tickets/{REMOTE}", stop=False, reader="ses_a"))
+    assert code == READ and relay_env.carried == []
 
 
 def test_a_refusal_of_a_door_is_not_changed_by_a_stop_that_has_nothing_to_do_with_it(ticket_env):
@@ -208,35 +148,3 @@ def test_a_refusal_of_a_door_is_not_changed_by_a_stop_that_has_nothing_to_do_wit
     stop_signal.end_work()
     (code, _detail, _took) = run(_door("GET", f"/tickets/{ticket}x", stop=False, reader="ses_b"))
     assert code == (404, "ticket_unknown")
-
-
-# --- the loops that run behind the doors end quietly at a stop ---
-
-
-def test_an_answer_the_stop_cut_stays_queued_and_is_not_logged_as_an_error(delivery_env, monkeypatch, caplog):
-    key = answered_ticket(delivery_env)
-
-    async def stopped(_key):
-        raise BackendStopping
-
-    monkeypatch.setattr(answer_delivery, "_deliver_locked", stopped)
-    with caplog.at_level(logging.INFO):
-        run(answer_delivery.deliver(key))
-    assert queued() == [key] and not [record for record in caplog.records if record.levelno >= logging.ERROR]
-    assert key not in answer_delivery._retry_after
-
-
-def test_the_patrol_of_the_answers_and_the_return_loop_end_their_look_quietly_at_a_stop(ticket_env, monkeypatch, caplog):
-    async def stopped(*_args):
-        raise BackendStopping
-
-    monkeypatch.setattr(answer_delivery, "patrol_once", stopped)
-    monkeypatch.setattr(answer_delivery, "STARTUP_QUIET_SEC", 0.0)
-    monkeypatch.setattr(ticket_return, "tick", stopped)
-
-    async def loops():
-        await asyncio.wait_for(asyncio.gather(answer_delivery.patrol_loop(0.01), ticket_return.return_loop(0.01)), 0.15)
-
-    with caplog.at_level(logging.INFO), pytest.raises(asyncio.TimeoutError):
-        run(loops())
-    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
