@@ -1,5 +1,6 @@
 """The words of a write that the guard is asked about: every field of a row that holds free text, and the lines a write adds
-by itself (a reason, a proof, an answer). Dates, numbers and flags carry no words. Pure. Used by the mouths that judge a write
+by itself (a reason, a proof, an answer). Dates, numbers and flags carry no words, and neither does a field that holds only the
+client's own fixed words (`CLIENT_WORDS`): they are not the tab's, so the guard is not asked about them. Pure. Used by the mouths that judge a write
 before they make it (`doors/write_check.py`).
 """
 from __future__ import annotations
@@ -14,15 +15,19 @@ TEXT_FIELDS = (
 # The fields that hold a list of texts.
 LIST_FIELDS = ("candidates",)
 SEPARATOR = "\n\n"
+# The done condition `tabs deck ask` writes for a question when the tab gives none (`cli/deck_plan.py`).
+ASK_DONE_CONDITION = "Deck のこの行に操作者が答えを書いた"
+# The fixed words the client writes into a field by itself.
+CLIENT_WORDS = frozenset({ASK_DONE_CONDITION})
 
 
 def judged_text(fields: Mapping[str, Any], *extra: str | None) -> str:
-    """The text to judge: the text fields of `fields` that hold words, then each of `extra` (a reason, a proof, a label's
+    """The text to judge: the text fields of `fields` that hold words of the tab's, then each of `extra` (a reason, a proof, a label's
     name, an answer), by blank lines. Empty when there is no word at all."""
     parts: list[str] = []
     for name in TEXT_FIELDS:
         value = fields.get(name)
-        if isinstance(value, str) and value.strip():
+        if isinstance(value, str) and value.strip() and value.strip() not in CLIENT_WORDS:
             parts.append(value.strip())
     for name in LIST_FIELDS:
         for value in fields.get(name) or ():

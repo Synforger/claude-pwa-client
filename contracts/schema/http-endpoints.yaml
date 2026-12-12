@@ -2331,7 +2331,7 @@ endpoints:
     auth: localhost
     invariants:
       - "the writer of the row's lines is made here from the tab: its kind (tab), its id and its tier id; a body names no writer"
-      - "the title and every text of the fields are judged by the guard as a message to the book's place (peers.py --to-place) before anything is written: a refusal is 403 deck_refused with the reason and, in params.hits, the lines that hit; a check that cannot run is 503 deck_check_failed, and with none configured on a machine whose messages the guard judges 503 deck_check_missing"
+      - "the title and every text of the fields are judged by the guard as a message to the book's place (peers.py --to-place) before anything is written, but a field that holds only the client's own fixed words (the done condition tabs deck ask writes) is left out: a refusal is 403 deck_refused with the reason and, in params.hits, the lines that hit; a check that cannot run is 503 deck_check_failed, and with none configured on a machine whose messages the guard judges 503 deck_check_missing"
       - "a row that the rules refuse (a field its level must hold, a loop, a parent of the wrong level) is 400 or 409 deck_refused with `codes`; nothing is written"
       - "a row of the operator's (assignee operator) with no counterpart_tab gets the writing tab as its counterpart_tab"
       - "the tab to tell after the write (an answer that was waited for) is told in one message and, when it cannot be told now, kept (a mark kept in the book, sent again at the start and by a patrol)"
