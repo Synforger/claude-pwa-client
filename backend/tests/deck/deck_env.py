@@ -17,7 +17,7 @@ from starlette.testclient import TestClient
 import backend._common.config as config_mod
 from backend._common.state import SessionDef
 from backend.deck.doors import caller as caller_module
-from backend.deck.doors import notice_sender, open_books, standing
+from backend.deck.doors import deck_wake, notice_sender, open_books, standing
 from backend.routes import deck as deck_routes
 from backend.routes import deck_operator as deck_operator_routes
 
@@ -102,6 +102,7 @@ def deck_env(isolated_state, tmp_path, monkeypatch):
     monkeypatch.setattr(notice_sender, "deliver_or_keep", deliver_or_keep)
     open_books.close_all()
     standing.forget_all()
+    deck_wake.forget_all()
     app = FastAPI()
     app.include_router(deck_routes.router)
     app.include_router(deck_operator_routes.router)
@@ -111,6 +112,7 @@ def deck_env(isolated_state, tmp_path, monkeypatch):
                               tabs=isolated_state.sessions_meta)
     open_books.close_all()
     standing.forget_all()
+    deck_wake.forget_all()
     config_mod.get_config.cache_clear()
 
 

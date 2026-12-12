@@ -35,6 +35,9 @@ def test_a_book_the_guard_does_not_let_a_tab_read_is_answered_as_one_that_is_not
     assert refused.json()["detail"]["message"].split(":")[0] == nowhere.json()["detail"]["message"].split(":")[0]
     assert deck_env.client.get("/deck/items", params={"tab": "ses_deck", "book": "personal,company"}).status_code == 404
     assert deck_env.client.get("/deck/items", params={"tab": "ses_deck", "book": "personal"}).status_code == 200
+    several = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal,company", "fields": {
+        "level": "goal", "title": "x", "state": "provisional"}})
+    assert _error(several) == (404, "deck_unknown_book")
 
 
 def test_the_book_of_a_tabs_own_boundary_is_read_without_asking_the_guard(deck_env):

@@ -73,8 +73,10 @@ def _read_books(names: str | None) -> list[tuple[BookDeclaration, DeckDatabase]]
 
 def _written_book(name: str) -> tuple[BookDeclaration, DeckDatabase]:
     """The one book a write goes into (its file is made when it is not there yet)."""
-    (book,) = _declared(name)
-    return book, database_of(book)
+    chosen = _declared(name)
+    if len(chosen) != 1:
+        raise_error(404, "deck_unknown_book", f"その帳面はありません: {name}", book=name)
+    return chosen[0], database_of(chosen[0])
 
 
 def _row(book: BookDeclaration, database: DeckDatabase, item_id: int) -> dict[str, Any]:

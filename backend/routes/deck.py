@@ -78,9 +78,11 @@ async def _books(caller: Caller, names: str | None) -> list[tuple[BookDeclaratio
 
 
 async def _book(caller: Caller, name: str) -> tuple[BookDeclaration, DeckDatabase]:
-    """The one book a door names in its path."""
-    (book, database), = await _books(caller, name)
-    return book, database
+    """The one book a door names (in its path, or in the body of a write). Several are not one: `deck_unknown_book`."""
+    chosen = await _books(caller, name)
+    if len(chosen) != 1:
+        raise_error(404, "deck_unknown_book", f"その帳面はありません: {name}", book=name)
+    return chosen[0]
 
 
 def _rows(book: BookDeclaration, database: DeckDatabase) -> list[dict[str, Any]]:
@@ -94,7 +96,7 @@ def _row(book: BookDeclaration, database: DeckDatabase, item_id: int) -> dict[st
     return found
 
 
-async def _write(caller: Caller, book: BookDeclaration, text: str, work: Callable[[], Result]) -> Result:
+async def _write(book: BookDeclaration, text: str, work: Callable[[], Result]) -> Result:
     """Judge the words of a write for the place of the book, then make it. The screens are woken when it went in."""
     await check_write(book.place, text)
     result = await _in_thread(work)
@@ -276,7 +278,7 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
         return ChangeResult(item_service.create_item(database, caller.writer, item_service.item_from_fields(fields), at=body.at),
                             created=True)
 
-    result = await _write(caller, declaration, judged_text(fields), work)
+    result = await _write(declaration, judged_text(fields), work)
     _tell(caller, declaration, database, result)
     return {"ok": True, "book": declaration.name, "created": result.created,
             "item": await _in_thread(_row, declaration, database, result.item.id or 0)}
@@ -288,7 +290,7 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckItem
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     changes = _fields_of(body.changes, caller)
-    result = await _write(caller, declaration, judged_text(changes),
+    result = await _write(declaration, judged_text(changes),
                           lambda: item_service.update_item(database, caller.writer, item, changes, at=body.at))
     _tell(caller, declaration, database, result)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
@@ -299,7 +301,7 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
     """Move a row to a state, with the reason of a cancel and the proof of a done."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    result = await _write(caller, declaration, judged_text({}, body.reason, body.evidence), lambda: item_service.move_state(
+    result = await _write(declaration, judged_text({}, body.reason, body.evidence), lambda: item_service.move_state(
         database, caller.writer, item, State(body.to), reason=body.reason, evidence=body.evidence, at=body.at))
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item),
             "told": _tell(caller, declaration, database, result)}
@@ -310,7 +312,7 @@ async def post_start(request: Request, book: str, item: int, body: PostDeckItems
     """Take a row up with the conversation that works on it."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    result = await _write(caller, declaration, "", lambda: item_service.start_item(
+    result = await _write(declaration, "", lambda: item_service.start_item(
         database, caller.writer, item, body.session_id, at=body.at))
     _tell(caller, declaration, database, result)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
@@ -321,7 +323,7 @@ async def post_actual(request: Request, book: str, item: int, body: PostDeckItem
     """Write the actuals of a row."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    await _write(caller, declaration, "", lambda: item_service.record_actual(
+    await _write(declaration, "", lambda: item_service.record_actual(
         database, caller.writer, item, head_usd=body.head_usd, children_usd=body.children_usd, hours=body.hours, at=body.at))
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
 
@@ -331,7 +333,7 @@ async def post_answer(request: Request, book: str, item: int, body: PostDeckItem
     """The tab that holds a question of the operator's writes the answer the operator gave it, and the row is done."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    result = await _write(caller, declaration, judged_text({}, body.answer), lambda: item_service.answer_item(
+    result = await _write(declaration, judged_text({}, body.answer), lambda: item_service.answer_item(
         database, caller.writer, item, body.answer, at=body.at))
     _tell(caller, declaration, database, result)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
@@ -342,7 +344,7 @@ async def post_reorder(request: Request, book: str, body: PostDeckItemsBookReord
     """Put the rows under a parent in a new order."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    moved = await _write(caller, declaration, "", lambda: item_service.reorder_children(
+    moved = await _write(declaration, "", lambda: item_service.reorder_children(
         database, caller.writer, body.parent_id, body.ids, at=body.at))
     rows = {row["id"]: row for row in await _in_thread(_rows, declaration, database)}
     return {"ok": True, "items": [rows[found.id or 0] for found in moved]}
@@ -353,7 +355,7 @@ async def post_link(request: Request, body: PostDeckLinksRequest) -> dict:
     """Tie two rows with a line."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, body.book or default_book_name(caller))
-    link = await _write(caller, declaration, "", lambda: link_service.add_link(
+    link = await _write(declaration, "", lambda: link_service.add_link(
         database, caller.writer, body.item_id, body.kind, body.other_id, external_db=body.external_db, at=body.at))
     return {"ok": True, "book": declaration.name, "link": link_json(link)}
 
@@ -363,7 +365,7 @@ async def delete_link(request: Request, book: str, link: int, tab: str, at: str 
     """Cut a line."""
     caller = await _serve(request, tab)
     declaration, database = await _book(caller, book)
-    notices = await _write(caller, declaration, "", lambda: link_service.remove_link(database, caller.writer, link, at=at))
+    notices = await _write(declaration, "", lambda: link_service.remove_link(database, caller.writer, link, at=at))
     return {"ok": True, "told": notice_sender.tell(declaration.name, database, notices)}
 
 
@@ -372,7 +374,7 @@ async def post_label(request: Request, book: str, item: int, body: PostDeckItems
     """Tie a label to a row."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    changed = await _write(caller, declaration, judged_text({}, body.name), lambda: label_service.add_label(
+    changed = await _write(declaration, judged_text({}, body.name), lambda: label_service.add_label(
         database, caller.writer, item, body.name, at=body.at))
     return {"ok": True, "changed": changed}
 
@@ -382,7 +384,7 @@ async def delete_label(request: Request, book: str, item: int, name: str, tab: s
     """Let a label go from a row."""
     caller = await _serve(request, tab)
     declaration, database = await _book(caller, book)
-    changed = await _write(caller, declaration, "", lambda: label_service.remove_label(database, caller.writer, item, name, at=at))
+    changed = await _write(declaration, "", lambda: label_service.remove_label(database, caller.writer, item, name, at=at))
     return {"ok": True, "changed": changed}
 
 
@@ -399,5 +401,5 @@ async def post_decision(request: Request, body: PostDeckDecisionsRequest) -> dic
             item=item_service.item_from_fields(fields).with_changes(counterpart_tab=fields.get("counterpart_tab") or caller.tab_id),
             at=body.at)
 
-    made = await _write(caller, declaration, judged_text(fields), work)
+    made = await _write(declaration, judged_text(fields), work)
     return {"ok": True, "book": declaration.name, "item": await _in_thread(_row, declaration, database, made.id or 0)}

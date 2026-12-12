@@ -31,6 +31,11 @@ def revisions() -> dict[str, int]:
     return dict(_revisions)
 
 
+def forget_all() -> None:
+    """Forget the revisions (between tests)."""
+    _revisions.clear()
+
+
 def changed(book: str) -> None:
     """A write went into `book`: its revision moves and every subscribed event is set. Safe from any thread."""
     _revisions[book] = _revisions.get(book, 0) + 1
