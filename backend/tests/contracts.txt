@@ -274,7 +274,7 @@ POST /debug/e2e/seed | backend/tests/routes/test_debug_e2e.py | Seeding a tab ag
 backend/routes/files.py | backend/tests/routes/test_documents_routes.py | Documents open as page images under the same limits as other files, with a screen while converting and on failure.
 GET /extensions | backend/tests/routes/test_extensions.py | Valid extensions are listed in order, each invalid one is dropped with a warning, and each tab gets the address of the nearest tier that has one, with no tier named.
 GET /favorites | backend/tests/routes/test_favorites_routes.py | Favorites are one path per line in a file that both the screen and agents edit, and hand-written lines are kept.
-backend/routes/files.py | backend/tests/routes/test_files_routes.py | The file doors read only inside the home folder and outside secret paths, serve pages sandboxed or on their own origin, and never run what they open.
+backend/routes/files.py | backend/tests/routes/test_files_routes.py | The file doors read only inside the home folder (and, for pictures, the user's own scratchpad) and outside secret paths, serve pages sandboxed or on their own origin, and never run what they open.
 POST /hooks/event | backend/tests/routes/test_hooks_router.py | Hooks from this machine bind a tab to its record and push its answers and notices.
 GET /sessions/{id}/note | backend/tests/routes/test_notes_routes.py | A tab's memo is one file in its tier folder, and a write over a version that changed since the read is refused.
 backend/routes/overview.py | backend/tests/routes/test_overview_usage.py | A usage window that is not known is null in the status.
