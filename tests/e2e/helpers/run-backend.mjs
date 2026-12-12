@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { makePlatformRoot, withPlatformRoot } from './platform-root.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const E2E_ROOT = resolve(__dirname, '..')
@@ -29,6 +30,12 @@ const USER_DIR = resolve(RUNTIME, 'user')
 // the real HOME.
 const AGENT_DIR = resolve(RUNTIME, 'agent')
 const CONFIG_PATH = resolve(RUNTIME, 'config.json')
+// The platform root the backend runs in: a scenario that needs a root with content of its own names it
+// (`CPC_E2E_PLATFORM_ROOT`), every other run gets an empty one in the runtime folder. It is never the root of whoever
+// started the run (= helpers/platform-root.mjs).
+const PLATFORM_ROOT = process.env.CPC_E2E_PLATFORM_ROOT
+  ? resolve(process.env.CPC_E2E_PLATFORM_ROOT)
+  : resolve(RUNTIME, 'platform')
 const RATE_LIMITS_LOG = resolve(RUNTIME, 'rate-limits.jsonl')
 // The one notebook of Deck this backend knows (`deck_books_dir`): declared here, left empty. A scenario of the Deck screens fills it
 // (= helpers/deck-sample.js). Without this key a machine with a platform root would read the operator's real books.
@@ -52,6 +59,7 @@ mkdirSync(USER_DIR, { recursive: true })
 mkdirSync(PAGE_ORIGIN_DIR, { recursive: true })
 mkdirSync(AGENT_DIR, { recursive: true })
 mkdirSync(DECK_BOOKS_DIR, { recursive: true })
+makePlatformRoot(PLATFORM_ROOT)
 // One line of a declaration file: <book name> <database file> <place folder> <readable boundary> (- = none).
 writeFileSync(resolve(DECK_BOOKS_DIR, 'e2e.txt'), `${DECK_BOOK} ${resolve(DECK_DIR, 'e2e.sqlite3')} ${resolve(DECK_DIR, 'place')} -\n`)
 
@@ -207,7 +215,7 @@ if (!existsSync(vapidPath)) {
 const TMUX_SOCKET = process.env.CPC_TMUX_SOCKET || 'cpc-e2e'
 
 const env = {
-  ...process.env,
+  ...withPlatformRoot(process.env, PLATFORM_ROOT),
   CPC_DATA_DIR: DATA_DIR,
   CPC_LOGS_DIR: LOGS_DIR,
   CPC_SECRETS_DIR: SECRETS_DIR,
