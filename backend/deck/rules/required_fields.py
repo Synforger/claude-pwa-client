@@ -1,0 +1,97 @@
+"""What a row must hold, by level, and where each level may sit. Pure: it takes a row
+and its parent and answers with the codes of what is wrong, an empty list when nothing is. A row in the state
+`provisional` (and a cancelled one) may leave the required fields empty; the rest is still checked. A row put away as
+`someday` holds no due or deadline. Used by
+`service/item_service.py`.
+"""
+from __future__ import annotations
+
+from backend.deck.item import ACTUAL_FIELDS, DATE_FIELDS, ESTIMATE_FIELDS, Item
+from backend.deck.rules.dates import is_valid_date
+from backend.deck.vocabulary import OPERATOR, Level, State
+
+# The level a row of each level sits under (a goal sits under nothing).
+PARENT_LEVEL: dict[Level, Level | None] = {
+    Level.GOAL: None,
+    Level.PROJECT: Level.GOAL,
+    Level.TASK: Level.PROJECT,
+    Level.SUBTASK: Level.TASK,
+}
+# The states in which the required fields are asked for.
+CHECKED_STATES = frozenset({State.TODO, State.DOING, State.WAITING, State.SOMEDAY, State.DONE})
+
+
+def is_blank(value: object) -> bool:
+    """True for `None`, an empty or all-space text and an empty list."""
+    if value is None:
+        return True
+    if isinstance(value, str):
+        return not value.strip()
+    return not value
+
+
+def item_problems(item: Item, parent: Item | None) -> list[str]:
+    """The codes of everything wrong with `item` sitting under `parent`: its place, its dates, the fields kept for other
+    levels, and, in a state that asks for them, the fields its level must hold."""
+    problems: list[str] = []
+    if is_blank(item.title):
+        problems.append("empty_title")
+    problems += _placement_problems(item, parent)
+    problems += [f"invalid_date:{name}" for name in DATE_FIELDS if getattr(item, name) and not is_valid_date(getattr(item, name))]
+    problems += [f"negative_amount:{name}" for name in (*ESTIMATE_FIELDS, *ACTUAL_FIELDS)
+                 if (getattr(item, name) or 0) < 0]
+    problems += _level_only_problems(item)
+    if item.state is State.CANCELLED and is_blank(item.cancel_reason):
+        problems.append("cancel_reason_required")
+    if item.state is State.SOMEDAY and (item.due or item.deadline):
+        problems.append("someday_has_no_dates")
+    if is_blank(item.source_name) != is_blank(item.source_id):
+        problems.append("source_needs_name_and_id")
+    if item.state in CHECKED_STATES:
+        problems += [f"missing_field:{name}" for name in _required_names(item)]
+        if item.deadline and is_blank(item.due):
+            problems.append("deadline_needs_due")
+        if item.level is Level.TASK and item.state is State.DONE and is_blank(item.done_evidence):
+            problems.append("evidence_required")
+    return problems
+
+
+def _placement_problems(item: Item, parent: Item | None) -> list[str]:
+    wanted = PARENT_LEVEL[item.level]
+    if wanted is None:
+        return ["parent_not_allowed"] if parent is not None else []
+    if parent is None or parent.level is not wanted:
+        return [f"parent_must_be:{wanted.value}"]
+    return []
+
+
+def _level_only_problems(item: Item) -> list[str]:
+    """Fields that only some levels carry: refused where they do not belong."""
+    problems: list[str] = []
+    if item.health is not None and item.level not in (Level.GOAL, Level.PROJECT):
+        problems.append("health_only_goal_or_project")
+    if item.level is Level.GOAL and any(getattr(item, name) is not None for name in (*ESTIMATE_FIELDS, *ACTUAL_FIELDS)):
+        problems.append("goal_has_no_estimate")
+    if item.counterpart_tab is not None and not _is_operator_subtask(item):
+        problems.append("counterpart_only_operator_subtask")
+    return problems
+
+
+def _is_operator_subtask(item: Item) -> bool:
+    return item.level is Level.SUBTASK and item.assignee == OPERATOR
+
+
+def _required_names(item: Item) -> list[str]:
+    """The names of the required fields of `item`'s level that are empty."""
+    if item.level is Level.GOAL:
+        names = ["done_condition"]
+        # The standing goal for the daily errands has no date.
+        if item.permanent_key is None and is_blank(item.deadline) and is_blank(item.due):
+            names.append("deadline_or_due")
+    elif item.level is Level.PROJECT:
+        names = ["owner", "deliverable", "done_condition", "purpose"]
+    else:
+        names = ["assignee", "done_condition"]
+        if _is_operator_subtask(item):
+            names += ["recommendation", "candidates"] + ([] if item.state is State.SOMEDAY else ["due"])
+    return [name for name in names if name == "deadline_or_due" or is_blank(getattr(item, name))]

@@ -1,0 +1,111 @@
+"""Which state a row may move to and who may move it."""
+from __future__ import annotations
+
+import pytest
+
+from backend.deck.rules.state_moves import ALLOWED_MOVES, move_problems
+from backend.deck.vocabulary import State, WriterKind
+from backend.deck.writer import Writer
+from backend.tests.deck.builders import HUMAN, goal, operator_subtask, project, subtask, tab, task
+
+PROJECT = project(id=2)
+TASK = task(id=3)
+
+
+def move(before, to: State, writer, parent=PROJECT, **changes):
+    return move_problems(before, before.with_changes(state=to, **changes), parent, writer)
+
+
+def test_every_state_has_a_row_in_the_table_of_moves() -> None:
+    assert set(ALLOWED_MOVES) == set(State)
+
+
+def test_the_normal_run_of_a_task_is_allowed_to_its_assignee() -> None:
+    owner = tab("alpha")
+    assert move(task(), State.DOING, owner) == []
+    assert move(task(state=State.DOING), State.WAITING, owner) == []
+    assert move(task(state=State.WAITING), State.DOING, owner) == []
+    assert move(task(state=State.DOING), State.DONE, owner, done_evidence="commit") == []
+
+
+def test_a_move_to_the_state_it_is_in_or_not_in_the_table_is_refused() -> None:
+    assert move(task(), State.TODO, HUMAN) == ["already_in_state"]
+    assert move(task(state=State.DONE, done_evidence="x"), State.WAITING, HUMAN) == ["move_not_allowed:done>waiting"]
+    assert move(task(), State.PROVISIONAL, HUMAN) == ["move_not_allowed:todo>provisional"]
+
+
+def test_a_task_is_not_done_without_its_proof() -> None:
+    assert move(task(state=State.DOING), State.DONE, tab("alpha")) == ["evidence_required"]
+
+
+def test_only_the_assignee_closes_a_task() -> None:
+    assert move(task(state=State.DOING), State.DONE, tab("beta"), done_evidence="x") == ["not_the_closer:task"]
+    assert move(task(state=State.DOING), State.DONE, Writer(WriterKind.TAB, "tab-x"), done_evidence="x") == ["not_the_closer:task"]
+    assert move(task(state=State.DOING), State.DONE, HUMAN, done_evidence="x") == []
+
+
+def test_only_the_owner_closes_a_project() -> None:
+    parent = goal(id=1)
+    assert move(project(state=State.DOING), State.DONE, tab("alpha"), parent=parent) == []
+    assert move(project(state=State.DOING), State.DONE, tab("beta"), parent=parent) == ["not_the_closer:project"]
+
+
+def test_only_the_operator_closes_or_cancels_a_goal() -> None:
+    assert move(goal(), State.DONE, tab("alpha"), parent=None) == ["not_the_closer:goal"]
+    assert move(goal(), State.CANCELLED, tab("alpha"), parent=None, cancel_reason="r") == ["operator_only:close_goal"]
+    assert move(goal(), State.DONE, HUMAN, parent=None) == []
+
+
+def test_a_row_that_needs_a_human_answer_is_done_only_by_a_human_write() -> None:
+    row = operator_subtask(needs_human=True)
+    assert move(row, State.DONE, tab("alpha", "tab-alpha"), parent=TASK) == ["human_answer_required"]
+    assert move(row, State.DONE, HUMAN, parent=TASK) == []
+
+
+def test_the_tab_that_holds_a_question_closes_it_when_no_human_answer_is_needed() -> None:
+    row = operator_subtask()
+    assert move(row, State.DONE, tab("alpha", "tab-alpha"), parent=TASK) == []
+    assert move(row, State.DONE, tab("alpha", "tab-other"), parent=TASK) == ["not_the_closer:subtask"]
+
+
+def test_a_subtask_is_closed_by_its_assignee() -> None:
+    assert move(subtask(), State.DONE, tab("alpha"), parent=TASK) == []
+    assert move(subtask(), State.DONE, tab("beta"), parent=TASK) == ["not_the_closer:subtask"]
+
+
+def test_a_provisional_row_leaves_only_by_the_operators_hand() -> None:
+    row = task(state=State.PROVISIONAL)
+    assert move(row, State.TODO, tab("alpha")) == ["operator_only:confirm_provisional"]
+    assert move(row, State.TODO, HUMAN) == []
+
+
+def test_a_provisional_row_cannot_be_confirmed_while_its_fields_are_empty() -> None:
+    row = task(state=State.PROVISIONAL, assignee=None, done_condition=None)
+    assert move(row, State.TODO, HUMAN) == ["missing_field:assignee", "missing_field:done_condition"]
+
+
+def test_a_tab_may_cancel_its_own_provisional_row_with_a_reason() -> None:
+    row = task(state=State.PROVISIONAL, assignee=None, done_condition=None)
+    assert move(row, State.CANCELLED, tab("alpha"), cancel_reason="mistake") == []
+
+
+def test_a_cancel_needs_a_reason() -> None:
+    assert move(task(), State.CANCELLED, tab("alpha")) == ["cancel_reason_required"]
+    assert move(task(), State.CANCELLED, tab("alpha"), cancel_reason="dropped") == []
+
+
+@pytest.mark.parametrize("to", [State.DONE, State.CANCELLED])
+def test_a_standing_row_is_never_closed(to: State) -> None:
+    row = task(permanent_key="task:waiting:alpha", state=State.DOING)
+    assert move(row, to, HUMAN, done_evidence="x", cancel_reason="r") == ["permanent_cannot_close"]
+
+
+def test_a_done_row_may_be_reopened_and_a_cancelled_row_brought_back() -> None:
+    assert move(task(state=State.DONE, done_evidence="x"), State.DOING, tab("alpha")) == []
+    assert move(task(state=State.CANCELLED, cancel_reason="r"), State.TODO, tab("alpha")) == []
+
+
+def test_a_row_may_be_put_away_for_someday_and_taken_up_again() -> None:
+    assert move(task(), State.SOMEDAY, tab("alpha")) == []
+    assert move(task(state=State.SOMEDAY), State.TODO, tab("alpha")) == []
+    assert move(task(due="2026-12-20"), State.SOMEDAY, tab("alpha")) == ["someday_has_no_dates"]

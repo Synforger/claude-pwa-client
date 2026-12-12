@@ -1,0 +1,12 @@
+"""Every step of the tables of a Deck file, in the order it is taken. A later piece of work adds its step by writing a file in
+`store/migration_steps/` and one line here; a file already made takes the new step the next time it is opened.
+Used by `store/deck_database.py`.
+"""
+from __future__ import annotations
+
+from backend.deck.store.migration_steps import step_001_core
+from backend.deck.store.migrations import Migration
+
+MIGRATIONS: tuple[Migration, ...] = (
+    step_001_core.STEP,
+)

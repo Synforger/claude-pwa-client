@@ -1,0 +1,103 @@
+"""The words Deck's tables and rules share: the four levels, the states, the kinds of a link, of a writer and of an event.
+They are stored as these strings. Used by every file of `backend/deck/`.
+"""
+from __future__ import annotations
+
+from enum import StrEnum
+
+# The assignee that stands for the operator (the person who uses Deck), next to a tier's id or another person's name.
+OPERATOR = "operator"
+
+
+class Level(StrEnum):
+    """The four levels of a row: a goal holds projects, a project tasks, a task subtasks."""
+
+    GOAL = "goal"
+    PROJECT = "project"
+    TASK = "task"
+    SUBTASK = "subtask"
+
+
+class State(StrEnum):
+    """Where a row stands. `PROVISIONAL` is a row that only the operator can confirm; `SOMEDAY` is one with no date and no
+    condition, kept so that it is not lost."""
+
+    PROVISIONAL = "provisional"
+    TODO = "todo"
+    DOING = "doing"
+    WAITING = "waiting"
+    SOMEDAY = "someday"
+    DONE = "done"
+    CANCELLED = "cancelled"
+
+
+class Health(StrEnum):
+    """How a goal or a project is going, set by its owner."""
+
+    ON_TRACK = "on_track"
+    AT_RISK = "at_risk"
+    LATE = "late"
+
+
+class LinkKind(StrEnum):
+    """`DEPENDS`: the row needs the other one done first."""
+
+    DEPENDS = "depends"
+    RELATED = "related"
+    DUPLICATE = "duplicate"
+
+
+class WriterKind(StrEnum):
+    """Who wrote: the operator on the screen, or a tab through its command."""
+
+    HUMAN = "human"
+    TAB = "tab"
+
+
+class EventKind(StrEnum):
+    """What a line of the record says happened."""
+
+    CREATED = "created"
+    FIELDS_CHANGED = "fields_changed"
+    STATE_CHANGED = "state_changed"
+    ASSIGNEE_CHANGED = "assignee_changed"
+    ESTIMATE_CHANGED = "estimate_changed"
+    ACTUAL_CHANGED = "actual_changed"
+    DATES_CHANGED = "dates_changed"
+    EVIDENCE_CHANGED = "evidence_changed"
+    STARTED = "started"
+    ANSWERED = "answered"
+    REORDERED = "reordered"
+    LINK_ADDED = "link_added"
+    LINK_REMOVED = "link_removed"
+    DEPENDENCY_RESOLVED = "dependency_resolved"
+    LABEL_ADDED = "label_added"
+    LABEL_REMOVED = "label_removed"
+
+
+class Mark(StrEnum):
+    """A warning on a row, the five of the review among them (`OVERDUE`, `DATE_SOON`, `WAIT_HAS_CONDITION`, `WAIT_STALE`,
+    `SOMEDAY_STALE`) and the weaker `DUE_PASSED` (a due past, with no deadline past). A mark is only returned; it never
+    refuses a write."""
+
+    LATE_START = "late_start"
+    OVERDUE = "overdue"
+    DUE_PASSED = "due_passed"
+    DATE_SOON = "date_soon"
+    DUE_AFTER_DEADLINE = "due_after_deadline"
+    OPEN_TOO_LONG = "open_too_long"
+    SIZE_OFF_GUIDE = "size_off_guide"
+    WAIT_HAS_CONDITION = "wait_has_condition"
+    WAIT_STALE = "wait_stale"
+    SOMEDAY_STALE = "someday_stale"
+
+
+class NoticeKind(StrEnum):
+    """Why a tab is told something: its row was blocked and no longer is, or the operator's row got an answer."""
+
+    UNBLOCKED = "unblocked"
+    ANSWERED = "answered"
+
+
+# The states a row leaves its work behind in.
+CLOSED_STATES = frozenset({State.DONE, State.CANCELLED})
