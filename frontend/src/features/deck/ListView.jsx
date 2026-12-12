@@ -1,24 +1,27 @@
 // The list view: every book's rows from the goals down in the hand's order (Things 3's form), under the 7-day outlook. One screen
-// for all books, each under its name. A row is dragged among its brothers to put it in a new place.
+// for all books, each under its name and cut into the trees of its tiers. A row is dragged among its brothers to put it in a new place.
 
-import { useCallback, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useT } from '../../i18n/t.js'
 import BookSection from './BookSection.jsx'
-import { isOpen, rowKey } from './boardData.js'
+import { foldKey, isOpen } from './boardData.js'
 import OutlookBand from './OutlookBand.jsx'
+import { hasSeveralAgents } from './tierId.js'
+import { useOpenTier } from './useOpenTier.js'
 import { useBoard } from './useBoard.js'
 import './Board.css'
 
 export default function ListView() {
   const t = useT()
   const { loaded, books, outlook, outlookFailed, readFailure, reload } = useBoard()
+  const open = useOpenTier()
+  const withAgent = useMemo(() => hasSeveralAgents(books), [books])
   const [showClosed, setShowClosed] = useState(false)
   const [pressed, setPressed] = useState(() => new Map())
   const [problem, setProblem] = useState(null)
 
-  const toggle = useCallback((book, row) => {
-    const key = rowKey(row.item)
-    setPressed((was) => new Map(was).set(key, !isOpen(row.item, was)))
+  const toggle = useCallback((row, scope) => {
+    setPressed((was) => new Map(was).set(foldKey(row.item, scope), !isOpen(row.item, was, scope)))
   }, [])
   const clearProblem = useCallback(() => setProblem(null), [])
   const hasRows = books.some((book) => book.items.length > 0)
@@ -50,6 +53,8 @@ export default function ListView() {
         <BookSection
           key={book.name}
           book={book}
+          open={open}
+          withAgent={withAgent}
           showClosed={showClosed}
           pressed={pressed}
           onToggle={toggle}

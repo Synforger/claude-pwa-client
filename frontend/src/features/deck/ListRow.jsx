@@ -25,9 +25,10 @@ function Meta({ row, advice, t }) {
   )
 }
 
-export default function ListRow({ row, advice, parent, isDragging, drop, handleProps, onToggle, t }) {
+export default function ListRow({ row, advice, parent, isWay, isDragging, drop, handleProps, onToggle, t }) {
   const { item, depth, childCount, open } = row
   const classes = ['deck-list-row', `deck-list-row-${item.level}`]
+  if (isWay) classes.push('deck-list-row-way')
   if (isDragging) classes.push('deck-list-row-dragging')
   if (drop) classes.push(`deck-list-row-drop-${drop}`)
   return (
@@ -38,6 +39,7 @@ export default function ListRow({ row, advice, parent, isDragging, drop, handleP
       data-row-id={item.id}
       data-parent={parent}
       data-level={item.level}
+      data-way={isWay ? 'true' : undefined}
     >
       <button type="button" className="deck-list-handle" aria-label={t('deck.drag_handle', { title: item.title })} title={t('deck.drag_hint')} data-testid="deck-list-handle" {...handleProps}>⠿</button>
       {childCount > 0

@@ -4,6 +4,10 @@
 
 export const TODAY = '2026-12-12'
 
+// The ids of two tiers of the agent `agent_a`, as the backend keeps them in `owner` and `assignee`.
+export const TIER_DECK = 'agent_a:tiers/AP/tiers/Deck'
+export const TIER_CLIENT = 'agent_a:tiers/AP/tiers/Client'
+
 const fields = {
   description: null, purpose: null, owner: null, assignee: null, counterpart_tab: null, waiting_on: null, wait_condition: null,
   deliverable: null, done_condition: null, done_evidence: null, cancel_reason: null, start_planned: null, start_actual: null,
@@ -18,19 +22,20 @@ export const row = (id, level, parentId, position, title, extra = {}) => ({ ...f
 export const PERSONAL_ITEMS = [
   row(1, 'goal', null, 1, 'Ship Deck', { deadline: '2026-12-31', due: '2026-12-28', health: 'on_track' }),
   row(20, 'goal', null, 2, 'Standing: deck tab'),
-  row(2, 'project', 1, 1, 'Deck core', { due: '2026-12-20', health: 'on_track', owner: 'deck' }),
-  row(3, 'project', 1, 2, 'Deploy', { health: 'on_track', owner: 'client-app' }),
+  row(2, 'project', 1, 1, 'Deck core', { due: '2026-12-20', health: 'on_track', owner: TIER_DECK }),
+  row(3, 'project', 1, 2, 'Deploy', { health: 'on_track', owner: TIER_CLIENT }),
   row(21, 'project', 20, 1, 'Questions to the operator'),
-  row(4, 'task', 2, 1, 'Write the plan', { state: 'done', assignee: 'deck' }),
-  row(5, 'task', 2, 2, 'Tables and rules', { due: '2026-12-13', assignee: 'deck', labels: ['backend'], rank: 0, marks: ['date_soon'] }),
-  row(6, 'task', 2, 3, 'Doors for the tabs', { due: '2026-12-14', deadline: '2026-12-14', assignee: 'client-app', labels: ['backend'], rank: 3, marks: ['date_soon'] }),
+  row(4, 'task', 2, 1, 'Write the plan', { state: 'done', assignee: TIER_DECK }),
+  row(5, 'task', 2, 2, 'Tables and rules', { due: '2026-12-13', assignee: TIER_DECK, labels: ['backend'], rank: 0, marks: ['date_soon'] }),
+  row(6, 'task', 2, 3, 'Doors for the tabs', { due: '2026-12-14', deadline: '2026-12-14', assignee: TIER_CLIENT, labels: ['backend'], rank: 3, marks: ['date_soon'] }),
   row(7, 'task', 2, 4, 'Maybe a map screen', { state: 'provisional' }),
-  row(8, 'task', 2, 5, 'Own calendar widget', { state: 'cancelled', assignee: 'deck' }),
-  row(9, 'task', 3, 1, 'Phone signing', { state: 'waiting', assignee: 'client-app', wait_condition: 'the phone is on the desk', marks: ['wait_has_condition'] }),
-  row(10, 'task', 3, 2, 'Widget on the lock screen', { state: 'someday', assignee: 'client-app' }),
-  row(11, 'task', 3, 3, 'Release notes', { due: '2026-12-20', assignee: 'client-app', rank: 5 }),
-  row(15, 'task', 3, 4, 'Mirror of an outside row', { assignee: 'client-app', rank: 6 }),
-  row(12, 'subtask', 5, 1, 'Write the migration', { state: 'doing', assignee: 'deck', rank: 1 }),
+  row(8, 'task', 2, 5, 'Own calendar widget', { state: 'cancelled', assignee: TIER_DECK }),
+  row(16, 'task', 2, 6, 'Check the sample', { assignee: TIER_DECK }),
+  row(9, 'task', 3, 1, 'Phone signing', { state: 'waiting', assignee: TIER_CLIENT, wait_condition: 'the phone is on the desk', marks: ['wait_has_condition'] }),
+  row(10, 'task', 3, 2, 'Widget on the lock screen', { state: 'someday', assignee: TIER_CLIENT }),
+  row(11, 'task', 3, 3, 'Release notes', { due: '2026-12-20', assignee: TIER_CLIENT, rank: 5 }),
+  row(15, 'task', 3, 4, 'Mirror of an outside row', { assignee: TIER_CLIENT, rank: 6 }),
+  row(12, 'subtask', 5, 1, 'Write the migration', { state: 'doing', assignee: TIER_DECK, rank: 1 }),
   row(13, 'subtask', 5, 2, 'Where do the books live?', { assignee: 'operator', counterpart_tab: 'tab-deck', due: '2026-12-13', needs_human: true, rank: 2 }),
   row(14, 'subtask', 5, 3, 'Name of the table', { state: 'done', assignee: 'operator' }),
   row(19, 'subtask', 21, 1, 'Spend on the extra seat?', { assignee: 'operator', due: '2026-12-15', needs_human: true, rank: 4 }),

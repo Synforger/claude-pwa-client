@@ -12,6 +12,7 @@ import TodayView from '../../../src/features/deck/TodayView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
+import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE } from './sampleBoard.js'
 
 beforeEach(() => {
@@ -21,23 +22,45 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck() })
+  act(() => { resetBoard(); resetDeck(); setSessions([]) })
   vi.resetAllMocks()
 })
+
+const tierNames = () => screen.getAllByTestId('deck-today-tier-name').map((node) => node.textContent)
+const tierBlock = (name) => screen.getAllByTestId('deck-today-tier').find((node) => within(node).getByTestId('deck-today-tier-name').textContent === name)
 
 describe('the rows to do today', () => {
   it('shows them in the order of the one list of what to do, with the way from the goal, the state and the due day', async () => {
     render(<TodayView />)
     await screen.findByTestId('deck-today-list')
-    expect(screen.getAllByTestId('deck-today-title').map((node) => node.textContent)).toEqual([
-      'Tables and rules', 'Write the migration', 'Where do the books live?', 'Doors for the tabs', 'Spend on the extra seat?',
-    ])
-    const migration = screen.getAllByTestId('deck-today-row')[1]
+    // every row of one tier, in the order of the one list: here the tiers are Deck's and the rest
+    const deck = within(tierBlock('AP / Deck'))
+    expect(deck.getAllByTestId('deck-today-title').map((node) => node.textContent)).toEqual(['Tables and rules', 'Write the migration'])
+    const migration = deck.getAllByTestId('deck-today-row')[1]
     expect(within(migration).getByTestId('deck-today-way').textContent).toBe('Ship Deck › Deck core › Tables and rules')
     expect(within(migration).getByTestId('deck-today-state').textContent).toBe('Doing')
     expect(within(migration).queryByTestId('deck-today-due')).toBeNull()
-    expect(within(screen.getAllByTestId('deck-today-row')[0]).getByTestId('deck-today-due').textContent).toBe('Due 2026-12-13')
+    expect(within(deck.getAllByTestId('deck-today-row')[0]).getByTestId('deck-today-due').textContent).toBe('Due 2026-12-13')
     expect(screen.getByText('To do today (5)')).toBeTruthy()
+  })
+
+  it('cuts them into a group for each tier under its name, the tiers in the tree\'s order and the rows with no tier last', async () => {
+    render(<TodayView />)
+    await screen.findByTestId('deck-today-list')
+    expect(tierNames()).toEqual(['AP / Client', 'AP / Deck', 'No tier'])
+    expect(within(tierBlock('AP / Client')).getAllByTestId('deck-today-title').map((node) => node.textContent)).toEqual(['Doors for the tabs'])
+    expect(within(tierBlock('No tier')).getAllByTestId('deck-today-title').map((node) => node.textContent)).toEqual(['Where do the books live?', 'Spend on the extra seat?'])
+  })
+
+  it('puts the open tab\'s tier first, and does not repeat the tier on the rows', async () => {
+    act(() => {
+      setSessions([{ id: 'ses_a', title: 'work', created_at: 1, agent_id: 'agent_a', tier: 'tiers/AP/tiers/Deck' }])
+      setActiveId('ses_a')
+    })
+    render(<TodayView />)
+    await screen.findByTestId('deck-today-list')
+    expect(tierNames()).toEqual(['AP / Deck', 'AP / Client', 'No tier'])
+    expect(screen.queryByText('agent_a:tiers/AP/tiers/Deck')).toBeNull()
   })
 
   it('says so when nothing is to be done today', async () => {

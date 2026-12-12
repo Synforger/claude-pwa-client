@@ -9,11 +9,11 @@ describe('the rows of the list', () => {
   it('puts the brothers in the hand\'s order and opens goals and projects, folding the subtasks of a task', () => {
     const rows = visibleRows(PERSONAL_ITEMS, { showClosed: false, pressed: none })
     expect(titlesOf(rows)).toEqual([
-      'Ship Deck', 'Deck core', 'Tables and rules', 'Doors for the tabs', 'Maybe a map screen',
+      'Ship Deck', 'Deck core', 'Tables and rules', 'Doors for the tabs', 'Maybe a map screen', 'Check the sample',
       'Deploy', 'Phone signing', 'Widget on the lock screen', 'Release notes', 'Mirror of an outside row',
       'Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?',
     ])
-    expect(rows.map((entry) => entry.depth)).toEqual([0, 1, 2, 2, 2, 1, 2, 2, 2, 2, 0, 1, 2])
+    expect(rows.map((entry) => entry.depth)).toEqual([0, 1, 2, 2, 2, 2, 1, 2, 2, 2, 2, 0, 1, 2])
     const tables = rows.find((entry) => entry.item.id === 5)
     expect([tables.childCount, tables.open]).toEqual([2, false])
   })
@@ -57,6 +57,9 @@ describe('putting a row in a new place', () => {
     expect(orderAfterDrag(all, [1, 3, 4], 4, 1)).toEqual([1, 2, 4, 3])
     expect(orderAfterDrag(all, [1, 3, 4], 1, 2)).toEqual([2, 3, 4, 1])
     expect(orderAfterDrag(all, [1, 3, 4], 3, 1)).toBeNull()
+    // let go where it stood among the visible brothers, with a hidden one (2) between 1 and 3: nothing moves
+    expect(orderAfterDrag(all, [1, 3, 4], 1, 0)).toBeNull()
+    expect(orderAfterDrag(all, [1, 3, 4], 4, 2)).toBeNull()
     expect(orderAfterDrag(all, [1, 3, 4], 3, 2)).toEqual([1, 2, 4, 3])
   })
 

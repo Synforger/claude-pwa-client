@@ -31,24 +31,27 @@ export function childrenByParent(items) {
   return groups
 }
 
+/** The key of a fold in `pressed`: a row that stands in the trees of several tiers (`scope` is the tier's id) is folded in each tree alone. */
+export const foldKey = (item, scope = '') => (scope ? `${scope}/${rowKey(item)}` : rowKey(item))
+
 /** Whether the children of `item` are shown: what the operator pressed, else by the level. */
-export const isOpen = (item, pressed) => (pressed.has(rowKey(item)) ? pressed.get(rowKey(item)) : OPEN_LEVELS.has(item.level))
+export const isOpen = (item, pressed, scope = '') => (pressed.has(foldKey(item, scope)) ? pressed.get(foldKey(item, scope)) : OPEN_LEVELS.has(item.level))
 
 /**
  * The rows of one book, from the goals down, each followed by its children when it is open. Closed rows (done, cancelled) are left
  * out unless `showClosed`, and so are the rows under a row that is left out.
  * @param {Item[]} items
- * @param {{ showClosed: boolean, pressed: Map<string, boolean> }} view
+ * @param {{ showClosed: boolean, pressed: Map<string, boolean>, scope?: string }} view `scope` is the id of the tier whose tree it is, when it is one
  * @returns {ListRowData[]}
  */
-export function visibleRows(items, { showClosed, pressed }) {
+export function visibleRows(items, { showClosed, pressed, scope = '' }) {
   const groups = childrenByParent(items)
   const shown = (item) => showClosed || !isClosed(item)
   const rows = []
   const walk = (parent, depth) => {
     for (const item of (groups.get(parent) || []).filter(shown)) {
       const childCount = (groups.get(item.id) || []).filter(shown).length
-      const open = childCount > 0 && isOpen(item, pressed)
+      const open = childCount > 0 && isOpen(item, pressed, scope)
       rows.push({ item, depth, childCount, open })
       if (open) walk(item.id, depth + 1)
     }
@@ -83,6 +86,8 @@ export function dropIndex(middles, y) {
  * @returns {number[] | null} the new order of every child, or null when the row stays where it was
  */
 export function orderAfterDrag(allIds, visibleIds, id, index) {
+  // Let go where it stood among the brothers that are on the screen: nothing moves, whatever hidden brothers lie between them.
+  if (visibleIds.indexOf(id) === index) return null
   const others = visibleIds.filter((other) => other !== id)
   const beforeId = index >= others.length ? null : others[index]
   const next = beforeId === null && others.length > 0

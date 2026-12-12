@@ -636,5 +636,9 @@
   "deck.week_unknown_tab": "このタブは Deck に知られていないため、予定を出せません",
   "deck.week_no_book": "このタブの段の帳面はまだありません",
   "deck.week_unread": "暦 {count} 本を読めません",
-  "deck.week_reload": "予定を読み直す"
+  "deck.week_reload": "予定を読み直す",
+  "deck.tier_none": "段なし",
+  "deck.week_scope": "週に出す段",
+  "deck.week_scope_mine": "{tier} とその下",
+  "deck.week_scope_all": "全部"
 }
