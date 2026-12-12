@@ -205,12 +205,16 @@ def test_the_timer_copies_each_file_that_has_no_copy_for_the_day_and_skips_one_t
     assert len(loops.copy_missing(files, date(2026, 12, 13))) == 1
 
 
-def test_the_timer_that_start_loops_gives_back_is_a_task_that_makes_the_copy_and_stops_when_cancelled(tmp_path) -> None:
+async def _nothing_owed() -> int:
+    return 0
+
+
+def test_the_timers_that_start_loops_gives_back_are_tasks_that_make_the_copy_and_stop_when_cancelled(tmp_path) -> None:
     path = made_file(tmp_path)
 
     async def run() -> list[Path]:
-        tasks = loops.start_loops(lambda: [path], lambda: [])
-        assert len(tasks) == 2 and not any(task.done() for task in tasks)
+        tasks = loops.start_loops(lambda: [path], resend=_nothing_owed, calendar_books=lambda: [])
+        assert len(tasks) == 3 and not any(task.done() for task in tasks)
         for _ in range(50):
             await asyncio.sleep(0.05)
             if list((tmp_path / "backups").glob("*.sqlite")):
@@ -229,3 +233,26 @@ def test_the_timer_looks_hourly_and_copies_the_file_of_every_declared_book_when_
     monkeypatch.setattr(_config, "get_config", fake_config({"deck_books_dir": str(folder)}))
     assert loops.BACKUP_CHECK_INTERVAL_SEC == 3600.0
     assert loops.declared_book_files() == [tmp_path / "a.sqlite", tmp_path / "b.sqlite"]
+
+
+def test_the_notice_patrol_looks_once_soon_after_the_start_and_again_every_interval_and_goes_on_after_a_failed_look() -> None:
+    looks: list[int] = []
+
+    async def resend() -> int:
+        looks.append(len(looks))
+        if len(looks) == 1:
+            raise RuntimeError("one look fails")
+        return 1
+
+    async def run() -> int:
+        task = asyncio.create_task(loops.notice_loop(resend, first_look_sec=0.01, interval_sec=0.01))
+        for _ in range(100):
+            await asyncio.sleep(0.01)
+            if len(looks) >= 3:
+                break
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        assert task.cancelled()
+        return len(looks)
+
+    assert asyncio.run(run()) >= 3

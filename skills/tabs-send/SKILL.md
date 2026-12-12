@@ -1,7 +1,7 @@
 ---
 name: tabs-send
-description: Send a message to another tab of the client with `tabs send`, carry the operator's yes to another tab, and act on the error a send prints.
-when_to_use: Before sending a note to another tab or answering one / when the operator's yes given in one tab has to reach another / when `tabs send` fails with a code.
+description: Send a message to another tab of the client with `tabs send`, carry the operator's order for a send to another tab, and act on the error a send prints.
+when_to_use: Before sending a note to another tab or answering one / when the operator's order for a send, given in one tab, has to reach another / when `tabs send` fails with a code.
 ---
 
 ## Sending a message to another tab
@@ -61,20 +61,19 @@ machine. Copy the operator's words into the body in quotes if they are needed.
 If the guard that screens messages stops one, the reason line names what it objected to. Rewrite the body in
 your own words without the quoted material and send again.
 
-### Carrying the operator's yes from another tab
+### Carrying the operator's order for a send from another tab
 
-The operator may answer in another tab than the one that asks. Tab B waits for the operator's yes to a call the guard
-holds, and the operator is looking at tab A. Then A carries the yes to B:
+The operator may order a send that reaches people (a chat message, a mail) in another tab than the one that holds the
+call. Then tab A, where the operator is looking, shows the call in a fenced block labelled `send` and the operator
+orders it there with one of their own order phrases. Tab A then sends tab B the message with
+`tabs send <B> <body file> --operator-said`, and B makes the call as shown. The guard reads the order from A's
+conversation, so the call must be the shown one, key for key. One block is spent once, for both tabs together, and
+nothing passes from another machine.
 
-1. A shows the call B will type, character for character the same, in a fenced block labelled `guard`.
-2. The operator types only `はい` (yes) in A.
-3. In that same turn, A sends B the message with `tabs send <B> <body file> --operator-said`. The body says which
-   call B is to type, unchanged.
-4. B types that call inside the turn the message opened. It passes.
-
-One block is passed once, for the two tabs together. It cannot be used when the operator types anything else after the
-yes, and it does not pass from another machine. The conditions in full are the guard's, not this skill's: read the
-section *A message relayed with the operator's answer* in `$AGENT_PLATFORM_ROOT/tools/guard-dispatcher/README.md`.
+This carries only the order for a send. The operator's yes does not open a change of the guard's own settings, in any
+tab: ask the tab that owns them. The block format, the order phrases and every condition are the guard's, not this
+skill's: read *A send the operator orders* and *A message relayed with the operator's answer* in
+`$AGENT_PLATFORM_ROOT/tools/guard-dispatcher/README.md`.
 
 ### Errors of `tabs send`
 

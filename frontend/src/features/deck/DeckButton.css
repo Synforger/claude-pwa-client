@@ -1,0 +1,7 @@
+/* The count on the top bar's Deck button: at the corner, so the button keeps the width of its neighbours whatever the digits. */
+.deck-topbar-btn { position: relative; }
+.deck-topbar-count {
+  position: absolute; top: -6px; right: -4px; min-width: 16px; padding: 0 4px; box-sizing: border-box;
+  border-radius: 8px; background: var(--accent); color: #fff; font-size: 10px; line-height: 16px;
+  text-align: center; white-space: nowrap; pointer-events: none;
+}

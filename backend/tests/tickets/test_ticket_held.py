@@ -130,9 +130,8 @@ def test_a_title_the_tab_may_read_is_given_with_one_judgement_for_a_ticket_of_on
 
 def test_a_ticket_is_writable_whatever_the_tab_has_read_of_its_places_boundary(ticket_env):
     outside_ticket()
-    ticket_env.guard.use("covers", covers={"refuse_sessions": ["conv-ses_a"]})
+    ticket_env.guard.leave_covers_key()                    # a configuration of before the key was dropped refuses nobody
     assert _held()["tickets"][0]["writable"] is True
-    assert ticket_env.guard.calls("covers") == []
 
 
 def test_a_ticket_whose_place_is_not_known_now_is_listed_without_a_title_and_not_writable(ticket_env):

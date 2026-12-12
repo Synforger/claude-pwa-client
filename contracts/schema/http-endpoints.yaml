@@ -1010,8 +1010,8 @@ endpoints:
       type: object
       required: [kind]
       properties:
-        kind: { type: string, description: "the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version" }
-        args: { type: object, description: "the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out)" }
+        kind: { type: string, description: "the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version; diff, note, note-clear, decorate, tour and notify since the second" }
+        args: { type: object, description: "the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}, diff {file, proposal, title?}, note {file, line, text}, note-clear {file?}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out); proposal is the whole text the window shows beside the file (it is never written to the file), title is the name of the diff (the file's name and \"(proposal)\" when left out). The window gets a note with two fields more: id (the place of the note, <file>:<line>, shortened to 12 characters of its sha256, so that a note at the same place replaces the one there) and tab (the tab that wrote it, which the backend adds and the tab cannot write); decorate {files: [{file, badge (1 to 2 code points), tooltip?}]} (replaces the set), tour {title, steps: [{file, line, text}]} (replaces the tour, no steps takes it away), notify {text, level?: info | warn | error} (info when left out)" }
     response:
       type: object
       properties:
@@ -1022,7 +1022,13 @@ endpoints:
     invariants:
       - "refused as GET /sessions/{sid}/ide is (409 ide_not_from_vscode / ide_window_gone); 409 ide_extension_old when the window's extension is of the first protocol and the hand is not one of its three"
       - "a body that is not JSON with only kind and args, or whose kind is not an action row, is 400 ide_bad_action and nothing is sent; args of another shape than the row's (an unknown field, a relative path, a line below 1) is 400 ide_bad_args, the message naming the field"
+      - "run-task {name} asks the operator, in the window, to run the task of that name, and the window runs it only when they press the button of a modal that shows the task's name and its whole command line; a window that is not trusted, a name no task has and a name two tasks have run nothing and are the window's last error"
+      - "open-url {url} asks the operator, in the window, to open a link in their browser, and the window opens it only when they press the button of a modal that shows the whole link; only an http or https address with a host, with no space or control character and of at most 2048 characters, is taken (400 ide_bad_args otherwise); scm-review {files: [{file, note}]} (500 files at most, a note of 500 characters at most) replaces the files of the group Waiting for review in the window's Source Control view, and an empty list empties it; timeline {file, items: [{at, label, detail?}]} (200 rows at most) replaces the rows of the source Tab in the Timeline of the file, at being an ISO 8601 date and time with its zone and detail the row's tooltip, and an empty list takes the rows away"
       - "a body of more than 1 MB is 413 ide_too_large, refused before it is read when it says its size"
+      - "review {file, items: [{start, end, severity, message}]} puts the items in the window's problems list for the file in place of the list it had, and an empty items takes the file out of it; severity is error | warning | info | hint, start and end are lines counted from 1 with end not before start"
+      - "lens {file, line, text}, hint {file, line, column, text} and hover {file, start, end, text} put a text above a line, inside a line at a column (counted from 1, in UTF-16 units) and over lines; a second one for the same line, position or lines takes the first one's place; the text is shown as plain text"
+      - "review-clear {file?} takes the problems, lenses, hints and hovers off the file, or off every file when it names none; these marks do not depend on the tab that sent them and stay until review-clear or a second mark of their place, and a reload of VS Code clears them"
+      - "a window is shown one notify in 2 seconds: a notify that comes sooner than that after the one before to the same window is dropped, counted, and answered ok like the one that went"
     implementation: backend/routes/ide.py
 
   - method: POST
@@ -1032,12 +1038,12 @@ endpoints:
       type: object
       required: [kind]
       properties:
-        kind: { type: string, description: "the kind of a query row of the table of hands" }
-        args: { type: object, description: "the args of that row, checked as POST /sessions/{sid}/ide/actions does" }
+        kind: { type: string, description: "the kind of a query row of the table of hands: definition, references, implementation, type-definition, calls, symbols, problems and pick" }
+        args: { type: object, description: "the args of that row, checked as POST /sessions/{sid}/ide/actions does: definition, references, implementation and type-definition {file, line, column?}; calls {file, line, column?, direction: in | out}; symbols and problems {file}. file is an absolute path; line and column count from 1 (the column is in UTF-16 units, the first character that is not a space when left out); pick {title, options: [string] (1 to 50), multi?} answers {picked: [string]} or {picked: null} when the operator closed the list, and waits 100 seconds for the operator" }
     response:
       type: object
       properties:
-        result: { description: "what the window answered, a JSON value of the row's shape" }
+        result: { description: "what the window answered, a JSON value of the row's shape: {locations: [{file, start, end}], dropped} for definition, references, implementation and type-definition (500 at most); {calls: [{name, file, start, end}], dropped} for calls (the first item of the place, one step, 500 at most); {symbols: [{name, kind, start, end, parent}]} for symbols (1000 at most, kind is the name of the editor's SymbolKind, parent the name of the enclosing symbol or null); {problems: [{start, end, severity, message, source}]} for problems (500 at most, severity is error | warning | info | hint, message cut at 300 characters). Lines count from 1 and end is the last line included; dropped counts what the window found and left out (more than the cap, not a file on disk)" }
       required: [result]
     response_kind: json
     auth: localhost
@@ -1046,7 +1052,10 @@ endpoints:
       - "the window gets {type: ide-query, id, kind, args} and the answer is waited for as long as the row says (10 s unless it says otherwise); no answer is 504 ide_no_answer and the window gets {type: ide-query-cancel, id}"
       - "an answer {error: unsupported} is 501 ide_kind_unsupported; {error: failed, message} is 502 ide_query_failed with the message cut to 200 characters"
       - "a window that leaves while the tab waits ends the wait with 409 ide_window_gone, and the query is not sent again when it connects again"
+      - "breakpoints {} answers {breakpoints: [{file, line, condition, enabled}], dropped} (500 at most); debug-state {file} answers {stopped, frames: [{name, file, line}], variables: [{name, value, type}], dropped} (50 frames at most, and the variables, 50 of them with a value cut to 200 characters, only when the top frame is in file, which must be inside a folder the window has open); tasks {} answers {tasks: [{name, source}], trusted} and lists none in a window that is not trusted"
+      - "find-files {glob, max?} answers {files: [absolute path], dropped} for the files in the window's folders that match the glob (relative to the folders, no absolute path and no .., 500 characters at most; max from 1 to 200, 100 when left out; the window's own excludes apply; dropped counts a uri that is not a file on disk); notebook {file} answers {cells: [{index, kind: code | markup, language, text}]} (200 cells at most, a text cut at 2000 characters), and fails for a file outside the folders the window has open"
       - "a window has at most 4 queries waiting; the fifth is 429 ide_busy"
+      - "a query that names a file (every row of the language queries) is answered only for a file inside a folder the window has open, judged after links are followed; a file outside it, a missing file and a window with no folder open are 502 ide_query_failed"
     implementation: backend/routes/ide.py
 
   - method: POST
@@ -1577,7 +1586,7 @@ endpoints:
       - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/answer*), so only the operator's screen reaches it"
       - "the ticket must wait for the operator (409 ticket_not_waiting), asked_at must be the `at` of its last `asked` line (409 ticket_ask_changed), a tab must hold it (409 ticket_no_holder), a recommendation must be there when recommend is true (409 ticket_no_recommend), an empty text is 400 ticket_empty and a body without asked_at 400 ticket_bad_answer"
       - "the `answered` line and the row (open, wants nothing) are written together under the ticket's lock, then the answer is queued (answer-queue.json, key = ticket id + asked_at) and delivered in the background"
-      - "the answer is not judged by the guard (= the operator's own words); the holder only has to have read the ticket's boundary"
+      - "ticket_write_check does not judge the answer (= the operator's own words); when it is delivered, its text is judged as any message to the holder is (agent_message_check): words that check stops are not typed, the holder is typed one line saying an answer came and holds what it may not read, the answer stays in the ticket, and the `delivered` line says `notified`; a check that cannot run keeps the answer for another try"
       - "an answer is typed only while the holder's claude is not working and the conversation was not asked to close; a ticket cannot be handed over (409 ticket_answer_pending) until the answer has reached its holder"
     implementation: backend/routes/tickets.py
 
@@ -1603,7 +1612,7 @@ endpoints:
       - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/overturn*), so only the operator's screen reaches it"
       - "refused in this order: a ticket that is not there (404 ticket_unknown), a closed one (409 ticket_closed), one no tab holds (409 ticket_no_holder), a decided_at that is no decision of the ticket (409 ticket_no_decided), a decision already asked to be undone (409 ticket_already_overturned); a body without decided_at or with a text that is not a string is 400 ticket_bad_overturn; a ticket kept on the other machine is 409 ticket_elsewhere"
       - "the `overturned` line (decided_at, text) is written under the ticket's lock and the row does not change, then it is queued (answer-queue.json, key = ticket id + the decision's `at`) and typed into the tab that holds the ticket in the background, by the same rules as an answer"
-      - "the word is the operator's own, so the guard judges nothing; the holder only has to have read the ticket's boundary"
+      - "ticket_write_check does not judge the word (= the operator's own); the line typed to the holder is judged as an answer is, and one the message check stops is replaced by the one line that says the operator's request came"
     implementation: backend/routes/tickets.py
 
   - method: GET

@@ -40,11 +40,11 @@ def sync(book: DeckDatabase, source: StandInSource):
     return calendar_sync_service.sync_book(book, KEY_FILE, source)
 
 
-def test_the_tables_of_the_calendar_are_made_by_the_second_step(book: DeckDatabase) -> None:
+def test_the_tables_of_the_calendar_are_made_by_the_third_step(book: DeckDatabase) -> None:
     with book.reading() as connection:
         names = {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
         assert {"calendar_entries", "calendar_syncs", "calendar_book_sync"} <= names
-        assert connection.execute("SELECT name FROM schema_version WHERE version = 2").fetchone()[0] == "calendar"
+        assert connection.execute("SELECT name FROM schema_version WHERE version = 3").fetchone()[0] == "calendar"
 
 
 def test_a_first_read_keeps_every_event_with_its_calendar_color_and_the_token_for_the_next_read(book: DeckDatabase) -> None:

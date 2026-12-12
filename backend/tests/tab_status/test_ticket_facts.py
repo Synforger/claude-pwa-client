@@ -31,7 +31,7 @@ def test_the_held_tickets_that_are_not_closed_come_with_state_due_day_and_last_t
 
 def test_the_guard_is_not_asked_about_any_line(ticket_env):
     outside_ticket()
-    ticket_env.guard.use("read", "covers", read={"status": 1}, covers={"status": 1})
+    ticket_env.guard.use("read", read={"status": 1})
     assert len(_read()[0]) == 1 and ticket_env.guard.calls() == []
 
 

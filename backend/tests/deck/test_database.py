@@ -26,7 +26,7 @@ def test_a_new_file_is_made_with_the_tables_of_every_step_in_order(tmp_path) -> 
         assert {"calendar_entries", "calendar_syncs", "calendar_book_sync"} <= tables(database)
         with database.reading() as connection:
             steps = [tuple(row) for row in connection.execute("SELECT version, name FROM schema_version ORDER BY version")]
-            assert steps[:2] == [(1, "core"), (2, "calendar")]
+            assert steps[:3] == [(1, "core"), (2, "pending_notices"), (3, "calendar")]
 
 
 def test_the_file_is_made_in_a_folder_that_is_made_too(tmp_path) -> None:

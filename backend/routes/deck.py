@@ -1,0 +1,406 @@
+"""The doors of Deck for the tabs (`docs/reference/deck.md`): the books a tab may read, the rows of them, the questions a tab asks when
+it starts and ends (`mine`, `order`, `review`, `marks`), and every write a tab makes (a row, its fields, its state, its taking up,
+its actuals, an answer, the order, the lines and labels). `tabs deck` calls them. The caller is the tab (`tab`, its id): the
+backend finds its tier and makes the writer, and a tab reads only the books the guard says it may read; each text a tab writes
+is judged by the guard as a message to the place of the book first. They answer calls from this machine only. The operator's screen
+uses `routes/deck_operator.py`, which the guard closes to the tabs.
+"""
+from __future__ import annotations
+
+import asyncio
+from datetime import date
+from typing import Any, Callable, TypeVar
+
+from fastapi import APIRouter, Query, Request, Response
+
+from backend._common.errors import raise_error
+from backend._common.local_door import require_this_machine
+from backend.deck import calendar_door
+from backend.deck.book_declaration import BookDeclaration
+from backend.deck.doors import book_reader, deck_wake, notice_sender
+from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
+from backend.deck.doors.caller import Caller, caller_of
+from backend.deck.doors.open_books import database_of
+from backend.deck.doors.outlook import read_outlook
+from backend.deck.doors.party import with_parties_resolved
+from backend.deck.doors.refusal import raise_refused
+from backend.deck.doors.row_view import event_json, link_json, row_json, totals_json
+from backend.deck.doors.standing import ensure_once
+from backend.deck.doors.tier_id import standing_name
+from backend.deck.doors.write_check import check_write
+from backend.deck.item import Item
+from backend.deck.refused import Refused
+from backend.deck.rules.judged_text import judged_text
+from backend.deck.rules.source_key import split_source_key
+from backend.deck.service import item_service, label_service, link_service, permanent_service, read_service
+from backend.deck.service.change_result import ChangeResult
+from backend.deck.store.book_declarations import read_declarations
+from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, State
+from backend._generated.http_endpoints import (
+    PatchDeckItemsBookItemRequest, PostDeckDecisionsRequest, PostDeckItemsBookItemActualRequest,
+    PostDeckItemsBookItemAnswerRequest, PostDeckItemsBookItemLabelsRequest, PostDeckItemsBookItemStartRequest,
+    PostDeckItemsBookItemStateRequest, PostDeckItemsBookReorderRequest, PostDeckItemsRequest, PostDeckLinksRequest)
+
+router = APIRouter()
+Result = TypeVar("Result")
+OPEN = "open"
+ALL = "all"
+
+
+def _from_this_machine(request: Request) -> None:
+    require_this_machine(request, "deck_local_only")
+
+
+async def _in_thread(work: Callable[..., Result], *args: Any) -> Result:
+    """Run a read or a write of a book away from the event loop; a refusal of the rules becomes the door's error."""
+    try:
+        return await asyncio.to_thread(work, *args)
+    except Refused as error:
+        raise_refused(error)
+
+
+async def _serve(request: Request, tab: str) -> Caller:
+    """Let a call in: from this machine, by a tab that is there. The tab's standing rows are made in its default book the first
+    time it calls in this run."""
+    _from_this_machine(request)
+    caller = caller_of(tab)
+    declared = read_declarations()
+    own = declared.find(default_book_name(caller))
+    if own is not None:
+        await _in_thread(ensure_once, await asyncio.to_thread(database_of, own), caller)
+    return caller
+
+
+async def _books(caller: Caller, names: str | None) -> list[tuple[BookDeclaration, DeckDatabase]]:
+    """The books a read names (`a,b`, the default book when left out), opened; each one the tab may read."""
+    return [(book, await asyncio.to_thread(database_of, book)) for book in await chosen_books(caller, names)]
+
+
+async def _book(caller: Caller, name: str) -> tuple[BookDeclaration, DeckDatabase]:
+    """The one book a door names (in its path, or in the body of a write). Several are not one: `deck_unknown_book`."""
+    chosen = await _books(caller, name)
+    if len(chosen) != 1:
+        raise_error(404, "deck_unknown_book", f"その帳面はありません: {name}", book=name)
+    return chosen[0]
+
+
+def _rows(book: BookDeclaration, database: DeckDatabase) -> list[dict[str, Any]]:
+    return book_reader.read_rows(database, book.name)
+
+
+def _row(book: BookDeclaration, database: DeckDatabase, item_id: int) -> dict[str, Any]:
+    found = next((row for row in _rows(book, database) if row["id"] == item_id), None)
+    if found is None:
+        raise Refused(["not_found"])
+    return found
+
+
+async def _write(book: BookDeclaration, text: str, work: Callable[[], Result]) -> Result:
+    """Judge the words of a write for the place of the book, then make it. The screens are woken when it went in."""
+    await check_write(book.place, text)
+    result = await _in_thread(work)
+    deck_wake.changed(book.name)
+    return result
+
+
+def _tell(caller: Caller, book: BookDeclaration, database: DeckDatabase, result: ChangeResult) -> list[str]:
+    """Tell the tabs a write names, except the writing tab itself (it knows). → whom (`to` of each notice)."""
+    others = tuple(notice for notice in result.notices if notice_sender.tab_for(notice.to) != caller.tab_id)
+    return notice_sender.tell(book.name, database, others)
+
+
+# --- reading ---
+
+
+@router.get("/deck/books")
+async def get_books(request: Request, tab: str) -> dict:
+    """The books the tab may read, and its default one. → `{ok, default, books: [{name, boundary}], problems}`."""
+    caller = await _serve(request, tab)
+    declared = read_declarations()
+    books = await readable_books(caller, declared)
+    return {"ok": True, "default": default_book_name(caller), "problems": list(declared.problems),
+            "books": [{"name": book.name, "boundary": book.boundary} for book in books]}
+
+
+@router.get("/deck/items")
+async def get_items(request: Request, tab: str, book: str | None = None, assignee: str | None = None, level: str | None = None,
+                    state: str = OPEN, parent: int | None = None, label: str | None = None) -> dict:
+    """The rows of the books, filtered. `assignee` may be `me`, `operator`, a tier id or a tab's name; `state` is `open`, `all` or
+    one state; `parent` (one book) names the rows just under a row."""
+    caller = await _serve(request, tab)
+    chosen = await _books(caller, book)
+    if parent is not None and len(chosen) != 1:
+        raise_error(400, "deck_parent_needs_one_book", "parent は帳面を 1 つに決めた時だけ使えます")
+    wanted = with_parties_resolved({"assignee": assignee}, caller)["assignee"] if assignee else None
+    items: list[dict[str, Any]] = []
+    for declaration, database in chosen:
+        for row in await asyncio.to_thread(_rows, declaration, database):
+            if _matches(row, wanted, level, state, parent, label):
+                items.append(row)
+    return {"ok": True, "books": [declaration.name for declaration, _ in chosen], "items": items}
+
+
+def _matches(row: dict[str, Any], assignee: str | None, level: str | None, state: str, parent: int | None,
+             label: str | None) -> bool:
+    if assignee is not None and row["assignee"] != assignee:
+        return False
+    if level is not None and row["level"] != level:
+        return False
+    if state == OPEN and row["state"] in {closed.value for closed in CLOSED_STATES}:
+        return False
+    if state not in (OPEN, ALL) and row["state"] != state:
+        return False
+    if parent is not None and row["parent_id"] != parent:
+        return False
+    return label is None or label in row["labels"]
+
+
+@router.get("/deck/items/{book}/{item}")
+async def get_item(request: Request, book: str, item: int, tab: str) -> dict:
+    """One row with its path from the goal, its lines and its totals."""
+    caller = await _serve(request, tab)
+    declaration, database = await _book(caller, book)
+    return await _in_thread(book_reader.read_one, database, declaration.name, item)
+
+
+@router.get("/deck/items/{book}/{item}/record")
+async def get_record(request: Request, book: str, item: int, tab: str) -> dict:
+    """The lines of the record of a row, oldest first."""
+    caller = await _serve(request, tab)
+    _declaration, database = await _book(caller, book)
+    await _in_thread(_known, database, item)
+    return {"ok": True, "events": [event_json(event) for event in await _in_thread(read_service.events_of, database, item)]}
+
+
+@router.get("/deck/items/{book}/{item}/totals")
+async def get_totals(request: Request, book: str, item: int, tab: str) -> dict:
+    """The estimates and the actuals added up from the leaves in and under a row."""
+    caller = await _serve(request, tab)
+    _declaration, database = await _book(caller, book)
+    await _in_thread(_known, database, item)
+    return {"ok": True, **totals_json(await _in_thread(read_service.totals_under, database, item))}
+
+
+def _known(database: DeckDatabase, item_id: int) -> None:
+    if read_service.get_item(database, item_id) is None:
+        raise Refused(["not_found"])
+
+
+@router.get("/deck/mine")
+async def get_mine(request: Request, tab: str, book: str | None = None) -> dict:
+    """The rows held by the tab's tier that are not done, in the one order of what to do."""
+    caller = await _serve(request, tab)
+    chosen = await _books(caller, book)
+    items: list[dict[str, Any]] = []
+    for declaration, database in chosen:
+        rows = {row["id"]: row for row in await asyncio.to_thread(_rows, declaration, database)}
+        mine = await asyncio.to_thread(read_service.list_assigned, database, caller.tier_id)
+        items.extend(rows[found.id] for found in mine)
+    return {"ok": True, "tier": caller.tier_id, "books": [declaration.name for declaration, _ in chosen], "items": items}
+
+
+@router.get("/deck/order")
+async def get_order(request: Request, tab: str, book: str | None = None) -> dict:
+    """The open tasks and subtasks of the books in the one order of what to do."""
+    caller = await _serve(request, tab)
+    chosen = await _books(caller, book)
+    items: list[dict[str, Any]] = []
+    for declaration, database in chosen:
+        ranked = [row for row in await asyncio.to_thread(_rows, declaration, database) if row["rank"] is not None]
+        items.extend(sorted(ranked, key=lambda row: row["rank"]))
+    return {"ok": True, "books": [declaration.name for declaration, _ in chosen], "items": items}
+
+
+@router.get("/deck/review")
+async def get_review(request: Request, tab: str, book: str | None = None) -> dict:
+    """The open rows that carry a mark of the review."""
+    caller = await _serve(request, tab)
+    chosen = await _books(caller, book)
+    items: list[dict[str, Any]] = []
+    for declaration, database in chosen:
+        rows = {row["id"]: row for row in await asyncio.to_thread(_rows, declaration, database)}
+        for found, marks in await asyncio.to_thread(read_service.review, database):
+            items.append({"item": rows[found.id or 0], "marks": [mark.value for mark in marks]})
+    return {"ok": True, "books": [declaration.name for declaration, _ in chosen], "items": items}
+
+
+@router.get("/deck/marks")
+async def get_marks(request: Request, tab: str, book: str | None = None) -> dict:
+    """The marks of the rows that have any."""
+    caller = await _serve(request, tab)
+    found: list[dict[str, Any]] = []
+    for declaration, database in await _books(caller, book):
+        for item_id, marks in (await asyncio.to_thread(read_service.marks_of_all, database)).items():
+            if marks:
+                found.append({"book": declaration.name, "item_id": item_id, "marks": [mark.value for mark in marks]})
+    return {"ok": True, "marks": found}
+
+
+@router.get("/deck/outlook")
+async def get_outlook(request: Request, tab: str, book: str | None = None) -> dict:
+    """Each account's 7-day window and what the rows due in it add up to, over the books the tab may read."""
+    caller = await _serve(request, tab)
+    chosen = await _books(caller, book)
+    return await asyncio.to_thread(read_outlook, [(declaration.name, database) for declaration, database in chosen], date.today())
+
+
+@router.get("/deck/calendar")
+async def get_calendar(request: Request, response: Response, tab: str, time_from: str = Query(..., alias="from"),
+                       time_to: str = Query(..., alias="to")) -> dict:
+    """The events of the calendars of the book the tab uses between two times (kept in the book, read by `calendar_door.py`)."""
+    caller = await _serve(request, tab)
+    book, database = await _book(caller, default_book_name(caller))
+    return await calendar_door.read_calendar(response, book.name, database, time_from, time_to)
+
+
+# --- writing ---
+
+
+def _fields_of(fields: dict[str, Any], caller: Caller) -> dict[str, Any]:
+    """The fields of a row a tab wrote: the parties resolved, and a question of the operator's given the tab that asks it."""
+    resolved = with_parties_resolved(fields, caller)
+    if resolved.get("assignee") == OPERATOR and not resolved.get("counterpart_tab"):
+        resolved["counterpart_tab"] = caller.tab_id
+    return resolved
+
+
+@router.post("/deck/items")
+async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
+    """Make a row, or mend the row of an outside list (`source`)."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, body.book or default_book_name(caller))
+    fields = _fields_of(body.fields, caller)
+
+    def work() -> ChangeResult:
+        if body.source:
+            name, source_id = split_source_key(body.source)
+            return item_service.upsert_by_source(database, caller.writer, name, source_id, fields, at=body.at)
+        return ChangeResult(item_service.create_item(database, caller.writer, item_service.item_from_fields(fields), at=body.at),
+                            created=True)
+
+    result = await _write(declaration, judged_text(fields), work)
+    _tell(caller, declaration, database, result)
+    return {"ok": True, "book": declaration.name, "created": result.created,
+            "item": await _in_thread(_row, declaration, database, result.item.id or 0)}
+
+
+@router.patch("/deck/items/{book}/{item}")
+async def patch_item(request: Request, book: str, item: int, body: PatchDeckItemsBookItemRequest) -> dict:
+    """Change fields of a row."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    changes = _fields_of(body.changes, caller)
+    result = await _write(declaration, judged_text(changes),
+                          lambda: item_service.update_item(database, caller.writer, item, changes, at=body.at))
+    _tell(caller, declaration, database, result)
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
+
+
+@router.post("/deck/items/{book}/{item}/state")
+async def post_state(request: Request, book: str, item: int, body: PostDeckItemsBookItemStateRequest) -> dict:
+    """Move a row to a state, with the reason of a cancel and the proof of a done."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    result = await _write(declaration, judged_text({}, body.reason, body.evidence), lambda: item_service.move_state(
+        database, caller.writer, item, State(body.to), reason=body.reason, evidence=body.evidence, at=body.at))
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item),
+            "told": _tell(caller, declaration, database, result)}
+
+
+@router.post("/deck/items/{book}/{item}/start")
+async def post_start(request: Request, book: str, item: int, body: PostDeckItemsBookItemStartRequest) -> dict:
+    """Take a row up with the conversation that works on it."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    result = await _write(declaration, "", lambda: item_service.start_item(
+        database, caller.writer, item, body.session_id, at=body.at))
+    _tell(caller, declaration, database, result)
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
+
+
+@router.post("/deck/items/{book}/{item}/actual")
+async def post_actual(request: Request, book: str, item: int, body: PostDeckItemsBookItemActualRequest) -> dict:
+    """Write the actuals of a row."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    await _write(declaration, "", lambda: item_service.record_actual(
+        database, caller.writer, item, head_usd=body.head_usd, children_usd=body.children_usd, hours=body.hours, at=body.at))
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
+
+
+@router.post("/deck/items/{book}/{item}/answer")
+async def post_answer(request: Request, book: str, item: int, body: PostDeckItemsBookItemAnswerRequest) -> dict:
+    """The tab that holds a question of the operator's writes the answer the operator gave it, and the row is done."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    result = await _write(declaration, judged_text({}, body.answer), lambda: item_service.answer_item(
+        database, caller.writer, item, body.answer, at=body.at))
+    _tell(caller, declaration, database, result)
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
+
+
+@router.post("/deck/items/{book}/reorder")
+async def post_reorder(request: Request, book: str, body: PostDeckItemsBookReorderRequest) -> dict:
+    """Put the rows under a parent in a new order."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    moved = await _write(declaration, "", lambda: item_service.reorder_children(
+        database, caller.writer, body.parent_id, body.ids, at=body.at))
+    rows = {row["id"]: row for row in await _in_thread(_rows, declaration, database)}
+    return {"ok": True, "items": [rows[found.id or 0] for found in moved]}
+
+
+@router.post("/deck/links")
+async def post_link(request: Request, body: PostDeckLinksRequest) -> dict:
+    """Tie two rows with a line."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, body.book or default_book_name(caller))
+    link = await _write(declaration, "", lambda: link_service.add_link(
+        database, caller.writer, body.item_id, body.kind, body.other_id, external_db=body.external_db, at=body.at))
+    return {"ok": True, "book": declaration.name, "link": link_json(link)}
+
+
+@router.delete("/deck/links/{book}/{link}")
+async def delete_link(request: Request, book: str, link: int, tab: str, at: str | None = None) -> dict:
+    """Cut a line."""
+    caller = await _serve(request, tab)
+    declaration, database = await _book(caller, book)
+    notices = await _write(declaration, "", lambda: link_service.remove_link(database, caller.writer, link, at=at))
+    return {"ok": True, "told": notice_sender.tell(declaration.name, database, notices)}
+
+
+@router.post("/deck/items/{book}/{item}/labels")
+async def post_label(request: Request, book: str, item: int, body: PostDeckItemsBookItemLabelsRequest) -> dict:
+    """Tie a label to a row."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    changed = await _write(declaration, judged_text({}, body.name), lambda: label_service.add_label(
+        database, caller.writer, item, body.name, at=body.at))
+    return {"ok": True, "changed": changed}
+
+
+@router.delete("/deck/items/{book}/{item}/labels/{name}")
+async def delete_label(request: Request, book: str, item: int, name: str, tab: str, at: str | None = None) -> dict:
+    """Let a label go from a row."""
+    caller = await _serve(request, tab)
+    declaration, database = await _book(caller, book)
+    changed = await _write(declaration, "", lambda: label_service.remove_label(database, caller.writer, item, name, at=at))
+    return {"ok": True, "changed": changed}
+
+
+@router.post("/deck/decisions")
+async def post_decision(request: Request, body: PostDeckDecisionsRequest) -> dict:
+    """A decision the operator is asked for that has no task of its own: it goes under the tab's standing task `判断待ち`."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, body.book or default_book_name(caller))
+    fields = _fields_of(body.fields, caller)
+
+    def work() -> Item:
+        return permanent_service.add_decision_without_parent(
+            database, caller.writer, tab_name=standing_name(caller.tier_id), tier_id=caller.tier_id,
+            item=item_service.item_from_fields(fields).with_changes(counterpart_tab=fields.get("counterpart_tab") or caller.tab_id),
+            at=body.at)
+
+    made = await _write(declaration, judged_text(fields), work)
+    return {"ok": True, "book": declaration.name, "item": await _in_thread(_row, declaration, database, made.id or 0)}

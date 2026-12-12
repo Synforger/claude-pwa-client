@@ -1,0 +1,75 @@
+// What `GET /deck/operator/your-turn` answers for the sample notebook of the backend (backend/deck/sample/sample_deck.py), as
+// the tests and the screen's pictures use it. Written by hand from that file, in the shape of the contract.
+
+const fields = {
+  description: null, purpose: null, owner: null, waiting_on: null, wait_condition: null, deliverable: null, done_evidence: null,
+  cancel_reason: null, start_planned: null, start_actual: null, deadline: null, deadline_with: null, health: null,
+  estimate_head_usd: null, estimate_children_usd: null, estimate_hours: null, actual_head_usd: null, actual_children_usd: null,
+  actual_hours: null, permanent_key: null, source_name: null, source_id: null, labels: [], rank: null,
+  created_at: '2026-12-10T09:00:00+09:00', updated_at: '2026-12-10T09:00:00+09:00',
+}
+
+const subtask = (id, extra) => ({
+  ...fields, id, book: 'personal', level: 'subtask', parent_id: 5, assignee: 'operator', counterpart_tab: 'tab-deck',
+  state: 'todo', position: id, needs_human: false, conclusion: null, recommendation: null, candidates: [], answer: null, marks: [], due: null,
+  ...extra,
+})
+
+const WAY_BLOCKING = [
+  { id: 1, level: 'goal', title: 'Ship Deck' },
+  { id: 2, level: 'project', title: 'Deck core' },
+  { id: 5, level: 'task', title: 'Tables and rules' },
+]
+const WAY_STANDING = [
+  { id: 20, level: 'goal', title: 'Standing: deck tab' },
+  { id: 21, level: 'project', title: 'Questions to the operator' },
+]
+
+export const QUESTION = {
+  item: subtask(13, {
+    title: 'Where do the books live?', needs_human: true, due: '2026-12-13', marks: ['date_soon'],
+    conclusion: 'One file for each boundary', recommendation: 'Under the boundary',
+    candidates: ['Under the boundary', 'In the state folder'], done_condition: 'The place is decided',
+  }),
+  path: WAY_BLOCKING,
+}
+
+export const DECISION = {
+  item: subtask(19, {
+    parent_id: 21, title: 'Spend on the extra seat?', needs_human: true, due: '2026-12-15',
+    recommendation: 'Yes', candidates: ['Yes', 'No'], done_condition: 'A decision is written',
+  }),
+  path: WAY_STANDING,
+}
+
+// An open row with no candidate: it is answered in the conversation.
+export const OPEN_TALK = {
+  item: subtask(23, { title: 'How should the week look on a phone?', counterpart_tab: 'tab-gone', due: '2026-12-09', marks: ['overdue'], state: 'waiting' }),
+  path: WAY_BLOCKING,
+}
+
+export const ANSWERED = {
+  item: subtask(14, {
+    title: 'Name of the table', due: '2026-12-11', state: 'done', recommendation: 'items', candidates: ['items', 'rows'],
+    answer: 'items', updated_at: '2026-12-11T10:00:00+09:00',
+  }),
+  path: WAY_BLOCKING,
+}
+
+export const PROVISIONAL = {
+  item: { ...fields, id: 9, book: 'personal', level: 'task', parent_id: 2, title: 'Maybe a map screen', assignee: null, counterpart_tab: null,
+    state: 'provisional', position: 9, needs_human: false, conclusion: null, recommendation: null, candidates: [], answer: null, marks: [], due: null },
+  path: [WAY_BLOCKING[0], WAY_BLOCKING[1]],
+}
+
+export const SAMPLE_RESPONSE = {
+  ok: true,
+  open: [QUESTION, DECISION],
+  answered: [ANSWERED],
+  provisional: [PROVISIONAL],
+  count: 2,
+}
+
+export const answeredVersionOf = (entry, answer) => ({
+  ...entry.item, state: 'done', answer, updated_at: '2026-12-12T19:00:00+09:00',
+})

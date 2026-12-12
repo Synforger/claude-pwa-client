@@ -123,10 +123,14 @@ def test_a_look_that_fails_is_logged_and_the_timer_goes_on(caplog: pytest.LogCap
     assert len(looks) > 1 and "deck calendar loop iteration failed" in caplog.text
 
 
-def test_start_loops_starts_the_timer_of_the_calendars_with_the_copies_and_both_stop_when_cancelled(tmp_path: Path) -> None:
+async def nothing_owed() -> int:
+    return 0
+
+
+def test_start_loops_starts_the_timer_of_the_calendars_with_the_others_and_all_stop_when_cancelled(tmp_path: Path) -> None:
     async def run() -> list[asyncio.Task]:
-        tasks = loops.start_loops(lambda: [], lambda: [])
-        assert len(tasks) == 2 and not any(task.done() for task in tasks)
+        tasks = loops.start_loops(lambda: [], resend=nothing_owed, calendar_books=lambda: [])
+        assert len(tasks) == 3 and not any(task.done() for task in tasks)
         await asyncio.sleep(0.05)
         for task in tasks:
             task.cancel()

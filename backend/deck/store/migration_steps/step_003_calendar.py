@@ -1,4 +1,4 @@
-"""Step 2 of the tables: the entries of the calendars (`calendar_entries`; an event Google gives, or one only Deck has), the
+"""Step 3 of the tables: the entries of the calendars (`calendar_entries`; an event Google gives, or one only Deck has), the
 sync state of each calendar (`calendar_syncs`: its token and when it was read) and the one row that says when the book last
 tried to read them (`calendar_book_sync`). Listed in `store/migration_list.py`.
 """
@@ -41,4 +41,4 @@ CREATE TABLE calendar_book_sync (
 );
 """
 
-STEP = Migration(version=2, name="calendar", script=SCRIPT)
+STEP = Migration(version=3, name="calendar", script=SCRIPT)

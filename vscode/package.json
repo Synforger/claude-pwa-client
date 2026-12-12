@@ -12,8 +12,11 @@
     "directory": "vscode"
   },
   "engines": {
-    "vscode": "^1.106.0"
+    "vscode": "^1.145.0"
   },
+  "activationEvents": [
+    "onView:timeline"
+  ],
   "categories": [
     "Other"
   ],
@@ -35,6 +38,52 @@
         }
       }
     },
+    "commands": [
+      {
+        "command": "claudePwaClient.replyToNote",
+        "title": "Reply to a note of a tab"
+      },
+      {
+        "command": "claudePwaClient.askTab",
+        "title": "Ask this tab",
+        "category": "Claude PWA Client"
+      },
+      {
+        "command": "claudePwaClient.tour.openStep",
+        "title": "Open a place of the tab's tour",
+        "category": "Claude PWA Client"
+      }
+    ],
+    "menus": {
+      "editor/context": [
+        {
+          "command": "claudePwaClient.askTab",
+          "when": "editorTextFocus",
+          "group": "navigation@100"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "claudePwaClient.replyToNote",
+          "when": "false"
+        },
+        {
+          "command": "claudePwaClient.askTab",
+          "when": "false"
+        },
+        {
+          "command": "claudePwaClient.tour.openStep",
+          "when": "false"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "claudePwaClient.replyToNote",
+          "group": "inline",
+          "when": "commentController == claudePwaClient.notes"
+        }
+      ]
+    },
     "viewsContainers": {
       "secondarySidebar": [
         {
@@ -52,6 +101,13 @@
           "name": "Chat",
           "icon": "media/icon.svg"
         }
+      ],
+      "explorer": [
+        {
+          "id": "claudePwaClient.tour",
+          "name": "Tab tour",
+          "when": "claudePwaClient.hasTour"
+        }
       ]
     }
   },
@@ -64,7 +120,7 @@
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
-    "@types/vscode": "~1.106.1",
+    "@types/vscode": "~1.145.0",
     "@vscode/vsce": "^4.1.1",
     "esbuild": "^0.28.2",
     "typescript": "^7.0.2",

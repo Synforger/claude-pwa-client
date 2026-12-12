@@ -26,6 +26,7 @@ import { subscribe as subscribeTickets, getSnapshot as getTicketsSnapshot } from
 import { attentionCounts } from '../tickets/ticketGroups.js'
 import { useDockedDrawer } from '../session-drawer/useDockedDrawer.js'
 import { setDrawerOpen } from '../session-drawer/dockedDrawerOpen.js'
+import DeckButton from '../deck/DeckButton.jsx'
 
 export default function Topbar() {
   const ui = useSyncExternalStore(subscribeUi, getUiSnapshot)
@@ -76,7 +77,7 @@ export default function Topbar() {
           💬
         </button>
       )}
-      {/* topbar 右側のアイコン群。 並びは左→右で ⭐ お気に入り → 🎫 票 → 📋 メモ →
+      {/* topbar 右側のアイコン群。 並びは左→右で ⭐ お気に入り → 🎫 票 → 🗂 Deck → 📋 メモ →
           (📑 plan 承認、 条件付き) → (🔊 声、 声を持つ agent のタブだけ) →
           🖥 モニター → 🧩 拡張。 🎫 は ⭐ の右で、
           票の一覧の入口はここだけなので、 タブが無い時も端末の表示の時も出す。 */}
@@ -105,6 +106,7 @@ export default function Topbar() {
           </span>
         )}
       </button>
+      <DeckButton />
       {activeViewMode === 'chat' && claudeSid && (
         <button
           className="topbar-icon-btn"

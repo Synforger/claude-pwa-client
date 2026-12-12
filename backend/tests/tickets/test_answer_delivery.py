@@ -3,6 +3,7 @@ refused delivery leaves of it, and that three triggers at once type it once."""
 from __future__ import annotations
 
 import asyncio
+from types import SimpleNamespace
 
 import pytest
 
@@ -10,7 +11,7 @@ from backend.jsonl.jsonl_predicates import CLIENT_NOTICE_OPENING
 from backend.tests.async_run import run
 from backend.tests.tickets.samples import answered_ticket, delivery_env, queued, refusal  # noqa: F401
 from backend.tests.tickets.samples import ticket_env  # noqa: F401
-from backend.tickets import answer_delivery, answer_queue, ticket_file, ticket_index, ticket_service
+from backend.tickets import answer_delivery, answer_queue, ticket_file, ticket_index, ticket_service, ticket_view
 from backend.tickets.answer_queue import AnswerKey
 
 
@@ -133,33 +134,115 @@ def test_a_holder_that_cannot_be_reached_is_not_typed_to_and_is_tried_again_afte
     assert len(delivery_env.typed) == 1
 
 
-@pytest.mark.parametrize("failure", [refusal(503, "ticket_check_failed"), refusal(409, "ticket_place_unknown")])
-def test_a_guard_that_does_not_run_or_a_place_that_is_not_found_keeps_the_answer_for_another_try(delivery_env, monkeypatch, failure):
+#: A word the fake message check takes for the name of a boundary the holder has not read (= a sample, never a real name)
+OTHER_BOUNDARY_NAME = "OTHER-BOUNDARY-NAME"
+
+
+@pytest.fixture
+def message_check(delivery_env, monkeypatch):
+    """The message check of the delivery replaced by a fake: it passes every words except those with `OTHER_BOUNDARY_NAME`,
+    which it refuses as the real one does; `seen` is what it was asked as `(holder, words)` and `fail` an error it raises
+    instead."""
+    env = SimpleNamespace(seen=[], fail=None)
+
+    async def check(holder, words):
+        env.seen.append((holder, words))
+        if env.fail is not None:
+            raise env.fail
+        if OTHER_BOUNDARY_NAME in words:
+            raise refusal(403, "agent_message_refused")
+
+    monkeypatch.setattr(answer_delivery, "check", check)
+    return env
+
+
+def test_words_the_message_check_lets_through_are_typed_as_they_are_and_only_the_words_are_asked_about(delivery_env, message_check):
+    key = answered_ticket(delivery_env, text="Take B")
+    run(answer_delivery.deliver(key))
+    [(_tab, message)] = delivery_env.typed
+    assert message_check.seen == [("ses_a", "Take B")]
+    assert "<operator-said>\nTake B\n</operator-said>" in message and _delivered_lines(delivery_env, key.ticket)[0]["result"] == "typed"
+
+
+def test_the_guards_ticket_commands_are_not_asked_when_an_answer_is_delivered(delivery_env, message_check):
     key = answered_ticket(delivery_env)
+    delivery_env.guard.use("write", "read")
+    run(answer_delivery.deliver(key))
+    assert len(delivery_env.typed) == 1 and queued() == []
+    assert delivery_env.guard.calls() == []                      # nothing but the message check is asked
 
-    async def fail(*args):
-        raise failure
 
-    monkeypatch.setattr(answer_delivery.ticket_checks, "check_covers", fail)
+def test_words_with_the_name_of_another_boundary_are_not_typed_and_the_holder_is_told_in_one_line(delivery_env, message_check, caplog):
+    key = answered_ticket(delivery_env, text=f"Take {OTHER_BOUNDARY_NAME}")
+    with caplog.at_level("INFO"):
+        run(answer_delivery.deliver(key))
+    [(tab, message)] = delivery_env.typed
+    assert tab == "ses_a" and OTHER_BOUNDARY_NAME not in message and "<operator-said>" not in message
+    assert message == (f"{CLIENT_NOTICE_OPENING}\n<ticket-answer-withheld ticket=\"{key.ticket}\">\n"
+                       f"票 {key.ticket} に操作者の答えが届きましたが、 読めない境界の中身を含むので、 画面で読んでください\n"
+                       "</ticket-answer-withheld>")
+    assert queued() == [] and any("result=notified" in record.message for record in caplog.records)
+    [line] = _delivered_lines(delivery_env, key.ticket)
+    assert (line["asked_at"], line["result"], line["to"]) == (key.asked_at, "notified", "ses_a")
+
+
+def test_the_answer_that_was_withheld_stays_in_the_ticket(delivery_env, message_check):
+    key = answered_ticket(delivery_env, text=f"Take {OTHER_BOUNDARY_NAME}")
+    run(answer_delivery.deliver(key))
+    [answered] = [entry for entry in ticket_file.read(delivery_env.tickets, key.ticket) if entry["kind"] == "answered"]
+    assert answered["text"] == f"Take {OTHER_BOUNDARY_NAME}"
+    assert ticket_view.answer_pending(ticket_file.read(delivery_env.tickets, key.ticket)) == []
+
+
+def test_a_withheld_answer_does_not_ask_the_operator_to_look_again_since_the_holder_was_told(delivery_env, message_check, monkeypatch):
+    told = []
+    monkeypatch.setattr(answer_delivery.ticket_notify, "schedule", lambda *args, **kw: told.append((args, kw)))
+    run(answer_delivery.deliver(answered_ticket(delivery_env, text=OTHER_BOUNDARY_NAME)))
+    assert told == []
+
+
+def test_the_line_of_a_withheld_answer_to_a_ticket_that_closed_says_so(delivery_env, message_check):
+    key = answered_ticket(delivery_env, text=OTHER_BOUNDARY_NAME)
+    run(ticket_service.close("ses_b", key.ticket, "done meanwhile"))
+    run(answer_delivery.deliver(key))
+    assert delivery_env.typed[0][1].endswith("画面で読んでください。 票は閉じています\n</ticket-answer-withheld>")
+
+
+def test_the_line_of_a_withheld_answer_is_kept_for_a_tab_the_account_hold_stopped(delivery_env, message_check):
+    key = answered_ticket(delivery_env, text=OTHER_BOUNDARY_NAME)
+    delivery_env.kept.add("ses_a")
+    run(answer_delivery.deliver(key))
+    assert _delivered_lines(delivery_env, key.ticket)[0]["result"] == "notified" and queued() == []
+
+
+def test_a_line_that_may_not_have_arrived_is_not_typed_again_and_the_operator_is_told(delivery_env, message_check, monkeypatch):
+    told = []
+    monkeypatch.setattr(answer_delivery.ticket_notify, "schedule", lambda *args, **kw: told.append((args, kw)))
+    key = answered_ticket(delivery_env, text=OTHER_BOUNDARY_NAME)
+    delivery_env.fail["ses_a"] = refusal(500, "agent_message_unconfirmed")
+    run(answer_delivery.deliver(key))
+    assert _delivered_lines(delivery_env, key.ticket)[0]["result"] == "unconfirmed" and queued() == []
+    assert told == [((key.ticket, "delivery"), {"result": "unconfirmed", "overturn": False})]
+
+
+@pytest.mark.parametrize("failure", [refusal(503, "agent_message_check_failed"), refusal(409, "agent_message_receiver_not_ready")])
+def test_a_message_check_that_does_not_run_keeps_the_answer_for_another_try(delivery_env, message_check, failure):
+    key = answered_ticket(delivery_env)
+    message_check.fail = failure
     run(answer_delivery.deliver(key))
     assert delivery_env.typed == [] and queued() == [key] and _delivered_lines(delivery_env, key.ticket) == []
+    assert answer_delivery._retry_after[key][1] == 5.0
+    message_check.fail = None
+    delivery_env.clock[0] += 5
+    run(answer_delivery.patrol_once())
+    assert len(delivery_env.typed) == 1 and queued() == []
 
 
-def test_a_holder_that_has_not_read_the_boundary_is_not_given_the_answer(delivery_env, caplog):
+def test_a_configuration_that_still_has_the_dropped_covers_key_changes_nothing_of_the_delivery(delivery_env, message_check):
     key = answered_ticket(delivery_env)
-    delivery_env.guard.use("covers", covers={"refuse_sessions": ["conv-ses_a"]})
-    with caplog.at_level("WARNING"):
-        run(answer_delivery.deliver(key))
-    assert delivery_env.typed == [] and queued() == []
-    assert _delivered_lines(delivery_env, key.ticket)[0]["result"] == "refused"
-    assert any("result=refused" in record.message for record in caplog.records)
-
-
-def test_the_guard_is_asked_only_whether_the_holder_has_read_the_boundary_never_about_the_words(delivery_env):
-    key = answered_ticket(delivery_env)
-    delivery_env.guard.use("covers", "write", "read")
+    delivery_env.guard.leave_covers_key()
     run(answer_delivery.deliver(key))
-    assert [call["mode"] for call in delivery_env.guard.calls()] == ["covers"] and len(delivery_env.typed) == 1
+    assert len(delivery_env.typed) == 1 and "<operator-said>" in delivery_env.typed[0][1] and queued() == []
 
 
 def test_an_answer_to_a_ticket_that_closed_is_typed_with_a_line_saying_so(delivery_env):
