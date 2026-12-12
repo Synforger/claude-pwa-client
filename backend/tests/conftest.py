@@ -65,6 +65,8 @@ _TEST_CONFIG = {
     "accounts": {"personal": {"display_name": "個人", "env": {}}},
     "claude_path": "/usr/bin/true",
     "cors_allow_origins": [],
+    # a folder that is not there declares no book, so a tab placed in a test makes no row in the developer's books
+    "deck_books_dir": "/nonexistent/deck-books",
 }
 
 
