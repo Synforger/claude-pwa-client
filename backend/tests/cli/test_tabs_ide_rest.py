@@ -2,6 +2,8 @@
 notebooks: what each form asks of the backend, what it prints, and that a path this tab may not read is left out."""
 from __future__ import annotations
 
+import json
+
 import pytest
 
 from backend.cli import ide, tabs
@@ -105,9 +107,59 @@ def test_tasks_run_asks_the_action_door_without_a_wait_and_says_it_depends_on_th
     assert "only if the operator accepts" in capsys.readouterr().out
 
 
+def test_open_url_asks_the_action_door_and_says_it_depends_on_the_operator(asked, capsys):
+    assert _run("open-url", "https://example.com/a?b=1") == 0
+    assert asked[0]["path"] == "/sessions/ses_x/ide/actions"
+    assert asked[0]["body"] == {"kind": "open-url", "args": {"url": "https://example.com/a?b=1"}}
+    assert "only if the operator accepts" in capsys.readouterr().out
+
+
+def test_scm_sends_the_rows_of_the_json_file_with_their_files_made_absolute(asked, tmp_path, capsys):
+    (tmp_path / "rows.json").write_text(json.dumps([{"file": "src/a.py", "note": "check the loop"}]))
+
+    assert _run("scm", "rows.json") == 0
+
+    assert asked[0]["path"] == "/sessions/ses_x/ide/actions"
+    assert asked[0]["body"] == {"kind": "scm-review", "args": {
+        "files": [{"file": str(tmp_path.resolve() / "src" / "a.py"), "note": "check the loop"}]}}
+    assert capsys.readouterr().out == "set: 1 file waiting for review\n"
+
+
+def test_timeline_sends_the_rows_of_the_json_file_for_the_file_made_absolute(asked, tmp_path, capsys):
+    rows = [{"at": "2026-12-12T18:30:00+09:00", "label": "edited", "detail": "two lines changed"}]
+    (tmp_path / "rows.json").write_text(json.dumps(rows))
+
+    assert _run("timeline", "a.py", "rows.json") == 0
+
+    assert asked[0]["body"] == {"kind": "timeline", "args": {"file": str(tmp_path.resolve() / "a.py"), "items": rows}}
+    assert "1 row(s)" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(("content", "line"), [
+    (None, "cannot read the file rows.json"),
+    (b"\xff\xfe", "is not UTF-8 text"),
+    (b"[{", "is not JSON"),
+    (b'{"file": "a"}', "must hold a JSON list of objects"),
+    (b"[1]", "must hold a JSON list of objects"),
+    (b"[" + b" " * (1024 * 1024) + b"]", "is too large"),
+])
+@pytest.mark.parametrize("argv", [["scm", "rows.json"], ["timeline", "a.py", "rows.json"]])
+def test_a_json_file_that_cannot_be_used_ends_the_command_with_one_line_before_it_asks(
+        asked, tmp_path, argv, content, line):
+    if content is not None:
+        (tmp_path / "rows.json").write_bytes(content)
+
+    with pytest.raises(SystemExit) as ended:
+        _run(*argv)
+
+    assert str(ended.value).startswith("tabs: ") and line in str(ended.value) and "\n" not in str(ended.value)
+    assert asked == []
+
+
 @pytest.mark.parametrize("argv", [
     ["breakpoints", "a.py"], ["debug"], ["debug", "a.py", "b.py"], ["tasks", "build"], ["tasks", "--run"],
-    ["tasks", "--run", "a", "b"],
+    ["tasks", "--run", "a", "b"], ["open-url"], ["open-url", "a", "b"], ["scm"], ["scm", "a.json", "b.json"],
+    ["timeline", "a.py"], ["timeline", "a.py", "r.json", "x"],
 ])
 def test_a_form_the_command_does_not_have_prints_the_usage_and_asks_nothing(asked, capsys, argv):
     assert _run(*argv) == 2

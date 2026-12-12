@@ -9,6 +9,9 @@ import { breakpointList } from './breakpointList';
 import { debugState } from './debugState';
 import { runTask } from './runTask';
 import { taskList } from './taskList';
+import { openUrl } from './openUrl';
+import { reviewScm } from './reviewScm';
+import { timelineRows } from './timelineRows';
 
 /** The name of the feature → how it is made. The name is for the log; the hands a feature takes are its own. */
 export const FEATURES: Readonly<Record<string, FeatureFactory>> = {
@@ -18,4 +21,7 @@ export const FEATURES: Readonly<Record<string, FeatureFactory>> = {
   debugState,
   taskList,
   runTask,
+  openUrl,
+  reviewScm,
+  timelineRows,
 };

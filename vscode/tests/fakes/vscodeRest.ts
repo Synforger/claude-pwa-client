@@ -64,3 +64,56 @@ Object.assign(workspace, {
 export function setTrusted(trusted: boolean): void {
   Object.assign(workspace, { isTrusted: trusted });
 }
+
+export const env = { openExternal: vi.fn(async (_target: unknown) => true) };
+
+/** A source control of the Source Control view, with the one group a test reads. */
+export const scm = {
+  createSourceControl: vi.fn((id: string, label: string) => {
+    const groups: { id: string; label: string; hideWhenEmpty?: boolean; resourceStates: unknown[] }[] = [];
+    return {
+      id,
+      label,
+      inputBox: { visible: true },
+      groups,
+      createResourceGroup: (groupId: string, groupLabel: string) => {
+        const group = { id: groupId, label: groupLabel, resourceStates: [] as unknown[] };
+        groups.push(group);
+        return group;
+      },
+      dispose: vi.fn(),
+    };
+  }),
+};
+
+export class EventEmitter<T> {
+  private listeners = new Set<(value: T) => void>();
+  readonly event = (listener: (value: T) => void) => {
+    this.listeners.add(listener);
+    return { dispose: () => this.listeners.delete(listener) };
+  };
+  fire(value: T): void {
+    this.listeners.forEach((listener) => listener(value));
+  }
+  dispose = vi.fn();
+}
+
+export class TimelineItem {
+  id?: string;
+  tooltip?: string;
+  constructor(
+    readonly label: string,
+    readonly timestamp: number,
+  ) {}
+}
+
+/** The timeline providers registered, by id. */
+export const timelineProviders = new Map<
+  string,
+  { label: string; scheme: string; provider: { onDidChangeTimeline: unknown; provideTimeline: (uri: { fsPath: string }) => { items: TimelineItem[] } } }
+>();
+export const registerTimelineProvider = vi.fn((id: string, label: string, scheme: string, provider: never) => {
+  timelineProviders.set(id, { label, scheme, provider });
+  return { dispose: () => timelineProviders.delete(id) };
+});
+Object.assign(workspace, { registerTimelineProvider });

@@ -43,6 +43,9 @@ tabs ide debug <file>                            where the debugger is stopped (
                                                  frame when it is stopped in <file>
 tabs ide tasks                                   the tasks the window can run
 tabs ide tasks --run <name>                      ask the operator to run one
+tabs ide open-url <URL>                          ask the operator to open a link (http or https) in their browser
+tabs ide scm <JSON file>                         the files that wait for their review, in the Source Control view
+tabs ide timeline <file> <JSON file>             rows in the Timeline of a file
 ```
 
 - `breakpoints` and `debug` end with `dropped: N` when rows were left out: over the limit (500 breakpoints, 50 frames,
@@ -52,6 +55,13 @@ tabs ide tasks --run <name>                      ask the operator to run one
 - `tasks --run` shows the operator a confirmation with the task's name and whole command line. It runs only when they
   press its button, and nothing comes back: ask them in the chat whether they ran it. A window that is not trusted lists
   and runs no task.
+- `open-url` is asked the same way: the operator sees the whole link and opens it only by pressing the button.
+- `scm` takes a JSON file with a list of `{"file": "<path>", "note": "<text>"}` (500 at most); each set replaces the one
+  before, and `[]` empties it. The operator sees the files in a group Waiting for review, with your note as the tooltip.
+- `timeline` takes a JSON file with a list of `{"at": "2026-12-12T18:30:00+09:00", "label": "<text>", "detail": "<text>"}`
+  (200 at most; `at` carries its zone, `Z` for UTC). The rows show under the source Tab in the Timeline of that file,
+  and a set replaces the rows of that file only.
+- What you set with `scm` and `timeline` stays until you set it again or the operator reloads the window.
 
 ## When it refuses
 

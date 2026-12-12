@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from backend.ide.hands import clear_marks, mark_lines, open_file
 from backend.ide.hands import list_breakpoints, list_tasks, read_debug_state, run_task
+from backend.ide.hands import fill_timeline, open_url, review_scm
 from backend.ide.hands._hand import Hand
 
 _ROWS: tuple[Hand, ...] = (
@@ -14,6 +15,9 @@ _ROWS: tuple[Hand, ...] = (
     read_debug_state.HAND,
     list_tasks.HAND,
     run_task.HAND,
+    open_url.HAND,
+    review_scm.HAND,
+    fill_timeline.HAND,
 )
 
 #: The kind of the hand → the hand.
