@@ -47,21 +47,25 @@ def test_an_empty_json_list_asks_for_the_problems_of_the_file_to_go(asked, tmp_p
     assert asked == [_action("review", {"file": str(tmp_path.resolve() / "a.py"), "items": []})]
 
 
-@pytest.mark.parametrize(("text", "reason"), [
-    ("{not json", "cannot read the problems from"),
-    ('{"start": 1}', "must hold a JSON list of problems"),
+@pytest.mark.parametrize(("content", "reason"), [
+    pytest.param(b"{not json", "is not JSON", id="not-json"),
+    pytest.param(b'{"start": 1}', "must hold a JSON list of problems", id="not-a-list"),
+    pytest.param(b"[\xff]", "is not UTF-8 text", id="not-utf8"),
+    pytest.param(b"[" + b'"x",' * 300_000 + b'"x"]', "are too many to show", id="over-1-mb"),
 ])
-def test_a_json_file_that_holds_no_list_of_problems_asks_nothing_and_says_why(asked, tmp_path, capsys, text, reason):
-    (tmp_path / "bad.json").write_text(text, encoding="utf-8")
-    assert _run("review", "a.py", "bad.json") == 2
+def test_a_json_file_that_holds_no_list_of_problems_asks_nothing_and_says_why(asked, tmp_path, content, reason):
+    (tmp_path / "bad.json").write_bytes(content)
+    with pytest.raises(SystemExit) as refused:
+        _run("review", "a.py", "bad.json")
+    assert str(refused.value).startswith("tabs: ") and reason in str(refused.value)
     assert asked == []
-    assert reason in capsys.readouterr().err
 
 
-def test_a_json_file_that_is_not_there_asks_nothing_and_says_so(asked, capsys):
-    assert _run("review", "a.py", "gone.json") == 2
+def test_a_json_file_that_is_not_there_asks_nothing_and_says_so(asked):
+    with pytest.raises(SystemExit) as refused:
+        _run("review", "a.py", "gone.json")
+    assert str(refused.value).startswith("tabs: cannot read the problems file gone.json")
     assert asked == []
-    assert "cannot read the problems from" in capsys.readouterr().err
 
 
 def test_review_clear_names_a_file_or_none(asked, tmp_path, capsys):
