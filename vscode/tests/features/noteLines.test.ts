@@ -162,10 +162,17 @@ test('the reply of a note that was taken off is not sent', async () => {
 test('the reply command is in no palette and in no menu but the one of the notes', () => {
   const contributes = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).contributes;
 
-  expect(contributes.commands).toEqual([expect.objectContaining({ command: REPLY_COMMAND })]);
-  expect(contributes.menus.commandPalette).toEqual([{ command: REPLY_COMMAND, when: 'false' }]);
-  expect(contributes.menus['comments/commentThread/context']).toEqual([
+  type Entry = { command: string };
+  const ofReply = (entries: Entry[]) => entries.filter((entry) => entry.command === REPLY_COMMAND);
+  const menus = contributes.menus as Record<string, Entry[]>;
+
+  expect(ofReply(contributes.commands)).toEqual([expect.objectContaining({ command: REPLY_COMMAND })]);
+  expect(ofReply(menus.commandPalette!)).toEqual([{ command: REPLY_COMMAND, when: 'false' }]);
+  expect(ofReply(menus['comments/commentThread/context']!)).toEqual([
     { command: REPLY_COMMAND, group: 'inline', when: 'commentController == claudePwaClient.notes' },
   ]);
-  expect(Object.keys(contributes.menus)).toEqual(['commandPalette', 'comments/commentThread/context']);
+  expect(Object.keys(menus).filter((menu) => ofReply(menus[menu]!).length > 0)).toEqual([
+    'commandPalette',
+    'comments/commentThread/context',
+  ]);
 });

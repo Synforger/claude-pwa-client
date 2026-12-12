@@ -435,8 +435,8 @@ class GetSessionsSidIdeResponse(BaseModel):
 class PostSessionsSidIdeActionsRequest(BaseModel):
     """POST /sessions/{sid}/ide/actions request body"""
     model_config = ConfigDict(extra="forbid")
-    kind: str  # the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version; diff, note and note-clear since the second
-    args: Optional[dict[str, Any]] = None  # the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}, diff {file, proposal, title?}, note {file, line, text}, note-clear {file?}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out); proposal is the whole text the window shows beside the file (it is never written to the file), title is the name of the diff (the file's name and "(proposal)" when left out). The window gets a note with two fields more: id (the place of the note, <file>:<line>, shortened to 12 characters of its sha256, so that a note at the same place replaces the one there) and tab (the tab that wrote it, which the backend adds and the tab cannot write)
+    kind: str  # the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version; diff, note, note-clear, decorate, tour and notify since the second
+    args: Optional[dict[str, Any]] = None  # the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}, diff {file, proposal, title?}, note {file, line, text}, note-clear {file?}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out); proposal is the whole text the window shows beside the file (it is never written to the file), title is the name of the diff (the file's name and "(proposal)" when left out). The window gets a note with two fields more: id (the place of the note, <file>:<line>, shortened to 12 characters of its sha256, so that a note at the same place replaces the one there) and tab (the tab that wrote it, which the backend adds and the tab cannot write); decorate {files: [{file, badge (1 to 2 code points), tooltip?}]} (replaces the set), tour {title, steps: [{file, line, text}]} (replaces the tour, no steps takes it away), notify {text, level?: info | warn | error} (info when left out)
 
 
 class PostSessionsSidIdeActionsResponse(BaseModel):
@@ -448,8 +448,8 @@ class PostSessionsSidIdeActionsResponse(BaseModel):
 class PostSessionsSidIdeQueriesRequest(BaseModel):
     """POST /sessions/{sid}/ide/queries request body"""
     model_config = ConfigDict(extra="forbid")
-    kind: str  # the kind of a query row of the table of hands: definition, references, implementation, type-definition, calls, symbols, problems
-    args: Optional[dict[str, Any]] = None  # the args of that row, checked as POST /sessions/{sid}/ide/actions does: definition, references, implementation and type-definition {file, line, column?}; calls {file, line, column?, direction: in | out}; symbols and problems {file}. file is an absolute path; line and column count from 1 (the column is in UTF-16 units, the first character that is not a space when left out)
+    kind: str  # the kind of a query row of the table of hands: definition, references, implementation, type-definition, calls, symbols, problems and pick
+    args: Optional[dict[str, Any]] = None  # the args of that row, checked as POST /sessions/{sid}/ide/actions does: definition, references, implementation and type-definition {file, line, column?}; calls {file, line, column?, direction: in | out}; symbols and problems {file}. file is an absolute path; line and column count from 1 (the column is in UTF-16 units, the first character that is not a space when left out); pick {title, options: [string] (1 to 50), multi?} answers {picked: [string]} or {picked: null} when the operator closed the list, and waits 100 seconds for the operator
 
 
 class PostSessionsSidIdeQueriesResponse(BaseModel):

@@ -1010,8 +1010,8 @@ endpoints:
       type: object
       required: [kind]
       properties:
-        kind: { type: string, description: "the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version; diff, note and note-clear since the second" }
-        args: { type: object, description: "the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}, diff {file, proposal, title?}, note {file, line, text}, note-clear {file?}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out); proposal is the whole text the window shows beside the file (it is never written to the file), title is the name of the diff (the file's name and \"(proposal)\" when left out). The window gets a note with two fields more: id (the place of the note, <file>:<line>, shortened to 12 characters of its sha256, so that a note at the same place replaces the one there) and tab (the tab that wrote it, which the backend adds and the tab cannot write)" }
+        kind: { type: string, description: "the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version; diff, note, note-clear, decorate, tour and notify since the second" }
+        args: { type: object, description: "the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}, diff {file, proposal, title?}, note {file, line, text}, note-clear {file?}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out); proposal is the whole text the window shows beside the file (it is never written to the file), title is the name of the diff (the file's name and \"(proposal)\" when left out). The window gets a note with two fields more: id (the place of the note, <file>:<line>, shortened to 12 characters of its sha256, so that a note at the same place replaces the one there) and tab (the tab that wrote it, which the backend adds and the tab cannot write); decorate {files: [{file, badge (1 to 2 code points), tooltip?}]} (replaces the set), tour {title, steps: [{file, line, text}]} (replaces the tour, no steps takes it away), notify {text, level?: info | warn | error} (info when left out)" }
     response:
       type: object
       properties:
@@ -1026,6 +1026,7 @@ endpoints:
       - "review {file, items: [{start, end, severity, message}]} puts the items in the window's problems list for the file in place of the list it had, and an empty items takes the file out of it; severity is error | warning | info | hint, start and end are lines counted from 1 with end not before start"
       - "lens {file, line, text}, hint {file, line, column, text} and hover {file, start, end, text} put a text above a line, inside a line at a column (counted from 1, in UTF-16 units) and over lines; a second one for the same line, position or lines takes the first one's place; the text is shown as plain text"
       - "review-clear {file?} takes the problems, lenses, hints and hovers off the file, or off every file when it names none; these marks do not depend on the tab that sent them and stay until review-clear or a second mark of their place, and a reload of VS Code clears them"
+      - "a window is shown one notify in 2 seconds: a notify that comes sooner than that after the one before to the same window is dropped, counted, and answered ok like the one that went"
     implementation: backend/routes/ide.py
 
   - method: POST
@@ -1035,8 +1036,8 @@ endpoints:
       type: object
       required: [kind]
       properties:
-        kind: { type: string, description: "the kind of a query row of the table of hands: definition, references, implementation, type-definition, calls, symbols, problems" }
-        args: { type: object, description: "the args of that row, checked as POST /sessions/{sid}/ide/actions does: definition, references, implementation and type-definition {file, line, column?}; calls {file, line, column?, direction: in | out}; symbols and problems {file}. file is an absolute path; line and column count from 1 (the column is in UTF-16 units, the first character that is not a space when left out)" }
+        kind: { type: string, description: "the kind of a query row of the table of hands: definition, references, implementation, type-definition, calls, symbols, problems and pick" }
+        args: { type: object, description: "the args of that row, checked as POST /sessions/{sid}/ide/actions does: definition, references, implementation and type-definition {file, line, column?}; calls {file, line, column?, direction: in | out}; symbols and problems {file}. file is an absolute path; line and column count from 1 (the column is in UTF-16 units, the first character that is not a space when left out); pick {title, options: [string] (1 to 50), multi?} answers {picked: [string]} or {picked: null} when the operator closed the list, and waits 100 seconds for the operator" }
     response:
       type: object
       properties:

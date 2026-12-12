@@ -39,12 +39,37 @@
       {
         "command": "claudePwaClient.replyToNote",
         "title": "Reply to a note of a tab"
+      },
+      {
+        "command": "claudePwaClient.askTab",
+        "title": "Ask this tab",
+        "category": "Claude PWA Client"
+      },
+      {
+        "command": "claudePwaClient.tour.openStep",
+        "title": "Open a place of the tab's tour",
+        "category": "Claude PWA Client"
       }
     ],
     "menus": {
+      "editor/context": [
+        {
+          "command": "claudePwaClient.askTab",
+          "when": "editorTextFocus",
+          "group": "navigation@100"
+        }
+      ],
       "commandPalette": [
         {
           "command": "claudePwaClient.replyToNote",
+          "when": "false"
+        },
+        {
+          "command": "claudePwaClient.askTab",
+          "when": "false"
+        },
+        {
+          "command": "claudePwaClient.tour.openStep",
           "when": "false"
         }
       ],
@@ -72,6 +97,13 @@
           "id": "claudePwaClient.chat",
           "name": "Chat",
           "icon": "media/icon.svg"
+        }
+      ],
+      "explorer": [
+        {
+          "id": "claudePwaClient.tour",
+          "name": "Tab tour",
+          "when": "claudePwaClient.hasTour"
         }
       ]
     }

@@ -35,9 +35,6 @@ export const Uri = {
   }),
 };
 
-/** The commands of the editor: a test reads what a feature asked it to run. */
-export const commands = { executeCommand: vi.fn(async (..._call: unknown[]): Promise<unknown> => undefined) };
-
 type ContentProvider = { provideTextDocumentContent: (uri: { toString: () => string }) => string };
 
 /** The providers of the text of documents that are not files, by scheme. */
@@ -52,6 +49,38 @@ export class Disposable {
     return new Disposable(() => parts.forEach((part) => part.dispose()));
   }
 }
+
+export class EventEmitter<T> {
+  private readonly bus = new Event<T>();
+  readonly fired: T[] = [];
+  readonly event = this.bus.subscribe;
+  readonly dispose = vi.fn();
+
+  fire(value: T): void {
+    this.fired.push(value);
+    this.bus.fire(value);
+  }
+}
+
+export class FileDecoration {
+  constructor(
+    readonly badge?: string,
+    readonly tooltip?: string,
+  ) {}
+}
+
+export class TreeItem {
+  command?: { command: string; title: string; arguments?: unknown[] };
+  tooltip?: string;
+  description?: string;
+  constructor(
+    readonly label: string,
+    readonly collapsibleState?: number,
+  ) {}
+}
+
+export const TreeItemCollapsibleState = { None: 0 };
+export const StatusBarAlignment = { Left: 1, Right: 2 };
 
 export const OverviewRulerLane = { Full: 7 };
 export const CommentMode = { Editing: 0, Preview: 1 };
@@ -110,8 +139,22 @@ export const window = {
   registerWebviewViewProvider: vi.fn((_id: string, _provider: unknown, _options: unknown) => ({ dispose: vi.fn() })),
   showTextDocument: vi.fn(async (uri: { fsPath: string }, _options: unknown) => fakeEditor(uri.fsPath)),
   showWarningMessage: vi.fn(),
-  showInformationMessage: vi.fn(),
-  showErrorMessage: vi.fn(),
+  showInformationMessage: vi.fn(async (..._args: unknown[]): Promise<string | undefined> => undefined),
+  showErrorMessage: vi.fn(async (..._args: unknown[]): Promise<string | undefined> => undefined),
+  showInputBox: vi.fn(async (_options?: unknown): Promise<string | undefined> => undefined),
+  registerFileDecorationProvider: vi.fn((_provider: unknown) => ({ dispose: vi.fn() })),
+  createTreeView: vi.fn((_id: string, options: { treeDataProvider: unknown }) => ({
+    ...options,
+    title: undefined as string | undefined,
+    dispose: vi.fn(),
+  })),
+  createQuickPick: vi.fn(() => fakeQuickPick()),
+  createStatusBarItem: vi.fn((_alignment?: number, _priority?: number) => ({
+    text: '',
+    tooltip: undefined as string | undefined,
+    show: vi.fn(),
+    dispose: vi.fn(),
+  })),
 };
 
 export interface FakeCommentThread {
@@ -139,15 +182,41 @@ export const comments = {
   })),
 };
 
-/** The commands an extension registered, by id, for a test to run as the editor does. */
+/** The commands an extension registered, by id, for a test to run as the editor does, and what `executeCommand` was
+ * asked. */
 export const registeredCommands = new Map<string, (...args: unknown[]) => unknown>();
 
 export const commands = {
   registerCommand: vi.fn((id: string, handler: (...args: unknown[]) => unknown) => {
     registeredCommands.set(id, handler);
-    return { dispose: () => registeredCommands.delete(id) };
+    return { dispose: vi.fn(() => registeredCommands.delete(id)) };
   }),
+  executeCommand: vi.fn(async (..._args: unknown[]): Promise<unknown> => undefined),
 };
+
+/** A list the person chooses from: a test sets what they chose with `accept` and closes it with `hide`. */
+export function fakeQuickPick() {
+  const accepted = new Event<void>();
+  const hidden = new Event<void>();
+  const pick = {
+    title: undefined as string | undefined,
+    items: [] as { label: string }[],
+    canSelectMany: false,
+    ignoreFocusOut: false,
+    selectedItems: [] as { label: string }[],
+    show: vi.fn(),
+    hide: vi.fn(() => hidden.fire()),
+    dispose: vi.fn(),
+    onDidAccept: accepted.subscribe,
+    onDidHide: hidden.subscribe,
+    /** The person chooses `labels` and confirms. */
+    accept: (...labels: string[]) => {
+      pick.selectedItems = pick.items.filter((item) => labels.includes(item.label));
+      accepted.fire();
+    },
+  };
+  return pick;
+}
 
 export const workspace = {
   name: 'project' as string | undefined,
@@ -241,16 +310,6 @@ export class Hover {
   ) {}
 }
 
-export class EventEmitter<T> {
-  private readonly changes = new Event<T>();
-  readonly event = this.changes.subscribe;
-  readonly dispose = vi.fn();
-
-  fire(value: T): void {
-    this.changes.fire(value);
-  }
-}
-
 /** The collections of problems made, by name: a test reads what a file's list holds with `of`. */
 export const diagnosticCollections: ReturnType<typeof makeCollection>[] = [];
 
@@ -276,10 +335,6 @@ export const languages = {
   registerCodeLensProvider: vi.fn((_selector: unknown, _provider: unknown) => ({ dispose: vi.fn() })),
   registerInlayHintsProvider: vi.fn((_selector: unknown, _provider: unknown) => ({ dispose: vi.fn() })),
   registerHoverProvider: vi.fn((_selector: unknown, _provider: unknown) => ({ dispose: vi.fn() })),
-};
-
-export const commands = {
-  registerCommand: vi.fn((_id: string, _run: unknown) => ({ dispose: vi.fn() })),
 };
 
 /** A document of `lines` lines, each as long as `width`. */

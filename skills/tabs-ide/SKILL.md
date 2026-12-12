@@ -118,6 +118,34 @@ chat already says.
 - Notes stay when you talk to another window or the operator talks to another tab. Only `note --clear` or a note at the
   same place removes one, and reloading VS Code removes them all: they live only in the editor's memory.
 - Take your notes off when the question is answered or you no longer ask it.
+## Badges, a tour, notices and a choice
+
+```
+tabs ide decorate <file> <badge> [--tip <text>] [<file> <badge> [--tip <text>]]...
+                                                 a badge of one or two characters on the names of those files in the explorer
+tabs ide tour <json file>                        a path through files as a tree: {"title": ..., "steps": [{"file": ..., "line": ..., "text": ...}]}
+tabs ide notify [--warn | --error] <text>        a short message in a corner of the editor
+tabs ide pick <title> <option>... [--multi]      ask them to choose among at most 50 options; prints what they chose
+```
+
+- `decorate` replaces the whole set: name every file that should keep its badge in each call, and a file left out loses
+  it. Use it for "files I touched" or "files with a finding", with a tip that says which.
+- `tour` replaces the tour; a file with no steps takes it away. A step is a place and one sentence about it, in the order
+  you would walk them through it. The tree is a way to read your explanation, not a replacement for it: say the same in
+  the chat.
+- `notify` is for the end of something long, not for every step. The window shows one notice in two seconds (a notice that
+  comes sooner than that after the one before is dropped, and the command still says `notified`). Plain text: a link
+  written in it is not a link.
+- `pick` waits for them for up to 100 seconds. It prints `picked: <option>` for each choice. `picked: none (the operator
+  closed the list)` means they dismissed it: do not choose for them; ask in the chat or go on without. `picked: nothing`
+  (with `--multi`) means they confirmed an empty choice. When the wait runs out the command ends with `ide_no_answer` and
+  the list is closed in the window.
+- The badges, the tour and the notices live in the editor's memory: reloading the window takes them away. They stay when
+  the operator starts talking to another tab.
+- A tour file that is not UTF-8 text, not JSON, without a `steps` list or over 1 MB ends the command with one line
+  before anything is sent; fix the file.
+- The operator can also ask you from the editor: right-clicking and choosing "Ask this tab" sends their question
+  to the tab the window talks to, as `[VS Code 選んだ所について] <question>` followed by the usual line with the place.
 
 ## When it refuses
 
