@@ -4,7 +4,7 @@
 // 埋め込み (= data:) と相対の path は出さずに説明の文字を出す。 押すと、 Mac の画像は file のプレビューで開く。
 import { describe, it, expect, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, waitFor } from '@testing-library/react'
-import MessageRenderer, { imageSource, AUTO_IMAGE_LIMIT } from '../../../src/features/chat/MessageRenderer.jsx'
+import MessageRenderer, { imageSource } from '../../../src/features/chat/MessageRenderer.jsx'
 import { apiUrl } from '../../../src/_common/api.js'
 import { installFakePictures } from './images/fakePictures.js'
 import { setLang } from '../../../src/state/locale.js'
@@ -223,21 +223,17 @@ describe('an image path written in the three ways an agent writes a path', () =>
 describe('how many images a reply draws from paths', () => {
   const paths = (count) => Array.from({ length: count }, (_, i) => `~/out/p${i + 1}.png`)
 
-  it('draws the first four and leaves the fifth on as a link, whether the paths are lines or in sentences', async () => {
-    const lines = paths(AUTO_IMAGE_LIMIT + 1).join('\n\n')
-    const byLines = await drawnPaths(lines, AUTO_IMAGE_LIMIT)
-    expect(alts(byLines.container)).toEqual(['p1.png', 'p2.png', 'p3.png', 'p4.png'])
-    expect(byLines.links).toEqual(['~/out/p5.png'])
-    cleanup()
-    const inSentences = await drawnPaths(paths(AUTO_IMAGE_LIMIT + 1).map((path) => `it is \`${path}\` here`).join('\n\n'), AUTO_IMAGE_LIMIT)
-    expect(alts(inSentences.container)).toEqual(['p1.png', 'p2.png', 'p3.png', 'p4.png'])
-    expect(inSentences.links).toHaveLength(AUTO_IMAGE_LIMIT + 1)
+  it('draws every path of a reply, thirteen lines in backticks in one paragraph as an agent writes them, and no link stays', async () => {
+    const lines = paths(13).map((path) => `\`${path}\``).join('\n')
+    const { container, links } = await drawnPaths(`the shots:\n\n${lines}`, 13)
+    expect(alts(container)).toEqual(paths(13).map((path) => path.split('/').pop()))
+    expect(links).toEqual([])
   })
 
-  it('counts the paths of one paragraph together, lines and sentence alike', async () => {
-    const { container, links } = await drawnPaths('~/out/p1.png\n~/out/p2.png\nboth ~/out/p3.png and ~/out/p4.png and ~/out/p5.png', AUTO_IMAGE_LIMIT)
-    expect(alts(container)).toEqual(['p1.png', 'p2.png', 'p3.png', 'p4.png'])
-    expect(links).toEqual(['~/out/p3.png', '~/out/p4.png', '~/out/p5.png'])
+  it('draws every path in sentences too, each under its paragraph, and the links stay', async () => {
+    const { container, links } = await drawnPaths(paths(6).map((path) => `it is \`${path}\` here`).join('\n\n'), 6)
+    expect(alts(container)).toEqual(paths(6).map((path) => path.split('/').pop()))
+    expect(links).toHaveLength(6)
   })
 
   it('draws a path said twice once, and the second stays a link', async () => {
@@ -246,11 +242,11 @@ describe('how many images a reply draws from paths', () => {
     expect(links).toEqual(['~/out/a.png', '~/out/a.png'])
   })
 
-  it('does not count an image written as ![](…), and puts no limit on it', async () => {
-    const written = paths(AUTO_IMAGE_LIMIT + 2).map((path) => `![w](${path})`).join('\n\n')
-    const { container } = await drawnPaths(`${written}\n\n~/out/q1.png\n\n~/out/q2.png\n\n~/out/q3.png\n\n~/out/q4.png\n\n~/out/q5.png`, AUTO_IMAGE_LIMIT + 2 + AUTO_IMAGE_LIMIT)
-    expect(alts(container).filter((alt) => alt === 'w')).toHaveLength(AUTO_IMAGE_LIMIT + 2)
-    expect(alts(container).filter((alt) => /^q\d\.png$/.test(alt))).toHaveLength(AUTO_IMAGE_LIMIT)
+  it('draws the images written as ![](…) and the paths alike, each of them', async () => {
+    const written = paths(6).map((path) => `![w](${path})`).join('\n\n')
+    const { container } = await drawnPaths(`${written}\n\n~/out/q1.png\n\n~/out/q2.png\n\n~/out/q3.png\n\n~/out/q4.png\n\n~/out/q5.png`, 11)
+    expect(alts(container).filter((alt) => alt === 'w')).toHaveLength(6)
+    expect(alts(container).filter((alt) => /^q\d\.png$/.test(alt))).toHaveLength(5)
   })
 })
 
