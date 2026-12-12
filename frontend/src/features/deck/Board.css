@@ -32,6 +32,9 @@
 
 /* The list: a row is a handle, a fold, and the title over the facts. */
 .deck-list-book { gap: 4px; }
+.deck-list-tier { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+/* A row that stands in a tier's tree only for the way to its rows (it is assigned to no row of the tier). */
+.deck-list-row-way .deck-list-main { opacity: .5; }
 .deck-list-rows { display: flex; flex-direction: column; }
 .deck-list-closed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim, #8a8f98); cursor: pointer; }
 .deck-list-row {
@@ -64,6 +67,11 @@
 .deck-health-late { color: #e5534b; border-color: #e5534b; }
 .deck-health-advice { border-style: dashed; }
 
-/* Today: the rows in the order of the one list of what to do. */
-.deck-today-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+/* A tier's name over its rows, in the list, today and beside the week. */
+.deck-tier-title { font-size: 13px; font-weight: 600; padding-top: 6px; }
+
+/* Today: a group for each tier, the rows in the order of the one list of what to do. */
+.deck-today-list { display: flex; flex-direction: column; gap: 12px; }
+.deck-today-tier { display: flex; flex-direction: column; gap: 4px; }
+.deck-today-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .deck-today-row { gap: 4px; }

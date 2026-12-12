@@ -636,5 +636,9 @@
   "deck.week_unknown_tab": "Deck does not know this tab, so its calendar cannot be shown",
   "deck.week_no_book": "This tab's tier has no book yet",
   "deck.week_unread": "{count} calendar(s) could not be read",
-  "deck.week_reload": "Reload the calendar"
+  "deck.week_reload": "Reload the calendar",
+  "deck.tier_none": "No tier",
+  "deck.week_scope": "Tiers shown in the week",
+  "deck.week_scope_mine": "{tier} and below",
+  "deck.week_scope_all": "All"
 }

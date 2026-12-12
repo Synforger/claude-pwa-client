@@ -34,3 +34,6 @@
 .deck-week .fc .fc-timegrid-event-short .fc-event-main-frame { overflow: hidden; white-space: nowrap; }
 /* A task on its day stands in the all-day row: one line, cut, like the events. */
 .deck-week .fc .deck-week-task { cursor: default; }
+.deck-week-scope { display: flex; gap: 4px; }
+.deck-week-scope .deck-choice { padding: 4px 10px; font-size: 12px; }
+.deck-week-scope .deck-choice[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }

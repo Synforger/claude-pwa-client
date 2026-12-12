@@ -4,6 +4,7 @@
 
 import { PATH_SEPARATOR } from './yourTurnRow.js'
 import { rowKey, wayOf } from './boardData.js'
+import { tierResolver } from './tierId.js'
 
 // A row due within this many days from today is one to do today.
 const SOON_DAYS = 3
@@ -29,19 +30,20 @@ const FAR_DAY = '9999-12-31'
 /**
  * @param {import('./boardData.js').Book[]} books
  * @param {string} today the day on the backend's machine, YYYY-MM-DD
- * @returns {{ key: string, item: import('./boardData.js').Item, way: string, due: string | null }[]} the rows to do today, the first to do first
+ * @returns {{ key: string, item: import('./boardData.js').Item, way: string, due: string | null, tier: import('./tierId.js').Tier | null }[]} the rows to do today, the first to do first
  */
 export function pickToday(books, today) {
   const limit = addDays(today, SOON_DAYS)
   const picked = []
   for (const book of books) {
     const byId = new Map(book.items.map((item) => [item.id, item]))
+    const tierOf = tierResolver(book.items)
     for (const item of book.items) {
       if (!WORK_LEVELS.has(item.level) || !TODAY_STATES.has(item.state) || item.rank === null || item.rank === undefined) continue
       if (item.permanent_key) continue
       const due = finishDay(item)
       if (item.state !== 'doing' && !(due && due <= limit)) continue
-      picked.push({ key: rowKey(item), item, way: wayOf(item, byId).join(PATH_SEPARATOR), due })
+      picked.push({ key: rowKey(item), item, way: wayOf(item, byId).join(PATH_SEPARATOR), due, tier: tierOf(item) })
     }
   }
   // The place in a book's own order first; the books are put together by it, a tie by the nearer day, then by the book.

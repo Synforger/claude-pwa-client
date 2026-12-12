@@ -4,7 +4,7 @@
 // screen and under it on a narrow one, three days or the week as a list on a narrow one, one line when the tier has no calendar or it
 // cannot be read, and never another tab's events.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
+import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetchCalendar: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
@@ -78,6 +78,45 @@ describe('the grid', () => {
     await gridText(`Review / (no title) / ${TASKS}`)
     expect(screen.getByTestId('deck-week-grid').getAttribute('data-narrow')).toBe('true')
     expect(screen.getAllByTestId('deck-today-row')).toHaveLength(5)
+  })
+})
+
+describe('the tiers of the week', () => {
+  const openIn = (tier) => act(() => {
+    setSessions([{ id: 'ses_a', title: 'work', created_at: 1, agent_id: 'agent_a', tier }, { id: 'ses_b', title: 'home', created_at: 2 }])
+    setActiveId('ses_a')
+  })
+  const todayTitles = () => screen.getAllByTestId('deck-week-today').flatMap((aside) => within(aside).queryAllByTestId('deck-today-title')).map((node) => node.textContent)
+
+  it('shows the rows of the open tab\'s tier at first, in the grid and beside it, and the calendar\'s events whole', async () => {
+    widthOfTheView(1280)
+    openIn('tiers/AP/tiers/Deck')
+    render(<WeekView />)
+    await gridText('Review / (no title) / Tables and rules / Where do the books live?')
+    expect(todayTitles()).toEqual(['Tables and rules', 'Write the migration', 'Where do the books live?'])
+    expect(screen.getByTestId('deck-week-scope-mine').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getByTestId('deck-week-scope-mine').textContent).toBe('AP / Deck and below')
+  })
+
+  it('shows the rows of the tiers below the open one too, and every row when "All" is pressed', async () => {
+    widthOfTheView(1280)
+    openIn('tiers/AP')
+    render(<WeekView />)
+    await gridText('Review / (no title) / Tables and rules / Doors for the tabs / Release notes / Where do the books live?')
+    fireEvent.click(screen.getByTestId('deck-week-scope-all'))
+    await gridText(`Review / (no title) / ${TASKS}`)
+    expect(screen.getByTestId('deck-week-scope-all').getAttribute('aria-pressed')).toBe('true')
+    expect(screen.getAllByTestId('deck-today-row')).toHaveLength(5)
+    fireEvent.click(screen.getByTestId('deck-week-scope-mine'))
+    await gridText('Review / (no title) / Tables and rules / Doors for the tabs / Release notes / Where do the books live?')
+  })
+
+  it('groups the rows beside the grid by tier, and offers no choice when no tab is open that has a tier', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(`Review / (no title) / ${TASKS}`)
+    expect(screen.getAllByTestId('deck-today-tier-name').map((node) => node.textContent)).toEqual(['AP / Client', 'AP / Deck', 'No tier'])
+    expect(screen.queryByTestId('deck-week-scope')).toBeNull()
   })
 })
 

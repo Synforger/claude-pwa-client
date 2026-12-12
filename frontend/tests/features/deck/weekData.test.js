@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { rangeFrom, textColorOn, toGridEvents, toTaskEvents } from '../../../src/features/deck/weekData.js'
-import { CALENDAR_RESPONSE, ITEMS_RESPONSE, TODAY } from './sampleBoard.js'
+import { parseTierId } from '../../../src/features/deck/tierId.js'
+import { CALENDAR_RESPONSE, ITEMS_RESPONSE, TIER_DECK, TODAY } from './sampleBoard.js'
 
 describe('the range that is read', () => {
   it('runs from the Monday of the week before this one to five weeks later, at the start of a day', () => {
@@ -30,6 +31,14 @@ describe('the events of the grid', () => {
       ['Spend on the extra seat?', '2026-12-15'],
     ])
     expect(events.every((event) => event.allDay)).toBe(true)
+  })
+
+  it('keeps only the rows of the tier given and the tiers below it, and none without a tier, and every row when no tier is given', () => {
+    const titles = (scope) => toTaskEvents(ITEMS_RESPONSE.books, TODAY, { deadlinePrefix: '⚑ ', scope }).map((event) => event.title)
+    expect(titles(parseTierId(TIER_DECK))).toEqual(['Tables and rules', 'Where do the books live?'])
+    expect(titles(parseTierId('agent_a:tiers/AP'))).toEqual(['Tables and rules', 'Doors for the tabs', 'Release notes', 'Where do the books live?'])
+    expect(titles(parseTierId('agent_a:tiers/Other'))).toEqual([])
+    expect(titles(null)).toHaveLength(5)
   })
 
   it('draws a past day red, a task being done in the accent color, and a deadline of another day with its mark', () => {

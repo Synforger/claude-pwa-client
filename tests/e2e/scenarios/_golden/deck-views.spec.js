@@ -1,6 +1,7 @@
 // Golden path: the Deck screens over the sample notebook of Deck (backend/deck/sample/sample_deck.py).
 // The list shows the goals, projects and tasks as a tree, today picks the rows to do now, the week draws a grid with the rows that
-// have a day, and a row moved among its brothers in the list stays there after a reload because the backend holds the new order.
+// have a day (those of the open tab's tier at first, all of them when "All" is pressed), and a row moved among its brothers in the
+// list stays there after a reload because the backend holds the new order.
 
 import { test, expect } from '@playwright/test'
 import { loadDeckSample, readDeckRows, setDue } from '../../helpers/deck-sample.js'
@@ -75,6 +76,10 @@ test.describe('Deck screens', () => {
     await openDeck(page, request, 'week')
     const grid = page.locator('[data-testid=deck-week-grid]')
     await expect(grid.locator('.fc-timegrid')).toBeVisible()
+    // the sample's rows are assigned to no tier, so none is of the open tab's tier until "All" is pressed
+    await expect(page.locator('[data-testid=deck-week-scope-mine]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(grid.locator('.fc-event').filter({ hasText: WEEK_ROW })).toHaveCount(0)
+    await page.locator('[data-testid=deck-week-scope-all]').click()
     await expect(grid.locator('.fc-event').filter({ hasText: WEEK_ROW })).toHaveCount(1)
     await expect(page.locator('[data-testid=deck-week-today] [data-testid=deck-today-title]').filter({ hasText: WEEK_ROW })).toHaveCount(1)
   })
