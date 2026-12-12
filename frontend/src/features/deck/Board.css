@@ -1,0 +1,57 @@
+/* The list, today and week views of the Deck screen, and the outlook band over them. Built on Deck.css (rows, groups, meta lines). */
+.deck-pane.deck-pane-board { max-width: none; }
+.deck-note { font-size: 13px; color: var(--dim, #8a8f98); }
+.deck-note-error { color: #e5534b; }
+
+/* The 7-day outlook: a card for each account, the cells wrap on a narrow screen. */
+.deck-outlook { display: flex; flex-wrap: wrap; gap: 8px; }
+.deck-outlook-card {
+  flex: 1 1 280px; display: flex; flex-direction: column; gap: 4px; padding: 6px 12px;
+  background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 8px;
+}
+.deck-outlook-card-over { border-color: #d29922; }
+.deck-outlook-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.deck-outlook-name { font-size: 12px; font-weight: 600; }
+.deck-outlook-over { font-size: 12px; color: #d29922; }
+.deck-outlook-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 2px 12px; }
+.deck-outlook-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.deck-outlook-label { font-size: 10px; color: var(--dim, #8a8f98); }
+.deck-outlook-value { font-size: 12px; overflow-wrap: anywhere; }
+
+/* The list: a row is a handle, a fold, and the title over the facts. */
+.deck-list-book { gap: 4px; }
+.deck-list-rows { display: flex; flex-direction: column; }
+.deck-list-closed { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim, #8a8f98); cursor: pointer; }
+.deck-list-row {
+  position: relative; display: flex; align-items: flex-start; gap: 4px; padding-top: 6px; padding-bottom: 6px; padding-right: 4px;
+  border-bottom: 1px solid var(--border, #333);
+}
+.deck-list-row-goal .deck-list-title { font-size: 15px; font-weight: 700; }
+.deck-list-row-project .deck-list-title { font-size: 14px; font-weight: 600; }
+.deck-list-row-dragging { opacity: .45; }
+.deck-list-row-drop-before::before, .deck-list-row-drop-after::after {
+  content: ''; position: absolute; left: 0; right: 0; height: 2px; background: var(--accent);
+}
+.deck-list-row-drop-before::before { top: -1px; }
+.deck-list-row-drop-after::after { bottom: -1px; }
+.deck-list-handle, .deck-list-fold {
+  flex: 0 0 28px; height: 28px; padding: 0; background: none; border: none; color: var(--dim, #8a8f98); font-size: 15px; cursor: pointer;
+}
+.deck-list-handle { cursor: grab; touch-action: none; user-select: none; }
+.deck-list-handle:active { cursor: grabbing; }
+.deck-list-fold-none { cursor: default; }
+.deck-list-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; padding-top: 3px; }
+.deck-list-title { font-size: 14px; overflow-wrap: anywhere; }
+.deck-list-count { margin-left: 6px; padding: 0 6px; font-size: 11px; color: var(--dim, #8a8f98); background: var(--bg3); border-radius: 8px; }
+.deck-row-deadline { color: #d29922; }
+.deck-row-assignee { color: var(--dim, #8a8f98); }
+.deck-mark { padding: 0 6px; font-size: 11px; color: #d29922; border: 1px solid #d29922; border-radius: 8px; }
+.deck-health { padding: 0 6px; font-size: 11px; border-radius: 8px; border: 1px solid var(--border, #333); }
+.deck-health-on_track { color: #3fb950; border-color: #3fb950; }
+.deck-health-at_risk { color: #d29922; border-color: #d29922; }
+.deck-health-late { color: #e5534b; border-color: #e5534b; }
+.deck-health-advice { border-style: dashed; }
+
+/* Today: the rows in the order of the one list of what to do. */
+.deck-today-list { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.deck-today-row { gap: 4px; }

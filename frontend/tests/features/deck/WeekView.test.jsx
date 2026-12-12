@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+//
+// The week: the grid with the events of the open tab's calendars and the rows that have a day, the rows to do today beside it on a wide
+// screen and under it on a narrow one, three days or the week as a list on a narrow one, one line when the tier has no calendar or it
+// cannot be read, and never another tab's events.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
+
+const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetchCalendar: vi.fn() }))
+vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
+// FullCalendar's drawing is tried in a browser (the screens' pictures); here the grid only names the events it is given.
+vi.mock('../../../src/features/deck/WeekGrid.jsx', () => ({
+  default: ({ events, narrow, onReload }) => (
+    <div data-testid="deck-week-grid" data-narrow={String(narrow)}>
+      <span data-testid="deck-week-events">{events.map((event) => event.title).join(' / ')}</span>
+      {onReload && <button type="button" data-testid="deck-week-reload" onClick={onReload}>reload</button>}
+    </div>
+  ),
+}))
+
+import WeekView from '../../../src/features/deck/WeekView.jsx'
+import { resetBoard } from '../../../src/features/deck/boardState.js'
+import { DeckApiError } from '../../../src/features/deck/deckApi.js'
+import { resetDeck } from '../../../src/features/deck/deckState.js'
+import { setActiveId, setSessions } from '../../../src/state/sessions.js'
+import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, OVER_OUTLOOK } from './sampleBoard.js'
+
+const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(px)
+const TASKS = 'Tables and rules / Doors for the tabs / Release notes / Where do the books live? / Spend on the extra seat?'
+
+beforeEach(() => {
+  setSessions([{ id: 'ses_a', title: 'work', created_at: 1 }, { id: 'ses_b', title: 'home', created_at: 2 }])
+  setActiveId('ses_a')
+  api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
+  api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
+  api.fetchCalendar.mockResolvedValue(CALENDAR_RESPONSE)
+})
+
+afterEach(() => {
+  cleanup()
+  act(() => { resetBoard(); resetDeck(); setSessions([]) })
+  vi.restoreAllMocks()
+  vi.resetAllMocks()
+})
+
+const gridText = async (text) => waitFor(() => expect(screen.getByTestId('deck-week-events').textContent).toBe(text))
+
+describe('the grid', () => {
+  it('draws the events of the open tab\'s calendars and the rows with a day, and reads five weeks from the Monday of the week before', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(`Review / (no title) / ${TASKS}`)
+    expect(api.fetchCalendar).toHaveBeenCalledTimes(1)
+    const [sessionId, range] = api.fetchCalendar.mock.calls[0]
+    expect(sessionId).toBe('ses_a')
+    expect([range.start.getHours(), range.start.getDay()]).toEqual([0, 1])
+    expect(Math.round((range.end - range.start) / 86_400_000)).toBe(35)
+  })
+
+  it('shows seven days with the rows to do today beside the grid on a wide screen', async () => {
+    widthOfTheView(1280)
+    const { container } = render(<WeekView />)
+    await gridText(`Review / (no title) / ${TASKS}`)
+    expect(screen.getByTestId('deck-week-grid').getAttribute('data-narrow')).toBe('false')
+    expect(container.querySelector('.deck-week-body-side')).toBeTruthy()
+    expect(screen.getAllByTestId('deck-today-row')).toHaveLength(5)
+  })
+
+  it('shows seven days with the rows under the grid on a middle screen, and three days or the list on a narrow one (an iPhone)', async () => {
+    widthOfTheView(700)
+    const { container } = render(<WeekView />)
+    await gridText(`Review / (no title) / ${TASKS}`)
+    expect(screen.getByTestId('deck-week-grid').getAttribute('data-narrow')).toBe('false')
+    expect(container.querySelector('.deck-week-body-side')).toBeNull()
+    cleanup()
+    widthOfTheView(358)
+    render(<WeekView />)
+    await gridText(`Review / (no title) / ${TASKS}`)
+    expect(screen.getByTestId('deck-week-grid').getAttribute('data-narrow')).toBe('true')
+    expect(screen.getAllByTestId('deck-today-row')).toHaveLength(5)
+  })
+})
+
+describe('what the calendar says', () => {
+  it('says in one line that the tier has no calendar, and still draws the rows that have a day', async () => {
+    widthOfTheView(1280)
+    api.fetchCalendar.mockRejectedValue(new DeckApiError('calendar_not_configured', '', 404))
+    render(<WeekView />)
+    expect((await screen.findByTestId('deck-week-note')).textContent).toBe('No calendar is connected to this tier yet')
+    await gridText(TASKS)
+  })
+
+  it('says in one line that the calendar cannot be read, and counts the calendars it could not read over the others\' events', async () => {
+    widthOfTheView(1280)
+    api.fetchCalendar.mockRejectedValue(new DeckApiError('calendar_unreachable', '', 502))
+    render(<WeekView />)
+    expect((await screen.findByTestId('deck-week-note')).textContent).toBe('Cannot read the calendar')
+    cleanup()
+    api.fetchCalendar.mockResolvedValue({ ...CALENDAR_RESPONSE, unread_calendars: 2 })
+    render(<WeekView />)
+    expect((await screen.findByTestId('deck-week-unread')).textContent).toBe('2 calendar(s) could not be read')
+  })
+
+  it('asks for nothing and says a tab is needed when no tab is open', async () => {
+    widthOfTheView(1280)
+    act(() => setActiveId(null))
+    render(<WeekView />)
+    expect((await screen.findByTestId('deck-week-note')).textContent).toBe('Open a tab to see the calendar of its tier')
+    await gridText(TASKS)
+    expect(api.fetchCalendar).not.toHaveBeenCalled()
+    expect(screen.queryByTestId('deck-week-reload')).toBeNull()
+  })
+
+  it('never shows another tab\'s events while the tab that was switched to is read', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(`Review / (no title) / ${TASKS}`)
+    api.fetchCalendar.mockReturnValue(new Promise(() => {}))
+    act(() => setActiveId('ses_b'))
+    await gridText(TASKS)
+  })
+
+  it('reads again with ⟳', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(`Review / (no title) / ${TASKS}`)
+    fireEvent.click(screen.getByTestId('deck-week-reload'))
+    await waitFor(() => expect(api.fetchCalendar).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('the outlook over the week', () => {
+  it('stands over the grid, with a mark on an account whose plan is over what is left', async () => {
+    widthOfTheView(1280)
+    api.fetchOutlook.mockResolvedValue(OVER_OUTLOOK)
+    const { container } = render(<WeekView />)
+    await screen.findByTestId('deck-outlook-over')
+    expect(container.firstElementChild.firstElementChild).toBe(screen.getByTestId('deck-outlook'))
+  })
+})

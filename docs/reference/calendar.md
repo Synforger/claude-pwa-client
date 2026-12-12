@@ -1,13 +1,18 @@
-# The calendar beside the ticket list
+# The calendar in Deck's week
 
-The ticket list (🎫) shows your Google calendars next to it. On a wide screen (1100 px or more) the calendar is a panel
-to the right of the list; on a narrow one 📅 in the list's head puts it in the list's place.
+The week of the Deck screen (🗂️, then 週 / Week) shows your Google calendars as a grid by the hour, with the tasks that have a
+due day or a deadline beside the events, and the tasks to do today next to the grid.
 
-- Three days by the hour from today (8:00 to 20:00), or the week as a list (weeks start on Monday; an event outside
-  those hours shows in the list only)
-- Two weeks from today are read: when the ticket list opens, when you switch to another tab and when you press ⟳
+- On a screen wide enough for seven days (a grid of 640 px or more) the grid shows the week, Monday first. On a narrower
+  one (an iPhone) it shows three days from today, or the week as a list, which a button switches (an event outside 7:00 to 22:00
+  shows in the list only)
+- From 960 px the tasks to do today stand to the right of the grid; below that they go under it
+- A task stands in the all-day row of its due day (red when the day is past, the accent color when it is being done), and
+  its deadline has a mark `⚑` when that is another day
+- Five weeks are read, from the Monday of the week before this one: when the week opens, when you switch to another tab and
+  when you press ⟳
 - Which calendar shows depends on the tier of the tab you have open: your own calendar for your own tabs, another for the
-  tabs of a work project
+  tabs of a work project. With no tab open the tasks still show, and a line says that the calendar needs an open tab
 
 ## Setting it
 
@@ -33,14 +38,14 @@ to the right of the list; on a narrow one 📅 in the list's head puts it in the
 
 Every calendar in the list of the key's Google login is shown, each in its color there.
 
-## What the panel says
+## What the week says
 
 | It shows | Why |
 |---|---|
-| the events | the tab's tier, or `default`, names a key that works |
-| "N calendar(s) could not be read", over the events | some calendars of the key could not be read; their events are missing, so a busy time may look free |
-| "No calendar is connected to this tier yet" | no row covers the tab's tier and there is no `default`; nothing was asked of Google |
-| "Cannot read the calendar" | the key cannot be used, the list of calendars cannot be read, or not one calendar can |
+| the events in the grid | the tab's tier, or `default`, names a key that works |
+| "N calendar(s) could not be read", over the grid | some calendars of the key could not be read; their events are missing, so a busy time may look free |
+| "No calendar is connected to this tier yet", over the grid | no row covers the tab's tier and there is no `default`; nothing was asked of Google |
+| "Cannot read the calendar", over the grid |  the key cannot be used, the list of calendars cannot be read, or not one calendar can |
 
 When nothing can be read, the backend log has one line, `calendar: unreachable reason=<kind>`:
 
@@ -61,7 +66,9 @@ nothing but the access token, in memory.
 
 ## The endpoint
 
-`GET /calendar/events?session=<tab id>&from=<ISO>&to=<ISO>` answers this machine and the devices of your tailnet.
+The screen reads `GET /deck/operator/calendar?session=<tab id>&from=<ISO>&to=<ISO>`, which answers exactly what
+`GET /calendar/events` with the same query does (the first is Deck's own door, which the guard closes to the tabs). Both
+answer this machine and the devices of your tailnet.
 `from` and `to` are ISO 8601 times with their offset, 62 days apart at most.
 
 ```json
