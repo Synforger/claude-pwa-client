@@ -159,9 +159,14 @@ def test_a_ticket_is_not_opened_when_the_stop_comes_while_the_guard_names_its_pl
     _ends_within_the_grace(took)
 
 
-def test_a_pass_stopped_while_the_guard_judges_it_leaves_the_ticket_with_its_holder(ticket_env):
+def test_a_pass_stopped_while_the_guard_judges_its_line_leaves_the_ticket_with_its_holder(ticket_env, monkeypatch):
     ticket = outside_ticket()
-    _slow_guard(ticket_env, "covers")
+    monkeypatch.setattr(ticket_pass, "tab_reachable", AsyncMock(return_value=True))
+
+    async def slow_check(tab_id, text):
+        await stop_signal.until_stop(asyncio.sleep(RUNS_ON_SEC))  # the message check, which runs as the guard's command does
+
+    monkeypatch.setattr(ticket_pass, "check", slow_check)
     (code, _detail, took) = run(_door("POST", f"/tickets/{ticket}/pass", **{"from": "ses_a", "to": "ses_b"}))
     assert code == NOT_SENT and ticket_index.get(ticket).holder == "ses_a"
     _ends_within_the_grace(took)

@@ -1,6 +1,7 @@
 """The guard's five commands as the tickets use them: 0, 1, 2 and no key, for the place, the write, the covers and the read."""
 from __future__ import annotations
 
+import json
 import sys
 
 import pytest
@@ -238,6 +239,49 @@ def test_a_writers_tier_alone_hides_the_writer(ticket_env):
     ticket_env.guard.use("read", read={"refuse_containing": "tiers/AP"})
     first = run(ticket_service.show("ses_c", ticket))["entries"][0]
     assert (first["tab_title"], first["tier"], first["text"]) == ("別の境界のタブ", "", "Request")
+
+
+# A tab that has read a boundary named by the sample below works in a tier whose name and path carry it. The tickets the tab
+# opens are kept outside every boundary, so a reader that has not read that boundary must not be given the name or the path.
+SAMPLE_TIER = f"tiers/{OTHER_BOUNDARY_NAME}/tiers/sample-tier"
+SAMPLE_TAB_NAME = f"{OTHER_BOUNDARY_NAME}-tab"
+
+
+def _tab_of_another_boundary() -> None:
+    from backend._common.state import sessions_meta  # noqa: PLC0415
+    sessions_meta["ses_a"].title = SAMPLE_TAB_NAME
+    sessions_meta["ses_a"].tier = SAMPLE_TIER
+
+
+def test_show_gives_a_reader_that_has_not_read_the_boundary_neither_the_name_nor_the_path_of_the_tier_in_any_line(ticket_env):
+    _tab_of_another_boundary()
+    ticket = _open()["id"]
+    run(ticket_service.add("ses_a", ticket, "a plain line"))
+    ticket_env.guard.use("read", read={"refuse_containing": OTHER_BOUNDARY_NAME})
+    answer = run(ticket_service.show("ses_c", ticket))
+    assert [(entry["kind"], entry["tab_title"], entry["tier"], entry["text"]) for entry in answer["entries"]] == [
+        ("opened", "別の境界のタブ", "", "Request"), ("added", "別の境界のタブ", "", "a plain line")]
+    assert OTHER_BOUNDARY_NAME not in json.dumps(answer, ensure_ascii=False)
+
+
+def test_show_gives_a_reader_that_has_read_the_boundary_the_name_and_the_path(ticket_env):
+    _tab_of_another_boundary()
+    ticket = _open()["id"]
+    ticket_env.guard.use("read")
+    first = run(ticket_service.show("ses_c", ticket))["entries"][0]
+    assert (first["tab_title"], first["tier"]) == (SAMPLE_TAB_NAME, SAMPLE_TIER)
+
+
+def test_the_list_of_what_a_tab_holds_carries_no_name_or_path_of_a_tier(ticket_env):
+    from backend.tickets import ticket_held  # noqa: PLC0415
+    _tab_of_another_boundary()
+    ticket = _open()["id"]
+    run(ticket_service.add("ses_a", ticket, "a plain line"))
+    ticket_index.put(ticket, ticket_index.get(ticket)._replace(holder="ses_c"))
+    ticket_env.guard.use("read", read={"refuse_containing": OTHER_BOUNDARY_NAME})
+    answer = run(ticket_held.held_by("ses_c", None))
+    assert [item["id"] for item in answer["tickets"]] == [ticket]
+    assert OTHER_BOUNDARY_NAME not in json.dumps(answer, ensure_ascii=False)
 
 
 def test_reading_a_ticket_logs_how_many_lines_and_writers_were_judged_and_how_long_it_took(ticket_env, caplog):

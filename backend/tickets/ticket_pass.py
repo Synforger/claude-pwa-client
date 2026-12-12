@@ -35,7 +35,7 @@ from backend.routes.agent_messages import (
     split_peer,
     tab_reachable,
 )
-from backend.tickets import (answer_queue, relay_judgement, ticket_add_refusals, ticket_checks, ticket_entry, ticket_places,
+from backend.tickets import (answer_queue, relay_judgement, ticket_add_refusals, ticket_entry, ticket_places,
                              ticket_relay, ticket_service, ticket_state)
 from backend.tickets.ticket_index import WAITING_OPERATOR
 
@@ -101,7 +101,7 @@ async def pass_ticket(sender: str, ticket: str, to: str) -> dict:
     `<machine>:` in front, a tab of that machine).
 
     The ticket must be open, not waiting for the operator and with no answer of the operator's still to reach its holder,
-    and a tab of this machine must have read the place's boundary. The tab is told first and the ticket changes after.
+    The tab is told first (that line is judged as any message to it) and the ticket changes after.
     → `{"ok", "id", "to", "kept"?}`."""
     peer, _tab = split_peer(to)
     machine, tab = relay_judgement.destination_of(to, peer, _config.MACHINE_NAME)
@@ -126,7 +126,9 @@ async def hand_over(ticket: str, sender: Party, receiver: Party, *, by_operator:
     crosses. `by_operator` is the operator handing a ticket no tab holds, from the screen (`ticket_operator.py`): `sender` is
     `OPERATOR_PARTY` (a tab of this machine with no id), the client writes the line, and a ticket that waits for the operator,
     or whose answer is still on its way, is let through (= it is the way such a ticket gets a holder; the answer goes to the
-    new one). The receiver still must have read the place's boundary, and is still told before anything is written.
+    new one). What either tab has read of the place's boundary does not decide: the pass writes no text, the receiver is told
+    in one line that is judged as any message to it, and each line it reads is judged then. The receiver is told before
+    anything is written.
     → `{"ok", "id", "to", "kept"?}`, `to` being the holder as the index writes it."""
     if sender.machine == receiver.machine and receiver.tab == sender.tab:
         raise_error(400, "ticket_to_self", "自分のタブへは票を渡せません")
@@ -147,10 +149,6 @@ async def hand_over(ticket: str, sender: Party, receiver: Party, *, by_operator:
     if (sender.machine or receiver.machine) is not None and row.place_key != ticket_places.outside_key():
         raise_error(403, "ticket_inside_boundary", "その票は境界の中にあり、 別の機械のタブへは渡せません", id=ticket)
     folder = await ticket_places.folder_for(row.place_key)
-    if sender.machine is None and not by_operator:
-        await ticket_checks.check_covers(sender.tab, folder)
-    if receiver_id is not None:
-        await ticket_checks.check_covers(receiver_id, folder)
     holder, kept = await _tell(ticket, sender, receiver, receiver_id, by_operator=by_operator)
     if by_operator:
         writer = ticket_entry.CLIENT_WRITER

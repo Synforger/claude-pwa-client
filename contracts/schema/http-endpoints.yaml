@@ -1590,7 +1590,7 @@ endpoints:
     invariants:
       - "under the path the guard blocks for the tabs (= /tickets/*/answer*)"
       - "only a ticket no tab holds is handed (409 ticket_has_holder otherwise); a ticket waiting for the operator, or with an answer still on its way, is let through (the answer goes to the new holder)"
-      - "the tab must have read the ticket's place's boundary and is told first, in one line from `operator`; nothing is written when it cannot be told. The `passed` line is the client's (= no tab)"
+      - "the tab is told first, in one line from `operator` that the message check judges as any message to it; nothing is written when it cannot be told. The `passed` line is the client's (= no tab)"
     implementation: backend/routes/tickets.py
 
   - method: POST
@@ -1648,7 +1648,7 @@ endpoints:
     response_kind: json
     auth: localhost
     invariants:
-      - "both tabs must have read the ticket's place's boundary (403 ticket_outside_place)"
+      - "what the two tabs have read of the ticket's place's boundary does not decide (the pass writes no text); the receiver is told in one line that the message check judges as any message to it (403 agent_message_refused), and each line it reads is judged then"
       - "a ticket waiting for the operator is not handed over (409 ticket_waiting_operator), nor while the operator's answer has not reached its holder (409 ticket_answer_pending)"
       - "a tab whose entry to the ticket stands refused does not hand it over (409 ticket_add_refused), and nothing is typed to the receiver; for a ticket of the other machine, a text this machine refused before it left counts as well; the operator's handing over is not held back"
       - "to is a tab of this machine, or <machine>:<tab> for a tab of the other machine; the machine that keeps the ticket always does the pass, whichever machines the two tabs are on (= this door carries it there for a ticket of the other machine), and a ticket inside a boundary is not passed to or from the other machine (403 ticket_inside_boundary)"
