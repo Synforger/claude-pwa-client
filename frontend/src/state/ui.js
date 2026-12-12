@@ -20,6 +20,7 @@ const INITIAL = {
     confirmDelete: null,
     desktopOpen: false,
     extensionOpen: null,  // 開いている拡張の id (= null で全部畳む)
+    deck: false,          // Deck の画面 (= 拡張の頁と同じ場所に開く)
     planOpen: false,
     permissionOpen: false,
     storageWarnDismissed: false,
@@ -46,9 +47,9 @@ const store = createStore(INITIAL, { name: 'ui' })
 export const getSnapshot = () => store.getSnapshot()
 export const subscribe = (listener) => store.subscribe(listener)
 
-// チャットの上に帯で出る枠 (= 画面共有 / 拡張)。 同時に開くのは 1 つだけで、 1 つを開くと他は閉じる
-// (= 帯が縦に積み重なるとチャットが押し出される)。 閉じた値は各 key の初期値 (= false / null)。
-const BAND_OVERLAYS = ['desktopOpen', 'extensionOpen']
+// チャットの上に出る枠 (= 画面共有 / 拡張 / Deck の画面)。 同時に開くのは 1 つだけで、 1 つを開くと他は閉じる
+// (= 縦に積み重なるとチャットが押し出される)。 閉じた値は各 key の初期値 (= false / null)。
+const BAND_OVERLAYS = ['desktopOpen', 'extensionOpen', 'deck']
 
 export function setOverlay(key, value) {
   store.setState(prev => {

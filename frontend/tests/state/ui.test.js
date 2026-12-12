@@ -90,6 +90,17 @@ describe('state/ui — 帯の枠 (= 画面共有 / 拡張) は同時に 1 つ', 
     expect(getSnapshot().overlays.extensionOpen).toBe(null)
   })
 
+  it('Deck の画面も同じ枠に数える (= 開くと拡張と画面共有が閉じ、 拡張を開くと Deck が閉じる)', () => {
+    setOverlay('extensionOpen', 'notes')
+    setOverlay('deck', true)
+    expect(getSnapshot().overlays.extensionOpen).toBe(null)
+    setOverlay('desktopOpen', true)
+    expect(getSnapshot().overlays.deck).toBe(false)
+    setOverlay('deck', true)
+    expect(getSnapshot().overlays.desktopOpen).toBe(false)
+    setOverlay('deck', false)
+  })
+
   it('拡張どうしは切り替わり、 閉じる操作は他の帯に触らない', () => {
     setOverlay('extensionOpen', 'notes')
     setOverlay('extensionOpen', 'budget')

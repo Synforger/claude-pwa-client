@@ -33,6 +33,7 @@ import TerminalPane from './TerminalPane.jsx'
 import OverlayHost from './OverlayHost.jsx'
 import Topbar from '../features/topbar/Topbar.jsx'
 import ExtensionHost from '../features/extensions/ExtensionHost.jsx'
+import DeckHost from './DeckHost.jsx'
 import StatusBar from '../features/status-bar/StatusBar.jsx'
 import StorageWarningHost from '../features/status-bar/StorageWarningHost.jsx'
 import MachineLoadBand from '../features/machine-load/MachineLoadBand.jsx'
@@ -70,6 +71,7 @@ export default function Layout() {
         <MachineLoadBand />
         <Topbar />
         <ExtensionHost />
+        <DeckHost />
         <TerminalPane sid={activeSid} />
         <ChatPanel sid={activeSid} />
       </div>

@@ -115,7 +115,7 @@ describe('W2 Phase E1 chunk-split contract: overlayRegistry Component specs are 
     }
   }
 
-  it('exactly 13 entries carry a Component spec (4 from E-1, 2 from E-2, confirmDelete in F-4, confirmEnd/confirmStop in late F-4, the settings screen, the tickets list and the ticket screen, the Deck screen; the sub-agent screen is retired)', () => {
-    expect(totalSpecs).toBe(13)
+  it('exactly 12 entries carry a Component spec (4 from E-1, 2 from E-2, confirmDelete in F-4, confirmEnd/confirmStop in late F-4, the settings screen, the tickets list and the ticket screen; the sub-agent screen is retired, and the Deck screen is placed by DeckHost, not by the registry)', () => {
+    expect(totalSpecs).toBe(12)
   })
 })

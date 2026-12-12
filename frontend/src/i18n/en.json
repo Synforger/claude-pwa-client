@@ -634,6 +634,7 @@
   "deck.week_load_error": "Cannot read the calendar",
   "deck.week_no_tab": "Open a tab to see the calendar of its tier",
   "deck.week_unknown_tab": "Deck does not know this tab, so its calendar cannot be shown",
+  "deck.week_no_book": "This tab's tier has no book yet",
   "deck.week_unread": "{count} calendar(s) could not be read",
   "deck.week_reload": "Reload the calendar"
 }

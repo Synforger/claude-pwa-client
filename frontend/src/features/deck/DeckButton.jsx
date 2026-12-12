@@ -1,12 +1,11 @@
 // The Deck button of the top bar: opens the Deck screen and shows how many rows wait for the operator ("your turn", from the
-// `deck` channel). It is the one part of the feature that always stands, so it takes the channel in and registers the screen.
+// `deck` channel). It is the one part of the feature that always stands, so it takes the channel in.
 
 import { useSyncExternalStore } from 'react'
 import { setOverlay } from '../../state/ui.js'
 import { useT } from '../../i18n/t.js'
 import { getSnapshot, subscribe } from './deckState.js'
 import { useDeckChannel } from './useDeckChannel.js'
-import './index.js'
 import './DeckButton.css'
 
 export default function DeckButton() {
