@@ -23,6 +23,14 @@ describe('the rows to do today', () => {
     expect(pickToday([{ name: 'personal', items }], TODAY).map((entry) => entry.item.title)).toEqual(['Near'])
   })
 
+  it('leaves out a standing row, which only holds the rows under it, though it is always being done', () => {
+    const items = [
+      row(1, 'task', null, 1, 'Waiting for a decision', { state: 'doing', permanent_key: 'decisions', rank: 0 }),
+      row(2, 'subtask', 1, 1, 'A decision', { due: TODAY, rank: 1 }),
+    ]
+    expect(pickToday([{ name: 'personal', items }], TODAY).map((entry) => entry.item.title)).toEqual(['A decision'])
+  })
+
   it('puts the books together by the place in each book, then by the nearer day, then by the book', () => {
     const a = { name: 'a', items: [row(1, 'task', null, 1, 'A first', { book: 'a', due: '2026-12-14', rank: 0 })] }
     const b = { name: 'b', items: [row(1, 'task', null, 1, 'B first', { book: 'b', due: '2026-12-13', rank: 0 }), row(2, 'task', null, 2, 'B second', { book: 'b', due: TODAY, rank: 1 })] }

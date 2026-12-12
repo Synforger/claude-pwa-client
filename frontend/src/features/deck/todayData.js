@@ -1,5 +1,6 @@
 // What to do today, picked from the rows of every book: the rows with a place in the one order (`rank`, from the top) that are due
-// today or before, due within the next three days, or already being done. No screen, no request.
+// today or before, due within the next three days, or already being done. A standing row (one with a `permanent_key`, such as "waiting
+// for a decision") only holds the rows under it and is never work of the day. No screen, no request.
 
 import { PATH_SEPARATOR } from './yourTurnRow.js'
 import { rowKey, wayOf } from './boardData.js'
@@ -37,6 +38,7 @@ export function pickToday(books, today) {
     const byId = new Map(book.items.map((item) => [item.id, item]))
     for (const item of book.items) {
       if (!WORK_LEVELS.has(item.level) || !TODAY_STATES.has(item.state) || item.rank === null || item.rank === undefined) continue
+      if (item.permanent_key) continue
       const due = finishDay(item)
       if (item.state !== 'doing' && !(due && due <= limit)) continue
       picked.push({ key: rowKey(item), item, way: wayOf(item, byId).join(PATH_SEPARATOR), due })
