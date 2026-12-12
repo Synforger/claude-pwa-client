@@ -555,8 +555,8 @@
   "deck.nav_label": "Switch the Deck screen",
   "deck.pane_your_turn": "Your turn",
   "deck.pane_list": "List",
-  "deck.pane_today": "Today",
   "deck.pane_week": "Week",
+  "deck.pane_month": "Month",
   "deck.pane_soon": "This screen is coming",
   "deck.group_open": "Your turn",
   "deck.group_provisional": "Confirm the provisional",
@@ -642,6 +642,8 @@
   "deck.list_blocked_by": "Held by: {title}",
   "deck.list_blocked_by_book": "Held by a row of the book {book}",
   "deck.list_waiting": "Waiting: {text}",
+  "deck.list_marks_count": "Marks {count}",
+  "deck.list_marks_hint": "Show or fold all marks",
   "deck.list_subs_count": "{count} sub",
   "deck.list_your_turn": "Your turn {count}",
   "deck.list_question": "“{title}”",
@@ -665,7 +667,11 @@
   "deck.week_unread": "{count} calendar(s) could not be read",
   "deck.week_reload": "Reload the calendar",
   "deck.tier_none": "No tier",
-  "deck.week_scope": "Tiers shown in the week",
+  "deck.week_scope": "Tiers shown",
   "deck.week_scope_mine": "{tier} and below",
-  "deck.week_scope_all": "All"
+  "deck.week_scope_all": "All",
+  "deck.view_mode": "What the calendar shows",
+  "deck.view_events": "Events",
+  "deck.view_tasks": "Task days",
+  "deck.month_reload": "Reload the calendar"
 }

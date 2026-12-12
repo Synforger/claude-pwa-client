@@ -251,7 +251,6 @@ plugin の命令 `tabs rollover` は、 頼む前に確かめ、 命令が在れ
 
 `tabs rollover` は `conversation` に自分の会話の id を付けて頼み、 `409` の 2 つの断りの文をそのまま出して 0 でない値で
 終わります。
-同じ命令は、 そのタブが持つ動いている票のうち、 今の会話で 1 行も書き足していない票が在る時も、 票の id と題を出して頼みません ([票](tickets.md) の `tabs ticket mine --unsettled` と同じ検査)。
 
 ### 新しい会話の口座
 

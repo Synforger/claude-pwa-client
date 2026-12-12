@@ -25,7 +25,7 @@
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
     tabs deck outlook [--book a,b]           each account's 7-day window: what is due in it, what it costs, what is left
     tabs deck calendar <from> <to>           the events of this tier's calendars between two ISO 8601 times
-    Every word that reads takes --json (what the backend answered). A row of another book than the default is named with --book.
+    Every word that reads takes --json (what the backend answered). A row of another book than the default is named with --book or as `book#12`.
 
 `tabs.py` reads the command word and hands the rest here with its way of calling the backend. The caller is the tab's
 `PWA_SID`; the backend finds its tier and writes who wrote. A failure goes to stderr as `tabs: <heading> [<code>]: <reason>` and

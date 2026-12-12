@@ -1,12 +1,11 @@
-// A task in the list: a box for its state, its title, what holds it back, its state, due day or deadline and the tier that holds
-// it at the right, and under it its subtasks, folded into one line or drawn as rows.
+// A task in the list: a box for its state, its title, what holds it back, the columns of its facts at the right, and under it its
+// subtasks, folded into one line or drawn as rows.
 
 import { useListBook } from './ListContext.js'
 import LevelTag from './LevelTag.jsx'
 import { DragHandle } from './RowControls.jsx'
-import { Days, Marks, StateText } from './RowFacts.jsx'
+import RowColumns from './RowColumns.jsx'
 import SubtaskSummary from './SubtaskSummary.jsx'
-import TierTag from './TierTag.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
 import { blockersOf } from './listStats.js'
 
@@ -35,12 +34,7 @@ export default function TaskRow({ node, children }) {
         <Blockers item={item} />
         {item.labels.length > 0 && <div className="deck-task-note">{item.labels.map((label) => <span key={label} className="deck-row-label">#{label}</span>)}</div>}
       </div>
-      <div className="deck-task-right">
-        <Marks item={item} />
-        <StateText item={item} />
-        <Days item={item} />
-        <TierTag node={node} />
-      </div>
+      <RowColumns node={node} />
       {node.children.length > 0 && <SubtaskSummary node={node}>{children}</SubtaskSummary>}
     </div>
   )

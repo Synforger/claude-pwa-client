@@ -53,6 +53,8 @@ CPC_E2E_BASE_URL=http://127.0.0.1:18765 \
 CPC_E2E_KEEP_BACKEND=1 npm test
 ```
 
+Stop a backend started by hand with `node ./helpers/run-backend.mjs --stop` (same `CPC_E2E_RUNTIME_DIR` as the one that started it). The launcher writes its pid, uvicorn's pid and the port to `<runtime>/backend.pid.json`; `--stop` signals only those pids, and only while they are still the processes written there. Never find the process by a word in its command line (`pkill -f`, `pgrep -f`): that also matches other tabs' claudes.
+
 The backend launcher binds to **18765** by default (= avoids the dev / prod 8765 LaunchAgent listener). It runs with `CPC_CLAUDE_PATH=/usr/bin/true` and a freshly created `fixtures/_runtime/data/` so it never touches the operator's real chat history.
 
 ## "bug → fixture → scenario" loop (= core principle)

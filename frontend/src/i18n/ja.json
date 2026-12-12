@@ -555,8 +555,8 @@
   "deck.nav_label": "Deck の画面の切り替え",
   "deck.pane_your_turn": "あなたの番",
   "deck.pane_list": "一覧",
-  "deck.pane_today": "今日",
   "deck.pane_week": "週",
+  "deck.pane_month": "月",
   "deck.pane_soon": "この画面はこれから入ります",
   "deck.group_open": "あなたの番",
   "deck.group_provisional": "仮を確定する",
@@ -642,6 +642,8 @@
   "deck.list_blocked_by": "止めている物: {title}",
   "deck.list_blocked_by_book": "止めている物: 帳面 {book} の行",
   "deck.list_waiting": "待ち: {text}",
+  "deck.list_marks_count": "印 {count}",
+  "deck.list_marks_hint": "印を全部出す・たたむ",
   "deck.list_subs_count": "{count} 件",
   "deck.list_your_turn": "あなたの番 {count}",
   "deck.list_question": "「{title}」",
@@ -665,7 +667,11 @@
   "deck.week_unread": "暦 {count} 本を読めません",
   "deck.week_reload": "予定を読み直す",
   "deck.tier_none": "段なし",
-  "deck.week_scope": "週に出す段",
+  "deck.week_scope": "出す段",
   "deck.week_scope_mine": "{tier} とその下",
-  "deck.week_scope_all": "全部"
+  "deck.week_scope_all": "全部",
+  "deck.view_mode": "暦に出す物",
+  "deck.view_events": "予定",
+  "deck.view_tasks": "タスクの日付",
+  "deck.month_reload": "予定を読み直す"
 }

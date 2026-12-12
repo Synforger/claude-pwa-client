@@ -157,7 +157,7 @@ def _refused_relayed_add(home, ticket: str) -> None:
     home.guard.answer(write={"status": 0})
 
 
-@pytest.mark.parametrize("door, body", [("pass", {"to_machine": "home", "to": "slides"}), ("close", {"text": "done"})])
+@pytest.mark.parametrize("door, body", [("close", {"text": "done"})])
 def test_a_relayed_command_after_a_refused_relayed_addition_is_refused_until_an_addition_goes_through(home, door, body):
     ticket = outside_ticket()
     _refused_relayed_add(home, ticket)
@@ -200,7 +200,7 @@ def _typed(company, door: str, sender: str = "ses_a", ticket: str = REMOTE, **da
 
 
 @pytest.mark.parametrize("status, code", [(1, "agent_message_refused"), (None, "agent_message_check_failed")])
-@pytest.mark.parametrize("door, data", [("pass", {"to": "slides"}), ("close", {})])
+@pytest.mark.parametrize("door, data", [("close", {})])
 def test_after_an_addition_refused_before_it_left_the_command_is_not_carried(company, door, data, status, code):
     if status is None:
         company.configure("company", "home", agent_message_check=["/no/such/program"])
@@ -217,8 +217,8 @@ def test_an_addition_that_reaches_the_home_lets_the_commands_be_carried_again(co
     _typed(company, "entries", text="what I did")
     company.judge(0)
     assert _typed(company, "entries", text="said another way").status_code == 200
-    assert _typed(company, "pass", to="slides").status_code == 200
-    assert [url.rsplit("/", 1)[1] for url, _payload in company.carried] == ["entries", "pass"]
+    assert _typed(company, "close").status_code == 200
+    assert [url.rsplit("/", 1)[1] for url, _payload in company.carried] == ["entries", "close"]
 
 
 @pytest.mark.parametrize("answer", [(403, {"detail": {"code": "ticket_refused", "message": "no"}}), TimeoutError("late")])
@@ -228,7 +228,7 @@ def test_an_addition_the_home_did_not_take_leaves_the_refusal_standing(company, 
     company.judge(0)
     company.peer_says["/entries"] = answer
     assert _typed(company, "entries", text="said another way").status_code != 200
-    assert _typed(company, "pass", to="slides").json()["detail"]["code"] == "ticket_add_refused"
+    assert _typed(company, "close").json()["detail"]["code"] == "ticket_add_refused"
     assert [url.rsplit("/", 1)[1] for url, _payload in company.carried] == ["entries"]
 
 
@@ -236,5 +236,5 @@ def test_a_refusal_before_leaving_holds_back_that_tab_and_that_ticket_only(compa
     company.judge(1)
     _typed(company, "entries", text="what I did")
     company.judge(0)
-    assert _typed(company, "pass", sender="ses_b", to="slides").status_code == 200
-    assert _typed(company, "pass", ticket="home-261119-08", to="slides").status_code == 200
+    assert _typed(company, "close", sender="ses_b").status_code == 200
+    assert _typed(company, "close", ticket="home-261119-08").status_code == 200

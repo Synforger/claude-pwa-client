@@ -77,7 +77,7 @@ reason names the `tailscale serve` command that would).
 
 - `tabs list`, `tabs send`: skill `tabs-send`
 - A message that arrived, and tabs on other machines: skill `tabs-receive`
-- `tabs ticket`: skill `tabs-tickets`
+- `tabs ticket` (the tickets kept before Deck; read with `show` and `mine`): the end of skill `tabs-deck`
 - `tabs deck`: skill `tabs-deck`
 - `tabs usage-cost [--peer <machine>] --account <account> --since <epoch seconds> [--until <epoch seconds>]`: what the
   account's conversations cost in USD on this machine, or on `<machine>`, as one line of JSON; exit 3 when that machine

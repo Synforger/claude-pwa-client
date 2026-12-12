@@ -37,6 +37,41 @@ def test_the_words_make_the_call_the_doors_expect() -> None:
     assert plan("ask", "Pick?", "--under", "9", "--due", "2026-12-20")[2]["fields"]["assignee"] == "operator"
 
 
+def test_a_row_is_named_by_its_number_or_by_its_book_and_number() -> None:
+    def plan(*words: str):
+        made = plan_of(words[0], list(words[1:]), "ses_a", "conv-1")
+        return made.path, made.body
+
+    assert plan("show", "12")[0] == "/deck/items/{book}/12?tab=ses_a"                           # the tab's own book
+    assert plan("show", "12", "--book", "company")[0] == "/deck/items/company/12?tab=ses_a"     # the book of --book
+    assert plan("show", "personal#12")[0] == "/deck/items/personal/12?tab=ses_a"                # the book before the #
+    assert plan("show", "personal#12", "--book", "personal")[0] == "/deck/items/personal/12?tab=ses_a"
+    # every word that names a row reads the same way, a second row of one command included
+    assert plan("done", "personal#5", "--evidence", "x")[0] == "/deck/items/personal/5/state"
+    assert plan("link", "personal#3", "depends", "personal#4")[1] == {
+        "tab": "ses_a", "item_id": 3, "kind": "depends", "other_id": 4, "book": "personal"}
+    assert plan("unlink", "personal#8")[0] == "/deck/links/personal/8?tab=ses_a"
+    assert plan("reorder", "personal#1", "2", "personal#3") == ("/deck/items/personal/reorder", {
+        "tab": "ses_a", "parent_id": 1, "ids": [2, 3]})
+    assert plan("add", "task", "T", "--parent", "personal#3")[1] == {
+        "tab": "ses_a", "book": "personal", "fields": {"level": "task", "title": "T", "parent_id": 3}}
+    assert plan("list", "--parent", "personal#3")[0] == "/deck/items?tab=ses_a&book=personal&parent=3"
+
+
+@pytest.mark.parametrize("words, said", [
+    (["show", "personal#12", "--book", "company"], ["personal#12", "personal", "company"]),   # both books are named
+    (["link", "personal#3", "depends", "company#4"], ["company#4", "company", "personal"]),
+    (["show", "#12"], ["行の番号 は整数で書いてください: #12"]),
+    (["show", "personal#x"], ["行の番号 は整数で書いてください: personal#x"]),
+    (["show", "x"], ["行の番号 は整数で書いてください: x"]),
+    (["add", "task", "T", "--parent", "personal#x"], ["--parent は整数で書いてください: personal#x"]),
+])
+def test_a_row_written_in_a_form_that_does_not_hold_is_refused_with_what_is_wrong(words, said) -> None:
+    with pytest.raises(BadWords) as refusal:
+        plan_of(words[0], words[1:], "ses_a", "conv-1")
+    assert all(part in str(refusal.value) for part in said)
+
+
 def test_start_takes_its_estimates_and_done_its_actuals_in_one_command_and_writes_them_first() -> None:
     started = plan_of("start", ["5", "--estimate-head-usd", "1", "--estimate-children-usd", "2.5", "--estimate-hours", "3"], "ses_a", "conv-1")
     assert (started.first.method, started.first.path, started.first.body) == (

@@ -1,7 +1,8 @@
 // Golden path: the Deck screens over the sample notebook of Deck (backend/deck/sample/sample_deck.py).
-// The list shows the goals, projects and tasks as one tree (a project a card with its tasks inside), today picks the rows to do now, the week draws a grid with the rows that
-// have a day (those of the open tab's tier at first, all of them when "All" is pressed), and a row moved among its brothers in the
-// list stays there after a reload because the backend holds the new order.
+// The list shows the goals, projects and tasks as one tree (a project a card with its tasks inside), the week draws a grid with the calendar's
+// events and, when "Task days" is pressed, the rows that have a day (those of the open tab's tier at first, all of them when "All" is
+// pressed) with the rows to do today beside it, and a row moved among its brothers in the list stays there after a reload because the
+// backend holds the new order.
 
 import { test, expect } from '@playwright/test'
 import { loadDeckSample, readDeckRows, setDue } from '../../helpers/deck-sample.js'
@@ -11,7 +12,7 @@ import { openClient } from '../../helpers/pwa.js'
 const SID = 'ses_e2echatgld'
 const GOAL = 'Ship Deck'
 const PROJECTS = ['Deck core', 'Deploy']
-// To do soon, in the state todo: today picks them. The row that stands for the week is given today as its day, as the sample's own
+// To do soon, in the state todo: the rows to do today beside the week pick them. The row that stands for the week is given today as its day, as the sample's own
 // days (December 2026) fall out of the weeks the screen reads once that month is past.
 const DUE_SOON = ['Tables and rules', 'Doors for the tabs']
 const WEEK_ROW = 'Tables and rules'
@@ -71,27 +72,26 @@ test.describe('Deck screens', () => {
     await expect(listRow(page, 'Write the plan')).toHaveCount(1)
   })
 
-  test('today lists the rows to do now and leaves out the others', async ({ page, request }) => {
-    await openDeck(page, request, 'today')
-    const titles = page.locator('[data-testid=deck-today-title]')
-    for (const title of DUE_SOON) await expect(titles.filter({ hasText: title })).toHaveCount(1)
-    for (const title of NOT_NOW) await expect(titles.filter({ hasText: title })).toHaveCount(0)
-    // the row of the task itself, not the rows under it (their way names it too)
-    const row = page.locator('[data-testid=deck-today-row]').filter({ has: titles.getByText(WEEK_ROW, { exact: true }) })
-    await expect(row.locator('[data-testid=deck-today-way]')).toContainText(`${GOAL} › Deck core`)
-    await expect(row.locator('[data-testid=deck-today-state]')).toBeVisible()
-  })
-
-  test('the week draws its grid with the rows that have a day, and today beside it', async ({ page, request }) => {
+  test('the week draws its grid with the calendar, the rows that have a day when asked, and the rows to do today beside it', async ({ page, request }) => {
     await openDeck(page, request, 'week')
     const grid = page.locator('[data-testid=deck-week-grid]')
     await expect(grid.locator('.fc-timegrid')).toBeVisible()
+    // the week opens on the calendar's events, so no row of the tasks is in the grid yet
+    await expect(page.locator('[data-testid=deck-week-mode-events]')).toHaveAttribute('aria-pressed', 'true')
+    await expect(grid.locator('.fc-event').filter({ hasText: WEEK_ROW })).toHaveCount(0)
+    await page.locator('[data-testid=deck-week-mode-tasks]').click()
     // the sample's rows are assigned to no tier, so none is of the open tab's tier until "All" is pressed
     await expect(page.locator('[data-testid=deck-week-scope-mine]')).toHaveAttribute('aria-pressed', 'true')
     await expect(grid.locator('.fc-event').filter({ hasText: WEEK_ROW })).toHaveCount(0)
     await page.locator('[data-testid=deck-week-scope-all]').click()
     await expect(grid.locator('.fc-event').filter({ hasText: WEEK_ROW })).toHaveCount(1)
-    await expect(page.locator('[data-testid=deck-week-today] [data-testid=deck-today-title]').filter({ hasText: WEEK_ROW })).toHaveCount(1)
+    const titles = page.locator('[data-testid=deck-week-today] [data-testid=deck-today-title]')
+    for (const title of DUE_SOON) await expect(titles.filter({ hasText: title })).toHaveCount(1)
+    for (const title of NOT_NOW) await expect(titles.filter({ hasText: title })).toHaveCount(0)
+    // the row of the task itself, not the rows under it (their way names it too)
+    const row = page.locator('[data-testid=deck-week-today] [data-testid=deck-today-row]').filter({ has: page.locator('[data-testid=deck-today-title]').getByText(WEEK_ROW, { exact: true }) })
+    await expect(row.locator('[data-testid=deck-today-way]')).toContainText(`${GOAL} › Deck core`)
+    await expect(row.locator('[data-testid=deck-today-state]')).toBeVisible()
   })
 
   test('a row moved among its brothers in the list keeps its place after a reload', async ({ page, request }) => {
