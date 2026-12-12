@@ -18,7 +18,8 @@
                                              take a row up (this conversation is written in the record). A task or subtask is taken
                                              up only with its three estimates: written before with `set`, or given here
     tabs deck done <id> --evidence <text|@file> [--actual-head-usd $] [--actual-children-usd $] [--actual-hours H]
-                                             close a task or subtask, only with its three actuals: written before with `actual`, or given here
+                                             close a task or subtask, only with its three actuals: written before with `actual`, given here, or left out, when
+                                             they are counted from the cost records of the tab that took the row up
     tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state
     tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>] [--box3]
                                              put a decision in front of the operator (it shows on their `your turn`). --box3 stands a

@@ -1,4 +1,4 @@
-"""The numbers of days and hours that the order of what to do, the marks and the review share, in one place. Used by `rules/priority_order.py`, `rules/marks.py` and `rules/health_advice.py`.
+"""The numbers of days and hours that the order of what to do, the marks and the review share, in one place. Used by `rules/priority_order.py`, `rules/marks.py`, `rules/health_advice.py` and `rules/actual_span.py`.
 """
 from __future__ import annotations
 
@@ -13,6 +13,9 @@ OPEN_DAYS_MAX = 3
 # after this many.
 WAIT_STALE_DAYS = 5
 SOMEDAY_STALE_DAYS = 14
+# Two answers of a conversation more than this many minutes apart are not one stretch of work: the hours of a row counted from
+# its conversation (`rules/actual_span.py`) take at most this much for the time between two answers.
+ACTIVE_GAP_MAX_MINUTES = 10
 # The sizes given as a guide: a task is half a day to two days of work, a project a few days to two weeks, a goal
 # two weeks to three months. A row outside its guide is marked so that its content is looked at again (it is not cut).
 WORK_HOURS_PER_DAY = 8.0

@@ -24,6 +24,8 @@ from backend.deck.vocabulary import EventKind, Health, Level, State
 from backend.deck.writer import Writer
 
 
+# What the line of the record says of a value the client counted itself (`fill_actuals`), in the `auto` key of its details.
+AUTO_FILLED = "cost_record"
 # What a mouth may not set when it makes a row from the fields it received: the row's own bookkeeping and the keys the service
 # fills in (a standing row is made by `permanent_service`, an outside list's key through `upsert_by_source`).
 NOT_FROM_FIELDS = frozenset({"id", "position", "created_at", "updated_at", "permanent_key", "source_name", "source_id"})
@@ -62,12 +64,17 @@ def update_item(database: DeckDatabase, writer: Writer, item_id: int, changes: M
 
 
 def move_state(database: DeckDatabase, writer: Writer, item_id: int, to_state: State | str, *, reason: str | None = None,
-               evidence: str | None = None, session_id: str | None = None, at: str | None = None) -> ChangeResult:
+               evidence: str | None = None, session_id: str | None = None, filled: Mapping[str, float] | None = None,
+               at: str | None = None) -> ChangeResult:
     """Move a row to `to_state`. `reason` is the line a cancel needs, `evidence` the proof a task needs to be done, and
     `session_id` (only when starting, `doing`) the conversation that takes the work up, kept in the record.
-    `at` names the time the record keeps."""
+    `filled` is the actuals the client counted from the cost records (`{actual field: value}`): each one the row has no value
+    for is written, with a line of the record that says it was filled in by itself (`"auto": "cost_record"`), in the same
+    transaction as the move, so a move that is refused leaves none of it. `at` names the time the record keeps."""
     now = database.stamp(at)
     with database.transaction() as connection:
+        if filled:
+            _fill_actuals(connection, now, writer, item_id, filled)
         return _move(connection, now, writer, item_id, State(to_state), reason, evidence, session_id)
 
 
@@ -155,6 +162,14 @@ def _inserted(made: Item, writer: Writer) -> ChangeResult:
     return ChangeResult(made, (notice,) if notice else (), created=True)
 
 
+def _fill_actuals(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, values: Mapping[str, float]) -> None:
+    """Write the actuals of `values` that the row has no value for (a value that is there is not touched)."""
+    before, _ = _load(connection, item_id)
+    empty = {name: value for name, value in values.items() if name in ACTUAL_FIELDS and getattr(before, name) is None}
+    if empty:
+        _update(connection, now, writer, item_id, empty, auto=AUTO_FILLED)
+
+
 def _refuse(problems: list[str]) -> None:
     if problems:
         raise Refused(list(dict.fromkeys(problems)))
@@ -189,7 +204,8 @@ def _typed(changes: Mapping[str, Any]) -> dict[str, Any]:
     return values
 
 
-def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, changes: Mapping[str, Any]) -> ChangeResult:
+def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, changes: Mapping[str, Any], *,
+            auto: str | None = None) -> ChangeResult:
     before, parent = _load(connection, item_id)
     _refuse(unknown_or_fixed_fields(changes))
     values = _coerce_values(changes)
@@ -200,7 +216,7 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
     after = after.with_changes(updated_at=now)
     item_rows.replace(connection, after)
     for kind, details in change_events.field_events(before, after, frozenset(values)):
-        event_log.append(connection, item_id, now, writer, kind, details)
+        event_log.append(connection, item_id, now, writer, kind, {**details, "auto": auto} if auto else details)
     notices = [notice for notice in (answer_notice(before, after, parent), assigned_notice(before, after, writer)) if notice]
     return ChangeResult(after, tuple(notices))
 

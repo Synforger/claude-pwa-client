@@ -29,6 +29,7 @@ tabs deck start <id> [--estimate-head-usd $] [--estimate-children-usd $] [--esti
                                        take it up: it becomes `doing` and this conversation is written down (the actuals are counted from here)
 tabs deck done <id> --evidence <text|@file> [--actual-head-usd $] [--actual-children-usd $] [--actual-hours H]
                                        a task is done only with its proof (a commit, a PR, a URL, a file) and its three actuals
+                                       (an actual left out is counted from the records of the tab, see below)
 tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
 tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>] [--box3]
 tabs deck answer <id> <text|@file>     write the answer the operator gave you in this conversation, and close the row
@@ -62,6 +63,10 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   move is asked, not a row that is already there: other fields of a row in `doing` may be mended. Give them in the same command
   (written first; if they are refused the state does not move) or write them before with `set` / `actual`. A missing one is refused as
   `missing_field:<name>`; 0 is a value. A provisional row, a question of the operator's and a standing row are not asked.
+- **Leave an actual out and it is counted from the records.** At the done the backend fills each of the three actuals you gave no
+  value for, from the cost of the conversations of the tab that took the row up (and of the child tabs opened in between) from the `start` to the
+  done; a value you give stays. A filled value says so in the record and you may write over it. When it cannot be counted the done is
+  refused as `missing_field:actual_*` with `actuals_not_filled:<why>`: then give the value by hand.
 - **A row needs what its level must hold**: a goal a deadline or due and the state it is achieved in; a project an owner, a
   deliverable and a condition; a task an assignee and a condition; a question of the operator's a due day, a recommendation
   and candidates. A refusal names the missing field (`missing_field:<name>`).

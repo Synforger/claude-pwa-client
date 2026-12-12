@@ -11,6 +11,14 @@ from backend._common.errors import raise_error
 from backend.deck.refused import Refused
 
 _NOT_FOUND = {"not_found": "deck_not_found", "unknown_book": "deck_unknown_book"}
+# Why the actuals of a done were not filled in from the cost records (`actual_fill.py`), said in words after the codes.
+_NOT_FILLED = {
+    "no_stretch": "着手の記録が無い、または着手から済までの間が無い",
+    "no_price_table": "cost の単価の表が読めなかった",
+    "no_record": "着手したタブの会話の記録が読めなかった",
+    "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件)",
+    "unplaced_records": "区間の中に親の分からない会話の記録がある ({n} 本)",
+}
 _FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
                       "dependency_loop", "wait_loop", "no_recommendation", "not_the_operators")
@@ -33,5 +41,17 @@ def raise_refused(error: Refused) -> NoReturn:
     codes = list(error.codes)
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
-    raise_error(status_of(codes), "deck_refused", f"Deck が書きを断りました: {', '.join(codes)}", codes=codes)
+    raise_error(status_of(codes), "deck_refused", f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}", codes=codes)
     raise AssertionError("raise_error always raises")
+
+
+def _not_filled_words(codes: list[str]) -> str:
+    """` (cost が読めなかった: <why>)` for the codes that say the actuals could not be filled from the records, else nothing."""
+    reasons = []
+    for code in codes:
+        head, _, rest = code.partition(":")
+        if head != "actuals_not_filled":
+            continue
+        reason, _, number = rest.partition(":")
+        reasons.append(_NOT_FILLED.get(reason, reason).format(n=number))
+    return f" (実績を記録から入れられませんでした: {'、'.join(dict.fromkeys(reasons))})" if reasons else ""
