@@ -4,10 +4,12 @@
  */
 import type { FeatureFactory } from './feature';
 import { markLines } from './markLines';
+import { noteLines } from './noteLines';
 import { openLines } from './openLines';
 
 /** The name of the feature → how it is made. The name is for the log; the hands a feature takes are its own. */
 export const FEATURES: Readonly<Record<string, FeatureFactory>> = {
   openLines,
   markLines,
+  noteLines,
 };

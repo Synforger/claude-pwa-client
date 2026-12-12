@@ -35,6 +35,27 @@
         }
       }
     },
+    "commands": [
+      {
+        "command": "claudePwaClient.replyToNote",
+        "title": "Reply to a note of a tab"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "claudePwaClient.replyToNote",
+          "when": "false"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "claudePwaClient.replyToNote",
+          "group": "inline",
+          "when": "commentController == claudePwaClient.notes"
+        }
+      ]
+    },
     "viewsContainers": {
       "secondarySidebar": [
         {
