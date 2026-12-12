@@ -267,3 +267,25 @@ def test_a_row_is_not_taken_up_without_its_estimates_nor_done_without_its_actual
     assert read_service.get_item(database, bare).state is State.DOING and len(read_service.events_of(database)) == count
     item_service.record_actual(database, ALPHA, bare, hours=2.0)
     assert item_service.move_state(database, ALPHA, bare, State.DONE, evidence="x").item.state is State.DONE
+
+
+def test_a_row_in_doing_without_estimates_may_have_its_other_fields_mended_but_is_not_made_so(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    bare_doing = another_task(database, ids)
+    item_service.start_item(database, ALPHA, bare_doing, "s1")
+    item_service.update_item(database, ALPHA, bare_doing, {"estimate_head_usd": None, "estimate_children_usd": None, "estimate_hours": None})
+    assert item_service.update_item(database, ALPHA, bare_doing, {"description": "mended"}).item.description == "mended"
+    assert item_service.start_item(database, ALPHA, bare_doing, "s2").item.state is State.DOING
+    assert codes(lambda: item_service.create_item(database, ALPHA, task(
+        parent_id=ids["project"], state=State.DOING))) == [f"missing_field:{name}" for name in ESTIMATES]
+    made = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], state=State.DOING, **ESTIMATES))
+    assert made.state is State.DOING
+
+
+def test_a_row_of_an_outside_list_moved_to_doing_or_done_is_asked_for_the_values_of_the_move(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    fields = {"level": "task", "parent_id": ids["project"], "title": "listed", "assignee": "alpha", "done_condition": "x"}
+    item_service.upsert_by_source(database, ALPHA, "list", "1", {**fields, "state": "todo"})
+    assert codes(lambda: item_service.upsert_by_source(database, ALPHA, "list", "1", {**fields, "state": "doing"})) == [
+        f"missing_field:{name}" for name in ESTIMATES]
+    assert item_service.upsert_by_source(database, ALPHA, "list", "1", {**fields, "state": "doing", **ESTIMATES}).item.state is State.DOING

@@ -50,9 +50,10 @@ tabs deck outlook                      each account's 7-day window: what is due 
   last thing it waited for is done. A tab that is asleep or restarting is told when it can be.
 - **Every text you write is judged by the guard** as a message to the place of the book, as a ticket's is: a refusal names the
   reason and the lines that hit, and nothing is written. Say it in words that fit the boundary the book belongs to.
-- **Estimates at the start, actuals at the end.** A task or subtask is taken up (`start`) only with its three estimates
+- **Estimates at the start, actuals at the end.** A task or subtask is taken up (`start`: when it enters `doing`) only with its three estimates
   (`--estimate-head-usd`, `--estimate-children-usd`, `--estimate-hours`; the dollars the head and the children are expected to cost, and the hours) and
-  done only with its three actuals (`--actual-head-usd`, `--actual-children-usd`, `--actual-hours`). Give them in the same command
+  done (when it enters `done`) only with its three actuals (`--actual-head-usd`, `--actual-children-usd`, `--actual-hours`). Only the
+  move is asked, not a row that is already there: other fields of a row in `doing` may be mended. Give them in the same command
   (written first; if they are refused the state does not move) or write them before with `set` / `actual`. A missing one is refused as
   `missing_field:<name>`; 0 is a value. A provisional row, a question of the operator's and a standing row are not asked.
 - **A row needs what its level must hold**: a goal a deadline or due and the state it is achieved in; a project an owner, a
