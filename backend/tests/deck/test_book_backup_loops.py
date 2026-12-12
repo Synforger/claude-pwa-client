@@ -209,8 +209,8 @@ def test_the_timer_that_start_loops_gives_back_is_a_task_that_makes_the_copy_and
     path = made_file(tmp_path)
 
     async def run() -> list[Path]:
-        tasks = loops.start_loops(lambda: [path])
-        assert len(tasks) == 1 and not tasks[0].done()
+        tasks = loops.start_loops(lambda: [path], lambda: [])
+        assert len(tasks) == 2 and not any(task.done() for task in tasks)
         for _ in range(50):
             await asyncio.sleep(0.05)
             if list((tmp_path / "backups").glob("*.sqlite")):

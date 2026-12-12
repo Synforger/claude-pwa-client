@@ -12,7 +12,7 @@ from backend.deck.store.migration_list import MIGRATIONS
 from backend.deck.store.migrations import Migration, UnsupportedVersion, current_version
 from backend.tests.deck.builders import HUMAN, build_tree, goal, tab
 
-EXTRA = Migration(2, "extra", "CREATE TABLE extra_notes (id INTEGER PRIMARY KEY, note TEXT);")
+EXTRA = Migration(len(MIGRATIONS) + 1, "extra", "CREATE TABLE extra_notes (id INTEGER PRIMARY KEY, note TEXT);")
 
 
 def tables(database: DeckDatabase) -> set[str]:
@@ -20,12 +20,13 @@ def tables(database: DeckDatabase) -> set[str]:
         return {row[0] for row in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
 
 
-def test_a_new_file_is_made_with_the_tables_of_step_one_and_no_table_of_a_later_piece(tmp_path) -> None:
+def test_a_new_file_is_made_with_the_tables_of_every_step_in_order(tmp_path) -> None:
     with DeckDatabase.open(tmp_path / "deck" / "personal.sqlite") as database:
         assert {"items", "links", "labels", "item_labels", "events", "schema_version"} <= tables(database)
-        assert not {"calendar_events", "calendar_entries"} & tables(database)
+        assert {"calendar_entries", "calendar_syncs", "calendar_book_sync"} <= tables(database)
         with database.reading() as connection:
-            assert connection.execute("SELECT version, name FROM schema_version").fetchall()[0][:] == (1, "core")
+            steps = [tuple(row) for row in connection.execute("SELECT version, name FROM schema_version ORDER BY version")]
+            assert steps[:2] == [(1, "core"), (2, "calendar")]
 
 
 def test_the_file_is_made_in_a_folder_that_is_made_too(tmp_path) -> None:
@@ -48,7 +49,7 @@ def test_a_later_piece_adds_its_step_and_a_file_made_before_takes_only_that_step
     with DeckDatabase.open(path, migrations_to_take=(*MIGRATIONS, EXTRA)) as second:
         assert "extra_notes" in tables(second)
         with second.reading() as connection:
-            assert [row[0] for row in connection.execute("SELECT version FROM schema_version ORDER BY version")] == [1, 2]
+            assert [row[0] for row in connection.execute("SELECT version FROM schema_version ORDER BY version")] == list(range(1, len(MIGRATIONS) + 2))
             assert connection.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
 
 
@@ -71,13 +72,13 @@ def test_steps_that_skip_or_repeat_a_number_are_refused() -> None:
 def test_a_step_that_fails_leaves_nothing_of_itself_and_the_version_before(tmp_path) -> None:
     path = tmp_path / "deck.sqlite"
     DeckDatabase.open(path).close()
-    broken = Migration(2, "broken", "CREATE TABLE half_made (id INTEGER); THIS IS NOT SQL;")
+    broken = Migration(len(MIGRATIONS) + 1, "broken", "CREATE TABLE half_made (id INTEGER); THIS IS NOT SQL;")
     with pytest.raises(sqlite3.Error):
         DeckDatabase.open(path, migrations_to_take=(*MIGRATIONS, broken))
     with DeckDatabase.open(path) as database:
         assert "half_made" not in tables(database)
         with database.reading() as connection:
-            assert current_version(connection) == 1
+            assert current_version(connection) == len(MIGRATIONS)
 
 
 def test_a_line_of_the_record_is_never_changed_or_removed(database: DeckDatabase) -> None:

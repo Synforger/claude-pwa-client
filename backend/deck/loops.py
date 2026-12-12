@@ -1,7 +1,8 @@
 """What Deck does on a timer, in one place: `start_loops()` starts it and gives back the tasks so that the backend can stop
 them. For now that is the day's copy of each book file (`store/daily_backup.py`), checked every hour and made when the day
-has none yet. The backend calls `start_loops()` once at start (`main.py` holds that one line). No new resident is added: the
-tasks run in the backend's own loop.
+has none yet, and the reading of the calendars of each book that has a key file (`calendar_loop.py`). The backend calls
+`start_loops()` once at start (`main.py` holds that one line). No new resident is added: the tasks run in the backend's own
+loop.
 """
 from __future__ import annotations
 
@@ -11,6 +12,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Callable
 
+from backend.deck import calendar_loop
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.daily_backup import copy_path, take_daily_copy
 
@@ -55,7 +57,8 @@ async def backup_loop(book_files: BookFiles = declared_book_files, interval_sec:
         raise
 
 
-def start_loops(book_files: BookFiles = declared_book_files) -> list[asyncio.Task]:
+def start_loops(book_files: BookFiles = declared_book_files,
+                calendar_books: calendar_loop.CalendarBooks = calendar_loop.declared_calendar_books) -> list[asyncio.Task]:
     """Start Deck's timers in the running event loop. → their tasks, for the backend to cancel at stop. `book_files` lists
-    the files to copy (every declared book's by default)."""
-    return [asyncio.create_task(backup_loop(book_files))]
+    the files to copy (every declared book's by default), `calendar_books` the books whose calendars are read."""
+    return [asyncio.create_task(backup_loop(book_files)), asyncio.create_task(calendar_loop.calendar_loop(calendar_books))]

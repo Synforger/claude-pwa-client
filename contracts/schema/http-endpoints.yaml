@@ -2619,7 +2619,7 @@ endpoints:
 
   - method: GET
     path: /deck/calendar
-    description: "the events of the calendars of the asking tab's tier between two times (= the reading of /calendar/events, until the events are kept in Deck)"
+    description: "the events of the calendars of the asking tab's tier between two times, read from the events the tab's book keeps (those of its calendars and those only Deck has)"
     request_query:
       tab:  { type: string }
       from: { type: string, description: "an ISO 8601 time with its offset" }
@@ -2633,7 +2633,8 @@ endpoints:
     response_kind: json
     auth: localhost
     invariants:
-      - "the answer is `no-store` and nothing of an event is kept; the errors are those of /calendar/events (calendar_not_configured, calendar_bad_range, calendar_unreachable)"
+      - "the answer is `no-store`; the first read after the screen is opened reads the book's calendars again when the book's last try is ten minutes old, and when that read fails the events kept are shown"
+      - "the errors are those of /calendar/events: 404 calendar_not_configured for a book with no key file and no event of its own, 400 calendar_bad_range, 502 calendar_unreachable for a book never read well"
     implementation: backend/routes/deck.py
 
   # --- the operator's doors: the screen reads every book and writes as the operator. The guard closes this whole prefix to the tabs ---
@@ -2758,7 +2759,7 @@ endpoints:
 
   - method: GET
     path: /deck/operator/calendar
-    description: "the events of the calendars of the tab the screen has open between two times (= /calendar/events, behind Deck's own prefix)"
+    description: "the events of the calendars of the tab the screen has open between two times, the same answer as /deck/calendar"
     request_query:
       session: { type: string, description: "the id of the tab the screen has open" }
       from:    { type: string, description: "an ISO 8601 time with its offset" }
@@ -2772,7 +2773,7 @@ endpoints:
     response_kind: json
     auth: tailnet
     invariants:
-      - "the answer is `no-store`; the errors are those of /calendar/events"
+      - "the answer is `no-store`; the errors are those of /deck/calendar"
     implementation: backend/routes/deck_operator.py
 
   - method: POST
