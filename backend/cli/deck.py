@@ -1,0 +1,123 @@
+"""`tabs deck`: the tasks and the calendar of the tabs and the operator, kept in books (`docs/reference/deck.md`).
+
+    tabs deck books                          the books this tab may read, and its default one
+    tabs deck mine [--book a,b]              the rows held by this tab's tier that are not done, in the one order of what to do
+    tabs deck order | review | marks [--book a,b]
+                                             the open rows in the one order / those with a mark of the review / the marks
+    tabs deck list [--book a,b] [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
+    tabs deck show|record|totals <id> [--book B]    one row in full / its record / its totals
+    tabs deck add <goal|project|task|subtask> <title> [--parent N] [--book B] [--source <name>:<id>] [--at <time>] [--<field> <value>]...
+                                             make a row (or mend the row of an outside list with --source). A field is its name with `-`:
+                                             --assignee me|operator|<tier>|<tab>, --owner, --due, --deadline, --done-condition,
+                                             --candidates a,b, --needs-human ... A value `@file` is the file's text
+    tabs deck set <id> [--book B] --<field> <value>...    change fields
+    tabs deck start <id> [--session S]       take a row up (this conversation is written in the record)
+    tabs deck done <id> --evidence <text|@file> | wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state
+    tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>]
+                                             put a decision in front of the operator (it shows on their `your turn`)
+    tabs deck answer <id> <text|@file>       write the answer the operator gave you in this conversation, and close the row
+    tabs deck actual <id> [--head $] [--children $] [--hours H]
+    tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>
+    tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
+    tabs deck outlook [--book a,b]           each account's 7-day window: what is due in it, what it costs, what is left
+    tabs deck calendar <from> <to>           the events of this tier's calendars between two ISO 8601 times
+    Every word that reads takes --json (what the backend answered). A row of another book than the default is named with --book.
+
+`tabs.py` reads the command word and hands the rest here with its way of calling the backend. The caller is the tab's
+`PWA_SID`; the backend finds its tier and writes who wrote. A failure goes to stderr as `tabs: <heading> [<code>]: <reason>` and
+the command ends with 1; words that are not one of the forms end it with 2.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import urllib.parse
+from collections.abc import Callable
+from typing import Any
+
+from backend.cli import deck_text
+from backend.cli.deck_plan import BOOK_HOLE, BadWords, Plan, plan_of
+
+#: The calls that change a book wait as long as a send that wakes a tab can take
+LONG_TIMEOUT_SEC = 300.0
+READING = {"books", "mine", "order", "review", "marks", "list", "show", "record", "totals", "outlook", "calendar"}
+JSON_SWITCH = "--json"
+#: What a write says it did, by word
+WROTE = {"add": "書きました", "set": "直しました", "start": "着手しました", "done": "済にしました", "wait": "待ちにしました",
+         "todo": "未着手にしました", "someday": "いつかにしました", "cancel": "取りやめにしました", "answer": "答えを書きました",
+         "ask": "操作者に訊きました", "actual": "実績を書きました", "label": "ラベルを付けました", "unlabel": "ラベルを外しました",
+         "link": "線を引きました", "unlink": "線を切りました", "reorder": "並べ替えました"}
+READERS: dict[str, Callable[[dict[str, Any]], str]] = {
+    "books": deck_text.books_text,
+    "mine": lambda body: deck_text.rows_text(body["items"], "担当の行はありません"),
+    "order": lambda body: deck_text.rows_text(body["items"], "順に並べる行はありません"),
+    "list": lambda body: deck_text.rows_text(body["items"], "行はありません"),
+    "review": deck_text.review_text, "marks": deck_text.marks_text, "show": deck_text.one_text,
+    "record": deck_text.record_text, "totals": deck_text.totals_text, "outlook": deck_text.outlook_text,
+    "calendar": deck_text.calendar_text,
+}
+USAGE = "tabs deck <books|mine|order|review|marks|list|show|record|totals|add|set|start|done|wait|todo|someday|cancel|ask|answer|actual|link|unlink|label|unlabel|reorder|outlook|calendar> ... (使い方の全部: backend/cli/deck.py)"
+
+#: The backend's call: (path, form, method, timeout, body) → (HTTP status, JSON body); status 0 when nothing answered
+Call = Callable[..., tuple[int, object]]
+
+
+def run(argv: list[str], call: Call) -> int:
+    """Run `tabs deck <word> ...`. → 0, or 1 on a failure, or 2 when the words are not one of the forms."""
+    word, rest = (argv[0], argv[1:]) if argv else ("", [])
+    as_json = JSON_SWITCH in rest
+    rest = [part for part in rest if part != JSON_SWITCH]
+    tab = os.environ.get("PWA_SID")
+    if not tab:
+        print("tabs: このタブの id (= PWA_SID) がありません。 PWA のタブの中から打ってください", file=sys.stderr)
+        return 1
+    try:
+        plan = plan_of(word, rest, tab, os.environ.get("CLAUDE_CODE_SESSION_ID"))
+    except BadWords as error:
+        print(f"tabs: {error}\n使い方: {USAGE}", file=sys.stderr)
+        return 2
+    if as_json and word not in READING:
+        as_json = False
+    plan = _with_default_book(plan, tab, call)
+    if isinstance(plan, str):
+        print(plan, file=sys.stderr)
+        return 1
+    status, body = call(plan.path, None, plan.method, **_timeout(word), **({"body": plan.body} if plan.body is not None else {}))
+    if status == 200 and isinstance(body, dict) and body.get("ok", True):
+        print(json.dumps(body, ensure_ascii=False, indent=1) if as_json else _printed(word, body))
+        return 0
+    print(_failure(word, status, body), file=sys.stderr)
+    return 1
+
+
+def _timeout(word: str) -> dict[str, float]:
+    return {} if word in READING else {"timeout": LONG_TIMEOUT_SEC}
+
+
+def _with_default_book(plan: Plan, tab: str, call: Call) -> Plan | str:
+    """The plan with its book filled in: a command that names no `--book` is for the tab's default book, which the backend says."""
+    if BOOK_HOLE not in plan.path:
+        return plan
+    status, body = call(f"/deck/books?tab={urllib.parse.quote(tab, safe='')}", None, "GET")
+    if status != 200 or not isinstance(body, dict) or not body.get("default"):
+        return f"tabs: 既定の帳面を読めませんでした: {_failure('books', status, body)}"
+    return Plan(plan.method, plan.path.replace(BOOK_HOLE, urllib.parse.quote(str(body["default"]), safe="")), plan.body)
+
+
+def _printed(word: str, body: dict[str, Any]) -> str:
+    if word in READERS:
+        return READERS[word](body)
+    return deck_text.wrote_text(body, WROTE.get(word, "書きました"))
+
+
+def _failure(word: str, status: int, body: object) -> str:
+    """The sentence of an answer that is not a success: the backend's own code and message, with the codes of a refusal."""
+    detail = body.get("detail") if isinstance(body, dict) else None
+    if isinstance(detail, dict) and detail.get("code"):
+        hits = "".join(f"\n  {hit}" for hit in (detail.get("params") or {}).get("hits") or [])
+        return f"tabs: Deck の {word} ができませんでした [{detail['code']}]: {detail.get('message', '')}{hits}"
+    raw = str(detail.get("message")) if isinstance(detail, dict) and detail.get("message") else str(detail or body)[:300]
+    if status == 0:
+        return f"tabs: Deck の {word} ができませんでした [deck_not_sent]: {raw}。 書いたかもしれない場合は `tabs deck show` で確かめてください"
+    return f"tabs: Deck の {word} ができませんでした [HTTP {status}]: {raw}"

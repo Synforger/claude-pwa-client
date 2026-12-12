@@ -1,0 +1,58 @@
+---
+name: tabs-deck
+description: Keep the tasks of this tab, and the questions it puts to the operator, in Deck with the `tabs deck` commands.
+when_to_use: When a tab starts or ends its work / when it takes up, finishes or hands on a piece of work that outlasts the turn / when a decision is the operator's / when it is asked what is due or late.
+---
+
+## Work that outlasts a turn: `tabs deck`
+
+Deck is where the work of every tab and the operator is kept: four levels of rows (a **goal** that holds **projects**, a project
+that holds **tasks**, a task that holds **subtasks**), each with who holds it, when it is due, what shows it is done. A row
+belongs to a **book** (one Deck file per boundary; `tabs deck books` says which this tab may read and which it uses when it
+names none). A row is named by its book and its number, `personal#12`; leave `--book` out for this tab's own book.
+
+Put in Deck what does not end in this turn, or involves someone else (another tab, the operator, a person). What ends in the
+turn stays in the journal. A request that another tab is to act on is still a ticket (skill `tabs-tickets`); a question for the operator is a Deck row
+(below).
+
+```
+tabs deck mine [--book a,b]            the rows this tab's tier holds that are not done, in the one order of what to do: start here
+tabs deck review [--book a,b]          open rows with a mark: a date past or within 3 days, a wait with its condition, a wait quiet 5 days, "someday" quiet 14
+tabs deck show <id> | record <id> | totals <id>     one row in full / what happened to it / its estimates and actuals
+tabs deck list [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
+tabs deck add <goal|project|task|subtask> <title> --parent N --assignee me --done-condition "..." [--due D] [--estimate-hours H] ...
+tabs deck set <id> --<field> <value> ...
+tabs deck start <id>                   take it up: it becomes `doing` and this conversation is written down (the actuals are counted from here)
+tabs deck done <id> --evidence <text|@file>        a task is done only with its proof (a commit, a PR, a URL, a file)
+tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
+tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>]
+tabs deck answer <id> <text|@file>     write the answer the operator gave you in this conversation, and close the row
+tabs deck actual <id> --head $ --children $ --hours H
+tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / unlabel / reorder
+tabs deck outlook                      each account's 7-day window: what is due in it, what it costs, what is left
+```
+
+- **Start and end with `tabs deck mine`.** At the start it is the list of what this tab owes; at the end, anything you took up
+  and left open is written back (`wait` with what it waits for, `set --waiting-on ... --wait-condition ...`, or `done`).
+- **Who holds a row.** A project has an `--owner` (a tab's tier, one), a task or subtask an `--assignee`. Write `me` for this
+  tab's tier, `operator` for the operator, a tab's name or id for that tab's tier, or a person's name. Only the owner closes a
+  project and only the assignee a task; a goal is the operator's.
+- **A decision that is the operator's.** `tabs deck ask` makes a subtask held by the operator, with a due day, a recommendation
+  and candidates (a tab that cannot name a task to put it under uses the standing task `判断待ち`; `--under` names one). It
+  shows on the operator's "your turn" screen. This tab is the row's *counterpart*: the operator answers there, or in this
+  tab's chat. When the operator tells you the answer in the chat, `tabs deck answer <id> ...` records it. When they answer on
+  the screen, you are told in one line (`<deck-notice kind="answered" ...>`) and read it with `tabs deck show <id>`.
+- **Money, what reaches other people, the guard's yes, the operator's keys: a row whose answer only a human may write** is made
+  with `--needs-human`; `answer` is refused for it (the operator's screen writes it), and you wait.
+- **A wait that ends.** A row that depends on another (`link <id> depends <other>`) is told to the tab that holds it when the
+  last thing it waited for is done. A tab that is asleep or restarting is told when it can be.
+- **Every text you write is judged by the guard** as a message to the place of the book, as a ticket's is: a refusal names the
+  reason and the lines that hit, and nothing is written. Say it in words that fit the boundary the book belongs to.
+- **A row needs what its level must hold**: a goal a deadline or due and the state it is achieved in; a project an owner, a
+  deliverable and a condition; a task an assignee and a condition; a question of the operator's a due day, a recommendation
+  and candidates. A refusal names the missing field (`missing_field:<name>`).
+- **Moving rows from another list** (`--source <list>:<id>`, `--at <time written there>`): a row with that key is mended, one
+  that is not there is made, and the record keeps the day it was first written.
+- The operator's own screens (list, today, week, "your turn") read the same rows; there is nothing to sync.
+
+Details of every word and what the backend does: `docs/reference/deck.md`.

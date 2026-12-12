@@ -58,9 +58,11 @@ class UnifiedTransport {
   private statusHandlers = new Set<Handler>()
   private overviewHandlers = new Set<Handler>()
   private ticketsHandlers = new Set<Handler>()
+  private deckHandlers = new Set<Handler>()
   private lastStatus: unknown
   private lastOverview: unknown
   private lastTickets: unknown
+  private lastDeck: unknown
 
   // --- offsets (= in-memory は毎 frame 前進 / 永続化は useChatStorage のメッセージ保存に結合) ---
   private offsets: Record<string, number> = loadOffsets()
@@ -79,6 +81,7 @@ class UnifiedTransport {
   private hasSubscribers(): boolean {
     return this.jsonlHandlers.size > 0 || this.statusHandlers.size > 0
       || this.overviewHandlers.size > 0 || this.ticketsHandlers.size > 0
+      || this.deckHandlers.size > 0
   }
 
   private ensureStarted(): void {
@@ -219,6 +222,13 @@ class UnifiedTransport {
       this.lastTickets = frame.data
       for (const h of this.ticketsHandlers) {
         try { h(frame.data) } catch (e) { console.warn('[unified] tickets handler threw', e) }
+      }
+      return
+    }
+    if (ch === 'deck') {
+      this.lastDeck = frame.data
+      for (const h of this.deckHandlers) {
+        try { h(frame.data) } catch (e) { console.warn('[unified] deck handler threw', e) }
       }
       return
     }
@@ -397,6 +407,19 @@ class UnifiedTransport {
     }
   }
 
+  /** Deck の絵 (= `{revisions, your_turn}`)。 接続した時に今の 1 枚が届き、 遅れて購読した側へは最後の 1 枚を渡す。 */
+  subscribeDeck(handler: Handler): () => void {
+    this.deckHandlers.add(handler)
+    this.ensureStarted()
+    if (this.lastDeck !== undefined) {
+      try { handler(this.lastDeck) } catch (e) { console.warn('[unified] deck late-replay threw', e) }
+    }
+    return () => {
+      this.deckHandlers.delete(handler)
+      if (!this.hasSubscribers()) this.stop()
+    }
+  }
+
   setActiveSid(sid: string | null): void {
     if (this.viewSid === sid) return
     this.viewSid = sid
@@ -483,6 +506,11 @@ export const unifiedOverviewSse = {
 /** tickets channel subscriber。 */
 export const unifiedTicketsSse = {
   subscribe: (h: Handler) => unifiedTransport.subscribeTickets(h),
+}
+
+/** deck channel subscriber。 */
+export const unifiedDeckSse = {
+  subscribe: (h: Handler) => unifiedTransport.subscribeDeck(h),
 }
 
 /** ws-views (ViewsTransport) 互換。 start/stop は共有接続の lifecycle に吸収済 = no-op。 */

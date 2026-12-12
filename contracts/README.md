@@ -21,7 +21,7 @@ contracts/
 │   └── lifecycle.yaml              reconnect / bg→fg / kill 復帰の状態遷移
 ├── codegen/                        生成 script
 │   ├── gen-python.py               yaml → backend/_generated/{events,ws_channels,http_endpoints}.py (pydantic v2、 ADR-016)
-│   └── gen-types.mjs               yaml → frontend/src/types.d.ts (TypeScript)
+│   └── gen-types.mjs               yaml → contracts/_generated/*.ts (TypeScript)
 └── tests/
     ├── sse-replay/                 contract 検証用 JSONL fixture (= 入力)
     ├── expected/                   期待 SSE frame (= 出力)
@@ -59,7 +59,7 @@ pnpm run validate
 
 # 2. codegen (= 両側生成)
 python codegen/gen-python.py --out ../backend/_generated   # → backend/_generated/{events,ws_channels,http_endpoints}.py (= ADR-016 統一配置)
-pnpm run codegen:types          # → ../frontend/src/types.d.ts
+pnpm run codegen:types          # → _generated/{sse-events,ws-channels,http-endpoints}.ts
 
 # 3. contract test (= backend tests/contracts/)
 cd ../backend && pytest tests/contracts/

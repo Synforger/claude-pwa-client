@@ -44,3 +44,15 @@ def item_ids_with(connection: sqlite3.Connection, name: str) -> list[int]:
         (name,),
     )
     return [row[0] for row in rows]
+
+
+def names_by_item(connection: sqlite3.Connection) -> dict[int, list[str]]:
+    """The names tied to each row that has any, by row id (names in order)."""
+    found: dict[int, list[str]] = {}
+    rows = connection.execute(
+        "SELECT item_labels.item_id, labels.name FROM item_labels JOIN labels ON labels.id = item_labels.label_id "
+        "ORDER BY item_labels.item_id, labels.name"
+    )
+    for item_id, name in rows:
+        found.setdefault(item_id, []).append(name)
+    return found

@@ -1,0 +1,231 @@
+"""The doors of Deck for the operator's screen (`docs/reference/deck.md`): every book is read (the list, today and week, your turn,
+the outlook, the calendar), and the operator writes as a human: answers a row that waits for them, confirms a provisional row,
+makes, changes, moves and orders rows. The guard closes this whole prefix (`/deck/operator`) to the tabs, so nothing here
+asks which tab is calling, and nothing the operator writes is judged. The screen reaches them through `tailscale serve`,
+so they answer this machine and the tailnet's devices. The doors of the tabs are `routes/deck.py`.
+"""
+from __future__ import annotations
+
+import asyncio
+from datetime import date
+from typing import Any, Callable, TypeVar
+
+from fastapi import APIRouter, Query, Request, Response
+
+from backend._common.errors import raise_error
+from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_its_screen
+from backend.deck.book_declaration import BookDeclaration
+from backend.deck.doors import book_reader, deck_wake, notice_sender
+from backend.deck.doors.caller import OPERATOR_WRITER
+from backend.deck.doors.open_books import database_of
+from backend.deck.doors.outlook import read_outlook
+from backend.deck.doors.refusal import raise_refused
+from backend.deck.doors.row_view import link_json
+from backend.deck.doors.your_turn import read_your_turn
+from backend.deck.refused import Refused
+from backend.deck.rules.source_key import split_source_key
+from backend.deck.service import item_service, read_service
+from backend.deck.service.change_result import ChangeResult
+from backend.deck.store.book_declarations import read_declarations
+from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.vocabulary import OPERATOR, State
+from backend.routes import calendar_events
+from backend._generated.http_endpoints import (
+    PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorConfirmRequest,
+    PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest)
+
+router = APIRouter()
+Result = TypeVar("Result")
+BOOK_SEPARATOR = ","
+
+
+def _from_the_operators_screen(request: Request) -> None:
+    """The doors the screen reads and writes through: this machine, or a device of the tailnet (`tailscale serve`)."""
+    if not from_this_machine_or_its_screen(request):
+        raise_error(403, "deck_local_only", LOCAL_ONLY_MESSAGE)
+
+
+async def _in_thread(work: Callable[..., Result], *args: Any) -> Result:
+    try:
+        return await asyncio.to_thread(work, *args)
+    except Refused as error:
+        raise_refused(error)
+
+
+def _declared(names: str | None) -> list[BookDeclaration]:
+    """The declared books a read names (`a,b`), every declared book when left out. `deck_unknown_book` for one not declared."""
+    declared = read_declarations()
+    if not names:
+        return list(declared.books)
+    chosen: list[BookDeclaration] = []
+    for name in dict.fromkeys(part.strip() for part in names.split(BOOK_SEPARATOR) if part.strip()):
+        book = declared.find(name)
+        if book is None:
+            raise_error(404, "deck_unknown_book", f"その帳面はありません: {name}", book=name)
+        chosen.append(book)
+    return chosen
+
+
+def _read_books(names: str | None) -> list[tuple[BookDeclaration, DeckDatabase]]:
+    """The books to read, opened; a book whose file is not there yet has nothing to read and is left alone."""
+    return [(book, database_of(book)) for book in _declared(names) if book.database_file.is_file()]
+
+
+def _written_book(name: str) -> tuple[BookDeclaration, DeckDatabase]:
+    """The one book a write goes into (its file is made when it is not there yet)."""
+    chosen = _declared(name)
+    if len(chosen) != 1:
+        raise_error(404, "deck_unknown_book", f"その帳面はありません: {name}", book=name)
+    return chosen[0], database_of(chosen[0])
+
+
+def _row(book: BookDeclaration, database: DeckDatabase, item_id: int) -> dict[str, Any]:
+    found = next((row for row in book_reader.read_rows(database, book.name) if row["id"] == item_id), None)
+    if found is None:
+        raise Refused(["not_found"])
+    return found
+
+
+async def _write(book: BookDeclaration, work: Callable[[], Result]) -> Result:
+    result = await _in_thread(work)
+    deck_wake.changed(book.name)
+    return result
+
+
+# --- reading ---
+
+
+@router.get("/deck/operator/books")
+async def get_books(request: Request) -> dict:
+    """Every declared book."""
+    _from_the_operators_screen(request)
+    declared = read_declarations()
+    return {"ok": True, "problems": list(declared.problems),
+            "books": [{"name": book.name, "boundary": book.boundary} for book in declared.books]}
+
+
+@router.get("/deck/operator/your-turn")
+async def get_your_turn(request: Request, book: str | None = None) -> dict:
+    """What waits for the operator in the books, what they answered, and the rows to confirm."""
+    _from_the_operators_screen(request)
+    books = await asyncio.to_thread(_read_books, book)
+    return await asyncio.to_thread(read_your_turn, [(declaration.name, database) for declaration, database in books])
+
+
+@router.get("/deck/operator/items")
+async def get_items(request: Request, book: str | None = None) -> dict:
+    """Every row of the books with its labels, marks and place in the order, the lines between rows, and the advised health."""
+    _from_the_operators_screen(request)
+    books = await asyncio.to_thread(_read_books, book)
+    return {"ok": True, "today": date.today().isoformat(),
+            "books": [await asyncio.to_thread(_book_picture, declaration, database) for declaration, database in books]}
+
+
+def _book_picture(book: BookDeclaration, database: DeckDatabase) -> dict[str, Any]:
+    return {"name": book.name, "items": book_reader.read_rows(database, book.name),
+            "links": [link_json(link) for link in read_service.list_links(database)],
+            "health_advice": {str(item_id): health.value for item_id, health in read_service.health_advice(database).items()}}
+
+
+@router.get("/deck/operator/outlook")
+async def get_outlook(request: Request, book: str | None = None) -> dict:
+    """Each account's 7-day window and what the rows due in it add up to, over the books."""
+    _from_the_operators_screen(request)
+    books = await asyncio.to_thread(_read_books, book)
+    return await asyncio.to_thread(read_outlook, [(declaration.name, database) for declaration, database in books], date.today())
+
+
+@router.get("/deck/operator/calendar")
+async def get_calendar(request: Request, response: Response, session: str, time_from: str = Query(..., alias="from"),
+                       time_to: str = Query(..., alias="to")) -> dict:
+    """The events of the calendars of the tab the screen has open between two times (the reading of `/calendar/events`)."""
+    _from_the_operators_screen(request)
+    return await calendar_events.get_calendar_events(request, response, session=session, time_from=time_from, time_to=time_to)
+
+
+# --- writing, as the operator ---
+
+
+@router.post("/deck/operator/answer")
+async def post_answer(request: Request, body: PostDeckOperatorAnswerRequest) -> dict:
+    """The operator answers a row that waits for them (their words, or the recommendation of the row): the row is done."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, body.book)
+
+    def work() -> ChangeResult:
+        found = read_service.get_item(database, body.item_id)
+        if found is None:
+            raise Refused(["not_found"])
+        if found.assignee != OPERATOR:
+            raise Refused(["not_the_operators"])
+        if body.recommend:
+            if not (found.recommendation or "").strip():
+                raise Refused(["no_recommendation"])
+            answer = found.recommendation or ""
+        else:
+            answer = (body.text or "").strip()
+            if not answer:
+                raise_error(400, "deck_empty", "答えが空です")
+        return item_service.answer_item(database, OPERATOR_WRITER, body.item_id, answer)
+
+    result = await _write(declaration, work)
+    told = notice_sender.tell(declaration.name, database, result.notices)
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, body.item_id), "told": told}
+
+
+@router.post("/deck/operator/confirm")
+async def post_confirm(request: Request, body: PostDeckOperatorConfirmRequest) -> dict:
+    """The operator confirms a provisional row: it moves to todo."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, body.book)
+    await _write(declaration, lambda: item_service.move_state(database, OPERATOR_WRITER, body.item_id, State.TODO))
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, body.item_id)}
+
+
+@router.post("/deck/operator/items")
+async def post_item(request: Request, body: PostDeckOperatorItemsRequest) -> dict:
+    """The operator makes a row, or mends the row of an outside list."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, body.book)
+
+    def work() -> ChangeResult:
+        if body.source:
+            name, source_id = split_source_key(body.source)
+            return item_service.upsert_by_source(database, OPERATOR_WRITER, name, source_id, body.fields, at=body.at)
+        made = item_service.create_item(database, OPERATOR_WRITER, item_service.item_from_fields(body.fields), at=body.at)
+        return ChangeResult(made, created=True)
+
+    result = await _write(declaration, work)
+    notice_sender.tell(declaration.name, database, result.notices)
+    return {"ok": True, "created": result.created, "item": await _in_thread(_row, declaration, database, result.item.id or 0)}
+
+
+@router.patch("/deck/operator/items/{book}/{item}")
+async def patch_item(request: Request, book: str, item: int, body: PatchDeckOperatorItemsBookItemRequest) -> dict:
+    """The operator changes fields of a row."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, book)
+    result = await _write(declaration, lambda: item_service.update_item(database, OPERATOR_WRITER, item, body.changes, at=body.at))
+    notice_sender.tell(declaration.name, database, result.notices)
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
+
+
+@router.post("/deck/operator/items/{book}/{item}/state")
+async def post_state(request: Request, book: str, item: int, body: PostDeckOperatorItemsBookItemStateRequest) -> dict:
+    """The operator moves a row to a state (a goal is closed here only)."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, book)
+    result = await _write(declaration, lambda: item_service.move_state(
+        database, OPERATOR_WRITER, item, State(body.to), reason=body.reason, evidence=body.evidence, at=body.at))
+    told = notice_sender.tell(declaration.name, database, result.notices)
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item), "told": told}
+
+
+@router.post("/deck/operator/items/{book}/reorder")
+async def post_reorder(request: Request, book: str, body: PostDeckOperatorItemsBookReorderRequest) -> dict:
+    """The operator puts the rows under a parent in a new order."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, book)
+    moved = await _write(declaration, lambda: item_service.reorder_children(database, OPERATOR_WRITER, body.parent_id, body.ids))
+    rows = {row["id"]: row for row in await _in_thread(book_reader.read_rows, database, declaration.name)}
+    return {"ok": True, "items": [rows[found.id or 0] for found in moved]}

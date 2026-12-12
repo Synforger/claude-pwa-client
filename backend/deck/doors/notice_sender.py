@@ -1,0 +1,109 @@
+"""Telling the tab that holds a row after a write that named it: a wait that ended (the tier that holds the row), or a question of
+the operator's that was answered (the tab that holds the question). The notice is kept in the book first (`pending_notices`,
+the mark of what is owed), then sent as one message with `deliver_or_keep` (which wakes a sleeping tab, and keeps the line
+for a tab the account hold stops), and marked delivered when that took it. A notice that could not be sent stays owed: the
+patrol of `loops.py` sends it again, at the start of the backend and every few minutes, for a week. The message carries
+the book and the row's id only, no title or answer: the tab reads those with `tabs deck show`, which judges what it may
+read. Used by `routes/deck.py`, `routes/deck_operator.py` and `loops.py`.
+"""
+from __future__ import annotations
+
+import asyncio
+import logging
+from typing import Sequence
+
+from backend._common.state import sessions_meta
+from backend._internal.stop_signal import BackendStopping
+from backend.deck.doors.open_books import database_of
+from backend.deck.doors.tier_id import make_tier_id, split_tier_id
+from backend.deck.notice import Notice
+from backend.deck.pending_notice import PendingNotice
+from backend.deck.service import pending_notice_service
+from backend.deck.store.book_declarations import read_declarations
+from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.vocabulary import NoticeKind
+from backend.jsonl.jsonl_predicates import CLIENT_NOTICE_OPENING
+from backend.routes.agent_messages import deliver_or_keep
+from backend.terminal.tab_tier import tab_tier
+
+logger = logging.getLogger(__name__)
+
+TAG = "deck-notice"
+SENTENCES = {
+    NoticeKind.UNBLOCKED: "Deck の行 {item} (帳面 {book}) が待っていた物が全部済みました。 続けてよい状態です",
+    NoticeKind.ANSWERED: "Deck の行 {item} (帳面 {book}) に操作者の答えが入りました",
+}
+
+_tasks: set[asyncio.Task] = set()
+_in_flight: set[tuple[str, int]] = set()
+
+
+def notice_text(notice: Notice, book: str) -> str:
+    """The message a notice is sent as: the client's opening line, then a block that names the kind, the book and the row."""
+    sentence = SENTENCES[notice.kind].format(item=notice.item_id, book=book)
+    return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
+            f"{sentence}。 中身は `tabs deck show {notice.item_id} --book {book}` で読めます\n</{TAG}>")
+
+
+def tab_for(to: str) -> str | None:
+    """The tab a notice goes to: `to` when it is a tab's id, else the tab of the tier `to` names (a tier tab before any other;
+    a child tab or a fork is not the tier's tab). None when no tab works there."""
+    if to in sessions_meta:
+        return to
+    if split_tier_id(to) is None:
+        return None
+    holders = [(tab_id, meta) for tab_id, meta in sessions_meta.items()
+               if not meta.child and meta.parent_id is None and make_tier_id(meta.agent_id, tab_tier(tab_id)) == to]
+    holders.sort(key=lambda held: (held[1].tier_tab is None, -held[1].created_at))
+    return holders[0][0] if holders else None
+
+
+def tell(book: str, database: DeckDatabase, notices: Sequence[Notice]) -> list[str]:
+    """Keep the notices as owed and send each in the background (a send may wake a tab, which takes a while). → who they name
+    (the `to` of each). Called from the event loop."""
+    kept = pending_notice_service.keep_notices(database, notices)
+    for pending in kept:
+        task = asyncio.get_running_loop().create_task(send_one(book, database, pending))
+        _tasks.add(task)
+        task.add_done_callback(_tasks.discard)
+    return [pending.notice.to for pending in kept]
+
+
+async def send_one(book: str, database: DeckDatabase, pending: PendingNotice) -> bool:
+    """Send one owed notice. → True when the tab took it (it is marked delivered). A notice with no tab to go to is left owed and
+    not counted; one that failed is counted and left owed."""
+    key = (str(database.path), pending.id)
+    if key in _in_flight:
+        return False
+    tab_id = tab_for(pending.notice.to)
+    if tab_id is None:
+        return False
+    _in_flight.add(key)
+    try:
+        await deliver_or_keep(tab_id, notice_text(pending.notice, book))
+    except BackendStopping:
+        return False
+    except Exception as error:  # noqa: BLE001 (a failed send is counted and tried again by the patrol, whatever it was)
+        logger.warning("deck notice not delivered book=%s notice=%s to=%s: %s", book, pending.id, tab_id, error)
+        await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
+        return False
+    finally:
+        _in_flight.discard(key)
+    await asyncio.to_thread(pending_notice_service.mark_delivered, database, pending.id)
+    logger.info("deck notice delivered book=%s notice=%s kind=%s to=%s", book, pending.id, pending.notice.kind.value, tab_id)
+    return True
+
+
+async def resend_owed() -> int:
+    """Send again what is owed in every declared book whose file is there, after giving up what is a week old. → how many
+    were delivered. Called at the start of the backend and by the patrol."""
+    delivered = 0
+    for declaration in read_declarations().books:
+        if not declaration.database_file.is_file():
+            continue
+        database = await asyncio.to_thread(database_of, declaration)
+        for gone in await asyncio.to_thread(pending_notice_service.give_up_old, database):
+            logger.warning("deck notice given up book=%s notice=%s to=%s", declaration.name, gone.id, gone.notice.to)
+        for pending in await asyncio.to_thread(pending_notice_service.owed_notices, database):
+            delivered += await send_one(declaration.name, database, pending)
+    return delivered

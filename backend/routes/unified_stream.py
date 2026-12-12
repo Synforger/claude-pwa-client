@@ -29,6 +29,7 @@ frame 形式 (= data 行 JSON、 SSE id 行は使わない。 offset は frame �
     {"ch":"overview","data":{<sid>: {...}}}
     {"ch":"subagents","sid":"<sid>","data":{"subagents":[...],"workflows":[...]}}
     {"ch":"tickets","data":{"tickets":[...],"peers":{<machine>: {"waiting":N} | {"unreadable":true}}}}   # 頼みの票 (backend/tickets/ticket_feed.py)
+    {"ch":"deck","data":{"revisions":{<book>: N},"your_turn":N}}   # Deck の帳面ごとの版と「あなたの番」の数 (backend/deck/doors/deck_feed.py)
 """
 from __future__ import annotations
 
@@ -51,6 +52,7 @@ from backend.jsonl.routes import (
     _shrink_tool_results,
 )
 from backend.observability.metrics import metrics
+from backend.deck.doors import deck_feed, deck_wake
 from backend.tickets import ticket_feed, ticket_wake
 from backend._internal.stop_signal import BackendStopping
 from backend.routes.overview import (
@@ -315,6 +317,18 @@ async def _tickets_pump(conn: UnifiedConn, ev: asyncio.Event, last: str) -> None
             await conn.queue.put({"ch": "tickets", "data": json.loads(payload)})
 
 
+async def _deck_pump(conn: UnifiedConn, ev: asyncio.Event, last: str) -> None:
+    """deck channel: 帳面への書き (= `deck_wake.changed`) で起きて、 変わった時だけ帳面ごとの版と「あなたの番」の数を流す。
+    ev は generator 側が初期 snapshot 構築**前**に購読済みで、 解除も generator が持つ (= _tickets_pump と同じ形)。"""
+    while True:
+        await ev.wait()
+        ev.clear()
+        payload = json.dumps(await deck_feed.snapshot(), ensure_ascii=False)
+        if payload != last:
+            last = payload
+            await conn.queue.put({"ch": "deck", "data": json.loads(payload)})
+
+
 async def _jsonl_pump(conn: UnifiedConn, q: asyncio.Queue) -> None:
     """jsonl channel: broadcaster "all" の購読 q から、 conn の購読 sid だけ通す (= fan-out 遮断)。
 
@@ -346,6 +360,7 @@ async def _unified_gen(conn: UnifiedConn, initial_view: str | None):
     status_pump_started = False
     jsonl_q: asyncio.Queue | None = None
     tickets_ev: asyncio.Event | None = None
+    deck_ev: asyncio.Event | None = None
     try:
         yield _frame({"ch": "sys", "type": "hello", "conn": conn.conn_id})
 
@@ -358,6 +373,7 @@ async def _unified_gen(conn: UnifiedConn, initial_view: str | None):
         jsonl_q = jsonl_event_broadcaster.subscribe(ALL_SUBSCRIBER_KEY)
         pumps.append(asyncio.create_task(_jsonl_pump(conn, jsonl_q)))
         tickets_ev = ticket_wake.subscribe()
+        deck_ev = deck_wake.subscribe()
 
         # 2) warmup + replay は購読 sid のみ (= 旧 /all の全 sid sweep を廃止)。
         #    warmup (= 端末の起動の保証) は背景で走らせ、 replay を待たせない
@@ -386,6 +402,11 @@ async def _unified_gen(conn: UnifiedConn, initial_view: str | None):
             return
         yield _frame({"ch": "tickets", "data": json.loads(initial_tickets)})
         pumps.append(asyncio.create_task(_tickets_pump(conn, tickets_ev, initial_tickets)))
+
+        # 3c) Deck の絵: 接続した時に今の 1 枚、 その後は帳面に書きが入った時だけ (= 購読は上で済み、 隙間の変化は ev に残る)
+        initial_deck = json.dumps(await deck_feed.snapshot(), ensure_ascii=False)
+        yield _frame({"ch": "deck", "data": json.loads(initial_deck)})
+        pumps.append(asyncio.create_task(_deck_pump(conn, deck_ev, initial_deck)))
 
         # 4) 配信 loop (= queue 排出 + keep-alive + pump 死活監視)
         while True:
@@ -424,6 +445,8 @@ async def _unified_gen(conn: UnifiedConn, initial_view: str | None):
             jsonl_event_broadcaster.unsubscribe(ALL_SUBSCRIBER_KEY, jsonl_q)
         if tickets_ev is not None:
             ticket_wake.unsubscribe(tickets_ev)
+        if deck_ev is not None:
+            deck_wake.unsubscribe(deck_ev)
         _stop_subagents_watcher(conn)
         # 再接続で同 conn_id が新 generator に置き換わっている場合は一切消さない
         # (= 旧接続の遅れた後始末が新接続の view 登録を消すと、 「見てるのに通知が鳴る」
