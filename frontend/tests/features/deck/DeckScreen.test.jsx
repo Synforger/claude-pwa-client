@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 //
 // The Deck screen: the seats in a column beside the view on a wide screen, as a band at the foot on a narrow one; each seat opens its
-// own view (your turn, the list, today, the week).
+// own view (your turn, the list, today, the week). It stands where an extension's page stands, and gives way to an extension when one opens.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, screen, act, fireEvent } from '@testing-library/react'
+import { render, renderHook, cleanup, screen, act, fireEvent } from '@testing-library/react'
 
 const wide = vi.hoisted(() => ({ value: false }))
 vi.mock('../../../src/features/tickets/useIsWide.js', () => ({ useIsWide: () => wide.value }))
@@ -13,6 +13,8 @@ vi.mock('../../../src/features/deck/boardReader.js', () => ({ readBoard: () => P
 vi.mock('../../../src/features/deck/WeekGrid.jsx', () => ({ default: () => <div data-testid="deck-week-grid" /> }))
 
 import DeckScreen from '../../../src/features/deck/DeckScreen.jsx'
+import DeckHost from '../../../src/layout/DeckHost.jsx'
+import { usePageOpen } from '../../../src/layout/usePageOpen.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
 
@@ -68,5 +70,33 @@ describe('the count and the close', () => {
     act(() => setOverlay('deck', true))
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(getUiSnapshot().overlays.deck).toBe(false)
+  })
+})
+
+describe('the place', () => {
+  it('is drawn only while it is open, in the flow of the app body and not as a window over the screen', async () => {
+    act(() => setOverlay('deck', false))
+    const { container } = render(<DeckHost />)
+    expect(container.firstChild).toBeNull()
+    act(() => setOverlay('deck', true))
+    const screenNode = await screen.findByTestId('deck-screen')
+    expect(screenNode.className).toBe('deck-screen')
+    expect(screenNode.closest('.modal-overlay')).toBeNull()
+    act(() => setOverlay('deck', false))
+    expect(screen.queryByTestId('deck-screen')).toBeNull()
+  })
+
+  it('makes the messages and the terminal give way as an extension page does, and gives way itself when an extension opens', () => {
+    const { result } = renderHook(() => usePageOpen())
+    act(() => setOverlay('deck', false))
+    expect(result.current).toBe(false)
+    act(() => setOverlay('deck', true))
+    expect(result.current).toBe(true)
+    act(() => setOverlay('extensionOpen', 'board'))
+    expect(getUiSnapshot().overlays.deck).toBe(false)
+    expect(result.current).toBe(false)
+    act(() => { setOverlay('deck', true) })
+    expect(getUiSnapshot().overlays.extensionOpen).toBe(null)
+    act(() => setOverlay('deck', false))
   })
 })

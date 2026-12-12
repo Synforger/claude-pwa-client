@@ -46,7 +46,7 @@ import AttachmentsBar from '../features/chat/AttachmentsBar.jsx'
 import IdePlaceChip from '../features/ide/IdePlaceChip.jsx'
 import PlanApprovalBubble from '../features/plan-approval/PlanApprovalBubble.jsx'
 import PermissionWindowDialog from '../features/permission-window/PermissionWindowDialog.jsx'
-import { usePageExtensionOpen } from '../features/extensions/useExtensions.js'
+import { usePageOpen } from './usePageOpen.js'
 import { isApiTab } from '../_common/apiTab.js'
 import { useT } from '../i18n/t.js'
 
@@ -116,10 +116,10 @@ export default function ChatPanel({ sid }) {
     [activeSid, isApi, ui.viewModes],
   )
   const hidden = activeViewMode === 'terminal'
-  // 頁として開く拡張が出ている間、 メッセージの一覧はその場所を譲る (= 入力欄は残る)。 一覧と自動
+  // 頁として開く拡張か Deck の画面が出ている間、 メッセージの一覧はその場所を譲る (= 入力欄は残る)。 一覧と自動
   // スクロールには 'chat' でも 'terminal' でもない表示として渡す (= 閉じた時は、 端末から戻った時と
   // 同じ経路で最新へ寄せ直される)。
-  const pageOpen = usePageExtensionOpen()
+  const pageOpen = usePageOpen()
   const listMode = pageOpen ? 'page' : activeViewMode
 
   const { messages, setMessages, input, setInput } = useChatStorage(sessions)
