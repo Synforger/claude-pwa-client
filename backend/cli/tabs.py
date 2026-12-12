@@ -46,6 +46,8 @@
     tabs    ticket <new|show|mine|add|ask|close|pass> ...
                                  requests that cross tabs, kept as one ticket each that tabs only add to (usage: `backend/cli/ticket.py`)
     tabs    status             two lines on this tab's own tickets and child tabs, counted now (usage: `backend/cli/tab_status.py`)
+    tabs    deck <books|mine|add|set|done|ask|answer|review|...> ...
+                                 the tasks and the calendar of the tabs and the operator, in books (usage: `backend/cli/deck.py`)
     tabs    ide <command> ...
                                  read, mark and ask the VS Code window the operator last spoke to this tab from (the commands are the table of `backend/cli/ide.py`; with no word it prints them)
     tabs    tier-account <タブ> --label <名前> --parent <口座> --child <口座> | <タブ> --remove | --default ...
@@ -131,6 +133,7 @@ from backend.cli import ide as ide_command  # noqa: E402
 from backend.cli import rename as rename_command  # noqa: E402
 from backend.cli import tab_status as tab_status_command  # noqa: E402
 from backend.cli import child_start  # noqa: E402
+from backend.cli import deck as deck_command  # noqa: E402
 from backend.cli import ticket as ticket_command  # noqa: E402
 from backend.cli import tier_account as tier_account_command  # noqa: E402
 from backend.cli.peer_tab_lines import peer_tab_lines  # noqa: E402
@@ -979,6 +982,8 @@ def main(argv: list[str]) -> int:
         return tier_account_command.run(argv[1:], call)
     if argv[:1] == ["ticket"]:
         return ticket_command.run(argv[1:], call, outward_receiver, own_record)
+    if argv[:1] == ["deck"]:
+        return deck_command.run(argv[1:], call)
     if len(argv) == 2 and argv[0] == "page-url":
         return page_url(Path(argv[1]))
     if len(argv) == 2 and argv[0] == "sleep":

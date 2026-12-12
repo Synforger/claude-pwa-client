@@ -104,3 +104,15 @@ def links_of(database: DeckDatabase, item_id: int) -> list[Link]:
 def labels_of(database: DeckDatabase, item_id: int) -> list[str]:
     with database.reading() as connection:
         return label_rows.names_of(connection, item_id)
+
+
+def labels_by_item(database: DeckDatabase) -> dict[int, list[str]]:
+    """The labels of every row that has any, by row id."""
+    with database.reading() as connection:
+        return label_rows.names_by_item(connection)
+
+
+def list_links(database: DeckDatabase) -> list[Link]:
+    """Every line between rows, by id."""
+    with database.reading() as connection:
+        return link_rows.list_all(connection)

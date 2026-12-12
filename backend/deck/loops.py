@@ -1,7 +1,8 @@
 """What Deck does on a timer, in one place: `start_loops()` starts it and gives back the tasks so that the backend can stop
-them. For now that is the day's copy of each book file (`store/daily_backup.py`), checked every hour and made when the day
-has none yet. The backend calls `start_loops()` once at start (`main.py` holds that one line). No new resident is added: the
-tasks run in the backend's own loop.
+them. That is the day's copy of each book file (`store/daily_backup.py`), checked every hour and made when the day has none
+yet, and the patrol that sends again the notices still owed to tabs (`doors/notice_sender.py`), once soon after the start and
+then every few minutes. The backend calls `start_loops()` once at start (`main.py` holds that one line). No new resident is
+added: the tasks run in the backend's own loop.
 """
 from __future__ import annotations
 
@@ -9,7 +10,7 @@ import asyncio
 import logging
 from datetime import date, datetime
 from pathlib import Path
-from typing import Callable
+from typing import Awaitable, Callable
 
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.daily_backup import copy_path, take_daily_copy
@@ -18,8 +19,13 @@ logger = logging.getLogger(__name__)
 
 # How often the loop looks whether the day's copy is made.
 BACKUP_CHECK_INTERVAL_SEC = 3600.0
+# How long after the start the patrol first looks (the tabs of the backend are known by then), and how often it looks after.
+NOTICE_FIRST_LOOK_SEC = 30.0
+NOTICE_PATROL_INTERVAL_SEC = 300.0
 
 BookFiles = Callable[[], list[Path]]
+# What the patrol does at each look: send again what is owed. → how many notices were delivered.
+ResendNotices = Callable[[], Awaitable[int]]
 
 
 def declared_book_files() -> list[Path]:
@@ -55,7 +61,34 @@ async def backup_loop(book_files: BookFiles = declared_book_files, interval_sec:
         raise
 
 
-def start_loops(book_files: BookFiles = declared_book_files) -> list[asyncio.Task]:
+async def resend_owed_notices() -> int:
+    """Send again the notices owed in every declared book (the mouths are loaded here, when they are first needed)."""
+    from backend.deck.doors.notice_sender import resend_owed  # noqa: PLC0415
+    return await resend_owed()
+
+
+async def notice_loop(resend: ResendNotices = resend_owed_notices, first_look_sec: float = NOTICE_FIRST_LOOK_SEC,
+                      interval_sec: float = NOTICE_PATROL_INTERVAL_SEC) -> None:
+    """Look after `first_look_sec`, then every `interval_sec` seconds, and send again what is owed to tabs."""
+    logger.info("deck notice patrol started (first look in %ss, then every %ss)", first_look_sec, interval_sec)
+    try:
+        await asyncio.sleep(first_look_sec)
+        while True:
+            try:
+                delivered = await resend()
+                if delivered:
+                    logger.info("deck notice patrol: %d delivered", delivered)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                logger.exception("deck notice patrol iteration failed")
+            await asyncio.sleep(interval_sec)
+    except asyncio.CancelledError:
+        logger.info("deck notice patrol cancelled")
+        raise
+
+
+def start_loops(book_files: BookFiles = declared_book_files, resend: ResendNotices = resend_owed_notices) -> list[asyncio.Task]:
     """Start Deck's timers in the running event loop. → their tasks, for the backend to cancel at stop. `book_files` lists
-    the files to copy (every declared book's by default)."""
-    return [asyncio.create_task(backup_loop(book_files))]
+    the files to copy (every declared book's by default); `resend` sends the owed notices again."""
+    return [asyncio.create_task(backup_loop(book_files)), asyncio.create_task(notice_loop(resend))]
