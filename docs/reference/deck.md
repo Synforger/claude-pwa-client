@@ -74,7 +74,7 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 - `/deck/outlook` (タブ用) と `/deck/operator/outlook` (画面用): 口座ごとの 7 日の窓 (その口座の `seven_day_resets_at` までの 7 日)。
   窓に due が入る葉 (見積もりか実績を持つ最も下の行。 due が無ければ上の行の due) の、 見積もり・これからの分・実績を足し、
   口座の残りと比べます。 頭の $ と時間は担当の段の口座 (`tier_accounts` の `parent`)、 子の $ は `child` の口座に数えます。 % は
-  口座の `usage_yardstick` (1% の $) で割り、 値が無ければ出しません。
+  口座の物差し (`usage_yardstick` の file が持つ 1% の $) で割り、 値が無ければ出しません。
 - `/deck/calendar`・`/deck/operator/calendar`: タブが使う帳面が持つ予定を読んで答えます (取り込みと形は下の「予定」)。
 
 ### 一覧・週・月
@@ -180,6 +180,21 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-usd <$> --actual
 `start` の値は `PATCH /deck/items/{book}/{item}` で、 `done` の値は `POST /deck/items/{book}/{item}/actual` で書いてから、
 `/start`・`/state` を呼びます (口は 1 回で 1 つの書きだけを受けます)。 `set` の `--actual-*` も数として読みます。
 
+### 締切・待ち・済の証拠・印
+
+- **締切 (`deadline`) は動かせません**。 タブは締切の無い行に締切を置けますが、 置いてある締切を変える・消すのは人 (操作者の画面) だけで、
+  タブが触ると `deadline_fixed` で断られます。 締切を置く書き (作る時も直す時も) は、 誰との約束か `deadline_with` を必ず持ち、
+  無ければ `deadline_with_required` で断られます。 すでにある行 (締切があって `deadline_with` が空) は、 締切に触る書きの時だけ断られ、
+  触らない書きは通ります。
+- **待っている相手が残る行は済にできません**。 `waiting_on` が空でない行の `done` への移りは `waiting_on_left` で断られます。
+  相手から結果が返ってから `waiting_on` を空にして、 済にします。
+- **済の証拠 (`done_evidence`)**: タスクは必須 (無ければ `evidence_required`)、 サブタスクは任意です (成果物の在処を書けます)。
+- **印**は返すだけで、 書きは断りません。 着手の予定日を過ぎて未着手 (`late_start`)・締切を過ぎた (`overdue`)・due だけ過ぎた (`due_passed`)・
+  締切まで 3 日以内 (`deadline_soon`)・due まで 3 日以内 (`date_soon`)・due が上の行の締切より後 (`due_after_deadline`)・due が親の due より後
+  (`due_after_parent_due`。 サブタスクとタスク、 タスクとプロジェクト、 プロジェクトと目標の間)・開いている目標 (済・取り消し・常設を除く) が帳面の中で
+  7 つを超えた時の、 開いている目標の全部 (`too_many_goals`)・ほか (開いて 3 日を超えたタスク・大きさが目安の外・待ちの条件・待ちと「いつか」の停滞)。
+  見直し (`review`) が拾うのは `overdue`・`due_passed`・`deadline_soon`・`date_soon` と待ち・「いつか」の印です。
+
 ### あなたの番の順
 
 `your-turn` の `open` は、 全タスクとサブタスクの優先の 1 本の順 (`backend/deck/rules/priority_order.py`) で並びます。 依存で止められた物が下、
@@ -209,7 +224,7 @@ deadline が 3 日以内の物 (止めている行は、 止められている�
 | `deck_books_dir` | 帳面の宣言の folder (無ければ器の config の下の deck/books folder) |
 | `deck_write_check` / `deck_covers_check` | 番人の 2 つの命令の言葉 (無ければ番人の `peers.py`) |
 | `deck_move_tickets_on_start` | `true` の時だけ、 起動で閉じていない票を行に移す (既定は切り。 上の「票から行への移し」)。 印があれば何もしない |
-| `usage_yardstick` | 口座ごとの 1% の $ (見通しの % に使う。 無ければ % を出さない) |
+| `usage_yardstick` | 物差しの JSON の path (本番は `~/agent-platform/state/token-usage/yardstick-now.json`)。 中身は口座ごとの 1% の $ (見通しの % に使う。 file か口座の値が無ければ % を出さない) |
 
 ## 予定
 
@@ -261,10 +276,15 @@ log に書かず、 読みは件数の 1 行 (`deck calendar: calendars=2 unread
 どの暦にも無い予定 (定例の会議など) は `calendar_service.add_deck_entry` で足します。 題と、 始まりと終わり (offset 付きの時刻、 終日なら日付で、
 終わりは最後の日の翌日) を渡します。 Deck だけの予定として印を付け、 読みは上書きも削除もせず、 外の暦へは書きません。 暦の名前は `deck` です。
 
+タブは `tabs deck calendar add <題> <開始> <終わり> [--all-day] [--book <帳面>]` で足します。 開始と終わりは offset 付きの ISO 8601 の時刻で、
+`--all-day` の時は `YYYY-MM-DD` (終わりは最後の日の翌日) です。 `--book` を省くと、 呼んだタブの段の既定の帳面に入ります。
+足した予定は `tabs deck calendar <from> <to> [--book <帳面>]` の読みにそのまま出ます (`--book` を省くと既定の帳面)。
+
 ### 口
 
-`GET /deck/calendar?tab=<tab id>&from=<ISO>&to=<ISO>` と `GET /deck/operator/calendar?session=<tab id>&from=<ISO>&to=<ISO>` は、
-タブが使う帳面から [`/calendar/events`](calendar.md#the-endpoint) と同じ形で答えます。
+`GET /deck/calendar?tab=<tab id>&from=<ISO>&to=<ISO>[&book=<帳面>]` と `GET /deck/operator/calendar?session=<tab id>&from=<ISO>&to=<ISO>` は、
+タブが使う帳面 (タブの口は `book` で別の帳面を選べ、 読めない帳面は書きと同じ 404 `deck_unknown_book`) から
+[`/calendar/events`](calendar.md#the-endpoint) と同じ形で答えます。
 
 | 状態と code | |
 |---|---|
@@ -275,6 +295,13 @@ log に書かず、 読みは件数の 1 行 (`deck calendar: calendars=2 unread
 | 502 `calendar_unreachable` | 鍵の file がある帳面が、 一度も読めていない (開いた時に読みを試さなかった時も、 試みが 10 分以内だった時も、 見回りの読みだけが失敗している時も同じ) |
 
 開いた時の読みが失敗しても、 前に一度でも読めた帳面は、 持っている予定を出します。
+
+`POST /deck/calendar` は、 タブが Deck だけの予定を帳面に足します (`tabs deck calendar add`)。 body は `tab`・`title`・`starts_at`・`ends_at`・
+`all_day` (省くと false)・`book` (省くとタブの段の既定の帳面) で、 答えは `{ok, book, event: {id, title, start, end, all_day}}`、 `event` は
+`GET /deck/calendar` の予定と同じ id・形です。 帳面を読めないタブには 404 `deck_unknown_book` (宣言の無い帳面と同じ答え) を返します。
+題は行の書きと同じく番人が帳面の置き場への文として照らし、 断られたら 403 `deck_refused` (理由と当たった行つき)、 照らしが走らなかった時は 503
+`deck_check_failed` です。 題が空・時刻の形が違う (offset の無い時刻も)・終わりが始まりより前の時は 400 `deck_refused` で、 `params.codes` に `missing_field:title`・
+`invalid_time:starts_at`・`invalid_time:ends_at`・`end_before_start` を返し、 何も残しません。 外の暦 (Google・CalDAV) へは書きません。
 
 ### 表
 

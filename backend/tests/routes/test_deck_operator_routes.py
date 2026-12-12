@@ -75,7 +75,7 @@ def test_the_operator_closes_a_goal_and_orders_rows_and_nothing_they_write_is_ju
     deck_env.guard.answer(write={"refuse_containing": "SECRET"})
     judged_before = len(deck_env.guard.calls("write"))
     made = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
-        "level": "goal", "title": "About SECRET", "deadline": "2099-12-31", "due": "2099-12-30", "done_condition": "x"}})
+        "level": "goal", "title": "About SECRET", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-30", "done_condition": "x"}})
     assert made.status_code == 200 and len(deck_env.guard.calls("write")) == judged_before
     goals = [row["id"] for row in deck_env.screen.get("/deck/operator/items").json()["books"][0]["items"] if row["level"] == "goal"]
     reversed_goals = list(reversed(goals))

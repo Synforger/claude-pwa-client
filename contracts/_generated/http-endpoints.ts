@@ -2204,6 +2204,33 @@ export interface GetDeckCalendarResponse {
   unread_calendars: number
 }
 
+/** POST /deck/calendar request body */
+export interface PostDeckCalendarRequest {
+  tab: string
+  /** the book the event is kept in; the tab's own book when left out */
+  book?: string | null
+  title: string
+  /** an ISO 8601 time with its offset, or `YYYY-MM-DD` for an all-day event */
+  starts_at: string
+  /** an ISO 8601 time with its offset not before `starts_at`, or for an all-day event the day after the last one */
+  ends_at: string
+  /** true when both times are dates (false when left out) */
+  all_day?: boolean | null
+}
+
+/** POST /deck/calendar response */
+export interface PostDeckCalendarResponse {
+  ok: boolean
+  book: string
+  event: {
+    id: string
+    title: string
+    start: string
+    end: string
+    all_day: boolean
+  }
+}
+
 /** GET /deck/operator/books response */
 export interface GetDeckOperatorBooksResponse {
   ok: boolean

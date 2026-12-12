@@ -8,6 +8,7 @@ import sqlite3
 
 from backend.deck.item import Item
 from backend.deck.refused import Refused
+from backend.deck.rules.deadline_rules import deadline_problems
 from backend.deck.rules.required_fields import entry_value_problems, item_problems
 from backend.deck.store import event_log, item_rows
 from backend.deck.vocabulary import CLOSED_STATES, EventKind, Level, State
@@ -18,7 +19,7 @@ def checked_insert(connection: sqlite3.Connection, now: str, writer: Writer, ite
     """Add `item` at the end of its siblings if it may be made. `standing` lets a row carry a `permanent_key` (the standing
     rows of `permanent_service` do). Raises `Refused`. → the row as kept (with its id)."""
     parent = item_rows.get(connection, item.parent_id) if item.parent_id is not None else None
-    problems = [*item_problems(item, parent), *entry_value_problems(item)]
+    problems = [*item_problems(item, parent), *entry_value_problems(item), *deadline_problems(None, item, writer)]
     if item.state in CLOSED_STATES:
         problems.append("create_state_not_allowed")
     if item.permanent_key is not None and not standing:

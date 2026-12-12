@@ -1,7 +1,8 @@
-"""The warnings on a row: started late, a deadline past, a due past with no deadline past, a due or deadline within 3 days,
-a due that falls after the nearest deadline above it, a task open more than 3 days, a size outside the guide, a waiting
-row that names its condition, a waiting row not touched for 5 days, a `someday` row not touched for 14. Pure. A mark is only returned: no write is refused for it. The days are counted from the last line
-of the row's record. Used by `service/read_service.py`.
+"""The warnings on a row: started late, a deadline past, a due past with no deadline past, a deadline within 3 days, a due within
+3 days, a due that falls after the nearest deadline above it or after the due of its parent, a goal among more than 7 open
+goals, a task open more than 3 days, a size outside the guide, a waiting row that names its condition, a waiting row not touched
+for 5 days, a `someday` row not touched for 14. Pure. A mark is only returned: no write is refused for it. The days are counted
+from the last line of the row's record. Used by `service/read_service.py`.
 """
 from __future__ import annotations
 
@@ -13,14 +14,14 @@ from backend.deck.rules.dates import parse_date, parse_time
 from backend.deck.rules.hand_position import ancestors
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.thresholds import (
-    DATE_SOON_DAYS, GOAL_DAYS_MAX, GOAL_DAYS_MIN, OPEN_DAYS_MAX, PROJECT_DAYS_MAX, PROJECT_DAYS_MIN, SOMEDAY_STALE_DAYS,
-    TASK_HOURS_MAX, TASK_HOURS_MIN, WAIT_STALE_DAYS,
+    DATE_SOON_DAYS, GOAL_DAYS_MAX, GOAL_DAYS_MIN, OPEN_DAYS_MAX, OPEN_GOALS_MAX, PROJECT_DAYS_MAX, PROJECT_DAYS_MIN,
+    SOMEDAY_STALE_DAYS, TASK_HOURS_MAX, TASK_HOURS_MIN, WAIT_STALE_DAYS,
 )
 from backend.deck.vocabulary import CLOSED_STATES, Level, Mark, State
 
 # The marks the review shows (the rest are warnings on a row, shown beside it). `DUE_PASSED` is the weaker form of
 # `OVERDUE`: a due is a target day the team set (often copied from the rough date of an outside list), a deadline is a promise.
-REVIEW_MARKS = frozenset({Mark.OVERDUE, Mark.DUE_PASSED, Mark.DATE_SOON, Mark.WAIT_HAS_CONDITION, Mark.WAIT_STALE, Mark.SOMEDAY_STALE})
+REVIEW_MARKS = frozenset({Mark.OVERDUE, Mark.DUE_PASSED, Mark.DEADLINE_SOON, Mark.DATE_SOON, Mark.WAIT_HAS_CONDITION, Mark.WAIT_STALE, Mark.SOMEDAY_STALE})
 
 
 def marks_of(item: Item, items_by_id: Mapping[int, Item], today: date, now: datetime, last_changed: datetime | None = None) -> list[Mark]:
@@ -30,17 +31,23 @@ def marks_of(item: Item, items_by_id: Mapping[int, Item], today: date, now: date
         return []
     marks: list[Mark] = []
     start, due, deadline = parse_date(item.start_planned), parse_date(item.due), parse_date(item.deadline)
-    dates = [day for day in (due, deadline) if day is not None]
+    soon_limit = today + timedelta(days=DATE_SOON_DAYS)
     if start is not None and start < today and item.state is State.TODO:
         marks.append(Mark.LATE_START)
     if deadline is not None and deadline < today:
         marks.append(Mark.OVERDUE)
     elif due is not None and due < today:
         marks.append(Mark.DUE_PASSED)
-    if any(today <= day <= today + timedelta(days=DATE_SOON_DAYS) for day in dates):
+    if deadline is not None and today <= deadline <= soon_limit:
+        marks.append(Mark.DEADLINE_SOON)
+    if due is not None and today <= due <= soon_limit:
         marks.append(Mark.DATE_SOON)
     if due is not None and (limit := _nearest_deadline_above(item, items_by_id)) is not None and due > limit:
         marks.append(Mark.DUE_AFTER_DEADLINE)
+    if due is not None and (parent_due := _parent_due(item, items_by_id)) is not None and due > parent_due:
+        marks.append(Mark.DUE_AFTER_PARENT_DUE)
+    if _is_among_too_many_goals(item, items_by_id):
+        marks.append(Mark.TOO_MANY_GOALS)
     if _is_open_too_long(item, now):
         marks.append(Mark.OPEN_TOO_LONG)
     if _is_off_guide(item, start, due, deadline):
@@ -68,6 +75,21 @@ def _nearest_deadline_above(item: Item, items_by_id: Mapping[int, Item]) -> date
         if (deadline := parse_date(parent.deadline)) is not None:
             return deadline
     return None
+
+
+def _parent_due(item: Item, items_by_id: Mapping[int, Item]) -> date | None:
+    parent = items_by_id.get(item.parent_id) if item.parent_id is not None else None
+    return parse_date(parent.due) if parent is not None else None
+
+
+def _is_open_goal(item: Item) -> bool:
+    return item.level is Level.GOAL and item.state not in CLOSED_STATES and item.permanent_key is None
+
+
+def _is_among_too_many_goals(item: Item, items_by_id: Mapping[int, Item]) -> bool:
+    """Whether `item` is an open goal of a book that holds more open goals than `OPEN_GOALS_MAX` (a standing goal is not
+    counted)."""
+    return _is_open_goal(item) and sum(1 for row in items_by_id.values() if _is_open_goal(row)) > OPEN_GOALS_MAX
 
 
 def _is_open_too_long(item: Item, now: datetime) -> bool:

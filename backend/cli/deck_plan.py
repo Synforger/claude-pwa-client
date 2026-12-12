@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import urllib.parse
 from dataclasses import dataclass
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
 from backend.deck.item import ACTUAL_FIELDS, EDITABLE_FIELDS, ESTIMATE_FIELDS
+from backend.deck.rules.dates import parse_date
 from backend.deck.rules.judged_text import ASK_DONE_CONDITION
 from backend.deck.vocabulary import LinkKind
 
@@ -313,10 +315,37 @@ def _given(given: dict[str, str], **names: str) -> dict[str, str]:
 
 
 def _calendar(rest: list[str], tab: str, session: str | None) -> Plan:
-    plain, _, _ = _options(rest, set())
+    if rest[:1] == ["add"]:
+        return _calendar_add(rest[1:], tab)
+    plain, given, _ = _options(rest, {"--book"})
     if len(plain) != 2:
-        raise BadWords("使い方: tabs deck calendar <from の ISO 時刻> <to の ISO 時刻>")
-    return Plan("GET", f"/deck/calendar?{urllib.parse.urlencode({'tab': tab, 'from': plain[0], 'to': plain[1]})}")
+        raise BadWords("使い方: tabs deck calendar <from の ISO 時刻> <to の ISO 時刻> [--book <名>] / tabs deck calendar add <題> <開始> <終わり> [--all-day] [--book <名>]")
+    query = {"tab": tab, "from": plain[0], "to": plain[1], **_given(given, book="--book")}
+    return Plan("GET", f"/deck/calendar?{urllib.parse.urlencode(query)}")
+
+
+def _calendar_add(rest: list[str], tab: str) -> Plan:
+    plain, given, on = _options(rest, {"--book"}, {"--all-day"})
+    if len(plain) != 3:
+        raise BadWords("使い方: tabs deck calendar add <題> <開始> <終わり> [--all-day] [--book <名>] "
+                       "(開始と終わりは offset つきの ISO 8601 の時刻。 --all-day の時は YYYY-MM-DD で、 終わりは最後の日の翌日)")
+    title, starts_at, ends_at = plain
+    all_day = "--all-day" in on
+    for name, text in (("開始", starts_at), ("終わり", ends_at)):
+        if all_day and parse_date(text) is None:
+            raise BadWords(f"--all-day の{name}は YYYY-MM-DD で書いてください: {text}")
+        if not all_day and not _has_offset(text):
+            raise BadWords(f"{name}は offset つきの ISO 8601 の時刻で書いてください (例 2026-12-15T15:00:00+09:00。 終日なら --all-day と YYYY-MM-DD): {text}")
+    return Plan("POST", "/deck/calendar", {"tab": tab, "title": title, "starts_at": starts_at, "ends_at": ends_at, "all_day": all_day,
+                                           **_given(given, book="--book")})
+
+
+def _has_offset(text: str) -> bool:
+    """Whether `text` is an ISO 8601 time that names its offset (the backend reads one with no offset as UTC)."""
+    try:
+        return datetime.fromisoformat(text).tzinfo is not None
+    except ValueError:
+        return False
 
 
 _HANDLERS = {

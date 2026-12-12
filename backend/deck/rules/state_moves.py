@@ -3,14 +3,14 @@ move, the parent and the writer, and answers with the codes of what is wrong, an
 
 The moves: a provisional row leaves only by the operator's hand (a tab may still cancel its own mistake), a task is done
 only with its proof, a row that needs a human answer is done only by a human write, a project is closed by its owner, a
-task by its assignee, a goal by the operator, a row is cancelled only with a reason, a task or subtask enters `doing` only with
+task by its assignee, a goal by the operator, a row that still names whom it waits on is not done, a row is cancelled only with a reason, a task or subtask enters `doing` only with
 its estimates and `done` only with its actuals, and a standing row is never closed.
 Used by `service/item_service.py`.
 """
 from __future__ import annotations
 
 from backend.deck.item import Item
-from backend.deck.rules.required_fields import entry_value_problems, item_problems
+from backend.deck.rules.required_fields import entry_value_problems, is_blank, item_problems
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, State
 from backend.deck.writer import Writer
 
@@ -35,7 +35,7 @@ def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer
     if before.permanent_key is not None and after.state in CLOSED_STATES:
         return ["permanent_cannot_close"]
     problems = _permission_problems(before, after, writer)
-    return problems or [*item_problems(after, parent), *entry_value_problems(after)]
+    return problems or [*_waiting_problems(after), *item_problems(after, parent), *entry_value_problems(after)]
 
 
 def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]:
@@ -48,6 +48,11 @@ def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]
     if before.level is Level.GOAL and after.state in CLOSED_STATES and not writer.is_human:
         return ["operator_only:close_goal"]
     return []
+
+
+def _waiting_problems(after: Item) -> list[str]:
+    """A row that still names whom it waits on is not done: the answer comes back, `waiting_on` is emptied, then it is done."""
+    return ["waiting_on_left"] if after.state is State.DONE and not is_blank(after.waiting_on) else []
 
 
 def _may_close(item: Item, writer: Writer) -> bool:

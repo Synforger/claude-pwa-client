@@ -6,7 +6,7 @@ from datetime import date, datetime, timedelta, timezone
 from backend.deck.rules.health_advice import advised_health
 from backend.deck.rules.marks import REVIEW_MARKS, all_marks, marks_of
 from backend.deck.vocabulary import Health, Mark, State
-from backend.tests.deck.builders import goal, project, task
+from backend.tests.deck.builders import goal, project, subtask, task
 
 TODAY = date(2026, 12, 12)
 NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
@@ -33,11 +33,78 @@ def test_a_deadline_that_is_past_is_overdue_and_a_due_past_alone_is_the_weaker_m
     assert Mark.OVERDUE not in marks(task(id=3, deadline="2026-12-13", due="2026-12-12", created_at=RECENT))
 
 
-def test_a_date_within_three_days_is_marked_and_four_days_ahead_is_not() -> None:
+def test_a_due_within_three_days_is_marked_and_four_days_ahead_is_not() -> None:
     assert Mark.DATE_SOON in marks(task(id=3, due="2026-12-15", created_at=RECENT))
-    assert Mark.DATE_SOON in marks(task(id=3, deadline="2026-12-12", due="2026-12-12", created_at=RECENT))
+    assert Mark.DATE_SOON in marks(task(id=3, due="2026-12-12", created_at=RECENT))
     assert Mark.DATE_SOON not in marks(task(id=3, due="2026-12-16", created_at=RECENT))
     assert Mark.DATE_SOON not in marks(task(id=3, due="2026-12-10", created_at=RECENT))
+
+
+def test_a_deadline_within_three_days_has_its_own_mark_and_does_not_make_the_due_mark() -> None:
+    near = marks(task(id=3, deadline="2026-12-15", deadline_with="the client", due="2026-12-20", created_at=RECENT))
+    assert Mark.DEADLINE_SOON in near and Mark.DATE_SOON not in near
+    assert Mark.DEADLINE_SOON in marks(task(id=3, deadline="2026-12-12", due="2026-12-12", created_at=RECENT))
+    assert Mark.DEADLINE_SOON not in marks(task(id=3, deadline="2026-12-16", due="2026-12-12", created_at=RECENT))
+    assert Mark.DEADLINE_SOON not in marks(task(id=3, deadline="2026-12-11", due="2026-12-11", created_at=RECENT))
+    assert Mark.DEADLINE_SOON not in marks(task(id=3, due="2026-12-13", created_at=RECENT))
+
+
+def test_a_due_and_a_deadline_both_near_make_both_marks() -> None:
+    both = marks(task(id=3, deadline="2026-12-14", due="2026-12-13", created_at=RECENT))
+    assert Mark.DEADLINE_SOON in both and Mark.DATE_SOON in both
+
+
+def test_a_due_after_the_due_of_its_parent_is_marked_at_every_level() -> None:
+    top = goal(id=1, deadline="2026-12-31", due="2026-12-30")
+    middle = project(id=2, parent_id=1, due="2026-12-20")
+    leaf = task(id=3, parent_id=2, due="2026-12-20")
+    assert Mark.DUE_AFTER_PARENT_DUE not in marks(leaf, (top, middle))
+    assert Mark.DUE_AFTER_PARENT_DUE in marks(leaf.with_changes(due="2026-12-21"), (top, middle))
+    assert Mark.DUE_AFTER_PARENT_DUE in marks(middle.with_changes(due="2026-12-31"), (top,))
+    step = subtask(id=4, parent_id=3, due="2026-12-22")
+    assert Mark.DUE_AFTER_PARENT_DUE in marks(step, (top, middle, leaf))
+    assert Mark.DUE_AFTER_PARENT_DUE not in marks(step.with_changes(due="2026-12-19"), (top, middle, leaf))
+
+
+def test_a_parent_with_no_due_or_a_row_with_no_due_has_no_due_after_parent_mark() -> None:
+    parent = project(id=2, due=None)
+    assert Mark.DUE_AFTER_PARENT_DUE not in marks(task(id=3, parent_id=2, due="2026-12-25"), (parent,))
+    assert Mark.DUE_AFTER_PARENT_DUE not in marks(task(id=3, parent_id=2, due=None), (project(id=2, due="2026-12-20"),))
+
+
+def test_the_due_after_the_deadline_above_mark_is_kept_next_to_the_due_after_parent_due_mark() -> None:
+    above = goal(id=1, deadline="2026-12-20", due="2026-12-19")
+    middle = project(id=2, parent_id=1, due="2026-12-18")
+    found = marks(task(id=3, parent_id=2, due="2026-12-21", created_at=RECENT), (above, middle))
+    assert Mark.DUE_AFTER_DEADLINE in found and Mark.DUE_AFTER_PARENT_DUE in found
+
+
+def goals(count: int, **changes):
+    return [goal(id=number, **changes) for number in range(1, count + 1)]
+
+
+def test_more_than_seven_open_goals_mark_every_open_goal_and_seven_do_not() -> None:
+    seven = goals(7)
+    assert all(Mark.TOO_MANY_GOALS not in marks(row, seven) for row in seven)
+    eight = goals(8)
+    assert all(Mark.TOO_MANY_GOALS in marks(row, eight) for row in eight)
+
+
+def test_a_closed_goal_and_a_standing_goal_are_not_counted_and_do_not_carry_the_mark() -> None:
+    open_seven = goals(7)
+    done = goal(id=8, state=State.DONE)
+    cancelled = goal(id=9, state=State.CANCELLED, cancel_reason="r")
+    standing = goal(id=10, permanent_key="daily", deadline=None, due=None)
+    rows = (*open_seven, done, cancelled, standing)
+    assert all(Mark.TOO_MANY_GOALS not in marks(row, rows) for row in rows)
+    assert Mark.TOO_MANY_GOALS in marks(open_seven[0], (*open_seven, goal(id=11)))
+    assert Mark.TOO_MANY_GOALS not in marks(standing, (*goals(8), standing))
+
+
+def test_the_too_many_goals_mark_is_in_all_marks_and_only_for_goals() -> None:
+    eight = goals(8)
+    kept = all_marks([*eight, project(id=20, parent_id=1)], TODAY, NOW)
+    assert set(kept) == {row.id for row in eight} and all(found == [Mark.TOO_MANY_GOALS] for found in kept.values())
 
 
 def test_a_due_after_the_nearest_deadline_above_is_marked() -> None:
@@ -109,9 +176,10 @@ def test_marks_are_only_returned_for_the_rows_that_have_one() -> None:
     assert all_marks(rows, TODAY, NOW) == {3: [Mark.DUE_PASSED]}
 
 
-def test_the_review_is_five_marks_and_the_weaker_due_mark_and_the_other_marks_are_not_in_it() -> None:
-    assert REVIEW_MARKS == {Mark.OVERDUE, Mark.DUE_PASSED, Mark.DATE_SOON, Mark.WAIT_HAS_CONDITION, Mark.WAIT_STALE,
-                            Mark.SOMEDAY_STALE}
+def test_the_review_is_the_date_marks_and_the_wait_marks_and_the_other_marks_are_not_in_it() -> None:
+    assert REVIEW_MARKS == {Mark.OVERDUE, Mark.DUE_PASSED, Mark.DEADLINE_SOON, Mark.DATE_SOON, Mark.WAIT_HAS_CONDITION,
+                            Mark.WAIT_STALE, Mark.SOMEDAY_STALE}
+    assert not {Mark.DUE_AFTER_PARENT_DUE, Mark.TOO_MANY_GOALS} & REVIEW_MARKS
     assert Mark.LATE_START not in REVIEW_MARKS
 
 

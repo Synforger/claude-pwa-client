@@ -1,6 +1,6 @@
 """The doors of Deck for the tabs (`docs/reference/deck.md`): the books a tab may read, the rows of them, the questions a tab asks when
 it starts and ends (`mine`, `order`, `review`, `marks`), and every write a tab makes (a row, its fields, its state, its taking up,
-its actuals, an answer, the order, the lines and labels). `tabs deck` calls them. The caller is the tab (`tab`, its id): the
+its actuals, an answer, the order, the lines and labels, an event only Deck has). `tabs deck` calls them. The caller is the tab (`tab`, its id): the
 backend finds its tier and makes the writer, and a tab reads only the books the guard says it may read; each text a tab writes
 is judged by the guard as a message to the place of the book first. They answer calls from this machine only. The operator's screen
 uses `routes/deck_operator.py`, which the guard closes to the tabs.
@@ -32,13 +32,13 @@ from backend.deck.item import Item
 from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
 from backend.deck.rules.source_key import split_source_key
-from backend.deck.service import item_service, label_service, link_service, permanent_service, read_service
+from backend.deck.service import calendar_service, item_service, label_service, link_service, permanent_service, read_service
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, State
 from backend._generated.http_endpoints import (
-    PatchDeckItemsBookItemRequest, PostDeckDecisionsRequest, PostDeckItemsBookItemActualRequest,
+    PatchDeckItemsBookItemRequest, PostDeckCalendarRequest, PostDeckDecisionsRequest, PostDeckItemsBookItemActualRequest,
     PostDeckItemsBookItemAnswerRequest, PostDeckItemsBookItemLabelsRequest, PostDeckItemsBookItemStartRequest,
     PostDeckItemsBookItemStateRequest, PostDeckItemsBookReorderRequest, PostDeckItemsRequest, PostDeckLinksRequest)
 
@@ -247,10 +247,11 @@ async def get_outlook(request: Request, tab: str, book: str | None = None) -> di
 
 @router.get("/deck/calendar")
 async def get_calendar(request: Request, response: Response, tab: str, time_from: str = Query(..., alias="from"),
-                       time_to: str = Query(..., alias="to")) -> dict:
-    """The events of the calendars of the book the tab uses between two times (kept in the book, read by `calendar_door.py`)."""
+                       time_to: str = Query(..., alias="to"), book: str | None = None) -> dict:
+    """The events of the calendars of the book between two times (the one `book` names, else the one the tab uses; kept in the
+    book, read by `calendar_door.py`)."""
     caller = await _serve(request, tab)
-    book, database = await _book(caller, default_book_name(caller))
+    book, database = await _book(caller, book or default_book_name(caller))
     return await calendar_door.read_calendar(response, book.name, database, time_from, time_to)
 
 
@@ -404,3 +405,14 @@ async def post_decision(request: Request, body: PostDeckDecisionsRequest) -> dic
 
     made = await _write(declaration, judged_text(fields), work)
     return {"ok": True, "book": declaration.name, "item": await _in_thread(_row, declaration, database, made.id or 0)}
+
+
+@router.post("/deck/calendar")
+async def post_calendar_entry(request: Request, body: PostDeckCalendarRequest) -> dict:
+    """Keep an event only Deck has in the book (nothing is written to a calendar outside). The title is judged as a row's words are."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, body.book or default_book_name(caller))
+    entry = await _write(declaration, body.title, lambda: calendar_service.add_deck_entry(
+        database, title=body.title, starts_at=body.starts_at, ends_at=body.ends_at, all_day=bool(body.all_day)))
+    return {"ok": True, "book": declaration.name,
+            "event": {"id": entry.entry_id, "title": entry.title, "start": entry.starts_at, "end": entry.ends_at, "all_day": entry.all_day}}

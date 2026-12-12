@@ -8,7 +8,8 @@ from typing import Any
 # The marks of a row said in words (the codes are those of `backend/deck/vocabulary.py`).
 MARK_WORDS = {
     "late_start": "開始が遅れている", "overdue": "期限を過ぎた", "due_passed": "due を過ぎた", "date_soon": "期限が 3 日以内",
-    "due_after_deadline": "due が deadline より後", "open_too_long": "開いて 3 日を超えた", "size_off_guide": "大きさが目安の外",
+    "deadline_soon": "締切が 3 日以内", "due_after_deadline": "due が deadline より後", "due_after_parent_due": "due が親の due より後",
+    "too_many_goals": "開いている目標が 7 つを超えた", "open_too_long": "開いて 3 日を超えた", "size_off_guide": "大きさが目安の外",
     "wait_has_condition": "待ちの条件が書いてある", "wait_stale": "待ちが 5 日動いていない", "someday_stale": "「いつか」が 14 日動いていない",
 }
 STATE_WORDS = {"provisional": "仮", "todo": "未着手", "doing": "進行中", "waiting": "待ち", "someday": "いつか", "done": "済", "cancelled": "取りやめ"}
@@ -112,6 +113,9 @@ def wrote_text(body: dict[str, Any], verb: str) -> str:
     told = f"  (知らせる相手: {', '.join(body['told'])})" if body.get("told") else ""
     if "item" in body:
         return f"{verb}: {row_line(body['item'])}{told}"
+    if "event" in body:
+        event = body["event"]
+        return f"{verb}: {event['start']} → {event['end']}  {event['title']}  ({event['id']})"
     if "link" in body:
         return f"{verb}: 線 {body['link']['id']} ({body['link']['kind']})"
     return f"{verb}{told}"
