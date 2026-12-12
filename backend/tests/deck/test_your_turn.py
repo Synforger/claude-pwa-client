@@ -89,7 +89,7 @@ def test_a_deadline_within_three_days_is_above_the_hand_order_of_another_book() 
         ask(database, ids["task"], "A first in hand", "2026-12-05")
 
     def urgent_far_down(database: DeckDatabase, ids: dict) -> None:
-        ask(database, another_task(database, ids), "B urgent", "2026-12-30", deadline="2026-12-03")
+        ask(database, another_task(database, ids), "B urgent", "2026-12-30", deadline="2026-12-03", deadline_with="the client")
 
     alpha, beta = two_books(first_in_hand, urgent_far_down, extra_tasks=3)
     try:
