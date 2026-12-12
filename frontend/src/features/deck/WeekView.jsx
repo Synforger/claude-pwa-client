@@ -25,7 +25,7 @@ const SEVEN_DAYS_PX = 640
 const SIDE_BY_SIDE_PX = 960
 const DEADLINE_PREFIX = '⚑ '
 
-const calendarNote = (status) => ({ unconnected: 'deck.week_not_connected', unreadable: 'deck.week_load_error', no_tab: 'deck.week_no_tab', unknown_tab: 'deck.week_unknown_tab', no_book: 'deck.week_no_book' })[status]
+const calendarNote = (status) => ({ unconnected: 'deck.week_not_connected', unreadable: 'deck.week_load_error', failed: 'deck.week_load_failed', no_tab: 'deck.week_no_tab', unknown_tab: 'deck.week_unknown_tab', no_book: 'deck.week_no_book' })[status]
 
 export default function WeekView() {
   const t = useT()
@@ -70,7 +70,11 @@ export default function WeekView() {
               <button type="button" className="deck-choice" aria-pressed={scopeAll} onClick={() => setScopeAll(true)} data-testid="deck-week-scope-all">{t('deck.week_scope_all')}</button>
             </div>
           )}
-          {note && <span className={calendar.status === 'unreadable' ? 'deck-note deck-note-error' : 'deck-note'} data-testid="deck-week-note">{t(note)}</span>}
+          {note && (
+            <span className={calendar.status === 'unreadable' ? 'deck-note deck-note-error' : 'deck-note'} data-testid="deck-week-note" data-code={calendar.code ?? undefined}>
+              {t(note, { code: calendar.code })}
+            </span>
+          )}
           {calendar.unreadCount > 0 && <span className="deck-note deck-note-error" data-testid="deck-week-unread">{t('deck.week_unread', { count: calendar.unreadCount })}</span>}
         </div>
       )}

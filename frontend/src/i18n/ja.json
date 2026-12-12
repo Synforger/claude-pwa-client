@@ -632,6 +632,7 @@
   "deck.week_no_title": "(題なし)",
   "deck.week_not_connected": "この段の暦はまだ繋がっていません",
   "deck.week_load_error": "予定を読めません",
+  "deck.week_load_failed": "予定を読めませんでした ({code})",
   "deck.week_no_tab": "タブを開くと、その段の予定が出ます",
   "deck.week_unknown_tab": "このタブは Deck に知られていないため、予定を出せません",
   "deck.week_no_book": "このタブの段の帳面はまだありません",
