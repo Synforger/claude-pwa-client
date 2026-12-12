@@ -6,10 +6,14 @@ launcher reads the tier from the first message). Its tiers are read from its fol
 `terminal/tier.py`: `normal`, and every folder in the `tiers/` of a tier, as deep as they go (= `tiers/<A>/tiers/<B>`;
 folders whose name starts with `_` or `.` are not tiers). Every `TICK_SEC` the backend places a tab for each tier that
 is not in the record yet (`record.py`).
+The same look does two more things, for every agent that can be started from a first message (= `tier_agents`), with
+`tier_tabs` or without: it records a tier whose tab is already there (= a tab the operator opened by hand), and it gives
+a tab that still has the name earlier versions chose (= the names of its tier's folders joined) the name of its tier's
+own folder. Only placing needs `tier_tabs: true`.
 A placed tab remembers its tier (`SessionDef.tier_tab`) and starts no claude: the first message sent to it
 (by the operator, or a message from another tab) starts its claude in that tier (`terminal/first_message.py`).
-A tier that already has a tab when it is first seen (= a tab the operator opened by hand) is recorded without
-placing another one. A tab the operator closes is not placed again: `tabs open <tier>` does that.
+A tier that already has a tab when it is first seen is recorded without placing another one. A tab the operator closes
+is not placed again: `tabs open <tier>` does that.
 
 A placed tab belongs to the account the table of accounts by tier gives its tier (`accounts/tier_account_settings.py`);
 without one, to the account of the nearest tier above it that has a tab.
@@ -25,13 +29,13 @@ import logging
 from pathlib import Path
 
 from backend._common.agent_roles import child_agent_ids
-from backend._common.state import SessionDef, register_session, sessions_meta
+from backend._common.state import SessionDef, register_session, rename_session, sessions_meta
 from backend.accounts.tier_account_settings import read_table
 from backend.accounts.tier_accounts import agent_takes_tier_accounts
 from backend.terminal.tab_tier import tab_tier
 from backend.terminal.tier import DEFAULT_TIER, TIERS_FOLDER, child_tier, parent_tier
 from backend.tier_tabs import record
-from backend.tier_tabs.envelope import tab_name
+from backend.tier_tabs.envelope import earlier_tab_name, tab_name
 
 logger = logging.getLogger(__name__)
 
@@ -63,19 +67,26 @@ def _tiers_below(tier_folder: Path, tier: str, seen: set[Path]) -> list[str]:
     return tiers
 
 
-def enabled_agents() -> dict[str, dict]:
-    """The agents that have `tier_tabs: true` and can be started from a first message (= `launcher` with a
-    `launch_alias`, and a `cwd`)."""
+def _starts_in_tiers(cfg: dict) -> bool:
+    """Whether the agent can be started from a first message, in a tier (= `launcher` with a `launch_alias`, and a `cwd`)."""
+    return bool(cfg.get("launcher") and cfg.get("launch_alias") and cfg.get("cwd"))
+
+
+def tier_agents() -> dict[str, dict]:
+    """The agents whose tabs work in tiers (= `_starts_in_tiers`), with or without `tier_tabs`. An agent other agents
+    name as their `child_agent` does not count (= it shares the folder but opens child tabs only)."""
     from backend._common.config import AGENTS  # noqa: PLC0415
-    enabled = {}
+    children = child_agent_ids(AGENTS)
+    return {agent_id: cfg for agent_id, cfg in AGENTS.items() if agent_id not in children and _starts_in_tiers(cfg)}
+
+
+def enabled_agents() -> dict[str, dict]:
+    """The agents of `tier_agents` that have `tier_tabs: true` (= the ones the backend places tabs for)."""
+    from backend._common.config import AGENTS  # noqa: PLC0415
     for agent_id, cfg in AGENTS.items():
-        if not cfg.get("tier_tabs"):
-            continue
-        if not (cfg.get("launcher") and cfg.get("launch_alias") and cfg.get("cwd")):
+        if cfg.get("tier_tabs") and not _starts_in_tiers(cfg):
             logger.warning("tier tabs: agent %s needs launcher, launch_alias and cwd; skipped", agent_id)
-            continue
-        enabled[agent_id] = cfg
-    return enabled
+    return {agent_id: cfg for agent_id, cfg in tier_agents().items() if cfg.get("tier_tabs")}
 
 
 def agent_for_folder(folder: Path) -> str | None:
@@ -120,39 +131,59 @@ def place_tab(agent_id: str, tier: str) -> SessionDef:
     cfg = AGENTS[agent_id]
     meta = register_session(agent_id, tab_name(tier, cfg.get("display_name") or agent_id), tier_tab=tier,
                             account_id=account_of_new_tab(agent_id, tier))
-    tiers = record.load()
-    tiers.setdefault(agent_id, set()).add(tier)
-    record.save(tiers)
+    record.add(agent_id, tier)
     logger.info("tier tab placed agent=%s tier=%s session=%s", agent_id, tier, meta.id)
     return meta
 
 
 def place_new_tiers() -> list[str]:
-    """Place a tab for each tier of each enabled agent that is not in the record yet. → the tabs placed."""
-    tiers = record.load()
+    """Look at each tier of each agent whose tabs work in tiers that is not in the record yet: a tier with a tab is
+    recorded, and a tier with none gets one placed when the agent has `tier_tabs: true` (= left alone, and not recorded,
+    otherwise). → the tabs placed."""
+    recorded = record.load()
+    placing = set(enabled_agents())
     placed: list[str] = []
-    for agent_id, cfg in enabled_agents().items():
-        known = tiers.setdefault(agent_id, set())
+    for agent_id, cfg in tier_agents().items():
+        known = recorded.get(agent_id, set())
         for tier in folder_tiers(Path(cfg["cwd"]).expanduser()):
             if tier in known:
                 continue
-            if tab_of(agent_id, tier) is None:
+            if tab_of(agent_id, tier) is not None:
+                record.add(agent_id, tier)
+            elif agent_id in placing:
                 placed.append(place_tab(agent_id, tier).id)
-            known.add(tier)
-            record.save(tiers)
     return placed
 
 
+def rename_earlier_names() -> list[str]:
+    """Give each tab of a tier that still has the name earlier versions chose the name of its tier's own folder. A name
+    a person wrote is left as it is (= it does not equal the earlier name). → the tabs renamed."""
+    agents = tier_agents()
+    renamed: list[str] = []
+    for meta in list(sessions_meta.values()):
+        cfg = agents.get(meta.agent_id)
+        tier = tab_tier(meta.id) if cfg is not None and not meta.child else None
+        if tier is None:
+            continue
+        agent_name = cfg.get("display_name") or meta.agent_id
+        earlier, new = earlier_tab_name(tier, agent_name), tab_name(tier, agent_name)
+        if meta.title == earlier and earlier != new and rename_session(meta.id, new):
+            logger.info("tier tab renamed session=%s tier=%s", meta.id, tier)
+            renamed.append(meta.id)
+    return renamed
+
+
 async def tier_tabs_loop(interval_sec: float = TICK_SEC, first_delay_sec: float = SEED_DELAY_SEC) -> None:
-    """Look for new tiers every `interval_sec`, the first time after `first_delay_sec`."""
+    """Look at the tiers every `interval_sec` (= place and record, then rename), the first time after `first_delay_sec`."""
     logger.info("tier_tabs_loop started (interval=%ds, first look after %ds)", interval_sec, first_delay_sec)
     try:
         await asyncio.sleep(first_delay_sec)
         while True:
-            try:
-                place_new_tiers()
-            except Exception:
-                logger.exception("tier_tabs_loop iteration failed")
+            for step in (place_new_tiers, rename_earlier_names):
+                try:
+                    step()
+                except Exception:
+                    logger.exception("tier_tabs_loop %s failed", step.__name__)
             await asyncio.sleep(interval_sec)
     except asyncio.CancelledError:
         logger.info("tier_tabs_loop cancelled")
