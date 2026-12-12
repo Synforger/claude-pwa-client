@@ -4,6 +4,7 @@
  */
 import { diffProposal } from './diffProposal';
 import type { FeatureFactory } from './feature';
+import { languageQueries } from './languageQueries';
 import { markLines } from './markLines';
 import { openLines } from './openLines';
 import { reviewMarks } from './reviewMarks';
@@ -14,4 +15,5 @@ export const FEATURES: Readonly<Record<string, FeatureFactory>> = {
   markLines,
   diffProposal,
   reviewMarks,
+  languageQueries,
 };

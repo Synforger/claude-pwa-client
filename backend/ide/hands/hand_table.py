@@ -2,7 +2,10 @@
 this folder and putting one row here. Read by the doors of `tabs ide` (`routes/ide.py`)."""
 from __future__ import annotations
 
-from backend.ide.hands import clear_marks, diff_proposal, hint, hover, lens, mark_lines, open_file, review, review_clear
+from backend.ide.hands import (
+    call_hierarchy, clear_marks, diff_proposal, file_facts, hint, hover, lens, locate, mark_lines, open_file,
+    review, review_clear,
+)
 from backend.ide.hands._hand import Hand
 
 _ROWS: tuple[Hand, ...] = (
@@ -15,6 +18,10 @@ _ROWS: tuple[Hand, ...] = (
     hint.HAND,
     hover.HAND,
     review_clear.HAND,
+    *locate.HANDS,
+    call_hierarchy.HAND,
+    file_facts.SYMBOLS,
+    file_facts.PROBLEMS,
 )
 
 #: The kind of the hand → the hand.
