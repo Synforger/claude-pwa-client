@@ -364,7 +364,7 @@ backend/terminal/routes.py | backend/tests/terminal/test_voice_interrupt.py | A 
 ws /ws/pty/{id} | backend/tests/transport/test_heartbeat.py | A terminal ping is answered with a pong in the contract's shape.
 
 # --- tickets ---
-backend/tickets/answer_delivery.py | backend/tests/tickets/test_answer_delivery.py | The operator's answer is typed once into the holder when it can take it, and otherwise waits and is tried again.
+backend/tickets/answer_delivery.py | backend/tests/tickets/test_answer_delivery.py | The operator's answer is typed once into the holder when it can take it, and otherwise waits and is tried again; words the message check stops are told to the holder in one line instead, and the answer stays in the ticket.
 backend/tickets/answer_judgement.py | backend/tests/tickets/test_answer_judgement.py | Whether an answer is typed, kept or returned follows the state of its holder.
 backend/tickets/answer_queue.py | backend/tests/tickets/test_answer_queue.py | The queue file holds each answer once, as keys without any words.
 backend/tickets/guard_command.py | backend/tests/tickets/test_guard_command.py | The guard's command receives its values, the text in a private file that is removed afterwards.

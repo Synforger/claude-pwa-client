@@ -610,8 +610,7 @@ def validate_runtime_paths() -> None:
 
 
 # The configuration keys that hold the guard's commands for the tickets (`backend/tickets/ticket_checks.py`).
-TICKET_CHECK_KEYS = ("TICKET_PLACE_CHECK", "TICKET_PLACES_CHECK", "TICKET_WRITE_CHECK", "TICKET_COVERS_CHECK",
-                     "TICKET_READ_CHECK")
+TICKET_CHECK_KEYS = ("TICKET_PLACE_CHECK", "TICKET_PLACES_CHECK", "TICKET_WRITE_CHECK", "TICKET_READ_CHECK")
 
 
 def _words(value: object) -> list[str]:
