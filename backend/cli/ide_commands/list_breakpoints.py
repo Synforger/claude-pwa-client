@@ -4,11 +4,14 @@ from __future__ import annotations
 from backend.cli.ide_commands._command import Command
 from backend.cli.ide_commands.one_line import one_line
 from backend.cli.ide_commands.path_rows import dropped_line, readable_rows
-from backend.ide.hands.list_breakpoints import HAND
+from backend.ide.hand_limits import wait_sec_of
+
+#: The kind of the hand this command sends.
+KIND = "breakpoints"
 
 
 def _parse(words: list[str]) -> dict | None:
-    return {"kind": HAND.kind, "args": {}} if words == [] else None
+    return {"kind": KIND, "args": {}} if words == [] else None
 
 
 def _show(_asked: dict, body: dict) -> str:
@@ -26,4 +29,4 @@ def _show(_asked: dict, body: dict) -> str:
 
 COMMAND = Command(
     word="breakpoints", usage="tabs ide breakpoints", door="queries", parse=_parse, show=_show,
-    wait_sec=HAND.wait_sec)
+    wait_sec=wait_sec_of(KIND))

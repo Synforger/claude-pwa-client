@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from backend.cli.ide_commands._command import Command
 from backend.cli.ide_commands.forms import single_file
-from backend.ide.hands import HANDS
+from backend.ide.hand_limits import wait_sec_of
 
 
 def _parse(words: list[str]) -> dict | None:
@@ -24,4 +24,4 @@ def _show(_asked: dict, body: dict) -> str:
 
 COMMAND = Command(
     word="symbols", usage="tabs ide symbols <file>", door="queries", parse=_parse, show=_show,
-    wait_sec=HANDS["symbols"].wait_sec)
+    wait_sec=wait_sec_of("symbols"))

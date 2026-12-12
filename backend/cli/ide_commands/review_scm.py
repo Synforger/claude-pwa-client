@@ -5,7 +5,9 @@ from __future__ import annotations
 from backend.cli.ide_commands._command import Command
 from backend.cli.ide_commands.forms import absolute
 from backend.cli.ide_commands.json_file import rows_in
-from backend.ide.hands.review_scm import HAND
+
+#: The kind of the hand this command sends.
+KIND = "scm-review"
 
 
 def _parse(words: list[str]) -> dict | None:
@@ -13,7 +15,7 @@ def _parse(words: list[str]) -> dict | None:
         return None
     rows = [{**row, "file": absolute(row["file"]) if isinstance(row.get("file"), str) else row.get("file")}
             for row in rows_in(words[0])]
-    return {"kind": HAND.kind, "args": {"files": rows}}
+    return {"kind": KIND, "args": {"files": rows}}
 
 
 def _show(asked: dict, _body: dict) -> str:

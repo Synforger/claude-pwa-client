@@ -7,13 +7,12 @@ from typing import Annotated
 
 from pydantic import AfterValidator, Field
 
+from backend.ide.hand_limits import FIND_MAX_DEFAULT, FIND_MAX_LIMIT
 from backend.ide.hands._hand import Hand
 from backend.ide.hands.shared_args import HandArgs
 
-#: The longest glob, the most files one answer holds, and how many it holds when the tab does not say.
+#: The longest glob.
 GLOB_CHARS = 500
-FIND_MAX_LIMIT = 200
-FIND_MAX_DEFAULT = 100
 _CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 

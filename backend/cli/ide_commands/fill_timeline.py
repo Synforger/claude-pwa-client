@@ -6,13 +6,15 @@ from __future__ import annotations
 from backend.cli.ide_commands._command import Command
 from backend.cli.ide_commands.forms import absolute
 from backend.cli.ide_commands.json_file import rows_in
-from backend.ide.hands.fill_timeline import HAND
+
+#: The kind of the hand this command sends.
+KIND = "timeline"
 
 
 def _parse(words: list[str]) -> dict | None:
     if len(words) != 2:
         return None
-    return {"kind": HAND.kind, "args": {"file": absolute(words[0]), "items": rows_in(words[1])}}
+    return {"kind": KIND, "args": {"file": absolute(words[0]), "items": rows_in(words[1])}}
 
 
 def _show(asked: dict, _body: dict) -> str:

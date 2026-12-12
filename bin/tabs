@@ -2,8 +2,8 @@
 # tabs: 別のタブのエージェントとの連絡 (= 宛先の一覧・送信・子のタブ・起動し直し。 使い方は `tabs` だけを打つと出る)。
 #
 # `task cli:install` が ~/.local/bin/tabs にこの file への link を置く。 link から呼ばれても repo の中を指す。
-# python は client の環境の物を先に使う (= `tabs ide` は backend の依存を読む)。 器の環境 (`<器の根>/envs/claude-pwa-client`)、
-# repo の `.venv`、 どちらも無ければ python3 の順。 python3 でも `tabs ide` のほかは全部動く。
+# python は client の環境の物を先に使う。 器の環境 (`<器の根>/envs/claude-pwa-client`)、 repo の `.venv`、 どちらも無ければ
+# python3 の順。 命令は全部標準ライブラリだけで動くので、 python3 でも同じに動く。
 # python を選ぶ所なので、 分岐をこの shell に置く (= python の file には選ばせられない)。
 here=$(cd "$(dirname "$(readlink -f "$0")")" && pwd)
 for python in "${AGENT_PLATFORM_ROOT:+$AGENT_PLATFORM_ROOT/envs/claude-pwa-client/bin/python}" "$here/../.venv/bin/python"; do

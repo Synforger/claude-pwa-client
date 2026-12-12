@@ -3,11 +3,13 @@ press the button of the confirmation; nothing comes back."""
 from __future__ import annotations
 
 from backend.cli.ide_commands._command import Command
-from backend.ide.hands.open_url import HAND
+
+#: The kind of the hand this command sends.
+KIND = "open-url"
 
 
 def _parse(words: list[str]) -> dict | None:
-    return {"kind": HAND.kind, "args": {"url": words[0]}} if len(words) == 1 else None
+    return {"kind": KIND, "args": {"url": words[0]}} if len(words) == 1 else None
 
 
 def _show(asked: dict, _body: dict) -> str:

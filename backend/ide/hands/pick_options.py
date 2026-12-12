@@ -5,14 +5,12 @@ from typing import Annotated
 
 from pydantic import Field
 
+from backend.ide.hand_limits import wait_sec_of
 from backend.ide.hands._hand import Hand
 from backend.ide.hands.shared_args import HandArgs
 
 #: The most options a list holds.
 MAX_OPTIONS = 50
-#: How long the tab waits for the operator, who may take a while to read: longer than the other queries, and shorter than
-#: what `tabs ide` and the tool that runs it wait.
-PICK_WAIT_SEC = 100.0
 
 
 class PickArgs(HandArgs):
@@ -21,4 +19,4 @@ class PickArgs(HandArgs):
     multi: bool = False
 
 
-HAND = Hand(kind="pick", flow="query", args=PickArgs, wait_sec=PICK_WAIT_SEC)
+HAND = Hand(kind="pick", flow="query", args=PickArgs, wait_sec=wait_sec_of("pick"))
