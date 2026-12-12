@@ -46,7 +46,7 @@ export default function WeekView() {
     ...(today ? toTaskEvents(books, today, { deadlinePrefix: DEADLINE_PREFIX, scope }) : []),
   ], [calendar.events, books, today, scope, t])
   const entries = useMemo(
-    () => (today ? pickToday(books, today).filter(({ item }) => !scope || isInScope(item, scope)) : []),
+    () => (today ? pickToday(books, today).filter(({ tier }) => !scope || isInScope(tier, scope)) : []),
     [books, today, scope],
   )
   const note = calendarNote(calendar.status)

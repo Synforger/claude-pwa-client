@@ -1,6 +1,6 @@
 // What the week's grid draws, worked out from the events the backend gives and the rows with a day. No screen, no request.
 
-import { isInScope } from './tierId.js'
+import { isInScope, tierResolver } from './tierId.js'
 
 // How many weeks are read: the week before this one, this one and the three after it. The backend allows 62 days at most.
 const WEEKS_BEFORE = 1
@@ -56,9 +56,10 @@ export function toGridEvents(events, noTitle) {
 export function toTaskEvents(books, today, { deadlinePrefix, scope = null }) {
   const events = []
   for (const book of books) {
+    const tierOf = tierResolver(book.items)
     for (const item of book.items) {
       if (!TASK_LEVELS.has(item.level) || !TASK_STATES.has(item.state)) continue
-      if (scope && !isInScope(item, scope)) continue
+      if (scope && !isInScope(tierOf(item), scope)) continue
       if (item.due) {
         const color = item.due < today ? COLOR_LATE : item.state === 'doing' ? COLOR_DOING : COLOR_TASK
         events.push({ id: `task:${book.name}:${item.id}`, title: item.title, start: item.due, allDay: true, classNames: ['deck-week-task'], ...colored(color) })

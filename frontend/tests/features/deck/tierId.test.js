@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import {
-  compareTiers, hasSeveralAgents, isInScope, isUnder, orderTiers, parseTierId, tabTierId, tierLabel, tierOfItem,
+  compareTiers, hasSeveralAgents, isInScope, isUnder, orderTiers, ownTierOf, parseTierId, tabTierId, tierLabel, tierResolver,
 } from '../../../src/features/deck/tierId.js'
 import { TIER_CLIENT, TIER_DECK } from './sampleBoard.js'
 
@@ -18,11 +18,31 @@ describe('the tier an id names', () => {
     for (const text of ['operator', 'someone', ':tiers/AP', 'agent_a:', '', null, undefined]) expect(tier(text)).toBeNull()
   })
 
-  it('takes the tier of a row from its assignee, from its owner when nobody is assigned, and from neither when the assignee is not a tier', () => {
-    expect(tierOfItem({ assignee: TIER_DECK, owner: TIER_CLIENT }).id).toBe(TIER_DECK)
-    expect(tierOfItem({ assignee: null, owner: TIER_CLIENT }).id).toBe(TIER_CLIENT)
-    expect(tierOfItem({ assignee: 'operator', owner: TIER_CLIENT })).toBeNull()
-    expect(tierOfItem({ assignee: null, owner: null })).toBeNull()
+  it('takes the tier a row is given from its assignee, else from its owner, and none from the operator, a person or nobody', () => {
+    expect(ownTierOf({ assignee: TIER_DECK, owner: TIER_CLIENT }).id).toBe(TIER_DECK)
+    expect(ownTierOf({ assignee: null, owner: TIER_CLIENT }).id).toBe(TIER_CLIENT)
+    expect(ownTierOf({ assignee: 'operator', owner: null })).toBeNull()
+    expect(ownTierOf({ assignee: 'someone', owner: null })).toBeNull()
+    expect(ownTierOf({ assignee: null, owner: null })).toBeNull()
+  })
+
+  it('gives a row with no tier of its own the tier of the nearest row above it that has one, and no tier when none above has', () => {
+    const items = [
+      { id: 1, parent_id: null, assignee: null, owner: null },
+      { id: 2, parent_id: 1, assignee: null, owner: TIER_DECK },
+      { id: 3, parent_id: 2, assignee: TIER_CLIENT, owner: null },
+      { id: 4, parent_id: 3, assignee: 'operator', owner: null },
+      { id: 5, parent_id: 2, assignee: 'operator', owner: null },
+      { id: 6, parent_id: 9, assignee: null, owner: null },
+    ]
+    const tierOf = tierResolver(items)
+    expect(items.map((item) => tierOf(item)?.id ?? null)).toEqual([null, TIER_DECK, TIER_CLIENT, TIER_CLIENT, TIER_DECK, null])
+  })
+
+  it('stops at a ring of parents', () => {
+    const items = [{ id: 1, parent_id: 2, assignee: null, owner: null }, { id: 2, parent_id: 1, assignee: null, owner: null }]
+    const tierOf = tierResolver(items)
+    expect(items.map((item) => tierOf(item))).toEqual([null, null])
   })
 
   it('takes the tier of a tab from its agent and its tier, the agent\'s own folder for none', () => {
@@ -71,10 +91,10 @@ describe('the order of the tiers', () => {
     expect(isUnder(tier('agent_a:tiers/AP'), tier(TIER_DECK))).toBe(false)
   })
 
-  it('keeps the rows of the open tier and below it in a scope, and no row without a tier', () => {
+  it('keeps the tiers of the open tier and below it in a scope, and no row without a tier', () => {
     const scope = tier('agent_a:tiers/AP')
-    expect(isInScope({ assignee: TIER_DECK }, scope)).toBe(true)
-    expect(isInScope({ assignee: 'agent_a:tiers/Platform' }, scope)).toBe(false)
-    expect(isInScope({ assignee: 'operator' }, scope)).toBe(false)
+    expect(isInScope(tier(TIER_DECK), scope)).toBe(true)
+    expect(isInScope(tier('agent_a:tiers/Platform'), scope)).toBe(false)
+    expect(isInScope(null, scope)).toBe(false)
   })
 })

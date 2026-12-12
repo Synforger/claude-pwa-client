@@ -35,8 +35,8 @@ describe('the events of the grid', () => {
 
   it('keeps only the rows of the tier given and the tiers below it, and none without a tier, and every row when no tier is given', () => {
     const titles = (scope) => toTaskEvents(ITEMS_RESPONSE.books, TODAY, { deadlinePrefix: '⚑ ', scope }).map((event) => event.title)
-    expect(titles(parseTierId(TIER_DECK))).toEqual(['Tables and rules'])
-    expect(titles(parseTierId('agent_a:tiers/AP'))).toEqual(['Tables and rules', 'Doors for the tabs', 'Release notes'])
+    expect(titles(parseTierId(TIER_DECK))).toEqual(['Tables and rules', 'Where do the books live?'])
+    expect(titles(parseTierId('agent_a:tiers/AP'))).toEqual(['Tables and rules', 'Doors for the tabs', 'Release notes', 'Where do the books live?'])
     expect(titles(parseTierId('agent_a:tiers/Other'))).toEqual([])
     expect(titles(null)).toHaveLength(5)
   })

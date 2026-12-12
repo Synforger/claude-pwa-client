@@ -8,11 +8,11 @@ const entries = pickToday(ITEMS_RESPONSE.books, TODAY)
 const shape = (groups) => groups.map(({ tier, entries: rows }) => [tier?.id ?? null, rows.map((entry) => entry.item.title)])
 
 describe('the rows to do today cut by tier', () => {
-  it('makes a group for each tier in the tree\'s order and "no tier" last, each group in the order of the one list', () => {
+  it('makes a group for each tier in the tree\'s order and "no tier" last, each group in the order of the one list, a question to the operator in the tier of the task it was asked under', () => {
     expect(shape(groupByTier(entries, null))).toEqual([
       [TIER_CLIENT, ['Doors for the tabs']],
-      [TIER_DECK, ['Tables and rules', 'Write the migration']],
-      [null, ['Where do the books live?', 'Spend on the extra seat?']],
+      [TIER_DECK, ['Tables and rules', 'Write the migration', 'Where do the books live?']],
+      [null, ['Spend on the extra seat?']],
     ])
   })
 

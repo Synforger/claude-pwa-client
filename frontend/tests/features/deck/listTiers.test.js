@@ -13,8 +13,8 @@ describe('the trees of the tiers of a book', () => {
   it('gives each tier the rows it is assigned and the rows above them as the way, the tiers in the tree\'s order and "no tier" last', () => {
     expect(summary(tierSections(PERSONAL_ITEMS, null))).toEqual([
       { tier: TIER_CLIENT, ids: [1, 2, 3, 6, 9, 10, 11, 15], way: [1, 2] },
-      { tier: TIER_DECK, ids: [1, 2, 4, 5, 8, 12, 16], way: [1] },
-      { tier: null, ids: [1, 2, 5, 7, 13, 14, 19, 20, 21], way: [1, 2, 5] },
+      { tier: TIER_DECK, ids: [1, 2, 4, 5, 7, 8, 12, 13, 14, 16], way: [1] },
+      { tier: null, ids: [19, 20, 21], way: [] },
     ])
   })
 
@@ -23,12 +23,20 @@ describe('the trees of the tiers of a book', () => {
     expect(tierSections(PERSONAL_ITEMS, parseTierId('agent_a:tiers/AP')).map((section) => section.tier?.id ?? null)).toEqual([TIER_CLIENT, TIER_DECK, null])
   })
 
-  it('leaves a row with no tier out of "no tier" when a row of a tier is below it: it is only the way', () => {
-    const own = tierSections(PERSONAL_ITEMS, null).find((section) => section.tier === null)
-    expect(own.items.map((item) => item.id)).toContain(1)
-    expect(own.wayIds.has(1)).toBe(true)
-    const owned = tierSections(PERSONAL_ITEMS, null).flatMap((section) => section.items.filter((item) => !section.wayIds.has(item.id)).map((item) => item.id))
-    expect(owned).not.toContain(1)
+  it('leaves a row with no tier out of "no tier" when a row of a tier is below it: it is only the way, in the trees of the tiers below it', () => {
+    const sections = tierSections(PERSONAL_ITEMS, null)
+    const way = sections.filter((section) => section.wayIds.has(1)).map((section) => section.tier?.id)
+    expect(way).toEqual([TIER_CLIENT, TIER_DECK])
+    const none = sections.find((section) => section.tier === null)
+    expect(none.items.map((item) => item.id)).not.toContain(1)
+  })
+
+  it('puts a row given to the operator, or to nobody, in the tree of the tier of the row above it, as a row of its own', () => {
+    const deck = tierSections(PERSONAL_ITEMS, null).find((section) => section.tier?.id === TIER_DECK)
+    expect(deck.wayIds.has(13)).toBe(false)
+    expect(deck.items.map((item) => item.id)).toEqual(expect.arrayContaining([7, 13]))
+    const none = tierSections(PERSONAL_ITEMS, null).find((section) => section.tier === null)
+    expect(none.items.map((item) => item.id)).toContain(19)
   })
 
   it('has no tree for a book with no row, and one tree "no tier" for a book none of whose rows has a tier', () => {

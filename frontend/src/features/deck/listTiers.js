@@ -2,7 +2,7 @@
 // faint), in the order of the tiers. A row with no tier stands in the tree "no tier", unless a row of a tier is below it: it is then
 // only the way. No screen, no request.
 
-import { orderTiers, tierOfItem } from './tierId.js'
+import { orderTiers, tierResolver } from './tierId.js'
 
 /** @typedef {{ tier: import('./tierId.js').Tier | null, items: import('./boardData.js').Item[], wayIds: Set<number> }} TierSection `tier` is null for "no tier". */
 
@@ -23,7 +23,8 @@ function ancestorsOf(item, byId) {
  */
 export function tierSections(items, open) {
   const byId = new Map(items.map((item) => [item.id, item]))
-  const tiers = new Map(items.map((item) => [item.id, tierOfItem(item)]))
+  const tierOf = tierResolver(items)
+  const tiers = new Map(items.map((item) => [item.id, tierOf(item)]))
   const above = new Set(items.filter((item) => tiers.get(item.id)).flatMap((item) => ancestorsOf(item, byId).map((parent) => parent.id)))
 
   const owned = new Map()
@@ -40,7 +41,7 @@ export function tierSections(items, open) {
     for (const item of own) for (const parent of ancestorsOf(item, byId)) ids.add(parent.id)
     return { tier, items: items.filter((item) => ids.has(item.id)), wayIds: new Set([...ids].filter((id) => !ownIds.has(id))) }
   }
-  const tiersOwning = orderTiers([...owned.keys()].map((id) => tierOfItem(owned.get(id)[0])), open)
+  const tiersOwning = orderTiers([...owned.values()].map(([first]) => tiers.get(first.id)), open)
   return [
     ...tiersOwning.map((tier) => section(tier, owned.get(tier.id))),
     ...(none.length > 0 ? [section(null, none)] : []),

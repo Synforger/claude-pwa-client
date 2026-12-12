@@ -1,4 +1,5 @@
-// The tier a row belongs to, worked out from the id the backend keeps in `assignee` (a project's `owner` when it has no assignee):
+// The tier a row belongs to, worked out from the id the backend keeps in `assignee` (a project's `owner` when it has no assignee; a row
+// with neither takes the tier of the row above it):
 // `<agent id>:<tier as the client names it>`, e.g. `agent_a:tiers/AP/tiers/Deck` or `agent_a:normal`. The name of a tier on the screen, and
 // the order of the tiers (the tree's order, a parent before its children), are decided here and nowhere else. No screen, no request.
 
@@ -20,9 +21,28 @@ export function parseTierId(text) {
   return { id: text, agent, names: tierFolders(text.slice(at + 1)) }
 }
 
-/** The tier of a row: its assignee's, else its owner's when nobody is assigned. A row assigned to the operator or to a person has none. */
-export function tierOfItem(item) {
-  return parseTierId(item.assignee || item.owner)
+/** The tier a row is given itself: its assignee's, else its owner's. None for a row given to the operator, to a person or to nobody. */
+export function ownTierOf(item) {
+  return parseTierId(item.assignee) || parseTierId(item.owner)
+}
+
+/**
+ * The tier of every row of one book: the row's own tier, else that of the nearest row above it that has one (a question to the
+ * operator stands in the tier of the task it was asked under). A row with none above it has no tier.
+ * @param {{ id: number, parent_id: number | null }[]} items every row of the book
+ * @returns {(item: object) => Tier | null}
+ */
+export function tierResolver(items) {
+  const byId = new Map(items.map((item) => [item.id, item]))
+  const found = new Map()
+  const resolve = (item, walked) => {
+    if (found.has(item.id)) return found.get(item.id)
+    const parent = byId.get(item.parent_id)
+    const tier = ownTierOf(item) || (parent && !walked.has(parent.id) ? resolve(parent, walked.add(item.id)) : null)
+    found.set(item.id, tier)
+    return tier
+  }
+  return (item) => resolve(item, new Set())
 }
 
 /** The id of the tier a tab works in: `agent` of the tab and its `tier` (none is the agent's own folder). Null when the tab is not known. */
@@ -49,11 +69,8 @@ export function isUnder(tier, root) {
   return tier.agent === root.agent && root.names.every((name, at) => tier.names[at] === name)
 }
 
-/** Whether a row is assigned a tier that is `scope` or below it. */
-export function isInScope(item, scope) {
-  const tier = tierOfItem(item)
-  return !!tier && isUnder(tier, scope)
-}
+/** Whether `tier` (null for a row with none) is `scope` or below it. */
+export const isInScope = (tier, scope) => !!tier && isUnder(tier, scope)
 
 /** The tiers in the tree's order, those of the open tab's tier and below it first (the order inside each part is the tree's). */
 export function orderTiers(tiers, open) {
@@ -71,6 +88,6 @@ export function tierLabel(tier, { withAgent }) {
 
 /** Whether the rows of the books are assigned to the tiers of more than one agent: only then is an agent's id put in front of a tier's name. */
 export function hasSeveralAgents(books) {
-  const agents = new Set(books.flatMap((book) => book.items.map((item) => tierOfItem(item)?.agent)).filter(Boolean))
+  const agents = new Set(books.flatMap((book) => book.items.map((item) => ownTierOf(item)?.agent)).filter(Boolean))
   return agents.size > 1
 }

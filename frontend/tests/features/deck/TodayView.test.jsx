@@ -33,9 +33,9 @@ describe('the rows to do today', () => {
   it('shows them in the order of the one list of what to do, with the way from the goal, the state and the due day', async () => {
     render(<TodayView />)
     await screen.findByTestId('deck-today-list')
-    // every row of one tier, in the order of the one list: here the tiers are Deck's and the rest
+    // the rows of one tier, in the order of the one list
     const deck = within(tierBlock('AP / Deck'))
-    expect(deck.getAllByTestId('deck-today-title').map((node) => node.textContent)).toEqual(['Tables and rules', 'Write the migration'])
+    expect(deck.getAllByTestId('deck-today-title').map((node) => node.textContent)).toEqual(['Tables and rules', 'Write the migration', 'Where do the books live?'])
     const migration = deck.getAllByTestId('deck-today-row')[1]
     expect(within(migration).getByTestId('deck-today-way').textContent).toBe('Ship Deck › Deck core › Tables and rules')
     expect(within(migration).getByTestId('deck-today-state').textContent).toBe('Doing')
@@ -49,7 +49,9 @@ describe('the rows to do today', () => {
     await screen.findByTestId('deck-today-list')
     expect(tierNames()).toEqual(['AP / Client', 'AP / Deck', 'No tier'])
     expect(within(tierBlock('AP / Client')).getAllByTestId('deck-today-title').map((node) => node.textContent)).toEqual(['Doors for the tabs'])
-    expect(within(tierBlock('No tier')).getAllByTestId('deck-today-title').map((node) => node.textContent)).toEqual(['Where do the books live?', 'Spend on the extra seat?'])
+    // a question to the operator stands in the tier of the task it was asked under; one under no tier at all stays in "no tier"
+    expect(within(tierBlock('AP / Deck')).getByText('Where do the books live?')).toBeTruthy()
+    expect(within(tierBlock('No tier')).getAllByTestId('deck-today-title').map((node) => node.textContent)).toEqual(['Spend on the extra seat?'])
   })
 
   it('puts the open tab\'s tier first, and does not repeat the tier on the rows', async () => {

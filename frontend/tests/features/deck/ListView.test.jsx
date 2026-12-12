@@ -14,7 +14,7 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
-import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS } from './sampleBoard.js'
+import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
 
 beforeEach(() => {
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
@@ -64,11 +64,9 @@ describe('the rows', () => {
     expect(titles(CLIENT)).toEqual([
       'Ship Deck', 'Deck core', 'Doors for the tabs', 'Deploy', 'Phone signing', 'Widget on the lock screen', 'Release notes', 'Mirror of an outside row',
     ])
-    expect(titles(DECK)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Check the sample'])
-    expect(titles(NONE)).toEqual([
-      'Ship Deck', 'Deck core', 'Tables and rules', 'Maybe a map screen', 'Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?',
-    ])
-    expect(within(rowOf(DECK, 'Tables and rules')).getByTestId('deck-list-count').textContent).toBe('1')
+    expect(titles(DECK)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Maybe a map screen', 'Check the sample'])
+    expect(titles(NONE)).toEqual(['Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?'])
+    expect(within(rowOf(DECK, 'Tables and rules')).getByTestId('deck-list-count').textContent).toBe('2')
   })
 
   it('draws the rows above a tier\'s rows faint, as the way, and its own rows as they are', async () => {
@@ -78,6 +76,7 @@ describe('the rows', () => {
     expect(rowOf(DECK, 'Tables and rules').getAttribute('data-way')).toBeNull()
     expect(rowOf(CLIENT, 'Deck core').className).toContain('deck-list-row-way')
     expect(rowOf(NONE, 'Standing: deck tab').className).not.toContain('deck-list-row-way')
+    expect(rowOf(DECK, 'Maybe a map screen').className).not.toContain('deck-list-row-way')
   })
 
   it('puts the open tab\'s tier first', async () => {
@@ -102,7 +101,9 @@ describe('the rows', () => {
     fireEvent.click(within(rowOf(DECK, 'Tables and rules')).getByTestId('deck-list-fold'))
     expect(titles(DECK)).toContain('Write the migration')
     expect(titles(DECK)).not.toContain('Name of the table')
-    expect(titles(NONE)).not.toContain('Where do the books live?')
+    // a question to the operator under the task stands in the task's tier as a row of its own, not faint
+    expect(titles(DECK)).toContain('Where do the books live?')
+    expect(rowOf(DECK, 'Where do the books live?').getAttribute('data-way')).toBeNull()
     fireEvent.click(within(rowOf(DECK, 'Tables and rules')).getByTestId('deck-list-fold'))
     expect(titles(DECK)).not.toContain('Write the migration')
   })
@@ -170,8 +171,8 @@ describe('the new place of a row', () => {
     api.postReorder.mockImplementation(answerFor(2))
     await show()
     fireEvent.keyDown(handleOf(DECK, 'Check the sample'), { key: 'ArrowUp' })
-    await waitFor(() => expect(api.postReorder).toHaveBeenCalledWith({ book: 'personal', parentId: 2, ids: [4, 16, 5, 6, 7, 8] }))
-    await waitFor(() => expect(titles(DECK)).toEqual(['Ship Deck', 'Deck core', 'Check the sample', 'Tables and rules']))
+    await waitFor(() => expect(api.postReorder).toHaveBeenCalledWith({ book: 'personal', parentId: 2, ids: [4, 5, 6, 16, 7, 8] }))
+    await waitFor(() => expect(titles(DECK)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Check the sample', 'Maybe a map screen']))
   })
 
   it('moves a row among the brothers that stand in its tree only, so a row of another tier is not stepped over', async () => {
@@ -183,14 +184,24 @@ describe('the new place of a row', () => {
     await waitFor(() => expect(api.postReorder).toHaveBeenCalledWith({ book: 'personal', parentId: 1, ids: [3, 2] }))
   })
 
-  it('does nothing at the top or the bottom of the brothers, and a goal moves among the goals', async () => {
+  it('does nothing at the top or the bottom of the brothers', async () => {
     api.postReorder.mockImplementation(answerFor(null))
     await show()
-    fireEvent.keyDown(handleOf(NONE, 'Ship Deck'), { key: 'ArrowUp' })
+    fireEvent.keyDown(handleOf(NONE, 'Standing: deck tab'), { key: 'ArrowUp' })
     fireEvent.keyDown(handleOf(NONE, 'Standing: deck tab'), { key: 'ArrowDown' })
     expect(api.postReorder).not.toHaveBeenCalled()
-    fireEvent.keyDown(handleOf(NONE, 'Standing: deck tab'), { key: 'ArrowUp' })
-    await waitFor(() => expect(api.postReorder).toHaveBeenCalledWith({ book: 'personal', parentId: null, ids: [20, 1] }))
+  })
+
+  it('moves a goal among the goals that stand in its tree', async () => {
+    const items = [
+      sampleRow(1, 'goal', null, 1, 'First goal'), sampleRow(2, 'goal', null, 2, 'Second goal'),
+      sampleRow(3, 'task', 1, 1, 'Under the first', { assignee: TIER_DECK }), sampleRow(4, 'task', 2, 1, 'Under the second', { assignee: TIER_DECK }),
+    ]
+    api.fetchItems.mockResolvedValue({ ok: true, today: TODAY, books: [{ name: 'personal', items, links: [], health_advice: {} }] })
+    api.postReorder.mockImplementation(async ({ ids }) => ({ ok: true, items: ids.map((id, at) => ({ ...items.find((item) => item.id === id), position: at + 1 })) }))
+    await show()
+    fireEvent.keyDown(handleOf(DECK, 'Second goal'), { key: 'ArrowUp' })
+    await waitFor(() => expect(api.postReorder).toHaveBeenCalledWith({ book: 'personal', parentId: null, ids: [2, 1] }))
   })
 
   it('puts a row dragged by the pointer where it is let go, among the brothers of its tree by the middles of their rows', async () => {
