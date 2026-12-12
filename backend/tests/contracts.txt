@@ -434,6 +434,7 @@ backend/tickets/ticket_wake.py | backend/tests/tickets/test_ticket_wake.py | Eve
 
 # --- the page server and tools outside the backend ---
 backend/main.py | backend/tests/main/test_main_page_server.py | The page origin gets its own listener, and a busy port leaves the backend running.
+scripts/tickets_to_deck.py | backend/tests/tooling/test_tickets_to_deck.py | Every ticket that is not closed becomes one Deck row (a task, a question for the operator, or a provisional row for a question with no recommendation or choices) and is closed naming it, a closed ticket is left, a dry run writes nothing, and a second run makes no row twice.
 shell/ios/tools/crash-reports/crash-reports.py | backend/tests/tooling/test_ios_crash_reports.py | A crash report shows why and where the app ended, and an unreachable device says why.
 .tooling/local-ci/ios-privacy-check.py | backend/tests/tooling/test_ios_privacy_check.py | A feature the iPhone app uses without its usage description fails the check.
 backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_merge_helpers.py | A Stop clears the marks of the tools a tab was running, however many times it arrives.

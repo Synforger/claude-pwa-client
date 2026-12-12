@@ -24,4 +24,6 @@ logs/
 scripts/*
 !scripts/ws-pty-smoketest.py
 !scripts/healthcheck.sh
+!scripts/tickets_to_deck.py
+!scripts/ticket_move/
 .tooling/local-ci/anon-words.txt
