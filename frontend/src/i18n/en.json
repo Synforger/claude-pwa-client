@@ -642,6 +642,8 @@
   "deck.list_blocked_by": "Held by: {title}",
   "deck.list_blocked_by_book": "Held by a row of the book {book}",
   "deck.list_waiting": "Waiting: {text}",
+  "deck.list_marks_count": "Marks {count}",
+  "deck.list_marks_hint": "Show or fold all marks",
   "deck.list_subs_count": "{count} sub",
   "deck.list_your_turn": "Your turn {count}",
   "deck.list_question": "“{title}”",
