@@ -5,6 +5,13 @@ shown of them instead (the tier cell `HIDDEN` and the name cell `hidden_name`). 
 The viewer is a claude session: the one of the tab that asks, or `NOBODY`, a reader that has read no boundary (the
 reader of what every tab reads, such as the load watch's state file).
 
+`Sight` is the judgement of one viewer over one look (one listing, one round of the load watch, one `tabs capacity`).
+It asks the guard once per tab it is asked about, asks several at once (`Sight.prefetch`), and loads the guard's
+boundary table once. Nothing is remembered beyond the `Sight`, because the marks change with time in the resident
+backend. The functions `known_to`, `works_unknown`, `visible` and `is_seen` answer one question through a new `Sight`.
+`Sight` lives in this file, not in a file of its own, because it reads `PEERS` and `MARKS` of this module, which the
+tests point at a fake guard.
+
 Used by `tabs.py` (the listing and the outward names of `send`), `capacity.py` and the load watch
 (`backend/machine_load/reader_masks.py`), so that the heavy bundles of the machine's load are hidden as the listing
 hides their tabs.
@@ -16,7 +23,10 @@ import json
 import os
 import subprocess
 import sys
+from collections.abc import Iterable
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from types import ModuleType
 from typing import NamedTuple
 
 _PLATFORM_ROOT = os.environ.get("AGENT_PLATFORM_ROOT")
@@ -42,41 +52,6 @@ HIDDEN = "別の境界"
 NOBODY = ""
 
 
-def known_to(me: str | None, other: str) -> bool:
-    """このタブ (= claude の session `me`) が、 `other` の読んだ境界を全部知っているか (= 番人が答える)。
-    このタブの会話が分からない時と、 番人が答えられない時は知らないとする。"""
-    if not me or not PEERS.is_file():
-        return False
-    try:
-        done = subprocess.run([sys.executable, str(PEERS), "--to", me, "--covers", other],
-                              capture_output=True, timeout=30)
-    except (OSError, subprocess.TimeoutExpired):
-        return False
-    return done.returncode == 0
-
-
-def works_unknown(me: str | None, folder: Path | None) -> bool:
-    """`folder` (= 別のタブの階層の folder) を含む境界の中に、 このタブ (= claude の session `me`) が知らない
-    境界が在るか (= 番人の `corpus-scan.py` の読み方で答える)。 起動したばかりのタブは境界の中をまだ読んで
-    いないので、 読んだ印だけでは伏せられない。 働く folder は起動の時から決まっている。
-    このタブの会話が分からない時と、 番人が答えられない時は在るとする。"""
-    if folder is None:
-        return False
-    if me is None:
-        return True
-    try:
-        spec = importlib.util.spec_from_file_location("corpus_scan", PEERS.parents[2] / "scanners/corpus-scan.py")
-        module = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(module)
-        areas = module.load_areas()
-        unknown = set(module.unknown_areas(read_area_names(me) if me else [], areas))
-    except Exception:  # noqa: BLE001  (= 番人の設定が壊れている / 番人が無い: 伏せる側に倒す)
-        return True
-    home = Path(os.path.realpath(folder))
-    return any(name in unknown for name, roots in areas.items()
-               for root in roots if home == root or root in home.parents)
-
-
 def read_area_names(session: str) -> list[str]:
     """その会話が読んだ境界の名前 (= 番人が持つ印。 判定にだけ使い、 出さない)。"""
     try:
@@ -100,16 +75,124 @@ class Place(NamedTuple):
     marks: int
 
 
+#: How many questions to the guard run at the same time in `Sight.prefetch` (= a busy machine is not eaten by a
+#: listing that asks about every tab)
+GUARD_ASKS_MAX = 4
+#: How long one question to the guard (`--covers`) may take before it counts as not answered
+GUARD_ASK_TIMEOUT_SEC = 30
+
+
+class Sight:
+    """What the viewer (claude session `mine`) sees of the other tabs, for one look. The guard is asked once per
+    conversation and its boundary table is loaded once; ask the guard for many conversations at once with `prefetch`.
+    A new `Sight` forgets everything, so make one per look and drop it."""
+
+    def __init__(self, mine: str | None) -> None:
+        self.mine = mine
+        self._known: dict[str, bool] = {}
+        self._is_scan_read = False
+        self._scan: tuple[dict, set[str]] | None = None
+
+    def known(self, conversation: str) -> bool:
+        """Whether the viewer knows every boundary `conversation` has read (the guard answers; the same conversation
+        is asked once). Not known when the viewer's conversation is unknown or the guard cannot answer."""
+        if conversation not in self._known:
+            self._known[conversation] = self._ask_guard(conversation)
+        return self._known[conversation]
+
+    def prefetch(self, conversations: Iterable[str]) -> None:
+        """Ask the guard about the `conversations` not asked yet, several at once, so that `known` calls it no more."""
+        pending = list(dict.fromkeys(conversation for conversation in conversations if conversation not in self._known))
+        if not pending:
+            return
+        with ThreadPoolExecutor(max_workers=min(GUARD_ASKS_MAX, len(pending))) as pool:
+            self._known.update(zip(pending, pool.map(self._ask_guard, pending)))
+
+    def asks_guard(self, place: Place, *, is_self: bool) -> bool:
+        """Whether `is_seen` asks the guard about the tab of `place` (= `prefetch` its `conversation` first). A tab
+        whose folder lies in a boundary the viewer does not know is hidden whatever the guard says, so it is not asked."""
+        return (place.tier is not None and not is_self and bool(place.marks)
+                and not self.works_unknown(place.folder))
+
+    def works_unknown(self, folder: Path | None) -> bool:
+        """Whether `folder` (the tier folder of another tab) lies in a boundary the viewer does not know, read as the
+        guard's `corpus-scan.py` reads it (its table is loaded once). A tab that has just started has read no
+        boundary yet, so the marks alone cannot hide it; its working folder is fixed from the start. Unknown when
+        the viewer's conversation is unknown or the guard cannot answer."""
+        if folder is None:
+            return False
+        if self.mine is None:
+            return True
+        scan = self._boundaries()
+        if scan is None:
+            return True
+        areas, unknown = scan
+        home = Path(os.path.realpath(folder))
+        return any(name in unknown for name, roots in areas.items()
+                   for root in roots if home == root or root in home.parents)
+
+    def visible(self, place: Place) -> bool:
+        """Whether the viewer may be shown the tier and name of the tab at `place`: judged by the boundaries the tab
+        has read and by the boundary its tier folder lies in (the folder first, which needs no question to the guard)."""
+        return not self.works_unknown(place.folder) and (not place.marks or self.known(place.conversation))
+
+    def is_seen(self, place: Place, *, is_self: bool) -> bool:
+        """Whether the viewer sees the tab of `place` with its own tier and name, as `tabs list` shows it: its own
+        tab (`is_self`) always, any other one when its tier is known and it is `visible`."""
+        return place.tier is not None and (is_self or self.visible(place))
+
+    def _ask_guard(self, conversation: str) -> bool:
+        """The guard's `--covers` for `conversation`: no when the viewer has no session, the guard is missing, fails
+        or does not answer in time."""
+        if not self.mine or not PEERS.is_file():
+            return False
+        try:
+            done = subprocess.run([sys.executable, str(PEERS), "--to", self.mine, "--covers", conversation],
+                                  capture_output=True, timeout=GUARD_ASK_TIMEOUT_SEC)
+        except (OSError, subprocess.TimeoutExpired):
+            return False
+        return done.returncode == 0
+
+    def _boundaries(self) -> tuple[dict, set[str]] | None:
+        """The guard's boundary table and the names of those the viewer has not read; None when the guard's
+        settings are broken or the guard is missing. Read on the first call only."""
+        if not self._is_scan_read:
+            self._is_scan_read = True
+            try:
+                scan = load_corpus_scan()
+                areas = scan.load_areas()
+                self._scan = (areas, set(scan.unknown_areas(read_area_names(self.mine) if self.mine else [], areas)))
+            except Exception:  # noqa: BLE001  (= 番人の設定が壊れている / 番人が無い: 伏せる側に倒す)
+                self._scan = None
+        return self._scan
+
+
+def load_corpus_scan() -> ModuleType:
+    """The guard's boundary table `corpus-scan.py`, loaded from its file (= it is the guard's, not importable)."""
+    spec = importlib.util.spec_from_file_location("corpus_scan", PEERS.parents[2] / "scanners/corpus-scan.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def known_to(me: str | None, other: str) -> bool:
+    """`Sight.known` for the viewer (claude session `me`), answered once."""
+    return Sight(me).known(other)
+
+
+def works_unknown(me: str | None, folder: Path | None) -> bool:
+    """`Sight.works_unknown` for the viewer (claude session `me`), answered once."""
+    return Sight(me).works_unknown(folder)
+
+
 def visible(mine: str | None, place: Place) -> bool:
-    """このタブ (= claude の session `mine`) に、 `place` のタブの階層と名前を見せてよいか。 働く場所は、 読んだ
-    境界と、 階層の folder を含む境界の 2 つで見る (= 起動したばかりのタブは、 まだ何も読んでいない)。"""
-    return (not place.marks or known_to(mine, place.conversation)) and not works_unknown(mine, place.folder)
+    """`Sight.visible` for the viewer (claude session `mine`), answered once."""
+    return Sight(mine).visible(place)
 
 
 def is_seen(place: Place, *, is_self: bool, mine: str | None) -> bool:
-    """Whether the viewer (claude session `mine`) sees the tab of `place` with its own tier and name, as `tabs list`
-    shows it: its own tab (`is_self`) always, any other one when its tier is known and it is `visible`."""
-    return place.tier is not None and (is_self or visible(mine, place))
+    """`Sight.is_seen` for the viewer (claude session `mine`), answered once."""
+    return Sight(mine).is_seen(place, is_self=is_self)
 
 
 def ask_outward_names(folder: Path | None, session: str | None) -> dict[str, str]:
