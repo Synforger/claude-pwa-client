@@ -1,15 +1,15 @@
 // The conversation list as a folder tree: each tab sits in the folder of its tier, and every name of a tier path
 // is a folder of its own, nested (`tiers/Platform` -> Platform, `tiers/Platform/tiers/Client` -> Platform/Client,
 // `tiers/Platform/tiers/Client/tiers/App` -> Platform/Client/App), under a folder per agent when the list holds
-// more than one agent. A tab in a tier sits in the folder of that tier, so the list shows how the tiers nest.
-// Inside a folder, its tabs come first (forks and child tabs under their parent, see
-// `sessionTree`), then its subfolders by name. The folder of an agent starts open, and every folder below it and
-// every parent tab starts folded. A folded folder or parent hides everything below it and carries the most urgent
-// badge of what it hides. An agent with `list_folder` (`<agent id>/<folder>/...`) puts its tabs in that
-// folder instead of its own, with the folders of their tiers below it, so the tabs of several agents that serve one
-// project fold together; a tab with its own `list_folder` (set by whoever made it) goes there ahead of its agent's,
-// so tabs of one agent can sit in different folders. Below all of these sits the folder "Other", for the tabs the operator does not work in: it starts folded
-// and holds the same tree of folders, and is not there while it would be empty. The operator's choice for a tab
+// more than one agent, so the list shows how the tiers nest. Inside a folder, its tabs come first (forks and child
+// tabs under their parent, see `sessionTree`), then its subfolders by name. The folder of an agent starts open, and
+// every folder below it and every parent tab starts folded. A folded folder or parent hides everything below it and
+// carries the most urgent badge of what it hides. An agent with `list_folder` (`<agent id>/<folder>/...`) puts its
+// tabs in that folder instead of its own, with the folders of their tiers below it, so the tabs of several agents
+// that serve one project fold together; a tab with its own `list_folder` (set by whoever made it) goes there ahead
+// of its agent's, so tabs of one agent can sit in different folders. Below all of these sits the folder "Other", for
+// the tabs the operator does not work in: it starts folded and holds the same tree of folders, and is not there while
+// it would be empty. The operator's choice for a tab
 // (`list_in_other`) puts it in or above that folder; without one, API tabs and the tabs of an agent a program asks
 // (`asked_by_program`) are in it. As with folders, the tab at the top of a line of parents decides for the whole line.
 // Inside a folder the tabs the operator pinned come first, then the rest by when each last landed (`landingOrder.js`).
@@ -33,8 +33,8 @@ const BADGE_ORDER = ['pending', 'processing', 'new']
 
 // The folders a tier puts a tab in, outermost first: one per name of the tier. A tier is
 // `tiers/<name>/tiers/<name>/…` (the grammar of the backend's `terminal/tier.py`), so its names are the parts at the
-// odd places. A path that does not follow the grammar gets one folder, named by its first name after a leading
-// `tiers`. `normal` and an empty or missing tier stay in the agent's own folder.
+// odd places. A path that does not follow the grammar gets one folder, named by its second name (its only name
+// when it has one), as before nesting. `normal` and an empty or missing tier stay in the agent's own folder.
 export function tierFolders(tier) {
   if (typeof tier !== 'string' || tier === '' || tier === 'normal') return []
   const parts = tier.split('/')
