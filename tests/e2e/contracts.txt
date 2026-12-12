@@ -63,6 +63,9 @@ frontend/src/features/session-drawer/useDockedDrawer.js | tests/e2e/scenarios/_g
 backend/api_tabs | tests/e2e/scenarios/_golden/api-tab.spec.js | A tab without Claude Code shows its record and context amount, follows new rows, and offers no input.
 backend/api_tabs | tests/e2e/scenarios/_golden/api-tab-source.spec.js | Tabs a program lists show its context and spend, follow the list it rewrites, and the settings screen writes its settings file.
 
+# --- deck ---
+frontend/src/features/deck | tests/e2e/scenarios/_golden/deck-views.spec.js | Over the sample notebook the list shows the goal, projects and tasks as a tree, today picks the rows to do now, the week draws its grid with the rows that have a day, and a row moved in the list keeps its place after a reload.
+
 # --- tickets ---
 frontend/src/features/tickets | tests/e2e/scenarios/_golden/tickets.spec.js | Tickets that want a look are counted and listed by group, can be answered on their screen with the draft kept, and a handed ticket links from the chat. (4.5s)
 frontend/src/features/tickets/useFollowLatest.js | tests/e2e/scenarios/_golden/tickets.spec.js | A ticket opens on its newest line and follows new ones unless the past is being read.
