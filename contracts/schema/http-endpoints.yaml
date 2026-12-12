@@ -1497,8 +1497,7 @@ endpoints:
     response_kind: json
     auth: localhost
     invariants:
-      - "a tab that has not read the whole boundary of the ticket's place is refused with 403 ticket_outside_place (ticket_covers_check)"
-      - "the text is judged by ticket_write_check; lines are only ever added, and two added at once do not mix"
+      - "the text is judged by ticket_write_check alone, as a message to a reader that has read the whole place: what the sending tab has read does not decide (a tab that has not read the whole boundary may add a text the check lets through, and a text the check stops is 403 ticket_refused whoever sends it); lines are only ever added, and two added at once do not mix"
       - "the state follows what was added, worked out from the row under the ticket's lock: a line with waiting makes it `waiting`, a plain line makes an open or waiting ticket `open`, a ticket that waits for the operator stays so (only due changes); due sets the due day when given and is 400 ticket_bad_due when it is not a day"
       - "a line with decided is written with `decided: true`, and its first paragraph (= up to the first blank line) must be exactly three lines (what was decided, why, how to undo it), else 400 ticket_decided_shape before anything is judged, sent or written; what follows the blank line is free"
       - "a closed ticket takes no line (409 ticket_closed); an id that is not in the index is 404 ticket_unknown; an empty text is 400 ticket_empty"
@@ -1578,7 +1577,7 @@ endpoints:
       - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/answer*), so only the operator's screen reaches it"
       - "the ticket must wait for the operator (409 ticket_not_waiting), asked_at must be the `at` of its last `asked` line (409 ticket_ask_changed), a tab must hold it (409 ticket_no_holder), a recommendation must be there when recommend is true (409 ticket_no_recommend), an empty text is 400 ticket_empty and a body without asked_at 400 ticket_bad_answer"
       - "the `answered` line and the row (open, wants nothing) are written together under the ticket's lock, then the answer is queued (answer-queue.json, key = ticket id + asked_at) and delivered in the background"
-      - "the answer is not judged by the guard (= the operator's own words); the holder only has to have read the ticket's boundary"
+      - "ticket_write_check does not judge the answer (= the operator's own words); when it is delivered, its text is judged as any message to the holder is (agent_message_check): words that check stops are not typed, the holder is typed one line saying an answer came and holds what it may not read, the answer stays in the ticket, and the `delivered` line says `notified`; a check that cannot run keeps the answer for another try"
       - "an answer is typed only while the holder's claude is not working and the conversation was not asked to close; a ticket cannot be handed over (409 ticket_answer_pending) until the answer has reached its holder"
     implementation: backend/routes/tickets.py
 
@@ -1604,7 +1603,7 @@ endpoints:
       - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/overturn*), so only the operator's screen reaches it"
       - "refused in this order: a ticket that is not there (404 ticket_unknown), a closed one (409 ticket_closed), one no tab holds (409 ticket_no_holder), a decided_at that is no decision of the ticket (409 ticket_no_decided), a decision already asked to be undone (409 ticket_already_overturned); a body without decided_at or with a text that is not a string is 400 ticket_bad_overturn; a ticket kept on the other machine is 409 ticket_elsewhere"
       - "the `overturned` line (decided_at, text) is written under the ticket's lock and the row does not change, then it is queued (answer-queue.json, key = ticket id + the decision's `at`) and typed into the tab that holds the ticket in the background, by the same rules as an answer"
-      - "the word is the operator's own, so the guard judges nothing; the holder only has to have read the ticket's boundary"
+      - "ticket_write_check does not judge the word (= the operator's own); the line typed to the holder is judged as an answer is, and one the message check stops is replaced by the one line that says the operator's request came"
     implementation: backend/routes/tickets.py
 
   - method: GET
@@ -1654,7 +1653,7 @@ endpoints:
     invariants:
       - "under the path the guard blocks for the tabs (= /tickets/*/answer*)"
       - "only a ticket no tab holds is handed (409 ticket_has_holder otherwise); a ticket waiting for the operator, or with an answer still on its way, is let through (the answer goes to the new holder)"
-      - "the tab must have read the ticket's place's boundary and is told first, in one line from `operator`; nothing is written when it cannot be told. The `passed` line is the client's (= no tab)"
+      - "the tab is told first, in one line from `operator` that the message check judges as any message to it; nothing is written when it cannot be told. The `passed` line is the client's (= no tab)"
     implementation: backend/routes/tickets.py
 
   - method: POST
@@ -1712,7 +1711,7 @@ endpoints:
     response_kind: json
     auth: localhost
     invariants:
-      - "both tabs must have read the ticket's place's boundary (403 ticket_outside_place)"
+      - "what the two tabs have read of the ticket's place's boundary does not decide (the pass writes no text); the receiver is told in one line that the message check judges as any message to it (403 agent_message_refused), and each line it reads is judged then"
       - "a ticket waiting for the operator is not handed over (409 ticket_waiting_operator), nor while the operator's answer has not reached its holder (409 ticket_answer_pending)"
       - "a tab whose entry to the ticket stands refused does not hand it over (409 ticket_add_refused), and nothing is typed to the receiver; for a ticket of the other machine, a text this machine refused before it left counts as well; the operator's handing over is not held back"
       - "to is a tab of this machine, or <machine>:<tab> for a tab of the other machine; the machine that keeps the ticket always does the pass, whichever machines the two tabs are on (= this door carries it there for a ticket of the other machine), and a ticket inside a boundary is not passed to or from the other machine (403 ticket_inside_boundary)"
@@ -1745,7 +1744,7 @@ endpoints:
               next:    { type: string, description: "the first line of the text of the last line a tab wrote that has text, as the tab may read it" }
               last_at: { type: string, description: "the time of the last line a tab wrote (the client's lines do not count)" }
               written_since: { type: boolean, nullable: true, description: "whether the tab itself wrote a line at or after since; null without since" }
-              writable: { type: boolean, description: "whether the tab has read the ticket's place's boundary (ticket_covers_check)" }
+              writable: { type: boolean, description: "true while the ticket's place can be found (= what a tab adds is judged by its text, not by what the tab has read); false when the place is not known now" }
             required: [id, status, source, marks, next, last_at, writable]
         peer_unreachable: { type: array, items: { type: string }, description: "the machines that did not answer; their tickets are left out" }
       required: [ok, tab, tickets, peer_unreachable]

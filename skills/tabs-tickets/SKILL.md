@@ -63,6 +63,6 @@ tabs ticket pass <id> <tab id or name>                    move the ticket to tha
   `withdrawn` line stays for the operator to read. It is never an answer of the operator's: nothing is delivered, and the
   screen can no longer answer that question. Only the tab that holds the ticket, and only while it waits for the operator.
 - A failure prints `tabs: <what failed> [<code>]: <reason>`. Codes (`ticket_unknown`, `ticket_closed`, `ticket_waiting_operator`,
-  `ticket_refused`, `ticket_add_refused`, `ticket_outside_place`, ...) and the optional check commands that limit who may
+  `ticket_refused`, `ticket_add_refused`, `agent_message_refused`, ...) and the optional check commands that limit who may
   read and write a ticket: `docs/reference/tickets.md`. After an `add` was refused, `pass`, `ask` and `close` of that
   ticket by the same tab are refused (`ticket_add_refused`) until an `add` of its goes through.

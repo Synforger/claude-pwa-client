@@ -125,22 +125,13 @@ def test_a_title_the_tab_may_read_is_given_with_one_judgement_for_a_ticket_of_on
     assert len(ticket_env.guard.calls("read")) == 1
 
 
-# --- may the tab write there ---
+# --- may the tab write there (= nothing keeps it from trying: its text is judged, not what it has read) ---
 
 
-def test_a_ticket_is_writable_when_the_tab_has_read_its_places_boundary(ticket_env):
+def test_a_ticket_is_writable_whatever_the_tab_has_read_of_its_places_boundary(ticket_env):
     outside_ticket()
-    ticket_env.guard.use("covers")
+    ticket_env.guard.leave_covers_key()                    # a configuration of before the key was dropped refuses nobody
     assert _held()["tickets"][0]["writable"] is True
-    ticket_env.guard.answer(covers={"refuse_sessions": ["conv-ses_a"]})
-    assert _held()["tickets"][0]["writable"] is False
-
-
-def test_a_check_that_cannot_run_makes_the_ticket_not_writable_and_does_not_stop_the_list(ticket_env):
-    outside_ticket(title="still listed")
-    ticket_env.guard.use("covers", covers={"status": 2})
-    item = _held()["tickets"][0]
-    assert (item["writable"], item["title"]) == (False, "still listed")
 
 
 def test_a_ticket_whose_place_is_not_known_now_is_listed_without_a_title_and_not_writable(ticket_env):

@@ -4,7 +4,6 @@ no judgement, as with `agent_message_check`):
 - `ticket_place_check`: where a ticket opened by this tab is kept (the folder of its `tickets/`)
 - `ticket_places_check`: every folder a ticket may be kept in
 - `ticket_write_check`: whether a text may be added to the ticket kept in a place
-- `ticket_covers_check`: whether a tab may read what is kept in a place (= may take part in its tickets)
 - `ticket_read_check`: whether a tab may read one line of a ticket, and the name and tier of the tab that wrote it
 
 On a machine whose messages the guard judges (`agent_message_check`), a key left out is not "no judgement": what it
@@ -100,22 +99,6 @@ async def check_write(place: Path, text: str, typed_in_tab: str | None = None) -
         raise_error(403, "ticket_refused", f"票に書き足せませんでした: {result.reason}{where}", reason=result.reason,
                     **({"hits": result.hits} if result.hits else {}))
     raise_error(503, "ticket_check_failed", f"票への書き足しの検査を実行できませんでした: {result.reason}")
-
-
-async def check_covers(tab_id: str, place: Path) -> None:
-    """Make sure the tab has read the place's whole boundary, which is what lets it take part in the tickets kept there
-    (`ticket_outside_place` otherwise)."""
-    command = _command("TICKET_COVERS_CHECK")
-    if not command:
-        return
-    # the tier's folder is where the tab works, which the guard counts with its marks (= boundaries read from there)
-    folder = str(tier_folder(tab_id))
-    result = await guard_command.run_command(command, {"session": session_of(tab_id), "place": str(place), "folder": folder})
-    if result.status is None:
-        raise_error(503, "ticket_check_failed", f"票の置き場の検査を実行できませんでした: {result.reason}")
-    if result.status != 0:
-        raise_error(403, "ticket_outside_place",
-                    "このタブは、 その票の置き場の境界を読めません。 境界をまたぐ形で頼んでください", id=tab_id)
 
 
 async def filter_for_reader(reader_tab: str, entries: list[dict]) -> list[dict]:

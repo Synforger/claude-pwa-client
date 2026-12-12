@@ -1,15 +1,19 @@
 """Handing a ticket to another tab: the holder moves, the tab is told in one line, and nothing changes when it is not told."""
 from __future__ import annotations
 
+import json
 import re
+import sys
 from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
 
+from backend._common.state import sessions_meta
 from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENING
 from backend.tests.async_run import run
 from backend.tests.tickets.samples import asked_at_of, ticket_env  # noqa: F401
+from backend.routes import agent_messages
 from backend.tickets import (answer_delivery, answer_queue, ticket_answer, ticket_file, ticket_index, ticket_pass,
                              ticket_service)
 
@@ -89,11 +93,26 @@ def test_a_tab_that_does_not_exist_is_the_message_doors_unknown_receiver(ticket_
     assert _code(ticket_pass.pass_ticket("ses_a", _ticket(), "nobody")) == "agent_message_unknown_receiver"
 
 
-@pytest.mark.parametrize("refused_tab", ["ses_a", "ses_b"])
-def test_when_the_sender_or_the_tab_has_not_read_the_boundary_nothing_is_told_and_nothing_moves(ticket_env, delivered, refused_tab):
+@pytest.mark.parametrize("unread_tab", ["ses_a", "ses_b"])
+def test_a_tab_that_has_not_read_the_whole_boundary_may_hand_over_and_take_a_ticket_the_check_lets_through(
+        ticket_env, delivered, unread_tab):
     ticket = _ticket()
-    ticket_env.guard.use("covers", covers={"refuse_sessions": [f"conv-{refused_tab}"]})
-    assert _code(ticket_pass.pass_ticket("ses_a", ticket, "ses_b")) == "ticket_outside_place"
+    ticket_env.guard.leave_covers_key()                    # a configuration of before the key was dropped refuses nobody
+    assert run(ticket_pass.pass_ticket("ses_a", ticket, "ses_b")) == {"ok": True, "id": ticket, "to": "ses_b"}
+    assert ticket_index.get(ticket).holder == "ses_b" and [tab for tab, _text in delivered] == ["ses_b"]
+
+
+def test_a_line_to_the_receiver_that_the_message_check_stops_stops_the_pass_and_nothing_moves(ticket_env, delivered, monkeypatch):
+    seen: list[tuple[str, str]] = []
+
+    async def stop(receiver_id, text):
+        seen.append((receiver_id, text))
+        raise HTTPException(403, detail={"code": "agent_message_refused", "message": "stopped"})
+
+    monkeypatch.setattr(ticket_pass, "check", stop)
+    ticket = _ticket()
+    assert _code(ticket_pass.pass_ticket("ses_a", ticket, "ses_b")) == "agent_message_refused"
+    assert seen == [("ses_b", ticket_pass.notice_text(ticket))]
     assert delivered == [] and ticket_index.get(ticket).holder == "ses_a"
     assert [entry["kind"] for entry in ticket_file.read(ticket_env.tickets, ticket)] == ["opened"]
 
@@ -188,3 +207,52 @@ def test_an_answer_that_is_queued_while_the_tab_is_told_stops_the_ticket_from_mo
     monkeypatch.setattr(ticket_pass, "tab_reachable", AsyncMock(return_value=True))
     assert _code(ticket_pass.pass_ticket("ses_a", ticket, "ses_b")) == "ticket_answer_pending"
     assert ticket_index.get(ticket).holder == "ses_a"
+
+
+# --- a tab of another boundary hands a ticket over: the reader that has not read that boundary is not given its name ---
+
+#: The words the fake guard takes for the name of another boundary (= a sample, never a real name)
+OTHER_BOUNDARY_NAME = "OTHER-BOUNDARY-NAME"
+
+
+def _tab_of_another_boundary() -> None:
+    sessions_meta["ses_a"].title = f"{OTHER_BOUNDARY_NAME}-tab"
+    sessions_meta["ses_a"].tier = f"tiers/{OTHER_BOUNDARY_NAME}/tiers/sample-tier"
+
+
+def test_the_passed_line_names_neither_the_tab_nor_the_tier_to_a_reader_that_has_not_read_the_boundary(ticket_env, delivered):
+    _tab_of_another_boundary()
+    ticket = _ticket()
+    run(ticket_pass.pass_ticket("ses_a", ticket, "ses_b"))
+    ticket_env.guard.use("read", read={"refuse_containing": OTHER_BOUNDARY_NAME})
+    shown = run(ticket_service.show("ses_c", ticket))
+    passed = shown["entries"][-1]
+    assert (passed["kind"], passed["to"], passed["tab_title"], passed["tier"]) == ("passed", "ses_b", "別の境界のタブ", "")
+    assert OTHER_BOUNDARY_NAME not in json.dumps(shown, ensure_ascii=False)
+
+
+def _sender_check(ticket_env, monkeypatch, tmp_path, exit_code: int) -> None:
+    """The check of the sender's name (`agent_message_sender_check`) answers `exit_code`; both tabs have a conversation."""
+    script = tmp_path / "sender-check.py"
+    script.write_text(f"import sys\nsys.exit({exit_code})\n")
+    ticket_env.guard.base = {**ticket_env.guard.base, "agent_message_sender_check": [sys.executable, str(script), "{session}",
+                                                                                      "{sender_session}"]}
+    ticket_env.guard.use()
+    monkeypatch.setattr(agent_messages, "jsonl_path_for_session", lambda tab: tmp_path / f"conv-{tab}.jsonl")
+
+
+def test_the_line_to_the_receiver_names_the_sending_tab_only_when_the_sender_check_lets_it(ticket_env, delivered, monkeypatch, tmp_path):
+    _tab_of_another_boundary()
+    _sender_check(ticket_env, monkeypatch, tmp_path, exit_code=1)
+    run(ticket_pass.pass_ticket("ses_a", _ticket(), "ses_b"))
+    [(_tab, message)] = delivered
+    assert f'from="{agent_messages.HIDDEN_SENDER}" session="ses_a"' in message
+    assert OTHER_BOUNDARY_NAME not in message
+
+
+def test_the_line_to_the_receiver_names_the_tab_when_the_sender_check_lets_it(ticket_env, delivered, monkeypatch, tmp_path):
+    _tab_of_another_boundary()
+    _sender_check(ticket_env, monkeypatch, tmp_path, exit_code=0)
+    run(ticket_pass.pass_ticket("ses_a", _ticket(), "ses_b"))
+    assert f'from="{OTHER_BOUNDARY_NAME}-tab" session="ses_a"' in delivered[0][1]
+    assert f"tiers/{OTHER_BOUNDARY_NAME}" not in delivered[0][1]

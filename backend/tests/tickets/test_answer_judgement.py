@@ -71,10 +71,6 @@ def test_a_delivery_refused_before_anything_was_typed_is_tried_again(code):
     assert judgement.after_failure(code) == judgement.RETRY
 
 
-def test_a_tab_that_has_not_read_the_boundary_is_not_given_the_answer():
-    assert judgement.after_failure("ticket_outside_place") == judgement.REFUSED
-
-
 def test_the_wait_starts_at_5_seconds_and_doubles_up_to_5_minutes():
     waits, wait = [], None
     for _ in range(8):

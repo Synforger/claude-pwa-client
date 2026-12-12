@@ -86,7 +86,6 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 | `ticket_unknown_sender` | このタブの id (`PWA_SID`) が backend のタブにありません |
 | `ticket_local_only` | 別の機械から呼ばれました |
 | `ticket_refused` | 検査コマンドが、 その本文を票に足すことを断りました。 検査が本文のどこに当たったかを言った時は、 その行が理由の下に字下げで並びます (`tabs send` の断りと同じ)。 理由に従って書き直してください |
-| `ticket_outside_place` | このタブは、 その票の置き場を読めないので票に関われません |
 | `ticket_place_split` | このタブが読んだ範囲が 1 つの置き場に収まらず、 票を開けません |
 | `ticket_place_unknown` | 票の置き場を決められない・見つけられません |
 | `ticket_check_failed` | 検査コマンドが動きませんでした。 もう一度試し、 続く時は設定を確かめてください |
@@ -123,7 +122,7 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 | `asked_at` / `recommended` | `answered` だけ (答えた問いの `at` と、 推奨で答えたか) |
 | `asked_at` | `withdrawn` (下ろした問いの `at`) |
 | `decided_at` / `text` | `overturned` だけ (戻すよう求めた決めの件の `at` と、 操作者の一言。 一言は空でもよい) |
-| `asked_at` / `result` | `delivered` だけ (どの問いへの答えか、 `typed` / `kept` / `unconfirmed` / `refused`。 戻すよう求めた件への届けは、 `asked_at` に決めの件の `at` が入る) |
+| `asked_at` / `result` | `delivered` だけ (どの問いへの答えか、 `typed` / `kept` / `notified` / `unconfirmed` / `refused`。 戻すよう求めた件への届けは、 `asked_at` に決めの件の `at` が入る) |
 | `from` | `returned` だけ (持っていたタブの id) |
 | (`seen`) | 操作者が、 届かなかった答えを画面で確かめた印。 欄は種類と時刻だけです |
 | `typed_in` | `operator` だけ (その言葉が打たれたタブの id) |
@@ -202,9 +201,9 @@ tabs ticket mine [--json] [--unsettled]
 ## 検査コマンドを設定する
 
 票を読み書きできるタブを、 読んだ範囲で絞る時のために、 [`agent_message_check`](agent-messages.md) と同じ形
-(= 語のリスト) の検査コマンドを 5 つ、 設定の鍵で渡します。 `agent_message_check` の無い機械では任意で、 どれも
+(= 語のリスト) の検査コマンドを 4 つ、 設定の鍵で渡します。 `agent_message_check` の無い機械では任意で、 どれも
 書かなければ、 その段の検査はしません (= 票は境界の外の置き場に 1 つだけで、 誰でも読み書きできます)。
-`agent_message_check` のある機械では 5 つとも要ります。 欠けた鍵の段は、 検査せずに通すのではなく
+`agent_message_check` のある機械では 4 つとも要ります。 欠けた鍵の段は、 検査せずに通すのではなく
 `ticket_check_missing` で断り、 起動の時の log に欠けた鍵の名前を WARNING で出します。 連絡なら止まる本文が、
 票なら検査されずに境界の外へ書かれるのを防ぐためです。 語の中の `{名前}` は値に置き換わります。
 `{session}` は、 そのタブの Claude の会話の id (= 会話の記録 file の名前) です。 値が空になる `{名前}` は、 直前の
@@ -215,7 +214,6 @@ tabs ticket mine [--json] [--unsettled]
 | `ticket_place_check` | 票を開く時 | `{session}`、 `{typed_in}` (操作者の発話が打たれた会話)、 `{folder}` (= タブの階層の folder) | 0: 標準出力の 1 行目が、 票を置く folder の絶対 path。 1: 読んだ範囲が 1 つの置き場に収まらない (`ticket_place_split`)。 それ以外: `ticket_place_unknown` |
 | `ticket_places_check` | backend が最初に票に触れる時と、 索引に知らない置き場の鍵が出た時 | なし | 0: 標準出力の 1 行に 1 つ、 票を置く folder の絶対 path |
 | `ticket_write_check` | 票に件を足す前 | `{place}` (票の folder)、 `{text_file}`、 `{typed_in}` | 0: 足す。 1: 断る (標準エラーの最後の行が理由で、 その前の字下げ 4 つ以上の行は本文の当たった所として理由の下に並ぶ。 `ticket_refused`)。 それ以外: `ticket_check_failed` |
-| `ticket_covers_check` | 票に関わるタブ (書き足す・求める・閉じる・渡す側と渡される側) が置き場を読めるか | `{session}`、 `{place}`、 `{folder}` (= タブの階層の folder) | 0: 関われる。 それ以外: `ticket_outside_place` |
 | `ticket_read_check` | `tabs ticket show` の 1 件ごと | `{session}` (読むタブ)、 `{text_file}` | 0: 見せる。 それ以外: その件は「読めない境界の書き足し」 の 1 行に置き換わる (題も同じ扱い)。 書いたタブの名前と階層も同じコマンドで判定する (下) |
 
 `{text_file}` は、 判定する本文を書いた、 その run の間だけの file です。 `opened` の件は題と本文を続けた物です。
@@ -235,9 +233,12 @@ tabs ticket mine [--json] [--unsettled]
 
 ## 件を、 関わるタブが読めるかの扱い
 
-- 書き足し (`add` / `ask` / `close` と、 `new` の最初の件) は、 足す前に `ticket_write_check` を通ります
-  (= 本文が無い `close` と `pass` は判定する物が無いので通しません)
-- `pass` は、 渡す側と渡される側の両方が `ticket_covers_check` を通ります
+- 書き足し (`add` / `ask` / `withdraw` / `close` と、 `new` の最初の件) は、 足す前に本文を `ticket_write_check` に通し、
+  その検査だけで決めます。 送るタブが置き場の境界をどこまで読んでいるかでは断りません (= 別の境界の名前を書いた本文は、
+  誰が送っても `ticket_refused`。 本文が無い `close` は判定する物が無いので通しません)
+- `pass` も、 渡す側と渡される側が読んだ範囲では断りません。 `pass` は本文を書かず、 渡される側へ打つ 1 行の通知 (`票 <id> を渡されました…`) を連絡の検査 (`agent_message_check`) が見て、 止まれば渡しません。 渡された後の行は、 読むたびに 1 件ずつ `ticket_read_check` が伏せます
+- `GET /tickets/held` の `writable` は、 票の置き場を見つけられた間は `true` です (= 書き足しを送るタブの読んだ範囲では
+  断らなくなったため。 欄は、 一覧を読む側のために残してあります)
 - `show` の件は、 読むタブに対して 1 件ずつ `ticket_read_check` を通ります。 止まった件は
   `{"kind": ..., "at": ..., "hidden": true, "text": "読めない境界の書き足し"}` だけになり、 誰が書いたかも出ません
 - `show` は、 件を書いたタブの名前と階層も、 書き手ごとに 1 回 `ticket_read_check` へ通します (= 本文とは別に)。 止まった
@@ -263,7 +264,8 @@ backend が預かります。 `tabs` の命令にはなく、 タブは答えの
 **答えの列** (`<置き場の根>/state/claude-pwa-client/tickets/answer-queue.json`) に足し、 裏で届け始めます。 返事は
 `{"ok": true, "id": …, "queued": true}` です。 列の 1 件は `(票の id, asked_at)` だけで、 文は持ちません (= 文は票の
 `answered` の件から読みます)。 同じ鍵は 2 件になりません。 答えは操作者自身の言葉なので、 検査コマンドの
-`ticket_write_check` には掛けません。 届ける時に、 持つタブが票の置き場の境界を読んでいるか (`ticket_covers_check`) だけを確かめます。
+`ticket_write_check` には掛けません。 届ける時に、 答えの文を持つタブへの連絡と同じ検査 (`agent_message_check`) に掛けます
+([検査に止められた答え](#検査に止められた答え))。
 
 ### 届け方
 
@@ -286,8 +288,8 @@ type this):`) で、 `<ticket-answer ticket="<id>">` の中に `<operator-said>`
 | 人が Stop を押して止めた | 推論中ではないので、 上の 1 行目 | 消す |
 | 打つ前に断られた (宛先で claude が動かない・起動しない・想定外の失敗) | 何も届いていない | 残す。 打ち直す間を 5 秒から倍にして、 5 分で止める |
 | 打った後に届いたか分からない (`agent_message_unconfirmed` / `agent_message_not_taken`) | 打ち直さない。 `delivered` の件 (`unconfirmed`) | 消す |
-| 検査が動かない (`ticket_check_failed`)・置き場が見つからない (`ticket_place_unknown`) | 打たない | 残す (上と同じ間で打ち直す) |
-| 持つタブが置き場の境界を読んでいない | 打たない。 `delivered` の件 (`refused`)。 log に WARNING | 消す |
+| 連絡の検査が動かない (`agent_message_check_failed`)・宛先の会話がまだ始まっていない (`agent_message_receiver_not_ready`)・置き場が見つからない (`ticket_place_unknown`) | 打たない | 残す (上と同じ間で打ち直す) |
+| 答えの文を連絡の検査が止めた | 答えは打たず、 持つタブへ 1 行の知らせだけを打つ。 `delivered` の件 (`notified`) | 消す (答えは票に残る) |
 | 持つタブが閉じられた | 下の「持ち主の戻り」 で戻してから、 この表を引き直す | 残す |
 | 持つタブが空・持つタブが別の機械 | 打たない | 残す |
 | 票が閉じている | 打つ (答えは消さない)。 封筒に 「票は閉じています」 の 1 文が付く。 持つタブが閉じられていれば `refused` | 消す |
@@ -314,6 +316,23 @@ type this):`) で、 `<ticket-answer ticket="<id>">` の中に `<operator-said>`
 backend を打った直後に落とすと、 起動の時の入れ直しで同じ答えが 2 回打たれることがあります。 打つ前に消すと答えが消えるので、
 2 回の方を受け入れています。 起動の入れ直しは、 票の file の `answered` の件のうち、 `delivered` の件が無いものを列に戻します。
 
+### 検査に止められた答え
+
+答えを打つ前に、 答えの文 (戻すよう求めた事は、 持つタブへ届く文の全部) を、 持つタブへの連絡と同じ検査 (`agent_message_check`。
+宛先は持つタブの会話) に掛けます。 `agent_message_check` の無い機械では掛けません。 検査が見るのは文だけで、 答えを「はい」 や
+指示として数えるかは、 封筒の作りのまま変わりません。 持つタブが置き場の境界を全部読んでいるかは見ません。
+
+- 通れば、 上の表のとおりに打ちます。
+- 止まれば (`agent_message_refused`)、 答えは打たず、 持つタブへ次の 1 行だけを打ちます。 封筒の 1 行目は答えと同じ backend の
+  知らせの物で、 `<ticket-answer-withheld ticket="<id>">` の中に入ります。 票が閉じていれば、 末尾に「。 票は閉じています」 が付きます。
+  答えは票の `answered` の件にそのまま残り、 `delivered` の件の `result` は `notified` です。 持つタブには知らせが届いているので、
+  「見てほしい」 票には入らず、 通知も起きません (打った知らせが届いたか分からない時は、 `unconfirmed` で入ります)。
+- 検査が動かない時は、 何も打たずに答えを列に残し、 表の間を空けて試し直します。
+
+```
+票 <id> に操作者の答えが届きましたが、 読めない境界の中身を含むので、 画面で読んでください
+```
+
 ### 持ち主の戻り
 
 60 秒ごとの見回りと、 答えを届ける前に、 閉じていない票の持つタブが生きているか見ます。
@@ -328,7 +347,7 @@ backend を打った直後に落とすと、 起動の時の入れ直しで同�
 
 ### backend の log
 
-- `ticket answer: id=… asked_at=… holder=… result=typed|kept|unconfirmed|refused|waiting|retry …` (`refused` と `unconfirmed` は WARNING)
+- `ticket answer: id=… asked_at=… holder=… result=typed|kept|notified|unconfirmed|refused|waiting|retry …` (`refused` と `unconfirmed` は WARNING)
 - `ticket returned: id=… from=… to=…`
 - `ticket relay: op=… id=… to=<機械> result=ok|down|refused` (= この機械のタブの操作を、 票の家へ運んだ時)
 - `ticket relayed in: op=… id=… from=<機械>:<タブ>` (= 別の機械のタブの操作を、 家として受けた時)
@@ -369,7 +388,8 @@ backend を打った直後に落とすと、 起動の時の入れ直しで同�
 1 つの lock の中で、 確かめ直してから)。 続けて、 [答えの列](#答えの口)に `(票の id, 決めの件の at)` を足し、 裏で持つタブへ届け始めます。
 返事は `{"ok": true, "id": …, "queued": true}` です。 届け方・待つ時・失敗した時の手は、 [答えの届け方](#届け方)の表と同じです
 (持つタブの turn が終わった時と 5 秒ごとの見回りで打ち直し、 打つ前の断りは残し、 打った後に分からなければ `unconfirmed` にします)。
-戻す一言は操作者自身の言葉なので、 検査には掛けません。 届く文は次の形です (封筒の 1 行目は答えと同じ backend の知らせの物で、
+戻す一言は操作者自身の言葉なので、 `ticket_write_check` には掛けません。 打つ前に、 届く文の全部を答えと同じ連絡の検査に掛け、
+止まれば同じ 1 行の知らせに替わります ([検査に止められた答え](#検査に止められた答え))。 届く文は次の形です (封筒の 1 行目は答えと同じ backend の知らせの物で、
 `<ticket-overturn ticket="<id>">` の中に入ります。 一言が無ければ最後の「操作者の一言」 は付けません)。
 
 ```
@@ -507,4 +527,4 @@ backend を 2 台で動かし、 [別の機械のタブへ送る](agent-messages
 
 ## 設定
 
-`machine_name` と、 上の 5 つの鍵は [config.md](config.md) の「全体オプション」 にあります。
+`machine_name` と、 上の 4 つの鍵は [config.md](config.md) の「全体オプション」 にあります。

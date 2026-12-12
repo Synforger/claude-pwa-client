@@ -5,7 +5,9 @@
 look at the facts, type the answer, see what came of it and only then take it out of the queue. What to do for each case is
 `answer_judgement.py`; the words are read from the ticket's own `answered` line. The operator's asking for a decision to be
 undone (`ticket_overturn.py`) travels the same way: the same queue, keyed by the decision's `at`, typed as the message of
-`overturn_envelope.py`. What an answer that is still in the queue waits for now is told by `waiting_of` (= the doors that
+`overturn_envelope.py`. Before anything is typed the operator's words are judged as any message to the holder is (the
+message check); words it stops are not typed, and the holder is told in one line that an answer came
+(`withheld_envelope.py`). What an answer that is still in the queue waits for now is told by `waiting_of` (= the doors that
 read a ticket, so the operator and the tabs can tell a wait from an answer that is lost). See `docs/reference/tickets.md`.
 """
 from __future__ import annotations
@@ -14,6 +16,7 @@ import asyncio
 import logging
 import math
 import time
+from typing import NamedTuple
 
 from fastapi import HTTPException
 
@@ -21,11 +24,11 @@ from backend._common.state import sessions_meta
 from backend._internal.stop_signal import BackendStopping
 from backend.jsonl.jsonl_predicates import ticket_answer_envelope
 from backend.rollover import rollover
-from backend.routes.agent_messages import deliver_or_keep, hand_over_work, tab_reachable
+from backend.routes.agent_messages import check, deliver_or_keep, hand_over_work, tab_reachable
 from backend.routes.overview import is_busy
 from backend.terminal.runner import jsonl_path_for_session
-from backend.tickets import answer_judgement, answer_queue, overturn_envelope, ticket_checks, ticket_decided, ticket_entry, ticket_file
-from backend.tickets import ticket_index
+from backend.tickets import answer_judgement, answer_queue, overturn_envelope, ticket_decided, ticket_entry, ticket_file
+from backend.tickets import ticket_index, withheld_envelope
 from backend.tickets import ticket_notify, ticket_places, ticket_return, ticket_service, ticket_view
 from backend.tickets.answer_judgement import AnswerFacts
 from backend.tickets.answer_queue import AnswerKey
@@ -42,6 +45,11 @@ STARTUP_QUIET_SEC = 30.0
 # What is written in a `delivered` line (and in the log) as the result
 TYPED = "typed"
 KEPT = "kept"
+#: The words were stopped by the message check: only the one line that tells the holder an answer came was typed (or kept)
+NOTIFIED = "notified"
+
+#: The code of the refusal of the message check (`routes/agent_messages.py: judge`)
+CHECK_REFUSED = "agent_message_refused"
 
 # What an answer in the queue waits for (= `waiting_of`)
 #: The holder is working or was asked to close: the answer is typed when its turn ends
@@ -64,6 +72,13 @@ _retry_after: dict[AnswerKey, tuple[float, float]] = {}
 _last_waiting: dict[AnswerKey, str] = {}
 _quiet_until = 0.0
 _tasks: set[asyncio.Task] = set()
+
+
+class _Outgoing(NamedTuple):
+    """What is typed for one answer: the envelope, and the operator's words in it as the message check reads them."""
+
+    message: str
+    words: str
 
 
 def _lock_for(key: AnswerKey) -> asyncio.Lock:
@@ -122,21 +137,23 @@ async def _record(key: AnswerKey, row: IndexRow, result: str) -> None:
         ticket_notify.schedule(key.ticket, ticket_view.ATTENTION_DELIVERY, result=result, overturn=overturn)
 
 
-def _message_of(key: AnswerKey, entries: list[dict], *, closed: bool) -> tuple[str | None, bool]:
-    """The message to type for `key`, and whether a `delivered` line for it is there already. The key's `asked_at` is the `at`
+def _message_of(key: AnswerKey, entries: list[dict], *, closed: bool) -> tuple[_Outgoing | None, bool]:
+    """What to type for `key`, and whether a `delivered` line for it is there already. The key's `asked_at` is the `at`
     of what the operator answered or asked for: an `asked` line (= the `answered` line's words are the message) or a decision
     (= its `overturned` line, read with the decision's first two lines). None when no line carries it."""
     delivered = any(entry.get("kind") == ticket_entry.DELIVERED and entry.get("asked_at") == key.asked_at for entry in entries)
     answered = next((entry for entry in entries
                      if entry.get("kind") == ticket_entry.ANSWERED and entry.get("asked_at") == key.asked_at), None)
     if answered is not None:
-        return ticket_answer_envelope(key.ticket, str(answered.get("text", "")), closed=closed), delivered
+        words = str(answered.get("text", ""))
+        return _Outgoing(ticket_answer_envelope(key.ticket, words, closed=closed), words), delivered
     overturned = ticket_decided.overturn_line(entries, key.asked_at)
     decision = ticket_decided.decision_at(entries, key.asked_at)
     if overturned is None or decision is None or (parts := ticket_decided.shape_of(str(decision.get("text", "")))) is None:
         return None, delivered
-    return overturn_envelope.overturn_envelope(key.ticket, parts[0], parts[2], str(overturned.get("text", "")),
-                                               closed=closed), delivered
+    decided, undo, word = parts[0], parts[2], str(overturned.get("text", ""))
+    return _Outgoing(overturn_envelope.overturn_envelope(key.ticket, decided, undo, word, closed=closed),
+                     overturn_envelope.overturn_text(key.ticket, decided, undo, word, closed=closed)), delivered
 
 
 def _back_off(key: AnswerKey) -> float:
@@ -148,19 +165,48 @@ def _back_off(key: AnswerKey) -> float:
     return wait
 
 
+def _code_of(error: HTTPException) -> str:
+    """The code an error of a door carries ("" when it has none)."""
+    return error.detail.get("code", "") if isinstance(error.detail, dict) else ""
+
+
+async def _is_withheld(holder: str, words: str) -> bool:
+    """Whether the message check stops the operator's `words` for the holder (= the same judgement as for a message to it, on
+    the words alone, with no mark that they are the operator's). Any other failure of the check (it did not run, the
+    tab's conversation is not ready) goes up to `_settle_failure`, which tries the answer again after a wait."""
+    try:
+        await check(holder, words)
+    except HTTPException as error:
+        if _code_of(error) == CHECK_REFUSED:
+            return True
+        raise
+    return False
+
+
+def _outcome_of(result: dict, *, withheld: bool) -> str:
+    """What the `delivered` line says of a typing: what `deliver_or_keep` answered, and `NOTIFIED` for the line that told the
+    holder an answer was withheld."""
+    if not (result.get("kept") or result.get("ok")):
+        return answer_judgement.UNCONFIRMED
+    if withheld:
+        return NOTIFIED
+    return KEPT if result.get("kept") else TYPED
+
+
 async def _type_answer(key: AnswerKey, row: IndexRow) -> None:
-    """Type the answer into the holder's claude and settle it by what came of that."""
+    """Type the answer into the holder's claude (or, when the message check stops its words, the one line that says an answer
+    came) and settle it by what came of that."""
     folder = await ticket_places.folder_for(row.place_key)
-    await ticket_checks.check_covers(row.holder, folder)
-    message, delivered = _message_of(key, await asyncio.to_thread(ticket_file.read, folder, key.ticket),
-                                     closed=row.status == CLOSED)
-    if message is None or delivered:
+    closed = row.status == CLOSED
+    outgoing, delivered = _message_of(key, await asyncio.to_thread(ticket_file.read, folder, key.ticket), closed=closed)
+    if outgoing is None or delivered:
         logger.warning("ticket answer: id=%s asked_at=%s has %s; it is taken out of the queue", key.ticket, key.asked_at,
                        "been delivered already" if delivered else "no answered or overturned line")
         _finish(key)
         return
-    result = await deliver_or_keep(row.holder, message)
-    outcome = KEPT if result.get("kept") else (TYPED if result.get("ok") else answer_judgement.UNCONFIRMED)
+    withheld = await _is_withheld(row.holder, outgoing.words)
+    message = withheld_envelope.withheld_envelope(key.ticket, closed=closed) if withheld else outgoing.message
+    outcome = _outcome_of(await deliver_or_keep(row.holder, message), withheld=withheld)
     await _record(key, row, outcome)
     # The answer is work for the holder: a child that reported (= it waited for the operator) holds work again, the same
     # as when its parent hands it more.
@@ -174,7 +220,7 @@ async def _type_answer(key: AnswerKey, row: IndexRow) -> None:
 async def _settle_failure(key: AnswerKey, row: IndexRow, error: HTTPException) -> None:
     """A delivery that did not complete: by the code, try it again after a wait, let it go as maybe arrived, or let it go
     because the tab may not have it."""
-    code = error.detail.get("code", "") if isinstance(error.detail, dict) else ""
+    code = _code_of(error)
     what = answer_judgement.after_failure(code)
     if what == answer_judgement.RETRY:
         wait = _back_off(key)
