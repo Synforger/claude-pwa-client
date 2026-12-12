@@ -1,9 +1,10 @@
 """Which tiers have had a tab, per agent: the record that keeps a closed tier tab closed. Called by `tier_tabs`.
 
 The backend opens a tab for a tier only when the tier is not in this record yet (= a new folder). A tab the
-operator closed stays closed: its tier stays in the record until `tabs open <tier>` opens it again. The file
-is `TIER_TABS_PATH` (= `{"<agent_id>": ["normal", "tiers/<name>", ...]}`); a missing or unreadable file is
-an empty record.
+operator closed stays closed: its tier stays in the record until `tabs open <tier>` opens it again. A tier is
+recorded when its tab is placed and when the first look finds a tab there already (= a tab opened by hand), for every
+agent whose tabs work in tiers, whether or not the backend places tabs for it. The file is `TIER_TABS_PATH`
+(= `{"<agent_id>": ["normal", "tiers/<name>", ...]}`); a missing or unreadable file is an empty record.
 """
 
 from __future__ import annotations
@@ -30,6 +31,14 @@ def load() -> dict[str, set[str]]:
         return {}
     return {agent: {tier for tier in tiers if isinstance(tier, str)}
             for agent, tiers in data.items() if isinstance(agent, str) and isinstance(tiers, list)}
+
+
+def add(agent_id: str, tier: str) -> None:
+    """Record that `agent_id` has had a tab for `tier`. The file is read again first, so a tier written by another
+    caller in between (= `tabs open`) is not lost."""
+    record = load()
+    record.setdefault(agent_id, set()).add(tier)
+    save(record)
 
 
 def save(record: dict[str, set[str]]) -> None:
