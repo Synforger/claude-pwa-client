@@ -1,8 +1,8 @@
 # Talking to a tab from VS Code
 
 The client can be opened in a side panel of VS Code by its editor extension. When you talk to a tab from there, the
-tab learns where you are in that window, and it can show you lines there: open a file, colour a range. A phone or a
-browser works as before.
+tab learns where you are in that window, and it can work in it: show lines, mark problems, ask the language servers,
+read the debugger, and ask you to choose. A phone or a browser works as before.
 
 ## What the tab learns
 
@@ -31,14 +31,23 @@ No line is added when:
 
 ## What the tab can do there
 
-The agent in the tab uses `tabs ide`:
+The agent in the tab uses `tabs ide`. Each command is one hand of the window; an action is shown and nothing comes
+back, a query comes back with the window's answer (the flows are in "Adding a hand"). The words to use are in
+`skills/tabs-ide/SKILL.md`.
 
-```
-tabs ide where                                              the file, selected lines and lines on screen
-tabs ide open <file>:<line>                                 open the file at the line
-tabs ide mark <file> <start>-<end> [--color info|warn|ok]   colour the lines
-tabs ide clear <file>                                       take the colours off the file
-```
+| Group | Commands | Flow |
+|---|---|---|
+| Where you are | `where` | the place the window last reported |
+| Show lines | `open <file>:<line>`, `mark <file> <start>-<end> [--color info\|warn\|ok]`, `clear <file>`, `diff <file> <proposal file> [--title]` | action |
+| Say it on the line | `note <file>:<line> <text>` and `note --clear` (you can reply), `review <file> <JSON file>` and `review --clear` (problems), `lens`, `hint`, `hover` | action |
+| Ask the language servers | `def`, `refs`, `impl`, `type`, `calls [--out]` at `<file>:<line>[:<column>]`, `symbols <file>`, `problems <file>` | query |
+| Show the explorer and the editor | `decorate <file> <badge>...`, `tour <json file>`, `notify <text>`, `open-url <URL>`, `scm <JSON file>`, `timeline <file> <JSON file>` | action |
+| Ask you | `pick <title> <option>...` (you choose), `tasks --run <name>` (you confirm the run) | query, action |
+| Read the window | `breakpoints`, `debug <file>`, `tasks`, `find <glob> [--max N]`, `notebook <file>` | query |
+
+You can also ask a tab from the editor: "Ask this tab" in the editor's menu sends your question with the place (flow C).
+The chat participant `@tab` is not built, because the editor's documents treat that API as retired; the `tests` hand
+was left out of stage 2.
 
 ## Which window a tab reaches
 
@@ -68,7 +77,7 @@ path the window reports.
 
 ## Adding a hand (for contributors)
 
-A hand is one thing a tab can do in a window: `open`, `mark`, `clear` today. A hand is added by writing one file in
+A hand is one thing a tab can do in a window: the commands in "What the tab can do there" are the hands today. A hand is added by writing one file in
 each of three places and putting one row in each of three tables. The doors (`backend/routes/ide.py`), the stream and
 the router of the extension do not change, so two hands added at the same time touch no file in common except the
 tables and the lists below.
@@ -88,7 +97,7 @@ tables and the lists below.
 | Command | `backend/cli/ide_commands/<command>.py`: `parse` and `show` and `COMMAND = Command(...)` | the tuple of `COMMANDS` in `backend/cli/ide.py` | `backend/tests/cli/test_tabs_ide.py` |
 | Contract | none | the `kind` and `args` of `POST /sessions/{sid}/ide/actions` or `/queries` in `contracts/schema/http-endpoints.yaml`, then the generated files (`task contracts:check` regenerates and compares) | — |
 | Plugin skill | none | one line in the commands and one section in `skills/tabs-ide/SKILL.md` | — |
-| Docs | none | the commands in the list "What the tab can do there" above | — |
+| Docs | none | the commands in the table "What the tab can do there" above | — |
 | i18n | none | nothing: the refusals of `tabs ide` carry their own message (`raise_error`) and are read by the command, not by the screen | — |
 
 What each file holds:
