@@ -8,6 +8,7 @@ from backend.deck.doors import notice_sender, open_books
 from backend.deck.rules.judged_text import ASK_DONE_CONDITION
 from backend.deck.service import calendar_service
 from backend.deck.store.book_declarations import read_declarations
+from backend.tests.deck.builders import ESTIMATES
 from backend.tests.deck.deck_env import (CHILD_AGENT, CLIENT_TIER_ID, DECK_TIER_ID, add_child_tab, deck_env,  # noqa: F401
                                          make_tree, wait_for)
 
@@ -397,3 +398,18 @@ def test_the_calendar_is_read_from_the_book_it_names_when_the_tab_may_read_it(de
         "in personal"]
     for book in ("company", "nowhere", "personal,company"):
         assert _error(deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window, "book": book})) == (404, "deck_unknown_book")
+
+
+def test_a_row_whose_dependency_is_open_is_not_taken_up_by_the_tab_and_is_a_conflict(deck_env):
+    ids = make_tree(deck_env)
+    first = ids["task"]
+    waiting = deck_env.client.post("/deck/items", json={"tab": "ses_client", "book": "personal", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "Waits", "assignee": "me", "done_condition": "it works", **ESTIMATES}}).json()["item"]["id"]
+    deck_env.client.post("/deck/links", json={"tab": "ses_client", "book": "personal", "item_id": waiting, "kind": "depends", "other_id": first})
+    started = deck_env.client.post(f"/deck/items/personal/{waiting}/start", json={"tab": "ses_client", "session_id": "s1"})
+    assert _error(started) == (409, "deck_refused") and _codes(started) == [f"dependency_open:{first}"]
+    moved = deck_env.client.post(f"/deck/items/personal/{waiting}/state", json={"tab": "ses_client", "to": "doing"})
+    assert _error(moved) == (409, "deck_refused") and _codes(moved) == [f"dependency_open:{first}"]
+    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x"})
+    started = deck_env.client.post(f"/deck/items/personal/{waiting}/start", json={"tab": "ses_client", "session_id": "s1"})
+    assert started.status_code == 200 and started.json()["item"]["state"] == "doing"

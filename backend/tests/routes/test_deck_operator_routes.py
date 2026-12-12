@@ -2,6 +2,7 @@
 goes in), a question answered tells the tab that holds it, and nothing the operator writes is judged by the guard."""
 from __future__ import annotations
 
+from backend.tests.deck.builders import ESTIMATES
 from backend.tests.deck.deck_env import deck_env, make_tree, wait_for  # noqa: F401
 
 
@@ -99,3 +100,14 @@ def test_the_screen_reads_every_book_with_the_picture_of_each_and_a_book_that_is
     assert [book["name"] for book in only["books"]] == ["personal"]
     assert deck_env.screen.get("/deck/operator/items", params={"book": "nope"}).status_code == 404
     assert [entry["item"]["title"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["provisional"]] == ["Company goal"]
+
+
+def test_the_operator_is_stopped_by_an_open_dependency_as_a_tab_is(deck_env):
+    ids = make_tree(deck_env)
+    waiting = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "Waits", "assignee": "me", "done_condition": "it works", **ESTIMATES}}).json()["item"]["id"]
+    deck_env.client.post("/deck/links", json={"tab": "ses_deck", "book": "personal", "item_id": waiting, "kind": "depends", "other_id": ids["task"]})
+    refused = deck_env.screen.post(f"/deck/operator/items/personal/{waiting}/state", json={"to": "doing"})
+    assert refused.status_code == 409 and refused.json()["detail"]["params"]["codes"] == [f"dependency_open:{ids['task']}"]
+    deck_env.screen.post(f"/deck/operator/items/personal/{ids['task']}/state", json={"to": "done", "evidence": "x"})
+    assert deck_env.screen.post(f"/deck/operator/items/personal/{waiting}/state", json={"to": "doing"}).status_code == 200

@@ -289,3 +289,58 @@ def test_a_row_of_an_outside_list_moved_to_doing_or_done_is_asked_for_the_values
     assert codes(lambda: item_service.upsert_by_source(database, ALPHA, "list", "1", {**fields, "state": "doing"})) == [
         f"missing_field:{name}" for name in ESTIMATES]
     assert item_service.upsert_by_source(database, ALPHA, "list", "1", {**fields, "state": "doing", **ESTIMATES}).item.state is State.DOING
+
+
+def task_that_needs(database: DeckDatabase, ids: dict, other_id: int) -> int:
+    waiting = another_task(database, ids)
+    link_service.add_link(database, ALPHA, waiting, LinkKind.DEPENDS, other_id)
+    return waiting
+
+
+def test_a_row_is_taken_up_and_done_only_after_what_it_depends_on_is_done(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    first = ids["task"]
+    second = task_that_needs(database, ids, first)
+    assert codes(lambda: item_service.start_item(database, ALPHA, second, "session-a")) == [f"dependency_open:{first}"]
+    assert codes(lambda: item_service.move_state(database, ALPHA, second, State.DOING)) == [f"dependency_open:{first}"]
+    assert read_service.get_item(database, second).state is State.TODO
+    item_service.start_item(database, ALPHA, first, "session-a")
+    finish(database, ALPHA, first, evidence="x")
+    assert item_service.start_item(database, ALPHA, second, "session-b").item.state is State.DOING
+    assert finish(database, ALPHA, second, evidence="x").item.state is State.DONE
+
+
+def test_a_row_that_was_taken_up_before_its_dependency_was_added_is_stopped_only_when_it_moves_to_done(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    second = another_task(database, ids)
+    item_service.start_item(database, ALPHA, second, "session-a")
+    link_service.add_link(database, ALPHA, second, LinkKind.DEPENDS, ids["task"])
+    item_service.update_item(database, ALPHA, second, {"title": "still doing"})
+    item_service.record_actual(database, ALPHA, second, head_usd=1.0, children_usd=1.0, hours=1.0)
+    assert codes(lambda: item_service.move_state(database, ALPHA, second, State.DONE, evidence="x")) == [f"dependency_open:{ids['task']}"]
+
+
+def test_a_dependency_that_was_cancelled_lets_the_row_through(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    second = task_that_needs(database, ids, ids["task"])
+    item_service.move_state(database, ALPHA, ids["task"], State.CANCELLED, reason="not needed")
+    assert item_service.start_item(database, ALPHA, second, "session-a").item.state is State.DOING
+
+
+def test_a_dependency_on_another_file_does_not_stop_a_row(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    link_service.add_link(database, ALPHA, ids["task"], LinkKind.DEPENDS, external_db="company")
+    assert item_service.start_item(database, ALPHA, ids["task"], "session-a").item.state is State.DOING
+
+
+def test_a_row_whose_dependency_is_open_may_still_be_put_to_wait(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    second = task_that_needs(database, ids, ids["task"])
+    assert item_service.move_state(database, ALPHA, second, State.WAITING).item.state is State.WAITING
+    assert item_service.move_state(database, ALPHA, second, State.SOMEDAY).item.state is State.SOMEDAY
+
+
+def test_the_operator_is_stopped_by_the_same_dependency(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    second = task_that_needs(database, ids, ids["task"])
+    assert codes(lambda: item_service.move_state(database, HUMAN, second, State.DOING)) == [f"dependency_open:{ids['task']}"]

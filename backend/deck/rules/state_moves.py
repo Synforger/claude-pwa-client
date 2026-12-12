@@ -3,11 +3,14 @@ move, the parent and the writer, and answers with the codes of what is wrong, an
 
 The moves: a provisional row leaves only by the operator's hand (a tab may still cancel its own mistake), a task is done
 only with its proof, a row that needs a human answer is done only by a human write, a project is closed by its owner, a
-task by its assignee, a goal by the operator, a row that still names whom it waits on is not done, a row is cancelled only with a reason, a task or subtask enters `doing` only with
+task by its assignee, a goal by the operator, a row that still names whom it waits on is not done, a row whose dependency is
+not closed is neither taken up nor done, a row is cancelled only with a reason, a task or subtask enters `doing` only with
 its estimates and `done` only with its actuals, and a standing row is never closed.
 Used by `service/item_service.py`.
 """
 from __future__ import annotations
+
+from typing import Sequence
 
 from backend.deck.item import Item
 from backend.deck.rules.required_fields import entry_value_problems, is_blank, item_problems
@@ -25,9 +28,10 @@ ALLOWED_MOVES: dict[State, frozenset[State]] = {
 }
 
 
-def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer) -> list[str]:
+def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer, prerequisites: Sequence[Item] = ()) -> list[str]:
     """The codes of everything wrong with moving `before` to `after` (the same row with the new state and what the move
-    carries: the proof of a done, the reason of a cancel) by `writer`."""
+    carries: the proof of a done, the reason of a cancel) by `writer`. `prerequisites` are the rows of this book that
+    `before` depends on."""
     if after.state is before.state:
         return ["already_in_state"]
     if after.state not in ALLOWED_MOVES[before.state]:
@@ -35,7 +39,7 @@ def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer
     if before.permanent_key is not None and after.state in CLOSED_STATES:
         return ["permanent_cannot_close"]
     problems = _permission_problems(before, after, writer)
-    return problems or [*_waiting_problems(after), *item_problems(after, parent), *entry_value_problems(after)]
+    return problems or [*_waiting_problems(after), *_dependency_problems(after, prerequisites), *item_problems(after, parent), *entry_value_problems(after)]
 
 
 def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]:
@@ -53,6 +57,13 @@ def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]
 def _waiting_problems(after: Item) -> list[str]:
     """A row that still names whom it waits on is not done: the answer comes back, `waiting_on` is emptied, then it is done."""
     return ["waiting_on_left"] if after.state is State.DONE and not is_blank(after.waiting_on) else []
+
+
+def _dependency_problems(after: Item, prerequisites: Sequence[Item]) -> list[str]:
+    """A row is taken up or done only when everything it depends on is done or cancelled: one code for each that is still open."""
+    if after.state not in (State.DOING, State.DONE):
+        return []
+    return [f"dependency_open:{item.id}" for item in prerequisites if item.state not in CLOSED_STATES]
 
 
 def _may_close(item: Item, writer: Writer) -> bool:
