@@ -93,6 +93,14 @@ export const workspace = {
     | undefined,
   getConfiguration: () => ({ get: (key: string, fallback: string) => settings[key] ?? fallback }),
   onDidChangeConfiguration: events.configuration.subscribe,
+  /** Reads a document the test put in `documents`; a file in none of them does not exist. */
+  openTextDocument: vi.fn(async (uri: { fsPath: string }) => {
+    const document = documents[uri.fsPath];
+    if (!document) {
+      throw new Error(`cannot open ${uri.fsPath}: no such file`);
+    }
+    return document;
+  }),
 };
 
 /** A webview view as the editor hands it to its provider. */
@@ -111,3 +119,109 @@ export function fakeView() {
     send: (message: unknown) => received.fire(message),
   };
 }
+
+// --- what the review marks of a tab (`reviewMarks.ts`) use: problems, lenses, hints and hovers ---
+
+export class Position {
+  constructor(
+    readonly line: number,
+    readonly character: number,
+  ) {}
+}
+
+export const DiagnosticSeverity = { Error: 0, Warning: 1, Information: 2, Hint: 3 };
+
+export class Diagnostic {
+  source: string | undefined;
+
+  constructor(
+    readonly range: Range,
+    readonly message: string,
+    readonly severity: number,
+  ) {}
+}
+
+export class CodeLens {
+  constructor(
+    readonly range: Range,
+    readonly command: { title: string; command: string },
+  ) {}
+}
+
+export class InlayHint {
+  constructor(
+    readonly position: Position,
+    readonly label: string,
+  ) {}
+}
+
+export class MarkdownString {
+  value = '';
+  isTrusted: boolean | undefined;
+  supportHtml: boolean | undefined;
+
+  /** Text as text: what the editor would read as markup is escaped, so the stand-in keeps the text and marks it. */
+  appendText(text: string): MarkdownString {
+    this.value += `text:${text}`;
+    return this;
+  }
+}
+
+export class Hover {
+  constructor(
+    readonly contents: MarkdownString[],
+    readonly range: Range,
+  ) {}
+}
+
+export class EventEmitter<T> {
+  private readonly changes = new Event<T>();
+  readonly event = this.changes.subscribe;
+  readonly dispose = vi.fn();
+
+  fire(value: T): void {
+    this.changes.fire(value);
+  }
+}
+
+/** The collections of problems made, by name: a test reads what a file's list holds with `of`. */
+export const diagnosticCollections: ReturnType<typeof makeCollection>[] = [];
+
+function makeCollection(name: string) {
+  const lists = new Map<string, Diagnostic[]>();
+  return {
+    name,
+    set: vi.fn((uri: { fsPath: string }, list: Diagnostic[]) => void lists.set(uri.fsPath, list)),
+    delete: vi.fn((uri: { fsPath: string }) => void lists.delete(uri.fsPath)),
+    clear: vi.fn(() => lists.clear()),
+    dispose: vi.fn(),
+    of: (path: string) => lists.get(path),
+    files: () => [...lists.keys()],
+  };
+}
+
+export const languages = {
+  createDiagnosticCollection: vi.fn((name: string) => {
+    const collection = makeCollection(name);
+    diagnosticCollections.push(collection);
+    return collection;
+  }),
+  registerCodeLensProvider: vi.fn((_selector: unknown, _provider: unknown) => ({ dispose: vi.fn() })),
+  registerInlayHintsProvider: vi.fn((_selector: unknown, _provider: unknown) => ({ dispose: vi.fn() })),
+  registerHoverProvider: vi.fn((_selector: unknown, _provider: unknown) => ({ dispose: vi.fn() })),
+};
+
+export const commands = {
+  registerCommand: vi.fn((_id: string, _run: unknown) => ({ dispose: vi.fn() })),
+};
+
+/** A document of `lines` lines, each as long as `width`. */
+export function fakeDocument(path: string, lines = 40, width = 20) {
+  return {
+    uri: Uri.file(path),
+    lineCount: lines,
+    lineAt: (_line: number) => ({ range: { end: { character: width } } }),
+  };
+}
+
+export const documents: Record<string, ReturnType<typeof fakeDocument>> = {};
