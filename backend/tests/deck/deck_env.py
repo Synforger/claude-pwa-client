@@ -128,7 +128,7 @@ def make_tree(env) -> dict[str, int]:
     """A goal (made by the operator), a project of the Deck tier and a task of it (with the estimates and the actuals a task is
     taken up and done with), through the doors. → their ids."""
     goal = env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
-        "level": "goal", "title": "Goal", "deadline": "2099-12-31", "due": "2099-12-28", "done_condition": "shipped"}})
+        "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}})
     goal_id = goal.json()["item"]["id"]
     project = env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "project", "parent_id": goal_id, "title": "Project", "owner": "me", "deliverable": "a repo",

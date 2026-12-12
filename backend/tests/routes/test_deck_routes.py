@@ -225,7 +225,7 @@ def test_the_questions_a_tab_asks_come_in_the_one_order_with_their_marks(deck_en
     ids = make_tree(deck_env)
     late = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "task", "parent_id": ids["project"], "title": "Late", "assignee": "me", "done_condition": "x",
-        "due": "2000-01-01", "deadline": "2000-01-02"}}).json()["item"]["id"]
+        "due": "2000-01-01", "deadline": "2000-01-02", "deadline_with": "the client"}}).json()["item"]["id"]
     mine = deck_env.client.get("/deck/mine", params={"tab": "ses_deck"}).json()["items"]
     assert [row["title"] for row in mine][0] == "Late" and mine[0]["rank"] == 0 and "overdue" in mine[0]["marks"]
     review = deck_env.client.get("/deck/review", params={"tab": "ses_deck"}).json()["items"]

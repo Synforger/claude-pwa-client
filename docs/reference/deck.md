@@ -74,7 +74,7 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 - `/deck/outlook` (タブ用) と `/deck/operator/outlook` (画面用): 口座ごとの 7 日の窓 (その口座の `seven_day_resets_at` までの 7 日)。
   窓に due が入る葉 (見積もりか実績を持つ最も下の行。 due が無ければ上の行の due) の、 見積もり・これからの分・実績を足し、
   口座の残りと比べます。 頭の $ と時間は担当の段の口座 (`tier_accounts` の `parent`)、 子の $ は `child` の口座に数えます。 % は
-  口座の `usage_yardstick` (1% の $) で割り、 値が無ければ出しません。
+  口座の物差し (`usage_yardstick` の file が持つ 1% の $) で割り、 値が無ければ出しません。
 - `/deck/calendar`・`/deck/operator/calendar`: タブが使う帳面が持つ予定を読んで答えます (取り込みと形は下の「予定」)。
 
 ### 一覧・週・月
@@ -168,6 +168,21 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-usd <$> --actual
 `start` の値は `PATCH /deck/items/{book}/{item}` で、 `done` の値は `POST /deck/items/{book}/{item}/actual` で書いてから、
 `/start`・`/state` を呼びます (口は 1 回で 1 つの書きだけを受けます)。 `set` の `--actual-*` も数として読みます。
 
+### 締切・待ち・済の証拠・印
+
+- **締切 (`deadline`) は動かせません**。 タブは締切の無い行に締切を置けますが、 置いてある締切を変える・消すのは人 (操作者の画面) だけで、
+  タブが触ると `deadline_fixed` で断られます。 締切を置く書き (作る時も直す時も) は、 誰との約束か `deadline_with` を必ず持ち、
+  無ければ `deadline_with_required` で断られます。 すでにある行 (締切があって `deadline_with` が空) は、 締切に触る書きの時だけ断られ、
+  触らない書きは通ります。
+- **待っている相手が残る行は済にできません**。 `waiting_on` が空でない行の `done` への移りは `waiting_on_left` で断られます。
+  相手から結果が返ってから `waiting_on` を空にして、 済にします。
+- **済の証拠 (`done_evidence`)**: タスクは必須 (無ければ `evidence_required`)、 サブタスクは任意です (成果物の在処を書けます)。
+- **印**は返すだけで、 書きは断りません。 着手の予定日を過ぎて未着手 (`late_start`)・締切を過ぎた (`overdue`)・due だけ過ぎた (`due_passed`)・
+  締切まで 3 日以内 (`deadline_soon`)・due まで 3 日以内 (`date_soon`)・due が上の行の締切より後 (`due_after_deadline`)・due が親の due より後
+  (`due_after_parent_due`。 サブタスクとタスク、 タスクとプロジェクト、 プロジェクトと目標の間)・開いている目標 (済・取り消し・常設を除く) が帳面の中で
+  7 つを超えた時の、 開いている目標の全部 (`too_many_goals`)・ほか (開いて 3 日を超えたタスク・大きさが目安の外・待ちの条件・待ちと「いつか」の停滞)。
+  見直し (`review`) が拾うのは `overdue`・`due_passed`・`deadline_soon`・`date_soon` と待ち・「いつか」の印です。
+
 ### あなたの番の順
 
 `your-turn` の `open` は、 全タスクとサブタスクの優先の 1 本の順 (`backend/deck/rules/priority_order.py`) で並びます。 依存で止められた物が下、
@@ -197,7 +212,7 @@ deadline が 3 日以内の物 (止めている行は、 止められている�
 | `deck_books_dir` | 帳面の宣言の folder (無ければ器の config の下の deck/books folder) |
 | `deck_write_check` / `deck_covers_check` | 番人の 2 つの命令の言葉 (無ければ番人の `peers.py`) |
 | `deck_move_tickets_on_start` | `true` の時だけ、 起動で閉じていない票を行に移す (既定は切り。 上の「票から行への移し」)。 印があれば何もしない |
-| `usage_yardstick` | 口座ごとの 1% の $ (見通しの % に使う。 無ければ % を出さない) |
+| `usage_yardstick` | 物差しの JSON の path (本番は `~/agent-platform/state/token-usage/yardstick-now.json`)。 中身は口座ごとの 1% の $ (見通しの % に使う。 file か口座の値が無ければ % を出さない) |
 
 ## 予定
 

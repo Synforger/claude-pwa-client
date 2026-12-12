@@ -2,8 +2,11 @@
 """
 from __future__ import annotations
 
-# A deadline or due this many days ahead puts a row above the others (the order) and marks it.
+# A deadline or due this many days ahead puts a row above the others (the order) and marks it (`DEADLINE_SOON` for a
+# deadline, `DATE_SOON` for a due).
 DATE_SOON_DAYS = 3
+# More open goals than this and every open goal is marked (a standing goal is not counted).
+OPEN_GOALS_MAX = 7
 # A task open longer than this many days is marked.
 OPEN_DAYS_MAX = 3
 # A waiting row that has not changed for this many days is marked for the review, and a row put away as `someday`

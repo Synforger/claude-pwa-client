@@ -56,6 +56,7 @@ def test_the_marks_of_the_sample_are_the_ones_its_dates_make(sample) -> None:
     marks = read_service.marks_of_all(database, today=TODAY, now=NOW)
     assert marks[rows.project_deck] == [Mark.LATE_START]
     assert Mark.DATE_SOON in marks[rows.task_blocking] and Mark.DATE_SOON in marks[rows.task_blocked]
+    assert Mark.DEADLINE_SOON in marks[rows.task_blocked] and Mark.DEADLINE_SOON not in marks[rows.task_blocking]
     assert Mark.WAIT_HAS_CONDITION in marks[rows.task_waiting]
     assert Mark.SIZE_OFF_GUIDE in marks[rows.task_plain]
     assert rows.task_done not in marks and rows.task_cancelled not in marks
@@ -89,7 +90,8 @@ def test_the_review_shows_only_rows_that_are_not_done_with_a_mark_of_the_review(
     assert reviewed[rows.task_blocking] == [Mark.DATE_SOON]
     assert rows.project_deck not in reviewed and rows.task_plain not in reviewed
     assert rows.task_done not in reviewed and rows.task_cancelled not in reviewed
-    assert all(mark in {Mark.OVERDUE, Mark.DUE_PASSED, Mark.DATE_SOON, Mark.WAIT_HAS_CONDITION, Mark.WAIT_STALE, Mark.SOMEDAY_STALE}
+    assert all(mark in {Mark.OVERDUE, Mark.DUE_PASSED, Mark.DEADLINE_SOON, Mark.DATE_SOON, Mark.WAIT_HAS_CONDITION, Mark.WAIT_STALE,
+                        Mark.SOMEDAY_STALE}
                for marks in reviewed.values() for mark in marks)
 
 

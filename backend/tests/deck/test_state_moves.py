@@ -38,6 +38,29 @@ def test_a_task_is_not_done_without_its_proof() -> None:
     assert move(task(state=State.DOING, **ACTUALS), State.DONE, tab("alpha")) == ["evidence_required"]
 
 
+@pytest.mark.parametrize("writer", [tab("alpha"), HUMAN], ids=["tab", "human"])
+def test_a_row_that_still_names_whom_it_waits_on_is_not_done(writer) -> None:
+    waiting = task(state=State.WAITING, waiting_on="the operator's unlock", **ACTUALS)
+    assert move(waiting, State.DONE, writer, done_evidence="x") == ["waiting_on_left"]
+    sub = subtask(state=State.WAITING, waiting_on="the client", **ACTUALS)
+    assert move(sub, State.DONE, writer, parent=TASK) == ["waiting_on_left"]
+
+
+def test_a_row_whose_wait_is_emptied_is_done_and_the_wait_only_blocks_the_move_to_done() -> None:
+    owner = tab("alpha")
+    for emptied in (None, "", "  "):
+        row = task(state=State.WAITING, waiting_on=emptied, **ACTUALS)
+        assert move(row, State.DONE, owner, done_evidence="x") == []
+    waiting = task(state=State.WAITING, waiting_on="the client", **ESTIMATES)
+    assert move(waiting, State.DOING, owner) == []
+    assert move(waiting, State.CANCELLED, owner, cancel_reason="no longer needed") == []
+
+
+def test_the_wait_is_judged_after_the_permission_of_the_move() -> None:
+    waiting = task(state=State.WAITING, waiting_on="the client", **ACTUALS)
+    assert move(waiting, State.DONE, tab("beta"), done_evidence="x") == ["not_the_closer:task"]
+
+
 def test_only_the_assignee_closes_a_task() -> None:
     row = task(state=State.DOING, **ACTUALS)
     assert move(row, State.DONE, tab("beta"), done_evidence="x") == ["not_the_closer:task"]

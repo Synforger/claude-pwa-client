@@ -35,7 +35,7 @@ def test_the_questions_come_blocked_last_near_deadline_first_then_by_the_hand_or
     ask(database, ids["task"], "first in hand", "2026-12-20")
     ask(database, ids["task"], "second in hand", "2026-12-15")
     ask(database, second, "later task, nearer due", "2026-12-02")
-    ask(database, second, "urgent", "2026-12-03", deadline="2026-12-03")
+    ask(database, second, "urgent", "2026-12-03", deadline="2026-12-03", deadline_with="the client")
     link_service.add_link(database, ALPHA, blocked, LinkKind.DEPENDS, third)
     assert titles(("personal", database)) == [
         "personal:urgent", "personal:first in hand", "personal:second in hand", "personal:later task, nearer due", "personal:blocked"]
@@ -123,7 +123,7 @@ def test_books_of_the_same_place_are_put_together_by_the_nearer_day_then_the_nam
         return database
 
     opened = {"zeta": book("2026-12-10"), "alpha": book("2026-12-20"), "beta": book("2026-12-10"), "gamma": book("2026-12-30"),
-              "urgent": book("2026-12-30", deadline="2026-12-03")}
+              "urgent": book("2026-12-30", deadline="2026-12-03", deadline_with="the client")}
     try:
         assert titles(*opened.items()) == ["urgent:q", "beta:q", "zeta:q", "alpha:q", "gamma:q"]
     finally:

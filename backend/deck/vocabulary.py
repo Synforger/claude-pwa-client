@@ -76,15 +76,18 @@ class EventKind(StrEnum):
 
 
 class Mark(StrEnum):
-    """A warning on a row, the five of the review among them (`OVERDUE`, `DATE_SOON`, `WAIT_HAS_CONDITION`, `WAIT_STALE`,
-    `SOMEDAY_STALE`) and the weaker `DUE_PASSED` (a due past, with no deadline past). A mark is only returned; it never
-    refuses a write."""
+    """A warning on a row, the review's among them (`OVERDUE`, `DEADLINE_SOON`, `DATE_SOON`, `WAIT_HAS_CONDITION`, `WAIT_STALE`,
+    `SOMEDAY_STALE`) and the weaker `DUE_PASSED` (a due past, with no deadline past). `DEADLINE_SOON` is a deadline within
+    3 days, `DATE_SOON` a due within 3 days. A mark is only returned; it never refuses a write."""
 
     LATE_START = "late_start"
     OVERDUE = "overdue"
     DUE_PASSED = "due_passed"
+    DEADLINE_SOON = "deadline_soon"
     DATE_SOON = "date_soon"
     DUE_AFTER_DEADLINE = "due_after_deadline"
+    DUE_AFTER_PARENT_DUE = "due_after_parent_due"
+    TOO_MANY_GOALS = "too_many_goals"
     OPEN_TOO_LONG = "open_too_long"
     SIZE_OFF_GUIDE = "size_off_guide"
     WAIT_HAS_CONDITION = "wait_has_condition"
