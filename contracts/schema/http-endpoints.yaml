@@ -2630,11 +2630,12 @@ endpoints:
 
   - method: GET
     path: /deck/calendar
-    description: "the events of the calendars of the asking tab's tier between two times, read from the events the tab's book keeps (those of its calendars and those only Deck has)"
+    description: "the events of the calendars of a book (the asking tab's tier's by default) between two times, read from the events the book keeps (those of its calendars and those only Deck has)"
     request_query:
       tab:  { type: string }
       from: { type: string, description: "an ISO 8601 time with its offset" }
       to:   { type: string, description: "a later one, 62 days after `from` at most" }
+      book: { type: string, nullable: true, description: "the book to read, one the tab may read; the tab's own book when left out" }
     response:
       type: object
       properties:
@@ -2645,6 +2646,7 @@ endpoints:
     auth: localhost
     invariants:
       - "the answer is `no-store`; the first read after the screen is opened reads the book's calendars again when the book's last try is ten minutes old, and when that read fails the events kept are shown"
+      - "a book the tab may not read, or several, is 404 deck_unknown_book (the answer of a book that is not declared), as in POST /deck/calendar"
       - "the errors are those of /calendar/events: 404 calendar_not_configured for a book with no key file and no event of its own, 400 calendar_bad_range, 502 calendar_unreachable for a book with a key file that was never read well, at every open (also when the open tried no read)"
     implementation: backend/routes/deck.py
 

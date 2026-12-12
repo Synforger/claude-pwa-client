@@ -24,7 +24,7 @@
     tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
     tabs deck outlook [--book a,b]           each account's 7-day window: what is due in it, what it costs, what is left
-    tabs deck calendar <from> <to>           the events of this tier's calendars between two ISO 8601 times
+    tabs deck calendar <from> <to> [--book B]   the events of the book (this tier's by default) between two ISO 8601 times
     tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
                                              keep an event only Deck has in the book (a meeting no calendar holds; nothing is written to a
                                              calendar outside). Times carry their offset; with --all-day they are dates and the end is the day after the last one

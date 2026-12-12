@@ -34,7 +34,7 @@ tabs deck answer <id> <text|@file>     write the answer the operator gave you in
 tabs deck actual <id> --head $ --children $ --hours H
 tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / unlabel / reorder
 tabs deck outlook                      each account's 7-day window: what is due in it, what it costs, what is left
-tabs deck calendar <from> <to>         the events of this tab's book between two ISO 8601 times (with their offset)
+tabs deck calendar <from> <to> [--book B]   the events of the book (this tab's by default) between two ISO 8601 times (with their offset)
 tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
                                        keep an event in the calendar of the book (a meeting no calendar holds)
 ```
@@ -70,7 +70,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   (`2026-12-15T15:00:00+09:00`); a whole-day event is `--all-day` with dates (`2026-12-20 2026-12-23`, the end is the day after the
   last one). It is kept in the book's own calendar, shows on the operator's calendar screen and in `tabs deck calendar`, and is
   not written to Google or any calendar outside. The title is judged by the guard as a row's words are. Read it back with
-  `tabs deck calendar <from> <to>` before saying it is in.
+  `tabs deck calendar <from> <to>` (with the same `--book`) before saying it is in.
 - The operator's own screens (list, today, week, "your turn") read the same rows; there is nothing to sync.
 
 Details of every word and what the backend does: `docs/reference/deck.md`.

@@ -317,10 +317,11 @@ def _given(given: dict[str, str], **names: str) -> dict[str, str]:
 def _calendar(rest: list[str], tab: str, session: str | None) -> Plan:
     if rest[:1] == ["add"]:
         return _calendar_add(rest[1:], tab)
-    plain, _, _ = _options(rest, set())
+    plain, given, _ = _options(rest, {"--book"})
     if len(plain) != 2:
-        raise BadWords("使い方: tabs deck calendar <from の ISO 時刻> <to の ISO 時刻> / tabs deck calendar add <題> <開始> <終わり> [--all-day] [--book <名>]")
-    return Plan("GET", f"/deck/calendar?{urllib.parse.urlencode({'tab': tab, 'from': plain[0], 'to': plain[1]})}")
+        raise BadWords("使い方: tabs deck calendar <from の ISO 時刻> <to の ISO 時刻> [--book <名>] / tabs deck calendar add <題> <開始> <終わり> [--all-day] [--book <名>]")
+    query = {"tab": tab, "from": plain[0], "to": plain[1], **_given(given, book="--book")}
+    return Plan("GET", f"/deck/calendar?{urllib.parse.urlencode(query)}")
 
 
 def _calendar_add(rest: list[str], tab: str) -> Plan:

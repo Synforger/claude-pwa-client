@@ -124,7 +124,9 @@ def test_calendar_add_makes_one_call_with_its_times_and_an_all_day_one_with_date
         "tab": "ses_a", "title": "Standup", "starts_at": "2026-12-15T15:00:00+09:00", "ends_at": "2026-12-15T15:30:00+09:00", "all_day": False})
     whole = plan_of("calendar", ["add", "Trip", "2026-12-20", "2026-12-23", "--all-day", "--book", "company"], "ses_a", None)
     assert whole.body == {"tab": "ses_a", "title": "Trip", "starts_at": "2026-12-20", "ends_at": "2026-12-23", "all_day": True, "book": "company"}
-    assert plan_of("calendar", ["2026-12-14T00:00:00+09:00", "2026-12-21T00:00:00+09:00"], "ses_a", None).method == "GET"
+    read = plan_of("calendar", ["2026-12-14T00:00:00+09:00", "2026-12-21T00:00:00+09:00"], "ses_a", None)
+    assert (read.method, read.path) == ("GET", "/deck/calendar?tab=ses_a&from=2026-12-14T00%3A00%3A00%2B09%3A00&to=2026-12-21T00%3A00%3A00%2B09%3A00")
+    assert plan_of("calendar", ["2026-12-14T00:00:00+09:00", "2026-12-21T00:00:00+09:00", "--book", "company"], "ses_a", None).path.endswith("&book=company")
 
 
 @pytest.mark.parametrize("words", [["calendar", "add"], ["calendar", "add", "T", "2026-12-15T15:00:00+09:00"],
@@ -245,6 +247,8 @@ def test_a_tab_adds_an_event_with_the_words_and_reads_it_back_in_the_calendar(de
     code, out, err = _run(call, capsys, "calendar", "2026-12-14T00:00:00+09:00", "2026-12-28T00:00:00+09:00")
     assert (code, err) == (0, "")
     assert out.splitlines() == ["2026-12-15T15:00:00+09:00 → 2026-12-15T15:30:00+09:00  Standup", "2026-12-20 → 2026-12-23  Trip"]
+    code, out, _ = _run(call, capsys, "calendar", "2026-12-14T00:00:00+09:00", "2026-12-28T00:00:00+09:00", "--book", "personal")
+    assert code == 0 and out.splitlines()[0].endswith("Standup")
     code, out, _ = _run(call, capsys, "calendar", "2026-12-14T00:00:00+09:00", "2026-12-28T00:00:00+09:00", "--json")
     assert code == 0 and [event["title"] for event in json.loads(out)["events"]] == ["Standup", "Trip"]
 
@@ -256,4 +260,6 @@ def test_an_event_the_backend_refuses_is_told_with_its_code(deck_env, monkeypatc
     code, _, err = _run(call, capsys, "calendar", "add", "Trip", "2026-12-20", "2026-12-20", "--all-day")
     assert code == 1 and "end_before_start" in err
     code, _, err = _run(call, capsys, "calendar", "add", "Standup", "2026-12-15T15:00:00+09:00", "2026-12-15T16:00:00+09:00", "--book", "company")
+    assert code == 1 and "[deck_unknown_book]" in err
+    code, _, err = _run(call, capsys, "calendar", "2026-12-14T00:00:00+09:00", "2026-12-28T00:00:00+09:00", "--book", "company")
     assert code == 1 and "[deck_unknown_book]" in err

@@ -247,10 +247,11 @@ async def get_outlook(request: Request, tab: str, book: str | None = None) -> di
 
 @router.get("/deck/calendar")
 async def get_calendar(request: Request, response: Response, tab: str, time_from: str = Query(..., alias="from"),
-                       time_to: str = Query(..., alias="to")) -> dict:
-    """The events of the calendars of the book the tab uses between two times (kept in the book, read by `calendar_door.py`)."""
+                       time_to: str = Query(..., alias="to"), book: str | None = None) -> dict:
+    """The events of the calendars of the book between two times (the one `book` names, else the one the tab uses; kept in the
+    book, read by `calendar_door.py`)."""
     caller = await _serve(request, tab)
-    book, database = await _book(caller, default_book_name(caller))
+    book, database = await _book(caller, book or default_book_name(caller))
     return await calendar_door.read_calendar(response, book.name, database, time_from, time_to)
 
 

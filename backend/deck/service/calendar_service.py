@@ -19,8 +19,8 @@ ENTRY_ID_PREFIX = "deck-"
 
 def add_deck_entry(database: DeckDatabase, *, title: str, starts_at: str, ends_at: str, all_day: bool = False) -> CalendarEntry:
     """Keep an entry only Deck has. `starts_at` and `ends_at` are times with an offset, or for `all_day` dates where the end
-    is the day after the last one. Raises `Refused` with `missing_field:title`, `invalid_time:starts_at`,
-    `invalid_time:ends_at` or `end_before_start`."""
+    is the day after the last one. A time with no offset is `invalid_time`. Raises `Refused` with `missing_field:title`,
+    `invalid_time:starts_at`, `invalid_time:ends_at` or `end_before_start`."""
     codes = _faults(title, starts_at, ends_at, all_day)
     span = calendar_times.span_of(starts_at, ends_at, all_day)
     if codes or span is None:
@@ -66,9 +66,15 @@ def book_state(database: DeckDatabase) -> CalendarBookState:
 
 def _faults(title: str, starts_at: str, ends_at: str, all_day: bool) -> list[str]:
     codes = [] if title.strip() else ["missing_field:title"]
-    parse = parse_date if all_day else parse_time
+    parse = parse_date if all_day else _parse_time_with_offset
     start, end = parse(starts_at), parse(ends_at)
     codes += [f"invalid_time:{name}" for name, value in (("starts_at", start), ("ends_at", end)) if value is None]
     if start is not None and end is not None and (end <= start if all_day else end < start):
         codes.append("end_before_start")
     return codes
+
+
+def _parse_time_with_offset(text: str) -> datetime | None:
+    """The moment of ISO 8601 text that names its offset; None for one with no offset (`parse_time` would read it as UTC)."""
+    moment = parse_time(text)
+    return moment if moment is not None and datetime.fromisoformat(text).tzinfo is not None else None
