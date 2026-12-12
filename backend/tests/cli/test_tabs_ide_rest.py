@@ -107,6 +107,33 @@ def test_tasks_run_asks_the_action_door_without_a_wait_and_says_it_depends_on_th
     assert "only if the operator accepts" in capsys.readouterr().out
 
 
+def test_find_asks_with_the_default_or_the_max_given_and_leaves_out_and_counts_the_files_the_guard_refuses(
+        asked, capsys):
+    asked.answer = (200, {"result": {"dropped": 1, "files": ["/w/a.py", "/w/secret/b.py", "/w/c.py"]}})
+
+    assert _run("find", "**/*.py") == 0
+    assert _run("find", "src/*.md", "--max", "5") == 0
+
+    assert [call["body"] for call in asked] == [
+        {"kind": "find-files", "args": {"glob": "**/*.py", "max": 100}},
+        {"kind": "find-files", "args": {"glob": "src/*.md", "max": 5}}]
+    assert asked[0]["path"] == "/sessions/ses_x/ide/queries"
+    assert capsys.readouterr().out.splitlines()[:3] == ["/w/a.py", "/w/c.py", (
+        "dropped: 2 (more than the answer holds, not a file on disk, or a file this tab may not read)")]
+
+
+def test_notebook_asks_for_the_file_made_absolute_and_prints_each_cell(asked, tmp_path, capsys):
+    asked.answer = (200, {"result": {"cells": [
+        {"index": 0, "kind": "markup", "language": "markdown", "text": "# Title"},
+        {"index": 1, "kind": "code", "language": "python", "text": "x = 1\nprint(x)"}]}})
+
+    assert _run("notebook", "n.ipynb") == 0
+
+    assert asked[0]["body"] == {"kind": "notebook", "args": {"file": str(tmp_path.resolve() / "n.ipynb")}}
+    assert capsys.readouterr().out == (
+        "--- cell 0 (markup, markdown)\n# Title\n--- cell 1 (code, python)\nx = 1\nprint(x)\n")
+
+
 def test_open_url_asks_the_action_door_and_says_it_depends_on_the_operator(asked, capsys):
     assert _run("open-url", "https://example.com/a?b=1") == 0
     assert asked[0]["path"] == "/sessions/ses_x/ide/actions"
@@ -159,7 +186,9 @@ def test_a_json_file_that_cannot_be_used_ends_the_command_with_one_line_before_i
 @pytest.mark.parametrize("argv", [
     ["breakpoints", "a.py"], ["debug"], ["debug", "a.py", "b.py"], ["tasks", "build"], ["tasks", "--run"],
     ["tasks", "--run", "a", "b"], ["open-url"], ["open-url", "a", "b"], ["scm"], ["scm", "a.json", "b.json"],
-    ["timeline", "a.py"], ["timeline", "a.py", "r.json", "x"],
+    ["timeline", "a.py"], ["timeline", "a.py", "r.json", "x"], ["find"], ["find", "a", "--max"],
+    ["find", "a", "--max", "0"], ["find", "a", "--max", "201"], ["find", "a", "--max", "x"], ["find", "a", "b"],
+    ["notebook"], ["notebook", "a", "b"],
 ])
 def test_a_form_the_command_does_not_have_prints_the_usage_and_asks_nothing(asked, capsys, argv):
     assert _run(*argv) == 2

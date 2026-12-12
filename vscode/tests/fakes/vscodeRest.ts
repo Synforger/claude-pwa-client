@@ -117,3 +117,21 @@ export const registerTimelineProvider = vi.fn((id: string, label: string, scheme
   return { dispose: () => timelineProviders.delete(id) };
 });
 Object.assign(workspace, { registerTimelineProvider });
+
+/** A notebook document of the editor with the cells given as `[kind, language, text]` (kind 2 is code, 1 markup). */
+export function fakeNotebook(path: string, cells: [number, string, string][]) {
+  return {
+    uri: { scheme: 'file', fsPath: path },
+    getCells: () =>
+      cells.map(([kind, languageId, text], index) => ({ index, kind, document: { languageId, getText: () => text } })),
+  };
+}
+
+export const NotebookCellKind = { Markup: 1, Code: 2 };
+
+export const findFiles = vi.fn(async (_glob: string, _exclude?: unknown, _max?: number): Promise<unknown[]> => []);
+export const openNotebookDocument = vi.fn(async (_uri: unknown): Promise<ReturnType<typeof fakeNotebook>> => {
+  throw new Error('no notebook opened');
+});
+export const notebookDocuments: ReturnType<typeof fakeNotebook>[] = [];
+Object.assign(workspace, { findFiles, openNotebookDocument, notebookDocuments });

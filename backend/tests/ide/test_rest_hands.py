@@ -20,6 +20,10 @@ from backend.ide.hands import HANDS, BadArgs
     ("timeline", "action", {"file": "/w/a.py", "items": [{"at": "2026-12-12T18:30:00+09:00", "label": "edited"}]},
      {"file": "/w/a.py", "items": [{"at": "2026-12-12T18:30:00+09:00", "label": "edited", "detail": ""}]}),
     ("timeline", "action", {"file": "/w/a.py", "items": []}, {"file": "/w/a.py", "items": []}),
+    ("find-files", "query", {"glob": "src/**/*.py", "max": 20}, {"glob": "src/**/*.py", "max": 20}),
+    ("find-files", "query", {"glob": "**/*.md"}, {"glob": "**/*.md", "max": 100}),
+    ("find-files", "query", {"glob": "*.py", "max": 200}, {"glob": "*.py", "max": 200}),
+    ("notebook", "query", {"file": "/w/a.ipynb"}, {"file": "/w/a.ipynb"}),
 ])
 def test_a_row_takes_the_args_of_its_shape_by_its_flow(kind, flow, args, checked):
     assert HANDS[kind].flow == flow
@@ -56,6 +60,19 @@ def test_a_row_takes_the_args_of_its_shape_by_its_flow(kind, flow, args, checked
     ("timeline", {"file": "/w/a.py", "items": [{"at": "2026-12-12T18:30:00", "label": "x"}]}, "args.items.0.at"),
     ("timeline", {"file": "/w/a.py", "items": [{"at": "2026-12-12T18:30:00Z", "label": ""}]}, "args.items.0.label"),
     ("timeline", {"file": "/w/a.py", "items": [{"at": "2026-12-12T18:30:00Z", "label": "x"}] * 201}, "args.items"),
+    ("find-files", {}, "args.glob"),
+    ("find-files", {"glob": ""}, "args.glob"),
+    ("find-files", {"glob": "/etc/*"}, "args.glob"),
+    ("find-files", {"glob": "~/*"}, "args.glob"),
+    ("find-files", {"glob": "C:\\Users\\*"}, "args.glob"),
+    ("find-files", {"glob": "../*.py"}, "args.glob"),
+    ("find-files", {"glob": "src/../../*.py"}, "args.glob"),
+    ("find-files", {"glob": "a\nb"}, "args.glob"),
+    ("find-files", {"glob": "*.py", "max": 0}, "args.max"),
+    ("find-files", {"glob": "*.py", "max": 201}, "args.max"),
+    ("find-files", {"glob": "*.py", "max": "5"}, "args.max"),
+    ("notebook", {}, "args.file"),
+    ("notebook", {"file": "a.ipynb"}, "args.file"),
 ])
 def test_args_that_are_not_the_shape_of_the_row_are_refused_naming_the_field(kind, args, field):
     with pytest.raises(BadArgs) as refused:

@@ -12,6 +12,8 @@ import { taskList } from './taskList';
 import { openUrl } from './openUrl';
 import { reviewScm } from './reviewScm';
 import { timelineRows } from './timelineRows';
+import { findFiles } from './findFiles';
+import { notebookCells } from './notebookCells';
 
 /** The name of the feature → how it is made. The name is for the log; the hands a feature takes are its own. */
 export const FEATURES: Readonly<Record<string, FeatureFactory>> = {
@@ -24,4 +26,6 @@ export const FEATURES: Readonly<Record<string, FeatureFactory>> = {
   openUrl,
   reviewScm,
   timelineRows,
+  findFiles,
+  notebookCells,
 };

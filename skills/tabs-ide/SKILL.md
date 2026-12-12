@@ -46,6 +46,8 @@ tabs ide tasks --run <name>                      ask the operator to run one
 tabs ide open-url <URL>                          ask the operator to open a link (http or https) in their browser
 tabs ide scm <JSON file>                         the files that wait for their review, in the Source Control view
 tabs ide timeline <file> <JSON file>             rows in the Timeline of a file
+tabs ide find <glob> [--max N]                   the files in the window's folders that match a glob (100, at most 200)
+tabs ide notebook <file>                         the cells of a notebook: kind, language and text
 ```
 
 - `breakpoints` and `debug` end with `dropped: N` when rows were left out: over the limit (500 breakpoints, 50 frames,
@@ -61,6 +63,10 @@ tabs ide timeline <file> <JSON file>             rows in the Timeline of a file
 - `timeline` takes a JSON file with a list of `{"at": "2026-12-12T18:30:00+09:00", "label": "<text>", "detail": "<text>"}`
   (200 at most; `at` carries its zone, `Z` for UTC). The rows show under the source Tab in the Timeline of that file,
   and a set replaces the rows of that file only.
+- `find` takes a glob relative to the window's folders (`src/**/*.py`), never an absolute path or `..`. It ends with
+  `dropped: N` when it left out files you may not read. It finds what the editor's own excludes let through.
+- `notebook` reads a notebook inside a folder the window has open; each cell's text is cut at 2000 characters, and
+  200 cells at most.
 - What you set with `scm` and `timeline` stays until you set it again or the operator reloads the window.
 
 ## When it refuses

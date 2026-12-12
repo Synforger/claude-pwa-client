@@ -1049,6 +1049,7 @@ endpoints:
       - "an answer {error: unsupported} is 501 ide_kind_unsupported; {error: failed, message} is 502 ide_query_failed with the message cut to 200 characters"
       - "a window that leaves while the tab waits ends the wait with 409 ide_window_gone, and the query is not sent again when it connects again"
       - "breakpoints {} answers {breakpoints: [{file, line, condition, enabled}], dropped} (500 at most); debug-state {file} answers {stopped, frames: [{name, file, line}], variables: [{name, value, type}], dropped} (50 frames at most, and the variables, 50 of them with a value cut to 200 characters, only when the top frame is in file, which must be inside a folder the window has open); tasks {} answers {tasks: [{name, source}], trusted} and lists none in a window that is not trusted"
+      - "find-files {glob, max?} answers {files: [absolute path], dropped} for the files in the window's folders that match the glob (relative to the folders, no absolute path and no .., 500 characters at most; max from 1 to 200, 100 when left out; the window's own excludes apply; dropped counts a uri that is not a file on disk); notebook {file} answers {cells: [{index, kind: code | markup, language, text}]} (200 cells at most, a text cut at 2000 characters), and fails for a file outside the folders the window has open"
       - "a window has at most 4 queries waiting; the fifth is 429 ide_busy"
     implementation: backend/routes/ide.py
 
