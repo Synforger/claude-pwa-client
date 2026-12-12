@@ -86,7 +86,7 @@ tabs ticket pass <id> <宛先>                            # 票の持ち主を�
 | `ticket_unknown_sender` | このタブの id (`PWA_SID`) が backend のタブにありません |
 | `ticket_local_only` | 別の機械から呼ばれました |
 | `ticket_refused` | 検査コマンドが、 その本文を票に足すことを断りました。 検査が本文のどこに当たったかを言った時は、 その行が理由の下に字下げで並びます (`tabs send` の断りと同じ)。 理由に従って書き直してください |
-| `ticket_outside_place` | このタブは、 その票の置き場を読めないので票に関われません |
+| `ticket_outside_place` | 操作者の答えを打つ相手のタブが、 その票の置き場の境界を読んでいません (= 答えは届けず、 `delivered` の件に `refused` と残ります。 命令の失敗としては返りません)。 書き足し・求める・取り下げ・閉じる・渡すは、 読んだ範囲では断らず、 本文と通知の文を検査します |
 | `ticket_place_split` | このタブが読んだ範囲が 1 つの置き場に収まらず、 票を開けません |
 | `ticket_place_unknown` | 票の置き場を決められない・見つけられません |
 | `ticket_check_failed` | 検査コマンドが動きませんでした。 もう一度試し、 続く時は設定を確かめてください |
@@ -215,7 +215,7 @@ tabs ticket mine [--json] [--unsettled]
 | `ticket_place_check` | 票を開く時 | `{session}`、 `{typed_in}` (操作者の発話が打たれた会話)、 `{folder}` (= タブの階層の folder) | 0: 標準出力の 1 行目が、 票を置く folder の絶対 path。 1: 読んだ範囲が 1 つの置き場に収まらない (`ticket_place_split`)。 それ以外: `ticket_place_unknown` |
 | `ticket_places_check` | backend が最初に票に触れる時と、 索引に知らない置き場の鍵が出た時 | なし | 0: 標準出力の 1 行に 1 つ、 票を置く folder の絶対 path |
 | `ticket_write_check` | 票に件を足す前 | `{place}` (票の folder)、 `{text_file}`、 `{typed_in}` | 0: 足す。 1: 断る (標準エラーの最後の行が理由で、 その前の字下げ 4 つ以上の行は本文の当たった所として理由の下に並ぶ。 `ticket_refused`)。 それ以外: `ticket_check_failed` |
-| `ticket_covers_check` | 票に関わるタブ (書き足す・求める・閉じる・渡す側と渡される側) が置き場を読めるか | `{session}`、 `{place}`、 `{folder}` (= タブの階層の folder) | 0: 関われる。 それ以外: `ticket_outside_place` |
+| `ticket_covers_check` | 操作者の答えを打つ時、 持つタブが置き場の境界を読んでいるか (= 答えは操作者自身の言葉で、 `ticket_write_check` が見ないため) | `{session}`、 `{place}`、 `{folder}` (= タブの階層の folder) | 0: 読んでいる。 それ以外: 答えを打たない (`ticket_outside_place`) |
 | `ticket_read_check` | `tabs ticket show` の 1 件ごと | `{session}` (読むタブ)、 `{text_file}` | 0: 見せる。 それ以外: その件は「読めない境界の書き足し」 の 1 行に置き換わる (題も同じ扱い)。 書いたタブの名前と階層も同じコマンドで判定する (下) |
 
 `{text_file}` は、 判定する本文を書いた、 その run の間だけの file です。 `opened` の件は題と本文を続けた物です。
@@ -235,9 +235,12 @@ tabs ticket mine [--json] [--unsettled]
 
 ## 件を、 関わるタブが読めるかの扱い
 
-- 書き足し (`add` / `ask` / `close` と、 `new` の最初の件) は、 足す前に `ticket_write_check` を通ります
-  (= 本文が無い `close` と `pass` は判定する物が無いので通しません)
-- `pass` は、 渡す側と渡される側の両方が `ticket_covers_check` を通ります
+- 書き足し (`add` / `ask` / `withdraw` / `close` と、 `new` の最初の件) は、 足す前に本文を `ticket_write_check` に通し、
+  その検査だけで決めます。 送るタブが置き場の境界をどこまで読んでいるかでは断りません (= 別の境界の名前を書いた本文は、
+  誰が送っても `ticket_refused`。 本文が無い `close` は判定する物が無いので通しません)
+- `pass` も、 渡す側と渡される側が読んだ範囲では断りません。 `pass` は本文を書かず、 渡される側へ打つ 1 行の通知 (`票 <id> を渡されました…`) を連絡の検査 (`agent_message_check`) が見て、 止まれば渡しません。 渡された後の行は、 読むたびに 1 件ずつ `ticket_read_check` が伏せます
+- `GET /tickets/held` の `writable` は、 票の置き場を見つけられた間は `true` です (= 書き足しを送るタブの読んだ範囲では
+  断らなくなったため。 欄は、 一覧を読む側のために残してあります)
 - `show` の件は、 読むタブに対して 1 件ずつ `ticket_read_check` を通ります。 止まった件は
   `{"kind": ..., "at": ..., "hidden": true, "text": "読めない境界の書き足し"}` だけになり、 誰が書いたかも出ません
 - `show` は、 件を書いたタブの名前と階層も、 書き手ごとに 1 回 `ticket_read_check` へ通します (= 本文とは別に)。 止まった

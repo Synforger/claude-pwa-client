@@ -122,7 +122,7 @@ def test_show_ends_at_the_stop_and_says_nothing_was_changed(ticket_env):
 def test_held_ends_at_the_stop_while_it_waits_for_the_guard(ticket_env):
     """The incident: `tabs ticket mine` was cut at the stop with a bare 500."""
     outside_ticket()
-    _slow_guard(ticket_env, "read", "covers")
+    _slow_guard(ticket_env, "read")
     (code, detail, took) = run(_door("GET", "/tickets/held", tab="ses_a"))
     assert code == READ and detail["params"]["reason"] == STOPPING
     _ends_within_the_grace(took)
@@ -145,7 +145,7 @@ def test_a_read_of_a_ticket_of_the_other_machine_ends_at_the_stop(slow_peer):
 def test_a_write_stopped_while_the_guard_judges_it_wrote_nothing(ticket_env, path, fields):
     ticket = outside_ticket()
     before = ticket_file.read(ticket_env.tickets, ticket)
-    _slow_guard(ticket_env, "covers", "write")
+    _slow_guard(ticket_env, "write")
     (code, detail, took) = run(_door("POST", f"/tickets/{ticket}{path}", **fields))
     assert code == NOT_SENT and detail["params"]["reason"] == STOPPING
     assert ticket_file.read(ticket_env.tickets, ticket) == before and ticket_index.get(ticket).status == "open"
@@ -159,9 +159,14 @@ def test_a_ticket_is_not_opened_when_the_stop_comes_while_the_guard_names_its_pl
     _ends_within_the_grace(took)
 
 
-def test_a_pass_stopped_while_the_guard_judges_it_leaves_the_ticket_with_its_holder(ticket_env):
+def test_a_pass_stopped_while_the_guard_judges_its_line_leaves_the_ticket_with_its_holder(ticket_env, monkeypatch):
     ticket = outside_ticket()
-    _slow_guard(ticket_env, "covers")
+    monkeypatch.setattr(ticket_pass, "tab_reachable", AsyncMock(return_value=True))
+
+    async def slow_check(tab_id, text):
+        await stop_signal.until_stop(asyncio.sleep(RUNS_ON_SEC))  # the message check, which runs as the guard's command does
+
+    monkeypatch.setattr(ticket_pass, "check", slow_check)
     (code, _detail, took) = run(_door("POST", f"/tickets/{ticket}/pass", **{"from": "ses_a", "to": "ses_b"}))
     assert code == NOT_SENT and ticket_index.get(ticket).holder == "ses_a"
     _ends_within_the_grace(took)
@@ -169,7 +174,7 @@ def test_a_pass_stopped_while_the_guard_judges_it_leaves_the_ticket_with_its_hol
 
 def test_a_write_asked_after_the_stop_is_not_started(ticket_env):
     ticket = outside_ticket()
-    ticket_env.guard.use("covers")
+    ticket_env.guard.use("write")
     before = ticket_file.read(ticket_env.tickets, ticket)
     stop_signal.end_work()
     (code, _detail, _took) = run(_door("POST", f"/tickets/{ticket}/entries", stop=False, **{"from": "ses_a", "text": "step"}))
@@ -179,7 +184,7 @@ def test_a_write_asked_after_the_stop_is_not_started(ticket_env):
 def test_a_local_write_is_not_cut_by_a_stop_that_comes_once_the_guard_has_judged(ticket_env, monkeypatch):
     """The write is a few file operations: it is done, and the sender is told it was, whatever the stop does meanwhile."""
     ticket = outside_ticket()
-    ticket_env.guard.use("covers")
+    ticket_env.guard.use("write")
     original = ticket_service.write_entry
 
     def stopped_during_the_write(*args, **options):

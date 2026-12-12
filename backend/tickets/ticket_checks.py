@@ -4,7 +4,8 @@ no judgement, as with `agent_message_check`):
 - `ticket_place_check`: where a ticket opened by this tab is kept (the folder of its `tickets/`)
 - `ticket_places_check`: every folder a ticket may be kept in
 - `ticket_write_check`: whether a text may be added to the ticket kept in a place
-- `ticket_covers_check`: whether a tab may read what is kept in a place (= may take part in its tickets)
+- `ticket_covers_check`: whether a tab may read what is kept in a place, asked where no text of the ticket is judged: when
+  the operator's answer is typed into the holder
 - `ticket_read_check`: whether a tab may read one line of a ticket, and the name and tier of the tab that wrote it
 
 On a machine whose messages the guard judges (`agent_message_check`), a key left out is not "no judgement": what it
@@ -103,8 +104,10 @@ async def check_write(place: Path, text: str, typed_in_tab: str | None = None) -
 
 
 async def check_covers(tab_id: str, place: Path) -> None:
-    """Make sure the tab has read the place's whole boundary, which is what lets it take part in the tickets kept there
-    (`ticket_outside_place` otherwise)."""
+    """Make sure the tab has read the place's whole boundary (`ticket_outside_place` otherwise). Asked only where no text is
+    judged by `check_write`: the operator's answer typed into the holder (= the operator's own words, which `check_write`
+    never sees). What a tab adds, asks, withdraws or closes with is judged by its text, and a pass by the line that tells
+    the receiver."""
     command = _command("TICKET_COVERS_CHECK")
     if not command:
         return

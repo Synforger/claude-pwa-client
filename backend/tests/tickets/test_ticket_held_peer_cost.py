@@ -29,7 +29,7 @@ def company(relay_env, monkeypatch):
     """The other machine answers through `relay_home`: its list, a ticket's `show` and the list of what a tab holds (a door
     that is not there answers as a machine without it does: 404 `ticket_unknown`). Every call is in `calls`, and every
     command the guard runs for the reader there (= the session `home:ses_a`) in `judged`."""
-    relay_env.guard.use("read", "covers")
+    relay_env.guard.use("read")
     state = {"calls": [], "judged": []}
 
     async def run_command(command, names, text=None):

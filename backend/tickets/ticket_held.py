@@ -2,11 +2,12 @@
 names the tab as holder of, from this machine and from the other machine, each with what the tab may read of its title and its
 last line (`heading`: only those 2 lines are judged, as `show` judges a line: a title the tab may not read is not given), the
 marks that say it needs another look, whether the tab itself has written since a time and whether it may still write there
-(`check_covers`). The other machine gives the same of the tickets it keeps in one answer (`relay_home.held`, which judges the
-same 2 lines there); a machine without that door is read through its list and each ticket's `show`. A machine that does not
-answer is named and left out; it does not stop the list. The tickets, and each machine's, are looked at at the same time,
-`HELD_PARALLEL` of them at once, and the answer is what looking at them one by one gives. A stop of the backend ends the wait
-(`BackendStopping`, `ticket_stop.py`). Called by `routes/tickets.py`, and by `relay_home.py` for `heading` and `within`.
+(`writable`: true while the ticket's place can be found, since what a tab adds is judged by its text and not by what the
+tab has read; the field stays for the readers of the list). The other machine gives the same of the tickets it keeps in one answer
+(`relay_home.held`, which judges the same 2 lines there); a machine without that door is read through its list and each
+ticket's `show`. A machine that does not answer is named and left out; it does not stop the list. The tickets, and each
+machine's, are looked at at the same time, `HELD_PARALLEL` of them at once, and the answer is what looking at them one by
+one gives. A stop of the backend ends the wait (`BackendStopping`, `ticket_stop.py`). Called by `routes/tickets.py`, and by `relay_home.py` for `heading` and `within`.
 """
 from __future__ import annotations
 
@@ -21,7 +22,6 @@ from typing import Any, TypeVar
 from fastapi import HTTPException
 
 from backend._common import config as _config
-from backend._common import paths
 from backend._internal.stop_signal import until_stop
 from backend.peers.peer_call import PEER_LIST_TIMEOUT_SEC, RELAY_TIMEOUT_SEC, TICKETS_HELD_PATH, TICKETS_PATH, call_peer
 from backend.routes.agent_messages import allowed_for_peer
@@ -86,15 +86,6 @@ async def _machine(home: Home, tab: str, since: str | None, today: date, now: da
         return [], home.name
 
 
-async def _may_write(tab: str, folder: Path) -> bool:
-    """Whether the tab has read the place's boundary (= may add to the ticket kept there). A check that cannot run is no."""
-    try:
-        await ticket_checks.check_covers(tab, folder)
-    except HTTPException:
-        return False
-    return True
-
-
 async def _local(tab: str, ticket: str, row: ticket_index.IndexRow, since: str | None, today: date, now: datetime) -> dict:
     """One ticket kept on this machine. Its lines are judged for the tab only where the answer shows them (`heading`). A place
     that cannot be found now leaves the ticket without a title."""
@@ -102,9 +93,9 @@ async def _local(tab: str, ticket: str, row: ticket_index.IndexRow, since: str |
     title, step, writable = None, "", False
     try:
         folder = await ticket_places.folder_for(row.place_key)
+        writable = True
         entries = await asyncio.to_thread(ticket_file.read, folder, ticket)
         title, step = await heading(ticket_checks.session_of(tab), entries)
-        writable = await _may_write(tab, folder)
     except HTTPException as error:
         logger.info("ticket %s held by %s listed with what could be read: %s", ticket, tab, error.detail)
     return ticket_view.held_item(ticket, status=row.status, origin=row.origin, opener=row.opener, holder=tab, due=row.due,
@@ -123,11 +114,10 @@ async def _on_machine(home: Home, tab: str, since: str | None, today: date, now:
     listed = reply.body.get("tickets") if reply.status == 200 else None
     if not isinstance(listed, list):
         raise HTTPException(503, detail=f"{home.name} の機械が票の一覧を返しません")
-    writable = await _may_write(tab, paths.TICKETS_DIR)
     return [ticket_view.held_item(
         row["id"], status=row["status"], origin=row.get("origin") or ORIGIN_SELF, opener=str(row.get("opener", "")), holder=tab,
         due=_text(row.get("due")), title=_text(row.get("title")), next_step=_text(row.get("next")) or "",
-        last_at=_text(row.get("last_at")) or "", written=_flag(row.get("written_since")), writable=writable, today=today, now=now)
+        last_at=_text(row.get("last_at")) or "", written=_flag(row.get("written_since")), writable=True, today=today, now=now)
         for row in listed if isinstance(row, dict) and isinstance(row.get("id"), str) and isinstance(row.get("status"), str)]
 
 
@@ -150,7 +140,6 @@ async def _on_older_machine(home: Home, tab: str, since: str | None, today: date
     listed = reply.body.get("tickets") if reply.status == 200 else None
     if not isinstance(listed, list):
         raise HTTPException(503, detail=f"{home.name} の機械が票の一覧を返しません")
-    writable = await _may_write(tab, paths.TICKETS_DIR)
     rows = [row for row in listed if isinstance(row, dict) and row.get("holder") == tab
             and row.get("status") not in (None, CLOSED) and isinstance(row.get("id"), str)]
     shown = await asyncio.gather(*(within(gate, ticket_relay.show(home, tab, row["id"])) for row in rows))
@@ -165,5 +154,5 @@ async def _on_older_machine(home: Home, tab: str, since: str | None, today: date
             title=title if isinstance(title, str) else None,
             next_step=ticket_view.first_line(latest.get("text")) if latest is not None else "",
             last_at=ticket_view.last_tab_time(entries), written=ticket_view.written_since(entries, tab, since),
-            writable=writable, today=today, now=now))
+            writable=True, today=today, now=now))
     return items

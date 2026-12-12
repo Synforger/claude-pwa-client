@@ -23,7 +23,7 @@ COMMANDS_PER_TICKET = 2
 def commands(ticket_env, monkeypatch):
     """The guard's commands judge every text and tab as allowed, take `COMMAND_SEC`, and are counted: how many ran at the same
     time at most (`peak`) and how many ran (`count`)."""
-    ticket_env.guard.use("read", "covers")
+    ticket_env.guard.use("read")
     state = {"running": 0, "peak": 0, "count": 0}
 
     async def run_command(command, names, text=None):
