@@ -146,6 +146,39 @@ tabs ide pick <title> <option>... [--multi]      ask them to choose among at mos
   before anything is sent; fix the file.
 - The operator can also ask you from the editor: right-clicking and choosing "Ask this tab" sends their question
   to the tab the window talks to, as `[VS Code 選んだ所について] <question>` followed by the usual line with the place.
+## The debugger, tasks, links, review marks, timeline, files and notebooks
+
+```
+tabs ide breakpoints                             the breakpoints set in the window (file, line, condition, on or off)
+tabs ide debug <file>                            where the debugger is stopped (frames), and the variables of the top
+                                                 frame when it is stopped in <file>
+tabs ide tasks                                   the tasks the window can run
+tabs ide tasks --run <name>                      ask the operator to run one
+tabs ide open-url <URL>                          ask the operator to open a link (http or https) in their browser
+tabs ide scm <JSON file>                         the files that wait for their review, in the Source Control view
+tabs ide timeline <file> <JSON file>             rows in the Timeline of a file
+tabs ide find <glob> [--max N]                   the files in the window's folders that match a glob (100, at most 200)
+tabs ide notebook <file>                         the cells of a notebook: kind, language and text
+```
+
+- `breakpoints` and `debug` end with `dropped: N` when rows were left out: over the limit (500 breakpoints, 50 frames,
+  50 variables), no path, or a file you may not read. A variable's value is cut at 200 characters.
+- `debug` shows variables only for the file you name, and only while its top frame is in that file. The file must be
+  inside a folder the window has open.
+- `tasks --run` shows the operator a confirmation with the task's name and whole command line. It runs only when they
+  press its button, and nothing comes back: ask them in the chat whether they ran it. A window that is not trusted lists
+  and runs no task.
+- `open-url` is asked the same way: the operator sees the whole link and opens it only by pressing the button.
+- `scm` takes a JSON file with a list of `{"file": "<path>", "note": "<text>"}` (500 at most); each set replaces the one
+  before, and `[]` empties it. The operator sees the files in a group Waiting for review, with your note as the tooltip.
+- `timeline` takes a JSON file with a list of `{"at": "2026-12-12T18:30:00+09:00", "label": "<text>", "detail": "<text>"}`
+  (200 at most; `at` carries its zone, `Z` for UTC). The rows show under the source Tab in the Timeline of that file,
+  and a set replaces the rows of that file only.
+- `find` takes a glob relative to the window's folders (`src/**/*.py`), never an absolute path or `..`. It ends with
+  `dropped: N` when it left out files you may not read. It finds what the editor's own excludes let through.
+- `notebook` reads a notebook inside a folder the window has open; each cell's text is cut at 2000 characters, and
+  200 cells at most.
+- What you set with `scm` and `timeline` stays until you set it again or the operator reloads the window.
 
 ## When it refuses
 
@@ -157,6 +190,7 @@ tabs ide pick <title> <option>... [--multi]      ask them to choose among at mos
 | `ide_kind_unsupported` | The extension in the window is older than this query. Say so, and read the code yourself. |
 | `ide_query_failed` | The window could not carry the query out; its message follows the code. Common ones: the file is outside the folders the window has open, the file does not exist, the line is past the end, the window has no folder open. Fix the argument, or read the code yourself. |
 | `ide_extension_old` | The window's extension is of the first version and cannot show notes. Tell the operator to install the extension again, and say the same in the chat. |
+| `ide_query_failed` | The window took the question and could not answer it. The message says why: no folder open, a file outside the folders it has open. Answer from the files you can read yourself. |
 
 Do not ask the operator to open VS Code for this: the chat is the answer when there is no window.
 
