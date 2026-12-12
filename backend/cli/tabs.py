@@ -129,7 +129,6 @@ from backend.rollover.tool_shells import (  # noqa: E402
     ProcessRow, ToolShell, elapsed_text, own_tool_shell, seconds_of_elapsed, tool_shells)
 from backend.cli import ask as ask_command  # noqa: E402
 from backend.cli import capacity as capacity_command  # noqa: E402
-from backend.cli import ide as ide_command  # noqa: E402
 from backend.cli import rename as rename_command  # noqa: E402
 from backend.cli import tab_status as tab_status_command  # noqa: E402
 from backend.cli import child_start  # noqa: E402
@@ -987,6 +986,9 @@ def main(argv: list[str]) -> int:
     if argv[:1] == ["rename"]:
         return rename_command.run(argv[1:], call)
     if argv[:1] == ["ide"]:
+        # The hands of `tabs ide` check their args with pydantic, which the system python that runs `tabs` may lack:
+        # read them only for this command, so that every other command runs on the standard library alone
+        from backend.cli import ide as ide_command
         return ide_command.run(argv[1:], call)
     if argv[:1] == ["status"]:
         return tab_status_command.run(argv[1:], call)
