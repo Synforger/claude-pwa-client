@@ -1577,7 +1577,7 @@ endpoints:
       - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/answer*), so only the operator's screen reaches it"
       - "the ticket must wait for the operator (409 ticket_not_waiting), asked_at must be the `at` of its last `asked` line (409 ticket_ask_changed), a tab must hold it (409 ticket_no_holder), a recommendation must be there when recommend is true (409 ticket_no_recommend), an empty text is 400 ticket_empty and a body without asked_at 400 ticket_bad_answer"
       - "the `answered` line and the row (open, wants nothing) are written together under the ticket's lock, then the answer is queued (answer-queue.json, key = ticket id + asked_at) and delivered in the background"
-      - "the answer is not judged by the guard (= the operator's own words); the holder only has to have read the ticket's boundary"
+      - "ticket_write_check does not judge the answer (= the operator's own words); when it is delivered, its text is judged as any message to the holder is (agent_message_check): words that check stops are not typed, the holder is typed one line saying an answer came and holds what it may not read, the answer stays in the ticket, and the `delivered` line says `notified`; a check that cannot run keeps the answer for another try"
       - "an answer is typed only while the holder's claude is not working and the conversation was not asked to close; a ticket cannot be handed over (409 ticket_answer_pending) until the answer has reached its holder"
     implementation: backend/routes/tickets.py
 
@@ -1603,7 +1603,7 @@ endpoints:
       - "the guard's destinations block this door for the tabs (= local:<port>/tickets/*/overturn*), so only the operator's screen reaches it"
       - "refused in this order: a ticket that is not there (404 ticket_unknown), a closed one (409 ticket_closed), one no tab holds (409 ticket_no_holder), a decided_at that is no decision of the ticket (409 ticket_no_decided), a decision already asked to be undone (409 ticket_already_overturned); a body without decided_at or with a text that is not a string is 400 ticket_bad_overturn; a ticket kept on the other machine is 409 ticket_elsewhere"
       - "the `overturned` line (decided_at, text) is written under the ticket's lock and the row does not change, then it is queued (answer-queue.json, key = ticket id + the decision's `at`) and typed into the tab that holds the ticket in the background, by the same rules as an answer"
-      - "the word is the operator's own, so the guard judges nothing; the holder only has to have read the ticket's boundary"
+      - "ticket_write_check does not judge the word (= the operator's own); the line typed to the holder is judged as an answer is, and one the message check stops is replaced by the one line that says the operator's request came"
     implementation: backend/routes/tickets.py
 
   - method: GET
