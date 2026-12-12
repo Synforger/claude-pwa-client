@@ -580,9 +580,9 @@ export interface GetSessionsSidIdeResponse {
 
 /** POST /sessions/{sid}/ide/actions request body */
 export interface PostSessionsSidIdeActionsRequest {
-  /** the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version */
+  /** the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark, clear and diff */
   kind: string
-  /** the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out) */
+  /** the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}, diff {file, proposal, title?}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out); proposal is the whole text the window shows beside the file (it is never written to the file), title is the name of the diff (the file's name and "(proposal)" when left out) */
   args?: Record<string, unknown>
 }
 

@@ -435,8 +435,8 @@ class GetSessionsSidIdeResponse(BaseModel):
 class PostSessionsSidIdeActionsRequest(BaseModel):
     """POST /sessions/{sid}/ide/actions request body"""
     model_config = ConfigDict(extra="forbid")
-    kind: str  # the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark and clear in the first version
-    args: Optional[dict[str, Any]] = None  # the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out)
+    kind: str  # the kind of an action row of the table of hands (backend/ide/hands/hand_table.py): open, mark, clear and diff
+    args: Optional[dict[str, Any]] = None  # the args of that row, checked against its model: open {file, start, end?}, mark {file, start, end, color?}, clear {file}, diff {file, proposal, title?}. file is an absolute path; lines count from 1; color is info | warn | ok (info when left out); proposal is the whole text the window shows beside the file (it is never written to the file), title is the name of the diff (the file's name and "(proposal)" when left out)
 
 
 class PostSessionsSidIdeActionsResponse(BaseModel):

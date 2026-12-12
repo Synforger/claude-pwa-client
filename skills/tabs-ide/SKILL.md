@@ -25,6 +25,8 @@ tabs ide open <file>:<line>                      show them that line
 tabs ide mark <file> <start>-<end> [--color info|warn|ok]
                                                  colour those lines (info unless told)
 tabs ide clear <file>                            take every colour off the file
+tabs ide diff <file> <proposal file> [--title <title>]
+                                                 show them the file beside a proposal for it
 ```
 
 `<file>` may be relative to the folder the command runs in. Lines count from 1.
@@ -34,6 +36,22 @@ tabs ide clear <file>                            take every colour off the file
   read side by side. Use `warn` for lines with a problem and `ok` for lines that are fine.
 - Opening a file moves their screen. Open what your answer is about, not every file you read.
 - Clear colours you no longer talk about.
+
+### Showing a proposal: `tabs ide diff`
+
+Write the whole text you propose for the file into a file of your own (a scratch file, not the file itself), then run
+`tabs ide diff <file> <that file>`. They get VS Code's diff editor with the file as it is now on the left and your text
+on the right, and decide there. Nothing is written to `<file>`: they apply what they want, or tell you to.
+
+- The proposal is the whole new text of the file, not a patch. It is read as UTF-8 and kept in their window only; a
+  reload of VS Code drops it, so show it again if they ask after one.
+- Each call opens a diff of its own, so two proposals for one file stay apart; use `--title` to tell them apart in the
+  tab titles (the file's name and `(proposal)` when you give none).
+- The left side is the file as they have it open, unsaved edits included.
+- Over 1 MB (as JSON, where a quote weighs two bytes) the command refuses before it asks: propose the part of the
+  file that changes in a smaller file, or say it in the chat.
+- `<file>` has to exist: a file that is not there yet has no left side to show. When the window cannot open the diff,
+  `tabs ide where` prints why as `last error`.
 
 ## When it refuses
 
