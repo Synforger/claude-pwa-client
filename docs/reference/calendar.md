@@ -85,6 +85,6 @@ and `title` is empty for an event that has none.
 |---|---|
 | 400 `calendar_bad_range` | a time without an offset, or a range that is empty or too long |
 | 403 `calendar_local_only` | the request came from neither this machine nor a tailnet device |
-| 404 `session_not_found` | `session` is no tab of this backend |
+| 404 `session_not_found` | `session` is no tab of this backend (Deck's own door answers 400 `deck_unknown_tab`, and the week says it does not know the tab) |
 | 404 `calendar_not_configured` | the tab's tier has no calendar |
 | 502 `calendar_unreachable` | the calendar cannot be read |

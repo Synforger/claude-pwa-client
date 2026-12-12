@@ -101,6 +101,17 @@ describe('what the calendar says', () => {
     expect((await screen.findByTestId('deck-week-unread')).textContent).toBe('2 calendar(s) could not be read')
   })
 
+  it('says in one line that Deck does not know the open tab (either code), and still draws the rows that have a day', async () => {
+    widthOfTheView(1280)
+    for (const [code, status] of [['deck_unknown_tab', 400], ['session_not_found', 404]]) {
+      api.fetchCalendar.mockRejectedValue(new DeckApiError(code, '', status))
+      render(<WeekView />)
+      expect((await screen.findByTestId('deck-week-note')).textContent).toBe('Deck does not know this tab, so its calendar cannot be shown')
+      await gridText(TASKS)
+      cleanup()
+    }
+  })
+
   it('asks for nothing and says a tab is needed when no tab is open', async () => {
     widthOfTheView(1280)
     act(() => setActiveId(null))

@@ -6,9 +6,11 @@ import { fetchCalendar } from './deckApi.js'
 
 const NOTHING_READ = { events: [], unreadCount: 0 }
 const NOT_CONNECTED = 'calendar_not_configured'
+// The backend does not know the tab the screen has open: `session_not_found` from the reading of `/calendar/events`, `deck_unknown_tab` from Deck's own check.
+const UNKNOWN_TAB_CODES = new Set(['deck_unknown_tab', 'session_not_found'])
 
 /** → `{ status, events, unreadCount, reload }`; status is 'no_tab' without an open tab, 'loading' until the tab's first answer,
-    then 'ready', 'unconnected' (the tab's tier has no calendar) or 'unreadable'. */
+    then 'ready', 'unconnected' (the tab's tier has no calendar), 'unknown_tab' (the backend does not know the tab) or 'unreadable'. */
 export function useWeekEvents(sessionId, range) {
   const [turn, setTurn] = useState(0)
   const [answer, setAnswer] = useState(null)
@@ -21,7 +23,7 @@ export function useWeekEvents(sessionId, range) {
     }
     fetchCalendar(sessionId, range, abort.signal).then(
       (body) => take('ready', { events: body.events, unreadCount: body.unread_calendars }),
-      (error) => take(error?.code === NOT_CONNECTED ? 'unconnected' : 'unreadable'),
+      (error) => take(error?.code === NOT_CONNECTED ? 'unconnected' : UNKNOWN_TAB_CODES.has(error?.code) ? 'unknown_tab' : 'unreadable'),
     )
     return () => abort.abort()
   }, [sessionId, range, turn])
