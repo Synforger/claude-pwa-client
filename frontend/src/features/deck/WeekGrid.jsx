@@ -13,6 +13,8 @@ const FIRST_HOUR = '07:00:00'
 const LAST_HOUR = '22:00:00'
 const MONDAY = 1
 const SCROLL_BACK_MS = 3_600_000
+// A day (and its all-day row) shows this many events and folds the rest into "+N more": a day with many rows due must not push the hours out of the grid.
+const DAY_MAX_EVENTS = 3
 
 /** @param {{ events: object[], range: { start: Date, end: Date }, narrow: boolean, onReload?: () => void }} props `events` are in FullCalendar's form;
     with `onReload` a ⟳ button stands in the toolbar. */
@@ -50,6 +52,7 @@ export default function WeekGrid({ events, range, narrow, onReload }) {
       validRange: { start: new Date(from), end: new Date(to) },
       height: '100%',
       expandRows: true,
+      dayMaxEvents: DAY_MAX_EVENTS,
       nowIndicator: true,
     })
     calendar.render()
