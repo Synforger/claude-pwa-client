@@ -28,6 +28,7 @@ def test_the_words_make_the_call_the_doors_expect() -> None:
     assert plan("cancel", "5", "--reason", "gone")[2] == {"tab": "ses_a", "to": "cancelled", "reason": "gone"}
     assert plan("start", "5")[2] == {"tab": "ses_a", "session_id": "conv-1"}
     assert plan("actual", "5", "--head", "1.5", "--hours", "2")[2] == {"tab": "ses_a", "head_usd": 1.5, "hours": 2.0}
+    assert plan_of("start", ["5"], "ses_a", "conv-1").first is None and plan_of("done", ["5"], "ses_a", None).first is None
     assert plan("link", "3", "depends", "4")[2] == {"tab": "ses_a", "item_id": 3, "kind": "depends", "other_id": 4}
     assert plan("link", "3", "depends", "--external", "shared")[2]["external_db"] == "shared"
     assert plan("reorder", "root", "2", "1")[2] == {"tab": "ses_a", "parent_id": None, "ids": [2, 1]}
@@ -69,6 +70,45 @@ def test_a_row_written_in_a_form_that_does_not_hold_is_refused_with_what_is_wron
     with pytest.raises(BadWords) as refusal:
         plan_of(words[0], words[1:], "ses_a", "conv-1")
     assert all(part in str(refusal.value) for part in said)
+
+
+def test_start_takes_its_estimates_and_done_its_actuals_in_one_command_and_writes_them_first() -> None:
+    started = plan_of("start", ["5", "--estimate-head-usd", "1", "--estimate-children-usd", "2.5", "--estimate-hours", "3"], "ses_a", "conv-1")
+    assert (started.first.method, started.first.path, started.first.body) == (
+        "PATCH", "/deck/items/{book}/5", {"tab": "ses_a", "changes": {
+            "estimate_head_usd": 1.0, "estimate_children_usd": 2.5, "estimate_hours": 3.0}})
+    assert (started.path, started.body) == ("/deck/items/{book}/5/start", {"tab": "ses_a", "session_id": "conv-1"})
+    done = plan_of("done", ["5", "--evidence", "x", "--actual-head-usd", "1", "--actual-hours", "2", "--book", "b", "--at", "2026-12-01T00:00:00+09:00"],
+                   "ses_a", None)
+    assert (done.first.method, done.first.path, done.first.body) == (
+        "POST", "/deck/items/b/5/actual", {"tab": "ses_a", "head_usd": 1.0, "hours": 2.0, "at": "2026-12-01T00:00:00+09:00"})
+    assert done.body == {"tab": "ses_a", "to": "done", "evidence": "x", "at": "2026-12-01T00:00:00+09:00"}
+
+
+@pytest.mark.parametrize("words", [["start", "5", "--estimate-hours", "many"], ["done", "5", "--actual-hours", "many"],
+                                   ["wait", "5", "--actual-hours", "2"], ["cancel", "5", "--reason", "r", "--actual-hours", "2"],
+                                   ["start", "5", "--actual-hours", "2"], ["done", "5", "--estimate-hours", "2"]])
+def test_a_value_that_is_not_a_number_or_does_not_belong_to_the_word_is_refused(words) -> None:
+    with pytest.raises(BadWords):
+        plan_of(words[0], words[1:], "ses_a", "conv-1")
+
+
+def test_a_set_of_an_actual_is_a_number_like_a_set_of_an_estimate() -> None:
+    assert plan_of("set", ["5", "--actual-hours", "2", "--estimate-head-usd", "1"], "ses_a", None).body["changes"] == {
+        "actual_hours": 2.0, "estimate_head_usd": 1.0}
+
+
+def test_a_start_whose_values_are_refused_starts_nothing(monkeypatch, capsys) -> None:
+    monkeypatch.setenv("PWA_SID", "ses_a")
+    sent: list[tuple[str, str]] = []
+
+    def call(path, form=None, method=None, timeout=None, body=None):
+        sent.append((method or "GET", path))
+        return (400, {"detail": {"code": "deck_refused", "message": "no", "params": {"hits": ["negative_amount:estimate_hours"]}}}) \
+            if method == "PATCH" else (200, {"ok": True})
+
+    assert deck.run(["start", "5", "--book", "b", "--session", "s", "--estimate-hours", "-1"], call) == 1
+    assert sent == [("PATCH", "/deck/items/b/5")] and "値の書き込み" in capsys.readouterr().err
 
 
 def test_a_value_written_at_a_file_is_the_text_of_the_file(tmp_path) -> None:
@@ -125,14 +165,20 @@ def test_a_tab_makes_works_and_closes_a_row_with_the_words_against_the_real_door
     assert code == 0 and "期限 2000-01-02" in out
     code, out, _ = _run(call, capsys, "mine")
     assert code == 0 and f"personal#{task}" in out and "期限を過ぎた" in out
-    assert _run(call, capsys, "start", str(task))[0] == 0
+    refused = _run(call, capsys, "start", str(task))
+    assert refused[0] == 1 and "[deck_refused]" in refused[2] and "missing_field:estimate_head_usd" in refused[2]
+    assert "missing_field:estimate_children_usd" in refused[2] and "missing_field:estimate_hours" not in refused[2]
+    assert _run(call, capsys, "start", str(task), "--estimate-head-usd", "1", "--estimate-children-usd", "2.5")[0] == 0
     code, out, _ = _run(call, capsys, "show", str(task))
-    assert "道筋: Goal › Project" in out and "見積もり: 頭 $0.00 / 子 $0.00 / 2.0 時間" in out
+    assert "道筋: Goal › Project" in out and "見積もり: 頭 $1.00 / 子 $2.50 / 2.0 時間" in out
     code, out, _ = _run(call, capsys, "review")
     assert f"personal#{task}" in out and "期限を過ぎた" in out
     refused = _run(call, capsys, "done", str(task))
     assert refused[0] == 1 and "[deck_refused]" in refused[2] and "evidence_required" in refused[2]
-    done = _run(call, capsys, "done", str(task), "--evidence", "commit abc")
+    assert "missing_field:actual_head_usd" in refused[2] and "missing_field:actual_hours" in refused[2]
+    partly = _run(call, capsys, "done", str(task), "--evidence", "commit abc", "--actual-head-usd", "1", "--actual-hours", "2")
+    assert partly[0] == 1 and "missing_field:actual_children_usd" in partly[2] and "missing_field:actual_hours" not in partly[2]
+    done = _run(call, capsys, "done", str(task), "--evidence", "commit abc", "--actual-children-usd", "3")
     assert done[0] == 0 and "済にしました" in done[1] and "済" in done[1]
     assert _run(call, capsys, "mine")[1].count(f"personal#{task}") == 0
 

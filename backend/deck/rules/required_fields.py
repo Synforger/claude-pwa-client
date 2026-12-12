@@ -1,8 +1,10 @@
 """What a row must hold, by level, and where each level may sit. Pure: it takes a row
 and its parent and answers with the codes of what is wrong, an empty list when nothing is. A row in the state
 `provisional` (and a cancelled one) may leave the required fields empty; the rest is still checked. A row put away as
-`someday` holds no due or deadline. Used by
-`service/item_service.py`.
+`someday` holds no due or deadline. A task or subtask is asked for its three estimates when it enters `doing` and for its
+three actuals when it enters `done` (`entry_value_problems`), not while it stays there; a standing row and a question of the
+operator's are not asked. Used by
+`service/item_service.py`, `service/item_insert.py` and `rules/state_moves.py`.
 """
 from __future__ import annotations
 
@@ -95,3 +97,13 @@ def _required_names(item: Item) -> list[str]:
         if _is_operator_subtask(item):
             names += ["recommendation", "candidates"] + ([] if item.state is State.SOMEDAY else ["due"])
     return [name for name in names if name == "deadline_or_due" or is_blank(getattr(item, name))]
+
+
+def entry_value_problems(item: Item) -> list[str]:
+    """The `missing_field:<name>` codes of a task or subtask that enters `doing` without an estimate or enters `done` without an
+    actual. Asked when the state is entered (a move, a row made in `doing`), never of a row that stays where it is. A value of 0 is
+    a value: only a value never written is missing. A standing row and a subtask that asks the operator are not asked."""
+    if item.level not in (Level.TASK, Level.SUBTASK) or item.permanent_key is not None or _is_operator_subtask(item):
+        return []
+    wanted = ESTIMATE_FIELDS if item.state is State.DOING else ACTUAL_FIELDS if item.state is State.DONE else ()
+    return [f"missing_field:{name}" for name in wanted if getattr(item, name) is None]

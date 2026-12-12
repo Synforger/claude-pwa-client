@@ -11,8 +11,12 @@
                                              --assignee me|operator|<tier>|<tab>, --owner, --due, --deadline, --done-condition,
                                              --candidates a,b, --needs-human ... A value `@file` is the file's text
     tabs deck set <id> [--book B] --<field> <value>...    change fields
-    tabs deck start <id> [--session S]       take a row up (this conversation is written in the record)
-    tabs deck done <id> --evidence <text|@file> | wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state
+    tabs deck start <id> [--session S] [--estimate-head-usd $] [--estimate-children-usd $] [--estimate-hours H]
+                                             take a row up (this conversation is written in the record). A task or subtask is taken
+                                             up only with its three estimates: written before with `set`, or given here
+    tabs deck done <id> --evidence <text|@file> [--actual-head-usd $] [--actual-children-usd $] [--actual-hours H]
+                                             close a task or subtask, only with its three actuals: written before with `actual`, or given here
+    tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state
     tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>]
                                              put a decision in front of the operator (it shows on their `your turn`)
     tabs deck answer <id> <text|@file>       write the answer the operator gave you in this conversation, and close the row
@@ -83,12 +87,25 @@ def run(argv: list[str], call: Call) -> int:
     if isinstance(plan, str):
         print(plan, file=sys.stderr)
         return 1
-    status, body = call(plan.path, None, plan.method, **_timeout(word), **({"body": plan.body} if plan.body is not None else {}))
-    if status == 200 and isinstance(body, dict) and body.get("ok", True):
+    if plan.first is not None:
+        status, body = _send(plan.first, word, call)
+        if not _answered(status, body):
+            print(_failure(f"{word} (値の書き込み)", status, body), file=sys.stderr)
+            return 1
+    status, body = _send(plan, word, call)
+    if _answered(status, body):
         print(json.dumps(body, ensure_ascii=False, indent=1) if as_json else _printed(word, body))
         return 0
     print(_failure(word, status, body), file=sys.stderr)
     return 1
+
+
+def _send(plan: Plan, word: str, call: Call) -> tuple[int, object]:
+    return call(plan.path, None, plan.method, **_timeout(word), **({"body": plan.body} if plan.body is not None else {}))
+
+
+def _answered(status: int, body: object) -> bool:
+    return status == 200 and isinstance(body, dict) and bool(body.get("ok", True))
 
 
 def _timeout(word: str) -> dict[str, float]:
@@ -96,13 +113,16 @@ def _timeout(word: str) -> dict[str, float]:
 
 
 def _with_default_book(plan: Plan, tab: str, call: Call) -> Plan | str:
-    """The plan with its book filled in: a command that names no `--book` is for the tab's default book, which the backend says."""
+    """The plan with its book filled in (also in the call it makes first, which names the same book): a command that names no
+    `--book` is for the tab's default book, which the backend says."""
     if BOOK_HOLE not in plan.path:
         return plan
     status, body = call(f"/deck/books?tab={urllib.parse.quote(tab, safe='')}", None, "GET")
     if status != 200 or not isinstance(body, dict) or not body.get("default"):
         return f"tabs: 既定の帳面を読めませんでした: {_failure('books', status, body)}"
-    return Plan(plan.method, plan.path.replace(BOOK_HOLE, urllib.parse.quote(str(body["default"]), safe="")), plan.body)
+    book = urllib.parse.quote(str(body["default"]), safe="")
+    first = Plan(plan.first.method, plan.first.path.replace(BOOK_HOLE, book), plan.first.body) if plan.first else None
+    return Plan(plan.method, plan.path.replace(BOOK_HOLE, book), plan.body, first)
 
 
 def _printed(word: str, body: dict[str, Any]) -> str:

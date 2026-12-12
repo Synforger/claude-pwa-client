@@ -10,13 +10,17 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from backend.deck.item import EDITABLE_FIELDS
+from backend.deck.item import ACTUAL_FIELDS, EDITABLE_FIELDS, ESTIMATE_FIELDS
 from backend.deck.rules.judged_text import ASK_DONE_CONDITION
 from backend.deck.vocabulary import LinkKind
 
 # What an option may be given: the fields of a row (their names with `-`), written as `--due 2026-12-24`; `--needs-human` takes none.
 FIELD_OPTIONS = {name.replace("_", "-"): name for name in EDITABLE_FIELDS | {"state"}}
-NUMBER_FIELDS = {"estimate_head_usd", "estimate_children_usd", "estimate_hours"}
+NUMBER_FIELDS = {*ESTIMATE_FIELDS, *ACTUAL_FIELDS}
+# The values `start` (the estimates) and `done` (the actuals) take with them: the option is the name of the field with `-`, and the
+# key is the one the call writes them under (an actual goes to the door of the actuals, which names it without `actual_`).
+ESTIMATE_OPTIONS = {f"--{name.replace('_', '-')}": name for name in ESTIMATE_FIELDS}
+ACTUAL_OPTIONS = {f"--{name.replace('_', '-')}": name.removeprefix("actual_") for name in ACTUAL_FIELDS}
 SWITCH_FIELDS = {"needs_human"}
 LIST_FIELDS = {"candidates"}
 STATE_WORDS = {"todo": "todo", "wait": "waiting", "someday": "someday", "done": "done", "cancel": "cancelled"}
@@ -27,11 +31,13 @@ BOOK_HOLE = "{book}"
 
 @dataclass(frozen=True, slots=True)
 class Plan:
-    """One call: `method`, `path` (with its query), the JSON `body` and whether the caller's tab id goes in the body (`tab`)."""
+    """One call: `method`, `path` (with its query) and the JSON `body`. `first` is a call made before it, which writes the values
+    the command carries (the estimates of a `start`, the actuals of a `done`): the call goes only when `first` was answered."""
 
     method: str
     path: str
     body: dict[str, Any] | None = None
+    first: Plan | None = None
 
 
 class BadWords(Exception):
@@ -194,12 +200,17 @@ def _set(rest: list[str], tab: str, session: str | None) -> Plan:
 
 
 def _state(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
-    plain, given, _ = _options(rest, {"--book", "--at", "--reason", "--evidence"})
+    values = set(ACTUAL_OPTIONS) if word == "done" else set()
+    plain, given, _ = _options(rest, {"--book", "--at", "--reason", "--evidence", *values})
     if len(plain) != 1:
-        raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>]" + (" --evidence <文か @file>" if word == "done" else ""))
+        raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>]"
+                       + (" --evidence <文か @file> [--actual-head-usd <$>] [--actual-children-usd <$>] [--actual-hours <時間>]"
+                          if word == "done" else ""))
     given, (item,) = _rows(given, plain[0])
     body = {"tab": tab, "to": STATE_WORDS[word], **_given(given, reason="--reason", evidence="--evidence", at="--at")}
-    return Plan("POST", _item_path(item, given, "/state"), body)
+    actuals = {key: _real(given[option], option) for option, key in ACTUAL_OPTIONS.items() if option in given}
+    first = Plan("POST", _item_path(item, given, "/actual"), {"tab": tab, **actuals, **_given(given, at="--at")}) if actuals else None
+    return Plan("POST", _item_path(item, given, "/state"), body, first)
 
 
 def _wait(rest: list[str], tab: str, session: str | None) -> Plan:
@@ -207,15 +218,18 @@ def _wait(rest: list[str], tab: str, session: str | None) -> Plan:
 
 
 def _start(rest: list[str], tab: str, session: str | None) -> Plan:
-    plain, given, _ = _options(rest, {"--book", "--at", "--session"})
+    plain, given, _ = _options(rest, {"--book", "--at", "--session", *ESTIMATE_OPTIONS})
     if len(plain) != 1:
-        raise BadWords("使い方: tabs deck start <番号> [--book <名>] [--session <会話の id>]")
+        raise BadWords("使い方: tabs deck start <番号> [--book <名>] [--session <会話の id>] "
+                       "[--estimate-head-usd <$>] [--estimate-children-usd <$>] [--estimate-hours <時間>]")
     conversation = given.get("--session") or session
     if not conversation:
         raise BadWords("この会話の id (CLAUDE_CODE_SESSION_ID) が分かりません。 --session で渡してください")
     given, (item,) = _rows(given, plain[0])
+    estimates = {name: _real(given[option], option) for option, name in ESTIMATE_OPTIONS.items() if option in given}
+    first = Plan("PATCH", _item_path(item, given), {"tab": tab, "changes": estimates, **_given(given, at="--at")}) if estimates else None
     return Plan("POST", _item_path(item, given, "/start"),
-                {"tab": tab, "session_id": conversation, **_given(given, at="--at")})
+                {"tab": tab, "session_id": conversation, **_given(given, at="--at")}, first)
 
 
 def _actual(rest: list[str], tab: str, session: str | None) -> Plan:

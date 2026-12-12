@@ -2362,7 +2362,7 @@ endpoints:
 
   - method: POST
     path: /deck/items/{book}/{item}/state
-    description: "a tab moves a row to a state, with the reason of a cancel or the proof of a done (= `tabs deck done`, `wait`, `cancel`, `someday`, `todo`)"
+    description: "a tab moves a row to a state, with the reason of a cancel or the proof of a done; a task or subtask is done only with its actuals (= `tabs deck done`, `wait`, `cancel`, `someday`, `todo`)"
     request_body:
       type: object
       properties:
@@ -2383,12 +2383,13 @@ endpoints:
     auth: localhost
     invariants:
       - "a state moves only along the table of moves: a provisional row leaves by the operator's hand alone (a tab may cancel it); a task is done only with its proof by its assignee's tier; a row that needs a human answer only by a human write; a project by its owner's tier; a goal by the operator; a cancel needs its reason; a standing row is never closed"
+      - "a task or subtask moves to doing only with its three estimates (estimate_head_usd, estimate_children_usd, estimate_hours) and to done only with its three actuals (actual_head_usd, actual_children_usd, actual_hours), each written before this call (a number, 0 included); a lacking one is refused as `missing_field:<name>`. Only the move is asked: a row already in doing or done is not asked again when its other fields are changed. A provisional row, a question of the operator's (a subtask held by the operator) and a standing row are not asked, and the operator's own door asks the same"
       - "a done that ends the last wait of another row tells the tab that holds it, once"
     implementation: backend/routes/deck.py
 
   - method: POST
     path: /deck/items/{book}/{item}/start
-    description: "a tab takes a row up: it moves to doing and the conversation that works on it is written in the record (= `tabs deck start`)"
+    description: "a tab takes a row up: it moves to doing, only with its estimates, and the conversation that works on it is written in the record (= `tabs deck start`)"
     request_body:
       type: object
       properties:
@@ -2405,6 +2406,7 @@ endpoints:
     response_kind: json
     auth: localhost
     invariants:
+      - "a task or subtask that is not doing is taken up only with its three estimates (estimate_head_usd, estimate_children_usd, estimate_hours) written before this call; a lacking one is refused as `missing_field:<name>` and nothing is written (`tabs deck start` writes the ones its options give first). A row that is already doing is not asked"
       - "a row that is already doing is not moved but the `started` line is added all the same, so that a conversation taking over leaves a point to cut the actuals at"
     implementation: backend/routes/deck.py
 
@@ -2674,7 +2676,7 @@ endpoints:
 
   - method: GET
     path: /deck/operator/your-turn
-    description: "the rows of every book that wait for the operator (assignee operator, a subtask), each with its way from the goal; and the answered ones, which stay with their answer"
+    description: "the rows of every book that wait for the operator (assignee operator, a subtask), each with its way from the goal and in the one order of what to do; and the answered ones, which stay with their answer"
     request_query:
       book: { type: string, nullable: true, description: "book names separated by commas; left out, every book" }
     response:
@@ -2689,7 +2691,7 @@ endpoints:
               item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
               path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string } }, required: [id, level, title] }, description: "goal, project, task above the subtask, the goal first" }
             required: [item, path]
-          description: "not done and not cancelled, in the order of the due day, then by book and id"
+          description: "not done and not cancelled, in the one order of what to do (blocked last, a deadline within 3 days first, then the hand order, then the due day); the books are put together by the place (`rank`) of a row in its own book, a tie by the nearer due day, then by the name of the book and the id"
         answered:
           type: array
           items:

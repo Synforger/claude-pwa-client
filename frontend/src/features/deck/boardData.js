@@ -1,4 +1,4 @@
-// The tree of rows the list draws, and the steps of putting a row in a new place among its brothers. No screen and no network here.
+// The rows of a book in the hand's order, the folds, and the steps of putting a row in a new place among its brothers. No screen and no network here.
 //
 // The shape is the one of `GET /deck/operator/items` (contracts/_generated/http-endpoints.ts): each book has `items`, every row of
 // it, with `parent_id` and `position` (the place among the rows of the same parent). The hand's order is that position, so the
@@ -6,7 +6,6 @@
 
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsResponse['books'][number]} Book */
 /** @typedef {Book['items'][number]} Item */
-/** @typedef {{ item: Item, depth: number, childCount: number, open: boolean }} ListRowData */
 
 const CLOSED_STATES = new Set(['done', 'cancelled'])
 // The levels whose children are shown at first; a task folds its subtasks until it is pressed.
@@ -31,34 +30,11 @@ export function childrenByParent(items) {
   return groups
 }
 
-/** The key of a fold in `pressed`: a row that stands in the trees of several tiers (`scope` is the tier's id) is folded in each tree alone. */
-export const foldKey = (item, scope = '') => (scope ? `${scope}/${rowKey(item)}` : rowKey(item))
+/** The key of a fold in `pressed`. */
+export const foldKey = (item) => rowKey(item)
 
 /** Whether the children of `item` are shown: what the operator pressed, else by the level. */
-export const isOpen = (item, pressed, scope = '') => (pressed.has(foldKey(item, scope)) ? pressed.get(foldKey(item, scope)) : OPEN_LEVELS.has(item.level))
-
-/**
- * The rows of one book, from the goals down, each followed by its children when it is open. Closed rows (done, cancelled) are left
- * out unless `showClosed`, and so are the rows under a row that is left out.
- * @param {Item[]} items
- * @param {{ showClosed: boolean, pressed: Map<string, boolean>, scope?: string }} view `scope` is the id of the tier whose tree it is, when it is one
- * @returns {ListRowData[]}
- */
-export function visibleRows(items, { showClosed, pressed, scope = '' }) {
-  const groups = childrenByParent(items)
-  const shown = (item) => showClosed || !isClosed(item)
-  const rows = []
-  const walk = (parent, depth) => {
-    for (const item of (groups.get(parent) || []).filter(shown)) {
-      const childCount = (groups.get(item.id) || []).filter(shown).length
-      const open = childCount > 0 && isOpen(item, pressed, scope)
-      rows.push({ item, depth, childCount, open })
-      if (open) walk(item.id, depth + 1)
-    }
-  }
-  walk(null, 0)
-  return rows
-}
+export const isOpen = (item, pressed) => (pressed.has(foldKey(item)) ? pressed.get(foldKey(item)) : OPEN_LEVELS.has(item.level))
 
 /** The ids of every child of `parentId` (hidden ones too, as the backend wants exactly the children), in the hand's order. */
 export function siblingIds(items, parentId) {

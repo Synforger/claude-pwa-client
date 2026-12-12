@@ -1,0 +1,51 @@
+// A project in the list: a card with a coloured line at its left, its owner, how many of its tasks are done (a bar and the number), its due day and what
+// its leaves estimate and have spent; its tasks stand inside.
+
+import { figuresText } from './listFormat.js'
+import { useListBook } from './ListContext.js'
+import LevelTag from './LevelTag.jsx'
+import Progress from './Progress.jsx'
+import { DragHandle, FoldButton } from './RowControls.jsx'
+import { Days, HealthChips } from './RowFacts.jsx'
+import { rowAttributes, rowClasses } from './rowClasses.js'
+import { progressOf, totalsOf } from './listStats.js'
+import { parseTierId, tierLabel } from './tierId.js'
+
+export default function ProjectCard({ node, children }) {
+  const book = useListBook()
+  const { t, withAgent, facts } = book
+  const { item } = node
+  const owner = parseTierId(item.owner)
+  const tasks = progressOf(item, facts, 'task')
+  const { estimate, actual } = totalsOf(item, facts)
+  return (
+    <section className={rowClasses('deck-project', node, book)} {...rowAttributes(node)}>
+      <div className="deck-project-head">
+        <DragHandle item={item} />
+        <FoldButton node={node} />
+        <LevelTag level="project" />
+        <span className="deck-list-title" data-testid="deck-list-title">{item.title}</span>
+        {owner && <span className="deck-tag" data-testid="deck-list-owner">{t('deck.list_owner', { tier: tierLabel(owner, { withAgent }) })}</span>}
+        <div className="deck-project-meta">
+          {item.permanent_key
+            ? <span className="deck-standing" data-testid="deck-list-standing">{t('deck.list_standing')}</span>
+            : (
+              <>
+                {tasks.total > 0 && <Progress done={tasks.done} total={tasks.total} label={t('deck.list_project_progress', tasks)} />}
+                <Days item={item} />
+                {(estimate || actual) && (
+                  <span data-testid="deck-list-totals">
+                    {estimate && <span data-testid="deck-list-estimate">{t('deck.list_estimate', { value: figuresText(estimate) })}</span>}
+                    {estimate && actual && ' / '}
+                    {actual && <span data-testid="deck-list-actual">{t('deck.list_actual', { value: figuresText(actual) })}</span>}
+                  </span>
+                )}
+              </>
+            )}
+          <HealthChips item={item} />
+        </div>
+      </div>
+      {children && <div className="deck-project-body">{children}</div>}
+    </section>
+  )
+}

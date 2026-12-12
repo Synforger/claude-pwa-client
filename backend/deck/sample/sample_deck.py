@@ -69,7 +69,8 @@ def build_sample(database: DeckDatabase) -> SampleRows:
     project_client = make(CLIENT_TAB, level=Level.PROJECT, parent_id=goal, title="Deploy", owner=TIER_CLIENT,
                           deliverable="the signed app", done_condition="The app runs on the phone", purpose="Put Deck in a hand")
     task_done = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Write the plan", assignee=TIER_DECK,
-                     done_condition="The plan is in the repo", estimate_hours=4.0)
+                     done_condition="The plan is in the repo", estimate_hours=4.0, estimate_head_usd=1.0,
+                     estimate_children_usd=2.0)
     item_service.start_item(database, DECK_TAB, task_done, "session-plan")
     item_service.record_actual(database, DECK_TAB, task_done, head_usd=1.5, children_usd=3.0, hours=3.5)
     item_service.move_state(database, DECK_TAB, task_done, State.DONE, evidence="commit abc123")
