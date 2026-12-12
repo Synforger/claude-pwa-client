@@ -24,11 +24,13 @@ HIDDEN_TABS = REPO_ROOT / "backend" / "cli" / "hidden_tabs.py"
 SHIM = REPO_ROOT / "bin" / "tabs"
 SESSION = "11111111-2222-3333-4444-555555555555"
 
-# エージェントの起動 script のうち tabs が使う 4 つ (= 階層の決め方) だけを持つ作り物
+# エージェントの起動 script のうち tabs が使う 5 つ (= 階層の決め方) だけを持つ作り物。 封筒の階層の folder が無い時の
+# 行は、 本物 (`claude-launch.py` の `tier_of`) と同じ文
 LAUNCHER = '''
 import json
 import os
 import re
+import sys
 from pathlib import Path
 
 AGENT = Path(__file__).resolve().parents[2]
@@ -42,9 +44,15 @@ def tier_folder(tier):
     return folder if tier.startswith("tiers/") and folder.is_dir() else None
 
 
-def tier_of(message):
+def handed_tier(message):
     found = CHILD_START.search(message)
-    tier = found.group(1) if found else "normal"
+    return found.group(1) if found else None
+
+
+def tier_of(message):
+    tier = handed_tier(message) or "normal"
+    if handed_tier(message) is not None and tier_folder(tier) is None:
+        print(f"引き継いだ階層が見つかりません (= {tier})。 発話から決め直します", file=sys.stderr)
     return tier, tier_folder(tier) or AGENT
 
 
@@ -987,6 +995,25 @@ def test_the_listing_names_a_hidden_tab_by_its_outward_name_only_when_its_folder
     assert lines["ses_open"][1:] == ["tiers/Open", "口座=personal", "未起動", "境界=なし", "Open"]
     # the guard is asked once, with the viewer's folder and claude session
     assert world.roles_asked() == [["--roles", "--folder", str(world.tabs.agent), "--session", "viewer-conv"]]
+
+
+def test_the_listing_keeps_a_running_tab_in_the_folder_the_backend_remembers_when_its_conversation_names_a_gone_one(world):
+    """A folder renamed after a conversation began (= `cpc retier`) leaves the old name in the conversation's first
+    message, which is never rewritten: the backend's tier is the one that moved."""
+    tabs = world.tabs
+    for number, (tab, handed) in enumerate((("ses_renamed", "tiers/old/tiers/Open"), ("ses_kept", "tiers/D")), start=2):
+        conversation = f"conv-{tab}"
+        (tabs.home / f".claude/sessions/{number}.json").write_text(json.dumps({
+            "tmux": f"pwa-{tab}:0", "sessionId": conversation, "pid": os.getpid(), "cwd": str(tabs.agent),
+            "status": "idle"}), encoding="utf-8")
+        first = {"type": "user", "message": {"content": f"<child-start>\ntier={handed}\n</child-start>"}}
+        (tabs.home / f".claude/projects/-agent/{conversation}.jsonl").write_text(json.dumps(first) + "\n", encoding="utf-8")
+    world.put({"id": "ses_renamed", "title": "R", "tier": "tiers/Open"}, {"id": "ses_kept", "title": "K", "tier": "tiers/Open"})
+    lines = listed(tabs)
+    assert lines["ses_renamed"][1:] == ["tiers/Open", "口座=personal", "idle", "境界=なし", "R"]
+    # a conversation whose folder is still there keeps what it names, even when the backend remembers another
+    assert lines["ses_kept"][1] == "tiers/D"
+    assert "引き継いだ階層が見つかりません" not in tabs.err
 
 
 def test_capacity_hides_the_heavy_bundles_of_the_tabs_the_listing_hides_with_the_same_cells(world):

@@ -214,6 +214,19 @@ def call(path: str, form: dict | None = None, method: str | None = None,
                               "may_have_arrived": isinstance(cause, MAY_HAVE_ARRIVED)}}
 
 
+def running_tier(launch, message: str, stored: str | None) -> tuple[str, Path | None]:
+    """The tier of a running claude: the one the launcher reads from the conversation's first message `message`. When
+    that message hands over a tier whose folder is gone (= the folder was renamed after the conversation began, `cpc
+    retier`; the record of a conversation is not rewritten), the tier `stored` (= the one the backend remembers for the
+    tab, which `retier` moved) is used. The launcher would guess one from the words of the message and print a line
+    for it each time."""
+    handed = launch.handed_tier(message)
+    folder = launch.tier_folder(stored) if stored else None
+    if handed is not None and launch.tier_folder(handed) is None and folder is not None:
+        return stored, folder
+    return launch.tier_of(message)
+
+
 def place_of(launch, tab: dict, claude: dict | None, my_agent: str | None, status: dict) -> Place:
     """タブの階層と folder と会話。 `claude` はそのタブで動いている claude (= 無ければ None)、 `status` は backend の
     答え (= claude が動いていないタブの、 起動できるか・最後の会話)。 その folder で動いていない claude は別の agent で、
@@ -221,7 +234,9 @@ def place_of(launch, tab: dict, claude: dict | None, my_agent: str | None, statu
     if claude is not None:
         conversation = claude["sessionId"]
         ours = Path(os.path.realpath(str(claude.get("cwd") or ""))) == Path(os.path.realpath(agent_dir()))
-        tier, folder = launch.tier_of(launch.first_message(claude["account_dir"], conversation)) if ours else (OTHER_AGENT, None)
+        stored = tab.get("tier") or tab.get("tier_tab")
+        tier, folder = (running_tier(launch, launch.first_message(claude["account_dir"], conversation), stored)
+                        if ours else (OTHER_AGENT, None))
     else:
         conversation = status.get("conversation")
         ours = my_agent is not None and tab.get("agent_id") == my_agent

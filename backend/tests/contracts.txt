@@ -116,7 +116,7 @@ backend/child_watch/watch_patrol.py | backend/tests/child_watch/test_watch_patro
 backend/fork/fork.py | backend/tests/fork/test_fork.py | A fork opens a new conversation holding exactly the chosen line of the old one, and is refused at a point that cannot be cut.
 backend/fork/fork.py | backend/tests/fork/test_limit_cut.py | A conversation stopped by a usage limit is carried over with its tool results and without the limit row.
 backend/fork/lineage_hook.py | backend/tests/fork/test_lineage_hook.py | The configured command runs before a new record is opened, and a fork or move is refused and cleaned up when it fails.
-POST /tier-tabs | backend/tests/tier_tabs/test_tier_tabs.py | Each tier of an agent gets one tab, and the first message to it starts claude in that tier.
+POST /tier-tabs | backend/tests/tier_tabs/test_tier_tabs.py | Each tier of an agent gets one tab named after its own folder, a tier whose tab is already there is recorded whether or not the agent places tabs, a tab still named the earlier joined way is renamed, and the first message to it starts claude in that tier.
 backend/terminal/tier.py | backend/tests/tier_tabs/test_tier_forms.py | Only an agent's folders named `tiers/…/tiers/…` are tiers; a folder named any other way gets no tab, and `tabs open` refuses it.
 
 # --- command line ---
