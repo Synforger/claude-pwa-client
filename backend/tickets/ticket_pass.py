@@ -100,7 +100,7 @@ async def pass_ticket(sender: str, ticket: str, to: str) -> dict:
     """Hand `ticket`, kept on this machine, from the tab `sender` of this machine to the tab `to` (= its id or name; with
     `<machine>:` in front, a tab of that machine).
 
-    The ticket must be open, not waiting for the operator and with no answer of the operator's still to reach its holder,
+    The ticket must be open, not waiting for the operator and with no answer of the operator's still to reach its holder.
     The tab is told first (that line is judged as any message to it) and the ticket changes after.
     → `{"ok", "id", "to", "kept"?}`."""
     peer, _tab = split_peer(to)

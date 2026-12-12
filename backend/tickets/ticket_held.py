@@ -93,9 +93,9 @@ async def _local(tab: str, ticket: str, row: ticket_index.IndexRow, since: str |
     title, step, writable = None, "", False
     try:
         folder = await ticket_places.folder_for(row.place_key)
+        writable = True
         entries = await asyncio.to_thread(ticket_file.read, folder, ticket)
         title, step = await heading(ticket_checks.session_of(tab), entries)
-        writable = True
     except HTTPException as error:
         logger.info("ticket %s held by %s listed with what could be read: %s", ticket, tab, error.detail)
     return ticket_view.held_item(ticket, status=row.status, origin=row.origin, opener=row.opener, holder=tab, due=row.due,
