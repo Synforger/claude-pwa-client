@@ -1,0 +1,35 @@
+/* The kanban: four columns side by side; in a narrow view (the list's own width, as for the columns of a row) the columns stand in one
+   row that is swiped sideways inside the board, each nearly as wide as the view so the next shows at its edge. The colours of the
+   levels are those of `.deck-list` (Board.css), which the view takes as its own class. */
+.deck-kanban-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.deck-kanban-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; background: var(--bg3, #26282d); border-radius: 10px; }
+.deck-kanban-column-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; font-weight: 700; }
+.deck-kanban-column-count { min-width: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 9px; background: #3a3e48; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
+.deck-kanban-column-note { flex: 1 0 100%; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
+.deck-kanban-column-doing .deck-kanban-column-name { color: #7cc4ff; }
+.deck-kanban-column-waiting .deck-kanban-column-name { color: #d9a03b; }
+.deck-kanban-column-done .deck-kanban-column-name { color: #3fb27f; }
+.deck-kanban-cards { display: flex; flex-direction: column; gap: 8px; }
+.deck-kanban-none { font-size: 12px; }
+
+.deck-kanban-card {
+  display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px;
+  background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-task); border-radius: 8px;
+}
+.deck-kanban-card-provisional { border-style: dashed; border-left-style: dashed; }
+.deck-kanban-column-done .deck-kanban-card { opacity: .7; }
+.deck-kanban-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+.deck-kanban-head .deck-tag { margin-left: auto; }
+.deck-kanban-provisional { font-size: 11px; color: var(--accent); }
+.deck-kanban-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.deck-kanban-project { font-size: 12px; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
+.deck-kanban-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-kanban-subs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: #9aa0a8; }
+
+@container (max-width: 680px) {
+  .deck-kanban-board {
+    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82%;
+    overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
+  }
+  .deck-kanban-column { scroll-snap-align: start; }
+}
