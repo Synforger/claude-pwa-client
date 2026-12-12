@@ -20,7 +20,7 @@ from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.item_insert import checked_insert
 from backend.deck.store import event_log, item_rows, link_rows
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import EventKind, Health, Level, State
+from backend.deck.vocabulary import EventKind, Health, Level, LinkKind, State
 from backend.deck.writer import Writer
 
 
@@ -217,7 +217,7 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
     if to_state is State.DOING and before.start_actual is None:
         changes["start_actual"] = parse_time(now).astimezone().date().isoformat()
     after = before.with_changes(**changes)
-    _refuse(move_problems(before, after, parent, writer))
+    _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before)))
     item_rows.replace(connection, after)
     state_details: dict[str, Any] = {"from": before.state.value, "to": to_state.value}
     if to_state is State.CANCELLED:
@@ -229,6 +229,14 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
         event_log.append(connection, item_id, now, writer, EventKind.STARTED, {"session_id": session_id})
     notices = _resolve_dependents(connection, now, writer, after) if to_state is State.DONE else []
     return ChangeResult(after, tuple(notices))
+
+
+def _prerequisites_of(connection: sqlite3.Connection, item: Item) -> list[Item]:
+    """The rows of this book that `item` depends on (a dependency on another Deck file is not one: it cannot be looked at)."""
+    links = link_rows.list_of_item(connection, item.id or 0)
+    found = [item_rows.get(connection, link.other_id) for link in links
+             if link.kind is LinkKind.DEPENDS and link.item_id == item.id and link.other_id is not None]
+    return [other for other in found if other is not None]
 
 
 def _resolve_dependents(connection: sqlite3.Connection, now: str, writer: Writer, done: Item) -> list[Notice]:

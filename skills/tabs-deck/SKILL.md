@@ -70,6 +70,9 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   write that puts a deadline with no `deadline_with` is refused (`deadline_with_required`). A due day you may move.
 - **A row that still names whom it waits on is not done.** With `waiting_on` set, `done` is refused (`waiting_on_left`): when the
   answer comes back, empty `waiting_on` (`set <id> --waiting-on ""`), then done.
+- **A row whose dependency is not done cannot be taken up or done.** While a row it depends on (`link <id> depends <other>`, in the same
+  book) is neither done nor cancelled, `start` and `done` are refused (`dependency_open:<other id>`, one code for each such row); a
+  dependency on another book is not checked, and moving the row to wait, someday, todo or cancelled is not stopped.
 - **The first words of a request are kept as they were said.** When a row comes from the operator's words in your conversation, make
   it with `--request <their words|@file>`; it is written once with the row and no later write changes it (`request_text_fixed`).
 - **A row you give to another tier tells that tier's tab** in one line (`<deck-notice kind="assigned" ...>`: read it with `tabs deck show`);

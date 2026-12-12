@@ -2259,6 +2259,7 @@ endpoints:
       - "a state moves only along the table of moves: a provisional row leaves by the operator's hand alone (a tab may cancel it); a task is done only with its proof by its assignee's tier; a row that needs a human answer only by a human write; a project by its owner's tier; a goal by the operator; a cancel needs its reason; a standing row is never closed"
       - "a task or subtask moves to doing only with its three estimates (estimate_head_usd, estimate_children_usd, estimate_hours) and to done only with its three actuals (actual_head_usd, actual_children_usd, actual_hours), each written before this call (a number, 0 included); a lacking one is refused as `missing_field:<name>`. Only the move is asked: a row already in doing or done is not asked again when its other fields are changed. A provisional row, a question of the operator's (a subtask held by the operator) and a standing row are not asked, and the operator's own door asks the same"
       - "a done that ends the last wait of another row tells the tab that holds it, once"
+      - "a row moves to doing or done only when every row of the same book it depends on is done or cancelled: each one still open is refused as 409 deck_refused `dependency_open:<its id>`; a dependency on another Deck file is not checked, and a move to todo, waiting, someday or cancelled is not stopped by one. The operator's own door asks the same"
     implementation: backend/routes/deck.py
 
   - method: POST

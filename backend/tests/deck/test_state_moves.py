@@ -179,3 +179,43 @@ def test_a_row_that_is_still_provisional_or_is_cancelled_is_asked_for_no_estimat
 def test_the_operators_own_hand_is_asked_for_the_same_values() -> None:
     assert move(task(), State.DOING, HUMAN) == [f"missing_field:{name}" for name in ESTIMATES]
     assert move(task(state=State.DOING, done_evidence="x"), State.DONE, HUMAN) == [f"missing_field:{name}" for name in ACTUALS]
+
+
+def open_prerequisite(item_id: int, state: State = State.TODO):
+    return task(id=item_id, state=state)
+
+
+@pytest.mark.parametrize("to", [State.DOING, State.DONE])
+def test_a_row_whose_dependency_is_not_done_or_cancelled_is_not_taken_up_or_done(to: State) -> None:
+    owner = tab("alpha")
+    row = task(state=State.TODO if to is State.DOING else State.DOING, done_evidence="x", **ESTIMATES, **ACTUALS)
+    for open_state in (State.TODO, State.DOING, State.WAITING, State.SOMEDAY, State.PROVISIONAL):
+        prerequisites = [open_prerequisite(7, open_state)]
+        assert move_problems(row, row.with_changes(state=to), PROJECT, owner, prerequisites) == ["dependency_open:7"]
+
+
+def test_a_row_is_refused_once_for_each_dependency_that_is_still_open() -> None:
+    row = task(**ESTIMATES)
+    prerequisites = [open_prerequisite(7), task(id=8, state=State.DONE, done_evidence="x"), open_prerequisite(9, State.DOING)]
+    assert move_problems(row, row.with_changes(state=State.DOING), PROJECT, tab("alpha"), prerequisites) == ["dependency_open:7", "dependency_open:9"]
+
+
+@pytest.mark.parametrize("closed", [State.DONE, State.CANCELLED])
+def test_a_row_whose_dependencies_are_all_closed_is_taken_up_and_done(closed: State) -> None:
+    owner = tab("alpha")
+    prerequisite = task(id=7, state=closed, done_evidence="x", cancel_reason="dropped")
+    assert move_problems(task(**ESTIMATES), task(**ESTIMATES, state=State.DOING), PROJECT, owner, [prerequisite]) == []
+    doing = task(state=State.DOING, **ACTUALS)
+    assert move_problems(doing, doing.with_changes(state=State.DONE, done_evidence="x"), PROJECT, owner, [prerequisite]) == []
+
+
+def test_a_row_may_be_put_to_wait_put_away_or_cancelled_while_its_dependency_is_open() -> None:
+    owner = tab("alpha")
+    prerequisites = [open_prerequisite(7)]
+    row = task(state=State.DOING)
+    assert move_problems(row, row.with_changes(state=State.WAITING), PROJECT, owner, prerequisites) == []
+    assert move_problems(row, row.with_changes(state=State.CANCELLED, cancel_reason="dropped"), PROJECT, owner, prerequisites) == []
+    todo = task()
+    assert move_problems(todo, todo.with_changes(state=State.SOMEDAY), PROJECT, owner, prerequisites) == []
+    waiting = task(state=State.WAITING)
+    assert move_problems(waiting, waiting.with_changes(state=State.TODO), PROJECT, owner, prerequisites) == []

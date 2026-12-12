@@ -13,7 +13,7 @@ from backend.deck.refused import Refused
 _NOT_FOUND = {"not_found": "deck_not_found", "unknown_book": "deck_unknown_book"}
 _FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
-                      "dependency_loop", "wait_loop", "no_recommendation", "not_the_operators")
+                      "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators")
 
 
 def status_of(codes: list[str]) -> int:
