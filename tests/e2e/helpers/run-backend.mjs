@@ -3,11 +3,13 @@
 // Boots the v2 backend on port 18765 (≠ prod 8765 LaunchAgent) with a tmp
 // data dir + minimal config + stub claude binary so the operator's real chat
 // history is never touched. SIGINT / SIGTERM tear the child down cleanly.
+// `--stop` stops the backend that a launcher of the same runtime folder started (= helpers/backend-pidfile.mjs).
 import { spawn, spawnSync } from 'node:child_process'
 import { mkdirSync, writeFileSync, rmSync, existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { removePidFile, stopBackend, writePidFile } from './backend-pidfile.mjs'
 import { makePlatformRoot, withPlatformRoot } from './platform-root.mjs'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -20,6 +22,13 @@ const RUNTIME = process.env.CPC_E2E_RUNTIME_DIR
   ? resolve(process.env.CPC_E2E_RUNTIME_DIR)
   : resolve(E2E_ROOT, 'fixtures', '_runtime')
 const REUSE_RUNTIME = process.env.CPC_E2E_REUSE_RUNTIME === '1'
+
+// `--stop` stops the backend a launcher of this runtime folder started (= the one its pid file names) and does nothing
+// else: it must come before the folders below are wiped and made again.
+if (process.argv.includes('--stop')) {
+  process.exit(await stopBackend(RUNTIME))
+}
+
 const DATA_DIR = resolve(RUNTIME, 'data')
 const LOGS_DIR = resolve(RUNTIME, 'logs')
 const SECRETS_DIR = resolve(RUNTIME, 'secrets')
@@ -249,6 +258,8 @@ const child = spawn(pythonBin, [
   env,
   stdio: ['ignore', 'inherit', 'inherit'],
 })
+// The pids `--stop` signals; removed when this launcher ends (= the `exit` handler below).
+writePidFile(RUNTIME, { uvicornPid: child.pid, port: PORT, tmuxSocket: TMUX_SOCKET })
 
 // Tear down the isolated tmux server (kills any fixture sessions + their
 // stub processes). Safe by construction: it only ever addresses the e2e
@@ -274,6 +285,7 @@ process.on('SIGTERM', () => shutdown('SIGTERM'))
 process.on('exit', () => {
   try { child.kill('SIGTERM') } catch (_) { /* benign */ }
   killE2eTmuxServer()
+  removePidFile(RUNTIME)
 })
 
 child.on('exit', (code, sig) => {
