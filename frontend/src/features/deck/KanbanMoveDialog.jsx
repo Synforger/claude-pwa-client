@@ -5,6 +5,7 @@
 
 import { useState } from 'react'
 import { ACTUAL_FIELDS, ESTIMATE_FIELDS, EVIDENCE_FIELD, canEnter, entryRequest, readRefusal } from './kanbanMove.js'
+import { useDialogEscape } from './useDialogEscape.js'
 
 const AMOUNT_LABEL = { head_usd: 'deck.kanban_field_head', children_usd: 'deck.kanban_field_children', hours: 'deck.kanban_field_hours' }
 
@@ -29,6 +30,7 @@ function AmountGroup({ title, note, names, values, onChange, disabled, t }) {
  *   onSubmit: (request: { changes: Record<string, number>, evidence?: string }) => void, onClose: () => void, t: Function }} props
  */
 export default function KanbanMoveDialog({ card, to, codes, titleOf, busy, onSubmit, onClose, t }) {
+  useDialogEscape(onClose)
   const [values, setValues] = useState({})
   const refusal = readRefusal(codes)
   const change = (name, text) => setValues((was) => ({ ...was, [name]: text }))
