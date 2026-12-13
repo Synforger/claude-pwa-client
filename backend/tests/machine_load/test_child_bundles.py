@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import backend.account_hold.hold_mail as hold_mail
 import backend.machine_load.child_bundles as child_bundles
 import backend.machine_load.reader_masks as reader_masks
 import backend.machine_load.watch_sensors as sensors
@@ -61,10 +62,10 @@ def env(tmp_path, monkeypatch, isolated_state):
     machine(env.loop)
     monkeypatch.setattr(sensors, "claude_in_pane", lambda sid: sid in env.awake)
 
-    async def _send(session_id, text):
+    async def _keep_and_deliver(session_id, text, sender):
         env.sent.append((session_id, text))
-        return True
-    monkeypatch.setattr(child_bundles, "send_to_tab", _send)
+        return {"ok": True, "queued": True}
+    monkeypatch.setattr(hold_mail, "keep_and_deliver", _keep_and_deliver)
     return env
 
 

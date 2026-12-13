@@ -1142,6 +1142,14 @@ def test_a_message_kept_for_a_stopped_tab_says_so_instead_of_delivered(world):
     assert "預かりました: ses_b" in world.tabs.out and "届きました" not in world.tabs.out
 
 
+def test_a_message_put_behind_the_kept_ones_of_a_tab_that_may_run_does_not_blame_the_account_line(world):
+    world.put({"id": "ses_b", "title": "role-b", "tier_tab": "tiers/B"})
+    world.tabs.backend.answers["send-body"] = {"queued": True}
+    assert send(world.tabs, "ses_b") == 0
+    assert "預かりました: ses_b" in world.tabs.out and "その後ろに付けました" in world.tabs.out
+    assert "口座の線" not in world.tabs.out and "届きました" not in world.tabs.out
+
+
 def test_a_message_kept_while_a_window_is_open_says_so_instead_of_delivered(world):
     world.put({"id": "ses_b", "title": "role-b", "tier_tab": "tiers/B"})
     world.tabs.backend.answers["send-body"] = {"held": "window"}

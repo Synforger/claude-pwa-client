@@ -118,12 +118,12 @@ def test_a_message_waits_while_no_account_is_clear_and_comes_after_the_continue(
     _stop(both.other)
     both.rows = [usage_row("work", seven=96), usage_row(seven=90)]
     assert hold_mail.must_keep(both.other.id)
-    hold_mail.keep(both.other.id, "first")
-    hold_mail.keep(both.other.id, "second")
+    hold_mail.keep(both.other.id, "first", None, "a sleeping tab")
+    hold_mail.keep(both.other.id, "second", None, "a sleeping tab")
     run(patrol.tick())
     assert both.sent == [] and both.other.kept_messages == ["first", "second"]
     both.rows = [usage_row("work", seven=96), usage_row(seven=10)]
-    assert not hold_mail.must_keep(both.other.id)
+    assert not hold_mail.no_account_clear(both.other.id) and hold_mail.must_keep(both.other.id)   # the queue is not empty
     run(patrol.tick())
     texts = _texts_to(both, both.other.id)
     assert len(texts) == 3 and CONTINUE in texts[0] and texts[1:] == ["first", "second"]
@@ -134,7 +134,7 @@ def test_a_message_to_a_stopped_tab_of_personal_itself_waits_until_personal_is_c
     _stop(both.tab)
     both.rows = [usage_row(seven=90)]
     assert hold_mail.must_keep(both.tab.id)
-    hold_mail.keep(both.tab.id, "hello")
+    hold_mail.keep(both.tab.id, "hello", None, "a sleeping tab")
     run(patrol.tick())
     assert both.sent == []
     both.rows = [usage_row(seven=10)]
@@ -147,10 +147,10 @@ def test_a_message_to_a_stopped_tab_of_personal_itself_waits_until_personal_is_c
 def test_a_stopped_tab_the_operator_woke_and_works_in_takes_its_kept_messages_at_the_next_look(both):
     _stop(both.tab)
     both.rows = [usage_row(seven=90)]
-    hold_mail.keep(both.tab.id, "hello")
+    hold_mail.keep(both.tab.id, "hello", None, "a sleeping tab")
     both.tab.sleep = None                                          # the operator opened it
     both.blocked_by = (TURN_OPEN,)                                 # and it answers them
-    assert not hold_mail.must_keep(both.tab.id)
+    assert not hold_mail.no_account_clear(both.tab.id)
     run(patrol.tick())
     assert (both.tab.id, "hello") in both.sent and both.tab.kept_messages == []
 
@@ -158,7 +158,7 @@ def test_a_stopped_tab_the_operator_woke_and_works_in_takes_its_kept_messages_at
 def test_a_woken_tab_that_is_stopped_again_at_its_break_keeps_its_messages(both):
     _stop(both.tab)
     both.rows = [usage_row(seven=90)]
-    hold_mail.keep(both.tab.id, "hello")
+    hold_mail.keep(both.tab.id, "hello", None, "a sleeping tab")
     both.tab.sleep = None                                          # woken, but idle: the same look stops it again
     run(patrol.tick())
     assert both.tab.held_at is not None and both.sent == [] and both.tab.kept_messages == ["hello"]
@@ -167,8 +167,8 @@ def test_a_woken_tab_that_is_stopped_again_at_its_break_keeps_its_messages(both)
 def test_a_kept_message_that_is_not_taken_stays_first_for_the_next_look(both):
     _stop(both.tab)
     both.rows = [usage_row(seven=10)]
-    hold_mail.keep(both.tab.id, "first")
-    hold_mail.keep(both.tab.id, "second")
+    hold_mail.keep(both.tab.id, "first", None, "a sleeping tab")
+    hold_mail.keep(both.tab.id, "second", None, "a sleeping tab")
     both.deliver = False
     run(patrol.tick())
     assert both.tab.kept_messages == ["first", "second"]

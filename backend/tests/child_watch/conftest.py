@@ -7,6 +7,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import backend.account_hold.hold_mail as hold_mail
 import backend.child_watch.watch_patrol as patrol
 import backend.child_watch.watch_sensors as sensors
 from backend._common.state import register_session
@@ -37,9 +38,9 @@ def env(tmp_path, monkeypatch, isolated_state, agent_folder):
         return TabBreak(facts.limit_stop, env.blocked_by, owed=facts.continuation_owed)
     monkeypatch.setattr(sensors, "read_tab_break", _break)
 
-    async def _send(session_id, text):
+    async def _keep_and_deliver(session_id, text, sender):
         env.sent.append((session_id, text))
-        return env.deliver
-    monkeypatch.setattr(patrol, "send_to_tab", _send)
+        return {"ok": env.deliver, "queued": True}
+    monkeypatch.setattr(hold_mail, "keep_and_deliver", _keep_and_deliver)
     monkeypatch.setattr(patrol, "_seen_at_break", {})
     return env

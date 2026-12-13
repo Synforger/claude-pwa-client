@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import backend.account_hold.hold_mail as hold_mail
 import backend.child_watch.watch_patrol as patrol
 import backend.child_watch.child_work as child_work
 import backend.child_watch.watch_sensors as sensors
@@ -22,6 +23,8 @@ from backend.sleep.sleep_sensors import record_facts_of
 from backend.tests.async_run import run
 from backend.tests.child_watch.samples import answer_row
 from backend.tests.limit_samples import iso, limit_notice_row, limit_reset_rows, message_row, stopped_mid_turn
+
+REAL_KEEP_AND_DELIVER = hold_mail.keep_and_deliver
 
 
 def _last_row_time(env) -> float:
@@ -253,3 +256,17 @@ def test_a_child_that_reported_is_not_watched_at_its_window(env, window_tabs):
     env.memo.write_text(f"# t\n\n- 親のタブ: {env.parent.id}\n- 状態: 完了\n", encoding="utf-8")
     _open_window(env, env.now - 900)
     assert run(patrol.tick()) == [] and env.sent == []
+
+
+def test_the_notice_for_a_parent_that_sleeps_with_no_account_clear_is_kept_in_its_queue_and_the_stop_is_told_once(
+        env, monkeypatch):
+    from backend.account_hold import hold_resume
+    monkeypatch.setattr(hold_mail, "keep_and_deliver", REAL_KEEP_AND_DELIVER)       # the real queue, not the fixture's
+    monkeypatch.setattr(hold_mail, "no_account_clear", lambda sid: sid == env.parent.id)
+    monkeypatch.setattr(hold_mail, "tab_kind", lambda sid: "a sleeping tab")
+    monkeypatch.setattr(hold_mail, "save_sessions_meta", lambda: None)
+    monkeypatch.setattr(hold_resume, "no_account_clear", lambda sid: sid == env.parent.id)
+    assert run(patrol.tell_parent(env.child, 123.0, IDLE)) is True
+    assert len(env.parent.kept_messages) == 1 and "<child-stopped" in env.parent.kept_messages[0]
+    assert env.child.stop_told_at == 123.0 and env.sent == []
+    assert run(patrol.tell_parent(env.child, 123.0, IDLE)) is False

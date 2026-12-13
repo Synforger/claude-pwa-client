@@ -90,6 +90,40 @@ def agent_envelope(opening: str, title: str, session: str, text: str, operator_s
             f"{said}{_plain(text)}\n</{AGENT_MESSAGE_TAG}>")
 
 
+_ENVELOPE_TAG_RE = re.compile(r"<([a-z][a-z0-9-]*)\b[^>\n]*>\n?")
+_OPERATOR_SAID_RE = re.compile(rf"<{OPERATOR_SAID_TAG}>.*?</{OPERATOR_SAID_TAG}>\n?", re.S)
+
+
+def message_body(text: str) -> str:
+    """The words of a message without its envelope (= the pair of `agent_envelope`, and of the client's own notices): its
+    first line (`CLIENT_OPENINGS`), the tag line that follows and, for a message of another tab, the operator's words
+    the sender added. A text that is not an envelope is returned as it is. The opening line is the same in every
+    message of a kind, so only what follows it tells one message from another."""
+    rest = unwrap_pasted(text).lstrip()
+    opening, _, after = rest.partition("\n")
+    if opening.strip() not in CLIENT_OPENINGS:
+        return rest
+    tag = _ENVELOPE_TAG_RE.match(after)
+    if tag is None:
+        return after.strip()
+    body = after[tag.end():]
+    if tag.group(1) == AGENT_MESSAGE_TAG and (said := _OPERATOR_SAID_RE.match(body)):
+        body = body[said.end():]
+    return body.strip()
+
+
+def message_tag(text: str) -> str:
+    """The tag line of a message's envelope, which names the sender of a message of another tab and the child or tab a
+    notice of the client's is about (`child="…"`), "" for a text that is not an envelope or has no tag line. Two notices
+    of one kind can have the same words and differ only here."""
+    rest = unwrap_pasted(text).lstrip()
+    opening, _, after = rest.partition("\n")
+    if opening.strip() not in CLIENT_OPENINGS:
+        return ""
+    tag = _ENVELOPE_TAG_RE.match(after)
+    return tag.group(0).strip() if tag is not None else ""
+
+
 def peer_message_text(line: dict) -> str | None:
     """Claude Code の口 (= SendMessage) で別の session から届いた連絡なら、 連絡の封筒に包んだ本文。 違えば None。
 

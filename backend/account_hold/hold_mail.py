@@ -13,12 +13,14 @@ where they call it: this package imports the fallback, which sends its messages 
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 
 from backend._common.state import SessionDef, save_sessions_meta, sessions_meta
 from backend.account_fallback import fallback_settings
 from backend.account_fallback.fallback_judgement import home_is_limited, home_is_near
+from backend.account_hold import kept_queue
 from backend.account_hold.hold_judgement import carry_on_account, is_over_line, runs_where_it_is
 from backend.account_hold.hold_settings import HoldRule, read_rules
 from backend.account_hold.hold_tabs import account_of
@@ -76,10 +78,11 @@ def may_run(meta: SessionDef, rows: list[dict], hold_rules: dict[str, HoldRule],
     return account_to_run_on(meta, rows, hold_rules, now) is not None
 
 
-def must_keep(session_id: str) -> bool:
-    """Whether a message to the tab waits instead of waking it: the tab sleeps (stopped by the hold or not), or has no
-    claude, with a conversation to reopen or none (`new_conversation_account.has_no_claude`: the message would start its
-    claude), and no account is clear for it. Blocking (the process table, the usage rows)."""
+def no_account_clear(session_id: str) -> bool:
+    """Whether the tab sleeps (stopped by the hold or not), or has no claude (with a conversation to reopen or none:
+    `new_conversation_account.has_no_claude`, the message would start its claude), and no account is clear for it to run
+    on. A usage that is not known counts as no account clear (as for the kept messages of another tab). A pinned tab runs
+    on its own account, so it has one. Blocking (the process table, the usage rows)."""
     from backend.account_hold.new_conversation_account import has_no_claude  # noqa: PLC0415 (= imports this module)
     meta = sessions_meta.get(session_id)
     if meta is None or (meta.sleep is None and not has_no_claude(session_id)):
@@ -87,11 +90,45 @@ def must_keep(session_id: str) -> bool:
     return clear_account_for(meta, read_all_rate_limits_tail(), read_rules(), time.time(), for_messages=True) is None
 
 
-def keep(session_id: str, text: str) -> None:
-    """Keep `text` (= a message already in its envelope) for the tab, after the ones kept before it."""
+def must_keep(session_id: str) -> bool:
+    """Whether a message to the tab waits behind the kept ones instead of being typed now: `no_account_clear`, or a
+    message already kept for the tab (also an awake one, so that a new message does not pass the ones kept before it).
+    Blocking."""
+    meta = sessions_meta.get(session_id)
+    return meta is not None and (bool(meta.kept_messages) or no_account_clear(session_id))
+
+
+def tab_kind(session_id: str) -> str:
+    """What a message kept for the tab waits for, in the words of the log: a sleeping tab, a tab with no claude, or an
+    awake tab (the messages kept before it come first). Blocking (the process table)."""
+    from backend.account_hold.new_conversation_account import has_no_claude  # noqa: PLC0415 (= imports this module)
     meta = sessions_meta[session_id]
-    meta.kept_messages.append(text)
+    if meta.sleep is not None:
+        return "a sleeping tab"
+    return "a tab with no claude" if has_no_claude(session_id) else "an awake tab"
+
+
+async def keep_and_deliver(session_id: str, text: str, sender: str | None) -> dict:
+    """Put `text` (a message in its envelope) after the messages kept for the tab, and start the hand-over of the queue
+    at once, without waiting for it: the hand-over takes as long as the queue is long. → `{"ok": True, "kept": True}`
+    when the message stays kept (no account is clear for the tab), `{"ok": True, "queued": True}` when it only waits for
+    the ones before it (the tab may run: it is typed in a moment). `sender` is the tab to tell when it never arrives
+    (None for the client's own notice). `{"ok": False}` when there is no such tab."""
+    from backend.account_hold import hold_resume  # noqa: PLC0415 (= imports this module)
+    if session_id not in sessions_meta:
+        return {"ok": False}
+    kind, is_gated = await asyncio.to_thread(lambda: (tab_kind(session_id), no_account_clear(session_id)))
+    keep(session_id, text, sender, kind)
+    hold_resume.start_delivering(session_id)
+    return {"ok": True, "kept": True} if is_gated else {"ok": True, "queued": True}
+
+
+def keep(session_id: str, text: str, sender: str | None, kind: str) -> None:
+    """Keep `text` (= a message already in its envelope) for the tab, after the ones kept before it. `kind` is
+    `tab_kind` of the tab, read by the caller off the event loop."""
+    meta = sessions_meta[session_id]
+    kept_queue.append(meta, text, sender, time.time())
     save_sessions_meta()
     logger.info("account hold: kept a message for %s session=%s account=%s kept=%d",
-                "a sleeping tab" if meta.sleep is not None else "a tab with no claude", session_id, account_of(meta),
+                kind, session_id, account_of(meta),
                 len(meta.kept_messages))

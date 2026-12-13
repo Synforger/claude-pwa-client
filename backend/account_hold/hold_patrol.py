@@ -81,9 +81,10 @@ async def _ask(session_id: str, meta: SessionDef, account: str, tab_break: TabBr
         return                                   # one request per tab: one it was sent already brings it to a break
     meta.hold_asked_at = now
     save_sessions_meta()
-    if not await send_to_tab(session_id, stop_envelope(account, display_name_of(account), both=both)):
-        _clear_ask(session_id, meta)                                     # not delivered: the next look asks again
-        return
+    stage = await send_to_tab(session_id, stop_envelope(account, display_name_of(account), both=both))
+    if not stage.counts_as_sent:
+        _clear_ask(session_id, meta)                         # nothing was typed: the next look asks again
+        return                                               # (a request that may have been typed counts as sent)
     meta.owes_carry_on = True
     save_sessions_meta()
     logger.info("account hold: asked to stop session=%s account=%s", session_id, account)
@@ -171,7 +172,7 @@ async def tick() -> list[str]:
     stopped = [session_id for session_id in list(sessions_meta) if await _look(session_id, rows, rules, now)]
     await resume_on_home(rows, rules, now)
     await carry_on_owed(rows, rules, now)
-    await hand_over_kept(rows, rules, now)
+    await hand_over_kept()
     return stopped
 
 

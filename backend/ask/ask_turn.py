@@ -205,7 +205,7 @@ async def _type_text(session_id: str, text: str, waiter: turn_waiters.TurnWaiter
 async def _prepare(session_id: str, waiter: turn_waiters.TurnWaiter, *, fresh: bool, resume: str | None, fork: bool,
                    read_screen: bool) -> _Ready:
     """Make the tab ready for the question, which is not typed here: cancelling this leaves nothing asked."""
-    if await asyncio.to_thread(hold_mail.must_keep, session_id):
+    if await asyncio.to_thread(hold_mail.no_account_clear, session_id):
         raise_error(409, "ask_held", "このタブは口座の止める線で止まっていて、 動ける口座がありません。 何も聞いていません",
                     id=session_id, reason="account_hold")
     with _as_ask_error(session_id):

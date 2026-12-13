@@ -112,11 +112,29 @@ def test_a_message_reaches_the_receiver_in_an_envelope_naming_the_sender(client,
 def test_a_message_to_a_stopped_tab_with_no_clear_account_is_kept_without_waking_it(client, tabs, typed, monkeypatch):
     from backend.account_hold import hold_mail
     monkeypatch.setattr(hold_mail, "must_keep", lambda sid: sid == "ses_receiver")
+    monkeypatch.setattr(hold_mail, "no_account_clear", lambda sid: sid == "ses_receiver")
+    monkeypatch.setattr(hold_mail, "tab_kind", lambda sid: "a sleeping tab")
     r = _send(client, text="later")
     assert r.status_code == 200 and r.json() == {"ok": True, "kept": True, "to": "ses_receiver", "operator_said": False}
     assert typed == []
     [kept] = tabs["ses_receiver"].kept_messages
     assert kept.startswith(am.OPENING) and "later" in kept
+    assert tabs["ses_receiver"].kept_senders == ["ses_sender"]
+
+
+def test_a_message_to_a_tab_that_has_messages_kept_waits_behind_them_though_an_account_is_clear(client, tabs, typed,
+                                                                                                monkeypatch):
+    from backend.account_hold import hold_mail, hold_resume
+    tabs["ses_receiver"].kept_messages = ["older"]
+    monkeypatch.setattr(hold_mail, "no_account_clear", lambda sid: False)
+    monkeypatch.setattr(hold_mail, "tab_kind", lambda sid: "an awake tab")
+    started = []
+    monkeypatch.setattr(hold_resume, "start_delivering", started.append)
+    r = _send(client, text="newer")
+    assert r.json() == {"ok": True, "queued": True, "to": "ses_receiver", "operator_said": False}
+    assert typed == [] and started == ["ses_receiver"]
+    assert [text.endswith("</agent-message>") for text in tabs["ses_receiver"].kept_messages] == [False, True]
+    assert tabs["ses_receiver"].kept_messages[0] == "older" and "newer" in tabs["ses_receiver"].kept_messages[1]
 
 
 def test_the_receiver_can_be_named_by_its_title(client, tabs, typed):
@@ -1216,10 +1234,7 @@ async def _true():
 def test_a_command_of_the_client_is_refused_at_a_window_and_asks_the_sender_to_send_again(window_open):
     """`hold` is false unless the caller says a message of another tab: a notice or an ask is not kept for later."""
     from backend.terminal import routes as terminal_routes
-    from fastapi import HTTPException
     assert am.deliver_message.__kwdefaults__["hold"] is False
     result = asyncio.run(terminal_routes.pty_send("ses_receiver", {"text": "a notice", "enter": True}, None))
     assert result == {"ok": False, "reason": "window_open"}
-    with pytest.raises(HTTPException) as refused:
-        am.refuse_untyped(result)
-    assert refused.value.detail["code"] == "agent_message_receiver_not_ready"
+    assert am.untyped_refusal(result)[:2] == (409, "agent_message_receiver_not_ready")

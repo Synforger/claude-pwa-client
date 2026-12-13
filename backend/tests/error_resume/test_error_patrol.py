@@ -10,6 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import backend.account_hold.hold_mail as hold_mail
 import backend.child_watch.watch_patrol as watch_patrol
 import backend.child_watch.watch_sensors as watch_sensors
 import backend.error_resume.error_patrol as patrol
@@ -21,6 +22,7 @@ from backend.accounts.tab_claim import claimed
 from backend.error_resume.error_envelope import resume_envelope
 from backend.error_resume.error_judgement import GIVE_UP, SEND, UNTAKEN_SEC
 from backend.sleep.record_facts import ErrorStop
+from backend.terminal.receipt import Stage
 from backend.tests.async_run import run
 from backend.tests.error_resume.samples import CUT_WORDS, error_row, prompt, resume_prompt
 
@@ -44,13 +46,14 @@ def env(tmp_path, monkeypatch, isolated_state, agent_folder):
 
     async def _send(session_id, text):
         env.sent.append((session_id, text))
-        return env.deliver
+        return (Stage.GATED if env.deliver == "gated" else Stage.MAYBE_TYPED if env.deliver == "maybe"
+                else Stage.DELIVERED if env.deliver else Stage.NOT_TYPED)
     monkeypatch.setattr(patrol, "send_to_tab", _send)
 
-    async def _told(session_id, text):
+    async def _told(session_id, text, sender):
         env.told.append((session_id, text))
-        return True
-    monkeypatch.setattr(watch_patrol, "send_to_tab", _told)
+        return {"ok": True, "queued": True}
+    monkeypatch.setattr(hold_mail, "keep_and_deliver", _told)
     monkeypatch.setattr(watch_patrol, "_seen_at_break", {})
 
     async def _push(message, title=None, session_id=None, **_kw):
@@ -178,3 +181,26 @@ def test_a_child_the_error_resume_does_not_carry_on_is_told_by_the_watch_as_befo
     run(watch_patrol.tick())
     assert run(watch_patrol.tick()) == [child.id]
     assert 'reason="idle"' in env.told[0][1]
+
+
+def test_a_message_the_gate_refused_is_not_counted_towards_giving_up(env):
+    env.deliver = "gated"
+    for _ in range(4):
+        _age_mark_if_any(env)
+        assert run(patrol.tick()) == {env.tab.id: SEND}
+    assert env.tab.error_resumed is None and env.tab.error_gave_up is None and env.pushed == []
+    env.deliver = False                                              # a typing that failed is counted as before
+    run(patrol.tick())
+    assert env.tab.error_resumed.sent_count == 1
+
+
+def _age_mark_if_any(env) -> None:
+    if env.tab.error_resumed is not None:
+        _age_mark(env, UNTAKEN_SEC + 1)
+
+
+def test_a_message_that_may_have_been_typed_is_marked_and_counted_as_sent(env):
+    env.deliver = "maybe"
+    assert run(patrol.tick()) == {env.tab.id: SEND}
+    assert env.tab.error_resumed.sent_count == 1 and len(env.sent) == 1
+    assert run(patrol.tick()) == {} and len(env.sent) == 1              # waits for it to show in the record

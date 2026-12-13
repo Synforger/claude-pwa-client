@@ -59,6 +59,7 @@ import subprocess
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import NoReturn
 
@@ -101,7 +102,8 @@ from backend.terminal.first_message import LAUNCH_DISCOVER_SEC
 from backend.terminal.pane_order import deciding_launch, in_typing_order
 from backend.terminal.pty_discover import PaneState, claude_in_pane, register_claude_when_ready, scan_panes
 from backend.terminal.receipt import (
-    HELD, NOTHING_TYPED_REASONS, SCREEN_WAIT_SEC, StoppedBeforeTyping, deliver_to_woken, wait_for_claude_screen,
+    HELD, NOTHING_TYPED, NOTHING_TYPED_REASONS, SCREEN_WAIT_SEC, Stage, StoppedBeforeTyping, deliver_to_woken,
+    wait_for_claude_screen,
 )
 from backend.terminal.routes import pty_send
 from backend.terminal.runner import has_tmux_session, jsonl_path_for_session, tmux_send_keys
@@ -599,12 +601,48 @@ async def _reopen_in_shell(tab_id: str) -> bool:
         return True
 
 
+@dataclass(frozen=True)
+class Delivery:
+    """How far a typing got (`Stage`), with what it answered: `result` when the tab took it, else `error` (the
+    status, code and words `deliver_message` raises) or `stop` (the stop of the backend that ended the wait)."""
+    stage: Stage
+    result: dict | None = None
+    error: tuple[int, str, str] | None = None
+    stop: BackendStopping | None = None
+
+
+async def deliver_staged(tab_id: str, text: str, woke: bool, *, hold: bool = False, sender: str | None = None) -> Delivery:
+    """Type `text` as `deliver_message` does, and answer how far it got instead of raising for it: the stage (`Stage`) is
+    what a sender that keeps the message and tries again needs, since an error code does not tell whether the text may
+    be in the tab. `NOT_TYPED` when nothing was typed (a typing refused for a reason that typed nothing, a launch given
+    up, a stop of the backend before the typing); `MAYBE_TYPED` when the text may have arrived (a typing that stopped
+    part way, a row that did not show, a stop of the backend after the typing). What `pty_send` raises is not caught."""
+    if not woke:
+        result = await pty_send(tab_id, {"text": text, "enter": True}, None, hold=hold, sender=sender)
+        if result.get("ok"):
+            return Delivery(Stage.DELIVERED, result)
+        stage = Stage.NOT_TYPED if result.get("reason") in NOTHING_TYPED_REASONS else Stage.MAYBE_TYPED
+        return Delivery(stage, error=untyped_refusal(result))
+    try:
+        taken = await deliver_to_woken(tab_id, text, hold=hold, sender=sender)
+    except StoppedBeforeTyping as stop:
+        return Delivery(Stage.NOT_TYPED, stop=stop)
+    except BackendStopping as stop:
+        return Delivery(Stage.MAYBE_TYPED, stop=stop)
+    if taken == HELD:
+        return Delivery(Stage.DELIVERED, {"ok": True, "held": window_hold.HELD})
+    if taken:
+        return Delivery(Stage.DELIVERED, {"ok": True, "confirmed": True})
+    stage = Stage.NOT_TYPED if taken is NOTHING_TYPED else Stage.MAYBE_TYPED
+    return Delivery(stage, error=(409, "agent_message_not_taken", "宛先が受け取りませんでした。 もう一度送ってください"))
+
+
 async def deliver_message(tab_id: str, text: str, woke: bool, *, hold: bool = False, sender: str | None = None) -> dict:
     """Type `text` (= a message already in its envelope) into the tab and press Enter. A tab that `wake_tab` started
     (`woke`) is only said to have taken it when its record shows the message (after one rescue, see
     `terminal/receipt.py`); otherwise 409 `agent_message_not_taken`. A tab that was running already gets the plain
     `pty_send`, whose answer is that of the typing: an answer that says it did not type is refused with the code that
-    tells the sender whether the message may have arrived (`refuse_untyped`).
+    tells the sender whether the message may have arrived (`untyped_refusal`).
 
     A tab with a window open (a permission, a question, a plan approval) answers `held: "window"` for a message of
     another tab (`hold`): it is kept and typed when the window closes (`permission_window/window_hold.py`), also for a tab
@@ -612,29 +650,24 @@ async def deliver_message(tab_id: str, text: str, woke: bool, *, hold: bool = Fa
     if it never arrives). A command of the client (`hold` false: a notice, an ask) is refused, and counts as not typed.
 
     A stop of the backend ends the waits for the record (`terminal/receipt.py`): `BackendStopping` when the text may have
-    been typed, `StoppedBeforeTyping` when it was not."""
-    if not woke:
-        result = await pty_send(tab_id, {"text": text, "enter": True}, None, hold=hold, sender=sender)
-        if not result.get("ok"):
-            refuse_untyped(result)
-        return result
-    taken = await deliver_to_woken(tab_id, text, hold=hold, sender=sender)
-    if taken == HELD:
-        return {"ok": True, "held": window_hold.HELD}
-    if not taken:
-        raise_error(409, "agent_message_not_taken", "宛先が受け取りませんでした。 もう一度送ってください")
-    return {"ok": True, "confirmed": True}
+    been typed, `StoppedBeforeTyping` when it was not. The same delivery that answers a stage is `deliver_staged`."""
+    delivery = await deliver_staged(tab_id, text, woke, hold=hold, sender=sender)
+    if delivery.stop is not None:
+        raise delivery.stop
+    if delivery.error is not None:
+        raise_error(*delivery.error)
+    return delivery.result
 
 
-def refuse_untyped(result: dict) -> None:
-    """Refuse a delivery whose `pty_send` answered `ok: False`. A claude that was not listening, or a launch that could
-    not be typed, means nothing reached the receiver (`agent_message_receiver_not_ready`: send again). An answer with no
-    reason is a typing that stopped part way, which may have left the message in the receiver's input
-    (`agent_message_unconfirmed`: check before sending again)."""
+def untyped_refusal(result: dict) -> tuple[int, str, str]:
+    """The refusal of a delivery whose `pty_send` answered `ok: False`: a claude that was not listening, or a launch
+    that could not be typed, means nothing reached the receiver (409 `agent_message_receiver_not_ready`: send again). An
+    answer with no reason is a typing that stopped part way, which may have left the message in the receiver's input
+    (500 `agent_message_unconfirmed`: check before sending again)."""
     if result.get("reason") in NOTHING_TYPED_REASONS:
-        raise_error(409, "agent_message_receiver_not_ready",
-                    "宛先の claude が入力を受け付ける状態になりませんでした。 何も打っていません。 もう一度送ってください")
-    raise_error(500, UNCONFIRMED_CODE, UNCONFIRMED_MESSAGE)
+        return (409, "agent_message_receiver_not_ready",
+                "宛先の claude が入力を受け付ける状態になりませんでした。 何も打っていません。 もう一度送ってください")
+    return (500, UNCONFIRMED_CODE, UNCONFIRMED_MESSAGE)
 
 
 def _forget_if_not_delivered(message_id: str | None, result: dict) -> None:
@@ -647,16 +680,17 @@ def _forget_if_not_delivered(message_id: str | None, result: dict) -> None:
 async def deliver_or_keep(tab_id: str, text: str, *, sender: str | None = None) -> dict:
     """Deliver `text` (= a message of another tab, or of a ticket, in its envelope), or keep it without waking the tab when
     the account hold has the tab stopped and no account is clear for it to run on (`account_hold/hold_mail.py`): the hold
-    hands it over once one is. → the answer of the delivery (`held: "window"` when a window is open on the tab, `sender`
-    being told if it never arrives), or `{"ok": True, "kept": True}`."""
+    hands it over once one is. A tab with messages kept already has the new one put after them, whether or not an account
+    is clear, so that it does not pass them. → the answer of the delivery (`held: "window"` when a window is open on the
+    tab, `sender` being told if it never arrives), `{"ok": True, "kept": True}` when the message stays kept, or
+    `{"ok": True, "queued": True}` when it only waits for the ones kept before it (the tab may run)."""
     # Imported here: the account hold imports the account fallback, which sends its messages through this module.
     from backend.account_hold import hold_mail  # noqa: PLC0415
     # Up to the typing of the message nothing reached the receiver, so an error there says so; from the typing on it
     # may have.
     with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
         if await asyncio.to_thread(hold_mail.must_keep, tab_id):
-            hold_mail.keep(tab_id, text)
-            return {"ok": True, "kept": True}
+            return await hold_mail.keep_and_deliver(tab_id, text, sender)
         woke = await wake_tab(tab_id)
     with failing_as(UNCONFIRMED_CODE, UNCONFIRMED_MESSAGE):
         return await deliver_message(tab_id, text, woke, hold=True, sender=sender)
@@ -738,8 +772,9 @@ async def post_agent_message(
             message = envelope(sender, text, said, title)
         result = await deliver_or_keep(receiver_id, message, sender=sender)
     _forget_if_not_delivered(message_id, result)
-    logger.info("agent message sender=%s receiver=%s chars=%d operator_said=%s ok=%s kept=%s",
-                sender, receiver_id, len(text), said is not None, result.get("ok"), result.get("kept", False))
+    logger.info("agent message sender=%s receiver=%s chars=%d operator_said=%s ok=%s kept=%s queued=%s",
+                sender, receiver_id, len(text), said is not None, result.get("ok"), result.get("kept", False),
+                result.get("queued", False))
     count_wake(sender, receiver_id, result)
     if (hands_work or "").strip().lower() != "false":
         await hand_over_work(sender, receiver_id)
@@ -805,8 +840,9 @@ async def post_relayed_agent_message(request: Request, body: dict = Body(...)) -
             message = relayed_envelope(peer_name, title, session, text)
         result = await deliver_or_keep(receiver_id, message)
     _forget_if_not_delivered(message_id, result)
-    logger.info("agent message peer=%s sender=%s receiver=%s chars=%d operator_said=False ok=%s kept=%s",
-                peer_name, session, receiver_id, len(text), result.get("ok"), result.get("kept", False))
+    logger.info("agent message peer=%s sender=%s receiver=%s chars=%d operator_said=False ok=%s kept=%s queued=%s",
+                peer_name, session, receiver_id, len(text), result.get("ok"), result.get("kept", False),
+                result.get("queued", False))
     count_wake(f"{peer_name}:{session}", receiver_id, result)
     return {**result, "to": receiver_id, "operator_said": False}
 

@@ -92,7 +92,7 @@ async def continue_tab(session_id: str, account: str, *, stopped: bool = True) -
         if not live.owes_carry_on:
             release_tab(live)
             return True
-        if not await send_to_tab(session_id, continue_envelope(account, stopped=stopped)):
+        if not (await send_to_tab(session_id, continue_envelope(account, stopped=stopped))).counts_as_sent:
             return False
     live.held_at = None
     live.hold_asked_at = None

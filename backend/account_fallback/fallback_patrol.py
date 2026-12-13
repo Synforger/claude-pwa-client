@@ -111,8 +111,8 @@ async def _pause(session_id: str, meta: SessionDef, wanted: Move, tab_break: Tab
     save_sessions_meta()
     request = (pause_envelope(current, rule.to_account, display_name_of(rule.to_account)) if wanted is Move.MOVE else
                return_pause_envelope(current, home, display_name_of(current), display_name_of(home)))
-    if not await send_to_tab(session_id, request):
-        _clear_pause(session_id, meta)                                   # not delivered: the next look asks again
+    if not (await send_to_tab(session_id, request)).counts_as_sent:
+        _clear_pause(session_id, meta)                                   # nothing typed: the next look asks again
         return
     meta.owes_carry_on = True
     save_sessions_meta()
@@ -166,7 +166,7 @@ async def _move(session_id: str, current: str, home: str, rule: FallbackRule | N
     if limit or meta.owes_carry_on:
         meta.owes_carry_on = True                # kept until the message is taken: the hold's next look sends it again
         save_sessions_meta()
-        if await send_to_tab(session_id, carry_on_envelope(current, target, LIMIT if limit else PAUSE)):
+        if (await send_to_tab(session_id, carry_on_envelope(current, target, LIMIT if limit else PAUSE))).counts_as_sent:
             meta.owes_carry_on = False
             save_sessions_meta()
     return True

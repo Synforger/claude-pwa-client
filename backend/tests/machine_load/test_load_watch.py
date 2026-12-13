@@ -19,6 +19,7 @@ from backend._common import paths
 from backend._common.state import SleepMark, register_session, sessions_meta
 from backend.machine_load.blocked_store import BLOCKED_FILE
 from backend.machine_load.line_state import STATE_FILE
+from backend.terminal.receipt import Stage
 from backend.tests.async_run import run
 from backend.tests.machine_load.guard_world import GuardWorld
 from backend.tests.machine_load.load_samples import BUSY_OUTSIDE, SPOTLIGHT, TODAY, process, write_sample
@@ -96,7 +97,8 @@ def env(tmp_path, monkeypatch, isolated_state):
 
     async def _send(session_id, text):
         env.sent.append((session_id, text))
-        return env.deliver
+        return Stage.DELIVERED if env.deliver is True else Stage.GATED if env.deliver == "gated" else (
+            Stage.MAYBE_TYPED if env.deliver == "maybe" else Stage.NOT_TYPED)
     monkeypatch.setattr(watch, "send_to_tab", _send)
     watch.forget_state()
     yield env
@@ -339,3 +341,44 @@ def test_a_wake_that_did_not_arrive_is_tried_again_at_the_next_look(env):
     assert run(watch.look_once()).woken is None
     env.deliver = True
     assert run(watch.look_once()).woken == env.child.id
+
+
+def test_a_notice_the_gate_refused_is_not_counted_and_is_told_again_at_the_next_look(env):
+    now = time.time()
+    env.deliver = "gated"
+    assert run(watch.look_once(now)).told == []
+    assert not (paths.DATA_DIR / "load_notices.json").exists() or json.loads(
+        (paths.DATA_DIR / "load_notices.json").read_text(encoding="utf-8")) == {}
+    env.deliver = True
+    assert run(watch.look_once(now + 60)).told == [env.child.id]
+    assert 'notice="1"' in env.sent[-1][1]
+
+
+def test_of_two_recipients_only_the_one_the_gate_refused_is_told_again(env, monkeypatch):
+    now = time.time()
+    run(watch.look_once(now))
+    gate = {env.parent.id}
+
+    async def _send(session_id, text):
+        env.sent.append((session_id, text))
+        return Stage.GATED if session_id in gate else Stage.DELIVERED
+    monkeypatch.setattr(watch, "send_to_tab", _send)
+    run(watch.look_once(now + 15 * 60))                              # the owner and the parent are due
+    assert _to(env)[-2:] == [env.child.id, env.parent.id]
+    sent_before = len(env.sent)
+    gate.clear()
+    run(watch.look_once(now + 15 * 60 + 60))                         # only the parent, with the same notice
+    assert [to for to, _ in env.sent[sent_before:]] == [env.parent.id]
+    assert 'notice="2"' in env.sent[-1][1]
+    run(watch.look_once(now + 15 * 60 + 120))
+    assert len(env.sent) == sent_before + 1
+
+
+def test_a_wake_that_may_have_been_typed_is_not_put_back_and_so_not_typed_again(env):
+    _block(env, (env.child.id, "pytest"))
+    env.machine(loops=1)
+    env.deliver = "maybe"
+    assert run(watch.look_once()).woken == env.child.id
+    env.deliver = True
+    assert run(watch.look_once()).woken is None
+    assert len(env.sent) == 1

@@ -15,6 +15,7 @@ from backend._common import state as state_mod
 from backend._common.state import SleepMark, register_session
 from backend.jsonl.jsonl_predicates import CLIENT_NOTICE_OPENING
 from backend.limit_resume.resume_envelope import resume_envelope
+from backend.terminal.receipt import Stage
 from backend.tests.account_fallback.conftest import accounts_with_fallback, usage_row
 from backend.tests.async_run import run
 from backend.tests.limit_samples import (
@@ -39,7 +40,7 @@ def env(tmp_path, monkeypatch, isolated_state):
 
     async def _send(session_id, text):
         env.sent.append((session_id, text))
-        return env.deliver
+        return Stage.DELIVERED if env.deliver else Stage.NOT_TYPED
     monkeypatch.setattr(patrol, "send_to_tab", _send)
     monkeypatch.setattr(patrol, "_seen_at_limit", {})
     monkeypatch.setattr(patrol, "_found_due", {})

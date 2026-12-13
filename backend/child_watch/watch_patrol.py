@@ -15,7 +15,6 @@ import logging
 import time
 
 from backend._common.state import SessionDef, save_sessions_meta, sessions_meta
-from backend.accounts.client_message import send_to_tab
 from backend.accounts.tab_claim import claimed
 from backend.child_watch.watch_envelope import child_stopped_envelope
 from backend.child_watch.watch_judgement import PERMISSION, permission_overdue, should_tell
@@ -28,19 +27,6 @@ logger = logging.getLogger(__name__)
 # The last row time of each child seen at a break on its previous look. Memory only: after a restart of the backend a
 # stopped child needs two looks again.
 _seen_at_break: dict[str, float] = {}
-
-
-async def _send_or_keep(parent_id: str, text: str) -> bool:
-    """Send the parent the message, or keep it for the parent while it sleeps with no account clear to run on
-    (`account_hold.hold_mail`), so that the notice does not wake it on an account at its line. True when it was sent
-    or kept."""
-    # Imported here: the account hold imports the account fallback, which sends its messages through the message
-    # route, which imports this package.
-    from backend.account_hold import hold_mail  # noqa: PLC0415
-    if await asyncio.to_thread(hold_mail.must_keep, parent_id):
-        hold_mail.keep(parent_id, text)
-        return True
-    return await send_to_tab(parent_id, text)
 
 
 async def _look(session_id: str) -> bool:
@@ -70,12 +56,16 @@ async def tell_parent(meta: SessionDef, mark: float, reason: str) -> bool:
     through this too, so that the watch does not tell the same stop again."""
     if meta.parent_id is None or meta.stop_told_at == mark:
         return False
+    # Imported here: the account hold imports the account fallback, which sends its messages through the message
+    # route, which imports this package.
+    from backend.account_hold.hold_mail import keep_and_deliver  # noqa: PLC0415
     with claimed(meta.parent_id) as mine:
         if not mine:
             return False
         before, meta.stop_told_at = meta.stop_told_at, mark     # before sending: a restart must not send it twice
         save_sessions_meta()
-        sent = await _send_or_keep(meta.parent_id, child_stopped_envelope(meta.id, meta.title, reason))
+        sent = bool((await keep_and_deliver(meta.parent_id, child_stopped_envelope(meta.id, meta.title, reason),
+                                            None))["ok"])
         if not sent:
             meta.stop_told_at = before                          # nothing arrived; the next look tries again
             save_sessions_meta()
