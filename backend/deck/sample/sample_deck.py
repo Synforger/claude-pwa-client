@@ -88,12 +88,12 @@ def build_sample(database: DeckDatabase) -> SampleRows:
                           assignee=TIER_DECK, done_condition="A widget exists", due="2026-12-18")
     item_service.move_state(database, DECK_TAB, task_cancelled, State.CANCELLED, reason="FullCalendar is used instead")
     task_waiting = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Phone signing", assignee=TIER_CLIENT,
-                        done_condition="The app is installed", waiting_on="the operator's unlock")
+                        done_condition="The app is installed", due="2026-12-22", waiting_on="the operator's unlock")
     item_service.move_state(database, CLIENT_TAB, task_waiting, State.WAITING)
     item_service.update_item(database, CLIENT_TAB, task_waiting, {"wait_condition": "the phone is on the desk"})
     task_someday = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Widget on the lock screen",
-                        assignee=TIER_CLIENT, done_condition="A widget shows the next task")
-    item_service.move_state(database, CLIENT_TAB, task_someday, State.SOMEDAY)
+                        assignee=TIER_CLIENT, done_condition="A widget shows the next task", state=State.PROVISIONAL)
+    item_service.move_state(database, OPERATOR_WRITER, task_someday, State.SOMEDAY)
     task_plain = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Release notes", assignee=TIER_CLIENT,
                       done_condition="Notes are written", due="2026-12-20", estimate_hours=2.0)
     subtask_own = make(DECK_TAB, level=Level.SUBTASK, parent_id=task_blocking, title="Write the migration", assignee=TIER_DECK,
@@ -109,7 +109,7 @@ def build_sample(database: DeckDatabase) -> SampleRows:
     task_from_source = item_service.upsert_by_source(
         database, CLIENT_TAB, "outside-list", "42",
         {"level": "task", "parent_id": project_client, "title": "Mirror of an outside row", "assignee": TIER_CLIENT,
-         "done_condition": "Done in the outside list"}).item.id or 0
+         "done_condition": "Done in the outside list", "due": "2026-12-24"}).item.id or 0
     label_service.add_label(database, DECK_TAB, task_blocking, "backend")
     label_service.add_label(database, DECK_TAB, task_blocked, "backend")
     standing = permanent_service.ensure_standing_rows(database, DECK_TAB, tab_name="deck", tier_id=TIER_DECK)

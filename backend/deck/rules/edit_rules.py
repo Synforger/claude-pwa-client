@@ -4,7 +4,7 @@ by a human (`rules/deadline_rules.py`), a task or subtask under a dated row keep
 """
 from __future__ import annotations
 
-from typing import Iterable
+from typing import Iterable, Sequence
 
 from backend.deck.item import EDITABLE_FIELDS, Item
 from backend.deck.rules.deadline_rules import deadline_problems, parent_date_problems
@@ -21,12 +21,12 @@ def unknown_or_fixed_fields(names: Iterable[str]) -> list[str]:
     return [FIXED_FIELD_CODES.get(name, f"field_not_editable:{name}") for name in names if name not in EDITABLE_FIELDS]
 
 
-def edit_problems(before: Item, after: Item, parent: Item | None, writer: Writer) -> list[str]:
-    """The codes of everything wrong with changing `before` into `after` by `writer`."""
+def edit_problems(before: Item, after: Item, ancestors: Sequence[Item], writer: Writer) -> list[str]:
+    """The codes of everything wrong with changing `before` into `after` by `writer`. `ancestors` are the rows above it, nearest first."""
     problems: list[str] = []
     if before.needs_human and not writer.is_human:
         if after.answer != before.answer:
             problems.append("human_answer_required")
         if not after.needs_human:
             problems.append("human_only:needs_human")
-    return problems + deadline_problems(before, after, writer) + parent_date_problems(before, after, parent) + item_problems(after, parent)
+    return problems + deadline_problems(before, after, writer) + parent_date_problems(before, after, ancestors) + item_problems(after, ancestors[0] if ancestors else None)

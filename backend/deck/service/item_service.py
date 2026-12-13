@@ -206,13 +206,15 @@ def _typed(changes: Mapping[str, Any]) -> dict[str, Any]:
 
 def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, changes: Mapping[str, Any], *,
             auto: str | None = None) -> ChangeResult:
-    before, parent = _load(connection, item_id)
+    before, _ = _load(connection, item_id)
+    above = item_rows.ancestors_of(connection, before.parent_id)
+    parent = above[0] if above else None
     _refuse(unknown_or_fixed_fields(changes))
     values = _coerce_values(changes)
     after = before.with_changes(**values)
     if after == before:
         return ChangeResult(before)
-    _refuse(edit_problems(before, after, parent, writer))
+    _refuse(edit_problems(before, after, above, writer))
     after = after.with_changes(updated_at=now)
     item_rows.replace(connection, after)
     for kind, details in change_events.field_events(before, after, frozenset(values)):

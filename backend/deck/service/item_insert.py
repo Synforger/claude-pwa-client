@@ -18,9 +18,10 @@ from backend.deck.writer import Writer
 def checked_insert(connection: sqlite3.Connection, now: str, writer: Writer, item: Item, *, standing: bool = False) -> Item:
     """Add `item` at the end of its siblings if it may be made. `standing` lets a row carry a `permanent_key` (the standing
     rows of `permanent_service` do). Raises `Refused`. → the row as kept (with its id)."""
-    parent = item_rows.get(connection, item.parent_id) if item.parent_id is not None else None
+    above = item_rows.ancestors_of(connection, item.parent_id)
+    parent = above[0] if above else None
     problems = [*item_problems(item, parent), *entry_value_problems(item), *deadline_problems(None, item, writer),
-                *parent_date_problems(None, item, parent)]
+                *parent_date_problems(None, item, above)]
     if item.state in CLOSED_STATES:
         problems.append("create_state_not_allowed")
     if item.permanent_key is not None and not standing:

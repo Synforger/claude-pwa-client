@@ -312,7 +312,7 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     ids = make_tree(deck_env)
     call = _through(deck_env, "ses_deck", monkeypatch)
     code, out, err = _run(call, capsys, "add", "task", "Asked for", "--parent", str(ids["project"]), "--assignee", "me",
-                          "--done-condition", "done", "--request", "Do this by Friday")
+                          "--due", "2099-12-19", "--done-condition", "done", "--request", "Do this by Friday")
     assert (code, err) == (0, "")
     row = int(out.split("#")[1].split()[0])
     assert "request_text: Do this by Friday" in _run(call, capsys, "show", str(row))[1]
@@ -332,7 +332,8 @@ def test_mine_says_which_rows_are_assigned_and_which_are_under_an_owned_project(
     ids = make_tree(deck_env)
     call = _through(deck_env, "ses_deck", monkeypatch)
     other = deck_env.client.post("/deck/items", json={"tab": "ses_client", "book": "personal", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Client task", "assignee": "me", "done_condition": "x"}}).json()["item"]["id"]
+        "level": "task", "parent_id": ids["project"], "title": "Client task", "assignee": "me", "due": "2099-12-19",
+        "done_condition": "x"}}).json()["item"]["id"]
     code, out, err = _run(call, capsys, "mine")
     assert (code, err) == (0, "")
     lines = {int(line.split("#")[1].split()[0]): line for line in out.splitlines()}

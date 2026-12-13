@@ -86,7 +86,7 @@ def test_a_cancelled_row_needs_its_reason() -> None:
 
 def test_a_row_put_away_for_someday_holds_no_date() -> None:
     assert "someday_has_no_dates" in item_problems(task(state=State.SOMEDAY, due="2026-12-20"), project(id=2))
-    assert item_problems(task(state=State.SOMEDAY), project(id=2)) == []
+    assert item_problems(task(state=State.SOMEDAY, due=None), project(id=2)) == []
 
 
 def test_a_subtask_of_the_operator_put_away_for_someday_needs_no_due() -> None:

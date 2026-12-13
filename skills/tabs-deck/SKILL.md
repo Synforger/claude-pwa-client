@@ -75,9 +75,9 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   write that puts a deadline with no `deadline_with` is refused (`deadline_with_required`). A due day you may move.
 - **Name a holder a tab answers to.** An `--assignee`, `--owner` or counterpart that is none of `me`, `operator`, a tier id, or a tab's id or
   name is refused (`unknown_assignee:<field>`); a tier written without its agent (`tiers/...`) gets your agent's name put in front of it.
-- **A task under a dated row holds a due day that fits.** When the row above has a deadline or a due day, a task or subtask you make (or
-  whose due day or deadline you write) needs `--due` (`missing_field:due`), and none after that row's deadline (`due_after_parent_deadline`);
-  a due day after the due day above is only marked.
+- **A task under a dated row holds a due day that fits.** When any row above it (its parent, up to the goal) has a deadline or a due day, a
+  task or subtask you make (or whose due day or deadline you write) needs `--due` (`missing_field:due`), and none after the earliest deadline
+  above it (`due_after_parent_deadline`); a due day after the due day above is only marked.
 - **A row that still names whom it waits on is not done.** With `waiting_on` set, `done` is refused (`waiting_on_left`): when the
   answer comes back, empty `waiting_on` (`set <id> --waiting-on ""`), then done.
 - **A row whose dependency is not done cannot be taken up or done.** While a row it depends on (`link <id> depends <other>`, in the same

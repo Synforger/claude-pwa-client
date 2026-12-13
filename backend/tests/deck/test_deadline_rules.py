@@ -9,7 +9,7 @@ import pytest
 from backend.deck.rules.deadline_rules import deadline_problems, parent_date_problems
 from backend.deck.rules.edit_rules import edit_problems
 from backend.deck.vocabulary import State
-from backend.tests.deck.builders import HUMAN, project, subtask, tab, task
+from backend.tests.deck.builders import HUMAN, goal, project, subtask, tab, task
 
 TAB = tab("alpha")
 PLACED = task(deadline="2026-12-20", deadline_with="the client", due="2026-12-19")
@@ -60,53 +60,74 @@ def test_a_row_with_nobody_named_is_refused_when_its_deadline_is_touched() -> No
 
 
 def test_the_rule_is_part_of_the_judgement_of_a_field_change() -> None:
-    parent = project(id=2)
+    parent = [project(id=2)]
     assert edit_problems(PLACED, PLACED.with_changes(deadline="2026-12-25"), parent, TAB) == ["deadline_fixed"]
     assert edit_problems(NONE, PLACED.with_changes(deadline_with=None), parent, TAB) == ["deadline_with_required"]
     assert edit_problems(NONE, PLACED, parent, TAB) == []
     assert edit_problems(LEGACY, LEGACY.with_changes(title="x"), parent, TAB) == []
 
 
-DEADLINE_PARENT = project(id=2, deadline="2026-12-20", deadline_with="the client")
+GOAL_DEADLINE = goal(id=1, deadline="2026-12-20", deadline_with="the client")
+DEADLINE_PARENT = project(id=2, deadline="2026-12-18", deadline_with="the client")
 DUE_PARENT = project(id=2, due="2026-12-18")
 BARE_PARENT = project(id=2)
 
 
 @pytest.mark.parametrize("parent", [DEADLINE_PARENT, DUE_PARENT], ids=["deadline", "due"])
 def test_a_task_made_under_a_dated_row_needs_a_due_day(parent) -> None:
-    assert parent_date_problems(None, task(), parent) == ["missing_field:due"]
-    assert parent_date_problems(None, subtask(), task(id=3, due="2026-12-18")) == ["missing_field:due"]
-    assert parent_date_problems(None, task(due="2026-12-10"), parent) == []
+    assert parent_date_problems(None, task(due=None), [parent]) == ["missing_field:due"]
+    assert parent_date_problems(None, subtask(due=None), [task(id=3, due="2026-12-18"), parent]) == ["missing_field:due"]
+    assert parent_date_problems(None, task(due="2026-12-10"), [parent]) == []
 
 
-def test_a_row_under_a_row_with_no_date_is_not_asked_for_one() -> None:
-    assert parent_date_problems(None, task(), BARE_PARENT) == []
-    assert parent_date_problems(None, task(), None) == []
+def test_a_row_under_rows_with_no_date_is_not_asked_for_one() -> None:
+    assert parent_date_problems(None, task(due=None), [BARE_PARENT, goal(id=1, deadline=None, due=None)]) == []
+    assert parent_date_problems(None, task(due=None), []) == []
 
 
-def test_a_due_day_after_the_deadline_of_the_row_above_is_refused_and_one_after_its_due_day_is_not() -> None:
-    assert parent_date_problems(None, task(due="2026-12-21"), DEADLINE_PARENT) == ["due_after_parent_deadline"]
-    assert parent_date_problems(None, task(due="2026-12-20"), DEADLINE_PARENT) == []
-    assert parent_date_problems(None, task(due="2026-12-19"), DUE_PARENT) == []
+def test_a_task_under_an_undated_project_of_a_goal_with_a_deadline_needs_a_due_day() -> None:
+    above = [BARE_PARENT, GOAL_DEADLINE]
+    assert parent_date_problems(None, task(due=None), above) == ["missing_field:due"]
+    assert parent_date_problems(None, subtask(due=None), [task(id=3, due=None), *above]) == ["missing_field:due"]
+    assert parent_date_problems(None, task(due="2026-12-10"), above) == []
+
+
+def test_a_due_day_after_the_deadline_of_a_goal_two_levels_up_is_refused() -> None:
+    above = [BARE_PARENT, GOAL_DEADLINE]
+    assert parent_date_problems(None, task(due="2026-12-21"), above) == ["due_after_parent_deadline"]
+    assert parent_date_problems(None, task(due="2026-12-20"), above) == []
+
+
+def test_a_due_day_is_held_to_the_earliest_deadline_above_it() -> None:
+    assert parent_date_problems(None, task(due="2026-12-19"), [DEADLINE_PARENT, GOAL_DEADLINE]) == ["due_after_parent_deadline"]
+    assert parent_date_problems(None, task(due="2026-12-18"), [DEADLINE_PARENT, GOAL_DEADLINE]) == []
+    assert parent_date_problems(None, task(due="2026-12-19"), [BARE_PARENT, GOAL_DEADLINE]) == []
+
+
+def test_a_due_day_after_a_due_day_above_is_not_refused() -> None:
+    assert parent_date_problems(None, task(due="2026-12-19"), [DUE_PARENT]) == []
 
 
 def test_only_a_task_or_a_subtask_that_asks_for_fields_is_asked_for_a_due_day() -> None:
-    assert parent_date_problems(None, project(deadline="2026-12-30"), DEADLINE_PARENT) == []
-    assert parent_date_problems(None, task(state=State.PROVISIONAL), DEADLINE_PARENT) == []
-    assert parent_date_problems(None, task(state=State.SOMEDAY), DEADLINE_PARENT) == []
-    assert parent_date_problems(None, task(permanent_key="errands"), DEADLINE_PARENT) == []
+    above = [DEADLINE_PARENT]
+    assert parent_date_problems(None, project(deadline="2026-12-30"), above) == []
+    assert parent_date_problems(None, task(state=State.PROVISIONAL, due=None), above) == []
+    assert parent_date_problems(None, task(state=State.SOMEDAY, due=None), above) == []
+    assert parent_date_problems(None, task(permanent_key="errands", due=None), above) == []
 
 
 def test_a_row_that_is_there_is_asked_only_by_a_write_that_touches_a_date() -> None:
-    old = task()
-    assert parent_date_problems(old, old.with_changes(title="new title"), DEADLINE_PARENT) == []
-    assert parent_date_problems(old, old.with_changes(due="2026-12-25"), DEADLINE_PARENT) == ["due_after_parent_deadline"]
+    above = [DEADLINE_PARENT]
+    old = task(due=None)
+    assert parent_date_problems(old, old.with_changes(title="new title"), above) == []
+    assert parent_date_problems(old, old.with_changes(due="2026-12-25"), above) == ["due_after_parent_deadline"]
     dated = task(due="2026-12-10")
-    assert parent_date_problems(dated, dated.with_changes(due=None), DEADLINE_PARENT) == ["missing_field:due"]
-    assert parent_date_problems(dated, dated.with_changes(due="2026-12-11"), DEADLINE_PARENT) == []
+    assert parent_date_problems(dated, dated.with_changes(due=None), above) == ["missing_field:due"]
+    assert parent_date_problems(dated, dated.with_changes(due="2026-12-11"), above) == []
 
 
-def test_the_rule_of_the_parent_is_part_of_the_judgement_of_a_field_change() -> None:
+def test_the_rule_of_the_rows_above_is_part_of_the_judgement_of_a_field_change() -> None:
     dated = task(due="2026-12-10")
-    assert edit_problems(dated, dated.with_changes(due="2026-12-25"), DEADLINE_PARENT, TAB) == ["due_after_parent_deadline"]
-    assert edit_problems(dated, dated.with_changes(title="x"), DEADLINE_PARENT, TAB) == []
+    assert edit_problems(dated, dated.with_changes(due="2026-12-25"), [DEADLINE_PARENT], TAB) == ["due_after_parent_deadline"]
+    assert edit_problems(dated, dated.with_changes(due="2026-12-25"), [BARE_PARENT, GOAL_DEADLINE], TAB) == ["due_after_parent_deadline"]
+    assert edit_problems(dated, dated.with_changes(title="x"), [DEADLINE_PARENT], TAB) == []
