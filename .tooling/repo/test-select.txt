@@ -5,6 +5,7 @@
 #   all             a change to one of these runs every test: what all the tests share or the checks run on
 #   docs            a change to one of these runs no test
 #   alone           a test file that cannot run beside another: it runs by itself, after the others
+#   whole           a test file whose tests share state: it runs as one, never split into groups of its tests
 #   input <table>   a change to one of these also runs the area whose table is <table>: a folder that area's tests
 #                   use and its own folder does not hold
 #
