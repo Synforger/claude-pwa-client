@@ -30,6 +30,7 @@ export const QUESTION = {
     title: 'Where do the books live?', needs_human: true, due: '2026-12-13', marks: ['date_soon'],
     conclusion: 'One file for each boundary', recommendation: 'Under the boundary',
     candidates: ['Under the boundary', 'In the state folder'], done_condition: 'The place is decided',
+    description: 'The books must live where the guard can read them', deadline: '2026-12-15', deadline_with: 'the operator',
   }),
   path: WAY_BLOCKING,
   order_key: [0, 1, 1, '2026-12-13', 'personal', 13],
@@ -51,6 +52,22 @@ export const OPEN_TALK = {
   order_key: [0, 1, 0, '2026-12-09', 'personal', 23],
 }
 
+// An open row with no human-only mark, whose counterpart is a forked tab that sleeps, with a deadline.
+export const FORK_TALK = {
+  item: subtask(24, {
+    title: 'How many colours?', counterpart_tab: 'tab-fork', due: '2026-12-13', deadline: '2026-12-15', conclusion: 'Three colours are enough?',
+  }),
+  path: WAY_BLOCKING,
+  order_key: [0, 0, 3, '2026-12-13', 'personal', 24],
+}
+
+// An open row that waits for another task, with a tab that is open and awake.
+export const WAITING_TALK = {
+  item: subtask(25, { title: 'Where do the guards write?', state: 'waiting', waiting_on: 'guard line', wait_condition: 'the line for the guard is done', due: '2027-01-06' }),
+  path: WAY_STANDING,
+  order_key: [1, 1, 4, '2027-01-06', 'personal', 25],
+}
+
 export const ANSWERED = {
   item: subtask(14, {
     title: 'Name of the table', due: '2026-12-11', state: 'done', recommendation: 'items', candidates: ['items', 'rows'],
@@ -60,6 +77,7 @@ export const ANSWERED = {
 }
 
 export const PROVISIONAL = {
+  made_by: 'tab-deck',
   item: { ...fields, id: 9, book: 'personal', level: 'task', parent_id: 2, title: 'Maybe a map screen', assignee: null, counterpart_tab: null,
     state: 'provisional', position: 9, needs_human: false, conclusion: null, recommendation: null, candidates: [], answer: null, marks: [], due: null },
   path: [WAY_BLOCKING[0], WAY_BLOCKING[1]],

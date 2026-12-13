@@ -25,7 +25,11 @@
                                              put a decision in front of the operator (it shows on their `your turn`). --box3 stands a
                                              question about what reaches people or outside, cannot be undone, money, keys or sudo:
                                              only a human's answer closes it
-    tabs deck answer <id> <text|@file>       write the answer the operator gave you in this conversation, and close the row
+    tabs deck answer <id> <text|@file> [--operator-said]
+                                             write the answer the operator gave you in this conversation, and close the row. A row that only a
+                                             human's answer closes (--box3) takes it only with --operator-said: Deck then reads what the operator
+                                             last typed in this conversation (you cannot write it) and keeps it with the row as the proof. Use it
+                                             when the operator decided something other than the recommendation
     tabs deck actual <id> [--head $] [--children $] [--hours H]
     tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>

@@ -217,6 +217,57 @@ def test_a_write_that_only_a_human_may_make_is_refused_for_a_tab(deck_env):
         "level": "goal", "title": "My goal", "deadline": "2099-12-31", "due": "2099-12-28", "done_condition": "x"}}).status_code == 403
 
 
+def _box3_row(deck_env) -> int:
+    ids = make_tree(deck_env)
+    return deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "subtask", "parent_id": ids["task"], "title": "Pay", "assignee": "operator", "due": "2099-12-01", "needs_human": True,
+        "recommendation": "no", "candidates": ["yes", "no"], "done_condition": "decided"}}).json()["item"]["id"]
+
+
+def test_a_tab_answers_a_row_that_needs_a_human_with_the_words_the_operator_said_in_its_conversation(deck_env, monkeypatch):
+    row = _box3_row(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "pay half now")
+    answered = deck_env.client.post(f"/deck/items/personal/{row}/answer", json={"tab": "ses_deck", "answer": "half", "operator_said": True})
+    assert answered.status_code == 200
+    item = answered.json()["item"]
+    assert (item["state"], item["answer"], item["done_evidence"]) == ("done", "half", "operator said: pay half now")
+    assert "pay half now" in deck_env.guard.calls("write")[-1]["text"]
+
+
+def test_the_operators_words_are_never_taken_from_the_tab_and_a_conversation_with_none_writes_nothing(deck_env, monkeypatch):
+    row = _box3_row(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: None)
+    refused = deck_env.client.post(f"/deck/items/personal/{row}/answer", json={"tab": "ses_deck", "answer": "half", "operator_said": True})
+    assert _error(refused) == (409, "deck_refused") and _codes(refused) == ["no_operator_words"]
+    assert "操作者の発話" in refused.json()["detail"]["message"]
+    plain = deck_env.client.post(f"/deck/items/personal/{row}/answer", json={"tab": "ses_deck", "answer": "half"})
+    assert _error(plain) == (403, "deck_refused") and "human_answer_required" in _codes(plain)
+    shown = deck_env.screen.get("/deck/operator/your-turn").json()
+    assert [entry["item"]["id"] for entry in shown["open"]] == [row]
+
+
+def test_the_operators_words_the_guard_refuses_leave_the_row_as_it_was_with_no_answer_and_no_line_of_the_words(deck_env, monkeypatch):
+    row = _box3_row(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "pay it from the SECRET account")
+    deck_env.guard.answer(write={"refuse_containing": "SECRET", "reason": "names a boundary"})
+    refused = deck_env.client.post(f"/deck/items/personal/{row}/answer", json={"tab": "ses_deck", "answer": "half", "operator_said": True})
+    assert _error(refused) == (403, "deck_refused")
+    assert refused.json()["detail"]["params"]["reason"] == "names a boundary" and refused.json()["detail"]["params"]["hits"] == ["SECRET"]
+    assert "SECRET" in deck_env.guard.calls("write")[-1]["text"]
+    item = deck_env.client.get(f"/deck/items/personal/{row}", params={"tab": "ses_deck"}).json()["item"]
+    assert (item["state"], item["answer"], item["done_evidence"]) == ("todo", None, None)
+    assert [entry["item"]["id"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]] == [row]
+    assert deck_env.screen.get("/deck/operator/your-turn").json()["answered"] == []
+
+
+def test_a_tab_that_does_not_hold_the_row_cannot_close_it_with_the_operators_words(deck_env, monkeypatch):
+    row = _box3_row(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "yes")
+    refused = deck_env.client.post(f"/deck/items/personal/{row}/answer", json={"tab": "ses_client", "answer": "yes", "operator_said": True})
+    assert refused.status_code in (403, 404)
+    assert [entry["item"]["id"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]] == [row]
+
+
 def _two_tasks_with_a_wait(deck_env):
     ids = make_tree(deck_env)
     waiting = deck_env.client.post("/deck/items", json={"tab": "ses_client", "book": "personal", "fields": {

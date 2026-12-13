@@ -1,57 +1,56 @@
-// A row that waits for the operator: its top, the conclusion, the recommendation, and one button for each candidate answer.
-// A button answers the row without a conversation; a row with no candidate is answered in the conversation (tap the top).
+// A row that waits for the operator. It is shut at first: the ▸, the head (the way and the title), the cells of its fixed columns and the "Talk ›"
+// at its right, which goes to the conversation of the tab (opening the tab first when it sleeps or is gone), where the recommendation is argued
+// about. The drawer holds what the row says and the one button that decides by the recommendation, the operator's own write, which also finishes
+// a row only a human's answer can finish; an answer other than the recommendation is said in the conversation.
 
 import { useState } from 'react'
 import { DeckApiError, postAnswer } from './deckApi.js'
 import { applyAnswered } from './deckState.js'
+import { DrawerToggle, RowDrawer } from './RowDrawer.jsx'
+import RowCells from './RowCells.jsx'
 import RowHead from './RowHead.jsx'
-import { rowOf } from './yourTurnRow.js'
+import { useGoToConversation } from './useGoToConversation.js'
+import { counterpartOf, rowOf } from './yourTurnRow.js'
 
 export const errorText = (error, t) => (error instanceof DeckApiError && error.code !== 'network' ? error.message : t('deck.error_network'))
 
-export default function YourTurnRow({ entry, tab, t }) {
-  const row = rowOf(entry)
-  const [busy, setBusy] = useState(false)
+export default function YourTurnRow({ entry, tab, today, t }) {
+  const row = rowOf(entry, today)
+  const counterpart = counterpartOf(row.counterpart, tab)
+  const { go, opening, error: openError } = useGoToConversation(counterpart)
+  const [open, setOpen] = useState(false)
+  const [deciding, setDeciding] = useState(false)
   const [error, setError] = useState(null)
 
-  const answer = async (choice) => {
-    setBusy(true)
+  const decide = async () => {
+    setDeciding(true)
     setError(null)
     try {
-      const { item } = await postAnswer({ book: row.book, id: row.id, text: choice.label, recommend: choice.recommend })
+      const { item } = await postAnswer({ book: row.book, id: row.id, recommend: true })
       applyAnswered(item)
     } catch (caught) {
       setError(caught)
-      setBusy(false)
+      setDeciding(false)
     }
   }
 
+  const shown = error || openError
   return (
-    <article className="deck-row" data-testid="deck-row" data-book={row.book} data-item={row.id}>
-      <RowHead row={row} tab={tab} t={t} />
-      {row.conclusion && <p className="deck-row-conclusion" data-testid="deck-row-conclusion">{row.conclusion}</p>}
-      {row.recommendation && (
-        <p className="deck-row-recommendation" data-testid="deck-row-recommendation">
-          <span className="deck-row-label">{t('deck.recommendation')}</span> {row.recommendation}
-        </p>
+    <article className={`deck-turn-row${row.state === 'waiting' ? ' deck-turn-row-waiting' : ''}`} data-testid="deck-row" data-book={row.book} data-item={row.id}>
+      <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
+      <RowHead row={row} onGo={go} lock={row.needsHuman ? t('deck.turn_human_mark') : undefined}>
+        {row.waiting && <span className="deck-turn-line" data-testid="deck-row-waiting">{t('deck.turn_waiting', { text: row.waiting })}</span>}
+      </RowHead>
+      <RowCells row={row} counterpart={counterpart} t={t} onGo={go} busy={opening} />
+      {open && (
+        <RowDrawer row={row} counterpart={counterpart} t={t}>
+          {row.needsHuman && <p className="deck-turn-human-note" data-testid="deck-row-human">🔒 {t('deck.turn_human_note')}</p>}
+          {row.recommendation && (
+            <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} onClick={decide} data-testid="deck-decide">{t('deck.turn_decide')}</button>
+          )}
+        </RowDrawer>
       )}
-      {row.choices.length > 0 && (
-        <div className="deck-row-choices" data-testid="deck-row-choices">
-          {row.choices.map((choice) => (
-            <button
-              key={`${choice.recommend ? 'r' : 'c'}:${choice.label}`}
-              type="button"
-              className={`deck-choice${choice.recommended ? ' deck-choice-recommended' : ''}`}
-              disabled={busy}
-              onClick={() => answer(choice)}
-              data-testid="deck-choice"
-            >
-              {choice.label}
-            </button>
-          ))}
-        </div>
-      )}
-      {error && <p className="deck-row-error" role="alert" data-testid="deck-row-error">{errorText(error, t)}</p>}
+      {shown && <p className="deck-turn-error" role="alert" data-testid="deck-row-error">{errorText(shown, t)}</p>}
     </article>
   )
 }

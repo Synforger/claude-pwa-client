@@ -4,6 +4,7 @@ carries an `order_key` (blocked, no deadline near, the place in its book, the du
 together by it, so a blocked row of one book is below an unblocked row of another, whatever their places in their own books."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from typing import Callable
 
 from backend.deck.doors.your_turn import read_your_turn
@@ -51,6 +52,25 @@ def test_the_count_and_the_answered_and_provisional_rows_are_not_changed_by_the_
     assert [entry["item"]["title"] for entry in turn["open"]] == ["waiting"] and turn["count"] == 1
     assert [entry["item"]["id"] for entry in turn["answered"]] == [answered]
     assert [entry["item"]["id"] for entry in turn["provisional"]] == [maybe]
+
+
+def test_an_answered_row_stays_for_seven_days_from_the_time_it_was_answered_and_goes_after(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    now = datetime.fromisoformat(database.now())
+    fresh, edge, old = (ask(database, ids["task"], title, "2026-12-05") for title in ("fresh", "edge", "old"))
+    for row, days in ((fresh, 6.9), (edge, 7.2), (old, 30)):
+        item_service.answer_item(database, HUMAN, row, "yes", at=(now - timedelta(days=days)).isoformat())
+    turn = read_your_turn([("personal", database)])
+    assert [entry["item"]["title"] for entry in turn["answered"]] == ["fresh"]
+
+
+def test_the_answered_rows_are_counted_from_the_last_move_to_done_not_from_a_later_edit(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    now = datetime.fromisoformat(database.now())
+    row = ask(database, ids["task"], "answered long ago", "2026-12-05")
+    item_service.answer_item(database, HUMAN, row, "yes", at=(now - timedelta(days=9)).isoformat())
+    item_service.update_item(database, HUMAN, row, {"next_step": "kept in mind"}, at=(now - timedelta(days=1)).isoformat())
+    assert read_your_turn([("personal", database)])["answered"] == []
 
 
 def two_books(first: Callable[[DeckDatabase, dict], None], second: Callable[[DeckDatabase, dict], None], extra_tasks: int = 0) -> tuple:

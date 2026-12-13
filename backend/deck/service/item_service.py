@@ -16,6 +16,7 @@ from backend.deck.rules.dates import parse_time
 from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_problems
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
 from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, unblocked_notices
+from backend.deck.rules.said_evidence import evidence_with_said
 from backend.deck.rules.state_moves import move_problems
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.item_insert import checked_insert
@@ -132,10 +133,14 @@ def upsert_by_source(database: DeckDatabase, writer: Writer, source_name: str, s
 
 def answer_item(database: DeckDatabase, writer: Writer, item_id: int, answer: str, *, at: str | None = None) -> ChangeResult:
     """Record the answer to a row and close it, in one write: the operator deciding on the screen, or the tab that holds the
-    question writing what the operator said in its conversation (refused for a row that needs a human answer)."""
+    question writing what the operator said in its conversation. A row that needs a human answer is refused to a tab unless the
+    writer carries the operator's words (`Writer.operator_said`), which the row then keeps as its proof."""
     now = database.stamp(at)
     with database.transaction() as connection:
-        answered = _update(connection, now, writer, item_id, {"answer": answer})
+        changes = {"answer": answer}
+        if writer.operator_said and not writer.is_human:
+            changes["done_evidence"] = evidence_with_said(_load(connection, item_id)[0].done_evidence, writer.operator_said)
+        answered = _update(connection, now, writer, item_id, changes)
         if answered.item.state is State.DONE:
             return answered
         closed = _move(connection, now, writer, item_id, State.DONE, None, None, None)

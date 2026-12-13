@@ -1,0 +1,96 @@
+/* The your-turn screen: a bar with its heading and "?", then the rows as cards. A card is a grid of fixed columns (the head, state, due,
+   deadline, counterpart tab, tier, and the way to the conversation); the names of the columns stand once over the first group in the
+   same grid. The colours of the levels are the list's (Board.css), so the line at the left of each step of the way is the colour of its
+   level and runs down over what is inside it. */
+.deck-your-turn {
+  --turn-cols: 26px minmax(220px, 1fr) 92px 68px 60px 130px 76px 84px;
+  gap: 14px;
+}
+.deck-turn-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.deck-turn-heading { margin: 0; font-size: 16px; font-weight: 600; }
+.deck-turn-help {
+  flex: 1 1 100%; display: flex; flex-direction: column; gap: 4px; padding: 8px 12px; font-size: 12px; line-height: 1.5; color: var(--dim, #8a8f98);
+  background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 8px;
+}
+.deck-turn-help p { margin: 0; }
+.deck-turn-help-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+/* The "?" sits at the right of the heading and its note under the bar, so the bar wraps when the note is open. */
+.deck-turn-bar:has(.deck-turn-help) { flex-wrap: wrap; }
+
+.deck-turn-heads { display: grid; grid-template-columns: var(--turn-cols); gap: 4px 10px; padding: 0 12px; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-turn-heads .deck-turn-head-way { padding-left: 4px; }
+.deck-turn-heads .deck-turn-head-toggle { grid-column: 1; }
+
+.deck-turn-row {
+  display: grid; grid-template-columns: var(--turn-cols); align-items: start; gap: 4px 10px; padding: 10px 12px;
+  background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 8px; font-size: 12px; line-height: 1.5; color: var(--dim, #8a8f98);
+}
+.deck-turn-row-waiting { opacity: .75; }
+.deck-turn-row-provisional { border-style: dashed; }
+.deck-turn-cell { min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
+.deck-turn-state .deck-row-state { align-self: flex-start; color: var(--text); font-weight: 600; border-bottom: none; }
+.deck-turn-cell .deck-tag { align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
+.deck-turn-tab-note { font-size: 11px; }
+.deck-turn-go { align-items: flex-end; }
+
+/* The head: the steps of the way one inside the other, each with the line of its level, and the title innermost. Spans made into blocks,
+   because the whole head is a button and a button holds no block element. */
+.deck-turn-head { display: block; min-width: 0; padding: 0; background: none; border: none; color: var(--text); text-align: left; font: inherit; }
+.deck-turn-head-tap { cursor: pointer; }
+.deck-turn-level { display: block; padding-left: 12px; border-left: 3px solid var(--deck-level-subtask); }
+.deck-turn-level + .deck-turn-level, .deck-turn-step + .deck-turn-level { margin-top: 2px; }
+.deck-turn-level-goal { border-left-color: var(--deck-level-goal); }
+.deck-turn-level-project { border-left-color: var(--deck-level-project); }
+.deck-turn-level-task { border-left-color: var(--deck-level-task); }
+.deck-turn-level-subtask { border-left-color: var(--deck-level-subtask); }
+.deck-turn-step { display: block; padding: 1px 0; font-size: 11px; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
+.deck-turn-title { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.deck-turn-line { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
+.deck-turn-answer { color: var(--deck-level-task); }
+
+.deck-turn-link { padding: 0; font: inherit; font-size: 13px; color: var(--accent); background: none; border: none; cursor: pointer; white-space: nowrap; }
+.deck-turn-link:disabled { opacity: .5; cursor: default; }
+.deck-turn-button {
+  padding: 4px 10px; font: inherit; font-size: 12px; color: var(--text); background: var(--bg3, #2b2f3a); border: 1px solid var(--border, #333);
+  border-radius: 6px; cursor: pointer; white-space: nowrap;
+}
+.deck-turn-button:disabled { opacity: .5; cursor: default; }
+.deck-turn-button-primary { color: #fff; background: var(--accent); border-color: var(--accent); }
+
+/* The drawer of a row: what the row holds in a list of fields, then the note and the one button, under the cells of the row. */
+.deck-turn-toggle {
+  grid-column: 1; align-self: start; width: 26px; height: 26px; padding: 0; font-size: 13px; color: var(--dim, #8a8f98); background: none;
+  border: none; border-radius: 6px; cursor: pointer;
+}
+.deck-turn-toggle:hover, .deck-turn-toggle[aria-expanded="true"] { color: var(--text); }
+.deck-turn-drawer {
+  grid-column: 2 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 4px; padding-top: 8px;
+  border-top: 1px dashed var(--border, #333);
+}
+.deck-turn-fields { display: flex; flex-direction: column; gap: 4px; width: 100%; margin: 0; }
+.deck-turn-field { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; }
+.deck-turn-field dt { color: var(--dim, #8a8f98); }
+.deck-turn-field dd { margin: 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-line; }
+.deck-turn-candidate { display: inline-block; margin: 0 6px 2px 0; padding: 0 8px; border: 1px solid var(--border, #333); border-radius: 10px; }
+.deck-turn-candidate-recommended { color: var(--text); border-color: var(--accent); }
+.deck-turn-candidate-recommended::before { content: '★ '; font-size: 10px; color: var(--accent); }
+.deck-turn-human-note { margin: 0; padding: 2px 10px; font-size: 12px; color: var(--text); border: 1px solid var(--border, #333); border-radius: 12px; }
+.deck-turn-titleline { display: flex; align-items: baseline; gap: 6px; }
+.deck-turn-lock { font-size: 12px; }
+.deck-turn-error { grid-column: 2 / -1; margin: 0; font-size: 13px; color: #e5534b; overflow-wrap: anywhere; }
+
+/* A screen narrower than the columns need: the head over a line of state, due and deadline, a line of the tab and the tier, and the way
+   to the conversation at the right. */
+@container (max-width: 850px) {
+  .deck-turn-heads { display: none; }
+  .deck-turn-row { grid-template-columns: 26px repeat(3, minmax(0, 1fr)); }
+  .deck-turn-head { grid-column: 2 / -1; }
+  .deck-turn-state { grid-column: 2; }
+  .deck-turn-due { grid-column: 3; }
+  .deck-turn-deadline { grid-column: 4; }
+  .deck-turn-tab { grid-column: 2 / 4; }
+  .deck-turn-tier { grid-column: 4; }
+  .deck-turn-go { grid-column: 2 / -1; align-items: flex-end; }
+  .deck-turn-go:empty { display: none; }
+  .deck-turn-field { grid-template-columns: 70px minmax(0, 1fr); }
+}

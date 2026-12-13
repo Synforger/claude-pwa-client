@@ -1,18 +1,31 @@
-// A row the operator answered. It stays, with the answer under it, and its top still goes to the conversation.
+// A row the operator answered. It stays, shut at first, with the answer under its title, the time it was answered in the due column and the "Talk ›"
+// at its right (the conversation goes on there). Its drawer holds what the row said and the answer, and the operator's own words when a tab wrote
+// the answer with them.
 
+import { useState } from 'react'
+import { DrawerToggle, RowDrawer } from './RowDrawer.jsx'
+import RowCells from './RowCells.jsx'
 import RowHead from './RowHead.jsx'
-import { rowOf } from './yourTurnRow.js'
+import { errorText } from './YourTurnRow.jsx'
+import { useGoToConversation } from './useGoToConversation.js'
+import { counterpartOf, rowOf } from './yourTurnRow.js'
 
-export default function AnsweredRow({ entry, tab, t }) {
-  const row = rowOf(entry)
+export default function AnsweredRow({ entry, tab, today, t }) {
+  const row = rowOf(entry, today)
+  const counterpart = counterpartOf(row.counterpart, tab)
+  const { go, opening, error } = useGoToConversation(counterpart)
+  const [open, setOpen] = useState(false)
   return (
-    <article className="deck-row deck-row-answered" data-testid="deck-answered-row" data-book={row.book} data-item={row.id}>
-      <RowHead row={row} tab={tab} t={t} />
-      {row.answer && (
-        <p className="deck-row-answer" data-testid="deck-row-answer">
-          <span className="deck-row-label">{t('deck.answer')}</span> {row.answer}
-        </p>
-      )}
+    <article className="deck-turn-row" data-testid="deck-answered-row" data-book={row.book} data-item={row.id}>
+      <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
+      <RowHead row={row} onGo={go}>
+        {row.answer && (
+          <span className="deck-turn-line deck-turn-answer" data-testid="deck-row-answer">{t('deck.turn_answer', { text: row.answer })}</span>
+        )}
+      </RowHead>
+      <RowCells row={row} counterpart={counterpart} t={t} onGo={go} busy={opening} stateKey="deck.state_answered" whenText={row.answeredAt} />
+      {open && <RowDrawer row={row} counterpart={counterpart} t={t} />}
+      {error && <p className="deck-turn-error" role="alert" data-testid="deck-row-error">{errorText(error, t)}</p>}
     </article>
   )
 }

@@ -21,6 +21,7 @@ from backend.deck.doors import actual_fill, book_reader, deck_wake, fork_door, n
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
 from backend.deck.doors.caller import Caller, caller_of
 from backend.deck.doors.open_books import database_of
+from backend.deck.doors.operator_words import operator_words_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.party import parties_of_a_write, with_parties_resolved
 from backend.deck.doors.refusal import raise_refused
@@ -349,11 +350,17 @@ async def post_actual(request: Request, book: str, item: int, body: PostDeckItem
 
 @router.post("/deck/items/{book}/{item}/answer")
 async def post_answer(request: Request, book: str, item: int, body: PostDeckItemsBookItemAnswerRequest) -> dict:
-    """The tab that holds a question of the operator's writes the answer the operator gave it, and the row is done."""
+    """The tab that holds a question of the operator's writes the answer the operator gave it, and the row is done. With
+    `operator_said` the backend reads what the operator last typed in the tab's conversation and keeps it with the row, and a row
+    that needs a human's answer is answered by it (`no_operator_words` when the conversation holds none)."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    result = await _write(declaration, judged_text({}, body.answer), lambda: item_service.answer_item(
-        database, caller.writer, item, body.answer, at=body.at))
+    said = await asyncio.to_thread(operator_words_of, body.tab) if body.operator_said else None
+    if body.operator_said and said is None:
+        raise_refused(Refused(["no_operator_words"]))
+    writer = caller.writer.with_operator_said(said) if said else caller.writer
+    result = await _write(declaration, judged_text({}, body.answer, said), lambda: item_service.answer_item(
+        database, writer, item, body.answer, at=body.at))
     _tell(caller, declaration, database, result)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
 

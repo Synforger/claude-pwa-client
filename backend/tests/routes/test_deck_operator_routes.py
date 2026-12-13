@@ -63,6 +63,7 @@ def test_only_the_operator_confirms_a_provisional_row_and_it_shows_in_your_turn_
     maybe = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "task", "due": "2099-12-19", "parent_id": ids["project"], "title": "Maybe", "state": "provisional"}}).json()["item"]["id"]
     assert [entry["item"]["id"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["provisional"]] == [maybe]
+    assert [entry["made_by"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["provisional"]] == ["ses_deck"]
     missing = deck_env.screen.post("/deck/operator/confirm", json={"book": "personal", "item_id": maybe})
     assert missing.status_code == 400 and any(code.startswith("missing_field") for code in missing.json()["detail"]["params"]["codes"])
     deck_env.screen.patch(f"/deck/operator/items/personal/{maybe}", json={"changes": {"assignee": "agent_a:tiers/AP/tiers/Deck", "done_condition": "x"}})

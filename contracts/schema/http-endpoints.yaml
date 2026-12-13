@@ -2332,6 +2332,7 @@ endpoints:
         tab:    { type: string }
         answer: { type: string }
         at:     { type: string, nullable: true }
+        operator_said: { type: boolean, nullable: true, description: "keep with the row what the operator last typed in the tab's conversation, which the backend reads from the record (= `tabs deck answer --operator-said`)" }
       required: [tab, answer]
     response:
       type: object
@@ -2342,7 +2343,8 @@ endpoints:
     response_kind: json
     auth: localhost
     invariants:
-      - "a row that needs a human answer (a box-3 row: money, what reaches others, the guard's yes) is refused 403 deck_refused human_answer_required: only the operator's screen writes its answer"
+      - "a row that needs a human answer (a box-3 row: money, what reaches others, the guard's yes) is refused 403 deck_refused human_answer_required: only the operator's screen writes its answer, or a tab that writes it with `operator_said`"
+      - "with operator_said the backend reads what a person last typed in the tab's conversation (the reader `tabs send --operator-said` uses) and keeps it in the row's done_evidence as `operator said: ...`; the conversation holding none (the work was begun by a message of another tab, or the record cannot be read) is 409 deck_refused no_operator_words and nothing is written; the words are judged by the guard with the answer; only the tab that holds the question (counterpart_tab) may close the row"
       - "judged by the guard as the make door is"
     implementation: backend/routes/deck.py
 
@@ -2628,7 +2630,7 @@ endpoints:
               item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
               path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string } }, required: [id, level, title] } }
             required: [item, path]
-          description: "done, newest first, with the answer in the row (the screen shows them under `answered`)"
+          description: "done within the last 7 days (counted from the last move to done, as a fork of Deck is kept after its row is closed), newest first, with the answer in the row (the screen shows them under `answered`)"
         provisional:
           type: array
           items:
@@ -2636,6 +2638,7 @@ endpoints:
             properties:
               item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
               path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string } }, required: [id, level, title] } }
+              made_by: { type: string, nullable: true, description: "the tab that made the row (the writer of the first line of its record, when it is a tab): the conversation the screen goes to for a row with no counterpart_tab" }
             required: [item, path]
           description: "the rows in the state provisional: the operator confirms them (the line `confirm the provisional`)"
         count: { type: integer, description: "how many rows are in `open` (the number on the screen's band)" }

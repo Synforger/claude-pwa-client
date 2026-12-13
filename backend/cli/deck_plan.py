@@ -251,12 +251,12 @@ def _actual(rest: list[str], tab: str, session: str | None) -> Plan:
 
 
 def _answer(rest: list[str], tab: str, session: str | None) -> Plan:
-    plain, given, _ = _options(rest, {"--book", "--at"})
+    plain, given, on = _options(rest, {"--book", "--at"}, {"--operator-said"})
     if len(plain) != 2:
-        raise BadWords("使い方: tabs deck answer <番号> <答えの文か @file> [--book <名>]")
+        raise BadWords("使い方: tabs deck answer <番号> <答えの文か @file> [--operator-said] [--book <名>]")
     given, (item,) = _rows(given, plain[0])
     return Plan("POST", _item_path(item, given, "/answer"),
-                {"tab": tab, "answer": _text(plain[1]), **_given(given, at="--at")})
+                {"tab": tab, "answer": _text(plain[1]), **({"operator_said": True} if "--operator-said" in on else {}), **_given(given, at="--at")})
 
 
 def _ask(rest: list[str], tab: str, session: str | None) -> Plan:
