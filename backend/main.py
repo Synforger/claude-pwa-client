@@ -366,8 +366,9 @@ async def lifespan(app: FastAPI):
     # The standing goal and the tab projects of the books already made take the new words once, and the goal becomes provisional
     # (= `backend/deck/doors/standing_words.py`).
     standing_words_task = asyncio.create_task(deck_standing_words.rename_on_start(after=stray_standing_task))
-    # The tier ids a child tab wrote with the child agent's id (`agent_sub:tiers/X`) take the id of the parent agent (= `backend/deck/doors/child_agent_tiers.py`).
-    child_agent_tiers_task = asyncio.create_task(deck_child_agent_tiers.rewrite_on_start(after=stray_standing_task))
+    # The tier ids a child tab wrote with the child agent's id (`agent_sub:tiers/X`) take the id of the parent agent, after the standing
+    # rows took their words, since both write the same books (= `backend/deck/doors/child_agent_tiers.py`).
+    child_agent_tiers_task = asyncio.create_task(deck_child_agent_tiers.rewrite_on_start(after=standing_words_task))
     deck_tasks = deck_loops.start_loops()
 
     # The load line: measure the machine every interval of its settings, decide its state and write the state file;

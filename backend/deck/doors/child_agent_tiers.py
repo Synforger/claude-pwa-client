@@ -27,8 +27,8 @@ logger = logging.getLogger(__name__)
 
 
 async def rewrite_on_start(after: asyncio.Task | None = None) -> None:
-    """The rewriting as the backend's start runs it, beside the other work. `after` is the hiding of the strays, which writes to the same books
-    and takes the same day's copy, so it finishes first."""
+    """The rewriting as the backend's start runs it, beside the other work. `after` is the new words of the standing rows (which itself waits for
+    the hiding of the strays): both write to the same books and take the same day's copy, so they finish first."""
     if after is not None:
         await asyncio.wait({after})
     try:
