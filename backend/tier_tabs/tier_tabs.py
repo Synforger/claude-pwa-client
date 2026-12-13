@@ -21,6 +21,12 @@ is logged and does not stop the tab).
 A placed tab belongs to the account the table of accounts by tier gives its tier (`accounts/tier_account_settings.py`);
 without one, to the account of the nearest tier above it that has a tab.
 
+A tab the operator opened with + and worked in a tier is that tier's tab too: when its tier becomes known
+(`terminal/tab_tier.py` `set_tier`) it gets the same mark, if it is not a child tab or a fork and the tier has no
+marked tab yet (`mark_started_tab`). A tab that is closed hands its forks to its own parent, and its mark to the oldest
+fork in the same tier (`_common/state.py` `release_forks_of`). `settle_records` brings the records already held to that
+once, at the first look.
+
 The first look waits `SEED_DELAY_SEC` after the backend starts, so the tiers of the tabs already running are
 known by then (= `tab_tier` learns them when the backend finds each tab's claude).
 """
@@ -32,7 +38,14 @@ import logging
 from pathlib import Path
 
 from backend._common.agent_roles import child_agent_ids
-from backend._common.state import SessionDef, register_session, rename_session, sessions_meta
+from backend._common.state import (
+    SessionDef,
+    register_session,
+    rename_session,
+    reparent_forks_of_missing_parents,
+    save_sessions_meta,
+    sessions_meta,
+)
 from backend.accounts.tier_account_settings import read_table
 from backend.accounts.tier_accounts import agent_takes_tier_accounts
 from backend.deck.doors.standing import ensure_for_new_tab
@@ -160,6 +173,65 @@ def place_new_tiers() -> list[str]:
     return placed
 
 
+def _could_be_main(meta: SessionDef, agents: dict[str, dict]) -> bool:
+    """Whether the tab may be marked as a tier's tab: the tab of an agent that works in tiers, not a child tab, not a
+    fork, and not marked for a tier yet."""
+    return meta.agent_id in agents and not meta.child and not meta.parent_id and meta.tier_tab is None
+
+
+def _markable_tiers(agent_id: str, agents: dict[str, dict]) -> list[str]:
+    """The tiers of the agent's folder that a tab can be marked for (= every tier but `normal`, the folder itself)."""
+    return folder_tiers(Path(agents[agent_id]["cwd"]).expanduser())[1:]
+
+
+def _has_main(agent_id: str, tier: str) -> bool:
+    """Whether a tab (not a child tab) of the agent is already marked for `tier`."""
+    return any(m.agent_id == agent_id and not m.child and m.tier_tab == tier for m in sessions_meta.values())
+
+
+def _mark(meta: SessionDef, tier: str, reason: str) -> None:
+    meta.tier_tab = tier
+    logger.info("tier tab marked session=%s tier=%s reason=%s", meta.id, tier, reason)
+
+
+def mark_started_tab(meta: SessionDef) -> bool:
+    """Mark a tab that has been started in a tier as that tier's tab (`SessionDef.tier_tab`), as a tab the backend placed
+    is: the one the operator opened with + and worked in. It is marked when it is not a child tab, not a fork, not
+    marked yet, the tier is one of its agent's tiers but `normal`, and no other tab of the agent is marked for the
+    tier (= a tier has one main tab). The caller saves. → whether the tab was marked."""
+    agents = tier_agents()
+    tier = meta.tier
+    if tier is None or not _could_be_main(meta, agents) or tier not in _markable_tiers(meta.agent_id, agents):
+        return False
+    if _has_main(meta.agent_id, tier):
+        return False
+    _mark(meta, tier, "started")
+    return True
+
+
+def settle_records() -> tuple[int, int]:
+    """Bring the records of the tabs the backend already holds to what `mark_started_tab` and `release_forks_of` keep:
+    a fork whose parent is gone goes to the top, then each tier with no marked tab gets the mark on the oldest tab
+    started in it that may carry it. Nothing is written when there is nothing to settle. → (tabs marked, forks moved)."""
+    reparented = reparent_forks_of_missing_parents()
+    agents = tier_agents()
+    marked = 0
+    for agent_id in agents:
+        for tier in _markable_tiers(agent_id, agents):
+            if _has_main(agent_id, tier):
+                continue
+            tabs = sorted((m for m in sessions_meta.values()
+                           if m.agent_id == agent_id and m.tier == tier and _could_be_main(m, agents)),
+                          key=lambda m: m.created_at)
+            if tabs:
+                _mark(tabs[0], tier, "settled")
+                marked += 1
+    if marked:
+        save_sessions_meta()
+    logger.info("tier tab records settled marked=%d reparented=%d", marked, reparented)
+    return marked, reparented
+
+
 def rename_earlier_names() -> list[str]:
     """Give each tab of a tier that still has the name earlier versions chose the name of its tier's own folder. A name
     a person wrote is left as it is (= it does not equal the earlier name). → the tabs renamed."""
@@ -183,6 +255,10 @@ async def tier_tabs_loop(interval_sec: float = TICK_SEC, first_delay_sec: float 
     logger.info("tier_tabs_loop started (interval=%ds, first look after %ds)", interval_sec, first_delay_sec)
     try:
         await asyncio.sleep(first_delay_sec)
+        try:
+            settle_records()    # once, when the tiers of the running tabs are known
+        except Exception:
+            logger.exception("tier_tabs_loop settle_records failed")
         while True:
             for step in (place_new_tiers, rename_earlier_names):
                 try:

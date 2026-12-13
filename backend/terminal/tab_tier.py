@@ -30,12 +30,15 @@ def read_tier(pid: int) -> str | None:
 
 
 def set_tier(session_id: str, tier: str | None) -> bool:
-    """Store the tier a tab was started in. True when it differs from what was known."""
+    """Store the tier a tab was started in, and mark it as the tier's tab when it is the one (`mark_started_tab`). True
+    when the tier differs from what was known."""
     from backend._common import state  # noqa: PLC0415
+    from backend.tier_tabs.tier_tabs import mark_started_tab  # noqa: PLC0415
     meta = state.sessions_meta.get(session_id)
     if meta is None or meta.tier == tier:
         return False
     meta.tier = tier
+    mark_started_tab(meta)    # a tab the operator started in a tier is that tier's tab, as a placed one is
     state.save_sessions_meta()
     logger.info("tab tier session=%s tier=%s", session_id, tier)
     return True

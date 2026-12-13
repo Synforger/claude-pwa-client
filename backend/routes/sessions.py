@@ -42,6 +42,7 @@ from backend._common.state import (
     set_notify_mode,
     session_tmp_files,
     stream_states,
+    release_forks_of,
     unregister_session,
 )
 from backend.accounts.account_move import move_tab_account
@@ -387,6 +388,7 @@ async def _close_tab(session_id: str) -> None:
             p.unlink(missing_ok=True)
         except Exception:
             logger.debug("tmp file unlink failed: %s", p, exc_info=True)
+    release_forks_of(session_id)    # its forks go up to its parent, and a tier tab's mark with them
     unregister_session(session_id)
 
 

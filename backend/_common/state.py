@@ -939,6 +939,46 @@ def unregister_session(session_id: str) -> bool:
     return True
 
 
+def _forks_of(parent_id: str) -> list[SessionDef]:
+    """The forks of the tab `parent_id` (= the tabs that have it as `parent_id` and are not child tabs), oldest first."""
+    return sorted((m for m in sessions_meta.values() if m.parent_id == parent_id and not m.child),
+                  key=lambda m: m.created_at)
+
+
+def _reparent_forks(forks: list[SessionDef], new_parent: str | None, mark_tier: str | None) -> int:
+    """Put `forks` under `new_parent` (= None: at the top). When `mark_tier` is a tier, the oldest of them that works in
+    that tier takes over the tier tab's mark (`SessionDef.tier_tab`). → how many were moved."""
+    from backend.terminal.tab_tier import tab_tier  # noqa: PLC0415
+    heir = next((f for f in forks if mark_tier is not None and f.tier_tab is None and tab_tier(f.id) == mark_tier), None)
+    for fork in forks:
+        fork.parent_id = new_parent
+        if fork is heir:
+            fork.tier_tab = mark_tier
+        logger.info("fork reparented session=%s parent=%s tier_tab=%s", fork.id, new_parent or "none",
+                    mark_tier if fork is heir else "none")
+    if forks:
+        save_sessions_meta()
+        sessions_overview.notify()
+    return len(forks)
+
+
+def release_forks_of(session_id: str) -> int:
+    """Before the tab `session_id` is closed: put its forks under its own parent (= at the top when it has none), and
+    hand its tier tab's mark to the oldest fork that works in the same tier, so a tier keeps one main tab. Child tabs
+    keep their `parent_id` (= the child watch and the report read it). → how many forks were moved."""
+    closing = sessions_meta.get(session_id)
+    if closing is None:
+        return 0
+    return _reparent_forks(_forks_of(session_id), closing.parent_id, closing.tier_tab)
+
+
+def reparent_forks_of_missing_parents() -> int:
+    """Put each fork whose parent is no longer a tab at the top (= its grandparent is not known). → how many were moved."""
+    gone = sorted({m.parent_id for m in sessions_meta.values()
+                   if not m.child and m.parent_id and m.parent_id not in sessions_meta})
+    return sum(_reparent_forks(_forks_of(parent_id), None, None) for parent_id in gone)
+
+
 def rename_session(session_id: str, title: str) -> bool:
     if session_id not in sessions_meta or not title:
         return False
