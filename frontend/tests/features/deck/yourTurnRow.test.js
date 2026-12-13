@@ -1,42 +1,87 @@
 import { describe, it, expect } from 'vitest'
-import { answerChoicesOf, dueMarkOf, rowOf } from '../../../src/features/deck/yourTurnRow.js'
-import { DECISION, OPEN_TALK, QUESTION } from './sampleYourTurn.js'
+import { counterpartOf, dueMarkOf, humanAnswerOf, rowOf, stampText, todayText } from '../../../src/features/deck/yourTurnRow.js'
+import { ANSWERED, DECISION, FORK_TALK, OPEN_TALK, PROVISIONAL, QUESTION } from './sampleYourTurn.js'
+
+const TODAY = '2026-12-13'
 
 describe('rowOf', () => {
-  it('puts the way from the goal above the subtask, with the conclusion, the recommendation and the due day', () => {
-    const row = rowOf(QUESTION)
-    expect(row.way).toEqual(['Ship Deck', 'Deck core', 'Tables and rules'])
+  it('puts the way from the goal as steps with their levels, above the subtask, with the conclusion and the due day', () => {
+    const row = rowOf(QUESTION, TODAY)
+    expect(row.way).toEqual([
+      { level: 'goal', title: 'Ship Deck' }, { level: 'project', title: 'Deck core' }, { level: 'task', title: 'Tables and rules' },
+    ])
     expect(row.title).toBe('Where do the books live?')
     expect(row.conclusion).toBe('One file for each boundary')
-    expect(row.recommendation).toBe('Under the boundary')
-    expect(row.due).toBe('2026-12-13')
+    expect(row.due).toBe('12/13')
     expect(row.state).toBe('todo')
     expect(row.counterpart).toBe('tab-deck')
+    expect(row.isOperator).toBe(true)
   })
 
-  it('has no choice for a row with no candidate, which is answered in the conversation', () => {
-    const row = rowOf(OPEN_TALK)
-    expect(row.choices).toEqual([])
+  it('writes a day of another year with its year, and the deadline apart from the due day', () => {
+    expect(rowOf(FORK_TALK, TODAY).deadline).toBe('12/15')
+    expect(rowOf(FORK_TALK, '2027-01-02').due).toBe('2026/12/13')
+  })
+
+  it('has no conclusion, no deadline and no answer for a row that has none', () => {
+    const row = rowOf(OPEN_TALK, TODAY)
     expect(row.conclusion).toBe('')
+    expect(row.deadline).toBe('')
+    expect(row.answer).toBe('')
+  })
+
+  it('reads the time an answered row was written, and its answer', () => {
+    const row = rowOf(ANSWERED, TODAY)
+    expect(row.answeredAt).toBe('12/11 10:00')
+    expect(row.answer).toBe('items')
+  })
+
+  it('has the tier of a provisional row that holds one, and none for a row that holds none', () => {
+    const owned = { ...PROVISIONAL, item: { ...PROVISIONAL.item, owner: 'agent_a:tiers/AP/tiers/Deck' } }
+    expect(rowOf(owned, TODAY).tier.names).toEqual(['AP', 'Deck'])
+    expect(rowOf(PROVISIONAL, TODAY).tier).toBeNull()
+    expect(rowOf(PROVISIONAL, TODAY).isOperator).toBe(false)
   })
 })
 
-describe('answerChoicesOf', () => {
-  it('has one button for each candidate, in order, and marks the one that is the recommendation', () => {
-    expect(answerChoicesOf(QUESTION.item)).toEqual([
-      { label: 'Under the boundary', recommended: true, recommend: false },
-      { label: 'In the state folder', recommended: false, recommend: false },
-    ])
+describe('counterpartOf', () => {
+  it('is none for a row with no counterpart tab', () => {
+    expect(counterpartOf(null, null)).toBeNull()
   })
 
-  it('puts a recommendation that is no candidate first, answered as the recommendation of the row', () => {
-    const choices = answerChoicesOf({ ...DECISION.item, recommendation: 'Ask later', candidates: ['Yes', 'No'] })
-    expect(choices[0]).toEqual({ label: 'Ask later', recommended: true, recommend: true })
-    expect(choices.slice(1).map((choice) => choice.label)).toEqual(['Yes', 'No'])
+  it('is gone, with the id for a name, when the tab is not in the list', () => {
+    expect(counterpartOf('tab-x', null)).toEqual({ id: 'tab-x', name: 'tab-x', kind: 'gone', asleep: false })
   })
 
-  it('leaves out an empty candidate', () => {
-    expect(answerChoicesOf({ candidates: ['A', ' ', ''], recommendation: null }).map((choice) => choice.label)).toEqual(['A'])
+  it('is a fork when the tab was made from another tab and is no child tab, else a plain tab', () => {
+    expect(counterpartOf('f', { id: 'f', title: 'fork', parent_id: 'p' }).kind).toBe('fork')
+    expect(counterpartOf('c', { id: 'c', title: 'child', parent_id: 'p', child: true }).kind).toBe('tab')
+    expect(counterpartOf('t', { id: 't', title: 'tab' }).kind).toBe('tab')
+  })
+
+  it('carries whether the tab sleeps', () => {
+    expect(counterpartOf('t', { id: 't', title: 'tab', asleep: true }).asleep).toBe(true)
+    expect(counterpartOf('t', { id: 't', title: 'tab' }).asleep).toBe(false)
+  })
+})
+
+describe('humanAnswerOf', () => {
+  it('is the recommendation of the row when it has one, else the answer the tab wrote, else none', () => {
+    expect(humanAnswerOf(DECISION.item)).toEqual({ recommend: true })
+    expect(humanAnswerOf({ recommendation: ' ', answer: 'Yes' })).toEqual({ text: 'Yes' })
+    expect(humanAnswerOf({ recommendation: null, answer: null })).toBeNull()
+  })
+})
+
+describe('the days', () => {
+  it('writes the month, the day and the clock time of a stamp, and nothing for a text that is none', () => {
+    expect(stampText('2026-12-02T08:05:00+09:00')).toBe('12/2 08:05')
+    expect(stampText('yesterday')).toBe('')
+    expect(stampText(null)).toBe('')
+  })
+
+  it('writes the day of a machine as YYYY-MM-DD', () => {
+    expect(todayText(new Date(2026, 0, 5))).toBe('2026-01-05')
   })
 })
 

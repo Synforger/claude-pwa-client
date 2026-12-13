@@ -41,13 +41,6 @@
   display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
   background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 8px;
 }
-.deck-row-answered { opacity: .85; }
-/* The top of a row: the way from the goal small above, the title large, the facts under. A button when it goes to a conversation. */
-.deck-row-head {
-  display: flex; flex-direction: column; gap: 2px; align-items: flex-start; width: 100%; padding: 0;
-  background: none; border: none; color: var(--text); text-align: left; font: inherit;
-}
-.deck-row-head-tap { cursor: pointer; }
 .deck-row-way { font-size: 11px; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
 .deck-row-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .deck-row-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--dim, #8a8f98); }
@@ -56,16 +49,12 @@
 .deck-row-due-late { color: #e5534b; }
 .deck-row-due-soon { font-weight: 600; }
 .deck-row-tab { color: var(--accent); }
-.deck-row-conclusion, .deck-row-recommendation, .deck-row-answer { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .deck-row-label { color: var(--accent); font-size: 11px; }
-.deck-row-choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .deck-choice {
   padding: 8px 14px; font-size: 14px; cursor: pointer; text-align: left;
   background: var(--surface, #1e2127); color: var(--text); border: 1px solid var(--border, #333); border-radius: 6px;
 }
 .deck-choice:disabled { opacity: .5; cursor: default; }
-.deck-choice-recommended { background: var(--accent); color: #fff; border-color: var(--accent); }
-.deck-row-error { margin: 0; font-size: 13px; color: #e5534b; overflow-wrap: anywhere; }
 
 /* A seat: its bar, the outlook band and the view stand one under the other. */
 .deck-seat { display: flex; flex-direction: column; gap: 12px; }

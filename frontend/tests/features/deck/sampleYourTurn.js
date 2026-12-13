@@ -51,6 +51,22 @@ export const OPEN_TALK = {
   order_key: [0, 1, 0, '2026-12-09', 'personal', 23],
 }
 
+// An open row with no human-only mark, whose counterpart is a forked tab that sleeps, with a deadline.
+export const FORK_TALK = {
+  item: subtask(24, {
+    title: 'How many colours?', counterpart_tab: 'tab-fork', due: '2026-12-13', deadline: '2026-12-15', conclusion: 'Three colours are enough?',
+  }),
+  path: WAY_BLOCKING,
+  order_key: [0, 0, 3, '2026-12-13', 'personal', 24],
+}
+
+// An open row that waits for another task, with a tab that is open and awake.
+export const WAITING_TALK = {
+  item: subtask(25, { title: 'Where do the guards write?', state: 'waiting', waiting_on: 'guard line', wait_condition: 'the line for the guard is done', due: '2027-01-06' }),
+  path: WAY_STANDING,
+  order_key: [1, 1, 4, '2027-01-06', 'personal', 25],
+}
+
 export const ANSWERED = {
   item: subtask(14, {
     title: 'Name of the table', due: '2026-12-11', state: 'done', recommendation: 'items', candidates: ['items', 'rows'],

@@ -1,18 +1,21 @@
-// A row the operator answered. It stays, with the answer under it, and its top still goes to the conversation.
+// A row the operator answered. It stays, with the answer under its title, the time it was answered in the due column, and its way to
+// the conversation.
 
+import RowCells from './RowCells.jsx'
 import RowHead from './RowHead.jsx'
-import { rowOf } from './yourTurnRow.js'
+import { counterpartOf, rowOf } from './yourTurnRow.js'
 
-export default function AnsweredRow({ entry, tab, t }) {
-  const row = rowOf(entry)
+export default function AnsweredRow({ entry, tab, today, t }) {
+  const row = rowOf(entry, today)
+  const counterpart = counterpartOf(row.counterpart, tab)
   return (
-    <article className="deck-row deck-row-answered" data-testid="deck-answered-row" data-book={row.book} data-item={row.id}>
-      <RowHead row={row} tab={tab} t={t} />
-      {row.answer && (
-        <p className="deck-row-answer" data-testid="deck-row-answer">
-          <span className="deck-row-label">{t('deck.answer')}</span> {row.answer}
-        </p>
-      )}
+    <article className="deck-turn-row" data-testid="deck-answered-row" data-book={row.book} data-item={row.id}>
+      <RowHead row={row} counterpart={counterpart}>
+        {row.answer && (
+          <span className="deck-turn-line deck-turn-answer" data-testid="deck-row-answer">{t('deck.turn_answer', { text: row.answer })}</span>
+        )}
+      </RowHead>
+      <RowCells row={row} counterpart={counterpart} t={t} stateKey="deck.state_answered" whenText={row.answeredAt} />
     </article>
   )
 }

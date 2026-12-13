@@ -1,24 +1,27 @@
-// A row that waits for the operator: its top, the conclusion, the recommendation, and one button for each candidate answer.
-// A button answers the row without a conversation; a row with no candidate is answered in the conversation (tap the top).
+// A row that waits for the operator: its head (the way, the title, the conclusion), the cells of its fixed columns, and the way to the
+// conversation, where the answer is given. A row that only a human's answer can finish (money, what reaches outside, a guard's "yes")
+// also holds one button that confirms that answer, and says that an answer given in the conversation does not finish it.
 
 import { useState } from 'react'
 import { DeckApiError, postAnswer } from './deckApi.js'
 import { applyAnswered } from './deckState.js'
+import RowCells from './RowCells.jsx'
 import RowHead from './RowHead.jsx'
-import { rowOf } from './yourTurnRow.js'
+import { counterpartOf, rowOf } from './yourTurnRow.js'
 
 export const errorText = (error, t) => (error instanceof DeckApiError && error.code !== 'network' ? error.message : t('deck.error_network'))
 
-export default function YourTurnRow({ entry, tab, t }) {
-  const row = rowOf(entry)
+export default function YourTurnRow({ entry, tab, today, t }) {
+  const row = rowOf(entry, today)
+  const counterpart = counterpartOf(row.counterpart, tab)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
 
-  const answer = async (choice) => {
+  const confirmAnswer = async () => {
     setBusy(true)
     setError(null)
     try {
-      const { item } = await postAnswer({ book: row.book, id: row.id, text: choice.label, recommend: choice.recommend })
+      const { item } = await postAnswer({ book: row.book, id: row.id, ...row.humanAnswer })
       applyAnswered(item)
     } catch (caught) {
       setError(caught)
@@ -27,31 +30,21 @@ export default function YourTurnRow({ entry, tab, t }) {
   }
 
   return (
-    <article className="deck-row" data-testid="deck-row" data-book={row.book} data-item={row.id}>
-      <RowHead row={row} tab={tab} t={t} />
-      {row.conclusion && <p className="deck-row-conclusion" data-testid="deck-row-conclusion">{row.conclusion}</p>}
-      {row.recommendation && (
-        <p className="deck-row-recommendation" data-testid="deck-row-recommendation">
-          <span className="deck-row-label">{t('deck.recommendation')}</span> {row.recommendation}
-        </p>
-      )}
-      {row.choices.length > 0 && (
-        <div className="deck-row-choices" data-testid="deck-row-choices">
-          {row.choices.map((choice) => (
-            <button
-              key={`${choice.recommend ? 'r' : 'c'}:${choice.label}`}
-              type="button"
-              className={`deck-choice${choice.recommended ? ' deck-choice-recommended' : ''}`}
-              disabled={busy}
-              onClick={() => answer(choice)}
-              data-testid="deck-choice"
-            >
-              {choice.label}
-            </button>
-          ))}
+    <article className={`deck-turn-row${row.state === 'waiting' ? ' deck-turn-row-waiting' : ''}`} data-testid="deck-row" data-book={row.book} data-item={row.id}>
+      <RowHead row={row} counterpart={counterpart}>
+        {row.conclusion && <span className="deck-turn-line" data-testid="deck-row-conclusion">{row.conclusion}</span>}
+        {row.waiting && <span className="deck-turn-line" data-testid="deck-row-waiting">{t('deck.turn_waiting', { text: row.waiting })}</span>}
+      </RowHead>
+      <RowCells row={row} counterpart={counterpart} t={t} />
+      {row.needsHuman && (
+        <div className="deck-turn-extra" data-testid="deck-row-human">
+          <span className="deck-turn-human-note">🔒 {t('deck.turn_human_note')}</span>
+          <button type="button" className="deck-turn-button" disabled={busy || !row.humanAnswer} onClick={confirmAnswer} data-testid="deck-confirm-human">
+            {t('deck.turn_confirm_human')}
+          </button>
         </div>
       )}
-      {error && <p className="deck-row-error" role="alert" data-testid="deck-row-error">{errorText(error, t)}</p>}
+      {error && <p className="deck-turn-error" role="alert" data-testid="deck-row-error">{errorText(error, t)}</p>}
     </article>
   )
 }
