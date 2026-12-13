@@ -17,7 +17,7 @@ from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_
 from backend._common.state import sessions_meta
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender, tab_opener
+from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender, row_conversation, tab_opener
 from backend.deck.doors.changes_view import read_changes
 from backend.deck.doors.caller import OPERATOR_WRITER
 from backend.deck.doors.fork_view import forks_of
@@ -154,6 +154,21 @@ async def post_open_tab(request: Request, tab: str) -> dict:
     its own conversation, one that runs is left. `deck_tab_gone` (404) for a tab that is closed."""
     _from_the_operators_screen(request)
     return await tab_opener.open_tab(tab)
+
+
+@router.post("/deck/operator/items/{book}/{item}/conversation")
+async def post_open_row_conversation(request: Request, book: str, item: int) -> dict:
+    """Open the conversation a row is talked about in, so that the screen moves to it: the row's own tab (or fork) as the door of a
+    tab opens it, and for a row whose tab is gone or that has none, the tab of the tier that holds the row, which takes the row
+    over (`taken_over`). `deck_no_conversation` (409) for a row nobody holds."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, book)
+    try:
+        result = await row_conversation.open_row_conversation(declaration, database, item)
+    except Refused as error:
+        raise_refused(error)
+    deck_wake.changed(declaration.name)
+    return result
 
 
 def _book_picture(book: BookDeclaration, database: DeckDatabase) -> dict[str, Any]:

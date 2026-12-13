@@ -5,7 +5,7 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postOpenRowConversation: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
 import YourTurn from '../../../src/features/deck/YourTurn.jsx'
@@ -59,11 +59,12 @@ describe('the tab column', () => {
     expect(cell('How many colours?', 'deck-row-go').textContent).toBe('Talk ›')
   })
 
-  it('opens a fork that sleeps before it moves to its conversation', async () => {
-    api.postOpenTab.mockResolvedValue({ ok: true, tab: 'tab-fork', title: 'fork-colours', was: 'asleep', opened: true, fork: true })
+  it('asks the door of the row for a fork that sleeps, which opens it before the screen moves to its conversation', async () => {
+    api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-fork', title: 'Colours', was: 'asleep', opened: true, fork: true,
+      taken_over: false, forked: false })
     await show([FORK_TALK])
     fireEvent.click(cell('How many colours?', 'deck-row-go'))
-    await waitFor(() => expect(api.postOpenTab).toHaveBeenCalledWith('tab-fork'))
+    await waitFor(() => expect(api.postOpenRowConversation).toHaveBeenCalledWith({ book: FORK_TALK.item.book, id: FORK_TALK.item.id }))
   })
 
   it('does not call a child tab a fork', async () => {

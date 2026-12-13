@@ -2996,6 +2996,26 @@ export interface PostDeckOperatorTabsTabOpenResponse {
   fork: boolean
 }
 
+/** POST /deck/operator/items/{book}/{item}/conversation response */
+export interface PostDeckOperatorItemsBookItemConversationResponse {
+  ok: boolean
+  /** the tab the screen moves to */
+  tab: string
+  title: string
+  /** asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already */
+  was: "asleep" | "running"
+  /** true when a claude was started for the tab by this call */
+  opened: boolean
+  /** true for a fork Deck made to hold a question of the operator's */
+  fork: boolean
+  /** true when the row's own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on) */
+  taken_over: boolean
+  /** true when this call made the fork because the row's tab was at work (the fork is the row's counterpart tab from now on) */
+  forked: boolean
+  /** only with forked: the fork as `GET /sessions` lists it (the screen puts it in its list before it moves to it) */
+  forked_session?: Record<string, unknown>
+}
+
 /** POST /deck/operator/confirm request body */
 export interface PostDeckOperatorConfirmRequest {
   book: string

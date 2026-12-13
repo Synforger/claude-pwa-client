@@ -13,6 +13,7 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorChangesSeenResponse} SeenResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsResponse} ItemsResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorTabsTabOpenResponse} OpenTabResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookItemConversationResponse} RowConversationResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorOutlookResponse} OutlookResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookReorderResponse} ReorderResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookItemStateResponse} StateResponse */
@@ -83,6 +84,16 @@ export function postAnswer({ book, id, text, recommend }) {
  */
 export function postOpenTab(tab) {
   return call(`/deck/operator/tabs/${encodeURIComponent(tab)}/open`, postJson({}))
+}
+
+/**
+ * Open the conversation of a row whose own tab is gone or that has none: the backend opens the tab of the tier that holds the row, which
+ * takes the row over (`taken_over`), and answers with that tab. A row nobody holds is `DeckApiError('deck_no_conversation')`.
+ * @param {{ book: string, id: number }} row
+ * @returns {Promise<RowConversationResponse>}
+ */
+export function postOpenRowConversation({ book, id }) {
+  return call(`/deck/operator/items/${encodeURIComponent(book)}/${encodeURIComponent(id)}/conversation`, postJson({}))
 }
 
 /**

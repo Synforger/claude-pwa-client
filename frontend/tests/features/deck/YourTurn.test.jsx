@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({
-  fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postDecideProposal: vi.fn(), postConfirmEntry: vi.fn(),
+  fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postOpenRowConversation: vi.fn(), postDecideProposal: vi.fn(), postConfirmEntry: vi.fn(),
   fetchChanges: vi.fn(), postSeenChanges: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), postReorder: vi.fn(), fetchItems: vi.fn(),
 }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
@@ -26,6 +26,9 @@ beforeEach(() => {
   api.fetchYourTurn.mockResolvedValue(SAMPLE_RESPONSE)
   api.fetchChanges.mockResolvedValue({ ok: true, changes: [] })
   api.postOpenTab.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false })
+  // The one door of "to the conversation" of a row: it answers with the tab of the row (its own, unless the backend moved the row on).
+  api.postOpenRowConversation.mockImplementation(async () => ({
+    ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false, taken_over: false, forked: false }))
   setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1 }, { id: 'tab-other', title: 'Other', created_at: 2 }])
   setActiveId('tab-other')
   act(() => applyDeckFrame({ revisions: { personal: 1 }, your_turn: 2 }))
@@ -187,12 +190,13 @@ describe('the drawer', () => {
 })
 
 describe('going to the conversation', () => {
-  it('moves to the counterpart tab and leaves the Deck screen when the head of a row is pressed, without opening a tab that is awake', async () => {
+  it('asks the door of the row and moves to the tab it answers with, leaving the Deck screen, when the head of a row is pressed', async () => {
     act(() => setOverlay('deck', true))
     await show()
     fireEvent.click(part(rowOf('Where do the books live?'), 'deck-row-head'))
-    expect(getSessionsSnapshot().activeId).toBe('tab-deck')
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
     expect(getUiSnapshot().overlays.deck).toBe(false)
+    expect(api.postOpenRowConversation).toHaveBeenCalledTimes(1)
     expect(api.postOpenTab).not.toHaveBeenCalled()
   })
 
@@ -202,23 +206,24 @@ describe('going to the conversation', () => {
     const go = part(rowOf('Where do the books live?'), 'deck-row-go')
     expect(go.textContent).toBe('Talk ›')
     fireEvent.click(go)
-    expect(getSessionsSnapshot().activeId).toBe('tab-deck')
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
     expect(getUiSnapshot().overlays.deck).toBe(false)
   })
 
-  it('opens a tab that sleeps first, and moves when the backend has opened it', async () => {
-    setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1, asleep: true }, { id: 'tab-other', title: 'Other', created_at: 2 }])
+  it('moves to the fork the backend made for the press (the tab was at work), putting the fork in the list first', async () => {
+    api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-new-fork', title: 'Fork', was: 'running', opened: false, fork: true, taken_over: false,
+      forked: true, forked_session: { id: 'tab-new-fork', title: 'Fork', created_at: 3, parent_id: 'tab-deck', deck_fork: 'personal:23' } })
     act(() => setOverlay('deck', true))
     await show()
     fireEvent.click(part(rowOf('Where do the books live?'), 'deck-row-go'))
-    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
-    expect(api.postOpenTab).toHaveBeenCalledWith('tab-deck')
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-new-fork'))
+    expect(getSessionsSnapshot().sessions.map(s => s.id)).toContain('tab-new-fork')
     expect(getUiSnapshot().overlays.deck).toBe(false)
   })
 
-  it('opens a tab that is not in the list first and moves to it', async () => {
+  it('goes through the row to the tab that holds it when the row\'s own tab is gone from the list, and moves to that tab', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
-    api.postOpenTab.mockResolvedValue({ ok: true, tab: 'tab-gone', title: 'Gone', was: 'asleep', opened: true, fork: false })
+    api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false, taken_over: true })
     act(() => setOverlay('deck', true))
     await show()
     const row = rowOf('How should the week look on a phone?')
@@ -227,26 +232,38 @@ describe('going to the conversation', () => {
     expect(textOf(row, 'deck-row-due')).toBe('due 12/9')
     expect(part(row, 'deck-row-due').className).toContain('deck-row-due-late')
     fireEvent.click(part(row, 'deck-row-go'))
-    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-gone'))
-    expect(api.postOpenTab).toHaveBeenCalledWith('tab-gone')
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
+    expect(api.postOpenRowConversation).toHaveBeenCalledWith({ book: OPEN_TALK.item.book, id: OPEN_TALK.item.id })
+    expect(api.postOpenTab).not.toHaveBeenCalled()
   })
 
-  it('stays on the screen and says so when the tab is gone for good or cannot be started', async () => {
+  it('stays on the screen and says so when no tab holds the row', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
-    api.postOpenTab.mockRejectedValue(new DeckApiError('deck_tab_gone', 'そのタブはもうありません: tab-gone', 404))
+    api.postOpenRowConversation.mockRejectedValue(new DeckApiError('deck_no_conversation', 'No tab holds this row, so there is no conversation to go to.', 409))
     act(() => setOverlay('deck', true))
     await show()
     fireEvent.click(part(rowOf('How should the week look on a phone?'), 'deck-row-head'))
-    expect((await screen.findByTestId('deck-row-error')).textContent).toBe('そのタブはもうありません: tab-gone')
+    expect((await screen.findByTestId('deck-row-error')).textContent).toBe('No tab holds this row, so there is no conversation to go to.')
     expect(getSessionsSnapshot().activeId).toBe('tab-other')
     expect(getUiSnapshot().overlays.deck).toBe(true)
+  })
+
+  it('has a way to a conversation for a row that has no tab at all', async () => {
+    const loose = { ...OPEN_TALK, item: { ...OPEN_TALK.item, counterpart_tab: null } }
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [loose] })
+    api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false, taken_over: true })
+    act(() => setOverlay('deck', true))
+    await show()
+    fireEvent.click(part(rowOf('How should the week look on a phone?'), 'deck-row-go'))
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
+    expect(api.postOpenRowConversation).toHaveBeenCalledTimes(1)
   })
 
   it('puts the "Talk ›" on the answered rows too', async () => {
     act(() => setOverlay('deck', true))
     await show()
     fireEvent.click(part(screen.getByTestId('deck-answered-row'), 'deck-row-go'))
-    expect(getSessionsSnapshot().activeId).toBe('tab-deck')
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
   })
 })
 
