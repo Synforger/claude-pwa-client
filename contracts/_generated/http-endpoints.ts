@@ -2901,11 +2901,10 @@ export interface GetDeckOperatorItemsResponse {
       health_advice: Record<string, string>
       /** by row id of a goal or project that has late tasks (open, past their due) under it: their titles, by the ids of the tasks */
       obstacles: Record<string, string[]>
-      /** by row id of a question of the operator's that a fork Deck made holds: the fork's tab, its title and whether it sleeps */
+      /** by row id of a question of the operator's that a fork Deck made holds: the fork's tab and its title (whether the tab sleeps is read from the list's row of the tab) */
       forks: Record<string, {
           tab: string
           title: string
-          asleep: boolean
         }>
       /** by row id of an open subtask: how many child tabs that took it up (a `started` line of its record) are working now; a subtask with none is left out */
       working_children: Record<string, number>

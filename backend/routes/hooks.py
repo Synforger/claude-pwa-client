@@ -42,6 +42,7 @@ from backend.terminal import input_ready, pty_discover
 from backend.terminal.prompt_detector_loop import note_turn_ended
 from backend.terminal.pty_discover import runs_inside_another_claude
 from backend.cli.claude_sessions import pid_of_conversation
+from backend.sleep.sleep_mark import clear_when_awake
 from backend.sleep.sleep_sensors import note_woken
 import backend.rollover.rollover as rollover
 from backend.cache_warm import warm_mark, warm_patrol
@@ -317,6 +318,9 @@ async def _handle_session_start(ctx: HookContext) -> dict:
     # A conversation was just opened in the tab (= also `/resume` inside a running claude, which starts no process):
     # its quiet time starts over, or an old conversation reopened by hand would be put to sleep within a minute.
     note_woken(ctx.pwa_sid_hdr)
+    # The claude that started is awake, so the sleep mark of the tab comes off now and not at the patrol's next look.
+    # It is not in `mark_ready`, which a failed start and a re-attach call too.
+    await _clear_sleep_mark(ctx)
     # A claude may start after the backend stopped looking for it, or replace the one it saw, so the tier
     # (= what the list and the memo follow) is read again from the claude that just started.
     asyncio.create_task(pty_discover.refresh_tier(ctx.pwa_sid_hdr))
@@ -327,6 +331,17 @@ async def _handle_session_start(ctx: HookContext) -> dict:
     )
     return {"ok": ctx.bound_path is not None, "pwa_sid": ctx.pwa_sid_hdr,
             "bound": str(ctx.bound_path) if ctx.bound_path else None}
+
+
+async def _clear_sleep_mark(ctx: HookContext) -> None:
+    """Take the sleep mark off the tab of a SessionStart; a failure is logged and does not break the hook's answer."""
+    meta = sessions_meta.get(ctx.pwa_sid_hdr)
+    if meta is None:
+        return
+    try:
+        await clear_when_awake(meta, bound_claude_sid=ctx.claude_sid)
+    except Exception:
+        logger.exception("SessionStart: the sleep mark was not taken off: pwa_sid=%s", ctx.pwa_sid_hdr)
 
 
 async def _handle_stop(ctx: HookContext) -> dict:
