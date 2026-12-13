@@ -7,12 +7,13 @@ import time
 
 import pytest
 
+from backend.deck.proposal import EntryKind, ProposalWords
 from backend.deck.refused import Refused
 from backend.deck.rules.dates import local_day
 from backend.deck.rules.proposal_rules import default_name
 from backend.deck.store import proposal_rows
 from backend.deck.store.migration_list import MIGRATIONS
-from backend.deck.service import item_service, proposal_service, read_service
+from backend.deck.service import item_service, permanent_service, proposal_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import NoticeKind, State
 from backend.tests.deck.builders import HUMAN, build_tree, tab, task
@@ -21,9 +22,17 @@ ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")
 
 
-def put(database: DeckDatabase, ids: dict, title: str, *, proposal: str | None = None, reason: str | None = None, writer=ALPHA) -> int:
+def words_of(reason: str = "why") -> ProposalWords:
+    """The three texts a new bundle comes with."""
+    return ProposalWords(reason, "moves the rows under the project", "the operator asked for it")
+
+
+def put(database: DeckDatabase, ids: dict, title: str, *, proposal: str | None = None, reason: str | None = None, writer=ALPHA,
+        words: ProposalWords | None = None) -> int:
+    """Put a provisional row forward; with a `proposal` name the bundle is made with texts (`reason` for its reason) unless `words` says other."""
+    given = words or (words_of(reason or "why") if proposal is not None else None)
     made = item_service.make_item(database, writer, task(parent_id=ids["project"], title=title, state=State.PROVISIONAL, due="2026-12-10"),
-                                  proposal=proposal, reason=reason)
+                                  proposal=proposal, words=given)
     return made.item.id or 0
 
 
@@ -43,7 +52,7 @@ def test_provisional_rows_of_one_tab_and_day_come_to_one_bundle_and_another_tab_
 def test_a_named_bundle_keeps_the_reason_and_a_later_reason_replaces_it(database: DeckDatabase) -> None:
     ids = build_tree(database)
     put(database, ids, "a", proposal="map", reason="the operator asked\nfor a map")
-    put(database, ids, "b", proposal="map")
+    put(database, ids, "b", proposal="map", words=ProposalWords())
     (bundle, entries), = proposal_service.live_proposals(database)
     assert (bundle.name, bundle.reason, len(entries)) == ("map", "the operator asked for a map", 2)
     put(database, ids, "c", proposal="map", reason="and a legend")
@@ -59,12 +68,14 @@ def test_a_proposal_with_a_row_that_is_not_provisional_is_refused_and_a_row_the_
     item_service.make_item(database, HUMAN, task(parent_id=ids["project"], title="mine", state=State.PROVISIONAL, due="2026-12-10"))
     assert live(database) == {}
     assert [item.title for item in proposal_service.unbundled_provisional(database)] == ["mine"]
+    permanent_service.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
+    assert [item.title for item in proposal_service.unbundled_provisional(database)] == ["mine"]
 
 
 def test_a_change_is_recorded_and_writes_nothing_until_the_operator_confirms_it(database: DeckDatabase) -> None:
     ids = build_tree(database)
     bundle, entry = proposal_service.propose_change(database, ALPHA, ids["task"], {"title": "Renamed", "deadline": "2026-12-20", "deadline_with": "the client"},
-                                                    proposal="rename", reason="clearer name")
+                                                    proposal="rename", words=words_of("clearer name"))
     assert (bundle.name, bundle.reason, entry.changes["title"]) == ("rename", "clearer name", "Renamed")
     row = read_service.get_item(database, ids["task"])
     assert row.title == "task" and row.deadline is None
@@ -85,7 +96,7 @@ def test_a_cancel_and_a_new_parent_are_written_by_the_decision(database: DeckDat
                                                                    owner="alpha", deliverable="d", done_condition="c", purpose="p")).id
     moved = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="moves")).id
     gone = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="goes")).id
-    bundle, _ = proposal_service.propose_change(database, ALPHA, moved, {"parent_id": other_project}, proposal="tidy", reason="belongs there")
+    bundle, _ = proposal_service.propose_change(database, ALPHA, moved, {"parent_id": other_project}, proposal="tidy", words=words_of("belongs there"))
     proposal_service.propose_change(database, ALPHA, gone, {"cancel": "not needed"}, proposal="tidy")
     proposal_service.decide(database, HUMAN, bundle.id)
     assert read_service.get_item(database, moved).parent_id == other_project
@@ -162,6 +173,75 @@ def test_the_tab_takes_its_proposal_back_and_no_other_tab_may(database: DeckData
     taken = read_service.get_item(database, row)
     assert (taken.state, taken.cancel_reason) == (State.CANCELLED, "withdrawn: map")
     assert read_service.get_item(database, ids["task"]).title == "task" and live(database) == {}
+
+
+ALPHA_TWO = tab("alpha", "tab-alpha-two")
+
+
+def test_the_tabs_of_one_tier_put_rows_into_one_bundle_of_a_name_and_the_last_tab_is_the_bundles_tab(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    first = put(database, ids, "first", proposal="map")
+    second = put(database, ids, "second", proposal="map", writer=ALPHA_TWO, words=ProposalWords())
+    (bundle, entries), = proposal_service.live_proposals(database)
+    assert [item.id for _, item in entries] == [first, second]
+    assert (bundle.tab, bundle.tier, bundle.summary, bundle.reason) == ("tab-alpha-two", "alpha", words_of().summary, "why")
+    proposal_service.propose_change(database, ALPHA, ids["task"], {"title": "Renamed"}, proposal="map")
+    (bundle, entries), = proposal_service.live_proposals(database)
+    assert (bundle.tab, len(entries)) == ("tab-alpha", 3)
+
+
+def test_a_bundle_named_alike_in_another_tier_is_another_bundle_and_so_is_one_of_another_name(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    put(database, ids, "a", proposal="map")
+    put(database, ids, "b", proposal="map", writer=BETA)
+    put(database, ids, "c", proposal="other", writer=ALPHA_TWO)
+    assert sorted(live(database)) == ["tab-alpha-two/other", "tab-alpha/map", "tab-beta/map"]
+
+
+def test_rows_put_forward_with_no_name_by_two_tabs_of_a_tier_on_one_day_come_to_the_bundle_of_the_day(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    first, second = put(database, ids, "first"), put(database, ids, "second", writer=ALPHA_TWO)
+    (bundle, entries), = proposal_service.live_proposals(database)
+    assert ([item.id for _, item in entries], bundle.tab) == ([first, second], "tab-alpha-two")
+
+
+def test_any_tab_of_the_tier_takes_the_bundle_back_and_a_tab_of_another_tier_may_not(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    row = put(database, ids, "row", proposal="map")
+    (bundle, _), = proposal_service.live_proposals(database)
+    with pytest.raises(Refused) as refused:
+        proposal_service.withdraw(database, BETA, bundle.id)
+    assert refused.value.codes == ["not_the_proposer"]
+    assert proposal_service.withdraw(database, ALPHA_TWO, bundle.id) == 1
+    assert read_service.get_item(database, row).state is State.CANCELLED
+
+
+def test_a_bundle_made_before_the_tier_was_kept_is_the_one_of_its_tab_and_name_until_a_tab_of_the_tier_writes_to_it(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    row = item_service.make_item(database, HUMAN, task(parent_id=ids["project"], title="old", state=State.PROVISIONAL, due="2026-12-10")).item.id
+    with database.transaction() as connection:
+        old = proposal_rows.add_proposal(connection, "tab-alpha", "map", "2026-12-01T09:00:00+09:00", reason="old reason")
+        proposal_rows.add_entry(connection, old.id, EntryKind.ADD, row, {}, "2026-12-01T09:00:00+09:00")
+        # a bundle of the same name that another tab of the tier made before the tier was kept
+        other_old = proposal_rows.add_proposal(connection, "tab-alpha-two", "map", "2026-12-01T09:00:00+09:00")
+    put(database, ids, "new", proposal="map", writer=ALPHA_TWO, words=ProposalWords())
+    with database.reading() as connection:
+        bundles = {bundle.id: bundle for bundle in proposal_rows.list_proposals(connection)}
+    assert (bundles[other_old.id].tab, bundles[other_old.id].tier) == ("tab-alpha-two", "alpha")
+    assert bundles[old.id].tier == "" and bundles[old.id].name == "map"
+    assert len(bundles) == 2
+
+
+def test_a_tab_that_has_a_bundle_made_before_the_tier_was_kept_can_still_take_the_bundle_of_its_tier_of_that_name(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    put(database, ids, "first", proposal="map")
+    with database.transaction() as connection:
+        proposal_rows.add_proposal(connection, "tab-alpha-two", "map", "2026-12-01T09:00:00+09:00")
+    put(database, ids, "second", proposal="map", writer=ALPHA_TWO, words=ProposalWords())
+    with database.reading() as connection:
+        names = sorted((bundle.tab, bundle.name) for bundle in proposal_rows.list_proposals(connection))
+    assert names == [("tab-alpha-two", "map"), ("tab-alpha-two", "map (before)")]
+    assert [bundle.tab for bundle, _ in proposal_service.live_proposals(database)] == ["tab-alpha-two"]
 
 
 @pytest.fixture

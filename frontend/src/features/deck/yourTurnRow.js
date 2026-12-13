@@ -41,12 +41,13 @@ export function todayText(now = new Date()) {
  * tab, else a `tab`, and `asleep` says whether its claude sleeps; a tab that is not in the list is `gone`, which has nothing to go to.
  * @param {string | null} id the row's `counterpart_tab`
  * @param {{ id: string, title: string, parent_id?: string | null, child?: boolean, asleep?: boolean } | null} tab
- * @returns {{ id: string, name: string, kind: 'tab' | 'fork' | 'gone', asleep: boolean } | null} null for a row with no counterpart
+ * @returns {{ id: string, name: string, kind: 'tab' | 'fork' | 'gone', asleep: boolean } | null} null for a row with no counterpart; a tab that is gone
+ *   has no name (its id is not for the operator's eyes)
  */
 export function counterpartOf(id, tab) {
   if (!id) return null
-  if (!tab) return { id, name: id, kind: 'gone', asleep: false }
-  return { id, name: tab.title || id, kind: tab.parent_id && !tab.child ? 'fork' : 'tab', asleep: !!tab.asleep }
+  if (!tab) return { id, name: '', kind: 'gone', asleep: false }
+  return { id, name: tab.title || '', kind: tab.parent_id && !tab.child ? 'fork' : 'tab', asleep: !!tab.asleep }
 }
 
 /** Whether the tab has to be opened before the screen moves to its conversation: one that is gone from the list, or that sleeps. */

@@ -1,6 +1,6 @@
 // What the operator chose in the seats of the Deck screen, kept above the seats so that a seat opened again shows what was chosen in it:
 // in the task seat the view (list, kanban or gantt), the tiers' rows, the order and whether done and cancelled rows show;
-// the choice whether provisional rows show stands for both seats; in the calendar seat
+// whether the kanban shows the subtasks as cards too; the choice whether provisional rows show stands for both seats; in the calendar seat
 // the view (month, week or today) and the tiers' rows; and whether the 7-day outlook band stands open over both. Held in memory only, so a reload starts from the first words.
 
 import { useSyncExternalStore } from 'react'
@@ -19,7 +19,7 @@ export const YOU = 'you'
 export const HAND = 'hand'
 export const PRIORITY = 'priority'
 
-const INITIAL = { taskView: LIST, scope: ALL, order: HAND, showClosed: false, showProvisional: false, calendarView: WEEK, calendarScope: ALL, outlookOpen: true }
+const INITIAL = { taskView: LIST, scope: ALL, order: HAND, showClosed: false, showProvisional: false, showSubtasks: false, calendarView: WEEK, calendarScope: ALL, outlookOpen: true }
 
 const store = createStore(INITIAL, { name: 'deck-seats' })
 

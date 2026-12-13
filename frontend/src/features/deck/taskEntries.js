@@ -11,6 +11,7 @@ import { isInScope, tierResolver } from './tierId.js'
  * @property {import('./boardData.js').Item} item the task
  * @property {import('./boardData.js').Item | null} project the nearest project above it, null for a task that stands in none
  * @property {import('./boardData.js').Item[]} subtasks every subtask of it, in the hand's order
+ * @property {import('./boardData.js').Item | null} parent the task above it when it is a subtask (an entry of `withSubtasks`), else null
  * @property {import('./tierId.js').Tier | null} tier the tier that holds it (its own, else that of the row above)
  * @property {string} book the name of the book it is in
  */
@@ -18,9 +19,10 @@ import { isInScope, tierResolver } from './tierId.js'
 /**
  * @param {import('./boardData.js').Book[]} books
  * @param {import('./tierId.js').Tier | null} scope the tier the screen is narrowed to (the tasks that tier holds and the tiers below it), null for all
+ * @param {{ withSubtasks?: boolean }} [options] `withSubtasks` puts each subtask of a task after it as an entry of its own (the kanban's check "subtasks too"); a subtask under a standing task (a question to the operator) is no entry
  * @returns {TaskEntry[]}
  */
-export function taskEntries(books, scope) {
+export function taskEntries(books, scope, { withSubtasks = false } = {}) {
   const entries = []
   for (const book of books) {
     const groups = childrenByParent(book.items)
@@ -32,9 +34,14 @@ export function taskEntries(books, scope) {
           continue
         }
         if (item.permanent_key) continue
+        const subtasks = groups.get(item.id) || []
         const tier = tierOf(item)
-        if (scope && !isInScope(tier, scope)) continue
-        entries.push({ item, project, subtasks: groups.get(item.id) || [], tier, book: book.name })
+        if (!scope || isInScope(tier, scope)) entries.push({ item, project, subtasks, tier, parent: null, book: book.name })
+        if (!withSubtasks) continue
+        for (const sub of subtasks) {
+          const subTier = tierOf(sub)
+          if (!scope || isInScope(subTier, scope)) entries.push({ item: sub, project, subtasks: [], tier: subTier, parent: item, book: book.name })
+        }
       }
     }
     walk(null, null)

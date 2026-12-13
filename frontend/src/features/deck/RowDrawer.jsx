@@ -41,7 +41,7 @@ export function RowDrawer({ row, counterpart, t, children }) {
           </Field>
         )}
         {days.length > 0 && <Field name={t('deck.turn_d_days')} testid="deck-drawer-days">{days.join(' · ')}</Field>}
-        {counterpart && <Field name={t('deck.turn_d_asked')} testid="deck-drawer-asked">{counterpart.name}</Field>}
+        {counterpart?.name && <Field name={t('deck.turn_d_asked')} testid="deck-drawer-asked">{counterpart.name}</Field>}
         {row.why && <Field name={t('deck.turn_d_why')} testid="deck-drawer-why">{row.why}</Field>}
         {row.answer && <Field name={t('deck.turn_d_answer')} testid="deck-drawer-answer">{row.answer}</Field>}
         {row.evidence && <Field name={t('deck.turn_d_evidence')} testid="deck-drawer-evidence">{row.evidence}</Field>}

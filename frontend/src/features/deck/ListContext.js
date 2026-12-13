@@ -18,6 +18,9 @@ import { createContext, useContext } from 'react'
  * @property {{ id: number } | null} drag the row being dragged
  * @property {{ id: number, side: 'before' | 'after' } | null} dropAt where it would land
  * @property {(item: import('./boardData.js').Item) => void} toggle press or release the fold of a row
+ * @property {{ bundle: object, entryOf: Map<number, object>, shown: Set<number>, toggleRow: (id: number) => void } | undefined} proposal
+ *   only in the drawer of a proposal, which draws its rows with the list's own parts: the bundle, the entry of each row it is about, the rows whose
+ *   own drawer is open and the press that opens one. A list that is not a proposal's has none.
  * @property {{ closeGoal: (item: import('./boardData.js').Item) => void, moveDeadline: (item: import('./boardData.js').Item) => void } | undefined} ask
  *   what the operator writes from the list (the other screens that draw rows give none, so a goal's ⋯ and a ⚑ deadline are not pressable there)
  */

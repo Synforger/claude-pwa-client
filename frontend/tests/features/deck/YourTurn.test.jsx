@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({
-  fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postOpenRowConversation: vi.fn(), postDecideProposal: vi.fn(), postConfirmEntry: vi.fn(),
+  fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postOpenRowConversation: vi.fn(), postDecideProposal: vi.fn(), postConfirmEntry: vi.fn(), postOpenProposalConversation: vi.fn(),
   fetchChanges: vi.fn(), postSeenChanges: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), postReorder: vi.fn(), fetchItems: vi.fn(),
 }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
@@ -18,6 +18,8 @@ import { applyDeckFrame, getSnapshot as getDeckSnapshot, resetDeck } from '../..
 import { getSnapshot as getSessionsSnapshot, setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
 import { WAITING, realYourTurn } from './sampleRealBoard.js'
+import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
+import { getSnapshot as getBoardSnapshot, resetBoard } from '../../../src/features/deck/boardState.js'
 import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => {
@@ -37,7 +39,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); setOverlay('deck', false); setSessions([]) })
+  act(() => { resetDeck(); resetBoard(); setOverlay('deck', false); setSessions([]) })
   vi.resetAllMocks()
   vi.useRealTimers()
 })
@@ -228,7 +230,8 @@ describe('going to the conversation', () => {
     act(() => setOverlay('deck', true))
     await show()
     const row = rowOf('How should the week look on a phone?')
-    expect(textOf(row, 'deck-row-tab')).toBe('tab-gone')
+    expect(part(row, 'deck-row-tab')).toBeNull()
+    expect(row.textContent).not.toContain('tab-gone')
     expect(textOf(row, 'deck-row-tab-note')).toBe('Not open')
     expect(textOf(row, 'deck-row-due')).toBe('due 12/9')
     expect(part(row, 'deck-row-due').className).toContain('deck-row-due-late')
@@ -343,6 +346,9 @@ describe('the changed column', () => {
 })
 
 describe('the proposals', () => {
+  beforeEach(() => {
+    api.fetchItems.mockResolvedValue(PROPOSAL_BOARD)
+  })
   const proposalsView = async () => {
     await show()
     fireEvent.click(screen.getByTestId('deck-switch-proposals'))
@@ -351,8 +357,12 @@ describe('the proposals', () => {
   const openCard = async () => {
     await proposalsView()
     fireEvent.click(part(card(), 'deck-row-toggle'))
+    await waitFor(() => expect(screen.getAllByTestId('deck-proposal-entry').length).toBeGreaterThan(0))
+    // the rows of the book come as the drawer opens; the tree is drawn from them
+    await waitFor(() => expect(getBoardSnapshot().loaded).toBe(true))
   }
-  const entryOf = (title) => screen.getAllByTestId('deck-proposal-entry').find((entry) => textOf(entry, 'deck-proposal-title') === title)
+  const entryOf = (title) => screen.getAllByTestId('deck-proposal-entry').find((entry) => entry.closest('[data-testid="deck-list-row"]').querySelector('[data-testid="deck-list-title"]').textContent === title)
+  const rowOfTitle = (title) => screen.getAllByTestId('deck-list-row').find((row) => row.querySelector('[data-testid="deck-list-title"]')?.textContent === title)
 
   it('switches between the questions and the proposals, each with its count', async () => {
     await show()
@@ -366,35 +376,128 @@ describe('the proposals', () => {
     expect(screen.getByTestId('deck-group-open')).not.toBeNull()
   })
 
-  it('shows a proposal shut as one card: the tab that put it forward, its bundle name, how many entries, the reason and the way to the conversation', async () => {
+  it('shows a proposal shut as one card read like a pull request: what it does as the heading, the counts and the places under it, who put it forward, why, and out of what talk', async () => {
     await proposalsView()
-    expect(textOf(card(), 'deck-proposal-tab')).toBe('Deck tab')
-    expect(textOf(card(), 'deck-proposal-name')).toBe('map')
-    expect(textOf(card(), 'deck-proposal-count')).toBe('4 rows')
-    expect(textOf(card(), 'deck-proposal-reason')).toBe('The week needs a map of the screens')
+    await waitFor(() => expect(getBoardSnapshot().loaded).toBe(true))
+    expect(textOf(card(), 'deck-proposal-title')).toBe('Put a map screen under Deck core and tidy three of its tasks')
+    expect(textOf(card(), 'deck-proposal-counts')).toBe('add 1 · move 1 · cancel 1 · change 1')
+    expect(textOf(card(), 'deck-proposal-route')).toBe('Goes to: Ship Deck › Deck core・Deck views')
+    expect(textOf(card(), 'deck-proposal-by')).toBe('AP / Deck · Deck tab')
+    expect(textOf(card(), 'deck-proposal-reason')).toBe('Why: The week needs a map of the screens')
+    expect(textOf(card(), 'deck-proposal-context')).toBe('From the conversation: operator: "the week has no map of the screens"\nthe tab saw three tasks that no longer fit')
     expect(part(card(), 'deck-proposal-body')).toBeNull()
     expect(part(card(), 'deck-proposal-decide')).toBeNull()
   })
 
-  it('goes to the conversation of the tab that put it forward', async () => {
+  it('never shows the name of the bundle nor the id of a tab', async () => {
+    await proposalsView()
+    expect(card().textContent).not.toContain('map ·')
+    expect(card().querySelector('.deck-proposal-name')).toBeNull()
+    expect(card().textContent).not.toMatch(/tab-deck|ses_/)
+  })
+
+  it('says how many rows the bundle adds, moves, cancels and changes instead of a sentence when it was made before the tabs gave one, and names the tier of its first row', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [{ ...PROPOSAL, summary: '', context: '', tier: 'agent_a:tiers/AP/tiers/Deck' }] })
+    await proposalsView()
+    expect(textOf(card(), 'deck-proposal-title')).toBe('add 1 · move 1 · cancel 1 · change 1')
+    expect(part(card(), 'deck-proposal-counts')).toBeNull()
+    expect(part(card(), 'deck-proposal-context')).toBeNull()
+    expect(textOf(card(), 'deck-proposal-by')).toBe('AP / Deck · Deck tab')
+  })
+
+  it('goes to the conversation of the proposal through its own door, and moves to the tab the door answers with', async () => {
+    api.postOpenProposalConversation.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false, taken_over: false })
     act(() => setOverlay('deck', true))
     await proposalsView()
     fireEvent.click(part(card(), 'deck-proposal-go'))
-    expect(getSessionsSnapshot().activeId).toBe('tab-deck')
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
+    expect(api.postOpenProposalConversation).toHaveBeenCalledWith({ book: 'personal', proposal: 4 })
+    expect(api.postOpenTab).not.toHaveBeenCalled()
+    expect(getUiSnapshot().overlays.deck).toBe(false)
   })
 
-  it('opens into the tree: the way once, a "+" before the row to add, old → new for a change, the place a row moves to, a cancel with its reason', async () => {
+  it('goes to the head tab of the tier when the tab that put the proposal forward is gone, and shows no id of the gone tab anywhere', async () => {
+    setSessions([{ id: 'tab-head', title: 'Deck head', created_at: 1 }, { id: 'tab-other', title: 'Other', created_at: 2 }])
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [{ ...PROPOSAL, tab: 'ses_gone1234' }] })
+    api.postOpenProposalConversation.mockResolvedValue({ ok: true, tab: 'tab-head', title: 'Deck head', was: 'running', opened: false, fork: false, taken_over: true })
+    act(() => setOverlay('deck', true))
+    await proposalsView()
+    expect(textOf(card(), 'deck-proposal-by')).toBe('AP / Deck')
+    expect(card().textContent).not.toContain('ses_')
+    fireEvent.click(part(card(), 'deck-proposal-go'))
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-head'))
+    expect(api.postOpenProposalConversation).toHaveBeenCalledWith({ book: 'personal', proposal: 4 })
+  })
+
+  it('says a gone tab is closed without its id when the door refuses with the sentence that names it', async () => {
+    api.postOpenProposalConversation.mockRejectedValue(new DeckApiError('deck_tab_gone', 'そのタブはもうありません: ses_gone1234', 404))
+    await proposalsView()
+    fireEvent.click(part(card(), 'deck-proposal-go'))
+    const line = await screen.findByTestId('deck-proposal-error-line')
+    expect(line.textContent).toBe('That tab is closed now')
+    expect(screen.getByTestId('deck-inbox').textContent).not.toContain('ses_')
+  })
+
+  it('opens into the list\'s own rows: the goal, the project and the rows of the entries, each in the colour and the columns of its level', async () => {
     await openCard()
-    expect([...card().querySelectorAll('[data-testid="deck-proposal-step"]')].map((step) => step.textContent)).toEqual(['Ship Deck', 'Deck core'])
-    const added = entryOf('Maybe a map screen')
-    expect(part(added, 'deck-proposal-plus')).not.toBeNull()
-    expect(part(entryOf('Tables and rules'), 'deck-proposal-plus')).toBeNull()
+    const tree = screen.getByTestId('deck-proposal-tree')
+    expect([...tree.querySelectorAll('[data-level="goal"],[data-level="project"]')].map((row) => [row.dataset.level, row.querySelector('[data-testid="deck-list-title"]').textContent])).toEqual([
+      ['goal', 'Ship Deck'], ['project', 'Deck core'], ['project', 'Deck views'],
+    ])
+    const task = rowOfTitle('Tables and rules')
+    expect(task.className).toContain('deck-task')
+    expect([...task.querySelectorAll('[data-col]')].map((cell) => cell.dataset.col)).toEqual(['state', 'due', 'deadline', 'marks', 'tier', 'condition'])
+    expect(textOf(task, 'deck-list-condition')).toBe('Done when: Tests pass')
+    expect(part(task, 'deck-list-handle')).toBeNull()
+    expect(textOf(rowOfTitle('Maybe a map screen'), 'deck-list-condition')).toBe('Done when: A map of the screens is in the plan')
+  })
+
+  it('puts a + before the row to add, a → before the row that moves, a ✕ and the reason before the row to cancel, and old → new for a change', async () => {
+    await openCard()
+    expect(textOf(rowOfTitle('Maybe a map screen'), 'deck-proposal-sign')).toBe('+')
+    const moved = rowOfTitle('Week on a phone')
+    expect(textOf(moved, 'deck-proposal-sign')).toBe('→')
+    expect(moved.closest('[data-row-id="3"]')).not.toBeNull()
+    expect(entryOf('Week on a phone').querySelector('[data-field="parent_id"]').textContent).toBe('Moves toDeck core→Deck views')
+    const cancelled = rowOfTitle('Old idea')
+    expect(textOf(cancelled, 'deck-proposal-sign')).toBe('✕')
+    expect(part(cancelled, 'deck-list-title').className).toContain('deck-proposal-struck')
+    expect(textOf(cancelled, 'deck-proposal-cancel')).toBe('Cancel: No longer needed')
+    expect(part(rowOfTitle('Tables and rules'), 'deck-proposal-sign')).toBeNull()
     const diffs = [...entryOf('Tables and rules').querySelectorAll('[data-testid="deck-proposal-diff"]')]
     expect(diffs.map((diff) => diff.textContent)).toEqual(['TitleTables and rules→Tables', '⚑ Deadlinenone→2026-12-20', 'Promised tonone→the client'])
-    expect(entryOf('Week on a phone').querySelector('[data-field="parent_id"]').textContent).toBe('Moves toDeck core→Deck views')
-    const cancelled = entryOf('Old idea')
-    expect(part(cancelled, 'deck-proposal-title').className).toContain('deck-proposal-struck')
-    expect(textOf(cancelled, 'deck-proposal-cancel')).toBe('Cancel: No longer needed')
+  })
+
+  it('shows faintly the rows that are in the place the rows land in now, a few of them, and says how many more the list has', async () => {
+    await openCard()
+    const beside = ['Neighbour 1', 'Neighbour 2', 'Neighbour 3', 'Neighbour 4']
+    for (const title of beside) expect(rowOfTitle(title).className).toContain('deck-list-way')
+    expect(rowOfTitle('Neighbour 5')).toBeUndefined()
+    expect(rowOfTitle('Views plan').className).toContain('deck-list-way')
+    expect(part(rowOfTitle('Neighbour 1'), 'deck-proposal-entry')).toBeNull()
+    expect(rowOfTitle('Tables and rules').className).not.toContain('deck-list-way')
+    expect(textOf(screen.getByTestId('deck-proposal-tree'), 'deck-proposal-more')).toBe('2 more rows in the list')
+  })
+
+  it('opens the drawer of a row that is pressed, the same one the rows of the questions have, and shuts it when it is pressed again', async () => {
+    await openCard()
+    const task = rowOfTitle('Tables and rules')
+    expect(part(task, 'deck-row-drawer')).toBeNull()
+    fireEvent.click(part(task, 'deck-proposal-row'))
+    expect(part(rowOfTitle('Tables and rules'), 'deck-row-drawer')).not.toBeNull()
+    expect(textOf(rowOfTitle('Tables and rules'), 'deck-drawer-days')).toBe('Daysdue 12/13')
+    fireEvent.click(part(rowOfTitle('Tables and rules'), 'deck-proposal-row'))
+    expect(part(rowOfTitle('Tables and rules'), 'deck-row-drawer')).toBeNull()
+  })
+
+  it('draws the way from what the proposal carries while the book has not been read', async () => {
+    api.fetchItems.mockRejectedValue(new DeckApiError('network', '', 0))
+    await proposalsView()
+    fireEvent.click(part(card(), 'deck-row-toggle'))
+    await waitFor(() => expect(screen.getAllByTestId('deck-proposal-entry').length).toBeGreaterThan(0))
+    expect(rowOfTitle('Ship Deck')).not.toBeUndefined()
+    expect(rowOfTitle('Deck core')).not.toBeUndefined()
+    expect(textOf(rowOfTitle('Maybe a map screen'), 'deck-proposal-sign')).toBe('+')
   })
 
   it('decides the whole bundle with the one button, and the card leaves', async () => {
@@ -409,7 +512,7 @@ describe('the proposals', () => {
     api.postConfirmEntry.mockResolvedValue({ ok: true, settled: 1, left: 3, told: [] })
     await openCard()
     fireEvent.click(part(entryOf('Tables and rules'), 'deck-proposal-confirm'))
-    await waitFor(() => expect(textOf(card(), 'deck-proposal-count')).toBe('3 rows'))
+    await waitFor(() => expect(textOf(card(), 'deck-proposal-counts')).toBe('add 1 · move 1 · cancel 1'))
     expect(api.postConfirmEntry).toHaveBeenCalledWith({ book: 'personal', proposal: 4, entry: 12 })
     expect(entryOf('Tables and rules')).toBeUndefined()
   })
@@ -428,14 +531,15 @@ describe('the proposals', () => {
     expect(screen.getByTestId('deck-proposal')).not.toBeNull()
   })
 
-  it('keeps the provisional rows that are in no proposal in a card of their own, with no way to a conversation, decided row by row', async () => {
+  it('keeps the provisional rows that are in no proposal in a card whose heading says so, with the tier of the row\'s owner and no way to a conversation, decided row by row', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [LOOSE] })
     api.postConfirm.mockResolvedValue({ ok: true, item: { ...LOOSE.entries[0].item, state: 'todo' } })
     await proposalsView()
-    expect(textOf(card(), 'deck-proposal-tab')).toBe('Provisional rows in no proposal')
+    expect(textOf(card(), 'deck-proposal-title')).toBe('1 provisional rows in no bundle')
+    expect(textOf(card(), 'deck-proposal-by')).toBe('AP / Deck')
     expect(part(card(), 'deck-proposal-go')).toBeNull()
     fireEvent.click(part(card(), 'deck-row-toggle'))
-    fireEvent.click(part(card(), 'deck-proposal-decide'))
+    fireEvent.click(await screen.findByTestId('deck-proposal-decide'))
     await waitFor(() => expect(screen.queryByTestId('deck-proposal')).toBeNull())
     expect(api.postConfirm).toHaveBeenCalledWith({ book: 'personal', id: 10 })
     expect(api.postDecideProposal).not.toHaveBeenCalled()
@@ -444,13 +548,24 @@ describe('the proposals', () => {
   it('marks a fork as the tab of the card when the tab that put it forward is one', async () => {
     setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1, parent_id: 'tab-other' }, { id: 'tab-other', title: 'Other', created_at: 2 }])
     await proposalsView()
-    expect(textOf(card(), 'deck-proposal-tab')).toBe('⑂ Deck tab')
+    expect(textOf(card(), 'deck-proposal-by')).toBe('AP / Deck · ⑂ Deck tab')
   })
 
   it('says no tab has put anything forward when there is no proposal', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [] })
     await proposalsView()
     expect(screen.getByTestId('deck-proposals-empty')).not.toBeNull()
+  })
+
+  it('has no id of a tab that is gone in the words of the questions or of the proposals, whichever view the operator reads', async () => {
+    const gone = { ...OPEN_TALK, item: { ...OPEN_TALK.item, counterpart_tab: 'ses_gone1234' } }
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [gone], proposals: [{ ...PROPOSAL, tab: 'ses_gone1234' }] })
+    await show()
+    expect(screen.getByTestId('deck-your-turn').textContent).not.toContain('ses_')
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    fireEvent.click(part(card(), 'deck-row-toggle'))
+    await waitFor(() => expect(screen.getAllByTestId('deck-proposal-entry').length).toBeGreaterThan(0))
+    expect(screen.getByTestId('deck-your-turn').textContent).not.toContain('ses_')
   })
 })
 

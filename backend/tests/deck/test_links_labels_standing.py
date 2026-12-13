@@ -118,11 +118,11 @@ def test_a_label_needs_a_name_and_a_row(database: DeckDatabase) -> None:
     assert codes(lambda: label_service.add_label(database, ALPHA, 99, "x")) == ["not_found"]
 
 
-def test_a_tab_gets_its_standing_project_and_waiting_task_under_the_one_daily_goal(database: DeckDatabase) -> None:
+def test_a_tab_gets_its_standing_project_and_waiting_task_under_the_one_standing_goal(database: DeckDatabase) -> None:
     rows = permanent_service.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
     goal, project, waiting = (read_service.get_item(database, i) for i in (rows.goal_id, rows.project_id, rows.waiting_task_id))
-    assert (goal.title, goal.level, goal.deadline) == ("日々の用事", Level.GOAL, None)
-    assert (project.title, project.parent_id, project.owner) == ("日々の用事 (deck)", goal.id, "alpha")
+    assert (goal.title, goal.level, goal.deadline) == ("単発の用事", Level.GOAL, None)
+    assert (project.title, project.parent_id, project.owner) == ("単発の用事と判断待ち", goal.id, "alpha")
     assert (waiting.title, waiting.parent_id, waiting.assignee, waiting.state) == ("判断待ち", project.id, "alpha", State.DOING)
 
 
@@ -133,7 +133,7 @@ def test_standing_rows_are_made_once_and_found_again(database: DeckDatabase) -> 
     assert len(read_service.list_items(database)) == count
 
 
-def test_a_second_tab_shares_the_daily_goal_and_has_its_own_project_and_task(database: DeckDatabase) -> None:
+def test_a_second_tab_shares_the_standing_goal_and_has_its_own_project_and_task(database: DeckDatabase) -> None:
     one = permanent_service.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
     two = permanent_service.ensure_standing_rows(database, tab("beta"), tab_name="client", tier_id="beta")
     assert one.goal_id == two.goal_id and one.project_id != two.project_id and one.waiting_task_id != two.waiting_task_id

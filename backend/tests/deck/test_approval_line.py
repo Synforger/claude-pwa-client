@@ -1,9 +1,9 @@
 """The approval line through the service, in the three boxes of the decision line. Box 1 goes through with nothing said (progress, a due
 day inside every deadline, tasks and subtasks of a project, the order of tasks, the words of a subtask, a new assignee). Box 2 goes
 through and its line of the record is marked `review` for the operator to see (the title, the done condition and the deliverable of a
-task or a project, a cancel of a task or a project, a project made, the order of a goal's projects). Box 3 is refused as
+task or a project, a cancel of a task or a project, the order of a goal's projects). Box 3 is refused as
 `needs_approval:<field or move>` unless the write carries the operator's words (a deadline; the title, condition and cancel of a row the
-operator asked for or made; a goal made, its words and the order of the goals). A cancel is the asking side's (`not_the_requester`)."""
+operator asked for or made; a goal or a project made, a goal's words and the order of the goals). A cancel is the asking side's (`not_the_requester`)."""
 from __future__ import annotations
 
 import pytest
@@ -13,7 +13,7 @@ from backend.deck.rules.approval_line import Requester, has_grounds, requester_o
 from backend.deck.service import item_service, label_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import EventKind, State
-from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, goal, project, subtask, tab, task
+from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, goal, project, subtask, tab, tab_project, task
 
 ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")
@@ -36,8 +36,8 @@ def told(database: DeckDatabase, item_id: int) -> list[tuple[EventKind, dict]]:
 
 
 def tabs_project(database: DeckDatabase, ids: dict, **changes) -> int:
-    """A project a tab made on its own under the goal."""
-    return item_service.create_item(database, ALPHA, project(parent_id=ids["goal"], title="tab's project", **changes)).id
+    """A project a tab put forward under the goal and the operator confirmed: the tab is the one who asked for it, not the operator."""
+    return tab_project(database, ALPHA, parent_id=ids["goal"], title="tab's project", **changes)
 
 
 def test_a_write_is_on_the_operators_word_when_it_is_the_operators_or_a_tab_carries_their_words() -> None:
@@ -46,11 +46,10 @@ def test_a_write_is_on_the_operators_word_when_it_is_the_operators_or_a_tab_carr
     assert ALPHA.with_operator_said("  go  ").operator_said == "go"
 
 
-def test_a_tab_makes_a_project_on_its_own_and_the_operator_is_told_but_a_goal_waits_for_their_word(database: DeckDatabase) -> None:
+def test_a_tab_makes_neither_a_goal_nor_a_project_without_the_operators_word_but_may_put_one_forward(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    made = tabs_project(database, ids)
-    assert [kind for kind, _ in told(database, made)] == [EventKind.CREATED]
     assert codes(lambda: item_service.create_item(database, ALPHA, goal(deadline=None))) == ["needs_approval:make_goal"]
+    assert codes(lambda: item_service.create_item(database, ALPHA, project(parent_id=ids["goal"]))) == ["needs_approval:make_project"]
     assert item_service.create_item(database, ALPHA, goal(deadline=None, state=State.PROVISIONAL)).state is State.PROVISIONAL
     assert item_service.create_item(database, ALPHA_SAID, goal(deadline=None)).state is State.TODO
     for writer in (ALPHA_SAID, HUMAN):
@@ -67,7 +66,7 @@ def test_the_title_and_the_condition_of_a_task_and_a_project_a_tab_made_go_in_an
         lines = [(kind, payload) for kind, payload in told(database, item_id) if kind is EventKind.FIELDS_CHANGED]
         assert sorted(next(iter(payload.keys() - {"review"})) for _, payload in lines) == ["done_condition", "title"]
         assert item_service.update_item(database, ALPHA_SAID, item_id, {"title": "again"}).item.title == "again"
-        assert len(told(database, item_id)) == len(lines) + (item_id == mine)
+        assert len(told(database, item_id)) == len(lines)
     assert item_service.update_item(database, ALPHA, mine, {"deliverable": "a new repo"}).item.deliverable == "a new repo"
     assert told(database, mine)[-1] == (EventKind.FIELDS_CHANGED, {"deliverable": {"from": "a repo", "to": "a new repo"}, "review": True})
 
@@ -166,7 +165,7 @@ def test_the_order_of_the_goals_waits_for_the_operators_word_and_the_order_of_a_
     assert [row.id for row in item_service.reorder_children(database, ALPHA_SAID, None, [second_goal, ids["goal"]])] == [second_goal, ids["goal"]]
     other = tabs_project(database, ids)
     assert [row.id for row in item_service.reorder_children(database, ALPHA, ids["goal"], [other, ids["project"]])] == [other, ids["project"]]
-    assert [kind for kind, _ in told(database, other)] == [EventKind.CREATED, EventKind.REORDERED]
+    assert [kind for kind, _ in told(database, other)] == [EventKind.REORDERED]
     assert {kind for kind, _ in told(database, ids["project"])} == {EventKind.REORDERED}
     assert told(database, second_goal) == [] and told(database, ids["goal"]) == []
 

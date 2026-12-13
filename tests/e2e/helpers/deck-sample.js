@@ -54,3 +54,20 @@ export function declareLongDeckBook() {
 export function dropLongDeckBook() {
   rmSync(LONG_DECLARATION, { force: true })
 }
+
+// The third notebook, of the proposals a tab hands over (helpers/load_proposals_deck_sample.py): a bundle of a tab that is open, of one that is gone, one made before
+// the bundles kept their sentence, rows of no bundle, and a question whose tab is gone. Declared for the scenario that draws them and let go of after.
+export const PROPOSALS_BOOK = 'e2e-proposals'
+const PROPOSALS_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${PROPOSALS_BOOK}.txt`)
+const PROPOSALS_BOOK_FILE = resolve(RUNTIME, 'deck', `${PROPOSALS_BOOK}.sqlite3`)
+
+/** Declare the proposals notebook to the backend and fill it when it has no rows yet; `openTab` is the id of the tab that puts the first bundle forward. */
+export function declareProposalsDeckBook(openTab) {
+  execFileSync(PYTHON, [resolve(__dirname, 'load_proposals_deck_sample.py'), PROPOSALS_BOOK_FILE, openTab], { cwd: REPO_ROOT, stdio: 'inherit' })
+  writeFileSync(PROPOSALS_DECLARATION, `${PROPOSALS_BOOK} ${PROPOSALS_BOOK_FILE} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
+}
+
+/** Let the backend forget the proposals notebook: only its declaration goes, the file with its rows stays. */
+export function dropProposalsDeckBook() {
+  rmSync(PROPOSALS_DECLARATION, { force: true })
+}

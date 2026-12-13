@@ -29,8 +29,8 @@ def test_every_working_row_sits_under_the_standing_project_of_its_tab_and_the_na
     tasks = [item for item in items.values() if item.level is Level.TASK and item.permanent_key is None and item.state is not State.PROVISIONAL
              and items[item.parent_id].permanent_key is not None]
     assert len(tasks) == TASKS_PER_TAB * len(PERSONAL_TIERS) and {task.parent_id for task in tasks} == set(rows.standing_projects.values())
-    longest = max(PERSONAL_TIERS, key=lambda tier: len(tier[1]))[1]
-    assert len(longest) > 25 and longest.count("/") == 2 and any(longest in item.title or longest in (item.owner or "") for item in items.values())
+    longest_path, longest = max(PERSONAL_TIERS, key=lambda tier: len(tier[1]))
+    assert len(longest) > 25 and longest.count("/") == 2 and any(longest_path in (item.owner or "") for item in items.values())
 
 
 def test_the_standing_goal_is_the_first_row_and_the_stock_taking_left_a_provisional_goal_and_project_without_a_confirmed_task() -> None:

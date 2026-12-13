@@ -84,10 +84,15 @@ def review_text(body: dict[str, Any]) -> str:
 
 
 def proposals_text(body: dict[str, Any]) -> str:
-    """The proposals of the tab, one bundle after another: its number, name and reason, then each row put forward (`+`) or change (`~`)."""
+    """The proposals of the tab, one bundle after another: its number, name and summary (a bundle made before it was kept: what it holds), its
+    reason and context, then each row put forward (`+`) or change (`~`)."""
     lines: list[str] = []
     for bundle in body.get("proposals") or []:
-        lines.append(f"束 {bundle['book']}/{bundle['id']}  {bundle['name']}" + (f"  {bundle['reason']}" if bundle.get("reason") else ""))
+        lines.append(f"束 {bundle['book']}/{bundle['id']}  {bundle['name']}  {bundle.get('summary') or _holds(bundle['entries'])}")
+        if bundle.get("reason"):
+            lines.append(f"  理由: {bundle['reason']}")
+        if bundle.get("context"):
+            lines += [f"  会話: {line}" for line in bundle["context"].splitlines()]
         for entry in bundle["entries"]:
             row = f"{entry['item']['book']}#{entry['item']['id']}  {LEVEL_WORDS.get(entry['item']['level'], entry['item']['level'])}  {entry['item']['title']}"
             if entry["kind"] == "add":
@@ -98,6 +103,13 @@ def proposals_text(body: dict[str, Any]) -> str:
             if entry.get("cancel"):
                 lines.append(f"      取りやめ: {entry['cancel']}")
     return "\n".join(lines) if lines else "決まっていない提案はありません"
+
+
+def _holds(entries: list[dict[str, Any]]) -> str:
+    """What a bundle with no summary holds, in a few words: how many rows it adds, changes and cancels."""
+    added = sum(entry["kind"] == "add" for entry in entries)
+    cancelled = sum(entry["kind"] != "add" and bool(entry.get("cancel")) for entry in entries)
+    return f"(足す {added}・直す {len(entries) - added - cancelled}・取りやめ {cancelled})"
 
 
 def _side(value: Any) -> str:

@@ -8,7 +8,8 @@ import { useListBook } from './ListContext.js'
 import LevelTag from './LevelTag.jsx'
 import { DragHandle, FoldButton } from './RowControls.jsx'
 import { HealthChips } from './RowFacts.jsx'
-import { Obstacle } from './RowNotes.jsx'
+import { Obstacle, ProposalNotes } from './RowNotes.jsx'
+import RowTitle from './RowTitle.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
 import { progressOf } from './listStats.js'
 import './RowWrite.css'
@@ -27,7 +28,7 @@ export default function GoalBand({ node, children }) {
         <DragHandle item={item} />
         <FoldButton node={node} />
         <LevelTag level="goal" />
-        <span className="deck-list-title" data-testid="deck-list-title">{item.title}</span>
+        <RowTitle item={item} />
         <div className="deck-goal-meta">
           {item.permanent_key
             ? <span className="deck-standing" data-testid="deck-list-standing">{t('deck.list_standing')}</span>
@@ -43,6 +44,7 @@ export default function GoalBand({ node, children }) {
         </div>
         {canClose && <button type="button" className="deck-goal-close" aria-label={t('deck.goal_close_open', { title: item.title })} title={t('deck.goal_close_hint')} onClick={() => ask.closeGoal(item)} data-testid="deck-goal-close-open">⋯</button>}
         <Obstacle item={item} />
+        <ProposalNotes item={item} />
         {item.done_condition && !item.permanent_key && <p className="deck-goal-condition" data-testid="deck-list-goal-condition">{t('deck.list_goal_condition', { text: item.done_condition })}</p>}
       </div>
       {children && <div className="deck-goal-body">{children}</div>}

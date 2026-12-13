@@ -1,4 +1,4 @@
-"""The proposals of a book as the JSON the operator's screen reads: each bundle with the tab, the reason and its live entries, each entry
+"""The proposals of a book as the JSON the operator's screen reads: each bundle with the tab, its tier, the summary, the reason, the context and its live entries, each entry
 with the row it is about, the way from the goal to that row and, for a change, what it would write (`from` and `to` for each field, the
 parents by name) and the reason of a cancel. The provisional rows that are in no proposal stand in one bundle of their own with no id.
 Used by `doors/your_turn.py`.
@@ -11,7 +11,7 @@ from backend.deck.doors.book_reader import path_of
 from backend.deck.doors.row_view import row_json
 from backend.deck.item import Item
 from backend.deck.proposal import EntryKind, ProposalEntry
-from backend.deck.rules.proposal_rules import CANCEL, changes_left
+from backend.deck.rules.proposal_rules import CANCEL, changes_left, tier_of
 from backend.deck.service import proposal_service
 from backend.deck.store.deck_database import DeckDatabase
 
@@ -39,11 +39,12 @@ def _entry_json(book: str, entry: ProposalEntry | None, item: Item, by_id: Mappi
 def proposals_json(book: str, database: DeckDatabase, items: Sequence[Item], labels: Mapping[int, Sequence[str]]) -> list[dict[str, Any]]:
     """The proposals of the book that still have something to decide, oldest first, and last the provisional rows that are in none."""
     by_id: Mapping[int | None, Item] = {item.id: item for item in items}
-    shown = [{"id": bundle.id, "book": book, "name": bundle.name, "tab": bundle.tab, "reason": bundle.reason, "created_at": bundle.created_at,
+    shown = [{"id": bundle.id, "book": book, "name": bundle.name, "tab": bundle.tab, "reason": bundle.reason, "summary": bundle.summary,
+              "context": bundle.context, "tier": tier_of(bundle, live[0][1].owner), "created_at": bundle.created_at,
               "entries": [_entry_json(book, entry, item, by_id, labels) for entry, item in live]}
              for bundle, live in proposal_service.live_proposals(database)]
     loose = proposal_service.unbundled_provisional(database)
     if loose:
-        shown.append({"id": None, "book": book, "name": "", "tab": None, "reason": "", "created_at": min(item.created_at for item in loose),
-                      "entries": [_entry_json(book, None, item, by_id, labels) for item in loose]})
+        shown.append({"id": None, "book": book, "name": "", "tab": None, "reason": "", "summary": "", "context": "", "tier": loose[0].owner or None,
+                      "created_at": min(item.created_at for item in loose), "entries": [_entry_json(book, None, item, by_id, labels) for item in loose]})
     return shown

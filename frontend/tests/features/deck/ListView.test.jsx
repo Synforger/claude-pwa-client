@@ -18,7 +18,7 @@ import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { PRIORITY, choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
-import { PROVISIONAL_GOAL, REAL_GOAL, REAL_ITEMS_RESPONSE, WAITING } from './sampleRealBoard.js'
+import { PROVISIONAL_GOAL, REAL_GOAL, REAL_ITEMS_RESPONSE, STANDING_GOAL, STANDING_PROJECT, WAITING } from './sampleRealBoard.js'
 
 beforeEach(() => {
   // The provisional rows are left out unless the bar asks for them; most of what is tried here is about the rows with them in.
@@ -404,10 +404,10 @@ describe('a notebook in the shape of the operator\'s: every working row stands u
     render(<ListView />)
     const books = await screen.findAllByTestId('deck-list-book')
     const own = (book) => [...book.querySelectorAll('[data-testid="deck-list-row"]')].map(titleOf)
-    expect(own(books[0]).filter((title) => ['日々の用事', REAL_GOAL, PROVISIONAL_GOAL].includes(title))).toEqual([REAL_GOAL, PROVISIONAL_GOAL, '日々の用事'])
+    expect(own(books[0]).filter((title) => [STANDING_GOAL, REAL_GOAL, PROVISIONAL_GOAL].includes(title))).toEqual([REAL_GOAL, PROVISIONAL_GOAL, STANDING_GOAL])
     // the standing goal is open and its rows follow it: the last of the goals is the one the first goal's own rows do not reach
-    expect(own(books[0]).indexOf('日々の用事')).toBeGreaterThan(own(books[0]).indexOf(PROVISIONAL_GOAL))
-    expect(own(books[1]).slice(0, 3)).toEqual(['日々の用事', expect.stringContaining('日々の用事 ('), WAITING])
+    expect(own(books[0]).indexOf(STANDING_GOAL)).toBeGreaterThan(own(books[0]).indexOf(PROVISIONAL_GOAL))
+    expect(own(books[1]).slice(0, 3)).toEqual([STANDING_GOAL, STANDING_PROJECT, WAITING])
   })
 })
 

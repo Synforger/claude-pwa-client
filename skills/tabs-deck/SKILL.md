@@ -32,16 +32,17 @@ tabs deck done <id> --evidence <text|@file> [--actual-head-usd $] [--actual-chil
                                        a task is done only with its proof (a commit, a PR, a URL, a file) and its three actuals
                                        (an actual left out is counted from the records of the tab, see below)
 tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
-tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>] [--box3]
+tabs deck ask <title> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
 tabs deck answer <id> <text|@file> [--operator-said]
                                        write the answer the operator gave you in this conversation, and close the row. A row that only a
                                        human may answer (--box3) takes it only with --operator-said (see below)
 tabs deck actual <id> --head $ --children $ --hours H
 tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / unlabel / reorder
-tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each with  --proposal <name> [--reason "why"]
-                                       put it forward as a proposal for the operator to decide instead of writing it (below)
+tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each with  --proposal <name> --summary "what it does" --reason "why" --context <text|@file>
+                                       put it forward as a proposal for the operator to decide instead of writing it (below). A bundle that
+                                       is not there yet needs all three texts; the second row put into it needs none
 tabs deck proposals [--book B]         the proposals of this tab that are not decided yet
-tabs deck withdraw <proposal id>       take back a proposal this tab put forward (`2` or `personal/2`, as `proposals` prints it)
+tabs deck withdraw <proposal id>       take back a proposal this tier put forward (`2` or `personal/2`, as `proposals` prints it)
 tabs deck decide <proposal id> [--entry N] --operator-said | --operator-quote <words>   decide a proposal on the operator's own words
 tabs deck outlook                      each account's 7-day window: what is due in it, what it costs, what is left
 tabs deck calendar <from> <to> [--book B]   the events of the book (this tab's by default) between two ISO 8601 times (with their offset)
@@ -55,7 +56,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   tab's tier, `operator` for the operator, a tab's name or id for that tab's tier, or a person's name. Only the owner closes a
   project and only the assignee a task; a goal is the operator's.
 - **A decision that is the operator's.** `tabs deck ask` makes a subtask held by the operator, with a due day, a recommendation
-  and candidates (a tab that cannot name a task to put it under uses the standing task `判断待ち`; `--under` names one). It
+  and candidates, under the task it is a decision of (`--under` is required: `ask_under_missing` refuses without it; a decision of no task names the standing task `判断待ち`, whose number `mine` prints). It
   shows on the operator's "your turn" screen. This tab is the row's *counterpart*: the operator answers there, or in this
   tab's chat. When the operator tells you the answer in the chat, `tabs deck answer <id> ...` records it. When they answer on
   the screen, you are told in one line (`<deck-notice kind="answered" ...>`) and read it with `tabs deck show <id>`.
@@ -99,21 +100,25 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   them; none found is refused (`no_operator_words`, `operator_quote_not_found`). (2) Three boxes cover what you start yourself. Box 1, written with no word: progress (state, next step, waiting
   on, estimates, actuals, labels), a due day inside every deadline above it (beyond one it is refused), tasks and subtasks added to a
   project, the order of tasks, the words of a subtask, handing a row to another tier, cancelling the subtask you asked for. Box 2, written and the operator
-  is told (the line of the record is marked `review`; the operator sees it in `GET /deck/operator/changes` and takes it back with the doors they have): making a
-  project, the title, done condition or deliverable of a task or a project, cancelling a task or a project, the order of a goal's projects. (3) Box 3 is
+  is told (the line of the record is marked `review`; the operator sees it in `GET /deck/operator/changes` and takes it back with the doors they have): the title, done condition or deliverable of a task or a project, cancelling a task or a project, the order of a goal's projects. (3) Box 3 is
   refused as `needs_approval:<field or move>` without the operator's words: a deadline put, moved or taken off, the title, done condition and cancel of a row the
-  operator asked for or made, making a goal, a goal's title and condition, the order of goals. Put those forward as a proposal (next item).
+  operator asked for or made, making a goal or a project (`make_goal`, `make_project`), a goal's title and condition, the order of goals. Put those forward as a proposal (next item).
   A row you were given is not yours to cancel (`not_the_requester`): write the reason and return it to the one who asked. A due day pushed
   later 3 times, or 7 days all together, is marked `due_slipping` on the row.
 - **A proposal: what waits for the operator's yes.** Box 3 is always a proposal; box 2 you write directly and it shows under "Changed" on
   the operator's screen; when you are not sure which box a write is in, make it a proposal. Add `--proposal <name>` to the command that would write it:
-  `add <level> <title> --parent N --proposal <name> --reason "why"` puts a row forward (it is `provisional`: do not take it up until
+  `add <level> <title> --parent N --proposal <name> --summary "..." --reason "why" --context "..."` puts a row forward (it is `provisional`: do not take it up until
   the operator confirms it), `set <id> --title ... --done-condition ... --deadline D --deadline-with W --parent N --proposal <name>` a change (only
-  those fields; nothing is written to the row), `cancel <id> --reason "..." --proposal <name>` a cancel. The name picks the bundle: one bundle for each tab
-  and name, so rows put forward under the same name (a short name for the job, or the day) stand on one card on the operator's "your turn" ▸ "Proposals" screen,
-  with the one-line `--reason`. A proposal rests on no word of the operator's (`--operator-said` is refused with it). The operator decides the whole bundle,
+  those fields; nothing is written to the row), `cancel <id> --reason "..." --proposal <name>` a cancel. The name picks the bundle: one bundle for each tier
+  and name, so rows put forward under the same name (a short name for the job, or the day), by this tab or by another tab of the same tier (a child, a fork, the conversation after a rollover), stand on one card on the operator's "your turn" ▸ "Proposals" screen.
+  **The card is read like a pull request, so a bundle that is not there yet is made only with three texts, and Deck refuses it without one**
+  (`proposal_summary_missing`, `proposal_reason_missing`, `proposal_context_missing`): `--summary` is one sentence that says what the proposal does, in
+  Japanese (it is the heading the operator reads, e.g. "Deck の行 12 本を『Deck を作る』へ移す"; the bundle's name is never shown); `--reason` is one line
+  that says why; `--context` is the gist of the conversation it came out of: the operator's words quoted as they were said when there are some, else 2-3
+  lines on why you saw it was needed (`@file` for a longer one). The tier you work in is written by Deck, not by you. In a `cancel` proposal `--reason` is the
+  reason of the cancel and, in a new bundle, of the bundle too. A proposal rests on no word of the operator's (`--operator-said` is refused with it). The operator decides the whole bundle,
   or one row at a time; you are told once all of it is decided (`<deck-notice kind="decided" ...>`). If they disagree they say so in this conversation. `proposals`
-  lists yours that are still open, and `withdraw <proposal id>` takes one back (only the tab that put it forward can; a bundle that holds a provisional goal too).
+  lists your tier's that are still open, and `withdraw <proposal id>` takes one back (a tab of the tier that put it forward can, no other; a bundle that holds a provisional goal too).
   When the operator says in the chat to go with the recommendations, decide with their words: `decide <proposal id> --operator-said` (or `--operator-quote <words>`, one entry with `--entry N`); without their words it is refused.
 - **A deadline is a promise.** Every write that puts one names whom it was promised to (`deadline_with`; without it
   `deadline_with_required`), and putting, moving or removing one is on the operator's words (line 3 above). A due day you may move.
