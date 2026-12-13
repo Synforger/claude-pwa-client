@@ -32,14 +32,14 @@ CREATE INDEX proposal_entries_item ON proposal_entries(item_id);
 INSERT INTO proposals (name, tab, reason, created_at)
 SELECT date(items.created_at, 'localtime'), events.writer_id, '', MIN(items.created_at)
 FROM items JOIN events ON events.item_id = items.id AND events.kind = 'created' AND events.writer_kind = 'tab'
-WHERE items.state = 'provisional'
+WHERE items.state = 'provisional' AND items.hidden_at IS NULL
 GROUP BY date(items.created_at, 'localtime'), events.writer_id;
 
 INSERT INTO proposal_entries (proposal_id, kind, item_id, changes, created_at)
 SELECT proposals.id, 'add', items.id, '{}', items.created_at
 FROM items JOIN events ON events.item_id = items.id AND events.kind = 'created' AND events.writer_kind = 'tab'
 JOIN proposals ON proposals.tab = events.writer_id AND proposals.name = date(items.created_at, 'localtime')
-WHERE items.state = 'provisional';
+WHERE items.state = 'provisional' AND items.hidden_at IS NULL;
 """
 
-STEP = Migration(version=6, name="proposals", script=SCRIPT)
+STEP = Migration(version=7, name="proposals", script=SCRIPT)

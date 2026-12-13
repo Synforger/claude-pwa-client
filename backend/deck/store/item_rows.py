@@ -1,5 +1,6 @@
 """Rows of `items` as `Item` values: read one or all, add one, replace one, move positions. Reads and writes the table
-only; judging whether a write is allowed is `rules/`, deciding to write is `service/`. Used by `service/`.
+only; judging whether a write is allowed is `rules/`, deciding to write is `service/`. The lists leave out a hidden row (one
+with `hidden_at`); a row read by its number or its key is found hidden or not. Used by `service/`.
 """
 from __future__ import annotations
 
@@ -55,13 +56,13 @@ def ancestors_of(connection: sqlite3.Connection, parent_id: int | None) -> list[
 
 def list_all(connection: sqlite3.Connection) -> list[Item]:
     """Every row, by id."""
-    return [to_item(row) for row in connection.execute(f"SELECT {_COLUMNS} FROM items ORDER BY id")]
+    return [to_item(row) for row in connection.execute(f"SELECT {_COLUMNS} FROM items WHERE hidden_at IS NULL ORDER BY id")]
 
 
 def list_children(connection: sqlite3.Connection, parent_id: int | None) -> list[Item]:
     """The rows under `parent_id` (the goals for `None`), in their position."""
     rows = connection.execute(
-        f"SELECT {_COLUMNS} FROM items WHERE parent_id IS ? ORDER BY position, id", (parent_id,)
+        f"SELECT {_COLUMNS} FROM items WHERE parent_id IS ? AND hidden_at IS NULL ORDER BY position, id", (parent_id,)
     )
     return [to_item(row) for row in rows]
 
@@ -81,7 +82,7 @@ def find_by_source(connection: sqlite3.Connection, source_name: str, source_id: 
 def list_assigned_open(connection: sqlite3.Connection, assignee: str) -> list[Item]:
     """The rows whose assignee is `assignee` and that are neither done nor cancelled, by id."""
     rows = connection.execute(
-        f"SELECT {_COLUMNS} FROM items WHERE assignee = ? AND state NOT IN (?, ?) ORDER BY id",
+        f"SELECT {_COLUMNS} FROM items WHERE assignee = ? AND state NOT IN (?, ?) AND hidden_at IS NULL ORDER BY id",
         (assignee, State.DONE.value, State.CANCELLED.value),
     )
     return [to_item(row) for row in rows]
@@ -92,7 +93,7 @@ def list_open_tasks_under_owner(connection: sqlite3.Connection, owner: str) -> l
     columns = ", ".join(f"task.{name}" for name in FIELD_NAMES)
     rows = connection.execute(
         f"SELECT {columns} FROM items AS task JOIN items AS project ON task.parent_id = project.id "
-        "WHERE project.level = ? AND project.owner = ? AND task.level = ? AND task.state NOT IN (?, ?) ORDER BY task.id",
+        "WHERE project.level = ? AND project.owner = ? AND task.level = ? AND task.state NOT IN (?, ?) AND task.hidden_at IS NULL ORDER BY task.id",
         (Level.PROJECT.value, owner, Level.TASK.value, State.DONE.value, State.CANCELLED.value),
     )
     return [to_item(row) for row in rows]

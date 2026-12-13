@@ -19,7 +19,7 @@ const LIGHT_FROM = 0.6
 export const LEVEL_COLORS = { goal: '#e0b341', project: '#4fa3e0', task: '#3fb27f', subtask: '#a79ccf' }
 const COLOR_RED = '#e5534b'
 const DONE_STATES = new Set(['done', 'cancelled'])
-const STATE_SIGNS = { doing: '▶ ', waiting: '❚❚ ', done: '✓ ', provisional: '仮 ' }
+const STATE_SIGNS = { doing: '▶ ', waiting: '\u23F8\uFE0E ', done: '✓ ', provisional: '仮 ' }
 // From this width of a calendar a grid of days (seven days of a week, the cells of a month) is drawn; below it the grid gives way to fewer days or a list.
 export const WIDE_GRID_PX = 640
 

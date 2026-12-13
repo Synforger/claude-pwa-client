@@ -87,30 +87,44 @@ describe('the bar', () => {
     expect(within(second).getByTestId('deck-task-help')).toBeTruthy()
   })
 
-  it('keeps the legend of the name tags behind the "?"', async () => {
+  it('keeps the help of the list behind the "?", with the name tags among its rows', async () => {
     await show()
-    expect(screen.queryByTestId('deck-task-legend')).toBeNull()
+    expect(screen.queryByTestId('deck-help-panel')).toBeNull()
     fireEvent.click(screen.getByTestId('deck-task-help'))
-    expect(screen.getByTestId('deck-task-legend').textContent).toContain('Tags:')
-    expect(within(screen.getByTestId('deck-task-legend')).getAllByTestId('deck-list-level')).toHaveLength(4)
+    const panel = screen.getByTestId('deck-help-panel')
+    expect(panel.getAttribute('data-screen')).toBe('list')
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'states', 'list_columns', 'list_marks', 'list_fold', 'task_bar'])
+    expect(within(panel).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Sub'])
+    expect(panel.textContent).toContain('The five columns at the right')
     fireEvent.click(screen.getByTestId('deck-task-help'))
-    expect(screen.queryByTestId('deck-task-legend')).toBeNull()
+    expect(screen.queryByTestId('deck-help-panel')).toBeNull()
   })
 
-  it('opens the reading of the board under the legend when the kanban is the open view, and only then', async () => {
+  it('opens the help of the view that is open, one panel at a time, behind the one "?"', async () => {
     await show()
     fireEvent.click(screen.getByTestId('deck-task-help'))
-    expect(screen.queryByTestId('deck-kanban-help-panel')).toBeNull()
     pickView('kanban')
     await screen.findByTestId('deck-kanban-board')
     expect(screen.getAllByTestId('deck-task-help')).toHaveLength(1)
-    expect(screen.getByTestId('deck-task-legend')).toBeTruthy()
-    const panel = screen.getByTestId('deck-kanban-help-panel')
-    expect(within(panel).getAllByTestId('deck-kanban-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['board', 'levels', 'states', 'handle', 'refused', 'marks', 'scope'])
-    expect(within(panel).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Sub'])
+    let panel = screen.getByTestId('deck-help-panel')
+    expect(panel.getAttribute('data-screen')).toBe('kanban')
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['kanban_board', 'levels', 'states', 'kanban_handle', 'kanban_refused', 'kanban_marks', 'task_bar'])
     pickView('gantt')
-    expect(screen.queryByTestId('deck-kanban-help-panel')).toBeNull()
-    expect(screen.getByTestId('deck-task-legend')).toBeTruthy()
+    panel = screen.getByTestId('deck-help-panel')
+    expect(screen.getAllByTestId('deck-help-panel')).toHaveLength(1)
+    expect(panel.getAttribute('data-screen')).toBe('gantt')
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'gantt_title', 'gantt_bar', 'gantt_red', 'gantt_links', 'gantt_width', 'task_bar'])
+  })
+
+  it('tells in the help of the gantt what red, the flag and the two lines of dependence mean', async () => {
+    await show()
+    pickView('gantt')
+    fireEvent.click(screen.getByTestId('deck-task-help'))
+    const red = screen.getByTestId('deck-help-panel').querySelector('[data-section="gantt_red"]').textContent
+    expect(red).toContain('Red is only for late and for a ⚑ deadline')
+    const links = screen.getByTestId('deck-help-panel').querySelector('[data-section="gantt_links"]').textContent
+    expect(links).toContain('A grey solid line = an ordinary dependence')
+    expect(links).toContain('A thick white dashed line with a "!"')
   })
 })
 

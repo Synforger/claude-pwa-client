@@ -1,11 +1,12 @@
 // The bar at the top of the task seat, one bar for the list, the kanban and the gantt: the switch of the view, the tiers' rows to show, the
-// order, whether done and cancelled rows show, whether provisional rows show, and the "?" that explains the name tags (and, in the kanban, how to read the board). What is chosen here is kept in seatState.js and is read
+// order, whether done and cancelled rows show, whether provisional rows show, and the "?" that opens the help of the view (the list, the kanban or the gantt). What is chosen here is kept in seatState.js and is read
 // by the three views. A narrow bar (an iPhone) is two lines: the view and the check of done rows, then the tiers, the order and the "?".
 
 import { useRef, useState } from 'react'
 import { useIsWide } from '../../_common/useIsWide.js'
-import KanbanHelp from './KanbanHelp.jsx'
-import LevelTag from './LevelTag.jsx'
+import HelpButton from './HelpButton.jsx'
+import HelpPanel from './HelpPanel.jsx'
+import { helpRows } from './helpRows.js'
 import { tierChoices } from './rowScope.js'
 import ShowProvisional from './ShowProvisional.jsx'
 import { ALL, GANTT, HAND, KANBAN, LIST, PRIORITY, YOU, useSeats } from './seatState.js'
@@ -13,20 +14,9 @@ import { tierLabel, hasSeveralAgents } from './tierId.js'
 
 const VIEWS = [LIST, KANBAN, GANTT]
 const ORDERS = [HAND, PRIORITY]
-const LEVELS = ['goal', 'project', 'task', 'subtask']
 
 // From this width of the bar everything stands in one line; below it the bar is two lines.
 const ONE_LINE_PX = 640
-
-function Legend({ t }) {
-  return (
-    <div className="deck-task-legend" role="note" data-testid="deck-task-legend">
-      {t('deck.list_legend')}
-      {LEVELS.map((level) => <LevelTag key={level} level={level} />)}
-      {t('deck.list_legend_tier')}
-    </div>
-  )
-}
 
 /** @param {{ books: import('./boardData.js').Book[], t: Function }} props `books` are the rows the tiers to pick from are found in */
 export default function TaskBar({ books, t }) {
@@ -70,10 +60,9 @@ export default function TaskBar({ books, t }) {
             {ORDERS.map((value) => <option key={value} value={value}>{t(`deck.task_order_${value}`)}</option>)}
           </select>
         </label>
-        <button type="button" className="deck-task-help" aria-expanded={helpOpen} aria-label={t('deck.task_help')} title={t('deck.task_help')} onClick={() => setHelpOpen((was) => !was)} data-testid="deck-task-help">?</button>
+        <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-task-help" />
       </div>
-      {helpOpen && <Legend t={t} />}
-      {helpOpen && taskView === KANBAN && <KanbanHelp t={t} />}
+      {helpOpen && <HelpPanel t={t} screen={taskView} rows={helpRows(t, taskView)} />}
     </div>
   )
 }

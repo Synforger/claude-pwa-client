@@ -7,8 +7,10 @@ import { useT } from '../../i18n/t.js'
 import { subscribe as subscribeSessions, getSnapshot as getSessionsSnapshot } from '../../state/sessions.js'
 import AnsweredRow from './AnsweredRow.jsx'
 import './Board.css'
+import HelpButton from './HelpButton.jsx'
+import HelpPanel from './HelpPanel.jsx'
+import { helpRows } from './helpRows.js'
 import Inbox from './Inbox.jsx'
-import YourTurnHelp from './YourTurnHelp.jsx'
 import YourTurnRow from './YourTurnRow.jsx'
 import './YourTurn.css'
 import './Proposals.css'
@@ -42,6 +44,7 @@ function ColumnHeads({ t }) {
 
 export default function YourTurn() {
   const t = useT()
+  const [helpOpen, setHelpOpen] = useState(false)
   const { loaded, turn, changes, readFailure, reload } = useYourTurn()
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
@@ -55,7 +58,8 @@ export default function YourTurn() {
       <div className="deck-turn-bar">
         <h2 className="deck-turn-heading">{t('deck.group_open')}</h2>
         <YourTurnSwitch view={view} onChange={setView} counts={{ questions: open.length, proposals: proposals.length + cardCount(changes) }} t={t} />
-        <YourTurnHelp t={t} />
+        <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-turn-help" />
+        {helpOpen && <HelpPanel t={t} screen="turn" rows={helpRows(t, 'turn')} />}
       </div>
       {readFailure && (
         <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">

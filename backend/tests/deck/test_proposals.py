@@ -10,6 +10,7 @@ import pytest
 from backend.deck.refused import Refused
 from backend.deck.rules.dates import local_day
 from backend.deck.rules.proposal_rules import default_name
+from backend.deck.store import proposal_rows
 from backend.deck.store.migration_list import MIGRATIONS
 from backend.deck.service import item_service, proposal_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
@@ -181,12 +182,17 @@ def test_a_day_is_the_day_on_this_machine_of_a_time_and_the_name_of_a_bundle_fol
     assert default_name("2026-12-13T17:00:00+00:00") == "2026-12-14"
 
 
-def test_the_bundles_a_file_is_taken_up_with_are_named_by_the_day_on_this_machine(tmp_path, tokyo) -> None:
+def test_the_bundles_a_file_is_taken_up_with_are_named_by_the_day_on_this_machine_and_leave_out_a_hidden_row(tmp_path, tokyo) -> None:
     path = tmp_path / "old.sqlite"
-    with DeckDatabase.open(path, migrations_to_take=MIGRATIONS[:5]) as old:
+    with DeckDatabase.open(path, migrations_to_take=MIGRATIONS[:6]) as old:    # the steps before the one of the proposals (the sixth makes `hidden_at`)
         with old.transaction() as connection:
-            connection.execute("INSERT INTO items (id, level, title, state, position, created_at, updated_at) VALUES (1, 'task', 'Maybe', 'provisional', 0, '2026-12-13T17:00:00+00:00', '2026-12-13T17:00:00+00:00')")
-            connection.execute("INSERT INTO events (item_id, at, writer_kind, writer_id, kind) VALUES (1, '2026-12-13T17:00:00+00:00', 'tab', 'tab-a', 'created')")
+            for number, hidden in ((1, None), (2, "2026-12-13T18:00:00+00:00")):
+                connection.execute("INSERT INTO items (id, level, title, state, position, created_at, updated_at, hidden_at) VALUES (?, 'task', 'Maybe', 'provisional', 0, "
+                                   "'2026-12-13T17:00:00+00:00', '2026-12-13T17:00:00+00:00', ?)", (number, hidden))
+                connection.execute("INSERT INTO events (item_id, at, writer_kind, writer_id, kind) VALUES (?, '2026-12-13T17:00:00+00:00', 'tab', 'tab-a', 'created')", (number,))
     with DeckDatabase.open(path) as taken:
         (bundle, live), = proposal_service.live_proposals(taken)
+        with taken.reading() as connection:
+            kept = [entry.item_id for entry in proposal_rows.all_entries(connection)]
     assert (bundle.name, bundle.tab, [entry.item_id for entry, _ in live]) == ("2026-12-14", "tab-a", [1])
+    assert kept == [1]      # the step left the hidden row out of the table, not only the list

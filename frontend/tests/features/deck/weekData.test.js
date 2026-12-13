@@ -108,9 +108,9 @@ describe('the colours of the days of the tasks', () => {
     expect(deadline.classNames).toContain('deck-week-task-deadline')
   })
 
-  it('put the sign of the state in front of the title: doing ▶, waiting ❚❚, done ✓, provisional 仮, and nothing for not started', () => {
+  it('put the sign of the state in front of the title: doing ▶, waiting ⏸, done ✓, provisional 仮, and nothing for not started', () => {
     const books = [{ name: 'personal', items: ['doing', 'waiting', 'done', 'provisional', 'todo'].map((state, at) => row(at + 1, 'task', null, at, state, { state, due: '2026-12-20' })) }]
-    expect(toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ', showProvisional: true }).map((event) => event.title)).toEqual(['▶ doing', '❚❚ waiting', '✓ done', '仮 provisional', 'todo'])
+    expect(toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ', showProvisional: true }).map((event) => event.title)).toEqual(['▶ doing', '\u23F8\uFE0E waiting', '✓ done', '仮 provisional', 'todo'])
   })
 
   it('draw a provisional row as an outline, and dim a done row by a class', () => {
