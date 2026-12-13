@@ -344,3 +344,30 @@ def test_the_operator_is_stopped_by_the_same_dependency(database: DeckDatabase) 
     ids = build_tree(database)
     second = task_that_needs(database, ids, ids["task"])
     assert codes(lambda: item_service.move_state(database, HUMAN, second, State.DOING)) == [f"dependency_open:{ids['task']}"]
+
+
+def test_a_move_to_someday_drops_the_due_day_and_the_record_keeps_the_value_that_went(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    moved = item_service.move_state(database, ALPHA, ids["task"], State.SOMEDAY)
+    assert moved.item.state is State.SOMEDAY and moved.item.due is None
+    changed = lines(database, ids["task"], EventKind.DATES_CHANGED)
+    assert changed[-1].payload == {"due": {"from": "2026-12-20", "to": None}}
+
+
+def test_a_row_that_holds_a_deadline_cannot_be_put_away_for_someday(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    item_service.update_item(database, HUMAN, ids["task"], {"deadline": "2026-12-25", "deadline_with": "the client"})
+    assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.SOMEDAY)) == ["someday_has_no_dates"]
+    assert read_service.get_item(database, ids["task"]).state is State.TODO
+
+
+def test_a_row_brought_back_from_someday_under_a_dated_row_needs_a_due_day_that_fits(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    item_service.move_state(database, ALPHA, ids["task"], State.SOMEDAY)
+    assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.TODO)) == ["missing_field:due"]
+    assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.TODO, due="2027-01-05")) == [
+        "due_after_parent_deadline"]
+    assert read_service.get_item(database, ids["task"]).state is State.SOMEDAY
+    back = item_service.move_state(database, ALPHA, ids["task"], State.TODO, due="2026-12-22")
+    assert back.item.state is State.TODO and back.item.due == "2026-12-22"
+    assert lines(database, ids["task"], EventKind.DATES_CHANGED)[-1].payload == {"due": {"from": None, "to": "2026-12-22"}}

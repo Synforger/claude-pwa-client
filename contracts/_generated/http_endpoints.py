@@ -970,6 +970,7 @@ class PostDeckItemsBookItemStateRequest(BaseModel):
     to: Literal["todo", "doing", "waiting", "someday", "done", "cancelled"]
     reason: Optional[str] = None  # why, for a cancel
     evidence: Optional[str] = None  # what shows it is done (a commit, a PR, a URL, a file), for a task
+    due: Optional[str] = None  # the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`)
     at: Optional[str] = None
 
 
@@ -1253,6 +1254,7 @@ class PostDeckOperatorItemsBookItemStateRequest(BaseModel):
     to: Literal["todo", "doing", "waiting", "someday", "done", "cancelled"]
     reason: Optional[str] = None
     evidence: Optional[str] = None
+    due: Optional[str] = None  # the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`)
     at: Optional[str] = None
 
 

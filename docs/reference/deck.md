@@ -239,6 +239,10 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-usd <$> --actual
   日付の無いプロジェクトの下でも、目標に日付があれば同じです。 作る書きと、due か締切に触る書きだけが、 due が無ければ
   `missing_field:due`、 上の一番早い締切より後なら `due_after_parent_deadline` で断られます (触らない書きと今ある行は通ります)。 「いつか」・仮・常設の行は due を求めません。
   上の due より後の due は断らず、印 `due_after_parent_due` のままです。
+- **「いつか」へ移すと、その行の due は外れます** (記録に外した値が残ります)。 日付は「いつか」の行が持たない約束だからです。 締切は人だけが変えるので外さず、
+  締切のある行を「いつか」へ移す書きは `someday_has_no_dates` で断られます。 **「いつか」から未着手・進行中へ戻す移し**は、祖先に締切か due があれば due を求め
+  (`missing_field:due`)、上の一番早い締切より後なら `due_after_parent_deadline` で断ります。 戻す移しで due を一緒に渡せます (`tabs deck todo <番号> --due <日>`・HTTP は
+  状態の移しの `due`)。 進行中へは、 先に `todo --due` で戻してから `start` します。 `done` と一緒に渡すと `due_not_with_done` です。
 - **待っている相手が残る行は済にできません**。 `waiting_on` が空でない行の `done` への移りは `waiting_on_left` で断られます。
   相手から結果が返ってから `waiting_on` を空にして、 済にします。
 - **依存の先が済でない行は、 進行中にも済にもできません**。 `depends` の相手 (同じ帳面の行) のうち済でも取り消しでもない物が 1 つでもあれば、

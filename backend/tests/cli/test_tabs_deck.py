@@ -61,6 +61,8 @@ def test_a_row_is_named_by_its_number_or_by_its_book_and_number() -> None:
         "tab": "ses_a", "parent_id": 1, "ids": [2, 3]})
     assert plan("add", "task", "T", "--parent", "personal#3")[1] == {
         "tab": "ses_a", "book": "personal", "fields": {"level": "task", "title": "T", "parent_id": 3}}
+    assert plan("todo", "personal#3", "--due", "2026-12-22")[1] == {
+        "tab": "ses_a", "to": "todo", "due": "2026-12-22"}
     assert plan("list", "--parent", "personal#3")[0] == "/deck/items?tab=ses_a&book=personal&parent=3"
 
 

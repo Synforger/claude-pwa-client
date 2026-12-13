@@ -308,11 +308,14 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     def move() -> ChangeResult:
-        return item_service.move_state(database, caller.writer, item, State(body.to), reason=body.reason, evidence=body.evidence, at=body.at)
+        return item_service.move_state(database, caller.writer, item, State(body.to), reason=body.reason, evidence=body.evidence,
+                                       due=body.due, at=body.at)
 
     def work() -> ChangeResult:
         if State(body.to) is not State.DONE:
             return move()
+        if body.due is not None:
+            raise Refused(["due_not_with_done"])
         return actual_fill.done_with_fill(database, caller.writer, item, evidence=body.evidence, at=body.at)
 
     result = await _write(declaration, judged_text({}, body.reason, body.evidence), work)

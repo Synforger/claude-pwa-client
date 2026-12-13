@@ -16,6 +16,8 @@ from backend.deck.writer import Writer
 
 # The states in which a task or subtask under a dated row must hold a due day (a someday row holds no date).
 ASKED_FOR_DUE_STATES = CHECKED_STATES - {State.SOMEDAY}
+# The states a row is brought back to from `someday`: the move asks for the due day then, as a made row is asked.
+BROUGHT_BACK_STATES = frozenset({State.TODO, State.DOING})
 
 
 def deadline_problems(before: Item | None, after: Item, writer: Writer) -> list[str]:

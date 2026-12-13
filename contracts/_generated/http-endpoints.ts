@@ -1615,6 +1615,8 @@ export interface PostDeckItemsBookItemStateRequest {
   reason?: string | null
   /** what shows it is done (a commit, a PR, a URL, a file), for a task */
   evidence?: string | null
+  /** the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`) */
+  due?: string | null
   at?: string | null
 }
 
@@ -2830,6 +2832,8 @@ export interface PostDeckOperatorItemsBookItemStateRequest {
   to: "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
   reason?: string | null
   evidence?: string | null
+  /** the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`) */
+  due?: string | null
   at?: string | null
 }
 

@@ -78,6 +78,9 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **A task under a dated row holds a due day that fits.** When any row above it (its parent, up to the goal) has a deadline or a due day, a
   task or subtask you make (or whose due day or deadline you write) needs `--due` (`missing_field:due`), and none after the earliest deadline
   above it (`due_after_parent_deadline`); a due day after the due day above is only marked.
+- **Putting a row away drops its due day; bringing it back asks for one.** `someday` drops the row's due day (a row that holds a deadline cannot go,
+  `someday_has_no_dates`, since only the operator moves a deadline). Back from `someday` to `todo`, a row under a dated row needs the day
+  with the move: `tabs deck todo <id> --due <day>` (then `start` it for `doing`).
 - **A row that still names whom it waits on is not done.** With `waiting_on` set, `done` is refused (`waiting_on_left`): when the
   answer comes back, empty `waiting_on` (`set <id> --waiting-on ""`), then done.
 - **A row whose dependency is not done cannot be taken up or done.** While a row it depends on (`link <id> depends <other>`, in the same
