@@ -46,3 +46,4 @@ def save(record: dict[str, set[str]]) -> None:
     TIER_TABS_PATH.parent.mkdir(parents=True, exist_ok=True)
     body = {agent: sorted(tiers) for agent, tiers in sorted(record.items())}
     atomic_write_text(TIER_TABS_PATH, json.dumps(body, ensure_ascii=False, indent=2))
+# Demonstration of the gates of a small change; not meant to be merged.

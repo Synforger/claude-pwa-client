@@ -785,3 +785,4 @@ export function useChatStream({
     optimisticRef,
   }
 }
+// Demonstration of the gates of a small change; not meant to be merged.
