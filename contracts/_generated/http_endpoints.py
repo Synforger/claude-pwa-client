@@ -939,6 +939,7 @@ class GetDeckMineResponse(BaseModel):
     books: list[str]
     items: list[dict[str, Any]]
     provisional_count: int  # how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items`
+    missing_summary: list[dict[str, Any]]  # the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary
 
 
 class GetDeckOrderResponse(BaseModel):

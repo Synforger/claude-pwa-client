@@ -1,7 +1,7 @@
 """The proposals of a book as the JSON the operator's screen reads: each bundle with the tab, its tier, the summary, the reason, the context and its live entries, each entry
 with the row it is about, the way from the goal to that row and, for a change, what it would write (`from` and `to` for each field, the
 parents by name) and the reason of a cancel. The provisional rows that are in no proposal stand in one bundle of their own with no id.
-Used by `doors/your_turn.py`.
+Used by `doors/your_turn.py` and `routes/deck.py`.
 """
 from __future__ import annotations
 
@@ -48,3 +48,9 @@ def proposals_json(book: str, database: DeckDatabase, items: Sequence[Item], lab
         shown.append({"id": None, "book": book, "name": "", "tab": None, "reason": "", "summary": "", "context": "", "tier": loose[0].owner or None,
                       "created_at": min(item.created_at for item in loose), "entries": [_entry_json(book, None, item, by_id, labels) for item in loose]})
     return shown
+
+
+def proposals_of_caller(shown: Sequence[dict[str, Any]], tier_id: str, tab_id: str) -> list[dict[str, Any]]:
+    """The bundles of `proposals_json` that are the caller's: those of its tier, whichever of the tier's tabs put them forward, and those
+    its own tab put forward."""
+    return [bundle for bundle in shown if bundle["tier"] == tier_id or bundle["tab"] == tab_id]

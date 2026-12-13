@@ -2261,13 +2261,15 @@ endpoints:
         books: { type: array, items: { type: string } }
         items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks, held_by] } }
         provisional_count: { type: integer, description: "how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items`" }
-      required: [ok, tier, books, items, provisional_count]
+        missing_summary: { type: array, description: "the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary", items: { type: object, properties: { book: { type: string }, id: { type: integer }, name: { type: string }, entry_count: { type: integer, description: "how many rows still wait to be decided in the bundle" } }, required: [book, id, name, entry_count] } }
+      required: [ok, tier, books, items, provisional_count, missing_summary]
     response_kind: json
     auth: localhost
     caller: agent
     invariants:
       - "a row is the tab's when its assignee is the tab's tier id, or it is a task under a project whose owner is the tab's tier id, and it is neither done nor cancelled nor provisional; each row says which (`held_by`); the tab's id is not looked at, so a restarted or forked tab sees the same rows; a child tab (a tab with a parent) counts under the agent of its parent, so it sees the rows of its parent's tier"
       - "the rows of a book keep that book's one order and the books follow in the order given"
+      - "`missing_summary` lists the bundles that are the tab's by the same test as `/deck/proposals` (its tier's, or put forward by its own tab) and have a blank summary, a bundle at a time with its book, number, name and the number of rows still to decide; the provisional rows that are in no bundle are not a bundle and are not listed"
     implementation: backend/routes/deck.py
 
   - method: GET

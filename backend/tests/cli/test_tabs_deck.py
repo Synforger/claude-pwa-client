@@ -9,7 +9,7 @@ import pytest
 
 from backend.cli import deck
 from backend.cli.deck_plan import BadWords, plan_of
-from backend.cli.deck_text import MARK_WORDS, one_text, row_line
+from backend.cli.deck_text import MARK_WORDS, one_text, row_line, waiting_rows_text
 from backend.deck.vocabulary import Mark
 from backend.tests.deck.deck_env import CLIENT_TIER_ID, deck_env, make_tree, wait_for  # noqa: F401
 
@@ -536,3 +536,52 @@ def test_the_count_of_proposals_with_no_summary_is_one_number_over_all_tiers_and
     assert code == 0 and json.loads(out) == {"ok": True, "count": 2}
     code, _, err = _run(call, capsys, "proposals", "--count-missing-summary", "--book", "personal")
     assert code == 2 and "ほかの語と一緒には使えません" in err
+
+
+def _bundle_of(deck_env, ids, tab: str, name: str, titles: list[str]) -> int:
+    for title in titles:
+        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": tab, "proposal": name, "reason": "needs one", "summary": f"adds {name}", "context": "asked", "fields": {
+            "level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "owner": "me", "due": "2099-12-10", "done_condition": "it works"}})
+        assert put.status_code == 200, put.text
+    return put.json()["proposal"]
+
+
+def _blank_summary(deck_env, *names: str) -> None:
+    with sqlite3.connect(deck_env.root / "state" / "personal.sqlite") as connection:
+        connection.executemany("UPDATE proposals SET summary = '' WHERE name = ?", [(name,) for name in names])
+
+
+def test_mine_says_in_a_line_for_each_bundle_with_no_summary_how_to_withdraw_it_and_put_it_forward_again(deck_env, monkeypatch, capsys) -> None:
+    ids = make_tree(deck_env)
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    first = _bundle_of(deck_env, ids, "ses_deck", "map", ["Map screen", "Legend"])
+    second = _bundle_of(deck_env, ids, "ses_deck", "scale", ["Scale"])
+    _bundle_of(deck_env, ids, "ses_deck", "kept", ["Kept"])
+    _blank_summary(deck_env, "map", "scale")
+    code, out, err = _run(call, capsys, "mine")
+    assert (code, err) == (0, "")
+    lines = [line for line in out.splitlines() if line.startswith("要約の無い束")]
+    assert len(lines) == 2 and "kept" not in out.split("要約の無い束", 1)[1]
+    assert f"personal/{first}  map  (2 行)" in lines[0] and f"`tabs deck withdraw personal/{first}`" in lines[0]
+    assert f"personal/{second}  scale  (1 行)" in lines[1]
+    assert all("--proposal <名> --summary <何をする提案かの 1 文> --reason <なぜ> --context <会話の要点>" in line for line in lines)
+    assert f"personal#{ids['task']}" in out
+
+
+def test_mine_says_nothing_of_bundles_when_the_tier_has_none_with_no_summary_or_they_are_another_tiers(deck_env, monkeypatch, capsys) -> None:
+    ids = make_tree(deck_env)
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    _bundle_of(deck_env, ids, "ses_deck", "map", ["Map screen"])
+    _bundle_of(deck_env, ids, "ses_client", "legend", ["Legend"])
+    _blank_summary(deck_env, "legend")
+    code, out, err = _run(call, capsys, "mine")
+    assert (code, err) == (0, "") and "要約" not in out and "束" not in out
+
+
+def test_mine_says_the_bundles_with_no_summary_even_when_no_row_is_held() -> None:
+    bundle = {"book": "personal", "id": 7, "name": "map", "entry_count": 3}
+    text = waiting_rows_text({"items": [], "missing_summary": [bundle], "provisional_count": 0}, "担当の行はありません")
+    assert text.splitlines()[0] == "担当の行はありません" and text.splitlines()[1].startswith("要約の無い束 personal/7  map  (3 行)")
+    assert waiting_rows_text({"items": [], "missing_summary": [], "provisional_count": 0}, "担当の行はありません") == "担当の行はありません"
+    last = waiting_rows_text({"items": [], "missing_summary": [bundle], "provisional_count": 2}, "x").splitlines()
+    assert last[-1].startswith("仮 2 件") and len(last) == 3

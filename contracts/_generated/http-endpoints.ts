@@ -1356,6 +1356,14 @@ export interface GetDeckMineResponse {
     })[]
   /** how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items` */
   provisional_count: number
+  /** the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary */
+  missing_summary: ({
+      book: string
+      id: number
+      name: string
+      /** how many rows still wait to be decided in the bundle */
+      entry_count: number
+    })[]
 }
 
 /** GET /deck/order response */
