@@ -1,0 +1,43 @@
+/* The card of closing a tier. The frame (.confirm-overlay, .confirm-dialog, buttons) is the other confirmations'. */
+.tier-close-card {
+  max-width: min(360px, calc(100vw - 32px));
+}
+
+.tier-close-rows {
+  margin: 0;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 6px 14px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.tier-close-rows dt {
+  color: var(--text-dim);
+}
+
+.tier-close-rows dd {
+  margin: 0;
+  text-align: right;
+}
+
+.tier-close-rows dd.tier-close-path {
+  grid-column: 1 / -1;
+  text-align: left;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.tier-close-note {
+  margin: 0;
+  font-size: 13px;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+.tier-close-error {
+  margin: 0;
+  font-size: 14px;
+  color: #ff5f57;
+  word-break: break-word;
+}

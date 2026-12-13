@@ -36,6 +36,8 @@ import { TabAccountMenuItems } from './TabAccountMenuItems.jsx'
 import { keepMenuInReach } from './keepMenuInReach.js'
 import { OtherFolderMenuItem } from './OtherFolderMenuItem.jsx'
 import { PinMenuItems } from './PinMenuItems.jsx'
+import { TierCloseMenuItem } from './TierCloseMenuItem.jsx'
+import { TierCloseCard } from './TierCloseCard.jsx'
 import { orderFieldsOf } from './landingOrder.js'
 import { useHeldWhileTouching } from './useHeldWhileTouching.js'
 import { useDockedDrawer } from './useDockedDrawer.js'
@@ -647,6 +649,7 @@ export default function SessionDrawer() {
                         onChange={(id, action, key) => { setMenuFor(null); onChangePin(id, action, key) }}
                       />
                     )}
+                    <TierCloseMenuItem session={s} onOpen={() => setMenuFor(null)} />
                     {onSetNotifyMode && (
                       <>
                         <div className="drawer-popup-sep" />
@@ -690,6 +693,7 @@ export default function SessionDrawer() {
           })}
         </div>
       </aside>
+      <TierCloseCard />
     </>
   )
 }
