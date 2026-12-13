@@ -8,11 +8,11 @@ import { HAND, useSeats } from './seatState.js'
 
 /**
  * @param {import('./boardData.js').Book[]} books
- * @returns {{ books: import('./boardData.js').Book[], scope: import('./tierId.js').Tier | null, onlyYou: boolean, showClosed: boolean, showProvisional: boolean, canDrag: boolean }}
+ * @returns {{ books: import('./boardData.js').Book[], scope: import('./tierId.js').Tier | null, onlyYou: boolean, showClosed: boolean, showProvisional: boolean, showSubtasks: boolean, canDrag: boolean }}
  */
 export function useTaskRows(books) {
-  const { scope: choice, order, showClosed, showProvisional } = useSeats()
+  const { scope: choice, order, showClosed, showProvisional, showSubtasks } = useSeats()
   const ordered = useMemo(() => orderedBooks(books, order), [books, order])
   const { tier, onlyYou } = useMemo(() => resolveScope(choice, books), [choice, books])
-  return { books: ordered, scope: tier, onlyYou, showClosed, showProvisional, canDrag: order === HAND }
+  return { books: ordered, scope: tier, onlyYou, showClosed, showProvisional, showSubtasks, canDrag: order === HAND }
 }

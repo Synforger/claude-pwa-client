@@ -156,7 +156,7 @@ backend は状態を持っていて書き戻すので、 書き換える間は�
 |---|---|
 | 状態の `session_meta.json` | そのエージェントのタブの `tier` と `tier_tab` |
 | 状態の `tier_tabs.json` | そのエージェントがタブを置いたことのある階層 |
-| Deck の帳面 (= 宣言の file が指す SQLite) | `items` の `owner` と `assignee` (= `<エージェントの id>:<階層>` の形で、 そのエージェントの行で階層が移る物だけ)。 まだ配っていない知らせの宛先 (`pending_notices.to_party`) も同じ形で移ります。 常設の行 (= 日々の用事の project と判断待ちの task) は、 鍵 (`permanent_key`) と、 鍵の元のタブの名前でできた題・成果物も、 新しい階層のタブの名前へ付け替えます (= 題と成果物は、 client が作った文のままの時だけ)。 行の本文・頼みの原文と、 追記だけの記録 (`events`) は変えません |
+| Deck の帳面 (= 宣言の file が指す SQLite) | `items` の `owner` と `assignee` (= `<エージェントの id>:<階層>` の形で、 そのエージェントの行で階層が移る物だけ)。 まだ配っていない知らせの宛先 (`pending_notices.to_party`) も同じ形で移ります。 常設の行 (= 単発の用事と判断待ちの project と判断待ちの task) は、 鍵 (`permanent_key`、 鍵の元のタブの名前でできています) を、 新しい階層のタブの名前へ付け替えます (= 題と成果物はタブの名前を含まないので動かしません)。 行の本文・頼みの原文と、 追記だけの記録 (`events`) は変えません |
 | `tickets/<id>.jsonl` (境界の外と、 エージェントの folder の下の境界の `tickets/`) | 各行の `tier`。 そのエージェントのタブの行と、 この機械が知らないタブ (= 閉じたタブ・別の機械のタブ) の行 |
 | 票の置き場の `index.json` | 移った境界の `tickets/` の置き場の鍵 (`place_key`。 folder の path の hash) |
 | `page-store/<hash>.json` | 移ったページの保存箱の file 名 (= ページの path の hash) |

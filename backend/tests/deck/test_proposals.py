@@ -13,7 +13,7 @@ from backend.deck.rules.dates import local_day
 from backend.deck.rules.proposal_rules import default_name
 from backend.deck.store import proposal_rows
 from backend.deck.store.migration_list import MIGRATIONS
-from backend.deck.service import item_service, proposal_service, read_service
+from backend.deck.service import item_service, permanent_service, proposal_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import NoticeKind, State
 from backend.tests.deck.builders import HUMAN, build_tree, tab, task
@@ -67,6 +67,8 @@ def test_a_proposal_with_a_row_that_is_not_provisional_is_refused_and_a_row_the_
     assert refused.value.codes == ["proposal_row_not_provisional"]
     item_service.make_item(database, HUMAN, task(parent_id=ids["project"], title="mine", state=State.PROVISIONAL, due="2026-12-10"))
     assert live(database) == {}
+    assert [item.title for item in proposal_service.unbundled_provisional(database)] == ["mine"]
+    permanent_service.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
     assert [item.title for item in proposal_service.unbundled_provisional(database)] == ["mine"]
 
 

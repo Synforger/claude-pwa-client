@@ -14,6 +14,7 @@ from backend._common import paths
 from backend.cli import retier_changes
 from backend.deck.doors.tier_id import make_tier_id, standing_name
 from backend.deck.item import Item
+from backend.deck.rules.permanent_names import TAB_PROJECT_DELIVERABLE, TAB_PROJECT_TITLE
 from backend.deck.service import item_service, label_service, link_service, permanent_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, LinkKind
@@ -76,7 +77,7 @@ def make_rows(file: Path) -> dict[str, int]:
     """Rows of the agent in old tiers and, beside them, rows that must stay as they are."""
     with DeckDatabase.open(file) as database:
         top = item_service.create_item(database, HUMAN, goal()).id
-        owned = item_service.create_item(database, tab(tier_id(OLD_SUB)), project(
+        owned = item_service.create_item(database, tab(tier_id(OLD_SUB)).with_operator_said("make the project"), project(
             parent_id=top, owner=tier_id(OLD_SUB), title="about projects/org-a", description="in projects/org-a")).id
         ids = {"owned": owned}
         for name, assignee in {"moved": tier_id(OLD_TOP), "below": tier_id(OLD_BOUND), "other_agent": tier_id(OLD_TOP, "other"),
@@ -197,7 +198,7 @@ def children_of(file: Path, parent_id: int) -> list[str]:
                                            key=lambda row: (row["position"], row["id"]))]
 
 
-def test_the_standing_rows_of_a_renamed_tier_get_the_new_key_and_the_text_made_from_it(sample, book):
+def test_the_standing_rows_of_a_renamed_tier_get_the_new_key_and_keep_the_words_that_hold_no_tab_name(sample, book):
     with DeckDatabase.open(book) as database:
         old = standing(database, OLD_SUB)
         with database.transaction() as connection:
@@ -207,7 +208,7 @@ def test_the_standing_rows_of_a_renamed_tier_get_the_new_key_and_the_text_made_f
     rows = rows_of(book)
     name = standing_name(tier_id(RENAMED_SUB))
     assert (rows[old.project_id]["permanent_key"], rows[old.project_id]["title"], rows[old.project_id]["deliverable"]) == (
-        f"project:daily:{name}", f"日々の用事 ({name})", f"{name} の日々の用事の記録 (Deck)")
+        f"project:daily:{name}", TAB_PROJECT_TITLE, TAB_PROJECT_DELIVERABLE)
     assert (rows[old.waiting_task_id]["permanent_key"], rows[old.waiting_task_id]["title"]) == (f"task:waiting:{name}", "my own title")
     assert rows[old.project_id]["owner"] == tier_id(RENAMED_SUB)
     with DeckDatabase.open(book) as database:

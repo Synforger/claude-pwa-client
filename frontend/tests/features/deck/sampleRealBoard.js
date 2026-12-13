@@ -11,7 +11,8 @@ export const LONG_TIER = 'agent_a:tiers/AP/tiers/クライアントアプリ/tie
 export const SHORT_TIER = 'agent_a:tiers/AP/tiers/Deck'
 export const WORK_TIER = 'agent_b:tiers/チーム/tiers/単発の仕事を受ける段'
 
-const DAILY = '日々の用事'
+export const STANDING_GOAL = '単発の用事'
+export const STANDING_PROJECT = '単発の用事と判断待ち'
 export const WAITING = '判断待ち'
 export const REAL_GOAL = '器を公開の製品にする'
 export const PROVISIONAL_GOAL = 'Deck で目標からサブまで 1 か所で回す'
@@ -23,7 +24,7 @@ const ANSWERED_FROM = 10
 /** The standing goal, the standing project of a tab and its "waiting for a decision" task, then the work and the questions of the tab. */
 function standing(book, ids, tier, short, position) {
   const at = { book }
-  const project = row(ids.project, 'project', ids.goal, position, `${DAILY} (${short})`, { ...at, owner: tier, permanent_key: `project:daily:${short}` })
+  const project = row(ids.project, 'project', ids.goal, position, STANDING_PROJECT, { ...at, owner: tier, permanent_key: `project:daily:${short}` })
   const waiting = row(ids.waiting, 'task', ids.project, 1, WAITING, { ...at, assignee: tier, state: 'doing', permanent_key: `task:waiting:${short}` })
   return [project, waiting]
 }
@@ -43,7 +44,7 @@ const work = (book, projectId, firstId, tier, count) => Array.from({ length: cou
 
 const GOALS = [
   // The standing goal is the first in the hand's order, as in the real notebook (the backend puts it last in the one order of what to do).
-  row(1, 'goal', null, 1, DAILY, { permanent_key: 'goal:daily' }),
+  row(1, 'goal', null, 1, STANDING_GOAL, { permanent_key: 'goal:daily' }),
   row(2, 'goal', null, 2, REAL_GOAL, { deadline: '2026-12-31', due: '2026-12-28', health: 'on_track' }),
   row(3, 'project', 2, 1, 'AP の計画と配備', { owner: SHORT_TIER, due: '2026-12-30' }),
   row(4, 'task', 3, 1, '器の README を書く', { assignee: SHORT_TIER, due: '2026-12-20', start_planned: '2026-12-15' }),
@@ -73,7 +74,7 @@ export const PERSONAL_BOOK_ITEMS = [
 ]
 
 export const WORK_BOOK_ITEMS = [
-  row(1, 'goal', null, 1, DAILY, { book: 'work', permanent_key: 'goal:daily' }),
+  row(1, 'goal', null, 1, STANDING_GOAL, { book: 'work', permanent_key: 'goal:daily' }),
   ...standing('work', { goal: 1, project: 2, waiting: 3 }, WORK_TIER, 'agent_b チーム/単発の仕事を受ける段', 1),
   ...work('work', 2, 10, WORK_TIER, 2),
   ...questions('work', 3, 100, WORK_TIER, 2),

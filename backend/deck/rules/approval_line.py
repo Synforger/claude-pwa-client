@@ -2,10 +2,10 @@
 (`rules/always.md § 判断の線` of the agent's folder). **Box 1, written without a word**: progress, a due day inside every deadline above
 it, tasks and subtasks added to a project, the order of tasks, the words of a subtask, a new assignee, the subtask a tab asked for
 cancelled. **Box 2, written and told**: the title, the done condition and the deliverable of a task or a project, cancelling a task or a
-project, making a project, the order of the projects of a goal. The write goes in at once and its line of the record is marked
+project, the order of the projects of a goal. The write goes in at once and its line of the record is marked
 `review` (`reviewed_*`), for the operator to see and to take back. **Box 3, waiting for the operator**: a write that answers to none
 of the above is refused as `needs_approval:<field or move>` unless it carries the operator's words (`has_grounds`): a deadline put, moved or
-taken off; the title, the done condition and the cancel of a row the operator asked for or made (`Requester`); making a goal, a goal's title
+taken off; the title, the done condition and the cancel of a row the operator asked for or made (`Requester`); making a goal or a project, a goal's title
 and done condition, the order of the goals. A row still `provisional` is the tab's own proposal, so it is not asked while it is one.
 Cancelling is the asking side's: a tab that was given a row cannot cancel it (`not_the_requester`). Pure. Used by
 `service/item_insert.py`, `service/item_service.py` and `rules/deadline_rules.py`.
@@ -80,16 +80,13 @@ def _is_the_tabs_own(writer: Writer) -> bool:
 
 
 def create_problems(item: Item, writer: Writer, *, standing: bool) -> list[str]:
-    """`needs_approval:make_goal` for a tab that makes a goal with no word of the operator's, unless it makes it `provisional` (a
-    proposal) or it is a standing row. A project is made without a word and told (`create_is_reviewed`)."""
-    if standing or has_grounds(writer) or item.state is State.PROVISIONAL or item.level is not Level.GOAL:
+    """`needs_approval:make_goal` or `needs_approval:make_project` for a tab that makes a goal or a project with no word of the
+    operator's, unless it makes it `provisional` (a proposal) or it is a standing row."""
+    if standing or has_grounds(writer) or item.state is State.PROVISIONAL:
         return []
-    return [f"{NEEDS_APPROVAL}:make_goal"]
-
-
-def create_is_reviewed(item: Item, writer: Writer, *, standing: bool) -> bool:
-    """Whether making `item` is told to the operator: a tab makes a project on its own."""
-    return _is_the_tabs_own(writer) and not standing and item.state is not State.PROVISIONAL and item.level is Level.PROJECT
+    if item.level is Level.GOAL:
+        return [f"{NEEDS_APPROVAL}:make_goal"]
+    return [f"{NEEDS_APPROVAL}:make_project"] if item.level is Level.PROJECT else []
 
 
 def edit_problems(before: Item, after: Item, requester: Requester | None, writer: Writer) -> list[str]:

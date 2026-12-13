@@ -1,5 +1,5 @@
-"""The standing rows every tab has: the goal for the daily errands, the tab's project "daily errands (<tab
-name>)" and, under it, the task "waiting on a decision". They are made when missing and found again by key. The goal is made
+"""The standing rows every tab has: the goal for the one-off errands, the tab's project "one-off errands and decisions waiting"
+and, under it, the task "waiting on a decision". They are made when missing and found again by key. The goal is made
 `provisional` (a tab never confirms a goal, so the operator confirms it once, from the proposals of the operator's turn); a goal already made, in any
 state, is left as it is. A decision that has no parent goes under the tab's waiting task. Called by the HTTP and command mouths.
 """
@@ -49,8 +49,8 @@ def _ensure(connection: sqlite3.Connection, now: str, writer: Writer, tab_name: 
         level=Level.GOAL, title=names.DAILY_GOAL_TITLE, done_condition=names.GOAL_ACHIEVED_STATE, state=State.PROVISIONAL,
         permanent_key=names.DAILY_GOAL_KEY))
     project = _find_or_make(connection, now, writer, Item(
-        level=Level.PROJECT, parent_id=goal.id, title=names.tab_project_title(tab_name), owner=tier_id,
-        deliverable=names.tab_project_deliverable(tab_name), done_condition=names.STANDING_DONE_CONDITION,
+        level=Level.PROJECT, parent_id=goal.id, title=names.TAB_PROJECT_TITLE, owner=tier_id,
+        deliverable=names.TAB_PROJECT_DELIVERABLE, done_condition=names.STANDING_DONE_CONDITION,
         purpose=names.STANDING_PURPOSE, permanent_key=names.tab_project_key(tab_name)))
     task = _find_or_make(connection, now, writer, Item(
         level=Level.TASK, parent_id=project.id, title=names.WAITING_TASK_TITLE, assignee=tier_id,

@@ -14,7 +14,7 @@ from backend.deck.rules.review_lines import sitting_count, unseen_lines
 from backend.deck.service import item_service, read_service, review_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import EventKind, State, WriterKind
-from backend.tests.deck.builders import HUMAN, build_tree, project, tab
+from backend.tests.deck.builders import HUMAN, build_tree, project, tab, tab_project
 
 ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")
@@ -52,13 +52,13 @@ def test_the_day_of_a_sitting_is_the_day_on_this_machine_not_the_first_ten_chara
 
 def test_a_tabs_own_change_is_unseen_until_the_operator_marks_it_and_a_second_mark_changes_nothing(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    made = item_service.create_item(database, ALPHA, project(parent_id=ids["goal"], title="tab's project")).id
+    made = tab_project(database, ALPHA, parent_id=ids["goal"], title="tab's project")
     item_service.update_item(database, ALPHA, made, {"title": "renamed", "deliverable": "a new repo"})
     unseen = review_service.unseen_changes(database)
-    assert [(found.kind, found.item_id) for found in unseen] == [(EventKind.FIELDS_CHANGED, made)] * 2 + [(EventKind.CREATED, made)]
+    assert [(found.kind, found.item_id) for found in unseen] == [(EventKind.FIELDS_CHANGED, made)] * 2
     assert review_service.mark_seen(database, HUMAN, [unseen[0].id, unseen[0].id, 999_999, ids["task"]]) == 1
     assert review_service.mark_seen(database, HUMAN, [unseen[0].id]) == 0
-    assert [found.id for found in review_service.unseen_changes(database)] == [unseen[1].id, unseen[2].id]
+    assert [found.id for found in review_service.unseen_changes(database)] == [unseen[1].id]
     marked = [event for event in read_service.events_of(database, made) if event.kind is EventKind.REVIEWED]
     assert [(event.writer_kind, event.payload) for event in marked] == [(WriterKind.HUMAN, {"event_id": unseen[0].id})]
 
@@ -74,11 +74,12 @@ def test_the_operators_own_writes_and_a_tab_on_their_word_leave_nothing_to_see(d
 
 def test_the_changes_come_with_their_row_and_count_on_the_band_as_sittings(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    made = item_service.create_item(database, ALPHA, project(parent_id=ids["goal"], title="tab's project")).id
+    made = tab_project(database, ALPHA, parent_id=ids["goal"], title="tab's project")
     item_service.update_item(database, ALPHA, made, {"title": "renamed"})
-    item_service.create_item(database, BETA, project(parent_id=ids["goal"], title="another"))
+    other = tab_project(database, BETA, parent_id=ids["goal"], title="another")
+    item_service.update_item(database, BETA, other, {"title": "renamed too"})
     changes = read_changes([("personal", database)])
-    assert [(change["writer_id"], change["kind"]) for change in changes] == [("tab-beta", "created"), ("tab-alpha", "fields_changed"), ("tab-alpha", "created")]
+    assert [(change["writer_id"], change["kind"]) for change in changes] == [("tab-beta", "fields_changed"), ("tab-alpha", "fields_changed")]
     assert {(change["writer_id"], change["item"]["book"]) for change in changes} == {("tab-alpha", "personal"), ("tab-beta", "personal")}
     assert all(change["payload"]["review"] is True and change["item"]["id"] == change["item_id"] for change in changes)
     picture = read_your_turn([("personal", database)])

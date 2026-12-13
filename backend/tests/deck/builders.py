@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from backend.deck.item import Item
+from backend.deck.service import item_service
 from backend.deck.vocabulary import OPERATOR, Level, State, WriterKind
 from backend.deck.writer import Writer
 
@@ -52,6 +53,14 @@ def operator_subtask(**changes: Any) -> Item:
     values: dict[str, Any] = dict(assignee=OPERATOR, due="2026-12-14", recommendation="yes", candidates=("yes", "no"),
                                   counterpart_tab="tab-alpha", state=State.TODO)
     return subtask(**{**values, **changes})
+
+
+def tab_project(database, writer: Writer, **changes: Any) -> int:
+    """A project the tab `writer` put forward as a proposal and the operator confirmed: the tab asked for it, the operator did not,
+    and it is not provisional now. A tab cannot make a project any other way without the operator's words."""
+    made = item_service.create_item(database, writer, project(**{**changes, "state": State.PROVISIONAL})).id or 0
+    item_service.move_state(database, HUMAN, made, State.TODO)
+    return made
 
 
 def build_tree(database) -> dict[str, int]:

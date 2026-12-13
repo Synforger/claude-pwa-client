@@ -164,10 +164,11 @@ def live_proposals(database: DeckDatabase) -> list[tuple[Proposal, list[tuple[Pr
 
 
 def unbundled_provisional(database: DeckDatabase) -> list[Item]:
-    """The provisional rows that are in no proposal (made by the operator, or by a door that is not a tab's)."""
+    """The provisional rows that are in no proposal (made by the operator, or by a door that is not a tab's). A standing row (one with a
+    `permanent_key`) is left out, provisional or not: it says nothing the operator has to decide."""
     with database.reading() as connection:
         bundled = {entry.item_id for entry in proposal_rows.all_entries(connection) if entry.kind is EntryKind.ADD}
-        return [item for item in item_rows.list_all(connection) if item.state is State.PROVISIONAL and item.id not in bundled]
+        return [item for item in item_rows.list_all(connection) if item.state is State.PROVISIONAL and item.id not in bundled and item.permanent_key is None]
 
 
 def tier_and_first_owner(database: DeckDatabase, proposal_id: int) -> tuple[Proposal, str | None] | None:
