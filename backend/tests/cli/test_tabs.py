@@ -596,6 +596,7 @@ def forks(family):
         for row in (11, 12, 13, 14)]
     family.backend.tabs.append({"id": "ses_other_fork", "title": "fork", "child": False, "parent_id": "ses_someone",
                                 "deck_fork": "personal:11"})
+    family.backend.tabs.append({"id": "ses_fork", "title": "fork", "child": False, "parent_id": "ses_parent"})
     family.backend.deck_rows = {("personal", 11): "done", ("personal", 12): "cancelled", ("personal", 13): "doing"}
     return family
 
