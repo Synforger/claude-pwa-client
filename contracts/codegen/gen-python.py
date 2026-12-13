@@ -145,6 +145,13 @@ def gen_events(src_yaml: Path) -> str:
     return "".join(out)
 
 
+def emit_caller_table(doors: list[tuple[str, str, str, str]]) -> str:
+    """(app, method, path as the ledger writes it) → who calls the door."""
+    lines = ["CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {"]
+    lines += [f'    ("{app}", "{method}", "{path}"): "{caller}",' for app, method, path, caller in doors]
+    return "\n".join([*lines, "}"]) + "\n"
+
+
 def gen_ws_channels(src_yaml: Path) -> str:
     doc = yaml.safe_load(src_yaml.read_text())
     out = [HEADER.format(src=src_yaml.name)]
@@ -171,6 +178,8 @@ def gen_ws_channels(src_yaml: Path) -> str:
                 elif schema.get("type") == "object":
                     out.append(emit_model(base_name, schema))
                     out.append("\n\n")
+    channels = (doc.get("channels") or {}).values()
+    out.append(emit_caller_table([("main", "WS", ch["path"], ch["caller"]) for ch in channels]))
     return "".join(out)
 
 
@@ -198,6 +207,8 @@ def gen_http_endpoints(src_yaml: Path) -> str:
             if item.get("type") == "object":
                 out.append(emit_model(f"{prefix}ResponseItem", item, description=f"{method.upper()} {ep['path']} response[i]"))
                 out.append("\n\n")
+    endpoints = doc.get("endpoints") or []
+    out.append(emit_caller_table([(ep.get("app", "main"), ep["method"], ep["path"], ep["caller"]) for ep in endpoints]))
     return "".join(out)
 
 

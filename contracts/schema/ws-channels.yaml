@@ -78,6 +78,7 @@ channels:
       bg_fg: "cpc:fg event で再接続、 features/terminal が listen して force reconnect"
       disconnect: "close code 4000 = heartbeat timeout / 1000 = normal / その他 = 異常切断"
     auth: tailnet
+    caller: operator
     invariants:
       - "binary frame は xterm.js writeUtf8(Uint8Array) で直渡し、 UTF-8 multi-byte boundary を decoder.decode(bytes, {stream:true}) で保持"
       - "control mode (-CC) 解釈は backend (= terminal/control_mode.py) が完了済の text frame で送る"
@@ -116,6 +117,7 @@ channels:
       bg_fg: "visible = open、 hidden = close (= bg ではそもそも接続しない)"
       disconnect: "client close = bg 遷移、 server close = 異常 (= reconnect)"
     auth: tailnet
+    caller: operator
     invariants:
       - "visible 中のみ接続、 bg では close (= サーバ負荷 + バッテリー対策)"
       - "activeSid 変化時に即新 sid を送信 (= タブ切替 0 遅延の前提)"
@@ -166,6 +168,7 @@ channels:
       bg_fg: "iOS が app を止めると切れる (= 通話中は止まらない)"
       disconnect: "待っている頼みは、 つながっていないで終わる"
     auth: tailnet
+    caller: operator
     invariants:
       - "最初の 1 通が hello でなければ閉じる"
       - "つなぐ app は 1 台 (= 後からつないだ方に替わり、 前の app の待ちは終わる)"

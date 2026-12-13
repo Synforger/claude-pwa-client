@@ -10,6 +10,13 @@
 #   - uid_check: 呼び出しプロセスの uid 検査 (= /task-output で /tmp/claude-{uid}/ 配下のみ許可)
 #   - none: (= 現状なし、 将来公開 API 化時の予約)
 #
+# caller (= 資格の無い呼びの記録が読む):
+#   - agent: エージェントの側の program (backend/cli・hook・エージェントの道具・別の機械の backend) だけが呼ぶ
+#   - operator: 操作者の画面 (frontend・shell・vscode) だけが呼ぶ。 呼び手が見つからない口もここ
+#   - both: 両方が呼ぶ
+#   - 呼び手によらず operator: /pty/*・/ws/pty/*・/deck/operator/*・通話・再起動・PUT /settings・口座の続行と切り替え・タブの削除
+#   - app: page は別の port の page app の口 (= 省くと main)
+#
 # corr_id 伝播 (= ADR-012):
 #   - frontend → backend: HTTP header `traceparent` (= W3C trace context) + 互換 `X-Correlation-Id`
 #   - backend → SSE event: ContextVar で全 layer に伝播し event に付与
@@ -53,6 +60,7 @@ endpoints:
         required: [sid, title, agent_id]
     response_kind: json
     auth: tailnet
+    caller: both
     invariants:
       - "返却順は updated_at 降順"
       - "削除済 session は含まない"
@@ -66,6 +74,7 @@ endpoints:
       description: "sid → { busy, last_seen_at, waiting_input, tier, asleep, title, account_id, fallback_from, account_pinned, child_account, parent_home, account_on_wake, list_in_other, landed_at, pin, pin_folder }。 the rows of the API tabs (= the same ids as GET /sessions) have the same keys plus kind (= api), context_tokens and context_window, and busy, waiting_input and asleep are always false"
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "中身は /stream/unified の overview channel と同じ builder (= _build_sessions_overview)"
       - "the ids of the API tabs come from the same table as GET /sessions (backend/api_tabs/); if the two disagreed the screen would fetch the list again for ever"
@@ -89,6 +98,7 @@ endpoints:
       required: [sid]
     response_kind: json
     auth: tailnet
+    caller: both
     invariants:
       - "sid は server 採番 (= UUID v4)"
       - "agent_id 不正は 400"
@@ -109,6 +119,7 @@ endpoints:
         list_in_other: { type: boolean, description: "true = put the tab in the list's folder Other, false = above it" }
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "title / notify_mode / account_pinned / child_account / list_folder / list_in_other のみ更新可、 他 field は無視"
       - "list_folder の形が違えば 400 invalid_list_folder で、 ほかの欄も変えない"
@@ -135,6 +146,7 @@ endpoints:
       required: [ok, pin, pin_folder]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "pin is only for the top tab of a line of parents; a fork or child tab is refused with 400 pin_needs_top_tab"
       - "action other than the four is 400 invalid_pin_action; a folder that is not text (or longer than 512) is 400 invalid_pin_folder"
@@ -158,6 +170,7 @@ endpoints:
       required: [sid]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "from_uuid 不在は 404、 無ければ 400"
       - "fork lineage は parent_id 保持、 resume_session_id は落とす (= fork 初回役目終了)"
@@ -180,6 +193,7 @@ endpoints:
       required: [account, home, pinned]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "chosen by the same functions as POST /sessions/{sid}/children; writes nothing and opens no tab"
       - "a request handed on by tailscale serve is 403 (code = child_session_local_only)"
@@ -202,6 +216,7 @@ endpoints:
       required: [id, account_id]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "未知の account_id は 400"
       - "今の口座 (= account_id 無しは既定の口座) と同じなら会話には触らず、 タブの本来の口座を選んだ口座にして (= fallback_from を消す) 固定を付ける"
@@ -223,6 +238,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "再 spawn 後の new claude_sid は SessionStart hook で confirm_bind 自動更新"
       - "claude に TERM → 終わるまで最大 5s 待つ → 残っていれば KILL → 消えた後に tmux の窓を消す。 止められなければ何も変えず ok = false (reason = tab_not_stopped)。 次の claude は前の claude が終わってから立てる"
@@ -233,6 +249,7 @@ endpoints:
     description: "セッション完全削除 + JSONL GC"
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "削除順序: kill claude → unbind jsonl → JSONL file delete → session metadata delete"
       - "途中失敗時は session metadata 残し再試行可能に"
@@ -243,6 +260,7 @@ endpoints:
     description: "今このタブを見た marker (= 全端末に sync)"
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "/views/ws 接続中なら冪等、 接続なしでも seen 記録"
       - "未読カウンタを 0 にリセット"
@@ -265,6 +283,7 @@ endpoints:
         required: [id, display_name]
     response_kind: json
     auth: tailnet
+    caller: both
     invariants:
       - "config.json の agents キーから配信"
       - "順序は config 定義順を保持"
@@ -288,6 +307,7 @@ endpoints:
         required: [id, display_name, is_default, same_login_as]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "claude CLI 由来 (= ~/.claude/.credentials.json) を読み列挙"
       - "is_default が true になるのは高々 1 件 (= 0 件もあり得る)"
@@ -305,6 +325,7 @@ endpoints:
       required: [continued, failed]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "使用率がまだ今日の線以上なら 409 (code = still_at_line)、 何も送らず印も消さない"
       - "設定に無い口座は 404 (code = unknown_account)"
@@ -351,6 +372,7 @@ endpoints:
       required: [machine, child_sessions_max, children_of_caller, tabs, claude_mb, memory, claudes_fitting_available, accounts, same_login, compacted_first]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "decides no limit and no load state: the only limit is child_sessions_max, as the operator wrote it, and the load line's state is the load watch's (backend/machine_load/load_watch.py)"
       - "same_login names accounts, never the login: no uuid, mail address or name of it is answered or logged"
@@ -395,6 +417,7 @@ endpoints:
       required: [state]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "answers the watch's file as written, with line added, only while it holds a known state and is younger than stale_minutes; anything else is {state: unknown} alone"
       - "measures nothing and writes nothing: the file is the load watch's"
@@ -412,6 +435,7 @@ endpoints:
       required: [children]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "counted when asked, from the children of the asking tab and their conversation records"
       - "a request handed on by tailscale serve is 403 (code = tab_status_local_only); an unknown tab is 404 session_not_found"
@@ -490,6 +514,7 @@ endpoints:
       required: [accounts, agents, child_sessions_max, tier_accounts, notification_title, machine, limits]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "値は今 backend が読んでいる設定 (= PUT /settings の後は書き換えた値)"
     implementation: backend/routes/settings.py
@@ -505,6 +530,7 @@ endpoints:
       description: "変えた後の GET /settings と同じ中身。 tier_accounts を含む変更には tier_accounts_applied ({ rewritten, unchanged, pinned, busy }) が付く"
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "許した欄以外を 1 つでも含む、 または値が読む側の規則に合わない時は 400 (code = settings_rejected、 params.reasons に欄ごとの理由)、 何も書かない"
       - "config.json の他の欄は、 値も並びも字下げも変えない (= 一時 file に書いてから置き換える)"
@@ -539,6 +565,7 @@ endpoints:
       required: [default, removed, label, parent, child, applied]
     response_kind: json
     auth: tailnet
+    caller: agent
     invariants:
       - "this machine only (403 tier_account_local_only)"
       - "a form that is none of the three is 400 tier_account_bad_request; an account the settings do not have is 400 settings_rejected; nothing is written"
@@ -560,6 +587,7 @@ endpoints:
       description: "the same as GET /settings after the change"
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "404 (code = api_source_unknown) when api_tab_sources has no such source"
       - "400 (code = settings_rejected, params.reasons one line per value) when the source declares no settings file, or a key is not a declared field, a value is not a finite number (true / false are not numbers), is outside min..max, or is off the grid of step from min; nothing is written"
@@ -586,6 +614,7 @@ endpoints:
         required: [id, title, icon, path, view]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "config.json の extensions キーから配信、 未設定なら空配列"
       - "順序は config 定義順を保持"
@@ -609,6 +638,7 @@ endpoints:
       required: [path, content]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "HOME 配下外は 403"
       - "deny list (= .ssh / .aws / .env / secrets など、 鍵と token の置き場) 該当は 403"
@@ -622,6 +652,7 @@ endpoints:
       path: { type: string, description: "絶対 path or HOME 相対" }
     response_kind: raw
     auth: tailnet
+    caller: operator
     invariants:
       - "png / jpg / jpeg / gif / webp のみ (= 拡張子で判定、 SVG は script を持てるので 415)"
       - "HOME 配下外 / deny list 該当は 403 (= /file と同じ境界)。 例外は harness の scratchpad (= /tmp/claude-<backend の uid>/s/<id>/scratchpad/) の下の絵だけで、 resolve() 後の path と file の持ち主の uid で判定する"
@@ -644,6 +675,7 @@ endpoints:
       required: [opened]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "HOME 配下外 / deny list 該当は 403 (= /file と同じ境界)"
       - "走らせる物 (= .app・.command・.pkg など、 拡張子のあるフォルダ、 拡張子の無い実行の file) は開かず、 親の中で選んだ状態で見せる"
@@ -667,6 +699,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "GET /file と同じ deny list 適用"
       - "存在しない親 dir は自動作成"
@@ -685,6 +718,7 @@ endpoints:
       required: [path, content]
     response_kind: json
     auth: uid_check
+    caller: operator
     invariants:
       - "path は /tmp/claude-{uid}/ 配下のみ許可"
       - "uid 不一致 / 配下外は 403"
@@ -710,6 +744,7 @@ endpoints:
             required: [name, path, is_dir]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "HOME 配下外は 403"
       - "1 階層分のみ (= 再帰展開なし)"
@@ -733,6 +768,7 @@ endpoints:
       required: [favorites]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "file に持つのは path だけ。 name と is_dir は読むたびに実物から導く"
       - "実物を見に行くのは HOME 配下だけ (= HOME の外は is_dir=false)"
@@ -762,6 +798,7 @@ endpoints:
       required: [favorites]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "既に在る path は足さない (= 綴りが違っても同じ場所なら 1 件)"
       - "file の末尾に 1 行足すだけで、 他の行は書き換えない"
@@ -788,6 +825,7 @@ endpoints:
       required: [favorites]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "その path の行だけを抜く (= path として読めない行は残す)"
       - "一覧に無い path を渡されても file は書き換えない"
@@ -805,6 +843,7 @@ endpoints:
       required: [path, content, page]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "file が無いタブは content が空文字 (= 404 にしない)"
       - "タブの階層が決まっていてその folder が無いタブは、 path が null で content が空文字 (= ほかの folder にメモを作らない)"
@@ -830,6 +869,7 @@ endpoints:
       required: [path, content]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "書くのはそのタブの file だけ (= 他のタブからは見えない)"
       - "content が空文字なら file ごと消す"
@@ -850,6 +890,7 @@ endpoints:
         workflows: { type: array }
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "subagent は親 turn の tool_use_id 単位"
       - "workflow は run_id 単位"
@@ -860,6 +901,7 @@ endpoints:
     description: "subagent リアルタイム監視 SSE"
     response_kind: sse
     auth: tailnet
+    caller: operator
     invariants:
       - "新 subagent 起動 / 完了で event 配信"
       - "EventSource auto-reconnect 3s default"
@@ -874,6 +916,7 @@ endpoints:
         agents: { type: array }
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "run_id 不在は 404"
     implementation: backend/routes/subagents.py
@@ -887,6 +930,7 @@ endpoints:
         lines: { type: array, items: { type: string } }
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "agent_id 不在は 404"
       - "transcript は line 単位"
@@ -912,6 +956,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "text と key は択一"
       - "delivered = JSONL line count 増分で判定 (= confirm.py)"
@@ -938,6 +983,7 @@ endpoints:
       required: [ok]
     response_kind: multipart
     auth: tailnet
+    caller: operator
     invariants:
       - "保存先 = uploads/tmp 配下"
       - "saved_files は backend 保存後の path 配列"
@@ -966,6 +1012,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "{window} is 1 to 64 letters, digits, - or _ (400 ide_bad_window otherwise)"
       - "a body of another shape is 400 ide_bad_place; start and end are integers with 1 <= start <= end; protocol is an integer from 1; last_error is {kind: string, message: string}"
@@ -977,6 +1024,7 @@ endpoints:
     description: "SSE of the actions meant for a VS Code window; the window is alive while this is connected"
     response_kind: sse
     auth: tailnet
+    caller: operator
     invariants:
       - "each frame is one `data:` line holding a flat JSON object, with no `event:` line"
       - "a hand that asks nothing back is {type: ide-action, kind, args}; a hand the window answers is {type: ide-query, id, kind, args} (answered at POST /ide/windows/{window}/answers/{id}); {type: ide-query-cancel, id} says the tab stopped waiting for that query. The kinds and the args of each are the rows of the table of hands in backend/ide/hands/hand_table.py"
@@ -996,6 +1044,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "an unknown window is ok too"
     implementation: backend/routes/ide.py
@@ -1017,6 +1066,7 @@ endpoints:
       required: [window, name, folder]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "409 ide_not_from_vscode: the operator's last message to the tab did not come from a VS Code window, that window spoke to another tab since, the tab started a new conversation, or the backend restarted"
       - "409 ide_window_gone: the window is not connected now"
@@ -1038,6 +1088,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "refused as GET /sessions/{sid}/ide is (409 ide_not_from_vscode / ide_window_gone); 409 ide_extension_old when the window's extension is of the first protocol and the hand is not one of its three"
       - "a body that is not JSON with only kind and args, or whose kind is not an action row, is 400 ide_bad_action and nothing is sent; args of another shape than the row's (an unknown field, a relative path, a line below 1) is 400 ide_bad_args, the message naming the field"
@@ -1066,6 +1117,7 @@ endpoints:
       required: [result]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "refused as POST /sessions/{sid}/ide/actions is (400 ide_bad_action, 400 ide_bad_args, 413 ide_too_large, 409 ide_not_from_vscode / ide_window_gone / ide_extension_old)"
       - "the window gets {type: ide-query, id, kind, args} and the answer is waited for as long as the row says (10 s unless it says otherwise); no answer is 504 ide_no_answer and the window gets {type: ide-query-cancel, id}"
@@ -1093,6 +1145,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "an id that no query of this window waits under (never was, answered already, the wait is over, or sent to another window) is 404 ide_query_unknown"
       - "an answer of another shape is 400 ide_bad_args; one of more than 256 KB is 413 ide_answer_too_large, refused before it is read when it says its size"
@@ -1109,6 +1162,7 @@ endpoints:
       required: [sid]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "decided by the same function as GET /sessions/{sid}/ide (backend/ide/window_table.py talking_tab), so a tab that cannot reach the window is never named"
     implementation: backend/routes/ide.py
@@ -1126,6 +1180,7 @@ endpoints:
       required: [rolling]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "202 を返してからタブを終了する (= 呼び手は終了されるタブの中で動いている)"
       - "終了の後、 本文を封筒に入れた発話を最初の発話として新しい会話を起動する (= 1 行目は固定、 人の送信口 /pty/{sid}/send には付かない)"
@@ -1158,6 +1213,7 @@ endpoints:
       required: [enabled, marks, default, listen, turn, conversation, tuning_error]
     response_kind: json
     auth: tailnet
+    caller: both
     invariants:
       - "agent の設定に voice が無い / 形が違うタブは enabled=false (= エラーにしない)"
       - "調整の file が無い / 読めない / 形が違う時は、 設定の値のまま答え、 理由を tuning_error に入れる"
@@ -1178,6 +1234,7 @@ endpoints:
       required: [engine]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "agent の設定に voice.engine_service が無いタブは engine=null (= エラーにしない)"
       - "口は調整の file も engine も読まない。 backend が最後に見た値を返す (= まだ見ていない engine だけ、 1 度繋いで覚える)"
@@ -1210,6 +1267,7 @@ endpoints:
       required: [utterances]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "声にする物が無い返事は空の並び (= エラーにしない)"
       - "文頭の印は、 その行の終わりまで効く (= 行の中で別の印が出れば切り替わる)。 設定に無い名前の [..] は文として残る"
@@ -1234,6 +1292,7 @@ endpoints:
           additionalProperties: { type: number }
     response_kind: raw
     auth: tailnet
+    caller: operator
     invariants:
       - "応答は engine が返した音 (= audio/wav)、 Cache-Control: no-store"
       - "engine が問い合わせに返した値へ、 設定の query、 その上に印の値、 その上に values を当てる (= engine が返した値に無い名前は送らない)"
@@ -1258,6 +1317,7 @@ endpoints:
       required: [reading]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "engine の /audio_query に、 設定の声の番号で問い合わせる (= 音は作らない)"
       - "声を持たないタブは 409 voice_not_enabled、 text が無ければ 400 voice_bad_request、 声にする文字が無ければ 400 voice_nothing_to_say、 上限より長ければ 413 voice_text_too_long (= どれも engine を呼ぶ前に返す)"
@@ -1277,6 +1337,7 @@ endpoints:
       required: [text]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "header X-Voice-Conversation が在れば、 その名前が会話の持ち主でない時は 409 voice_conversation_elsewhere (= 持ち主が居なければ、 その名前が持ち主になる)"
       - "engine の /inference へ multipart で渡す (= file と response_format=json、 設定に prompt が在れば prompt)"
@@ -1296,6 +1357,7 @@ endpoints:
       required: [stopped]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "header X-Voice-Conversation が在れば、 その名前が会話の持ち主でない時は 409 voice_conversation_elsewhere"
       - "止め方は声の発話と同じ Escape (= 入力欄は消さず、 停止の印 user_stopped も付けない)。 停止ボタンの後は止めない"
@@ -1308,6 +1370,7 @@ endpoints:
     description: "言い終えを判定する Smart Turn の model の file (= 設定の voice.listen.turn。 画面が受け取って、 画面の中で判定する)"
     response_kind: raw
     auth: tailnet
+    caller: operator
     invariants:
       - "応答は file の中身そのまま (= application/octet-stream)、 Cache-Control: no-cache (= ETag で確かめ直す)"
       - "聞き取りを持たないタブは 409 voice_listen_not_enabled、 設定に turn が無い / file が無ければ 404 voice_turn_model_missing"
@@ -1328,6 +1391,7 @@ endpoints:
       required: [client]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "後から開いた画面が持ち主になる (= 前の持ち主の音は transcription が 409 voice_conversation_elsewhere で断る)"
       - "持ち主は backend の memory にだけ在る (= 再起動で忘れる)"
@@ -1349,6 +1413,7 @@ endpoints:
       required: [closed]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "持ち主でない名前からは閉じない (= closed=false)"
     implementation: backend/routes/voice.py
@@ -1375,6 +1440,7 @@ endpoints:
       required: [sdp, type, pc_id]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "声を持たないタブは 409 voice_not_enabled、 聞き取りを持たないタブは 409 voice_listen_not_enabled (= つなぐ前に返す)"
       - "電話の会話の部品 (= `voice-call` の追加の依存) が入っていなければ 501 voice_call_unavailable"
@@ -1401,6 +1467,7 @@ endpoints:
       required: [calls]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "volume が数でない / 0 〜 2 の外なら 400 voice_bad_request"
 
@@ -1421,6 +1488,7 @@ endpoints:
       required: [status]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "知らない pc_id (= つないでいない / もう終わった接続) は 404 voice_call_unknown"
     implementation: backend/routes/voice_call.py
@@ -1442,6 +1510,7 @@ endpoints:
       required: [ok, to, operator_said]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "本文に送り主を名乗る封筒を付けて届ける (= 1 行目は固定、 人の送信口 /pty/{sid}/send には付かない)"
       - "宛先で claude が動いていない時は、 人の操作と同じに起動してから届ける (= tmux が無ければ画面で開いた時の起動、 pane が shell ならタブの階層 (= 無ければ normal) で新しい会話、 子のタブと起動ラッパの無いエージェントは前の会話を開き直す)。 起動ラッパが無く開き直す会話も無いタブには 409 agent_message_receiver_not_running を返す"
@@ -1469,6 +1538,7 @@ endpoints:
       required: [ok, id, answer]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "only a tab whose agent has ask: true is typed into; any other is 403 ask_not_allowed, and nothing is typed"
       - "one ask at a time per tab (= 409 ask_in_progress); a tab in the middle of a turn is 409 ask_tab_busy, and nothing is typed"
@@ -1494,6 +1564,7 @@ endpoints:
       required: []
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: opening a ticket is done in Deck now (`tabs deck add`)"
       - "only a program on this machine reaches it (403 ticket_local_only for any other)"
@@ -1512,6 +1583,7 @@ endpoints:
       required: []
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: adding to a ticket is done in Deck now (`tabs deck set`)"
       - "only a program on this machine reaches it (403 ticket_local_only for any other)"
@@ -1530,6 +1602,7 @@ endpoints:
       required: []
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: putting a question to the operator is done in Deck now (`tabs deck ask`)"
       - "only a program on this machine reaches it (403 ticket_local_only for any other)"
@@ -1548,6 +1621,7 @@ endpoints:
       required: []
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: taking a question back is done in Deck now (`tabs deck answer`)"
       - "only a program on this machine reaches it (403 ticket_local_only for any other)"
@@ -1566,6 +1640,7 @@ endpoints:
       required: []
     response_kind: json
     auth: localhost
+    caller: operator
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: the operator's answer is done in Deck now (`tabs deck answer`)"
       - "only this machine or the operator's screen reaches it (403 ticket_local_only for any other), as before"
@@ -1584,6 +1659,7 @@ endpoints:
       required: []
     response_kind: json
     auth: localhost
+    caller: operator
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: asking for a decision to be undone is done in Deck now (Deck (the decision is a Deck row))"
       - "only this machine or the operator's screen reaches it (403 ticket_local_only for any other), as before"
@@ -1599,6 +1675,7 @@ endpoints:
       required: []
     response_kind: json
     auth: localhost
+    caller: operator
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: reading a ticket to answer it is done in Deck now (`tabs deck answer`)"
       - "only a program on this machine reaches it (403 ticket_local_only for any other)"
@@ -1617,6 +1694,7 @@ endpoints:
       required: []
     response_kind: json
     auth: localhost
+    caller: operator
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: handing a ticket no tab holds to a tab is done in Deck now (`tabs deck answer`)"
       - "only this machine or the operator's screen reaches it (403 ticket_local_only for any other), as before"
@@ -1632,6 +1710,7 @@ endpoints:
       required: []
     response_kind: json
     auth: localhost
+    caller: operator
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: marking an answer that did not arrive as seen is done in Deck now (`tabs deck answer`)"
       - "only this machine or the operator's screen reaches it (403 ticket_local_only for any other), as before"
@@ -1650,6 +1729,7 @@ endpoints:
       required: []
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: closing a ticket is done in Deck now (`tabs deck done`)"
       - "only a program on this machine reaches it (403 ticket_local_only for any other)"
@@ -1668,6 +1748,7 @@ endpoints:
       required: []
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: handing a ticket to a tab is done in Deck now (`tabs deck add` and `tabs send`)"
       - "only a program on this machine reaches it (403 ticket_local_only for any other)"
@@ -1704,6 +1785,7 @@ endpoints:
       required: [ok, tab, tickets, peer_unreachable]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "a tab's tickets are the ones the index names it holder of, and the other machine's tickets whose holder is the tab as that machine's list names it; a closed ticket is not listed"
       - "the title and the next step are judged by ticket_read_check for the tab, as `show` judges a line: a line the tab may not read gives no title and no next step"
@@ -1731,6 +1813,7 @@ endpoints:
       required: [ok, id, status, holder, opener, entries]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "each line is judged for the reader by ticket_read_check; a line not let through, or a check that does not run, shows only its kind and time"
       - "a ticket kept on the other machine is read there (/agent-messages/tickets/{ticket}): the answer names its tabs as this machine reads them and has no word of the operator's own"
@@ -1765,6 +1848,7 @@ endpoints:
       required: [ok, tickets]
     response_kind: json
     auth: localhost
+    caller: operator
     invariants:
       - "every line is read, none judged: it names no answer on its way, since no answer is delivered any more"
     implementation: backend/routes/tickets.py
@@ -1779,6 +1863,7 @@ endpoints:
       required: []
     response_kind: json
     auth: peer
+    caller: agent
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: the other machine's tab adding to a ticket kept here is done in Deck now (`tabs deck set`)"
       - "only the configured other machine reaches it (403 agent_message_unknown_peer for any other address)"
@@ -1794,6 +1879,7 @@ endpoints:
       required: []
     response_kind: json
     auth: peer
+    caller: agent
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: the other machine's tab closing a ticket kept here is done in Deck now (`tabs deck done`)"
       - "only the configured other machine reaches it (403 agent_message_unknown_peer for any other address)"
@@ -1809,6 +1895,7 @@ endpoints:
       required: []
     response_kind: json
     auth: peer
+    caller: agent
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: the other machine's tab handing a ticket kept here is done in Deck now (`tabs deck add` and `tabs send`)"
       - "only the configured other machine reaches it (403 agent_message_unknown_peer for any other address)"
@@ -1824,6 +1911,7 @@ endpoints:
       required: []
     response_kind: json
     auth: peer
+    caller: agent
     invariants:
       - "answers 410 ticket_moved_to_deck (params.door names the word) before anything of the request is read or checked, and writes nothing: the line that told a tab of this machine a ticket of the other machine was handed to it is done in Deck now (`tabs deck add` and `tabs send`)"
       - "only the configured other machine reaches it (403 agent_message_unknown_peer for any other address)"
@@ -1858,6 +1946,7 @@ endpoints:
       required: [ok, home, tickets]
     response_kind: json
     auth: peer
+    caller: agent
     invariants:
       - "answered only to the configured other machine's address (403 agent_message_unknown_peer); an empty reader is 400 ticket_bad_relay and a since that is not a time 400 ticket_bad_since"
       - "only the tickets kept outside every boundary that the tab holds and that are not closed are given, newest first"
@@ -1884,6 +1973,7 @@ endpoints:
       required: [ok, id, status, holder, opener, entries]
     response_kind: json
     auth: peer
+    caller: agent
     invariants:
       - "answered only to the configured other machine's address (403 agent_message_unknown_peer); a ticket kept inside a boundary is 403 ticket_inside_boundary and an id that is not here is 404 ticket_unknown"
       - "each line is judged for <machine>:<reader> by ticket_read_check; a line of the operator's own words (operator, answered) is given as its kind and time only"
@@ -1902,6 +1992,7 @@ endpoints:
       required: [ok, home, tickets]
     response_kind: json
     auth: peer
+    caller: agent
     invariants:
       - "answered only to the configured other machine's address (403 agent_message_unknown_peer)"
       - "a ticket inside a boundary is not named at all, and no title is given (= a title is content)"
@@ -1936,6 +2027,7 @@ endpoints:
       required: [ok, default, books, problems]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "only a program on this machine may ask (403 deck_local_only); an id that is no tab is 400 deck_unknown_tab"
       - "a book that declares a boundary is listed only when the guard says the tab may read the place of the book (peers.py --covers-place); a book the tab may not read is not told apart from one that is not declared"
@@ -2015,6 +2107,7 @@ endpoints:
       required: [ok, books, items]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "a book the tab may not read, or that is not declared, is 404 deck_unknown_book and nothing is read of the others"
       - "rows come by book in the order of the names given, and by id inside a book; `rank` is the place of the row in its own book's one order"
@@ -2060,6 +2153,7 @@ endpoints:
       required: [ok, item, path, links, totals]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "an unreadable or undeclared book is 404 deck_unknown_book; a row that is not in the book is 404 deck_not_found"
     implementation: backend/routes/deck.py
@@ -2088,6 +2182,7 @@ endpoints:
       required: [ok, events]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "lines are only ever added, so a line read once does not change; the writer is what the backend recorded, never what the caller said"
     implementation: backend/routes/deck.py
@@ -2106,6 +2201,7 @@ endpoints:
       required: [ok, estimate, actual]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "only the leaves are added (a leaf is the lowest row that holds a value), so a task whose subtasks hold values is not counted twice"
     implementation: backend/routes/deck.py
@@ -2126,6 +2222,7 @@ endpoints:
       required: [ok, tier, books, items]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "a row is the tab's when its assignee is the tab's tier id, or it is a task under a project whose owner is the tab's tier id, and it is neither done nor cancelled; each row says which (`held_by`); the tab's id is not looked at, so a restarted or forked tab sees the same rows; a child tab (a tab with a parent) counts under the agent of its parent, so it sees the rows of its parent's tier"
       - "the rows of a book keep that book's one order and the books follow in the order given"
@@ -2146,6 +2243,7 @@ endpoints:
       required: [ok, books, items]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "the order is: what waits for an open row last; a deadline within three days first; then the operator's hand order (goal, project, task), the daily errands last; then the nearer due; closed and someday rows are left out"
     implementation: backend/routes/deck.py
@@ -2172,6 +2270,7 @@ endpoints:
       required: [ok, books, items]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "the days a row has been quiet are counted from the last line of its record"
       - "a due past with no deadline past is the weaker mark due_passed, not overdue"
@@ -2199,6 +2298,7 @@ endpoints:
       required: [ok, marks]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "a mark only says; it never refuses a write"
     implementation: backend/routes/deck.py
@@ -2228,6 +2328,7 @@ endpoints:
       required: [ok, book, created, item]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "the writer of the row's lines is made here from the tab: its kind (tab), its id and its tier id; a body names no writer"
       - "the title and every text of the fields are judged by the guard as a message to the book's place (peers.py --to-place) before anything is written, but a field that holds only the client's own fixed words (the done condition tabs deck ask writes) is left out: a refusal is 403 deck_refused with the reason and, in params.hits, the lines that hit; a check that cannot run is 503 deck_check_failed, and with none configured on a machine whose messages the guard judges 503 deck_check_missing"
@@ -2262,6 +2363,7 @@ endpoints:
       required: [ok, item]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "judged by the guard as the make door is; a tab may not write the answer of a row that needs a human answer, nor take its flag off (403 deck_refused human_answer_required)"
       - "each field that changed is a line of the record with its old and new value"
@@ -2295,6 +2397,7 @@ endpoints:
       required: [ok, item, told]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "a state moves only along the table of moves: a provisional row leaves by the operator's hand alone (a tab may cancel it); a task is done only with its proof by its assignee's tier; a row that needs a human answer only by a human write; a project by its owner's tier; a goal by the operator; a cancel needs its reason; a standing row is never closed"
       - "a task or subtask moves to doing only with its three estimates (estimate_head_usd, estimate_children_usd, estimate_hours) and to done only with its three actuals (actual_head_usd, actual_children_usd, actual_hours), each written before this call (a number, 0 included); a lacking one is refused as `missing_field:<name>`. At a move to done the backend first fills each actual that is lacking from the cost of the conversations of the tab that took the row up (and of the child tabs it opened) between the `started` line and the done, writing a line of the record with `auto: cost_record` in the same transaction as the move, so that a done refused for any reason leaves neither the values nor the lines; a value that was given is never changed, and when a value cannot be counted nothing is written for it and the refusal adds `actuals_not_filled:<reason>` (`no_stretch`, `no_price_table`, `no_record`, `unpriced_answers:<n>`, `unplaced_records:<n>`). Only the move is asked: a row already in doing or done is not asked again when its other fields are changed. A provisional row, a question of the operator's (a subtask held by the operator) and a standing row are not asked, and the operator's own door asks the same"
@@ -2322,6 +2425,7 @@ endpoints:
       required: [ok, item]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "a task or subtask that is not doing is taken up only with its three estimates (estimate_head_usd, estimate_children_usd, estimate_hours) written before this call; a lacking one is refused as `missing_field:<name>` and nothing is written (`tabs deck start` writes the ones its options give first). A row that is already doing is not asked"
       - "a row that is already doing is not moved but the `started` line is added all the same, so that a conversation taking over leaves a point to cut the actuals at"
@@ -2347,6 +2451,7 @@ endpoints:
       required: [ok, item]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "the values are written as given; Deck counts nothing (the cost comes from the agent's side)"
       - "none given is 400 deck_refused nothing_to_record; a negative one is refused"
@@ -2371,6 +2476,7 @@ endpoints:
       required: [ok, item]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "a row that needs a human answer (a box-3 row: money, what reaches others, the guard's yes) is refused 403 deck_refused human_answer_required: only the operator's screen writes its answer, or a tab that writes it with `operator_said`"
       - "with operator_said the backend reads what a person last typed in the tab's conversation (the reader `tabs send --operator-said` uses) and keeps it in the row's done_evidence as `operator said: ...`; the conversation holding none (the work was begun by a message of another tab, or the record cannot be read) is 409 deck_refused no_operator_words and nothing is written; the words are judged by the guard with the answer; only the tab that holds the question (counterpart_tab) may close the row"
@@ -2398,6 +2504,7 @@ endpoints:
       required: [ok, items]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "ids that are not exactly the children are 409 deck_refused not_exactly_the_children and nothing moves"
     implementation: backend/routes/deck.py
@@ -2423,6 +2530,7 @@ endpoints:
       required: [ok, proposal, item]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "the row is made provisional and is put into the proposal in the same transaction; judged by the guard as the make door is"
     implementation: backend/routes/deck.py
@@ -2449,6 +2557,7 @@ endpoints:
       required: [ok, proposal, entry]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "a second change to the same row in one proposal is added to the first"
       - "a change that is no change, a field a proposal does not carry, an empty title, a date that is not one, a cancel with no reason and a row that is closed are 400/409 deck_refused with the code"
@@ -2472,6 +2581,7 @@ endpoints:
       required: [ok, taken]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "only the tab that put the proposal forward may take it back: another tab is 403 deck_refused not_the_proposer"
     implementation: backend/routes/deck.py
@@ -2490,6 +2600,7 @@ endpoints:
       required: [ok, proposals]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "only the proposals the tab put forward itself; a proposal with nothing left to decide is not listed"
     implementation: backend/routes/deck.py
@@ -2517,6 +2628,7 @@ endpoints:
       required: [ok, book, link]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "a dependency joins tasks and subtasks only and never closes a loop of any length (409 deck_refused); the same two rows tied again give the line that is there"
     implementation: backend/routes/deck.py
@@ -2535,6 +2647,7 @@ endpoints:
       required: [ok, told]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "cutting the last wait of a row tells the tab that holds it, once"
     implementation: backend/routes/deck.py
@@ -2557,6 +2670,7 @@ endpoints:
       required: [ok, changed]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "the name is judged by the guard as the make door is"
     implementation: backend/routes/deck.py
@@ -2575,6 +2689,7 @@ endpoints:
       required: [ok, changed]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "a line of the record is added only when a label really went"
     implementation: backend/routes/deck.py
@@ -2600,6 +2715,7 @@ endpoints:
       required: [ok, book, item]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "the standing rows of the tab are made when they are missing; judged by the guard as the make door is"
       - "the row appears on the operator's `your-turn` screen; the operator answers it there, and the counterpart_tab is told once"
@@ -2636,6 +2752,7 @@ endpoints:
       required: [ok, accounts, today]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "only leaves count (the lowest row that holds a value), by the due of the leaf or, when it has none, of its nearest row above that has one; a leaf with no due counts in no window"
       - "dollars of the head go to the account of the tab that holds the leaf (the table of accounts by tier, `parent`), dollars of the children to its `child` account; hours are counted with the head's account"
@@ -2658,6 +2775,7 @@ endpoints:
       required: [events, unread_calendars]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "the answer is `no-store`; the first read after the screen is opened reads the book's calendars again when the book's last try is ten minutes old, and when that read fails the events kept are shown"
       - "a book the tab may not read, or several, is 404 deck_unknown_book (the answer of a book that is not declared), as in POST /deck/calendar"
@@ -2694,6 +2812,7 @@ endpoints:
       required: [ok, book, event]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "the event is kept in the book marked `deck_only`; a sync of the book's calendars never overwrites or deletes it, and it comes in the answer of GET /deck/calendar by the same id, title, start, end and all_day"
       - "a book the tab may not read is 404 deck_unknown_book (the answer of a book that is not declared); the title is judged by the guard as a message to the place of the book, as the words of a row are (403 deck_refused with the guard's reason, 503 deck_check_failed when the check did not run)"
@@ -2721,6 +2840,7 @@ endpoints:
       required: [ok, books, problems]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "under /deck/operator/, which the guard's destinations block for the tabs (= local:<port>/deck/operator*); a request from neither this machine nor a tailnet device is 403 deck_local_only"
       - "no tab is asked about, and the operator reads everything: no judgement by the guard"
@@ -2784,6 +2904,7 @@ endpoints:
       required: [ok, open, answered, proposals, changed_count, count]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "a row is the operator's when its assignee is `operator`; the rows of another assignee are not here"
       - "a book that cannot be opened is left out and named in the log; the others are read"
@@ -2816,6 +2937,7 @@ endpoints:
       required: [ok, changes]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "a change is taken back with the doors the operator has: a field with `PATCH /deck/operator/items/{book}/{item}` to the value in `from`, a cancel with `POST /deck/operator/items/{book}/{item}/state` to `todo` (the only move out of cancelled; the state it had before is in `payload.from`), a project made with the same door to cancelled, the order with `POST /deck/operator/items/{book}/reorder`; the screen then marks the line seen"
     implementation: backend/routes/deck_operator.py
@@ -2837,6 +2959,7 @@ endpoints:
       required: [ok, seen]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "only the operator's screen calls it; a line already seen is marked once"
     implementation: backend/routes/deck_operator.py
@@ -2877,6 +3000,7 @@ endpoints:
       required: [ok, today, books]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "rows of a book are by id; `rank` and the marks are of that book's own order, which the screen puts together (a dependency, a wait or a goal never crosses a book)"
     implementation: backend/routes/deck_operator.py
@@ -2889,6 +3013,7 @@ endpoints:
     response: *deck_outlook
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "the same figures and rules as /deck/outlook, with no tab's books to filter by"
     implementation: backend/routes/deck_operator.py
@@ -2908,6 +3033,7 @@ endpoints:
       required: [events, unread_calendars]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "the answer is `no-store`; the errors are those of /deck/calendar"
     implementation: backend/routes/deck_operator.py
@@ -2932,6 +3058,7 @@ endpoints:
       required: [ok, item, told]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard; the record says a human wrote the answer (writer kind human, id operator)"
       - "an empty text with no recommend is 400 deck_empty; recommend with no recommendation in the row is 409 deck_refused no_recommendation; a row that is not the operator's is 409 deck_refused not_the_operators"
@@ -2953,6 +3080,7 @@ endpoints:
       required: [ok, tab, title, was, opened, fork]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard"
       - "a tab that is gone (a fork closed a week after its row was closed or when the row was gone, or a tab the operator closed) is 404 deck_tab_gone; a tab that cannot be started is the error of the message door (409 agent_message_receiver_not_ready), nothing is typed into it"
@@ -2975,6 +3103,7 @@ endpoints:
       required: [ok, item]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "only the operator takes a row out of provisional; the row must then hold what its level must hold (409 deck_refused missing_field:<name>), so the screen changes the fields first"
     implementation: backend/routes/deck_operator.py
@@ -2992,6 +3121,7 @@ endpoints:
       required: [ok, settled, left, told]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard; the record says a human wrote every line"
       - "an entry that the rules refuse (a row that still lacks a field its level must hold, a date over a deadline above it) makes the whole decision a refusal (409/400 deck_refused with the code) and nothing is written"
@@ -3011,6 +3141,7 @@ endpoints:
       required: [ok, settled, left, told]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard"
       - "an entry that is not in the proposal is 404 deck_not_found"
@@ -3036,6 +3167,7 @@ endpoints:
       required: [ok, created, item]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "the writer is the operator's, a human; no judgement by the guard"
     implementation: backend/routes/deck_operator.py
@@ -3057,6 +3189,7 @@ endpoints:
       required: [ok, item]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "the writer is a human; no judgement by the guard"
     implementation: backend/routes/deck_operator.py
@@ -3082,6 +3215,7 @@ endpoints:
       required: [ok, item, told]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "the same table of moves as for a tab; a human may do the moves that are for a human alone (confirm a provisional row, close a goal, finish a row that needs a human answer)"
       - "a move to someday drops the due day the row holds (the record keeps the line of the value that went); a row that holds a deadline is refused as `someday_has_no_dates`. A move from someday to todo or doing is asked for a due day as a made row is asked (`missing_field:due` when any row above it holds a deadline or a due day, `due_after_parent_deadline` after the earliest deadline above it), and takes the day in `due`"
@@ -3104,6 +3238,7 @@ endpoints:
       required: [ok, items]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "ids that are not exactly the children are 409 deck_refused not_exactly_the_children and nothing moves"
     implementation: backend/routes/deck_operator.py
@@ -3130,6 +3265,7 @@ endpoints:
       required: [ok, to, operator_said]
     response_kind: json
     auth: peer
+    caller: agent
     invariants:
       - "受けるのは config の agent_message_peers に書いた相手の接続元からの呼び出しだけ"
       - "封筒の session は <相手の名前>:<送り主のタブの id>、 相手の名前はこの機械の設定の物 (= 届いた中身からは取らない)"
@@ -3159,6 +3295,7 @@ endpoints:
       required: [tabs]
     response_kind: json
     auth: peer
+    caller: agent
     invariants:
       - "受けるのは config の agent_message_peers に書いた相手の接続元からの呼び出しだけ"
       - "相手の設定の accounts に入らないタブは、 名前も id も返さない"
@@ -3187,6 +3324,7 @@ endpoints:
       required: [account, since, until, usd, sessions, answers, unpriced_tokens, usd_by_model, shared_with]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "a request that is not from this machine is 403 usage_cost_local_only"
       - "since below 0, or until not later than since, is 400 usage_bad_span; an account that is not configured is 404 usage_account_unknown; a table of prices that cannot be read is 409 usage_prices_unset (never a sum of 0)"
@@ -3216,6 +3354,7 @@ endpoints:
       required: [account, since, until, usd, sessions, answers, unpriced_tokens, usd_by_model, shared_with]
     response_kind: json
     auth: peer
+    caller: agent
     invariants:
       - "answered only to the configured other machine's address (403 agent_message_unknown_peer)"
       - "an account that is not among the accounts of that machine's entry is 403 agent_message_peer_not_allowed (an entry without accounts may ask about all of them)"
@@ -3240,6 +3379,7 @@ endpoints:
       required: [tabs]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "受けるのは同じ機械の中からの呼び出しだけ (= タブの名前は返さない)"
     implementation: backend/routes/agent_messages.py
@@ -3265,6 +3405,7 @@ endpoints:
       required: [peers]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "相手ごとに 1 回だけ相手の backend を呼ぶ (= GET /agent-messages/tabs)"
     implementation: backend/routes/agent_messages.py
@@ -3285,6 +3426,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "chat 送信経路 (= /pty/{sid}/send) とは流路分離 (= C-u wipe / 到達確認をしない)"
       - "送信成功時は detector を即 re-poll (= poke_now) して banner を追従させる"
@@ -3310,6 +3452,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "127.0.0.1 / ::1 以外は 403"
       - "UserPromptSubmit: そのタブの会話がどこかで開いていて、 発話の頭に [voice] の印が無ければ (= 別のタブからの連絡・自動の入れ替え・裏の作業の知らせ)、 context に [voice-open] で始まる 1 行を返す"
@@ -3327,6 +3470,7 @@ endpoints:
       required: [public_key]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "鍵は backend/secrets/vapid.json (= cli/gen_vapid.py で生成)"
     implementation: backend/routes/files.py
@@ -3348,6 +3492,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "endpoint 単位で dedup"
       - "永続化先 = data/push_subscriptions.json"
@@ -3368,6 +3513,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "存在しない endpoint も 200 (= 冪等)"
     implementation: backend/push/push.py
@@ -3382,6 +3528,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "app badge (= service worker 経由) もクリア"
     implementation: backend/routes/sessions.py
@@ -3396,6 +3543,7 @@ endpoints:
       required: [unread_count]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "全 session 横断の未読合計"
     implementation: backend/routes/sessions.py
@@ -3415,6 +3563,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "backend/observability/structured_log.py に書き込み"
       - "frontend ↔ backend log を corr_id で結合 (= ADR-012)"
@@ -3439,6 +3588,7 @@ endpoints:
       required: [events, positions, pos, reached, oldest]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "返すのは直近 HISTORY_WINDOW_MESSAGES 件 (= 画面の吹き出しとカードの数) の窓で、 since が古くても広げない。 1 件を作る行は分けない"
       - "before=<位置> はその位置より前に終わる行の窓 (= 他の指定より先に効く)。 空の events はそれより前が無い"
@@ -3462,6 +3612,7 @@ endpoints:
         required: [jsonl_path, confirmed]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "debug 用、 通常 UI からは叩かない"
       - "key = sid"
@@ -3472,6 +3623,7 @@ endpoints:
     description: "統合 SSE (= jsonl / status / overview / subagents / deck / sys を 1 接続に多重化、 2026-07-14 電力効率工事)"
     response_kind: sse
     auth: tailnet
+    caller: operator
     invariants:
       - "frame は data 行 JSON の channel envelope: {ch: sys|jsonl|status|overview|subagents|deck, ...}"
       - "the deck channel is `{ch: deck, data: {revisions, your_turn}}`: `revisions` is, for each declared book, a number that changes whenever a write to the book went through this backend (the screen reads again the books whose number changed), and `your_turn` is how many things wait for the operator in every book: the open questions, the bundles of proposals and the sittings of the changes a tab made on its own that the operator has not seen (= the count on the screen's band; the same as `count` of GET /deck/operator/your-turn). One is sent when the connection opens, and another each time a write changed a book, and only when the picture differs. It carries no title, text or name of a row: the screen reads those through /deck/operator/*"
@@ -3505,6 +3657,7 @@ endpoints:
         voice: { type: array }
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "op=jsonl: sids=[{sid,from}] で購読 set 差替、 追加 sid は PTY ensure + from からの差分 replay を同一接続へ流す"
       - "op=view: views_by_conn 更新 (= 通知抑制判定)、 sid=null で解除"
@@ -3532,6 +3685,7 @@ endpoints:
       required: [ok]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "app がつながっていなければ 503、 一覧に無い操作は 404 (= detail に known の並び)、 時間切れは 504、 app ができなかったら 502"
       - "一覧に無い操作は app へ送らない"
@@ -3551,6 +3705,7 @@ endpoints:
       required: [bytes]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "JPEG でない物 (= 頭が FF D8 でない) と 5MB を超える物は 400"
       - "data/device-files/screen.jpg を置き換える"
@@ -3571,6 +3726,7 @@ endpoints:
       required: [live]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "終わりの知らせが届かずに切れても、 最後の 1 枚が 5 秒より古ければ配信していない扱い (= GET /device/screen の live)"
     implementation: backend/routes/device.py
@@ -3587,6 +3743,7 @@ endpoints:
       required: [interval_s, max_side, quality]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "backend/config.json の device_screen を既定に重ねた物 (= 型か範囲が違う値は既定のまま)"
     implementation: backend/routes/device.py
@@ -3605,6 +3762,7 @@ endpoints:
       required: [live, path]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "まだ 1 枚も届いていない時は path / at / age_s / bytes が null"
     implementation: backend/routes/device.py
@@ -3623,6 +3781,7 @@ endpoints:
       required: [connected, catalog]
     response_kind: json
     auth: localhost
+    caller: agent
     invariants:
       - "一覧の真値は app の中 (= hello で受けた物を data/device_catalog.json に控える)"
     implementation: backend/routes/device.py
@@ -3653,6 +3812,7 @@ endpoints:
       required: [events, unread_calendars]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "the key is that of the calendar.tiers row of the tab's tier, else of the nearest tier above it that has a row, else of calendar.default"
       - "404 calendar_not_configured when none of these names a key (nothing is read then); 404 session_not_found for a session that is no tab"
@@ -3679,8 +3839,363 @@ endpoints:
       required: [title, image]
     response_kind: json
     auth: tailnet
+    caller: operator
     invariants:
       - "only addresses of the open internet are read: this machine, the home network, link-local, CGNAT and the tailnet, unique local, unspecified and multicast addresses and the names localhost, .local and .ts.net are not; every address of a name and every redirect is checked, and the connection goes to a checked address"
       - "answers are kept in memory (24 hours, a failure 1 hour) and a bounded number of pages are read at a time"
       - "a request from neither this machine nor a tailnet device is 403 link_preview_local_only"
     implementation: backend/routes/link_preview.py
+
+  - method: GET
+    path: /healthz
+    description: "Liveness probe"
+    auth: none
+    caller: operator
+    invariants:
+      - "answers ok without reading any state"
+    implementation: backend/main.py
+
+  - method: GET
+    path: /openapi.json
+    description: "The OpenAPI document FastAPI builds"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "built from the routes, not from this file"
+    implementation: fastapi (built in)
+
+  - method: GET
+    path: /docs
+    description: "The API browser of FastAPI"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "served by FastAPI"
+    implementation: fastapi (built in)
+
+  - method: GET
+    path: /docs/oauth2-redirect
+    description: "The OAuth2 redirect page of the API browser"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "served by FastAPI"
+    implementation: fastapi (built in)
+
+  - method: GET
+    path: /redoc
+    description: "The second API browser of FastAPI"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "served by FastAPI"
+    implementation: fastapi (built in)
+
+  - method: GET
+    path: /sessions/{sid}/children
+    description: "What holds each child of the tab now"
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only from this machine"
+    implementation: backend/routes/child_sessions.py
+
+  - method: POST
+    path: /sessions/{sid}/children
+    description: "Open a child tab with its first message"
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only from this machine"
+    implementation: backend/routes/child_sessions.py
+
+  - method: POST
+    path: /sessions/{sid}/children/{child_id}/sleep
+    description: "Put a child of the tab to sleep"
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only from this machine, and only its own child"
+    implementation: backend/routes/child_sessions.py
+
+  - method: POST
+    path: /sessions/{sid}/children/{child_id}/title
+    description: "Rename a child of the tab"
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only from this machine, and only its own child"
+    implementation: backend/routes/child_sessions.py
+
+  - method: GET
+    path: /device/boards
+    description: "The names of the boards of the widget"
+    auth: tailnet
+    caller: both
+    invariants:
+      - "open to the widget on the tailnet"
+    implementation: backend/routes/device.py
+
+  - method: GET
+    path: /device/boards/{name}
+    description: "One board of the widget"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "open to the widget on the tailnet"
+    implementation: backend/routes/device.py
+
+  - method: PUT
+    path: /device/boards/{name}
+    description: "Replace a board of the widget"
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only from this machine"
+    implementation: backend/routes/device.py
+
+  - method: DELETE
+    path: /device/boards/{name}
+    description: "Remove a board of the widget"
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only from this machine"
+    implementation: backend/routes/device.py
+
+  - method: GET
+    path: /file/open
+    description: "Open a page or document of a chat path in the browser"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "only paths the file doors allow"
+    implementation: backend/routes/files.py
+
+  - method: GET
+    path: /file/view/{path}
+    description: "Serve a page of a chat path with its relative files"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "only paths the file doors allow"
+    implementation: backend/routes/files.py
+
+  - method: GET
+    path: /task-transcript
+    description: "The transcript behind the output file of a task"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "only paths under the folders of this user"
+    implementation: backend/routes/files.py
+
+  - method: POST
+    path: /pty/{sid}/permission/answer
+    description: "Answer the permission window of the tab"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "only the window the screen shows"
+    implementation: backend/routes/permission_window.py
+
+  - method: GET
+    path: /page-url
+    description: "The URL the operator's devices open a file at"
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only from this machine"
+    implementation: backend/routes/page_url.py
+
+  - method: GET
+    path: /backend/restartable
+    description: "Whether this backend can be restarted from the screen"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "reads only"
+    implementation: backend/routes/restart.py
+
+  - method: POST
+    path: /backend/restart
+    description: "Restart the backend"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "answers before the restart starts"
+    implementation: backend/routes/restart.py
+
+  - method: POST
+    path: /tier-tabs
+    description: "Place a tab for one tier of an agent"
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only from this machine"
+    implementation: backend/routes/tier_tabs.py
+
+  - method: GET
+    path: /debug/state
+    description: "A snapshot of the state of the backend"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only for local host names, secrets masked"
+    implementation: backend/routes/debug.py
+
+  - method: GET
+    path: /debug/metrics
+    description: "The metrics of the backend"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only for local host names"
+    implementation: backend/routes/debug.py
+
+  - method: GET
+    path: /debug/healthcheck
+    description: "Read-only probes of the backend"
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only for local host names"
+    implementation: backend/routes/debug_healthcheck.py
+
+  - method: POST
+    path: /debug/e2e/seed
+    description: "Seed a tab for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: POST
+    path: /debug/e2e/working/{sid}
+    description: "Mark a tab as working for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: POST
+    path: /debug/e2e/asleep/{sid}
+    description: "Mark a tab as asleep for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: POST
+    path: /debug/e2e/forget-sends
+    description: "Forget the sends already seen, for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: POST
+    path: /debug/e2e/inject-pending-plan/{sid}
+    description: "Set a pending plan for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: POST
+    path: /debug/e2e/inject-pending-permission/{sid}
+    description: "Open a permission window for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: POST
+    path: /debug/e2e/pty-write/{sid}
+    description: "Write terminal output for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: GET
+    path: /ext/fixture/
+    description: "An extension page for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: GET
+    path: /ext/fixture-page/
+    description: "A second extension page for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: POST
+    path: /ext/fixture-voice/audio_query
+    description: "A speech engine query for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: POST
+    path: /ext/fixture-voice/synthesis
+    description: "A speech synthesis for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: POST
+    path: /ext/fixture-listen/inference
+    description: "A speech recognition for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: GET
+    path: /.store/{page}
+    app: page
+    description: "Read the store of a page (the page app)"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "only pages inside the served folder"
+    implementation: backend/routes/files.py
+
+  - method: PUT
+    path: /.store/{page}
+    app: page
+    description: "Replace the store of a page (the page app)"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "only pages inside the served folder"
+    implementation: backend/routes/files.py
+
+  - method: GET
+    path: /{path}
+    app: page
+    description: "A file of the served folder (the page app)"
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "only files inside the served folder"
+    implementation: backend/routes/files.py
