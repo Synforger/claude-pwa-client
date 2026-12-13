@@ -141,6 +141,7 @@ import backend.routes.usage_cost as usage_cost_routes  # noqa: E402
 import backend.tier_tabs.tier_tabs as tier_tabs  # noqa: E402
 import backend.deck.doors.open_books as deck_open_books  # noqa: E402
 import backend.deck.doors.standing_words as deck_standing_words  # noqa: E402
+import backend.deck.doors.child_agent_tiers as deck_child_agent_tiers  # noqa: E402
 import backend.deck.doors.stray_standing as deck_stray_standing  # noqa: E402
 import backend.deck.doors.ticket_mover as deck_ticket_mover  # noqa: E402
 import backend.deck.loops as deck_loops  # noqa: E402
@@ -365,6 +366,8 @@ async def lifespan(app: FastAPI):
     # The standing goal and the tab projects of the books already made take the new words once, and the goal becomes provisional
     # (= `backend/deck/doors/standing_words.py`).
     standing_words_task = asyncio.create_task(deck_standing_words.rename_on_start(after=stray_standing_task))
+    # The tier ids a child tab wrote with the child agent's id (`agent_sub:tiers/X`) take the id of the parent agent (= `backend/deck/doors/child_agent_tiers.py`).
+    child_agent_tiers_task = asyncio.create_task(deck_child_agent_tiers.rewrite_on_start(after=stray_standing_task))
     deck_tasks = deck_loops.start_loops()
 
     # The load line: measure the machine every interval of its settings, decide its state and write the state file;
@@ -464,7 +467,7 @@ async def lifespan(app: FastAPI):
     loop_stall_task.cancel()
     served_names_task.cancel()
     for _t in (blocker_monitor_task, uploads_gc_task, maintenance_task, rollover_task, sleep_task, warm_task, fallback_task,
-               hold_task, resume_task, error_resume_task, child_watch_task, ticket_relocate_task, ticket_move_task, stray_standing_task, standing_words_task, *deck_tasks, load_watch_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, prompt_detector_task,
+               hold_task, resume_task, error_resume_task, child_watch_task, ticket_relocate_task, ticket_move_task, stray_standing_task, standing_words_task, child_agent_tiers_task, *deck_tasks, load_watch_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, prompt_detector_task,
                loop_stall_task, served_names_task):
         try:
             await _t
