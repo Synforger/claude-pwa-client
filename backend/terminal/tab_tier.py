@@ -55,4 +55,4 @@ def tab_tier(session_id: str) -> str | None:
     meta = sessions_meta.get(session_id)
     if meta is None:
         return None
-    return meta.tier if meta.tier is not None else meta.tier_tab
+    return meta.working_tier()
