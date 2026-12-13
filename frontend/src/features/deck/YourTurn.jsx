@@ -1,13 +1,15 @@
 // The "your turn" view: what waits for the operator, the provisional rows to make firm, and the rows already answered. Every row stands in
 // the same fixed columns (way and title, state, due, deadline, counterpart tab, tier, and the way to the conversation).
 
-import { useMemo, useSyncExternalStore } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { useT } from '../../i18n/t.js'
 import { subscribe as subscribeSessions, getSnapshot as getSessionsSnapshot } from '../../state/sessions.js'
 import AnsweredRow from './AnsweredRow.jsx'
 import './Board.css'
+import HelpButton from './HelpButton.jsx'
+import HelpPanel from './HelpPanel.jsx'
+import { helpRows } from './helpRows.js'
 import ProvisionalRow from './ProvisionalRow.jsx'
-import YourTurnHelp from './YourTurnHelp.jsx'
 import YourTurnRow from './YourTurnRow.jsx'
 import './YourTurn.css'
 import { useYourTurn } from './useYourTurn.js'
@@ -38,6 +40,7 @@ function ColumnHeads({ t }) {
 
 export default function YourTurn() {
   const t = useT()
+  const [helpOpen, setHelpOpen] = useState(false)
   const { loaded, turn, readFailure, reload } = useYourTurn()
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
@@ -50,7 +53,8 @@ export default function YourTurn() {
     <div className="deck-pane deck-pane-board deck-list deck-your-turn" data-testid="deck-your-turn">
       <div className="deck-turn-bar">
         <h2 className="deck-turn-heading">{t('deck.group_open')}</h2>
-        <YourTurnHelp t={t} />
+        <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-turn-help" />
+        {helpOpen && <HelpPanel t={t} screen="turn" rows={helpRows(t, 'turn')} />}
       </div>
       {readFailure && (
         <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">

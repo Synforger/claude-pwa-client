@@ -4,7 +4,9 @@
 
 import { useRef, useState } from 'react'
 import { useIsWide } from '../../_common/useIsWide.js'
-import CalendarHelp from './CalendarHelp.jsx'
+import HelpButton from './HelpButton.jsx'
+import HelpPanel from './HelpPanel.jsx'
+import { helpRows } from './helpRows.js'
 import { tierChoices } from './rowScope.js'
 import { ALL, MONTH, TODAY, WEEK, YOU, useSeats } from './seatState.js'
 import { hasSeveralAgents, tierLabel } from './tierId.js'
@@ -46,10 +48,10 @@ export default function CalendarBar({ books, t }) {
               {tiers.map((tier) => <option key={tier.id} value={tier.id}>{t('deck.task_scope_below', { tier: tierLabel(tier, { withAgent }) })}</option>)}
             </select>
           </label>
-          <button type="button" className="deck-task-help" aria-expanded={helpOpen} aria-label={t('deck.calendar_help')} title={t('deck.calendar_help')} onClick={() => setHelpOpen((was) => !was)} data-testid="deck-calendar-help">?</button>
+          <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-calendar-help" />
         </div>
       </div>
-      {helpOpen && <CalendarHelp t={t} onClose={() => setHelpOpen(false)} />}
+      {helpOpen && <HelpPanel t={t} screen="calendar" rows={helpRows(t, 'calendar')} />}
     </div>
   )
 }

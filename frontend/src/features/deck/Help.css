@@ -1,0 +1,22 @@
+/* The "?" and the note it opens, the same on every screen of Deck. The note is in the flow of the bar it stands in (the bar is a wrapping row),
+   so it takes the whole row under the bar's lines. Its width, not a flex basis of 100%, makes the row: in the two-line bar the flow is a column and
+   a basis of 100% would be a height. */
+.deck-help-button {
+  width: 28px; height: 28px; flex: 0 0 auto; padding: 0; font-size: 13px; cursor: pointer; color: var(--dim, #8a8f98);
+  background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 50%;
+}
+.deck-help-button[aria-expanded="true"] { color: var(--text); border-color: var(--accent); }
+.deck-help {
+  order: 10; flex: 0 0 auto; width: 100%; box-sizing: border-box; padding: 10px 14px; background: var(--surface, #202024); border: 1px solid var(--border, #333);
+  border-radius: 10px; font-size: 12px; color: var(--text);
+}
+.deck-help-title { display: block; margin-bottom: 6px; font-size: 13px; }
+.deck-help-rows { margin: 0; }
+.deck-help-row { display: grid; grid-template-columns: minmax(4.5em, 8em) minmax(0, 1fr); gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--border, #333); }
+.deck-help-row:first-child { border-top: none; }
+.deck-help-row dt { font-weight: 700; }
+.deck-help-row dd { margin: 0; line-height: 1.7; }
+.deck-help-row .deck-level { margin-right: 4px; }
+@container (max-width: 680px) {
+  .deck-help-row { grid-template-columns: minmax(0, 1fr); }
+}

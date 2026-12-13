@@ -57,5 +57,3 @@ C:frontend/src/layout/App.css:111:.inputarea-edge
 # グラフの横棒と 0 の線: 直接の親 .fig-bar-track が position:relative の anchor、 値の位置と長さを割合で置く意図した absolute positioning。
 C:frontend/src/features/chat/figure/figure.css:59:.fig-bar
 C:frontend/src/features/chat/figure/figure.css:67:.fig-bar-zero
-# 予定の座席の「?」で開く見方の窓: 親 .deck-cal-top が position:relative の anchor で、 帯の下の画面に重ねて行を取らないための意図した absolute positioning。
-C:frontend/src/features/deck/Week.css:57:.deck-cal-help

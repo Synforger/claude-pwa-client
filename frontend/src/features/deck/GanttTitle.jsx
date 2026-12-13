@@ -4,7 +4,7 @@
 
 import LevelTag from './LevelTag.jsx'
 
-const STATE_MARKS = { doing: '▶', waiting: '⏸', done: '✓', cancelled: '✕', provisional: '仮' }
+const STATE_MARKS = { doing: '▶', waiting: '\u23F8\uFE0E', done: '✓', cancelled: '✕', provisional: '仮' }
 const FOLDING_KINDS = new Set(['goal', 'project'])
 const STATE_KINDS = new Set(['task', 'subtask'])
 
