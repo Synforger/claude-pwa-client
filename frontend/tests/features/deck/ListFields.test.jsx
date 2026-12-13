@@ -12,6 +12,7 @@ vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ..
 import ListView from '../../../src/features/deck/ListView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
+import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { OUTLOOK_RESPONSE, PERSONAL_ITEMS, TODAY, row } from './sampleBoard.js'
@@ -35,7 +36,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
   vi.restoreAllMocks()
   vi.resetAllMocks()
 })

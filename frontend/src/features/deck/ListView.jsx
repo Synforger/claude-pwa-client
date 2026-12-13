@@ -6,7 +6,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useT } from '../../i18n/t.js'
 import BookSection from './BookSection.jsx'
-import { foldKey, isOpen } from './boardData.js'
+import { useFolds } from './foldState.js'
 import { bookFacts } from './listStats.js'
 import { listTree } from './listTree.js'
 import { hasSeveralAgents } from './tierId.js'
@@ -19,12 +19,9 @@ export default function ListView() {
   const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
   const { books, scope, onlyYou, showClosed, canDrag } = useTaskRows(allBooks)
   const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
-  const [pressed, setPressed] = useState(() => new Map())
+  const { pressed, toggle } = useFolds()
   const [problem, setProblem] = useState(null)
 
-  const toggle = useCallback((item) => {
-    setPressed((was) => new Map(was).set(foldKey(item), !isOpen(item, was)))
-  }, [])
   const clearProblem = useCallback(() => setProblem(null), [])
   const sections = useMemo(
     () => books.map((book) => ({ book, facts: bookFacts(book), nodes: listTree(book.items, { scope, onlyYou, showClosed, pressed }) })),
