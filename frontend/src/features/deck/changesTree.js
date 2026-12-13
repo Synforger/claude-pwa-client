@@ -7,11 +7,17 @@
 // A line is a `ChangeLine` (`{book, event_id, item_id, at, writer_id, kind, payload, item}`); `kind` is `created`, `fields_changed` (`payload` is `{field: {from, to}}`),
 // `state_changed` (`{from, to, reason?}`) or `reordered` (`{from, to}`, the places among the brothers).
 
+import { todayText } from './yourTurnRow.js'
+
 /** The kinds of line that are a change a row can show. */
 const KINDS = new Set(['created', 'fields_changed', 'state_changed', 'reordered'])
 
-/** The day of a line, as the backend wrote it (`2026-12-13T09:30:00+09:00` is `2026-12-13`). */
-export const dayOf = (at) => (typeof at === 'string' ? at.slice(0, 10) : '')
+/** The day of a line on this device (`2026-12-13T17:00:00+00:00` is `2026-12-14` in Japan): the time moved to the device's own zone, then its date, as the backend's
+ *  `local_day` does for the count of the band. Empty when the text is no time. */
+export const dayOf = (at) => {
+  const moment = new Date(at)
+  return typeof at === 'string' && !Number.isNaN(moment.getTime()) ? todayText(moment) : ''
+}
 
 /** The key of a card in the picture: the tab that wrote and the day (the books are not told apart: the count of the band counts the same pairs). */
 export const cardKey = (card) => `${card.tab}:${card.day}`

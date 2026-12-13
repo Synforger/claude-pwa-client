@@ -3,6 +3,10 @@ newest first, the sittings they make (one for each tab and day, the number on th
 line the operator writes, that names the line)."""
 from __future__ import annotations
 
+import time
+
+import pytest
+
 from backend.deck.doors.changes_view import read_changes
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.event import Event
@@ -31,6 +35,19 @@ def test_the_sittings_are_the_pairs_of_a_tab_and_a_day() -> None:
              line(3, "2026-12-01T10:00:00+09:00", "tab-beta", review=True), line(4, "2026-12-02T09:00:00+09:00", review=True)]
     assert sitting_count(lines) == 3
     assert sitting_count([]) == 0
+
+
+def test_the_day_of_a_sitting_is_the_day_on_this_machine_not_the_first_ten_characters_of_the_time(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("TZ", "Asia/Tokyo")
+    time.tzset()
+    try:
+        # 02:00 on 12-14 in Japan is 17:00 on 12-13 in UTC: it sits with the other 12-14 change, and the 12-12 one is a sitting of its own
+        # (the first ten characters of the times would say 12-13, 12-14 and 12-12: three)
+        lines = [line(1, "2026-12-13T17:00:00+00:00", review=True), line(2, "2026-12-14T03:00:00+09:00", review=True), line(3, "2026-12-12T10:00:00+09:00", review=True)]
+        assert sitting_count(lines) == 2
+    finally:
+        monkeypatch.undo()
+        time.tzset()
 
 
 def test_a_tabs_own_change_is_unseen_until_the_operator_marks_it_and_a_second_mark_changes_nothing(database: DeckDatabase) -> None:

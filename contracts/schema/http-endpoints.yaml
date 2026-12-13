@@ -2759,7 +2759,7 @@ endpoints:
                   required: [id, kind, item, path, changes, cancel]
             required: [id, book, name, tab, reason, created_at, entries]
           description: "what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here"
-        changed_count: { type: integer, description: "how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the date of `at` over `GET /deck/operator/changes`)" }
+        changed_count: { type: integer, description: "how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`)" }
         count: { type: integer, description: "how many things wait: the rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band)" }
       required: [ok, open, answered, proposals, changed_count, count]
     response_kind: json

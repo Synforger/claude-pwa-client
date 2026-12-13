@@ -30,15 +30,15 @@ CREATE TABLE proposal_entries (
 CREATE INDEX proposal_entries_item ON proposal_entries(item_id);
 
 INSERT INTO proposals (name, tab, reason, created_at)
-SELECT substr(items.created_at, 1, 10), events.writer_id, '', MIN(items.created_at)
+SELECT date(items.created_at, 'localtime'), events.writer_id, '', MIN(items.created_at)
 FROM items JOIN events ON events.item_id = items.id AND events.kind = 'created' AND events.writer_kind = 'tab'
 WHERE items.state = 'provisional'
-GROUP BY substr(items.created_at, 1, 10), events.writer_id;
+GROUP BY date(items.created_at, 'localtime'), events.writer_id;
 
 INSERT INTO proposal_entries (proposal_id, kind, item_id, changes, created_at)
 SELECT proposals.id, 'add', items.id, '{}', items.created_at
 FROM items JOIN events ON events.item_id = items.id AND events.kind = 'created' AND events.writer_kind = 'tab'
-JOIN proposals ON proposals.tab = events.writer_id AND proposals.name = substr(items.created_at, 1, 10)
+JOIN proposals ON proposals.tab = events.writer_id AND proposals.name = date(items.created_at, 'localtime')
 WHERE items.state = 'provisional';
 """
 

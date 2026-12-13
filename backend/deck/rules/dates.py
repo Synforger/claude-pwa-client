@@ -34,6 +34,14 @@ def parse_time(text: str | None) -> datetime | None:
     return moment if moment.tzinfo is not None else moment.replace(tzinfo=timezone.utc)
 
 
+def local_day(text: str | None) -> str | None:
+    """The day, as `YYYY-MM-DD`, on this machine of the time `text`: the time moved to the machine's own zone, then its date (`2026-12-13T17:00:00+00:00`
+    is `2026-12-14` in Japan). The one place that says which day a time is on, for the name of a tab's bundle and for the sittings of the changes. None
+    when `text` is no time."""
+    moment = parse_time(text)
+    return None if moment is None else moment.astimezone().date().isoformat()
+
+
 def format_time(moment: datetime) -> str:
     """The text Deck stores for a moment: UTC, to the second."""
     return moment.astimezone(timezone.utc).isoformat(timespec="seconds")

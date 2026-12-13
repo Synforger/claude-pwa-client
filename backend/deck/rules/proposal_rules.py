@@ -10,7 +10,7 @@ from typing import Any, Mapping
 
 from backend.deck.item import Item
 from backend.deck.proposal import EntryKind, ProposalEntry
-from backend.deck.rules.dates import is_valid_date, parse_time
+from backend.deck.rules.dates import is_valid_date, local_day
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.vocabulary import CLOSED_STATES, State
 
@@ -61,8 +61,7 @@ def changes_left(entry: ProposalEntry, item: Item) -> dict[str, Any]:
 
 def default_name(now: str) -> str:
     """The name of a tab's bundle when it gives none: the day (on this machine) of the time `now`."""
-    moment = parse_time(now)
-    return (moment.astimezone().date() if moment is not None else date.today()).isoformat()
+    return local_day(now) or date.today().isoformat()
 
 
 def one_line(text: str | None) -> str:

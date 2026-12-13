@@ -1,6 +1,25 @@
-import { describe, it, expect } from 'vitest'
-import { brothersWithRowAt, canRevert, cardCount, cardsOf, idsByBook, revertPlan } from '../../../src/features/deck/changesTree.js'
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest'
+import { brothersWithRowAt, canRevert, cardCount, cardsOf, dayOf, idsByBook, revertPlan } from '../../../src/features/deck/changesTree.js'
 import { CHANGES } from './sampleYourTurn.js'
+
+// The device is in Japan (UTC+9) whatever zone the run is in.
+beforeAll(() => vi.stubEnv('TZ', 'Asia/Tokyo'))
+afterAll(() => vi.unstubAllEnvs())
+
+describe('the day of a line', () => {
+  it('is the day on this device, not the first ten characters of the time: a change at 02:00 in Japan is on the day after its UTC date', () => {
+    expect(dayOf('2026-12-13T17:00:00+00:00')).toBe('2026-12-14')
+    expect(dayOf('2026-12-14T02:00:00+09:00')).toBe('2026-12-14')
+    expect(dayOf('2026-12-13T14:59:00+00:00')).toBe('2026-12-13')
+    expect(dayOf('no time')).toBe('')
+    expect(dayOf(undefined)).toBe('')
+  })
+
+  it('puts the changes of one night in Japan on one card, whatever offset their times were written with', () => {
+    const lines = [{ ...CHANGES[0], event_id: 61, at: '2026-12-13T17:00:00+00:00' }, { ...CHANGES[1], event_id: 62, at: '2026-12-14T03:00:00+09:00' }]
+    expect(cardsOf(lines).map((card) => [card.tab, card.day, card.entries.length])).toEqual([['tab-deck', '2026-12-14', 2]])
+  })
+})
 
 describe('cardsOf', () => {
   it('makes one card for each tab and day, the newest day first', () => {

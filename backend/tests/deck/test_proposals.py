@@ -3,9 +3,14 @@ a change to a row is recorded and written only when the operator confirms it, th
 one entry at a time, the tab takes a bundle back, and a row decided or taken back leaves the bundle."""
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from backend.deck.refused import Refused
+from backend.deck.rules.dates import local_day
+from backend.deck.rules.proposal_rules import default_name
+from backend.deck.store.migration_list import MIGRATIONS
 from backend.deck.service import item_service, proposal_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import NoticeKind, State
@@ -156,3 +161,32 @@ def test_the_tab_takes_its_proposal_back_and_no_other_tab_may(database: DeckData
     taken = read_service.get_item(database, row)
     assert (taken.state, taken.cancel_reason) == (State.CANCELLED, "withdrawn: map")
     assert read_service.get_item(database, ids["task"]).title == "task" and live(database) == {}
+
+
+@pytest.fixture
+def tokyo(monkeypatch: pytest.MonkeyPatch):
+    """The machine in Japan (UTC+9), whatever zone the test runs in."""
+    monkeypatch.setenv("TZ", "Asia/Tokyo")
+    time.tzset()
+    yield
+    monkeypatch.undo()
+    time.tzset()
+
+
+def test_a_day_is_the_day_on_this_machine_of_a_time_and_the_name_of_a_bundle_follows_it(tokyo) -> None:
+    assert local_day("2026-12-13T17:00:00+00:00") == "2026-12-14"          # 02:00 in Japan: the next day
+    assert local_day("2026-12-13T14:59:00+00:00") == "2026-12-13"
+    assert local_day("2026-12-14T02:00:00+09:00") == "2026-12-14"
+    assert local_day("not a time") is None and local_day(None) is None
+    assert default_name("2026-12-13T17:00:00+00:00") == "2026-12-14"
+
+
+def test_the_bundles_a_file_is_taken_up_with_are_named_by_the_day_on_this_machine(tmp_path, tokyo) -> None:
+    path = tmp_path / "old.sqlite"
+    with DeckDatabase.open(path, migrations_to_take=MIGRATIONS[:5]) as old:
+        with old.transaction() as connection:
+            connection.execute("INSERT INTO items (id, level, title, state, position, created_at, updated_at) VALUES (1, 'task', 'Maybe', 'provisional', 0, '2026-12-13T17:00:00+00:00', '2026-12-13T17:00:00+00:00')")
+            connection.execute("INSERT INTO events (item_id, at, writer_kind, writer_id, kind) VALUES (1, '2026-12-13T17:00:00+00:00', 'tab', 'tab-a', 'created')")
+    with DeckDatabase.open(path) as taken:
+        (bundle, live), = proposal_service.live_proposals(taken)
+    assert (bundle.name, bundle.tab, [entry.item_id for entry, _ in live]) == ("2026-12-14", "tab-a", [1])
