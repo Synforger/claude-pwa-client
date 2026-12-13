@@ -9,10 +9,11 @@
   flex: 1 1 280px; display: flex; flex-direction: column; gap: 4px; padding: 6px 12px;
   background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 8px;
 }
-.deck-outlook-card-over { border-color: #d29922; }
+/* A plan over what is left shows by the mark and a heavier border, not by a colour: a colour is a level's, red is only for late and a deadline. */
+.deck-outlook-card-over { border-color: var(--text); }
 .deck-outlook-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .deck-outlook-name { font-size: 12px; font-weight: 600; }
-.deck-outlook-over { font-size: 12px; color: #d29922; }
+.deck-outlook-over { font-size: 12px; font-weight: 600; color: var(--text); }
 /* A narrow view: one line for each account, pressed open to its card. */
 .deck-outlook-compact { flex-direction: column; gap: 6px; }
 .deck-outlook-compact .deck-outlook-card { flex: none; padding: 0 12px; }
@@ -23,7 +24,7 @@
 }
 .deck-outlook-brief { flex: 1; min-width: 0; font-size: 12px; color: var(--dim, #8a8f98); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-outlook-toggle .deck-outlook-name { flex: 0 0 auto; }
-.deck-outlook-over-icon { color: #d29922; font-size: 13px; }
+.deck-outlook-over-icon { color: var(--text); font-size: 13px; }
 .deck-outlook-chevron { margin-left: auto; color: var(--dim, #8a8f98); font-size: 12px; }
 .deck-outlook-cells { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 2px 12px; }
 .deck-outlook-cell { display: flex; flex-direction: column; gap: 1px; min-width: 0; }

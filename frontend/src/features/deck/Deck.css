@@ -52,9 +52,9 @@
 .deck-row-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .deck-row-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--dim, #8a8f98); }
 .deck-row-state { color: var(--text); }
-.deck-row-state-provisional { color: var(--accent); }
+.deck-row-state-provisional { border-bottom: 1px dashed currentColor; }
 .deck-row-due-late { color: #e5534b; }
-.deck-row-due-soon { color: #d29922; }
+.deck-row-due-soon { font-weight: 600; }
 .deck-row-tab { color: var(--accent); }
 .deck-row-conclusion, .deck-row-recommendation, .deck-row-answer { margin: 0; font-size: 13px; line-height: 1.5; overflow-wrap: anywhere; }
 .deck-row-label { color: var(--accent); font-size: 11px; }
