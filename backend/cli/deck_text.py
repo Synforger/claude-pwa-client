@@ -75,6 +75,30 @@ def review_text(body: dict[str, Any]) -> str:
     return "\n".join(lines) if lines else "見直す行はありません"
 
 
+def proposals_text(body: dict[str, Any]) -> str:
+    """The proposals of the tab, one bundle after another: its number, name and reason, then each row put forward (`+`) or change (`~`)."""
+    lines: list[str] = []
+    for bundle in body.get("proposals") or []:
+        lines.append(f"束 {bundle['book']}/{bundle['id']}  {bundle['name']}" + (f"  {bundle['reason']}" if bundle.get("reason") else ""))
+        for entry in bundle["entries"]:
+            row = f"{entry['item']['book']}#{entry['item']['id']}  {LEVEL_WORDS.get(entry['item']['level'], entry['item']['level'])}  {entry['item']['title']}"
+            if entry["kind"] == "add":
+                lines.append(f"  + {row}")
+                continue
+            lines.append(f"  ~ {row}")
+            lines += [f"      {name}: {_side(value['from'])} → {_side(value['to'])}" for name, value in entry["changes"].items()]
+            if entry.get("cancel"):
+                lines.append(f"      取りやめ: {entry['cancel']}")
+    return "\n".join(lines) if lines else "決まっていない提案はありません"
+
+
+def _side(value: Any) -> str:
+    """One side of a change: a parent as its title, nothing as `なし`."""
+    if isinstance(value, dict):
+        return str(value.get("title"))
+    return "なし" if value in (None, "") else str(value)
+
+
 def marks_text(body: dict[str, Any]) -> str:
     lines = [f"{entry['book']}#{entry['item_id']}  " + ", ".join(MARK_WORDS.get(mark, mark) for mark in entry["marks"])
              for entry in body.get("marks") or []]
@@ -115,6 +139,12 @@ def wrote_text(body: dict[str, Any], verb: str) -> str:
     told = f"  (知らせる相手: {', '.join(body['told'])})" if body.get("told") else ""
     if body.get("forked_to"):
         told += f"  (操作者との会話はフォーク {body['forked_to']} が持ちます。 待たずに続けてください)"
+    if "proposal" in body and "item" in body:
+        return f"提案しました: {row_line(body['item'])}  (束 {body['proposal']}。 操作者が決めるまで着手しません)"
+    if "proposal" in body:
+        return f"提案しました  (束 {body['proposal']}。 操作者が決めるまで書き換わりません)"
+    if "taken" in body:
+        return f"{verb}  (取り下げた項目: {body['taken']})"
     if "item" in body:
         return f"{verb}: {row_line(body['item'])}{told}"
     if "event" in body:

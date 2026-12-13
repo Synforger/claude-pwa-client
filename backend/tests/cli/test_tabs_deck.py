@@ -43,6 +43,50 @@ def test_the_words_make_the_call_the_doors_expect() -> None:
     assert plan("ask", "Pick?", "--under", "9", "--due", "2026-12-20")[2]["fields"]["assignee"] == "operator"
 
 
+def test_the_words_of_a_proposal_make_the_calls_of_the_proposal_doors() -> None:
+    def plan(*words: str):
+        made = plan_of(words[0], list(words[1:]), "ses_a", "conv-1")
+        return made.method, made.path, made.body
+
+    assert plan("add", "task", "Map", "--parent", "3", "--proposal", "map", "--reason", "needs one", "--book", "personal") == (
+        "POST", "/deck/proposals/personal/rows", {"tab": "ses_a", "proposal": "map", "reason": "needs one", "fields": {"level": "task", "title": "Map", "parent_id": 3}})
+    assert plan("add", "project", "P", "--proposal", "p")[1:] == ("/deck/proposals/{book}/rows", {"tab": "ses_a", "proposal": "p", "fields": {"level": "project", "title": "P"}})
+    assert plan("set", "5", "--title", "New", "--done-condition", "done", "--proposal", "names", "--reason", "clearer") == (
+        "POST", "/deck/proposals/{book}/changes", {"tab": "ses_a", "item_id": 5, "changes": {"title": "New", "done_condition": "done"}, "proposal": "names", "reason": "clearer"})
+    assert plan("set", "personal#5", "--parent", "7", "--proposal", "move")[1:] == (
+        "/deck/proposals/personal/changes", {"tab": "ses_a", "item_id": 5, "changes": {"parent_id": 7}, "proposal": "move"})
+    assert plan("cancel", "5", "--reason", "not needed", "--proposal", "tidy")[1:] == (
+        "/deck/proposals/{book}/changes", {"tab": "ses_a", "item_id": 5, "changes": {"cancel": "not needed"}, "proposal": "tidy"})
+    assert plan("withdraw", "4", "--book", "personal") == ("POST", "/deck/proposals/personal/4/withdraw", {"tab": "ses_a"})
+    assert plan("proposals", "--book", "personal") == ("GET", "/deck/proposals?tab=ses_a&book=personal", None)
+
+
+@pytest.mark.parametrize("words", [["add", "task", "T", "--reason", "why"], ["set", "5", "--parent", "7"], ["set", "5", "--reason", "why", "--title", "T"],
+                                   ["add", "task", "T", "--proposal", "p", "--operator-said"], ["set", "5", "--title", "T", "--proposal", "p", "--operator-quote", "words"],
+                                   ["cancel", "5", "--proposal", "p"], ["withdraw"], ["withdraw", "x"], ["done", "5", "--proposal", "p"]])
+def test_a_proposal_is_refused_with_words_that_do_not_fit_it(words, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("PWA_SID", "ses_a")
+    called: list[str] = []
+    assert deck.run(words, lambda *args, **kwargs: called.append(args[0]) or (200, {"ok": True})) == 2
+    assert "使い方" in capsys.readouterr().err and called == []
+
+
+def test_a_tab_puts_work_forward_and_takes_it_back_with_the_words_against_the_real_doors(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    ids = make_tree(deck_env)
+    code, out, err = _run(call, capsys, "add", "task", "Map screen", "--parent", str(ids["project"]), "--proposal", "map", "--reason", "asked for a map")
+    assert (code, err) == (0, "") and out.startswith("提案しました: personal#") and "束 " in out
+    code, out, err = _run(call, capsys, "set", str(ids["task"]), "--title", "Renamed", "--proposal", "map")
+    assert (code, err) == (0, "") and out.startswith("提案しました  (束 ")
+    code, out, err = _run(call, capsys, "proposals")
+    assert code == 0 and "map" in out and "asked for a map" in out and "  + personal#" in out and "title: Task → Renamed" in out
+    bundle = int(out.split("/")[1].split()[0])
+    assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Task"
+    code, out, err = _run(call, capsys, "withdraw", str(bundle))
+    assert (code, err) == (0, "") and out.startswith("提案を取り下げました") and "取り下げた項目: 2" in out
+    assert _run(call, capsys, "proposals")[1] == "決まっていない提案はありません\n"
+
+
 def test_a_row_is_named_by_its_number_or_by_its_book_and_number() -> None:
     def plan(*words: str):
         made = plan_of(words[0], list(words[1:]), "ses_a", "conv-1")

@@ -143,7 +143,7 @@ def test_a_write_the_operator_has_to_agree_to_is_refused_with_the_way_out_and_go
     made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": goal_fields})
     assert _error(made) == (403, "deck_refused") and _codes(made) == ["needs_approval:make_goal"]
     message = made.json()["detail"]["message"]
-    assert "--operator-said" in message and "--operator-quote" in message and "tabs deck ask" in message
+    assert "--operator-said" in message and "--operator-quote" in message and "--proposal" in message
     said = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": goal_fields})
     assert said.status_code == 200
     renamed = deck_env.client.patch(f"/deck/items/personal/{ids['goal']}", json={"tab": "ses_deck", "changes": {"title": "Other"}})

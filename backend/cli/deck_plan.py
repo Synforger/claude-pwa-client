@@ -29,6 +29,7 @@ SWITCH_FIELDS = {"needs_human"}
 SAID_OPTION = "--operator-said"
 QUOTE_OPTION = "--operator-quote"
 REQUEST_OPTION = "--request"
+PROPOSAL_OPTION = "--proposal"
 BOX3_SWITCH = "--box3"
 LIST_FIELDS = {"candidates"}
 STATE_WORDS = {"todo": "todo", "wait": "waiting", "someday": "someday", "done": "done", "cancel": "cancelled"}
@@ -183,39 +184,61 @@ def _one(path_tail: str, rest: list[str], tab: str) -> Plan:
 
 def _add(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=True)
-    plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, QUOTE_OPTION, *valued}, {*switches, SAID_OPTION})
+    plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, QUOTE_OPTION, PROPOSAL_OPTION, "--reason", *valued}, {*switches, SAID_OPTION})
     if len(plain) != 2 or plain[0] not in ("goal", "project", "task", "subtask"):
-        raise BadWords("使い方: tabs deck add <goal|project|task|subtask> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] ...")
+        raise BadWords("使い方: tabs deck add <goal|project|task|subtask> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] [--proposal <束の名> [--reason <理由>]] ...")
+    _proposal_only(given, "--reason")
     parent = {}
     if "--parent" in given:
         given, (parent_id,) = _rows(given, given["--parent"], name="--parent")
         parent = {"parent_id": parent_id}
     request = {"request_text": given[REQUEST_OPTION]} if REQUEST_OPTION in given else {}
     fields = {"level": plain[0], "title": plain[1], **parent, **request, **_field_values(given, on)}
+    if PROPOSAL_OPTION in given:
+        _no_words(given, on)
+        return Plan("POST", f"/deck/proposals/{_book_segment(given)}/rows",
+                    {"tab": tab, "proposal": given[PROPOSAL_OPTION], "fields": fields, **_given(given, reason="--reason", at="--at")})
     return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", source="--source", at="--at"), **_words(given, on), "fields": fields})
 
 
 def _set(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=False)
-    plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION, *valued}, {*switches, SAID_OPTION})
+    plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION, PROPOSAL_OPTION, "--reason", "--parent", *valued}, {*switches, SAID_OPTION})
     if len(plain) != 1:
-        raise BadWords("使い方: tabs deck set <番号> [--book <名>] --<欄> <値> ...")
+        raise BadWords("使い方: tabs deck set <番号> [--book <名>] --<欄> <値> ... [--proposal <束の名> [--reason <理由>]]")
     changes = _field_values(given, on)
+    if PROPOSAL_OPTION not in given and "--parent" in given:
+        raise BadWords("親の付け替えは提案 (--proposal) でだけ出せます")
+    _proposal_only(given, "--reason")
+    if "--parent" in given:
+        given, (parent,) = _rows(given, given["--parent"], name="--parent")
+        changes["parent_id"] = parent
     if not changes:
         raise BadWords("直す欄がありません (--due、--assignee など)")
     given, (item,) = _rows(given, plain[0])
+    if PROPOSAL_OPTION in given:
+        _no_words(given, on)
+        return Plan("POST", f"/deck/proposals/{_book_segment(given)}/changes",
+                    {"tab": tab, "item_id": item, "changes": changes, "proposal": given[PROPOSAL_OPTION], **_given(given, reason="--reason", at="--at")})
     return Plan("PATCH", _item_path(item, given),
                 {"tab": tab, "changes": changes, **_given(given, at="--at"), **_words(given, on)})
 
 
 def _state(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
     values = set(ACTUAL_OPTIONS) if word == "done" else set()
-    plain, given, on = _options(rest, {"--book", "--at", "--reason", "--evidence", "--due", QUOTE_OPTION, *values}, {SAID_OPTION})
+    proposable = {PROPOSAL_OPTION} if word == "cancel" else set()
+    plain, given, on = _options(rest, {"--book", "--at", "--reason", "--evidence", "--due", QUOTE_OPTION, *proposable, *values}, {SAID_OPTION})
     if len(plain) != 1:
-        raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>] [--due <日>]"
+        raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>] [--due <日>]" + (" [--reason <理由> --proposal <束の名>]" if word == "cancel" else "")
                        + (" --evidence <文か @file> [--actual-head-usd <$>] [--actual-children-usd <$>] [--actual-hours <時間>]"
                           if word == "done" else ""))
     given, (item,) = _rows(given, plain[0])
+    if PROPOSAL_OPTION in given:
+        _no_words(given, on)
+        if "--reason" not in given:
+            raise BadWords("取りやめの提案には --reason (理由) が要ります")
+        return Plan("POST", f"/deck/proposals/{_book_segment(given)}/changes",
+                    {"tab": tab, "item_id": item, "changes": {"cancel": given["--reason"]}, "proposal": given[PROPOSAL_OPTION], **_given(given, at="--at")})
     body = {"tab": tab, "to": STATE_WORDS[word], **_given(given, reason="--reason", evidence="--evidence", due="--due", at="--at"), **_words(given, on)}
     actuals = {key: _real(given[option], option) for option, key in ACTUAL_OPTIONS.items() if option in given}
     first = Plan("POST", _item_path(item, given, "/actual"), {"tab": tab, **actuals, **_given(given, at="--at")}) if actuals else None
@@ -317,6 +340,25 @@ def _reorder(rest: list[str], tab: str, session: str | None) -> Plan:
     return Plan("POST", f"/deck/items/{_book_segment(given)}/reorder", {"tab": tab, "parent_id": parent, "ids": ids, **_given(given, at="--at"), **_words(given, on)})
 
 
+def _proposal_only(given: dict[str, str], *options: str) -> None:
+    """Refuse the options that mean something only with `--proposal` (the reason of the bundle) when it is left out."""
+    if PROPOSAL_OPTION not in given and (left := [option for option in options if option in given]):
+        raise BadWords(f"{'・'.join(left)} は --proposal と一緒に書きます")
+
+
+def _no_words(given: dict[str, str], on: set[str]) -> None:
+    """A proposal rests on no word of the operator's: it asks them."""
+    if SAID_OPTION in on or QUOTE_OPTION in given:
+        raise BadWords("提案 (--proposal) に --operator-said と --operator-quote は要りません (提案はあなたの決めを待つ物です)")
+
+
+def _withdraw(rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, given, _ = _options(rest, {"--book", "--at"})
+    if len(plain) != 1 or not plain[0].isascii() or not plain[0].isdigit():
+        raise BadWords("使い方: tabs deck withdraw <束の番号> [--book <名>] (番号は tabs deck proposals に出ます)")
+    return Plan("POST", f"/deck/proposals/{_book_segment(given)}/{int(plain[0])}/withdraw", {"tab": tab, **_given(given, at="--at")})
+
+
 def _given(given: dict[str, str], **names: str) -> dict[str, str]:
     """The options named in `names` (`field=option`) that were given, as `field: value`."""
     return {field: given[option] for field, option in names.items() if option in given}
@@ -367,6 +409,8 @@ _HANDLERS = {
     "mine": lambda rest, tab, session: _read("/deck/mine", rest, tab, set()),
     "order": lambda rest, tab, session: _read("/deck/order", rest, tab, set()),
     "review": lambda rest, tab, session: _read("/deck/review", rest, tab, set()),
+    "proposals": lambda rest, tab, session: _read("/deck/proposals", rest, tab, set()),
+    "withdraw": _withdraw,
     "marks": lambda rest, tab, session: _read("/deck/marks", rest, tab, set()),
     "outlook": lambda rest, tab, session: _read("/deck/outlook", rest, tab, set()),
     "list": _list,

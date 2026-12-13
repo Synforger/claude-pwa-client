@@ -64,11 +64,11 @@ from backend.cli.deck_plan import BOOK_HOLE, BadWords, Plan, plan_of
 
 #: The calls that change a book wait as long as a send that wakes a tab can take
 LONG_TIMEOUT_SEC = 300.0
-READING = {"books", "mine", "order", "review", "marks", "list", "show", "record", "totals", "outlook", "calendar"}
+READING = {"books", "mine", "order", "review", "proposals", "marks", "list", "show", "record", "totals", "outlook", "calendar"}
 JSON_SWITCH = "--json"
 #: What a write says it did, by word
 WROTE = {"add": "書きました", "set": "直しました", "start": "着手しました", "done": "済にしました", "wait": "待ちにしました",
-         "todo": "未着手にしました", "someday": "いつかにしました", "cancel": "取りやめにしました", "answer": "答えを書きました",
+         "todo": "未着手にしました", "someday": "いつかにしました", "cancel": "取りやめにしました", "withdraw": "提案を取り下げました", "answer": "答えを書きました",
          "ask": "操作者に訊きました", "actual": "実績を書きました", "label": "ラベルを付けました", "unlabel": "ラベルを外しました",
          "link": "線を引きました", "unlink": "線を切りました", "reorder": "並べ替えました", "calendar": "予定を足しました"}
 READERS: dict[str, Callable[[dict[str, Any]], str]] = {
@@ -76,11 +76,11 @@ READERS: dict[str, Callable[[dict[str, Any]], str]] = {
     "mine": lambda body: deck_text.rows_text(body["items"], "担当の行はありません"),
     "order": lambda body: deck_text.rows_text(body["items"], "順に並べる行はありません"),
     "list": lambda body: deck_text.rows_text(body["items"], "行はありません"),
-    "review": deck_text.review_text, "marks": deck_text.marks_text, "show": deck_text.one_text,
+    "review": deck_text.review_text, "proposals": deck_text.proposals_text, "marks": deck_text.marks_text, "show": deck_text.one_text,
     "record": deck_text.record_text, "totals": deck_text.totals_text, "outlook": deck_text.outlook_text,
     "calendar": deck_text.calendar_text,
 }
-USAGE = "tabs deck <books|mine|order|review|marks|list|show|record|totals|add|set|start|done|wait|todo|someday|cancel|ask|answer|actual|link|unlink|label|unlabel|reorder|outlook|calendar> ... (使い方の全部: backend/cli/deck.py)"
+USAGE = "tabs deck <books|mine|order|review|proposals|marks|list|show|record|totals|add|set|start|done|wait|todo|someday|cancel|withdraw|ask|answer|actual|link|unlink|label|unlabel|reorder|outlook|calendar> ... (使い方の全部: backend/cli/deck.py)"
 
 #: The backend's call: (path, form, method, timeout, body) → (HTTP status, JSON body); status 0 when nothing answered
 Call = Callable[..., tuple[int, object]]

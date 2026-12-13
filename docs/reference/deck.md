@@ -236,6 +236,12 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 会話に人の発話が無い時 (今の作業が別のタブの連絡や自動の入れ替えで始まった時) は 409 `deck_refused` の `no_operator_words` で、 何も書きません。
 画面の「推奨で決める」は操作者自身の書きなので、 `--operator-said` は要りません。
 
+提案の語: `add`・`set`・`cancel` に `--proposal <束の名>` を付けると、 書かずに提案 (上の「提案」) として出します。 `add` は `POST /deck/proposals/{book}/rows` (`--reason` は束の理由の 1 行)、
+`set` は `.../changes` (出せる欄は `--title`・`--done-condition`・`--deadline`・`--deadline-with` と、 `--parent` による親の付け替え。 `--parent` は `--proposal` と一緒の時だけ書けます)、
+`cancel` は `.../changes` に取りやめの理由 (`--reason`。 必須) を載せます。 提案は操作者の言葉に頼らないので、 `--operator-said` と `--operator-quote` は付けられません。
+`proposals [--book B]` はこのタブが出してまだ決まっていない束を、 `withdraw <束の番号>` は出したタブだけが束を取り下げる口です。
+断りの文 (`needs_approval`) は、 提案にする書き方を案内します。
+
 `mine` は、 担当 (`assignee`) が自分の段の、 済でも取り消しでもない行に加えて、 持ち主 (`owner`) が自分の段のプロジェクトの下の、 済でも取り消しでもない
 タスクも出します。 並びは全部で 1 本の優先の順で、 行ごとに持ち方 (`held_by`: `assignee` が担当、 `owner` が持ち主) が付き、 両方に当たる行は 2 つとも付きます
 (端末の表示は `[担当]`・`[持ち主]`・`[担当・持ち主]`)。 `list --assignee` と `order` は変わりません。
