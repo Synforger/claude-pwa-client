@@ -1,11 +1,15 @@
 // The tasks beside the grid of today, the week and the month: the rows of `calendarRows` as the tree the list draws, a goal as a band, a project as a
-// card, a task as a row with its subtasks one level inside it, each level's coloured line running down the whole of what it holds. The rows are read
-// only here; the list is where they are changed.
+// card, a task as a row with its subtasks under it folded into one line (pressed open, they stand one level inside it), each level's coloured line
+// running down the whole of what it holds. The folds are the list's and the gantt's (foldState.js). The rows are read only here; the list is where
+// they are changed.
 
+import { isOpen } from './boardData.js'
+import { useFolds } from './foldState.js'
 import { Days } from './RowFacts.jsx'
 import { ListContext } from './ListContext.js'
 import LevelTag from './LevelTag.jsx'
 import RowColumns from './RowColumns.jsx'
+import SubtaskSummary from './SubtaskSummary.jsx'
 
 const NO_ADVICE = {}
 
@@ -23,9 +27,9 @@ function Head({ item, children }) {
   )
 }
 
-function Row({ node }) {
+function Row({ node, pressed }) {
   const { item } = node
-  const below = node.children.map((child) => <Row key={child.item.id} node={child} />)
+  const below = node.children.map((child) => <Row key={child.item.id} node={child} pressed={pressed} />)
   if (item.level === 'goal') {
     return (
       <section className="deck-goal" {...attributes(item)}>
@@ -50,6 +54,7 @@ function Row({ node }) {
       </div>
     )
   }
+  const open = isOpen(item, pressed)
   return (
     <div className={`deck-task${item.state === 'provisional' ? ' deck-task-provisional' : ''}${item.state === 'done' ? ' deck-cal-done' : ''}`} {...attributes(item)}>
       <div className="deck-task-main">
@@ -59,7 +64,7 @@ function Row({ node }) {
         </span>
       </div>
       <RowColumns node={node} />
-      {below.length > 0 && <div className="deck-subs">{below}</div>}
+      {below.length > 0 && <SubtaskSummary node={{ ...node, open }}>{open ? below : null}</SubtaskSummary>}
     </div>
   )
 }
@@ -69,7 +74,8 @@ function Row({ node }) {
  *   `scopeKey` names the days the tasks are for (`today`, `week` or `month`), for the line under the title
  */
 export default function CalendarTasks({ rows, today, withAgent, scopeKey, t }) {
-  const context = { t, today, withAgent, advice: NO_ADVICE }
+  const { pressed, toggle } = useFolds()
+  const context = { t, today, withAgent, advice: NO_ADVICE, toggle }
   return (
     <ListContext.Provider value={context}>
       <div className="deck-group-title" data-testid="deck-cal-tasks-title">{t('deck.calendar_tasks_title', { count: rows.count })}</div>
@@ -78,7 +84,7 @@ export default function CalendarTasks({ rows, today, withAgent, scopeKey, t }) {
       <div className="deck-cal-tasks" data-testid="deck-cal-tasks">
         {rows.sections.map(({ book, nodes }) => (
           <div key={book} className="deck-cal-book" data-book={book}>
-            {nodes.map((node) => <Row key={node.item.id} node={node} />)}
+            {nodes.map((node) => <Row key={node.item.id} node={node} pressed={pressed} />)}
           </div>
         ))}
       </div>

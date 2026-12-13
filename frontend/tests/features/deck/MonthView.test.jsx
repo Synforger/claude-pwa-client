@@ -23,6 +23,7 @@ import MonthView from '../../../src/features/deck/MonthView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
+import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT } from './sampleBoard.js'
@@ -31,6 +32,7 @@ const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get')
 const TASK_DAYS = 'Ship Deck / ⚑ Ship Deck / Deck core / Tables and rules / Doors for the tabs / Release notes / Where do the books live? / Spend on the extra seat?'
 const BOTH = `Review / (no title) / ${TASK_DAYS}`
 const titles = () => screen.queryAllByTestId('deck-cal-title').map((node) => node.textContent)
+const openSubs = () => screen.queryAllByTestId('deck-list-fold').forEach((button) => fireEvent.click(button))
 
 beforeEach(() => {
   setSessions([{ id: 'ses_a', title: 'work', created_at: 1 }, { id: 'ses_b', title: 'home', created_at: 2 }])
@@ -42,7 +44,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
   vi.restoreAllMocks()
   vi.resetAllMocks()
 })
@@ -95,6 +97,7 @@ describe('the tasks of the month', () => {
     const { container } = render(<MonthView />)
     await gridText(BOTH)
     expect(container.querySelector('.deck-week-body-side')).toBeTruthy()
+    openSubs()
     expect(titles()).toEqual([
       'Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Where do the books live?', 'Doors for the tabs', 'Deploy', 'Release notes',
       'Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?',
@@ -106,6 +109,7 @@ describe('the tasks of the month', () => {
     const narrow = render(<MonthView />)
     await gridText(BOTH)
     expect(narrow.container.querySelector('.deck-week-body-side')).toBeNull()
+    // the subtasks opened above stay open: the folds are kept above the screens
     expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(11)
   })
 
@@ -114,8 +118,9 @@ describe('the tasks of the month', () => {
     render(<MonthView />)
     await gridText(BOTH)
     fireEvent.click(screen.getByTestId('deck-month-next'))
-    await waitFor(() => expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration']))
-    expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (1)')
+    await waitFor(() => expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (1)'))
+    openSubs()
+    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
   })
 })
 

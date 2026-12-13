@@ -14,6 +14,7 @@ vi.mock('../../../src/features/deck/MonthGrid.jsx', () => ({ default: () => <div
 import CalendarSeat from '../../../src/features/deck/CalendarSeat.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
+import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT } from './sampleBoard.js'
@@ -28,7 +29,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
   vi.resetAllMocks()
 })
 
@@ -89,9 +90,9 @@ describe('the tiers of the bar', () => {
   it('narrow the tasks beside the grid and keep the choice for the seat, a change of the view leaving it as it is', async () => {
     render(<CalendarSeat />)
     const select = await screen.findByTestId('deck-calendar-scope')
-    await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(5))
+    await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(3))
     fireEvent.change(select, { target: { value: 'you' } })
-    await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(4))
+    await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(3))
     fireEvent.click(screen.getByTestId('deck-calendar-view-today'))
     await screen.findByTestId('deck-today')
     expect(screen.getByTestId('deck-calendar-scope').value).toBe('you')

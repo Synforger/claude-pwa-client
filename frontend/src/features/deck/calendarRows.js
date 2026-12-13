@@ -1,5 +1,5 @@
 // The tasks the calendar seat shows beside its grid, the same set for today, the week and the month: the rows that have a due day or a
-// deadline inside the days shown, and the rows being done. A standing row (one with a `permanent_key`) and a cancelled row are left out. The
+// deadline inside the days shown, and the rows being done (and, on today, the rows that are late). A standing row (one with a `permanent_key`) and a cancelled row are left out. The
 // rows come as the tree the list draws, each kept row with the rows above it. No screen, no request.
 
 import { childrenByParent } from './boardData.js'
@@ -49,18 +49,25 @@ export function hasDayIn(item, { from, to }) {
   return [item.due, item.deadline].some((day) => !!day && day >= from && day <= to)
 }
 
-/** Whether a row is one of the tasks of the days `range`: it has a day inside them, or it is a task or a subtask being done. */
-export const isListed = (item, range) => isOnCalendar(item) && (hasDayIn(item, range) || (item.state === 'doing' && WORK_LEVELS.has(item.level)))
+/** Whether a row is late on `day`: it is not done, and its due day or its deadline is before `day`. */
+export const isLateOn = (item, day) => item.state !== 'done' && [item.due, item.deadline].some((date) => !!date && date < day)
+
+/**
+ * Whether a row is one of the tasks of the days `range`: it has a day inside them, or it is a task or a subtask being done, or (with `lateOn`, the
+ * day today is) it is late on that day.
+ */
+export const isListed = (item, range, lateOn = null) => isOnCalendar(item)
+  && (hasDayIn(item, range) || (item.state === 'doing' && WORK_LEVELS.has(item.level)) || (!!lateOn && isLateOn(item, lateOn)))
 
 /**
  * The kept rows of every book as trees, goals down to subtasks, in the order the books and their rows come in.
  * @param {import('./boardData.js').Book[]} books
- * @param {{ range: { from: string, to: string }, tier: import('./tierId.js').Tier | null, onlyYou: boolean }} view `tier` and `onlyYou` cut the
- *   rows as the bar's choice of the tiers does
+ * @param {{ range: { from: string, to: string }, tier: import('./tierId.js').Tier | null, onlyYou: boolean, lateOn?: string | null }} view `tier` and
+ *   `onlyYou` cut the rows as the bar's choice of the tiers does; `lateOn` is the day the late rows are listed on (null for none)
  * @returns {{ sections: { book: string, nodes: CalendarNode[] }[], count: number }} `count` is the rows that are themselves in the set, not the
  *   rows above them that only hold them
  */
-export function calendarRows(books, { range, tier, onlyYou }) {
+export function calendarRows(books, { range, tier, onlyYou, lateOn = null }) {
   let count = 0
   const sections = books.map((book) => {
     const tierOf = tierResolver(book.items)
@@ -68,7 +75,7 @@ export function calendarRows(books, { range, tier, onlyYou }) {
     const byId = new Map(book.items.map((item) => [item.id, item]))
     const kept = new Set()
     for (const item of book.items) {
-      if (!isListed(item, range) || (cut && !cut(item))) continue
+      if (!isListed(item, range, lateOn) || (cut && !cut(item))) continue
       count += 1
       for (let row = item; row && !kept.has(row.id); row = byId.get(row.parent_id)) kept.add(row.id)
     }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calendarRows, dayKey, hasDayIn, isListed, isOnCalendar, shownRange } from '../../../src/features/deck/calendarRows.js'
+import { calendarRows, dayKey, hasDayIn, isLateOn, isListed, isOnCalendar, shownRange } from '../../../src/features/deck/calendarRows.js'
 import { orderedBooks } from '../../../src/features/deck/rowOrder.js'
 import { parseTierId } from '../../../src/features/deck/tierId.js'
 import { PRIORITY } from '../../../src/features/deck/seatState.js'
@@ -52,6 +52,25 @@ describe('which rows are tasks of the days', () => {
     expect(isOnCalendar(row(1, 'task', null, 1, 'a', { state: 'cancelled' }))).toBe(false)
     expect(isListed(row(1, 'task', null, 1, 'a', { state: 'cancelled', due: '2026-12-08' }), range)).toBe(false)
     expect(isListed(row(1, 'task', null, 1, 'a', { state: 'done', due: '2026-12-08' }), range)).toBe(true)
+  })
+})
+
+describe('the rows that are late', () => {
+  it('are the rows not done with a due day or a deadline before the day', () => {
+    expect(isLateOn(row(1, 'task', null, 1, 'a', { due: '2026-12-11' }), '2026-12-12')).toBe(true)
+    expect(isLateOn(row(1, 'task', null, 1, 'a', { due: '2026-12-20', deadline: '2026-12-11' }), '2026-12-12')).toBe(true)
+    expect(isLateOn(row(1, 'task', null, 1, 'a', { due: '2026-12-12' }), '2026-12-12')).toBe(false)
+    expect(isLateOn(row(1, 'task', null, 1, 'a', { state: 'done', due: '2026-12-01' }), '2026-12-12')).toBe(false)
+    expect(isLateOn(row(1, 'task', null, 1, 'a'), '2026-12-12')).toBe(false)
+  })
+
+  it('are listed only when asked for the day, and never when cancelled or standing', () => {
+    const range = { from: '2026-12-12', to: '2026-12-12' }
+    const late = row(1, 'task', null, 1, 'a', { due: '2026-12-10' })
+    expect(isListed(late, range)).toBe(false)
+    expect(isListed(late, range, '2026-12-12')).toBe(true)
+    expect(isListed({ ...late, state: 'cancelled' }, range, '2026-12-12')).toBe(false)
+    expect(isListed({ ...late, permanent_key: 'waiting' }, range, '2026-12-12')).toBe(false)
   })
 })
 
