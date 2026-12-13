@@ -20,8 +20,7 @@ from backend.deck.doors.open_books import database_of
 from backend.deck.doors.tier_id import SEPARATOR
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.child_agent_tier_rows import count_rows, rewrite_rows
-from backend.deck.store.daily_backup import copy_path, take_daily_copy
-from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.store.daily_backup import ensure_daily_copy
 
 logger = logging.getLogger(__name__)
 
@@ -50,16 +49,10 @@ def rewrite_tiers(parents: Mapping[str, str] | None = None) -> dict[str, int]:
         prefixes = [(f"{child}{SEPARATOR}", f"{parent}{SEPARATOR}") for child, parent in pairs.items()]
         if not any(count_rows(database, child_prefix) for child_prefix, _ in prefixes):
             continue
-        _copy_first(database)
+        ensure_daily_copy(Path(database.path), database.today())
         count = sum(rewrite_rows(database, child_prefix, parent_prefix) for child_prefix, parent_prefix in prefixes)
         written[book.name] = count
         deck_wake.changed(book.name)
         logger.warning("deck child agent tiers rewritten: book=%s count=%d", book.name, count)
     return written
 
-
-def _copy_first(database: DeckDatabase) -> None:
-    """Make the day's copy of the file when the day has none (a copy made earlier today already holds the ids as they were)."""
-    path = Path(database.path)
-    if not copy_path(path, database.today()).is_file():
-        take_daily_copy(path, database.today())
