@@ -1238,3 +1238,21 @@ def test_a_command_of_the_client_is_refused_at_a_window_and_asks_the_sender_to_s
     result = asyncio.run(terminal_routes.pty_send("ses_receiver", {"text": "a notice", "enter": True}, None))
     assert result == {"ok": False, "reason": "window_open"}
     assert am.untyped_refusal(result)[:2] == (409, "agent_message_receiver_not_ready")
+
+
+def test_the_check_sees_the_folder_of_the_receiver_s_tier(client, tabs, typed, monkeypatch, tmp_path):
+    seen = tmp_path / "seen.txt"
+    _checker(monkeypatch, tmp_path, f"open({str(seen)!r}, 'w').write('|'.join(sys.argv[2:]))\n")
+    _config(monkeypatch, tmp_path, agent_message_check=[
+        sys.executable, str(tmp_path / "check.py"), "{file}", "{session}", "--folder", "{folder}"])
+    monkeypatch.setattr(am, "tier_folder", lambda sid: tmp_path / "tiers" / sid)
+    assert _send(client).status_code == 200
+    assert seen.read_text() == f"0f0f0f0f-0000-4000-8000-000000000001|--folder|{tmp_path / 'tiers' / 'ses_receiver'}"
+
+
+def test_a_name_with_no_value_drops_its_word_and_the_option_before_it():
+    """A tab of another machine has no tier folder here: the check runs with the words it had before `{folder}`."""
+    command = ["python3", "peers.py", "--to", "{session}", "--text", "{file}", "--folder", "{folder}"]
+    assert am._filled(command, {"session": "s", "file": "f", "folder": None}) == [
+        "python3", "peers.py", "--to", "s", "--text", "f"]
+    assert am._filled(command, {"session": "s", "file": "f", "folder": "/x"})[-2:] == ["--folder", "/x"]

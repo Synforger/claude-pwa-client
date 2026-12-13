@@ -114,6 +114,7 @@ from backend.terminal.session_resolver import (
     resume_command_for,
     uses_launcher,
 )
+from backend.terminal.tab_memo import tier_folder
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -306,11 +307,7 @@ async def _run_check(command: list[str], text: str, names: dict[str, str]) -> tu
     「本文のどこが当たったか」 を言っている行として、 字下げを外して返す (= 送り主が直す場所を取り違えない)。"""
     path = _write_private(text)
     names = {**names, "file": str(path)}
-    argv = []
-    for word in command:
-        for name, value in names.items():
-            word = word.replace("{" + name + "}", value)
-        argv.append(os.path.expanduser(word))
+    argv = _filled(command, names)
     try:
         done = await until_stop(run_check_process(argv, CHECK_TIMEOUT_SEC))
     except BackendStopping:
@@ -327,6 +324,24 @@ async def _run_check(command: list[str], text: str, names: dict[str, str]) -> tu
     return done.returncode, (lines or ["the check refused the message"])[-1].strip(), hits_of(lines)
 
 
+def _filled(command: list[str], names: dict[str, str | None]) -> list[str]:
+    """The words of a check with `{name}` replaced by its value. A name whose value is None (= not known for this
+    receiver, as the tier folder of a tab on another machine) drops its word, and the option word just before it when
+    that starts with `-`, so the check runs as it did before the name existed."""
+    argv: list[str] = []
+    for word in command:
+        missing = [name for name, value in names.items() if value is None and "{" + name + "}" in word]
+        if missing:
+            if argv and argv[-1].startswith("-"):
+                argv.pop()
+            continue
+        for name, value in names.items():
+            if value is not None:
+                word = word.replace("{" + name + "}", value)
+        argv.append(os.path.expanduser(word))
+    return argv
+
+
 def hits_of(lines: list[str]) -> list[str]:
     """The lines a check wrote before its last one that are indented (= 4 spaces or more): where in the text it hit,
     without the indent, so that the sender fixes the right place. Used for messages and for the tickets' checks."""
@@ -337,7 +352,7 @@ async def check(receiver_id: str, text: str) -> None:
     """`agent_message_check` を走らせる。 通れば戻り、 拒否と実行不能は HTTP エラーにする。
 
     コマンドの語の中の `{file}` は本文を書いた file、 `{session}` は宛先の claude の session id
-    (= その会話の記録 file の名前) に置き換わる。
+    (= その会話の記録 file の名前)、 `{folder}` は宛先のタブの段の folder に置き換わる。
     """
     from backend._common.config import AGENT_MESSAGE_CHECK  # noqa: PLC0415
     if not AGENT_MESSAGE_CHECK:
@@ -353,10 +368,20 @@ async def check(receiver_id: str, text: str) -> None:
     await judge(record.stem, text, receiver_id)
 
 
+def _receiver_folder(receiver: str) -> str | None:
+    """`{folder}` of the check: the folder of the tier the receiving tab works in (the agent's folder when its tier is
+    not known), so the guard judges the receiver by what that tier may read and not only by what its conversation has
+    read so far. None for a tab of another machine."""
+    if receiver not in sessions_meta:
+        return None
+    return str(tier_folder(receiver))
+
+
 async def judge(session: str, text: str, receiver: str) -> None:
     """検査コマンドを、 宛先を `session` として走らせる (= 設定が在る前提)。 通れば戻る。"""
     from backend._common.config import AGENT_MESSAGE_CHECK  # noqa: PLC0415
-    status, reason, hits = await _run_check(AGENT_MESSAGE_CHECK, text, {"session": session})
+    status, reason, hits = await _run_check(AGENT_MESSAGE_CHECK, text,
+                                            {"session": session, "folder": _receiver_folder(receiver)})
     if status is None:
         raise_error(503, "agent_message_check_failed", f"連絡の検査を実行できませんでした: {reason}")
     if status != 0:
