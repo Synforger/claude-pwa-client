@@ -171,7 +171,7 @@ async def tick() -> list[str]:
     stopped = [session_id for session_id in list(sessions_meta) if await _look(session_id, rows, rules, now)]
     await resume_on_home(rows, rules, now)
     await carry_on_owed(rows, rules, now)
-    await hand_over_kept(rows, rules, now)
+    await hand_over_kept()
     return stopped
 
 

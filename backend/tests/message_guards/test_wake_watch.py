@@ -44,6 +44,8 @@ def test_a_message_to_a_third_tab_writes_one_line_and_every_message_is_delivered
 def test_a_message_that_woke_nobody_is_not_counted(client, four_tabs, typed, caplog, monkeypatch):
     from backend.account_hold import hold_mail
     monkeypatch.setattr(hold_mail, "must_keep", lambda sid: sid == "ses_two")
+    monkeypatch.setattr(hold_mail, "no_account_clear", lambda sid: sid == "ses_two")
+    monkeypatch.setattr(hold_mail, "tab_kind", lambda sid: "a sleeping tab")
     with caplog.at_level(logging.INFO):
         for sid in RECEIVERS[:3]:
             _send(client, to=sid)

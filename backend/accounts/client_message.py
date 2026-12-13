@@ -26,11 +26,12 @@ from backend.terminal.session_resolver import takes_asks
 logger = logging.getLogger(__name__)
 
 
-async def send_to_tab(session_id: str, text: str) -> Stage:
+async def send_to_tab(session_id: str, text: str, *, hold: bool = False, sender: str | None = None) -> Stage:
     """Type `text` into the tab as a message and press Enter. `Stage.DELIVERED` (true) when the tab took it;
     `Stage.GATED` when no account is clear for the tab and nothing was tried; `Stage.NOT_TYPED` (with the reason in the
     log) when its claude could not be started or did not take the message. A tab set up for asks is left as it is
-    and counts as told (`DELIVERED`), so that no sender keeps a debt to it."""
+    and counts as told (`DELIVERED`), so that no sender keeps a debt to it. `hold` and `sender` are for a message of
+    another tab handed over from the kept ones: a window open on the tab keeps it (`deliver_message`)."""
     if takes_asks(session_id):
         logger.info("client message: not typed into a tab set up for asks session=%s", session_id)
         return Stage.DELIVERED
@@ -41,7 +42,7 @@ async def send_to_tab(session_id: str, text: str) -> Stage:
         return Stage.GATED
     try:
         woke = await wake_tab(session_id)
-        result = await deliver_message(session_id, text, woke)
+        result = await deliver_message(session_id, text, woke, hold=hold, sender=sender)
     except HTTPException as error:
         logger.warning("client message: the tab did not take the message session=%s: %s", session_id, error.detail)
         return Stage.NOT_TYPED

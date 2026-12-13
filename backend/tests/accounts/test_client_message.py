@@ -21,7 +21,7 @@ def tabs(monkeypatch):
         seen["woken"].append(session_id)
         return False
 
-    async def deliver(session_id: str, text: str, woke: bool) -> dict:
+    async def deliver(session_id: str, text: str, woke: bool, **_kwargs) -> dict:
         seen["typed"].append((session_id, text))
         return {"ok": True}
 
@@ -36,6 +36,17 @@ def tabs(monkeypatch):
 def test_a_working_tab_is_woken_and_typed_into(tabs):
     assert run(client_message.send_to_tab("ses_worker", "carry on")) is Stage.DELIVERED
     assert tabs == {"woken": ["ses_worker"], "typed": [("ses_worker", "carry on")]}
+
+
+def test_a_kept_message_is_typed_so_that_a_window_keeps_it_for_its_sender(tabs, monkeypatch):
+    seen = {}
+
+    async def deliver(session_id, text, woke, **kwargs):
+        seen.update(kwargs)
+        return {"ok": True, "held": "window"}
+    monkeypatch.setattr(client_message, "deliver_message", deliver)
+    assert run(client_message.send_to_tab("ses_worker", "hello", hold=True, sender="ses_sender")) is Stage.DELIVERED
+    assert seen == {"hold": True, "sender": "ses_sender"}
 
 
 def test_a_tab_set_up_for_asks_is_neither_woken_nor_typed_into_and_counts_as_told(tabs):

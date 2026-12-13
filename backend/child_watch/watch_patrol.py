@@ -58,13 +58,14 @@ async def tell_parent(meta: SessionDef, mark: float, reason: str) -> bool:
         return False
     # Imported here: the account hold imports the account fallback, which sends its messages through the message
     # route, which imports this package.
-    from backend.account_hold.hold_mail import send_or_keep  # noqa: PLC0415
+    from backend.account_hold.hold_mail import keep_and_deliver  # noqa: PLC0415
     with claimed(meta.parent_id) as mine:
         if not mine:
             return False
         before, meta.stop_told_at = meta.stop_told_at, mark     # before sending: a restart must not send it twice
         save_sessions_meta()
-        sent = await send_or_keep(meta.parent_id, child_stopped_envelope(meta.id, meta.title, reason))
+        sent = bool((await keep_and_deliver(meta.parent_id, child_stopped_envelope(meta.id, meta.title, reason),
+                                            None))["ok"])
         if not sent:
             meta.stop_told_at = before                          # nothing arrived; the next look tries again
             save_sessions_meta()

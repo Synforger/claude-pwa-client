@@ -17,6 +17,7 @@ import backend.terminal.pane_order as pane_order
 import backend.terminal.session_resolver as resolver
 from backend._common.state import SessionDef, SleepMark
 from backend.routes import agent_messages as am
+from backend.terminal.receipt import Stage
 from backend.tests.async_run import run
 
 SID = "ses_shell"
@@ -116,16 +117,15 @@ def test_a_message_the_tab_refused_leaves_the_kept_message_kept(opening, isolate
     meta.kept_messages = ["first", "second"]
     opening.answer = False
 
-    async def send(session_id, text):
+    async def send(session_id, text, **_kwargs):
         try:
             await am.wake_tab(session_id)
         except HTTPException:
-            return False
-        return True
+            return Stage.NOT_TYPED
+        return Stage.DELIVERED
     monkeypatch.setattr(hold_resume, "send_to_tab", send)
-    monkeypatch.setattr(hold_resume, "has_no_claude", lambda _sid: True)
-    monkeypatch.setattr(hold_resume, "clear_account_for", lambda *_args, **_options: "personal")
-    assert run(hold_resume._hand_over(SID, [], {}, 0.0)) == 0
+    monkeypatch.setattr(hold_resume, "no_account_clear", lambda _sid: False)
+    assert run(hold_resume.deliver_kept(SID)) == 0
     assert meta.kept_messages == ["first", "second"]
 
 

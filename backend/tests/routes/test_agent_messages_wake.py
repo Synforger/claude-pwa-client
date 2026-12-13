@@ -124,14 +124,15 @@ def test_a_tab_that_was_running_is_said_to_have_got_the_message_though_nothing_c
 def test_the_message_of_the_clients_own_features_goes_through_the_same_door(tabs, typed, started, no_tmux, monkeypatch):
     from backend.accounts.client_message import send_to_tab  # noqa: PLC0415
     from backend.tests.async_run import run  # noqa: PLC0415
+    from backend.terminal.receipt import Stage  # noqa: PLC0415
     monkeypatch.setattr(am.input_ready, "wait_ready", _ready)
-    assert run(send_to_tab("ses_idle", "carry on")) is True                   # woken: delivered and checked
+    assert run(send_to_tab("ses_idle", "carry on")) is Stage.DELIVERED                   # woken: delivered and checked
     assert typed[-1] == ("ses_idle", {"text": "carry on", "enter": True})
 
     async def not_taken(session_id, text, **_):
         return False
     monkeypatch.setattr(am, "deliver_to_woken", not_taken)
-    assert run(send_to_tab("ses_idle", "carry on")) is False                  # a refusal is not a delivery
+    assert run(send_to_tab("ses_idle", "carry on")) is Stage.NOT_TYPED                  # a refusal is not a delivery
 
 
 async def _ready(session_id, timeout=None):

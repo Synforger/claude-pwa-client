@@ -20,6 +20,7 @@ import time
 from backend._common.state import SessionDef, save_sessions_meta, sessions_meta
 from backend.account_fallback import fallback_settings
 from backend.account_fallback.fallback_judgement import home_is_limited, home_is_near
+from backend.account_hold import kept_queue
 from backend.account_hold.hold_judgement import carry_on_account, is_over_line, runs_where_it_is
 from backend.account_hold.hold_settings import HoldRule, read_rules
 from backend.account_hold.hold_tabs import account_of
@@ -90,28 +91,44 @@ def no_account_clear(session_id: str) -> bool:
 
 
 def must_keep(session_id: str) -> bool:
-    """Whether a message to the tab waits instead of being typed now: `no_account_clear`. Blocking."""
-    return no_account_clear(session_id)
+    """Whether a message to the tab waits behind the kept ones instead of being typed now: `no_account_clear`, or a
+    message already kept for the tab (also an awake one, so that a new message does not pass the ones kept before it).
+    Blocking."""
+    meta = sessions_meta.get(session_id)
+    return meta is not None and (bool(meta.kept_messages) or no_account_clear(session_id))
 
 
-async def send_or_keep(session_id: str, text: str) -> bool:
-    """Tell the tab a fact of the client's (a message that stays true when it arrives late): keep it while no account
-    is clear for the tab, so that it does not wake the tab on an account at its line; send it otherwise. True when it
-    was sent or kept."""
-    # Imported here: the account hold imports the account fallback, which sends its messages through the message
-    # route, which imports the sender of the client's messages.
-    from backend.accounts.client_message import send_to_tab  # noqa: PLC0415
-    if await asyncio.to_thread(must_keep, session_id):
-        keep(session_id, text)
-        return True
-    return bool(await send_to_tab(session_id, text))
-
-
-def keep(session_id: str, text: str) -> None:
-    """Keep `text` (= a message already in its envelope) for the tab, after the ones kept before it."""
+def tab_kind(session_id: str) -> str:
+    """What a message kept for the tab waits for, in the words of the log: a sleeping tab, a tab with no claude, or an
+    awake tab (the messages kept before it come first). Blocking (the process table)."""
+    from backend.account_hold.new_conversation_account import has_no_claude  # noqa: PLC0415 (= imports this module)
     meta = sessions_meta[session_id]
-    meta.kept_messages.append(text)
+    if meta.sleep is not None:
+        return "a sleeping tab"
+    return "a tab with no claude" if has_no_claude(session_id) else "an awake tab"
+
+
+async def keep_and_deliver(session_id: str, text: str, sender: str | None) -> dict:
+    """Put `text` (a message in its envelope) after the messages kept for the tab, and start the hand-over of the queue
+    at once, without waiting for it: the hand-over takes as long as the queue is long. → `{"ok": True, "kept": True}`
+    when the message stays kept (no account is clear for the tab), `{"ok": True, "queued": True}` when it only waits for
+    the ones before it (the tab may run: it is typed in a moment). `sender` is the tab to tell when it never arrives
+    (None for the client's own notice). `{"ok": False}` when there is no such tab."""
+    from backend.account_hold import hold_resume  # noqa: PLC0415 (= imports this module)
+    if session_id not in sessions_meta:
+        return {"ok": False}
+    kind, is_gated = await asyncio.to_thread(lambda: (tab_kind(session_id), no_account_clear(session_id)))
+    keep(session_id, text, sender, kind)
+    hold_resume.start_delivering(session_id)
+    return {"ok": True, "kept": True} if is_gated else {"ok": True, "queued": True}
+
+
+def keep(session_id: str, text: str, sender: str | None, kind: str) -> None:
+    """Keep `text` (= a message already in its envelope) for the tab, after the ones kept before it. `kind` is
+    `tab_kind` of the tab, read by the caller off the event loop."""
+    meta = sessions_meta[session_id]
+    kept_queue.append(meta, text, sender, time.time())
     save_sessions_meta()
     logger.info("account hold: kept a message for %s session=%s account=%s kept=%d",
-                "a sleeping tab" if meta.sleep is not None else "a tab with no claude", session_id, account_of(meta),
+                kind, session_id, account_of(meta),
                 len(meta.kept_messages))

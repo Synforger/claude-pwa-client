@@ -33,6 +33,7 @@ from typing import Any
 
 import backend._common.config as _config
 from backend._common.agent_roles import child_agent_ids, is_asked_by_program
+from backend._common.kept_head_mark import KeptHeadMark
 from backend._common.list_folder import parse_list_folder
 from backend._common.prose_language import configured_language
 
@@ -210,6 +211,13 @@ class SessionDef:
     # no account is clear for it, oldest first (`backend/account_hold/hold_mail.py`). They are handed over, and
     # removed, once it may take them.
     kept_messages: list[str] = field(default_factory=list)
+    # What goes with each kept message, in the same order: the tab that sent it (None for the client's own notice) and
+    # when it was kept (epoch seconds). A list shorter than `kept_messages` (an older version wrote none) is read as
+    # no sender and the time of the reading.
+    kept_senders: list[str | None] = field(default_factory=list)
+    kept_times: list[float] = field(default_factory=list)
+    # The mark written before the first kept message is typed (`kept_head_mark.py`); None when none is under way.
+    kept_head_typed: KeptHeadMark | None = None
     # The client owes this tab one message to carry on: it asked the tab to come to a break (saying the rest would
     # follow), or a usage limit stopped the tab before it was moved or stopped. Cleared when that message reached the
     # tab, when the tab was woken by someone else, or when it was started again with a new conversation (= the
@@ -282,6 +290,9 @@ class SessionDef:
             "held_at": self.held_at,
             "hold_asked_at": self.hold_asked_at,
             "kept_messages": list(self.kept_messages),
+            "kept_senders": list(self.kept_senders),
+            "kept_times": list(self.kept_times),
+            "kept_head_typed": self.kept_head_typed.to_dict() if self.kept_head_typed is not None else None,
             "owes_carry_on": self.owes_carry_on,
             "deck_fork": self.deck_fork,
             "top_page_sha": self.top_page_sha,
@@ -301,6 +312,21 @@ def _optional_str(value: object) -> str | None:
 def _texts(value: object) -> list[str]:
     """Stored texts, empty when the entry holds none or something else (= a non-text item is left out)."""
     return [item for item in value if isinstance(item, str) and item] if isinstance(value, list) else []
+
+
+def _kept_senders(entry: dict) -> list[str | None]:
+    """The senders of the kept messages, one for each (None where none is stored)."""
+    stored = entry.get("kept_senders") if isinstance(entry.get("kept_senders"), list) else []
+    count = len(_texts(entry.get("kept_messages")))
+    return [item if isinstance(item, str) and item else None for item in stored[:count]] + [None] * (count - len(stored))
+
+
+def _kept_times(entry: dict) -> list[float]:
+    """When the kept messages were kept, one for each (the time of the reading where none is stored)."""
+    stored = entry.get("kept_times") if isinstance(entry.get("kept_times"), list) else []
+    count = len(_texts(entry.get("kept_messages")))
+    times = [_optional_number(item) for item in stored[:count]]
+    return [kept if kept is not None else time.time() for kept in times] + [time.time()] * (count - len(times))
 
 
 def _text_map(value: object) -> dict[str, str]:
@@ -381,6 +407,9 @@ def _load_sessions_meta() -> dict[str, SessionDef]:
                 held_at=_optional_number(entry.get("held_at")),
                 hold_asked_at=_optional_number(entry.get("hold_asked_at")),
                 kept_messages=_texts(entry.get("kept_messages")),
+                kept_senders=_kept_senders(entry),
+                kept_times=_kept_times(entry),
+                kept_head_typed=KeptHeadMark.from_dict(entry.get("kept_head_typed")),
                 owes_carry_on=entry.get("owes_carry_on") is True,
                 deck_fork=_optional_str(entry.get("deck_fork")),
                 top_page_sha=_optional_str(entry.get("top_page_sha")),

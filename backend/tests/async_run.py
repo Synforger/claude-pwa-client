@@ -13,3 +13,13 @@ def run(coroutine: Coroutine[Any, Any, Any]) -> Any:
         return loop.run_until_complete(coroutine)
     finally:
         loop.close()
+
+
+def run_and_settle(coroutine: Coroutine[Any, Any, Any]) -> Any:
+    """The result of `coroutine`, run to its end together with the tasks it started and did not wait for."""
+    async def settle() -> Any:
+        result = await coroutine
+        others = [task for task in asyncio.all_tasks() if task is not asyncio.current_task()]
+        await asyncio.gather(*others)
+        return result
+    return run(settle())

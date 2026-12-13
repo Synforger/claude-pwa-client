@@ -112,11 +112,29 @@ def test_a_message_reaches_the_receiver_in_an_envelope_naming_the_sender(client,
 def test_a_message_to_a_stopped_tab_with_no_clear_account_is_kept_without_waking_it(client, tabs, typed, monkeypatch):
     from backend.account_hold import hold_mail
     monkeypatch.setattr(hold_mail, "must_keep", lambda sid: sid == "ses_receiver")
+    monkeypatch.setattr(hold_mail, "no_account_clear", lambda sid: sid == "ses_receiver")
+    monkeypatch.setattr(hold_mail, "tab_kind", lambda sid: "a sleeping tab")
     r = _send(client, text="later")
     assert r.status_code == 200 and r.json() == {"ok": True, "kept": True, "to": "ses_receiver", "operator_said": False}
     assert typed == []
     [kept] = tabs["ses_receiver"].kept_messages
     assert kept.startswith(am.OPENING) and "later" in kept
+    assert tabs["ses_receiver"].kept_senders == ["ses_sender"]
+
+
+def test_a_message_to_a_tab_that_has_messages_kept_waits_behind_them_though_an_account_is_clear(client, tabs, typed,
+                                                                                                monkeypatch):
+    from backend.account_hold import hold_mail, hold_resume
+    tabs["ses_receiver"].kept_messages = ["older"]
+    monkeypatch.setattr(hold_mail, "no_account_clear", lambda sid: False)
+    monkeypatch.setattr(hold_mail, "tab_kind", lambda sid: "an awake tab")
+    started = []
+    monkeypatch.setattr(hold_resume, "start_delivering", started.append)
+    r = _send(client, text="newer")
+    assert r.json() == {"ok": True, "queued": True, "to": "ses_receiver", "operator_said": False}
+    assert typed == [] and started == ["ses_receiver"]
+    assert [text.endswith("</agent-message>") for text in tabs["ses_receiver"].kept_messages] == [False, True]
+    assert tabs["ses_receiver"].kept_messages[0] == "older" and "newer" in tabs["ses_receiver"].kept_messages[1]
 
 
 def test_the_receiver_can_be_named_by_its_title(client, tabs, typed):

@@ -10,7 +10,7 @@ from types import SimpleNamespace
 
 import pytest
 
-import backend.accounts.client_message as client_message
+import backend.account_hold.hold_mail as hold_mail
 import backend.child_watch.watch_patrol as watch_patrol
 import backend.child_watch.watch_sensors as watch_sensors
 import backend.error_resume.error_patrol as patrol
@@ -49,10 +49,10 @@ def env(tmp_path, monkeypatch, isolated_state, agent_folder):
         return Stage.GATED if env.deliver == "gated" else Stage.DELIVERED if env.deliver else Stage.NOT_TYPED
     monkeypatch.setattr(patrol, "send_to_tab", _send)
 
-    async def _told(session_id, text):
+    async def _told(session_id, text, sender):
         env.told.append((session_id, text))
-        return Stage.DELIVERED
-    monkeypatch.setattr(client_message, "send_to_tab", _told)
+        return {"ok": True, "queued": True}
+    monkeypatch.setattr(hold_mail, "keep_and_deliver", _told)
     monkeypatch.setattr(watch_patrol, "_seen_at_break", {})
 
     async def _push(message, title=None, session_id=None, **_kw):

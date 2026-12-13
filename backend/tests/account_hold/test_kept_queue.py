@@ -1,0 +1,181 @@
+"""The messages kept for a tab (`hold_mail.keep_and_deliver`, `hold_resume.deliver_kept`): a new message goes after the
+ones kept before it whether or not an account is clear, the queue is typed by one hand per tab in the order it came, the
+sender's tab and the time it was kept stay with each message, a first message that nothing takes for half an hour is
+taken off and its sender told, and a restart reads the queue back. The pieces the hold reads are the fixture's
+(`conftest.py`): `env.tab` is on `personal`, whose line is 70 % of the 7 days."""
+from __future__ import annotations
+
+import asyncio
+import json
+import logging
+
+import pytest
+
+from backend._common import state as state_mod
+from backend.account_hold import hold_mail, hold_resume, kept_queue
+from backend.account_hold import hold_patrol as patrol
+from backend.routes import window_hold_wiring
+from backend.tests.account_hold.conftest import usage_row
+from backend.tests.async_run import run, run_and_settle
+
+CLEAR = [usage_row(seven=10)]
+AT_LINE = [usage_row(seven=90)]
+
+
+@pytest.fixture
+def kept(env, monkeypatch):
+    """`env.tab` asleep-looking for the hold (a tab with no claude), `env.told` the notices to senders."""
+    env.unstarted.add(env.tab.id)
+    env.told = []
+    env.rows = CLEAR
+    monkeypatch.setattr(hold_mail, "read_all_rate_limits_tail", lambda: env.rows)
+    monkeypatch.setattr(hold_mail, "save_sessions_meta", lambda: None)
+    monkeypatch.setattr(hold_resume, "save_sessions_meta", lambda: None)
+    monkeypatch.setattr(hold_mail, "tab_kind", lambda _sid: "a tab with no claude")
+
+    async def tell(sender, receiver, text, reason):
+        env.told.append((sender, receiver, text, reason))
+    monkeypatch.setattr(window_hold_wiring, "tell_sender", tell)
+    hold_resume._failures.clear()
+    return env
+
+
+def _keep(env, text, sender=None):
+    return run_and_settle(hold_mail.keep_and_deliver(env.tab.id, text, sender))
+
+
+def test_a_message_kept_while_no_account_is_clear_stays_and_says_kept(kept, caplog):
+    kept.rows = AT_LINE
+    caplog.set_level(logging.INFO, logger=hold_mail.logger.name)
+    assert _keep(kept, "first", "ses_sender") == {"ok": True, "kept": True}
+    assert kept.tab.kept_messages == ["first"] and kept.tab.kept_senders == ["ses_sender"] and kept.sent == []
+    assert "account hold: kept a message for a tab with no claude session=" in caplog.text
+
+
+def test_a_message_that_comes_after_kept_ones_goes_behind_them_once_an_account_is_clear_and_says_queued(kept):
+    kept.rows = AT_LINE
+    _keep(kept, "first")
+    kept.rows = CLEAR
+    assert _keep(kept, "second") == {"ok": True, "queued": True}
+    assert [text for _sid, text in kept.sent] == ["first", "second"] and kept.tab.kept_messages == []
+
+
+def test_a_message_to_a_tab_with_a_queue_goes_behind_it_though_the_tab_is_awake(kept):
+    kept.unstarted.clear()
+    kept.tab.kept_messages = ["older"]
+    assert hold_mail.must_keep(kept.tab.id) and not hold_mail.no_account_clear(kept.tab.id)
+    kept.tab.kept_messages = []
+    assert not hold_mail.must_keep(kept.tab.id)
+
+
+def test_a_kept_message_is_typed_so_that_a_window_keeps_it_and_names_its_sender(kept):
+    kept.rows = AT_LINE
+    _keep(kept, "first", "ses_sender")
+    kept.rows = CLEAR
+    run(hold_resume.deliver_kept(kept.tab.id))
+    assert kept.sent_how == [{"hold": True, "sender": "ses_sender"}]
+
+
+def test_the_queue_is_typed_by_one_hand_at_a_time_in_the_order_it_came(kept, monkeypatch):
+    kept.rows = AT_LINE
+    for text in ("first", "second", "third"):
+        _keep(kept, text)
+    kept.rows = CLEAR
+
+    async def slow_send(session_id, text, **_kwargs):
+        assert hold_resume.lock_of(session_id).locked()
+        await asyncio.sleep(0.01)
+        kept.sent.append((session_id, text))
+        return hold_resume.Stage.DELIVERED
+    monkeypatch.setattr(hold_resume, "send_to_tab", slow_send)
+
+    async def two_hands():
+        return await asyncio.gather(hold_resume.deliver_kept(kept.tab.id), hold_resume.deliver_kept(kept.tab.id))
+    assert sorted(run(two_hands())) == [0, 3]
+    assert [text for _sid, text in kept.sent] == ["first", "second", "third"]
+
+
+def test_the_patrol_leaves_a_tab_whose_queue_is_being_handed_over_and_drops_the_locks_of_tabs_that_are_gone(kept):
+    kept.tab.kept_messages = ["first"]
+    kept.rows = CLEAR
+
+    async def look():
+        async with hold_resume.lock_of(kept.tab.id):
+            hold_resume.lock_of("ses_gone")
+            return await hold_resume.hand_over_kept()
+    assert run(look()) == [] and kept.sent == [] and "ses_gone" not in hold_resume._locks
+    assert run(hold_resume.hand_over_kept()) == [kept.tab.id] and kept.sent == [(kept.tab.id, "first")]
+
+
+def test_a_failure_of_the_hand_over_task_is_logged_not_lost(kept, monkeypatch, caplog):
+    async def broken(_sid):
+        raise RuntimeError("boom")
+    monkeypatch.setattr(hold_resume, "deliver_kept", broken)
+    run(hold_resume._deliver_and_log(kept.tab.id))
+    assert "account hold: handing over the kept messages failed" in caplog.text and "boom" in caplog.text
+
+
+def test_a_first_message_nothing_takes_stays_first_and_is_not_given_up_on_before_half_an_hour(kept, monkeypatch):
+    kept.tab.kept_messages, kept.tab.kept_senders = ["first", "second"], ["ses_sender", None]
+    kept.tab.kept_times = [1000.0, 1000.0]
+    kept.deliver = False
+    monkeypatch.setattr(hold_resume.time, "time", lambda: 1000.0 + hold_resume.HEAD_KEPT_MAX_SEC - 1)
+    for _ in range(5):
+        run(hold_resume.deliver_kept(kept.tab.id))
+    assert kept.tab.kept_messages == ["first", "second"] and kept.told == []
+
+
+def test_a_first_message_that_failed_three_times_and_was_kept_half_an_hour_is_taken_off_and_its_sender_told(
+        kept, monkeypatch):
+    kept.tab.kept_messages, kept.tab.kept_senders = ["first", "second"], ["ses_sender", None]
+    kept.tab.kept_times = [1000.0, 1000.0]
+    kept.deliver = False
+    monkeypatch.setattr(hold_resume.time, "time", lambda: 1000.0 + hold_resume.HEAD_KEPT_MAX_SEC + 1)
+    for _ in range(hold_resume.HEAD_FAILURES_MAX - 1):
+        run(hold_resume.deliver_kept(kept.tab.id))
+    assert kept.tab.kept_messages == ["first", "second"] and kept.told == []        # two failures are not three
+    run(hold_resume.deliver_kept(kept.tab.id))
+    assert kept.tab.kept_messages == ["second"] and kept.tab.kept_senders == [None]
+    assert kept.told == [("ses_sender", kept.tab.id, "first", window_hold_wiring.KEPT_NOT_TAKEN)]
+    kept.deliver = True
+    run(hold_resume.deliver_kept(kept.tab.id))
+    assert kept.tab.kept_messages == [] and kept.sent[-1] == (kept.tab.id, "second")
+
+
+def test_a_success_between_failures_starts_the_count_again(kept, monkeypatch):
+    kept.tab.kept_messages, kept.tab.kept_times = ["first"], [1000.0]
+    monkeypatch.setattr(hold_resume.time, "time", lambda: 1000.0 + hold_resume.HEAD_KEPT_MAX_SEC + 1)
+    kept.deliver = False
+    run(hold_resume.deliver_kept(kept.tab.id))
+    run(hold_resume.deliver_kept(kept.tab.id))
+    kept.tab.kept_messages, kept.tab.kept_times = ["other"], [1000.0]               # the head changed
+    run(hold_resume.deliver_kept(kept.tab.id))
+    assert kept.tab.kept_messages == ["other"] and kept.told == []
+
+
+def test_what_goes_with_a_kept_message_is_stored_and_a_queue_of_an_older_version_is_read_back(kept):
+    kept.rows = AT_LINE
+    _keep(kept, "first", "ses_sender")
+    stored = kept.tab.to_dict()
+    assert stored["kept_senders"] == ["ses_sender"] and len(stored["kept_times"]) == 1
+    old = {key: value for key, value in stored.items() if key not in ("kept_senders", "kept_times", "kept_head_typed")}
+    assert (state_mod._kept_senders(old), len(state_mod._kept_times(old))) == ([None], 1)
+    assert json.loads(json.dumps(stored))["kept_messages"] == ["first"]
+
+
+def test_the_pieces_of_the_queue_stay_in_step_when_a_queue_was_set_without_them(kept):
+    kept.tab.kept_messages = ["a", "b"]
+    kept_queue.append(kept.tab, "c", "ses_x", 5.0)
+    assert kept.tab.kept_senders == [None, None, "ses_x"] and kept.tab.kept_times[2] == 5.0
+    kept_queue.pop_head(kept.tab, 6.0)
+    assert kept.tab.kept_messages == ["b", "c"] and kept.tab.kept_senders == [None, "ses_x"]
+
+
+def test_the_patrol_hands_over_a_queue_once_an_account_is_clear(kept):
+    kept.rows = AT_LINE
+    _keep(kept, "first")
+    run(patrol.tick())
+    assert kept.sent == []
+    kept.rows = CLEAR
+    run(patrol.tick())
+    assert kept.sent == [(kept.tab.id, "first")] and kept.tab.kept_messages == []

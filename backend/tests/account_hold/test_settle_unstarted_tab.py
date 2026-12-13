@@ -50,7 +50,6 @@ def tab_env(env, monkeypatch):
     env.rows = [usage_row("work", five=20, seven=10), usage_row("personal", five=10, seven=10)]
     monkeypatch.setattr(unstarted, "is_unstarted_tab", REAL_IS_UNSTARTED_TAB)
     monkeypatch.setattr(unstarted, "has_no_claude", REAL_HAS_NO_CLAUDE)
-    monkeypatch.setattr(hold_resume, "has_no_claude", REAL_HAS_NO_CLAUDE)
     monkeypatch.setattr(unstarted, "claude_pid_in_pane", lambda _sid: env.claude_pid)
     monkeypatch.setattr(unstarted, "tmux_pane_pids", lambda _sid: env.panes)
     monkeypatch.setattr(unstarted.psutil, "Process",
@@ -288,8 +287,8 @@ def test_the_kept_messages_of_an_unstarted_tab_are_handed_over_once_an_account_i
     tab = tab_env.tab_under_test
     tab.kept_messages = ["hello"]
     _both_at_lines(tab_env)
-    assert run(hold_resume.hand_over_kept(tab_env.rows, read_rules(), 0.0)) == []
+    assert run(hold_resume.hand_over_kept()) == []
     assert tab.kept_messages == ["hello"] and tab_env.sent == []
     _work_at_line(tab_env)
-    assert run(hold_resume.hand_over_kept(tab_env.rows, read_rules(), 0.0)) == [tab.id]
+    assert run(hold_resume.hand_over_kept()) == [tab.id]
     assert tab.kept_messages == [] and tab_env.sent == [(tab.id, "hello")]

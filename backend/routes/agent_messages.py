@@ -647,16 +647,17 @@ def _forget_if_not_delivered(message_id: str | None, result: dict) -> None:
 async def deliver_or_keep(tab_id: str, text: str, *, sender: str | None = None) -> dict:
     """Deliver `text` (= a message of another tab, or of a ticket, in its envelope), or keep it without waking the tab when
     the account hold has the tab stopped and no account is clear for it to run on (`account_hold/hold_mail.py`): the hold
-    hands it over once one is. → the answer of the delivery (`held: "window"` when a window is open on the tab, `sender`
-    being told if it never arrives), or `{"ok": True, "kept": True}`."""
+    hands it over once one is. A tab with messages kept already has the new one put after them, whether or not an account
+    is clear, so that it does not pass them. → the answer of the delivery (`held: "window"` when a window is open on the
+    tab, `sender` being told if it never arrives), `{"ok": True, "kept": True}` when the message stays kept, or
+    `{"ok": True, "queued": True}` when it only waits for the ones kept before it (the tab may run)."""
     # Imported here: the account hold imports the account fallback, which sends its messages through this module.
     from backend.account_hold import hold_mail  # noqa: PLC0415
     # Up to the typing of the message nothing reached the receiver, so an error there says so; from the typing on it
     # may have.
     with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
         if await asyncio.to_thread(hold_mail.must_keep, tab_id):
-            hold_mail.keep(tab_id, text)
-            return {"ok": True, "kept": True}
+            return await hold_mail.keep_and_deliver(tab_id, text, sender)
         woke = await wake_tab(tab_id)
     with failing_as(UNCONFIRMED_CODE, UNCONFIRMED_MESSAGE):
         return await deliver_message(tab_id, text, woke, hold=True, sender=sender)
@@ -738,8 +739,9 @@ async def post_agent_message(
             message = envelope(sender, text, said, title)
         result = await deliver_or_keep(receiver_id, message, sender=sender)
     _forget_if_not_delivered(message_id, result)
-    logger.info("agent message sender=%s receiver=%s chars=%d operator_said=%s ok=%s kept=%s",
-                sender, receiver_id, len(text), said is not None, result.get("ok"), result.get("kept", False))
+    logger.info("agent message sender=%s receiver=%s chars=%d operator_said=%s ok=%s kept=%s queued=%s",
+                sender, receiver_id, len(text), said is not None, result.get("ok"), result.get("kept", False),
+                result.get("queued", False))
     count_wake(sender, receiver_id, result)
     if (hands_work or "").strip().lower() != "false":
         await hand_over_work(sender, receiver_id)
@@ -805,8 +807,9 @@ async def post_relayed_agent_message(request: Request, body: dict = Body(...)) -
             message = relayed_envelope(peer_name, title, session, text)
         result = await deliver_or_keep(receiver_id, message)
     _forget_if_not_delivered(message_id, result)
-    logger.info("agent message peer=%s sender=%s receiver=%s chars=%d operator_said=False ok=%s kept=%s",
-                peer_name, session, receiver_id, len(text), result.get("ok"), result.get("kept", False))
+    logger.info("agent message peer=%s sender=%s receiver=%s chars=%d operator_said=False ok=%s kept=%s queued=%s",
+                peer_name, session, receiver_id, len(text), result.get("ok"), result.get("kept", False),
+                result.get("queued", False))
     count_wake(f"{peer_name}:{session}", receiver_id, result)
     return {**result, "to": receiver_id, "operator_said": False}
 

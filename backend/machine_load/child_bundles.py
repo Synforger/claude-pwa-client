@@ -68,8 +68,8 @@ async def tell_left_bundles(child_id: str, parent_id: str, title: str, event: st
     text = left_bundles_notice(child_id, shown_title, event, seen, [bundle for _, bundle in left],
                                is_parent=recipient.role == PARENT)
     # Imported here: the account hold imports the account fallback, which sends its messages through the message route.
-    from backend.account_hold.hold_mail import send_or_keep  # noqa: PLC0415
-    is_sent = await send_or_keep(recipient.tab, text)
+    from backend.account_hold.hold_mail import keep_and_deliver  # noqa: PLC0415
+    is_sent = bool((await keep_and_deliver(recipient.tab, text, None))["ok"])
     logger.info("child bundles: child=%s event=%s bundles=%d to=%s sent=%s", child_id, event, len(left),
                 recipient.tab, is_sent)
     return recipient.tab if is_sent else None

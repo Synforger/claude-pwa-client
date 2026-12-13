@@ -10,7 +10,9 @@ sleeping tabs. Three looks, in this order, each on the patrol's interval:
 2. Awake tabs the client still owes a message (`carry_on_owed`): asked to come to a break and then neither moved nor
    stopped (the need went away), or a message that did not reach them. At a break on an account they may run on, they
    are sent the message once.
-3. Kept messages (`hand_over_kept`): handed over in the order they came once the tab may run, or is awake.
+3. Kept messages (`hand_over_kept`, and `deliver_kept` for one tab, which `hold_mail.keep_and_deliver` starts the moment a
+   message is kept): handed over in the order they came, one tab at a time under the tab's lock, once the tab may run, or
+   is awake.
 
 Used by `hold_patrol.py`.
 """
@@ -18,19 +20,33 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import time
 
-from backend._common.state import save_sessions_meta, sessions_meta
+from backend._common.state import SessionDef, save_sessions_meta, sessions_meta
 from backend.account_fallback.fallback_patrol import move_before_wake
 from backend.account_fallback.fallback_sensors import read_tab_break
 from backend.account_hold.hold_continue import continue_tab, release_tab
-from backend.account_hold.hold_mail import account_to_run_on, clear_account_for
+from backend.account_hold import kept_queue
+from backend.account_hold.hold_mail import account_to_run_on, clear_account_for, no_account_clear
 from backend.account_hold.hold_settings import HoldRule
 from backend.account_hold.hold_tabs import account_of
-from backend.account_hold.new_conversation_account import has_no_claude
 from backend.accounts.client_message import send_to_tab
 from backend.accounts.tab_claim import claimed
+from backend.terminal.receipt import Stage
 
 logger = logging.getLogger(__name__)
+
+# A first kept message that typed nothing this many times in a row, and has been kept this long (seconds), is taken off
+# the queue. One try waits for a start of the tab for 60 seconds at most, so three tries are more than a start that
+# failed once; 30 minutes is longer than an account stays at its line between two looks of the hold.
+HEAD_FAILURES_MAX = 3
+HEAD_KEPT_MAX_SEC = 30 * 60.0
+
+# The tab's lock of its queue, the hand-overs under way (a task nobody holds may be dropped before it ends) and how
+# many times in a row the first kept message of a tab typed nothing: memory only, a restart starts counting again.
+_locks: dict[str, asyncio.Lock] = {}
+_tasks: set[asyncio.Task] = set()
+_failures: dict[str, tuple[str, int]] = {}
 
 
 async def _resume(session_id: str, rows: list[dict], hold_rules: dict[str, HoldRule], now: float) -> bool:
@@ -90,28 +106,93 @@ async def carry_on_owed(rows: list[dict], hold_rules: dict[str, HoldRule], now: 
     return [session_id for session_id in owed if await _carry_on(session_id, rows, hold_rules, now)]
 
 
-async def _hand_over(session_id: str, rows: list[dict], hold_rules: dict[str, HoldRule], now: float) -> int:
-    """Hand the kept messages of one tab over, first come first. → how many it took; one that is not taken stays first
-    and the next look tries again."""
-    meta = sessions_meta.get(session_id)
-    if meta is None or not meta.kept_messages:
-        return 0
-    if ((meta.sleep is not None or await asyncio.to_thread(has_no_claude, session_id))
-            and clear_account_for(meta, rows, hold_rules, now, for_messages=True) is None):
-        return 0
-    taken = 0
-    while meta.kept_messages:
-        if not await send_to_tab(session_id, meta.kept_messages[0]):
-            break
-        meta.kept_messages.pop(0)
+def lock_of(session_id: str) -> asyncio.Lock:
+    """The lock of the tab's kept messages: whoever hands them over holds it, so that the queue is typed one message
+    at a time and in order."""
+    return _locks.setdefault(session_id, asyncio.Lock())
+
+
+def start_delivering(session_id: str) -> None:
+    """Start handing the tab's kept messages over, without waiting for it. Call it on the event loop."""
+    task = asyncio.create_task(_deliver_and_log(session_id))
+    _tasks.add(task)
+    task.add_done_callback(_tasks.discard)
+
+
+async def _deliver_and_log(session_id: str) -> None:
+    """`deliver_kept` as a task nobody waits for: what it raises is logged, not lost with the task."""
+    try:
+        await deliver_kept(session_id)
+    except asyncio.CancelledError:
+        raise
+    except Exception:
+        logger.exception("account hold: handing over the kept messages failed session=%s", session_id)
+
+
+async def deliver_kept(session_id: str) -> int:
+    """Hand the kept messages of one tab over, first come first, one at a time under the tab's lock. Stops where the
+    tab may not take them yet (no account is clear for it) or a message is not taken: it stays first and the next look
+    tries again. → how many it took."""
+    async with lock_of(session_id):
+        taken = 0
+        while True:
+            meta = sessions_meta.get(session_id)
+            if meta is None or not meta.kept_messages or await asyncio.to_thread(no_account_clear, session_id):
+                break
+            before = len(meta.kept_messages)
+            taken += await _hand_head(session_id, meta)
+            if len(meta.kept_messages) >= before:
+                break
+        meta = sessions_meta.get(session_id)
+        if taken:
+            logger.info("account hold: handed over kept messages session=%s taken=%d left=%d", session_id, taken,
+                        len(meta.kept_messages) if meta is not None else 0)
+        return taken
+
+
+async def _hand_head(session_id: str, meta: SessionDef) -> int:
+    """Type the first kept message. → 1 when the tab took it (it leaves the queue), 0 when it did not (it stays, or
+    leaves the queue because nothing has taken it for too long: `_gives_up_on_head`)."""
+    head, sender, now = meta.kept_messages[0], kept_queue.head_sender(meta), time.time()
+    stage = await send_to_tab(session_id, head, hold=True, sender=sender)
+    if stage:
+        kept_queue.pop_head(meta, now)
         save_sessions_meta()
-        taken += 1
-    logger.info("account hold: handed over kept messages session=%s taken=%d left=%d", session_id, taken,
-                len(meta.kept_messages))
-    return taken
+        _failures.pop(session_id, None)
+        return 1
+    if stage is Stage.NOT_TYPED:
+        await _gives_up_on_head(session_id, meta, head, now)
+    return 0
 
 
-async def hand_over_kept(rows: list[dict], hold_rules: dict[str, HoldRule], now: float) -> list[str]:
-    """Look at every tab with kept messages once. → the tabs that took at least one."""
+async def _gives_up_on_head(session_id: str, meta: SessionDef, head: str, now: float) -> None:
+    """Count one more try of the first kept message that typed nothing. Once it has failed `HEAD_FAILURES_MAX` times
+    in a row and has been kept for `HEAD_KEPT_MAX_SEC`, take it off the queue (the messages behind it would wait for it
+    for ever) and tell its sender that it did not arrive."""
+    kept_head, count = _failures.get(session_id, (head, 0))
+    count = count + 1 if kept_head == head else 1
+    _failures[session_id] = (head, count)
+    if count < HEAD_FAILURES_MAX or now - kept_queue.head_kept_at(meta, now) < HEAD_KEPT_MAX_SEC:
+        return
+    sender = kept_queue.head_sender(meta)
+    kept_queue.pop_head(meta, now)
+    save_sessions_meta()
+    _failures.pop(session_id, None)
+    logger.warning("account hold: gave up on the first kept message session=%s tries=%d sender=%s left=%d",
+                   session_id, count, sender, len(meta.kept_messages))
+    if sender is not None:
+        # Imported here: the wiring of the window hold imports the message route, which imports this package.
+        from backend.routes.window_hold_wiring import KEPT_NOT_TAKEN, tell_sender  # noqa: PLC0415
+        await tell_sender(sender, session_id, head, KEPT_NOT_TAKEN)
+
+
+async def hand_over_kept() -> list[str]:
+    """Look at every tab with kept messages once. A tab whose queue is being handed over (its lock is taken: a hand-over
+    that waits for the tab to start) is left to it, so that one slow tab does not hold the look. The locks and the
+    counts of tabs that are gone are dropped. → the tabs that took at least one."""
+    for session_id in [gone for gone in _locks if gone not in sessions_meta and not _locks[gone].locked()]:
+        del _locks[session_id]
+    for session_id in [gone for gone in _failures if gone not in sessions_meta]:
+        del _failures[session_id]
     kept = [session_id for session_id, meta in list(sessions_meta.items()) if meta.kept_messages]
-    return [session_id for session_id in kept if await _hand_over(session_id, rows, hold_rules, now)]
+    return [session_id for session_id in kept if not lock_of(session_id).locked() and await deliver_kept(session_id)]

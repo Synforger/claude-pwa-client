@@ -16,7 +16,6 @@ import pytest
 import backend.account_hold.hold_mail as hold_mail
 import backend.account_hold.hold_resume as hold_resume
 import backend.account_hold.new_conversation_account as unstarted
-import backend.accounts.client_message as client_message
 import backend.terminal.input_ready as input_ready
 import backend.terminal.pane_order as pane_order
 from backend._common.state import SleepMark
@@ -25,7 +24,7 @@ from backend.account_hold.hold_settings import read_rules
 from backend.tests.account_hold.conftest import usage_row
 from backend.tests.account_hold.test_settle_unstarted_tab import SHELL_PID, tab_env  # noqa: F401  (= the fixture)
 from backend.terminal.receipt import Stage
-from backend.tests.async_run import run
+from backend.tests.async_run import run, run_and_settle
 
 REOPEN_COMMAND = "main --resume OLD"
 
@@ -113,11 +112,14 @@ def test_a_message_to_a_tab_whose_claude_runs_is_never_kept(tab_env, monkeypatch
 def test_the_log_of_a_kept_message_says_which_kind_of_tab_it_waits_for(tab_env, caplog):
     tab = tab_env.tab_under_test
     with caplog.at_level(logging.INFO):
-        hold_mail.keep(tab.id, "hello")
+        hold_mail.keep(tab.id, "hello", None, hold_mail.tab_kind(tab.id))
         tab.sleep = SleepMark(claude_sid="c1", record="/record.jsonl", slept_at=1)
-        hold_mail.keep(tab.id, "again")
+        hold_mail.keep(tab.id, "again", None, hold_mail.tab_kind(tab.id))
     kept = [line for line in caplog.text.splitlines() if "account hold: kept a message" in line]
     assert "for a tab with no claude" in kept[0] and "for a sleeping tab" in kept[1]
+    tab.sleep = None
+    tab_env.unstarted.clear()
+    assert hold_mail.tab_kind(tab.id) == "an awake tab"
 
 
 def test_the_kept_messages_stay_when_the_tab_does_not_take_them_and_go_in_order_when_it_does(tab_env, monkeypatch):
@@ -126,10 +128,10 @@ def test_the_kept_messages_stay_when_the_tab_does_not_take_them_and_go_in_order_
     tab.kept_messages = ["first", "second"]
     _work_at_line(tab_env)
     tab_env.deliver = False                                  # the opening was refused: it was not moved, or not started
-    assert run(hold_resume.hand_over_kept(tab_env.rows, read_rules(), 0.0)) == []
+    assert run(hold_resume.hand_over_kept()) == []
     assert tab.kept_messages == ["first", "second"]
     tab_env.deliver = True
-    assert run(hold_resume.hand_over_kept(tab_env.rows, read_rules(), 0.0)) == [tab.id]
+    assert run(hold_resume.hand_over_kept()) == [tab.id]
     assert [text for _sid, text in tab_env.sent[-2:]] == ["first", "second"] and tab.kept_messages == []
 
 
@@ -138,7 +140,7 @@ def test_the_kept_messages_are_not_handed_over_while_no_account_is_clear(tab_env
     tab = tab_env.tab_under_test
     tab.kept_messages = ["first"]
     _both_at_lines(tab_env)
-    assert run(hold_resume.hand_over_kept(tab_env.rows, read_rules(), 0.0)) == []
+    assert run(hold_resume.hand_over_kept()) == []
     assert tab.kept_messages == ["first"]
 
 
@@ -188,14 +190,14 @@ def test_a_fact_of_the_clients_is_kept_for_a_tab_with_no_claude_while_no_account
     _holds_a_conversation(monkeypatch)
     told = []
 
-    async def send_to_tab(session_id, text):
+    async def send_to_tab(session_id, text, **_kwargs):
         told.append((session_id, text))
         return Stage.DELIVERED
-    monkeypatch.setattr(client_message, "send_to_tab", send_to_tab)
+    monkeypatch.setattr(hold_resume, "send_to_tab", send_to_tab)
     tab = tab_env.tab_under_test
     _both_at_lines(tab_env)
-    assert run(hold_mail.send_or_keep(tab.id, "a child stopped")) is True
+    assert run_and_settle(hold_mail.keep_and_deliver(tab.id, "a child stopped", None)) == {"ok": True, "kept": True}
     assert told == [] and tab.kept_messages == ["a child stopped"]
     _work_at_line(tab_env)
-    assert run(hold_mail.send_or_keep(tab.id, "another child stopped")) is True
-    assert told == [(tab.id, "another child stopped")]
+    assert run_and_settle(hold_mail.keep_and_deliver(tab.id, "another child stopped", None)) == {"ok": True, "queued": True}
+    assert told == [(tab.id, "a child stopped"), (tab.id, "another child stopped")] and tab.kept_messages == []

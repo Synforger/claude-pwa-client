@@ -7,14 +7,13 @@ from types import SimpleNamespace
 
 import pytest
 
-import backend.accounts.client_message as client_message
+import backend.account_hold.hold_mail as hold_mail
 import backend.child_watch.watch_patrol as patrol
 import backend.child_watch.watch_sensors as sensors
 from backend._common.state import register_session
 from backend.account_fallback.fallback_sensors import TabBreak
 from backend.sleep.sleep_sensors import record_facts_of
 from backend.tests.child_watch.samples import answer_row
-from backend.terminal.receipt import Stage
 from backend.tests.limit_samples import iso, message_row
 
 
@@ -39,9 +38,9 @@ def env(tmp_path, monkeypatch, isolated_state, agent_folder):
         return TabBreak(facts.limit_stop, env.blocked_by, owed=facts.continuation_owed)
     monkeypatch.setattr(sensors, "read_tab_break", _break)
 
-    async def _send(session_id, text):
+    async def _keep_and_deliver(session_id, text, sender):
         env.sent.append((session_id, text))
-        return Stage.DELIVERED if env.deliver else Stage.NOT_TYPED
-    monkeypatch.setattr(client_message, "send_to_tab", _send)
+        return {"ok": env.deliver, "queued": True}
+    monkeypatch.setattr(hold_mail, "keep_and_deliver", _keep_and_deliver)
     monkeypatch.setattr(patrol, "_seen_at_break", {})
     return env

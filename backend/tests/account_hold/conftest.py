@@ -15,6 +15,7 @@ from backend._common.state import SleepMark, register_session, sessions_meta
 from backend.account_fallback.fallback_sensors import TabBreak
 from backend.account_fallback.fallback_settings import WEEKDAYS
 from backend.accounts.tab_claim import claimed
+from backend.terminal.receipt import Stage
 from backend.tests.limit_samples import use_accounts
 
 LINE_PCT = 70
@@ -42,7 +43,7 @@ def accounts(hold_days=None, five_hour_at_pct=None, work_fallback=None) -> dict:
 def env(monkeypatch, isolated_state):
     """`env.tab` runs on personal (the account with the hold) and `env.other` on work (no hold); `env.rows` is the usage
     log; `env.blocked_by` / `env.stop` say what is read about every tab; `env.sleep_reasons` is what keeps a tab awake
-    when it is put to sleep; `env.sent` collects the messages sent and `env.slept` the tabs put to sleep; `env.moved`
+    when it is put to sleep; `env.sent` collects the messages sent (`env.sent_how` how: `hold` and `sender`) and `env.slept` the tabs put to sleep; `env.moved`
     collects the tabs the fallback was asked to bring back to the account they belong to, which it does while
     `env.move_works`; `env.unstarted` holds the ids of the tabs that have no claude (none of the fixture's tabs does:
     they have no terminal here, which is read as a claude that runs)."""
@@ -50,7 +51,7 @@ def env(monkeypatch, isolated_state):
     monkeypatch.setattr(isolated_state, "save_sessions_meta", lambda: None)
     state = SimpleNamespace(tab=register_session("agent_a", "on personal", account_id="personal"),
                             other=register_session("agent_a", "on work", account_id="work"),
-                            rows=[], blocked_by=(), stop=None, sleep_reasons=(), sent=[], slept=[], deliver=True,
+                            rows=[], blocked_by=(), stop=None, sleep_reasons=(), sent=[], sent_how=[], slept=[], deliver=True,
                             moved=[], move_works=True, unstarted=set())
     monkeypatch.setattr(patrol, "save_sessions_meta", lambda: None)
     monkeypatch.setattr(hold_continue, "save_sessions_meta", lambda: None)
@@ -65,9 +66,10 @@ def env(monkeypatch, isolated_state):
         sessions_meta[session_id].sleep = SleepMark(claude_sid="c1", record="/record.jsonl", slept_at=1)
         return ()
 
-    async def _send(session_id, text):
+    async def _send(session_id, text, **kwargs):
         state.sent.append((session_id, text))
-        return state.deliver
+        state.sent_how.append(kwargs)
+        return Stage.DELIVERED if state.deliver else Stage.NOT_TYPED
 
     async def _move_home(session_id):
         with claimed(session_id) as mine:
@@ -79,8 +81,7 @@ def env(monkeypatch, isolated_state):
                 meta.account_id, meta.fallback_from = meta.fallback_from, None
 
     monkeypatch.setattr(new_conversation_account, "is_unstarted_tab", lambda session_id: session_id in state.unstarted)
-    for module in (new_conversation_account, hold_resume):
-        monkeypatch.setattr(module, "has_no_claude", lambda session_id: session_id in state.unstarted)
+    monkeypatch.setattr(new_conversation_account, "has_no_claude", lambda session_id: session_id in state.unstarted)
     monkeypatch.setattr(patrol, "sleep_at_break", _sleep)
     monkeypatch.setattr(hold_resume, "move_before_wake", _move_home)
     for module in (patrol, hold_continue, hold_resume):

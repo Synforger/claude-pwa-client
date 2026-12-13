@@ -154,14 +154,24 @@ Sent by the client (the operator did not type this):
   **そのタブが動ける口座が無い間は、タブを起こさずに預かります。** 動ける口座とは、
   逃げ先を持つ口座のタブなら [続ける](#どちらかの口座が空いたら) 先の口座、それ以外のタブなら線を下回ったタブ自身の口座です。
   線の上の口座でタブを起こして、連絡の返事の分だけ使い続けないためです。送り主の `tabs send` は `預かりました` と出します。
-  預かった連絡は、タブの定義の `kept_messages` に来た順に残り (backend を再起動しても残ります)、見回りが次の時に来た順に届けます
+  預かった連絡は、タブの定義の `kept_messages` に来た順に残り (backend を再起動しても残ります)、送り手のタブの id (`kept_senders`) と
+  預けた時刻 (`kept_times`) が同じ並びで付きます。タブごとの 1 本の口 (lock) が頭から 1 通ずつ打ちます。見回りを待たず、預けた直後にも起こします
   - 動ける口座ができた時 (逃げ先を持つ口座のタブは、続けての連絡の後に)
   - タブが起きている時 (操作者が開いて使っている時など)。起きたタブが区切りにいれば、使用率がまだ線以上なら同じ見回りでまた止まり、連絡は預かったままです
+- **預かりが 1 通でも残っているタブへの連絡は、動ける口座があっても、起きていても、列の後ろに付けます。** 先に預かった連絡を追い越して届くと、
+  依頼と取り消しの順が逆になるためです。送り手への返りは、宛先が動ける口座が無くて預かりが残る時だけ `kept: true` (`tabs send` は `預かりました ... 口座の線で止まっています`)、
+  動ける口座がありすぐ届く時は `queued: true` (`預かりました ... その後ろに付けました`) です。列を打ち終えるのを送り手は待ちません
+- 列の先頭が打てない時 (起動できない・受け取らない) は、次の見回りでまた打ちます。**続けて 3 回、何も打てないまま、預けてから 30 分を越えた**先頭は、列から外し、
+  送り手へ届かなかったと client が 1 行で知らせます (`reason="kept_not_taken"`。log: `account hold: gave up on the first kept message`)。
+  後ろの連絡はそのまま続けて届きます。承認の窓が開いたタブへの先頭は、窓の預かりへ移ります ([permission-window.md](permission-window.md#窓の間に打った本文は預かる))
 
 ```
 account hold: kept a message for a sleeping tab session=ses_0123456789ab account=personal kept=1
-account hold: handed over kept messages session=ses_0123456789ab taken=1 left=0
+account hold: kept a message for an awake tab session=ses_0123456789ab account=personal kept=2
+account hold: handed over kept messages session=ses_0123456789ab taken=2 left=0
 ```
+
+(`kept a message for` の次は、眠っているタブなら `a sleeping tab`、claude の居ないタブなら `a tab with no claude`、起きているタブ (先の預かりが残るため) なら `an awake tab` です)
 
 - client が書く連絡には 2 種類あります。後で届いても真のままの**事実の知らせ** (子の止まり・子が残した重い束・預かった連絡が窓で届かなかった知らせ) は、
   上と同じに預かります。その時だけの**頼み** (止める頼み・区切りの頼み・続けて・上限明け・負荷で止めた呼びの起こし・重い束の知らせ) は、
