@@ -111,3 +111,28 @@ def test_broadcast_skipped_for_a_tab_whose_notifications_are_off(monkeypatch):
     _run(push_mod.broadcast_push("done", session_id="ses_on"))
     assert len(sent) == 1
     assert push_mod.unread_count == 1
+
+
+def test_a_push_service_out_of_reach_is_a_warning_and_the_rest_are_sent(monkeypatch, caplog):
+    """A connection that fails (here a name not resolved) is logged as a warning, with no traceback, and the other devices
+    are still sent to; the subscription is kept."""
+    import logging
+    import socket
+
+    sent: list = []
+    removed = _setup(monkeypatch, [{"endpoint": "offline"}, {"endpoint": "b"}], sent)
+    monkeypatch.setattr(state_mod, "views_by_conn", {})
+
+    def fake_webpush(subscription_info, **kwargs):
+        sent.append(subscription_info)
+        if subscription_info["endpoint"] == "offline":
+            raise socket.gaierror(8, "nodename nor servname provided, or not known")
+
+    monkeypatch.setattr(push_mod, "webpush", fake_webpush)
+    with caplog.at_level(logging.WARNING, logger="backend.push.push"):
+        _run(push_mod.broadcast_push("hello", session_id="ses_x"))
+    assert len(sent) == 2 and removed == []
+    records = [r for r in caplog.records if r.name == "backend.push.push"]
+    assert [(r.levelname, r.getMessage()) for r in records] == [
+        ("WARNING", "webpush did not reach the push service: gaierror")]
+    assert all(r.exc_info is None for r in records)

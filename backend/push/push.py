@@ -285,6 +285,10 @@ async def broadcast_push(
                 dead.append(sub)
             else:
                 logger.warning("webpush failed (status=%s): %s", status, e)
+        except OSError as e:
+            # The push service was not reached (a name not resolved, a refused or timed-out connection: requests' errors are
+            # OSErrors). A network that is down for a moment, not a fault here, so it is a warning like a failed status.
+            logger.warning("webpush did not reach the push service: %s", type(e).__name__)
         except Exception:
             logger.exception("webpush send error")
 

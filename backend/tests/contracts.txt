@@ -297,7 +297,7 @@ backend/observability/server_timing.py | backend/tests/observability/test_server
 # --- page URLs and notifications ---
 backend/page_url/page_url.py | backend/tests/page_url/test_page_url.py | A page's tailnet URL is made from the serve status, or refused with the command that would serve it.
 backend/page_url/tailnet.py | backend/tests/page_url/test_tailnet.py | A failing or missing tailscale command is refused with its reason.
-backend/push/push.py | backend/tests/push/test_broadcast_push_real.py | A push is sent and counted unread unless the tab is being viewed, on a call or muted, and dead subscriptions are dropped.
+backend/push/push.py | backend/tests/push/test_broadcast_push_real.py | A push is sent and counted unread unless the tab is being viewed, on a call or muted, dead subscriptions are dropped, and a push service out of reach is a warning while the other devices are still sent to.
 backend/push/push.py | backend/tests/push/test_push.py | Notification text is plain one-line text without Markdown.
 
 # --- web doors ---
