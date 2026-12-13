@@ -1,5 +1,5 @@
 // The doors of the operator's side of Deck (`/deck/operator/*`) the screen calls: read "your turn", answer a row, confirm a
-// provisional one, decide a proposal whole or one entry of it, open the tab of a row, read the rows and the 7-day outlook and the calendar, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
+// provisional one, decide a proposal whole or one entry of it, take a proposal back, open the tab of a row, read the rows and the 7-day outlook and the calendar, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
 // The tab doors (`/deck/*`) are not used here: the guard closes the operator's doors to the tabs, and the screen is the only caller.
 
 import { apiFetch } from '../../_common/api.js'
@@ -9,6 +9,7 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorAnswerResponse} AnswerResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorConfirmResponse} ConfirmResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorProposalsBookProposalDecideResponse} DecideResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorProposalsBookProposalWithdrawResponse} WithdrawResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorChangesResponse} ChangesResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorChangesSeenResponse} SeenResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsResponse} ItemsResponse */
@@ -104,13 +105,22 @@ export function postOpenRowConversation({ book, id }) {
 }
 
 /**
- * Open the conversation of a proposal: the tab that put it forward (a sleeping one is started in the background, the answer comes at once), else the tab of the
- * tier that made it, which takes the proposal over (`taken_over`). No fork is made for a proposal. A proposal nobody holds is `DeckApiError('deck_no_conversation')`.
+ * Open the conversation of a proposal: the tab that put it forward (a sleeping one is started in the background, the answer comes at once). No fork is made
+ * for a proposal and no other tab is given it: one whose tab is gone is `DeckApiError('deck_tab_gone')` (the screen shows no "Talk ›" for it).
  * @param {{ book: string, proposal: number }} bundle
  * @returns {Promise<ProposalConversationResponse>}
  */
 export function postOpenProposalConversation({ book, proposal }) {
   return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/conversation`, { ...postJson({}), timeoutMs: OPEN_TIMEOUT_MS })
+}
+
+/**
+ * Take a proposal back as the operator (the button of a proposal whose tab is gone): its provisional rows are cancelled and its recorded changes dropped.
+ * @param {{ book: string, proposal: number }} bundle
+ * @returns {Promise<WithdrawResponse>}
+ */
+export function postWithdrawProposal({ book, proposal }) {
+  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/withdraw`, postJson({}))
 }
 
 /**

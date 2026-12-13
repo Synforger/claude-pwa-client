@@ -4,6 +4,8 @@
     tabs deck mine [--book a,b]              the rows held by this tab's tier that are not done, in the one order of what to do: the rows
                                              assigned to it and the tasks under a project it owns (each says which: 担当 / 持ち主). The
                                              provisional rows wait for the operator and are left out; the last line says how many (仮 N 件)
+                                             a bundle of this tier that is open and has no summary gets one line of its own (要約の無い束 <book>/<N>, its
+                                             rows, how to withdraw it and put it forward again with a summary); nothing is said when there is none
     tabs deck order | review | marks [--book a,b]
                                              the open rows in the one order (the provisional ones are left out and counted on the last line, 仮 N 件) / those with a mark of the review / the marks
     tabs deck list [--book a,b] [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
@@ -54,6 +56,10 @@
     tabs deck actual <id> [--head $] [--children $] [--hours H]
     tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
+    tabs deck proposals [--book a,b]         the proposals of this tab's tier that are still to decide, with their rows
+    tabs deck proposals --count-missing-summary
+                                             only the number of open proposals with no summary, over all tiers of the books this tab may read
+                                             (no title, no text); it takes no other word
     tabs deck outlook [--book a,b]           each account's 7-day window: what is due in it, what it costs, what is left
     tabs deck calendar <from> <to> [--book B]   the events of the book (this tier's by default) between two ISO 8601 times
     tabs deck calendar add <title> <start> <end> [--all-day] [--book B]

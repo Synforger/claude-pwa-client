@@ -241,6 +241,7 @@ async def open_fork(session_id: str, from_uuid: str | None, *, title: str | None
         # other machines are concerned.
         child_account=parent.child_account,
         parent_home=parent.parent_home,
+        account_named=parent.account_named,
     )
     # 新タブの monitor tail を初回 bind 扱いに固定 (= 2026-06-30 stream-from-zero)。
     # fork は backend が事前に lineage 全行を書いた新 jsonl を register してから claude

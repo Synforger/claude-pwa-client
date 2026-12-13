@@ -85,3 +85,19 @@ def test_the_outlook_gives_each_accounts_window_what_is_left_and_whether_the_pla
     assert entry["usd_per_pct"] == 10.0 and entry["window_end"].startswith("2026-")
     assert entry["planned"] == {"head_usd": 0.0, "children_usd": 0.0, "hours": 0.0, "pct": 0.0} and entry["over"] is False
     assert rows.goal
+
+
+def test_the_outlook_names_the_accounts_the_table_gives_with_only_applied_and_not_the_values_it_hides(monkeypatch) -> None:
+    from backend.accounts.tier_account_settings import OnlyAccounts, TierAccounts, TierTable
+    from backend.deck.doors import outlook
+
+    table = TierTable(TierAccounts("personal", "personal"),
+                      {"a" * 12: TierAccounts("work", "personal", "L", only=OnlyAccounts(parent="personal", child="work"))})
+    assert outlook._accounts_of(table) == ["personal", "work"]
+    only_work = TierTable(TierAccounts("personal", "personal"),
+                          {"a" * 12: TierAccounts("personal", "personal", "L", only=OnlyAccounts("work", "work"))})
+    assert outlook._accounts_of(only_work) == ["personal", "work"]
+    hidden = TierTable(TierAccounts("work", "work", only=OnlyAccounts("personal", "personal")))
+    assert outlook._accounts_of(hidden) == ["personal"]                              # work is given to no tab
+    monkeypatch.setattr(outlook, "split_tier_id", lambda tier_id: ("book", "tiers/X"))
+    assert outlook._accounts_of_tier(only_work, "x") == ("personal", "personal")

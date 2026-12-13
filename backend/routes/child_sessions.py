@@ -6,8 +6,8 @@
 (= `parent_id` と `child`)。 タブの id は入れ替えでも変わらないので、 子は親のタブの id 宛てに連絡を返せば、
 親の今の会話に届く。 子は親と同じ階層で、 親の仕事の続きを受け持つ (= 階層を決めるのは起動する側)。
 
-子の口座は親から継がず、 呼び手の `account` > 親のタブの `child_account` > 段の口座の表の順に決める
-(= `accounts/child_account.py`)。 決めた口座を子の本来の口座にしてから、 新しい会話の口座の決まり
+子の口座は親から継がず、 段が子に強いる口座 (= 表の `only.child`) > 呼び手の `account` > 親のタブの `child_account` >
+段の口座の表の順に決める (= `accounts/child_account.py`。 強いた時は、 上書きした物を答えの 1 行 `account_override` で言う)。 決めた口座を子の本来の口座にしてから、 新しい会話の口座の決まり
 (= `account_hold/new_conversation_account.py`。 本来の口座が線の手前なら逃げ先で立つ) を通す。 親の本来の口座は
 子の記録に残し (= `parent_home`)、 別の機械との連絡の判定に使う。
 
@@ -46,6 +46,7 @@ from backend._common.local_door import require_this_machine
 from backend._common.errors import raise_error
 from backend.account_fallback import fallback_settings
 from backend.account_fallback.fallback_sensors import read_tab_break
+from backend.account_fallback.fallback_settings import display_name_of
 from backend.accounts.child_account import ChildAccount, choose_child_account
 from backend.accounts.tab_claim import claimed
 from backend.accounts.tier_account_settings import read_table
@@ -97,10 +98,18 @@ def _account_of_new_child(parent: SessionDef, named: str | None) -> ChildAccount
     """子の本来の口座と固定の印。 親のタブの選びが設定から消えた口座なら、 段の口座の表に戻る。"""
     from backend._common.config import ACCOUNTS  # noqa: PLC0415
     own_choice = parent.child_account if parent.child_account in ACCOUNTS else None
-    return choose_child_account(named=named, parent_choice=own_choice,
-                                tier_choice=read_table().for_tier(tab_tier(parent.id)).child,
-                                parent_home=home_account(parent), parent_pinned=parent.account_pinned,
-                                with_fallback=fallback_settings.read_rules())
+    tier = read_table().for_tier(tab_tier(parent.id))
+    return choose_child_account(named=named, parent_choice=own_choice, tier_choice=tier.child,
+                                forced=tier.force_child, parent_home=home_account(parent),
+                                parent_pinned=parent.account_pinned, with_fallback=fallback_settings.read_rules())
+
+
+def override_note(chosen: ChildAccount) -> str | None:
+    """`tabs new` と `tabs child-account` が言う 1 行: 段が子に強いた口座が、 名指しや親の選びを上書きした時。 無ければ None。"""
+    if chosen.account is None or not chosen.overridden:
+        return None
+    overridden = "・".join(display_name_of(account) for account in chosen.overridden)
+    return f"この階層は {display_name_of(chosen.account)} のみなので {overridden} を上書きしました"
 
 
 @router.post("/sessions/{session_id}/children")
@@ -122,8 +131,9 @@ async def post_child_session(
         account  (str): 子のタブの口座 (= `config.json` の `accounts` の key)。 省くと親のタブの `child_account`、
                         それも無ければ親の段の口座の表の子の口座 (表が無ければ既定の口座)
 
-    答えは立てたタブの記録に `started` (= 最初の発話を渡せたか) と `stops_at_once` (= 子の口座が止める線の上で、
-    立った直後の区切りで止まる時の口座。 そうでなければ null) を足した物。 本文の頭の `<child-start>` の塊に親が選んだ model と effort が在れば、
+    答えは立てたタブの記録に `started` (= 最初の発話を渡せたか)・`stops_at_once` (= 子の口座が止める線の上で、
+    立った直後の区切りで止まる時の口座。 そうでなければ null) と `account_override` (= 段が子に強いた口座が上書きした
+    名指しや親の選びを言う 1 行。 無ければ null) を足した物。 本文の頭の `<child-start>` の塊に親が選んだ model と effort が在れば、
     タブの記録に覚える (= 入れ替えで起き直した子も同じ値で起動する。 `routes/rollover.py`)。
     """
     from backend._common.config import AGENT_MESSAGE_CHECK, AGENTS, CHILD_SESSIONS_MAX  # noqa: PLC0415
@@ -157,7 +167,7 @@ async def post_child_session(
     meta = register_session(agent_id, (title or "").strip() or None, parent_id=session_id,
                             account_id=chosen.account, child=True, tier=tab_tier(session_id),
                             account_pinned=chosen.pinned, parent_home=home_account(parent),
-                            child_settings=read_settings(text))
+                            child_settings=read_settings(text), account_named=chosen.named)
     with claimed(meta.id):
         # a new conversation: while the child's own account is near its line it starts on the fallback
         if await asyncio.to_thread(choose_account_for_new_conversation, meta.id) is not None:
@@ -172,15 +182,15 @@ async def post_child_session(
     logger.info("child session parent=%s child=%s agent=%s account=%s pinned=%s chars=%d started=%s",
                 session_id, meta.id, agent_id, meta.account_id, meta.account_pinned, len(text), result.get("ok"))
     return {**meta.to_dict(), "started": bool(result.get("ok")),
-            "stops_at_once": await asyncio.to_thread(stops_at_once, meta.id)}
+            "stops_at_once": await asyncio.to_thread(stops_at_once, meta.id), "account_override": override_note(chosen)}
 
 
 @router.get("/sessions/{session_id}/child-account")
 async def get_child_account(request: Request, session_id: str, account: str | None = None) -> dict:
     """The account a child the tab opened now (`POST /sessions/{id}/children`, with `account` when given) would run on.
     Opens no tab and writes nothing. → `{"account": the account it would run on, "home": the account it would belong
-    to, "pinned": bool}`; `home` is null when nothing names an account, `account` when there is no default one
-    either."""
+    to, "pinned": bool, "override": the line `override_note` says or null}`; `home` is null when nothing names an
+    account, `account` when there is no default one either."""
     # The account hold imports the account fallback, which sends its messages through the message route.
     from backend.account_hold.new_conversation_account import account_to_start_on  # noqa: PLC0415
     require_this_machine(request, "child_session_local_only")
@@ -188,9 +198,9 @@ async def get_child_account(request: Request, session_id: str, account: str | No
     chosen = _account_of_new_child(parent, _named_account(account))
     # the fields of the child's record the account is chosen from, on a record that is never registered
     unopened = SessionDef(id="", agent_id=parent.agent_id, title="", created_at=0, child=True,
-                          account_id=chosen.account, account_pinned=chosen.pinned)
+                          tier=tab_tier(session_id), account_id=chosen.account, account_pinned=chosen.pinned)
     return {"account": await asyncio.to_thread(account_to_start_on, unopened), "home": chosen.account,
-            "pinned": chosen.pinned}
+            "pinned": chosen.pinned, "override": override_note(chosen)}
 
 
 @router.get("/sessions/{session_id}/children")

@@ -54,9 +54,13 @@ CHANGEABLE_PATHS = (
     "agents.*.warm.min_context_pct",
     "tier_accounts.default.parent",
     "tier_accounts.default.child",
+    "tier_accounts.default.only.parent",
+    "tier_accounts.default.only.child",
     "tier_accounts.tiers.<mark>.label",
     "tier_accounts.tiers.<mark>.parent",
     "tier_accounts.tiers.<mark>.child",
+    "tier_accounts.tiers.<mark>.only.parent",
+    "tier_accounts.tiers.<mark>.only.child",
     "tier_accounts.tiers.<mark>.hierarchy",
     "tier_accounts.tiers.<mark>.above",
     "child_sessions_max",
@@ -130,13 +134,15 @@ def _kind_of(path: Path) -> str | None:
             return "warm_minutes"
         case ("agents", _, "warm", "times"):
             return "count"
-        case ("tier_accounts",) | ("tier_accounts", "default" | "tiers"):
+        case ("tier_accounts",) | ("tier_accounts", "default" | "tiers") | ("tier_accounts", "default", "only"):
             return "removal"
-        case ("tier_accounts", "default", "parent" | "child"):
+        case ("tier_accounts", "default", "parent" | "child") | ("tier_accounts", "default", "only", "parent" | "child"):
             return "text"
-        case ("tier_accounts", "tiers", mark) if tier_account_settings.MARK.match(mark):
+        case ("tier_accounts", "tiers", mark) | ("tier_accounts", "tiers", mark, "only") \
+                if tier_account_settings.MARK.match(mark):
             return "removal"
-        case ("tier_accounts", "tiers", mark, "label" | "parent" | "child") if tier_account_settings.MARK.match(mark):
+        case ("tier_accounts", "tiers", mark, "label" | "parent" | "child") | \
+                ("tier_accounts", "tiers", mark, "only", "parent" | "child") if tier_account_settings.MARK.match(mark):
             return "text"
         case ("tier_accounts", "tiers", mark, "hierarchy") if tier_account_settings.MARK.match(mark):
             return "flag"
@@ -255,6 +261,7 @@ def apply_update(settings: dict[str, Any], update: object) -> tuple[dict[str, An
     updated = copy.deepcopy(settings)
     for path, value in changes:
         _write(updated, path, value)
+    tier_account_settings.drop_empty_only(updated)
     before = _problems(settings)
     if introduced := [problem for problem in _problems(updated) if problem not in before]:
         raise Rejected(introduced)

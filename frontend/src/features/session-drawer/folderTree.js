@@ -200,18 +200,20 @@ export function folderTree(sorted, { agents = [], toggledFolders = new Set(), op
     for (const sub of subfolders(folder, isAgentLevel)) addFolder(sub, depth, false)
   }
   // The folder of a tier with its own tab: the row of that tab stands in the place of the heading row, at the depth of
-  // the folder, and its fold is the folder's. Under it come its forks and child tabs (one step further in, always
-  // shown while the folder is open), then the other tabs of the tier, then the folders of the tiers below.
+  // the folder. Under it come its forks and child tabs (one step further in), then the other tabs of the tier, then the
+  // folders of the tiers below. Its fold holds the tabs of the tier only: the folders of the tiers below stay shown,
+  // each with its own fold, so that closing a tab's children does not close the tiers under it.
   const addTierTab = (folder, head, ordered, depth) => {
     const inLineOfHead = s => topParent(s, byId) === head
     const line = ordered.filter(inLineOfHead)
     const rest = ordered.filter(s => !inLineOfHead(s))
     const [headRow, ...below] = sessionTree([...line, ...rest], { has: id => id === head.id || openedSessions.has(id) })
-    // A folder that holds nothing but the tab has nothing to fold: its row is a tab's row without a fold mark
-    const heldCount = tabsBelow(folder) - 1
+    // A tier with no tab but its own has nothing to fold: its row is a tab's row without a fold mark
+    const heldCount = folder.sessions.length - 1
     if (heldCount > 0 && isFolderFolded(folder.key, toggledFolders)) {
-      const hiddenTabs = sessionsBelow(folder).filter(s => s !== head)
+      const hiddenTabs = folder.sessions.filter(s => s !== head)
       addSession(folder, { ...headRow, folded: true, hidden: hiddenTabs.length, hiddenTabs }, depth - 1, [], { tierHead: true, heldCount })
+      for (const sub of subfolders(folder, false)) addFolder(sub, depth, false)
       return
     }
     addSession(folder, headRow, depth - 1, [], { tierHead: true, heldCount })

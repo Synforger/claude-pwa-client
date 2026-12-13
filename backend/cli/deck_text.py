@@ -31,12 +31,22 @@ def rows_text(rows: list[dict[str, Any]], empty: str) -> str:
     return "\n".join(row_line(row) for row in rows) if rows else empty
 
 
+def missing_summary_line(bundle: dict[str, Any]) -> str:
+    """One line for a bundle of the tab that says in no sentence what it does: its path, how many rows it holds and the commands that mend it."""
+    path = f"{bundle['book']}/{bundle['id']}"
+    return (f"要約の無い束 {path}  {bundle['name']}  ({bundle['entry_count']} 行)  直し方: `tabs deck withdraw {path}` で取り下げ、同じ行を "
+            "`--proposal <名> --summary <何をする提案かの 1 文> --reason <なぜ> --context <会話の要点>` つきで出し直す")
+
+
 def waiting_rows_text(body: dict[str, Any], empty: str) -> str:
-    """`rows_text` of the rows, then one last line `仮 N 件` for the provisional rows left out (they wait for the operator to confirm, and
-    nobody takes them up); no such line when there are none."""
-    text = rows_text(body["items"], empty)
+    """`rows_text` of the rows, then one line for each bundle of the tab with no summary (only `mine` has them, and they are said even when no
+    row is held), then one last line `仮 N 件` for the provisional rows left out (they wait for the operator to confirm, and nobody takes them
+    up); no such line when there are none."""
+    lines = [rows_text(body["items"], empty), *(missing_summary_line(bundle) for bundle in body.get("missing_summary") or [])]
     count = body.get("provisional_count") or 0
-    return f"{text}\n仮 {count} 件 (操作者の確定待ち。 着手しない)" if count else text
+    if count:
+        lines.append(f"仮 {count} 件 (操作者の確定待ち。 着手しない)")
+    return "\n".join(lines)
 
 
 def one_text(body: dict[str, Any]) -> str:
@@ -85,7 +95,9 @@ def review_text(body: dict[str, Any]) -> str:
 
 def proposals_text(body: dict[str, Any]) -> str:
     """The proposals of the tab, one bundle after another: its number, name and summary (a bundle made before it was kept: what it holds), its
-    reason and context, then each row put forward (`+`) or change (`~`)."""
+    reason and context, then each row put forward (`+`) or change (`~`). The answer of `--count-missing-summary` is the one number, said in a line."""
+    if "count" in body:
+        return f"要約の無い束: {body['count']}"
     lines: list[str] = []
     for bundle in body.get("proposals") or []:
         lines.append(f"束 {bundle['book']}/{bundle['id']}  {bundle['name']}  {bundle.get('summary') or _holds(bundle['entries'])}")

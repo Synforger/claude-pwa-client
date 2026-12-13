@@ -195,6 +195,9 @@ class SessionDef:
     # is closed. Another machine is open to the tab only when it is open to this account too
     # (`routes/agent_messages.py`). None for every other tab.
     parent_home: str | None = None
+    # For a child tab: its account was named by `tabs new --account` and kept, so a rewrite of the table of accounts by
+    # tier leaves it (`accounts/tier_accounts.py`). A child opened before this was kept has no mark and is not rewritten.
+    account_named: bool = False
     # When (epoch seconds) the account fallback asked this tab to come to a break because its account was at the
     # line while the tab kept answering (`backend/account_fallback/`). It is why no second request is sent during one
     # stay above the line, also after a restart; cleared when the usage is under the line or the tab has moved.
@@ -253,6 +256,11 @@ class SessionDef:
     # child that was given none.
     child_settings: dict[str, str] = field(default_factory=dict)
 
+    def working_tier(self) -> str | None:
+        """The tier the tab works in: the one its claude was last started in, else the one it was placed for as a tier
+        tab, else `None` (= read by `terminal/tab_tier.py` `tab_tier`)."""
+        return self.tier if self.tier is not None else self.tier_tab
+
     def sleeping_claude_sid(self) -> str | None:
         """The conversation a sleeping tab reopens, None for a tab that is not asleep or whose account changed since
         (= a conversation of another account's folder cannot be reopened; one in a folder the two accounts share can)."""
@@ -286,6 +294,7 @@ class SessionDef:
             "account_pinned": self.account_pinned,
             "child_account": self.child_account,
             "parent_home": self.parent_home,
+            "account_named": self.account_named,
             "pause_asked_at": self.pause_asked_at,
             "held_at": self.held_at,
             "hold_asked_at": self.hold_asked_at,
@@ -403,6 +412,7 @@ def _load_sessions_meta() -> dict[str, SessionDef]:
                 account_pinned=entry.get("account_pinned") is True,
                 child_account=_optional_str(entry.get("child_account")),
                 parent_home=_optional_str(entry.get("parent_home")),
+                account_named=entry.get("account_named") is True,
                 pause_asked_at=_optional_number(entry.get("pause_asked_at")),
                 held_at=_optional_number(entry.get("held_at")),
                 hold_asked_at=_optional_number(entry.get("hold_asked_at")),
@@ -873,6 +883,7 @@ def register_session(
     child_settings: dict[str, str] | None = None,
     child_account: str | None = None,
     parent_home: str | None = None,
+    account_named: bool = False,
 ) -> SessionDef:
     """新規セッションを登録して全状態 dict を初期化する。 永続化まで行う。
 
@@ -882,7 +893,7 @@ def register_session(
     tier は、 claude が起動する前から決まっている階層 (= 子のタブは親の階層で起動する)。
     account_pinned は子のタブが固定つきで立つ時の印。 fallback_from は、 本来の口座と違う口座で立てるタブの本来の口座。
     child_account は、 このタブが立てる子の口座 (= フォークは元のタブから写す)。 parent_home は子のタブ (とそのフォーク) の
-    親の本来の口座。
+    親の本来の口座。 account_named は、 子のタブの口座が `tabs new --account` で名指された物のままの時の印。
     list_folder は、 一覧でこのタブを並べる folder (= 確かめ済みの値。 `_common/list_folder.py`)。
     child_settings は、 親が子のタブに選んだ model と effort (= 子の最初の発話の `<child-start>` の塊から読んだ物)。
     account_id は config.json accounts の key (= 個人 / 会社 OAuth の選択)。 None は
@@ -903,6 +914,7 @@ def register_session(
         account_id=account_id, child=child, tier_tab=tier_tab, tier=tier,
         account_pinned=account_pinned, fallback_from=fallback_from, list_folder=list_folder,
         child_settings=dict(child_settings or {}), child_account=child_account, parent_home=parent_home,
+        account_named=account_named,
     )
     if child:
         # 子のタブは親が仕事を渡すために立てる物で、 進みは親への報告で届く。 通知は切って立てる (= 画面の ⚙ で入れ直せる)
@@ -930,6 +942,46 @@ def unregister_session(session_id: str) -> bool:
     save_sessions_meta()
     sessions_overview.notify()
     return True
+
+
+def _forks_of(parent_id: str) -> list[SessionDef]:
+    """The forks of the tab `parent_id` (= the tabs that have it as `parent_id` and are not child tabs), oldest first."""
+    return sorted((m for m in sessions_meta.values() if m.parent_id == parent_id and not m.child),
+                  key=lambda m: m.created_at)
+
+
+def _reparent_forks(forks: list[SessionDef], new_parent: str | None, mark_tier: str | None) -> int:
+    """Put `forks` under `new_parent` (= None: at the top). When `mark_tier` is a tier, the oldest of them that works in
+    that tier takes over the tier tab's mark (`SessionDef.tier_tab`). → how many were moved."""
+    heir = next((f for f in forks if mark_tier is not None and f.tier_tab is None and f.working_tier() == mark_tier),
+                None)
+    for fork in forks:
+        fork.parent_id = new_parent
+        if fork is heir:
+            fork.tier_tab = mark_tier
+        logger.info("fork reparented session=%s parent=%s tier_tab=%s", fork.id, new_parent or "none",
+                    mark_tier if fork is heir else "none")
+    if forks:
+        save_sessions_meta()
+        sessions_overview.notify()
+    return len(forks)
+
+
+def release_forks_of(session_id: str) -> int:
+    """Before the tab `session_id` is closed: put its forks under its own parent (= at the top when it has none), and
+    hand its tier tab's mark to the oldest fork that works in the same tier, so a tier keeps one main tab. Child tabs
+    keep their `parent_id` (= the child watch and the report read it). → how many forks were moved."""
+    closing = sessions_meta.get(session_id)
+    if closing is None:
+        return 0
+    return _reparent_forks(_forks_of(session_id), closing.parent_id, closing.tier_tab)
+
+
+def reparent_forks_of_missing_parents() -> int:
+    """Put each fork whose parent is no longer a tab at the top (= its grandparent is not known). → how many were moved."""
+    gone = sorted({m.parent_id for m in sessions_meta.values()
+                   if not m.child and m.parent_id and m.parent_id not in sessions_meta})
+    return sum(_reparent_forks(_forks_of(parent_id), None, None) for parent_id in gone)
 
 
 def rename_session(session_id: str, title: str) -> bool:

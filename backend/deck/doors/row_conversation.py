@@ -5,7 +5,7 @@ else the row's owner) when the row's tab is gone or there is none (that tab is o
 fork becomes the row's counterpart and is told the question (`NoticeKind.FORKED`, `fork_door.fork_for_visit`); whether the tab is at work, at a break or asleep
 makes no difference. A tab with no conversation yet cannot be forked: the operator is sent to it, and a tier tab that had to take the row
 over is told which row the operator comes about (`NoticeKind.ASKING`). The door answers as soon as the tab is decided; starting its claude
-goes on in the background (`tab_opener.py`). A tier that cannot be had (its agent is not started here, its folder lost it) is replaced by the tiers above it and then by the `normal` of an
+goes on in the background (`tab_opener.py`). A tier that cannot be had (its agent is not started here, its folder lost it) is replaced by the tiers above it, then by the tier that holds the place of the book, and then by the `normal` of an
 agent of the book (`tier_holder.py`); a row is refused (`deck_no_conversation`) only when this machine has none, so a question is never left with no door to a
 conversation. A row that is done or cancelled is not forked or handed over: its own tab is opened, and with the tab gone it is `deck_tab_gone`,
 as it was. Used by `routes/deck_operator.py`.
@@ -58,7 +58,7 @@ async def open_row_conversation(declaration: BookDeclaration, database: DeckData
 
 
 async def _holder_tab(declaration: BookDeclaration, database: DeckDatabase, item: Item) -> str:
-    """The tab of the tier that holds the row, else of a tier above it, else of an agent of the book (`tier_holder.py`); one is placed (a tier tab, as
+    """The tab of the tier that holds the row, else of a tier above it, else of the tier that holds the place of the book, else of an agent of the book (`tier_holder.py`); one is placed (a tier tab, as
     `tabs open <tier>` does) when its tab is closed."""
     return holder_tab(await asyncio.to_thread(_tiers_holding, database, item), declaration, item=item.id)
 

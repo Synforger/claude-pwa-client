@@ -165,6 +165,18 @@ def test_a_write_the_operator_has_to_agree_to_is_refused_with_the_way_out_and_go
     assert deck_env.client.post(state, json={"tab": "ses_deck", "to": "cancelled", "reason": "not needed", "operator_said": True}).status_code == 200
 
 
+def test_a_change_says_whether_the_tab_that_wrote_it_is_alive(deck_env):
+    ids = make_tree(deck_env)
+    child = add_child_tab(deck_env)
+    assert deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={"tab": child, "changes": {"title": "By the child"}}).status_code == 200
+    assert deck_env.client.patch(f"/deck/items/personal/{ids['project']}", json={"tab": "ses_deck", "changes": {"deliverable": "x"}}).status_code == 200
+    alive = {change["writer_id"]: change["writer_alive"] for change in deck_env.screen.get("/deck/operator/changes").json()["changes"]}
+    assert alive == {child: True, "ses_deck": True}
+    del deck_env.tabs[child]
+    alive = {change["writer_id"]: change["writer_alive"] for change in deck_env.screen.get("/deck/operator/changes").json()["changes"]}
+    assert alive == {child: False, "ses_deck": True}
+
+
 def test_what_a_tab_does_on_its_own_goes_in_and_the_operator_sees_it_once(deck_env):
     ids = make_tree(deck_env)
     assert deck_env.screen.get("/deck/operator/changes").json() == {"ok": True, "changes": []}

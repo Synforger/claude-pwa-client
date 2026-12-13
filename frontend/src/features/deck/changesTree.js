@@ -57,7 +57,7 @@ function fold(entry, line) {
 
 /**
  * @param {ChangeLine[]} lines the lines the backend gave, newest first
- * @returns {{ tab: string, day: string, entries: object[], lines: { book: string, eventId: number }[] }[]} the cards, the newest day first; the lines of a row
+ * @returns {{ tab: string, alive: boolean, day: string, entries: object[], lines: { book: string, eventId: number }[] }[]} the cards, the newest day first; the lines of a row
  *   the tab wrote in one day are one entry (oldest line first, so a row changed twice shows the first old value and the last new one is the later line)
  */
 export function cardsOf(lines) {
@@ -66,7 +66,8 @@ export function cardsOf(lines) {
     const [tab, day] = [line.writer_id, dayOf(line.at)]
     let card = cards.find((found) => found.tab === tab && found.day === day)
     if (!card) {
-      card = { tab, day, entries: [], lines: [] }
+      // whether the tab is still there is the backend's word (`writer_alive`), the screen only reads it
+      card = { tab, alive: line.writer_alive === true, day, entries: [], lines: [] }
       cards.push(card)
     }
     card.lines.push({ book: line.book, eventId: line.event_id })

@@ -92,7 +92,7 @@ const bundleEntry = (id, kind, item, path, changes = {}, cancel = null) => ({ id
 // What the tab `tab-deck` put forward in one bundle: a row to add (provisional), a change of a title and a deadline, a task that moves to
 // another project, and a task to cancel. The book has two projects, so the move names the one it leaves and the one it goes to.
 export const PROPOSAL = {
-  id: 4, book: 'personal', name: 'map', tab: 'tab-deck', reason: 'The week needs a map of the screens', created_at: '2026-12-12T20:00:00+09:00',
+  id: 4, book: 'personal', name: 'map', tab: 'tab-deck', tab_alive: true, reason: 'The week needs a map of the screens', created_at: '2026-12-12T20:00:00+09:00',
   summary: 'Put a map screen under Deck core and tidy three of its tasks', context: 'operator: "the week has no map of the screens"\nthe tab saw three tasks that no longer fit',
   tier: 'agent_a:tiers/AP/tiers/Deck',
   entries: [
@@ -109,12 +109,12 @@ export const PROPOSAL = {
 
 // A provisional row that is in no proposal (the operator's own, or one made before proposals): a bundle of no id, whose entry has none.
 export const LOOSE = {
-  id: null, book: 'personal', name: '', tab: null, reason: '', summary: '', context: '', tier: 'agent_a:tiers/AP/tiers/Deck', created_at: '2026-12-11T09:00:00+09:00',
+  id: null, book: 'personal', name: '', tab: null, tab_alive: false, reason: '', summary: '', context: '', tier: 'agent_a:tiers/AP/tiers/Deck', created_at: '2026-12-11T09:00:00+09:00',
   entries: [bundleEntry(null, 'add', taskItem(10, 2, { title: 'My own maybe', state: 'provisional' }), PROJECT_WAY)],
 }
 
 const line = (eventId, itemId, kind, payload, item, at = '2026-12-13T09:10:00+09:00') => ({
-  book: 'personal', event_id: eventId, item_id: itemId, at, writer_id: 'tab-deck', kind, payload: { ...payload, review: true }, item,
+  book: 'personal', event_id: eventId, item_id: itemId, at, writer_id: 'tab-deck', writer_alive: true, kind, payload: { ...payload, review: true }, item,
 })
 
 // What `tab-deck` already wrote today that the operator has not looked at, newest line first: a title and a done condition of one task (two lines),
@@ -125,7 +125,7 @@ export const CHANGES = [
   line(33, 6, 'state_changed', { from: 'todo', to: 'cancelled', reason: 'Replaced by the board' }, taskItem(6, 2, { title: 'Old idea', state: 'cancelled' })),
   line(32, 5, 'fields_changed', { done_condition: { from: 'Tests pass', to: 'Tests pass and are listed' } }, taskItem(5, 2, { title: 'Tables' })),
   line(31, 5, 'fields_changed', { title: { from: 'Tables and rules', to: 'Tables' } }, taskItem(5, 2, { title: 'Tables' })),
-  { ...line(20, 9, 'fields_changed', { title: { from: 'Map', to: 'Maps' } }, taskItem(9, 2, { title: 'Maps' }), '2026-12-12T20:00:00+09:00'), writer_id: 'tab-other' },
+  { ...line(20, 9, 'fields_changed', { title: { from: 'Map', to: 'Maps' } }, taskItem(9, 2, { title: 'Maps' }), '2026-12-12T20:00:00+09:00'), writer_id: 'tab-other', writer_alive: false },
 ]
 
 export const SAMPLE_RESPONSE = {

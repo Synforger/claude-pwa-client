@@ -25,9 +25,11 @@ port は backend を起動した port に合わせてください。 受け付�
 1 件と同じ形) に `started` (= 最初の発話を渡せたか) を足して返します。 呼べるのは backend と同じ機械の中から
 だけです。
 
-- A child does not take its parent's account. It belongs to the first of these that names one: `account` of the request,
-  the account chosen for the children of the parent tab (`child_account`), the
-  [table of accounts by tier](account-fallback.md#accounts-by-tier), the default account. While that account is near its
+- A child does not take its parent's account. It belongs to the first of these that names one: the account the tier
+  forces on its children (`only.child` of the [table of accounts by tier](account-fallback.md#one-account-only-only),
+  which overrides the next two), `account` of the request, the account chosen for the children of the parent tab
+  (`child_account`), the [table of accounts by tier](account-fallback.md#accounts-by-tier), the default account. The answer
+  has `account_override`, a line saying which choice a forced account took the place of (`null` otherwise). While that account is near its
   fallback line the child starts on the fallback. The answer has `account_id` (the account it runs on), and
   `stops_at_once` when that account is at its [hold line](account-hold.md), where the child would stop at its first break
   (`null` otherwise)
@@ -46,11 +48,11 @@ curl -s "http://127.0.0.1:8765/sessions/$PWA_SID/child-account?account=<account>
 口座は立てる口と同じ関数で決めます (= 上の順の本来の口座を決め、 逃げ先の線に掛かっていれば逃げ先)。 子のタブからも
 訊けます。
 
-口の答えは `{"account": 走る口座, "home": 本来の口座, "pinned": 固定して立つか}` です。 `home` はどれも口座を名指さない時、
+口の答えは `{"account": 走る口座, "home": 本来の口座, "pinned": 固定して立つか, "override": 上書きを言う 1 行か null}` です。 `home` はどれも口座を名指さない時、
 `account` はその上に既定の口座も無い時に `null` です。 存在しないタブは `404` (`child_session_unknown_parent`)、 設定に無い
 口座は立てる口と同じ `400` (`child_account_unknown`)、 同じ機械の外からは `403` です。
 
-`tabs child-account` は `account` の 1 行だけを標準出力に出します。
+`tabs child-account` は `account` の 1 行だけを標準出力に出します (段が子に口座を強いて、 名指しや親の選びを上書きした時は、 標準エラーに `override` の 1 行を足します)。
 
 | 終了コード | 意味 |
 |---|---|

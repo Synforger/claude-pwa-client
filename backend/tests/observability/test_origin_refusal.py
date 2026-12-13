@@ -76,6 +76,7 @@ main /deck/items/{book}/{item}/record
 main /deck/items/{book}/{item}/totals
 main /deck/mine
 main /deck/proposals
+main /deck/proposals/missing-summary-count
 main /deck/order
 main /deck/review
 main /deck/marks

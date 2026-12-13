@@ -1,5 +1,6 @@
 // One card of the "changed" column: what one tab already wrote on one day (the changes that did not wait for the operator), open to see every
-// row it changed. Shut it shows the tab, the day, how many rows and the "Talk ›" to that tab; open, the rows with their old → new values and a button
+// row it changed. Shut it shows the tab, the day, how many rows and the "Talk ›" to that tab (none when the tab is gone, which the backend says with
+// `writer_alive`: a change of a gone tab has no conversation to go to); open, the rows with their old → new values and a button
 // for each that puts it back; "Seen" takes the card out of the column.
 
 import { useState } from 'react'
@@ -13,7 +14,7 @@ import { changedPrefill } from './talkPrefill.js'
 import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf } from './yourTurnRow.js'
 
-/** @param {{ card: object, tab: object | null, t: Function }} props `tab` is the tab that wrote, from the list of tabs */
+/** @param {{ card: object, tab: object | null, t: Function }} props `card.alive` says whether the tab that wrote is still there; `tab` is that tab from the list of tabs */
 export default function ChangedCard({ card, tab, t }) {
   const counterpart = counterpartOf(card.tab, tab)
   const { go, opening, error: openError } = useGoToConversation(counterpart, null, null, changedPrefill(card, t))
@@ -44,7 +45,7 @@ export default function ChangedCard({ card, tab, t }) {
           <span className="deck-proposal-name" data-testid="deck-changed-day">{card.day}</span>
           <span className="deck-tag" data-testid="deck-changed-count">{t('deck.proposal_count', { count: card.entries.length })}</span>
         </span>
-        {go && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-changed-go">{t('deck.turn_go')}</button>}
+        {card.alive && go && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-changed-go">{t('deck.turn_go')}</button>}
       </div>
       {open && (
         <div className="deck-proposal-body" data-testid="deck-changed-body">

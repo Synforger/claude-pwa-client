@@ -33,6 +33,7 @@ import {
 import { deriveSessionBadges } from '../push-notify/useSessionBadges.js'
 import { AccountPinMark, AccountPinMenuItem } from './AccountPin.jsx'
 import { TabAccountMenuItems } from './TabAccountMenuItems.jsx'
+import { useTabTierAccounts } from './useTabTierAccounts.js'
 import { keepMenuInReach } from './keepMenuInReach.js'
 import { OtherFolderMenuItem } from './OtherFolderMenuItem.jsx'
 import { PinMenuItems } from './PinMenuItems.jsx'
@@ -42,7 +43,7 @@ import { orderFieldsOf } from './landingOrder.js'
 import { useHeldWhileTouching } from './useHeldWhileTouching.js'
 import { useDockedDrawer } from './useDockedDrawer.js'
 import { setDrawerOpen } from './dockedDrawerOpen.js'
-import { accountLabelOf } from './sessionAccounts.js'
+import { accountLabelOf, pinTargetOf, unpinTargetOf } from './sessionAccounts.js'
 import SameLoginNote from '../../_common/SameLoginNote.jsx'
 import { formatContext, isApiTab } from '../../_common/apiTab.js'
 import { loadOpened, toggleOpened } from './sessionTree.js'
@@ -286,6 +287,9 @@ export default function SessionDrawer() {
     () => accounts.find(a => a.is_default)?.id || null,
     [accounts],
   )
+
+  // What the open ⋯ menu needs of the table of accounts by tier (its tab's children's forced account, where unpinning goes).
+  const menuTierAccounts = useTabTierAccounts(menuFor, accounts.length > 1)
 
   // Tabs sit in the folder of their tier, forks and child tabs under their parent; nothing below a folded
   // folder or parent is shown (= `folderTree.js`). F-38: rebuilt only when the tabs, badges or folds change.
@@ -622,12 +626,15 @@ export default function SessionDrawer() {
                     <AccountPinMenuItem
                       session={s}
                       accountCount={accounts.length}
+                      unpinTo={unpinTargetOf(s, menuTierAccounts, accounts, defaultAccountId)}
+                      pinTo={pinTargetOf(menuTierAccounts, accounts)}
                       onSetPinned={(id, pinned) => { setMenuFor(null); onSetAccountPinned(id, pinned) }}
                     />
                     <TabAccountMenuItems
                       session={s}
                       accounts={accounts}
                       defaultAccountId={defaultAccountId}
+                      tierAccounts={isMenuOpen ? menuTierAccounts : null}
                       onSetChildAccount={(id, accountId) => { setMenuFor(null); setChildAccount(id, accountId) }}
                     />
                     {/* A tab under a parent goes where its parent is, so only the top of a line is moved */}

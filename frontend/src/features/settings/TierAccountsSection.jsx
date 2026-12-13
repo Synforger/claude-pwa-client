@@ -57,8 +57,8 @@ export default function TierAccountsSection({ view, onSave, onSaveHierarchy }) {
   // The card of a removed row is gone, so its counts show where the rows end.
   const removedRow = applied && writtenBy !== DEFAULT_KEY && !table.tiers[writtenBy]
   const card = (mark, row, hierarchy) => (
-    <TierAccountCard key={mark} mark={mark} row={row} tier={names[mark]} options={options} hierarchy={hierarchy}
-      onSave={write}>
+    <TierAccountCard key={mark} mark={mark} row={row} tier={names[mark]} options={options} accounts={view.accounts}
+      hierarchy={hierarchy} onSave={write}>
       {writtenBy === mark && note}
     </TierAccountCard>
   )
@@ -70,7 +70,7 @@ export default function TierAccountsSection({ view, onSave, onSaveHierarchy }) {
       <div className="settings-block-title settings-tiers-group" data-testid="settings-tiers-hierarchies">
         {t('settings.tiers.hierarchies_title')}
       </div>
-      <TierAccountCard mark={null} row={table.default} options={options} hierarchy onSave={write}>
+      <TierAccountCard mark={null} row={table.default} options={options} accounts={view.accounts} hierarchy onSave={write}>
         {writtenBy === DEFAULT_KEY && note}
       </TierAccountCard>
       {hierarchies.map(([mark, row]) => card(mark, row, true))}

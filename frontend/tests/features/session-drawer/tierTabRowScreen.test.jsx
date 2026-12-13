@@ -62,13 +62,14 @@ describe('the row of the tab of a tier', () => {
     expect(sidsOf(container)).toEqual(['ses_head', 'ses_fork', 'ses_plain', 'ses_leaf'])
   })
 
-  it('folds the folder with its ▾ and keeps the tab itself in view with what it hides', async () => {
+  it('folds the tabs of the tier with its ▾, keeps the tab itself in view with what it hides, and leaves the tier below in view', async () => {
     const container = await drawer()
     fireEvent.click(rowOf(container, 'ses_head').querySelector('.drawer-item-fold'))
     await waitFor(() => expect(rowOf(container, 'ses_plain')).toBeNull())
     const head = rowOf(container, 'ses_head')
     expect(head.querySelector('.drawer-item-fold').textContent).toBe('▸')
-    expect(head.querySelector('.drawer-item-hidden').textContent).toBe('+3')
+    expect(head.querySelector('.drawer-item-hidden').textContent).toBe('+2')
+    expect(rowOf(container, 'ses_leaf')).not.toBeNull()
     expect(JSON.parse(localStorage.getItem(TOGGLED_FOLDERS_KEY))).toEqual([])
   })
 

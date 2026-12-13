@@ -1,11 +1,12 @@
 // One proposal (the bundle a tab put forward) as one card, as a pull request is read. Shut it says what the proposal does (the sentence the tab
 // gave it; a bundle made before there was one names the titles of its first rows and how many rows it adds, moves and cancels instead), under it those counts and the places the
 // rows land in, who put it forward (the tier and the tab's title, never the tab's id), why and out of what conversation, and the "Talk ›" to that
-// conversation; the ▸ opens the tree of what it would do, drawn with the parts of the list (ProposalTree), and the one button that decides the
-// whole bundle by what it recommends. The rows of no proposal stand in one card of their own, whose heading says so.
+// conversation while the tab that put it forward is alive (the backend says so with `tab_alive`; for a proposal whose tab is gone there is no "Talk ›" and
+// no conversation is made for it, and the card has the "Take back" button the operator decides it with); the ▸ opens the tree of what it would do,
+// drawn with the parts of the list (ProposalTree), and the one button that decides the whole bundle by what it recommends. The rows of no proposal stand in one card of their own, whose heading says so.
 
 import { useState } from 'react'
-import { postConfirm, postDecideProposal } from './deckApi.js'
+import { postConfirm, postDecideProposal, postWithdrawProposal } from './deckApi.js'
 import { applyBundleDecided } from './deckState.js'
 import { DrawerToggle } from './RowDrawer.jsx'
 import { bundleKey } from './proposalData.js'
@@ -55,6 +56,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
   const counterpart = counterpartOf(bundle.tab, tab)
   const [open, setOpen] = useState(false)
   const [deciding, setDeciding] = useState(false)
+  const [withdrawing, setWithdrawing] = useState(false)
   const [error, setError] = useState(null)
   const counts = countsText(bundle.entries, t)
   const heading = loose ? t('deck.proposal_loose_title', { count: bundle.entries.length }) : bundle.summary || untitledText(bundle.entries, counts, t)
@@ -74,13 +76,26 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
     }
   }
 
+  const withdraw = async () => {
+    setWithdrawing(true)
+    setError(null)
+    try {
+      await postWithdrawProposal({ book: bundle.book, proposal: bundle.id })
+      applyBundleDecided(bundleKey(bundle))
+    } catch (caught) {
+      setError(caught)
+      setWithdrawing(false)
+    }
+  }
+
   const shown = error || openError
   return (
     <article className="deck-proposal" data-testid="deck-proposal" data-book={bundle.book} data-proposal={bundle.id ?? ''}>
       <div className="deck-proposal-head">
         <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={heading} t={t} />
         <span className="deck-proposal-title" data-testid="deck-proposal-title">{heading}</span>
-        {go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
+        {bundle.tab_alive && go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
+        {!bundle.tab_alive && !loose && <button type="button" className="deck-turn-button" disabled={withdrawing} onClick={withdraw} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
         <span className="deck-proposal-meta">
           {(bundle.summary || loose) && counts && <span data-testid="deck-proposal-counts">{counts}</span>}
           {places.length > 0 && <span data-testid="deck-proposal-route">{t('deck.proposal_route', { places: places.join(' / ') })}</span>}

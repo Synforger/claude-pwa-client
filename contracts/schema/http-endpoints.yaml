@@ -46,6 +46,7 @@ endpoints:
           tier_tab:    { type: string, nullable: true, description: "the tier a tier tab was placed for (= its new conversations start in it); null for other tabs" }
           child_account: { type: string, nullable: true, description: "the account the operator chose for the child tabs this tab opens; null = the table of accounts by tier (tier_accounts) decides" }
           parent_home: { type: string, nullable: true, description: "for a child tab (and a fork of one), the account its parent belonged to when it opened it; another machine is open to the tab only when it is open to this account too. null for every other tab, and for a child opened before this was kept" }
+          account_named: { type: boolean, description: "for a child tab (and a fork of one): its account is the one `tabs new --account` named, so a rewrite of the table of accounts by tier leaves it; false for every other tab, and for a child opened before this was kept" }
           list_folder: { type: string, nullable: true, description: "the folder of the list this tab goes in (<agent id>/<folder>/...), ahead of its agent's list_folder; null for a tab placed by its agent" }
           list_in_other: { type: boolean, nullable: true, description: "where the operator put the tab in the list: true = in the folder Other at the bottom, false = above it; null = no choice, so the screen decides by what the tab is (an API tab and a tab of an agent a program asks are in Other). A tab under a listed parent goes where its parent is" }
           landed_at:   { type: number, nullable: true, description: "when (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count) or the operator sent to it. The list orders the tabs of a folder by it, newest first; null for a tab that has not landed since this was first kept (the list uses created_at)" }
@@ -176,7 +177,7 @@ endpoints:
       - "fork lineage は parent_id 保持、 resume_session_id は落とす (= fork 初回役目終了)"
       - "新 session の account_id は親と同じ (= lineage の置き場所と spawn 先を必ず揃える)"
       - "本来の口座 (fallback_from) も親から写すので、 逃げ先で動くタブの fork は親と同じ口座に属する。 固定 (account_pinned) は写さない"
-      - "child_account と parent_home も親から写す"
+      - "child_account と parent_home と account_named も親から写す"
     implementation: backend/routes/sessions.py
 
   - method: GET
@@ -190,12 +191,13 @@ endpoints:
         account: { type: string, nullable: true, description: "the account the child would run on. null when nothing names one and no account is the default one" }
         home:    { type: string, nullable: true, description: "the account the child would belong to: `account` of the request, else the parent's choice for its children, else the table of accounts by tier, else the default account. null when none of them names one" }
         pinned:  { type: boolean, description: "whether the child would be pinned to the account it belongs to" }
-      required: [account, home, pinned]
+        override: { type: string, nullable: true, description: "one line when the tier forces an account on its children (`only.child` of the table of accounts by tier) and that took the place of the account the request named or the parent chose; null otherwise" }
+      required: [account, home, pinned, override]
     response_kind: json
     auth: localhost
     caller: agent
     invariants:
-      - "chosen by the same functions as POST /sessions/{sid}/children; writes nothing and opens no tab"
+      - "chosen by the same functions as POST /sessions/{sid}/children; writes nothing and opens no tab. An account the tier forces on its children (`only.child`) is chosen before the one `account` names and the parent's choice; naming the very account that is forced keeps the name"
       - "a request handed on by tailscale serve is 403 (code = child_session_local_only)"
       - "an unknown tab is 404 child_session_unknown_parent; an account the settings do not have is 400 child_account_unknown"
     implementation: backend/routes/child_sessions.py
@@ -481,10 +483,11 @@ endpoints:
           type: object
           description: "the table of accounts by tier as the client uses it, in the shape PUT /settings takes. No path of a tier is in it"
           properties:
-            default:   { type: object, description: "parent (account id, or null while the tabs of a tier without a row stay on the account they have) / child (the account their children start on)" }
-            tiers:     { type: object, description: "mark → { label, parent, child }. The mark of a tier is the first 12 hex digits of the sha256 of its path; a row covers its tier and the tiers in its folder" }
+            default:   { type: object, description: "parent (account id, or null while the tabs of a tier without a row stay on the account they have) / child (the account their children start on) / only ({ parent?, child? }, {} for none) / resolved ({ parent, child }: what it gives with `only` applied)" }
+            tiers:     { type: object, description: "mark → { label, hierarchy, parent, child, only, resolved }. The mark of a tier is the first 12 hex digits of the sha256 of its path; a row covers its tier and the tiers in its folder. `parent` and `child` are the values the row gives when it has no `only`; `only` is { parent?, child? } (an account id each, {} for none), which makes every tab of the tier (every child it opens) belong to that account and keeps them from a fallback; `resolved` is { parent, child }, what the row gives with `only` applied" }
             tab_marks: { type: object, description: "tab id → the mark of its tier, for each tab (not a child) the table speaks for. The screen offers a tier by a tab in it (its name is in GET /sessions) and writes the row under the mark. Read only" }
-          required: [default, tiers, tab_marks]
+            tab_accounts: { type: object, description: "tab id → { child_forced, unpin_to, pin_to }, for each tab the table speaks for (a child too): the account its tier forces on the children it opens (`only.child`, null for none), and the account the tab would belong to if its pin were taken off (null when the table leaves it where it is), and pin_to: the account a pin would send it back to (the account it belongs to, when it is not pinned and runs on another; else null). Read only" }
+          required: [default, tiers, tab_marks, tab_accounts]
         notification_title:   { type: string }
         machine:              { type: object, description: "version / backend_started_at / loop_stall ({ stood_still_sec, back_at } か null)" }
         limits:               { type: object, description: "weekdays / line_pct_min / line_pct_max / ahead_pct_min / ahead_pct_max / context_pct_min / context_pct_max / minutes_min / warm_minutes_max" }
@@ -524,10 +527,10 @@ endpoints:
     description: "設定の画面から、 許した欄だけを部分的に変える (= config.json と同じ形で、 変える欄だけを書く。 null はその欄を消す)"
     request_body:
       type: object
-      description: "accounts.<口座>.fallback.at_pct / .fallback.ahead_pct / .fallback.seven_day_at_pct.<曜日> / .hold.five_hour_at_pct / .hold.seven_day_at_pct.<曜日>、 agents.<エージェント>.sleep.minutes / .rollover の数の欄、 tier_accounts.default.parent / .child / tier_accounts.tiers.<mark>.label / .parent / .child / .hierarchy / .above (行・default・tiers・表ごと null で消す)、 child_sessions_max、 notification_title だけ"
+      description: "accounts.<口座>.fallback.at_pct / .fallback.ahead_pct / .fallback.seven_day_at_pct.<曜日> / .hold.five_hour_at_pct / .hold.seven_day_at_pct.<曜日>、 agents.<エージェント>.sleep.minutes / .rollover の数の欄、 tier_accounts.default.parent / .child / tier_accounts.tiers.<mark>.label / .parent / .child / .hierarchy / .above と、 default と各行の .only.parent / .only.child (行・default・tiers・表・only ごと null で消す)、 child_sessions_max、 notification_title だけ"
     response:
       type: object
-      description: "変えた後の GET /settings と同じ中身。 tier_accounts を含む変更には tier_accounts_applied ({ rewritten, unchanged, pinned, busy }) が付く"
+      description: "変えた後の GET /settings と同じ中身。 tier_accounts を含む変更には tier_accounts_applied ({ rewritten, unchanged, pinned, kept, busy }) が付く"
     response_kind: json
     auth: tailnet
     caller: operator
@@ -536,9 +539,11 @@ endpoints:
       - "config.json の他の欄は、 値も並びも字下げも変えない (= 一時 file に書いてから置き換える)"
       - "書いた後に設定を読み直し、 次の見回りから新しい値で動く"
       - "config.json を読めない・書けない時は 500 (code = settings_not_written)"
-      - "tier_accounts の行は label・parent・child の 3 つが揃い、 口座は設定の accounts の id だけ。 hierarchy は true / false、 above は mark の並び。 行の鍵は 12 桁の mark で、 理由の文に段の path を出さない"
+      - "tier_accounts の行は label・parent・child の 3 つが揃い、 口座は設定の accounts の id だけ。 hierarchy は true / false、 above は mark の並び。 only は parent と child だけを持ち、 値は設定の accounts の id だけ (default と行のどちらにも置けるが、 default の行が無い設定には置けない)。 行の鍵は 12 桁の mark で、 理由の文に段の path を出さない"
+      - "設定に書かれた only が使えない (object でない・口座でない値) 時は only だけが捨てられ、 行はそのまま使われる。 保存は新しく増えた問題だけを断る"
       - "tier_accounts を含む変更で書く行と、 above を持たない古い行には、 今あるタブの段から作れる限り above (その段を含む上の段の mark) を書き足す。 作れない行は書かず、 どの階層の中にも無い扱いになる"
-      - "tier_accounts を含む変更のたびに (値が変わらなくても)、 段の分かる launcher の agent のタブ (聞かれる用を除く) のうち子でない・固定していないタブの本来の口座を表の parent に書き直す。 動いている口座は変えない。 rewritten = 書き換えた / unchanged = もう同じ / pinned = 固定で残した / busy = 口座の見回りが手を掛けていて残した (もう一度書けば当たる)"
+      - "tier_accounts を含む変更のたびに (値が変わらなくても)、 段の分かる launcher の agent のタブ (聞かれる用を除く) のうち固定していないタブ (子とそのフォークも) の本来の口座を書き直す。 子でないタブは only.parent > 表の parent。 子は only.child > 親の child_account > 表の child。 動いている口座と parent_home は変えない。 rewritten = 書き換えた / unchanged = もう同じ / pinned = 固定したタブで残した (操作者の固定と、 --account で名指した子や親の固定を継いだ子の固定) / kept = 書かずに残した (--account で名指して立てた子 (only.child が違う口座の時は書く)・親が居ない子・名指しの印を持つ前の子) / busy = 口座の見回りが手を掛けていて残した (もう一度書けば当たる)"
+      - "only の下のタブは、 逃げ先の見回り・新しい会話の口座・起きる時の移しのどれでも、 本来の口座から逃げ先へ移されない (止める線は今のまま効く)。 本来の口座と違う口座で動いている時は、 本来の口座へ戻る"
     implementation: backend/routes/settings.py
 
   - method: POST
@@ -546,7 +551,7 @@ endpoints:
     description: "write one row, or the default, of the table of accounts by tier, naming the tier by a tab that works in it (`tabs tier-account`)"
     request_body:
       type: object
-      description: "a form. tab + label + parent + child writes the row of the tab's tier; with hierarchy=true it writes the row as a hierarchy (the rows of single tiers inside it are removed); tab + remove=true removes it; default=true + parent + child writes the default (the rows of single tiers that no hierarchy holds are removed)"
+      description: "a form. tab + label + parent + child writes the row of the tab's tier; with hierarchy=true it writes the row as a hierarchy (the rows of single tiers inside it are removed); tab + remove=true removes it; default=true + parent + child writes the default (the rows of single tiers that no hierarchy holds are removed). What label, parent and child leave out is the row's (or default's) own, so only_parent / only_child alone change `only` of the row that is there, tab + hierarchy=true alone writes the row again as it is, and default=true alone writes the default again as it is"
       properties:
         tab:     { type: string, description: "a tab's id or title" }
         default: { type: boolean }
@@ -555,6 +560,8 @@ endpoints:
         label:   { type: string, description: "the name the settings screen shows the row by" }
         parent:  { type: string, description: "account id of the tabs of the tier" }
         child:   { type: string, description: "account id their child tabs start on" }
+        only_parent: { type: string, description: "an account id: the tab of the tier (and the tiers in its folder) belongs to it whatever parent says, and is never moved off it to a fallback; `none` takes it off; left out, it stays as the row has it" }
+        only_child:  { type: string, description: "the same for the child tabs: they start on it whatever `tabs new --account` and the parent's own choice say" }
     response:
       type: object
       properties:
@@ -565,14 +572,16 @@ endpoints:
         label:   { type: string, nullable: true }
         parent:  { type: string, nullable: true }
         child:   { type: string, nullable: true }
-        applied: { type: object, description: "rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings" }
-      required: [default, hierarchy, removed, removed_rows, label, parent, child, applied]
+        only:    { type: object, description: "the `only` the row has after the write ({ parent?, child? }, {} for none)" }
+        resolved: { type: object, nullable: true, description: "{ parent, child }: what the row gives with `only` applied; null for a removal" }
+        applied: { type: object, description: "rewritten / unchanged / pinned / kept / busy, as tier_accounts_applied of PUT /settings" }
+      required: [default, hierarchy, removed, removed_rows, label, parent, child, only, resolved, applied]
     response_kind: json
     auth: tailnet
     caller: agent
     invariants:
       - "this machine only (403 tier_account_local_only)"
-      - "a form that is none of the three is 400 tier_account_bad_request; an account the settings do not have is 400 settings_rejected; nothing is written"
+      - "a form that is none of these is 400 tier_account_bad_request; one that leaves out label, parent or child where the tab's tier has no row (the default has none) is 400 tier_account_no_row; an account the settings do not have is 400 settings_rejected; nothing is written"
       - "a tab whose tier is not known yet is 409 tier_account_no_tier; a tab of an agent the table does not speak for is 409 tier_account_not_taken; an unknown tab is 404 agent_message_unknown_receiver"
       - "no answer and no log line carries the path of a tier"
       - "writes through the same path as PUT /settings, and puts the table onto the tabs the same way"
@@ -588,6 +597,7 @@ endpoints:
         parent:    { type: string, description: "account id of the tabs of the tiers in the hierarchy" }
         child:     { type: string, description: "account id their child tabs start on" }
         label:     { type: string, description: "the name of the row; needed when the mark has no row yet, else it renames the row" }
+        only:      { type: object, description: "{ parent?, child? }: an account id sets that side of `only` of the row, null takes it off, a side left out stays as the row has it. The screen sends both sides every time" }
       required: [hierarchy, parent, child]
     response:
       type: object
@@ -597,8 +607,10 @@ endpoints:
         parent:       { type: string }
         child:        { type: string }
         removed_rows: { type: integer, description: "how many rows of single tiers were removed" }
-        applied:      { type: object, description: "rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings" }
-      required: [hierarchy, label, parent, child, removed_rows, applied]
+        only:         { type: object, description: "the `only` the row has after the write ({ parent?, child? }, {} for none)" }
+        resolved:     { type: object, nullable: true, description: "{ parent, child }: what the row gives with `only` applied" }
+        applied:      { type: object, description: "rewritten / unchanged / pinned / kept / busy, as tier_accounts_applied of PUT /settings" }
+      required: [hierarchy, label, parent, child, removed_rows, only, resolved, applied]
     response_kind: json
     auth: tailnet
     caller: operator
@@ -606,7 +618,7 @@ endpoints:
       - "a hierarchy mark that is neither a 12 hex digit mark nor `default`, or a parent or child that is not a text, is 400 tier_hierarchy_bad_request; a mark with no row and no label is 404 tier_hierarchy_unknown; an account the settings do not have is 400 settings_rejected; nothing is written"
       - "a mark's row becomes a hierarchy (hierarchy true), and every row of a single tier (not a hierarchy) whose above holds that mark is removed; rows outside it, rows of other hierarchies and the other hierarchies' own rows stay"
       - "`default` is written, and every row of a single tier that no hierarchy holds is removed (a row without above counts as inside no hierarchy when the tabs cannot tell its above)"
-      - "the row, the removals and the above of the rows are one write through the same path as PUT /settings, and the table is then put onto the tabs (rewritten / unchanged / pinned / busy)"
+      - "the row, the removals and the above of the rows are one write through the same path as PUT /settings, and the table is then put onto the tabs (rewritten / unchanged / pinned / kept / busy)"
       - "no answer and no log line carries the path of a tier"
     implementation: backend/routes/settings.py
 
@@ -2261,13 +2273,15 @@ endpoints:
         books: { type: array, items: { type: string } }
         items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks, held_by] } }
         provisional_count: { type: integer, description: "how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items`" }
-      required: [ok, tier, books, items, provisional_count]
+        missing_summary: { type: array, description: "the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary", items: { type: object, properties: { book: { type: string }, id: { type: integer }, name: { type: string }, entry_count: { type: integer, description: "how many rows still wait to be decided in the bundle" } }, required: [book, id, name, entry_count] } }
+      required: [ok, tier, books, items, provisional_count, missing_summary]
     response_kind: json
     auth: localhost
     caller: agent
     invariants:
       - "a row is the tab's when its assignee is the tab's tier id, or it is a task under a project whose owner is the tab's tier id, and it is neither done nor cancelled nor provisional; each row says which (`held_by`); the tab's id is not looked at, so a restarted or forked tab sees the same rows; a child tab (a tab with a parent) counts under the agent of its parent, so it sees the rows of its parent's tier"
       - "the rows of a book keep that book's one order and the books follow in the order given"
+      - "`missing_summary` lists the bundles that are the tab's by the same test as `/deck/proposals` (its tier's, or put forward by its own tab) and have a blank summary, a bundle at a time with its book, number, name and the number of rows still to decide; the provisional rows that are in no bundle are not a bundle and are not listed"
     implementation: backend/routes/deck.py
 
   - method: GET
@@ -2710,6 +2724,24 @@ endpoints:
       - "the proposals of the tab's tier (whichever of its tabs put them forward); a proposal with nothing left to decide is not listed"
     implementation: backend/routes/deck.py
 
+  - method: GET
+    path: /deck/proposals/missing-summary-count
+    description: "how many open proposals have no summary, over all tiers of the books the tab may read (= `tabs deck proposals --count-missing-summary`)"
+    request_query:
+      tab: { type: string }
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        count: { type: integer }
+      required: [ok, count]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only the number is answered, no title or text of a proposal; a proposal with nothing left to decide is not counted"
+    implementation: backend/routes/deck.py
+
   - method: POST
     path: /deck/links
     description: "a tab ties two rows with a line: a dependency, a relation or a duplicate; a wait on another book is a line that names the book (= `tabs deck link`)"
@@ -2988,6 +3020,7 @@ endpoints:
               book:       { type: string }
               name:       { type: string, description: "the name the tab gave the bundle, else its day" }
               tab:        { type: string, nullable: true, description: "the tab that put forward last (a bundle is one of a tier and a name, whichever of the tier's tabs put rows in it): the conversation the screen goes to" }
+              tab_alive:  { type: boolean, description: "whether that tab is still there (a sleeping one is); the screen shows \"to the conversation\" for a bundle whose tab is alive and the button that takes the proposal back for one whose tab is gone (false for the bundle of no proposal)" }
               reason:     { type: string, description: "the one line that says why" }
               summary:    { type: string, description: "the one sentence that says what the proposal does; empty for a bundle made before it was kept, and for the bundle of provisional rows that are in no proposal" }
               context:    { type: string, description: "the gist of the conversation the proposal came out of; empty for a bundle made before it was kept" }
@@ -3005,7 +3038,7 @@ endpoints:
                     changes: { type: object, description: "for a change: `{field: {from, to}}` of title, done_condition, deadline and deadline_with (from and to as written), and of parent_id (from and to as `{id, level, title}` or null)" }
                     cancel:  { type: string, nullable: true, description: "for a change: the reason, when the row is to be cancelled" }
                   required: [id, kind, item, path, changes, cancel]
-            required: [id, book, name, tab, reason, summary, context, tier, created_at, entries]
+            required: [id, book, name, tab, tab_alive, reason, summary, context, tier, created_at, entries]
           description: "what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here"
         changed_count: { type: integer, description: "how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`)" }
         count: { type: integer, description: "how many things wait: the rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band)" }
@@ -3037,10 +3070,11 @@ endpoints:
               item_id:  { type: integer, description: "the row the line is about (for `reordered`, the row that moved: its siblings are in `GET /deck/operator/items`)" }
               at:       { type: string, description: "the time of the line, ISO 8601 with its offset" }
               writer_id: { type: string, description: "the tab that wrote it" }
+              writer_alive: { type: boolean, description: "whether that tab is still there (a sleeping one is); the screen shows \"to the conversation\" on the card of a tab that is alive and none on one whose tab is gone" }
               kind:     { type: string, enum: [created, fields_changed, state_changed, reordered], description: "what the line says happened" }
               payload:  { type: object, description: "`created`: `{level, title, parent_id, state, review: true}` (and `by_tier`, `operator_said` when the tab wrote them); `fields_changed`: `{<field>: {from, to}, review: true}` for one field (`title`, `done_condition` or `deliverable`), a line for each field; `state_changed`: `{from, to: \"cancelled\", reason, review: true}` (`reason` is the words the tab gave for the cancel); `reordered`: `{from, to, review: true}` where `from` and `to` are the row's places among its siblings (integers), a line for each row that moved" }
               item:     { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
-            required: [book, event_id, item_id, at, writer_id, kind, payload, item]
+            required: [book, event_id, item_id, at, writer_id, writer_alive, kind, payload, item]
           description: "the lines marked `review` that no `reviewed` line names yet, newest first"
       required: [ok, changes]
     response_kind: json
@@ -3232,7 +3266,7 @@ endpoints:
 
   - method: POST
     path: /deck/operator/proposals/{book}/{proposal}/conversation
-    description: "the screen opens the conversation a proposal is talked about in, before it moves there (the one door of \"to the conversation\" of a proposal): the tab that put it forward when it is there (a sleeping one is woken, as `/deck/operator/tabs/{tab}/open` does); when it is gone, the tab of the tier that made the bundle (for a bundle made before the tier was kept, the tier of the owner of its first row), opened as `tabs open` opens a tier tab when it was closed, and told which proposal the operator comes about (kind `asking`)"
+    description: "the screen opens the conversation a proposal is talked about in, before it moves there (the one door of \"to the conversation\" of a proposal): the tab that put it forward (a sleeping one is woken, as `/deck/operator/tabs/{tab}/open` does). No fork is made and no other tab is given the proposal: one whose tab is gone has no conversation (404 deck_tab_gone)"
     response:
       type: object
       properties:
@@ -3242,14 +3276,30 @@ endpoints:
         was:        { type: string, enum: [asleep, running] }
         opened:     { type: boolean }
         fork:       { type: boolean }
-        taken_over: { type: boolean, description: "true when the tab that put the proposal forward was gone and the tab of its tier was opened instead" }
-      required: [ok, tab, title, was, opened, fork, taken_over]
+      required: [ok, tab, title, was, opened, fork]
     response_kind: json
     auth: tailnet
     caller: operator
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard"
-      - "a proposal that is not there is 404 deck_not_found; one whose tab is gone goes to the tab of the tier that made it, else of the tier of any owner or assignee of its rows, else of a tier above those, else of the `normal` of an agent of the book, and is 409 deck_no_conversation only when this machine has none of them"
+      - "a proposal that is not there is 404 deck_not_found; one whose tab is gone is 404 deck_tab_gone, and no tab is placed, forked or told for it (the screen does not offer it; the operator takes it back with `POST /deck/operator/proposals/{book}/{proposal}/withdraw`)"
+    implementation: backend/routes/deck_operator.py
+
+  - method: POST
+    path: /deck/operator/proposals/{book}/{proposal}/withdraw
+    description: "the operator takes a proposal back (the button of a proposal whose tab is gone), by the service `POST /deck/proposals/{book}/{proposal}/withdraw` uses: its provisional rows are cancelled and its recorded changes dropped, and it leaves `proposals` of your-turn"
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        taken: { type: integer, description: "how many entries were taken back" }
+      required: [ok, taken]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "under /deck/operator/, closed to the tabs by the guard; the record says a human wrote every line, and the operator may take back a proposal whichever tab put it forward"
+      - "a proposal that is not there is 404 deck_not_found"
     implementation: backend/routes/deck_operator.py
 
   - method: POST
@@ -4073,6 +4123,8 @@ endpoints:
     caller: agent
     invariants:
       - "only from this machine"
+      - "the answer is the child's record with started, stops_at_once ({ account, name, instead, only } or null) and account_override (one line when the tier forces an account on its children and that took the place of the account named or the parent's choice, else null)"
+      - "a child on the account its tier forces (`only.child`) is pinned for no reason but a name that is that account and was pinned already; the account `--account` named is kept (account_named) only when it is not overridden"
     implementation: backend/routes/child_sessions.py
 
   - method: POST

@@ -2,6 +2,8 @@
 "your turn" and decides one whole or one entry at a time, and the guard judges what a tab puts forward before it is kept."""
 from __future__ import annotations
 
+import sqlite3
+
 from backend.tests.deck.deck_env import DECK_TIER_ID, add_child_tab, deck_env, make_tree  # noqa: F401
 
 
@@ -218,3 +220,59 @@ def test_a_decision_the_rules_refuse_writes_nothing_even_on_the_operators_words(
     refused = _decide(deck_env, bundle, operator_said=True)
     assert refused.status_code == 400 and any(code.startswith("missing_field") for code in _codes(refused))
     assert (_states(deck_env)["Fine"], _states(deck_env)["Bare"]) == ("provisional", "provisional")
+
+
+def _bundle_as(deck_env, ids, tab: str, name: str, titles: list[str]) -> int:
+    for title in titles:
+        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": tab, "proposal": name, "reason": "needs one", "summary": f"adds {name}", "context": "asked", "fields": {
+            "level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "owner": "me", "due": "2099-12-10", "done_condition": "it works"}})
+        assert put.status_code == 200, put.text
+    return put.json()["proposal"]
+
+
+def _blank_summary(deck_env, *names: str) -> None:
+    with sqlite3.connect(deck_env.root / "state" / "personal.sqlite") as connection:
+        connection.executemany("UPDATE proposals SET summary = '' WHERE name = ?", [(name,) for name in names])
+
+
+def _missing(deck_env, tab: str) -> list[dict]:
+    return deck_env.client.get("/deck/mine", params={"tab": tab}).json()["missing_summary"]
+
+
+def test_mine_lists_each_open_bundle_of_the_tier_with_no_summary_with_its_book_number_name_and_rows(deck_env):
+    ids = make_tree(deck_env)
+    blank = _bundle_as(deck_env, ids, "ses_deck", "map", ["Map screen", "Legend"])
+    _bundle_as(deck_env, ids, "ses_deck", "scale", ["Scale"])
+    child = add_child_tab(deck_env)
+    also_blank = _bundle_as(deck_env, ids, child, "grid", ["Grid"])
+    _blank_summary(deck_env, "map", "grid")
+    assert _missing(deck_env, "ses_deck") == [{"book": "personal", "id": blank, "name": "map", "entry_count": 2},
+                                              {"book": "personal", "id": also_blank, "name": "grid", "entry_count": 1}]
+    assert _missing(deck_env, child) == _missing(deck_env, "ses_deck")
+
+
+def test_mine_lists_nothing_for_a_tier_whose_bundles_all_have_a_summary(deck_env):
+    ids = make_tree(deck_env)
+    _bundle_as(deck_env, ids, "ses_deck", "map", ["Map screen"])
+    assert _missing(deck_env, "ses_deck") == []
+    assert _missing(deck_env, "ses_client") == []
+
+
+def test_mine_leaves_out_the_bundles_with_no_summary_that_are_another_tiers(deck_env):
+    ids = make_tree(deck_env)
+    _bundle_as(deck_env, ids, "ses_client", "legend", ["Legend"])
+    _bundle_as(deck_env, ids, "ses_deck", "map", ["Map screen"])
+    _blank_summary(deck_env, "legend")
+    assert _missing(deck_env, "ses_deck") == []
+    assert [bundle["name"] for bundle in _missing(deck_env, "ses_client")] == ["legend"]
+
+
+def test_mine_lists_a_bundle_with_no_summary_and_leaves_out_one_that_is_settled_or_taken_back(deck_env):
+    ids = make_tree(deck_env)
+    gone = _bundle_as(deck_env, ids, "ses_deck", "gone", ["Gone"])
+    _bundle_as(deck_env, ids, "ses_deck", "map", ["Map screen"])
+    _blank_summary(deck_env, "gone", "map")
+    assert [bundle["name"] for bundle in _missing(deck_env, "ses_deck")] == ["gone", "map"]
+    taken = deck_env.client.post(f"/deck/proposals/personal/{gone}/withdraw", json={"tab": "ses_deck"})
+    assert taken.status_code == 200, taken.text
+    assert [bundle["name"] for bundle in _missing(deck_env, "ses_deck")] == ["map"]

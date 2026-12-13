@@ -31,6 +31,7 @@ SAID_OPTION = "--operator-said"
 QUOTE_OPTION = "--operator-quote"
 REQUEST_OPTION = "--request"
 PROPOSAL_OPTION = "--proposal"
+COUNT_MISSING_SUMMARY = "--count-missing-summary"
 # What a bundle says about itself, written with the command that makes it (the second row put into a bundle needs none of them again).
 PROPOSAL_WORDS = ("--reason", "--summary", "--context")
 PROPOSAL_FIELDS = {"reason": "--reason", "summary": "--summary", "context": "--context"}
@@ -172,6 +173,16 @@ def _read(path: str, rest: list[str], tab: str, valued: set[str]) -> Plan:
     query = {"tab": tab, **({"book": given["--book"]} if "--book" in given else {}),
              **{name[2:]: given[name] for name in valued if name in given}}
     return Plan("GET", f"{path}?{urllib.parse.urlencode(query)}")
+
+
+def _proposals(rest: list[str], tab: str, session: str | None) -> Plan:
+    """`tabs deck proposals`: the proposals of the tab's tier, or with `--count-missing-summary` only the number of open proposals of all tiers
+    that have no summary (it takes no other word)."""
+    if COUNT_MISSING_SUMMARY not in rest:
+        return _read("/deck/proposals", rest, tab, set())
+    if len(rest) != 1:
+        raise BadWords(f"{COUNT_MISSING_SUMMARY} は、 ほかの語と一緒には使えません")
+    return Plan("GET", f"/deck/proposals/missing-summary-count?{urllib.parse.urlencode({'tab': tab})}")
 
 
 def _list(rest: list[str], tab: str, session: str | None) -> Plan:
@@ -448,7 +459,7 @@ _HANDLERS = {
     "mine": lambda rest, tab, session: _read("/deck/mine", rest, tab, set()),
     "order": lambda rest, tab, session: _read("/deck/order", rest, tab, set()),
     "review": lambda rest, tab, session: _read("/deck/review", rest, tab, set()),
-    "proposals": lambda rest, tab, session: _read("/deck/proposals", rest, tab, set()),
+    "proposals": _proposals,
     "withdraw": _withdraw,
     "decide": _decide,
     "marks": lambda rest, tab, session: _read("/deck/marks", rest, tab, set()),

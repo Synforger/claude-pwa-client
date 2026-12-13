@@ -41,10 +41,8 @@ def read_outlook(books: Sequence[tuple[str, DeckDatabase]], today: date) -> dict
 
 
 def _accounts_of(table: TierTable) -> list[str]:
-    """The accounts the table names (the default's, then each row's), once each, in that order."""
-    names = [table.default.parent, table.default.child]
-    for row in table.rows.values():
-        names += [row.parent, row.child]
+    """The accounts the table gives (the default's, then each row's, `only` applied), once each, in that order."""
+    names = [name for accounts in table.resolved_accounts() for name in (accounts.parent, accounts.child)]
     return [name for name in dict.fromkeys(names) if name]
 
 
