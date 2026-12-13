@@ -4,3 +4,7 @@
 # (scripts/ci/run_tests.py). A pull request or a push selects few tests, which a few jobs would hold; six jobs hold the
 # run of every test that a night's schedule or a change to a shared file starts, in about a minute and a half.
 ci_shards: 6
+#
+# ci_push_select: diff runs, after a push to the base branch, the tests the push's own changes need (TEST_BASE=<the commit
+# before the push>), as a pull request does; every test runs each night and before a release (docs/internals/verification.md).
+ci_push_select: diff
