@@ -610,6 +610,7 @@
   "deck.tab_gone_name": "閉じたタブ",
   "deck.proposal_none": "なし",
   "deck.proposal_decide_all": "この提案を通す",
+  "deck.proposal_withdraw": "取り下げる",
   "deck.proposal_decide_row": "この行だけ通す",
   "deck.talk_prefill_proposal": "提案『{text}』について: ",
   "deck.talk_prefill_change": "変更『{title}: {what}』について: ",

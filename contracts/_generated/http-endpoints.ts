@@ -2659,6 +2659,8 @@ export interface GetDeckOperatorYourTurnResponse {
       name: string
       /** the tab that put forward last (a bundle is one of a tier and a name, whichever of the tier's tabs put rows in it): the conversation the screen goes to */
       tab?: string | null
+      /** whether that tab is still there (a sleeping one is); the screen shows "to the conversation" for a bundle whose tab is alive and the button that takes the proposal back for one whose tab is gone (false for the bundle of no proposal) */
+      tab_alive: boolean
       /** the one line that says why */
       reason: string
       /** the one sentence that says what the proposal does; empty for a bundle made before it was kept, and for the bundle of provisional rows that are in no proposal */
@@ -2770,6 +2772,8 @@ export interface GetDeckOperatorChangesResponse {
       at: string
       /** the tab that wrote it */
       writer_id: string
+      /** whether that tab is still there (a sleeping one is); the screen shows "to the conversation" on the card of a tab that is alive and none on one whose tab is gone */
+      writer_alive: boolean
       /** what the line says happened */
       kind: "created" | "fields_changed" | "state_changed" | "reordered"
       /** `created`: `{level, title, parent_id, state, review: true}` (and `by_tier`, `operator_said` when the tab wrote them); `fields_changed`: `{<field>: {from, to}, review: true}` for one field (`title`, `done_condition` or `deliverable`), a line for each field; `state_changed`: `{from, to: "cancelled", reason, review: true}` (`reason` is the words the tab gave for the cancel); `reordered`: `{from, to, review: true}` where `from` and `to` are the row's places among its siblings (integers), a line for each row that moved */
@@ -3112,8 +3116,13 @@ export interface PostDeckOperatorProposalsBookProposalConversationResponse {
   was: "asleep" | "running"
   opened: boolean
   fork: boolean
-  /** true when the tab that put the proposal forward was gone and the tab of its tier was opened instead */
-  taken_over: boolean
+}
+
+/** POST /deck/operator/proposals/{book}/{proposal}/withdraw response */
+export interface PostDeckOperatorProposalsBookProposalWithdrawResponse {
+  ok: boolean
+  /** how many entries were taken back */
+  taken: number
 }
 
 /** POST /deck/operator/confirm request body */

@@ -3,18 +3,16 @@
 // says in that conversation that the claude is still being started and stops saying it when it takes input. Before this the door waited for the claude of a
 // sleeping tab (a minute or two) and the screen gave up after ten seconds with "could not connect", so the press came to nothing. The fork's first message
 // says what the question is (that text is the backend's: backend/tests/deck/test_row_conversation.py reads it; the test backend has no claude, so a fork's conversation is not
-// drawn here). The "Talk ›" of a proposal is sent to the tab that put it forward (the head tab of its tier when that is gone) with no fork, as quickly.
+// drawn here). The "Talk ›" of a proposal is sent to the tab that put it forward with no fork, as quickly; a proposal whose tab is gone has no "Talk ›", and no tab or fork is made for it.
 
 import { test, expect } from '@playwright/test'
-import { declareProposalsDeckBook, declareRetiredProposalsDeckBook, declareTalkDeckBook, dropProposalsDeckBook, dropRetiredProposalsDeckBook, dropTalkDeckBook } from '../../helpers/deck-sample.js'
+import { declareTalkDeckBook, declareTalkProposalsDeckBook, declareWithdrawProposalsDeckBook, dropTalkDeckBook, dropTalkProposalsDeckBook, dropWithdrawProposalsDeckBook } from '../../helpers/deck-sample.js'
 import { seedSession, setWorking } from '../../helpers/fixture.js'
 import { openClient } from '../../helpers/pwa.js'
 
 const HOME = 'ses_e2echatgld'
 const HEAD_TIER = 'tiers/AP/tiers/Deck'
 const OTHER_TIER = 'tiers/AP/tiers/Client'
-// A tier below the head tier's whose folder is gone: no tab works in it and none can be placed, so a press goes up to the head tab
-const RETIRED_TIER = `${HEAD_TIER}/tiers/Retired`
 // A press has to reach the conversation within this, the wake taking far longer (the screen's usual wait for a request is 10 s)
 const REACH_MS = 1500
 const SLOW_WAKE_SECONDS = 14
@@ -165,8 +163,8 @@ test.describe('regression: Talk › reaches a conversation of its question at on
 
 test.describe('regression: Talk › of a proposal reaches the tab that put it forward at once, with no fork', () => {
   test.use({ locale: 'ja-JP' })
-  test.beforeAll(() => declareProposalsDeckBook(TABS.sleeping.id))
-  test.afterAll(() => dropProposalsDeckBook())
+  test.beforeAll(() => declareTalkProposalsDeckBook(TABS.sleeping.id))
+  test.afterAll(() => dropTalkProposalsDeckBook())
   test.afterEach(async ({ request }) => { await setWakeSeconds(request, 0) })
 
   const card = (page, summary) => page.locator('[data-testid=deck-proposal]').filter({ has: page.locator('[data-testid=deck-proposal-title]', { hasText: summary }) })
@@ -188,36 +186,38 @@ test.describe('regression: Talk › of a proposal reaches the tab that put it fo
     await expect(byId(page, 'tab-waking-note')).toHaveCount(0, { timeout: (SLOW_WAKE_SECONDS + 10) * 1000 })
   })
 
-  test('the card of a proposal of a tab that is gone: the screen is in a tab of its tier within a second, and no fork is made', async ({ page, request }) => {
+  test('the card of a proposal of a tab that is gone has no "Talk ›" but "Take back", and the card of a tab that is there has "Talk ›" only', async ({ page, request }) => {
     await openYourTurn(page, request)
     await byId(page, 'deck-switch-proposals').click()
     await byId(page, 'deck-proposal').first().waitFor({ state: 'visible' })
     const before = (await sessionRows(request)).length
-    const { row, took } = await pressAndArrive(page, request, () => card(page, /「配備」の下に/).locator('[data-testid=deck-proposal-go]').click())
-    expect(took).toBeLessThan(REACH_MS)
-    expect(row.deck_fork ?? null).toBeNull()
-    expect(row.tier).toBe(OTHER_TIER)
+    await expect(card(page, /「配備」の下に/).locator('[data-testid=deck-proposal-go]')).toHaveCount(0)
+    await expect(card(page, /「配備」の下に/).locator('[data-testid=deck-proposal-withdraw]')).toHaveCount(1)
+    await expect(card(page, /提案の画面を/).locator('[data-testid=deck-proposal-go]')).toHaveCount(1)
+    await expect(card(page, /提案の画面を/).locator('[data-testid=deck-proposal-withdraw]')).toHaveCount(0)
     expect((await sessionRows(request)).length, 'no tab was made').toBe(before)
   })
 })
 
-test.describe('regression: Talk › of a proposal whose tier the folder lost goes to the tab of the tier above', () => {
+test.describe('regression: Take back of a proposal whose tab is gone takes it away, and makes no tab or fork', () => {
   test.use({ locale: 'ja-JP' })
-  test.beforeAll(() => declareRetiredProposalsDeckBook(TABS.sleeping.id, `agent_e2e:${RETIRED_TIER}`))
-  test.afterAll(() => dropRetiredProposalsDeckBook())
+  test.beforeAll(() => declareWithdrawProposalsDeckBook(TABS.sleeping.id))
+  test.afterAll(() => dropWithdrawProposalsDeckBook())
 
-  test('the card of a proposal of a tier no tab works in: the screen is in the head tab of the tier above within a second, the field names the proposal, and no fork or tab is made', async ({ page, request }) => {
+  test('the card goes from the screen and from the backend, the proposal of the tab that is there stays, and no tab is made', async ({ page, request }) => {
     await openYourTurn(page, request)
     await byId(page, 'deck-switch-proposals').click()
-    const card = page.locator('[data-testid=deck-proposal]').filter({ has: page.locator('[data-testid=deck-proposal-title]', { hasText: /廃した段の仕事を/ }) })
-    await card.waitFor({ state: 'visible' })
+    await byId(page, 'deck-proposal').first().waitFor({ state: 'visible' })
     const before = (await sessionRows(request)).length
-    const { sid, row, took } = await pressAndArrive(page, request, () => card.locator('[data-testid=deck-proposal-go]').click())
-    expect(took).toBeLessThan(REACH_MS)
-    expect(sid, 'the head tab of the tier above the retired one').toBe(TABS.head.id)
-    expect(row.deck_fork ?? null).toBeNull()
-    await expect(inputOf(page)).toHaveValue(/^提案『廃した段の仕事を/)
-    expect(await byId(page, 'deck-row-error').count(), 'no error line').toBe(0)
+    const gone = page.locator('[data-testid=deck-proposal]').filter({ has: page.locator('[data-testid=deck-proposal-title]', { hasText: /「配備」の下に/ }) })
+    await gone.locator('[data-testid=deck-proposal-withdraw]').click()
+    await expect(gone).toHaveCount(0)
+    await page.reload()
+    await openYourTurn(page, request)
+    await byId(page, 'deck-switch-proposals').click()
+    await byId(page, 'deck-proposal').first().waitFor({ state: 'visible' })
+    await expect(gone, 'still gone after a reload: the backend took it back').toHaveCount(0)
+    await expect(page.locator('[data-testid=deck-proposal]').filter({ has: page.locator('[data-testid=deck-proposal-title]', { hasText: /提案の画面を/ }) })).toHaveCount(1)
     expect((await sessionRows(request)).length, 'no tab was made').toBe(before)
   })
 })

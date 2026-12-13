@@ -610,6 +610,7 @@
   "deck.tab_gone_name": "A closed tab",
   "deck.proposal_none": "none",
   "deck.proposal_decide_all": "Pass this proposal",
+  "deck.proposal_withdraw": "Take back",
   "deck.proposal_decide_row": "Pass only this row",
   "deck.talk_prefill_proposal": "About the proposal '{text}': ",
   "deck.talk_prefill_change": "About the change '{title}: {what}': ",

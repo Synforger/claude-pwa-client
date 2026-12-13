@@ -16,7 +16,7 @@ from backend._common.state import SessionDef
 from backend.deck.doors import fork_door, row_conversation, tab_opener, tier_holder
 from backend.routes import tab_waking
 from backend.tests.deck.deck_env import AGENT, DECK_TIER, DECK_TIER_ID, add_child_tab, deck_env, make_tree, wait_for  # noqa: F401
-from backend.tests.deck.test_proposal_conversation import PLACE_TIER, agent_tree, put_tab_in_tier, record_placing, stand_book_in
+from backend.tests.deck.holder_env import PLACE_TIER, agent_tree, put_tab_in_tier, record_placing, stand_book_in
 
 
 @pytest.fixture

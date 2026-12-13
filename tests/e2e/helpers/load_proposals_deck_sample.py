@@ -1,12 +1,11 @@
 """Fills the notebook of the test backend with the proposals the operator reads on "your turn" ▸ proposals, for the scenario that draws them
 (`scenarios/_golden/deck-proposals.spec.js`, through `helpers/deck-sample.js`).
 
-    python load_proposals_deck_sample.py <notebook file> <id of the tab that puts the first bundle forward> [<a tier the folder lost>]
+    python load_proposals_deck_sample.py <notebook file> <id of the tab that puts the first bundle forward>
 
 A goal over three projects with the tasks of each; four kinds of what a tab hands over: a bundle of a tab that is open (a sentence, a reason and a
 conversation; rows put forward, one that moves to another project, one whose title changes, one cancelled), a bundle of a tab that is gone, a bundle made
 before the three texts were kept (empty ones, no tier), and a provisional row that is in no bundle; and a question of the operator's whose tab is gone.
-With a tier the folder lost, one more bundle: that of a tab that is gone, made by that tier, whose rows that tier owns (the press has to go up to a tier above it).
 A notebook that already has rows is left as it is.
 """
 from __future__ import annotations
@@ -37,8 +36,8 @@ def _day(offset: int) -> str:
     return (date.today() + timedelta(days=offset)).isoformat()
 
 
-def build_proposals_sample(database: DeckDatabase, open_tab: str, retired_tier: str | None = None) -> None:
-    """Fill an empty file (see the module docstring); `open_tab` is the id of a tab the screen lists, `retired_tier` the tier of the extra bundle."""
+def build_proposals_sample(database: DeckDatabase, open_tab: str) -> None:
+    """Fill an empty file (see the module docstring); `open_tab` is the id of a tab the screen lists."""
     deck = Writer(WriterKind.TAB, open_tab, tier=DECK_TIER)
     client = Writer(WriterKind.TAB, GONE_TAB, tier=CLIENT_TIER)
     make = lambda writer, **fields: item_service.create_item(database, writer, Item(**fields)).id or 0  # noqa: E731
@@ -81,15 +80,6 @@ def build_proposals_sample(database: DeckDatabase, open_tab: str, retired_tier: 
                                                       done_condition=f"{title}が済む", due=_day(8), state=State.PROVISIONAL),
                                proposal="配備の前", words=gone_words)
 
-    # a bundle of a tier the folder lost: no tab of it, none to place; the tiers above it have one
-    if retired_tier is not None:
-        retired = Writer(WriterKind.TAB, OLD_GONE_TAB, tier=retired_tier)
-        retired_words = ProposalWords(reason="廃した段の仕事が束に残っているため", summary="廃した段の仕事を『配備』の下へ移す準備を 1 本足す",
-                                      context="タブは、その段が無くなったと見た")
-        item_service.make_item(database, retired, Item(level=Level.TASK, parent_id=deploy, title="廃した段の仕事を数える", assignee=retired_tier, owner=retired_tier,
-                                                       done_condition="仕事が数えられる", due=_day(8), state=State.PROVISIONAL),
-                               proposal="廃した段", words=retired_words)
-
     # a bundle made before the three texts were kept: no sentence, no conversation, no tier
     old_row = make(OPERATOR_WRITER, level=Level.TASK, parent_id=deploy, title="配備の手順書を作る", assignee=CLIENT_TIER, owner=CLIENT_TIER,
                    done_condition="手順書が置かれる", due=_day(9), state=State.PROVISIONAL)
@@ -110,7 +100,7 @@ def main(argv: list[str]) -> int:
     """Fill the notebook file named in `argv` when it is empty (see the module docstring)."""
     with DeckDatabase.open(Path(argv[0]), clock=TickingClock()) as database:
         if not read_service.list_items(database):
-            build_proposals_sample(database, argv[1], argv[2] if len(argv) > 2 else None)
+            build_proposals_sample(database, argv[1])
     return 0
 
 
