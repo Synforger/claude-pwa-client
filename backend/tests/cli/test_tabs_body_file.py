@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from backend.tests.cli.test_tabs import Tabs, backend, family, tabs  # noqa: F401
+from backend.tests.cli.tabs_harness import Tabs, backend, family, tabs  # noqa: F401
 
 NOT_UTF8 = b"\x80\n"
 
