@@ -1,11 +1,13 @@
 // The kanban: a board of the tasks. The columns are states (not started, in progress, waiting, done in the last seven days), the bands across
 // are the projects under their goals (a goal's band shuts the projects under it), and a task is a card in the cell of its project and its state.
-// The bar of the task seat (the tiers, "you", the order, done and cancelled rows) cuts the cards. A card given to the operator is dragged to
+// The bar of the task seat (the tiers, "you", the order, done and cancelled rows) cuts the cards. The folds of the bands are the list's and the
+// gantt's (foldState.js): a band shut here is shut there. A card given to the operator is dragged to
 // another column of its own band to move the task; the backend decides, and a refusal opens the window that asks for what is missing.
 
-import { useCallback, useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { useT } from '../../i18n/t.js'
-import { foldKey, isOpen } from './boardData.js'
+import { isOpen } from './boardData.js'
+import { useFolds } from './foldState.js'
 import KanbanBand from './KanbanBand.jsx'
 import { kanbanBoard } from './kanbanData.js'
 import KanbanElsewhereDialog from './KanbanElsewhereDialog.jsx'
@@ -29,8 +31,7 @@ export default function KanbanView() {
   const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
   const { books, scope, onlyYou, showClosed, showProvisional } = useTaskRows(allBooks)
   const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
-  const [pressed, setPressed] = useState(() => new Map())
-  const toggle = useCallback((item) => setPressed((was) => new Map(was).set(foldKey(item), !isOpen(item, was))), [])
+  const { pressed, toggle } = useFolds()
   const board = useMemo(
     () => (today ? kanbanBoard(books, keepYours(taskEntries(books, scope), onlyYou), today, { showClosed, showProvisional }) : null),
     [books, scope, onlyYou, showClosed, showProvisional, today],
