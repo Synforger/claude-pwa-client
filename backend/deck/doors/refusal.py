@@ -74,6 +74,11 @@ def _approval_words(codes: list[str]) -> str:
     """` (…)` that says what to do instead for the codes of the approval line: write the operator's own words with it, or put it forward as a proposal."""
     heads = {code.partition(":")[0] for code in codes}
     words = []
+    if "needs_approval:decide" in codes:
+        words.append("提案を決めるのは操作者です。 操作者がこの会話で推奨どおりと言った時だけ、 その発話を添えて決めてください (--operator-said で最後の発話、 --operator-quote <原文> で会話に在る発話の一部)。 "
+                     "言われていなければ、 操作者があなたの番で決めるのを待ってください")
+        if all(code == "needs_approval:decide" for code in codes if code.startswith("needs_approval")):
+            heads.discard("needs_approval")
     if "needs_approval" in heads:
         words.append("これは操作者の言葉が要る物です (締切・操作者が頼んだ行の題と完了の条件と取りやめ・目標)。 頼まれていれば発話を添えて書いてください (--operator-said で最後の発話、 --operator-quote <原文> で会話に在る発話の一部)。 "
                      "自分から変えたい時は、 同じ命令に `--proposal <束の名>` を付けて提案にしてください (取りやめは `cancel <番号> --reason <理由> --proposal <束の名>`)。 操作者があなたの番で決めるまで、 行は書き換わりません")

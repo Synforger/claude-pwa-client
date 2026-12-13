@@ -109,3 +109,74 @@ def test_a_provisional_row_the_operator_made_stands_in_a_bundle_of_no_proposal(d
     deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {"level": "goal", "title": "Mine", "state": "provisional"}})
     (bundle,) = _proposals(deck_env)
     assert (bundle["id"], bundle["tab"], [entry["id"] for entry in bundle["entries"]]) == (None, None, [None])
+
+
+def _decide(deck_env, bundle: int, **body):
+    return deck_env.client.post(f"/deck/proposals/personal/{bundle}/decide", json={"tab": "ses_deck", **body})
+
+
+def _states(deck_env) -> dict[str, str]:
+    rows = deck_env.client.get("/deck/items", params={"tab": "ses_deck", "state": "all"}).json()["items"]
+    return {row["title"]: row["state"] for row in rows}
+
+
+def test_a_tab_decides_its_own_proposal_only_on_the_operators_words_and_the_rows_are_confirmed(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    first, second = _row(deck_env, ids, "First").json(), _row(deck_env, ids, "Second").json()
+    bundle = first["proposal"]
+    bare = _decide(deck_env, bundle)
+    assert _error(bare) == (403, "deck_refused") and _codes(bare) == ["needs_approval:decide"]
+    assert "提案を決めるのは操作者です" in bare.json()["detail"]["message"] and "--proposal" not in bare.json()["detail"]["message"]
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "go with the recommendations")
+    elsewhere = _decide(deck_env, bundle, operator_quote="something nobody said")
+    assert _error(elsewhere) == (409, "deck_refused") and _codes(elsewhere) == ["operator_quote_not_found"]
+    assert _states(deck_env)["First"] == "provisional"
+    decided = _decide(deck_env, bundle, operator_quote="go with the recommendations")
+    assert decided.status_code == 200, decided.text
+    assert (decided.json()["settled"], decided.json()["left"], decided.json()["told"]) == (2, 0, [])
+    assert (_states(deck_env)["First"], _states(deck_env)["Second"]) == ("todo", "todo") and _proposals(deck_env) == []
+    assert first["item"]["id"] != second["item"]["id"]
+
+
+def test_a_tab_decides_on_the_operators_last_words_and_one_entry_at_a_time(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    _row(deck_env, ids, "First")
+    bundle = _row(deck_env, ids, "Second").json()["proposal"]
+    (shown,) = _proposals(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: None)
+    assert _codes(_decide(deck_env, bundle, operator_said=True)) == ["no_operator_words"]
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "yes, the recommendations")
+    one = deck_env.client.post(f"/deck/proposals/personal/{bundle}/entries/{shown['entries'][0]['id']}/confirm", json={"tab": "ses_deck", "operator_said": True})
+    assert one.status_code == 200 and (one.json()["settled"], one.json()["left"]) == (1, 1)
+    entry_without_words = deck_env.client.post(f"/deck/proposals/personal/{bundle}/entries/{shown['entries'][1]['id']}/confirm", json={"tab": "ses_deck"})
+    assert _codes(entry_without_words) == ["needs_approval:decide"]
+    assert (_states(deck_env)["First"], _states(deck_env)["Second"]) == ("todo", "provisional")
+    missing = deck_env.client.post(f"/deck/proposals/personal/{bundle}/entries/9999/confirm", json={"tab": "ses_deck", "operator_said": True})
+    assert _codes(missing) == ["not_found:proposal_entry"]
+    assert _decide(deck_env, bundle, operator_said=True).json()["left"] == 0
+
+
+def test_a_decision_on_the_operators_words_writes_the_recorded_changes_and_the_new_parent(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    other = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
+        "level": "project", "parent_id": ids["goal"], "title": "Other", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}}).json()["item"]
+    put = deck_env.client.post("/deck/proposals/personal/changes", json={
+        "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed", "parent_id": other["id"]}, "proposal": "move", "reason": "belongs there"})
+    assert put.status_code == 200, put.text
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "go with it")
+    assert _error(_decide(deck_env, put.json()["proposal"])) == (403, "deck_refused")
+    decided = _decide(deck_env, put.json()["proposal"], operator_said=True)
+    assert decided.status_code == 200 and (decided.json()["settled"], decided.json()["left"]) == (1, 0)
+    row = deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]
+    assert (row["title"], row["parent_id"]) == ("Renamed", other["id"])
+
+
+def test_a_decision_the_rules_refuse_writes_nothing_even_on_the_operators_words(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    _row(deck_env, ids, "Fine")
+    bundle = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "Bare"}}).json()["proposal"]
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "go with it")
+    refused = _decide(deck_env, bundle, operator_said=True)
+    assert refused.status_code == 400 and any(code.startswith("missing_field") for code in _codes(refused))
+    assert (_states(deck_env)["Fine"], _states(deck_env)["Bare"]) == ("provisional", "provisional")

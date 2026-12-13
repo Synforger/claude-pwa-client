@@ -314,6 +314,18 @@ def test_a_write_to_another_book_is_judged_for_that_books_place_and_a_check_that
     assert _error(broken) == (503, "deck_check_failed")
 
 
+def test_a_tab_confirms_a_provisional_row_on_the_operators_words_and_not_without_them(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    provisional = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "Maybe", "assignee": "me", "due": "2026-12-10", "done_condition": "it works", "state": "provisional"}}).json()["item"]
+    state = f"/deck/items/personal/{provisional['id']}/state"
+    assert "operator_only:confirm_provisional" in _codes(deck_env.client.post(state, json={"tab": "ses_deck", "to": "todo"}))
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "put them all in")
+    assert _codes(deck_env.client.post(state, json={"tab": "ses_deck", "to": "todo", "operator_quote": "never said"})) == ["operator_quote_not_found"]
+    confirmed = deck_env.client.post(state, json={"tab": "ses_deck", "to": "todo", "operator_quote": "put them all in"})
+    assert confirmed.status_code == 200 and confirmed.json()["item"]["state"] == "todo"
+
+
 def test_a_write_that_only_a_human_may_make_is_refused_for_a_tab(deck_env):
     ids = make_tree(deck_env)
     asked = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {

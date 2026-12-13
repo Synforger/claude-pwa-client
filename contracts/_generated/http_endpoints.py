@@ -1118,6 +1118,42 @@ class PostDeckProposalsBookProposalWithdrawResponse(BaseModel):
     taken: int  # how many entries were taken back
 
 
+class PostDeckProposalsBookProposalDecideRequest(BaseModel):
+    """POST /deck/proposals/{book}/{proposal}/decide request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    operator_said: Optional[bool] = None  # decide on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none)
+    operator_quote: Optional[str] = None  # decide on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there)
+    at: Optional[str] = None
+
+
+class PostDeckProposalsBookProposalDecideResponse(BaseModel):
+    """POST /deck/proposals/{book}/{proposal}/decide response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    settled: int  # how many entries were written
+    left: int  # how many entries of the proposal are still to be decided
+    told: list[str]  # the tabs told (the tab that put the proposal forward, when nothing is left and it is not the deciding tab)
+
+
+class PostDeckProposalsBookProposalEntriesEntryConfirmRequest(BaseModel):
+    """POST /deck/proposals/{book}/{proposal}/entries/{entry}/confirm request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    operator_said: Optional[bool] = None  # decide on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none)
+    operator_quote: Optional[str] = None  # decide on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there)
+    at: Optional[str] = None
+
+
+class PostDeckProposalsBookProposalEntriesEntryConfirmResponse(BaseModel):
+    """POST /deck/proposals/{book}/{proposal}/entries/{entry}/confirm response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    settled: int  # how many entries were written
+    left: int  # how many entries of the proposal are still to be decided
+    told: list[str]  # the tabs told (the tab that put the proposal forward, when nothing is left and it is not the deciding tab)
+
+
 class GetDeckProposalsResponse(BaseModel):
     """GET /deck/proposals response"""
     model_config = ConfigDict(extra="forbid")
@@ -1776,6 +1812,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/proposals/{book}/rows"): "agent",
     ("main", "POST", "/deck/proposals/{book}/changes"): "agent",
     ("main", "POST", "/deck/proposals/{book}/{proposal}/withdraw"): "agent",
+    ("main", "POST", "/deck/proposals/{book}/{proposal}/decide"): "agent",
+    ("main", "POST", "/deck/proposals/{book}/{proposal}/entries/{entry}/confirm"): "agent",
     ("main", "GET", "/deck/proposals"): "agent",
     ("main", "POST", "/deck/links"): "agent",
     ("main", "DELETE", "/deck/links/{book}/{link}"): "agent",
