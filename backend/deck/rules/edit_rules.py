@@ -32,7 +32,7 @@ def edit_problems(before: Item, after: Item, ancestors: Sequence[Item], writer: 
     an outside list takes the list's title and conditions as they are (they are not the tab's words to change)."""
     problems: list[str] = []
     if before.needs_human and not writer.is_human:
-        if after.answer != before.answer:
+        if after.answer != before.answer and not writer.answers_for_human:
             problems.append("human_answer_required")
         if not after.needs_human:
             problems.append("human_only:needs_human")

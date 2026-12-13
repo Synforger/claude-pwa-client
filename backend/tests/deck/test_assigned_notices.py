@@ -49,7 +49,7 @@ def test_a_row_given_to_another_tier_by_a_change_tells_it_once(database: DeckDat
     assert moved.notices == (given(ids["task"], "beta"),)
     assert item_service.update_item(database, ALPHA, ids["task"], {"assignee": "beta"}).notices == ()
     assert item_service.update_item(database, ALPHA, ids["task"], {"next_step": "renamed"}).notices == ()
-    assert item_service.update_item(database, BETA.saying("rename it"), ids["task"], {"assignee": "beta", "title": "again"}).notices == ()
+    assert item_service.update_item(database, BETA.with_operator_said("rename it"), ids["task"], {"assignee": "beta", "title": "again"}).notices == ()
     back = item_service.update_item(database, BETA, ids["task"], {"assignee": "alpha"})
     assert back.notices == (given(ids["task"], "alpha", "again"),)
     to_operator = item_service.update_item(database, ALPHA, ids["task"], {"assignee": OPERATOR})

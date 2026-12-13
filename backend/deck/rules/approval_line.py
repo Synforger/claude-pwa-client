@@ -29,10 +29,10 @@ LEVELS_WITH_GUARDED_ORDER = frozenset({Level.GOAL, Level.PROJECT})
 
 
 def has_grounds(writer: Writer) -> bool:
-    """Whether the write is on the operator's word: the operator's own write, or a tab's that carries the operator's words.
-    The one place that decides it: the words are taken as they come today, and checking them against the conversation record
-    replaces the body of this function."""
-    return writer.is_human or bool(writer.operator_said)
+    """Whether the write is on the operator's word: the operator's own write, or a tab's that carries the operator's own words,
+    which the backend found in the conversation of the tab (`Writer.operator_said`, made at the door by `doors/operator_words.py`;
+    a tab cannot write them itself). The one place that decides it."""
+    return writer.answers_for_human
 
 
 @dataclass(frozen=True, slots=True)

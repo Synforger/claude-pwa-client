@@ -1473,8 +1473,10 @@ export interface PostDeckItemsRequest {
   source?: string | null
   /** an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there */
   at?: string | null
-  /** the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it */
-  operator_said?: string | null
+  /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What a tab may not start by itself (see the approval line) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
+  operator_said?: boolean | null
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation and in the words other tabs carried to it with `tabs send --operator-said`; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  operator_quote?: string | null
 }
 
 /** POST /deck/items response */
@@ -1557,8 +1559,10 @@ export interface PatchDeckItemsBookItemRequest {
   changes: Record<string, unknown>
   /** the time the record keeps */
   at?: string | null
-  /** the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it */
-  operator_said?: string | null
+  /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What a tab may not start by itself (see the approval line) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
+  operator_said?: boolean | null
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation and in the words other tabs carried to it with `tabs send --operator-said`; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  operator_quote?: string | null
 }
 
 /** PATCH /deck/items/{book}/{item} response */
@@ -1642,8 +1646,10 @@ export interface PostDeckItemsBookItemStateRequest {
   /** the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`) */
   due?: string | null
   at?: string | null
-  /** the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it */
-  operator_said?: string | null
+  /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What a tab may not start by itself (see the approval line) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
+  operator_said?: boolean | null
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation and in the words other tabs carried to it with `tabs send --operator-said`; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  operator_quote?: string | null
 }
 
 /** POST /deck/items/{book}/{item}/state response */
@@ -1874,6 +1880,8 @@ export interface PostDeckItemsBookItemAnswerRequest {
   tab: string
   answer: string
   at?: string | null
+  /** keep with the row what the operator last typed in the tab's conversation, which the backend reads from the record (= `tabs deck answer --operator-said`) */
+  operator_said?: boolean | null
 }
 
 /** POST /deck/items/{book}/{item}/answer response */
@@ -1952,8 +1960,10 @@ export interface PostDeckItemsBookReorderRequest {
   /** every row under the parent, once each, in the new order */
   ids: number[]
   at?: string | null
-  /** the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it */
-  operator_said?: string | null
+  /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What a tab may not start by itself (see the approval line) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
+  operator_said?: boolean | null
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation and in the words other tabs carried to it with `tabs send --operator-said`; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  operator_quote?: string | null
 }
 
 /** POST /deck/items/{book}/reorder response */
@@ -2310,7 +2320,7 @@ export interface GetDeckOperatorYourTurnResponse {
       /** [blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it */
       order_key: (number | string)[]
     })[]
-  /** done, newest first, with the answer in the row (the screen shows them under `answered`) */
+  /** done within the last 7 days (counted from the last move to done, as a fork of Deck is kept after its row is closed), newest first, with the answer in the row (the screen shows them under `answered`) */
   answered: ({
       item: {
         id: number
@@ -2451,6 +2461,8 @@ export interface GetDeckOperatorYourTurnResponse {
           level: string
           title: string
         })[]
+      /** the tab that made the row (the writer of the first line of its record, when it is a tab): the conversation the screen goes to for a row with no counterpart_tab */
+      made_by?: string | null
     })[]
   /** how many rows are in `open` (the number on the screen's band) */
   count: number

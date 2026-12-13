@@ -15,7 +15,7 @@ from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, goal, proj
 
 ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")
-ALPHA_SAID = ALPHA.saying("rename it, please")
+ALPHA_SAID = ALPHA.with_operator_said("rename it, please")
 
 
 def codes(call) -> list[str]:
@@ -30,8 +30,8 @@ def cancel(database: DeckDatabase, writer, item_id: int):
 
 def test_a_write_is_on_the_operators_word_when_it_is_the_operators_or_a_tab_carries_their_words() -> None:
     assert has_grounds(HUMAN) and has_grounds(ALPHA_SAID)
-    assert not has_grounds(ALPHA) and not has_grounds(ALPHA.saying("   ")) and not has_grounds(ALPHA.saying(None))
-    assert ALPHA.saying("  go  ").operator_said == "go"
+    assert not has_grounds(ALPHA) and not has_grounds(ALPHA.with_operator_said("   ")) and not has_grounds(ALPHA.with_operator_said(None))
+    assert ALPHA.with_operator_said("  go  ").operator_said == "go"
 
 
 def test_a_tab_makes_a_goal_or_a_project_only_on_the_operators_word_or_as_a_proposal(database: DeckDatabase) -> None:
@@ -107,7 +107,7 @@ def test_a_task_a_tab_was_given_is_returned_to_the_one_who_asked_not_cancelled(d
     assert codes(lambda: cancel(database, ALPHA, given)) == ["needs_approval:cancel"]
     item_service.update_item(database, BETA, given, {"assignee": "gamma"})
     assert codes(lambda: cancel(database, tab("gamma"), given)) == ["not_the_requester"]
-    assert cancel(database, BETA.saying("the operator said to drop it"), given).item.state is State.CANCELLED
+    assert cancel(database, BETA.with_operator_said("the operator said to drop it"), given).item.state is State.CANCELLED
 
 
 def test_the_record_keeps_the_tier_that_asked_and_the_words_it_wrote_on(database: DeckDatabase) -> None:

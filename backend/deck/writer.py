@@ -1,5 +1,5 @@
 """Who writes a row: a kind (the operator or a tab), the id that goes into the record, for a tab the id of the tier it
-works in (the id that `owner` and `assignee` hold), and the words of the operator it writes on the ground of. The mouth that
+works in (the id that `owner` and `assignee` hold), and the words of the operator that a tab's write carries. The mouth that
 receives the write (HTTP, `tabs deck`) makes it;
 `backend/deck/` records what it is given. Used by every write of `service/`.
 """
@@ -13,8 +13,10 @@ from backend.deck.vocabulary import WriterKind
 @dataclass(frozen=True, slots=True)
 class Writer:
     """`id` is what the record keeps (a tab's id, or the operator's name); `tier` is the tab's tier id, which decides whose
-    row it may close. `operator_said` is the operator's own words a tab writes on the ground of, for what a tab may not start by
-    itself (`rules/approval_line.py`); whether it is ground enough is that file's to say."""
+    row it may close. `operator_said` is the operator's own words that the backend found for the write, never something the tab
+    wrote and the backend did not check: the last thing the operator typed in the tab's conversation, or the words a tab quoted
+    that the record of the conversation holds (`doors/operator_words.py`). A write that carries it may give a row that needs a
+    human's answer the answer the operator said, and is on the operator's word for the approval line (`rules/approval_line.py`)."""
 
     kind: WriterKind
     id: str
@@ -25,6 +27,11 @@ class Writer:
     def is_human(self) -> bool:
         return self.kind is WriterKind.HUMAN
 
-    def saying(self, operator_said: str | None) -> Writer:
-        """The same writer, writing on the ground of the operator's words `operator_said` (none for a blank text)."""
-        return replace(self, operator_said=operator_said.strip() if operator_said and operator_said.strip() else None)
+    @property
+    def answers_for_human(self) -> bool:
+        """Whether the operator's own word is behind this write: the operator, or a tab that carries the operator's own words."""
+        return self.is_human or bool(self.operator_said)
+
+    def with_operator_said(self, said: str | None) -> Writer:
+        """The same writer carrying the words the operator said (none for a blank text)."""
+        return replace(self, operator_said=said.strip() if said and said.strip() else None)

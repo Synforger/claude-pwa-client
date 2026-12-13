@@ -12,7 +12,7 @@ from backend.deck.vocabulary import State
 from backend.tests.deck.builders import HUMAN, goal, project, subtask, tab, task
 
 TAB = tab("alpha")
-TAB_ON_WORD = TAB.saying("move the deadline to the 25th")
+TAB_ON_WORD = TAB.with_operator_said("move the deadline to the 25th")
 PLACED = task(deadline="2026-12-20", deadline_with="the client", due="2026-12-19")
 NONE = task()
 LEGACY = task(deadline="2026-12-20", due="2026-12-19")

@@ -11,7 +11,7 @@ from backend.deck.vocabulary import OPERATOR, EventKind, Health, State, WriterKi
 from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, build_tree, goal, project, subtask, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
-ALPHA_SAID = ALPHA.saying("rename it")
+ALPHA_SAID = ALPHA.with_operator_said("rename it")
 
 
 def codes(call) -> list[str]:

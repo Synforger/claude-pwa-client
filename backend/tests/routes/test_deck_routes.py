@@ -143,23 +143,77 @@ def test_a_write_a_tab_may_not_start_by_itself_is_refused_with_the_way_out_and_g
         "level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}})
     assert _error(made) == (403, "deck_refused") and _codes(made) == ["needs_approval:make_project"]
     message = made.json()["detail"]["message"]
-    assert "--operator-said" in message and "tabs deck ask" in message
-    said = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": "make a second project", "fields": {
+    assert "--operator-said" in message and "--operator-quote" in message and "tabs deck ask" in message
+    said = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": {
         "level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}})
     assert said.status_code == 200
     renamed = deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={"tab": "ses_deck", "changes": {"title": "Other"}})
     assert _error(renamed) == (403, "deck_refused") and _codes(renamed) == ["needs_approval:title"]
     assert deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={
-        "tab": "ses_deck", "operator_said": "call it Other", "changes": {"title": "Other"}}).status_code == 200
+        "tab": "ses_deck", "operator_said": True, "changes": {"title": "Other"}}).status_code == 200
     state = f"/deck/items/personal/{ids['task']}/state"
     dropped = deck_env.client.post(state, json={"tab": "ses_deck", "to": "cancelled", "reason": "not needed"})
     assert _error(dropped) == (403, "deck_refused") and _codes(dropped) == ["needs_approval:cancel"]
     order = {"tab": "ses_deck", "parent_id": ids["goal"], "ids": sorted([ids["project"], said.json()["item"]["id"]], reverse=True)}
     ordered = deck_env.client.post("/deck/items/personal/reorder", json=order)
     assert _error(ordered) == (403, "deck_refused") and _codes(ordered) == ["needs_approval:reorder"]
-    assert deck_env.client.post("/deck/items/personal/reorder", json={**order, "operator_said": "put the second first"}).status_code == 200
+    assert deck_env.client.post("/deck/items/personal/reorder", json={**order, "operator_said": True}).status_code == 200
     assert deck_env.client.post(state, json={"tab": "ses_deck", "to": "cancelled", "reason": "not needed",
-                                             "operator_said": "drop that task"}).status_code == 200
+                                             "operator_said": True}).status_code == 200
+
+
+def _rename(deck_env, ids, **words):
+    return deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={
+        "tab": "ses_deck", "changes": {"title": "Other"}, **words})
+
+
+def test_a_quote_of_the_operators_words_is_found_in_the_conversation_and_the_write_keeps_them(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote.strip() == "call the task Other")
+    renamed = _rename(deck_env, ids, operator_quote="  call the task Other ")
+    assert renamed.status_code == 200 and renamed.json()["item"]["title"] == "Other"
+    assert deck_env.guard.calls("write")[-1]["text"].endswith("call the task Other")
+    elsewhere = _rename(deck_env, ids, operator_quote="call it Another")
+    assert _error(elsewhere) == (409, "deck_refused") and _codes(elsewhere) == ["operator_quote_not_found"]
+    assert "操作者の発話" in elsewhere.json()["detail"]["message"]
+    row = deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]
+    assert row["title"] == "Other"
+
+
+def test_a_write_on_the_operators_last_words_is_refused_when_the_conversation_holds_none_and_the_tab_cannot_write_them(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: None)
+    refused = _rename(deck_env, ids, operator_said=True)
+    assert _error(refused) == (409, "deck_refused") and _codes(refused) == ["no_operator_words"]
+    plain = _rename(deck_env, ids)
+    assert _error(plain) == (403, "deck_refused") and _codes(plain) == ["needs_approval:title"]
+    assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Task"
+
+
+def test_the_operators_words_the_guard_refuses_leave_the_row_as_it_was(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: True)
+    deck_env.guard.answer(write={"refuse_containing": "SECRET", "reason": "names a boundary"})
+    refused = _rename(deck_env, ids, operator_quote="rename it for the SECRET client")
+    assert _error(refused) == (403, "deck_refused")
+    assert refused.json()["detail"]["params"]["reason"] == "names a boundary" and refused.json()["detail"]["params"]["hits"] == ["SECRET"]
+    assert "SECRET" in deck_env.guard.calls("write")[-1]["text"]
+    assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Task"
+
+
+def test_the_quote_is_asked_at_every_door_of_the_approval_line(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "the words")
+    made = {"tab": "ses_deck", "book": "personal", "operator_quote": "other words", "fields": {
+        "level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}}
+    assert _codes(deck_env.client.post("/deck/items", json=made)) == ["operator_quote_not_found"]
+    assert deck_env.client.post("/deck/items", json={**made, "operator_quote": "the words"}).status_code == 200
+    state = f"/deck/items/personal/{ids['task']}/state"
+    assert _codes(deck_env.client.post(state, json={"tab": "ses_deck", "to": "cancelled", "reason": "r", "operator_quote": "x"})) == [
+        "operator_quote_not_found"]
+    assert deck_env.client.post(state, json={"tab": "ses_deck", "to": "cancelled", "reason": "r", "operator_quote": "the words"}).status_code == 200
+    order = {"tab": "ses_deck", "parent_id": ids["goal"], "ids": [ids["project"]]}
+    assert _codes(deck_env.client.post("/deck/items/personal/reorder", json={**order, "operator_quote": "x"})) == ["operator_quote_not_found"]
 
 
 def test_a_task_a_tab_was_given_is_returned_to_the_one_who_asked_not_cancelled_at_the_door(deck_env):
@@ -252,6 +306,57 @@ def test_a_write_that_only_a_human_may_make_is_refused_for_a_tab(deck_env):
         "level": "goal", "title": "My goal", "deadline": "2099-12-31", "due": "2099-12-28", "done_condition": "x"}}).status_code == 403
 
 
+def _box3_row(deck_env) -> int:
+    ids = make_tree(deck_env)
+    return deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "subtask", "parent_id": ids["task"], "title": "Pay", "assignee": "operator", "due": "2099-12-01", "needs_human": True,
+        "recommendation": "no", "candidates": ["yes", "no"], "done_condition": "decided"}}).json()["item"]["id"]
+
+
+def test_a_tab_answers_a_row_that_needs_a_human_with_the_words_the_operator_said_in_its_conversation(deck_env, monkeypatch):
+    row = _box3_row(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "pay half now")
+    answered = deck_env.client.post(f"/deck/items/personal/{row}/answer", json={"tab": "ses_deck", "answer": "half", "operator_said": True})
+    assert answered.status_code == 200
+    item = answered.json()["item"]
+    assert (item["state"], item["answer"], item["done_evidence"]) == ("done", "half", "operator said: pay half now")
+    assert "pay half now" in deck_env.guard.calls("write")[-1]["text"]
+
+
+def test_the_operators_words_are_never_taken_from_the_tab_and_a_conversation_with_none_writes_nothing(deck_env, monkeypatch):
+    row = _box3_row(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: None)
+    refused = deck_env.client.post(f"/deck/items/personal/{row}/answer", json={"tab": "ses_deck", "answer": "half", "operator_said": True})
+    assert _error(refused) == (409, "deck_refused") and _codes(refused) == ["no_operator_words"]
+    assert "操作者の発話" in refused.json()["detail"]["message"]
+    plain = deck_env.client.post(f"/deck/items/personal/{row}/answer", json={"tab": "ses_deck", "answer": "half"})
+    assert _error(plain) == (403, "deck_refused") and "human_answer_required" in _codes(plain)
+    shown = deck_env.screen.get("/deck/operator/your-turn").json()
+    assert [entry["item"]["id"] for entry in shown["open"]] == [row]
+
+
+def test_the_operators_words_the_guard_refuses_leave_the_row_as_it_was_with_no_answer_and_no_line_of_the_words(deck_env, monkeypatch):
+    row = _box3_row(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "pay it from the SECRET account")
+    deck_env.guard.answer(write={"refuse_containing": "SECRET", "reason": "names a boundary"})
+    refused = deck_env.client.post(f"/deck/items/personal/{row}/answer", json={"tab": "ses_deck", "answer": "half", "operator_said": True})
+    assert _error(refused) == (403, "deck_refused")
+    assert refused.json()["detail"]["params"]["reason"] == "names a boundary" and refused.json()["detail"]["params"]["hits"] == ["SECRET"]
+    assert "SECRET" in deck_env.guard.calls("write")[-1]["text"]
+    item = deck_env.client.get(f"/deck/items/personal/{row}", params={"tab": "ses_deck"}).json()["item"]
+    assert (item["state"], item["answer"], item["done_evidence"]) == ("todo", None, None)
+    assert [entry["item"]["id"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]] == [row]
+    assert deck_env.screen.get("/deck/operator/your-turn").json()["answered"] == []
+
+
+def test_a_tab_that_does_not_hold_the_row_cannot_close_it_with_the_operators_words(deck_env, monkeypatch):
+    row = _box3_row(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "yes")
+    refused = deck_env.client.post(f"/deck/items/personal/{row}/answer", json={"tab": "ses_client", "answer": "yes", "operator_said": True})
+    assert refused.status_code in (403, 404)
+    assert [entry["item"]["id"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]] == [row]
+
+
 def _two_tasks_with_a_wait(deck_env):
     ids = make_tree(deck_env)
     waiting = deck_env.client.post("/deck/items", json={"tab": "ses_client", "book": "personal", "fields": {
@@ -307,7 +412,7 @@ def test_a_tab_is_not_told_of_what_it_wrote_itself(deck_env):
 
 def test_the_questions_a_tab_asks_come_in_the_one_order_with_their_marks(deck_env):
     ids = make_tree(deck_env)
-    late = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": "set the deadline", "fields": {
+    late = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": {
         "level": "task", "parent_id": ids["project"], "title": "Late", "assignee": "me", "done_condition": "x",
         "due": "2000-01-01", "deadline": "2000-01-02", "deadline_with": "the client"}}).json()["item"]["id"]
     mine = deck_env.client.get("/deck/mine", params={"tab": "ses_deck"}).json()["items"]

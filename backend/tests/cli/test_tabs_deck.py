@@ -63,6 +63,15 @@ def test_a_row_is_named_by_its_number_or_by_its_book_and_number() -> None:
         "tab": "ses_a", "book": "personal", "fields": {"level": "task", "title": "T", "parent_id": 3}}
     assert plan("todo", "personal#3", "--due", "2026-12-22")[1] == {
         "tab": "ses_a", "to": "todo", "due": "2026-12-22"}
+    assert plan("set", "personal#3", "--title", "x", "--operator-said")[1] == {
+        "tab": "ses_a", "changes": {"title": "x"}, "operator_said": True}
+    assert plan("cancel", "personal#3", "--reason", "r", "--operator-quote", "drop it")[1] == {
+        "tab": "ses_a", "to": "cancelled", "reason": "r", "operator_quote": "drop it"}
+    assert plan("add", "project", "P", "--parent", "personal#3", "--operator-said", "--operator-quote", "make it")[1] == {
+        "tab": "ses_a", "book": "personal", "operator_said": True, "operator_quote": "make it",
+        "fields": {"level": "project", "title": "P", "parent_id": 3}}
+    assert plan("reorder", "root", "2", "3", "--operator-quote", "put it first")[1] == {
+        "tab": "ses_a", "parent_id": None, "ids": [2, 3], "operator_quote": "put it first"}
     assert plan("list", "--parent", "personal#3")[0] == "/deck/items?tab=ses_a&book=personal&parent=3"
 
 
@@ -228,12 +237,12 @@ def test_a_tab_makes_works_and_closes_a_row_with_the_words_against_the_real_door
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}}).json()["item"]["id"]
     code, out, err = _run(call, capsys, "add", "project", "Project", "--parent", str(goal), "--owner", "me", "--deliverable", "a repo",
                           "--done-condition", "merged", "--purpose", "to ship",
-                          "--operator-said", "make the project")
+                          "--operator-said")
     assert (code, err) == (0, "") and out.startswith("書きました: personal#") and "プロジェクト" in out
     project = int(out.split("#")[1].split()[0])
     code, out, err = _run(call, capsys, "add", "task", "Write it", "--parent", str(project), "--assignee", "me", "--due", "2000-01-01",
                           "--deadline", "2000-01-02", "--deadline-with", "the client", "--done-condition", "it works", "--estimate-hours", "2",
-                          "--operator-said", "the deadline is the 2nd")
+                          "--operator-said")
     task = int(out.split("#")[1].split()[0])
     assert code == 0 and "期限 2000-01-02" in out
     code, out, _ = _run(call, capsys, "mine")
@@ -322,7 +331,7 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     assert "request_text: Do this by Friday" in _run(call, capsys, "show", str(row))[1]
     refused_title = _run(call, capsys, "set", str(row), "--title", "Renamed")
     assert refused_title[0] == 1 and "needs_approval:title" in refused_title[2] and "--operator-said" in refused_title[2]
-    assert _run(call, capsys, "set", str(row), "--title", "Renamed", "--operator-said", "rename it to Renamed")[0] == 0
+    assert _run(call, capsys, "set", str(row), "--title", "Renamed", "--operator-said")[0] == 0
     code, _, err = _run(call, capsys, "set", str(row), "--request", "other")
     assert code == 2 and "--request" in err
     code, _, err = _run(call, capsys, "ask", "Spend the money?", "--due", "2099-12-01", "--recommendation", "no", "--candidates", "yes,no",
@@ -332,6 +341,20 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     assert waiting["needs_human"] is True
     code, _, err = _run(call, capsys, "answer", str(waiting["id"]), "no")
     assert code == 1 and "human_answer_required" in err
+
+
+def test_answer_with_operator_said_asks_the_backend_to_read_the_operators_words(deck_env, monkeypatch, capsys) -> None:
+    make_tree(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "no, keep it")
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    code, _, err = _run(call, capsys, "ask", "Spend the money?", "--due", "2099-12-01", "--recommendation", "yes", "--candidates", "yes,no",
+                        "--box3")
+    assert (code, err) == (0, "")
+    (waiting,) = [entry["item"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]]
+    code, _, err = _run(call, capsys, "answer", str(waiting["id"]), "no", "--operator-said")
+    assert (code, err) == (0, "")
+    (answered,) = deck_env.screen.get("/deck/operator/your-turn").json()["answered"]
+    assert (answered["item"]["answer"], answered["item"]["done_evidence"]) == ("no", "operator said: no, keep it")
 
 
 def test_mine_says_which_rows_are_assigned_and_which_are_under_an_owned_project(deck_env, monkeypatch, capsys) -> None:

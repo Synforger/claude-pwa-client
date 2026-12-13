@@ -1,11 +1,12 @@
 // @vitest-environment jsdom
 //
-// "Your turn": what waits for the operator, with the way from the goal; a candidate button answers the row and the row moves to
-// "answered" with its answer; the top of a row goes to the counterpart tab's conversation; a provisional row is made firm.
+// "Your turn": what waits for the operator, in rows that are shut at first, with the way from the goal one step inside the other; the ▸ opens the
+// drawer of a row (its conclusion, recommendation, candidates, days, who asked and why) with the one button that decides by the recommendation;
+// every row of every group has a "Talk ›" that goes to the conversation of its tab, opening the tab first when it sleeps or is gone.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
 import YourTurn from '../../../src/features/deck/YourTurn.jsx'
@@ -16,7 +17,11 @@ import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.
 import { DECISION, OPEN_TALK, PROVISIONAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => {
+  // Only the date is fake: the days of the rows are written against it, and the timers the screen waits on stay real.
+  vi.useFakeTimers({ toFake: ['Date'] })
+  vi.setSystemTime(new Date('2026-12-13T10:00:00'))
   api.fetchYourTurn.mockResolvedValue(SAMPLE_RESPONSE)
+  api.postOpenTab.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false })
   setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1 }, { id: 'tab-other', title: 'Other', created_at: 2 }])
   setActiveId('tab-other')
   act(() => applyDeckFrame({ revisions: { personal: 1 }, your_turn: 2 }))
@@ -26,9 +31,12 @@ afterEach(() => {
   cleanup()
   act(() => { resetDeck(); setOverlay('deck', false); setSessions([]) })
   vi.resetAllMocks()
+  vi.useRealTimers()
 })
 
 const rowOf = (title) => screen.getAllByTestId('deck-row').find((row) => row.textContent.includes(title))
+const textOf = (row, testid) => row.querySelector(`[data-testid="${testid}"]`)?.textContent
+const part = (row, testid) => row.querySelector(`[data-testid="${testid}"]`)
 
 async function show() {
   render(<YourTurn />)
@@ -36,27 +44,51 @@ async function show() {
 }
 
 describe('the rows', () => {
-  it('shows each row with its way, state, conclusion, recommendation, due day and candidates', async () => {
+  it('shows each row shut, with its way as steps one inside the other, its state and its due day, and nothing of its drawer', async () => {
     await show()
     const row = rowOf('Where do the books live?')
-    expect(row.querySelector('[data-testid="deck-row-way"]').textContent).toBe('Ship Deck › Deck core › Tables and rules › ')
-    expect(row.querySelector('[data-testid="deck-row-state"]').textContent).toBe('To do')
-    expect(row.querySelector('[data-testid="deck-row-conclusion"]').textContent).toBe('One file for each boundary')
-    expect(row.querySelector('[data-testid="deck-row-recommendation"]').textContent).toContain('Under the boundary')
-    expect(row.querySelector('[data-testid="deck-row-due"]').textContent).toBe('Due 2026-12-13')
-    expect([...row.querySelectorAll('[data-testid="deck-choice"]')].map((button) => button.textContent)).toEqual(['Under the boundary', 'In the state folder'])
+    const steps = [...row.querySelectorAll('[data-testid="deck-row-way-step"]')]
+    expect(steps.map((step) => [step.dataset.level, step.textContent])).toEqual([['goal', 'Ship Deck'], ['project', 'Deck core'], ['task', 'Tables and rules']])
+    expect(steps[1].closest('.deck-turn-level-goal')).not.toBeNull()
+    expect(textOf(row, 'deck-row-title')).toBe('Where do the books live?')
+    expect(textOf(row, 'deck-row-state')).toBe('To do')
+    expect(textOf(row, 'deck-row-due')).toBe('due 12/13')
+    expect(part(row, 'deck-row-toggle').getAttribute('aria-expanded')).toBe('false')
+    expect(part(row, 'deck-row-drawer')).toBeNull()
+    expect(part(row, 'deck-row-conclusion')).toBeNull()
+    expect(part(row, 'deck-decide')).toBeNull()
+  })
+
+  it('puts every value in a cell of its own column, empty where the row has none, in the same order in every row', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [QUESTION, OPEN_TALK] })
+    await show()
+    for (const title of ['Where do the books live?', 'How should the week look on a phone?']) {
+      const columns = [...rowOf(title).querySelectorAll('[data-col]')].map((cell) => cell.dataset.col)
+      expect(columns).toEqual(['state', 'due', 'deadline', 'tab', 'tier', 'go'])
+    }
+    expect(rowOf('How should the week look on a phone?').querySelector('[data-col="deadline"]').textContent).toBe('')
+    expect(rowOf('Where do the books live?').querySelector('[data-col="deadline"]').textContent).toBe('⚑ 12/15')
+  })
+
+  it('names the columns once over the first group', async () => {
+    await show()
+    expect(screen.getByTestId('deck-turn-heads').textContent).toContain('Counterpart tab')
+    expect(document.querySelectorAll('[data-testid="deck-turn-heads"]')).toHaveLength(1)
   })
 
   it('gives the three groups in the order open, provisional, answered, with their counts', async () => {
     await show()
     const titles = [...document.querySelectorAll('.deck-group-title')].map((title) => title.textContent)
-    expect(titles).toEqual(['Your turn (2)', 'Confirm the provisional (1)', 'Answered (1)'])
+    expect(titles).toEqual(['Your turn (2)', 'Provisional (1)', 'Answered (1)'])
   })
 
-  it('keeps an answered row with its answer line', async () => {
+  it('keeps an answered row with its answer line, the time it was answered and "Answered" as its state', async () => {
     await show()
-    expect(screen.getByTestId('deck-answered-row').textContent).toContain('Name of the table')
-    expect(screen.getByTestId('deck-row-answer').textContent).toContain('items')
+    const row = screen.getByTestId('deck-answered-row')
+    expect(row.textContent).toContain('Name of the table')
+    expect(textOf(row, 'deck-row-answer')).toBe('Answer: items')
+    expect(textOf(row, 'deck-row-state')).toBe('Answered')
+    expect(textOf(row, 'deck-row-due')).toBe('12/11 10:00')
   })
 
   it('says nothing waits when the read has no open row', async () => {
@@ -73,56 +105,156 @@ describe('the rows', () => {
   })
 })
 
-describe('answering', () => {
-  it('answers with a candidate and moves the row to "answered" with its answer, and the open count goes down', async () => {
-    api.postAnswer.mockImplementation(async ({ text }) => ({ ok: true, item: answeredVersionOf(QUESTION, text), told: ['tab-deck'] }))
+describe('the drawer', () => {
+  const open = (title) => fireEvent.click(part(rowOf(title), 'deck-row-toggle'))
+
+  it('opens with the ▸ and shows the conclusion, the recommendation, the candidates with the recommended one marked, the days, who asked and why', async () => {
     await show()
-    fireEvent.click(rowOf('Where do the books live?').querySelectorAll('[data-testid="deck-choice"]')[1])
-    await waitFor(() => expect(screen.queryByText('Where do the books live?', { selector: '[data-testid="deck-row-title"]' })).not.toBeNull())
-    expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 13, text: 'In the state folder', recommend: false })
+    open('Where do the books live?')
+    const row = rowOf('Where do the books live?')
+    expect(part(row, 'deck-row-toggle').getAttribute('aria-expanded')).toBe('true')
+    expect(textOf(row, 'deck-drawer-conclusion')).toContain('One file for each boundary')
+    expect(textOf(row, 'deck-drawer-recommendation')).toContain('Under the boundary')
+    const candidates = [...row.querySelectorAll('[data-testid="deck-drawer-candidates"] .deck-turn-candidate')]
+    expect(candidates.map((candidate) => candidate.textContent)).toEqual(['Under the boundary', 'In the state folder'])
+    expect(candidates[0].className).toContain('deck-turn-candidate-recommended')
+    expect(part(row, 'deck-drawer-days').querySelector('dd').textContent).toBe('due 12/13 · ⚑ 12/15 (the operator)')
+    expect(textOf(row, 'deck-drawer-asked')).toContain('Deck tab')
+    expect(textOf(row, 'deck-drawer-why')).toContain('guard can read')
+    open('Where do the books live?')
+    expect(part(rowOf('Where do the books live?'), 'deck-row-drawer')).toBeNull()
+  })
+
+  it('leaves out a field the row does not have, and has no button for a row with no recommendation', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
+    await show()
+    open('How should the week look on a phone?')
+    const row = rowOf('How should the week look on a phone?')
+    expect(part(row, 'deck-drawer-recommendation')).toBeNull()
+    expect(part(row, 'deck-drawer-candidates')).toBeNull()
+    expect(part(row, 'deck-decide')).toBeNull()
+  })
+
+  it('decides by the recommendation with one button, and the row moves to "answered" with its answer, the open count going down', async () => {
+    api.postAnswer.mockResolvedValue({ ok: true, item: answeredVersionOf(DECISION, 'Yes'), told: [] })
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [DECISION, QUESTION] })
+    await show()
+    open('Spend on the extra seat?')
+    fireEvent.click(part(rowOf('Spend on the extra seat?'), 'deck-decide'))
     await waitFor(() => expect(screen.getAllByTestId('deck-answered-row')).toHaveLength(2))
+    expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 19, recommend: true })
     expect(screen.getAllByTestId('deck-row')).toHaveLength(1)
-    expect(screen.getAllByTestId('deck-answered-row')[0].textContent).toContain('Where do the books live?')
-    expect(screen.getAllByTestId('deck-row-answer')[0].textContent).toContain('In the state folder')
     expect(getDeckSnapshot().count).toBe(1)
   })
 
-  it('answers a recommendation that is no candidate as the recommendation of the row', async () => {
-    const odd = { ...DECISION, item: { ...DECISION.item, recommendation: 'Ask later' } }
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [odd] })
-    api.postAnswer.mockResolvedValue({ ok: true, item: answeredVersionOf(odd, 'Ask later'), told: [] })
+  it('has the button on a row only a human can finish too, with the note that a different answer is said in the conversation, and no field', async () => {
+    api.postAnswer.mockResolvedValue({ ok: true, item: answeredVersionOf(QUESTION, 'Under the boundary'), told: [] })
     await show()
-    fireEvent.click(rowOf('Spend on the extra seat?').querySelector('[data-testid="deck-choice"]'))
-    await waitFor(() => expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 19, text: 'Ask later', recommend: true }))
+    const row = rowOf('Where do the books live?')
+    expect(part(row, 'deck-row-lock')).not.toBeNull()
+    open('Where do the books live?')
+    expect(textOf(row, 'deck-row-human')).toContain('different answer in the conversation')
+    expect(row.querySelector('input')).toBeNull()
+    fireEvent.click(part(row, 'deck-decide'))
+    await waitFor(() => expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 13, recommend: true }))
   })
 
   it('keeps the row and shows the reason when the backend refuses', async () => {
     api.postAnswer.mockRejectedValue(new DeckApiError('deck_refused', 'その行は操作者の物ではありません', 409))
     await show()
-    fireEvent.click(rowOf('Where do the books live?').querySelector('[data-testid="deck-choice"]'))
-    const error = await screen.findByTestId('deck-row-error')
-    expect(error.textContent).toBe('その行は操作者の物ではありません')
+    open('Where do the books live?')
+    fireEvent.click(part(rowOf('Where do the books live?'), 'deck-decide'))
+    expect((await screen.findByTestId('deck-row-error')).textContent).toBe('その行は操作者の物ではありません')
     expect(screen.getAllByTestId('deck-row')).toHaveLength(2)
-    expect(rowOf('Where do the books live?').querySelector('[data-testid="deck-choice"]').disabled).toBe(false)
+    expect(part(rowOf('Where do the books live?'), 'deck-decide').disabled).toBe(false)
+  })
+
+  it('shows the answer and the proof of the operator\'s words on an answered row, with no button', async () => {
+    const said = { ...SAMPLE_RESPONSE.answered[0], item: { ...SAMPLE_RESPONSE.answered[0].item, done_evidence: 'operator said: take rows' } }
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, answered: [said] })
+    await show()
+    fireEvent.click(part(screen.getByTestId('deck-answered-row'), 'deck-row-toggle'))
+    const row = screen.getByTestId('deck-answered-row')
+    expect(textOf(row, 'deck-drawer-answer')).toContain('items')
+    expect(textOf(row, 'deck-drawer-evidence')).toContain('operator said: take rows')
+    expect(part(row, 'deck-decide')).toBeNull()
   })
 })
 
 describe('going to the conversation', () => {
-  it('moves to the counterpart tab and leaves the Deck screen when the top of a row is pressed', async () => {
+  it('moves to the counterpart tab and leaves the Deck screen when the head of a row is pressed, without opening a tab that is awake', async () => {
     act(() => setOverlay('deck', true))
     await show()
-    fireEvent.click(rowOf('Where do the books live?').querySelector('[data-testid="deck-row-head"]'))
+    fireEvent.click(part(rowOf('Where do the books live?'), 'deck-row-head'))
+    expect(getSessionsSnapshot().activeId).toBe('tab-deck')
+    expect(getUiSnapshot().overlays.deck).toBe(false)
+    expect(api.postOpenTab).not.toHaveBeenCalled()
+  })
+
+  it('moves to the same conversation when the "Talk ›" at the right of the row is pressed', async () => {
+    act(() => setOverlay('deck', true))
+    await show()
+    const go = part(rowOf('Where do the books live?'), 'deck-row-go')
+    expect(go.textContent).toBe('Talk ›')
+    fireEvent.click(go)
     expect(getSessionsSnapshot().activeId).toBe('tab-deck')
     expect(getUiSnapshot().overlays.deck).toBe(false)
   })
 
-  it('shows no button on the top of a row whose counterpart tab is not open, and says so', async () => {
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
+  it('opens a tab that sleeps first, and moves when the backend has opened it', async () => {
+    setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1, asleep: true }, { id: 'tab-other', title: 'Other', created_at: 2 }])
+    act(() => setOverlay('deck', true))
     await show()
-    const head = rowOf('How should the week look on a phone?').querySelector('[data-testid="deck-row-head"]')
-    expect(head.tagName).toBe('DIV')
-    expect(head.textContent).toContain('tab-gone')
-    expect(head.querySelector('[data-testid="deck-row-due"]').className).toContain('deck-row-due-late')
+    fireEvent.click(part(rowOf('Where do the books live?'), 'deck-row-go'))
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
+    expect(api.postOpenTab).toHaveBeenCalledWith('tab-deck')
+    expect(getUiSnapshot().overlays.deck).toBe(false)
+  })
+
+  it('opens a tab that is not in the list first and moves to it', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
+    api.postOpenTab.mockResolvedValue({ ok: true, tab: 'tab-gone', title: 'Gone', was: 'asleep', opened: true, fork: false })
+    act(() => setOverlay('deck', true))
+    await show()
+    const row = rowOf('How should the week look on a phone?')
+    expect(textOf(row, 'deck-row-tab')).toBe('tab-gone')
+    expect(textOf(row, 'deck-row-tab-note')).toBe('Not open')
+    expect(textOf(row, 'deck-row-due')).toBe('due 12/9')
+    expect(part(row, 'deck-row-due').className).toContain('deck-row-due-late')
+    fireEvent.click(part(row, 'deck-row-go'))
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-gone'))
+    expect(api.postOpenTab).toHaveBeenCalledWith('tab-gone')
+  })
+
+  it('stays on the screen and says so when the tab is gone for good or cannot be started', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
+    api.postOpenTab.mockRejectedValue(new DeckApiError('deck_tab_gone', 'そのタブはもうありません: tab-gone', 404))
+    act(() => setOverlay('deck', true))
+    await show()
+    fireEvent.click(part(rowOf('How should the week look on a phone?'), 'deck-row-head'))
+    expect((await screen.findByTestId('deck-row-error')).textContent).toBe('そのタブはもうありません: tab-gone')
+    expect(getSessionsSnapshot().activeId).toBe('tab-other')
+    expect(getUiSnapshot().overlays.deck).toBe(true)
+  })
+
+  it('puts the "Talk ›" on the answered rows too', async () => {
+    act(() => setOverlay('deck', true))
+    await show()
+    fireEvent.click(part(screen.getByTestId('deck-answered-row'), 'deck-row-go'))
+    expect(getSessionsSnapshot().activeId).toBe('tab-deck')
+  })
+
+  it('puts the "Talk ›" on a provisional row, going to the tab that made it when the row has no tab of its own', async () => {
+    act(() => setOverlay('deck', true))
+    await show()
+    fireEvent.click(part(screen.getByTestId('deck-provisional-row'), 'deck-row-go'))
+    expect(getSessionsSnapshot().activeId).toBe('tab-deck')
+  })
+
+  it('has no "Talk ›" on a provisional row with neither a tab of its own nor a tab that made it', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, provisional: [{ ...PROVISIONAL, made_by: null }] })
+    await show()
+    expect(part(screen.getByTestId('deck-provisional-row'), 'deck-row-go')).toBeNull()
   })
 })
 
@@ -141,5 +273,12 @@ describe('the provisional rows', () => {
     fireEvent.click(screen.getByTestId('deck-confirm'))
     expect((await screen.findByTestId('deck-row-error')).textContent).toBe('先に done_condition を埋めてください')
     expect(screen.getByTestId('deck-group-provisional')).not.toBeNull()
+  })
+
+  it('says it stays provisional until it is confirmed, in the same columns as the other rows', async () => {
+    await show()
+    const row = screen.getByTestId('deck-provisional-row')
+    expect(textOf(row, 'deck-row-provisional-note')).toContain('provisional')
+    expect([...row.querySelectorAll('[data-col]')].map((cell) => cell.dataset.col)).toEqual(['state', 'due', 'deadline', 'tab', 'tier', 'go'])
   })
 })

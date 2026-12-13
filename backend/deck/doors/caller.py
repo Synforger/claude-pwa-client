@@ -28,9 +28,6 @@ class Caller:
     def writer(self) -> Writer:
         return Writer(WriterKind.TAB, self.tab_id, tier=self.tier_id)
 
-    def writer_saying(self, operator_said: str | None) -> Writer:
-        """The writer of a write that carries the operator's words (`operator_said`) as its ground."""
-        return self.writer.saying(operator_said)
 
 
 def tier_id_of_tab(tab_id: str) -> str:

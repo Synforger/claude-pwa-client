@@ -14,10 +14,12 @@
                                              --request <text|@file> keeps the first words of a request as they were said (written
                                              once, with the row; no later write changes it)
     tabs deck set <id> [--book B] --<field> <value>...    change fields
-    The words of the approval line: `add`, `set`, `reorder` and the moves (`cancel` …) take --operator-said <text|@file>, the operator's own words
-                                             that the write is on the ground of. Without them a tab is refused what it may not start by itself
-                                             (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, the cancel
-                                             of a task or a project, the order of goals or of a goal's projects): put those forward with `ask` instead
+    The words of the approval line: `add`, `set`, `reorder` and the moves (`cancel` …) take --operator-said (the last thing the operator typed in
+                                             this conversation, which Deck reads from the record) or --operator-quote <text|@file> (a part of what
+                                             the operator said here, which Deck finds in the record or in the words `tabs send --operator-said` carried
+                                             to this tab). Without them a tab is refused what it may not start by itself (a goal or a project made, the
+                                             title or condition of a goal, a project or a task, a deadline, the cancel of a task or a project, the order
+                                             of goals or of a goal's projects): put those forward with `ask` instead
     tabs deck start <id> [--session S] [--estimate-head-usd $] [--estimate-children-usd $] [--estimate-hours H]
                                              take a row up (this conversation is written in the record). A task or subtask is taken
                                              up only with its three estimates: written before with `set`, or given here
@@ -29,7 +31,11 @@
                                              put a decision in front of the operator (it shows on their `your turn`). --box3 stands a
                                              question about what reaches people or outside, cannot be undone, money, keys or sudo:
                                              only a human's answer closes it
-    tabs deck answer <id> <text|@file>       write the answer the operator gave you in this conversation, and close the row
+    tabs deck answer <id> <text|@file> [--operator-said]
+                                             write the answer the operator gave you in this conversation, and close the row. A row that only a
+                                             human's answer closes (--box3) takes it only with --operator-said: Deck then reads what the operator
+                                             last typed in this conversation (you cannot write it) and keeps it with the row as the proof. Use it
+                                             when the operator decided something other than the recommendation
     tabs deck actual <id> [--head $] [--children $] [--hours H]
     tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>

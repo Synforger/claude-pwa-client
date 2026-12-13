@@ -21,6 +21,7 @@ from backend.deck.doors import actual_fill, book_reader, deck_wake, fork_door, n
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
 from backend.deck.doors.caller import Caller, caller_of
 from backend.deck.doors.open_books import database_of
+from backend.deck.doors.operator_words import operator_quote_is_said, operator_words_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.party import parties_of_a_write, with_parties_resolved
 from backend.deck.doors.refusal import raise_refused
@@ -29,6 +30,7 @@ from backend.deck.doors.standing import ensure_once
 from backend.deck.doors.tier_id import standing_name
 from backend.deck.doors.write_check import check_write
 from backend.deck.item import Item
+from backend.deck.writer import Writer
 from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
 from backend.deck.rules.source_key import split_source_key
@@ -259,6 +261,23 @@ async def get_calendar(request: Request, response: Response, tab: str, time_from
 # --- writing ---
 
 
+async def _writer_on_words(caller: Caller, last_said: bool | None, quote: str | None) -> tuple[Writer, str | None]:
+    """The writer of a write and the operator's words it carries. With `operator_quote` the backend looks for the quote in the
+    conversation of the tab (`operator_quote_not_found` when it is not there); with `operator_said` it reads what the operator last
+    typed there (`no_operator_words` when it holds none). The tab cannot make the words up: both are read from the record."""
+    if quote is not None and quote.strip():
+        if not await asyncio.to_thread(operator_quote_is_said, caller.tab_id, quote):
+            raise_refused(Refused(["operator_quote_not_found"]))
+        words: str | None = quote.strip()
+    elif last_said:
+        words = await asyncio.to_thread(operator_words_of, caller.tab_id)
+        if words is None:
+            raise_refused(Refused(["no_operator_words"]))
+    else:
+        return caller.writer, None
+    return caller.writer.with_operator_said(words), words
+
+
 def _fields_of(fields: dict[str, Any], caller: Caller) -> dict[str, Any]:
     """The fields of a row a tab wrote: the parties resolved (a name no tab answers to is refused), and a question of the
     operator's given the tab that asks it."""
@@ -277,7 +296,7 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, body.book or default_book_name(caller))
     fields = _fields_of(body.fields, caller)
-    writer = caller.writer_saying(body.operator_said)
+    writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
 
     def work() -> ChangeResult:
         if body.source:
@@ -285,7 +304,7 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
             return item_service.upsert_by_source(database, writer, name, source_id, fields, at=body.at)
         return item_service.make_item(database, writer, item_service.item_from_fields(fields), at=body.at)
 
-    result = await _write(declaration, judged_text(fields, body.operator_said), work)
+    result = await _write(declaration, judged_text(fields, said), work)
     _tell(caller, declaration, database, result)
     forked_to = await fork_door.fork_for_question(caller, declaration, database, result.item.id or 0) if result.created else None
     return {"ok": True, "book": declaration.name, "created": result.created, "forked_to": forked_to,
@@ -298,8 +317,8 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckItem
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     changes = _fields_of(body.changes, caller)
-    writer = caller.writer_saying(body.operator_said)
-    result = await _write(declaration, judged_text(changes, body.operator_said),
+    writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
+    result = await _write(declaration, judged_text(changes, said),
                           lambda: item_service.update_item(database, writer, item, changes, at=body.at))
     _tell(caller, declaration, database, result)
     forked_to = (await fork_door.fork_for_question(caller, declaration, database, item)
@@ -312,7 +331,7 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
     """Move a row to a state, with the reason of a cancel and the proof of a done."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    writer = caller.writer_saying(body.operator_said)
+    writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
 
     def move() -> ChangeResult:
         return item_service.move_state(database, writer, item, State(body.to), reason=body.reason, evidence=body.evidence,
@@ -325,7 +344,7 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
             raise Refused(["due_not_with_done"])
         return actual_fill.done_with_fill(database, writer, item, evidence=body.evidence, at=body.at)
 
-    result = await _write(declaration, judged_text({}, body.reason, body.evidence, body.operator_said), work)
+    result = await _write(declaration, judged_text({}, body.reason, body.evidence, said), work)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item),
             "told": _tell(caller, declaration, database, result)}
 
@@ -353,11 +372,17 @@ async def post_actual(request: Request, book: str, item: int, body: PostDeckItem
 
 @router.post("/deck/items/{book}/{item}/answer")
 async def post_answer(request: Request, book: str, item: int, body: PostDeckItemsBookItemAnswerRequest) -> dict:
-    """The tab that holds a question of the operator's writes the answer the operator gave it, and the row is done."""
+    """The tab that holds a question of the operator's writes the answer the operator gave it, and the row is done. With
+    `operator_said` the backend reads what the operator last typed in the tab's conversation and keeps it with the row, and a row
+    that needs a human's answer is answered by it (`no_operator_words` when the conversation holds none)."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    result = await _write(declaration, judged_text({}, body.answer), lambda: item_service.answer_item(
-        database, caller.writer, item, body.answer, at=body.at))
+    said = await asyncio.to_thread(operator_words_of, body.tab) if body.operator_said else None
+    if body.operator_said and said is None:
+        raise_refused(Refused(["no_operator_words"]))
+    writer = caller.writer.with_operator_said(said) if said else caller.writer
+    result = await _write(declaration, judged_text({}, body.answer, said), lambda: item_service.answer_item(
+        database, writer, item, body.answer, at=body.at))
     _tell(caller, declaration, database, result)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
 
@@ -367,8 +392,8 @@ async def post_reorder(request: Request, book: str, body: PostDeckItemsBookReord
     """Put the rows under a parent in a new order."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    writer = caller.writer_saying(body.operator_said)
-    moved = await _write(declaration, judged_text({}, body.operator_said), lambda: item_service.reorder_children(
+    writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
+    moved = await _write(declaration, judged_text({}, said), lambda: item_service.reorder_children(
         database, writer, body.parent_id, body.ids, at=body.at))
     rows = {row["id"]: row for row in await _in_thread(_rows, declaration, database)}
     return {"ok": True, "items": [rows[found.id or 0] for found in moved]}
