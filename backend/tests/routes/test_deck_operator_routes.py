@@ -61,7 +61,7 @@ def test_a_row_that_is_not_the_operators_is_not_answered_and_an_empty_answer_is_
 def test_only_the_operator_confirms_a_provisional_row_and_it_shows_in_your_turn_until_then(deck_env):
     ids = make_tree(deck_env)
     maybe = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Maybe", "state": "provisional"}}).json()["item"]["id"]
+        "level": "task", "due": "2099-12-19", "parent_id": ids["project"], "title": "Maybe", "state": "provisional"}}).json()["item"]["id"]
     assert [entry["item"]["id"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["provisional"]] == [maybe]
     missing = deck_env.screen.post("/deck/operator/confirm", json={"book": "personal", "item_id": maybe})
     assert missing.status_code == 400 and any(code.startswith("missing_field") for code in missing.json()["detail"]["params"]["codes"])
@@ -106,7 +106,7 @@ def test_the_screen_reads_every_book_with_the_picture_of_each_and_a_book_that_is
 def test_the_operator_is_stopped_by_an_open_dependency_as_a_tab_is(deck_env):
     ids = make_tree(deck_env)
     waiting = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Waits", "assignee": "me", "done_condition": "it works", **ESTIMATES}}).json()["item"]["id"]
+        "level": "task", "parent_id": ids["project"], "title": "Waits", "assignee": "me", "done_condition": "it works", "due": "2099-12-19", **ESTIMATES}}).json()["item"]["id"]
     deck_env.client.post("/deck/links", json={"tab": "ses_deck", "book": "personal", "item_id": waiting, "kind": "depends", "other_id": ids["task"]})
     refused = deck_env.screen.post(f"/deck/operator/items/personal/{waiting}/state", json={"to": "doing"})
     assert refused.status_code == 409 and refused.json()["detail"]["params"]["codes"] == [f"dependency_open:{ids['task']}"]

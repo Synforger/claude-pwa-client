@@ -17,7 +17,7 @@ def _codes(response) -> list[str]:
 
 def _task(deck_env, ids, **fields):
     return deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Another", "assignee": "me", "done_condition": "x", **fields}})
+        "level": "task", "parent_id": ids["project"], "title": "Another", "assignee": "me", "done_condition": "x", "due": "2099-12-19", **fields}})
 
 
 def test_the_request_is_kept_with_the_row_and_no_door_changes_it_after(deck_env):
@@ -36,11 +36,11 @@ def test_the_request_is_kept_with_the_row_and_no_door_changes_it_after(deck_env)
 def test_the_operator_makes_a_row_with_the_request_and_cannot_change_it_either(deck_env):
     ids = make_tree(deck_env)
     made = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Said", "assignee": DECK_TIER_ID, "done_condition": "x",
+        "level": "task", "due": "2099-12-19", "parent_id": ids["project"], "title": "Said", "assignee": DECK_TIER_ID, "done_condition": "x",
         "request_text": SAID}})
     assert made.status_code == 200 and made.json()["item"]["request_text"] == SAID
     mended = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "source": "list:9", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "From a list", "assignee": DECK_TIER_ID, "done_condition": "x",
+        "level": "task", "due": "2099-12-19", "parent_id": ids["project"], "title": "From a list", "assignee": DECK_TIER_ID, "done_condition": "x",
         "request_text": SAID}})
     again = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "source": "list:9", "fields": {"request_text": SAID, "title": "Renamed"}})
     assert mended.status_code == 200 and again.status_code == 200 and again.json()["item"]["title"] == "Renamed"
@@ -76,7 +76,7 @@ def test_a_child_tab_that_gives_a_row_to_its_own_parents_tier_tells_nobody(deck_
     ids = make_tree(deck_env)
     child = add_child_tab(deck_env)
     made = deck_env.client.post("/deck/items", json={"tab": child, "book": "personal", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "From the child", "assignee": "me", "done_condition": "x"}})
+        "level": "task", "due": "2099-12-19", "parent_id": ids["project"], "title": "From the child", "assignee": "me", "done_condition": "x"}})
     assert made.status_code == 200 and deck_env.typed == []
 
 
@@ -93,7 +93,7 @@ def test_mine_gives_the_rows_assigned_and_the_tasks_under_an_owned_project_and_s
 
 def _task_as(deck_env, tab: str, ids, title: str, assignee: str) -> int:
     return deck_env.client.post("/deck/items", json={"tab": tab, "book": "personal", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": title, "assignee": assignee, "done_condition": "x"}}).json()["item"]["id"]
+        "level": "task", "due": "2099-12-19", "parent_id": ids["project"], "title": title, "assignee": assignee, "done_condition": "x"}}).json()["item"]["id"]
 
 
 def test_a_question_stood_as_box3_is_answered_only_by_a_human(deck_env):

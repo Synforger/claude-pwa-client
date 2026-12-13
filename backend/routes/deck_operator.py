@@ -239,10 +239,15 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckOpera
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
     def move() -> ChangeResult:
-        return item_service.move_state(database, OPERATOR_WRITER, item, State(body.to), reason=body.reason, evidence=body.evidence, at=body.at)
+        return item_service.move_state(database, OPERATOR_WRITER, item, State(body.to), reason=body.reason, evidence=body.evidence,
+                                       due=body.due, at=body.at)
 
-    result = await _write(declaration, lambda: move() if State(body.to) is not State.DONE else actual_fill.done_with_fill(
-        database, OPERATOR_WRITER, item, evidence=body.evidence, at=body.at))
+    def done() -> ChangeResult:
+        if body.due is not None:
+            raise Refused(["due_not_with_done"])
+        return actual_fill.done_with_fill(database, OPERATOR_WRITER, item, evidence=body.evidence, at=body.at)
+
+    result = await _write(declaration, lambda: move() if State(body.to) is not State.DONE else done())
     told = notice_sender.tell(declaration.name, database, result.notices)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item), "told": told}
 
