@@ -246,6 +246,20 @@ def test_the_operators_words_are_never_taken_from_the_tab_and_a_conversation_wit
     assert [entry["item"]["id"] for entry in shown["open"]] == [row]
 
 
+def test_the_operators_words_the_guard_refuses_leave_the_row_as_it_was_with_no_answer_and_no_line_of_the_words(deck_env, monkeypatch):
+    row = _box3_row(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "pay it from the SECRET account")
+    deck_env.guard.answer(write={"refuse_containing": "SECRET", "reason": "names a boundary"})
+    refused = deck_env.client.post(f"/deck/items/personal/{row}/answer", json={"tab": "ses_deck", "answer": "half", "operator_said": True})
+    assert _error(refused) == (403, "deck_refused")
+    assert refused.json()["detail"]["params"]["reason"] == "names a boundary" and refused.json()["detail"]["params"]["hits"] == ["SECRET"]
+    assert "SECRET" in deck_env.guard.calls("write")[-1]["text"]
+    item = deck_env.client.get(f"/deck/items/personal/{row}", params={"tab": "ses_deck"}).json()["item"]
+    assert (item["state"], item["answer"], item["done_evidence"]) == ("todo", None, None)
+    assert [entry["item"]["id"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]] == [row]
+    assert deck_env.screen.get("/deck/operator/your-turn").json()["answered"] == []
+
+
 def test_a_tab_that_does_not_hold_the_row_cannot_close_it_with_the_operators_words(deck_env, monkeypatch):
     row = _box3_row(deck_env)
     monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "yes")
