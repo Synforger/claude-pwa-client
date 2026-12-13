@@ -54,7 +54,7 @@ from backend._common import config as _config
 from backend._common import state
 from backend._common.paths import FAVORITES_PATH, PLATFORM_ROOT
 from backend.terminal import input_ready
-from backend.terminal.tab_memo import memo_path
+from backend.terminal.tab_memo import log_not_made, memo_path
 from backend.terminal.tab_environment import read_environment, tab_environment
 from backend.terminal.pane_order import in_typing_order
 from backend.terminal.control_mode import (
@@ -124,7 +124,8 @@ def tmux_session_env_args(session_id: str, extra_env: dict | None) -> list[str]:
     - `PWA_FAVORITES` = お気に入りの file (= エージェントは 1 行足すだけで登録できる。 routes/favorites.py)
     - `PWA_NOTE`      = このタブのメモの file (= エージェントが書くと 📋 に出る。 routes/notes.py)
       The tier is chosen by the script that starts claude, so until one is known this is the agent
-      folder's `pages/<tab id>/memo.md`.
+      folder's `pages/<tab id>/memo.md`. A tab whose tier is known but has no folder is given none (= no memo is
+      made anywhere else).
     - `AGENT_PLATFORM_ROOT` = 器の根 (= backend が渡された時だけ。 タブの中の claude と hook が根を知る。
       tmux の session は backend の環境をそのまま受け継ぐとは限らない)
     - `AGENT_CHILD=1` = 子のタブの時だけ (= `tabs report` はこれで子と知る。 子かどうかはタブの記録が決め、
@@ -136,8 +137,12 @@ def tmux_session_env_args(session_id: str, extra_env: dict | None) -> list[str]:
     args = [
         "-e", f"PWA_SID={session_id}",
         "-e", f"PWA_FAVORITES={FAVORITES_PATH}",
-        "-e", f"PWA_NOTE={memo_path(session_id)}",
     ]
+    note = memo_path(session_id)
+    if note is None:
+        log_not_made(session_id, "memo")
+    else:
+        args.extend(["-e", f"PWA_NOTE={note}"])
     if PLATFORM_ROOT is not None:
         args.extend(["-e", f"AGENT_PLATFORM_ROOT={PLATFORM_ROOT}"])
     meta = state.sessions_meta.get(session_id)

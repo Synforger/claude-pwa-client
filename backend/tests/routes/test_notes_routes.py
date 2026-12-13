@@ -79,11 +79,17 @@ def test_a_tab_started_in_a_tier_has_its_memo_in_that_tier_folder(client, tabs, 
     assert (agent_folder / "tiers" / "alpha" / "pages" / a.id / "memo.md").read_text(encoding="utf-8") == "x"
 
 
-@pytest.mark.parametrize("tier", [None, "tiers/not-a-folder"])
-def test_a_tier_that_is_unknown_or_has_no_folder_places_the_memo_like_normal(tabs, agent_folder, monkeypatch, tier):
+def test_a_tab_whose_tier_is_not_known_places_the_memo_like_normal(tabs, agent_folder, monkeypatch):
     a, _ = tabs
-    started_in(monkeypatch, a, tier)
+    started_in(monkeypatch, a, None)
     assert memo_path(a.id) == agent_folder / "pages" / a.id / "memo.md"
+
+
+def test_a_tier_that_has_no_folder_has_no_place_for_the_memo(tabs, agent_folder, monkeypatch):
+    """What the tab of such a tier does is in `test_tab_memo_missing_folder.py`."""
+    a, _ = tabs
+    started_in(monkeypatch, a, "tiers/not-a-folder")
+    assert memo_path(a.id) is None
 
 
 def test_emptying_a_memo_removes_the_file_and_leaves_the_tabs_other_pages(client, tabs):

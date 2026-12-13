@@ -1,8 +1,8 @@
 """Everything `cpc retier` would change for one agent's folder: reads the configuration, the state and the folder, and
 writes nothing. Called by `retier.py`.
 
-The changes of the state files are worked out in `retier_stores.py`, those of `config.json` in `retier_config.py`. This
-file finds which agents own the folder and which tiers are theirs.
+The changes of the state files are worked out in `retier_stores.py`, those of the Deck books in `retier_deck.py`, those of
+`config.json` in `retier_config.py`. This file finds which agents own the folder and which tiers are theirs.
 """
 
 from __future__ import annotations
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from backend._common import paths
 from backend.accounts.tier_account_settings import tiers_holding
-from backend.cli import retier_config, retier_stores
+from backend.cli import retier_config, retier_deck, retier_stores
 from backend.cli.retier_changes import FileChange
 from backend.cli.retier_map import RetierMap
 
@@ -42,6 +42,7 @@ class Plan:
     unknown_mark_count: int
     conflict_count: int
     unserved_page_count: int
+    deck_folds: tuple[str, ...] = ()
 
 
 def read_settings() -> dict:
@@ -57,8 +58,10 @@ def owner_agents(settings: dict, agent_folder: Path) -> set[str]:
     return {agent_id for agent_id, folder in _agent_folders(settings).items() if folder == agent_folder}
 
 
-def build_plan(agent_folder: Path, retier_map: RetierMap) -> Plan:
-    """The plan for the agents of `agent_folder`. Raises `OSError` or `ValueError` when a file cannot be read."""
+def build_plan(agent_folder: Path, retier_map: RetierMap, *, deck_only: bool = False) -> Plan:
+    """The plan for the agents of `agent_folder`: every place that holds a tier, or with `deck_only` the Deck books alone
+    (= for folders renamed already, whose other places are moved). Raises `OSError` or `ValueError` when a file cannot be
+    read."""
     original = paths.CONFIG_PATH.read_text(encoding="utf-8")
     settings = read_settings()
     agents = owner_agents(settings, agent_folder)
@@ -78,6 +81,14 @@ def build_plan(agent_folder: Path, retier_map: RetierMap) -> Plan:
     favorite_changes, favorite_count = retier_stores.favorites(agent_folder, retier_map)
     inside = [folder.relative_to(agent_folder).as_posix() for folder in folders]
     tiers = _known_tiers(settings, agent_folder, retier_map, agents, rows, record, inside)
+    deck = retier_deck.plan(retier_map, agents, retier_deck.declared_books(settings), tiers.moving)
+    deck_counts = {
+        "Deck の行の持ち主・担当・常設の鍵": deck.row_count,
+        "Deck の畳む常設の行": len(deck.folds),
+        "Deck の保留の知らせの宛先": deck.notice_count,
+    }
+    if deck_only:
+        return Plan(len(agents), deck.changes, deck_counts, 0, 0, 0, 0, tuple(deck.folds))
     config = retier_config.moved_config(settings, agent_folder, retier_map, agents, tiers)
 
     counts = {
@@ -85,6 +96,7 @@ def build_plan(agent_folder: Path, retier_map: RetierMap) -> Plan:
         "階層のタブの記録 (tier_tabs.json)": record_count,
         "票の行の階層": ticket_count,
         "票の索引の置き場の鍵": index_count,
+        **deck_counts,
         "ページの保存箱": len(box_changes),
         "設定: 階層ごとのアカウントの行": config.account_count,
         "設定: 拡張の階層ごとの宛先の行": config.extension_count,
@@ -93,12 +105,12 @@ def build_plan(agent_folder: Path, retier_map: RetierMap) -> Plan:
         "設定: ページを配る folder の行": config.page_folder_count,
         "お気に入りの行": favorite_count,
     }
-    changes = [*meta_changes, *record_changes, *ticket_changes, *index_changes, *box_changes, *favorite_changes]
+    changes = [*meta_changes, *record_changes, *ticket_changes, *index_changes, *deck.changes, *box_changes, *favorite_changes]
     if config.settings != settings:
         changes.append(FileChange(paths.CONFIG_PATH, "config/config.json",
                                   text=_as_written(config.settings, original)))
     return Plan(len(agents), changes, counts, unknown_owner_count, config.unknown_mark_count, config.conflict_count,
-                retier_config.unserved_pages(settings, config.settings, agent_folder, retier_map, pages))
+                retier_config.unserved_pages(settings, config.settings, agent_folder, retier_map, pages), tuple(deck.folds))
 
 
 def _agent_folders(settings: dict) -> dict[str, Path]:
