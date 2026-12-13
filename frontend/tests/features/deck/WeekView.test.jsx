@@ -190,6 +190,17 @@ describe('the tiers the bar picks', () => {
   })
 })
 
+describe('the deadlines beside the grid', () => {
+  it('are plain facts: the week only shows, and pressing a deadline there writes nothing', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(BOTH)
+    const deadlines = within(screen.getByTestId('deck-week-today')).getAllByTestId('deck-list-deadline')
+    expect(deadlines.length).toBeGreaterThan(0)
+    expect(deadlines.map((node) => node.tagName)).toEqual(deadlines.map(() => 'SPAN'))
+  })
+})
+
 describe('the books', () => {
   const TWO_BOOKS = {
     events: [

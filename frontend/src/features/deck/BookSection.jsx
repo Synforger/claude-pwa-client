@@ -1,6 +1,7 @@
 // One book in the list: its name over its one tree, goals down to subtasks. A drag among brothers asks the backend to put them in
 // the new order; when it refuses, the book is read again and the operator is told. The order sent is the one of every child of the
-// parent in the book: brothers that are folded, hidden or left out by the tier keep the places they have.
+// parent in the book: brothers that are folded, hidden or left out by the tier keep the places they have. The writes that are not a drag (closing a
+// goal, moving a deadline) open their window here, over the book's list.
 
 import { useCallback, useMemo } from 'react'
 import { orderAfterDrag, siblingIds } from './boardData.js'
@@ -9,7 +10,9 @@ import { labelOr } from './labelOr.js'
 import { ListContext } from './ListContext.js'
 import ListNode from './ListNode.jsx'
 import { brothersInView, ROOT } from './listTree.js'
+import RowWriteDialog from './RowWriteDialog.jsx'
 import { useRowDrag } from './useRowDrag.js'
+import { useRowWrite } from './useRowWrite.js'
 
 /** What a book that sends no obstacles or working children has of them. */
 const NONE = Object.freeze({})
@@ -35,13 +38,14 @@ export default function BookSection({ book, facts, nodes, today, withAgent, canD
   }, [book.items, book.name, onProblem, onRefused])
 
   const { drag, handlers } = useRowDrag({ onDrop })
+  const write = useRowWrite({ book: book.name, reload: onRefused })
   const dropAt = useMemo(() => landingOf(nodes, drag), [nodes, drag])
   const shared = useMemo(
     () => ({
       t, today, withAgent, facts, advice: book.health_advice, obstacles: book.obstacles || NONE,
-      workingChildren: book.working_children || NONE, forks: book.forks || NONE, handlers, canDrag, drag, dropAt, toggle,
+      workingChildren: book.working_children || NONE, forks: book.forks || NONE, handlers, canDrag, drag, dropAt, toggle, ask: write.ask,
     }),
-    [t, today, withAgent, facts, book.health_advice, book.obstacles, book.working_children, book.forks, handlers, canDrag, drag, dropAt, toggle],
+    [t, today, withAgent, facts, book.health_advice, book.obstacles, book.working_children, book.forks, handlers, canDrag, drag, dropAt, toggle, write.ask],
   )
 
   if (nodes.length === 0) return null
@@ -51,6 +55,7 @@ export default function BookSection({ book, facts, nodes, today, withAgent, canD
       <ListContext.Provider value={shared}>
         {nodes.map((node) => <ListNode key={node.item.id} node={node} />)}
       </ListContext.Provider>
+      <RowWriteDialog write={write} t={t} />
     </section>
   )
 }
