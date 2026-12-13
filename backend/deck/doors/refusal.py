@@ -22,7 +22,7 @@ _NOT_FILLED = {
 _FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
                       "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words",
-                      "operator_quote_not_found")
+                      "operator_quote_not_found", "assignee_cannot_read_book")
 
 
 def status_of(codes: list[str]) -> int:
@@ -43,7 +43,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_assignee_words(codes)}",
                 codes=codes)
     raise AssertionError("raise_error always raises")
 
@@ -132,3 +132,9 @@ def _move_words(codes: list[str]) -> str:
     if "not_found:parent" in codes:
         words.append("親に書いた行 (--parent・--under) がこの帳面にありません。 `list` で番号を確かめ、 別の帳面の行なら --book を付けてください")
     return f" ({'。 '.join(words)})" if words else ""
+
+
+def _assignee_words(codes: list[str]) -> str:
+    """` (…)` that says a tier named as the assignee cannot read the book, and to ask it with a message instead of a row."""
+    tiers = [code.partition(":")[2] for code in codes if code.partition(":")[0] == "assignee_cannot_read_book"]
+    return "".join(f" (担当の段 {tier} はこの帳面を読めません。 行を作らずに `tabs send <段> <本文の file>` の伝言で頼んでください)" for tier in tiers)
