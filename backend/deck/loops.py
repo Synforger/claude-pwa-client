@@ -15,7 +15,7 @@ from typing import Awaitable, Callable
 
 from backend.deck import calendar_loop
 from backend.deck.store.book_declarations import read_declarations
-from backend.deck.store.daily_backup import copy_path, take_daily_copy
+from backend.deck.store.daily_backup import ensure_daily_copy
 
 logger = logging.getLogger(__name__)
 
@@ -39,8 +39,8 @@ def copy_missing(book_files: BookFiles, day: date) -> list[Path]:
     """Make today's copy of each book file that exists and has none for `day`. → the copies made."""
     made: list[Path] = []
     for database_path in book_files():
-        if database_path.is_file() and not copy_path(database_path, day).is_file():
-            made.append(take_daily_copy(database_path, day))
+        if database_path.is_file() and (copy := ensure_daily_copy(database_path, day)) is not None:
+            made.append(copy)
     return made
 
 
