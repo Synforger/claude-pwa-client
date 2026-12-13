@@ -1,5 +1,6 @@
 // The columns at the right of a task row and a subtask row: state, due day, deadline, marks and the tier that holds the row. Every row has
-// all five cells in this order, an empty cell where it has no value, so a column keeps its place from row to row.
+// all five cells in this order, an empty cell where it has no value, so a column keeps its place from row to row. In a proposal's drawer a sixth
+// holds the row's done condition.
 
 import { useState } from 'react'
 import { describeRow } from './boardRow.js'
@@ -35,13 +36,19 @@ function MarkCell({ item }) {
 
 export default function RowColumns({ node }) {
   const { item } = node
+  const { t, proposal } = useListBook()
   return (
-    <div className="deck-task-right" data-testid="deck-list-columns">
+    <div className={`deck-task-right${proposal ? ' deck-task-right-with-condition' : ''}`} data-testid="deck-list-columns">
       <span className="deck-col deck-col-state" data-col="state"><StateText item={item} /></span>
       <span className="deck-col deck-col-due" data-col="due"><Due item={item} /></span>
       <span className="deck-col deck-col-deadline" data-col="deadline"><Deadline item={item} /></span>
       <span className="deck-col deck-col-marks" data-col="marks"><MarkCell item={item} /></span>
       <span className="deck-col deck-col-tier" data-col="tier"><TierTag node={node} /></span>
+      {proposal && (
+        <span className="deck-col deck-col-condition" data-col="condition" data-testid="deck-list-condition">
+          {item.done_condition ? t('deck.list_done_condition', { text: item.done_condition }) : ''}
+        </span>
+      )}
     </div>
   )
 }

@@ -18,13 +18,28 @@ class EntryKind(StrEnum):
 @dataclass(frozen=True, slots=True)
 class Proposal:
     """`tab` is the tab that put it forward (and whose conversation the operator goes to), `name` the bundle's name (the day when the
-    tab gave none), `reason` the one line that says why."""
+    tab gave none), `reason` the one line that says why, `summary` the one sentence that says what the proposal does, `context` the
+    gist of the conversation it came out of (the operator's words quoted when there are some, else why the tab saw it was needed), `tier`
+    the id of the tier the tab works in, which the backend wrote when the bundle was made. A bundle made before these three were kept
+    holds them empty."""
 
     id: int
     name: str
     tab: str
     reason: str
     created_at: str
+    summary: str = ""
+    context: str = ""
+    tier: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class ProposalWords:
+    """What a tab writes about a bundle with a command: the three texts of it. A `None` is a text the command did not give."""
+
+    reason: str | None = None
+    summary: str | None = None
+    context: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

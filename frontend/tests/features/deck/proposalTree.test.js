@@ -1,25 +1,61 @@
 import { describe, it, expect } from 'vitest'
-import { diffOf, entryCount, treeOf } from '../../../src/features/deck/proposalTree.js'
+import { actionOf, countsOf, diffOf, marked, NEIGHBOURS_SHOWN, proposalRows, routeOf } from '../../../src/features/deck/proposalTree.js'
+import { listTree } from '../../../src/features/deck/listTree.js'
 import { PROPOSAL } from './sampleYourTurn.js'
+import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
 
-describe('treeOf', () => {
-  it('lays the entries under the one way they share, each step once, in the order they were put forward', () => {
-    const [goal] = treeOf(PROPOSAL.entries)
-    expect([goal.level, goal.title, goal.entry]).toEqual(['goal', 'Ship Deck', null])
-    const [project] = goal.children
-    expect([project.level, project.title]).toEqual(['project', 'Deck core'])
-    expect(project.children.map((node) => node.title)).toEqual(['Maybe a map screen', 'Tables and rules', 'Week on a phone', 'Old idea'])
-    expect(project.children.every((node) => node.entry !== null)).toBe(true)
-    expect(entryCount([goal])).toBe(4)
+const BOOK_ROWS = PROPOSAL_BOARD.books[0].items
+const titlesOf = (nodes) => nodes.map((node) => [node.item.title, ...titlesOf(node.children)]).flat()
+
+describe('actionOf and countsOf', () => {
+  it('tells what an entry does to its row: put it forward, cancel it, move it to another parent, or change fields', () => {
+    expect(PROPOSAL.entries.map(actionOf)).toEqual(['add', 'edit', 'move', 'cancel'])
   })
 
-  it('puts a row put forward under a row that is put forward too, when its way runs through it', () => {
-    const [parent, child] = PROPOSAL.entries.slice(0, 2)
-    const inside = { ...child, path: [...child.path, { id: parent.item.id, level: parent.item.level, title: parent.item.title }] }
-    const [goal] = treeOf([parent, inside])
-    const [asked] = goal.children[0].children
-    expect(asked.entry).toBe(parent)
-    expect(asked.children.map((node) => node.entry)).toEqual([inside])
+  it('counts the entries of a bundle by what they do', () => {
+    expect(countsOf(PROPOSAL.entries)).toEqual({ add: 1, move: 1, cancel: 1, edit: 1 })
+    expect(countsOf([])).toEqual({ add: 0, move: 0, cancel: 0, edit: 0 })
+  })
+})
+
+describe('routeOf', () => {
+  it('names the places the entries land in, each once: the goal and the project above a row, and the parent a moved row goes to', () => {
+    expect(routeOf(PROPOSAL.entries)).toEqual(['Ship Deck › Deck core', 'Deck views'])
+  })
+})
+
+describe('proposalRows', () => {
+  it('puts a row that moves under the parent it goes to, and each entry\'s row under the way from the goal, from the rows of the book', () => {
+    const { items } = proposalRows(PROPOSAL, BOOK_ROWS)
+    const nodes = listTree(items, { scope: null, showClosed: true, showProvisional: true, pressed: new Map(PROPOSAL_BOARD.books[0].items.map((item) => [`personal:${item.id}`, true])) })
+    const [goal] = nodes
+    expect(goal.item.title).toBe('Ship Deck')
+    const [core, views] = goal.children
+    expect([core.item.title, views.item.title]).toEqual(['Deck core', 'Deck views'])
+    expect(views.children.map((node) => node.item.title)).toContain('Week on a phone')
+    expect(core.children.map((node) => node.item.title)).not.toContain('Week on a phone')
+  })
+
+  it('keeps the rows of the entries apart from the rows that only stand beside them, and shows at most a few of those under each parent', () => {
+    const { items, faint, entryOf, hidden } = proposalRows(PROPOSAL, BOOK_ROWS)
+    expect([...entryOf.keys()].sort()).toEqual([5, 6, 8, 9])
+    const beside = items.filter((row) => faint.has(row.id) && row.parent_id === 2)
+    expect(beside).toHaveLength(NEIGHBOURS_SHOWN)
+    expect(hidden).toBe(2)
+    expect(items.filter((row) => faint.has(row.id) && row.parent_id === 3).map((row) => row.title)).toEqual(['Views plan'])
+    expect(titlesOf(marked(listTree(items, { scope: null, showClosed: true, showProvisional: true, pressed: new Map() }), faint)).length).toBeGreaterThan(0)
+  })
+
+  it('leaves out a row that is closed from the rows beside, and opens the fold of every row that holds one of the rows drawn', () => {
+    const closed = BOOK_ROWS.map((row) => (row.id === 30 ? { ...row, state: 'done' } : row))
+    const { items, openKeys } = proposalRows(PROPOSAL, closed)
+    expect(items.some((row) => row.id === 30)).toBe(false)
+    expect([...openKeys].sort()).toEqual(['personal:1', 'personal:2', 'personal:3'])
+  })
+
+  it('draws the way from what the entries carry when the book has not been read', () => {
+    const { items } = proposalRows(PROPOSAL, [])
+    expect(items.map((row) => [row.id, row.parent_id]).sort((a, b) => a[0] - b[0])).toEqual([[1, null], [2, 1], [3, null], [5, 2], [6, 2], [8, 3], [9, 2]])
   })
 })
 

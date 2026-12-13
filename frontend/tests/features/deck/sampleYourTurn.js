@@ -93,9 +93,11 @@ const bundleEntry = (id, kind, item, path, changes = {}, cancel = null) => ({ id
 // another project, and a task to cancel. The book has two projects, so the move names the one it leaves and the one it goes to.
 export const PROPOSAL = {
   id: 4, book: 'personal', name: 'map', tab: 'tab-deck', reason: 'The week needs a map of the screens', created_at: '2026-12-12T20:00:00+09:00',
+  summary: 'Put a map screen under Deck core and tidy three of its tasks', context: 'operator: "the week has no map of the screens"\nthe tab saw three tasks that no longer fit',
+  tier: 'agent_a:tiers/AP/tiers/Deck',
   entries: [
-    bundleEntry(11, 'add', PROVISIONAL.item, PROJECT_WAY),
-    bundleEntry(12, 'change', taskItem(5, 2, { title: 'Tables and rules' }), PROJECT_WAY, {
+    bundleEntry(11, 'add', { ...PROVISIONAL.item, done_condition: 'A map of the screens is in the plan' }, PROJECT_WAY),
+    bundleEntry(12, 'change', taskItem(5, 2, { title: 'Tables and rules', done_condition: 'Tests pass' }), PROJECT_WAY, {
       title: { from: 'Tables and rules', to: 'Tables' }, deadline: { from: null, to: '2026-12-20' }, deadline_with: { from: null, to: 'the client' },
     }),
     bundleEntry(13, 'change', taskItem(8, 2, { title: 'Week on a phone' }), PROJECT_WAY, {
@@ -107,7 +109,7 @@ export const PROPOSAL = {
 
 // A provisional row that is in no proposal (the operator's own, or one made before proposals): a bundle of no id, whose entry has none.
 export const LOOSE = {
-  id: null, book: 'personal', name: '', tab: null, reason: '', created_at: '2026-12-11T09:00:00+09:00',
+  id: null, book: 'personal', name: '', tab: null, reason: '', summary: '', context: '', tier: 'agent_a:tiers/AP/tiers/Deck', created_at: '2026-12-11T09:00:00+09:00',
   entries: [bundleEntry(null, 'add', taskItem(10, 2, { title: 'My own maybe', state: 'provisional' }), PROJECT_WAY)],
 }
 

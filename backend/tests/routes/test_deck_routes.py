@@ -661,7 +661,7 @@ def test_a_row_whose_dependency_is_open_is_not_taken_up_by_the_tab_and_is_a_conf
 def test_mine_and_order_leave_the_provisional_rows_out_and_count_them(deck_env):
     ids = make_tree(deck_env)
     for title in ("Maybe 1", "Maybe 2"):
-        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
+        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "s", "context": "c", "fields": {
             "level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "due": "2099-12-19", "done_condition": "x"}})
         assert put.status_code == 200, put.text
     for door in ("/deck/mine", "/deck/order"):
@@ -674,7 +674,7 @@ def test_mine_and_order_leave_the_provisional_rows_out_and_count_them(deck_env):
 
 def test_a_tab_that_cannot_move_a_row_is_told_what_to_do_in_the_message(deck_env):
     ids = make_tree(deck_env)
-    put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
+    put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "s", "context": "c", "fields": {
         "level": "task", "parent_id": ids["project"], "title": "Maybe", "assignee": "me", "due": "2099-12-19", "done_condition": "x"}})
     row = put.json()["item"]["id"]
     refused = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "todo"})

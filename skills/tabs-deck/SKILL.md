@@ -38,8 +38,9 @@ tabs deck answer <id> <text|@file> [--operator-said]
                                        human may answer (--box3) takes it only with --operator-said (see below)
 tabs deck actual <id> --head $ --children $ --hours H
 tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / unlabel / reorder
-tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each with  --proposal <name> [--reason "why"]
-                                       put it forward as a proposal for the operator to decide instead of writing it (below)
+tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each with  --proposal <name> --summary "what it does" --reason "why" --context <text|@file>
+                                       put it forward as a proposal for the operator to decide instead of writing it (below). A bundle that
+                                       is not there yet needs all three texts; the second row put into it needs none
 tabs deck proposals [--book B]         the proposals of this tab that are not decided yet
 tabs deck withdraw <proposal id>       take back a proposal this tab put forward (`2` or `personal/2`, as `proposals` prints it)
 tabs deck decide <proposal id> [--entry N] --operator-said | --operator-quote <words>   decide a proposal on the operator's own words
@@ -107,11 +108,16 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   later 3 times, or 7 days all together, is marked `due_slipping` on the row.
 - **A proposal: what waits for the operator's yes.** Box 3 is always a proposal; box 2 you write directly and it shows under "Changed" on
   the operator's screen; when you are not sure which box a write is in, make it a proposal. Add `--proposal <name>` to the command that would write it:
-  `add <level> <title> --parent N --proposal <name> --reason "why"` puts a row forward (it is `provisional`: do not take it up until
+  `add <level> <title> --parent N --proposal <name> --summary "..." --reason "why" --context "..."` puts a row forward (it is `provisional`: do not take it up until
   the operator confirms it), `set <id> --title ... --done-condition ... --deadline D --deadline-with W --parent N --proposal <name>` a change (only
   those fields; nothing is written to the row), `cancel <id> --reason "..." --proposal <name>` a cancel. The name picks the bundle: one bundle for each tab
-  and name, so rows put forward under the same name (a short name for the job, or the day) stand on one card on the operator's "your turn" ▸ "Proposals" screen,
-  with the one-line `--reason`. A proposal rests on no word of the operator's (`--operator-said` is refused with it). The operator decides the whole bundle,
+  and name, so rows put forward under the same name (a short name for the job, or the day) stand on one card on the operator's "your turn" ▸ "Proposals" screen.
+  **The card is read like a pull request, so a bundle that is not there yet is made only with three texts, and Deck refuses it without one**
+  (`proposal_summary_missing`, `proposal_reason_missing`, `proposal_context_missing`): `--summary` is one sentence that says what the proposal does, in
+  Japanese (it is the heading the operator reads, e.g. "Deck の行 12 本を『Deck を作る』へ移す"; the bundle's name is never shown); `--reason` is one line
+  that says why; `--context` is the gist of the conversation it came out of: the operator's words quoted as they were said when there are some, else 2-3
+  lines on why you saw it was needed (`@file` for a longer one). The tier you work in is written by Deck, not by you. In a `cancel` proposal `--reason` is the
+  reason of the cancel and, in a new bundle, of the bundle too. A proposal rests on no word of the operator's (`--operator-said` is refused with it). The operator decides the whole bundle,
   or one row at a time; you are told once all of it is decided (`<deck-notice kind="decided" ...>`). If they disagree they say so in this conversation. `proposals`
   lists yours that are still open, and `withdraw <proposal id>` takes one back (only the tab that put it forward can; a bundle that holds a provisional goal too).
   When the operator says in the chat to go with the recommendations, decide with their words: `decide <proposal id> --operator-said` (or `--operator-quote <words>`, one entry with `--entry N`); without their words it is refused.

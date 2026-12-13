@@ -48,15 +48,19 @@ def test_the_words_of_a_proposal_make_the_calls_of_the_proposal_doors() -> None:
         made = plan_of(words[0], list(words[1:]), "ses_a", "conv-1")
         return made.method, made.path, made.body
 
-    assert plan("add", "task", "Map", "--parent", "3", "--proposal", "map", "--reason", "needs one", "--book", "personal") == (
-        "POST", "/deck/proposals/personal/rows", {"tab": "ses_a", "proposal": "map", "reason": "needs one", "fields": {"level": "task", "title": "Map", "parent_id": 3}})
+    assert plan("add", "task", "Map", "--parent", "3", "--proposal", "map", "--reason", "needs one", "--summary", "adds a map", "--context", "asked for a map",
+                "--book", "personal") == (
+        "POST", "/deck/proposals/personal/rows", {"tab": "ses_a", "proposal": "map", "reason": "needs one", "summary": "adds a map", "context": "asked for a map",
+                                                  "fields": {"level": "task", "title": "Map", "parent_id": 3}})
     assert plan("add", "project", "P", "--proposal", "p")[1:] == ("/deck/proposals/{book}/rows", {"tab": "ses_a", "proposal": "p", "fields": {"level": "project", "title": "P"}})
-    assert plan("set", "5", "--title", "New", "--done-condition", "done", "--proposal", "names", "--reason", "clearer") == (
-        "POST", "/deck/proposals/{book}/changes", {"tab": "ses_a", "item_id": 5, "changes": {"title": "New", "done_condition": "done"}, "proposal": "names", "reason": "clearer"})
+    assert plan("set", "5", "--title", "New", "--done-condition", "done", "--proposal", "names", "--reason", "clearer",
+                "--summary", "renames it", "--context", "the name was unclear") == (
+        "POST", "/deck/proposals/{book}/changes", {"tab": "ses_a", "item_id": 5, "changes": {"title": "New", "done_condition": "done"}, "proposal": "names",
+                                                   "reason": "clearer", "summary": "renames it", "context": "the name was unclear"})
     assert plan("set", "personal#5", "--parent", "7", "--proposal", "move")[1:] == (
         "/deck/proposals/personal/changes", {"tab": "ses_a", "item_id": 5, "changes": {"parent_id": 7}, "proposal": "move"})
     assert plan("cancel", "5", "--reason", "not needed", "--proposal", "tidy")[1:] == (
-        "/deck/proposals/{book}/changes", {"tab": "ses_a", "item_id": 5, "changes": {"cancel": "not needed"}, "proposal": "tidy"})
+        "/deck/proposals/{book}/changes", {"tab": "ses_a", "item_id": 5, "changes": {"cancel": "not needed"}, "proposal": "tidy", "reason": "not needed"})
     assert plan("withdraw", "4", "--book", "personal") == ("POST", "/deck/proposals/personal/4/withdraw", {"tab": "ses_a"})
     assert plan("proposals", "--book", "personal") == ("GET", "/deck/proposals?tab=ses_a&book=personal", None)
     assert plan("decide", "4", "--operator-said") == ("POST", "/deck/proposals/{book}/4/decide", {"tab": "ses_a", "operator_said": True})
@@ -79,7 +83,8 @@ def test_a_proposal_is_refused_with_words_that_do_not_fit_it(words, monkeypatch,
 def test_a_tab_puts_work_forward_and_takes_it_back_with_the_words_against_the_real_doors(deck_env, monkeypatch, capsys) -> None:
     call = _through(deck_env, "ses_deck", monkeypatch)
     ids = make_tree(deck_env)
-    code, out, err = _run(call, capsys, "add", "task", "Map screen", "--parent", str(ids["project"]), "--proposal", "map", "--reason", "asked for a map")
+    code, out, err = _run(call, capsys, "add", "task", "Map screen", "--parent", str(ids["project"]), "--proposal", "map", "--reason", "asked for a map",
+                          "--summary", "puts the map screen forward", "--context", "the operator asked for a map")
     assert (code, err) == (0, "") and out.startswith("提案しました: personal#") and "束 " in out
     code, out, err = _run(call, capsys, "set", str(ids["task"]), "--title", "Renamed", "--proposal", "map")
     assert (code, err) == (0, "") and out.startswith("提案しました  (束 ")
@@ -96,7 +101,7 @@ def test_a_tab_decides_its_proposal_on_the_operators_words_against_the_real_door
     call = _through(deck_env, "ses_deck", monkeypatch)
     ids = make_tree(deck_env)
     code, out, err = _run(call, capsys, "add", "task", "Map screen", "--parent", str(ids["project"]), "--proposal", "map", "--assignee", "me",
-                          "--due", "2026-12-10", "--done-condition", "it works")
+                          "--due", "2026-12-10", "--done-condition", "it works", "--reason", "r", "--summary", "s", "--context", "c")
     assert (code, err) == (0, ""), err
     bundle = out.split("束 ")[1].split("。")[0]
     code, out, err = _run(call, capsys, "decide", bundle)
@@ -467,7 +472,8 @@ def test_a_bundle_named_wrongly_is_refused_with_the_use(words, monkeypatch, caps
 
 def test_a_tab_takes_back_a_bundle_of_a_goal_and_a_project_by_the_name_proposals_printed(deck_env, monkeypatch, capsys) -> None:
     call = _through(deck_env, "ses_deck", monkeypatch)
-    code, out, err = _run(call, capsys, "add", "goal", "Maybe a goal", "--proposal", "plan", "--reason", "from a stock-taking")
+    code, out, err = _run(call, capsys, "add", "goal", "Maybe a goal", "--proposal", "plan", "--reason", "from a stock-taking",
+                          "--summary", "puts the goals forward", "--context", "the operator listed them")
     assert (code, err) == (0, ""), err
     goal = int(out.split("#")[1].split()[0])
     code, _, err = _run(call, capsys, "add", "project", "Maybe a project", "--parent", str(goal), "--proposal", "plan")
@@ -485,7 +491,7 @@ def test_mine_and_order_leave_the_provisional_rows_out_and_say_how_many_in_a_las
     call = _through(deck_env, "ses_deck", monkeypatch)
     for title in ("Maybe 1", "Maybe 2"):
         code, _, err = _run(call, capsys, "add", "task", title, "--parent", str(ids["project"]), "--assignee", "me", "--due", "2099-12-19",
-                            "--done-condition", "x", "--proposal", "map")
+                            "--done-condition", "x", "--proposal", "map", "--reason", "r", "--summary", "s", "--context", "c")
         assert (code, err) == (0, ""), err
     for word in ("mine", "order"):
         code, out, err = _run(call, capsys, word)

@@ -264,7 +264,7 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
   人の答えが要る行のドロワーには、 そのことを言う 1 行の注記が付きます。 答えの入力欄は持ちません
 - **会話へ ›**: どの群のどの行も、 右端の「会話へ ›」か行の頭 (道筋と題) を押すと、 相手のタブ (`counterpart_tab`) の会話へ移って Deck の画面を閉じます。
   提案や変更の札 (行を持たない) だけは、 眠っているタブを先に `POST /deck/operator/tabs/{tab}/open` で開いてから移ります。 あなたの番の行は、 相手のタブが何であっても `POST /deck/operator/items/{book}/{item}/conversation` を 1 回呼び、 返ってきたタブ (行の相手のタブ・行を持つ段のタブ・動いているタブから分けたフォーク) へ移ります。 持つ段も無い行・起こせないタブは、 移らずに行の下へ、 画面の言語の理由を出します
-- **相手のタブの欄**: タブの名を出します。 フォークのタブ (別のタブから分かれ、 子のタブでない物) は「⑂ <名>」で、 眠っているタブは名の下に「眠り」、 一覧に無いタブは名の代わりに id と「開いていない」を出します
+- **相手のタブの欄**: タブの名を出します。 フォークのタブ (別のタブから分かれ、 子のタブでない物) は「⑂ <名>」で、 眠っているタブは名の下に「眠り」、 一覧に無いタブは名を出さず「開いていない」だけを出します (タブの id は画面のどこにも出しません。 id を含む backend の断りの文は、 画面が id の無い文に替えます)
 - **答えた行**: 消さずに「答えた」の群へ移り (答えてから 7 日で外れます)、 状態は「✓ 答えた」、 due の列に答えた時刻、 題の下に「答え: …」の 1 行が残り、 会話へ › も残ります
 
 ## 命令
@@ -282,7 +282,7 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 会話に人の発話が無い時 (今の作業が別のタブの連絡や自動の入れ替えで始まった時) は 409 `deck_refused` の `no_operator_words` で、 何も書きません。
 画面の「推奨で決める」は操作者自身の書きなので、 `--operator-said` は要りません。
 
-提案の語: `add`・`set`・`cancel` に `--proposal <束の名>` を付けると、 書かずに提案 (上の「提案」) として出します。 `add` は `POST /deck/proposals/{book}/rows` (`--reason` は束の理由の 1 行)、
+提案の語: `add`・`set`・`cancel` に `--proposal <束の名>` を付けると、 書かずに提案 (上の「提案」) として出します。 まだ無い束を作る時は `--summary <この提案が何をするかの 1 文>`・`--reason <なぜかの 1 行>`・`--context <提案に至った会話の要点。 @file も可>` の 3 つが全部要り、 1 つでも無ければ backend が `proposal_summary_missing`・`proposal_reason_missing`・`proposal_context_missing` で断って何も書きません (今ある束に足す 2 回目からは要りません)。 `add` は `POST /deck/proposals/{book}/rows` (`--reason` は束の理由の 1 行)、
 `set` は `.../changes` (出せる欄は `--title`・`--done-condition`・`--deadline`・`--deadline-with` と、 `--parent` による親の付け替え。 `--parent` は `--proposal` と一緒の時だけ書けます)、
 `cancel` は `.../changes` に取りやめの理由 (`--reason`。 必須) を載せます。 提案は操作者の言葉に頼らないので、 `--operator-said` と `--operator-quote` は付けられません。
 `proposals [--book B]` はこのタブが出してまだ決まっていない束を、 `withdraw <束の番号>` は出したタブだけが束を取り下げる口です
@@ -412,10 +412,12 @@ Deck が作ったフォークのタブを行が閉じてから残す日数 (`bac
 
 タブが「これを足したい・直したい」と操作者に出す物を、 1 回の提案 (束) として持ちます。 操作者が決めるまで行は書き換わりません。
 
-- **束**: タブごと・名前ごとに 1 つです (名を省くとその日の日付)。 束は出したタブ・名前・理由の 1 行・出した時刻を持ち、 中に項目 (entry) が入ります。
+- **束**: タブごと・名前ごとに 1 つです (名を省くとその日の日付)。 束は出したタブ・名前・理由の 1 行 (`reason`)・何をする提案かの 1 文 (`summary`。 画面の見出し)・提案に至った会話の要点 (`context`。 操作者の言葉があれば原文の引用、
+  無ければタブがなぜ要ると見たかの 2〜3 行)・出したタブの段の id (`tier`。 束を作る時に backend が出したタブの段から書き、 タブには書かせません)・出した時刻を持ち、 中に項目 (entry) が入ります。
+  `summary`・`reason`・`context` は、 まだ無い束を作る口 (`POST /deck/proposals/{book}/rows` と `.../changes`) が 3 つとも要求し、 無ければ `400 deck_refused` の `proposal_summary_missing`・`proposal_reason_missing`・`proposal_context_missing` で断ります。 前から在る束は 3 欄とも空のまま読めます
   項目は 2 種類で、 足す行 (`add`。 状態が仮の行) と、 今ある行の変更 (`change`。 題・完了の条件・親・締切・誰との約束・取りやめの理由の中から、 変えたい欄だけ) です。
   1 つの束で同じ行に 2 回変更を出すと、 後の変更が前の変更に足されます。 項目の変更が行と同じになった時と、 決めた時・行が済か取り消しになった時は、 その項目はもう決める物ではありません。
-  表は `proposals` と `proposal_entries` (`backend/deck/store/migration_steps/step_007_proposals.py`) で、 束に入っていなかった仮の行 (移し前のタブの仮の行) は migration が日付の束に入れます
+  表は `proposals` と `proposal_entries` (`backend/deck/store/migration_steps/step_007_proposals.py`。 3 欄は `step_008_proposal_words.py`) で、 束に入っていなかった仮の行 (移し前のタブの仮の行) は migration が日付の束に入れます
 - **タブの口** (`/deck/*`): `POST /deck/proposals/{book}/rows` (行を仮で出す。 `proposal` で束の名、 `reason` で理由。 `item_service.make_item` が行と項目を同じ transaction で書きます)、
   `POST /deck/proposals/{book}/changes` (`item_id` と `changes` と `proposal`・`reason`。 行は書き換えません。 締切を出す時は `deadline_with` も要ります)、
   `POST /deck/proposals/{book}/{proposal}/withdraw` (出したタブだけが取り下げます。 出した仮の行は、 目標でも取り消しになり、 変更の項目は決める物でなくなります。 ほかのタブは `403 deck_refused` の `not_the_proposer`)、
@@ -423,16 +425,23 @@ Deck が作ったフォークのタブを行が閉じてから残す日数 (`bac
   `operator_said` (この会話の操作者の最後の発話) か `operator_quote` (会話に在る発話の一部) で、 backend が記録から確かめます。 どちらも無い書きは `403 deck_refused` の `needs_approval:decide`、
   確かめられない quote は `409` の `operator_quote_not_found` で、 何も書きません。 出したタブと決めたタブが同じでもよく、 その時は出したタブに知らせません。 答えは操作者の口と同じ `{ok, settled, left, told}`)、
   `GET /deck/proposals` (そのタブが出した、 まだ決める物がある束)。 出す文は番人の判定を通ります
-- **操作者の口** (`/deck/operator/`): `POST /deck/operator/proposals/{book}/{proposal}/decide` (束を全部、 推奨どおりに決める。 足す行は todo にし、 変更は書き、 取りやめは取り消しにします。
+- **操作者の口** (`/deck/operator/`): `POST /deck/operator/proposals/{book}/{proposal}/conversation` (「会話へ ›」の口。 出したタブが居れば、 眠っていれば起こして、 そのタブを答えます。
+  居なければ、 束の `tier` (3 欄が空の古い束は、 最初の行の持ち主の段) の頭のタブを答え、 その段のタブが閉じていれば `tabs open` と同じに置きます。 後の場合は束をそのタブの物にして、 そのタブに `proposal_asking` を 1 通知らせます。
+  段のタブも置く場所も無ければ `409 deck_no_conversation`、 束が無ければ `404 deck_not_found`。 頭のタブの探し方と置き方は `backend/deck/doors/tier_holder.py` で、 問いの行の口 (`row_conversation.py`) と共有です)、
+  `POST /deck/operator/proposals/{book}/{proposal}/decide` (束を全部、 推奨どおりに決める。 足す行は todo にし、 変更は書き、 取りやめは取り消しにします。
   全部を 1 つの transaction で書き、 1 つでも規則が断れば何も書かずにその断りを返します) と
   `POST /deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm` (項目を 1 つだけ決める)。 答えは `{ok, settled, left, told}` で、 `left` は束にまだ決める項目がいくつ残るかです。
   親の付け替えは、 承認された提案だけが行います (行に親を直す書きの口は無い)
 - **知らせ**: 束の項目が全部決まった時、 出したタブへ 1 通 (`decided`。 題も中身も載せず、 帳面・行の番号・束の名だけ)
-- **読み** (`GET /deck/operator/your-turn` の `proposals`): 束は `{id, book, name, tab, reason, created_at, entries}` で、 項目は `{id, kind, item, path, changes, cancel}` です。
+- **読み** (`GET /deck/operator/your-turn` の `proposals`): 束は `{id, book, name, tab, reason, summary, context, tier, created_at, entries}` (`tier` は古い束では最初の行の持ち主の段) で、 項目は `{id, kind, item, path, changes, cancel}` です。
   `changes` は欄ごとの `{from, to}` (親は題で `{id, level, title}`)、 `cancel` は取りやめの理由です。 どの束にも入らない仮の行 (操作者が自分で作った仮の行など) は `id` が null の束 1 つに入り、 項目の `id` も null です
-- **画面**: 「あなたの番」の [提案] に、 束を 1 束 1 枚で古い順に並べます。 閉じた枚は、 出したタブの名 (フォークは「⑂ <名>」)・束の名・件数・理由・「会話へ ›」です。
-  ▸ で開くと、 目標 › プロジェクト › … の道筋を 1 度だけ出して、 その下に項目を木で出します (足す行は `+`、 題・完了の条件・締切・誰との約束は 旧 → 新、 親の付け替えは 旧い親 → 移る先、 取りやめは題の打ち消しと理由)。
-  「推奨で決める」で束を全部、 「この行を確定」・「この変更を確定」で 1 項目ずつ決めます。 規則が断った時は、 その文を枚の下に出して枚を残します。 どの束にも入らない仮の行の枚には「会話へ ›」を出さず、 項目ごとに `/deck/operator/confirm` で確定します
+- **画面**: 「あなたの番」の [提案] に、 束を 1 束 1 枚で古い順に並べます。 PR を読む形で、 閉じた枚は、 見出し (`summary` の 1 文。 束の名は出さず、 `summary` の無い古い束は「足す N・移す N・取りやめ N」)、
+  その下に件数の内訳 (足す・移す・取りやめ・直す。 0 の物は出さない) と行き先の道筋 (目標 › PJ)・出した人 (段の名前 `AP / Deck` とタブの題。 フォークは「⑂ <題>」。 タブが消えていれば段の名前だけで、 タブの id は出さない)、
+  理由 (`reason`)、 会話の要点 (`context`)、 「会話へ ›」です。
+  ▸ で開くと、 一覧の部品で描いた木を出します (目標の帯・PJ のカード・タスクとサブの行をそのまま使い、 段の色の線・名札・右の列 (状態・due・⚑ 締切・印・担当の段) は一覧と同じで、 右にもう 1 列、 完了の条件を足す。 足す行は `+`、
+  移る行は `→` (移る先の親の下に置き、 「移る先 旧い親 → 先」)、 取りやめは `✕` と題の打ち消しと理由、 欄の変更は 旧 → 新)。 行き先の親の今ある子の行 (帳面の今の行を画面の state から引く。 4 本まで) は薄く出し、 残りは「ほか N 行」と言います。
+  行を押すと、 問いの行と同じ行のドロワーが開きます。 「推奨で決める」で束を全部、 「この行を確定」・「この変更を確定」で 1 項目ずつ決めます。 規則が断った時は、 その文を枚の下に出して枚を残します。
+  どの束にも入らない仮の行の枚は、 見出しを「束に入っていない仮の行 N 本」とし、 出した人を行の持ち主の段にして、 「会話へ ›」は出さず (束が無く、 話す相手を決める元が無い)、 項目ごとに `/deck/operator/confirm` で確定します
 - **「変えた」の欄**: 「あなたの番」の [提案] は、 「提案」と「変えた」の 2 つの欄です。 「変えた」は、 タブが決まりを通して**もう書いた**変更 (題・完了の条件・取りやめなど。 記録の行に `review: true` が付いた物) のうち、
   操作者がまだ見ていない物で、 `GET /deck/operator/changes` が返す記録の行を、 画面がタブと日ごとに 1 枚へ束ねます (帳面は分けません。 日は、 時刻をこの機械の時間帯へ直した日付で、 提案の束の名前と座席の件数も同じ決め方です (`backend/deck/rules/dates.py` の `local_day`)。 1 つの行への複数の書きは 1 項目)。 閉じた枚はタブの名・日・件数・「会話へ ›」で、
   ▸ で開くと、 行ごとに 旧 → 新 (取りやめは理由、 作った行は `+`、 順は「n 番目から m 番目へ」) と、 その行を元に戻す「戻す」が出ます。 「見た」で枚が欄から消えます (`POST /deck/operator/changes/seen`)。

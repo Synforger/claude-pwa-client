@@ -15,6 +15,14 @@
                                              --request <text|@file> keeps the first words of a request as they were said (written
                                              once, with the row; no later write changes it)
     tabs deck set <id> [--book B] --<field> <value>...    change fields
+    tabs deck add ... | set <id> --<field> ... | cancel <id> --reason <text>   each with  --proposal <name> --summary <text> --reason <text> --context <text|@file>
+                                             put it forward as a proposal for the operator to decide instead of writing it. A bundle that is
+                                             not there yet is made only with all three: --summary (one sentence: what the proposal does, which
+                                             is the heading the operator reads), --reason (one line: why), --context (the gist of the
+                                             conversation it came out of: the operator's words quoted when there are some, else why you saw it
+                                             was needed, 2-3 lines); without one the command is refused (proposal_summary_missing,
+                                             proposal_reason_missing, proposal_context_missing). A row put into a bundle that is there needs none.
+                                             For `cancel`, --reason is the reason of the cancel and, in a new bundle, of the bundle too
     The words of the approval line: `add`, `set`, `reorder` and the moves (`cancel` …) take --operator-said (the last thing the operator typed in
                                              this conversation, which Deck reads from the record) or --operator-quote <text|@file> (a part of what
                                              the operator said here, which Deck finds in the record or in the words `tabs send --operator-said` carried

@@ -19,7 +19,7 @@ export default function ChangedCard({ card, tab, t }) {
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
-  const who = counterpart ? counterpart.name : card.tab
+  const who = counterpart?.name || t('deck.tab_gone_name')
 
   const seen = async () => {
     setBusy(true)

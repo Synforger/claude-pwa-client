@@ -2,7 +2,7 @@
 "your turn" and decides one whole or one entry at a time, and the guard judges what a tab puts forward before it is kept."""
 from __future__ import annotations
 
-from backend.tests.deck.deck_env import deck_env, make_tree  # noqa: F401
+from backend.tests.deck.deck_env import DECK_TIER_ID, deck_env, make_tree  # noqa: F401
 
 
 def _error(response) -> tuple[int, str]:
@@ -13,9 +13,13 @@ def _codes(response) -> list[str]:
     return response.json()["detail"]["params"]["codes"]
 
 
+# The two texts, besides the reason, that a bundle that is not there yet is made with.
+TEXTS = {"summary": "puts the map screen forward", "context": "the operator: \"we need a map\""}
+
+
 def _row(deck_env, ids, title: str, **more) -> dict:
     fields = {"level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "due": "2026-12-10", "done_condition": "it works", **more}
-    return deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "asked for a map", "fields": fields})
+    return deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "asked for a map", **TEXTS, "fields": fields})
 
 
 def _proposals(deck_env) -> list[dict]:
@@ -29,14 +33,31 @@ def test_a_tab_puts_rows_forward_as_provisional_and_the_screen_reads_them_in_one
     assert _row(deck_env, ids, "Legend").json()["proposal"] == first.json()["proposal"]
     (bundle,) = _proposals(deck_env)
     assert (bundle["id"], bundle["name"], bundle["tab"], bundle["reason"]) == (first.json()["proposal"], "map", "ses_deck", "asked for a map")
+    assert (bundle["summary"], bundle["context"]) == (TEXTS["summary"], TEXTS["context"])
+    assert bundle["tier"] == DECK_TIER_ID
     assert [entry["item"]["title"] for entry in bundle["entries"]] == ["Map screen", "Legend"]
     assert [step["title"] for step in bundle["entries"][0]["path"]] == ["Goal", "Project"] and bundle["entries"][0]["kind"] == "add"
+
+
+def test_a_new_bundle_without_its_three_texts_is_refused_with_their_codes_and_nothing_is_kept(deck_env):
+    ids = make_tree(deck_env)
+    fields = {"level": "task", "parent_id": ids["project"], "title": "Map screen", "assignee": "me", "due": "2026-12-10", "done_condition": "it works"}
+    bare = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "asked for a map", "fields": fields})
+    assert bare.status_code == 400 and _codes(bare) == ["proposal_summary_missing", "proposal_context_missing"]
+    assert "--summary" in bare.json()["detail"]["message"] and "--context" in bare.json()["detail"]["message"]
+    change = deck_env.client.post("/deck/proposals/personal/changes", json={"tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed"}, "proposal": "rename"})
+    assert change.status_code == 400 and _codes(change) == ["proposal_summary_missing", "proposal_reason_missing", "proposal_context_missing"]
+    assert _proposals(deck_env) == []
+    made = _row(deck_env, ids, "Map screen")
+    assert made.status_code == 200
+    again = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {**fields, "title": "Legend"}})
+    assert again.status_code == 200 and again.json()["proposal"] == made.json()["proposal"]
 
 
 def test_a_change_is_shown_with_what_it_would_write_and_is_written_by_the_operators_decision_only(deck_env):
     ids = make_tree(deck_env)
     put = deck_env.client.post("/deck/proposals/personal/changes", json={
-        "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed", "deadline": "2026-12-20", "deadline_with": "the client"}, "proposal": "rename", "reason": "clearer"})
+        "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed", "deadline": "2026-12-20", "deadline_with": "the client"}, "proposal": "rename", "reason": "clearer", **TEXTS})
     assert put.status_code == 200, put.text
     assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Task"
     (bundle,) = _proposals(deck_env)
@@ -161,7 +182,7 @@ def test_a_decision_on_the_operators_words_writes_the_recorded_changes_and_the_n
     other = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
         "level": "project", "parent_id": ids["goal"], "title": "Other", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}}).json()["item"]
     put = deck_env.client.post("/deck/proposals/personal/changes", json={
-        "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed", "parent_id": other["id"]}, "proposal": "move", "reason": "belongs there"})
+        "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed", "parent_id": other["id"]}, "proposal": "move", "reason": "belongs there", **TEXTS})
     assert put.status_code == 200, put.text
     monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "go with it")
     assert _error(_decide(deck_env, put.json()["proposal"])) == (403, "deck_refused")

@@ -10,12 +10,15 @@ from backend.cli import deck_text
 from backend.deck.doors.proposal_view import proposals_json
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.item import Item
+from backend.deck.proposal import ProposalWords
 from backend.deck.refused import Refused
 from backend.deck.rules.priority_order import priority_order
 from backend.deck.service import item_service, permanent_service, proposal_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, State
 from backend.tests.deck.builders import HUMAN, build_tree, goal, project, tab, task
+
+PLAN_WORDS = ProposalWords("the goals the operator named", "puts the goals forward", "the operator listed them")
 
 ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")
@@ -141,8 +144,8 @@ def test_the_command_prints_one_last_line_with_how_many_were_left_out() -> None:
 
 
 def test_a_tab_takes_back_a_bundle_that_holds_a_provisional_goal_and_a_project_under_it(database: DeckDatabase) -> None:
-    made = item_service.make_item(database, ALPHA, goal(state=State.PROVISIONAL, title="Maybe a goal"), proposal="plan")
-    item_service.make_item(database, ALPHA, project(parent_id=made.item.id, title="Maybe a project", state=State.PROVISIONAL), proposal="plan")
+    made = item_service.make_item(database, ALPHA, goal(state=State.PROVISIONAL, title="Maybe a goal"), proposal="plan", words=PLAN_WORDS)
+    item_service.make_item(database, ALPHA, project(parent_id=made.item.id, title="Maybe a project", state=State.PROVISIONAL), proposal="plan", words=PLAN_WORDS)
     (bundle, _), = proposal_service.live_proposals(database)
     assert proposal_service.withdraw(database, ALPHA, bundle.id) == 2
     assert [item.state for item in read_service.list_items(database)] == [State.CANCELLED, State.CANCELLED]
@@ -150,7 +153,7 @@ def test_a_tab_takes_back_a_bundle_that_holds_a_provisional_goal_and_a_project_u
 
 
 def test_another_tab_still_cannot_take_the_bundle_back(database: DeckDatabase) -> None:
-    item_service.make_item(database, ALPHA, goal(state=State.PROVISIONAL), proposal="plan")
+    item_service.make_item(database, ALPHA, goal(state=State.PROVISIONAL), proposal="plan", words=PLAN_WORDS)
     (bundle, _), = proposal_service.live_proposals(database)
     with pytest.raises(Refused) as refused:
         proposal_service.withdraw(database, BETA, bundle.id)
@@ -158,7 +161,7 @@ def test_another_tab_still_cannot_take_the_bundle_back(database: DeckDatabase) -
 
 
 def test_a_goal_that_is_confirmed_is_still_the_operators_to_close(database: DeckDatabase) -> None:
-    made = item_service.make_item(database, ALPHA, goal(state=State.PROVISIONAL), proposal="plan").item
+    made = item_service.make_item(database, ALPHA, goal(state=State.PROVISIONAL), proposal="plan", words=PLAN_WORDS).item
     item_service.move_state(database, HUMAN, made.id, State.TODO)
     with pytest.raises(Refused) as refused:
         item_service.move_state(database, ALPHA, made.id, State.CANCELLED, reason="no")

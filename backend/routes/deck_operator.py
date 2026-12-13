@@ -17,7 +17,7 @@ from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_
 from backend._common.state import sessions_meta
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender, row_conversation, tab_opener
+from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender, proposal_conversation, row_conversation, tab_opener
 from backend.deck.doors.changes_view import read_changes
 from backend.deck.doors.caller import OPERATOR_WRITER
 from backend.deck.doors.fork_view import forks_of
@@ -167,6 +167,18 @@ async def post_open_row_conversation(request: Request, book: str, item: int) -> 
         result = await row_conversation.open_row_conversation(declaration, database, item)
     except Refused as error:
         raise_refused(error)
+    deck_wake.changed(declaration.name)
+    return result
+
+
+@router.post("/deck/operator/proposals/{book}/{proposal}/conversation")
+async def post_open_proposal_conversation(request: Request, book: str, proposal: int) -> dict:
+    """Open the conversation a proposal is talked about in, so that the screen moves to it: the tab that put it forward (a sleeping one is
+    woken), or when that is gone the tab of the tier that made the bundle, which takes the proposal over (`taken_over`).
+    `deck_no_conversation` (409) for a proposal no tab or tier holds."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, book)
+    result = await proposal_conversation.open_proposal_conversation(declaration, database, proposal)
     deck_wake.changed(declaration.name)
     return result
 

@@ -2059,8 +2059,12 @@ export interface PostDeckProposalsBookRowsRequest {
   tab: string
   /** the name of the bundle; the day when left out */
   proposal?: string | null
-  /** one line that says why; it replaces the reason the bundle held */
+  /** one line that says why; it replaces the reason the bundle held; a new bundle is refused without it (`proposal_reason_missing`) */
   reason?: string | null
+  /** one sentence that says what the proposal does; a new bundle is refused without it (`proposal_summary_missing`) */
+  summary?: string | null
+  /** the gist of the conversation the proposal came out of (the operator's words quoted, else why the tab saw it was needed); a new bundle is refused without it (`proposal_context_missing`) */
+  context?: string | null
   /** the fields of the row, as of `POST /deck/items`; its state is provisional whatever is given */
   fields: Record<string, unknown>
   at?: string | null
@@ -2143,7 +2147,12 @@ export interface PostDeckProposalsBookChangesRequest {
   /** title, done_condition, parent_id, deadline, deadline_with, and `cancel` (the reason) to cancel the row */
   changes: Record<string, unknown>
   proposal?: string | null
+  /** as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it */
   reason?: string | null
+  /** as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it */
+  summary?: string | null
+  /** as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it */
+  context?: string | null
   at?: string | null
 }
 
@@ -2587,6 +2596,12 @@ export interface GetDeckOperatorYourTurnResponse {
       tab?: string | null
       /** the one line that says why */
       reason: string
+      /** the one sentence that says what the proposal does; empty for a bundle made before it was kept, and for the bundle of provisional rows that are in no proposal */
+      summary: string
+      /** the gist of the conversation the proposal came out of; empty for a bundle made before it was kept */
+      context: string
+      /** the id of the tier of the tab that put it forward (written when the bundle was made); for a bundle made before it was kept and for the bundle of no proposal, the tier of the owner of its first row; null when there is none */
+      tier?: string | null
       created_at: string
       entries: ({
           /** the id of the entry, null for a provisional row that is in no proposal */
@@ -3022,6 +3037,19 @@ export interface PostDeckOperatorItemsBookItemConversationResponse {
   forked: boolean
   /** only with forked: the fork as `GET /sessions` lists it (the screen puts it in its list before it moves to it) */
   forked_session?: Record<string, unknown>
+}
+
+/** POST /deck/operator/proposals/{book}/{proposal}/conversation response */
+export interface PostDeckOperatorProposalsBookProposalConversationResponse {
+  ok: boolean
+  /** the tab the screen moves to */
+  tab: string
+  title: string
+  was: "asleep" | "running"
+  opened: boolean
+  fork: boolean
+  /** true when the tab that put the proposal forward was gone and the tab of its tier was opened instead */
+  taken_over: boolean
 }
 
 /** POST /deck/operator/confirm request body */

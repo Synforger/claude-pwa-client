@@ -39,6 +39,8 @@ SENTENCES = {
     NoticeKind.DECIDED: "あなたが出した提案 {detail} (帳面 {book}) を操作者が決めました",
     NoticeKind.ASKING: ("操作者が Deck の行 {item} (帳面 {book}) の問いについて話しに来ました。 その問いを出したタブはもう無いので、 "
                         "あなたの段の担当としてこの行を引き継ぎ、 操作者と話して、 答えが決まったら記録して済にしてください"),
+    NoticeKind.PROPOSAL_ASKING: ("操作者が Deck の提案 {detail} (帳面 {book}) について話しに来ました。 その提案を出したタブはもう無いので、 "
+                                 "あなたの段の提案として引き継ぎます。 提案を読み、 操作者と話して、 決まらなければ取り下げるか出し直してください"),
 }
 
 _tasks: set[asyncio.Task] = set()
@@ -48,7 +50,7 @@ _in_flight: set[tuple[str, int]] = set()
 def notice_text(notice: Notice, book: str) -> str:
     """The message a notice is sent as: the client's opening line, then a block that names the kind, the book and the row."""
     sentence = SENTENCES[notice.kind].format(item=notice.item_id, book=book, detail=notice.detail)
-    if notice.kind is NoticeKind.DECIDED:
+    if notice.kind in (NoticeKind.DECIDED, NoticeKind.PROPOSAL_ASKING):
         return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
                 f"{sentence}。 中身は `tabs deck proposals --book {book}` で読めます\n</{TAG}>")
     return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'

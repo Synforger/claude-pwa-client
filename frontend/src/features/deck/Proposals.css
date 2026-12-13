@@ -16,12 +16,23 @@
 .deck-proposal-head { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: start; gap: 4px 10px; }
 .deck-proposal-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
 .deck-proposal-tab { font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
-.deck-proposal-reason { grid-column: 2 / -1; overflow-wrap: anywhere; white-space: pre-line; }
+/* The heading is the sentence of what the proposal does; under it the counts, the places, who put it forward, why and out of what talk. */
+.deck-proposal-title { min-width: 0; font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.deck-proposal-meta { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
+.deck-proposal-reason, .deck-proposal-context { grid-column: 2 / -1; overflow-wrap: anywhere; white-space: pre-line; }
 .deck-proposal-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 36px; }
-.deck-proposal-tree { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+/* The tree is drawn with the list's parts, and is its own container so that they choose their columns by the room it has. */
+.deck-proposal-tree { display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; color: var(--text); }
+.deck-proposal-tree .deck-goal { margin-top: 0; }
+.deck-proposal-notes { flex: 1 0 100%; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.deck-proposal-notes .deck-turn-drawer { width: 100%; }
 .deck-proposal-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 2px 0; }
-.deck-proposal .deck-turn-title { color: var(--text); }
-.deck-proposal-plus { font-size: 15px; font-weight: 700; color: var(--deck-level-task); }
+.deck-proposal-sign { flex: none; font-size: 15px; font-weight: 700; line-height: 1.2; color: var(--deck-level-task); }
+.deck-proposal-sign-cancel { color: #e5534b; }
+.deck-proposal-rowbutton { min-width: 0; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: none; cursor: pointer; }
+.deck-proposal-rowbutton:hover .deck-list-title, .deck-proposal-rowbutton:focus-visible .deck-list-title { text-decoration: underline; }
+.deck-proposal-rowbutton[aria-expanded="true"] .deck-list-title { color: var(--accent); }
+.deck-proposal-more { margin: 0; font-size: 12px; color: var(--dim, #8a8f98); }
 .deck-proposal-struck { text-decoration: line-through; color: var(--dim, #8a8f98); }
 .deck-proposal-diff { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
 .deck-proposal-field { min-width: 64px; color: var(--dim, #8a8f98); }

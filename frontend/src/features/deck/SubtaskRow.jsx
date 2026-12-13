@@ -5,7 +5,8 @@
 import { useListBook } from './ListContext.js'
 import { DragHandle } from './RowControls.jsx'
 import RowColumns from './RowColumns.jsx'
-import { Blockers, CancelReason, ForkLine, WorkingChildren } from './RowNotes.jsx'
+import { Blockers, CancelReason, ForkLine, ProposalNotes, WorkingChildren } from './RowNotes.jsx'
+import RowTitle from './RowTitle.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
 
 export default function SubtaskRow({ node }) {
@@ -15,11 +16,12 @@ export default function SubtaskRow({ node }) {
     <div className={rowClasses('deck-subtask', node, book)} {...rowAttributes(node)}>
       <DragHandle item={item} />
       <div className="deck-task-main">
-        <span className="deck-list-title" data-testid="deck-list-title">{item.title}</span>
+        <RowTitle item={item} />
         <WorkingChildren item={item} />
         <ForkLine item={item} />
         <Blockers item={item} />
         <CancelReason item={item} />
+        <ProposalNotes item={item} />
       </div>
       <RowColumns node={node} />
     </div>

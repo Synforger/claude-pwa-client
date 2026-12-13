@@ -1074,7 +1074,9 @@ class PostDeckProposalsBookRowsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tab: str
     proposal: Optional[str] = None  # the name of the bundle; the day when left out
-    reason: Optional[str] = None  # one line that says why; it replaces the reason the bundle held
+    reason: Optional[str] = None  # one line that says why; it replaces the reason the bundle held; a new bundle is refused without it (`proposal_reason_missing`)
+    summary: Optional[str] = None  # one sentence that says what the proposal does; a new bundle is refused without it (`proposal_summary_missing`)
+    context: Optional[str] = None  # the gist of the conversation the proposal came out of (the operator's words quoted, else why the tab saw it was needed); a new bundle is refused without it (`proposal_context_missing`)
     fields: dict[str, Any]  # the fields of the row, as of `POST /deck/items`; its state is provisional whatever is given
     at: Optional[str] = None
 
@@ -1094,7 +1096,9 @@ class PostDeckProposalsBookChangesRequest(BaseModel):
     item_id: int
     changes: dict[str, Any]  # title, done_condition, parent_id, deadline, deadline_with, and `cancel` (the reason) to cancel the row
     proposal: Optional[str] = None
-    reason: Optional[str] = None
+    reason: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
+    summary: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
+    context: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
     at: Optional[str] = None
 
 
@@ -1368,6 +1372,18 @@ class PostDeckOperatorItemsBookItemConversationResponse(BaseModel):
     taken_over: bool  # true when the row's own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on)
     forked: bool  # true when this call made the fork because the row's tab was at work (the fork is the row's counterpart tab from now on)
     forked_session: Optional[dict[str, Any]] = None  # only with forked: the fork as `GET /sessions` lists it (the screen puts it in its list before it moves to it)
+
+
+class PostDeckOperatorProposalsBookProposalConversationResponse(BaseModel):
+    """POST /deck/operator/proposals/{book}/{proposal}/conversation response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    tab: str  # the tab the screen moves to
+    title: str
+    was: Literal["asleep", "running"]
+    opened: bool
+    fork: bool
+    taken_over: bool  # true when the tab that put the proposal forward was gone and the tab of its tier was opened instead
 
 
 class PostDeckOperatorConfirmRequest(BaseModel):
@@ -1850,6 +1866,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/operator/answer"): "operator",
     ("main", "POST", "/deck/operator/tabs/{tab}/open"): "operator",
     ("main", "POST", "/deck/operator/items/{book}/{item}/conversation"): "operator",
+    ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/conversation"): "operator",
     ("main", "POST", "/deck/operator/confirm"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/decide"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm"): "operator",

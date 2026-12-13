@@ -11,7 +11,7 @@ import time
 import pytest
 
 from backend._common.state import SessionDef
-from backend.deck.doors import fork_door, fork_hands, row_conversation, tab_opener
+from backend.deck.doors import fork_door, fork_hands, row_conversation, tab_opener, tier_holder
 from backend.sleep.record_facts import RecordFacts
 from backend.tests.deck.deck_env import AGENT, DECK_TIER, DECK_TIER_ID, add_child_tab, deck_env, make_tree, wait_for  # noqa: F401
 
@@ -84,9 +84,9 @@ def test_a_tier_whose_tab_was_closed_gets_its_tab_placed_as_tabs_open_places_it(
         deck_env.tabs[meta.id] = meta
         return meta
 
-    monkeypatch.setattr(row_conversation, "place_tab", place)
-    monkeypatch.setattr(row_conversation, "tier_agents", lambda: {AGENT: {"cwd": "/agent"}})
-    monkeypatch.setattr(row_conversation, "folder_tiers", lambda folder: ["normal", DECK_TIER])
+    monkeypatch.setattr(tier_holder, "place_tab", place)
+    monkeypatch.setattr(tier_holder, "tier_agents", lambda: {AGENT: {"cwd": "/agent"}})
+    monkeypatch.setattr(tier_holder, "folder_tiers", lambda folder: ["normal", DECK_TIER])
     answer = _open(deck_env, row)
     assert answer.status_code == 200 and answer.json()["tab"] == "ses_placed" and placed == [(AGENT, DECK_TIER)]
     assert _counterpart(deck_env, row) == "ses_placed"
@@ -95,7 +95,7 @@ def test_a_tier_whose_tab_was_closed_gets_its_tab_placed_as_tabs_open_places_it(
 def test_a_question_nobody_holds_is_refused_with_its_own_code(deck_env, woken, monkeypatch):
     row = _question(deck_env)
     del deck_env.tabs["ses_deck"]
-    monkeypatch.setattr(row_conversation, "tier_agents", lambda: {})
+    monkeypatch.setattr(tier_holder, "tier_agents", lambda: {})
     refused = _open(deck_env, row)
     assert refused.status_code == 409 and refused.json()["detail"]["code"] == "deck_no_conversation"
 

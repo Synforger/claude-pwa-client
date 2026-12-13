@@ -43,7 +43,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}",
                 codes=codes)
     raise AssertionError("raise_error always raises")
 
@@ -85,6 +85,20 @@ def _approval_words(codes: list[str]) -> str:
     if "not_the_requester" in heads:
         words.append("頼まれた行は取りやめにできません。 理由を書いて、頼んだ側に返してください")
     return f" ({'。 '.join(words)})" if words else ""
+
+
+# What a bundle that is not there yet needs to be made, said for each text it came without.
+_PROPOSAL_TEXTS = {
+    "proposal_summary_missing": "--summary (この提案が何をするかの日本語の 1 文。 操作者が見出しとして読みます)",
+    "proposal_reason_missing": "--reason (なぜ要るかの 1 行)",
+    "proposal_context_missing": "--context (提案に至った会話の要点。 操作者の言葉があれば原文の引用、 無ければなぜ要ると見たかの 2〜3 行。 長ければ @ファイル)",
+}
+
+
+def _proposal_words(codes: list[str]) -> str:
+    """` (…)` that names the texts a new bundle was refused for, else nothing."""
+    missing = [_PROPOSAL_TEXTS[code] for code in codes if code in _PROPOSAL_TEXTS]
+    return f" (新しい束は次の 3 つを全部付けて作ります。 足りないのは {' と '.join(missing)} です。 今ある束に足す時は要りません)" if missing else ""
 
 
 # Who may close a row of each level, said for `not_the_closer:<level>`.

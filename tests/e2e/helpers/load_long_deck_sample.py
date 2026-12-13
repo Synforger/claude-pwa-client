@@ -18,6 +18,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from backend.deck.item import Item  # noqa: E402
+from backend.deck.proposal import ProposalWords  # noqa: E402
 from backend.deck.sample.ticking_clock import TickingClock  # noqa: E402
 from backend.deck.service import calendar_service, item_service, label_service, link_service, proposal_service, read_service  # noqa: E402
 from backend.deck.store.deck_database import DeckDatabase  # noqa: E402
@@ -103,9 +104,10 @@ def build_long_sample(database: DeckDatabase) -> None:
     for item_id, changes in ((unbroken, {"title": RENAMED_TITLE, "done_condition": REWORDED_TEXT}), (waiting, {"done_condition": REWORDED_TEXT}),
                              (doing, {"title": RENAMED_TITLE})):
         item_service.update_item(database, TAB, item_id, changes)
-    proposal_service.propose_change(database, TAB, todo, {"title": UNBROKEN_TITLE, "done_condition": LONG_TEXT},
-                                    reason=LONG_TEXT)
-    proposal_service.propose_change(database, TAB, blocked, {"title": CHANGED_TITLE}, reason=LONG_TEXT)
+    # a bundle that is not there yet comes with the three texts (what it does, why, the conversation it came out of); each is as long as they run
+    words = ProposalWords(reason=LONG_TEXT, summary=LONG_TEXT, context=(LONG_TEXT + "\n") * 3)
+    proposal_service.propose_change(database, TAB, todo, {"title": UNBROKEN_TITLE, "done_condition": LONG_TEXT}, words=words)
+    proposal_service.propose_change(database, TAB, blocked, {"title": CHANGED_TITLE})
     _add_events(database)
 
 

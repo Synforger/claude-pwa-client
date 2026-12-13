@@ -11,7 +11,7 @@ from typing import Any, Mapping
 
 from backend.deck.item import Item
 from backend.deck.notice import Notice
-from backend.deck.proposal import EntryKind, Proposal, ProposalEntry
+from backend.deck.proposal import EntryKind, Proposal, ProposalEntry, ProposalWords
 from backend.deck.refused import Refused
 from backend.deck.rules.proposal_rules import CANCEL, CHANGE_FIELDS, change_problems, changes_left, entry_is_live
 from backend.deck.service import item_service
@@ -33,7 +33,7 @@ class Decision:
 
 
 def propose_change(database: DeckDatabase, writer: Writer, item_id: int, changes: Mapping[str, Any], *, proposal: str | None = None,
-                   reason: str | None = None, at: str | None = None) -> tuple[Proposal, ProposalEntry]:
+                   words: ProposalWords | None = None, at: str | None = None) -> tuple[Proposal, ProposalEntry]:
     """Put `changes` to the row `item_id` forward, in the proposal the tab names (its bundle of the day when it gives none). Nothing
     is written to the row: the operator's decision writes it. A second change to the same row in one proposal adds to the first.
     → the proposal and the entry."""
@@ -50,7 +50,7 @@ def propose_change(database: DeckDatabase, writer: Writer, item_id: int, changes
             problems.append("proposal_no_change")
         if problems:
             raise Refused(problems)
-        bundle = proposal_of(connection, now, writer.id, proposal, reason)
+        bundle = proposal_of(connection, now, writer, proposal, words, require=True)
         found = proposal_rows.find_entry(connection, bundle.id, EntryKind.CHANGE, item_id)
         if found is None:
             entry_id = proposal_rows.add_entry(connection, bundle.id, EntryKind.CHANGE, item_id, wanted, now)
@@ -166,3 +166,37 @@ def unbundled_provisional(database: DeckDatabase) -> list[Item]:
     with database.reading() as connection:
         bundled = {entry.item_id for entry in proposal_rows.all_entries(connection) if entry.kind is EntryKind.ADD}
         return [item for item in item_rows.list_all(connection) if item.state is State.PROVISIONAL and item.id not in bundled]
+
+
+def tier_and_first_owner(database: DeckDatabase, proposal_id: int) -> tuple[Proposal, str | None] | None:
+    """The proposal and the owner of the row of its first entry still to decide, else of its first entry (what names its tier when it was
+    made before the tier was kept), None when there is no such proposal."""
+    with database.reading() as connection:
+        bundle = proposal_rows.get_proposal(connection, proposal_id)
+        if bundle is None:
+            return None
+        entries = proposal_rows.entries_of(connection, proposal_id)
+        rows = [(entry, item_rows.get(connection, entry.item_id)) for entry in entries]
+        live = [item for entry, item in rows if entry_is_live(entry, item)]
+        first = live[0] if live else next((item for _, item in rows if item is not None), None)
+        return bundle, first.owner if first is not None else None
+
+
+def first_item_of(database: DeckDatabase, proposal_id: int) -> int:
+    """The id of the row of the first entry of the proposal (0 when it holds none): what a notice about the proposal names."""
+    with database.reading() as connection:
+        return _first_item(connection, proposal_id)
+
+
+def hand_over(database: DeckDatabase, proposal_id: int, tab: str) -> None:
+    """Make `tab` the tab of the proposal (the one that put it forward is gone): it reads it with `tabs deck proposals` and may take it back.
+    A name that `tab` has for another bundle of its own gets a number after it."""
+    with database.transaction() as connection:
+        bundle = proposal_rows.get_proposal(connection, proposal_id)
+        if bundle is None or bundle.tab == tab:
+            return
+        name, number = bundle.name, 1
+        while proposal_rows.find_proposal(connection, tab, name) is not None:
+            number += 1
+            name = f"{bundle.name} ({number})"
+        proposal_rows.set_tab(connection, proposal_id, tab, name)

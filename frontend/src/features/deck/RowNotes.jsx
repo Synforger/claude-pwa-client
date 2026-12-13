@@ -4,7 +4,10 @@
 import { isClosed } from './boardData.js'
 import { useListBook } from './ListContext.js'
 import { blockersOf, progressOf } from './listStats.js'
+import ProposalEntry from './ProposalEntry.jsx'
+import { RowDrawer } from './RowDrawer.jsx'
 import { tierLabel } from './tierId.js'
+import { rowOf } from './yourTurnRow.js'
 
 function blockerText(blocker, { t, withAgent }) {
   if (blocker.kind === 'book') return t('deck.list_blocked_by_book', { book: blocker.book })
@@ -71,6 +74,21 @@ export function Obstacle({ item }) {
   return (
     <div className="deck-obstacle" data-testid="deck-list-obstacle">
       {t('deck.list_obstacle')} <span className="deck-late">{t('deck.list_late')}</span> — {titles.join(' / ')}
+    </div>
+  )
+}
+
+/** In a proposal's drawer: what the proposal says about the row (`ProposalEntry`), and the row's own drawer when it was pressed. Draws nothing in the list. */
+export function ProposalNotes({ item }) {
+  const { t, today, proposal } = useListBook()
+  if (!proposal) return null
+  const entry = proposal.entryOf.get(item.id)
+  const shown = proposal.shown.has(item.id)
+  if (!entry && !shown) return null
+  return (
+    <div className="deck-proposal-notes" data-testid="deck-proposal-notes">
+      {entry && <ProposalEntry bundle={proposal.bundle} entry={entry} t={t} />}
+      {shown && <RowDrawer row={rowOf({ item, path: [] }, today)} counterpart={null} t={t} />}
     </div>
   )
 }

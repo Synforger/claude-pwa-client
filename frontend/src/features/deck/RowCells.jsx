@@ -11,9 +11,11 @@ function TabCell({ counterpart, t }) {
   const note = counterpart.kind === 'gone' ? t('deck.turn_tab_closed') : counterpart.asleep ? t('deck.turn_tab_asleep') : null
   return (
     <>
-      <span className={`deck-row-tab${fork ? ' deck-turn-fork' : ''}`} data-testid="deck-row-tab" data-kind={counterpart.kind}>
-        {fork ? `${FORK_MARK} ${counterpart.name}` : counterpart.name}
-      </span>
+      {counterpart.name && (
+        <span className={`deck-row-tab${fork ? ' deck-turn-fork' : ''}`} data-testid="deck-row-tab" data-kind={counterpart.kind}>
+          {fork ? `${FORK_MARK} ${counterpart.name}` : counterpart.name}
+        </span>
+      )}
       {note && <span className="deck-turn-tab-note" data-testid="deck-row-tab-note">{note}</span>}
     </>
   )

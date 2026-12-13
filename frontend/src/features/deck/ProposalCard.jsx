@@ -1,16 +1,23 @@
-// One proposal (the bundle a tab put forward, with the reason it gave) as one card. Shut it shows who put it forward, why, how many entries
-// it holds and the "Talk ›" to that tab's conversation; the ▸ opens the tree of what it would do and the one button that decides the whole
-// bundle by what it recommends. Each entry in the tree has its own button for deciding it alone.
+// One proposal (the bundle a tab put forward) as one card, as a pull request is read. Shut it says what the proposal does (the sentence the tab
+// gave it; a bundle made before there was one says how many rows it adds, moves and cancels instead), under it those counts and the places the
+// rows land in, who put it forward (the tier and the tab's title, never the tab's id), why and out of what conversation, and the "Talk ›" to that
+// conversation; the ▸ opens the tree of what it would do, drawn with the parts of the list (ProposalTree), and the one button that decides the
+// whole bundle by what it recommends. The rows of no proposal stand in one card of their own, whose heading says so.
 
 import { useState } from 'react'
 import { postConfirm, postDecideProposal } from './deckApi.js'
 import { applyBundleDecided } from './deckState.js'
 import { DrawerToggle } from './RowDrawer.jsx'
 import { bundleKey } from './proposalData.js'
+import { countsOf, routeOf } from './proposalTree.js'
 import ProposalTree from './ProposalTree.jsx'
+import { parseTierId, tierLabel } from './tierId.js'
 import { errorText } from './YourTurnRow.jsx'
 import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf } from './yourTurnRow.js'
+
+const FORK_MARK = '⑂'
+const COUNT_ORDER = ['add', 'move', 'cancel', 'edit']
 
 /** Decide the bundle: one door for a proposal, and for the provisional rows of no proposal one confirm for each row. */
 async function decideBundle(bundle) {
@@ -19,14 +26,31 @@ async function decideBundle(bundle) {
   return null
 }
 
-/** @param {{ bundle: object, tab: object | null, t: Function }} props `tab` is the tab that put the bundle forward, from the list of tabs */
-export default function ProposalCard({ bundle, tab, t }) {
+/** "足す 3・移す 1": what the bundle does, each kind it has. */
+function countsText(entries, t) {
+  const counts = countsOf(entries)
+  return COUNT_ORDER.filter((kind) => counts[kind] > 0).map((kind) => t(`deck.proposal_n_${kind}`, { count: counts[kind] })).join(t('deck.proposal_n_sep'))
+}
+
+/** Who put the bundle forward: the tier as the list names it, and the title of the tab (a fork with its mark); a tab that is gone leaves the tier. */
+function whoText(bundle, counterpart, withAgent) {
+  const tier = parseTierId(bundle.tier)
+  const tab = counterpart && counterpart.kind !== 'gone' && counterpart.name ? `${counterpart.kind === 'fork' ? `${FORK_MARK} ` : ''}${counterpart.name}` : ''
+  return [tier ? tierLabel(tier, { withAgent }) : '', tab].filter(Boolean).join(' · ')
+}
+
+/** @param {{ bundle: object, tab: object | null, withAgent: boolean, t: Function }} props `tab` is the tab that put the bundle forward, from the list of tabs */
+export default function ProposalCard({ bundle, tab, withAgent, t }) {
+  const loose = bundle.id === null
   const counterpart = counterpartOf(bundle.tab, tab)
-  const { go, opening, error: openError } = useGoToConversation(counterpart)
+  const { go, opening, error: openError } = useGoToConversation(counterpart, null, loose ? null : { book: bundle.book, id: bundle.id })
   const [open, setOpen] = useState(false)
   const [deciding, setDeciding] = useState(false)
   const [error, setError] = useState(null)
-  const who = counterpart ? counterpart.name : t('deck.proposal_loose')
+  const counts = countsText(bundle.entries, t)
+  const heading = loose ? t('deck.proposal_loose_title', { count: bundle.entries.length }) : bundle.summary || counts
+  const places = routeOf(bundle.entries)
+  const who = whoText(bundle, counterpart, withAgent)
 
   const decide = async () => {
     setDeciding(true)
@@ -44,14 +68,16 @@ export default function ProposalCard({ bundle, tab, t }) {
   return (
     <article className="deck-proposal" data-testid="deck-proposal" data-book={bundle.book} data-proposal={bundle.id ?? ''}>
       <div className="deck-proposal-head">
-        <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={who} t={t} />
-        <span className="deck-proposal-who">
-          <span className="deck-proposal-tab" data-testid="deck-proposal-tab">{counterpart?.kind === 'fork' ? `⑂ ${who}` : who}</span>
-          {bundle.name && <span className="deck-proposal-name" data-testid="deck-proposal-name">{bundle.name}</span>}
-          <span className="deck-tag" data-testid="deck-proposal-count">{t('deck.proposal_count', { count: bundle.entries.length })}</span>
+        <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={heading} t={t} />
+        <span className="deck-proposal-title" data-testid="deck-proposal-title">{heading}</span>
+        {go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
+        <span className="deck-proposal-meta">
+          {(bundle.summary || loose) && counts && <span data-testid="deck-proposal-counts">{counts}</span>}
+          {places.length > 0 && <span data-testid="deck-proposal-route">{t('deck.proposal_route', { places: places.join(' / ') })}</span>}
+          {who && <span className="deck-tag" title={who} data-testid="deck-proposal-by">{who}</span>}
         </span>
-        {go && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
-        {bundle.reason && <span className="deck-proposal-reason" data-testid="deck-proposal-reason">{bundle.reason}</span>}
+        {bundle.reason && <span className="deck-proposal-reason" data-testid="deck-proposal-reason">{t('deck.proposal_reason_line', { text: bundle.reason })}</span>}
+        {bundle.context && <span className="deck-proposal-context" data-testid="deck-proposal-context">{t('deck.proposal_context_line', { text: bundle.context })}</span>}
       </div>
       {open && (
         <div className="deck-proposal-body" data-testid="deck-proposal-body">

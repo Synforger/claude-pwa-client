@@ -11,7 +11,7 @@ from backend.deck.proposal import EntryKind, Proposal, ProposalEntry
 
 
 def _proposal(row: sqlite3.Row) -> Proposal:
-    return Proposal(row["id"], row["name"], row["tab"], row["reason"], row["created_at"])
+    return Proposal(row["id"], row["name"], row["tab"], row["reason"], row["created_at"], row["summary"], row["context"], row["tier"])
 
 
 def _entry(row: sqlite3.Row) -> ProposalEntry:
@@ -34,13 +34,21 @@ def list_proposals(connection: sqlite3.Connection) -> list[Proposal]:
     return [_proposal(row) for row in connection.execute("SELECT * FROM proposals ORDER BY id")]
 
 
-def add_proposal(connection: sqlite3.Connection, tab: str, name: str, reason: str, now: str) -> Proposal:
-    cursor = connection.execute("INSERT INTO proposals (name, tab, reason, created_at) VALUES (?, ?, ?, ?)", (name, tab, reason, now))
-    return Proposal(cursor.lastrowid or 0, name, tab, reason, now)
+def add_proposal(connection: sqlite3.Connection, tab: str, name: str, now: str, *, reason: str = "", summary: str = "", context: str = "",
+                 tier: str = "") -> Proposal:
+    cursor = connection.execute("INSERT INTO proposals (name, tab, reason, created_at, summary, context, tier) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                (name, tab, reason, now, summary, context, tier))
+    return Proposal(cursor.lastrowid or 0, name, tab, reason, now, summary, context, tier)
 
 
-def set_reason(connection: sqlite3.Connection, proposal_id: int, reason: str) -> None:
-    connection.execute("UPDATE proposals SET reason = ? WHERE id = ?", (reason, proposal_id))
+def set_words(connection: sqlite3.Connection, proposal_id: int, *, reason: str, summary: str, context: str) -> None:
+    """Put the three texts of a bundle in place of the ones it held."""
+    connection.execute("UPDATE proposals SET reason = ?, summary = ?, context = ? WHERE id = ?", (reason, summary, context, proposal_id))
+
+
+def set_tab(connection: sqlite3.Connection, proposal_id: int, tab: str, name: str) -> None:
+    """Hand the proposal to `tab`, under `name` (the table holds one bundle of a name for a tab)."""
+    connection.execute("UPDATE proposals SET tab = ?, name = ? WHERE id = ?", (tab, name, proposal_id))
 
 
 def entries_of(connection: sqlite3.Connection, proposal_id: int) -> list[ProposalEntry]:
