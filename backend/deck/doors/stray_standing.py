@@ -21,7 +21,7 @@ from backend.deck.doors import deck_wake
 from backend.deck.doors.open_books import database_of
 from backend.deck.rules.stray_standing import stray_ids
 from backend.deck.store.book_declarations import read_declarations
-from backend.deck.store.daily_backup import copy_path, take_daily_copy
+from backend.deck.store.daily_backup import ensure_daily_copy
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.store.stray_standing_rows import book_rows, hide_rows
 
@@ -64,19 +64,13 @@ def hide_strays(agents: frozenset[str] | None = None) -> dict[str, list[int]]:
         strays = stray_ids(book_rows(database), known)
         if not strays:
             continue
-        _copy_first(database)
+        ensure_daily_copy(Path(database.path), database.today())
         hide_rows(database, strays)
         hidden[book.name] = strays
         deck_wake.changed(book.name)
         logger.warning("deck stray standing rows hidden: book=%s count=%d ids=%s", book.name, len(strays), strays)
     return hidden
 
-
-def _copy_first(database: DeckDatabase) -> None:
-    """Make the day's copy of the file when the day has none (a copy made earlier today already holds the rows)."""
-    path = Path(database.path)
-    if not copy_path(path, database.today()).is_file():
-        take_daily_copy(path, database.today())
 
 
 def _place_marker(hidden: dict[str, list[int]]) -> None:

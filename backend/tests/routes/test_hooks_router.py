@@ -6,6 +6,7 @@ broadcast_push をモックして引数だけ検証する。
 """
 import time
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -240,7 +241,7 @@ def test_any_event_with_pwa_sid_header_confirms_binding(
     # confirm_bind は _save_bindings で persist する副作用があるため tmp に逃がす。
     monkeypatch.setattr(jsonl_watcher, "_PERSIST_PATH", tmp_path / "bindings.json")
     # 二重ロック: 実在する PWA セッション id のみ bind されるので、 ses_tab を登録する。
-    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_tab": object()})
+    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_tab": SimpleNamespace(id="ses_tab", sleep=None)})
     transcript = tmp_path / "claude-xyz.jsonl"
     transcript.write_text("{}\n")
 
@@ -267,7 +268,7 @@ def test_unknown_pwa_sid_header_does_not_bind(fake_bindings, captured_pushes, mo
     from fastapi.testclient import TestClient
 
     monkeypatch.setattr(jsonl_watcher, "_PERSIST_PATH", tmp_path / "bindings.json")
-    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_real": object()})
+    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_real": SimpleNamespace(id="ses_real", sleep=None)})
     transcript = tmp_path / "desktop.jsonl"
     transcript.write_text("{}\n")
 
@@ -408,7 +409,7 @@ def test_session_start_reads_the_tier_again_from_the_claude_that_started(fake_bi
     from fastapi.testclient import TestClient
 
     monkeypatch.setattr(jsonl_watcher, "_PERSIST_PATH", tmp_path / "bindings.json")
-    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_tab": object()})
+    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_tab": SimpleNamespace(id="ses_tab", sleep=None)})
     refreshed = []
 
     async def refresh(sid):
@@ -433,7 +434,7 @@ def test_session_start_starts_the_tab_s_quiet_time_over(fake_bindings, captured_
     import backend.sleep.sleep_sensors as sensors
 
     monkeypatch.setattr(jsonl_watcher, "_PERSIST_PATH", tmp_path / "bindings.json")
-    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_tab": object()})
+    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_tab": SimpleNamespace(id="ses_tab", sleep=None)})
 
     async def refresh(_sid):
         return None
@@ -462,7 +463,7 @@ def test_a_claude_started_inside_the_tabs_claude_does_not_take_the_tab(fake_bind
     from fastapi.testclient import TestClient
 
     monkeypatch.setattr(jsonl_watcher, "_PERSIST_PATH", tmp_path / "bindings.json")
-    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_tab": object()})
+    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_tab": SimpleNamespace(id="ses_tab", sleep=None)})
     own = fake_bindings("ses_tab", "claude-own")
     monkeypatch.setattr(hooks_router, "pid_of_conversation", {"claude-inner": 4242, "claude-own": 4141}.get)
     monkeypatch.setattr(hooks_router, "runs_inside_another_claude", lambda pid: pid == 4242)
@@ -483,7 +484,7 @@ def test_the_tabs_own_claude_and_one_whose_record_is_not_found_still_bind(fake_b
     from fastapi.testclient import TestClient
 
     monkeypatch.setattr(jsonl_watcher, "_PERSIST_PATH", tmp_path / "bindings.json")
-    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_tab": object()})
+    monkeypatch.setattr(hooks_router, "sessions_meta", {"ses_tab": SimpleNamespace(id="ses_tab", sleep=None)})
     monkeypatch.setattr(hooks_router, "pid_of_conversation", {"claude-own": 4141}.get)
     monkeypatch.setattr(hooks_router, "runs_inside_another_claude", lambda pid: False)
     app = FastAPI()

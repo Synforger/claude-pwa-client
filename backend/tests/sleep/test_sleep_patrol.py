@@ -6,6 +6,7 @@ from __future__ import annotations
 import dataclasses
 import time
 
+import backend.sleep.sleep_mark as sleep_mark
 import backend.sleep.sleep_patrol as patrol
 import backend.sleep.sleep_sensors as sensors
 from backend._common.state import SleepMark, register_session
@@ -24,8 +25,8 @@ def _asleep(isolated_state):
 def test_a_tab_whose_claude_runs_again_loses_its_mark_and_its_quiet_time_starts_over(isolated_state, monkeypatch):
     tab = _asleep(isolated_state)
     monkeypatch.setattr(patrol.input_ready, "is_ready", lambda _sid: True)
-    monkeypatch.setattr(patrol, "claude_pid_in_pane", lambda _sid: 4242)
-    monkeypatch.setattr(patrol.jsonl_watcher, "get_jsonl_for", lambda _sid: None)
+    monkeypatch.setattr(sleep_mark, "claude_pid_in_pane", lambda _sid: 4242)
+    monkeypatch.setattr(sleep_mark.jsonl_watcher, "get_jsonl_for", lambda _sid: None)
     sensors._woken_at.pop(tab.id, None)
     before = time.time()
     run(patrol._clear_when_awake(tab))
@@ -39,10 +40,29 @@ def test_a_tab_whose_claude_runs_again_loses_its_mark_and_its_quiet_time_starts_
 def test_a_tab_whose_claude_has_not_come_up_keeps_its_mark_and_has_no_wake_time(isolated_state, monkeypatch):
     tab = _asleep(isolated_state)
     monkeypatch.setattr(patrol.input_ready, "is_ready", lambda _sid: True)
-    monkeypatch.setattr(patrol, "claude_pid_in_pane", lambda _sid: None)
+    monkeypatch.setattr(sleep_mark, "claude_pid_in_pane", lambda _sid: None)
     sensors._woken_at.pop(tab.id, None)
     run(patrol._clear_when_awake(tab))
     assert tab.sleep is not None and tab.id not in sensors._woken_at
+
+
+def test_a_claude_that_has_not_told_its_start_yet_keeps_the_tab_s_mark(isolated_state, monkeypatch):
+    tab = _asleep(isolated_state)
+    monkeypatch.setattr(patrol.input_ready, "is_ready", lambda _sid: False)
+    monkeypatch.setattr(sleep_mark, "claude_pid_in_pane", lambda _sid: 4242)
+    run(patrol._clear_when_awake(tab))
+    assert tab.sleep is not None
+
+
+def test_a_mark_the_hook_took_off_first_is_not_taken_off_again_and_the_quiet_time_is_not_started_over(
+        isolated_state, monkeypatch):
+    tab = _asleep(isolated_state)
+    tab.sleep = None
+    monkeypatch.setattr(patrol.input_ready, "is_ready", lambda _sid: True)
+    monkeypatch.setattr(sleep_mark, "claude_pid_in_pane", lambda _sid: 4242)
+    sensors._woken_at.pop(tab.id, None)
+    run(patrol._clear_when_awake(tab))
+    assert tab.id not in sensors._woken_at
 
 
 # --- the look over every tab: ordinary sleeps, reported children and the pressure of memory -------------------------

@@ -1,7 +1,7 @@
 """The day's copy of a Deck file: `backups/<date>.sqlite` in the folder of the file, made with SQLite's own backup (a
 consistent copy while the file is in use, from a second read-only connection), written under a temporary name and put in
 place whole. Copies older than `BACKUP_KEEP_DAYS` days are removed; nothing else in the folder is touched. Used by
-`loops.py`.
+`loops.py` (the day's copy) and by the doors that mark many rows at once (`ensure_daily_copy` before they write).
 """
 from __future__ import annotations
 
@@ -39,6 +39,14 @@ def take_daily_copy(database_path: Path, day: date) -> Path:
     os.replace(temporary, target)
     remove_old_copies(target.parent, day)
     return target
+
+
+def ensure_daily_copy(database_path: Path, day: date) -> Path | None:
+    """Make the copy of `day` when the day has none (a copy made earlier that day already holds what was there). → the path of
+    the copy made, None when there was one already."""
+    if copy_path(database_path, day).is_file():
+        return None
+    return take_daily_copy(database_path, day)
 
 
 def remove_old_copies(folder: Path, today: date) -> list[Path]:
