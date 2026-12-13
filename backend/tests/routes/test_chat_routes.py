@@ -47,8 +47,8 @@ def test_build_sessions_overview_reflects_busy(isolated_state, monkeypatch):
     account = {"account_id": None, "fallback_from": None, "account_pinned": False, "child_account": None,
                "parent_home": None, "account_on_wake": None,
                "list_in_other": None, "landed_at": None, "pin": None, "pin_folder": None}
-    assert ov["ses_a"] == {"busy": True, "last_seen_at": None, "waiting_input": False, "tier": None, "asleep": False, "title": "ses_a", **account}
-    assert ov["ses_b"] == {"busy": False, "last_seen_at": None, "waiting_input": False, "tier": None, "asleep": False, "title": "ses_b", **account}
+    assert ov["ses_a"] == {"busy": True, "last_seen_at": None, "waiting_input": False, "tier": None, "asleep": False, "wake": None, "title": "ses_a", **account}
+    assert ov["ses_b"] == {"busy": False, "last_seen_at": None, "waiting_input": False, "tier": None, "asleep": False, "wake": None, "title": "ses_b", **account}
 
 
 def test_require_session_passes_for_known_id(isolated_state):

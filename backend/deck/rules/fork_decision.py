@@ -19,7 +19,7 @@ class ForkReason(StrEnum):
     PARALLEL_WORK = "parallel_work"
     OTHER_ERRAND = "other_errand"
     OTHER_TALK = "other_talk"
-    # Not decided when the question is asked: the operator came to the tab to talk while it was at work (`rules/visit_fork_decision.py`).
+    # Not decided when the question is asked: the operator came to talk (`rules/visit_fork_decision.py`), which forks whatever the tab is doing.
     AT_WORK = "at_work"
 
 

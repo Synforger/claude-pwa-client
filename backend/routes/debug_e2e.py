@@ -47,6 +47,7 @@ class E2eSeedRequest(BaseModel):
     notify_mode: str = Field("both", description="off | banner | both")
     parent_id: str | None = Field(None, description="the tab this one hangs under in the drawer (= a fork or a child)")
     child: bool = Field(False, description="a child tab (= opened by another tab's agent)")
+    deck_fork: str | None = Field(None, description="`<book>:<row id>` of the row a fork made by Deck holds (= what `SessionDef.deck_fork` keeps)")
     tier: str | None = Field(None, description="the tier the tab's agent started in (= what its AGENT_TIER would say)")
     claude_sid: str | None = Field(
         None,
@@ -134,6 +135,8 @@ async def post_e2e_seed(request: Request, body: E2eSeedRequest) -> E2eSeedRespon
         child=body.child,
     )
     set_tier(body.sid, parse_tier(body.tier))
+    if body.deck_fork:
+        sessions_meta[body.sid].deck_fork = body.deck_fork
     # notify_mode override (register_session leaves it at "both" by default).
     if body.notify_mode in {"off", "banner", "both"}:
         sessions_meta[body.sid].notify_mode = body.notify_mode
@@ -181,6 +184,17 @@ async def post_e2e_asleep(request: Request, session_id: str, asleep: bool = Body
     save_sessions_meta()
     sessions_overview.notify()
     return {"ok": True, "asleep": asleep}
+
+
+@router.post("/e2e/wake-delay")
+async def post_e2e_wake_delay(request: Request, seconds: float = Body(..., embed=True)) -> dict:
+    """The seconds a wake of a tab takes from now on (0 for none): the test backend has no claude, so waking ends at once, and a scenario that
+    looks at the screen while a tab is being woken sets a delay here (`routes/e2e_wake.py`)."""
+    _ensure_localhost(request)
+    _ensure_e2e_enabled()
+    from backend.routes import e2e_wake  # noqa: PLC0415
+    e2e_wake.set_delay(seconds)
+    return {"ok": True, "seconds": seconds}
 
 
 @router.post("/e2e/forget-sends")

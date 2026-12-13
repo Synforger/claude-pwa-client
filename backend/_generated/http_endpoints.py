@@ -1928,6 +1928,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/debug/e2e/working/{sid}"): "operator",
     ("main", "POST", "/debug/e2e/asleep/{sid}"): "operator",
     ("main", "POST", "/debug/e2e/forget-sends"): "operator",
+    ("main", "POST", "/debug/e2e/wake-delay"): "operator",
     ("main", "POST", "/debug/e2e/inject-pending-plan/{sid}"): "operator",
     ("main", "POST", "/debug/e2e/inject-pending-permission/{sid}"): "operator",
     ("main", "POST", "/debug/e2e/pty-write/{sid}"): "operator",

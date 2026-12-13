@@ -30,6 +30,7 @@ from backend.cache_warm import warm_mark
 from backend._common import list_pins
 import backend.jsonl.jsonl_watcher as jsonl_watcher
 from backend import api_tabs
+from backend.routes import tab_waking
 from backend._common import state
 from backend._common.state import (
     agent_status,
@@ -203,6 +204,9 @@ def _build_sessions_overview() -> dict:
             "tier": tab_tier(sid),
             # Whether the tab's claude was put to sleep (= backend/sleep/), so the list marks it as soon as it sleeps.
             "asleep": sessions_meta[sid].sleep is not None,
+            # Whether the tab is being woken now (`waking`), or its wake failed (`failed`): the screen says so in the tab's conversation
+            # (`routes/tab_waking.py`, started by Deck's "to the conversation"). null for any other tab.
+            "wake": tab_waking.state_of(sid),
             # The tab's title, so a list that is already on screen follows a rename made elsewhere (= another device,
             # or the parent of a child).
             "title": sessions_meta[sid].title,

@@ -16,6 +16,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useT } from '../../i18n/t.js'
 import { setDraftSource } from './draftSource.js'
+import { subscribe as subscribePrefill, takePrefill } from '../../state/inputPrefill.js'
 import { endComposition } from './endComposition.js'
 import { sendSwLog } from '../app-effects/swLog.js'
 import { keyboardHistory } from '../app-effects/keyboardHistory.js'
@@ -79,8 +80,10 @@ function ChatInputInner({
       const text = localText
       setInput(prev => (prev[prevSid] === text ? prev : { ...prev, [prevSid]: text }))
     }
-    // 新タブの初期値を親から取り直す。
-    const nextText = activeSid ? (inputRef.current[activeSid] || '') : ''
+    // 新タブの初期値を親から取り直す。 Deck が書いておいた文 (= 「会話へ ›」の行き先の話題) は、 打ちかけの文が無い時だけ入れる
+    // (= 打ちかけを上書きしない。 どちらでも預かった文は手放す)。
+    const prefill = takePrefill(activeSid)
+    const nextText = (activeSid ? (inputRef.current[activeSid] || '') : '') || prefill
     if (prevSid && prevSid !== activeSid) keyboardHistory.noteTabSwitch(textareaRef.current)
     keyboardHistory.noteReplacedText('tabSwitch', textareaRef.current, nextText, composingRef.current)
     setLocalText(nextText)
@@ -90,6 +93,13 @@ function ChatInputInner({
     // localText は依存に入れない (= 打鍵のたびに effect が走るのを避ける)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSid, setInput, collapseInput])
+
+  // Deck が、 今開いているタブの入力欄へ文を書いておく時 (= 同じタブへ「会話へ ›」で来た時)。 打ちかけの文があれば触らない。
+  useEffect(() => subscribePrefill(() => {
+    if (!activeSid || textareaRef.current?.value) return
+    const text = takePrefill(activeSid)
+    if (text) setLocalText(text)
+  }), [activeSid])
 
   // F-36: useChatStream から「送信失敗で text を返す」 通知を受けたら localText に戻す。
   // 親が sendFailedText を null に戻すまで 1 回だけ apply (= 同 text で連続失敗の race 回避)。

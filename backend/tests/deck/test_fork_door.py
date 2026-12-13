@@ -14,6 +14,7 @@ from backend.cache_warm.warm_settings import CACHE_LIFETIME_MINUTES
 from backend.deck.doors import fork_door, fork_hands, fork_patrol, tab_opener
 from backend.deck.rules.fork_keeping import FORK_KEEP_DAYS
 from backend.deck.rules.fork_title import PART_CHARS
+from backend.routes import tab_waking
 from backend.tests.deck.deck_env import AGENT, DECK_TIER, add_child_tab, deck_env, make_tree, wait_for  # noqa: F401
 
 ASK = {"title": "Which database should hold the rows of the calendar?", "due": "2099-12-01", "recommendation": "sqlite",
@@ -29,7 +30,7 @@ class Forks:
     def __init__(self, env) -> None:
         self.env, self.calls = env, []
 
-    async def open_fork(self, session_id: str, from_uuid, *, title=None) -> SessionDef:
+    async def open_fork(self, session_id: str, from_uuid, *, title=None, start=True) -> SessionDef:
         self.calls.append((session_id, from_uuid, title))
         fork = SessionDef(id=f"ses_fork{len(self.calls)}", agent_id=AGENT, title=title or "fork", created_at=0, parent_id=session_id,
                           tier=DECK_TIER)
@@ -202,21 +203,41 @@ def test_a_fork_the_operator_made_is_never_looked_after_by_deck(deck_env, monkey
     assert asyncio.run(fork_patrol.look_after_forks()) == 0
 
 
-def test_opening_the_tab_of_a_row_starts_a_sleeping_tab_and_leaves_a_running_one(deck_env, monkeypatch):
+def test_opening_the_tab_of_a_row_answers_at_once_and_starts_a_sleeping_tab_in_the_background_and_leaves_a_running_one(deck_env, monkeypatch):
+    release = asyncio.Event()
     woken: list[str] = []
 
     async def wake(tab_id: str) -> bool:
         woken.append(tab_id)
-        return tab_id == "ses_fork1"
+        await release.wait()
+        return True
 
     monkeypatch.setattr(tab_opener, "wake_tab", wake)
+    monkeypatch.setattr(tab_opener, "tab_needs_wake", lambda tab_id: tab_id == "ses_fork1")
     deck_env.tabs["ses_fork1"] = SessionDef(id="ses_fork1", agent_id=AGENT, title="the fork", created_at=0, parent_id="ses_deck",
                                             deck_fork="personal:9", sleep=object())
     asleep = deck_env.screen.post("/deck/operator/tabs/ses_fork1/open").json()
+    # the answer came while the wake was still going on: the tab is `waking` until it ends
     assert asleep == {"ok": True, "tab": "ses_fork1", "title": "the fork", "was": "asleep", "opened": True, "fork": True}
+    assert tab_waking.state_of("ses_fork1") == tab_waking.WAKING
     running = deck_env.screen.post("/deck/operator/tabs/ses_deck/open").json()
     assert running == {"ok": True, "tab": "ses_deck", "title": "deck", "was": "running", "opened": False, "fork": False}
-    assert woken == ["ses_fork1", "ses_deck"]
+    assert wait_for(lambda: woken == ["ses_fork1"]) and tab_waking.state_of("ses_deck") is None
+
+
+def test_a_wake_that_fails_leaves_the_tab_failed_and_the_next_press_tries_again(deck_env, monkeypatch):
+    tries: list[str] = []
+
+    async def wake(tab_id: str) -> bool:
+        tries.append(tab_id)
+        raise RuntimeError("did not start")
+
+    monkeypatch.setattr(tab_opener, "wake_tab", wake)
+    monkeypatch.setattr(tab_opener, "tab_needs_wake", lambda tab_id: True)
+    assert deck_env.screen.post("/deck/operator/tabs/ses_deck/open").status_code == 200
+    assert wait_for(lambda: tab_waking.state_of("ses_deck") == tab_waking.FAILED)
+    assert deck_env.screen.post("/deck/operator/tabs/ses_deck/open").status_code == 200
+    assert wait_for(lambda: len(tries) == 2)
 
 
 def test_opening_a_tab_that_is_gone_is_refused_and_the_door_is_closed_to_the_tabs(deck_env):

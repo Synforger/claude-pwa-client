@@ -22,6 +22,10 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 
 // The backend asks Google for every calendar, so the calendar gets longer than the usual request.
 const CALENDAR_TIMEOUT_MS = 20_000
+// The doors of "to the conversation" answer as soon as the tab is decided (a fork's record is written first, which takes longer for a long conversation),
+// and the claude of the tab starts in the background. The usual 10 seconds cut a press off while the backend went on: the screen said it could not connect
+// and the press came to nothing, so these wait longer.
+const OPEN_TIMEOUT_MS = 30_000
 
 export class DeckApiError extends Error {
   /** @param {string[]} [codes] what the backend's `deck_refused` lists (`dependency_open:7`, `missing_field:actual_hours`), empty for any other error */
@@ -79,32 +83,34 @@ export function postAnswer({ book, id, text, recommend }) {
 
 /**
  * Open the tab of a row so that the screen can move to its conversation: a tab asleep, or with no claude running, is started in its own
- * conversation; one that runs is left. A tab that is gone is `DeckApiError('deck_tab_gone')`.
+ * conversation in the background (the answer comes at once; the tab is `waking` in the overview until it takes input); one that runs is left.
+ * A tab that is gone is `DeckApiError('deck_tab_gone')`.
  * @param {string} tab
  * @returns {Promise<OpenTabResponse>}
  */
 export function postOpenTab(tab) {
-  return call(`/deck/operator/tabs/${encodeURIComponent(tab)}/open`, postJson({}))
+  return call(`/deck/operator/tabs/${encodeURIComponent(tab)}/open`, { ...postJson({}), timeoutMs: OPEN_TIMEOUT_MS })
 }
 
 /**
- * Open the conversation of a row whose own tab is gone or that has none: the backend opens the tab of the tier that holds the row, which
- * takes the row over (`taken_over`), and answers with that tab. A row nobody holds is `DeckApiError('deck_no_conversation')`.
+ * Open the conversation of a row: the fork that holds the question alone (made now of the row's tab, or of the tab of the tier that holds the row when the
+ * row's tab is gone: `forked`, `forked_session`, `taken_over`), answered at once while its claude starts in the background. A row nobody holds is
+ * `DeckApiError('deck_no_conversation')`.
  * @param {{ book: string, id: number }} row
  * @returns {Promise<RowConversationResponse>}
  */
 export function postOpenRowConversation({ book, id }) {
-  return call(`/deck/operator/items/${encodeURIComponent(book)}/${encodeURIComponent(id)}/conversation`, postJson({}))
+  return call(`/deck/operator/items/${encodeURIComponent(book)}/${encodeURIComponent(id)}/conversation`, { ...postJson({}), timeoutMs: OPEN_TIMEOUT_MS })
 }
 
 /**
- * Open the conversation of a proposal: the tab that put it forward when it is there (a sleeping one is woken), else the tab of the tier that
- * made it, placed when it was closed, which takes the proposal over (`taken_over`). A proposal nobody holds is `DeckApiError('deck_no_conversation')`.
+ * Open the conversation of a proposal: the fork that holds the bundle alone (made now of the conversation of the tab that put it forward, else of the tab
+ * of the tier that made it, which takes the proposal over: `taken_over`; `forked`, `forked_session`). A proposal nobody holds is `DeckApiError('deck_no_conversation')`.
  * @param {{ book: string, proposal: number }} bundle
  * @returns {Promise<ProposalConversationResponse>}
  */
 export function postOpenProposalConversation({ book, proposal }) {
-  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/conversation`, postJson({}))
+  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/conversation`, { ...postJson({}), timeoutMs: OPEN_TIMEOUT_MS })
 }
 
 /**

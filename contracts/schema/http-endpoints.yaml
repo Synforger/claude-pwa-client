@@ -71,7 +71,7 @@ endpoints:
     description: "全セッションの作業中 / 最後に見た時刻 / 入力待ち / 階層 / 眠り / 口座を 1 回で返す (= stream の overview と同じ中身)"
     response:
       type: object
-      description: "sid → { busy, last_seen_at, waiting_input, tier, asleep, title, account_id, fallback_from, account_pinned, child_account, parent_home, account_on_wake, list_in_other, landed_at, pin, pin_folder }。 the rows of the API tabs (= the same ids as GET /sessions) have the same keys plus kind (= api), context_tokens and context_window, and busy, waiting_input and asleep are always false"
+      description: "sid → { busy, last_seen_at, waiting_input, tier, asleep, wake (= waking while Deck is starting the tab's claude for the operator's talk, failed when that did not come through, else null), title, account_id, fallback_from, account_pinned, child_account, parent_home, account_on_wake, list_in_other, landed_at, pin, pin_folder }。 the rows of the API tabs (= the same ids as GET /sessions) have the same keys but wake, plus kind (= api), context_tokens and context_window, and busy, waiting_input and asleep are always false"
     response_kind: json
     auth: tailnet
     caller: operator
@@ -4222,6 +4222,15 @@ endpoints:
   - method: POST
     path: /debug/e2e/forget-sends
     description: "Forget the sends already seen, for the end-to-end tests"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: POST
+    path: /debug/e2e/wake-delay
+    description: "Set how long the wake of a tab takes, for the end-to-end tests that look at the screen while a tab is woken"
     auth: localhost
     caller: operator
     invariants:

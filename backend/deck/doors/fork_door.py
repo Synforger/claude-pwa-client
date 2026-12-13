@@ -5,9 +5,11 @@ assignee and the writing tab as `counterpart_tab`), `fork_for_question` counts w
 makes the fork the row's `counterpart_tab` and tells it (`NoticeKind.FORKED`, which carries the row). The fork is named after
 the task the question is under (none for a question under a standing row) and the question (`rules/fork_title.py`). The fork is marked
 with the row it holds (`SessionDef.deck_fork`). A fork that cannot be made leaves the row with the tab and is logged; a question
-is never lost for it. The same fork is made when the operator presses "to the conversation" on a question whose tab is at work
-(`fork_for_visit`, `rules/visit_fork_decision.py`): the tab goes on and the fork talks with the operator. Used by `routes/deck.py` and
-`doors/row_conversation.py`.
+is never lost for it. When the operator presses "to the conversation" on a question the conversation they are sent to is always one of
+that question only (`fork_for_visit`): the fork that holds it when it is there, else a fork of the question's tab (or of the tab of the
+tier that holds it, when its own is gone), whether that tab is at work, at a break or asleep. A proposal or a change has no fork: the operator is sent to
+the tab that put it forward. The fork is made without waiting for its claude, which starts in the background
+(`routes/tab_waking.py`), so that the screen is sent to it at once. Used by `routes/deck.py` and `doors/row_conversation.py`.
 """
 from __future__ import annotations
 
@@ -28,7 +30,8 @@ from backend.deck.service import item_service, read_service
 from backend.deck.writer import Writer
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, NoticeKind
-from backend.routes.overview import is_busy
+from backend.routes import tab_waking
+from backend.routes.agent_messages import wake_tab
 from backend.routes.sessions import delete_session, open_fork
 
 logger = logging.getLogger(__name__)
@@ -43,6 +46,11 @@ def split_fork_mark(mark: str) -> tuple[str, int] | None:
     """The book and the row a `deck_fork` mark names, None for a mark that is not one."""
     book, _, number = mark.rpartition(":")
     return (book, int(number)) if book and number.isdigit() else None
+
+
+def live_fork_of(mark: str) -> str | None:
+    """The tab of the fork that holds the row `mark` names, None when there is none (the first, if there were two)."""
+    return next((tab_id for tab_id, meta in sessions_meta.items() if meta.deck_fork == mark), None)
 
 
 async def fork_for_question(caller: Caller, declaration: BookDeclaration, database: DeckDatabase, item_id: int) -> str | None:
@@ -61,24 +69,26 @@ async def fork_for_question(caller: Caller, declaration: BookDeclaration, databa
         return None
 
 
-async def fork_for_visit(declaration: BookDeclaration, database: DeckDatabase, item) -> str | None:
-    """Fork the conversation of the tab that holds the question `item` when the operator comes to talk and the tab is at work
-    (`rules/visit_fork_decision.py`). → the fork's tab id, None when the operator is sent to the tab itself (also when the fork
-    could not be made, which is logged). Called from the event loop."""
-    tab_id = item.counterpart_tab
-    meta = sessions_meta.get(tab_id or "")
-    if meta is None or not _is_question_of_tab(item, meta.id) or not is_busy(meta.id):
+async def fork_for_visit(declaration: BookDeclaration, database: DeckDatabase, item, source_tab: str) -> str | None:
+    """Make the fork the operator is sent to for the question `item` when they come to talk and no fork holds it yet (`live_fork_of`): a fork
+    of the conversation of `source_tab` (the tab the question is with, or the tab of the tier that holds it when its own is gone), which holds the question
+    from then on and is told it. No time the tab has stood still and no work it has on hand decides it. → the fork's tab id; None when no fork
+    can be made (the tab has no conversation yet, or making it failed, which is logged): the operator is then sent to `source_tab`. The fork's
+    claude starts in the background. Called from the event loop."""
+    if not forks_the_visit(VisitFacts(has_conversation=jsonl_watcher.get_jsonl_for(source_tab) is not None)):
         return None
     try:
-        facts = VisitFacts(is_working=True, is_fork_or_child=meta.child or meta.parent_id is not None,
-                           has_conversation=jsonl_watcher.get_jsonl_for(meta.id) is not None,
-                           cache_is_warm=(await asyncio.to_thread(fork_hands.cache_of, meta.id)).is_warm)
-        if not forks_the_visit(facts):
-            return None
-        return await _fork(meta.id, OPERATOR_WRITER, declaration, database, item, await _title_of(database, item), ForkReason.AT_WORK)
+        fork_id = await _fork(source_tab, OPERATOR_WRITER, declaration, database, item, await _title_of(database, item), ForkReason.AT_WORK, start=False)
     except Exception:  # noqa: BLE001 (the operator is sent to the tab, whatever went wrong)
-        logger.exception("deck fork not made for a visit book=%s item=%s tab=%s", declaration.name, item.id, meta.id)
+        logger.exception("deck fork not made for a visit book=%s item=%s tab=%s", declaration.name, item.id, source_tab)
         return None
+    _start_in_background(fork_id)
+    return fork_id
+
+
+def _start_in_background(fork_id: str) -> None:
+    """Start the claude of a fork just made, which the screen is already being sent to (`tab_waking`)."""
+    tab_waking.begin(fork_id, lambda: wake_tab(fork_id))
 
 
 async def _title_of(database: DeckDatabase, question) -> str:
@@ -99,10 +109,11 @@ def _is_question_of_tab(item, tab_id: str) -> bool:
 
 
 async def _fork(tab_id: str, writer: Writer, declaration: BookDeclaration, database: DeckDatabase, item, title: str,
-                reason: ForkReason) -> str:
-    """Fork the conversation of `tab_id` to hold the question `item`, written as `writer`."""
+                reason: ForkReason, *, start: bool = True) -> str:
+    """Fork the conversation of `tab_id` to hold the question `item`, written as `writer`. The fork's claude is started at once unless `start`
+    is false (the caller starts it in the background)."""
     item_id = item.id or 0
-    fork = await open_fork(tab_id, None, title=title)
+    fork = await open_fork(tab_id, None, title=title, start=start)
     fork.deck_fork = fork_mark(declaration.name, item_id)
     save_sessions_meta()
     try:

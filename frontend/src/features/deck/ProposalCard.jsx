@@ -13,6 +13,7 @@ import { countsOf, routeOf } from './proposalTree.js'
 import ProposalTree from './ProposalTree.jsx'
 import { parseTierId, tierLabel } from './tierId.js'
 import { errorText } from './YourTurnRow.jsx'
+import { proposalPrefill } from './talkPrefill.js'
 import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf } from './yourTurnRow.js'
 
@@ -52,12 +53,12 @@ function whoText(bundle, counterpart, withAgent) {
 export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
   const loose = bundle.id === null
   const counterpart = counterpartOf(bundle.tab, tab)
-  const { go, opening, error: openError } = useGoToConversation(counterpart, null, loose ? null : { book: bundle.book, id: bundle.id })
   const [open, setOpen] = useState(false)
   const [deciding, setDeciding] = useState(false)
   const [error, setError] = useState(null)
   const counts = countsText(bundle.entries, t)
   const heading = loose ? t('deck.proposal_loose_title', { count: bundle.entries.length }) : bundle.summary || untitledText(bundle.entries, counts, t)
+  const { go, opening, error: openError } = useGoToConversation(counterpart, null, loose ? null : { book: bundle.book, id: bundle.id }, proposalPrefill(bundle, heading, t))
   const places = routeOf(bundle.entries, bookRows)
   const who = whoText(bundle, counterpart, withAgent)
 
@@ -91,7 +92,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
       {open && (
         <div className="deck-proposal-body" data-testid="deck-proposal-body">
           <ProposalTree bundle={bundle} t={t} />
-          <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} onClick={decide} data-testid="deck-proposal-decide">{t('deck.turn_decide')}</button>
+          <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} onClick={decide} data-testid="deck-proposal-decide">{t('deck.proposal_decide_all')}</button>
         </div>
       )}
       {shown && <p className="deck-turn-error" role="alert" data-testid="deck-proposal-error-line">{errorText(shown, t)}</p>}
