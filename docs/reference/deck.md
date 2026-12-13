@@ -114,7 +114,7 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 
 作るのは `backend/deck/doors/fork_door.py` の `fork_for_visit`、判定は `backend/deck/rules/visit_fork_decision.py` で、名前は問いを出した時のフォークと同じ「<タスクの題> › <問いの題>」です。
 
-フォークの最初のメッセージ (`forked` の知らせ) には、その問いの中身 (題・結論・推奨・候補・期限・訊いたタブと段・訊いた理由) が入るので、着いた時にその場で何の話か読めます (`notice_sender.question_content`)。
+フォークの会話の上端には、移った瞬間から (claude が起きる前も) 「問い『<題>』のための会話」と問いの結論・推奨・候補・期限の帯が出ます (フォークの `deck_fork` の印の行から読みます。`frontend/src/features/deck/QuestionBand.jsx`)。フォークの最初のメッセージ (`forked` の知らせ) には、その問いの中身 (題・結論・推奨・候補・期限・訊いたタブと段・訊いた理由) が入るので、着いた時にその場で何の話か読めます (`notice_sender.question_content`)。
 
 済・取りやめの行は、フォークも引き継ぎも作らず、行の相手のタブをそのまま開きます (そのタブがもう無ければ `404 deck_tab_gone`)。
 
