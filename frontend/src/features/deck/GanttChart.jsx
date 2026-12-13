@@ -14,6 +14,13 @@ function tickText(day, range, today, t) {
   return today.startsWith(year) ? monthDay : `'${year.slice(2)} ${monthDay}`
 }
 
+/** The column a day of the axis stands in; a day that carries a date takes the columns up to the next one. */
+function dayColumns(at, days, tick) {
+  if (!isTick(days[at], tick)) return at + 1
+  const next = days.findIndex((day, index) => index > at && isTick(day, tick))
+  return `${at + 1} / ${(next === -1 ? days.length : next) + 1}`
+}
+
 export default function GanttChart({ chart, today, toggle, t }) {
   const { range, rows, links } = chart
   return (
@@ -26,10 +33,11 @@ export default function GanttChart({ chart, today, toggle, t }) {
       <div className="deck-gantt-axis">
         <span className="deck-gantt-title" />
         <div className="deck-gantt-track deck-gantt-days">
-          {range.days.map((day) => (
+          {range.days.map((day, at) => (
             <span
               key={day}
               className={`deck-gantt-day${isTick(day, range.tick) ? ' deck-gantt-day-tick' : ''}`}
+              style={{ gridColumn: dayColumns(at, range.days, range.tick) }}
               title={day === today ? t('deck.gantt_today') : undefined}
               data-testid="deck-gantt-day"
               data-day={day}

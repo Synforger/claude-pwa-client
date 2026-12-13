@@ -42,6 +42,11 @@ describe('the path of a line of dependence', () => {
     expect(badge).toEqual({ x: 200 - LEAD_PX - BADGE_RADIUS_PX - 3, y: 98 })
   })
 
+  it('keeps the badge whole inside the layer when the waiting bar starts at its left edge', () => {
+    const { badge } = linkRoute(link({ broken: true, toDay: 0, fromDay: -3 }), SIZE)
+    expect(badge.x - BADGE_RADIUS_PX).toBeGreaterThanOrEqual(0)
+  })
+
   it('follows the width of a day', () => {
     const { points } = linkRoute(link(), { dayWidth: 20, rowHeight: 28 })
     expect(points[0][0]).toBe(120)

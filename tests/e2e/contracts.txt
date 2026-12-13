@@ -65,6 +65,7 @@ backend/api_tabs | tests/e2e/scenarios/_golden/api-tab-source.spec.js | Tabs a p
 
 # --- deck ---
 frontend/src/features/deck | tests/e2e/scenarios/_golden/deck-views.spec.js | Over the sample notebook the list shows the goal, projects and tasks as a tree, the week draws its grid with the calendar and, when asked, the rows that have a day, with the rows to do now beside it, and a row moved in the list keeps its place after a reload.
+frontend/src/features/deck | tests/e2e/scenarios/_golden/deck-no-overflow.spec.js | Over rows as long as they ever are (a title of 60 characters, a tier of four names, long labels and reasons) no screen of Deck lets its content out of its frame at 390 and 1280 px, and on a phone only the board of the kanban and the days of the gantt move sideways, never the page or the screen. (17s)
 
 # --- files, pages and notes ---
 frontend/src/features/file-tree | tests/e2e/scenarios/_regression/file-tree-fetch-and-render.spec.js | The file tree menu entry fetches the folder and lists its entries without an error.

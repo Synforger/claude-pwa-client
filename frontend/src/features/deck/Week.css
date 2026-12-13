@@ -36,6 +36,8 @@
 /* The month's cells: a task's day stands as one line, cut, like the events of a day. */
 .deck-month .fc .fc-daygrid-event { font-size: 11px; }
 .deck-month .fc .fc-daygrid-day-number { font-size: 11px; }
+/* On a phone the month is a list of days: a title that has no place to break (a long name, an address) breaks where the row ends, not past it. */
+.deck-month .fc .fc-list-event-title { overflow-wrap: anywhere; }
 /* The seat fills the view and the week stands in what is left under the bar, so that the grid takes the height of the view (beside the tasks); when
    the tasks stand under the grid the view is as tall as both and the view scrolls, the grid keeping the height of its hours. */
 .deck-cal-seat { height: 100%; min-height: 0; }

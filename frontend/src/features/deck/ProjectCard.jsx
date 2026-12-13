@@ -17,6 +17,7 @@ export default function ProjectCard({ node, children }) {
   const { t, withAgent, facts } = book
   const { item } = node
   const owner = parseTierId(item.owner)
+  const ownerLabel = owner ? tierLabel(owner, { withAgent }) : ''
   const tasks = progressOf(item, facts, 'task')
   const { estimate, actual } = totalsOf(item, facts)
   return (
@@ -26,7 +27,7 @@ export default function ProjectCard({ node, children }) {
         <FoldButton node={node} />
         <LevelTag level="project" />
         <span className="deck-list-title" data-testid="deck-list-title">{item.title}</span>
-        {owner && <span className="deck-tag" data-testid="deck-list-owner">{t('deck.list_owner', { tier: tierLabel(owner, { withAgent }) })}</span>}
+        {owner && <span className="deck-tag" title={ownerLabel} data-testid="deck-list-owner">{t('deck.list_owner', { tier: ownerLabel })}</span>}
         <div className="deck-project-meta">
           {item.permanent_key
             ? <span className="deck-standing" data-testid="deck-list-standing">{t('deck.list_standing')}</span>

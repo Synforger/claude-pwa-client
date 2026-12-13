@@ -7,7 +7,7 @@ export const STUB_PX = 8
 export const LEAD_PX = 10
 export const HEAD_LENGTH_PX = 9
 export const HEAD_WIDTH_PX = 10
-// The badge of a line that is broken: a small circle at the left of the waiting row's line.
+// The badge of a line that is broken: a small circle at the left of the waiting row's line, and never left of the layer the lines are drawn in.
 export const BADGE_RADIUS_PX = 6
 
 /**
@@ -29,5 +29,5 @@ export function linkRoute(link, { dayWidth, rowHeight }) {
     ? [[endX, fromY], [sideX, fromY], [sideX, toY], [baseX, toY]]
     : [[endX, fromY], [endX + STUB_PX, fromY], [endX + STUB_PX, boundaryY], [sideX, boundaryY], [sideX, toY], [baseX, toY]]
   const head = [[startX, toY], [baseX, toY - HEAD_WIDTH_PX / 2], [baseX, toY + HEAD_WIDTH_PX / 2]]
-  return { points, head, badge: link.broken ? { x: sideX - BADGE_RADIUS_PX - 3, y: toY } : null }
+  return { points, head, badge: link.broken ? { x: Math.max(sideX - BADGE_RADIUS_PX - 3, BADGE_RADIUS_PX + 1), y: toY } : null }
 }

@@ -55,7 +55,9 @@
   background-position: calc((var(--gantt-today) + .5) / var(--gantt-days) * 100%) 0;
 }
 .deck-gantt-days { align-items: stretch; height: 24px; overflow: hidden; }
-.deck-gantt-day { min-width: 0; border-left: 1px solid transparent; }
+/* Every day stands in the first row at its own column, and the day that carries a date is as wide as the days up to the next date, so the date has the room
+   it is written in and what is wider than that is cut at the next date (the markup gives each day its column). */
+.deck-gantt-days > .deck-gantt-day { grid-row: 1; min-width: 0; overflow: hidden; border-left: 1px solid transparent; }
 .deck-gantt-day-tick { border-left-color: var(--border, #333); }
 .deck-gantt-day-label { display: block; padding: 5px 0 0 3px; font-size: 10px; line-height: 14px; color: var(--dim, #8a8f98); white-space: nowrap; }
 
@@ -88,7 +90,7 @@
 
 .deck-gantt-body { position: relative; }
 .deck-gantt-links { position: absolute; top: 0; right: 0; bottom: 0; left: var(--gantt-title); z-index: 2; pointer-events: none; }
-.deck-gantt-links svg { display: block; overflow: visible; }
+.deck-gantt-links svg { display: block; overflow: hidden; }
 /* A dependence is a grey solid line; a broken one is thick, bright and dashed with a "!" badge. Neither is red: red is the deadline's and a late row's. */
 .deck-gantt-link { color: #9aa0a8; }
 .deck-gantt-link-line { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
