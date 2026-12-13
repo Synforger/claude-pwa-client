@@ -1,0 +1,60 @@
+"""Reopens a closed tier, in the order the closing reversed: the guard moves the folder back, Deck shows the rows again, and the
+tabs are listed again with no claude (a tab starts when the next message reaches it). Called by `routes/tier_close.py`.
+
+Each step that was done is written down before the next one, so a reopening that stopped can be run again and goes on from
+there. The closed tier is forgotten only when all three are done. A refusal of the guard changes nothing.
+"""
+from __future__ import annotations
+
+import logging
+
+from backend._common.errors import raise_error
+from backend.tier_close import closed_store, deck_door, guard_door, refusals, tab_closer
+from backend.tier_close.closed_tier import ClosedTier
+from backend.tier_close.operation_lock import exclusive
+
+logger = logging.getLogger(__name__)
+
+
+def list_closed() -> list[dict]:
+    """The closed tiers, oldest first, as the screen and `tabs tier-closed` show them: the mark, the title of the tier's tab, when it
+    was closed and how many tabs it took. No path is in it."""
+    return [{"mark": tier.mark, "title": tier.title, "closed_at": tier.closed_at, "tabs": len(tier.tabs),
+             "folder_restored": tier.folder_restored} for tier in closed_store.load()]
+
+
+async def reopen_tier(mark: str, *, evidence: str, caller: str | None) -> dict:
+    """Bring the closed tier `mark` back. → `{"mark", "tabs", "rows"}`: how many tabs were listed again and how many rows came back."""
+    refusals.require_evidence(evidence)
+    refusals.refuse_a_child(caller)
+    tier = closed_store.find(mark)
+    if tier is None:
+        raise_error(404, "tier_close_unknown_mark", "その印の閉じた段はありません (`tabs tier-closed` で見られます)", mark=mark)
+    async with exclusive():
+        await _put_folder_back(tier)
+        rows = await _show_rows(tier)
+        tabs = tab_closer.restore_tabs(tier.tabs)
+        closed_store.remove(tier.mark)
+    logger.info("tier reopened mark=%s tabs=%d rows=%d", mark, tabs, rows)
+    return {"mark": mark, "tabs": tabs, "rows": rows}
+
+
+async def _put_folder_back(tier: ClosedTier) -> None:
+    if tier.folder_restored or tier.destination is None:
+        return
+    if not guard_door.is_available():
+        refusals.unavailable(["guard"])
+    answer = await guard_door.restore(tier.destination)
+    if answer.refused:
+        refusals.refused("guard", answer.refused)
+    tier.folder_restored = True
+    closed_store.save(tier)
+
+
+async def _show_rows(tier: ClosedTier) -> int:
+    if not deck_door.is_available():
+        refusals.unavailable(["deck"])
+    try:
+        return await deck_door.reopen_books(tier.tier_id)
+    except deck_door.DeckRefused as error:
+        refusals.refused("deck", str(error))

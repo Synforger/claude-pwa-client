@@ -68,6 +68,7 @@ LEVELS: dict[str, int] = {
     "tier_tabs.envelope": 1,
     "jsonl": 2,
     "routes": 3,
+    "tier_close": 3,
     "maintenance": 3,
     "rollover": 3,
     "sleep": 3,

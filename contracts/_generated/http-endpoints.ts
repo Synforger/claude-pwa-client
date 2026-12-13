@@ -3781,3 +3781,69 @@ export interface PostLinkPreviewResponse {
   /** og:image, else twitter:image, as an absolute URL that passed the same address rules; null otherwise */
   image?: string | null
 }
+
+/** POST /tiers/close request body */
+export interface PostTiersCloseRequest {
+  /** the id or title of the tab placed for the tier */
+  tab: string
+  /** operator-door (the screen) or operator-said (a command the operator ordered); the guard's script checks it */
+  evidence: string
+  /** only look: nothing is changed */
+  dry_run?: boolean
+  /** the tab that asks (its PWA_SID); refused when it is a child tab */
+  sender?: string
+}
+
+/** POST /tiers/close response */
+export interface PostTiersCloseResponse {
+  dry_run: boolean
+  /** how many tabs the close takes out of the list (the tier and below, children and forks too) */
+  tabs: number
+  /** how many rows of the tier's books are hidden */
+  hidden: number
+  /** how many standing rows are among them */
+  permanent: number
+  /** `<book>#<number>` of the rows that stay because another tier holds them */
+  assigned_elsewhere: string[]
+  /** how many lines name the old folder path */
+  lines_naming_old_path: number
+  /** where the folder goes (from the platform root) */
+  destination?: string | null
+  /** the mark the closed tier is reopened by; null for dry_run */
+  mark?: string | null
+  /** how the summary tier was told: none_needed, sent, kept, no_receiver or failed */
+  notice: string
+}
+
+/** POST /tiers/reopen request body */
+export interface PostTiersReopenRequest {
+  /** the mark `tabs tier-closed` shows */
+  mark: string
+  /** operator-door or operator-said */
+  evidence: string
+  /** the tab that asks (its PWA_SID); refused when it is a child tab */
+  sender?: string
+}
+
+/** POST /tiers/reopen response */
+export interface PostTiersReopenResponse {
+  mark: string
+  /** how many tabs were listed again */
+  tabs: number
+  /** how many rows of the books were shown again */
+  rows: number
+}
+
+/** GET /tiers/closed response */
+export interface GetTiersClosedResponse {
+  closed: ({
+      mark: string
+      /** the title of the tier's tab */
+      title: string
+      /** epoch seconds */
+      closed_at: number
+      tabs: number
+      /** true when a reopening put the folder back and stopped later */
+      folder_restored: boolean
+    })[]
+}

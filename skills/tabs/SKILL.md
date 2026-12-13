@@ -34,6 +34,17 @@ tabs open <tier>
 It refuses when that tier already has a tab, or when the agent has no folder for it. See
 `docs/reference/tier-tabs.md`.
 
+To close a tier that is done (its tabs, children and forks leave the list, Deck's rows are hidden, its folder goes into
+the parent's `_archive/`) and to bring one back, only on the operator's words and never from a child:
+
+```
+tabs tier-close <tab id or name> --operator-said [--dry-run]
+tabs tier-reopen <mark> --operator-said
+tabs tier-closed
+```
+
+`tier-closed` lists the closed tiers with their marks. See `docs/reference/tier-close.md`.
+
 When the tier folders of an agent are renamed, `cpc retier --agent-dir <folder> --map <file> [--dry-run] -- <command
 that renames them>` moves every tier the client holds to the new names; it stops the backend meanwhile and starts it
 again (`docs/reference/tier-tabs.md`).

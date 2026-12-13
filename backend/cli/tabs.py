@@ -52,6 +52,10 @@
                                  read, mark and ask the VS Code window the operator last spoke to this tab from (the commands are the table of `backend/cli/ide.py`; with no word it prints them)
     tabs    tier-account <タブ> --label <名前> --parent <口座> --child <口座> | <タブ> --remove | --default ...
                                  the accounts of the tab of a tier and of its child tabs (usage: `backend/cli/tier_account.py`)
+    tabs    tier-close <タブ> --operator-said [--dry-run] | tier-reopen <印> --operator-said | tier-closed
+                                 段を閉じる (= その段と下の段のタブが子・フォークも含めて一覧から消え、 帳面の行が隠れ、 folder が親の
+                                 `_archive/` へ動く) / 閉じた段を戻す / 閉じた段の一覧。 操作者の言葉があった時だけ打つ。 子のタブからは打てない
+                                 (使い方: `backend/cli/tier_close.py`)
     tabs    page-url <file>      ページの origin (= client の設定の `page_origin`) の folder の中の <file> を、 操作者の端末で
                                  開ける tailnet の URL にして出す (= `tailscale serve` がページの port を出している口から組む)。
                                  folder の外の file・serve が無い時は、 理由を出して止まる。 操作者へページを渡す時の URL はこれ
@@ -143,6 +147,7 @@ from backend.cli import child_start  # noqa: E402
 from backend.cli import deck as deck_command  # noqa: E402
 from backend.cli import ticket as ticket_command  # noqa: E402
 from backend.cli import tier_account as tier_account_command  # noqa: E402
+from backend.cli import tier_close as tier_close_command  # noqa: E402
 from backend.cli.peer_tab_lines import peer_tab_lines  # noqa: E402
 from backend.cli.claude_sessions import running_claudes as running, status_of  # noqa: E402
 from backend.cli.tab_state import state_word  # noqa: E402
@@ -1066,6 +1071,8 @@ def main(argv: list[str]) -> int:
         return usage_cost_command.run(argv[1:], call)
     if argv[:1] == ["tier-account"]:
         return tier_account_command.run(argv[1:], call)
+    if argv[:1] in (["tier-close"], ["tier-reopen"], ["tier-closed"]):
+        return tier_close_command.run(argv[0], argv[1:], call)
     if argv[:1] == ["ticket"]:
         return ticket_command.run(argv[1:], call, own_record)
     if argv[:1] == ["deck"]:
