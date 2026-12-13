@@ -1787,6 +1787,54 @@ class PostLinkPreviewResponse(BaseModel):
     image: Optional[str] = None  # og:image, else twitter:image, as an absolute URL that passed the same address rules; null otherwise
 
 
+class PostTiersCloseRequest(BaseModel):
+    """POST /tiers/close request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str  # the id or title of the tab placed for the tier
+    evidence: str  # operator-door (the screen) or operator-said (a command the operator ordered); the guard's script checks it
+    dry_run: Optional[bool] = None  # only look: nothing is changed
+    sender: Optional[str] = None  # the tab that asks (its PWA_SID); refused when it is a child tab
+
+
+class PostTiersCloseResponse(BaseModel):
+    """POST /tiers/close response"""
+    model_config = ConfigDict(extra="forbid")
+    dry_run: bool
+    tabs: int  # how many tabs the close takes out of the list (the tier and below, children and forks too)
+    hidden: int  # how many rows of the tier's books are hidden
+    permanent: int  # how many standing rows are among them
+    assigned_elsewhere: list[str]  # `<book>#<number>` of the rows outside the tier that the tier is assigned; they stay shown, only named here
+    stops_first: int  # how many claudes run under the folder now; the close stops them first (counted by the guard's look, which does not refuse for them)
+    closed_below: int  # how many tiers below this one were closed earlier; their folders go along, and they stay closed when this one is reopened
+    lines_naming_old_path: int  # how many lines name the old folder path
+    destination: Optional[str] = None  # where the folder goes (from the platform root)
+    mark: Optional[str] = None  # the mark the closed tier is reopened by; null for dry_run
+    notice: str  # how the summary tier was told: none_needed, sent, kept, no_receiver or failed
+
+
+class PostTiersReopenRequest(BaseModel):
+    """POST /tiers/reopen request body"""
+    model_config = ConfigDict(extra="forbid")
+    mark: str  # the mark `tabs tier-closed` shows
+    evidence: str  # operator-door or operator-said
+    sender: Optional[str] = None  # the tab that asks (its PWA_SID); refused when it is a child tab
+
+
+class PostTiersReopenResponse(BaseModel):
+    """POST /tiers/reopen response"""
+    model_config = ConfigDict(extra="forbid")
+    mark: str
+    tabs: int  # how many tabs were listed again
+    rows: int  # how many rows of the books were shown again
+    still_closed_below: int  # how many tiers below it, closed earlier, stay closed (each is reopened by its own mark)
+
+
+class GetTiersClosedResponse(BaseModel):
+    """GET /tiers/closed response"""
+    model_config = ConfigDict(extra="forbid")
+    closed: list[dict[str, Any]]
+
+
 CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/sessions"): "both",
     ("main", "GET", "/sessions/overview"): "operator",
@@ -1970,6 +2018,9 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/backend/restartable"): "operator",
     ("main", "POST", "/backend/restart"): "operator",
     ("main", "POST", "/tier-tabs"): "agent",
+    ("main", "POST", "/tiers/close"): "both",
+    ("main", "POST", "/tiers/reopen"): "both",
+    ("main", "GET", "/tiers/closed"): "both",
     ("main", "GET", "/debug/state"): "operator",
     ("main", "GET", "/debug/metrics"): "operator",
     ("main", "GET", "/debug/healthcheck"): "agent",

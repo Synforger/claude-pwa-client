@@ -205,7 +205,8 @@ def test_an_unknown_tab_has_no_memo_path(agent_folder):
 
 def test_deleting_the_tab_keeps_its_memo(client, tabs, monkeypatch):
     import backend.routes.sessions as sessions_routes  # noqa: PLC0415
-    monkeypatch.setattr(sessions_routes, "stop_tab", _stopped)
+    import backend.terminal.tab_closing as tab_closing  # noqa: PLC0415
+    monkeypatch.setattr(tab_closing, "stop_tab", _stopped)
     a, b = tabs
     client.put(f"/sessions/{a.id}/note", json={"content": "a"})
     client.put(f"/sessions/{b.id}/note", json={"content": "b"})

@@ -13,6 +13,7 @@ import backend.routes.sessions as sessions
 import backend.terminal.input_ready as input_ready
 import backend.terminal.routes as routes
 import backend.terminal.session_resolver as resolver
+import backend.terminal.tab_closing as tab_closing
 from backend._common import state
 from backend._common.state import SessionDef
 from backend.tests.async_run import run
@@ -66,9 +67,9 @@ def doors(monkeypatch, isolated_state) -> SimpleNamespace:
     monkeypatch.setattr(resolver, "resolve_launch_alias", lambda *_args, **_options: None)
     monkeypatch.setattr(resolver, "resolve_autoresume_fallback", lambda *_args, **_options: None)
     monkeypatch.setattr(resolver, "_wake_hook", None)
-    monkeypatch.setattr(sessions, "stop_tab", stop)
-    monkeypatch.setattr(sessions, "clear_child_folder", lambda _sid: None)
-    monkeypatch.setattr(sessions.jsonl_watcher, "unregister", lambda _sid: None)
+    monkeypatch.setattr(tab_closing, "stop_tab", stop)
+    monkeypatch.setattr(tab_closing, "clear_child_folder", lambda _sid: None)
+    monkeypatch.setattr(tab_closing.jsonl_watcher, "unregister", lambda _sid: None)
     monkeypatch.delenv("CPC_E2E", raising=False)
     resolver._spawn_locks.clear()
     yield seen
@@ -142,6 +143,6 @@ def test_the_starting_mark_set_while_the_tab_stops_goes_with_it(doors, monkeypat
         input_ready.mark_starting(session_id)
         return True
 
-    monkeypatch.setattr(sessions, "stop_tab", stop)
+    monkeypatch.setattr(tab_closing, "stop_tab", stop)
     run(sessions.delete_session(SID, ""))
     assert input_ready.is_ready(SID) and not input_ready.launching(SID)

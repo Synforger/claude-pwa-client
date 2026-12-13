@@ -120,6 +120,7 @@ src/tools/_shared.js                                          | tests/tools/file
 
 # --- tab list ---
 src/features/session-drawer/AccountPin.jsx                    | tests/features/session-drawer/accountPin.test.jsx                         | The account pin and its menu entry appear only when two or more accounts are configured.
+src/features/session-drawer/TierCloseCard.jsx                   | tests/features/session-drawer/tierClose.test.jsx                          | A tab placed for a tier has a menu entry that opens a card of what closing the tier takes, and only the card's "close" closes it, with the screen's evidence.
 src/features/session-drawer/SessionDrawer.jsx                 | tests/features/session-drawer/apiTabRow.test.jsx                          | The row of an API tab shows its name and context amount, and no mark or menu of a Claude tab.
 src/features/session-drawer/appLinks.js                       | tests/features/session-drawer/appLinks.test.js                            | A link that opens the app shows the tab it names.
 src/features/session-drawer/applyOverviewSnapshot.js          | tests/features/session-drawer/applyOverviewSnapshot.test.js               | The stop button follows the backend, holding what was just pressed until the backend catches up.

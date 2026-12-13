@@ -40,10 +40,7 @@ from backend._common.state import (
     set_list_folder,
     set_list_in_other,
     set_notify_mode,
-    session_tmp_files,
     stream_states,
-    release_forks_of,
-    unregister_session,
 )
 from backend.accounts.account_move import move_tab_account
 from backend.accounts.tab_claim import claimed
@@ -53,13 +50,9 @@ from backend.fork.lineage import write_lineage
 from backend.ide import window_table
 from backend.machine_load.child_bundles import start_telling
 from backend.machine_load.load_notice import CLOSED
-from backend.terminal import input_ready
-from backend.terminal.child_folder import clear_child_folder
-from backend.terminal.runner import kill_tmux_session, pty_sessions
 from backend.terminal.session_resolver import spawn_lock
-from backend.terminal.tab_stop import stop_tab
+from backend.terminal.tab_closing import close_tab
 from backend.terminal.tab_tier import tab_tier
-import backend.jsonl.jsonl_watcher as jsonl_watcher
 
 logger = logging.getLogger(__name__)
 
@@ -366,30 +359,8 @@ async def delete_session(session_id: str, _: str = Depends(require_session)):
 
 
 async def _close_tab(session_id: str) -> None:
-    """End what runs in the tab, then take it out of the table; a stop that failed does not keep it there."""
-    # PTY + tmux + JSONL binding を一括 cleanup
-    try:
-        if not await stop_tab(session_id):
-            # a closed tab leaves no terminal behind, even when its claude could not be ended
-            await asyncio.to_thread(kill_tmux_session, session_id)
-        pty_sessions.pop(session_id, None)
-        jsonl_watcher.unregister(session_id)
-    except Exception:
-        # delete 経路の kill 失敗 = backend に session が残るゴースト化の原因。 warning で
-        # 残す (= 2026-06-22)。
-        logger.warning("session cleanup failed for %s", session_id, exc_info=True)
-    input_ready.forget(session_id)    # after the stop: a launch may set the mark while the tab stops
-    # A tab's memo stays: it lives in the agent's own folder, beside the tab's other pages. A child's goes with it,
-    # since closing a child ends the work it was opened for.
-    clear_child_folder(session_id)
-    # 一時ファイルをクリーンアップ
-    for p in session_tmp_files.pop(session_id, []):
-        try:
-            p.unlink(missing_ok=True)
-        except Exception:
-            logger.debug("tmp file unlink failed: %s", p, exc_info=True)
-    release_forks_of(session_id)    # its forks go up to its parent, and a tier tab's mark with them
-    unregister_session(session_id)
+    """Close the tab and clear a child's memo with it (`terminal/tab_closing.py`)."""
+    await close_tab(session_id, clear_child_memo=True)
 
 
 # 旧: session 別 model / effort / fast 切替 endpoint (= ⋯ メニューの ModelEffortPicker

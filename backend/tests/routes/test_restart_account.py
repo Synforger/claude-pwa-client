@@ -25,8 +25,9 @@ def _restart_with(monkeypatch, isolated_state) -> tuple[object, str, list[str]]:
 
     monkeypatch.setattr(isolated_state, "save_sessions_meta", lambda: None)
     monkeypatch.setattr(sessions_routes, "stop_tab_claude", stopped)
-    monkeypatch.setattr(sessions_routes.jsonl_watcher, "get_jsonl_for", lambda sid: None)
-    monkeypatch.setattr(sessions_routes.jsonl_watcher, "unregister", lambda sid: None)
+    import backend.jsonl.jsonl_watcher as jsonl_watcher
+    monkeypatch.setattr(jsonl_watcher, "get_jsonl_for", lambda sid: None)
+    monkeypatch.setattr(jsonl_watcher, "unregister", lambda sid: None)
     monkeypatch.setattr(jsonl_routes, "request_sid_tail_reset", lambda sid: None)
     monkeypatch.setattr(pty_routes, "ensure_pty_session_for", spawn)
     monkeypatch.setattr(new_conversation, "choose_account_for_new_conversation", lambda _sid: order.append("account"))

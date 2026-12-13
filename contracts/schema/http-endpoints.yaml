@@ -4253,6 +4253,98 @@ endpoints:
       - "only from this machine"
     implementation: backend/routes/tier_tabs.py
 
+  - method: POST
+    path: /tiers/close
+    description: "Close a tier: the tabs of the tier and below leave the list, its rows in Deck's books are hidden and its folder goes into the parent's _archive; with dry_run only say what closing it would do (the confirmation card). `tabs tier-close` and the tier tab's menu"
+    request_body:
+      type: object
+      description: "a form"
+      properties:
+        tab:      { type: string, description: "the id or title of the tab placed for the tier" }
+        evidence: { type: string, description: "operator-door (the screen) or operator-said (a command the operator ordered); the guard's script checks it" }
+        dry_run:  { type: boolean, description: "only look: nothing is changed" }
+        sender:   { type: string, description: "the tab that asks (its PWA_SID); refused when it is a child tab" }
+      required: [tab, evidence]
+    response:
+      type: object
+      properties:
+        dry_run:               { type: boolean }
+        tabs:                  { type: integer, description: "how many tabs the close takes out of the list (the tier and below, children and forks too)" }
+        hidden:                { type: integer, description: "how many rows of the tier's books are hidden" }
+        permanent:             { type: integer, description: "how many standing rows are among them" }
+        assigned_elsewhere:    { type: array, items: { type: string }, description: "`<book>#<number>` of the rows outside the tier that the tier is assigned; they stay shown, only named here" }
+        stops_first:           { type: integer, description: "how many claudes run under the folder now; the close stops them first (counted by the guard's look, which does not refuse for them)" }
+        closed_below:          { type: integer, description: "how many tiers below this one were closed earlier; their folders go along, and they stay closed when this one is reopened" }
+        lines_naming_old_path: { type: integer, description: "how many lines name the old folder path" }
+        destination:           { type: string, nullable: true, description: "where the folder goes (from the platform root)" }
+        mark:                  { type: string, nullable: true, description: "the mark the closed tier is reopened by; null for dry_run" }
+        notice:                { type: string, description: "how the summary tier was told: none_needed, sent, kept, no_receiver or failed" }
+      required: [dry_run, tabs, hidden, permanent, assigned_elsewhere, closed_below, stops_first, lines_naming_old_path, destination, mark, notice]
+    response_kind: json
+    auth: tailnet
+    caller: both
+    invariants:
+      - "this machine and the operator's screen only (403 tier_close_local_only); a child tab is 403 tier_close_child_refused; an evidence that is neither is 400 tier_close_bad_evidence"
+      - "a tab inside the closing tier asking for its close is 409 tier_close_caller_inside (it would stop its own command)"
+      - "a tab that is not placed for a tier is 409 tier_close_not_tier_tab; the agent's own folder is 409 tier_close_not_a_tier; an unknown tab is 404 agent_message_unknown_receiver"
+      - "the look comes first: Deck's door and the guard's script are both asked with dry run, and a refusal of either (409 tier_close_refused, with its source and reason) changes nothing; a door this machine lacks is 409 tier_close_unavailable"
+      - "the order is Deck's rows, the tabs, the folder, the notice; when the folder does not move the rows come back and the tabs are listed again with no claude (409 tier_close_refused, source guard)"
+      - "a closed tab is out of the list but its conversation record and its memo stay; one closing or reopening runs at a time (409 tier_close_busy)"
+      - "the notice carries no path; no log line carries one"
+    implementation: backend/routes/tier_close.py
+
+  - method: POST
+    path: /tiers/reopen
+    description: "Reopen a closed tier by its mark, in the reverse order of the close: the folder back, the rows shown, the tabs listed again with no claude. `tabs tier-reopen`"
+    request_body:
+      type: object
+      description: "a form"
+      properties:
+        mark:     { type: string, description: "the mark `tabs tier-closed` shows" }
+        evidence: { type: string, description: "operator-door or operator-said" }
+        sender:   { type: string, description: "the tab that asks (its PWA_SID); refused when it is a child tab" }
+      required: [mark, evidence]
+    response:
+      type: object
+      properties:
+        mark: { type: string }
+        tabs: { type: integer, description: "how many tabs were listed again" }
+        rows: { type: integer, description: "how many rows of the books were shown again" }
+        still_closed_below: { type: integer, description: "how many tiers below it, closed earlier, stay closed (each is reopened by its own mark)" }
+      required: [mark, tabs, rows, still_closed_below]
+    response_kind: json
+    auth: tailnet
+    caller: both
+    invariants:
+      - "this machine and the operator's screen only; a child tab is 403 tier_close_child_refused; an unknown mark is 404 tier_close_unknown_mark"
+      - "a refusal of the guard or of Deck changes nothing more than the steps already done; each step done is kept, so running it again goes on from there"
+    implementation: backend/routes/tier_close.py
+
+  - method: GET
+    path: /tiers/closed
+    description: "The closed tiers, oldest first"
+    response:
+      type: object
+      properties:
+        closed:
+          type: array
+          items:
+            type: object
+            properties:
+              mark:            { type: string }
+              title:           { type: string, description: "the title of the tier's tab" }
+              closed_at:       { type: number, description: "epoch seconds" }
+              tabs:            { type: integer }
+              folder_restored: { type: boolean, description: "true when a reopening put the folder back and stopped later" }
+            required: [mark, title, closed_at, tabs, folder_restored]
+      required: [closed]
+    response_kind: json
+    auth: tailnet
+    caller: both
+    invariants:
+      - "this machine and the operator's screen only; no path is in the answer"
+    implementation: backend/routes/tier_close.py
+
   - method: GET
     path: /debug/state
     description: "A snapshot of the state of the backend"
