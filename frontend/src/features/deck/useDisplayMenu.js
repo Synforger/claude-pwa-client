@@ -14,6 +14,7 @@ export function useDisplayMenu() {
   // The button is outside the face but toggles it itself, so a press on it is not "outside".
   const isButton = useCallback((target) => !!buttonRef.current?.contains(target), [])
   useOutsideClick(faceRef, close, { enabled: open, ignore: isButton })
-  useEscape(close, { enabled: open })
+  // Escape shuts the face only: it is heard on `document`, before `window` where the Deck screen listens to close itself, and stopped there.
+  useEscape((event) => { event.stopPropagation(); close() }, { enabled: open, target: document })
   return { open, toggle: useCallback(() => setOpen((was) => !was), []), buttonRef, faceRef }
 }

@@ -75,8 +75,13 @@ describe('the button', () => {
     fireEvent.mouseDown(screen.getByTestId('deck-list'))
     expect(screen.queryByTestId(FACE)).toBeNull()
     openFace()
-    fireEvent.keyDown(window, { key: 'Escape' })
+    const heardByWindow = vi.fn()
+    window.addEventListener('keydown', heardByWindow)
+    fireEvent.keyDown(screen.getByTestId(FACE), { key: 'Escape' })
+    window.removeEventListener('keydown', heardByWindow)
     expect(screen.queryByTestId(FACE)).toBeNull()
+    // the Deck screen listens on window to close itself: the key that shuts the face does not reach it
+    expect(heardByWindow).not.toHaveBeenCalled()
   })
 
   it('keeps the face open for a press inside it', async () => {
