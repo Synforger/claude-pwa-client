@@ -75,7 +75,7 @@ def _approval_words(codes: list[str]) -> str:
     heads = {code.partition(":")[0] for code in codes}
     words = []
     if "needs_approval" in heads:
-        words.append("操作者に頼まれた物は、頼まれた発話を添えて書いてください (--operator-said で最後の発話、 --operator-quote <原文> で会話に在る発話の一部)。 "
+        words.append("これは操作者の言葉が要る物です (締切・操作者が頼んだ行の題と完了の条件と取りやめ・目標)。 頼まれていれば発話を添えて書いてください (--operator-said で最後の発話、 --operator-quote <原文> で会話に在る発話の一部)。 "
                      "自分から変えたい時は `tabs deck ask` で操作者に出してください")
     if "not_the_requester" in heads:
         words.append("頼まれた行は取りやめにできません。 理由を書いて、頼んだ側に返してください")

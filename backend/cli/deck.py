@@ -17,9 +17,9 @@
     The words of the approval line: `add`, `set`, `reorder` and the moves (`cancel` …) take --operator-said (the last thing the operator typed in
                                              this conversation, which Deck reads from the record) or --operator-quote <text|@file> (a part of what
                                              the operator said here, which Deck finds in the record or in the words `tabs send --operator-said` carried
-                                             to this tab). Without them a tab is refused what it may not start by itself (a goal or a project made, the
-                                             title or condition of a goal, a project or a task, a deadline, the cancel of a task or a project, the order
-                                             of goals or of a goal's projects): put those forward with `ask` instead
+                                             to this tab). Without them a tab is refused what waits for the operator (a deadline, the title, condition
+                                             or cancel of a row the operator asked for or made, a goal made or its words, the order of goals); the
+                                             other words, cancels and projects it writes and the operator is told: put the first kind forward with `ask`
     tabs deck start <id> [--session S] [--estimate-head-usd $] [--estimate-children-usd $] [--estimate-hours H]
                                              take a row up (this conversation is written in the record). A task or subtask is taken
                                              up only with its three estimates: written before with `set`, or given here
