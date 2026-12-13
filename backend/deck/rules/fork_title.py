@@ -1,6 +1,6 @@
 """The name of a fork Deck makes: the task it works for, then what it talks about (`<task> › <subject>`), each part at most
 `PART_CHARS` long, so that the list says what the fork is for in the operator's own words and not what kind of tab it is (a fork is
-marked by the ⑂ the screen draws). Pure. Used by `doors/fork_door.py` and `doors/talk_fork_door.py`.
+marked by the ⑂ the screen draws). Pure. Used by `doors/fork_door.py`.
 """
 from __future__ import annotations
 

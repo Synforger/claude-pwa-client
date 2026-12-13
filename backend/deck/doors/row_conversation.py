@@ -4,7 +4,8 @@ of the tier that holds the row (the tier of the task the row is under, else the 
 it was closed; that tab becomes the row's counterpart and is told which row the operator comes about (`NoticeKind.ASKING`). A row whose tab
 is at work goes to a fork of that tab's conversation (`fork_door.fork_for_visit`), which holds the row from then on, so that the tab goes
 on and the operator does not cut across it. Any other row goes to its own tab, opened by `tab_opener.py`. A row nobody holds is refused
-(`deck_no_conversation`), so a question is never left with no door to a conversation. Used by `routes/deck_operator.py`.
+(`deck_no_conversation`), so a question is never left with no door to a conversation. A row that is done or cancelled is not handed over:
+with its tab gone it is `deck_tab_gone`, as it was. Used by `routes/deck_operator.py`.
 """
 from __future__ import annotations
 
@@ -21,7 +22,7 @@ from backend.deck.item import Item
 from backend.deck.notice import Notice
 from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import NoticeKind
+from backend.deck.vocabulary import CLOSED_STATES, NoticeKind
 from backend.routes.sessions import session_row
 from backend.tier_tabs.tier_tabs import folder_tiers, place_tab, tier_agents
 
@@ -38,6 +39,9 @@ async def open_row_conversation(declaration: BookDeclaration, database: DeckData
         if fork_id is None:
             return {**await tab_opener.open_tab(item.counterpart_tab), "taken_over": False, "forked": False}
         return {**await tab_opener.open_tab(fork_id), "taken_over": False, "forked": True, "forked_session": session_row(sessions_meta[fork_id])}
+    if item.state in CLOSED_STATES:
+        # a row that was answered or cancelled is not handed to anyone: nothing is left to talk about, and its tab is gone
+        raise_error(404, "deck_tab_gone", f"そのタブはもうありません: {item.counterpart_tab or item_id}", tab=item.counterpart_tab or "")
     holder = await _holder_tab(database, item)
     opened = await tab_opener.open_tab(holder)
     await asyncio.to_thread(item_service.update_item, database, OPERATOR_WRITER, item_id, {"counterpart_tab": holder})

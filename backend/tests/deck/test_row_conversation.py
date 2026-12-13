@@ -186,3 +186,13 @@ def test_a_fork_that_cannot_be_made_sends_the_operator_to_the_tab_itself(deck_en
     row = _question(deck_env, counterpart="ses_client")
     answer = _open(deck_env, row).json()
     assert answer["tab"] == "ses_client" and answer["forked"] is False and _counterpart(deck_env, row) == "ses_client"
+
+
+def test_an_answered_row_whose_tab_is_gone_is_not_handed_over_and_is_told_the_tab_is_gone(deck_env, woken):
+    row = _question(deck_env)
+    answered = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": row, "recommend": True})
+    assert answered.status_code == 200
+    deck_env.typed.clear()
+    gone = _open(deck_env, row)
+    assert gone.status_code == 404 and gone.json()["detail"]["code"] == "deck_tab_gone"
+    assert _counterpart(deck_env, row) == "ses_gone" and woken == [] and deck_env.typed == []
