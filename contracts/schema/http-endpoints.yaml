@@ -2652,13 +2652,66 @@ endpoints:
               made_by: { type: string, nullable: true, description: "the tab that made the row (the writer of the first line of its record, when it is a tab): the conversation the screen goes to for a row with no counterpart_tab" }
             required: [item, path]
           description: "the rows in the state provisional: the operator confirms them (the line `confirm the provisional`)"
-        count: { type: integer, description: "how many rows are in `open` (the number on the screen's band)" }
-      required: [ok, open, answered, provisional, count]
+        changed_count: { type: integer, description: "how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the date of `at` over `GET /deck/operator/changes`)" }
+        count: { type: integer, description: "how many rows are in `open`, and how many sittings are in `changed_count` (the number on the screen's band)" }
+      required: [ok, open, answered, provisional, changed_count, count]
     response_kind: json
     auth: tailnet
     invariants:
       - "a row is the operator's when its assignee is `operator`; the rows of another assignee are not here"
       - "a book that cannot be opened is left out and named in the log; the others are read"
+    implementation: backend/routes/deck_operator.py
+
+  - method: GET
+    path: /deck/operator/changes
+    description: "the changes a tab made on its own that the operator has not seen (the second box of the approval line: a task's or a project's title, done condition or deliverable, a cancel of a task or a project, a project made, the order of the projects of a goal), one line of the record each, newest first"
+    request_query:
+      book: { type: string, nullable: true, description: "book names separated by commas; left out, every book" }
+    response:
+      type: object
+      properties:
+        ok: { type: boolean }
+        changes:
+          type: array
+          items:
+            type: object
+            properties:
+              book:     { type: string }
+              event_id: { type: integer, description: "the id of the line of the record (what `seen` takes)" }
+              item_id:  { type: integer, description: "the row the line is about (for `reordered`, the row that moved: its siblings are in `GET /deck/operator/items`)" }
+              at:       { type: string, description: "the time of the line, ISO 8601 with its offset" }
+              writer_id: { type: string, description: "the tab that wrote it" }
+              kind:     { type: string, enum: [created, fields_changed, state_changed, reordered], description: "what the line says happened" }
+              payload:  { type: object, description: "`created`: `{level, title, parent_id, state, review: true}` (and `by_tier`, `operator_said` when the tab wrote them); `fields_changed`: `{<field>: {from, to}, review: true}` for one field (`title`, `done_condition` or `deliverable`), a line for each field; `state_changed`: `{from, to: \"cancelled\", reason, review: true}` (`reason` is the words the tab gave for the cancel); `reordered`: `{from, to, review: true}` where `from` and `to` are the row's places among its siblings (integers), a line for each row that moved" }
+              item:     { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+            required: [book, event_id, item_id, at, writer_id, kind, payload, item]
+          description: "the lines marked `review` that no `reviewed` line names yet, newest first"
+      required: [ok, changes]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "a change is taken back with the doors the operator has: a field with `PATCH /deck/operator/items/{book}/{item}` to the value in `from`, a cancel with `POST /deck/operator/items/{book}/{item}/state` to `payload.from`, a project made with the same door to cancelled, the order with `POST /deck/operator/items/{book}/reorder`; the screen then marks the line seen"
+    implementation: backend/routes/deck_operator.py
+
+  - method: POST
+    path: /deck/operator/changes/seen
+    description: "the operator saw the changes: each line named is marked seen (a line of the record of kind `reviewed`, written by the operator, that names it), and leaves `GET /deck/operator/changes` and the count"
+    request_body:
+      type: object
+      properties:
+        book:      { type: string }
+        event_ids: { type: array, items: { type: integer }, description: "the `event_id` of each change seen" }
+      required: [book, event_ids]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        seen: { type: integer, description: "how many lines were marked (an id that is not a change not yet seen is left out)" }
+      required: [ok, seen]
+    response_kind: json
+    auth: tailnet
+    invariants:
+      - "only the operator's screen calls it; a line already seen is marked once"
     implementation: backend/routes/deck_operator.py
 
   - method: GET

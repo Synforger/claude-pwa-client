@@ -73,6 +73,7 @@ class EventKind(StrEnum):
     DEPENDENCY_RESOLVED = "dependency_resolved"
     LABEL_ADDED = "label_added"
     LABEL_REMOVED = "label_removed"
+    REVIEWED = "reviewed"
 
 
 class Mark(StrEnum):

@@ -52,3 +52,10 @@ def read_due_changes(connection: sqlite3.Connection) -> list[Event]:
     rows = connection.execute(f"{_SELECT} WHERE kind = ? AND json_extract(payload, '$.due') IS NOT NULL ORDER BY id",
                               (EventKind.DATES_CHANGED.value,))
     return [_event(row) for row in rows]
+
+
+def read_review_lines(connection: sqlite3.Connection) -> list[Event]:
+    """The lines that tell the operator of a change a tab made on its own (payload `review`) and the lines that say the operator saw
+    one (`reviewed`), oldest first."""
+    rows = connection.execute(f"{_SELECT} WHERE kind = ? OR json_extract(payload, '$.review') = 1 ORDER BY id", (EventKind.REVIEWED.value,))
+    return [_event(row) for row in rows]

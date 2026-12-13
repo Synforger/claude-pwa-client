@@ -13,7 +13,8 @@ from backend.deck.notice import Notice
 from backend.deck.refused import Refused
 from backend.deck.rules import change_events
 from backend.deck.rules.approval_line import (
-    GUARDED_TEXT_FIELDS, Requester, cancel_problems, has_grounds, reorder_problems, requester_of, writer_words,
+    GUARDED_TEXT_FIELDS, PROJECT_REVIEWED_FIELDS, REVIEW_KEY, Requester, cancel_is_reviewed, cancel_problems, has_grounds,
+    reorder_is_reviewed, reorder_problems, requester_of, reviewed_fields, writer_words,
 )
 from backend.deck.rules.dates import parse_time
 from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_problems
@@ -160,12 +161,14 @@ def reorder_children(database: DeckDatabase, writer: Writer, parent_id: int | No
         if sorted(ordered_ids) != sorted(child.id or 0 for child in children):
             raise Refused(["not_exactly_the_children"])
         _refuse(reorder_problems(children, writer))
+        told = reorder_is_reviewed(children, writer)
         by_id = {child.id: child for child in children}
         for position, item_id in enumerate(ordered_ids):
             child = by_id[item_id]
             if child.position != position:
                 item_rows.replace(connection, child.with_changes(position=position, updated_at=now))
-                event_log.append(connection, item_id, now, writer, EventKind.REORDERED, {"from": child.position, "to": position})
+                event_log.append(connection, item_id, now, writer, EventKind.REORDERED,
+                                 {"from": child.position, "to": position, **({REVIEW_KEY: True} if told else {})})
         return item_rows.list_children(connection, parent_id)
 
 
@@ -226,22 +229,24 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
     after = before.with_changes(**values)
     if after == before:
         return ChangeResult(before)
-    _refuse(edit_problems(before, after, above, writer, _requester_for_text(connection, before, after, writer),
-                          from_outside_list=from_outside_list))
+    requester = _requester_for_words(connection, before, after, writer)
+    _refuse(edit_problems(before, after, above, writer, requester, from_outside_list=from_outside_list))
+    told = frozenset() if from_outside_list else reviewed_fields(before, after, requester, writer)
     after = after.with_changes(updated_at=now)
     item_rows.replace(connection, after)
     for kind, details in change_events.field_events(before, after, frozenset(values)):
         details = {**details, "auto": auto} if auto else details
-        event_log.append(connection, item_id, now, writer, kind, {**details, **writer_words(writer)} if kind is EventKind.ASSIGNEE_CHANGED else details)
+        details = {**details, **writer_words(writer)} if kind is EventKind.ASSIGNEE_CHANGED else details
+        event_log.append(connection, item_id, now, writer, kind, {**details, REVIEW_KEY: True} if told & details.keys() else details)
     notices = [notice for notice in (answer_notice(before, after, parent), assigned_notice(before, after, writer)) if notice]
     return ChangeResult(after, tuple(notices))
 
 
-def _requester_for_text(connection: sqlite3.Connection, before: Item, after: Item, writer: Writer) -> Requester | None:
-    """Who asked for the subtask `before` when a tab changes its title or condition (they are the tab's own unless the operator
-    asked for the row); the record is read only then."""
-    guarded = any(getattr(before, name) != getattr(after, name) for name in GUARDED_TEXT_FIELDS)
-    if before.level is not Level.SUBTASK or not guarded or has_grounds(writer):
+def _requester_for_words(connection: sqlite3.Connection, before: Item, after: Item, writer: Writer) -> Requester | None:
+    """Who asked for the row `before` when a tab changes its title, its condition or its deliverable (the words of a row the operator
+    asked for or made are asked, the others' are told); the record is read only then."""
+    changed = any(getattr(before, name) != getattr(after, name) for name in (*GUARDED_TEXT_FIELDS, *PROJECT_REVIEWED_FIELDS))
+    if not changed or has_grounds(writer):
         return None
     return requester_of(event_log.read(connection, before.id))
 
@@ -271,6 +276,8 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
             or _cancel_problems(connection, before, above, writer, to_state, from_outside_list))
     item_rows.replace(connection, after)
     state_details: dict[str, Any] = {"from": before.state.value, "to": to_state.value}
+    if to_state is State.CANCELLED and not from_outside_list and cancel_is_reviewed(before, writer):
+        state_details[REVIEW_KEY] = True
     if to_state is State.CANCELLED:
         state_details["reason"] = reason
     event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED, state_details)

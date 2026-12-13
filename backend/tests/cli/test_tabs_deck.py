@@ -329,9 +329,11 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     assert (code, err) == (0, "")
     row = int(out.split("#")[1].split()[0])
     assert "request_text: Do this by Friday" in _run(call, capsys, "show", str(row))[1]
-    refused_title = _run(call, capsys, "set", str(row), "--title", "Renamed")
+    assert _run(call, capsys, "set", str(row), "--title", "Renamed")[0] == 0
+    goal_id = ids["goal"]
+    refused_title = _run(call, capsys, "set", str(goal_id), "--title", "Renamed")
     assert refused_title[0] == 1 and "needs_approval:title" in refused_title[2] and "--operator-said" in refused_title[2]
-    assert _run(call, capsys, "set", str(row), "--title", "Renamed", "--operator-said")[0] == 0
+    assert _run(call, capsys, "set", str(goal_id), "--title", "Renamed", "--operator-said")[0] == 0
     code, _, err = _run(call, capsys, "set", str(row), "--request", "other")
     assert code == 2 and "--request" in err
     code, _, err = _run(call, capsys, "ask", "Spend the money?", "--due", "2099-12-01", "--recommendation", "no", "--candidates", "yes,no",

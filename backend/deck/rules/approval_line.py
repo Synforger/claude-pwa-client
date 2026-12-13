@@ -1,12 +1,14 @@
-"""The line between what a tab does by itself and what it does only on the operator's word. By itself a tab moves the progress of
-a row, adjusts a due day inside every deadline above it, adds tasks and subtasks to a project, orders the tasks, writes the
-titles and conditions of its subtasks, hands a row to another tier, and cancels the subtask it asked for. On the operator's
-word (`has_grounds`) it may do anything; without it, the rest is refused as `needs_approval:<field or move>`: making a goal or a
-project, the title and the done condition of a goal, a project or a task (and the deliverable of a project), a deadline put,
-moved or taken off, cancelling a task or a project, and the order of the goals and of the projects of a goal. A row still
-`provisional` is the tab's own proposal, so it is not asked while it is one. Cancelling is the asking side's: a tab that was
-given a row cannot cancel it (`not_the_requester`). Pure. Used by `service/item_insert.py`, `service/item_service.py` and
-`rules/deadline_rules.py`.
+"""The line between what a tab does by itself and what it does only on the operator's word, in the three boxes of the decision line
+(`rules/always.md § 判断の線` of the agent's folder). **Box 1, written without a word**: progress, a due day inside every deadline above
+it, tasks and subtasks added to a project, the order of tasks, the words of a subtask, a new assignee, the subtask a tab asked for
+cancelled. **Box 2, written and told**: the title, the done condition and the deliverable of a task or a project, cancelling a task or a
+project, making a project, the order of the projects of a goal. The write goes in at once and its line of the record is marked
+`review` (`reviewed_*`), for the operator to see and to take back. **Box 3, waiting for the operator**: a write that answers to none
+of the above is refused as `needs_approval:<field or move>` unless it carries the operator's words (`has_grounds`): a deadline put, moved or
+taken off; the title, the done condition and the cancel of a row the operator asked for or made (`Requester`); making a goal, a goal's title
+and done condition, the order of the goals. A row still `provisional` is the tab's own proposal, so it is not asked while it is one.
+Cancelling is the asking side's: a tab that was given a row cannot cancel it (`not_the_requester`). Pure. Used by
+`service/item_insert.py`, `service/item_service.py` and `rules/deadline_rules.py`.
 """
 from __future__ import annotations
 
@@ -21,11 +23,13 @@ from backend.deck.writer import Writer
 
 NEEDS_APPROVAL = "needs_approval"
 NOT_THE_REQUESTER = "not_the_requester"
-# The words of a goal, a project and a task that make what was asked (the title and the done condition); a subtask's are the tab's.
+# The mark a line of the record carries when a tab wrote it on its own and the operator is to be told (box 2).
+REVIEW_KEY = "review"
+# The words of a row that make what was asked: the title and the done condition. A project's deliverable is told too.
 GUARDED_TEXT_FIELDS = ("title", "done_condition")
-LEVELS_WITH_GUARDED_TEXT = frozenset({Level.GOAL, Level.PROJECT, Level.TASK})
-# The levels whose order is the operator's.
-LEVELS_WITH_GUARDED_ORDER = frozenset({Level.GOAL, Level.PROJECT})
+PROJECT_REVIEWED_FIELDS = ("deliverable",)
+# The levels whose words and cancel are told (not asked) when the operator did not ask for the row.
+LEVELS_TOLD = frozenset({Level.PROJECT, Level.TASK})
 
 
 def has_grounds(writer: Writer) -> bool:
@@ -66,28 +70,46 @@ def is_own_proposal(before: Item | None, after: Item) -> bool:
     return after.state is State.PROVISIONAL and (before is None or before.state is State.PROVISIONAL)
 
 
+def _asked_by_operator(requester: Requester | None) -> bool:
+    return requester is not None and requester.human
+
+
+def _is_the_tabs_own(writer: Writer) -> bool:
+    """Whether a write is a tab's own decision: not the operator's, and not on the operator's words."""
+    return not has_grounds(writer)
+
+
 def create_problems(item: Item, writer: Writer, *, standing: bool) -> list[str]:
-    """`needs_approval:make_goal` and `needs_approval:make_project` for a tab that makes one with no word of the operator's, unless
-    it makes it `provisional` (a proposal) or it is a standing row."""
-    if standing or has_grounds(writer) or item.state is State.PROVISIONAL:
+    """`needs_approval:make_goal` for a tab that makes a goal with no word of the operator's, unless it makes it `provisional` (a
+    proposal) or it is a standing row. A project is made without a word and told (`create_is_reviewed`)."""
+    if standing or has_grounds(writer) or item.state is State.PROVISIONAL or item.level is not Level.GOAL:
         return []
-    if item.level is Level.GOAL:
-        return [f"{NEEDS_APPROVAL}:make_goal"]
-    return [f"{NEEDS_APPROVAL}:make_project"] if item.level is Level.PROJECT else []
+    return [f"{NEEDS_APPROVAL}:make_goal"]
+
+
+def create_is_reviewed(item: Item, writer: Writer, *, standing: bool) -> bool:
+    """Whether making `item` is told to the operator: a tab makes a project on its own."""
+    return _is_the_tabs_own(writer) and not standing and item.state is not State.PROVISIONAL and item.level is Level.PROJECT
 
 
 def edit_problems(before: Item, after: Item, requester: Requester | None, writer: Writer) -> list[str]:
-    """`needs_approval:<field>` for each of the title and the done condition of a goal, a project and a task, and the deliverable of
-    a project, that a tab changes with no word of the operator's. The title and the done condition of a subtask are guarded only
-    when the operator asked for the row (`requester`). A proposal is not asked."""
+    """`needs_approval:<field>` for the title and the done condition of a goal, and of a row the operator asked for or made, that a tab
+    changes with no word of the operator's. The words of the other rows are the tab's (told: `reviewed_fields`). A proposal is not asked."""
     if has_grounds(writer) or is_own_proposal(before, after):
         return []
-    names: list[str] = []
-    if before.level in LEVELS_WITH_GUARDED_TEXT or (requester is not None and requester.human):
-        names += GUARDED_TEXT_FIELDS
-    if before.level is Level.PROJECT:
-        names.append("deliverable")
-    return [f"{NEEDS_APPROVAL}:{name}" for name in names if (getattr(before, name) or None) != (getattr(after, name) or None)]
+    if before.level is not Level.GOAL and not _asked_by_operator(requester):
+        return []
+    return [f"{NEEDS_APPROVAL}:{name}" for name in GUARDED_TEXT_FIELDS if (getattr(before, name) or None) != (getattr(after, name) or None)]
+
+
+def reviewed_fields(before: Item, after: Item, requester: Requester | None, writer: Writer) -> frozenset[str]:
+    """The fields of this write that are told to the operator: the title and the done condition of a task or a project, and the
+    deliverable of a project, that a tab changes on its own (not the title and the condition of the operator's row, which are asked,
+    and not a proposal)."""
+    if has_grounds(writer) or is_own_proposal(before, after) or before.level not in LEVELS_TOLD:
+        return frozenset()
+    names = (*(() if _asked_by_operator(requester) else GUARDED_TEXT_FIELDS), *(PROJECT_REVIEWED_FIELDS if before.level is Level.PROJECT else ()))
+    return frozenset(name for name in names if (getattr(before, name) or None) != (getattr(after, name) or None))
 
 
 def due_range_problems(before: Item | None, after: Item, ancestors: Sequence[Item], writer: Writer) -> list[str]:
@@ -107,25 +129,36 @@ def due_range_problems(before: Item | None, after: Item, ancestors: Sequence[Ite
 
 
 def cancel_problems(before: Item, ancestors: Sequence[Item], writer: Writer, requester: Requester | None) -> list[str]:
-    """What stops a tab from cancelling `before` with no word of the operator's. A proposal may be cancelled; a goal is closed by
-    the operator only (`state_moves.py`). The subtask a task's assignee asked for may be cancelled by that assignee only, and not when
-    the operator asked for it; a task or a project not at all (`needs_approval:cancel`), and when another tab asked for it, the one
-    it was given to returns it to that tab instead (`not_the_requester`)."""
+    """What stops a tab from cancelling `before` with no word of the operator's. A proposal may be cancelled; a goal is closed by the
+    operator only (`state_moves.py`). A row the operator asked for or made is not the tab's to cancel (`needs_approval:cancel`). The subtask
+    a task's assignee asked for may be cancelled by that assignee only; a task or a project may be cancelled by the tab that asked for it
+    (or by one that does not know who did), told to the operator (`cancel_is_reviewed`), and when another tab asked for it, the one it was
+    given to returns it to that tab instead (`not_the_requester`)."""
     if has_grounds(writer) or before.state is State.PROVISIONAL or before.level is Level.GOAL:
         return []
-    asked_by_operator = requester is not None and requester.human
     if before.level is Level.SUBTASK:
         task = ancestors[0] if ancestors else None
         if task is None or writer.tier is None or writer.tier != task.assignee:
             return [NOT_THE_REQUESTER]
-        return [f"{NEEDS_APPROVAL}:cancel"] if asked_by_operator else []
-    if requester is not None and not requester.human and requester.tier is not None and requester.tier != writer.tier:
+    if _asked_by_operator(requester):
+        return [f"{NEEDS_APPROVAL}:cancel"]
+    if before.level is not Level.SUBTASK and requester is not None and requester.tier is not None and requester.tier != writer.tier:
         return [NOT_THE_REQUESTER]
-    return [f"{NEEDS_APPROVAL}:cancel"]
+    return []
+
+
+def cancel_is_reviewed(before: Item, writer: Writer) -> bool:
+    """Whether a cancel that `cancel_problems` let through is told to the operator: a tab cancels a task or a project on its own."""
+    return _is_the_tabs_own(writer) and before.state is not State.PROVISIONAL and before.level in LEVELS_TOLD
 
 
 def reorder_problems(children: Sequence[Item], writer: Writer) -> list[str]:
-    """`needs_approval:reorder` for a tab that puts the goals, or the projects of a goal, in a new order with no word of the operator's."""
-    if has_grounds(writer) or not any(child.level in LEVELS_WITH_GUARDED_ORDER for child in children):
+    """`needs_approval:reorder` for a tab that puts the goals in a new order with no word of the operator's."""
+    if has_grounds(writer) or not any(child.level is Level.GOAL for child in children):
         return []
     return [f"{NEEDS_APPROVAL}:reorder"]
+
+
+def reorder_is_reviewed(children: Sequence[Item], writer: Writer) -> bool:
+    """Whether putting the projects of a goal in a new order is told to the operator: a tab does it on its own."""
+    return _is_the_tabs_own(writer) and any(child.level is Level.PROJECT for child in children)

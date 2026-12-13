@@ -137,33 +137,56 @@ def test_a_task_under_a_row_with_a_deadline_needs_a_due_day_that_is_not_after_it
     assert _codes(moved) == ["due_after_parent_deadline"]
 
 
-def test_a_write_a_tab_may_not_start_by_itself_is_refused_with_the_way_out_and_goes_through_on_the_operators_words(deck_env):
+def test_a_write_the_operator_has_to_agree_to_is_refused_with_the_way_out_and_goes_through_on_their_words(deck_env):
     ids = make_tree(deck_env)
-    made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}})
-    assert _error(made) == (403, "deck_refused") and _codes(made) == ["needs_approval:make_project"]
+    goal_fields = {"level": "goal", "title": "Second goal", "due": "2099-12-30", "done_condition": "y"}
+    made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": goal_fields})
+    assert _error(made) == (403, "deck_refused") and _codes(made) == ["needs_approval:make_goal"]
     message = made.json()["detail"]["message"]
     assert "--operator-said" in message and "--operator-quote" in message and "tabs deck ask" in message
-    said = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": {
-        "level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}})
+    said = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": goal_fields})
     assert said.status_code == 200
-    renamed = deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={"tab": "ses_deck", "changes": {"title": "Other"}})
+    renamed = deck_env.client.patch(f"/deck/items/personal/{ids['goal']}", json={"tab": "ses_deck", "changes": {"title": "Other"}})
     assert _error(renamed) == (403, "deck_refused") and _codes(renamed) == ["needs_approval:title"]
-    assert deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={
+    assert deck_env.client.patch(f"/deck/items/personal/{ids['goal']}", json={
         "tab": "ses_deck", "operator_said": True, "changes": {"title": "Other"}}).status_code == 200
-    state = f"/deck/items/personal/{ids['task']}/state"
+    state = f"/deck/items/personal/{ids['project']}/state"
     dropped = deck_env.client.post(state, json={"tab": "ses_deck", "to": "cancelled", "reason": "not needed"})
     assert _error(dropped) == (403, "deck_refused") and _codes(dropped) == ["needs_approval:cancel"]
-    order = {"tab": "ses_deck", "parent_id": ids["goal"], "ids": sorted([ids["project"], said.json()["item"]["id"]], reverse=True)}
+    goals = deck_env.client.get("/deck/items", params={"tab": "ses_deck", "level": "goal", "state": "all"}).json()["items"]
+    order = {"tab": "ses_deck", "parent_id": None, "ids": [goal["id"] for goal in sorted(goals, key=lambda goal: goal["position"], reverse=True)]}
     ordered = deck_env.client.post("/deck/items/personal/reorder", json=order)
     assert _error(ordered) == (403, "deck_refused") and _codes(ordered) == ["needs_approval:reorder"]
     assert deck_env.client.post("/deck/items/personal/reorder", json={**order, "operator_said": True}).status_code == 200
-    assert deck_env.client.post(state, json={"tab": "ses_deck", "to": "cancelled", "reason": "not needed",
-                                             "operator_said": True}).status_code == 200
+    assert deck_env.client.post(state, json={"tab": "ses_deck", "to": "cancelled", "reason": "not needed", "operator_said": True}).status_code == 200
+
+
+def test_what_a_tab_does_on_its_own_goes_in_and_the_operator_sees_it_once(deck_env):
+    ids = make_tree(deck_env)
+    assert deck_env.screen.get("/deck/operator/changes").json() == {"ok": True, "changes": []}
+    renamed = deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={"tab": "ses_deck", "changes": {"title": "Other"}})
+    assert renamed.status_code == 200 and renamed.json()["item"]["title"] == "Other"
+    made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}})
+    assert made.status_code == 200
+    changes = deck_env.screen.get("/deck/operator/changes").json()["changes"]
+    assert [(change["kind"], change["item_id"]) for change in changes] == [("created", made.json()["item"]["id"]), ("fields_changed", ids["task"])]
+    assert changes[1]["payload"] == {"title": {"from": "Task", "to": "Other"}, "review": True} and changes[1]["item"]["title"] == "Other"
+    assert changes[1]["writer_id"] == "ses_deck" and changes[1]["book"] == "personal"
+    assert deck_env.screen.get("/deck/operator/your-turn").json()["changed_count"] == 1
+    assert deck_env.screen.get("/deck/operator/your-turn").json()["count"] == 1
+    seen = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": [changes[1]["event_id"], 424242]})
+    assert seen.json() == {"ok": True, "seen": 1}
+    assert [change["kind"] for change in deck_env.screen.get("/deck/operator/changes").json()["changes"]] == ["created"]
+    seen = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": [changes[0]["event_id"]]})
+    assert deck_env.screen.get("/deck/operator/your-turn").json()["count"] == 0
+    assert _error(deck_env.public.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": []})) == (403, "deck_local_only")
+    assert _error(deck_env.public.get("/deck/operator/changes")) == (403, "deck_local_only")
 
 
 def _rename(deck_env, ids, **words):
-    return deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={
+    """Change the title of the goal: the words of a goal wait for the operator's word."""
+    return deck_env.client.patch(f"/deck/items/personal/{ids['goal']}", json={
         "tab": "ses_deck", "changes": {"title": "Other"}, **words})
 
 
@@ -176,7 +199,7 @@ def test_a_quote_of_the_operators_words_is_found_in_the_conversation_and_the_wri
     elsewhere = _rename(deck_env, ids, operator_quote="call it Another")
     assert _error(elsewhere) == (409, "deck_refused") and _codes(elsewhere) == ["operator_quote_not_found"]
     assert "操作者の発話" in elsewhere.json()["detail"]["message"]
-    row = deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]
+    row = deck_env.client.get(f"/deck/items/personal/{ids['goal']}", params={"tab": "ses_deck"}).json()["item"]
     assert row["title"] == "Other"
 
 
@@ -187,7 +210,7 @@ def test_a_write_on_the_operators_last_words_is_refused_when_the_conversation_ho
     assert _error(refused) == (409, "deck_refused") and _codes(refused) == ["no_operator_words"]
     plain = _rename(deck_env, ids)
     assert _error(plain) == (403, "deck_refused") and _codes(plain) == ["needs_approval:title"]
-    assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Task"
+    assert deck_env.client.get(f"/deck/items/personal/{ids['goal']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Goal"
 
 
 def test_the_operators_words_the_guard_refuses_leave_the_row_as_it_was(deck_env, monkeypatch):
@@ -198,7 +221,7 @@ def test_the_operators_words_the_guard_refuses_leave_the_row_as_it_was(deck_env,
     assert _error(refused) == (403, "deck_refused")
     assert refused.json()["detail"]["params"]["reason"] == "names a boundary" and refused.json()["detail"]["params"]["hits"] == ["SECRET"]
     assert "SECRET" in deck_env.guard.calls("write")[-1]["text"]
-    assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Task"
+    assert deck_env.client.get(f"/deck/items/personal/{ids['goal']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Goal"
 
 
 def test_the_quote_is_asked_at_every_door_of_the_approval_line(deck_env, monkeypatch):

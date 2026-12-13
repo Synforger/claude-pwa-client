@@ -2464,8 +2464,108 @@ export interface GetDeckOperatorYourTurnResponse {
       /** the tab that made the row (the writer of the first line of its record, when it is a tab): the conversation the screen goes to for a row with no counterpart_tab */
       made_by?: string | null
     })[]
-  /** how many rows are in `open` (the number on the screen's band) */
+  /** how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the date of `at` over `GET /deck/operator/changes`) */
+  changed_count: number
+  /** how many rows are in `open`, and how many sittings are in `changed_count` (the number on the screen's band) */
   count: number
+}
+
+/** GET /deck/operator/changes response */
+export interface GetDeckOperatorChangesResponse {
+  ok: boolean
+  /** the lines marked `review` that no `reviewed` line names yet, newest first */
+  changes: ({
+      book: string
+      /** the id of the line of the record (what `seen` takes) */
+      event_id: number
+      /** the row the line is about (for `reordered`, the row that moved: its siblings are in `GET /deck/operator/items`) */
+      item_id: number
+      /** the time of the line, ISO 8601 with its offset */
+      at: string
+      /** the tab that wrote it */
+      writer_id: string
+      /** what the line says happened */
+      kind: "created" | "fields_changed" | "state_changed" | "reordered"
+      /** `created`: `{level, title, parent_id, state, review: true}` (and `by_tier`, `operator_said` when the tab wrote them); `fields_changed`: `{<field>: {from, to}, review: true}` for one field (`title`, `done_condition` or `deliverable`), a line for each field; `state_changed`: `{from, to: "cancelled", reason, review: true}` (`reason` is the words the tab gave for the cancel); `reordered`: `{from, to, review: true}` where `from` and `to` are the row's places among its siblings (integers), a line for each row that moved */
+      payload: Record<string, unknown>
+      item: {
+        id: number
+        book: string
+        level: "goal" | "project" | "task" | "subtask"
+        parent_id?: number | null
+        title: string
+        description?: string | null
+        purpose?: string | null
+        /** the tier id of the tab that owns a project */
+        owner?: string | null
+        /** `operator`, a tier id or a person's name */
+        assignee?: string | null
+        /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+        counterpart_tab?: string | null
+        waiting_on?: string | null
+        wait_condition?: string | null
+        deliverable?: string | null
+        done_condition?: string | null
+        done_evidence?: string | null
+        state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+        cancel_reason?: string | null
+        /** YYYY-MM-DD */
+        start_planned?: string | null
+        /** YYYY-MM-DD */
+        start_actual?: string | null
+        /** YYYY-MM-DD */
+        due?: string | null
+        /** YYYY-MM-DD */
+        deadline?: string | null
+        deadline_with?: string | null
+        health?: "on_track" | "at_risk" | "late" | null
+        /** the place among the rows of the same parent */
+        position: number
+        estimate_head_usd?: number | null
+        estimate_children_usd?: number | null
+        estimate_hours?: number | null
+        actual_head_usd?: number | null
+        actual_children_usd?: number | null
+        actual_hours?: number | null
+        needs_human?: boolean
+        conclusion?: string | null
+        recommendation?: string | null
+        candidates?: string[]
+        answer?: string | null
+        permanent_key?: string | null
+        source_name?: string | null
+        source_id?: string | null
+        created_at?: string
+        updated_at?: string
+        /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+        request_text?: string | null
+        /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+        next_step?: string | null
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+        held_by?: ("assignee" | "owner")[]
+        labels: string[]
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        marks: string[]
+        /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+        rank?: number | null
+        /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+        done_at?: string | null
+      }
+    })[]
+}
+
+/** POST /deck/operator/changes/seen request body */
+export interface PostDeckOperatorChangesSeenRequest {
+  book: string
+  /** the `event_id` of each change seen */
+  event_ids: number[]
+}
+
+/** POST /deck/operator/changes/seen response */
+export interface PostDeckOperatorChangesSeenResponse {
+  ok: boolean
+  /** how many lines were marked (an id that is not a change not yet seen is left out) */
+  seen: number
 }
 
 /** GET /deck/operator/items response */

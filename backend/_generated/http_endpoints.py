@@ -1173,7 +1173,29 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     open: list[dict[str, Any]]  # not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last
     answered: list[dict[str, Any]]  # done within the last 7 days (counted from the last move to done, as a fork of Deck is kept after its row is closed), newest first, with the answer in the row (the screen shows them under `answered`)
     provisional: list[dict[str, Any]]  # the rows in the state provisional: the operator confirms them (the line `confirm the provisional`)
-    count: int  # how many rows are in `open` (the number on the screen's band)
+    changed_count: int  # how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the date of `at` over `GET /deck/operator/changes`)
+    count: int  # how many rows are in `open`, and how many sittings are in `changed_count` (the number on the screen's band)
+
+
+class GetDeckOperatorChangesResponse(BaseModel):
+    """GET /deck/operator/changes response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    changes: list[dict[str, Any]]  # the lines marked `review` that no `reviewed` line names yet, newest first
+
+
+class PostDeckOperatorChangesSeenRequest(BaseModel):
+    """POST /deck/operator/changes/seen request body"""
+    model_config = ConfigDict(extra="forbid")
+    book: str
+    event_ids: list[int]  # the `event_id` of each change seen
+
+
+class PostDeckOperatorChangesSeenResponse(BaseModel):
+    """POST /deck/operator/changes/seen response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    seen: int  # how many lines were marked (an id that is not a change not yet seen is left out)
 
 
 class GetDeckOperatorItemsResponse(BaseModel):

@@ -1,0 +1,23 @@
+"""The changes a tab made on its own that the operator has not seen: the lines of the record marked `review` (`rules/approval_line.py`)
+that no line of kind `reviewed` points at, newest first, and how many sittings they make (one for each tab and day, which is how the
+screen puts them together). Pure. Used by `service/review_service.py`.
+"""
+from __future__ import annotations
+
+from typing import Sequence
+
+from backend.deck.event import Event
+from backend.deck.rules.approval_line import REVIEW_KEY
+from backend.deck.vocabulary import EventKind
+
+
+def unseen_lines(lines: Sequence[Event]) -> list[Event]:
+    """The lines marked `review` that no `reviewed` line names (by `event_id`), newest first."""
+    seen = {line.payload.get("event_id") for line in lines if line.kind is EventKind.REVIEWED}
+    marked = [line for line in lines if line.kind is not EventKind.REVIEWED and line.payload.get(REVIEW_KEY) is True and line.id not in seen]
+    return sorted(marked, key=lambda line: (line.at, line.id), reverse=True)
+
+
+def sitting_count(unseen: Sequence[Event]) -> int:
+    """How many sittings the lines make: the pairs of the tab that wrote and the day (the date of the time stamp) they were written."""
+    return len({(line.writer_id, line.at[:10]) for line in unseen})
