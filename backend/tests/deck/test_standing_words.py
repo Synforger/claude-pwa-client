@@ -126,12 +126,11 @@ def test_the_operators_turn_the_list_and_the_order_show_the_same_after_the_goal_
     assert lists_before[0] and lists_before[1]
 
 
-def test_the_provisional_goal_is_the_one_new_thing_in_the_operators_turn_a_proposal_to_confirm_once(book) -> None:
+def test_the_provisional_goal_adds_no_proposal_and_nothing_to_the_count_of_the_operators_turn(book) -> None:
     database, ids, _ = book
     _questions(database, ids)
-    before, questions = read_your_turn([("personal", database)]), _turn(database)
+    before = read_your_turn([("personal", database)])
     asyncio.run(standing_words.rename_on_start())
     after = read_your_turn([("personal", database)])
-    assert (before["count"], len(before["proposals"])) == (2, 0)
-    assert (after["count"], [[entry["item"]["title"] for entry in bundle["entries"]] for bundle in after["proposals"]]) == (3, [["単発の用事"]])
-    assert _turn(database) == questions
+    assert (before["count"], before["proposals"]) == (2, [])
+    assert (after["count"], after["proposals"]) == (2, [])

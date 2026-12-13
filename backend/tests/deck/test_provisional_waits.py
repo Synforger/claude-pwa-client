@@ -39,12 +39,12 @@ def test_the_standing_goal_is_made_provisional_and_the_standing_project_and_task
     assert states == [State.PROVISIONAL, State.TODO, State.DOING]
 
 
-def test_the_standing_goal_waits_in_the_operators_turn_in_one_bundle_of_its_own_until_the_operator_confirms_it(database: DeckDatabase) -> None:
+def test_the_provisional_standing_goal_is_no_proposal_and_adds_nothing_to_the_operators_turn(database: DeckDatabase) -> None:
     rows = standing(database)
     standing(database, BETA, "client", "beta")
-    (loose,) = proposals_json("personal", database, read_service.list_items(database), {})
-    assert loose["id"] is None and [entry["item"]["id"] for entry in loose["entries"]] == [rows.goal_id]
-    assert read_your_turn([("personal", database)])["count"] == 1
+    assert read_service.get_item(database, rows.goal_id).state is State.PROVISIONAL
+    assert proposals_json("personal", database, read_service.list_items(database), {}) == []
+    assert read_your_turn([("personal", database)])["count"] == 0
     item_service.move_state(database, HUMAN, rows.goal_id, State.TODO)
     assert read_your_turn([("personal", database)])["proposals"] == []
 

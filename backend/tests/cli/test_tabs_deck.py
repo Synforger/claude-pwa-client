@@ -501,12 +501,11 @@ def test_mine_and_order_leave_the_provisional_rows_out_and_say_how_many_in_a_las
         assert out.splitlines()[-1].startswith("仮 2 件") and f"personal#{ids['task']}" in out
 
 
-def test_a_tab_that_calls_a_fresh_book_leaves_one_provisional_standing_goal_for_the_operator_and_mine_does_not_count_it(deck_env, monkeypatch, capsys) -> None:
+def test_a_tab_that_calls_a_fresh_book_leaves_one_provisional_standing_goal_that_is_no_proposal_and_mine_does_not_count_it(deck_env, monkeypatch, capsys) -> None:
     call = _through(deck_env, "ses_deck", monkeypatch)
     code, out, err = _run(call, capsys, "mine")
     assert (code, err) == (0, "") and "仮" not in out
     code, out, _ = _run(call, capsys, "list", "--state", "all", "--level", "goal")
     assert code == 0 and "目標  仮" in out and "単発の用事" in out
     turn = deck_env.screen.get("/deck/operator/your-turn").json()
-    (loose,) = turn["proposals"]
-    assert loose["id"] is None and [entry["item"]["title"] for entry in loose["entries"]] == ["単発の用事"]
+    assert (turn["proposals"], turn["count"]) == ([], 0)
