@@ -72,6 +72,15 @@ describe('the tree', () => {
     expect(guides('Write')).toEqual(['deck-gantt-guide-goal', 'deck-gantt-guide-project', 'deck-gantt-guide-task'])
   })
 
+  it('puts the line of subtasks and the subtasks one level inside their task, with the grey-violet line, so no tag stands left of its task\'s', async () => {
+    await show()
+    const subsRow = screen.getAllByTestId('deck-gantt-row')[3]
+    const guides = (node) => [...node.querySelectorAll('.deck-gantt-guide')].map((guide) => guide.className.replace('deck-gantt-guide ', ''))
+    expect(guides(subsRow)).toEqual(['deck-gantt-guide-goal', 'deck-gantt-guide-project', 'deck-gantt-guide-task', 'deck-gantt-guide-subtask'])
+    fireEvent.click(within(subsRow).getByTestId('deck-gantt-fold'))
+    expect(guides(rowOf('Sketch'))).toEqual(guides(subsRow))
+  })
+
   it('opens the subtasks under their line when it is pressed, and folds a project with its fold', async () => {
     await show()
     expect(screen.queryByText('Sketch')).toBeNull()
@@ -120,27 +129,26 @@ describe('the bars', () => {
     expect(bar.style.getPropertyValue('--span')).toBe('7')
   })
 
-  it('says the state by its form, with the colour that of the level alone', async () => {
+  it('is always filled, from its start to its due day, in the colour of its level alone whatever the state', async () => {
     await show()
-    expect(barOf('Write').className).toContain('deck-gantt-bar-doing')
-    expect(barOf('Check').className).toContain('deck-gantt-bar-todo')
-    expect(barOf('Wait').className).toContain('deck-gantt-bar-waiting')
-    expect(barOf('Maybe').className).toContain('deck-gantt-bar-provisional')
+    for (const title of ['Write', 'Check', 'Wait', 'Maybe']) {
+      expect(barOf(title).className).toBe('deck-gantt-bar deck-gantt-level-task')
+    }
     expect(barOf('Dot').className).toContain('deck-gantt-bar-point')
-    expect(barOf('Write').className).toContain('deck-gantt-level-task')
     expect(barOf('Core').className).toContain('deck-gantt-level-project')
     expect(barOf('Ship').className).toContain('deck-gantt-level-goal')
   })
 
-  it('has a mark of the state in the title: ▶ doing, ⏸ waiting, 仮 provisional, ✓ done', async () => {
+  it('has a mark of the state at the head of the title: ▶ doing, ⏸ waiting, ✓ done, and 仮 in a dashed box when provisional', async () => {
     await show()
     expect(within(rowOf('Write')).getByTestId('deck-gantt-state').textContent).toBe('▶')
     expect(within(rowOf('Wait')).getByTestId('deck-gantt-state').textContent).toBe('⏸')
     expect(within(rowOf('Maybe')).getByTestId('deck-gantt-state').textContent).toBe('仮')
+    expect(within(rowOf('Maybe')).getByTestId('deck-gantt-state').getAttribute('data-state')).toBe('provisional')
     expect(within(rowOf('Check')).queryByTestId('deck-gantt-state')).toBeNull()
   })
 
-  it('is red only when the row is open and past its day', async () => {
+  it('has a red ring only when the row is open and past its day', async () => {
     respondWith([row(1, 'task', null, 1, 'Late', { marks: ['overdue'], due: '2026-12-06', start_planned: '2026-12-06' }), row(2, 'task', null, 2, 'Fine', { due: '2026-12-20' })], [])
     await show()
     expect(barOf('Late').className).toContain('deck-gantt-bar-late')
@@ -288,9 +296,10 @@ describe('the bar of the task seat', () => {
     await show()
     expect(screen.queryByText('finished')).toBeNull()
     act(() => choose({ showClosed: true }))
-    expect(barOf('finished').className).toContain('deck-gantt-bar-done')
+    expect(barOf('finished').className).toBe('deck-gantt-bar deck-gantt-level-task')
     expect(within(rowOf('finished')).getByTestId('deck-gantt-state').textContent).toBe('✓')
     expect(barOf('put away').className).toContain('deck-gantt-bar-cancelled')
+    expect(within(rowOf('put away')).getByTestId('deck-gantt-state').textContent).toBe('✕')
     expect(within(rowOf('done long ago')).getByTestId('deck-gantt-edge').getAttribute('data-edge')).toBe('before')
   })
 })

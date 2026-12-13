@@ -40,7 +40,9 @@
 .deck-gantt-row-task .deck-gantt-title-text { font-weight: 600; }
 .deck-gantt-row-subs .deck-gantt-title { color: #9aa0a8; }
 .deck-gantt-title .deck-you { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.deck-gantt-state { flex: none; width: 12px; text-align: center; color: var(--dim, #8a8f98); font-size: 10px; }
+.deck-gantt-state { flex: none; min-width: 12px; text-align: center; color: var(--dim, #8a8f98); font-size: 10px; }
+/* A provisional row's mark is a dashed box, as the list's box for it is. */
+.deck-gantt-state[data-state="provisional"] { padding: 0 2px; box-sizing: border-box; border: 1px dashed var(--dim, #8a8f98); border-radius: 3px; }
 
 .deck-gantt-level-goal { --gantt-ink: var(--deck-level-goal); }
 .deck-gantt-level-project { --gantt-ink: var(--deck-level-project); }
@@ -58,15 +60,14 @@
 .deck-gantt-day-tick { border-left-color: var(--border, #333); }
 .deck-gantt-day-label { display: block; padding: 5px 0 0 3px; font-size: 10px; line-height: 14px; color: var(--dim, #8a8f98); white-space: nowrap; }
 
-/* A bar's colour is its level's; its form says the state: open (todo), filled (doing), hatched (waiting), pale (done), dashed (provisional). */
+/* A bar is always filled in its level's colour, from its start to its due day; the state is the mark at the head of the title. A row open and
+   past its day has a red ring. */
 .deck-gantt-bar {
   grid-row: 1; grid-column: calc(var(--from) + 1) / span var(--span); height: 14px; box-sizing: border-box; border: 2px solid var(--gantt-ink);
-  border-radius: 4px; background: transparent;
+  border-radius: 4px; background: var(--gantt-ink);
 }
-.deck-gantt-bar-doing { background: var(--gantt-ink); }
-.deck-gantt-bar-waiting { background: repeating-linear-gradient(135deg, var(--gantt-ink) 0 3px, transparent 3px 6px); }
-.deck-gantt-bar-done, .deck-gantt-bar-cancelled { background: var(--gantt-ink); opacity: .35; }
-.deck-gantt-bar-provisional { border-style: dashed; }
+/* A cancelled row (shown when done and cancelled rows are asked for) is the one pale bar. */
+.deck-gantt-bar-cancelled { opacity: .35; }
 .deck-gantt-bar-late { border-color: #e5534b; }
 .deck-gantt-bar-point { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: 12px; height: 12px; border-radius: 50%; }
 .deck-gantt-bar-cut-before { border-top-left-radius: 0; border-bottom-left-radius: 0; }

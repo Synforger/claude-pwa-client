@@ -1,5 +1,5 @@
 // The rows of the gantt as one flat list, from the tree the list draws (goals, their projects, the tasks, the subtasks of each task folded
-// into one line of their own): each row with the levels above it (for the lines at the left), its bar and what the bar says of it. A goal's
+// into one line of their own, which stands one level inside its task as the subtasks do): each row with the levels above it (for the lines at the left), its bar and what the bar says of it. A goal's
 // and a project's bar is a summary of what stands under it. The folds are the list's. No screen, no request.
 
 import { coverOf, placeBar, spanOf } from './ganttBar.js'
@@ -16,7 +16,7 @@ const SUMMARY_LEVELS = new Set(['goal', 'project'])
  * @property {import('./boardData.js').Item} item the row's own row (the task, for the line of its subtasks)
  * @property {import('./listTree.js').ListNode} node
  * @property {string} book
- * @property {string[]} guides the levels from the goal down to this row's own, one line at the left for each
+ * @property {string[]} guides the levels from the goal down to this row's own, one line at the left for each (the line of subtasks has the subtask's too)
  * @property {boolean} isSummary the bar sums up the rows below (a goal, a project)
  * @property {boolean} isLate the row is open and past its due day or deadline
  * @property {ReturnType<typeof spanOf>} span null when the row has no bar
@@ -24,9 +24,13 @@ const SUMMARY_LEVELS = new Set(['goal', 'project'])
  * @property {{ count: number, first: string | null }} asked on the line of subtasks: how many wait for the operator
  */
 
-/** The span of every task and subtask under `node` (shown or folded), the rows left out by the view excepted. */
+/** The span of every task and subtask under `node` (shown or folded), the rows left out by the view excepted; a project under a goal gives its rows, not its own days. */
 function spansBelow(node, options) {
-  return node.children.flatMap((child) => (child.item.permanent_key ? [] : [spanOf(child.item), ...spansBelow(child)]))
+  return node.children.flatMap((child) => {
+    if (child.item.permanent_key) return []
+    const own = SUMMARY_LEVELS.has(child.item.level) ? [] : [spanOf(child.item, options)]
+    return [...own, ...spansBelow(child, options)]
+  })
 }
 
 const isLate = (item) => item.state !== 'done' && item.marks.some((mark) => LATE_MARKS.includes(mark))
@@ -42,7 +46,7 @@ function rowOf(node, book, guides, range, options) {
 }
 
 function subsRow(node, book, guides) {
-  return { key: `${book}:${node.item.id}:subs`, kind: 'subs', item: node.item, node, book, guides, isSummary: false, isLate: false, span: null, bar: null, asked: questionsOf(node.children) }
+  return { key: `${book}:${node.item.id}:subs`, kind: 'subs', item: node.item, node, book, guides: [...guides, 'subtask'], isSummary: false, isLate: false, span: null, bar: null, asked: questionsOf(node.children) }
 }
 
 function walk(nodes, book, above, range, options, out) {

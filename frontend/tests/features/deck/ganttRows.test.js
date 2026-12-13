@@ -30,10 +30,10 @@ describe('the rows of the tree', () => {
     expect(kinds(rowsOf(ITEMS, { pressed: new Map([[foldKey(ITEMS[1]), false]]) }))).toEqual(['goal:G', 'project:P1', 'project:P2'])
   })
 
-  it('have a line at the left for each level down to their own', () => {
+  it('have a line at the left for each level down to their own, the line of subtasks standing one level inside its task with the subtasks', () => {
     const rows = rowsOf(ITEMS, { pressed: new Map([[foldKey(ITEMS[2]), true]]) })
     expect(rows.map((entry) => entry.guides)).toEqual([
-      ['goal'], ['goal', 'project'], ['goal', 'project', 'task'], ['goal', 'project', 'task'], ['goal', 'project', 'task', 'subtask'], ['goal', 'project', 'task'], ['goal', 'project'],
+      ['goal'], ['goal', 'project'], ['goal', 'project', 'task'], ['goal', 'project', 'task', 'subtask'], ['goal', 'project', 'task', 'subtask'], ['goal', 'project', 'task'], ['goal', 'project'],
     ])
   })
 
@@ -80,6 +80,12 @@ describe('the bar of a row', () => {
       row(3, 'subtask', 2, 1, 'S', { start_planned: '2026-12-01', due: '2026-12-02' })])[0]
     expect(goal.span).toMatchObject({ start: '2026-12-01', end: '2026-12-10', deadline: '2026-12-31' })
     expect(goal.bar.deadlineAt).toBe(26)
+  })
+
+  it('of a goal takes the rows under its projects, not the days of the projects themselves', () => {
+    const goal = rowsOf([row(1, 'goal', null, 1, 'G'), row(2, 'project', 1, 1, 'P', { created_at: '2026-11-01T09:00:00+09:00', due: '2026-11-02' }),
+      row(3, 'task', 2, 1, 'T', { start_planned: '2026-12-09', due: '2026-12-10' })])[0]
+    expect(goal.span).toMatchObject({ start: '2026-12-09', end: '2026-12-10' })
   })
 
   it('of a goal does not move when a fold is pressed, for it sums up the rows that are folded away too', () => {

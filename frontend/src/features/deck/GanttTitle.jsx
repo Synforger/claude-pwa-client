@@ -4,7 +4,7 @@
 
 import LevelTag from './LevelTag.jsx'
 
-const STATE_MARKS = { doing: '▶', waiting: '⏸', done: '✓', provisional: '仮' }
+const STATE_MARKS = { doing: '▶', waiting: '⏸', done: '✓', cancelled: '✕', provisional: '仮' }
 const FOLDING_KINDS = new Set(['goal', 'project'])
 const STATE_KINDS = new Set(['task', 'subtask'])
 
@@ -25,6 +25,7 @@ export default function GanttTitle({ row, label, toggle, t }) {
       {row.guides.map((level, at) => <i key={at} className={`deck-gantt-guide deck-gantt-guide-${level}`} aria-hidden="true" />)}
       {kind === 'subs' ? (
         <>
+          <span className="deck-list-fold deck-list-fold-none" aria-hidden="true" />
           <LevelTag level="subtask" />
           <Fold node={node} toggle={toggle} t={t}> <span data-testid="deck-gantt-count">{t('deck.list_subs_count', { count: node.children.length })}</span></Fold>
           {row.asked.count > 0 && <span className="deck-you" data-testid="deck-gantt-your-turn">{t('deck.list_your_turn', { count: row.asked.count })}</span>}
@@ -35,7 +36,7 @@ export default function GanttTitle({ row, label, toggle, t }) {
             ? <Fold node={node} toggle={toggle} t={t} />
             : <span className="deck-list-fold deck-list-fold-none" aria-hidden="true" />}
           {kind !== 'subtask' && <LevelTag level={kind} />}
-          {STATE_KINDS.has(kind) && mark && <span className="deck-gantt-state" title={t(`deck.state_${item.state}`)} data-testid="deck-gantt-state">{mark}</span>}
+          {STATE_KINDS.has(kind) && mark && <span className="deck-gantt-state" title={t(`deck.state_${item.state}`)} data-testid="deck-gantt-state" data-state={item.state}>{mark}</span>}
           <span className="deck-gantt-title-text">{item.title}</span>
         </>
       )}
