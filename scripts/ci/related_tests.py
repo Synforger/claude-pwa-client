@@ -75,6 +75,11 @@ class Plan(NamedTuple):
     frontend_related_to: tuple[str, ...] = ()  # paths from frontend/ (sources, tests) whose related tests vitest runs
     vscode: bool = False
     notes: tuple[str, ...] = ()
+    changes: tuple[str, ...] = ()  # the paths that differ from the base branch; empty when every test runs on no reading
+
+    def runs_everything(self) -> bool:
+        """Whether the plan is the one of a run of everything, which also runs every lint over every file."""
+        return self.backend_all and self.frontend_all and self.vscode
 
     def summary(self) -> str:
         """One line for the log: what each stage runs."""
@@ -83,9 +88,9 @@ class Plan(NamedTuple):
         return f"test-plan: backend={backend} frontend={frontend} vscode={'yes' if self.vscode else 'no'}"
 
 
-def everything_plan(note: str) -> Plan:
+def everything_plan(note: str, changes: tuple[str, ...] = ()) -> Plan:
     """The plan that runs every test, with the reason."""
-    return Plan(backend_all=True, frontend_all=True, vscode=True, notes=(note,))
+    return Plan(backend_all=True, frontend_all=True, vscode=True, notes=(note,), changes=changes)
 
 
 def _is_under(path: str, folder: str) -> bool:
@@ -127,7 +132,7 @@ def choose(changes: tuple[str, ...], rules: Rules, read_facts: Callable[[], Fact
         if path in NO_TEST_PATHS:
             continue
         if rules.shares_everything(path) or posixpath.basename(path) == CONFTEST:
-            return everything_plan(f"runs every test: {path}")
+            return everything_plan(f"runs every test: {path}", changes)
         if rules.needs_no_test(path) or _is_under(path, END_TO_END_FOLDER):
             continue
         if _is_under(path, FRONTEND_FOLDER):
@@ -149,4 +154,4 @@ def choose(changes: tuple[str, ...], rules: Rules, read_facts: Callable[[], Fact
                 notes.append(f"no test reaches {path}" if path in facts().import_graph else f"no test names {path}")
     if backend:
         backend.update(test for test in facts().backend_tests if test.startswith(PATROL_FOLDERS))
-    return Plan(False, tuple(sorted(backend)), frontend_all, tuple(sorted(related)), vscode, tuple(notes))
+    return Plan(False, tuple(sorted(backend)), frontend_all, tuple(sorted(related)), vscode, tuple(notes), changes)

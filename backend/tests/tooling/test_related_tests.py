@@ -67,7 +67,8 @@ def test_a_shared_path_runs_every_test(path):
 
 def test_a_document_a_table_and_a_scenario_run_no_test():
     plan = choose("README.md", "backend/tests/contracts.txt", "tests/e2e/scenarios/a.spec.js")
-    assert plan == related_tests.Plan()
+    assert plan._replace(changes=()) == related_tests.Plan()
+    assert plan.changes == ("README.md", "backend/tests/contracts.txt", "tests/e2e/scenarios/a.spec.js")
 
 
 def test_a_test_file_runs_itself_and_a_frontend_script_runs_what_vitest_finds_related_to_it():

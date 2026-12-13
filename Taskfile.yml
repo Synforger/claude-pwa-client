@@ -304,16 +304,16 @@ tasks:
       - python3 .tooling/local-ci/audit-w2-residue.py
 
   lint:backend:
-    desc: flake8 critical-only checks over backend/ and scripts/
-    deps: [install:backend]
+    desc: flake8 critical-only checks over the backend and scripts files this change touches (TEST_SELECT=all runs every file)
+    deps: [install:backend, test:plan]
     cmds:
-      - uv run python -m flake8 backend scripts --jobs auto --count --show-source --statistics
+      - uv run python -m scripts.ci.run_lint backend
 
   lint:frontend:
-    desc: ESLint over frontend/src/
-    deps: [install:frontend]
+    desc: ESLint over the frontend files this change touches (TEST_SELECT=all runs every file)
+    deps: [install:frontend, test:plan]
     cmds:
-      - cd frontend && pnpm run lint
+      - uv run python -m scripts.ci.run_lint frontend
 
   lint:fix:
     desc: Lint and autoformat with black (backend) + ESLint (frontend)
