@@ -306,3 +306,18 @@ def test_the_mark_is_stored_and_a_malformed_one_is_read_as_none():
     for broken in (None, "x", {}, {**mark.to_dict(), "pos": -1}, {**mark.to_dict(), "at": "now"},
                    {**mark.to_dict(), "text_sha": ""}, {**mark.to_dict(), "pos": True}):
         assert KeptHeadMark.from_dict(broken) is None
+
+
+# --- the gate: whose account is clear ---
+
+def test_a_pinned_tab_on_its_own_account_has_an_account_clear_whatever_the_line(kept):
+    kept.rows = AT_LINE
+    kept.tab.account_pinned = True
+    assert hold_mail.no_account_clear(kept.tab.id) is False
+
+
+def test_a_usage_that_is_not_known_leaves_no_account_clear_for_a_tab_with_no_claude(kept):
+    kept.rows = []
+    assert hold_mail.no_account_clear(kept.tab.id) is True
+    kept.rows = CLEAR
+    assert hold_mail.no_account_clear(kept.tab.id) is False
