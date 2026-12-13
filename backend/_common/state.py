@@ -256,6 +256,11 @@ class SessionDef:
     # child that was given none.
     child_settings: dict[str, str] = field(default_factory=dict)
 
+    def working_tier(self) -> str | None:
+        """The tier the tab works in: the one its claude was last started in, else the one it was placed for as a tier
+        tab, else `None` (= read by `terminal/tab_tier.py` `tab_tier`)."""
+        return self.tier if self.tier is not None else self.tier_tab
+
     def sleeping_claude_sid(self) -> str | None:
         """The conversation a sleeping tab reopens, None for a tab that is not asleep or whose account changed since
         (= a conversation of another account's folder cannot be reopened; one in a folder the two accounts share can)."""
@@ -948,8 +953,8 @@ def _forks_of(parent_id: str) -> list[SessionDef]:
 def _reparent_forks(forks: list[SessionDef], new_parent: str | None, mark_tier: str | None) -> int:
     """Put `forks` under `new_parent` (= None: at the top). When `mark_tier` is a tier, the oldest of them that works in
     that tier takes over the tier tab's mark (`SessionDef.tier_tab`). → how many were moved."""
-    from backend.terminal.tab_tier import tab_tier  # noqa: PLC0415
-    heir = next((f for f in forks if mark_tier is not None and f.tier_tab is None and tab_tier(f.id) == mark_tier), None)
+    heir = next((f for f in forks if mark_tier is not None and f.tier_tab is None and f.working_tier() == mark_tier),
+                None)
     for fork in forks:
         fork.parent_id = new_parent
         if fork is heir:

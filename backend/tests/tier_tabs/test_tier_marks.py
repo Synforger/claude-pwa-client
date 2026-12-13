@@ -1,9 +1,9 @@
 """The mark of a tier's tab (`SessionDef.tier_tab`) on a tab the operator opened with +, and the forks of a closed tab.
 
-A tab the backend places carries the mark from the start; a tab the operator opens and works in a tier gets it when the
-tier becomes known (`set_tier`). A closed tab hands its forks to its own parent, and its mark to the oldest fork in the
-same tier. The records the backend already holds are brought to the same state once (`settle_records`). Nothing here
-starts a process: the stop of a tab is replaced, and the records are the test's own.
+A tab the backend places carries the mark from the start; a tab the operator opens and works in a tier gets it at the
+next look of the tier tabs (`settle_records`), which also puts a fork whose parent is gone at the top. A closed tab
+hands its forks to its own parent, and its mark to the oldest fork in the same tier. Nothing here starts a process: the
+stop of a tab is replaced, and the records are the test's own.
 """
 
 from __future__ import annotations
@@ -41,6 +41,12 @@ def configured(monkeypatch, tmp_path, isolated_state) -> None:
     monkeypatch.setattr(isolated_state, "sessions_overview", type("O", (), {"notify": staticmethod(lambda: None)})())
 
 
+def started(session_id: str, tier: str) -> None:
+    """The tab's claude was found working in `tier`, then the tier tabs looked."""
+    tab_tier.set_tier(session_id, tier)
+    tier_tabs.settle_records()
+
+
 def tab(state, session_id: str, *, agent_id: str = "agent_a", created_at: int = 0, **fields) -> SessionDef:
     meta = SessionDef(id=session_id, agent_id=agent_id, title=session_id, created_at=created_at, **fields)
     state.sessions_meta[session_id] = meta
@@ -52,14 +58,14 @@ def tab(state, session_id: str, *, agent_id: str = "agent_a", created_at: int = 
 def test_a_tab_the_operator_started_in_a_tier_is_that_tier_s_tab(configured, isolated_state, caplog):
     tab(isolated_state, "ses_mine")
     with caplog.at_level(logging.INFO):
-        assert tab_tier.set_tier("ses_mine", BELOW) is True
+        started("ses_mine", BELOW)
     assert isolated_state.sessions_meta["ses_mine"].tier_tab == BELOW
-    assert "tier tab marked session=ses_mine tier=tiers/A/tiers/S reason=started" in caplog.text
+    assert "tier tab marked session=ses_mine tier=tiers/A/tiers/S" in caplog.text
 
 
 def test_the_mark_is_saved_with_the_tier(configured, isolated_state):
     tab(isolated_state, "ses_mine")
-    tab_tier.set_tier("ses_mine", TIER)
+    started("ses_mine", TIER)
     saved = {row["id"]: row for row in json.loads(isolated_state.SESSION_META_PATH.read_text())}
     assert saved["ses_mine"]["tier_tab"] == TIER and saved["ses_mine"]["tier"] == TIER
 
@@ -73,8 +79,9 @@ def test_the_mark_is_saved_with_the_tier(configured, isolated_state):
     ("an agent that works in no tier", {"agent_id": "agent_plain"}, TIER),
 ])
 def test_a_tab_that_is_not_the_one_is_not_marked(configured, isolated_state, name, fields, tier):
+    tab(isolated_state, "ses_boss", tier="normal")    # the parent of the child tab and of the fork is still a tab
     tab(isolated_state, "ses_x", **fields)
-    tab_tier.set_tier("ses_x", tier)
+    started("ses_x", tier)
     marked = isolated_state.sessions_meta["ses_x"].tier_tab
     assert marked == fields.get("tier_tab"), name
 
@@ -82,21 +89,21 @@ def test_a_tab_that_is_not_the_one_is_not_marked(configured, isolated_state, nam
 def test_a_tier_with_a_main_tab_marks_no_second(configured, isolated_state):
     tab(isolated_state, "ses_placed", tier_tab=TIER)
     tab(isolated_state, "ses_second")
-    tab_tier.set_tier("ses_second", TIER)
+    started("ses_second", TIER)
     assert isolated_state.sessions_meta["ses_second"].tier_tab is None
 
 
 def test_a_child_tab_marked_for_the_tier_does_not_count_as_its_main(configured, isolated_state):
     tab(isolated_state, "ses_kid", child=True, parent_id="ses_boss", tier_tab=TIER)
     tab(isolated_state, "ses_mine")
-    tab_tier.set_tier("ses_mine", TIER)
+    started("ses_mine", TIER)
     assert isolated_state.sessions_meta["ses_mine"].tier_tab == TIER
 
 
 def test_the_main_tab_of_another_agent_does_not_count(configured, isolated_state):
     tab(isolated_state, "ses_other", agent_id="agent_plain", tier_tab=TIER)
     tab(isolated_state, "ses_mine")
-    tab_tier.set_tier("ses_mine", TIER)
+    started("ses_mine", TIER)
     assert isolated_state.sessions_meta["ses_mine"].tier_tab == TIER
 
 
@@ -200,7 +207,7 @@ def test_settling_leaves_a_tier_that_has_a_main_alone_and_writes_nothing_twice(c
     assert isolated_state.sessions_meta["ses_b"].tier_tab == "tiers/B"
 
 
-def test_the_loop_settles_once_before_its_first_look(configured, monkeypatch):
+def test_each_look_settles_before_it_places(configured, monkeypatch):
     calls: list[str] = []
     monkeypatch.setattr(tier_tabs, "settle_records", lambda: calls.append("settle") or (0, 0))
     monkeypatch.setattr(tier_tabs, "place_new_tiers", lambda: calls.append("place") or [])
@@ -214,5 +221,5 @@ def test_the_loop_settles_once_before_its_first_look(configured, monkeypatch):
             await task
 
     asyncio.run(two_looks())
-    assert calls[:3] == ["settle", "place", "rename"] and calls.count("settle") == 1
+    assert calls[:6] == ["settle", "place", "rename"] * 2
 
