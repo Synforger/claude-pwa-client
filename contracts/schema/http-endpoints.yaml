@@ -4229,6 +4229,15 @@ endpoints:
     implementation: backend/routes/debug_e2e.py
 
   - method: POST
+    path: /debug/e2e/wake-delay
+    description: "Set how long the wake of a tab takes, for the end-to-end tests that look at the screen while a tab is woken"
+    auth: localhost
+    caller: operator
+    invariants:
+      - "only with CPC_E2E=1"
+    implementation: backend/routes/debug_e2e.py
+
+  - method: POST
     path: /debug/e2e/inject-pending-plan/{sid}
     description: "Set a pending plan for the end-to-end tests"
     auth: localhost
