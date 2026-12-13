@@ -9,7 +9,7 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorAnswerResponse} AnswerResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorConfirmResponse} ConfirmResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsResponse} ItemsResponse */
-/** @typedef {{ ok: boolean, tab: string, title: string, was: 'asleep' | 'running', opened: boolean, fork: boolean }} OpenTabResponse the answer of `POST /deck/operator/tabs/{tab}/open` */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorTabsTabOpenResponse} OpenTabResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorOutlookResponse} OutlookResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookReorderResponse} ReorderResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookItemStateResponse} StateResponse */
