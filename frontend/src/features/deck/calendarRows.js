@@ -2,7 +2,7 @@
 // deadline inside the days shown, and the rows being done (and, on today, the rows that are late). A standing row (one with a `permanent_key`) and a cancelled row are left out. The
 // rows come as the tree the list draws, each kept row with the rows above it. No screen, no request.
 
-import { childrenByParent } from './boardData.js'
+import { childrenByParent, isHiddenProvisional } from './boardData.js'
 import { rowMatcher } from './rowScope.js'
 import { MONTH, TODAY } from './seatState.js'
 import { addDays } from './todayData.js'
@@ -62,12 +62,13 @@ export const isListed = (item, range, lateOn = null) => isOnCalendar(item)
 /**
  * The kept rows of every book as trees, goals down to subtasks, in the order the books and their rows come in.
  * @param {import('./boardData.js').Book[]} books
- * @param {{ range: { from: string, to: string }, tier: import('./tierId.js').Tier | null, onlyYou: boolean, lateOn?: string | null }} view `tier` and
- *   `onlyYou` cut the rows as the bar's choice of the tiers does; `lateOn` is the day the late rows are listed on (null for none)
+ * @param {{ range: { from: string, to: string }, tier: import('./tierId.js').Tier | null, onlyYou: boolean, lateOn?: string | null, showProvisional?: boolean }} view `tier` and
+ *   `onlyYou` cut the rows as the bar's choice of the tiers does; `lateOn` is the day the late rows are listed on (null for none); provisional rows
+ *   are left out unless `showProvisional`
  * @returns {{ sections: { book: string, nodes: CalendarNode[] }[], count: number }} `count` is the rows that are themselves in the set, not the
  *   rows above them that only hold them
  */
-export function calendarRows(books, { range, tier, onlyYou, lateOn = null }) {
+export function calendarRows(books, { range, tier, onlyYou, lateOn = null, showProvisional = false }) {
   let count = 0
   const sections = books.map((book) => {
     const tierOf = tierResolver(book.items)
@@ -75,7 +76,7 @@ export function calendarRows(books, { range, tier, onlyYou, lateOn = null }) {
     const byId = new Map(book.items.map((item) => [item.id, item]))
     const kept = new Set()
     for (const item of book.items) {
-      if (!isListed(item, range, lateOn) || (cut && !cut(item))) continue
+      if (isHiddenProvisional(item, showProvisional) || !isListed(item, range, lateOn) || (cut && !cut(item))) continue
       count += 1
       for (let row = item; row && !kept.has(row.id); row = byId.get(row.parent_id)) kept.add(row.id)
     }

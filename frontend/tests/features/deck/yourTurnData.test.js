@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { EMPTY_TURN, booksToRead, mergeRead, moveToAnswered, takeConfirmed } from '../../../src/features/deck/yourTurnData.js'
-import { ANSWERED, DECISION, OPEN_TALK, PROVISIONAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
+import { EMPTY_TURN, booksToRead, mergeRead, moveToAnswered } from '../../../src/features/deck/yourTurnData.js'
+import { ANSWERED, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 const inBook = (entry, book) => ({ ...entry, item: { ...entry.item, book } })
 // An open row with the key the backend gives it: [blocked, no deadline within 3 days, rank in its book, due, book, id].
@@ -12,13 +12,13 @@ describe('mergeRead', () => {
     const turn = mergeRead(EMPTY_TURN, null, SAMPLE_RESPONSE)
     expect(turn.open.map((entry) => entry.item.id)).toEqual([13, 19])
     expect(turn.answered.map((entry) => entry.item.id)).toEqual([14])
-    expect(turn.provisional.map((entry) => entry.item.id)).toEqual([9])
+    expect(turn.proposals.map((bundle) => bundle.id)).toEqual([4])
   })
 
   it('replaces only the books that were read again, and keeps the rows of the others', () => {
     const company = inBook(DECISION, 'company')
     const first = mergeRead(EMPTY_TURN, null, { ...SAMPLE_RESPONSE, open: [QUESTION, company] })
-    const second = mergeRead(first, ['company'], { ...SAMPLE_RESPONSE, open: [], answered: [], provisional: [] })
+    const second = mergeRead(first, ['company'], { ...SAMPLE_RESPONSE, open: [], answered: [], proposals: [] })
     expect(second.open.map((entry) => entry.item.book)).toEqual(['personal'])
     expect(second.answered).toHaveLength(1)
   })
@@ -87,10 +87,23 @@ describe('moveToAnswered', () => {
   })
 })
 
-describe('takeConfirmed', () => {
-  it('takes the row out of the provisional ones', () => {
-    const turn = mergeRead(EMPTY_TURN, null, SAMPLE_RESPONSE)
-    expect(takeConfirmed(turn, { ...PROVISIONAL.item, state: 'todo' }).provisional).toEqual([])
+describe('the proposals of a read', () => {
+  const other = { ...PROPOSAL, id: 7, book: 'company', created_at: '2026-12-11T08:00:00+09:00' }
+
+  it('stand oldest first across the books, the bundle of no proposal among them by its first row', () => {
+    const turn = mergeRead(EMPTY_TURN, null, { ...SAMPLE_RESPONSE, proposals: [PROPOSAL, LOOSE, other] })
+    expect(turn.proposals.map((bundle) => `${bundle.book}:${bundle.id}`)).toEqual(['company:7', 'personal:null', 'personal:4'])
+  })
+
+  it('are replaced only for the books that were read again', () => {
+    const first = mergeRead(EMPTY_TURN, null, { ...SAMPLE_RESPONSE, proposals: [PROPOSAL, other] })
+    const second = mergeRead(first, ['company'], { ...SAMPLE_RESPONSE, open: [], answered: [], proposals: [] })
+    expect(second.proposals.map((bundle) => bundle.id)).toEqual([4])
+  })
+
+  it('leave out a bundle that cannot be read, so that a newer backend cannot fall the screen', () => {
+    const turn = mergeRead(EMPTY_TURN, null, { ...SAMPLE_RESPONSE, proposals: [null, { book: 'personal' }, PROPOSAL] })
+    expect(turn.proposals.map((bundle) => bundle.id)).toEqual([4])
   })
 })
 

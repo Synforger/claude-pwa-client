@@ -1,15 +1,18 @@
-// The "your turn" view: what waits for the operator, the provisional rows to make firm, and the rows already answered. Every row stands in
-// the same fixed columns (way and title, state, due, deadline, counterpart tab, tier, and the way to the conversation).
+// The "your turn" view, with a switch between the two things that wait for the operator: the questions (and under them the rows already
+// answered), and the proposals the tabs put forward to make firm. Every row of a question stands in the same fixed columns (way and title,
+// state, due, deadline, counterpart tab, tier, and the way to the conversation).
 
-import { useMemo, useSyncExternalStore } from 'react'
+import { useMemo, useState, useSyncExternalStore } from 'react'
 import { useT } from '../../i18n/t.js'
 import { subscribe as subscribeSessions, getSnapshot as getSessionsSnapshot } from '../../state/sessions.js'
 import AnsweredRow from './AnsweredRow.jsx'
 import './Board.css'
-import ProvisionalRow from './ProvisionalRow.jsx'
+import Proposals from './Proposals.jsx'
 import YourTurnHelp from './YourTurnHelp.jsx'
 import YourTurnRow from './YourTurnRow.jsx'
 import './YourTurn.css'
+import './Proposals.css'
+import YourTurnSwitch from './YourTurnSwitch.jsx'
 import { useYourTurn } from './useYourTurn.js'
 import { entryKey } from './yourTurnData.js'
 import { todayText } from './yourTurnRow.js'
@@ -41,15 +44,16 @@ export default function YourTurn() {
   const { loaded, turn, readFailure, reload } = useYourTurn()
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
-  // The tab a row talks with: its counterpart, else (a provisional row) the tab that made it.
-  const tabOf = (entry) => tabs[entry.item.counterpart_tab || entry.made_by] || null
+  const [view, setView] = useState('questions')
+  const tabOf = (entry) => tabs[entry.item.counterpart_tab] || null
   const today = todayText()
-  const { open, provisional, answered } = turn
+  const { open, proposals, answered } = turn
 
   return (
     <div className="deck-pane deck-pane-board deck-list deck-your-turn" data-testid="deck-your-turn">
       <div className="deck-turn-bar">
         <h2 className="deck-turn-heading">{t('deck.group_open')}</h2>
+        <YourTurnSwitch view={view} onChange={setView} counts={{ questions: open.length, proposals: proposals.length }} t={t} />
         <YourTurnHelp t={t} />
       </div>
       {readFailure && (
@@ -59,18 +63,14 @@ export default function YourTurn() {
         </div>
       )}
       {!loaded && !readFailure && <span className="dim" data-testid="deck-loading">{t('deck.loading')}</span>}
-      {loaded && open.length === 0 && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
-      {open.length > 0 && (
+      {view === 'proposals' && <Proposals bundles={proposals} tabOf={(bundle) => tabs[bundle.tab] || null} loaded={loaded} t={t} />}
+      {view === 'questions' && loaded && open.length === 0 && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
+      {view === 'questions' && open.length > 0 && (
         <Group name="open" title={t('deck.group_open')} count={open.length} heads={<ColumnHeads t={t} />}>
           {open.map((entry) => <YourTurnRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
         </Group>
       )}
-      {provisional.length > 0 && (
-        <Group name="provisional" title={t('deck.group_provisional')} count={provisional.length}>
-          {provisional.map((entry) => <ProvisionalRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
-        </Group>
-      )}
-      {answered.length > 0 && (
+      {view === 'questions' && answered.length > 0 && (
         <Group name="answered" title={t('deck.group_answered')} count={answered.length}>
           {answered.map((entry) => <AnsweredRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
         </Group>

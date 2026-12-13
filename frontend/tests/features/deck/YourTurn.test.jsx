@@ -6,7 +6,9 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn() }))
+const api = vi.hoisted(() => ({
+  fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postDecideProposal: vi.fn(), postConfirmEntry: vi.fn(),
+}))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
 import YourTurn from '../../../src/features/deck/YourTurn.jsx'
@@ -14,7 +16,7 @@ import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, getSnapshot as getDeckSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
 import { getSnapshot as getSessionsSnapshot, setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
-import { DECISION, OPEN_TALK, PROVISIONAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
+import { DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => {
   // Only the date is fake: the days of the rows are written against it, and the timers the screen waits on stay real.
@@ -76,10 +78,11 @@ describe('the rows', () => {
     expect(document.querySelectorAll('[data-testid="deck-turn-heads"]')).toHaveLength(1)
   })
 
-  it('gives the three groups in the order open, provisional, answered, with their counts', async () => {
+  it('gives the two groups of the questions in the order open, answered, with their counts, and leaves the proposals to their own view', async () => {
     await show()
     const titles = [...document.querySelectorAll('.deck-group-title')].map((title) => title.textContent)
-    expect(titles).toEqual(['Your turn (2)', 'Provisional (1)', 'Answered (1)'])
+    expect(titles).toEqual(['Your turn (2)', 'Answered (1)'])
+    expect(screen.queryByTestId('deck-group-proposals')).toBeNull()
   })
 
   it('keeps an answered row with its answer line, the time it was answered and "Answered" as its state', async () => {
@@ -243,42 +246,116 @@ describe('going to the conversation', () => {
     fireEvent.click(part(screen.getByTestId('deck-answered-row'), 'deck-row-go'))
     expect(getSessionsSnapshot().activeId).toBe('tab-deck')
   })
+})
 
-  it('puts the "Talk ›" on a provisional row, going to the tab that made it when the row has no tab of its own', async () => {
-    act(() => setOverlay('deck', true))
+describe('the proposals', () => {
+  const proposalsView = async () => {
     await show()
-    fireEvent.click(part(screen.getByTestId('deck-provisional-row'), 'deck-row-go'))
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+  }
+  const card = () => screen.getByTestId('deck-proposal')
+  const openCard = async () => {
+    await proposalsView()
+    fireEvent.click(part(card(), 'deck-row-toggle'))
+  }
+  const entryOf = (title) => screen.getAllByTestId('deck-proposal-entry').find((entry) => textOf(entry, 'deck-proposal-title') === title)
+
+  it('switches between the questions and the proposals, each with its count', async () => {
+    await show()
+    expect(textOf(screen.getByTestId('deck-turn-switch'), 'deck-switch-count-questions')).toBe('2')
+    expect(textOf(screen.getByTestId('deck-turn-switch'), 'deck-switch-count-proposals')).toBe('1')
+    expect(screen.getByTestId('deck-switch-questions').getAttribute('aria-selected')).toBe('true')
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    expect(screen.getByTestId('deck-group-proposals')).not.toBeNull()
+    expect(screen.queryByTestId('deck-group-open')).toBeNull()
+    fireEvent.click(screen.getByTestId('deck-switch-questions'))
+    expect(screen.getByTestId('deck-group-open')).not.toBeNull()
+  })
+
+  it('shows a proposal shut as one card: the tab that put it forward, its bundle name, how many entries, the reason and the way to the conversation', async () => {
+    await proposalsView()
+    expect(textOf(card(), 'deck-proposal-tab')).toBe('Deck tab')
+    expect(textOf(card(), 'deck-proposal-name')).toBe('map')
+    expect(textOf(card(), 'deck-proposal-count')).toBe('4 entries')
+    expect(textOf(card(), 'deck-proposal-reason')).toBe('The week needs a map of the screens')
+    expect(part(card(), 'deck-proposal-body')).toBeNull()
+    expect(part(card(), 'deck-proposal-decide')).toBeNull()
+  })
+
+  it('goes to the conversation of the tab that put it forward', async () => {
+    act(() => setOverlay('deck', true))
+    await proposalsView()
+    fireEvent.click(part(card(), 'deck-proposal-go'))
     expect(getSessionsSnapshot().activeId).toBe('tab-deck')
   })
 
-  it('has no "Talk ›" on a provisional row with neither a tab of its own nor a tab that made it', async () => {
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, provisional: [{ ...PROVISIONAL, made_by: null }] })
-    await show()
-    expect(part(screen.getByTestId('deck-provisional-row'), 'deck-row-go')).toBeNull()
-  })
-})
-
-describe('the provisional rows', () => {
-  it('makes a row firm with the button, and the row leaves the group', async () => {
-    api.postConfirm.mockResolvedValue({ ok: true, item: { ...PROVISIONAL.item, state: 'todo' } })
-    await show()
-    fireEvent.click(screen.getByTestId('deck-confirm'))
-    await waitFor(() => expect(screen.queryByTestId('deck-group-provisional')).toBeNull())
-    expect(api.postConfirm).toHaveBeenCalledWith({ book: 'personal', id: 9 })
+  it('opens into the tree: the way once, a "+" before the row to add, old → new for a change, the place a row moves to, a cancel with its reason', async () => {
+    await openCard()
+    expect([...card().querySelectorAll('[data-testid="deck-proposal-step"]')].map((step) => step.textContent)).toEqual(['Ship Deck', 'Deck core'])
+    const added = entryOf('Maybe a map screen')
+    expect(part(added, 'deck-proposal-plus')).not.toBeNull()
+    expect(part(entryOf('Tables and rules'), 'deck-proposal-plus')).toBeNull()
+    const diffs = [...entryOf('Tables and rules').querySelectorAll('[data-testid="deck-proposal-diff"]')]
+    expect(diffs.map((diff) => diff.textContent)).toEqual(['TitleTables and rules→Tables', '⚑ Deadlinenone→2026-12-20', 'Promised tonone→the client'])
+    expect(entryOf('Week on a phone').querySelector('[data-field="parent_id"]').textContent).toBe('Moves toDeck core→Deck views')
+    const cancelled = entryOf('Old idea')
+    expect(part(cancelled, 'deck-proposal-title').className).toContain('deck-proposal-struck')
+    expect(textOf(cancelled, 'deck-proposal-cancel')).toBe('Cancel: No longer needed')
   })
 
-  it('shows what the backend says when the row cannot be made firm yet', async () => {
-    api.postConfirm.mockRejectedValue(new DeckApiError('deck_refused', '先に done_condition を埋めてください', 409))
-    await show()
-    fireEvent.click(screen.getByTestId('deck-confirm'))
-    expect((await screen.findByTestId('deck-row-error')).textContent).toBe('先に done_condition を埋めてください')
-    expect(screen.getByTestId('deck-group-provisional')).not.toBeNull()
+  it('decides the whole bundle with the one button, and the card leaves', async () => {
+    api.postDecideProposal.mockResolvedValue({ ok: true, settled: 4, left: 0, told: ['tab-deck'] })
+    await openCard()
+    fireEvent.click(part(card(), 'deck-proposal-decide'))
+    await waitFor(() => expect(screen.queryByTestId('deck-proposal')).toBeNull())
+    expect(api.postDecideProposal).toHaveBeenCalledWith({ book: 'personal', proposal: 4 })
   })
 
-  it('says it stays provisional until it is confirmed, in the same columns as the other rows', async () => {
-    await show()
-    const row = screen.getByTestId('deck-provisional-row')
-    expect(textOf(row, 'deck-row-provisional-note')).toContain('provisional')
-    expect([...row.querySelectorAll('[data-col]')].map((cell) => cell.dataset.col)).toEqual(['state', 'due', 'deadline', 'tab', 'tier', 'go'])
+  it('decides one entry alone, and the card keeps the others, one fewer', async () => {
+    api.postConfirmEntry.mockResolvedValue({ ok: true, settled: 1, left: 3, told: [] })
+    await openCard()
+    fireEvent.click(part(entryOf('Tables and rules'), 'deck-proposal-confirm'))
+    await waitFor(() => expect(textOf(card(), 'deck-proposal-count')).toBe('3 entries'))
+    expect(api.postConfirmEntry).toHaveBeenCalledWith({ book: 'personal', proposal: 4, entry: 12 })
+    expect(entryOf('Tables and rules')).toBeUndefined()
+  })
+
+  it('words the button of a row to add and of a change differently', async () => {
+    await openCard()
+    expect(textOf(entryOf('Maybe a map screen'), 'deck-proposal-confirm')).toBe('Confirm this row')
+    expect(textOf(entryOf('Tables and rules'), 'deck-proposal-confirm')).toBe('Confirm this change')
+  })
+
+  it('shows what the backend says when a decision is refused, and keeps the card', async () => {
+    api.postDecideProposal.mockRejectedValue(new DeckApiError('deck_refused', '先に done_condition を埋めてください', 409))
+    await openCard()
+    fireEvent.click(part(card(), 'deck-proposal-decide'))
+    expect((await screen.findByTestId('deck-proposal-error-line')).textContent).toBe('先に done_condition を埋めてください')
+    expect(screen.getByTestId('deck-proposal')).not.toBeNull()
+  })
+
+  it('keeps the provisional rows that are in no proposal in a card of their own, with no way to a conversation, decided row by row', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [LOOSE] })
+    api.postConfirm.mockResolvedValue({ ok: true, item: { ...LOOSE.entries[0].item, state: 'todo' } })
+    await proposalsView()
+    expect(textOf(card(), 'deck-proposal-tab')).toBe('Provisional rows in no proposal')
+    expect(part(card(), 'deck-proposal-go')).toBeNull()
+    fireEvent.click(part(card(), 'deck-row-toggle'))
+    fireEvent.click(part(card(), 'deck-proposal-decide'))
+    await waitFor(() => expect(screen.queryByTestId('deck-proposal')).toBeNull())
+    expect(api.postConfirm).toHaveBeenCalledWith({ book: 'personal', id: 10 })
+    expect(api.postDecideProposal).not.toHaveBeenCalled()
+  })
+
+  it('marks a fork as the tab of the card when the tab that put it forward is one', async () => {
+    setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1, parent_id: 'tab-other' }, { id: 'tab-other', title: 'Other', created_at: 2 }])
+    await proposalsView()
+    expect(textOf(card(), 'deck-proposal-tab')).toBe('⑂ Deck tab')
+  })
+
+  it('says no tab has put anything forward when there is no proposal', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [] })
+    await proposalsView()
+    expect(screen.getByTestId('deck-proposals-empty')).not.toBeNull()
   })
 })

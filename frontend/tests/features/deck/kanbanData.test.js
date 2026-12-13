@@ -7,7 +7,7 @@ import { PERSONAL_ITEMS, TIER_CLIENT, TODAY, row } from './sampleBoard.js'
 const book = (items) => [{ name: 'personal', items, links: [], health_advice: {} }]
 const boardOf = (items, scope = null, options = {}) => {
   const books = book(items)
-  return kanbanBoard(books, taskEntries(books, scope), TODAY, options)
+  return kanbanBoard(books, taskEntries(books, scope), TODAY, { showProvisional: true, ...options })
 }
 const lanesOf = (board) => board.bands.flatMap((band) => band.lanes)
 const titlesIn = (lane, state) => lane.cells.find((cell) => cell.state === state).cards.map((card) => card.item.title)
@@ -16,9 +16,13 @@ const laneNamed = (board, title) => lanesOf(board).find((lane) => lane.project?.
 describe('the column of a task', () => {
   const task = (state, extra = {}) => row(1, 'task', null, 1, 't', { state, ...extra })
 
-  it('is its state for a task not started, in progress or waiting, and "not started" for a provisional one', () => {
+  it('is its state for a task not started, in progress or waiting, and "not started" for a provisional one when those are asked for', () => {
     for (const state of ['todo', 'doing', 'waiting']) expect(columnOf(task(state), TODAY)).toBe(state)
-    expect(columnOf(task('provisional'), TODAY)).toBe('todo')
+    expect(columnOf(task('provisional'), TODAY, { showProvisional: true })).toBe('todo')
+  })
+
+  it('is none for a provisional task unless those are asked for', () => {
+    expect(columnOf(task('provisional'), TODAY)).toBeNull()
   })
 
   it('is none for a task put away or cancelled', () => {
@@ -44,8 +48,8 @@ describe('the column of a task', () => {
   })
 
   it('is "done" at any age, and for a cancelled task, when done and cancelled rows are asked for', () => {
-    expect(columnOf(task('done', { done_at: '2026-11-01T09:00:00+09:00' }), TODAY, true)).toBe('done')
-    expect(columnOf(task('cancelled'), TODAY, true)).toBe('done')
+    expect(columnOf(task('done', { done_at: '2026-11-01T09:00:00+09:00' }), TODAY, { showClosed: true })).toBe('done')
+    expect(columnOf(task('cancelled'), TODAY, { showClosed: true })).toBe('done')
   })
 })
 

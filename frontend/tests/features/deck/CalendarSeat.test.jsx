@@ -15,7 +15,7 @@ import CalendarSeat from '../../../src/features/deck/CalendarSeat.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
-import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { getSnapshot as getSeats, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT } from './sampleBoard.js'
 
@@ -76,6 +76,20 @@ describe('the calendar seat', () => {
       await screen.findByTestId(shown)
       expect(screen.getAllByTestId('deck-outlook-fold')).toHaveLength(1)
     }
+  })
+})
+
+describe('the check of provisional rows', () => {
+  it('stands in the bar and is the same choice as the task seat\'s: a press on it is kept for the seat', async () => {
+    render(<CalendarSeat />)
+    await screen.findByTestId('deck-week')
+    const check = within(screen.getByTestId('deck-calendar-bar')).getByTestId('deck-task-provisional')
+    expect(check.checked).toBe(false)
+    fireEvent.click(check)
+    expect(getSeats().showProvisional).toBe(true)
+    fireEvent.click(screen.getByTestId('deck-calendar-view-month'))
+    await screen.findByTestId('deck-month')
+    expect(within(screen.getByTestId('deck-calendar-bar')).getByTestId('deck-task-provisional').checked).toBe(true)
   })
 })
 

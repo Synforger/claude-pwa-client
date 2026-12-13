@@ -17,15 +17,15 @@ import './Board.css'
 export default function ListView() {
   const t = useT()
   const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
-  const { books, scope, onlyYou, showClosed, canDrag } = useTaskRows(allBooks)
+  const { books, scope, onlyYou, showClosed, showProvisional, canDrag } = useTaskRows(allBooks)
   const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
   const { pressed, toggle } = useFolds()
   const [problem, setProblem] = useState(null)
 
   const clearProblem = useCallback(() => setProblem(null), [])
   const sections = useMemo(
-    () => books.map((book) => ({ book, facts: bookFacts(book), nodes: listTree(book.items, { scope, onlyYou, showClosed, pressed }) })),
-    [books, scope, onlyYou, showClosed, pressed],
+    () => books.map((book) => ({ book, facts: bookFacts(book), nodes: listTree(book.items, { scope, onlyYou, showClosed, showProvisional, pressed }) })),
+    [books, scope, onlyYou, showClosed, showProvisional, pressed],
   )
   const hasRows = allBooks.some((book) => book.items.length > 0)
   const hasShown = sections.some(({ nodes }) => nodes.length > 0)

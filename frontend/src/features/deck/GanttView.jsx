@@ -17,12 +17,12 @@ import './Gantt.css'
 export default function GanttView() {
   const t = useT()
   const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
-  const { books, scope, onlyYou, showClosed } = useTaskRows(allBooks)
+  const { books, scope, onlyYou, showClosed, showProvisional } = useTaskRows(allBooks)
   const { pressed, toggle } = useFolds()
   const [width, setWidth] = useState(DEFAULT_WIDTH)
   const chart = useMemo(
-    () => (today ? ganttChart(books, { scope, onlyYou, showClosed, pressed, today, width }) : null),
-    [books, scope, onlyYou, showClosed, pressed, today, width],
+    () => (today ? ganttChart(books, { scope, onlyYou, showClosed, showProvisional, pressed, today, width }) : null),
+    [books, scope, onlyYou, showClosed, showProvisional, pressed, today, width],
   )
   const hasRows = allBooks.some((book) => book.items.length > 0)
 

@@ -16,7 +16,7 @@ describe('readYourTurn', () => {
     expect(fetcher).toHaveBeenCalledTimes(1)
 
     applyDeckFrame({ revisions: { personal: 1, company: 2 }, your_turn: 2 })
-    fetcher.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [], answered: [], provisional: [] })
+    fetcher.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [], answered: [], proposals: [] })
     expect(await readYourTurn({ fetcher })).toBe(true)
     expect(fetcher).toHaveBeenLastCalledWith(['company'], undefined)
     expect(getSnapshot().turn.open.map((entry) => entry.item.id)).toEqual([13, 19])

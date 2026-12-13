@@ -2,7 +2,7 @@
 // hand's order, each row once. A tier narrows the tree to the rows it holds and the rows above them (the way, drawn faint). No screen,
 // no request.
 
-import { childrenByParent, isClosed, isOpen } from './boardData.js'
+import { childrenByParent, isClosed, isHiddenProvisional, isOpen } from './boardData.js'
 import { rowMatcher } from './rowScope.js'
 import { tierResolver } from './tierId.js'
 
@@ -32,17 +32,17 @@ function keptIds(items, matches) {
 
 /**
  * @param {import('./boardData.js').Item[]} items every row of one book
- * @param {{ scope: import('./tierId.js').Tier | null, onlyYou?: boolean, showClosed: boolean, pressed: Map<string, boolean> }} view `scope` is
+ * @param {{ scope: import('./tierId.js').Tier | null, onlyYou?: boolean, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean> }} view `scope` is
  *   the tier the list is narrowed to (null for every row), `onlyYou` keeps the rows given to the operator; done and cancelled rows, and the
- *   rows under them, are left out unless `showClosed`
+ *   rows under them, are left out unless `showClosed`, and so are provisional rows unless `showProvisional`
  * @returns {ListNode[]} the goals
  */
-export function listTree(items, { scope, onlyYou = false, showClosed, pressed }) {
+export function listTree(items, { scope, onlyYou = false, showClosed, showProvisional = false, pressed }) {
   const groups = childrenByParent(items)
   const tierOf = tierResolver(items)
   const matches = rowMatcher({ tier: scope, onlyYou }, tierOf)
   const kept = keptIds(items, matches)
-  const shown = (item) => (showClosed || !isClosed(item)) && (!kept || kept.has(item.id))
+  const shown = (item) => (showClosed || !isClosed(item)) && !isHiddenProvisional(item, showProvisional) && (!kept || kept.has(item.id))
   const grow = (parentId) => (groups.get(parentId) || []).filter(shown).map((item) => {
     const tier = tierOf(item)
     return {

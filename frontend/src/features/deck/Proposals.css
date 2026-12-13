@@ -1,0 +1,32 @@
+/* The proposals of the your-turn screen: the switch beside the heading, and one card for each bundle. A card shut is one line of who put it
+   forward, how many entries it holds and the way to that tab's conversation, with the reason under it; open, it holds the tree of the
+   entries. The tree uses the lines of the levels of the your-turn rows (YourTurn.css), so the colours of the way are the same. */
+.deck-turn-switch { display: inline-flex; border: 1px solid var(--border, #333); border-radius: 8px; overflow: hidden; }
+.deck-turn-switch-tab { padding: 4px 12px; font: inherit; font-size: 13px; color: var(--dim, #8a8f98); background: none; border: none; cursor: pointer; }
+.deck-turn-switch-tab + .deck-turn-switch-tab { border-left: 1px solid var(--border, #333); }
+.deck-turn-switch-on { color: var(--text); background: var(--surface, #1e2127); font-weight: 600; }
+.deck-turn-switch-count { font-variant-numeric: tabular-nums; }
+
+.deck-proposal {
+  display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--dim, #8a8f98);
+  background: var(--surface, #1e2127); border: 1px dashed var(--border, #333); border-radius: 8px;
+}
+.deck-proposal-head { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: start; gap: 4px 10px; }
+.deck-proposal-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
+.deck-proposal-tab { font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
+.deck-proposal-reason { grid-column: 2 / -1; overflow-wrap: anywhere; white-space: pre-line; }
+.deck-proposal-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 36px; }
+.deck-proposal-tree { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.deck-proposal-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 2px 0; }
+.deck-proposal-plus { font-size: 15px; font-weight: 700; color: var(--deck-level-task); }
+.deck-proposal-struck { text-decoration: line-through; color: var(--dim, #8a8f98); }
+.deck-proposal-diff { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+.deck-proposal-field { min-width: 64px; color: var(--dim, #8a8f98); }
+.deck-proposal-from { color: var(--dim, #8a8f98); text-decoration: line-through; }
+.deck-proposal-to { color: var(--text); font-weight: 600; }
+
+@container (max-width: 850px) {
+  .deck-proposal-head { grid-template-columns: 26px minmax(0, 1fr); }
+  .deck-proposal-head .deck-turn-link { grid-column: 2; justify-self: start; }
+  .deck-proposal-body { padding-left: 0; }
+}

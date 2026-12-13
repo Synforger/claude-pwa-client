@@ -22,6 +22,8 @@ const withRows = (...rows) => ({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.
 const OPERATOR_ROWS = [row(30, 'task', 2, 7, 'Mine', { assignee: 'operator', due: '2026-12-15' }), row(31, 'task', 3, 5, 'Mine in deploy', { assignee: 'operator', state: 'doing' })]
 
 beforeEach(() => {
+  // The provisional rows are left out unless the bar asks for them; most of what is tried here is about the rows with them in.
+  act(() => choose({ showProvisional: true }))
   // jsdom has no layout, so it does not scroll an element.
   Element.prototype.scrollBy = vi.fn()
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)

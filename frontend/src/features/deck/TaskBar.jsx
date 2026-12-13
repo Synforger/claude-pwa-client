@@ -1,5 +1,5 @@
 // The bar at the top of the task seat, one bar for the list, the kanban and the gantt: the switch of the view, the tiers' rows to show, the
-// order, whether done and cancelled rows show, and the "?" that explains the name tags (and, in the kanban, how to read the board). What is chosen here is kept in seatState.js and is read
+// order, whether done and cancelled rows show, whether provisional rows show, and the "?" that explains the name tags (and, in the kanban, how to read the board). What is chosen here is kept in seatState.js and is read
 // by the three views. A narrow bar (an iPhone) is two lines: the view and the check of done rows, then the tiers, the order and the "?".
 
 import { useRef, useState } from 'react'
@@ -7,6 +7,7 @@ import { useIsWide } from '../../_common/useIsWide.js'
 import KanbanHelp from './KanbanHelp.jsx'
 import LevelTag from './LevelTag.jsx'
 import { tierChoices } from './rowScope.js'
+import ShowProvisional from './ShowProvisional.jsx'
 import { ALL, GANTT, HAND, KANBAN, LIST, PRIORITY, YOU, useSeats } from './seatState.js'
 import { tierLabel, hasSeveralAgents } from './tierId.js'
 
@@ -32,7 +33,7 @@ export default function TaskBar({ books, t }) {
   const barRef = useRef(null)
   const oneLine = useIsWide(barRef, ONE_LINE_PX)
   const [helpOpen, setHelpOpen] = useState(false)
-  const { taskView, scope, order, showClosed, choose } = useSeats()
+  const { taskView, scope, order, showClosed, showProvisional, choose } = useSeats()
   const withAgent = hasSeveralAgents(books)
   const tiers = tierChoices(books)
   // A tier no row stands in any more is not among the choices, and the views let every row through for it.
@@ -52,6 +53,7 @@ export default function TaskBar({ books, t }) {
           <input type="checkbox" checked={showClosed} onChange={(event) => choose({ showClosed: event.target.checked })} data-testid="deck-task-closed" />
           {t('deck.list_show_closed')}
         </label>
+        <ShowProvisional checked={showProvisional} onChange={(checked) => choose({ showProvisional: checked })} t={t} />
       </div>
       <div className="deck-task-bar-line deck-task-bar-second">
         <label className="deck-task-select">

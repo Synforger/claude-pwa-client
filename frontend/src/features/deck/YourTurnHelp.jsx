@@ -5,7 +5,7 @@ import { useState } from 'react'
 import LevelTag from './LevelTag.jsx'
 
 const LEVELS = ['goal', 'project', 'task', 'subtask']
-const NOTES = ['deck.turn_help_way', 'deck.turn_help_drawer', 'deck.turn_help_talk', 'deck.turn_help_human', 'deck.turn_help_tab']
+const NOTES = ['deck.turn_help_way', 'deck.turn_help_drawer', 'deck.turn_help_talk', 'deck.turn_help_proposals', 'deck.turn_help_human', 'deck.turn_help_tab']
 
 export default function YourTurnHelp({ t }) {
   const [open, setOpen] = useState(false)

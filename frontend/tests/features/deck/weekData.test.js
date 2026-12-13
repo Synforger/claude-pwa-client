@@ -63,7 +63,8 @@ describe('the events of the grid', () => {
       row(3, 'task', null, 3, 'Done', { state: 'done', due: '2026-12-10' }),
       row(4, 'task', null, 4, 'Maybe', { state: 'provisional', due: '2026-12-20' }),
     ] }]
-    expect(toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ' }).map((event) => event.title)).toEqual(['✓ Done', '仮 Maybe'])
+    expect(toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ', showProvisional: true }).map((event) => event.title)).toEqual(['✓ Done', '仮 Maybe'])
+    expect(toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ' }).map((event) => event.title)).toEqual(['✓ Done'])
   })
 
   it('keeps only the rows of the tier given and the tiers below it, and none without a tier, and every row when no tier is given', () => {
@@ -109,12 +110,12 @@ describe('the colours of the days of the tasks', () => {
 
   it('put the sign of the state in front of the title: doing ▶, waiting ❚❚, done ✓, provisional 仮, and nothing for not started', () => {
     const books = [{ name: 'personal', items: ['doing', 'waiting', 'done', 'provisional', 'todo'].map((state, at) => row(at + 1, 'task', null, at, state, { state, due: '2026-12-20' })) }]
-    expect(toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ' }).map((event) => event.title)).toEqual(['▶ doing', '❚❚ waiting', '✓ done', '仮 provisional', 'todo'])
+    expect(toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ', showProvisional: true }).map((event) => event.title)).toEqual(['▶ doing', '❚❚ waiting', '✓ done', '仮 provisional', 'todo'])
   })
 
   it('draw a provisional row as an outline, and dim a done row by a class', () => {
     const books = [{ name: 'personal', items: [row(1, 'task', null, 1, 'Maybe', { state: 'provisional', due: '2026-12-20' }), row(2, 'task', null, 2, 'Done', { state: 'done', due: '2026-12-10' })] }]
-    const [maybe, done] = toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ' })
+    const [maybe, done] = toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ', showProvisional: true })
     expect([maybe.backgroundColor, maybe.borderColor]).toEqual(['transparent', LEVEL_COLORS.task])
     expect(maybe.classNames).toContain('deck-week-task-provisional')
     expect(done.classNames).toContain('deck-week-task-done')

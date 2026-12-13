@@ -1,5 +1,5 @@
 // The doors of the operator's side of Deck (`/deck/operator/*`) the screen calls: read "your turn", answer a row, confirm a
-// provisional one, open the tab of a row, read the rows and the 7-day outlook and the calendar, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
+// provisional one, decide a proposal whole or one entry of it, open the tab of a row, read the rows and the 7-day outlook and the calendar, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
 // The tab doors (`/deck/*`) are not used here: the guard closes the operator's doors to the tabs, and the screen is the only caller.
 
 import { apiFetch } from '../../_common/api.js'
@@ -8,6 +8,7 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorYourTurnResponse} YourTurnResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorAnswerResponse} AnswerResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorConfirmResponse} ConfirmResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorProposalsBookProposalDecideResponse} DecideResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsResponse} ItemsResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorTabsTabOpenResponse} OpenTabResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorOutlookResponse} OutlookResponse */
@@ -88,6 +89,24 @@ export function postOpenTab(tab) {
  */
 export function postConfirm({ book, id }) {
   return call('/deck/operator/confirm', postJson({ book, item_id: id }))
+}
+
+/**
+ * Decide a whole proposal by what it recommends: its rows are made firm and its changes written, or none is.
+ * @param {{ book: string, proposal: number }} bundle
+ * @returns {Promise<DecideResponse>}
+ */
+export function postDecideProposal({ book, proposal }) {
+  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/decide`, postJson({}))
+}
+
+/**
+ * Decide one entry of a proposal: a row put forward is made firm, or a change is written.
+ * @param {{ book: string, proposal: number, entry: number }} entry
+ * @returns {Promise<DecideResponse>}
+ */
+export function postConfirmEntry({ book, proposal, entry }) {
+  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/entries/${entry}/confirm`, postJson({}))
 }
 
 /**

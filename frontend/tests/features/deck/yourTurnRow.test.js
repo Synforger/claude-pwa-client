@@ -91,9 +91,8 @@ describe('what the drawer shows', () => {
     expect(rowOf(OPEN_TALK, TODAY).why).toBe('')
   })
 
-  it('talks to the tab of the row, else to the tab that made it', () => {
-    expect(rowOf(PROVISIONAL, TODAY).counterpart).toBe('tab-deck')
-    expect(rowOf({ ...PROVISIONAL, made_by: null }, TODAY).counterpart).toBeNull()
+  it('talks to the tab of the row, and to none when the row has none', () => {
+    expect(rowOf(PROVISIONAL, TODAY).counterpart).toBeNull()
     expect(rowOf({ ...PROVISIONAL, item: { ...PROVISIONAL.item, counterpart_tab: 'tab-own' } }, TODAY).counterpart).toBe('tab-own')
   })
 })

@@ -3,7 +3,8 @@
 // picture are in yourTurnData.js; this file holds the store and sets it.
 
 import { createStore } from '../../state/_store.js'
-import { EMPTY_TURN, mergeRead, moveToAnswered, takeConfirmed } from './yourTurnData.js'
+import { takeBundle, takeEntry } from './proposalData.js'
+import { EMPTY_TURN, mergeRead, moveToAnswered } from './yourTurnData.js'
 
 const INITIAL = {
   count: null,          // how many rows wait for the operator (from the channel; null until its first picture)
@@ -53,8 +54,14 @@ export function applyAnswered(item) {
   })
 }
 
-export function applyConfirmed(item) {
-  store.setState((prev) => ({ ...prev, turn: takeConfirmed(prev.turn, item) }))
+/** The operator decided the whole bundle `key` of the proposals. */
+export function applyBundleDecided(key) {
+  store.setState((prev) => ({ ...prev, turn: takeBundle(prev.turn, key) }))
+}
+
+/** The operator decided one entry (`entryKey`, see proposalData.js) of the bundle `key`. */
+export function applyEntryDecided(key, entryKey) {
+  store.setState((prev) => ({ ...prev, turn: takeEntry(prev.turn, key, entryKey) }))
 }
 
 /** Forget everything (a test starts from the same place). */
