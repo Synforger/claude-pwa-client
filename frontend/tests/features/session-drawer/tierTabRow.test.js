@@ -83,7 +83,7 @@ describe('the tab of a tier in the place of the heading row', () => {
     ])
   })
 
-  it('folds with the key of the folder, hides everything below it and carries the most urgent badge of it', () => {
+  it('folds with the key of the folder, hides the tabs of its tier with their most urgent badge, and leaves the tiers below in view', () => {
     const tabs = [
       tab('ap', AP, { placedFor: AP }),
       tab('deck', DECK, { placedFor: DECK }),
@@ -92,9 +92,10 @@ describe('the tab of a tier in the place of the heading row', () => {
     ]
     const badges = { fork: { kind: 'new', label: '●' }, note: { kind: 'pending', label: '?' } }
     const rows = folderTree(tabs, { agents: AGENTS, badges, toggledFolders: new Set(), openedSessions: every })
-    // the folder of the first tier starts folded: one row, with the badge and the count of what it hides
-    expect(shape(rows)).toEqual([['ap', 0, false, true]])
-    expect(rows[0]).toMatchObject({ folded: true, hidden: 3, folderKey: 'main/AP', badge: { kind: 'pending' } })
+    // the folder of the first tier starts folded: its row hides the other tab of the tier, and the tier below stays in view
+    expect(shape(rows)).toEqual([['ap', 0, false, true], ['deck', 1, false, true]])
+    expect(rows[0]).toMatchObject({ folded: true, hidden: 1, folderKey: 'main/AP', badge: { kind: 'pending' } })
+    expect(rows[1]).toMatchObject({ folded: true, hidden: 1, folderKey: 'main/AP/Deck', badge: { kind: 'new' } })
     // the key of the folder switches it open, the folders below start folded and say what they hold
     const open = folderTree(tabs, { agents: AGENTS, badges, toggledFolders: new Set(['main/AP']), openedSessions: new Set() })
     expect(shape(open)).toEqual([['ap', 0, false, true], ['note', 1, false, false], ['deck', 1, false, true]])
