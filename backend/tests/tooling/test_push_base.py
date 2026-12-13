@@ -1,6 +1,6 @@
 """The commit a push's tests start from (`TEST_BASE`, which ci.yml passes with `ci_push_select: diff`), as `scripts/ci/run_tests.py`
 reads it: a new branch and a commit the clone does not hold run every test, `TEST_SELECT=all` wins, and a run started by
-hand or by the night runs every test."""
+hand or by the night (ci.yml sets TEST_SELECT=all alone) runs every test."""
 from __future__ import annotations
 
 import subprocess
@@ -35,7 +35,7 @@ def test_a_new_branch_and_a_commit_the_clone_does_not_hold_cannot_be_read(tmp_pa
     assert run_tests.read_changes_from_base(tmp_path, "1" * 40).unreadable_reason
 
 
-def test_test_select_all_wins_over_test_base_and_a_run_by_hand_runs_everything(tmp_path, monkeypatch):
+def test_test_select_all_wins_over_test_base_and_alone_runs_everything(tmp_path, monkeypatch):
     monkeypatch.setattr(run_tests.change_source, "run_git", _git({BEFORE}, "docs.md"))
     _clear(monkeypatch)
     monkeypatch.setenv("TEST_BASE", BEFORE)
@@ -44,6 +44,5 @@ def test_test_select_all_wins_over_test_base_and_a_run_by_hand_runs_everything(t
     assert not run_tests.read_plan(tmp_path).runs_everything()
     monkeypatch.setenv("TEST_SELECT", "all")
     assert run_tests.read_plan(tmp_path).runs_everything()
-    _clear(monkeypatch)
-    monkeypatch.setenv("GITHUB_EVENT_NAME", "workflow_dispatch")
-    assert run_tests.read_plan(tmp_path).runs_everything()
+    monkeypatch.delenv("TEST_BASE")
+    assert run_tests.read_plan(tmp_path).runs_everything()   # a run by hand or by the night: ci.yml sets TEST_SELECT=all alone
