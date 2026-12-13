@@ -1,7 +1,7 @@
 // Puts the sample notebook of Deck (backend/deck/sample/sample_deck.py) into the notebook the test backend declared
 // (helpers/run-backend.mjs), and gives the scenarios the doors they read it through. Used by scenarios/_golden/deck-views.spec.js.
 import { execFileSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -36,4 +36,21 @@ export async function setDue(request, title, due) {
   if (!row) throw new Error(`no row titled ${title} in the sample`)
   const response = await request.patch(`/deck/operator/items/${DECK_BOOK}/${row.id}`, { data: { changes: { due } } })
   if (!response.ok()) throw new Error(`PATCH of ${title} failed: ${response.status()} ${await response.text()}`)
+}
+
+// The second notebook, of rows as long as the screens ever meet them (helpers/load_long_deck_sample.py). It is declared for the scenario that wants it and
+// let go of after, so the scenarios that read the sample above see the one notebook they expect.
+export const LONG_BOOK = 'e2e-long'
+const LONG_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${LONG_BOOK}.txt`)
+const LONG_BOOK_FILE = resolve(RUNTIME, 'deck', `${LONG_BOOK}.sqlite3`)
+
+/** Declare the long notebook to the backend and fill it when it has no rows yet (its file stays for the next run of a project). */
+export function declareLongDeckBook() {
+  execFileSync(PYTHON, [resolve(__dirname, 'load_long_deck_sample.py'), LONG_BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
+  writeFileSync(LONG_DECLARATION, `${LONG_BOOK} ${LONG_BOOK_FILE} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
+}
+
+/** Let the backend forget the long notebook: only its declaration goes, the file with its rows stays. */
+export function dropLongDeckBook() {
+  rmSync(LONG_DECLARATION, { force: true })
 }

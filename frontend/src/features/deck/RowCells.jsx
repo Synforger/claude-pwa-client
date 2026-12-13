@@ -22,7 +22,8 @@ function TabCell({ counterpart, t }) {
 function TierCell({ row, t }) {
   if (row.isOperator) return <span className="deck-tag deck-tag-operator" data-testid="deck-row-tier">{t('deck.assignee_operator')}</span>
   if (!row.tier) return null
-  return <span className="deck-tag" data-testid="deck-row-tier">{tierLabel(row.tier, { withAgent: false })}</span>
+  const label = tierLabel(row.tier, { withAgent: false })
+  return <span className="deck-tag" title={label} data-testid="deck-row-tier">{label}</span>
 }
 
 /** @param {{ row: object, counterpart: object | null, t: Function, onGo: (() => void) | null, busy?: boolean, stateKey?: string, whenText?: string, extra?: import('react').ReactNode }} props

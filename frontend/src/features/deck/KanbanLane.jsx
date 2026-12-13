@@ -9,6 +9,7 @@ import { parseTierId, tierLabel } from './tierId.js'
 export default function KanbanLane({ lane, open, onToggle, drag, handlersOf, busy, withAgent, t }) {
   const { project } = lane
   const owner = project ? parseTierId(project.owner) : null
+  const ownerLabel = owner ? tierLabel(owner, { withAgent }) : ''
   const title = project ? project.title : t('deck.kanban_no_project')
   return (
     <section className="deck-project deck-kanban-lane" data-testid="deck-kanban-lane" data-band={lane.key}>
@@ -18,7 +19,7 @@ export default function KanbanLane({ lane, open, onToggle, drag, handlersOf, bus
           : <span className="deck-list-fold deck-list-fold-none" aria-hidden="true" />}
         {project && <LevelTag level="project" />}
         <span className="deck-list-title" data-testid="deck-kanban-lane-title">{title}</span>
-        {owner && <span className="deck-tag" data-testid="deck-kanban-owner">{tierLabel(owner, { withAgent })}</span>}
+        {owner && <span className="deck-tag" title={ownerLabel} data-testid="deck-kanban-owner">{ownerLabel}</span>}
         <span className="deck-kanban-count" data-testid="deck-kanban-lane-count">{lane.count}</span>
       </div>
       {open && (

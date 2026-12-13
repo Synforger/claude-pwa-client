@@ -102,6 +102,7 @@ describe('the tree', () => {
     expect(textOf('Tables and rules', 'deck-list-tier-tag')).toBe('AP / Deck')
     expect(textOf('Doors for the tabs', 'deck-list-tier-tag')).toBe('AP / Client')
     expect(textOf('Deck core', 'deck-list-owner')).toBe('Owner AP / Deck')
+    expect(screen.getAllByTestId('deck-list-owner')[0].getAttribute('title')).toBe('AP / Deck')
     expect(textOf('Deploy', 'deck-list-owner')).toBe('Owner AP / Client')
     expect(textOf('Spend on the extra seat?', 'deck-list-assignee')).toBe('You')
     fireEvent.click(foldOf('Tables and rules'))
