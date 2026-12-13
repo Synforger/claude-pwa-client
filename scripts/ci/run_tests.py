@@ -47,7 +47,6 @@ FORCE_VARIABLE = "TEST_SELECT"
 FORCE_VALUE = "all"
 SHARD_VARIABLE = "TEST_SHARD"
 BASE_VARIABLE = "GITHUB_BASE_REF"
-EVENT_VARIABLE = "GITHUB_EVENT_NAME"
 TEST_BASE_VARIABLE = "TEST_BASE"
 NO_COMMIT = "0" * 40
 FETCH_FAILURE_PREFIX = "could not fetch"
@@ -127,7 +126,7 @@ def read_plan(root: Path) -> related_tests.Plan:
     """The tests this change needs.
 
     Every test runs when `TEST_SELECT=all` is set by hand, when a run is started by hand or by the night's schedule
-    (`workflow_dispatch`, where ci.yml sets neither `TEST_SELECT` nor `TEST_BASE`), and when the change cannot be read.
+    (ci.yml sets `TEST_SELECT=all` for `workflow_dispatch` and `schedule`), and when the change cannot be read.
     After a push to the base branch, where ci.yml sets `TEST_BASE` (`ci_push_select: diff`), the change is what came after
     that commit; `TEST_SELECT=all` wins over it, as in the template's select_tests.py.
 
@@ -135,8 +134,6 @@ def read_plan(root: Path) -> related_tests.Plan:
     a reason that is the same in every job (no such commit) runs everything; one that cannot be read because the
     network failed in this job alone stops the job, so a run that picked differently is run again.
     """
-    if os.environ.get(EVENT_VARIABLE) == "workflow_dispatch":
-        return related_tests.everything_plan("this run was started by hand or by the night's schedule")
     if os.environ.get(FORCE_VARIABLE) == FORCE_VALUE:
         return related_tests.everything_plan(f"{FORCE_VARIABLE}={FORCE_VALUE} is set")
     base = os.environ.get(TEST_BASE_VARIABLE, "").strip()
