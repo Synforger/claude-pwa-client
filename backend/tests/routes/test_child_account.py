@@ -247,11 +247,12 @@ def test_the_question_opens_no_tab_and_writes_nothing(env):
     env.usage(personal=10, work=100)
     env.state.save_sessions_meta()
     before = {sid: meta.to_dict() for sid, meta in env.state.sessions_meta.items()}
-    stored = env.state._load_sessions_meta()
+    # the bytes of the file, since a load fills the time a tab was made where the file has none
+    stored = env.state.SESSION_META_PATH.read_bytes()
 
     assert ask(env).json()["account"] == "personal"
     assert {sid: meta.to_dict() for sid, meta in env.state.sessions_meta.items()} == before
-    assert env.state._load_sessions_meta() == stored
+    assert env.state.SESSION_META_PATH.read_bytes() == stored
 
 
 def test_the_question_about_a_tab_that_does_not_exist_is_404(env):
