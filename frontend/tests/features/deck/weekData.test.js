@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, it, expect } from 'vitest'
-import { monthRange, rangeFrom, textColorOn, toGridEvents, toTaskEvents } from '../../../src/features/deck/weekData.js'
+import { LEVEL_COLORS, monthRange, rangeFrom, textColorOn, toGridEvents, toTaskEvents } from '../../../src/features/deck/weekData.js'
 import { parseTierId } from '../../../src/features/deck/tierId.js'
-import { CALENDAR_RESPONSE, ITEMS_RESPONSE, TIER_DECK, TODAY } from './sampleBoard.js'
+import { CALENDAR_RESPONSE, ITEMS_RESPONSE, TIER_DECK, TODAY, row } from './sampleBoard.js'
 
 describe('the range that is read', () => {
   it('runs from the Monday of the week before this one to five weeks later, at the start of a day', () => {
@@ -35,11 +37,11 @@ describe('the events of the grid', () => {
   it('draws an event in its calendar\'s color with text that reads on it, and names one with no title', () => {
     const [first, second] = toGridEvents(CALENDAR_RESPONSE.events, '(no title)')
     expect([first.title, first.backgroundColor, first.textColor, first.allDay]).toEqual(['Review', '#9fe1e7', '#111111', false])
-    expect([second.title, second.backgroundColor, second.textColor, second.allDay]).toEqual(['(no title)', '#7c6fff', '#ffffff', true])
+    expect([second.title, second.backgroundColor, second.textColor, second.allDay]).toEqual(['(no title)', '#3a4254', '#ffffff', true])
     expect([textColorOn('#ffffff'), textColorOn('#000000')]).toEqual(['#111111', '#ffffff'])
   })
 
-  it('puts a row on its due day and a deadline on its own day, goals and projects too, leaving out done, cancelled, provisional and put-away rows and those with no day', () => {
+  it('puts a row on its due day and a deadline on its own day, goals and projects too, leaving out the rows with no day', () => {
     const events = toTaskEvents(ITEMS_RESPONSE.books, TODAY, { deadlinePrefix: '⚑ ' })
     expect(events.map((event) => [event.title, event.start])).toEqual([
       ['Ship Deck', '2026-12-28'],
@@ -54,45 +56,73 @@ describe('the events of the grid', () => {
     expect(events.every((event) => event.allDay)).toBe(true)
   })
 
+  it('leaves out a cancelled row and a standing row with a day, and keeps a done row and a provisional one', () => {
+    const books = [{ name: 'personal', items: [
+      row(1, 'task', null, 1, 'Cancelled', { state: 'cancelled', due: '2026-12-13' }),
+      row(2, 'task', null, 2, 'Standing', { permanent_key: 'waiting', due: '2026-12-13' }),
+      row(3, 'task', null, 3, 'Done', { state: 'done', due: '2026-12-10' }),
+      row(4, 'task', null, 4, 'Maybe', { state: 'provisional', due: '2026-12-20' }),
+    ] }]
+    expect(toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ' }).map((event) => event.title)).toEqual(['✓ Done', '仮 Maybe'])
+  })
+
   it('keeps only the rows of the tier given and the tiers below it, and none without a tier, and every row when no tier is given', () => {
-    const titles = (scope) => toTaskEvents(ITEMS_RESPONSE.books, TODAY, { deadlinePrefix: '⚑ ', scope }).map((event) => event.title)
+    const titles = (tier) => toTaskEvents(ITEMS_RESPONSE.books, TODAY, { deadlinePrefix: '⚑ ', tier }).map((event) => event.title)
     expect(titles(parseTierId(TIER_DECK))).toEqual(['Deck core', 'Tables and rules', 'Where do the books live?'])
     expect(titles(parseTierId('agent_a:tiers/AP'))).toEqual(['Deck core', 'Tables and rules', 'Doors for the tabs', 'Release notes', 'Where do the books live?'])
     expect(titles(parseTierId('agent_a:tiers/Other'))).toEqual([])
     expect(titles(null)).toHaveLength(8)
   })
 
-  it('draws a past day red, a task being done in the accent color, and a deadline of another day with its mark', () => {
-    const books = [{ name: 'personal', items: [
-      { ...ITEMS_RESPONSE.books[0].items.find((item) => item.id === 5), due: '2026-12-10' },
-      { ...ITEMS_RESPONSE.books[0].items.find((item) => item.id === 12), due: '2026-12-13' },
-      { ...ITEMS_RESPONSE.books[0].items.find((item) => item.id === 6), due: '2026-12-14', deadline: '2026-12-18' },
-    ] }]
-    const events = toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ' })
-    expect(events.map((event) => [event.title, event.start, event.backgroundColor])).toEqual([
-      ['Tables and rules', '2026-12-10', '#e5534b'],
-      ['Write the migration', '2026-12-13', '#7c6fff'],
-      ['Doors for the tabs', '2026-12-14', '#4a5568'],
-      ['⚑ Doors for the tabs', '2026-12-18', '#c2410c'],
-    ])
+  it('keeps only the rows given to the operator when that is asked for', () => {
+    const events = toTaskEvents(ITEMS_RESPONSE.books, TODAY, { deadlinePrefix: '⚑ ', onlyYou: true })
+    expect(events.map((event) => event.title)).toEqual(['Where do the books live?', 'Spend on the extra seat?'])
   })
 })
 
-describe('the colors that tell the kinds of rows apart', () => {
-  const byTitle = (title) => toTaskEvents(ITEMS_RESPONSE.books, TODAY, { deadlinePrefix: '⚑ ' }).find((event) => event.title === title)
+describe('the colours of the days of the tasks', () => {
+  const byTitle = (title, today = TODAY) => toTaskEvents(ITEMS_RESPONSE.books, today, { deadlinePrefix: '⚑ ' }).find((event) => event.title === title)
 
-  it('draws a question to the operator, a project, a goal and a task each in a color of its own, and every one of them red once its day is past', () => {
-    const colors = ['Where do the books live?', 'Deck core', 'Ship Deck', 'Tables and rules'].map((title) => byTitle(title).backgroundColor)
-    expect(new Set(colors).size).toBe(3)
-    expect(colors[1]).toBe(colors[2])
-    expect(byTitle('Where do the books live?').backgroundColor).not.toBe(byTitle('Tables and rules').backgroundColor)
-    const late = toTaskEvents(ITEMS_RESPONSE.books, '2026-12-30', { deadlinePrefix: '⚑ ' })
-    expect(late.find((event) => event.title === 'Where do the books live?').backgroundColor).toBe('#e5534b')
-    expect(late.find((event) => event.title === 'Deck core').backgroundColor).toBe('#e5534b')
+  it('are the colours of the four levels, the ones Board.css sets for the name tags', () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../../../src/features/deck/Board.css'), 'utf-8')
+    for (const [level, color] of Object.entries(LEVEL_COLORS)) expect(css).toContain(`--deck-level-${level}: ${color};`)
+    expect(new Set(Object.values(LEVEL_COLORS)).size).toBe(4)
   })
 
-  it('names the kind of the row in a class, a question to the operator apart from the subtasks', () => {
-    expect(byTitle('Where do the books live?').classNames).toContain('deck-week-task-question')
+  it('draw a goal, a project, a task and a subtask each in the colour of its level, and no row in orange', () => {
+    expect(byTitle('Ship Deck').backgroundColor).toBe(LEVEL_COLORS.goal)
+    expect(byTitle('Deck core').backgroundColor).toBe(LEVEL_COLORS.project)
+    expect(byTitle('Tables and rules').backgroundColor).toBe(LEVEL_COLORS.task)
+    expect(byTitle('Where do the books live?').backgroundColor).toBe(LEVEL_COLORS.subtask)
+    for (const event of toTaskEvents(ITEMS_RESPONSE.books, TODAY, { deadlinePrefix: '⚑ ' })) expect(JSON.stringify(event)).not.toMatch(/#c2410c|#0e7490|#2f855a|#4a5568/)
+  })
+
+  it('draw a day that has passed with a red fill and a deadline with a red outline, and no other row in red', () => {
+    const late = (title) => byTitle(title, '2026-12-25')
+    expect(late('Deck core').backgroundColor).toBe('#e5534b')
+    expect(late('Where do the books live?').backgroundColor).toBe('#e5534b')
+    expect(late('Ship Deck').backgroundColor).toBe(LEVEL_COLORS.goal)
+    const deadline = byTitle('⚑ Ship Deck')
+    expect([deadline.backgroundColor, deadline.borderColor, deadline.textColor]).toEqual(['transparent', '#e5534b', '#e5534b'])
+    expect(deadline.classNames).toContain('deck-week-task-deadline')
+  })
+
+  it('put the sign of the state in front of the title: doing ▶, waiting ❚❚, done ✓, provisional 仮, and nothing for not started', () => {
+    const books = [{ name: 'personal', items: ['doing', 'waiting', 'done', 'provisional', 'todo'].map((state, at) => row(at + 1, 'task', null, at, state, { state, due: '2026-12-20' })) }]
+    expect(toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ' }).map((event) => event.title)).toEqual(['▶ doing', '❚❚ waiting', '✓ done', '仮 provisional', 'todo'])
+  })
+
+  it('draw a provisional row as an outline, and dim a done row by a class', () => {
+    const books = [{ name: 'personal', items: [row(1, 'task', null, 1, 'Maybe', { state: 'provisional', due: '2026-12-20' }), row(2, 'task', null, 2, 'Done', { state: 'done', due: '2026-12-10' })] }]
+    const [maybe, done] = toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ' })
+    expect([maybe.backgroundColor, maybe.borderColor]).toEqual(['transparent', LEVEL_COLORS.task])
+    expect(maybe.classNames).toContain('deck-week-task-provisional')
+    expect(done.classNames).toContain('deck-week-task-done')
+    expect(done.backgroundColor).toBe(LEVEL_COLORS.task)
+  })
+
+  it('name the level of the row in a class', () => {
+    expect(byTitle('Where do the books live?').classNames).toContain('deck-week-task-subtask')
     expect(byTitle('Deck core').classNames).toContain('deck-week-task-project')
     expect(byTitle('Ship Deck').classNames).toContain('deck-week-task-goal')
     expect(byTitle('Tables and rules').classNames).toContain('deck-week-task-task')
