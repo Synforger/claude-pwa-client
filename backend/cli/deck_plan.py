@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from backend.cli.body_file import BodyFileUnreadable, read_body_file
 from backend.deck.item import ACTUAL_FIELDS, EDITABLE_FIELDS, ESTIMATE_FIELDS
 from backend.deck.rules.dates import parse_date
 from backend.deck.rules.judged_text import ASK_DONE_CONDITION
@@ -89,9 +90,9 @@ def _text(value: str) -> str:
     if not value.startswith("@"):
         return value
     try:
-        return Path(value[1:]).read_text(encoding="utf-8").rstrip("\n")
-    except OSError as error:
-        raise BadWords(f"{value[1:]} を読めません: {error.strerror}") from error
+        return read_body_file(Path(value[1:])).rstrip("\n")
+    except BodyFileUnreadable as error:
+        raise BadWords(str(error)) from error
 
 
 def _real(text: str, name: str) -> float:

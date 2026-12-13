@@ -25,6 +25,7 @@ import time
 from pathlib import Path
 
 from backend._common import paths
+from backend.cli.body_file import BodyFileUnreadable, read_body_file
 from backend.cli import retier_changes, retier_plan, retier_service
 from backend.cli.retier_map import RetierMap, RetierMapError
 
@@ -39,11 +40,12 @@ def main(argv: list[str]) -> int:
     own, move_command = (argv[:argv.index("--")], argv[argv.index("--") + 1:]) if "--" in argv else (argv, [])
     args = _arguments(own)
     try:
-        retier_map = RetierMap.parse(Path(args.map).read_text(encoding="utf-8"))
+        retier_map = RetierMap.parse(read_body_file(Path(args.map)))
     except RetierMapError as error:
         return _refuse(f"対応の file を読めません: {error}")
-    except (OSError, UnicodeDecodeError) as error:
-        return _refuse(f"対応の file を読めません ({type(error).__name__})")
+    except BodyFileUnreadable:
+        # 文は path を含むので出さない (= この命令は path や階層を端末へ出さない)
+        return _refuse("対応の file を読めません (file が無い・権限が無い・UTF-8 の文字ではない、 のどれかです)")
     agent_folder = Path(args.agent_dir).expanduser().resolve()
     try:
         agents = retier_plan.owner_agents(retier_plan.read_settings(), agent_folder)

@@ -27,6 +27,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
+from backend.cli.body_file import BodyFileUnreadable, read_body_file
+
 DEFAULT_TIMEOUT_SEC = 180.0
 #: What the call waits beyond the turn: waking a sleeping tab and starting its claude take up to about two minutes
 WAKE_MARGIN_SEC = 300.0
@@ -87,9 +89,9 @@ def run(argv: list[str], call: Call, base_url: str) -> int:
         print(f"使い方: {USAGE}", file=sys.stderr)
         return 2
     try:
-        text = arguments.file.read_text(encoding="utf-8")
-    except OSError as error:
-        print(f"tabs: {arguments.file} を読めません: {error}", file=sys.stderr)
+        text = read_body_file(arguments.file)
+    except BodyFileUnreadable as error:
+        print(f"tabs: {error}", file=sys.stderr)
         return 1
     form = {"text": text, "fresh": "true" if arguments.is_fresh else "false", "timeout_sec": str(arguments.timeout_sec)}
     if arguments.resume is not None:
