@@ -69,7 +69,7 @@ def build_sample(database: DeckDatabase) -> SampleRows:
     project_client = make(CLIENT_TAB, level=Level.PROJECT, parent_id=goal, title="Deploy", owner=TIER_CLIENT,
                           deliverable="the signed app", done_condition="The app runs on the phone", purpose="Put Deck in a hand")
     task_done = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Write the plan", assignee=TIER_DECK,
-                     done_condition="The plan is in the repo", estimate_hours=4.0, estimate_head_usd=1.0,
+                     done_condition="The plan is in the repo", due="2026-12-15", estimate_hours=4.0, estimate_head_usd=1.0,
                      estimate_children_usd=2.0)
     item_service.start_item(database, DECK_TAB, task_done, "session-plan")
     item_service.record_actual(database, DECK_TAB, task_done, head_usd=1.5, children_usd=3.0, hours=3.5)
@@ -85,7 +85,7 @@ def build_sample(database: DeckDatabase) -> SampleRows:
     task_provisional = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Maybe a map screen",
                             state=State.PROVISIONAL)
     task_cancelled = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Own calendar widget",
-                          assignee=TIER_DECK, done_condition="A widget exists")
+                          assignee=TIER_DECK, done_condition="A widget exists", due="2026-12-18")
     item_service.move_state(database, DECK_TAB, task_cancelled, State.CANCELLED, reason="FullCalendar is used instead")
     task_waiting = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Phone signing", assignee=TIER_CLIENT,
                         done_condition="The app is installed", waiting_on="the operator's unlock")
@@ -97,7 +97,7 @@ def build_sample(database: DeckDatabase) -> SampleRows:
     task_plain = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Release notes", assignee=TIER_CLIENT,
                       done_condition="Notes are written", due="2026-12-20", estimate_hours=2.0)
     subtask_own = make(DECK_TAB, level=Level.SUBTASK, parent_id=task_blocking, title="Write the migration", assignee=TIER_DECK,
-                       done_condition="The file opens at version 1")
+                       done_condition="The file opens at version 1", due="2026-12-12")
     subtask_question = make(DECK_TAB, level=Level.SUBTASK, parent_id=task_blocking, title="Where do the books live?",
                             assignee=OPERATOR, counterpart_tab="tab-deck", needs_human=True, due="2026-12-13",
                             conclusion="One file for each boundary", recommendation="Under the boundary",

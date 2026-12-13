@@ -89,6 +89,54 @@ def test_a_tab_names_a_party_as_me_a_tab_or_a_person_and_the_tab_that_asks_holds
     assert handed["assignee"] == CLIENT_TIER_ID
 
 
+def test_a_tier_written_without_its_agent_gets_the_agent_of_the_tab_that_writes_it(deck_env):
+    ids = make_tree(deck_env)
+    made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "By its path", "assignee": "tiers/AP/tiers/Client",
+        "done_condition": "x"}}).json()["item"]
+    assert made["assignee"] == CLIENT_TIER_ID
+    own = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "By the folder", "assignee": "normal", "done_condition": "x"}}).json()["item"]
+    assert own["assignee"] == "agent_a:normal"
+    mended = deck_env.client.patch(f"/deck/items/personal/{made['id']}", json={"tab": "ses_deck", "changes": {
+        "assignee": "tiers/AP/tiers/Deck"}})
+    assert mended.json()["item"]["assignee"] == DECK_TIER_ID
+    listed = deck_env.client.get("/deck/items", params={"tab": "ses_deck", "assignee": "tiers/AP/tiers/Deck"})
+    assert made["id"] in [row["id"] for row in listed.json()["items"]]
+
+
+def test_a_name_no_tab_answers_to_is_refused_for_an_assignee_an_owner_and_a_counterpart_tab_and_nothing_is_written(deck_env):
+    ids = make_tree(deck_env)
+    before = deck_env.client.get("/deck/items", params={"tab": "ses_deck", "state": "all"}).json()["items"]
+    for field, level, parent in (("assignee", "task", ids["project"]), ("owner", "project", ids["goal"])):
+        refused = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+            "level": level, "parent_id": parent, "title": "Nobody", field: "somebody", "done_condition": "x"}})
+        assert _error(refused) == (400, "deck_refused") and _codes(refused) == [f"unknown_assignee:{field}"]
+    asked = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "subtask", "parent_id": ids["task"], "title": "Ask", "assignee": "operator", "counterpart_tab": "ses_gone",
+        "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"], "done_condition": "decided"}})
+    assert _codes(asked) == ["unknown_assignee:counterpart_tab"]
+    mended = deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={"tab": "ses_deck", "changes": {"assignee": "somebody"}})
+    assert _codes(mended) == ["unknown_assignee:assignee"]
+    assert deck_env.client.get("/deck/items", params={"tab": "ses_deck", "state": "all"}).json()["items"] == before
+    assert deck_env.client.get("/deck/items", params={"tab": "ses_deck", "assignee": "somebody"}).json()["items"] == []
+
+
+def test_a_task_under_a_row_with_a_deadline_needs_a_due_day_that_is_not_after_it(deck_env):
+    ids = make_tree(deck_env)
+    deck_env.screen.patch(f"/deck/operator/items/personal/{ids['project']}", json={"changes": {
+        "deadline": "2026-12-20", "deadline_with": "the client", "due": "2026-12-19"}})
+    fields = {"level": "task", "parent_id": ids["project"], "title": "Dated", "assignee": "me", "done_condition": "x"}
+    without = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": fields})
+    assert _error(without) == (400, "deck_refused") and _codes(without) == ["missing_field:due"]
+    late = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {**fields, "due": "2026-12-21"}})
+    assert _codes(late) == ["due_after_parent_deadline"]
+    fine = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {**fields, "due": "2026-12-20"}})
+    assert fine.status_code == 200
+    moved = deck_env.client.patch(f"/deck/items/personal/{fine.json()['item']['id']}", json={"tab": "ses_deck", "changes": {"due": "2026-12-22"}})
+    assert _codes(moved) == ["due_after_parent_deadline"]
+
+
 def test_a_child_tab_holds_rows_under_its_parents_tier_while_the_writer_stays_the_child(deck_env):
     ids = make_tree(deck_env)
     child = add_child_tab(deck_env)

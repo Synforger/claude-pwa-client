@@ -232,6 +232,12 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-usd <$> --actual
   タブが触ると `deadline_fixed` で断られます。 締切を置く書き (作る時も直す時も) は、 誰との約束か `deadline_with` を必ず持ち、
   無ければ `deadline_with_required` で断られます。 すでにある行 (締切があって `deadline_with` が空) は、 締切に触る書きの時だけ断られ、
   触らない書きは通ります。
+- **担当・持ち主・相手のタブは、どのタブとも一致しない値だと断られます**。 `owner`・`assignee`・`counterpart_tab` に `me`・`operator`・段の id・タブの id か名前のどれでもない
+  値を書くと `unknown_assignee:<欄の名前>` (400) で、何も書きません。 エージェントの名の無い段の path (`normal`・`tiers/...`) は、書いた側のエージェントの名を補って
+  `<エージェント>:tiers/...` にします。 読みの `--assignee` は断らず、一致する行が無いだけです。
+- **上の段に締切か due がある時、下の段 (タスク・サブタスク) は due を持ち、上の締切より後にできません**。 作る書きと、due か締切に触る書きだけが、 due が無ければ
+  `missing_field:due`、 上の締切より後なら `due_after_parent_deadline` で断られます (触らない書きと今ある行は通ります)。 「いつか」・仮・常設の行は due を求めません。
+  上の due より後の due は断らず、印 `due_after_parent_due` のままです。
 - **待っている相手が残る行は済にできません**。 `waiting_on` が空でない行の `done` への移りは `waiting_on_left` で断られます。
   相手から結果が返ってから `waiting_on` を空にして、 済にします。
 - **依存の先が済でない行は、 進行中にも済にもできません**。 `depends` の相手 (同じ帳面の行) のうち済でも取り消しでもない物が 1 つでもあれば、

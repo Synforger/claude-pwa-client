@@ -22,7 +22,7 @@ from backend.deck.doors.book_access import chosen_books, default_book_name, read
 from backend.deck.doors.caller import Caller, caller_of
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
-from backend.deck.doors.party import with_parties_resolved
+from backend.deck.doors.party import parties_of_a_write, with_parties_resolved
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors.row_view import event_json, link_json, row_json, totals_json
 from backend.deck.doors.standing import ensure_once
@@ -260,8 +260,12 @@ async def get_calendar(request: Request, response: Response, tab: str, time_from
 
 
 def _fields_of(fields: dict[str, Any], caller: Caller) -> dict[str, Any]:
-    """The fields of a row a tab wrote: the parties resolved, and a question of the operator's given the tab that asks it."""
-    resolved = with_parties_resolved(fields, caller)
+    """The fields of a row a tab wrote: the parties resolved (a name no tab answers to is refused), and a question of the
+    operator's given the tab that asks it."""
+    try:
+        resolved = parties_of_a_write(fields, caller)
+    except Refused as error:
+        raise_refused(error)
     if resolved.get("assignee") == OPERATOR and not resolved.get("counterpart_tab"):
         resolved["counterpart_tab"] = caller.tab_id
     return resolved
