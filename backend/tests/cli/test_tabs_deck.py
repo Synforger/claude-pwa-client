@@ -59,11 +59,16 @@ def test_the_words_of_a_proposal_make_the_calls_of_the_proposal_doors() -> None:
         "/deck/proposals/{book}/changes", {"tab": "ses_a", "item_id": 5, "changes": {"cancel": "not needed"}, "proposal": "tidy"})
     assert plan("withdraw", "4", "--book", "personal") == ("POST", "/deck/proposals/personal/4/withdraw", {"tab": "ses_a"})
     assert plan("proposals", "--book", "personal") == ("GET", "/deck/proposals?tab=ses_a&book=personal", None)
+    assert plan("decide", "4", "--operator-said") == ("POST", "/deck/proposals/{book}/4/decide", {"tab": "ses_a", "operator_said": True})
+    assert plan("decide", "4", "--book", "personal", "--operator-quote", "go with the recommendations") == (
+        "POST", "/deck/proposals/personal/4/decide", {"tab": "ses_a", "operator_quote": "go with the recommendations"})
+    assert plan("decide", "4", "--entry", "9", "--operator-said") == ("POST", "/deck/proposals/{book}/4/entries/9/confirm", {"tab": "ses_a", "operator_said": True})
 
 
 @pytest.mark.parametrize("words", [["add", "task", "T", "--reason", "why"], ["set", "5", "--parent", "7"], ["set", "5", "--reason", "why", "--title", "T"],
                                    ["add", "task", "T", "--proposal", "p", "--operator-said"], ["set", "5", "--title", "T", "--proposal", "p", "--operator-quote", "words"],
-                                   ["cancel", "5", "--proposal", "p"], ["withdraw"], ["withdraw", "x"], ["done", "5", "--proposal", "p"]])
+                                   ["cancel", "5", "--proposal", "p"], ["withdraw"], ["withdraw", "x"], ["done", "5", "--proposal", "p"],
+                                   ["decide", "4"], ["decide", "--operator-said"], ["decide", "x", "--operator-said"], ["decide", "4", "--entry", "x", "--operator-said"]])
 def test_a_proposal_is_refused_with_words_that_do_not_fit_it(words, monkeypatch, capsys) -> None:
     monkeypatch.setenv("PWA_SID", "ses_a")
     called: list[str] = []
@@ -84,6 +89,23 @@ def test_a_tab_puts_work_forward_and_takes_it_back_with_the_words_against_the_re
     assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Task"
     code, out, err = _run(call, capsys, "withdraw", str(bundle))
     assert (code, err) == (0, "") and out.startswith("提案を取り下げました") and "取り下げた項目: 2" in out
+    assert _run(call, capsys, "proposals")[1] == "決まっていない提案はありません\n"
+
+
+def test_a_tab_decides_its_proposal_on_the_operators_words_against_the_real_doors(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    ids = make_tree(deck_env)
+    code, out, err = _run(call, capsys, "add", "task", "Map screen", "--parent", str(ids["project"]), "--proposal", "map", "--assignee", "me",
+                          "--due", "2026-12-10", "--done-condition", "it works")
+    assert (code, err) == (0, ""), err
+    bundle = out.split("束 ")[1].split("。")[0]
+    code, out, err = _run(call, capsys, "decide", bundle)
+    assert (code, out) == (2, "") and "操作者の言葉" in err
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "put them all in")
+    code, out, err = _run(call, capsys, "decide", bundle, "--operator-quote", "never said")
+    assert code == 1 and "operator_quote_not_found" in err
+    code, out, err = _run(call, capsys, "decide", bundle, "--operator-quote", "put them all in")
+    assert (code, err) == (0, "") and out.startswith("提案を決めました  (書いた項目: 1、 まだ決まっていない項目: 0)")
     assert _run(call, capsys, "proposals")[1] == "決まっていない提案はありません\n"
 
 

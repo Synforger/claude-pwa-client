@@ -360,6 +360,20 @@ def _withdraw(rest: list[str], tab: str, session: str | None) -> Plan:
     return Plan("POST", f"/deck/proposals/{_book_segment(given)}/{int(plain[0])}/withdraw", {"tab": tab, **_given(given, at="--at")})
 
 
+def _decide(rest: list[str], tab: str, session: str | None) -> Plan:
+    usage = "使い方: tabs deck decide <束の番号> [--entry <項目の番号>] [--book <名>] (--operator-said | --operator-quote <原文>) (番号は tabs deck proposals に出ます)"
+    plain, given, on = _options(rest, {"--book", "--at", "--entry", QUOTE_OPTION}, {SAID_OPTION})
+    if len(plain) != 1 or not plain[0].isascii() or not plain[0].isdigit():
+        raise BadWords(usage)
+    if SAID_OPTION not in on and QUOTE_OPTION not in given:
+        raise BadWords(f"束を決めるには操作者の言葉が要ります。 {usage}")
+    entry = given.get("--entry")
+    if entry is not None and not (entry.isascii() and entry.isdigit()):
+        raise BadWords(usage)
+    door = "decide" if entry is None else f"entries/{int(entry)}/confirm"
+    return Plan("POST", f"/deck/proposals/{_book_segment(given)}/{int(plain[0])}/{door}", {"tab": tab, **_given(given, at="--at"), **_words(given, on)})
+
+
 def _given(given: dict[str, str], **names: str) -> dict[str, str]:
     """The options named in `names` (`field=option`) that were given, as `field: value`."""
     return {field: given[option] for field, option in names.items() if option in given}
@@ -412,6 +426,7 @@ _HANDLERS = {
     "review": lambda rest, tab, session: _read("/deck/review", rest, tab, set()),
     "proposals": lambda rest, tab, session: _read("/deck/proposals", rest, tab, set()),
     "withdraw": _withdraw,
+    "decide": _decide,
     "marks": lambda rest, tab, session: _read("/deck/marks", rest, tab, set()),
     "outlook": lambda rest, tab, session: _read("/deck/outlook", rest, tab, set()),
     "list": _list,

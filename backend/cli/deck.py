@@ -36,6 +36,10 @@
                                              human's answer closes (--box3) takes it only with --operator-said: Deck then reads what the operator
                                              last typed in this conversation (you cannot write it) and keeps it with the row as the proof. Use it
                                              when the operator decided something other than the recommendation
+    tabs deck decide <proposal id> [--entry N] [--book B] --operator-said | --operator-quote <text|@file>
+                                             decide a proposal by what it recommends (one entry of it with --entry), when the operator said in this
+                                             conversation to go with the recommendation: its rows are confirmed and its changes written (a re-parent
+                                             included), in one transaction. Without the operator's words it is refused, here and at the door
     tabs deck actual <id> [--head $] [--children $] [--hours H]
     tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
@@ -68,7 +72,7 @@ READING = {"books", "mine", "order", "review", "proposals", "marks", "list", "sh
 JSON_SWITCH = "--json"
 #: What a write says it did, by word
 WROTE = {"add": "書きました", "set": "直しました", "start": "着手しました", "done": "済にしました", "wait": "待ちにしました",
-         "todo": "未着手にしました", "someday": "いつかにしました", "cancel": "取りやめにしました", "withdraw": "提案を取り下げました", "answer": "答えを書きました",
+         "todo": "未着手にしました", "someday": "いつかにしました", "cancel": "取りやめにしました", "withdraw": "提案を取り下げました", "decide": "提案を決めました", "answer": "答えを書きました",
          "ask": "操作者に訊きました", "actual": "実績を書きました", "label": "ラベルを付けました", "unlabel": "ラベルを外しました",
          "link": "線を引きました", "unlink": "線を切りました", "reorder": "並べ替えました", "calendar": "予定を足しました"}
 READERS: dict[str, Callable[[dict[str, Any]], str]] = {
@@ -80,7 +84,7 @@ READERS: dict[str, Callable[[dict[str, Any]], str]] = {
     "record": deck_text.record_text, "totals": deck_text.totals_text, "outlook": deck_text.outlook_text,
     "calendar": deck_text.calendar_text,
 }
-USAGE = "tabs deck <books|mine|order|review|proposals|marks|list|show|record|totals|add|set|start|done|wait|todo|someday|cancel|withdraw|ask|answer|actual|link|unlink|label|unlabel|reorder|outlook|calendar> ... (使い方の全部: backend/cli/deck.py)"
+USAGE = "tabs deck <books|mine|order|review|proposals|marks|list|show|record|totals|add|set|start|done|wait|todo|someday|cancel|withdraw|decide|ask|answer|actual|link|unlink|label|unlabel|reorder|outlook|calendar> ... (使い方の全部: backend/cli/deck.py)"
 
 #: The backend's call: (path, form, method, timeout, body) → (HTTP status, JSON body); status 0 when nothing answered
 Call = Callable[..., tuple[int, object]]

@@ -1,7 +1,7 @@
 """Which state a row may move to, and who may move it. Pure: it takes the row before and after the
 move, the parent and the writer, and answers with the codes of what is wrong, an empty list when the move may go.
 
-The moves: a provisional row leaves only by the operator's hand (a tab may still cancel its own mistake), a task is done
+The moves: a provisional row leaves only by the operator's hand or on the operator's own words (a tab may still cancel its own mistake), a task is done
 only with its proof, a row that needs a human answer is done only by a human write, a project is closed by its owner, a
 task by its assignee, a goal by the operator, a row that still names whom it waits on is not done, a row whose dependency is
 not closed is neither taken up nor done, a row is cancelled only with a reason, a task or subtask enters `doing` only with
@@ -43,7 +43,7 @@ def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer
 
 
 def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]:
-    if before.state is State.PROVISIONAL and after.state is not State.CANCELLED and not writer.is_human:
+    if before.state is State.PROVISIONAL and after.state is not State.CANCELLED and not writer.answers_for_human:
         return ["operator_only:confirm_provisional"]
     if after.state is State.DONE and before.needs_human and not writer.answers_for_human:
         return ["human_answer_required"]

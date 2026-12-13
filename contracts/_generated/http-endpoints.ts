@@ -2161,6 +2161,48 @@ export interface PostDeckProposalsBookProposalWithdrawResponse {
   taken: number
 }
 
+/** POST /deck/proposals/{book}/{proposal}/decide request body */
+export interface PostDeckProposalsBookProposalDecideRequest {
+  tab: string
+  /** decide on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none) */
+  operator_said?: boolean | null
+  /** decide on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there) */
+  operator_quote?: string | null
+  at?: string | null
+}
+
+/** POST /deck/proposals/{book}/{proposal}/decide response */
+export interface PostDeckProposalsBookProposalDecideResponse {
+  ok: boolean
+  /** how many entries were written */
+  settled: number
+  /** how many entries of the proposal are still to be decided */
+  left: number
+  /** the tabs told (the tab that put the proposal forward, when nothing is left and it is not the deciding tab) */
+  told: string[]
+}
+
+/** POST /deck/proposals/{book}/{proposal}/entries/{entry}/confirm request body */
+export interface PostDeckProposalsBookProposalEntriesEntryConfirmRequest {
+  tab: string
+  /** decide on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none) */
+  operator_said?: boolean | null
+  /** decide on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there) */
+  operator_quote?: string | null
+  at?: string | null
+}
+
+/** POST /deck/proposals/{book}/{proposal}/entries/{entry}/confirm response */
+export interface PostDeckProposalsBookProposalEntriesEntryConfirmResponse {
+  ok: boolean
+  /** how many entries were written */
+  settled: number
+  /** how many entries of the proposal are still to be decided */
+  left: number
+  /** the tabs told (the tab that put the proposal forward, when nothing is left and it is not the deciding tab) */
+  told: string[]
+}
+
 /** GET /deck/proposals response */
 export interface GetDeckProposalsResponse {
   ok: boolean

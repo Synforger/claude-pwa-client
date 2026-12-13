@@ -41,6 +41,7 @@ tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each w
                                        put it forward as a proposal for the operator to decide instead of writing it (below)
 tabs deck proposals [--book B]         the proposals of this tab that are not decided yet
 tabs deck withdraw <proposal id>       take back a proposal this tab put forward
+tabs deck decide <proposal id> [--entry N] --operator-said | --operator-quote <words>   decide a proposal on the operator's own words
 tabs deck outlook                      each account's 7-day window: what is due in it, what it costs, what is left
 tabs deck calendar <from> <to> [--book B]   the events of the book (this tab's by default) between two ISO 8601 times (with their offset)
 tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
@@ -107,6 +108,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   with the one-line `--reason`. A proposal rests on no word of the operator's (`--operator-said` is refused with it). The operator decides the whole bundle,
   or one row at a time; you are told once all of it is decided (`<deck-notice kind="decided" ...>`). If they disagree they say so in this conversation. `proposals`
   lists yours that are still open, and `withdraw <proposal id>` takes one back (only the tab that put it forward can).
+  When the operator says in the chat to go with the recommendations, decide with their words: `decide <proposal id> --operator-said` (or `--operator-quote <words>`, one entry with `--entry N`); without their words it is refused.
 - **A deadline is a promise.** Every write that puts one names whom it was promised to (`deadline_with`; without it
   `deadline_with_required`), and putting, moving or removing one is on the operator's words (line 3 above). A due day you may move.
 - **Name a holder a tab answers to.** An `--assignee`, `--owner` or counterpart that is none of `me`, `operator`, a tier id, or a tab's id or

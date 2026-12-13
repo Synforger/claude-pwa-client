@@ -143,6 +143,8 @@ def wrote_text(body: dict[str, Any], verb: str) -> str:
         return f"提案しました: {row_line(body['item'])}  (束 {body['proposal']}。 操作者が決めるまで着手しません)"
     if "proposal" in body:
         return f"提案しました  (束 {body['proposal']}。 操作者が決めるまで書き換わりません)"
+    if "settled" in body:
+        return f"{verb}  (書いた項目: {body['settled']}、 まだ決まっていない項目: {body['left']}){told}"
     if "taken" in body:
         return f"{verb}  (取り下げた項目: {body['taken']})"
     if "item" in body:

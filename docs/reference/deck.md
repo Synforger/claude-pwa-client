@@ -248,6 +248,8 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 `set` は `.../changes` (出せる欄は `--title`・`--done-condition`・`--deadline`・`--deadline-with` と、 `--parent` による親の付け替え。 `--parent` は `--proposal` と一緒の時だけ書けます)、
 `cancel` は `.../changes` に取りやめの理由 (`--reason`。 必須) を載せます。 提案は操作者の言葉に頼らないので、 `--operator-said` と `--operator-quote` は付けられません。
 `proposals [--book B]` はこのタブが出してまだ決まっていない束を、 `withdraw <束の番号>` は出したタブだけが束を取り下げる口です。
+`decide <束の番号> [--entry N] [--book B] --operator-said | --operator-quote <原文>` は、 操作者がチャットで「推奨どおりに」と言った時に、 その言葉を添えて束を決める口です
+(`--entry` は項目を 1 つだけ決めます)。 言葉の無い `decide` は CLI でも断ります。 決めた束の仮の行は todo になり、 変更 (親の付け替えを含む) は書かれます。
 断りの文 (`needs_approval`) は、 提案にする書き方を案内します。
 
 `mine` は、 担当 (`assignee`) が自分の段の、 済でも取り消しでもない行に加えて、 持ち主 (`owner`) が自分の段のプロジェクトの下の、 済でも取り消しでもない
@@ -376,6 +378,9 @@ Deck が作ったフォークのタブを行が閉じてから残す日数 (`bac
 - **タブの口** (`/deck/*`): `POST /deck/proposals/{book}/rows` (行を仮で出す。 `proposal` で束の名、 `reason` で理由。 `item_service.make_item` が行と項目を同じ transaction で書きます)、
   `POST /deck/proposals/{book}/changes` (`item_id` と `changes` と `proposal`・`reason`。 行は書き換えません。 締切を出す時は `deadline_with` も要ります)、
   `POST /deck/proposals/{book}/{proposal}/withdraw` (出したタブだけが取り下げます。 出した仮の行は取り消しになり、 変更の項目は決める物でなくなります。 ほかのタブは `403 deck_refused` の `not_the_proposer`)、
+  `POST /deck/proposals/{book}/{proposal}/decide` と `POST /deck/proposals/{book}/{proposal}/entries/{entry}/confirm` (操作者の言葉を添えて、 束の全部か項目を 1 つ決めます。 言葉は
+  `operator_said` (この会話の操作者の最後の発話) か `operator_quote` (会話に在る発話の一部) で、 backend が記録から確かめます。 どちらも無い書きは `403 deck_refused` の `needs_approval:decide`、
+  確かめられない quote は `409` の `operator_quote_not_found` で、 何も書きません。 出したタブと決めたタブが同じでもよく、 その時は出したタブに知らせません。 答えは操作者の口と同じ `{ok, settled, left, told}`)、
   `GET /deck/proposals` (そのタブが出した、 まだ決める物がある束)。 出す文は番人の判定を通ります
 - **操作者の口** (`/deck/operator/`): `POST /deck/operator/proposals/{book}/{proposal}/decide` (束を全部、 推奨どおりに決める。 足す行は todo にし、 変更は書き、 取りやめは取り消しにします。
   全部を 1 つの transaction で書き、 1 つでも規則が断れば何も書かずにその断りを返します) と

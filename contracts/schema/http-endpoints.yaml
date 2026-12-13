@@ -2590,6 +2590,62 @@ endpoints:
       - "only the tab that put the proposal forward may take it back: another tab is 403 deck_refused not_the_proposer"
     implementation: backend/routes/deck.py
 
+  - method: POST
+    path: /deck/proposals/{book}/{proposal}/decide
+    description: "a tab decides a whole proposal by what it recommends, on the operator's own words (`operator_said` or `operator_quote`): every row put forward is confirmed and every change written, in one transaction (= `tabs deck decide <proposal> --operator-said|--operator-quote <words>`)"
+    request_body:
+      type: object
+      properties:
+        tab: { type: string }
+        operator_said: { type: boolean, nullable: true, description: "decide on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none)" }
+        operator_quote: { type: string, nullable: true, description: "decide on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there)" }
+        at:  { type: string, nullable: true }
+      required: [tab]
+    response:
+      type: object
+      properties:
+        ok:      { type: boolean }
+        settled: { type: integer, description: "how many entries were written" }
+        left:    { type: integer, description: "how many entries of the proposal are still to be decided" }
+        told:    { type: array, items: { type: string }, description: "the tabs told (the tab that put the proposal forward, when nothing is left and it is not the deciding tab)" }
+      required: [ok, settled, left, told]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "a decision with neither operator_said nor operator_quote is 403 deck_refused needs_approval:decide and nothing is written: a tab decides a proposal only on the operator's own words, which the backend finds in the record (the proposal may be the tab's own)"
+      - "the writer carries the operator's words, so a provisional row is confirmed (to todo) and a recorded change, a re-parent included, is written, as the operator's decision writes it"
+      - "an entry that the rules refuse makes the whole decision a refusal (409/400 deck_refused with the code) and nothing is written; a proposal that does not exist is 404 deck_not_found"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/proposals/{book}/{proposal}/entries/{entry}/confirm
+    description: "a tab decides one entry of a proposal on the operator's own words (`operator_said` or `operator_quote`): a row put forward is confirmed, a change is written (= `tabs deck decide <proposal> --entry <entry> ...`)"
+    request_body:
+      type: object
+      properties:
+        tab: { type: string }
+        operator_said: { type: boolean, nullable: true, description: "decide on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none)" }
+        operator_quote: { type: string, nullable: true, description: "decide on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there)" }
+        at:  { type: string, nullable: true }
+      required: [tab]
+    response:
+      type: object
+      properties:
+        ok:      { type: boolean }
+        settled: { type: integer, description: "how many entries were written" }
+        left:    { type: integer, description: "how many entries of the proposal are still to be decided" }
+        told:    { type: array, items: { type: string }, description: "the tabs told (the tab that put the proposal forward, when nothing is left and it is not the deciding tab)" }
+      required: [ok, settled, left, told]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "a decision with neither operator_said nor operator_quote is 403 deck_refused needs_approval:decide and nothing is written: a tab decides a proposal only on the operator's own words, which the backend finds in the record (the proposal may be the tab's own)"
+      - "the writer carries the operator's words, so a provisional row is confirmed (to todo) and a recorded change, a re-parent included, is written, as the operator's decision writes it"
+      - "an entry that is not in the proposal is 404 deck_not_found"
+    implementation: backend/routes/deck.py
+
   - method: GET
     path: /deck/proposals
     description: "the proposals of a tab that still have something to decide, with their entries (= `tabs deck proposals`)"
