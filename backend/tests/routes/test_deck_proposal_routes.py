@@ -36,13 +36,15 @@ def test_a_tab_puts_rows_forward_as_provisional_and_the_screen_reads_them_in_one
 def test_a_change_is_shown_with_what_it_would_write_and_is_written_by_the_operators_decision_only(deck_env):
     ids = make_tree(deck_env)
     put = deck_env.client.post("/deck/proposals/personal/changes", json={
-        "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed", "deadline": "2026-12-20"}, "proposal": "rename", "reason": "clearer"})
+        "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed", "deadline": "2026-12-20", "deadline_with": "the client"}, "proposal": "rename", "reason": "clearer"})
     assert put.status_code == 200, put.text
     assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Task"
     (bundle,) = _proposals(deck_env)
     (entry,) = bundle["entries"]
     assert entry["kind"] == "change" and entry["changes"]["title"] == {"from": "Task", "to": "Renamed"}
     assert entry["changes"]["deadline"] == {"from": None, "to": "2026-12-20"} and entry["cancel"] is None
+    bare = deck_env.client.post("/deck/proposals/personal/changes", json={"tab": "ses_deck", "item_id": ids["task"], "changes": {"deadline": "2026-12-21"}})
+    assert bare.status_code == 400 and "deadline_with_required" in bare.text
     decided = deck_env.screen.post(f"/deck/operator/proposals/personal/{bundle['id']}/decide")
     assert decided.status_code == 200 and (decided.json()["settled"], decided.json()["left"]) == (1, 0)
     assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Renamed"

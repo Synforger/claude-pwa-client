@@ -21,7 +21,7 @@ CANCEL = "cancel"
 
 def change_problems(item: Item, changes: Mapping[str, Any]) -> list[str]:
     """The codes of what is wrong with putting `changes` forward for `item`: nothing to change, a field that is not one of those a proposal
-    carries, an empty title, a date that is not one, a cancel with no reason, or a row that is closed already."""
+    carries, an empty title, a date that is not one, a deadline with nobody named, a cancel with no reason, or a row that is closed already."""
     problems: list[str] = []
     if not changes:
         return ["proposal_change_empty"]
@@ -34,6 +34,8 @@ def change_problems(item: Item, changes: Mapping[str, Any]) -> list[str]:
     deadline = changes.get("deadline")
     if deadline and not is_valid_date(deadline):
         problems.append("invalid_date:deadline")
+    if deadline and is_valid_date(deadline) and is_blank(changes.get("deadline_with", item.deadline_with)):
+        problems.append("deadline_with_required")
     if CANCEL in changes and is_blank(changes[CANCEL]):
         problems.append("cancel_reason_required")
     return problems
