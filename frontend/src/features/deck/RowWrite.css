@@ -7,4 +7,4 @@
   min-height: 24px; padding: 0; font: inherit; color: inherit; background: none; border: none; border-bottom: 1px dotted currentColor; cursor: pointer;
 }
 /* The state a goal has to reach to be done: one line under the band's head, as the obstacle is. */
-.deck-goal-condition { flex: 1 0 100%; margin: 0; padding-left: 32px; font-size: 12px; color: #cdbb85; overflow-wrap: anywhere; }
+.deck-goal-condition { flex: 1 0 100%; min-width: 0; margin: 0; padding-left: 32px; font-size: 12px; color: #cdbb85; overflow-wrap: anywhere; }

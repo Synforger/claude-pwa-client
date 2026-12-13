@@ -7,6 +7,7 @@ const textNode = (className, text) => {
   const node = document.createElement('span')
   node.className = className
   node.textContent = text
+  node.title = text
   return node
 }
 
