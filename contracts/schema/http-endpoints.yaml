@@ -1987,6 +1987,7 @@ endpoints:
               labels:                { type: array, items: { type: string } }
               marks:                 { type: array, items: { type: string }, description: "the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale" }
               rank:                  { type: integer, nullable: true, description: "the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row)" }
+              done_at:               { type: string, nullable: true, description: "when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done" }
             required: [id, book, level, title, state, position, labels, marks]
       required: [ok, books, items]
     response_kind: json

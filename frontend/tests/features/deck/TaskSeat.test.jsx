@@ -96,6 +96,22 @@ describe('the bar', () => {
     fireEvent.click(screen.getByTestId('deck-task-help'))
     expect(screen.queryByTestId('deck-task-legend')).toBeNull()
   })
+
+  it('opens the reading of the board under the legend when the kanban is the open view, and only then', async () => {
+    await show()
+    fireEvent.click(screen.getByTestId('deck-task-help'))
+    expect(screen.queryByTestId('deck-kanban-help-panel')).toBeNull()
+    pickView('kanban')
+    await screen.findByTestId('deck-kanban-board')
+    expect(screen.getAllByTestId('deck-task-help')).toHaveLength(1)
+    expect(screen.getByTestId('deck-task-legend')).toBeTruthy()
+    const panel = screen.getByTestId('deck-kanban-help-panel')
+    expect(within(panel).getAllByTestId('deck-kanban-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['board', 'levels', 'states', 'handle', 'refused', 'marks', 'scope'])
+    expect(within(panel).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Sub'])
+    pickView('gantt')
+    expect(screen.queryByTestId('deck-kanban-help-panel')).toBeNull()
+    expect(screen.getByTestId('deck-task-legend')).toBeTruthy()
+  })
 })
 
 describe('the tiers', () => {

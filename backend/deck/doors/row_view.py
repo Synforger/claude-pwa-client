@@ -13,14 +13,16 @@ from backend.deck.rules.totals import Amounts, Totals
 from backend.deck.vocabulary import Mark
 
 
-def row_json(book: str, item: Item, labels: Sequence[str] = (), marks: Sequence[Mark] = (), rank: int | None = None) -> dict[str, Any]:
-    """The row with every field, and the book, labels, marks and place in the one order."""
+def row_json(book: str, item: Item, labels: Sequence[str] = (), marks: Sequence[Mark] = (), rank: int | None = None,
+             done_at: str | None = None) -> dict[str, Any]:
+    """The row with every field, and the book, labels, marks, place in the one order and the time the record moved it into done."""
     values: dict[str, Any] = {name: getattr(item, name) for name in FIELD_NAMES}
     for name, value in values.items():
         if isinstance(value, Enum):
             values[name] = value.value
     values["candidates"] = list(item.candidates)
-    return {**values, "book": book, "labels": list(labels), "marks": [mark.value for mark in marks], "rank": rank}
+    return {**values, "book": book, "labels": list(labels), "marks": [mark.value for mark in marks], "rank": rank,
+            "done_at": done_at}
 
 
 def amounts_json(amounts: Amounts | None) -> dict[str, float] | None:
