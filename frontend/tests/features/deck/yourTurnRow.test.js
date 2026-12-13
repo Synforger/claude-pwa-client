@@ -128,17 +128,15 @@ describe('dueMarkOf', () => {
 describe('the way of a question under the standing rows', () => {
   const { open } = realYourTurn()
 
-  it('is one step, the innermost standing row, instead of the same three lines for every question', () => {
-    expect(open[0].path).toHaveLength(3)
+  it('shows the goal and the project above a question even when they are standing rows', () => {
     expect(open[0].path.map((step) => step.permanent_key)).toEqual(['goal:daily', expect.stringContaining('project:daily:'), expect.stringContaining('task:waiting:')])
-    expect(rowOf(open[0], TODAY).way).toEqual([{ level: 'task', title: WAITING }])
+    expect(rowOf(open[0], TODAY).way.map((step) => step.level)).toEqual(['goal', 'project', 'task'])
+    expect(rowOf(open[0], TODAY).way.at(-1)).toEqual({ level: 'task', title: WAITING })
   })
 
-  it('keeps the rows of a real goal after the standing ones, and every row of a way with none', () => {
-    const standing = { permanent_key: 'goal:daily' }
-    const entry = { ...QUESTION, path: [{ id: 20, level: 'goal', title: 'Standing', ...standing }, { id: 5, level: 'project', title: 'Real project' }, { id: 6, level: 'task', title: 'Real task' }] }
+  it('keeps every row of a way', () => {
+    const entry = { ...QUESTION, path: [{ id: 20, level: 'goal', title: 'Standing', permanent_key: 'goal:daily' }, { id: 5, level: 'project', title: 'Real project' }, { id: 6, level: 'task', title: 'Real task' }] }
     expect(rowOf(entry, TODAY).way.map((step) => step.title)).toEqual(['Standing', 'Real project', 'Real task'])
-    expect(rowOf({ ...entry, path: [entry.path[0], { ...entry.path[1], permanent_key: 'project:daily:x' }, entry.path[2]] }, TODAY).way.map((step) => step.title)).toEqual(['Real project', 'Real task'])
     expect(rowOf(QUESTION, TODAY).way).toHaveLength(3)
   })
 })

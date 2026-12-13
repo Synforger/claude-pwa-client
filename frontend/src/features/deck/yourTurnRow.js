@@ -54,13 +54,12 @@ export function counterpartOf(id, tab) {
 export const needsOpening = (counterpart) => counterpart.kind === 'gone' || counterpart.asleep
 
 /**
- * The steps of the way as the screen draws them: the standing rows at the head of it (the goal of the daily errands, the tab's errands, "waiting for
- * a decision": the same three lines for every question under them) are one step, the innermost of them; the rows after them stay as they are.
- * @param {{ id: number, level: string, title: string, permanent_key?: string | null }[]} path the rows above the subtask, the goal first; a standing row has a `permanent_key`
+ * The steps of the way as the screen draws them: every row above the subtask, the goal first, standing rows too, so that a row always shows the
+ * goal and the project it belongs to.
+ * @param {{ id: number, level: string, title: string }[]} path the rows above the subtask, the goal first
  */
 function wayOf(path) {
-  const last = path.findLastIndex((step) => !!step.permanent_key)
-  return path.slice(last === -1 ? 0 : last).map((step) => ({ level: step.level, title: step.title }))
+  return path.map((step) => ({ level: step.level, title: step.title }))
 }
 
 /**

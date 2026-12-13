@@ -1,5 +1,5 @@
 // One proposal (the bundle a tab put forward) as one card, as a pull request is read. Shut it says what the proposal does (the sentence the tab
-// gave it; a bundle made before there was one says how many rows it adds, moves and cancels instead), under it those counts and the places the
+// gave it; a bundle made before there was one names the titles of its first rows and how many rows it adds, moves and cancels instead), under it those counts and the places the
 // rows land in, who put it forward (the tier and the tab's title, never the tab's id), why and out of what conversation, and the "Talk ›" to that
 // conversation; the ▸ opens the tree of what it would do, drawn with the parts of the list (ProposalTree), and the one button that decides the
 // whole bundle by what it recommends. The rows of no proposal stand in one card of their own, whose heading says so.
@@ -18,6 +18,8 @@ import { counterpartOf } from './yourTurnRow.js'
 
 const FORK_MARK = '⑂'
 const COUNT_ORDER = ['add', 'move', 'cancel', 'edit']
+// how many row titles the heading of a bundle with no sentence names
+const UNTITLED_SHOWN = 2
 
 /** Decide the bundle: one door for a proposal, and for the provisional rows of no proposal one confirm for each row. */
 async function decideBundle(bundle) {
@@ -30,6 +32,13 @@ async function decideBundle(bundle) {
 function countsText(entries, t) {
   const counts = countsOf(entries)
   return COUNT_ORDER.filter((kind) => counts[kind] > 0).map((kind) => t(`deck.proposal_n_${kind}`, { count: counts[kind] })).join(t('deck.proposal_n_sep'))
+}
+
+/** The heading of a bundle made before it carried a sentence of what it does: the titles of its first rows and what it does to them. */
+function untitledText(entries, counts, t) {
+  const titles = entries.slice(0, UNTITLED_SHOWN).map((entry) => t('deck.proposal_quoted', { title: entry.item.title })).join('')
+  const more = entries.length - UNTITLED_SHOWN
+  return t('deck.proposal_untitled', { titles, more: more > 0 ? t('deck.proposal_untitled_more', { count: more }) : '', counts })
 }
 
 /** Who put the bundle forward: the tier as the list names it, and the title of the tab (a fork with its mark); a tab that is gone leaves the tier. */
@@ -48,7 +57,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
   const [deciding, setDeciding] = useState(false)
   const [error, setError] = useState(null)
   const counts = countsText(bundle.entries, t)
-  const heading = loose ? t('deck.proposal_loose_title', { count: bundle.entries.length }) : bundle.summary || counts
+  const heading = loose ? t('deck.proposal_loose_title', { count: bundle.entries.length }) : bundle.summary || untitledText(bundle.entries, counts, t)
   const places = routeOf(bundle.entries, bookRows)
   const who = whoText(bundle, counterpart, withAgent)
 
