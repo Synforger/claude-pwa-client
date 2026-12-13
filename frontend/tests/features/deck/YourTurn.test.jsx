@@ -519,10 +519,11 @@ describe('the proposals', () => {
     expect(entryOf('Tables and rules')).toBeUndefined()
   })
 
-  it('words the button of a row to add and of a change differently', async () => {
+  it('words the button of an entry "Pass only this row" and the button of the card "Pass this proposal", apart from the "Decide by the recommendation" of a question', async () => {
     await openCard()
-    expect(textOf(entryOf('Maybe a map screen'), 'deck-proposal-confirm')).toBe('Confirm this row')
-    expect(textOf(entryOf('Tables and rules'), 'deck-proposal-confirm')).toBe('Confirm this change')
+    expect(textOf(entryOf('Maybe a map screen'), 'deck-proposal-confirm')).toBe('Pass only this row')
+    expect(textOf(entryOf('Tables and rules'), 'deck-proposal-confirm')).toBe('Pass only this row')
+    expect(textOf(card(), 'deck-proposal-decide')).toBe('Pass this proposal')
   })
 
   it('shows what the backend says when a decision is refused, and keeps the card', async () => {
