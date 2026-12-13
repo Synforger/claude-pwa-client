@@ -41,7 +41,7 @@ import { orderFieldsOf } from './landingOrder.js'
 import { useHeldWhileTouching } from './useHeldWhileTouching.js'
 import { useDockedDrawer } from './useDockedDrawer.js'
 import { setDrawerOpen } from './dockedDrawerOpen.js'
-import { accountLabelOf, unpinTargetOf } from './sessionAccounts.js'
+import { accountLabelOf, pinTargetOf, unpinTargetOf } from './sessionAccounts.js'
 import SameLoginNote from '../../_common/SameLoginNote.jsx'
 import { formatContext, isApiTab } from '../../_common/apiTab.js'
 import { loadOpened, toggleOpened } from './sessionTree.js'
@@ -625,6 +625,7 @@ export default function SessionDrawer() {
                       session={s}
                       accountCount={accounts.length}
                       unpinTo={unpinTargetOf(s, menuTierAccounts, accounts, defaultAccountId)}
+                      pinTo={pinTargetOf(menuTierAccounts, accounts)}
                       onSetPinned={(id, pinned) => { setMenuFor(null); onSetAccountPinned(id, pinned) }}
                     />
                     <TabAccountMenuItems

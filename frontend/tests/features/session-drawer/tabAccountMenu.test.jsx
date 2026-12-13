@@ -149,6 +149,19 @@ describe('a tier that forces the account of the child tabs (only)', () => {
     expect(find('session-child-account-overridden')).toBeNull()
   })
 
+  it('says, under the entry that pins a tab that runs on another account than it belongs to, where the pin sends it', async () => {
+    tabAccounts = { ses_a: { child_forced: null, unpin_to: null, pin_to: 'personal' } }
+    const { find } = await menuOf(tab())
+    const note = await waitFor(() => { expect(find('session-account-pin-to')).not.toBeNull(); return find('session-account-pin-to') })
+    expect(note.textContent).toBe('固定すると 個人 に戻ります')
+    cleanup()
+    tabAccounts = { ses_a: { child_forced: null, unpin_to: null, pin_to: null } }
+    const none = await menuOf(tab())
+    await shown(none.find, 'session-account-pin-toggle')
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(none.find('session-account-pin-to')).toBeNull()
+  })
+
   it('says, under the entry that unpins a pinned tab, the account it moves to at its next break', async () => {
     tabAccounts = { ses_a: { child_forced: null, unpin_to: 'personal' } }
     const { find } = await menuOf(tab({ account_pinned: true }))

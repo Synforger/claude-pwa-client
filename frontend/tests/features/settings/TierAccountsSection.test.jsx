@@ -351,6 +351,19 @@ describe('only: the default, or one account only', () => {
       only: { parent: 'personal', child: null } }]))
   })
 
+  it('says, before saving, that an only parent is also the default value when the row has none', async () => {
+    backend(withTable(TABLE))
+    await open()
+    expect(card('default').queryByTestId('settings-tier-writes-default')).toBeNull()
+    choose(card('default').getByTestId('settings-tier-only-parent'), 'personal')
+    expect(card('default').getByTestId('settings-tier-writes-default').textContent).toBe('既定の値も 個人 になります')
+    choose(card('default').getByTestId('settings-tier-only-parent'), '')
+    expect(card('default').queryByTestId('settings-tier-writes-default')).toBeNull()
+    // a row that has its own default value says nothing
+    choose(card(COMPANY).getByTestId('settings-tier-only-parent'), 'personal')
+    expect(card(COMPANY).queryByTestId('settings-tier-writes-default')).toBeNull()
+  })
+
   it('warns that an only parent loses the connectors of the account that falls back to it, and only then', async () => {
     backend(withTable(WITH_HIERARCHY))
     await open()

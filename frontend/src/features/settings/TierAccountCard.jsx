@@ -42,6 +42,9 @@ export default function TierAccountCard({ mark, row, tier, options, accounts, hi
     ...options.map(option => ({ value: option.value, label: t('settings.tiers.only_option', { account: option.label }) })),
   ]
   const lost = draft.onlyParent ? accountLostBy(accounts, draft.onlyParent) : null
+  // with no default value of its own, an only parent is also written as the default value (the row needs both)
+  const writesDefault = !draft.parent && draft.onlyParent
+    ? options.find(option => option.value === draft.onlyParent)?.label ?? draft.onlyParent : null
 
   return (
     <section className="settings-card" data-testid={`settings-tier-${mark ?? 'default'}`}>
@@ -83,6 +86,11 @@ export default function TierAccountCard({ mark, row, tier, options, accounts, hi
         </div>
       )}
       {lacksParent && <div className="settings-note warn">{t('settings.tiers.need_parent')}</div>}
+      {writesDefault && (
+        <div className="settings-note" data-testid="settings-tier-writes-default">
+          {t('settings.tiers.only_writes_default', { account: writesDefault })}
+        </div>
+      )}
       <SaveBar dirty={(changed || hierarchy) && !lacksParent} invalid={lacksLabel} saving={saving} saved={saved}
         reasons={reasons} action={hierarchy ? t('settings.tiers.save_hierarchy') : undefined} onSave={save}
         testId="settings-tier-save" />
