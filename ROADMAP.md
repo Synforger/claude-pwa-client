@@ -10,11 +10,10 @@
 - 添付ファイル送信 / 履歴永続化 / 会話のフォーク
 - ステータスバー (モデル / 残予算 / 使用率)
 - マルチアカウント (個人 / 会社 を切替)
-- デスクトップ画面共有 (任意、 [setup/path-b-screenshare.md](docs/setup/path-b-screenshare.md))
 
 ## 今後やる予定
 
-- iOS native の画面共有 (= 音声修正 / PiP / 入力プラグイン / 通知 extension)。 ブラウザ経由の Path B は既に動作、 これは AltStore 配布前提の native アプリ版
+- iOS native の画面共有 (= 音声修正 / PiP / 入力プラグイン / 通知 extension)。 AltStore 配布前提の native アプリ版
 - 旧 stream endpoint 群の退役 (= `/jsonl/stream/*` / `/sessions/{status,overview}/stream` / `/views/ws`。 統合接続 [`/stream/unified`](docs/internals/protocol/streams.md) が既定化済みのため、 安定運用を確認したのちに legacy 経路と `cpc_transport` 切替 flag を削除する)
 
 ## 検討中 (= まだ着手していない)

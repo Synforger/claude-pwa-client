@@ -3,8 +3,7 @@
  *
  * 配置: topbar 直下の flex item。 高さは画面に対する % で、 下端の取っ手をドラッグして変える
  * (= 既定 30%、 範囲と保存は bandHeight.js。 ここの 30dvh は JS が高さを渡す前の初期値)。
- * 拡張の画面は 16:9 の映像ではないので、 画面共有の帯 (= 16:9) とは揃えない。 status bar / topbar /
- * チャット入力欄は隠さない。 畳んだ時は高さ 0 にするだけで iframe は残す (= 音や接続を切らない)。
+ * status bar / topbar / チャット入力欄は隠さない。 畳んだ時は高さ 0 にするだけで iframe は残す (= 音や接続を切らない)。
  * ============================================================ */
 
 .extension-band {
@@ -42,6 +41,15 @@
   height: 100%;
   border: 0;
   display: block;
+}
+
+/* An extension this screen cannot open: the band says so where the frame would be. */
+.extension-unopenable {
+  margin: 0;
+  padding: 16px;
+  color: #ddd;
+  font-size: 13px;
+  text-align: center;
 }
 
 /* 開いていない拡張も動かし続けるため display: none は使わない (= 大きさだけ 0 にして隠す)。 */

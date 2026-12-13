@@ -1,8 +1,8 @@
-// 拡張 (= 別 repo のアプリを `/ext/<id>/` で iframe に嵌める口) の一覧。
+// 拡張 (= 別 repo のアプリを iframe に嵌める口) の一覧と、 枠に出す URL。
 //
 // backend の `GET /extensions` が config の宣言を返し、 各 path に HEAD を 1 回投げて 2xx の物だけを
-// 残す (= 画面共有の `useMoonlightAvailable` と同じ判定)。 宣言していても Tailscale Serve に載って
-// いない拡張はボタンを出さない。 🧩 の一覧 (= ExtensionMenu) と枠 (= ExtensionHost) が同じ結果を読むので、 取れた
+// 残す。 宣言していても Tailscale Serve に載っていない拡張はボタンを出さない (= client と別の origin の
+// 拡張は判定せずに出す)。 🧩 の一覧 (= ExtensionMenu) と枠 (= ExtensionHost) が同じ結果を読むので、 取れた
 // 一覧は module に 1 つ持ち、 PWA の再読込まで使う。 タブの段ごとの URL だけは、 枠が取り直す
 // (= `useExtensionsForTab`)。
 //
@@ -13,11 +13,12 @@ import { apiFetch } from '../../_common/api.js'
 import { subscribe as subscribeUi, getSnapshot as getUiSnapshot } from '../../state/ui.js'
 
 // 宣言の一覧から、 head(path) が true を返した物だけを宣言順で残す。 1 件の失敗は他を巻き込まない。
-// URL を持つ拡張 (= `url` / `tab_urls`) は別の origin にあって HEAD の返事を読めないので、 判定せずに残す。
+// URL を持つ拡張 (= `url` / `tab_urls` / `https_port`) は別の origin にあって HEAD の返事を読めないので、
+// 判定せずに残す。
 export async function resolveReachable(declared, head) {
   if (!Array.isArray(declared)) return []
   const reachable = await Promise.all(declared.map(async (ext) => {
-    if (ext.url || ext.tab_urls) return true
+    if (ext.url || ext.tab_urls || ext.https_port) return true
     try {
       return await head(ext.path)
     } catch {
@@ -95,9 +96,24 @@ export function useExtensionsFailed() {
   return useSyncExternalStore(subscribe, getLoaded).failed
 }
 
+// The names a screen opened on the machine itself has in its address, where no `https_port` is served.
+const LOOPBACK_HOSTNAMES = ['localhost', '127.0.0.1', '[::1]']
+
+// Where an extension with an origin of its own is for the screen at `page`: its port on the host name of the screen,
+// or `local_url` on a loopback address (null when it has none).
+function ownOriginUrl(ext, page) {
+  if (LOOPBACK_HOSTNAMES.includes(page.hostname)) return ext.local_url || null
+  return `https://${page.hostname}:${ext.https_port}${ext.path}`
+}
+
 // 枠に出す URL: そのタブの段の URL、 無ければ全部のタブの URL、 どちらも無ければ拡張の置き場。
-export function frameUrl(ext, tabId) {
-  return ext.tab_urls?.[tabId] || ext.url || ext.path
+// An extension with `https_port` never gets the client's own origin, whatever the settings say (a page there reads
+// what the screen stored): null when this screen has no other address for it.
+export function frameUrl(ext, tabId, page = globalThis.location) {
+  const written = [ext.tab_urls?.[tabId], ext.url]
+  if (!ext.https_port) return written.find(Boolean) || ext.path
+  const elsewhere = (url) => url && new URL(url).origin !== page.origin
+  return [...written, ownOriginUrl(ext, page)].find(elsewhere) || null
 }
 
 // `useExtensions` の段ごとの URL を新しくした物。 段ごとの URL を持つ拡張がある時だけ、 タブを切り替えた時と

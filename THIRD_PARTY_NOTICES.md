@@ -263,9 +263,6 @@ pipecat-client-ios-small-webrtc だけは、 手を入れた写しを `shell/ios
 |---|---|---|---|
 | Claude Code CLI | Anthropic Commercial Terms | Anthropic | backend が PTY 経由で subprocess 起動 |
 | claude-agent-sdk | MIT | Anthropic | Python dependency (= MCP / tool dispatch 経路) |
-| Sunshine | GPL-3.0 | LizardByte | Path B 限定、 HTTP / WebRTC 連携 |
-| moonlight-web-stream | GPL-3.0 | MrCreativ3001 | Path B 限定、 ユーザが個別 build した web server を `<iframe src="/moonlight/">` で読み込み (= 本リポは source / binary 非同梱、 iframe は separate document context = aggregation) |
-| Moonlight (Game Streaming, native client) | GPL-3.0 | Moonlight Game Streaming Project | **使用しない** (= PWA はブラウザ完結、 native client は経路に居ない) |
 | Tailscale | BSD-3-Clause (client) | Tailscale Inc. | tailnet 経由配信、 本リポは tailnet 参加のみ |
 | VOICEVOX 互換の音声合成 engine (= VOICEVOX ENGINE / AivisSpeech Engine など) | engine による (= LGPL-3.0 ほか) | 各 engine の作者 | 声の機能を使う時だけ、 backend が HTTP で呼ぶ (= 利用者が別に起動する) |
 | whisper.cpp (`whisper-server`) | MIT | The ggml authors | 声の機能で聞き取りを使う時だけ、 backend が HTTP で呼ぶ (= 利用者が別に起動する) |

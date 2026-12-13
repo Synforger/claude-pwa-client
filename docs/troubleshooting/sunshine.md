@@ -6,7 +6,7 @@
 
 ## 背景
 
-Sunshine (= moonlight host daemon) は画面共有 encoder の中で `phys_footprint`
+Sunshine (= 画面配信の host daemon) は画面共有 encoder の中で `phys_footprint`
 が単調増加する既知のリークがある。 観測実績:
 
 - 5 日連続稼働で `phys_footprint` 40 GB まで膨張

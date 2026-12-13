@@ -79,33 +79,21 @@ describe('state/ui — 更新セマンティクス', () => {
   })
 })
 
-describe('state/ui — 帯の枠 (= 画面共有 / 拡張) は同時に 1 つ', () => {
-  it('拡張を開くと画面共有が閉じ、 画面共有を開くと拡張が畳まれる', () => {
-    setOverlay('desktopOpen', true)
-    setOverlay('extensionOpen', 'notes')
-    expect(getSnapshot().overlays.desktopOpen).toBe(false)
-    expect(getSnapshot().overlays.extensionOpen).toBe('notes')
-    setOverlay('desktopOpen', true)
-    expect(getSnapshot().overlays.desktopOpen).toBe(true)
-    expect(getSnapshot().overlays.extensionOpen).toBe(null)
-  })
-
-  it('Deck の画面も同じ枠に数える (= 開くと拡張と画面共有が閉じ、 拡張を開くと Deck が閉じる)', () => {
+describe('state/ui — 帯の枠 (= 拡張 / Deck の画面) は同時に 1 つ', () => {
+  it('Deck の画面を開くと拡張が畳まれ、 拡張を開くと Deck が閉じる', () => {
     setOverlay('extensionOpen', 'notes')
     setOverlay('deck', true)
     expect(getSnapshot().overlays.extensionOpen).toBe(null)
-    setOverlay('desktopOpen', true)
+    setOverlay('extensionOpen', 'notes')
     expect(getSnapshot().overlays.deck).toBe(false)
-    setOverlay('deck', true)
-    expect(getSnapshot().overlays.desktopOpen).toBe(false)
-    setOverlay('deck', false)
+    expect(getSnapshot().overlays.extensionOpen).toBe('notes')
   })
 
   it('拡張どうしは切り替わり、 閉じる操作は他の帯に触らない', () => {
     setOverlay('extensionOpen', 'notes')
     setOverlay('extensionOpen', 'budget')
     expect(getSnapshot().overlays.extensionOpen).toBe('budget')
-    setOverlay('desktopOpen', false)
+    setOverlay('deck', false)
     expect(getSnapshot().overlays.extensionOpen).toBe('budget')
     setOverlay('extensionOpen', null)
     expect(getSnapshot().overlays.extensionOpen).toBe(null)

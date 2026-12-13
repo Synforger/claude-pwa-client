@@ -4,8 +4,7 @@ backend は POSIX 前提の機能 (PTY / tmux / lsof) を利用するため Wind
 動作しない。 Windows で利用する場合は WSL2 (Ubuntu) の中で Linux 版 backend を動かす。
 frontend は Windows 側のブラウザから Tailscale 経由でそのままアクセスできる。
 
-[Path A](./path-a-chat.md) の手順を WSL2 用に置き換えたものが以下。 画面共有が必要な
-場合は本 file の手順を完了してから [Path B](./path-b-screenshare.md) に進む。
+[Path A](./path-a-chat.md) の手順を WSL2 用に置き換えたものが以下。
 
 ## 1. WSL2 のインストール
 

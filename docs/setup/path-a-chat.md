@@ -1,8 +1,6 @@
 # Path A: チャット + 通知 セットアップ
 
-最小構成 (= チャット + Web Push 通知のみ)。 画面共有が不要であればこの Path A だけで
-完結する。 画面共有まで欲しい場合は本 file の手順を完了してから
-[Path B: デスクトップ画面共有](./path-b-screenshare.md) に進む。 Windows ホストの場合は
+最小構成 (= チャット + Web Push 通知のみ)。 Windows ホストの場合は
 代わりに [Windows (WSL2) セットアップ](./windows-wsl.md) を参照。
 
 ## 必要なもの

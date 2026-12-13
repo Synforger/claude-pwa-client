@@ -1,12 +1,15 @@
 """config.json の `extensions` の読み取りと GET /extensions の shape。
 
-拡張の置き場は `/ext/<id>/` に固定で、 config は id / title / icon / view / urls を持つ。 不正な 1 件は
-その 1 件だけ捨て、 理由は起動時の warn に出る。 `urls` は枠に出す URL を、 全部のタブの分と段ごとの分で持つ。
+拡張の path は `/ext/<id>/` に固定で、 config は id / title / icon / view / https_port / urls を持つ。 不正な
+1 件はその 1 件だけ捨て、 理由は起動時の warn に出る。 `https_port` は client と別の origin で配る port、
+`urls` は枠に出す URL (= 全部のタブの分、 段ごとの分、 loopback で開いた画面の分)。
 """
 from __future__ import annotations
 
 import json
 import logging
+
+import pytest
 
 import backend._common.config as config_mod
 from backend._common.state import SessionDef, sessions_meta
@@ -200,3 +203,42 @@ def test_a_url_that_cannot_be_used_is_left_out_and_the_extension_stays(tmp_path,
     said = [r.getMessage() for r in caplog.records if "config.extensions" in r.getMessage()]
     assert len(said) == 6
     assert not any("tiers/secret" in line for line in said)
+
+
+def test_an_extension_with_its_own_port_says_the_port_and_its_local_address(tmp_path, monkeypatch):
+    _write_config(tmp_path, monkeypatch, {"extensions": [
+        {"id": "daw", "https_port": 8444, "urls": {"local": "http://127.0.0.1:8090/"}},
+        {"id": "plain", "https_port": 8445},
+    ]})
+    daw, plain = list_extensions()
+    assert (daw["path"], daw["https_port"], daw["local_url"]) == ("/ext/daw/", 8444, "http://127.0.0.1:8090/")
+    assert plain["https_port"] == 8445 and "local_url" not in plain
+    for item in (daw, plain):
+        http.GetExtensionsResponseItem.model_validate(item)
+
+
+@pytest.mark.parametrize("port", [443, 0, 65536, "8444", True, None, 8444.0])
+def test_an_unusable_port_drops_the_extension_so_it_never_lands_on_the_clients_origin(
+        tmp_path, monkeypatch, caplog, port):
+    _write_config(tmp_path, monkeypatch, {"agents": {"a": {}}, "extensions": [
+        {"id": "daw", "https_port": port}, {"id": "other"},
+    ]})
+    assert [e["id"] for e in list_extensions()] == ["other"]
+    with caplog.at_level(logging.WARNING):
+        config_mod.validate_runtime_paths()
+    assert any("config.extensions[0] dropped: https_port" in r.getMessage() for r in caplog.records)
+
+
+def test_a_local_address_that_cannot_be_used_or_has_no_port_is_left_out(tmp_path, monkeypatch, caplog):
+    _write_config(tmp_path, monkeypatch, {"agents": {"a": {}}, "extensions": [
+        {"id": "daw", "https_port": 8444, "urls": {"local": "/ext/daw/"}},
+        {"id": "plain", "urls": {"local": "http://127.0.0.1:8090/"}},
+    ]})
+    daw, plain = list_extensions()
+    assert daw["https_port"] == 8444 and "local_url" not in daw
+    assert "local_url" not in plain
+    with caplog.at_level(logging.WARNING):
+        config_mod.validate_runtime_paths()
+    said = [r.getMessage() for r in caplog.records if "config.extensions" in r.getMessage()]
+    assert any("config.extensions[0].urls.local: it must be an http(s) address" in m for m in said)
+    assert any("config.extensions[1].urls.local: only an extension with https_port" in m for m in said)

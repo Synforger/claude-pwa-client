@@ -385,9 +385,13 @@ export interface GetExtensionsResponseItem {
   icon: string
   /** /ext/<id>/ (= id から導出、 config には書かない) */
   path: string
+  /** 拡張を client と別の origin で配る https の port。 画面は自分の hostname のこの port の path を開く (= config に無ければ key ごと無い) */
+  https_port?: number
+  /** 画面を loopback の address で開いている時に https_port の代わりに開く URL (= config の urls.local。 無ければ key ごと無い) */
+  local_url?: string
   /** 開き方。 band = チャットの上の帯、 page = 入力欄の上を全部使う頁 (= 未指定なら band) */
   view: "band" | "page"
-  /** 枠に path の代わりに出す URL (= config の urls.default。 無ければ key ごと無い) */
+  /** 枠に拡張の置き場の代わりに出す URL (= config の urls.default。 無ければ key ごと無い) */
   url?: string
   /** タブの id → そのタブの段の URL (= urls.tiers の行が当たるタブだけが並ぶ)。 urls.tiers を持つ拡張だけにある key */
   tab_urls?: Record<string, unknown>

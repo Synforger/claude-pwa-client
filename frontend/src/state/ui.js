@@ -1,5 +1,5 @@
 // UI 局所 state (= state-trace.md § 5)。 overlay 13 個 + scroll 4 ref + keyboard 5 modifier +
-// viewModes + desktopOpen + extensionOpen + planOpen + storageWarnDismissed。 localStorage 永続化対象は viewModes
+// viewModes + extensionOpen + planOpen + storageWarnDismissed。 localStorage 永続化対象は viewModes
 // と unread 関連、 残りは ephemeral と同じく非永続。
 
 import { createStore } from './_store.js'
@@ -16,7 +16,6 @@ const INITIAL = {
     confirmEnd: false,
     confirmStop: false,
     confirmDelete: null,
-    desktopOpen: false,
     extensionOpen: null,  // 開いている拡張の id (= null で全部畳む)
     deck: false,          // Deck の画面 (= 拡張の頁と同じ場所に開く)
     planOpen: false,
@@ -45,9 +44,9 @@ const store = createStore(INITIAL, { name: 'ui' })
 export const getSnapshot = () => store.getSnapshot()
 export const subscribe = (listener) => store.subscribe(listener)
 
-// チャットの上に出る枠 (= 画面共有 / 拡張 / Deck の画面)。 同時に開くのは 1 つだけで、 1 つを開くと他は閉じる
+// チャットの上に出る枠 (= 拡張 / Deck の画面)。 同時に開くのは 1 つだけで、 1 つを開くと他は閉じる
 // (= 縦に積み重なるとチャットが押し出される)。 閉じた値は各 key の初期値 (= false / null)。
-const BAND_OVERLAYS = ['desktopOpen', 'extensionOpen', 'deck']
+const BAND_OVERLAYS = ['extensionOpen', 'deck']
 
 export function setOverlay(key, value) {
   store.setState(prev => {

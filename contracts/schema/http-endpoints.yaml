@@ -608,8 +608,10 @@ endpoints:
           title: { type: string, description: "一覧の名前と iframe の title (= 未指定なら id)" }
           icon:  { type: string, description: "🧩 の一覧で名前の前に出す文字 (= 未指定なら 🧩)" }
           path:  { type: string, description: "/ext/<id>/ (= id から導出、 config には書かない)" }
+          https_port: { type: integer, description: "拡張を client と別の origin で配る https の port。 画面は自分の hostname のこの port の path を開く (= config に無ければ key ごと無い)" }
+          local_url: { type: string, description: "画面を loopback の address で開いている時に https_port の代わりに開く URL (= config の urls.local。 無ければ key ごと無い)" }
           view:  { type: string, enum: [band, page], description: "開き方。 band = チャットの上の帯、 page = 入力欄の上を全部使う頁 (= 未指定なら band)" }
-          url:   { type: string, description: "枠に path の代わりに出す URL (= config の urls.default。 無ければ key ごと無い)" }
+          url:   { type: string, description: "枠に拡張の置き場の代わりに出す URL (= config の urls.default。 無ければ key ごと無い)" }
           tab_urls: { type: object, description: "タブの id → そのタブの段の URL (= urls.tiers の行が当たるタブだけが並ぶ)。 urls.tiers を持つ拡張だけにある key" }
         required: [id, title, icon, path, view]
     response_kind: json
@@ -622,6 +624,8 @@ endpoints:
       - "view の書き損じは捨てずに band で返す (= 指摘は起動時に warn)"
       - "urls の書き損じ (= http(s) でない URL、 印でない key) はその値だけを外す (= 指摘は起動時に warn)"
       - "段の行は一番近い段が勝つ。 段の path も印も答えに入れない"
+      - "https_port が整数の port でない entry と 443 の entry は、 その 1 件ごと捨てる (= client の origin に載せない)"
+      - "urls.local は https_port を持つ拡張だけが読む (= 持たない拡張では外して warn)"
       - "backend は拡張へ proxy しない (= 経路は Tailscale Serve、 到達判定は frontend の HEAD)"
     implementation: backend/routes/extensions.py
 

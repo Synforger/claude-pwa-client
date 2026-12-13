@@ -5,8 +5,8 @@
 // 相殺し INEFFECTIVE_DYNAMIC_IMPORT 警告を出して chunk 分離が壊れる。 過去にこの構造で main bundle が
 // 33kB+ 膨らんでいた (= 2026-06-29 修正)、 grep 構造 gate で再発防止する。
 //
-// W2 Phase E2 (= 2026-06-29 移行完了): 全 7 overlay が registerOverlay の Component spec に
-// 移行済 (= FilePreviewModal / FileTreePanel / FavoritesQuickPicker / MoonlightFrame + drawer /
+// W2 Phase E2 (= 2026-06-29 移行完了): overlay が registerOverlay の Component spec に
+// 移行済 (= FilePreviewModal / FileTreePanel / FavoritesQuickPicker + drawer /
 // subagents / tasks)。 W2 Phase F-4 + F-6 (= 2026-06-29): dialogs 3 件 (= confirmDelete /
 // confirmEnd / confirmStop) も追加で Component spec 経由化、 旧 AppShell.jsx は完全削除されて
 // Layout.jsx 体制に移行。 本 contract は features/<x>/index.js の Component spec 経路 (= b) のみ gate。
@@ -116,6 +116,6 @@ describe('W2 Phase E1 chunk-split contract: overlayRegistry Component specs are 
   }
 
   it('exactly 10 entries carry a Component spec (4 from E-1, 2 from E-2, confirmDelete in F-4, confirmEnd/confirmStop in late F-4, the settings screen; the sub-agent screen is retired, and the Deck screen is placed by DeckHost, not by the registry)', () => {
-    expect(totalSpecs).toBe(10)
+    expect(totalSpecs).toBe(9)
   })
 })

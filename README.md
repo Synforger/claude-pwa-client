@@ -44,10 +44,9 @@ A PWA client for operating [Claude Code](https://docs.claude.com/en/docs/claude-
 
 ### Optional extras
 
-- **Desktop screen sharing**: mirror the host desktop inside the PWA and control it by touch, via [Sunshine](https://github.com/LizardByte/Sunshine) + [moonlight-web-stream](https://github.com/MrCreativ3001/moonlight-web-stream). See [docs/setup/path-b-screenshare.md](docs/setup/path-b-screenshare.md)
 - **A tab as a program's model**: a program on the same Mac types a text into a tab set up for it and gets the turn's last answer back with `tabs ask`, optionally in a fresh conversation each time. Only agents marked `ask` take it, and they run without tools (see [docs/reference/ask.md](docs/reference/ask.md))
 - **Requests between tabs kept as Deck rows**: when one tab asks another to do something, or a tab needs the operator's decision, the request is a row of Deck, the tabs' and the operator's shared list of tasks (`tabs deck`; the operator answers on the "your turn" screen). The tickets that earlier requests were kept in stay readable as records with `tabs ticket show` (see [docs/reference/tickets.md](docs/reference/tickets.md))
-- **Extensions**: open your own web app from the 🧩 in the top bar as a band above the chat, served from a separate process through Tailscale Serve. The chat input stays usable, and collapsing the band keeps the app running. See [docs/setup/extensions.md](docs/setup/extensions.md)
+- **Extensions**: open your own web app from the 🧩 in the top bar as a band above the chat, served from a separate process through Tailscale Serve, on a port of its own so its page stays on another origin. The chat input stays usable, and collapsing the band keeps the app running. See [docs/setup/extensions.md](docs/setup/extensions.md)
 
 ## Architecture
 
@@ -59,9 +58,7 @@ A PWA client for operating [Claude Code](https://docs.claude.com/en/docs/claude-
        │                    ├─▶ │   │   subprocess     │
        │                    │   │   └ Web Push (VAPID) │
    Add to home screen,      │   │                      │
-   launch standalone        │   │ moonlight-web-stream │ ← optional
-                            │   │   └ Sunshine         │ ← optional
-                            │   └──────────────────────┘
+   launch standalone        │   └──────────────────────┘
                             │              ↕ Tailscale
                             └──────────────┘
 ```
@@ -101,10 +98,9 @@ For vulnerability reporting, the audit log, and the full threat model, see [SECU
 
 The user-facing entry points are unified behind `task` ([go-task](https://taskfile.dev) required; on macOS `brew install go-task/tap/go-task`). `task --list` shows everything. `task setup` never touches user-global settings such as `~/.claude/settings.json` or shell rc files (avoiding unintended overwrites). The four prerequisites below are on you.
 
-Two-stage structure:
+Setup guides:
 
 - **Path A** (chat + notifications only): [docs/setup/path-a-chat.md](docs/setup/path-a-chat.md)
-- **Path B** (Path A + desktop screen sharing): [docs/setup/path-b-screenshare.md](docs/setup/path-b-screenshare.md)
 - **Windows (WSL2)**: [docs/setup/windows-wsl.md](docs/setup/windows-wsl.md)
 
 ### Prerequisites (the four common stumbling points — clear these before `task setup`)
@@ -178,12 +174,12 @@ Every field (`agents` / `accounts` / `claude_path` / `launch_alias`, etc.) and `
 
 ## Troubleshooting
 
-Common stumbling points and recovery procedures are collected in [docs/troubleshooting/troubleshoot.md](docs/troubleshooting/troubleshoot.md) (Chromium HTTPS certificate errors, Sunshine encoder hangs, broken moonlight pairing, `__pycache__` import accidents, the PWA bundle update flow, claude_sid recovery after a session ends, and more).
+Common stumbling points and recovery procedures are collected in [docs/troubleshooting/troubleshoot.md](docs/troubleshooting/troubleshoot.md) (Chromium HTTPS certificate errors, Sunshine encoder hangs, `__pycache__` import accidents, the PWA bundle update flow, claude_sid recovery after a session ends, and more).
 
 ## Documentation
 
 - User guide index: [docs/README.md](docs/README.md)
-- Setup: [docs/setup/path-a-chat.md](docs/setup/path-a-chat.md) (Path A, fastest on macOS / Linux) / [docs/setup/path-b-screenshare.md](docs/setup/path-b-screenshare.md) (add screen sharing) / [docs/setup/windows-wsl.md](docs/setup/windows-wsl.md) (Windows)
+- Setup: [docs/setup/path-a-chat.md](docs/setup/path-a-chat.md) (Path A, fastest on macOS / Linux) / [docs/setup/windows-wsl.md](docs/setup/windows-wsl.md) (Windows)
 - When stuck: [docs/troubleshooting/troubleshoot.md](docs/troubleshooting/troubleshoot.md)
 - Configuration reference: [docs/reference/config.md](docs/reference/config.md)
 
@@ -195,12 +191,8 @@ Apache License 2.0 (see `LICENSE` / `NOTICE`).
 
 Dependency license audit (2026-06-29): all backend Python deps and frontend npm production deps are **permissive** (MIT / BSD / Apache-2.0 / ISC / MPL-2.0 weak copyleft / PSF / CC0-1.0); zero strong copyleft (GPL / AGPL / LGPL / SSPL). The per-package listing and license summary live in [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-Sunshine / moonlight-web-stream are GPL-3.0, but this repository neither bundles nor links them: they run as separate processes and are integrated over HTTP / WebRTC, so GPL copyleft does not propagate (per the FSF GPL FAQ, process separation does not normally create a derivative work). In particular, moonlight-web-stream is only loaded by the PWA frontend as `<iframe src="/moonlight/">` — a web server the user builds and runs separately, reverse-proxied via Tailscale Serve (this repo ships neither its source nor binaries; an iframe is a separate document context, i.e. aggregation, not a derivative work). Device-side Moonlight clients (iOS / Android / PC native apps) are not part of this repo's path (the PWA is browser-only and uses moonlight-web-stream exclusively).
-
 Derivative works must retain `NOTICE` and mark modified key files accordingly (Apache-2.0 §4). When adding / removing / bumping dependencies, regenerate `THIRD_PARTY_NOTICES.md` with `task gen-notices`.
 
 ## Acknowledgements
 
 - [Claude Code](https://docs.claude.com/en/docs/claude-code) — Anthropic's official CLI
-- [Sunshine](https://github.com/LizardByte/Sunshine) — self-hosted game streaming server
-- [moonlight-web-stream](https://github.com/MrCreativ3001/moonlight-web-stream) — bridge that receives Sunshine in the browser over WebRTC
