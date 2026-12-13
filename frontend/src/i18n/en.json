@@ -623,6 +623,7 @@
   "deck.account_personal": "Personal",
   "deck.account_company": "Company",
   "deck.book_personal": "Personal",
+  "deck.book_company": "Work",
   "deck.outlook_title": "7-day window outlook",
   "deck.outlook_failed": "Cannot read the 7-day outlook",
   "deck.outlook_reset": "Window resets",

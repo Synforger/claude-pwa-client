@@ -623,6 +623,7 @@
   "deck.account_personal": "個人",
   "deck.account_company": "会社",
   "deck.book_personal": "個人",
+  "deck.book_company": "会社",
   "deck.outlook_title": "7 日枠の見通し",
   "deck.outlook_failed": "7 日枠の見通しを読めません",
   "deck.outlook_reset": "枠の戻り",
