@@ -20,8 +20,6 @@ export const LEVEL_COLORS = { goal: '#e0b341', project: '#4fa3e0', task: '#3fb27
 const COLOR_RED = '#e5534b'
 const DONE_STATES = new Set(['done', 'cancelled'])
 const STATE_SIGNS = { doing: '▶ ', waiting: '\u23F8\uFE0E ', done: '✓ ', provisional: '仮 ' }
-// From this width of a calendar a grid of days (seven days of a week, the cells of a month) is drawn; below it the grid gives way to fewer days or a list.
-export const WIDE_GRID_PX = 640
 
 /** From the Monday of the week before this one to five weeks later, at the start of a day, in the device's time. */
 export function rangeFrom(now) {

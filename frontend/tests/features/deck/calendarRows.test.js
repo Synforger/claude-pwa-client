@@ -20,11 +20,6 @@ describe('the days a view shows the tasks of', () => {
     expect(shownRange('month', '2028-02-01')).toEqual({ from: '2028-02-01', to: '2028-02-29' })
   })
 
-  it('is the few days from the first one when the grid of the week shows fewer than seven (three days on a narrow screen)', () => {
-    expect(shownRange('week', '2026-12-13', 3)).toEqual({ from: '2026-12-13', to: '2026-12-15' })
-    expect(shownRange('week', '2026-12-13', 7)).toEqual({ from: '2026-12-07', to: '2026-12-13' })
-  })
-
   it('writes a local day as YYYY-MM-DD', () => {
     expect(dayKey(new Date(2026, 0, 5, 23, 59))).toBe('2026-01-05')
   })

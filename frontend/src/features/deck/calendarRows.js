@@ -13,7 +13,7 @@ const WORK_LEVELS = new Set(['task', 'subtask'])
 const MONDAY = 1
 const WEEK_DAYS = 7
 
-// With no room beside the grid the tasks stand over it, and only this many of them are written at first.
+// With no room beside the grid the tasks stand under it, and only this many of them are written at first.
 export const FIRST_ROWS = 5
 
 /** @typedef {{ item: import('./boardData.js').Item, tier: import('./tierId.js').Tier | null, isMember: boolean, children: CalendarNode[] }} CalendarNode
@@ -31,17 +31,15 @@ export const dayKey = (date) => [date.getFullYear(), date.getMonth() + 1, date.g
  * The days a view of the calendar seat shows the tasks of.
  * @param {string} seat `today`, `week` or `month`
  * @param {string} day the first day the view shows (any day of the week or of the month), `YYYY-MM-DD`
- * @param {number} [days] how many days the grid of the week shows: fewer than seven (three days on a narrow screen) are those days, from `day`
  * @returns {{ from: string, to: string }} the first and the last day, both included: the day, its Monday-to-Sunday week, or its month
  */
-export function shownRange(seat, day, days = WEEK_DAYS) {
+export function shownRange(seat, day) {
   if (seat === TODAY) return { from: day, to: day }
   if (seat === MONTH) {
     const [year, month] = day.split('-').map(Number)
     const last = new Date(Date.UTC(year, month, 0)).getUTCDate()
     return { from: `${day.slice(0, 8)}01`, to: `${day.slice(0, 8)}${String(last).padStart(2, '0')}` }
   }
-  if (days < WEEK_DAYS) return { from: day, to: addDays(day, days - 1) }
   const monday = addDays(day, -((weekdayOf(day) - MONDAY + WEEK_DAYS) % WEEK_DAYS))
   return { from: monday, to: addDays(monday, WEEK_DAYS - 1) }
 }
