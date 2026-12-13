@@ -308,7 +308,7 @@ export interface GetSettingsResponse {
     tiers: Record<string, unknown>
     /** tab id → the mark of its tier, for each tab (not a child) the table speaks for. The screen offers a tier by a tab in it (its name is in GET /sessions) and writes the row under the mark. Read only */
     tab_marks: Record<string, unknown>
-    /** tab id → { child_forced, unpin_to }, for each tab the table speaks for (a child too): the account its tier forces on the children it opens (`only.child`, null for none), and the account the tab would belong to if its pin were taken off (null when the table leaves it where it is). Read only */
+    /** tab id → { child_forced, unpin_to, pin_to }, for each tab the table speaks for (a child too): the account its tier forces on the children it opens (`only.child`, null for none), and the account the tab would belong to if its pin were taken off (null when the table leaves it where it is), and pin_to: the account a pin would send it back to (the account it belongs to, when it is not pinned and runs on another; else null). Read only */
     tab_accounts: Record<string, unknown>
   }
   notification_title: string

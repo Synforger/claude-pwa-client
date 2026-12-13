@@ -499,9 +499,11 @@ its line. When one account has to carry everything (the other is short of usage)
 - `only.parent`: the tabs of the tier belong to that account whatever `parent` says. `only.child`: the children they
   open belong to it whatever `child`, `tabs new --account` and the parent's own choice say.
 - **A tab kept on an account is never moved off it to a fallback**: not by the patrol, not when it wakes up, not in a new
-  conversation. When it runs elsewhere it comes back: at the next break to an account without a fallback, once its cache is
-  cold to one that has a fallback. The [hold line](account-hold.md) of the account still stops the tab at its line. This is
-  not a pin: nothing is pinned, and a pinned tab stays as it is.
+  conversation. When it runs elsewhere it comes back: at the next break to an account without a fallback, or when the
+  account it runs on is at its own line, and once its cache is cold to one that has a fallback. The
+  [hold line](account-hold.md) of the account still stops the tab at its line, and so does the fallback line of its own
+  account (no other account is offered): the tab stops at a break there, and goes on once the usage is under the line. This
+  is not a pin: nothing is pinned, and a pinned tab stays as it is.
 - `parent` and `child` stay in the row as the default. Taking `only` off gives them back; the settings screen shows
   "Default (<value>)", "<account> only" for each side, and the values under "Change the default values".
 - Writing `only` changes which account the tabs belong to and nothing else: it moves no running tab by itself, and a
@@ -551,7 +553,8 @@ when it wakes up, or at its rollover (a new conversation starts on the account t
 hold line).
 
 The answer counts the tabs it changed (`rewritten`), the tabs that already belonged there (`unchanged`), the pinned tabs
-it left (`pinned`), the tabs it left as they are (`kept`) and the tabs another part of the client was moving at that
+it left (`pinned`: the operator's pins and the pins a child got from `--account` naming an account with a fallback or from
+its pinned parent), the tabs it left as they are (`kept`) and the tabs another part of the client was moving at that
 moment (`busy`; write the table again to take those). Left as they are are the children opened with `--account` (unless
 `only.child` names another account, which takes the place of the name), the children whose parent is gone (unless
 `only.child` names an account), and the children opened before these were kept.

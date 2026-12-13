@@ -97,7 +97,12 @@ def decide(*, current: str, home: str, rule: FallbackRule | None, limited: bool 
     line and `near` whether it is within `ahead_pct` of it (None = `limited`, i.e. no width; for either, None = not
     known), `cold` whether the cache of the tab is cold, `target_over_line` whether the account the tab would be moved
     to, or runs on now, is at its own line, `at_break` whether the tab may be interrupted now, `pinned` whether the
-    operator keeps the tab on its own account.
+    operator keeps the tab on its own account, `keep` whether the tab's tier keeps it on the account it belongs to
+    (`only`).
+
+    A tab that is kept is never moved off its account. When it runs elsewhere it is brought back at a break: at once to
+    an account without a fallback, or when the account it runs on is at its own line (`target_over_line`), and once its
+    cache is cold to one that has a fallback, whatever the usage there says (the tier chose that account).
 
     A tab on its own account moves when the account is limited, unless it is pinned; when the account is only near its
     line, a tab with a cold cache moves. Either way only if the account it would move to is not at its line (= with
@@ -106,7 +111,8 @@ def decide(*, current: str, home: str, rule: FallbackRule | None, limited: bool 
     account it runs on has reached its line and the account it belongs to has not; and, once the account it belongs
     to is not near its line any more, when its cache is cold. Whatever is not known leaves the tab where it is."""
     if keep:
-        return Move.RETURN if current != home and at_break and (rule is None or cold) else Move.STAY
+        returns = current != home and (rule is None or cold or target_over_line is True)
+        return Move.RETURN if returns and at_break else Move.STAY
     near = limited if near is None else near
     if current != home:
         returns = (pinned or rule is None or (near is False and cold) or
@@ -125,10 +131,10 @@ def urgent_move(*, current: str, home: str, rule: FallbackRule | None, limited: 
     """The move a tab needs whatever its cache is: off an account at its line, or off an account that has reached its
     own line. Whatever the patrol waits for a cold cache to do is not urgent, and neither is what a pinned tab or a
     tab whose fallback is gone does (= they come back at a break without being asked)."""
-    if pinned or keep or rule is None:
+    if pinned or rule is None:
         return Move.STAY
     return decide(current=current, home=home, rule=rule, limited=limited, at_break=True, cold=False,
-                  target_over_line=target_over_line)
+                  target_over_line=target_over_line, keep=keep)
 
 
 def should_ask_to_pause(*, wanted: Move, blocked_by: tuple[str, ...], stopped_by_limit: bool,

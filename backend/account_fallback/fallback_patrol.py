@@ -211,7 +211,7 @@ async def _look(session_id: str, rows: list[dict], now: float) -> bool:
     lines = _lines(rows, rule, current, home, now)
     urgent = urgent_move(current=current, home=home, rule=rule, limited=lines.limited,
                          target_over_line=lines.target_over, pinned=meta.account_pinned, keep=keep)
-    if rule is None or meta.account_pinned or keep or (lines.limited is not None and urgent is Move.STAY):
+    if rule is None or meta.account_pinned or (lines.limited is not None and urgent is Move.STAY):
         _clear_pause(session_id, meta)                                   # nothing needs the tab to move now
     if meta.sleep is not None:
         return False

@@ -37,19 +37,20 @@ def clear_account_for(meta: SessionDef, rows: list[dict], hold_rules: dict[str, 
     whose account has a fallback, the account it belongs to or the one its fallback names, whichever is clear
     (`hold_judgement.carry_on_account`). For a tab whose account has none, its own account once that is clear of its
     hold line. A tab its tier keeps on the account it belongs to (`account_kept`) is offered that account alone, once
-    it is clear of its hold line."""
+    it is clear of its hold line and of its fallback line."""
     current = account_of(meta)
     if current is None:
         return None
     home = meta.fallback_from or current
     if meta.account_pinned and current == home:
         return current
-    if keeps_home(meta):
-        # the tier keeps the tab on its own account: it runs there, once that is clear of its hold line, and goes
-        # nowhere else
-        clear = for_messages and is_over_line(rows, hold_rules.get(home), now) is False
-        return home if clear else None
     rule = fallback_settings.read_rules().get(home)
+    if keeps_home(meta):
+        # the tier keeps the tab on its own account: it runs there, once that is clear of its hold line and of its
+        # fallback line (which stops it there as it stops a tab both lines hold), and goes nowhere else
+        under_line = rule is None or home_is_limited(rows, rule, now) is False
+        clear = for_messages and under_line and is_over_line(rows, hold_rules.get(home), now) is False
+        return home if clear else None
     if rule is None:
         clear = for_messages and is_over_line(rows, hold_rules.get(current), now) is False
         return current if clear else None
@@ -72,7 +73,7 @@ def account_to_run_on(meta: SessionDef, rows: list[dict], hold_rules: dict[str, 
     if current is None:
         return None
     home = meta.fallback_from or current
-    rule = None if keeps_home(meta) else fallback_settings.read_rules().get(home)
+    rule = fallback_settings.read_rules().get(home)
     runs = runs_where_it_is(current=current, home=home, rule=rule,
                             limited=home_is_limited(rows, rule, now) if rule is not None else None,
                             current_over=is_over_line(rows, hold_rules.get(current), now),

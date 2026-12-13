@@ -248,10 +248,10 @@ def test_the_screen_reads_only_and_what_each_tab_needs_of_it(env, tabs):
         shown = client.get("/settings").json()["tier_accounts"]
     assert shown["tiers"][mark(TOP)]["only"] == {"child": "work"}
     assert shown["tiers"][mark(TOP)]["resolved"] == {"parent": "work", "child": "work"}
-    assert shown["tab_accounts"][PARENT] == {"child_forced": "work", "unpin_to": "work"}
-    assert shown["tab_accounts"]["ses_plain"] == {"child_forced": "work", "unpin_to": "work"}
-    assert shown["tab_accounts"]["ses_old"] == {"child_forced": "work", "unpin_to": "work"}
-    assert shown["tab_accounts"]["ses_other"] == {"child_forced": None, "unpin_to": None}
+    assert shown["tab_accounts"][PARENT] == {"child_forced": "work", "unpin_to": "work", "pin_to": "work"}
+    assert shown["tab_accounts"]["ses_plain"] == {"child_forced": "work", "unpin_to": "work", "pin_to": "work"}
+    assert shown["tab_accounts"]["ses_old"] == {"child_forced": "work", "unpin_to": "work", "pin_to": None}
+    assert shown["tab_accounts"]["ses_other"] == {"child_forced": None, "unpin_to": None, "pin_to": None}
     assert "ses_plain" not in shown["tab_marks"] and PARENT in shown["tab_marks"]
 
 
@@ -324,3 +324,40 @@ def test_a_rewrite_leaves_where_a_child_may_talk_to_other_machines_as_it_was(env
     assert allowed_for_peer(peer, plain.id) is False                          # it belongs to personal, its parent to work
     write_row(env, only={"child": "personal"})
     assert (plain.fallback_from, plain.parent_home) == (None, "work") and allowed_for_peer(peer, plain.id) is False
+
+
+def test_the_screen_says_where_a_pin_would_send_a_tab_back_to(env):
+    moved = env.tab("ses_moved", account_id="personal", fallback_from="work")
+    home = env.tab("ses_home", account_id="work")
+    pinned = env.tab("ses_pinned", account_id="personal", fallback_from="work", account_pinned=True)
+    write_row(env)
+    with env.client() as client:
+        shown = client.get("/settings").json()["tier_accounts"]["tab_accounts"]
+    assert shown[moved.id]["pin_to"] == "work"                       # it runs on personal and belongs to work
+    assert shown[home.id]["pin_to"] is None and shown[pinned.id]["pin_to"] is None
+
+
+def test_hierarchy_alone_on_a_row_whose_values_were_never_put_onto_the_tabs_moves_the_children_and_spares_the_rest(env):
+    """The moment of the deployment: the row (parent and child work, no only) is in the settings already, the children
+    still belong to personal, and the command is `--hierarchy` with nothing else."""
+    import json  # noqa: PLC0415
+    import backend._common.config as config_mod  # noqa: PLC0415
+    written = json.loads(env.path.read_text())
+    written["tier_accounts"] = {"tiers": {mark(TOP): {"label": "Company", "parent": "work", "child": "work"}}}
+    env.path.write_text(json.dumps(written))
+    config_mod.get_config.cache_clear()
+    parent = env.tab(PARENT, account_id="work")
+    plain = env.tab("ses_plain", account_id="personal", child=True, parent_id=PARENT, parent_home="work")
+    pinned = env.tab("ses_pinned", account_id="personal", child=True, parent_id=PARENT, parent_home="work",
+                     account_pinned=True)
+    named = env.tab("ses_named", account_id="personal", child=True, parent_id=PARENT, parent_home="work",
+                    account_named=True)
+    old = env.tab("ses_old", account_id="personal", child=True, parent_id=PARENT)
+
+    body = only(env, tab=PARENT, hierarchy="true")
+
+    assert body["applied"] == {"rewritten": 1, "unchanged": 1, "pinned": 1, "kept": 2, "busy": 0}
+    assert (parent.account_id, parent.fallback_from) == ("work", None)
+    assert (plain.account_id, plain.fallback_from, plain.parent_home, plain.account_named) == (
+        "personal", "work", "work", False)                           # it belongs to work now and moves at its next break
+    assert pinned.fallback_from is None and named.fallback_from is None and old.fallback_from is None

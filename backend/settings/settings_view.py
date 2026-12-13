@@ -23,7 +23,7 @@ from backend.account_hold import hold_settings
 from backend.account_hold.hold_judgement import hold_line_pct, is_over_line
 from backend.account_hold.hold_tabs import account_of, held_tabs
 from backend.accounts.tier_account_settings import TierAccounts, read_table, tier_mark
-from backend.accounts.tier_accounts import home_for, takes_tier_accounts
+from backend.accounts.tier_accounts import home_account, home_for, takes_tier_accounts
 from backend.observability.loop_stall import STALL_FILE_NAME
 from backend.settings.settings_fields import CONTEXT_PCT_MAX, CONTEXT_PCT_MIN, MINUTES_MIN, WARM_MINUTES_MAX
 from backend.terminal.tab_tier import tab_tier
@@ -131,14 +131,24 @@ def _entry_view(entry: TierAccounts) -> dict:
             "resolved": {"parent": resolved.parent, "child": resolved.child}}
 
 
+def _pin_to(meta: state.SessionDef) -> str | None:
+    """The account a pin would send the tab back to: the one it belongs to, when it is not pinned and runs on another
+    (a pin keeps `fallback_from`, so the next break brings it home)."""
+    runs_on = meta.account_id or config.default_account_id()
+    home = home_account(meta)
+    return home if not meta.account_pinned and meta.fallback_from and home != runs_on else None
+
+
 def _tier_accounts_view() -> dict:
     """The table of accounts by tier as the client uses it, in the shape `PUT /settings` takes (`default.parent` is null
     while tabs stay where they are). Each row (and `default`) carries its raw `only` and the accounts it gives with `only`
     applied (`resolved`). `tab_marks` gives the mark of the tier of each tab, not a child, that the table speaks for: the
     screen offers a tier by a tab that works in it, named from the list of tabs, and writes the row under its mark.
     `tab_accounts` says for each tab the table speaks for what the tab's menu needs: the account its tier forces on its
-    children (`child_forced`, null for none) and the account the tab would belong to if the operator took its pin off
-    (`unpin_to`, null when the table leaves it where it is). No path of a tier is in the answer."""
+    children (`child_forced`, null for none), the account the tab would belong to if the operator took its pin off
+    (`unpin_to`, null when the table leaves it where it is) and the account a pin would send it back to
+    (`pin_to`: the account it belongs to, when it is not pinned and runs on another). No path of a tier is in the
+    answer."""
     table = read_table()
     speaks = [meta for meta in list(state.sessions_meta.values()) if takes_tier_accounts(meta)]
     return {
@@ -147,7 +157,7 @@ def _tier_accounts_view() -> dict:
                   for mark, row in table.rows.items()},
         "tab_marks": {meta.id: tier_mark(tab_tier(meta.id)) for meta in speaks if not meta.child},
         "tab_accounts": {meta.id: {"child_forced": table.for_tier(tab_tier(meta.id)).force_child,
-                                   "unpin_to": home_for(meta, table)} for meta in speaks},
+                                   "unpin_to": home_for(meta, table), "pin_to": _pin_to(meta)} for meta in speaks},
     }
 
 
