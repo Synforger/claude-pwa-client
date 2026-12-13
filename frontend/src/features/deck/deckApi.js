@@ -12,15 +12,19 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {{ ok: boolean, tab: string, title: string, was: 'asleep' | 'running', opened: boolean, fork: boolean }} OpenTabResponse the answer of `POST /deck/operator/tabs/{tab}/open` */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorOutlookResponse} OutlookResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookReorderResponse} ReorderResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookItemStateResponse} StateResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PatchDeckOperatorItemsBookItemResponse} ChangeResponse */
 
 // The backend asks Google for every calendar, so the calendar gets longer than the usual request.
 const CALENDAR_TIMEOUT_MS = 20_000
 
 export class DeckApiError extends Error {
-  constructor(code, message, status) {
+  /** @param {string[]} [codes] what the backend's `deck_refused` lists (`dependency_open:7`, `missing_field:actual_hours`), empty for any other error */
+  constructor(code, message, status, codes = []) {
     super(message || code)
     this.code = code
     this.status = status
+    this.codes = codes
   }
 }
 
@@ -36,7 +40,8 @@ async function call(path, options = {}) {
   if (!response.ok) {
     const detail = body?.detail
     const code = detail && typeof detail === 'object' && typeof detail.code === 'string' ? detail.code : `http_${response.status}`
-    throw new DeckApiError(code, translateHttpErrorDetail(detail, `HTTP ${response.status}`), response.status)
+    const codes = Array.isArray(detail?.params?.codes) ? detail.params.codes : []
+    throw new DeckApiError(code, translateHttpErrorDetail(detail, `HTTP ${response.status}`), response.status, codes)
   }
   return body
 }
@@ -124,4 +129,22 @@ export function fetchCalendar(sessionId, { start, end }, signal) {
  */
 export function postReorder({ book, parentId, ids }) {
   return call(`/deck/operator/items/${encodeURIComponent(book)}/reorder`, postJson({ parent_id: parentId, ids }))
+}
+
+/**
+ * Move a row to a state, as the operator. A refusal is `DeckApiError('deck_refused')` whose `codes` say what is missing or what holds the row.
+ * @param {{ book: string, id: number, to: string, evidence?: string }} move
+ * @returns {Promise<StateResponse>}
+ */
+export function postState({ book, id, to, evidence }) {
+  return call(`/deck/operator/items/${encodeURIComponent(book)}/${id}/state`, postJson({ to, ...(evidence ? { evidence } : {}) }))
+}
+
+/**
+ * Change fields of a row, as the operator.
+ * @param {{ book: string, id: number, changes: Record<string, unknown> }} change
+ * @returns {Promise<ChangeResponse>}
+ */
+export function patchItem({ book, id, changes }) {
+  return call(`/deck/operator/items/${encodeURIComponent(book)}/${id}`, { ...postJson({ changes }), method: 'PATCH' })
 }

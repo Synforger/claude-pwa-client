@@ -17,13 +17,13 @@ from backend._common.errors import raise_error
 from backend._common.local_door import require_this_machine
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender
+from backend.deck.doors import actual_fill, book_reader, deck_wake, fork_door, notice_sender
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
 from backend.deck.doors.caller import Caller, caller_of
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.operator_words import operator_words_of
 from backend.deck.doors.outlook import read_outlook
-from backend.deck.doors.party import with_parties_resolved
+from backend.deck.doors.party import parties_of_a_write, with_parties_resolved
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors.row_view import event_json, link_json, row_json, totals_json
 from backend.deck.doors.standing import ensure_once
@@ -261,8 +261,12 @@ async def get_calendar(request: Request, response: Response, tab: str, time_from
 
 
 def _fields_of(fields: dict[str, Any], caller: Caller) -> dict[str, Any]:
-    """The fields of a row a tab wrote: the parties resolved, and a question of the operator's given the tab that asks it."""
-    resolved = with_parties_resolved(fields, caller)
+    """The fields of a row a tab wrote: the parties resolved (a name no tab answers to is refused), and a question of the
+    operator's given the tab that asks it."""
+    try:
+        resolved = parties_of_a_write(fields, caller)
+    except Refused as error:
+        raise_refused(error)
     if resolved.get("assignee") == OPERATOR and not resolved.get("counterpart_tab"):
         resolved["counterpart_tab"] = caller.tab_id
     return resolved
@@ -283,7 +287,8 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
 
     result = await _write(declaration, judged_text(fields), work)
     _tell(caller, declaration, database, result)
-    return {"ok": True, "book": declaration.name, "created": result.created,
+    forked_to = await fork_door.fork_for_question(caller, declaration, database, result.item.id or 0) if result.created else None
+    return {"ok": True, "book": declaration.name, "created": result.created, "forked_to": forked_to,
             "item": await _in_thread(_row, declaration, database, result.item.id or 0)}
 
 
@@ -296,7 +301,9 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckItem
     result = await _write(declaration, judged_text(changes),
                           lambda: item_service.update_item(database, caller.writer, item, changes, at=body.at))
     _tell(caller, declaration, database, result)
-    return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
+    forked_to = (await fork_door.fork_for_question(caller, declaration, database, item)
+                 if changes.get("assignee") == OPERATOR else None)
+    return {"ok": True, "forked_to": forked_to, "item": await _in_thread(_row, declaration, database, item)}
 
 
 @router.post("/deck/items/{book}/{item}/state")
@@ -305,11 +312,14 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     def move() -> ChangeResult:
-        return item_service.move_state(database, caller.writer, item, State(body.to), reason=body.reason, evidence=body.evidence, at=body.at)
+        return item_service.move_state(database, caller.writer, item, State(body.to), reason=body.reason, evidence=body.evidence,
+                                       due=body.due, at=body.at)
 
     def work() -> ChangeResult:
         if State(body.to) is not State.DONE:
             return move()
+        if body.due is not None:
+            raise Refused(["due_not_with_done"])
         return actual_fill.done_with_fill(database, caller.writer, item, evidence=body.evidence, at=body.at)
 
     result = await _write(declaration, judged_text({}, body.reason, body.evidence), work)
@@ -418,7 +428,9 @@ async def post_decision(request: Request, body: PostDeckDecisionsRequest) -> dic
             at=body.at)
 
     made = await _write(declaration, judged_text(fields), work)
-    return {"ok": True, "book": declaration.name, "item": await _in_thread(_row, declaration, database, made.id or 0)}
+    forked_to = await fork_door.fork_for_question(caller, declaration, database, made.id or 0)
+    return {"ok": True, "book": declaration.name, "forked_to": forked_to,
+            "item": await _in_thread(_row, declaration, database, made.id or 0)}
 
 
 @router.post("/deck/calendar")

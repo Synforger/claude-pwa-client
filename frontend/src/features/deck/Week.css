@@ -1,5 +1,5 @@
-/* The week and the month views: the grid by the hour (the week) or in day cells (the month) in the colors of the Deck screen (FullCalendar takes them through its own variables), the
-   rows to do today beside it on a wide screen and under it on a narrow one. */
+/* The today, week and month views: the grid by the hour (today, the week) or in day cells (the month) in the colors of the Deck screen (FullCalendar takes them through its own
+   variables), the tasks of the same days beside it on a wide screen and under it on a narrow one. */
 .deck-week {
   --fc-border-color: var(--border);
   --fc-page-bg-color: var(--bg2);
@@ -16,16 +16,15 @@
   --fc-button-active-bg-color: var(--accent);
   --fc-button-active-border-color: var(--accent);
 }
-.deck-week-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
 /* The week fills the view (the area's height less the view's padding): the grid takes the height of what is left under the bar and the
-   outlook. Beside it the rows to do today stand in the same height; under it (a narrow screen) they follow the grid, and the view scrolls. */
+   outlook. Beside it the tasks stand in the same height and scroll inside it; under it (a narrow screen) they follow the grid, and the view scrolls. */
 .deck-week { height: 100%; }
 .deck-week-body { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; gap: 18px; }
 .deck-week-body-side { flex-direction: row; }
 .deck-week-calendar { flex: none; min-width: 0; height: 100%; min-height: 320px; }
 .deck-week-body-side .deck-week-calendar { flex: 1 1 0; height: auto; }
-.deck-week-today { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
-.deck-week-body-side .deck-week-today { flex: 0 0 300px; }
+.deck-week-today { display: flex; flex-direction: column; gap: 8px; min-width: 0; container-type: inline-size; }
+.deck-week-body-side .deck-week-today { flex: 0 0 320px; overflow-y: auto; }
 .deck-week-grid { height: 100%; font-size: 12px; color: var(--text); }
 .deck-week .fc .fc-toolbar.fc-header-toolbar { margin-bottom: 8px; gap: 6px; }
 .deck-week .fc .fc-toolbar-title { font-size: 13px; font-weight: 600; }
@@ -34,9 +33,35 @@
 .deck-week .fc .fc-timegrid-event-short .fc-event-main-frame { overflow: hidden; white-space: nowrap; }
 /* A task on its day stands in the all-day row: one line, cut, like the events. */
 .deck-week .fc .deck-week-task { cursor: default; }
-.deck-week-scope { display: flex; gap: 4px; }
-.deck-week-scope .deck-choice { padding: 4px 10px; font-size: 12px; }
-.deck-week-scope .deck-choice[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
 /* The month's cells: a task's day stands as one line, cut, like the events of a day. */
 .deck-month .fc .fc-daygrid-event { font-size: 11px; }
 .deck-month .fc .fc-daygrid-day-number { font-size: 11px; }
+/* The seat fills the view and the week stands in what is left under the bar, so that the grid takes the height of the view (beside the tasks); when
+   the tasks stand under the grid the view is as tall as both and the view scrolls, the grid keeping the height of its hours. */
+.deck-cal-seat { height: 100%; min-height: 0; }
+.deck-cal-seat > .deck-week { flex: 1 1 0; min-height: 0; height: auto; }
+.deck-cal-seat > .deck-week-stacked { flex: none; }
+.deck-week-stacked .deck-week-body { flex: none; }
+.deck-week-stacked .deck-week-calendar { height: 760px; }
+/* A task on its day is a chip in its level's colour: a done row is dimmed, a provisional one is dashed, a deadline is a red outline. */
+.deck-week .fc .deck-week-task-done { opacity: .6; }
+.deck-week .fc .deck-week-task-provisional { border-style: dashed; }
+.deck-week .fc .deck-week-task-deadline { border-style: solid; }
+.deck-week-notes { display: flex; flex-wrap: wrap; gap: 2px 12px; }
+/* The tasks beside the grid: the list's own rows (goal band, project card, task row), read only. */
+.deck-cal-tasks, .deck-cal-book { display: flex; flex-direction: column; gap: 8px; }
+.deck-cal-days { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; margin-left: auto; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-cal-done { opacity: .6; }
+/* The help window of the "?", over the view under the bar. */
+.deck-cal-top { position: relative; }
+.deck-cal-help {
+  position: absolute; top: calc(100% + 6px); right: 0; z-index: 5; width: min(560px, 100%); box-sizing: border-box; padding: 10px 14px 4px;
+  background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
+}
+.deck-cal-help-head { display: flex; align-items: center; justify-content: space-between; font-size: 13px; }
+.deck-cal-help-close { padding: 2px 6px; font-size: 14px; color: var(--dim, #8a8f98); background: none; border: none; cursor: pointer; }
+.deck-cal-help-rows { margin: 8px 0 0; }
+.deck-cal-help-row { display: grid; grid-template-columns: minmax(4.5em, 7.5em) 1fr; gap: 4px 12px; padding: 8px 0; font-size: 12px; line-height: 1.6; border-top: 1px solid var(--border); }
+.deck-cal-help-row dt { font-weight: 700; }
+.deck-cal-help-row dd { margin: 0; }
+.deck-cal-help-row .deck-level { margin-right: 4px; }

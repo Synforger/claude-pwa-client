@@ -4,12 +4,19 @@
 The lock files at the repository root and in `frontend/` choose the tool of each language:
 
 - `uv.lock`         pip-licenses in a throwaway uv environment (run-time dependencies)
-- `pnpm-lock.yaml`  `pnpm licenses list` (production dependencies)
+- `pnpm-lock.yaml`  `pnpm licenses list` in a throwaway install of the lock (production dependencies)
 
 With a `uv.lock`, only run-time dependencies are counted, and the lock says which: the rows are the packages
 that `uv export --locked` names without uv's default groups (`dev` and any other) and without the project
 itself. Their licenses are read in a throwaway environment, so the repository's own environment is neither
-read nor changed. A lock that is behind `pyproject.toml` stops the run.
+read nor changed, and pip-licenses is told where to read a license (`--from=meta`, the license a package
+declares in its metadata), because its default changed between releases (5 printed the metadata or else the
+classifier, 6 prints both) and a table written by one release differed from the next one's.
+A lock that is behind `pyproject.toml` stops the run.
+
+With a `pnpm-lock.yaml`, the same holds for Node: pnpm reads a license from the installed copy of the package
+and prints `Unknown` for all of them where there is no `node_modules` (a new worktree). So the lock is installed
+in a throwaway folder, and the repository's own `node_modules` is neither read nor changed.
 
 Without a lock, Python reads the active environment's installed packages (pip-licenses) where one of those
 two folders declares Python dependencies (`pyproject.toml`, `requirements*.txt`, `setup.py` or `setup.cfg`),
@@ -41,6 +48,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 from collections.abc import Iterable
 from pathlib import Path
 
@@ -61,10 +69,18 @@ UV_EXPORT = (
 )
 # Where the licenses are read: a fresh environment without any default dependency group. `--with-system`,
 # because pip-licenses otherwise hides itself and its own dependencies, even where the repository uses them.
+# `--from=meta` is the license a package declares in its metadata. The default of pip-licenses 6 (`mixed`) prints
+# that and the Trove classifier together (`MIT; MIT License`, in an order that differs between 6.0 releases), and
+# the default of 5 printed one of them, so an unchanged environment gave a different table on each release.
 UV_PIP_LICENSES = (
     "uv", "run", "--isolated", "--no-default-groups", "--with", "pip-licenses",
-    "pip-licenses", "--with-system", "--format", "json", "--with-urls",
+    "pip-licenses", "--with-system", "--from=meta", "--format", "json", "--with-urls",
 )
+# Where the Node licenses are read: the lock installed in a throwaway folder, without scripts (no license needs
+# one). Besides the lock, pnpm reads the manifest and the settings beside it.
+PNPM_INSTALL = ("pnpm", "install", "--frozen-lockfile", "--prod", "--ignore-scripts")
+PNPM_LICENSES = ("pnpm", "licenses", "list", "--prod", "--json")
+PNPM_INPUTS = ("package.json", "pnpm-lock.yaml", ".npmrc", "pnpm-workspace.yaml")
 
 
 class CollectionError(Exception):
@@ -115,6 +131,16 @@ def run_locked(cmd: list[str], cwd: Path) -> str:
         raise CollectionError(f"{cmd[0]} is not installed, and a lock file in {cwd} needs it") from error
     except subprocess.CalledProcessError as error:
         raise CollectionError(f"{' '.join(cmd)} failed in {cwd}:\n{error.stderr}") from error
+
+
+def pnpm_licenses(folder: Path) -> str:
+    """The output of `pnpm licenses list` for the lock in a folder, read from a throwaway install of it."""
+    with tempfile.TemporaryDirectory(prefix="notices-") as throwaway:
+        for name in PNPM_INPUTS:
+            if (folder / name).is_file():
+                shutil.copy2(folder / name, throwaway)
+        run_locked(list(PNPM_INSTALL), Path(throwaway))
+        return run_locked(list(PNPM_LICENSES), Path(throwaway))
 
 
 def pip_licenses_rows(raw: str) -> list[dict[str, str]]:
@@ -236,8 +262,7 @@ def node_deps() -> list[dict[str, str]] | None:
     """
     pnpm_folders = locked_folders("pnpm-lock.yaml")
     if pnpm_folders:
-        command = ["pnpm", "licenses", "list", "--prod", "--json"]
-        return joined([pnpm_rows(run_locked(command, folder)) for folder in pnpm_folders])
+        return joined([pnpm_rows(pnpm_licenses(folder)) for folder in pnpm_folders])
     if not any((folder / "package.json").is_file() for folder in LOCK_FOLDERS):
         return []
     # An installed checker is used as is; otherwise npx runs it from its own cache, so

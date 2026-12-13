@@ -40,7 +40,7 @@ def test_a_project_of_a_goal_earlier_in_the_hand_order_comes_first() -> None:
 
 def test_among_equal_places_the_nearer_due_comes_first_and_no_due_last() -> None:
     rows = tree(t10=dict(parent_id=3, position=0, due="2026-12-30"), t11=dict(parent_id=3, position=0, due="2026-12-20"),
-                t12=dict(parent_id=3, position=0))
+                t12=dict(parent_id=3, position=0, due=None))
     assert titles(rows) == ["t11", "t10", "t12"]
 
 

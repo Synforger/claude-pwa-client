@@ -1,9 +1,10 @@
 // The bar at the top of the task seat, one bar for the list, the kanban and the gantt: the switch of the view, the tiers' rows to show, the
-// order, whether done and cancelled rows show, and the "?" that explains the name tags. What is chosen here is kept in seatState.js and is read
+// order, whether done and cancelled rows show, and the "?" that explains the name tags (and, in the kanban, how to read the board). What is chosen here is kept in seatState.js and is read
 // by the three views. A narrow bar (an iPhone) is two lines: the view and the check of done rows, then the tiers, the order and the "?".
 
 import { useRef, useState } from 'react'
 import { useIsWide } from '../../_common/useIsWide.js'
+import KanbanHelp from './KanbanHelp.jsx'
 import LevelTag from './LevelTag.jsx'
 import { tierChoices } from './rowScope.js'
 import { ALL, GANTT, HAND, KANBAN, LIST, PRIORITY, YOU, useSeats } from './seatState.js'
@@ -70,6 +71,7 @@ export default function TaskBar({ books, t }) {
         <button type="button" className="deck-task-help" aria-expanded={helpOpen} aria-label={t('deck.task_help')} title={t('deck.task_help')} onClick={() => setHelpOpen((was) => !was)} data-testid="deck-task-help">?</button>
       </div>
       {helpOpen && <Legend t={t} />}
+      {helpOpen && taskView === KANBAN && <KanbanHelp t={t} />}
     </div>
   )
 }

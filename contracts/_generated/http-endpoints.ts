@@ -30,6 +30,8 @@ export interface GetSessionsResponseItem {
   pin?: number | null
   /** the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder */
   pin_folder?: string | null
+  /** for a fork that Deck made to hold a question of the operator's: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included */
+  deck_fork?: string | null
   /** true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to) */
   asleep?: boolean
   /** for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake */
@@ -1120,6 +1122,8 @@ export interface GetDeckItemsResponse {
       marks: string[]
       /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
       rank?: number | null
+      /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+      done_at?: string | null
     })[]
 }
 
@@ -1186,6 +1190,8 @@ export interface GetDeckItemsBookItemResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
   /** the rows above this one, the goal first */
   path: ({
@@ -1298,6 +1304,8 @@ export interface GetDeckMineResponse {
       marks: string[]
       /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
       rank?: number | null
+      /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+      done_at?: string | null
     })[]
 }
 
@@ -1365,6 +1373,8 @@ export interface GetDeckOrderResponse {
       marks: string[]
       /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
       rank?: number | null
+      /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+      done_at?: string | null
     })[]
 }
 
@@ -1433,6 +1443,8 @@ export interface GetDeckReviewResponse {
         marks: string[]
         /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
         rank?: number | null
+        /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+        done_at?: string | null
       }
       /** only the marks of the review */
       marks: string[]
@@ -1469,6 +1481,8 @@ export interface PostDeckItemsResponse {
   book: string
   /** false when `source` named a row that was there and it was mended */
   created: boolean
+  /** the id of the fork that now holds the row, when it is a question of the operator's and the writing tab had something else on hand (child tabs at work, another row it took up, another question it holds); null when no fork was made */
+  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -1529,6 +1543,8 @@ export interface PostDeckItemsResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
 }
 
@@ -1544,6 +1560,8 @@ export interface PatchDeckItemsBookItemRequest {
 /** PATCH /deck/items/{book}/{item} response */
 export interface PatchDeckItemsBookItemResponse {
   ok: boolean
+  /** the fork that now holds the row when this change gave it to the operator and the tab had something else on hand (as on POST /deck/items); otherwise null */
+  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -1604,6 +1622,8 @@ export interface PatchDeckItemsBookItemResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
 }
 
@@ -1615,6 +1635,8 @@ export interface PostDeckItemsBookItemStateRequest {
   reason?: string | null
   /** what shows it is done (a commit, a PR, a URL, a file), for a task */
   evidence?: string | null
+  /** the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`) */
+  due?: string | null
   at?: string | null
 }
 
@@ -1681,6 +1703,8 @@ export interface PostDeckItemsBookItemStateResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
   /** the tabs (their ids) the backend has to tell of this write: a row whose wait ended */
   told: string[]
@@ -1757,6 +1781,8 @@ export interface PostDeckItemsBookItemStartResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
 }
 
@@ -1832,6 +1858,8 @@ export interface PostDeckItemsBookItemActualResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
 }
 
@@ -1907,6 +1935,8 @@ export interface PostDeckItemsBookItemAnswerResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
 }
 
@@ -1983,6 +2013,8 @@ export interface PostDeckItemsBookReorderResponse {
       marks: string[]
       /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
       rank?: number | null
+      /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+      done_at?: string | null
     })[]
 }
 
@@ -2054,6 +2086,8 @@ export interface PostDeckDecisionsRequest {
 export interface PostDeckDecisionsResponse {
   ok: boolean
   book: string
+  /** the fork that holds the decision, as on POST /deck/items; null when no fork was made */
+  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -2114,6 +2148,8 @@ export interface PostDeckDecisionsResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
 }
 
@@ -2256,6 +2292,8 @@ export interface GetDeckOperatorYourTurnResponse {
         marks: string[]
         /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
         rank?: number | null
+        /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+        done_at?: string | null
       }
       /** goal, project, task above the subtask, the goal first */
       path: ({
@@ -2328,6 +2366,8 @@ export interface GetDeckOperatorYourTurnResponse {
         marks: string[]
         /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
         rank?: number | null
+        /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+        done_at?: string | null
       }
       path: ({
           id: number
@@ -2397,6 +2437,8 @@ export interface GetDeckOperatorYourTurnResponse {
         marks: string[]
         /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
         rank?: number | null
+        /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+        done_at?: string | null
       }
       path: ({
           id: number
@@ -2477,6 +2519,8 @@ export interface GetDeckOperatorItemsResponse {
           marks: string[]
           /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
           rank?: number | null
+          /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+          done_at?: string | null
         })[]
       links: ({
           id: number
@@ -2489,6 +2533,12 @@ export interface GetDeckOperatorItemsResponse {
       health_advice: Record<string, string>
       /** by row id of a goal or project that has late tasks (open, past their due) under it: their titles, by the ids of the tasks */
       obstacles: Record<string, string[]>
+      /** by row id of a question of the operator's that a fork Deck made holds: the fork's tab, its title and whether it sleeps */
+      forks: Record<string, {
+          tab: string
+          title: string
+          asleep: boolean
+        }>
       /** by row id of an open subtask: how many child tabs that took it up (a `started` line of its record) are working now; a subtask with none is left out */
       working_children: Record<string, number>
     })[]
@@ -2604,9 +2654,24 @@ export interface PostDeckOperatorAnswerResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
   /** the tabs (their ids) the backend has to tell of the answer */
   told: string[]
+}
+
+/** POST /deck/operator/tabs/{tab}/open response */
+export interface PostDeckOperatorTabsTabOpenResponse {
+  ok: boolean
+  tab: string
+  title: string
+  /** asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already */
+  was: "asleep" | "running"
+  /** true when a claude was started for the tab by this call */
+  opened: boolean
+  /** true for a fork Deck made to hold a question of the operator's */
+  fork: boolean
 }
 
 /** POST /deck/operator/confirm request body */
@@ -2678,6 +2743,8 @@ export interface PostDeckOperatorConfirmResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
 }
 
@@ -2754,6 +2821,8 @@ export interface PostDeckOperatorItemsResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
 }
 
@@ -2826,6 +2895,8 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
 }
 
@@ -2834,6 +2905,8 @@ export interface PostDeckOperatorItemsBookItemStateRequest {
   to: "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
   reason?: string | null
   evidence?: string | null
+  /** the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`) */
+  due?: string | null
   at?: string | null
 }
 
@@ -2900,6 +2973,8 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
   }
   told: string[]
 }
@@ -2973,6 +3048,8 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       marks: string[]
       /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
       rank?: number | null
+      /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+      done_at?: string | null
     })[]
 }
 

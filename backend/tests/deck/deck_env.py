@@ -135,7 +135,7 @@ def make_tree(env) -> dict[str, int]:
         "done_condition": "merged", "purpose": "to ship"}}).json()["item"]["id"]
     task = env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "task", "parent_id": project, "title": "Task", "assignee": "me", "done_condition": "it works",
-        **ESTIMATES, **ACTUALS}}).json()["item"]["id"]
+        "due": "2099-12-20", **ESTIMATES, **ACTUALS}}).json()["item"]["id"]
     return {"goal": goal_id, "project": project, "task": task}
 
 

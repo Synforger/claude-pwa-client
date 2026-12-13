@@ -13,6 +13,7 @@ from backend.deck.notice import Notice
 from backend.deck.refused import Refused
 from backend.deck.rules import change_events
 from backend.deck.rules.dates import parse_time
+from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_problems
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
 from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, unblocked_notices
 from backend.deck.rules.said_evidence import evidence_with_said
@@ -66,9 +67,11 @@ def update_item(database: DeckDatabase, writer: Writer, item_id: int, changes: M
 
 def move_state(database: DeckDatabase, writer: Writer, item_id: int, to_state: State | str, *, reason: str | None = None,
                evidence: str | None = None, session_id: str | None = None, filled: Mapping[str, float] | None = None,
-               at: str | None = None) -> ChangeResult:
+               due: str | None = None, at: str | None = None) -> ChangeResult:
     """Move a row to `to_state`. `reason` is the line a cancel needs, `evidence` the proof a task needs to be done, and
-    `session_id` (only when starting, `doing`) the conversation that takes the work up, kept in the record.
+    `session_id` (only when starting, `doing`) the conversation that takes the work up, kept in the record. `due` is the due day
+    the move writes with it: a row put away for `someday` holds none, so the move drops the one it has, and a row brought back from
+    `someday` under a row that holds a date is asked for one (`rules/deadline_rules.py`).
     `filled` is the actuals the client counted from the cost records (`{actual field: value}`): each one the row has no value
     for is written, with a line of the record that says it was filled in by itself (`"auto": "cost_record"`), in the same
     transaction as the move, so a move that is refused leaves none of it. `at` names the time the record keeps."""
@@ -76,7 +79,7 @@ def move_state(database: DeckDatabase, writer: Writer, item_id: int, to_state: S
     with database.transaction() as connection:
         if filled:
             _fill_actuals(connection, now, writer, item_id, filled)
-        return _move(connection, now, writer, item_id, State(to_state), reason, evidence, session_id)
+        return _move(connection, now, writer, item_id, State(to_state), reason, evidence, session_id, due)
 
 
 def start_item(database: DeckDatabase, writer: Writer, item_id: int, session_id: str, *, at: str | None = None) -> ChangeResult:
@@ -211,13 +214,15 @@ def _typed(changes: Mapping[str, Any]) -> dict[str, Any]:
 
 def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, changes: Mapping[str, Any], *,
             auto: str | None = None) -> ChangeResult:
-    before, parent = _load(connection, item_id)
+    before, _ = _load(connection, item_id)
+    above = item_rows.ancestors_of(connection, before.parent_id)
+    parent = above[0] if above else None
     _refuse(unknown_or_fixed_fields(changes))
     values = _coerce_values(changes)
     after = before.with_changes(**values)
     if after == before:
         return ChangeResult(before)
-    _refuse(edit_problems(before, after, parent, writer))
+    _refuse(edit_problems(before, after, above, writer))
     after = after.with_changes(updated_at=now)
     item_rows.replace(connection, after)
     for kind, details in change_events.field_events(before, after, frozenset(values)):
@@ -227,24 +232,32 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
 
 
 def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, to_state: State,
-          reason: str | None, evidence: str | None, session_id: str | None) -> ChangeResult:
-    before, parent = _load(connection, item_id)
+          reason: str | None, evidence: str | None, session_id: str | None, due: str | None = None) -> ChangeResult:
+    before, _ = _load(connection, item_id)
+    above = item_rows.ancestors_of(connection, before.parent_id)
+    parent = above[0] if above else None
     if session_id is not None and to_state is not State.DOING:
         raise Refused(["session_id_only_when_starting"])
     changes: dict[str, Any] = {"state": to_state, "updated_at": now}
     changes["cancel_reason"] = reason if to_state is State.CANCELLED else None
     if evidence is not None:
         changes["done_evidence"] = evidence
+    if due is not None:
+        changes["due"] = due
+    elif to_state is State.SOMEDAY and not before.deadline:
+        changes["due"] = None
     if to_state is State.DOING and before.start_actual is None:
         changes["start_actual"] = parse_time(now).astimezone().date().isoformat()
     after = before.with_changes(**changes)
-    _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before)))
+    brought_back = before.state is State.SOMEDAY and to_state in BROUGHT_BACK_STATES
+    _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before))
+            or parent_date_problems(None if brought_back else before, after, above))
     item_rows.replace(connection, after)
     state_details: dict[str, Any] = {"from": before.state.value, "to": to_state.value}
     if to_state is State.CANCELLED:
         state_details["reason"] = reason
     event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED, state_details)
-    for kind, details in change_events.field_events(before, after, {"done_evidence", "start_actual"}):
+    for kind, details in change_events.field_events(before, after, {"done_evidence", "start_actual", "due"}):
         event_log.append(connection, item_id, now, writer, kind, details)
     if session_id is not None:
         event_log.append(connection, item_id, now, writer, EventKind.STARTED, {"session_id": session_id})

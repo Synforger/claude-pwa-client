@@ -22,10 +22,10 @@ const SUBTASK = 12
 
 const withChanges = (changes) => PERSONAL_ITEMS.map((item) => (changes[item.id] ? { ...item, ...changes[item.id] } : item))
 
-function respondWith({ items = PERSONAL_ITEMS, links = [], obstacles = {}, workingChildren = {} } = {}) {
+function respondWith({ items = PERSONAL_ITEMS, links = [], obstacles = {}, workingChildren = {}, forks = {} } = {}) {
   api.fetchItems.mockResolvedValue({
     ok: true, today: TODAY,
-    books: [{ name: 'personal', items, links, health_advice: {}, obstacles, working_children: workingChildren }],
+    books: [{ name: 'personal', items, links, health_advice: {}, obstacles, working_children: workingChildren, forks }],
   })
 }
 
@@ -84,6 +84,15 @@ describe('the lines under a subtask', () => {
     fireEvent.click(foldOf('Tables and rules'))
     expect(textsOf('Write the migration', 'deck-list-working-children')).toEqual(['2 child tabs working'])
     expect(within(rowOf('Where do the books live?')).queryByTestId('deck-list-working-children')).toBeNull()
+  })
+
+  it('shows the fork that holds a question as "⑂ <its name>" under the row, with asleep while it sleeps, and nothing for a row with none', async () => {
+    respondWith({ forks: { [SUBTASK]: { tab: 'ses_fork', title: 'fork of the books', asleep: true } } })
+    await show()
+    fireEvent.click(foldOf('Tables and rules'))
+    expect(textsOf('Write the migration', 'deck-list-fork')).toEqual(['⑂ fork of the books asleep'])
+    expect(within(rowOf('Where do the books live?')).queryByTestId('deck-list-fork')).toBeNull()
+    expect(textsOf('Write the migration', 'deck-list-working-children')).toEqual([])
   })
 
   it('folds the subtasks at first, and a row drawn when opened has no name tag of its own', async () => {

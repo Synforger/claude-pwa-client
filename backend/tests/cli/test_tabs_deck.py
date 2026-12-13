@@ -61,6 +61,8 @@ def test_a_row_is_named_by_its_number_or_by_its_book_and_number() -> None:
         "tab": "ses_a", "parent_id": 1, "ids": [2, 3]})
     assert plan("add", "task", "T", "--parent", "personal#3")[1] == {
         "tab": "ses_a", "book": "personal", "fields": {"level": "task", "title": "T", "parent_id": 3}}
+    assert plan("todo", "personal#3", "--due", "2026-12-22")[1] == {
+        "tab": "ses_a", "to": "todo", "due": "2026-12-22"}
     assert plan("list", "--parent", "personal#3")[0] == "/deck/items?tab=ses_a&book=personal&parent=3"
 
 
@@ -312,7 +314,7 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     ids = make_tree(deck_env)
     call = _through(deck_env, "ses_deck", monkeypatch)
     code, out, err = _run(call, capsys, "add", "task", "Asked for", "--parent", str(ids["project"]), "--assignee", "me",
-                          "--done-condition", "done", "--request", "Do this by Friday")
+                          "--due", "2099-12-19", "--done-condition", "done", "--request", "Do this by Friday")
     assert (code, err) == (0, "")
     row = int(out.split("#")[1].split()[0])
     assert "request_text: Do this by Friday" in _run(call, capsys, "show", str(row))[1]
@@ -346,8 +348,16 @@ def test_mine_says_which_rows_are_assigned_and_which_are_under_an_owned_project(
     ids = make_tree(deck_env)
     call = _through(deck_env, "ses_deck", monkeypatch)
     other = deck_env.client.post("/deck/items", json={"tab": "ses_client", "book": "personal", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Client task", "assignee": "me", "done_condition": "x"}}).json()["item"]["id"]
+        "level": "task", "parent_id": ids["project"], "title": "Client task", "assignee": "me", "due": "2099-12-19",
+        "done_condition": "x"}}).json()["item"]["id"]
     code, out, err = _run(call, capsys, "mine")
     assert (code, err) == (0, "")
     lines = {int(line.split("#")[1].split()[0]): line for line in out.splitlines()}
     assert lines[ids["task"]].endswith("[担当・持ち主]") and lines[other].endswith("[持ち主]") and CLIENT_TIER_ID in lines[other]
+
+
+def test_a_write_that_gave_the_question_to_a_fork_says_so_to_the_tab() -> None:
+    from backend.cli.deck_text import wrote_text  # noqa: PLC0415
+    line = wrote_text({"ok": True, "forked_to": "ses_fork1"}, "操作者に訊きました")
+    assert "ses_fork1" in line and "フォーク" in line
+    assert "フォーク" not in wrote_text({"ok": True, "forked_to": None}, "操作者に訊きました")

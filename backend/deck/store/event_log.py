@@ -8,7 +8,7 @@ import sqlite3
 from typing import Any
 
 from backend.deck.event import Event
-from backend.deck.vocabulary import EventKind, WriterKind
+from backend.deck.vocabulary import EventKind, State, WriterKind
 from backend.deck.writer import Writer
 
 
@@ -35,3 +35,10 @@ def read(connection: sqlite3.Connection, item_id: int | None = None) -> list[Eve
 def last_times(connection: sqlite3.Connection) -> dict[int, str]:
     """The time of the last line of the record of each row, by row id."""
     return {row[0]: row[1] for row in connection.execute("SELECT item_id, MAX(at) FROM events GROUP BY item_id")}
+
+
+def done_times(connection: sqlite3.Connection) -> dict[int, str]:
+    """The time of the last line that moved each row into `done`, by row id (a row never done has none)."""
+    return {row[0]: row[1] for row in connection.execute(
+        "SELECT item_id, MAX(at) FROM events WHERE kind = ? AND json_extract(payload, '$.to') = ? GROUP BY item_id",
+        (EventKind.STATE_CHANGED.value, State.DONE.value))}
