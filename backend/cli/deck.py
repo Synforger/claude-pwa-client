@@ -4,6 +4,8 @@
     tabs deck mine [--book a,b]              the rows held by this tab's tier that are not done, in the one order of what to do: the rows
                                              assigned to it and the tasks under a project it owns (each says which: 担当 / 持ち主). The
                                              provisional rows wait for the operator and are left out; the last line says how many (仮 N 件)
+                                             a bundle of this tier that is open and has no summary gets one line of its own (要約の無い束 <book>/<N>, its
+                                             rows, how to withdraw it and put it forward again with a summary); nothing is said when there is none
     tabs deck order | review | marks [--book a,b]
                                              the open rows in the one order (the provisional ones are left out and counted on the last line, 仮 N 件) / those with a mark of the review / the marks
     tabs deck list [--book a,b] [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]

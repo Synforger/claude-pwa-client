@@ -24,7 +24,7 @@ from backend.deck.doors.open_books import database_of
 from backend.deck.doors.operator_words import operator_quote_is_said, operator_words_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.party import parties_of_a_write, with_parties_resolved
-from backend.deck.doors.proposal_view import proposals_json
+from backend.deck.doors.proposal_view import proposals_json, proposals_of_caller
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors.row_view import event_json, link_json, row_json, totals_json
 from backend.deck.doors.standing import ensure_once
@@ -199,18 +199,26 @@ def _known(database: DeckDatabase, item_id: int) -> None:
 async def get_mine(request: Request, tab: str, book: str | None = None) -> dict:
     """The rows held by the tab's tier that are not done, in the one order of what to do: the rows assigned to it and the tasks under
     a project it owns, each with how it holds it (`held_by`). The provisional rows wait for the operator and are only counted
-    (`provisional_count`)."""
+    (`provisional_count`). The open bundles of the tier that have no summary are listed (`missing_summary`) so that the tab mends them."""
     caller = await _serve(request, tab)
     chosen = await _books(caller, book)
     items: list[dict[str, Any]] = []
+    missing_summary: list[dict[str, Any]] = []
     provisional_count = 0
     for declaration, database in chosen:
+        missing_summary += await asyncio.to_thread(_bundles_without_summary, caller, declaration.name, database)
         rows = {row["id"]: row for row in await asyncio.to_thread(_rows, declaration, database)}
         mine = await asyncio.to_thread(read_service.list_mine, database, caller.tier_id)
         items.extend({**rows[found.id], "held_by": [kind.value for kind in held_by]} for found, held_by in mine)
         provisional_count += await asyncio.to_thread(read_service.count_provisional_mine, database, caller.tier_id)
     return {"ok": True, "tier": caller.tier_id, "books": [declaration.name for declaration, _ in chosen], "items": items,
-            "provisional_count": provisional_count}
+            "provisional_count": provisional_count, "missing_summary": missing_summary}
+
+
+def _bundles_without_summary(caller: Caller, book: str, database: DeckDatabase) -> list[dict[str, Any]]:
+    """The caller's bundles of the book that still have something to decide and say in no sentence what they do, each as book, number, name and how many rows."""
+    return [{"book": book, "id": bundle["id"], "name": bundle["name"], "entry_count": len(bundle["entries"])}
+            for bundle in _proposals_of(caller, book, database) if bundle["id"] is not None and is_blank(bundle["summary"])]
 
 
 @router.get("/deck/order")
@@ -560,17 +568,20 @@ async def post_confirm_entry(request: Request, book: str, proposal: int, entry: 
     return await _decide(request, book, body.tab, body.operator_said, body.operator_quote, body.at, entry, proposal)
 
 
+def _proposals_of(caller: Caller, book: str, database: DeckDatabase) -> list[dict[str, Any]]:
+    """The bundles of the book that are the caller's (its tier's, or put forward by its own tab), the provisional rows that are in none among them."""
+    items = read_service.list_items(database)
+    labels = read_service.labels_by_item(database)
+    return proposals_of_caller(proposals_json(book, database, items, labels), caller.tier_id, caller.tab_id)
+
+
 @router.get("/deck/proposals")
 async def get_proposals(request: Request, tab: str, book: str | None = None) -> dict:
     """The proposals of the tab's tier that still have something to decide, whichever of its tabs put them forward."""
     caller = await _serve(request, tab)
     found: list[dict[str, Any]] = []
     for declaration, database in await _books(caller, book):
-        def read(database: DeckDatabase = database, name: str = declaration.name) -> list[dict[str, Any]]:
-            items = read_service.list_items(database)
-            labels = read_service.labels_by_item(database)
-            return [shown for shown in proposals_json(name, database, items, labels) if shown["tier"] == caller.tier_id or shown["tab"] == caller.tab_id]
-        found += await _in_thread(read)
+        found += await _in_thread(_proposals_of, caller, declaration.name, database)
     return {"ok": True, "proposals": found}
 
 
