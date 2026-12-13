@@ -75,26 +75,28 @@ change and has not diverged), runs `task build`, syncs the environment when `pyp
 and restarts the backend when `backend/`, `pyproject.toml` or `uv.lock` changed. While a voice call's worker runs it
 holds the restart, and a later run does it. What it did is in `$AGENT_PLATFORM_ROOT/state/platform/logs/update.out`
 (a run with nothing to do writes no line); what is still owed is in `$AGENT_PLATFORM_ROOT/state/platform/update.json`. A merged change
-therefore needs no hand to reach the machines. Ship by hand with the steps below when it must be live at once, such
-as before a check on a device; the next run then finds nothing to do.
+therefore needs no hand to reach the machines.
 
-1. Note the current commit: `git rev-parse HEAD`.
-2. `git pull --ff-only origin develop` (it works only on `develop` with no local change; read the reason when it stops).
-3. `task build`. A screen that is open switches to the new build the next time it is in front.
-4. See whether backend files changed: `git diff --stat <noted commit>..HEAD -- backend/ pyproject.toml uv.lock`.
-   No change: done.
-   - The resident service runs its environment's own `uvicorn`, not `uv run`, and does not sync dependencies when it
-     starts. On an agent platform launchd starts the platform's launcher program with `uvicorn` as its child, so the
-     pid `launchctl` shows is the launcher's. If `pyproject.toml` or `uv.lock` changed, bring the environment in line before restarting: on an agent
-     platform, `$AGENT_PLATFORM_ROOT/manifest/bin/platform build` (it also writes the service's plist, so do not edit
-     the plist by hand); elsewhere, install them into the environment the service runs.
-   - Then, from the repo folder, check `<environment>/bin/python -c "import backend.main"`.
-5. If backend files changed, restart through the resident service (below) and report it in one line. After the plist
-   was rewritten, restart with `launchctl bootout` then `launchctl bootstrap`: `kickstart -k` starts from the plist it
-   read before. Bootstrap only once the old one has left launchd (see Restart path below).
-   - The resident process must not carry `UV_PROJECT_ENVIRONMENT`. Tabs the backend starts inherit its environment,
-     and a `uv run` in any of them rebuilds the backend's environment with another project's dependencies (the
-     backend then fails to send files, images and pages). After a restart, `ps -E -p <pid>` must not show it.
+When it must be live at once, such as before a check on a device, run the same update yourself instead of waiting for
+the next run:
+
+1. `$AGENT_PLATFORM_ROOT/manifest/bin/platform update`. It takes the same steps as the service (move, build, sync,
+   restart), and the next run then finds nothing to do. Do not move the checkout with git yourself: the platform's
+   hook stops `git pull`, `git checkout`, `git reset` and the other commands that write in a deployed checkout, so
+   that a checkout never runs code that was not built and restarted.
+2. Read the lines the run added to `update.out`. `pulled` and `restart com.claudepwa.backend` mean the change is live.
+   `held … not taken: Actions still running` means the head of `develop` is not green yet: run it again once its checks
+   have passed.
+3. If it restarted the backend, read the backend's log from the restart for `ERROR` lines and report the restart in
+   one line.
+
+Without an agent platform, do in the checkout what the service does: pull `develop`, `task build`, install
+`pyproject.toml` and `uv.lock` into the environment the service runs when they changed, and restart the backend when
+`backend/`, `pyproject.toml` or `uv.lock` changed. The resident service runs its environment's own `uvicorn`, not
+`uv run`, and does not sync dependencies when it starts. The resident process must not carry
+`UV_PROJECT_ENVIRONMENT`: tabs the backend starts inherit its environment, and a `uv run` in any of them rebuilds the
+backend's environment with another project's dependencies (the backend then fails to send files, images and pages).
+After a restart, `ps -E -p <pid>` must not show it.
 
 ## Resident services: back up, restart, observe
 
