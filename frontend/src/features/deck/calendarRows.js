@@ -13,7 +13,11 @@ const WORK_LEVELS = new Set(['task', 'subtask'])
 const MONDAY = 1
 const WEEK_DAYS = 7
 
-/** @typedef {{ item: import('./boardData.js').Item, tier: import('./tierId.js').Tier | null, children: CalendarNode[] }} CalendarNode */
+// With no room beside the grid the tasks stand over it, and only this many of them are written at first.
+export const FIRST_ROWS = 5
+
+/** @typedef {{ item: import('./boardData.js').Item, tier: import('./tierId.js').Tier | null, isMember: boolean, children: CalendarNode[] }} CalendarNode
+ *  `isMember` says the row is itself in the set (not only a row above one that is) */
 
 const weekdayOf = (day) => {
   const [year, month, date] = day.split('-').map(Number)
@@ -85,16 +89,37 @@ export function calendarRows(books, { range, tier, onlyYou, lateOn = null, showP
     const cut = rowMatcher({ tier, onlyYou }, tierOf)
     const byId = new Map(book.items.map((item) => [item.id, item]))
     const kept = new Set()
+    const members = new Set()
     for (const item of book.items) {
       if (isHiddenProvisional(item, showProvisional) || (cut && !cut(item))) continue
       if (isWorkRow(item) && isQuestion(item) && !isClosed(item) && reachesDays(item, range, lateOn)) questionCount += 1
       if (!isListed(item, range, lateOn)) continue
       count += 1
+      members.add(item.id)
       for (let row = item; row && !kept.has(row.id); row = byId.get(row.parent_id)) kept.add(row.id)
     }
     const groups = childrenByParent(book.items)
-    const grow = (parentId) => (groups.get(parentId) || []).filter((item) => kept.has(item.id)).map((item) => ({ item, tier: tierOf(item), children: grow(item.id) }))
+    const grow = (parentId) => (groups.get(parentId) || []).filter((item) => kept.has(item.id)).map((item) => ({ item, tier: tierOf(item), isMember: members.has(item.id), children: grow(item.id) }))
     return { book: book.name, nodes: grow(null) }
   })
   return { sections: sections.filter(({ nodes }) => nodes.length > 0), count, questionCount }
+}
+
+/**
+ * The first `limit` rows of the set, each with the rows above it, in the order they stand in.
+ * @param {{ book: string, nodes: CalendarNode[] }[]} sections the sections `calendarRows` gives
+ * @param {number} limit how many rows of the set to keep
+ * @returns {{ book: string, nodes: CalendarNode[] }[]} the sections with the rows past `limit` (and the rows above only those) cut away
+ */
+export function firstRows(sections, limit) {
+  let seen = 0
+  const cut = (node) => {
+    if (node.isMember) {
+      if (seen >= limit) return null
+      seen += 1
+    }
+    const children = node.children.map(cut).filter(Boolean)
+    return node.isMember || children.length > 0 ? { ...node, children } : null
+  }
+  return sections.map(({ book, nodes }) => ({ book, nodes: nodes.map(cut).filter(Boolean) })).filter(({ nodes }) => nodes.length > 0)
 }

@@ -10,8 +10,8 @@ import { errorText } from './YourTurnRow.jsx'
 import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf, rowOf } from './yourTurnRow.js'
 
-export default function AnsweredRow({ entry, tab, today, standing, t }) {
-  const row = rowOf(entry, today, standing)
+export default function AnsweredRow({ entry, tab, today, t }) {
+  const row = rowOf(entry, today)
   const counterpart = counterpartOf(row.counterpart, tab)
   const { go, opening, error } = useGoToConversation(counterpart)
   const [open, setOpen] = useState(false)

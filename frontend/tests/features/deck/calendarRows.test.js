@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calendarRows, dayKey, hasDayIn, isLateOn, isListed, isOnCalendar, isQuestion, shownRange } from '../../../src/features/deck/calendarRows.js'
+import { FIRST_ROWS, calendarRows, dayKey, firstRows, hasDayIn, isLateOn, isListed, isOnCalendar, isQuestion, shownRange } from '../../../src/features/deck/calendarRows.js'
 import { orderedBooks } from '../../../src/features/deck/rowOrder.js'
 import { parseTierId } from '../../../src/features/deck/tierId.js'
 import { PRIORITY } from '../../../src/features/deck/seatState.js'
@@ -146,3 +146,22 @@ describe('the tasks as a tree', () => {
     expect(listed({ range: shownRange('month', TODAY), tier: null, onlyYou: true }).sections).toEqual([])
   })
 })
+
+describe('the first rows of the tasks', () => {
+  const month = () => calendarRows(books, { range: shownRange('month', TODAY), ...NO_CUT })
+
+  it('keeps the first five rows of the set with the rows above them and cuts the rest, the rows above only the cut ones too', () => {
+    const { sections, count } = month()
+    expect(FIRST_ROWS).toBe(5)
+    expect(count).toBe(6)
+    // the set is Ship Deck, Deck core, Tables and rules, Write the migration, Doors for the tabs, Release notes: "Deploy" only holds the last
+    expect(titles(firstRows(sections, FIRST_ROWS)[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Doors for the tabs'])
+    expect(titles(firstRows(sections, 6)[0].nodes)).toEqual(titles(sections[0].nodes))
+    expect(titles(firstRows(sections, 1)[0].nodes)).toEqual(['Ship Deck'])
+  })
+
+  it('leaves no section for a book whose rows are all past the limit', () => {
+    expect(firstRows([{ book: 'a', nodes: month().sections[0].nodes }, { book: 'b', nodes: month().sections[0].nodes }], 2).map(({ book }) => book)).toEqual(['a'])
+  })
+})
+

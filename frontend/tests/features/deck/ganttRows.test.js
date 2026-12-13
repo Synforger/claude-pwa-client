@@ -44,7 +44,7 @@ describe('the rows of the tree', () => {
   it('draw a standing row with no bar and the rows under it as under any other', () => {
     const items = [...ITEMS, row(7, 'goal', null, 3, 'Standing', { permanent_key: 'standing' }), row(8, 'project', 7, 1, 'Questions', { permanent_key: 'standing:helper' }),
       row(10, 'task', 8, 1, 'Dated', { due: '2026-12-16' })]
-    const rows = rowsOf(items, { pressed: new Map([[foldKey(items.find((item) => item.title === 'Standing')), true]]) })
+    const rows = rowsOf(items)
     expect(kinds(rows)).toEqual(['goal:G', 'project:P1', 'task:T1', 'subs:T1', 'task:T2', 'project:P2', 'goal:Standing', 'project:Questions', 'task:Dated'])
     for (const title of ['Standing', 'Questions']) expect(rows.find((entry) => entry.item.title === title).bar).toBeNull()
     expect(rows.find((entry) => entry.item.title === 'Dated').bar).not.toBeNull()

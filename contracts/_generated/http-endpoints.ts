@@ -1212,6 +1212,8 @@ export interface GetDeckItemsBookItemResponse {
       id: number
       level: string
       title: string
+      /** the key of a standing row, null for any other row */
+      permanent_key?: string | null
     })[]
   links: ({
       id: number
@@ -2491,6 +2493,8 @@ export interface GetDeckOperatorYourTurnResponse {
           id: number
           level: string
           title: string
+          /** the key of a standing row, null for any other row */
+          permanent_key?: string | null
         })[]
       /** [blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it */
       order_key: (number | string)[]
@@ -2564,6 +2568,8 @@ export interface GetDeckOperatorYourTurnResponse {
           id: number
           level: string
           title: string
+          /** the key of a standing row, null for any other row */
+          permanent_key?: string | null
         })[]
     })[]
   /** what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here */
@@ -2651,6 +2657,8 @@ export interface GetDeckOperatorYourTurnResponse {
               id: number
               level: string
               title: string
+              /** the key of a standing row, null for any other row */
+              permanent_key?: string | null
             })[]
           /** for a change: `{field: {from, to}}` of title, done_condition, deadline and deadline_with (from and to as written), and of parent_id (from and to as `{id, level, title}` or null) */
           changes: Record<string, unknown>

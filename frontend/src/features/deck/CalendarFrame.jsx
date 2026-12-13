@@ -14,7 +14,7 @@ export default function CalendarFrame({ seat, view, paneRef, sideBySide, childre
   const id = `deck-${seat}`
   const tasks = (
     <aside className="deck-week-today" aria-label={t('deck.calendar_tasks')} data-testid="deck-week-today">
-      <CalendarTasks rows={rows} today={today} withAgent={withAgent} scopeKey={scopeKey} t={t} />
+      <CalendarTasks rows={rows} today={today} withAgent={withAgent} scopeKey={scopeKey} limited={!sideBySide} t={t} />
     </aside>
   )
   return (

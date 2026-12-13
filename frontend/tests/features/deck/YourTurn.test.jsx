@@ -17,8 +17,7 @@ import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, getSnapshot as getDeckSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
 import { getSnapshot as getSessionsSnapshot, setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
-import { ITEMS_RESPONSE } from './sampleBoard.js'
-import { REAL_ITEMS_RESPONSE, WAITING, realYourTurn } from './sampleRealBoard.js'
+import { WAITING, realYourTurn } from './sampleRealBoard.js'
 import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => {
@@ -27,8 +26,6 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-12-13T10:00:00'))
   api.fetchYourTurn.mockResolvedValue(SAMPLE_RESPONSE)
   api.fetchChanges.mockResolvedValue({ ok: true, changes: [] })
-  // The way of a question names the standing rows by id, which the books say: the screen reads them too.
-  api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
   api.postOpenTab.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false })
   setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1 }, { id: 'tab-other', title: 'Other', created_at: 2 }])
   setActiveId('tab-other')
@@ -443,7 +440,6 @@ describe('the proposals', () => {
 describe('a notebook in the shape of the operator\'s: the questions stand under the standing rows', () => {
   it('shows the way of each question as one line, "waiting for a decision", where the same three lines stood, and shows all of the twenty questions', async () => {
     api.fetchYourTurn.mockResolvedValue(realYourTurn())
-    api.fetchItems.mockResolvedValue(REAL_ITEMS_RESPONSE)
     await show()
     await waitFor(() => expect(screen.getAllByTestId('deck-row')[0].querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(1))
     const rows = screen.getAllByTestId('deck-row')

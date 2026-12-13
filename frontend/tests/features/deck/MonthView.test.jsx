@@ -106,8 +106,14 @@ describe('the tasks of the month', () => {
     const narrow = render(<MonthView />)
     await gridText(BOTH)
     expect(narrow.container.querySelector('.deck-week-body-side')).toBeNull()
-    // the subtasks opened above stay open: the folds are kept above the screens
+    // the subtasks opened above stay open: the folds are kept above the screens. Over the grid only the first five rows are written, the rest is behind a button.
+    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(5)
+    expect(screen.getByTestId('deck-cal-tasks-more').textContent).toBe('Show the other 1')
+    fireEvent.click(screen.getByTestId('deck-cal-tasks-more'))
     expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(7)
+    expect(screen.getByTestId('deck-cal-tasks-more').textContent).toBe('Fold')
+    fireEvent.click(screen.getByTestId('deck-cal-tasks-more'))
+    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(5)
   })
 
   it('follow the month the grid moves to', async () => {

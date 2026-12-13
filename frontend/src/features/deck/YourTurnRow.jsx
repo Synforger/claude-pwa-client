@@ -14,8 +14,8 @@ import { counterpartOf, rowOf } from './yourTurnRow.js'
 
 export const errorText = (error, t) => (error instanceof DeckApiError && error.code !== 'network' ? error.message : t('deck.error_network'))
 
-export default function YourTurnRow({ entry, tab, today, standing, t }) {
-  const row = rowOf(entry, today, standing)
+export default function YourTurnRow({ entry, tab, today, t }) {
+  const row = rowOf(entry, today)
   const counterpart = counterpartOf(row.counterpart, tab)
   const { go, opening, error: openError } = useGoToConversation(counterpart)
   const [open, setOpen] = useState(false)

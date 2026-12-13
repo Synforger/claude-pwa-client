@@ -21,8 +21,6 @@ export const isHiddenProvisional = (item, showProvisional) => !showProvisional &
 
 export const rowKey = (item) => `${item.book}:${item.id}`
 
-/** The keys (`book:id`) of every standing row, at any level, of the books: the rows a way from "your turn" can name only by their id. */
-export const standingKeys = (books) => new Set(books.flatMap((book) => book.items.filter((item) => item.permanent_key).map((item) => `${book.name}:${item.id}`)))
 
 // The standing goal stands after the others, as the backend puts it last in the one order of what to do (rules/hand_position.py).
 const byPositionThenId = (a, b) => Number(isStanding(a)) - Number(isStanding(b)) || a.position - b.position || a.id - b.id
@@ -44,8 +42,8 @@ export function childrenByParent(items) {
 /** The key of a fold in `pressed`. */
 export const foldKey = (item) => rowKey(item)
 
-/** Whether the children of `item` are shown: what the operator pressed, else by the level (a standing goal is folded: its errands are a wall under the real goals). */
-export const isOpen = (item, pressed) => (pressed.has(foldKey(item)) ? pressed.get(foldKey(item)) : OPEN_LEVELS.has(item.level) && !isStanding(item))
+/** Whether the children of `item` are shown: what the operator pressed, else by the level. */
+export const isOpen = (item, pressed) => (pressed.has(foldKey(item)) ? pressed.get(foldKey(item)) : OPEN_LEVELS.has(item.level))
 
 /** The ids of every child of `parentId` (hidden ones too, as the backend wants exactly the children), in the hand's order. */
 export function siblingIds(items, parentId) {

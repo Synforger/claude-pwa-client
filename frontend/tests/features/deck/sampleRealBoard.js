@@ -95,7 +95,7 @@ export const REAL_ITEMS_RESPONSE = { ok: true, today: TODAY, books: REAL_BOOKS }
 
 const pathOf = (item, byId) => {
   const above = []
-  for (let parent = byId.get(item.parent_id); parent; parent = byId.get(parent.parent_id)) above.unshift({ id: parent.id, level: parent.level, title: parent.title })
+  for (let parent = byId.get(item.parent_id); parent; parent = byId.get(parent.parent_id)) above.unshift({ id: parent.id, level: parent.level, title: parent.title, permanent_key: parent.permanent_key })
   return above
 }
 

@@ -45,8 +45,8 @@
 .deck-cal-seat > .deck-week-stacked { flex: none; }
 .deck-week-stacked .deck-week-body { flex: none; }
 .deck-week-stacked .deck-week-calendar { height: 760px; }
-/* Over the grid the tasks of the days stand first and take at most the room that leaves the grid in sight; a longer list scrolls inside it, as it does beside the grid. */
-.deck-week-stacked .deck-week-today { max-height: 45dvh; overflow-y: auto; }
+/* Over the grid the tasks of the days stand first, the first few rows only (the rest is behind a button), so that the page is the one thing that moves up and down. */
+.deck-cal-more { align-self: flex-start; padding: 4px 12px; font-size: 13px; }
 /* A task on its day is a chip in its level's colour: a done row is dimmed, a provisional one is dashed, a deadline is a red outline. */
 .deck-week .fc .deck-week-task-done { opacity: .6; }
 .deck-week .fc .deck-week-task-provisional { border-style: dashed; }

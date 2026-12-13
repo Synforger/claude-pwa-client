@@ -21,8 +21,8 @@ const WAY_BLOCKING = [
   { id: 5, level: 'task', title: 'Tables and rules' },
 ]
 const WAY_STANDING = [
-  { id: 20, level: 'goal', title: 'Standing: deck tab' },
-  { id: 21, level: 'project', title: 'Questions to the operator' },
+  { id: 20, level: 'goal', title: 'Standing: deck tab', permanent_key: 'goal:daily' },
+  { id: 21, level: 'project', title: 'Questions to the operator', permanent_key: 'project:daily:deck' },
 ]
 
 export const QUESTION = {
