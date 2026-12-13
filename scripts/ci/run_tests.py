@@ -8,8 +8,8 @@ the three stages that run at the same time pick once, not three times); `all` pi
 stages one after the other (`task test`).
 It reads the change from git, picks the tests with related_tests.py, keeps the share of this job (`TEST_SHARD=k/N`, as
 ci.yml and the template's runners read it) and runs it. The change is the paths that differ from the base branch (fetched
-first; `GITHUB_BASE_REF` on a pull request), and after a push to the base branch the paths that differ from the last
-commit whose gates were green (green_commit.py). Every test runs for `TEST_SELECT=all` set by hand, for a run started by
+first; `GITHUB_BASE_REF` on a pull request), and after a push to the base branch the paths that differ from the commit the branch was at before the
+push (push_event.py). Every test runs for `TEST_SELECT=all` set by hand, for a run started by
 hand or by the night's schedule (`workflow_dispatch`), and whenever the change cannot be read. The backend's files are split by seconds (`.tooling/repo/test-seconds.txt`, the template's form) or by size
 without it, heaviest first into the lightest shard; vitest splits its own files with `--shard`. After a backend run it
 prints each file's seconds as `===== <path> (<seconds>s) =====`, which `.tooling/runners/ci_seconds.py` reads from a CI log.
@@ -27,7 +27,7 @@ import xml.etree.ElementTree as ElementTree
 from collections import defaultdict
 from pathlib import Path
 
-from scripts.ci import green_commit, related_tests
+from scripts.ci import push_event, related_tests
 from scripts.ci.python_imports import build_graph, module_name, read_sources
 
 REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
@@ -48,9 +48,8 @@ FORCE_VALUE = "all"
 SHARD_VARIABLE = "TEST_SHARD"
 BASE_VARIABLE = "GITHUB_BASE_REF"
 EVENT_VARIABLE = "GITHUB_EVENT_NAME"
-REPOSITORY_VARIABLE = "GITHUB_REPOSITORY"
-BRANCH_VARIABLE = "GITHUB_REF_NAME"
-COMMIT_VARIABLE = "GITHUB_SHA"
+EVENT_FILE_VARIABLE = "GITHUB_EVENT_PATH"
+FETCH_FAILURE_PREFIX = "could not fetch"
 PLAN_FILE = "logs/ci/test-plan.json"
 ROW_FIELDS = 3
 BYTES_PER_WEIGHT = 1000  # a file without measured seconds weighs its size in kilobytes
@@ -113,20 +112,14 @@ def read_changes_since(root: Path, commit: str) -> change_source.ChangeSet:
     return change_source.ChangeSet(tuple(sorted(path for path in differing.stdout.split("\0") if path)))
 
 
-def read_changes_after_green(root: Path) -> change_source.ChangeSet:
-    """After a push to the base branch: what changed since the last commit whose gates were green, else why not."""
-    repository, branch, current = (os.environ.get(name, "") for name in (REPOSITORY_VARIABLE, BRANCH_VARIABLE, COMMIT_VARIABLE))
-    if not (repository and branch and current):
-        return change_source.ChangeSet((), "the push's repository, branch and commit are not in the environment")
-    try:
-        runs = green_commit.read_green_runs(repository, branch)
-    except (OSError, ValueError, KeyError) as error:
-        return change_source.ChangeSet((), f"the last green run could not be read: {type(error).__name__}")
-    is_behind = lambda commit: change_source.run_git(root, "merge-base", "--is-ancestor", commit, "HEAD").returncode == 0  # noqa: E731
-    green = green_commit.newest_green_behind(runs, current, is_behind)
-    if green is None:
-        return change_source.ChangeSet((), f"no green run of {branch} is behind {current[:7]}")
-    return read_changes_since(root, green)
+def read_changes_after_push(root: Path) -> change_source.ChangeSet:
+    """After a push to the base branch: what changed since the commit the branch was at before the push, else why not."""
+    before = push_event.read_before(os.environ.get(EVENT_FILE_VARIABLE))
+    if before is None:
+        return change_source.ChangeSet((), "the push's event file does not name the commit before it")
+    if change_source.run_git(root, "cat-file", "-e", f"{before}^{{commit}}").returncode != 0:
+        return change_source.ChangeSet((), f"the commit before the push, {before[:7]}, is not in this clone")
+    return read_changes_since(root, before)
 
 
 def read_plan(root: Path) -> related_tests.Plan:
@@ -134,18 +127,24 @@ def read_plan(root: Path) -> related_tests.Plan:
 
     Every test runs when `TEST_SELECT=all` is set by hand, when a run is started by hand or by the night's schedule
     (`workflow_dispatch`), and when the change cannot be read. After a push to the base branch, where ci.yml sets
-    `TEST_SELECT=all`, the change is what came after the last green commit.
+    `TEST_SELECT=all`, the change is what came after the commit the branch was at before the push.
+
+    The jobs of a run must pick the same tests, since each runs its share of them. A change that cannot be read for
+    a reason that is the same in every job (no such commit) runs everything; one that cannot be read because the
+    network failed in this job alone stops the job, so a run that picked differently is run again.
     """
     event = os.environ.get(EVENT_VARIABLE)
     if event == "workflow_dispatch":
         return related_tests.everything_plan("this run was started by hand or by the night's schedule")
     if event == "push":
-        read = read_changes_after_green(root)
+        read = read_changes_after_push(root)
     elif os.environ.get(FORCE_VARIABLE) == FORCE_VALUE:
         return related_tests.everything_plan(f"{FORCE_VARIABLE}={FORCE_VALUE} is set")
     else:
         base_branch = os.environ.get(BASE_VARIABLE) or change_source.read_base_branch(root)
         read = change_source.read_changes(root, base_branch)
+    if read.unreadable_reason and os.environ.get(SHARD_VARIABLE, "").strip() and read.unreadable_reason.startswith(FETCH_FAILURE_PREFIX):
+        raise SystemExit(f"{read.unreadable_reason}: the jobs of a run must pick the same tests, so run this job again")
     if read.unreadable_reason:
         return related_tests.everything_plan(read.unreadable_reason)
     return related_tests.choose(read.paths, read_rules(root), lambda: read_facts(root))
