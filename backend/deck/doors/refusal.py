@@ -54,7 +54,7 @@ def _no_words_hint(codes: list[str]) -> str:
     if "no_operator_words" in codes:
         return " (この会話に、 今の作業を始めた操作者の発話がありません。 別のタブの連絡や自動の入れ替えで始まった作業は、 操作者に会話で答えてもらってから書いてください)"
     if "operator_quote_not_found" in codes:
-        return " (引いた発話が、 この会話の操作者の発話にも、 `tabs send --operator-said` で運ばれた発話にもありません。 発話の原文をそのまま引いてください)"
+        return " (引いた発話が、 この会話の操作者の発話にも、 `tabs send --operator-said` や入れ替えで運ばれた発話にもありません。 発話の原文をそのまま引いてください)"
     return ""
 
 

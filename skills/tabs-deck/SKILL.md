@@ -84,7 +84,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   and candidates. A refusal names the missing field (`missing_field:<name>`).
 - **The approval line.** (1) What the operator asked for you write directly, of any kind, with their words: `--operator-said` (the last thing they
   typed in this conversation) or `--operator-quote "<what they said|@file>"` (a part of what they said here, or of the words `tabs send
-  --operator-said` carried to you, 3 characters or more). Deck reads or finds the words in the record of your conversation: you cannot write
+  --operator-said` or a rollover's `<operator-last>` carried to you, 3 characters or more). Deck reads or finds the words in the record of your conversation: you cannot write
   them; none found is refused (`no_operator_words`, `operator_quote_not_found`). (2) Without being asked you may move progress (state, next step, waiting
   on, estimates, actuals, labels), adjust a due day inside every deadline above it (beyond one it is refused), add tasks and subtasks to a
   project, order tasks, write the words of a subtask, hand a row to another tier, and cancel the subtask you asked for. (3) Anything else

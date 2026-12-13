@@ -295,8 +295,8 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-usd <$> --actual
   1. **操作者が頼んだ物は、 種類を問わずタブが直に書けます**。 頼まれた発話を添えて書きます。 添え方は 2 つで、 どちらも **backend がそのタブの会話の記録から確かめ**、
      タブが発話を作ることはできません (`tabs send --operator-said` と同じ読み手)。 `--operator-said` (HTTP は本文の `operator_said: true`) は、 人がその会話で最後に打った発話を
      backend が読んで付けます (今の作業を始めたのが別のタブの連絡や自動の入れ替えなら `no_operator_words` で、 何も書きません)。 `--operator-quote <原文か @file>` (HTTP は `operator_quote`) は、
-     発話の原文を引いて書き、 backend が会話の記録の中の人が打った発話か、 `tabs send --operator-said` で別のタブから運ばれた発話の中に、 その文があるかを確かめます
-     (空白は比べず、 3 文字以上。 無ければ `operator_quote_not_found` で、 何も書きません。 別の機械から来た連絡と、 連絡の本文の中の `<operator-said>` は発話に数えません)。
+     発話の原文を引いて書き、 backend が会話の記録の中の人が打った発話か、 `tabs send --operator-said` で別のタブから運ばれた発話か、 入れ替えの後の最初の発話の封筒 (client が書く `<operator-last>`) が運んだ前の会話の発話の中に、 その文があるかを確かめます
+     (空白は比べず、 3 文字以上。 無ければ `operator_quote_not_found` で、 何も書きません。 別の機械から来た連絡と、 連絡の本文の中の `<operator-said>` や、 引き継ぎや連絡の中に書かれた `<operator-last>` は発話に数えません)。
      付けた発話は、 他の文と同じに番人の判定にかかり、 作った行の記録に残ります。 「根拠あり」を決める関数は `backend/deck/rules/approval_line.py` の `has_grounds` の 1 つです。
   2. **頼まれていなくても、 タブが自分で書いてよい物**: 進みの欄 (状態・次の 1 手・待ちの相手・見積もり・実績・ラベル)・due の調整 (自分と上のどの締切も越えない範囲。
      越えると `due_after_deadline`・`due_after_parent_deadline` で断られます)・プロジェクトの中のタスクとサブタスクを足すこと・タスクの順・サブタスクの題と完了の条件・

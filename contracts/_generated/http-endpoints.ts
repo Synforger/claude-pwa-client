@@ -1475,7 +1475,7 @@ export interface PostDeckItemsRequest {
   at?: string | null
   /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What a tab may not start by itself (see the approval line) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
   operator_said?: boolean | null
-  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation and in the words other tabs carried to it with `tabs send --operator-said`; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
   operator_quote?: string | null
 }
 
@@ -1561,7 +1561,7 @@ export interface PatchDeckItemsBookItemRequest {
   at?: string | null
   /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What a tab may not start by itself (see the approval line) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
   operator_said?: boolean | null
-  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation and in the words other tabs carried to it with `tabs send --operator-said`; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
   operator_quote?: string | null
 }
 
@@ -1648,7 +1648,7 @@ export interface PostDeckItemsBookItemStateRequest {
   at?: string | null
   /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What a tab may not start by itself (see the approval line) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
   operator_said?: boolean | null
-  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation and in the words other tabs carried to it with `tabs send --operator-said`; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
   operator_quote?: string | null
 }
 
@@ -1962,7 +1962,7 @@ export interface PostDeckItemsBookReorderRequest {
   at?: string | null
   /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What a tab may not start by itself (see the approval line) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
   operator_said?: boolean | null
-  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation and in the words other tabs carried to it with `tabs send --operator-said`; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
   operator_quote?: string | null
 }
 
