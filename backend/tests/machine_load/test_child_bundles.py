@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import backend.accounts.client_message as client_message
 import backend.machine_load.child_bundles as child_bundles
 import backend.machine_load.reader_masks as reader_masks
 import backend.machine_load.watch_sensors as sensors
@@ -22,6 +23,7 @@ from backend._common.state import register_session, sessions_meta
 from backend.machine_load.line_state import STATE_FILE
 from backend.machine_load.load_notice import ASLEEP, CLOSED
 from backend.sleep import sleeper
+from backend.terminal.receipt import Stage
 from backend.tests.async_run import run
 from backend.tests.machine_load.guard_world import GuardWorld
 from backend.tests.machine_load.load_samples import process, write_sample
@@ -63,8 +65,8 @@ def env(tmp_path, monkeypatch, isolated_state):
 
     async def _send(session_id, text):
         env.sent.append((session_id, text))
-        return True
-    monkeypatch.setattr(child_bundles, "send_to_tab", _send)
+        return Stage.DELIVERED
+    monkeypatch.setattr(client_message, "send_to_tab", _send)
     return env
 
 

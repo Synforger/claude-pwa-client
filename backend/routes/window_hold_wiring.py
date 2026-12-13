@@ -3,8 +3,9 @@ when a message it kept for it did not arrive.
 
 The kept messages are typed through `pty_send` as the messages of a person or another tab they are (`hold`, and `releasing`
 so that a window that opened again keeps them where they were). A sender that is another tab is told in one line, as the
-client's own notice (the first line is the one the client's notices begin with); a sleeping sender is not woken for it, and
-a sender that is gone is not told.
+client's own notice (the first line is the one the client's notices begin with); a sender that sleeps with no account
+clear to run on is told when one is (the notice is kept for it, as `account_hold/hold_mail.py` keeps a fact), and a
+sender that is gone is not told.
 
 Used by `main.py` (imported once, at the start).
 """
@@ -56,14 +57,13 @@ def not_delivered_envelope(receiver_title: str, text: str, reason: str) -> str:
 
 
 async def _tell_sender(sender_tab: str, receiver_id: str, text: str, reason: str) -> None:
-    # Imported here: the module of client messages imports the route of messages between tabs.
-    from backend.accounts.client_message import send_to_tab  # noqa: PLC0415
-    sender = sessions_meta.get(sender_tab)
-    if sender is None or sender.sleep is not None:
-        logger.info("window hold: the sender is gone or asleep, not told sender=%s", sender_tab)
+    # Imported here: the account hold imports the account fallback, which sends its messages through the message route.
+    from backend.account_hold.hold_mail import send_or_keep  # noqa: PLC0415
+    if sender_tab not in sessions_meta:
+        logger.info("window hold: the sender is gone, not told sender=%s", sender_tab)
         return
     receiver = sessions_meta.get(receiver_id)
-    await send_to_tab(sender_tab, not_delivered_envelope(receiver.title if receiver is not None else receiver_id, text, reason))
+    await send_or_keep(sender_tab, not_delivered_envelope(receiver.title if receiver is not None else receiver_id, text, reason))
 
 
 window_hold.install(Wiring(send=_type_kept, tab_exists=sessions_meta.__contains__, claude_alive=_tab_has_claude,

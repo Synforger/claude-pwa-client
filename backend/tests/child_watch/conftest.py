@@ -7,12 +7,14 @@ from types import SimpleNamespace
 
 import pytest
 
+import backend.accounts.client_message as client_message
 import backend.child_watch.watch_patrol as patrol
 import backend.child_watch.watch_sensors as sensors
 from backend._common.state import register_session
 from backend.account_fallback.fallback_sensors import TabBreak
 from backend.sleep.sleep_sensors import record_facts_of
 from backend.tests.child_watch.samples import answer_row
+from backend.terminal.receipt import Stage
 from backend.tests.limit_samples import iso, message_row
 
 
@@ -39,7 +41,7 @@ def env(tmp_path, monkeypatch, isolated_state, agent_folder):
 
     async def _send(session_id, text):
         env.sent.append((session_id, text))
-        return env.deliver
-    monkeypatch.setattr(patrol, "send_to_tab", _send)
+        return Stage.DELIVERED if env.deliver else Stage.NOT_TYPED
+    monkeypatch.setattr(client_message, "send_to_tab", _send)
     monkeypatch.setattr(patrol, "_seen_at_break", {})
     return env

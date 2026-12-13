@@ -42,6 +42,7 @@ from backend.machine_load.notice_routing import (OWNER, Recipient, TabPresence, 
                                                  notice_recipients)
 from backend.machine_load.reader_masks import top_for_nobody, top_for_tab
 from backend.machine_load.watch_sensors import is_tab, parent_id_of, platform_tab, presence
+from backend.terminal.receipt import Stage
 
 logger = logging.getLogger(__name__)
 
@@ -120,37 +121,53 @@ async def watch_loop() -> None:
 
 async def _tell_owners(machine: dict, bundles: tuple[Bundle, ...], state: str, config: LineConfig,
                        now: float) -> list[str]:
-    """Tell the tabs about the heavy bundles that are due a notice. → the tabs the notices reached."""
+    """Tell the tabs about the heavy bundles that are due a notice. A notice the client's gate refused (no account is
+    clear for a sleeping recipient: `Stage.GATED`) is not counted as told: the recipient stays in the bundle's `owed`
+    list and is told the same notice at the next look, while the recipients that were told are not told twice. →
+    the tabs the notices reached."""
     record = await asyncio.to_thread(load_notices, now)
     reached: list[str] = []
     for entry, bundle in zip(machine["top"], bundles):
         if not is_told_about(entry, config):
             continue
         key = bundle_key(bundle)
-        count = notice_due(record.get(key), now, config)
+        told = record.get(key)
+        owed = _owed_tabs(told)
+        count = told["count"] if owed else notice_due(told, now, config)
         if count is None:
             continue
         owner, recipients = await asyncio.to_thread(_recipients_of, entry, count, config)
-        for recipient in recipients:
+        gated: list[str] = []
+        for recipient in (r for r in recipients if not owed or r.tab in owed):
             why = None if recipient.role == OWNER else (
                 OWNER_GONE if owner is None else OWNER_ASLEEP if not owner.is_awake else STILL_RUNNING)
             seen = entry if recipient.role == OWNER else (await asyncio.to_thread(top_for_tab, [entry], recipient.tab))[0]
             text = heavy_bundle_notice(seen, bundle, machine, state, config, role=recipient.role, why=why, count=count)
-            is_sent = await send_to_tab(recipient.tab, text)
+            stage = await send_to_tab(recipient.tab, text)
             logger.info("load watch: heavy bundle group=%d pid=%d tab=%s notice=%d to=%s role=%s sent=%s",
                         bundle.group_id, bundle.first.pid, entry["tab"], count, recipient.tab, recipient.role,
-                        is_sent)
-            if is_sent:
+                        stage.value)
+            if stage is Stage.GATED:
+                gated.append(recipient.tab)
+            elif stage:
                 reached.append(recipient.tab)
         if not recipients:
             logger.warning("load watch: nobody to tell about heavy bundle group=%d tab=%s (no tab of platform_tier=%s)",
                            bundle.group_id, entry["tab"], config.platform_tier)
-        record[key] = {"count": count, "last_at": now}
+        if gated and not owed and len(gated) == len(recipients):
+            continue                                       # nobody was told: the next look tells the first notice
+        record[key] = {"count": count, "last_at": told["last_at"] if owed else now, **({"owed": gated} if gated else {})}
     try:
         await asyncio.to_thread(save_notices, record)
     except OSError:
         logger.exception("load watch: the record of notices could not be written")
     return reached
+
+
+def _owed_tabs(told: dict | None) -> list[str]:
+    """The tabs a bundle's last notice was not told to because the client's gate refused it, in its record."""
+    owed = told.get("owed") if told is not None else None
+    return [tab for tab in owed if isinstance(tab, str)] if isinstance(owed, list) else []
 
 
 def _save_for_every_tab(machine: dict, state: str) -> None:
@@ -179,9 +196,9 @@ async def _wake_one() -> str | None:
         logger.info("load watch: dropped %d stopped calls with no tab to wake", split.dropped_count)
     if split.tab is None:
         return None
-    is_sent = await send_to_tab(split.tab, wake_notice(split.taken))
-    logger.info("load watch: woke tab=%s calls=%d sent=%s", split.tab, len(split.taken), is_sent)
-    if is_sent:
+    stage = await send_to_tab(split.tab, wake_notice(split.taken))
+    logger.info("load watch: woke tab=%s calls=%d sent=%s", split.tab, len(split.taken), stage.value)
+    if stage:
         return split.tab
     try:
         await asyncio.to_thread(put_back_blocked, split.taken)

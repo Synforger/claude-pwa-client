@@ -32,6 +32,7 @@ nothing there.
 from __future__ import annotations
 
 import asyncio
+import enum
 import logging
 from pathlib import Path
 
@@ -69,6 +70,17 @@ HELD = "held"
 # What `pty_send` answers with `ok: False` when it typed nothing into the pane (= the claude was not listening, the
 # launch it needed could not be typed, or a window was open that does not keep what a command types).
 NOTHING_TYPED_REASONS = ("not_ready", "launch_failed", "window_open")
+
+
+class Stage(enum.Enum):
+    """How far a message the client sent a tab got. Read as a truth value it says whether the tab took it, so that a
+    caller that only asks "did it arrive" reads `DELIVERED` as true and every other stage as false."""
+    DELIVERED = "delivered"
+    NOT_TYPED = "not_typed"        # nothing was typed into the tab: sending again cannot arrive twice
+    GATED = "gated"                # the client's own gate refused it: no account is clear for the tab, nothing was tried
+
+    def __bool__(self) -> bool:
+        return self is Stage.DELIVERED
 
 
 class StoppedBeforeTyping(BackendStopping):

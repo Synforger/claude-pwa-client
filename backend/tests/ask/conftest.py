@@ -69,7 +69,7 @@ def head(monkeypatch):
     monkeypatch.setattr(ask_turn, "pty_send", send)
     monkeypatch.setattr(ask_turn, "busy_reason", lambda session_id: "busy" if tab.busy else None)
     monkeypatch.setattr(ask_turn, "claude_in_pane", lambda session_id: tab.running)
-    monkeypatch.setattr(ask_turn.hold_mail, "must_keep", lambda session_id: tab.held)
+    monkeypatch.setattr(ask_turn.hold_mail, "no_account_clear", lambda session_id: tab.held)
     monkeypatch.setattr(turn_waiters, "_waiters", {})
     monkeypatch.setattr(limit_watch.jsonl_watcher, "get_jsonl_for", lambda session_id: tab.record)
     return tab

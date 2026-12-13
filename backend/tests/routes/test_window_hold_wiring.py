@@ -8,6 +8,7 @@ import backend.accounts.client_message as client_message
 import backend.routes.window_hold_wiring as wiring
 from backend._common.state import SessionDef, sessions_meta
 from backend.permission_window import window_hold
+from backend.terminal.receipt import Stage
 from backend.tests.async_run import run
 
 
@@ -19,7 +20,7 @@ def tabs(monkeypatch):
 
     async def send_to_tab(session_id, text):
         told.append((session_id, text))
-        return True
+        return Stage.DELIVERED
     monkeypatch.setattr(client_message, "send_to_tab", send_to_tab)
     return told
 
@@ -37,11 +38,16 @@ def test_a_long_text_is_quoted_in_part(tabs):
     assert "x" * wiring.QUOTE_CHARS in tabs[0][1] and "x" * (wiring.QUOTE_CHARS + 1) not in tabs[0][1]
 
 
-def test_a_sleeping_sender_is_not_woken_for_it(tabs, monkeypatch):
+def test_a_sleeping_sender_with_no_account_clear_is_not_woken_and_is_told_when_one_is(tabs, monkeypatch):
     from backend._common.state import SleepMark
+    from backend.account_hold import hold_mail
     monkeypatch.setattr(sessions_meta["ses_sender"], "sleep", SleepMark(claude_sid="c", record="r", slept_at=0))
+    monkeypatch.setattr(hold_mail, "no_account_clear", lambda session_id: True)
+    monkeypatch.setattr(hold_mail, "save_sessions_meta", lambda: None)
     run(wiring._tell_sender("ses_sender", "ses_receiver", "text", window_hold.NO_CLAUDE))
     assert tabs == []
+    [kept] = sessions_meta["ses_sender"].kept_messages
+    assert '<message-not-delivered to="client work" reason="no_claude">' in kept
 
 
 def test_a_sender_that_is_gone_is_not_told(tabs):

@@ -16,6 +16,7 @@ import pytest
 import backend.account_hold.hold_mail as hold_mail
 import backend.account_hold.hold_resume as hold_resume
 import backend.account_hold.new_conversation_account as unstarted
+import backend.accounts.client_message as client_message
 import backend.terminal.input_ready as input_ready
 import backend.terminal.pane_order as pane_order
 from backend._common.state import SleepMark
@@ -23,6 +24,7 @@ from backend.account_fallback.fallback_sensors import TabBreak
 from backend.account_hold.hold_settings import read_rules
 from backend.tests.account_hold.conftest import usage_row
 from backend.tests.account_hold.test_settle_unstarted_tab import SHELL_PID, tab_env  # noqa: F401  (= the fixture)
+from backend.terminal.receipt import Stage
 from backend.tests.async_run import run
 
 REOPEN_COMMAND = "main --resume OLD"
@@ -179,3 +181,21 @@ def test_the_message_to_carry_on_waits_for_a_tab_with_no_claude_while_no_account
     monkeypatch.setattr(hold_resume, "read_tab_break", lambda _sid: TabBreak(None, ()))
     assert run(hold_resume.carry_on_owed(tab_env.rows, read_rules(), 0.0)) == []
     assert tab_env.sent == [] and tab.owes_carry_on is True
+
+
+def test_a_fact_of_the_clients_is_kept_for_a_tab_with_no_claude_while_no_account_is_clear_and_sent_when_one_is(
+        tab_env, monkeypatch):
+    _holds_a_conversation(monkeypatch)
+    told = []
+
+    async def send_to_tab(session_id, text):
+        told.append((session_id, text))
+        return Stage.DELIVERED
+    monkeypatch.setattr(client_message, "send_to_tab", send_to_tab)
+    tab = tab_env.tab_under_test
+    _both_at_lines(tab_env)
+    assert run(hold_mail.send_or_keep(tab.id, "a child stopped")) is True
+    assert told == [] and tab.kept_messages == ["a child stopped"]
+    _work_at_line(tab_env)
+    assert run(hold_mail.send_or_keep(tab.id, "another child stopped")) is True
+    assert told == [(tab.id, "another child stopped")]

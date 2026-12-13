@@ -13,6 +13,7 @@ where they call it: this package imports the fallback, which sends its messages 
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 
@@ -76,15 +77,34 @@ def may_run(meta: SessionDef, rows: list[dict], hold_rules: dict[str, HoldRule],
     return account_to_run_on(meta, rows, hold_rules, now) is not None
 
 
-def must_keep(session_id: str) -> bool:
-    """Whether a message to the tab waits instead of waking it: the tab sleeps (stopped by the hold or not), or has no
-    claude, with a conversation to reopen or none (`new_conversation_account.has_no_claude`: the message would start its
-    claude), and no account is clear for it. Blocking (the process table, the usage rows)."""
+def no_account_clear(session_id: str) -> bool:
+    """Whether the tab sleeps (stopped by the hold or not), or has no claude (with a conversation to reopen or none:
+    `new_conversation_account.has_no_claude`, the message would start its claude), and no account is clear for it to run
+    on. A usage that is not known counts as no account clear (as for the kept messages of another tab). A pinned tab runs
+    on its own account, so it has one. Blocking (the process table, the usage rows)."""
     from backend.account_hold.new_conversation_account import has_no_claude  # noqa: PLC0415 (= imports this module)
     meta = sessions_meta.get(session_id)
     if meta is None or (meta.sleep is None and not has_no_claude(session_id)):
         return False
     return clear_account_for(meta, read_all_rate_limits_tail(), read_rules(), time.time(), for_messages=True) is None
+
+
+def must_keep(session_id: str) -> bool:
+    """Whether a message to the tab waits instead of being typed now: `no_account_clear`. Blocking."""
+    return no_account_clear(session_id)
+
+
+async def send_or_keep(session_id: str, text: str) -> bool:
+    """Tell the tab a fact of the client's (a message that stays true when it arrives late): keep it while no account
+    is clear for the tab, so that it does not wake the tab on an account at its line; send it otherwise. True when it
+    was sent or kept."""
+    # Imported here: the account hold imports the account fallback, which sends its messages through the message
+    # route, which imports the sender of the client's messages.
+    from backend.accounts.client_message import send_to_tab  # noqa: PLC0415
+    if await asyncio.to_thread(must_keep, session_id):
+        keep(session_id, text)
+        return True
+    return bool(await send_to_tab(session_id, text))
 
 
 def keep(session_id: str, text: str) -> None:

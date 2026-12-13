@@ -25,6 +25,7 @@ from backend.error_resume.error_sensors import ErrorLook, look_at_tab
 from backend.push.push import broadcast_push, notification_title_for
 from backend.rollover.rollover import TICK_SEC
 from backend.sleep.record_facts import ErrorStop
+from backend.terminal.receipt import Stage
 from backend.usage.usage import read_all_rate_limits_tail
 
 logger = logging.getLogger(__name__)
@@ -38,8 +39,12 @@ def _sent_count(meta: SessionDef, stop: ErrorStop) -> int:
 
 async def _send(meta: SessionDef, stop: ErrorStop, streak: int) -> bool:
     """Type the message to carry on, and mark it, whether the tab took it or not (a message that keeps failing is
-    counted towards giving up like one that never shows in the record). True when the tab took it."""
+    counted towards giving up like one that never shows in the record). A message the client's gate refused is not
+    counted: nothing was tried, and the next look asks again. True when the tab took it."""
     sent = await send_to_tab(meta.id, resume_envelope(stop, streak))
+    if sent is Stage.GATED:
+        logger.info("error resume: no account is clear, not counted session=%s stop=%s", meta.id, stop.uuid)
+        return False
     meta.error_resumed = ErrorResumeMark(stop=stop.uuid, sent_at=time.time(), sent_count=_sent_count(meta, stop) + 1)
     save_sessions_meta()
     logger.info("error resume: session=%s stop=%s cause=%s streak=%d asleep=%d sent=%s sent_count=%d", meta.id,
