@@ -15,6 +15,7 @@ from backend._common import state as state_mod
 from backend._common.kept_head_mark import KeptHeadMark, text_sha
 from backend.account_hold import hold_mail, hold_resume, kept_queue
 from backend.account_hold import hold_patrol as patrol
+from backend.child_watch.watch_envelope import child_stopped_envelope
 from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENING, agent_envelope
 from backend.routes import window_hold_wiring
 from backend.terminal.receipt import Stage
@@ -285,6 +286,30 @@ def test_while_the_record_of_the_tab_is_not_bound_the_check_is_left_and_nothing_
     monkeypatch.setattr(hold_resume, "jsonl_path_for_session", lambda _sid: None)
     assert run(hold_resume.deliver_kept(marked.tab.id)) == 0
     assert marked.typings == [] and marked.tab.kept_messages == [HEAD] and marked.tab.kept_head_typed is not None
+
+
+def test_a_record_that_stays_unbound_does_not_hold_the_queue_past_the_way_out(marked, monkeypatch):
+    marked.tab.kept_head_typed = KeptHeadMark(text_sha=text_sha(HEAD), path=str(marked.record), pos=0, at=1.0)
+    monkeypatch.setattr(hold_resume, "jsonl_path_for_session", lambda _sid: None)
+    monkeypatch.setattr(hold_resume.time, "time", lambda: 1000.0 + hold_resume.HEAD_KEPT_MAX_SEC + 1)
+    for _ in range(hold_resume.HEAD_FAILURES_MAX):
+        run(hold_resume.deliver_kept(marked.tab.id))
+    assert marked.typings == [] and marked.tab.kept_messages == []
+    assert marked.told == [("ses_sender", marked.tab.id, HEAD, window_hold_wiring.KEPT_NOT_TAKEN)]
+
+
+def test_a_notice_about_another_child_in_the_same_words_is_not_taken_for_the_head(marked):
+    mine, other = child_stopped_envelope("ses_a", "A", "idle"), child_stopped_envelope("ses_b", "B", "idle")
+    marked.tab.kept_messages, marked.tab.kept_senders, marked.tab.kept_times = [mine], [None], [1000.0]
+    marked.tab.kept_head_typed = KeptHeadMark(text_sha=text_sha(mine), path=str(marked.record), pos=0, at=1.0)
+    marked.record.write_text(_typed_row(other))
+    run(hold_resume.deliver_kept(marked.tab.id))
+    assert len(marked.typings) == 1                                          # the other child's notice is not this one
+    marked.tab.kept_messages, marked.tab.kept_senders, marked.tab.kept_times = [mine], [None], [1000.0]
+    marked.tab.kept_head_typed = KeptHeadMark(text_sha=text_sha(mine), path=str(marked.record), pos=0, at=1.0)
+    marked.record.write_text(_typed_row(mine))
+    run(hold_resume.deliver_kept(marked.tab.id))
+    assert len(marked.typings) == 1 and marked.tab.kept_messages == []
 
 
 def test_when_the_conversation_was_replaced_only_the_new_record_from_the_time_of_the_mark_counts(marked, tmp_path):

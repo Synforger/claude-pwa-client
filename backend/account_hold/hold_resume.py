@@ -168,6 +168,7 @@ async def _hand_head(session_id: str, meta: SessionDef) -> int:
         if typed is None:
             logger.info("account hold: the record of the tab is not bound yet, the first kept message waits session=%s",
                         session_id)
+            await _gives_up_on_head(session_id, meta, head, now)  # a record that never comes back must not hold the queue
             return 0
         if typed:
             logger.info("account hold: the first kept message is in the record already, not typed again session=%s",
@@ -209,7 +210,8 @@ def _already_typed(session_id: str, mark: KeptHeadMark, head: str) -> bool | Non
 
 
 async def _gives_up_on_head(session_id: str, meta: SessionDef, head: str, now: float) -> None:
-    """Count one more try of the first kept message that typed nothing. Once it has failed `HEAD_FAILURES_MAX` times
+    """Count one more try of the first kept message that typed nothing (or could not be checked: its tab's record is
+    not bound). Once it has failed `HEAD_FAILURES_MAX` times
     in a row and has been kept for `HEAD_KEPT_MAX_SEC`, take it off the queue (the messages behind it would wait for it
     for ever) and tell its sender that it did not arrive."""
     kept_head, count = _failures.get(session_id, (head, 0))

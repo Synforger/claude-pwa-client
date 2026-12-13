@@ -83,6 +83,13 @@ class Stage(enum.Enum):
     def __bool__(self) -> bool:
         return self is Stage.DELIVERED
 
+    @property
+    def counts_as_sent(self) -> bool:
+        """Whether a request of the client's own (stop, carry on, limit lifted, a wake) is done with: it arrived, or it
+        may have. Sending a request that may be in the tab again would make the tab do it twice, so only a stage that
+        typed nothing (`NOT_TYPED`, `GATED`) leaves it to send again."""
+        return self not in (Stage.NOT_TYPED, Stage.GATED)
+
 
 class _NothingTyped:
     """What `deliver_to_woken` says instead of False when it is sure nothing was typed (a launch given up before the

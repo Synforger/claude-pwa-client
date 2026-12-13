@@ -13,6 +13,7 @@ import backend.account_hold.new_conversation_account as unstarted
 from backend.account_fallback.fallback_judgement import PROMPT_CACHE_LIFETIME_MIN
 from backend.account_fallback.fallback_sensors import TabBreak
 from backend.sleep.record_facts import LimitStop
+from backend.terminal.receipt import Stage
 from backend.tests.fork.test_fork import _setup_account_move
 from backend.tests.limit_samples import lines_of, stopped_mid_turn, use_accounts
 
@@ -56,7 +57,7 @@ def env(tmp_path, monkeypatch, isolated_state):
 
     async def _send(session_id, text):
         state.sent.append((session_id, text))
-        return True
+        return Stage.DELIVERED
     monkeypatch.setattr(patrol, "send_to_tab", _send)
     state.stopped = lambda: setattr(state, "stop", LimitStop("lim1", time.time() - 30))
     state.cold = lambda: setattr(state, "quiet_minutes", PROMPT_CACHE_LIFETIME_MIN)

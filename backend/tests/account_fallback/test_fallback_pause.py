@@ -12,6 +12,7 @@ from backend._common.state import SleepMark, sessions_meta
 from backend.account_fallback.fallback_envelope import PAUSE, carry_on_envelope, pause_envelope
 from backend.account_fallback.fallback_judgement import Move, pause_overdue, should_ask_to_pause
 from backend.jsonl.jsonl_predicates import CLIENT_NOTICE_OPENING
+from backend.terminal.receipt import Stage
 from backend.tests.account_fallback.conftest import usage_row
 from backend.tests.async_run import run
 from backend.tests.limit_samples import use_accounts
@@ -61,7 +62,7 @@ def test_a_request_that_was_not_delivered_is_made_again_at_the_next_look(answeri
     delivered = patrol.send_to_tab
 
     async def _refuse(_session_id, _text):
-        return False
+        return Stage.NOT_TYPED
     monkeypatch.setattr(patrol, "send_to_tab", _refuse)
     run(patrol.tick())
     assert answering.tab.pause_asked_at is None and answering.sent == []

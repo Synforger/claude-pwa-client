@@ -36,7 +36,6 @@ from backend.accounts.client_message import send_to_tab
 from backend.accounts.tab_claim import claimed
 from backend.rollover.rollover import TICK_SEC
 from backend.sleep.sleeper import sleep_at_break
-from backend.terminal.receipt import Stage
 from backend.usage.usage import read_all_rate_limits_tail
 
 logger = logging.getLogger(__name__)
@@ -83,7 +82,7 @@ async def _ask(session_id: str, meta: SessionDef, account: str, tab_break: TabBr
     meta.hold_asked_at = now
     save_sessions_meta()
     stage = await send_to_tab(session_id, stop_envelope(account, display_name_of(account), both=both))
-    if stage in (Stage.NOT_TYPED, Stage.GATED):
+    if not stage.counts_as_sent:
         _clear_ask(session_id, meta)                         # nothing was typed: the next look asks again
         return                                               # (a request that may have been typed counts as sent)
     meta.owes_carry_on = True

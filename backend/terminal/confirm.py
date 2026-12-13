@@ -28,7 +28,7 @@ from pathlib import Path
 
 from backend._internal.stop_signal import BackendStopping, until_stop
 from backend.jsonl.jsonl_predicates import (
-    INTERRUPT_USER_RE, blocks_text, is_meta, is_sidechain, message_body, unwrap_pasted,
+    INTERRUPT_USER_RE, blocks_text, is_meta, is_sidechain, message_body, message_tag, unwrap_pasted,
 )
 from backend.jsonl.jsonl_predicates import is_user_prompt as _is_user_prompt_pred
 from backend.jsonl.jsonl_tail import read_complete_lines
@@ -227,8 +227,11 @@ def _row_time(d: dict) -> float | None:
 
 
 def _body_head(text: str) -> str:
-    """The beginning of the words of a message without its envelope (= `message_body`), whitespace folded."""
-    return _flat(message_body(text))[:TAKEN_HEAD_CHARS]
+    """What tells a message from the others of its kind, whitespace folded: the tag line of its envelope (the sender, or
+    the child a notice is about: `message_tag`) and the beginning of its words without the envelope (`message_body`).
+    "" for a message with no words."""
+    body = _flat(message_body(text))[:TAKEN_HEAD_CHARS]
+    return f"{_flat(message_tag(text))} {body}" if body else ""
 
 
 def typed_body_row(path: Path, pos: int, at: float, text: str) -> bool:

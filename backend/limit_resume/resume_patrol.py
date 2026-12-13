@@ -105,7 +105,7 @@ async def _look(session_id: str, rows: list[dict], now: float) -> bool:
             return False
         meta.limit_resumed = stop.uuid           # before sending: a restart in between must not send it twice
         save_sessions_meta()
-        sent = await send_to_tab(session_id, resume_envelope(account))
+        sent = (await send_to_tab(session_id, resume_envelope(account))).counts_as_sent   # one that may be in the tab is not sent again
         if not sent:
             meta.limit_resumed = None            # nothing arrived; the next look tries again
             save_sessions_meta()

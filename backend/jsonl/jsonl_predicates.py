@@ -112,6 +112,18 @@ def message_body(text: str) -> str:
     return body.strip()
 
 
+def message_tag(text: str) -> str:
+    """The tag line of a message's envelope, which names the sender of a message of another tab and the child or tab a
+    notice of the client's is about (`child="…"`), "" for a text that is not an envelope or has no tag line. Two notices
+    of one kind can have the same words and differ only here."""
+    rest = unwrap_pasted(text).lstrip()
+    opening, _, after = rest.partition("\n")
+    if opening.strip() not in CLIENT_OPENINGS:
+        return ""
+    tag = _ENVELOPE_TAG_RE.match(after)
+    return tag.group(0).strip() if tag is not None else ""
+
+
 def peer_message_text(line: dict) -> str | None:
     """Claude Code の口 (= SendMessage) で別の session から届いた連絡なら、 連絡の封筒に包んだ本文。 違えば None。
 
