@@ -53,6 +53,17 @@ def test_both_apps_record():
         assert [one.cls for one in served.user_middleware].count(OperatorDoorMiddleware) == 1
 
 
+def test_the_served_app_logs_the_template_of_its_route(caplog):
+    from backend.main import app
+
+    # A User-Agent of its own: the app is one for the whole run, so another test's request must not count against it.
+    answer = TestClient(app).get("/sessions/ses_none/note", headers={"user-agent": "test_operator_door"})
+
+    assert answer.status_code == 404
+    assert _lines(caplog) == [
+        f"{LINE} method=GET path=/sessions/{{session_id}}/note ua=test_operator_door from=loopback"]
+
+
 class _Clock:
     now = 0.0
 
