@@ -103,12 +103,13 @@ class Holding(StrEnum):
 
 
 class NoticeKind(StrEnum):
-    """Why a tab is told something: its row was blocked and no longer is, the operator's row got an answer, or it was given a
-    row."""
+    """Why a tab is told something: its row was blocked and no longer is, the operator's row got an answer, it was given a
+    row, or it is the fork that holds a question of the operator's."""
 
     UNBLOCKED = "unblocked"
     ANSWERED = "answered"
     ASSIGNED = "assigned"
+    FORKED = "forked"
 
 
 # The states a row leaves its work behind in.

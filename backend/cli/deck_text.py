@@ -113,6 +113,8 @@ def calendar_text(body: dict[str, Any]) -> str:
 def wrote_text(body: dict[str, Any], verb: str) -> str:
     """The line a write prints: what was done, to which row, and whom the backend tells."""
     told = f"  (知らせる相手: {', '.join(body['told'])})" if body.get("told") else ""
+    if body.get("forked_to"):
+        told += f"  (操作者との会話はフォーク {body['forked_to']} が持ちます。 待たずに続けてください)"
     if "item" in body:
         return f"{verb}: {row_line(body['item'])}{told}"
     if "event" in body:

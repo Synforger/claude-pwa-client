@@ -553,7 +553,13 @@ export default function SessionDrawer() {
                   >
                     {isFork && (s.child
                       ? <span className="drawer-item-fork-mark" title={t('drawer.child')}>↳</span>
-                      : <span className="drawer-item-fork-mark" title={t('drawer.fork')}>⑂</span>)}
+                      : (
+                        <span
+                          className={`drawer-item-fork-mark${s.deck_fork ? ' drawer-item-fork-mark-deck' : ''}`}
+                          title={t(s.deck_fork ? 'drawer.deck_fork' : 'drawer.fork')}
+                          data-testid={s.deck_fork ? 'session-deck-fork-mark' : 'session-fork-mark'}
+                        >⑂</span>
+                      ))}
                     <span className="drawer-item-title">{s.title}</span>
                     {!isApi && s.asleep && <span className="drawer-item-asleep" data-testid="session-asleep">💤</span>}
                     {!isApi && permissionWindowSids.has(s.id) && (

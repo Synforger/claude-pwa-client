@@ -30,6 +30,8 @@ export interface GetSessionsResponseItem {
   pin?: number | null
   /** the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder */
   pin_folder?: string | null
+  /** for a fork that Deck made to hold a question of the operator's: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included */
+  deck_fork?: string | null
   /** true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to) */
   asleep?: boolean
   /** for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake */
@@ -1479,6 +1481,8 @@ export interface PostDeckItemsResponse {
   book: string
   /** false when `source` named a row that was there and it was mended */
   created: boolean
+  /** the id of the fork that now holds the row, when it is a question of the operator's and the writing tab had something else on hand (child tabs at work, another row it took up, another question it holds); null when no fork was made */
+  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -1556,6 +1560,8 @@ export interface PatchDeckItemsBookItemRequest {
 /** PATCH /deck/items/{book}/{item} response */
 export interface PatchDeckItemsBookItemResponse {
   ok: boolean
+  /** the fork that now holds the row when this change gave it to the operator and the tab had something else on hand (as on POST /deck/items); otherwise null */
+  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -2078,6 +2084,8 @@ export interface PostDeckDecisionsRequest {
 export interface PostDeckDecisionsResponse {
   ok: boolean
   book: string
+  /** the fork that holds the decision, as on POST /deck/items; null when no fork was made */
+  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -2521,6 +2529,12 @@ export interface GetDeckOperatorItemsResponse {
       health_advice: Record<string, string>
       /** by row id of a goal or project that has late tasks (open, past their due) under it: their titles, by the ids of the tasks */
       obstacles: Record<string, string[]>
+      /** by row id of a question of the operator's that a fork Deck made holds: the fork's tab, its title and whether it sleeps */
+      forks: Record<string, {
+          tab: string
+          title: string
+          asleep: boolean
+        }>
       /** by row id of an open subtask: how many child tabs that took it up (a `started` line of its record) are working now; a subtask with none is left out */
       working_children: Record<string, number>
     })[]
@@ -2641,6 +2655,19 @@ export interface PostDeckOperatorAnswerResponse {
   }
   /** the tabs (their ids) the backend has to tell of the answer */
   told: string[]
+}
+
+/** POST /deck/operator/tabs/{tab}/open response */
+export interface PostDeckOperatorTabsTabOpenResponse {
+  ok: boolean
+  tab: string
+  title: string
+  /** asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already */
+  was: "asleep" | "running"
+  /** true when a claude was started for the tab by this call */
+  opened: boolean
+  /** true for a fork Deck made to hold a question of the operator's */
+  fork: boolean
 }
 
 /** POST /deck/operator/confirm request body */

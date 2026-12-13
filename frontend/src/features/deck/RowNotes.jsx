@@ -1,5 +1,5 @@
 // The lines under the title of a row of the list: what the task does next, how many of its subtasks are done, who it waits for, the child
-// tabs that work on a subtask, why a row was cancelled, and for a goal or a project the late tasks under it. Each draws nothing when the row has none.
+// tabs that work on a subtask, the fork that holds a question of the operator's, why a row was cancelled, and for a goal or a project the late tasks under it. Each draws nothing when the row has none.
 
 import { isClosed } from './boardData.js'
 import { useListBook } from './ListContext.js'
@@ -42,6 +42,18 @@ export function WorkingChildren({ item }) {
   const count = workingChildren[String(item.id)] || 0
   if (count === 0) return null
   return <div className="deck-task-note" data-testid="deck-list-working-children">{t('deck.list_working_children', { count })}</div>
+}
+
+/** The fork that holds a question of the operator's (made when its tab had something else on hand): "⑂ <its name>", indented under the row, with "asleep" while it sleeps. */
+export function ForkLine({ item }) {
+  const { t, forks } = useListBook()
+  const fork = forks[String(item.id)]
+  if (!fork) return null
+  return (
+    <div className="deck-task-note deck-fork-note" data-testid="deck-list-fork">
+      {t('deck.list_fork', { title: fork.title })}{fork.asleep ? <span className="deck-fork-asleep"> {t('deck.list_fork_asleep')}</span> : null}
+    </div>
+  )
 }
 
 /** Why a row was cancelled, under the cancelled row. */

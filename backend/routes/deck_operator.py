@@ -17,9 +17,10 @@ from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_
 from backend._common.state import sessions_meta
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender
+from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender, tab_opener
 from backend.deck.doors.book_access import default_book_name
 from backend.deck.doors.caller import OPERATOR_WRITER, caller_of
+from backend.deck.doors.fork_view import forks_of
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.refusal import raise_refused
@@ -130,8 +131,17 @@ def _is_working_child(session_id: str) -> bool:
     return tab is not None and tab.child and is_busy(session_id)
 
 
+@router.post("/deck/operator/tabs/{tab}/open")
+async def post_open_tab(request: Request, tab: str) -> dict:
+    """Open the tab of a row, so that the screen moves to its conversation: a tab asleep or with no claude running is started in
+    its own conversation, one that runs is left. `deck_tab_gone` (404) for a tab that is closed."""
+    _from_the_operators_screen(request)
+    return await tab_opener.open_tab(tab)
+
+
 def _book_picture(book: BookDeclaration, database: DeckDatabase) -> dict[str, Any]:
-    return {"name": book.name, "items": book_reader.read_rows(database, book.name),
+    rows = book_reader.read_rows(database, book.name)
+    return {"name": book.name, "items": rows, "forks": forks_of(rows),
             "links": [link_json(link) for link in read_service.list_links(database)],
             "health_advice": {str(item_id): health.value for item_id, health in read_service.health_advice(database).items()},
             "obstacles": {str(item_id): titles for item_id, titles in read_service.late_task_titles(database).items()},
