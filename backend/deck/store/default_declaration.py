@@ -32,10 +32,13 @@ def place_default_declaration(folder: Path | None = None, *, root: Path | None =
     """Put `personal.txt` in `folder` (the declaration folder when not given) when it holds no `*.txt`. → the file placed, or
     `None` when a declaration is there already or the file could not be written (a warning is logged, the start goes on)."""
     where = folder if folder is not None else declaration_folder()
+    platform = root if root is not None else platform_root()
+    if where is None or platform is None:
+        # An isolated backend (a test, a sample) and a machine with no root declare no book of their own to place.
+        return None
     try:
         if where.is_dir() and any(where.glob(DECLARATION_PATTERN)):
             return None
-        platform = root if root is not None else platform_root()
         if any(character.isspace() for character in str(platform)):
             # A line is split on spaces, so a root with a space cannot be written as a declaration.
             logger.warning("deck: no default book declaration placed, the platform root holds a space (root=%s)", platform)

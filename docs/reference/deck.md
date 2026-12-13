@@ -10,7 +10,7 @@ Deck は、 全部のタブと操作者の仕事を 1 か所に持つ道具で�
 
 ## 帳面
 
-行は **帳面** (book) に入ります。 1 つの帳面は SQLite の file 1 本です。 帳面は宣言の file (設定 `deck_books_dir` の folder、 無ければ器の config の下の deck/books folder の `*.txt`) が決めます。 1 行が 1 つの帳面で、 空白で区切った 4 つです。
+行は **帳面** (book) に入ります。 1 つの帳面は SQLite の file 1 本です。 帳面は宣言の file (設定 `deck_books_dir` の folder、 無ければ器の config の下の deck/books folder の `*.txt`) が決めます。 後者は、 器の根を持ち、 設定 file と data folder が根の下の物である backend だけが使います。 根が無い backend と、 設定や data folder を根の外へ動かした backend (試験・見本・絵の撮影) は、 設定に `deck_books_dir` を書かない限り帳面を 1 冊も宣言しません。 home の下に根を当て推量して探すことはしません。 1 行が 1 つの帳面で、 空白で区切った 4 つです。
 
 ```
 <帳面の名> <DB の file> <照らす置き場の folder> <読める境界>      # `~` は home。 境界が無い帳面は `-`
@@ -20,7 +20,7 @@ Deck は、 全部のタブと操作者の仕事を 1 か所に持つ道具で�
   タブだけが読みます (`peers.py --to <会話> --covers-place <置き場> --folder <タブの folder>`)。 タブの階層が働く境界の帳面
   (その folder を含む、 最も深い置き場の帳面) は、 番人に訊かずに読めます。 読めない帳面は、 宣言が無い帳面と同じ答え
   (`deck_unknown_book`) で、 境界のことは何も言いません。
-- **宣言が 1 本も無い機械**: backend は起動の時、 宣言の folder に `*.txt` が 0 本なら `personal.txt` を 1 本置きます (`<器の根>/state/deck/books/personal.sqlite` を DB、 `<器の根>/state/deck` を置き場、 境界なし)。 1 本でも在る時は何も触りません。 書けない時は warning を出して起動を続けます。 人が直してよく、 器の根の path に空白があると置きません。
+- **宣言が 1 本も無い機械**: 器の根を持つ backend は起動の時、 宣言の folder に `*.txt` が 0 本なら `personal.txt` を 1 本置きます (`<器の根>/state/deck/books/personal.sqlite` を DB、 `<器の根>/state/deck` を置き場、 境界なし)。 1 本でも在る時は何も触りません。 書けない時は warning を出して起動を続けます。 人が直してよく、 器の根の path に空白があると置きません。
 - **既定の帳面**: 帳面の名を言わなかった時の帳面。 タブの階層が働く境界の帳面で、 境界の無い階層は `personal` です。
 - 複数の帳面は `--book a,b` で並べて読めます。 書く時は 1 つに決めます。 行は (帳面, 番号) で名指します。 依存・並び・目標は帳面の中で
   閉じていて、 帳面をまたぐ待ちは相手の帳面の名だけを持ちます (`link <id> depends --external <帳面>`)。
@@ -45,6 +45,7 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
   起動ごとに 1 回作ります。 どちらも鍵で探し直すので、 同じ段で何度呼んでも 1 組です。 子のタブ (親を持つタブ) は親の段の id で
   数えるので、 増えても新しい行は作りません。 既定の帳面が宣言されていない・帳面を開けない・規則が書きを断った時は、 行を作らずに
   log へ 1 行残し、 タブは置かれます。
+- **この機械に無いエージェントの、 誰も触らなかった常設の行は、 起動の時に 1 回だけ読みから外します** (`backend/deck/doors/stray_standing.py`)。 古い試験が、 作り物のエージェントの段の常設の行を本物の帳面へ書いた跡を片付ける物です。 行は消さず (行の記録 `events` は追記だけで、 消せません) `items.hidden_at` に時刻を入れ (表の 6 番目の step `step_006_hidden.py`)、 一覧と読みの口は `hidden_at` のある行を出しません。 外す前に、 その日の控え (`backups/`) が無ければ作ります。 外す行の条件は、 常設の行・段の id のエージェントがこの機械の設定 `agents` に無い・記録が作った 1 つだけ・線・ラベル・通知が無い・下の行がすべて同じ条件、 です。 data folder の `deck_stray_standing_hidden.json` が済みの印で、 あれば何もしません。 設定に `agents` が 1 つも無い機械は、 何も外しません。
 
 ## 番人の判定
 
@@ -345,7 +346,7 @@ Deck が作ったフォークのタブを行が閉じてから残す日数 (`bac
 
 | key | 意味 |
 |---|---|
-| `deck_books_dir` | 帳面の宣言の folder (無ければ器の config の下の deck/books folder) |
+| `deck_books_dir` | 帳面の宣言の folder (無ければ、 器の根の下で動く backend だけ、 器の config の下の deck/books folder) |
 | `deck_write_check` / `deck_covers_check` | 番人の 2 つの命令の言葉 (無ければ番人の `peers.py`) |
 | `deck_move_tickets_on_start` | `true` の時だけ、 起動で閉じていない票を行に移す (既定は切り。 上の「票から行への移し」)。 印があれば何もしない |
 | `usage_yardstick` | 物差しの JSON の path (本番は `~/agent-platform/state/token-usage/yardstick-now.json`)。 中身は口座ごとの 1% の $ (見通しの % に使う。 file か口座の値が無ければ % を出さない) |
