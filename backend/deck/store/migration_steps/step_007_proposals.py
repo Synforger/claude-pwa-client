@@ -1,4 +1,4 @@
-"""Step 6 of the tables: the proposals a tab puts forward for the operator to decide (`proposals`) and what each holds
+"""Step 7 of the tables: the proposals a tab puts forward for the operator to decide (`proposals`) and what each holds
 (`proposal_entries`). A proposal is one bundle of one tab's, with its reason and the time it was made; an entry is a row the tab
 put forward as provisional (`add`) or a change to a row that is already there which is not written until the operator confirms it
 (`change`, its fields as JSON). A row already provisional, made by a tab, is put into the bundle of that tab and day. Listed in
