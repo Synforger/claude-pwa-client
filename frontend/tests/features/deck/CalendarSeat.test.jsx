@@ -102,21 +102,19 @@ describe('the tiers of the bar', () => {
 })
 
 describe('the "?" of the bar', () => {
-  it('opens the window that says what the colours, the signs and the red of the screen mean, and closes it with the cross or the "?" again', async () => {
+  it('opens the help that says what the colours, the signs and the red of the screen mean, and shuts it with the "?" again', async () => {
     render(<CalendarSeat />)
     const help = await screen.findByTestId('deck-calendar-help')
-    expect(screen.queryByTestId('deck-calendar-help-window')).toBeNull()
+    expect(screen.queryByTestId('deck-help-panel')).toBeNull()
     fireEvent.click(help)
-    const window = screen.getByTestId('deck-calendar-help-window')
+    const panel = screen.getByTestId('deck-help-panel')
     expect(help.getAttribute('aria-expanded')).toBe('true')
-    for (const row of ['levels', 'states', 'marks', 'grid', 'tasks', 'bar']) expect(within(window).getByTestId(`deck-calendar-help-${row}`)).toBeTruthy()
-    expect(within(screen.getByTestId('deck-calendar-help-levels')).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Sub'])
-    expect(window.textContent).toContain('Red is only for being late and for a ⚑ deadline')
-    fireEvent.click(screen.getByTestId('deck-calendar-help-close'))
-    expect(screen.queryByTestId('deck-calendar-help-window')).toBeNull()
+    expect(panel.getAttribute('data-screen')).toBe('calendar')
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'states', 'calendar_marks', 'calendar_grid', 'calendar_tasks', 'calendar_bar'])
+    expect(within(panel).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Sub'])
+    expect(panel.textContent).toContain('Red is only for being late and for a ⚑ deadline')
     fireEvent.click(help)
-    fireEvent.click(help)
-    expect(screen.queryByTestId('deck-calendar-help-window')).toBeNull()
+    expect(screen.queryByTestId('deck-help-panel')).toBeNull()
   })
 
   it('stands in the bar, at the right of it, for each of the three views', async () => {

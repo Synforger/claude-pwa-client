@@ -1,0 +1,46 @@
+// The rows of the help of each screen: every screen lists rows, each row has its title and body in both languages, the same id is not listed
+// twice on a screen, and a row two screens share is one pair of words.
+import { describe, it, expect } from 'vitest'
+import en from '../../../src/i18n/en.json'
+import ja from '../../../src/i18n/ja.json'
+import { HELP_ROWS, helpRows } from '../../../src/features/deck/helpRows.js'
+
+const SCREENS = ['turn', 'list', 'kanban', 'gantt', 'calendar']
+const words = (dictionary) => (key) => dictionary[key] ?? `MISSING ${key}`
+
+describe('the rows of the help', () => {
+  it('are listed for the seven screens of Deck: your turn, the list, the kanban, the gantt and the calendar seat (today, week, month)', () => {
+    expect(Object.keys(HELP_ROWS)).toEqual(SCREENS)
+  })
+
+  it('give every row a title and a body in Japanese and in English, and list an id once on a screen', () => {
+    for (const lang of [ja, en]) {
+      for (const screen of SCREENS) {
+        const rows = helpRows(words(lang), screen)
+        expect(rows.length).toBeGreaterThan(0)
+        expect(new Set(rows.map((row) => row.id)).size).toBe(rows.length)
+        for (const row of rows) {
+          expect(row.title, `${screen}/${row.id} title`).not.toMatch(/^MISSING/)
+          expect(row.body, `${screen}/${row.id} body`).not.toMatch(/^MISSING/)
+        }
+      }
+    }
+  })
+
+  it('teach the name tags and the colour of the levels on every screen that draws a tag, from one pair of words', () => {
+    for (const screen of ['turn', 'list', 'kanban', 'gantt', 'calendar']) {
+      const levels = helpRows(words(en), screen).find((row) => row.id === 'levels')
+      expect(levels.tags).toBe(true)
+      expect(levels.body).toContain('goal yellow, project blue, task green, subtask grey-violet')
+    }
+  })
+
+  it('tell the list what its columns, marks and folds are, and the gantt what its bars, red and two kinds of dependence are', () => {
+    expect(helpRows(words(ja), 'list').map((row) => row.id)).toEqual(expect.arrayContaining(['list_columns', 'list_marks', 'list_fold']))
+    const gantt = Object.fromEntries(helpRows(words(ja), 'gantt').map((row) => [row.id, row.body]))
+    expect(gantt.gantt_red).toContain('赤は遅れと ⚑ 締切だけ')
+    expect(gantt.gantt_links).toContain('灰色の実線')
+    expect(gantt.gantt_links).toContain('白の太い破線と「!」')
+    expect(gantt.gantt_width).toContain('1 年')
+  })
+})

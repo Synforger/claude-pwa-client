@@ -92,15 +92,16 @@ describe('the waiting line and the tier', () => {
 })
 
 describe('the "?"', () => {
-  it('opens a short explanation with the four level tags, and shuts it again', async () => {
+  it('opens the help of the screen with the four level tags, and shuts it again', async () => {
     await show([QUESTION])
-    expect(screen.queryByTestId('deck-turn-help-body')).toBeNull()
+    expect(screen.queryByTestId('deck-help-panel')).toBeNull()
     fireEvent.click(screen.getByTestId('deck-turn-help'))
-    const body = screen.getByTestId('deck-turn-help-body')
+    const body = screen.getByTestId('deck-help-panel')
+    expect(body.getAttribute('data-screen')).toBe('turn')
     expect(body.querySelectorAll('[data-testid="deck-list-level"]')).toHaveLength(4)
     expect(body.textContent).toContain('Decide by the recommendation')
     expect(body.textContent).toContain('▸')
     fireEvent.click(screen.getByTestId('deck-turn-help'))
-    expect(screen.queryByTestId('deck-turn-help-body')).toBeNull()
+    expect(screen.queryByTestId('deck-help-panel')).toBeNull()
   })
 })
