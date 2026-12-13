@@ -109,6 +109,8 @@ def test_a_claude_that_does_not_end_is_left_awake_and_its_terminal_stays(monkeyp
     monkeypatch.setattr(sleeper, "EXIT_WAIT_SEC", 0.3)
     claude = _claude("signal.signal(signal.SIGTERM, signal.SIG_IGN)")
     world = World(monkeypatch, isolated_state, tmp_path, claude)
+    notices: list[None] = []
+    monkeypatch.setattr(sleeper.sessions_overview, "notify", lambda: notices.append(None))
     monkeypatch.setattr(sleeper, "EXIT_WAIT_SEC", 0.3)
     caplog.set_level("INFO", logger="backend.sleep.sleeper")
 
@@ -119,6 +121,7 @@ def test_a_claude_that_does_not_end_is_left_awake_and_its_terminal_stays(monkeyp
     assert world.meta.sleep is None                   # and the tab does not claim to be asleep
     assert json.loads(isolated_state.SESSION_META_PATH.read_text())[0]["sleep"] is None
     assert "left awake" in caplog.text
+    assert len(notices) == 1                          # the screen was shown the mark while it stood: it is told it is off
     claude.kill()
     claude.wait()
     claude.stdout.close()
@@ -297,6 +300,27 @@ def test_a_message_waits_while_the_tab_falls_asleep_and_then_finds_it_asleep(mon
 
     assert _run(both()) is True
     assert seen == [(False, True)]                                 # the message goes to a sleeping tab
+    claude.stdout.close()
+
+
+def test_a_start_hook_that_arrives_while_the_tab_falls_asleep_leaves_the_mark_and_the_conversation(
+        monkeypatch, isolated_state, tmp_path):
+    from backend.sleep import sleep_mark  # noqa: PLC0415
+
+    claude = _claude()
+    world = World(monkeypatch, isolated_state, tmp_path, claude)
+    monkeypatch.setattr(sleep_mark, "claude_pid_in_pane", lambda sid: claude.pid)
+    taken: list[bool] = []
+
+    async def both():
+        sleeping = asyncio.create_task(sleeper.put_to_sleep(world.meta.id, 60))
+        await asyncio.sleep(0)                                      # the sleep has marked the tab
+        taken.append(await sleep_mark.clear_when_awake(world.meta, bound_claude_sid="the-claude-that-is-ending"))
+        return await sleeping
+
+    assert _run(both()) is True
+    assert taken == [False]
+    assert world.meta.sleeping_claude_sid() == "7a1c9e2e-1111-2222-3333-444455556666"
     claude.stdout.close()
 
 

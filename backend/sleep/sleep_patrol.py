@@ -13,18 +13,18 @@ import asyncio
 import logging
 
 import backend.jsonl.jsonl_watcher as jsonl_watcher
-from backend._common.state import SessionDef, save_sessions_meta, sessions_meta, sessions_overview
+from backend._common.state import SessionDef, sessions_meta
 from backend.child_watch.child_memo import DONE, memo_state
 from backend.child_watch.child_work import memo_of
 from backend.rollover.rollover import TICK_SEC
 from backend.sleep.memory_sensor import MemoryFacts, read_memory
 from backend.sleep.record_facts import RecordFacts
 from backend.sleep.sleep_judgement import REPORTED_QUIET_MINUTES, is_short_of_memory, judge, pick_under_pressure
+from backend.sleep.sleep_mark import clear_when_awake
 from backend.sleep.sleep_sensors import gather, note_woken, record_facts_of
 from backend.sleep.sleep_settings import pressure_minutes, sleep_minutes
 from backend.sleep.sleeper import put_to_sleep
 from backend.terminal import input_ready
-from backend.terminal.pty_discover import claude_pid_in_pane
 
 logger = logging.getLogger(__name__)
 
@@ -48,18 +48,12 @@ def _log_reasons(session_id: str, reasons: tuple[str, ...]) -> None:
 
 
 async def _clear_when_awake(meta: SessionDef) -> None:
-    """Take the sleep mark off a tab whose claude is running again, and say which conversation it opened."""
-    session_id = meta.id
-    if not input_ready.is_ready(session_id) or await asyncio.to_thread(claude_pid_in_pane, session_id) is None:
+    """Take the sleep mark off a tab whose claude runs again when the claude's SessionStart hook did not (= the hook's
+    own call is `routes/hooks.py`), and start the tab's quiet time over."""
+    if not input_ready.is_ready(meta.id):
         return
-    mark, meta.sleep = meta.sleep, None
-    note_woken(session_id)
-    save_sessions_meta()
-    sessions_overview.notify()
-    record = jsonl_watcher.get_jsonl_for(session_id)
-    bound = record.stem if record is not None else None
-    log = logger.info if bound == mark.claude_sid else logger.warning
-    log("sleep: woke session=%s claude_sid=%s bound=%s", session_id, mark.claude_sid, bound)
+    if await clear_when_awake(meta):
+        note_woken(meta.id)
 
 
 async def tick() -> list[str]:

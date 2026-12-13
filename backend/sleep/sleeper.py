@@ -172,6 +172,7 @@ async def _end(meta: SessionDef, minutes: int, by_hand: bool, stopped_by_limit: 
     if pid is None or not await asyncio.to_thread(end_claude, pid):
         meta.sleep = None
         save_sessions_meta()
+        sessions_overview.notify()
         logger.warning("sleep: the claude did not end in %.0fs; left awake session=%s", EXIT_WAIT_SEC, session_id)
         return (CLAUDE_DID_NOT_END,)
     await _close_terminal(session_id)
