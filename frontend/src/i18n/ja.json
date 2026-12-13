@@ -588,6 +588,8 @@
   "deck.mark_due_after_deadline_hint": "期限が締切より後に置かれています",
   "deck.mark_due_after_parent_due": "期限が親の期限の後",
   "deck.mark_due_after_parent_due_hint": "期限が親の行の期限より後に置かれています",
+  "deck.mark_due_slipping": "期限がずれ続き",
+  "deck.mark_due_slipping_hint": "期限が何度も後ろにずらされています",
   "deck.mark_too_many_goals": "目標が多すぎる",
   "deck.mark_too_many_goals_hint": "開いている目標が 7 つを超えています。 絞ってください",
   "deck.mark_open_too_long": "長く未完",

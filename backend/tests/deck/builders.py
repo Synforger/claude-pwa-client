@@ -60,6 +60,6 @@ def build_tree(database) -> dict[str, int]:
     from backend.deck.service import item_service
 
     goal_id = item_service.create_item(database, HUMAN, goal()).id
-    project_id = item_service.create_item(database, tab("alpha"), project(parent_id=goal_id)).id
+    project_id = item_service.create_item(database, HUMAN, project(parent_id=goal_id)).id
     task_id = item_service.create_item(database, tab("alpha"), task(parent_id=project_id, **ESTIMATES)).id
     return {"goal": goal_id, "project": project_id, "task": task_id}

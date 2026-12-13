@@ -11,6 +11,7 @@ from backend.deck.vocabulary import OPERATOR, EventKind, Health, State, WriterKi
 from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, build_tree, goal, project, subtask, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
+ALPHA_SAID = ALPHA.with_operator_said("rename it")
 
 
 def codes(call) -> list[str]:
@@ -55,11 +56,12 @@ def test_a_row_cannot_be_made_closed_or_standing_or_with_an_answer_a_tab_wrote_f
         database, ALPHA, subtask(parent_id=ids["task"], needs_human=True, answer="yes"))) == ["human_answer_required"]
 
 
-def test_a_tab_puts_a_goal_forward_only_as_provisional_and_the_operator_makes_it_outright(database: DeckDatabase) -> None:
-    assert codes(lambda: item_service.create_item(database, ALPHA, goal())) == ["operator_only:make_goal"]
+def test_a_tab_puts_a_goal_forward_as_provisional_and_makes_it_outright_only_on_the_operators_word(database: DeckDatabase) -> None:
+    assert codes(lambda: item_service.create_item(database, ALPHA, goal())) == ["needs_approval:deadline", "needs_approval:make_goal"]
     goal_fields = {"level": "goal", "title": "g", "due": "2026-12-31", "done_condition": "x"}
     assert codes(lambda: item_service.upsert_by_source(
-        database, ALPHA, "list", "1", {**goal_fields, "state": "todo"})) == ["operator_only:make_goal"]
+        database, ALPHA, "list", "1", {**goal_fields, "state": "todo"})) == ["needs_approval:make_goal"]
+    assert item_service.create_item(database, ALPHA_SAID, goal()).state is State.TODO
     assert item_service.upsert_by_source(database, ALPHA, "list", "1", goal_fields).item.state is State.PROVISIONAL
     assert item_service.create_item(database, ALPHA, goal(state=State.PROVISIONAL)).state is State.PROVISIONAL
     assert item_service.create_item(database, HUMAN, goal()).state is State.TODO
@@ -71,7 +73,7 @@ def test_a_row_under_a_parent_that_is_not_there_is_refused(database: DeckDatabas
 
 def test_changing_a_field_writes_it_and_adds_one_line_for_it_with_the_old_and_the_new(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    result = item_service.update_item(database, ALPHA, ids["task"], {"title": "renamed"})
+    result = item_service.update_item(database, ALPHA_SAID, ids["task"], {"title": "renamed"})
     assert result.item.title == "renamed" and result.notices == ()
     assert record(database, ids["task"])[-1] == (EventKind.FIELDS_CHANGED, {"title": {"from": "task", "to": "renamed"}})
     assert read_service.get_item(database, ids["task"]).title == "renamed"
@@ -276,10 +278,10 @@ def test_a_row_made_with_a_time_keeps_that_time_for_the_row_and_its_line_of_the_
 
 def test_a_change_with_a_time_stamps_the_row_and_its_lines_with_it_and_without_one_the_clock_does(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    item_service.update_item(database, ALPHA, ids["task"], {"title": "b"}, at="2026-11-04T00:00:00+00:00")
+    item_service.update_item(database, ALPHA_SAID, ids["task"], {"title": "b"}, at="2026-11-04T00:00:00+00:00")
     assert read_service.events_of(database, ids["task"])[-1].at == "2026-11-04T00:00:00+00:00"
     assert read_service.get_item(database, ids["task"]).updated_at == "2026-11-04T00:00:00+00:00"
-    item_service.update_item(database, ALPHA, ids["task"], {"title": "c"})
+    item_service.update_item(database, ALPHA_SAID, ids["task"], {"title": "c"})
     assert read_service.events_of(database, ids["task"])[-1].at.startswith("2026-12-01T")
 
 
@@ -308,19 +310,23 @@ def test_a_row_of_a_source_made_and_mended_with_a_time_keeps_the_day_it_was_writ
 def test_a_tab_makes_a_row_with_a_deadline_only_when_it_names_whom_it_was_promised_to(database: DeckDatabase) -> None:
     ids = build_tree(database)
     unnamed = task(parent_id=ids["project"], deadline="2026-12-20", due="2026-12-19")
-    assert codes(lambda: item_service.create_item(database, ALPHA, unnamed)) == ["deadline_with_required"]
-    named = item_service.create_item(database, ALPHA, unnamed.with_changes(deadline_with="the client"))
+    assert codes(lambda: item_service.create_item(database, ALPHA_SAID, unnamed)) == ["deadline_with_required"]
+    named = item_service.create_item(database, ALPHA_SAID, unnamed.with_changes(deadline_with="the client"))
     assert (named.deadline, named.deadline_with) == ("2026-12-20", "the client")
 
 
-def test_a_tab_puts_a_deadline_on_a_row_without_one_and_then_cannot_move_it_but_a_human_can(database: DeckDatabase) -> None:
+def test_a_tab_puts_moves_and_removes_a_deadline_only_on_the_operators_word_and_a_human_always(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    assert codes(lambda: item_service.update_item(database, ALPHA, ids["task"], {"deadline": "2026-12-20", "due": "2026-12-19"})) == [
+    put = {"deadline": "2026-12-20", "due": "2026-12-19", "deadline_with": "the client"}
+    before = record(database, ids["task"])
+    assert codes(lambda: item_service.update_item(database, ALPHA, ids["task"], put)) == ["needs_approval:deadline"]
+    assert read_service.get_item(database, ids["task"]).deadline is None and record(database, ids["task"]) == before
+    assert codes(lambda: item_service.update_item(database, ALPHA_SAID, ids["task"], {"deadline": "2026-12-20", "due": "2026-12-19"})) == [
         "deadline_with_required"]
-    item_service.update_item(database, ALPHA, ids["task"], {"deadline": "2026-12-20", "due": "2026-12-19", "deadline_with": "the client"})
+    item_service.update_item(database, ALPHA_SAID, ids["task"], put)
     before = record(database, ids["task"])
     for changes in ({"deadline": "2026-12-25"}, {"deadline": None}):
-        assert codes(lambda: item_service.update_item(database, ALPHA, ids["task"], changes)) == ["deadline_fixed"]
+        assert codes(lambda: item_service.update_item(database, ALPHA, ids["task"], changes)) == ["needs_approval:deadline"]
     assert read_service.get_item(database, ids["task"]).deadline == "2026-12-20" and record(database, ids["task"]) == before
     moved = item_service.update_item(database, HUMAN, ids["task"], {"deadline": "2026-12-25", "due": "2026-12-24"})
     assert moved.item.deadline == "2026-12-25"
@@ -331,8 +337,9 @@ def test_a_row_made_before_the_rule_with_a_deadline_and_nobody_named_is_mended_u
     ids = build_tree(database)
     with database.transaction() as connection:
         connection.execute("UPDATE items SET deadline = '2026-12-20', due = '2026-12-19' WHERE id = ?", (ids["task"],))
-    assert item_service.update_item(database, ALPHA, ids["task"], {"title": "renamed"}).item.title == "renamed"
-    assert codes(lambda: item_service.update_item(database, ALPHA, ids["task"], {"deadline": "2026-12-22"})) == ["deadline_fixed", "deadline_with_required"]
+    assert item_service.update_item(database, ALPHA, ids["task"], {"next_step": "write it"}).item.next_step == "write it"
+    assert codes(lambda: item_service.update_item(database, ALPHA, ids["task"], {"deadline": "2026-12-22"})) == [
+        "needs_approval:deadline", "deadline_with_required"]
     assert codes(lambda: item_service.update_item(database, HUMAN, ids["task"], {"deadline": "2026-12-22"})) == ["deadline_with_required"]
     assert item_service.update_item(database, HUMAN, ids["task"], {"deadline": "2026-12-22", "deadline_with": "the client"}).item.deadline == "2026-12-22"
 
@@ -350,7 +357,7 @@ def test_a_row_that_waits_on_someone_is_done_only_after_the_wait_is_emptied(data
 
 def test_a_task_under_an_undated_project_is_held_to_the_deadline_of_the_goal_above_it(database: DeckDatabase) -> None:
     goal_id = item_service.create_item(database, HUMAN, goal(deadline="2026-12-20", due="2026-12-18")).id
-    project_id = item_service.create_item(database, ALPHA, project(parent_id=goal_id)).id
+    project_id = item_service.create_item(database, HUMAN, project(parent_id=goal_id)).id
     fields = dict(parent_id=project_id, **ESTIMATES)
     assert codes(lambda: item_service.create_item(database, ALPHA, task(due=None, **fields))) == ["missing_field:due"]
     assert codes(lambda: item_service.create_item(database, ALPHA, task(due="2026-12-21", **fields))) == ["due_after_parent_deadline"]
