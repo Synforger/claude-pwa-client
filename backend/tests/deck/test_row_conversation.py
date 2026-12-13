@@ -103,6 +103,27 @@ def test_a_question_nobody_holds_is_refused_with_its_own_code(deck_env, woken, m
     assert refused.status_code == 409 and refused.json()["detail"]["code"] == "deck_no_conversation"
 
 
+def test_a_question_whose_tier_the_folder_lost_goes_to_the_tier_above_and_then_to_the_normal_tab_of_an_agent_of_the_book(deck_env, woken, monkeypatch):
+    row = _question(deck_env, tier_id=f"{AGENT}:{DECK_TIER}/tiers/Gone")
+    answer = _open(deck_env, row)
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_deck" and answer.json()["taken_over"] is True
+    other = _question(deck_env, tier_id="agent_elsewhere:tiers/X")
+    del deck_env.tabs["ses_deck"]
+    placed: list[tuple[str, str]] = []
+
+    def place(agent_id: str, tier: str) -> SessionDef:
+        placed.append((agent_id, tier))
+        meta = SessionDef(id="ses_placed", agent_id=agent_id, title="placed", created_at=0, tier=tier, tier_tab=tier)
+        deck_env.tabs[meta.id] = meta
+        return meta
+
+    monkeypatch.setattr(tier_holder, "place_tab", place)
+    monkeypatch.setattr(tier_holder, "tier_agents", lambda: {AGENT: {"cwd": "/agent"}})
+    monkeypatch.setattr(tier_holder, "folder_tiers", lambda folder: ["normal"])
+    answered = _open(deck_env, other)
+    assert answered.status_code == 200 and answered.json()["tab"] == "ses_placed" and placed == [(AGENT, "normal")]
+
+
 def test_a_row_that_is_not_there_is_told_so_and_the_door_is_closed_to_the_tabs(deck_env, woken):
     assert _open(deck_env, 9999).json()["detail"]["code"] == "deck_row_gone"
     assert deck_env.public.post("/deck/operator/items/personal/1/conversation").status_code == 403

@@ -160,7 +160,7 @@ async def post_open_tab(request: Request, tab: str) -> dict:
 async def post_open_row_conversation(request: Request, book: str, item: int) -> dict:
     """Open the conversation a row is talked about in, so that the screen moves to it: the row's own tab (or fork) as the door of a
     tab opens it, and for a row whose tab is gone or that has none, the tab of the tier that holds the row, which takes the row
-    over (`taken_over`). `deck_no_conversation` (409) for a row nobody holds."""
+    over (`taken_over`). `deck_no_conversation` (409) only when this machine has no tab, no tier above and no agent of the book to hold it."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
     try:
@@ -174,8 +174,8 @@ async def post_open_row_conversation(request: Request, book: str, item: int) -> 
 @router.post("/deck/operator/proposals/{book}/{proposal}/conversation")
 async def post_open_proposal_conversation(request: Request, book: str, proposal: int) -> dict:
     """Open the conversation a proposal is talked about in, so that the screen moves to it: the tab that put it forward (a sleeping one is
-    woken), or when that is gone the tab of the tier that made the bundle, which takes the proposal over (`taken_over`).
-    `deck_no_conversation` (409) for a proposal no tab or tier holds."""
+    woken), or when that is gone the tab of the tier that made the bundle (else of its rows' tiers, the tiers above them, an agent of the book),
+    which takes the proposal over (`taken_over`). `deck_no_conversation` (409) only when this machine has no such tab."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
     result = await proposal_conversation.open_proposal_conversation(declaration, database, proposal)

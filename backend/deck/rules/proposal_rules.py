@@ -66,6 +66,12 @@ def tier_of(proposal: Proposal, first_owner: str | None) -> str | None:
     return proposal.tier or first_owner or None
 
 
+def tiers_holding(proposal: Proposal, row_holders: list[str]) -> list[str]:
+    """The names that may be the tiers that hold the proposal, the nearest first: the tier the backend wrote when the bundle was made, then the
+    owners and assignees of its rows (`row_holders`). Names that are no tier's are told apart by the one that looks the tier up."""
+    return list(dict.fromkeys(name for name in (proposal.tier, *row_holders) if name))
+
+
 def is_proposer(proposal: Proposal, first_owner: str | None, writer: Writer) -> bool:
     """Whether the writer may take the proposal back: a tab of the tier that put it forward (the tier of `tier_of`), or the tab that did when
     the bundle has no tier."""

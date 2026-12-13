@@ -171,18 +171,18 @@ def unbundled_provisional(database: DeckDatabase) -> list[Item]:
         return [item for item in item_rows.list_all(connection) if item.state is State.PROVISIONAL and item.id not in bundled and item.permanent_key is None]
 
 
-def tier_and_first_owner(database: DeckDatabase, proposal_id: int) -> tuple[Proposal, str | None] | None:
-    """The proposal and the owner of the row of its first entry still to decide, else of its first entry (what names its tier when it was
-    made before the tier was kept), None when there is no such proposal."""
+def tier_and_row_holders(database: DeckDatabase, proposal_id: int) -> tuple[Proposal, list[str]] | None:
+    """The proposal and the owners and assignees of the rows of all its entries (the rows still to decide first, each name once), what names
+    the tiers that hold it when the tier the bundle was made by is gone or was never kept; None when there is no such proposal."""
     with database.reading() as connection:
         bundle = proposal_rows.get_proposal(connection, proposal_id)
         if bundle is None:
             return None
-        entries = proposal_rows.entries_of(connection, proposal_id)
-        rows = [(entry, item_rows.get(connection, entry.item_id)) for entry in entries]
+        rows = [(entry, item_rows.get(connection, entry.item_id)) for entry in proposal_rows.entries_of(connection, proposal_id)]
         live = [item for entry, item in rows if entry_is_live(entry, item)]
-        first = live[0] if live else next((item for _, item in rows if item is not None), None)
-        return bundle, first.owner if first is not None else None
+        rest = [item for entry, item in rows if item is not None and item not in live]
+        names = [name for item in (*live, *rest) for name in (item.owner, item.assignee)]
+        return bundle, list(dict.fromkeys(name for name in names if name))
 
 
 def first_item_of(database: DeckDatabase, proposal_id: int) -> int:

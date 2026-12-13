@@ -208,7 +208,7 @@
   "format.error_generic": "エラー: {message}",
   "backend.deck_tab_gone": "そのタブは閉じています",
   "backend.deck_row_gone": "その行はもうありません",
-  "backend.deck_no_conversation": "この行を持つタブがなく、 移る会話がありません",
+  "backend.deck_no_conversation": "この帳面を書けるタブも、 タブを開けるエージェントも、 この機械にありません",
   "backend.tab_not_stopped": "このタブの Claude を止められませんでした。 会話と口座はそのままです。 もう一度試してください",
   "backend.note_changed": "メモが変わりました。開き直してください",
   "backend.note_tier_folder_missing": "このタブの階層の folder が無いので、メモを保存できません",

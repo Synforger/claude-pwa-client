@@ -72,6 +72,23 @@ export function dropProposalsDeckBook() {
   rmSync(PROPOSALS_DECLARATION, { force: true })
 }
 
+// The proposals notebook with one more bundle, of a tier the folder lost (the third argument of helpers/load_proposals_deck_sample.py): a book of its own, so the
+// scenarios that count the bundles of the one above keep their four.
+export const RETIRED_PROPOSALS_BOOK = 'e2e-proposals-retired'
+const RETIRED_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${RETIRED_PROPOSALS_BOOK}.txt`)
+const RETIRED_BOOK_FILE = resolve(RUNTIME, 'deck', `${RETIRED_PROPOSALS_BOOK}.sqlite3`)
+
+/** Declare the notebook of the bundles with the one of `retiredTier`; `openTab` is the tab that puts the first bundle forward. */
+export function declareRetiredProposalsDeckBook(openTab, retiredTier) {
+  execFileSync(PYTHON, [resolve(__dirname, 'load_proposals_deck_sample.py'), RETIRED_BOOK_FILE, openTab, retiredTier], { cwd: REPO_ROOT, stdio: 'inherit' })
+  writeFileSync(RETIRED_DECLARATION, `${RETIRED_PROPOSALS_BOOK} ${RETIRED_BOOK_FILE} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
+}
+
+/** Let the backend forget the notebook of the retired tier: only its declaration goes, the file with its rows stays. */
+export function dropRetiredProposalsDeckBook() {
+  rmSync(RETIRED_DECLARATION, { force: true })
+}
+
 // The fourth notebook, of a company's rows (helpers/load_tier_scope_deck_sample.py): a goal with a project and tasks of the tier of another agent, and a goal that holds only
 // proposals. Declared for the scenario that reads it beside the sample notebook and let go of after.
 export const TIER_SCOPE_BOOK = 'e2e-scope'

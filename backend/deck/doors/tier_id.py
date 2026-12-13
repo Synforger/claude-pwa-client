@@ -5,7 +5,7 @@ tier up in the table of accounts by tier). Step 5 (renaming the tiers) changes o
 """
 from __future__ import annotations
 
-from backend.terminal.tier import DEFAULT_TIER, tier_names
+from backend.terminal.tier import DEFAULT_TIER, parent_tier, tier_names
 
 SEPARATOR = ":"
 
@@ -19,6 +19,19 @@ def split_tier_id(text: str) -> tuple[str, str] | None:
     """`(agent id, tier)` of a tier id, None for a text that is not one."""
     agent_id, separator, tier = text.partition(SEPARATOR)
     return (agent_id, tier) if separator and agent_id and tier else None
+
+
+def tiers_above(tier_id: str) -> list[str]:
+    """The ids of the tiers above the tier `tier_id` in its agent's folder, the nearest first and the agent's `normal` last (none for a `normal`
+    or for a text that is not a tier id)."""
+    parts = split_tier_id(tier_id)
+    if parts is None:
+        return []
+    agent_id, tier = parts
+    above: list[str] = []
+    while (tier := parent_tier(tier)) is not None:
+        above.append(make_tier_id(agent_id, tier))
+    return above
 
 
 def standing_name(tier_id: str) -> str:
