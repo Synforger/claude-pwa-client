@@ -1,5 +1,5 @@
-// 設定の画面が backend に頼む 4 つの口 (= GET /settings、 PUT /settings、 PUT /settings/api-sources/{元}、
-// POST /accounts/{口座}/continue)。
+// 設定の画面が backend に頼む 5 つの口 (= GET /settings、 PUT /settings、 PUT /settings/api-sources/{元}、
+// POST /settings/tier-accounts/hierarchy、 POST /accounts/{口座}/continue)。
 // 失敗は例外にせず { ok: false, status, reasons } で返す (= 画面が欄の下に理由を出す)。
 import { apiFetch } from '../../_common/api.js'
 import { reasonsOf } from './settingsDraft.js'
@@ -55,6 +55,19 @@ export async function updateApiSourceSettings(source, values) {
   const body = await bodyOf(response)
   if (response.ok) return { ok: true, view: body }
   return { ok: false, status: response.status, reasons: reasonsOf(body) }
+}
+
+/** 階層 (か default) の親と子の口座を、中の個別の行を消して一括で書く。 → { ok: true, answer } か { ok: false, status, reasons }。
+ *  answer = { hierarchy, label, parent, child, removed_rows, applied }。 */
+export async function updateTierHierarchy(body) {
+  const response = await apiFetch('/settings/tier-accounts/hierarchy', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  })
+  const answer = await bodyOf(response)
+  if (response.ok) return { ok: true, answer }
+  return { ok: false, status: response.status, reasons: reasonsOf(answer) }
 }
 
 /** 線で止まっているタブを続ける。 → { ok: true, continued, failed } か { ok: false, status, reasons, linePct }。 */
