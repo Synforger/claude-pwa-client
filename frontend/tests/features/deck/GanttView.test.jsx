@@ -56,7 +56,7 @@ describe('the tree', () => {
     await show()
     expect(screen.getAllByTestId('deck-gantt-row').map((node) => node.getAttribute('data-kind'))).toEqual(['goal', 'project', 'task', 'subs', 'task', 'task', 'task', 'task', 'project'])
     expect(screen.getAllByTestId('deck-gantt-title').map((node) => node.textContent)).toEqual([
-      '▾GoalShip', '▾PJCore', 'Task▶Write', 'Sub▸ 1 subYour turn 1', 'TaskCheck', 'Task⏸Wait', 'Task仮Maybe', 'TaskDot', 'PJEmpty',
+      '▾GoalShip', '▾PJCore', 'Task▶Write', 'Sub▸ 1 subYour turn 1', 'TaskCheck', 'Task\u23F8\uFE0EWait', 'Task仮Maybe', 'TaskDot', 'PJEmpty',
     ])
   })
 
@@ -142,7 +142,7 @@ describe('the bars', () => {
   it('has a mark of the state at the head of the title: ▶ doing, ⏸ waiting, ✓ done, and 仮 in a dashed box when provisional', async () => {
     await show()
     expect(within(rowOf('Write')).getByTestId('deck-gantt-state').textContent).toBe('▶')
-    expect(within(rowOf('Wait')).getByTestId('deck-gantt-state').textContent).toBe('⏸')
+    expect(within(rowOf('Wait')).getByTestId('deck-gantt-state').textContent).toBe('\u23F8\uFE0E')
     expect(within(rowOf('Maybe')).getByTestId('deck-gantt-state').textContent).toBe('仮')
     expect(within(rowOf('Maybe')).getByTestId('deck-gantt-state').getAttribute('data-state')).toBe('provisional')
     expect(within(rowOf('Check')).queryByTestId('deck-gantt-state')).toBeNull()
