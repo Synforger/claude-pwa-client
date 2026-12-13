@@ -778,7 +778,7 @@ endpoints:
     response:
       type: object
       properties:
-        path:    { type: string, description: "メモの file の絶対 path (= エージェントには PWA_NOTE で渡る物)" }
+        path:    { type: string, nullable: true, description: "メモの file の絶対 path (= エージェントには PWA_NOTE で渡る物)。 タブの階層が決まっていてその folder が無い時は null" }
         content: { type: string }
         page:    { type: string, nullable: true, description: "そのタブのトップページ (= メモの隣の index.html) の絶対 path。 まだ無ければ null" }
       required: [path, content, page]
@@ -786,6 +786,7 @@ endpoints:
     auth: tailnet
     invariants:
       - "file が無いタブは content が空文字 (= 404 にしない)"
+      - "タブの階層が決まっていてその folder が無いタブは、 path が null で content が空文字 (= ほかの folder にメモを作らない)"
       - "トップページは backend が、 タブの階層を記録した時にエージェントの雛形から作る (= 在る物は上書きしない)"
       - "存在しないタブは 404"
       - "1MB 超は 413"
@@ -812,6 +813,7 @@ endpoints:
       - "書くのはそのタブの file だけ (= 他のタブからは見えない)"
       - "content が空文字なら file ごと消す"
       - "存在しないタブは 404、 1MB 超は 413"
+      - "タブの階層が決まっていてその folder が無いタブは 409 (note_tier_folder_missing) で書かない (= ほかの folder にメモを作らない)"
       - "If-Match に GET で読んだ版を付けた時、 file がその後に変わっていれば 412 (note_changed) で書かない。 付けない時は無条件に書く"
       - "応答の ETag header が書いた後の版"
       - "タブを消すと (= DELETE /sessions/{sid}) メモも消える"

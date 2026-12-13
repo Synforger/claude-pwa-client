@@ -465,8 +465,8 @@ export interface DeleteFavoritesResponse {
 
 /** GET /sessions/{sid}/note response */
 export interface GetSessionsSidNoteResponse {
-  /** メモの file の絶対 path (= エージェントには PWA_NOTE で渡る物) */
-  path: string
+  /** メモの file の絶対 path (= エージェントには PWA_NOTE で渡る物)。 タブの階層が決まっていてその folder が無い時は null */
+  path?: string | null
   content: string
   /** そのタブのトップページ (= メモの隣の index.html) の絶対 path。 まだ無ければ null */
   page?: string | null

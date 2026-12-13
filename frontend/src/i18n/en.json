@@ -216,6 +216,7 @@
   "format.error_generic": "Error: {message}",
   "backend.tab_not_stopped": "This tab's Claude could not be stopped. Its conversation and account are unchanged; try again",
   "backend.note_changed": "The notes changed. Reopen them and try again.",
+  "backend.note_tier_folder_missing": "The folder of this tab's tier is not there, so the notes cannot be saved.",
   "backend.file_too_large": "File is too large (limit {limit})",
   "backend.invalid_agent_id": "agent_id is invalid",
   "backend.invalid_pin_action": "The pin action must be pin, up, down or unpin",
