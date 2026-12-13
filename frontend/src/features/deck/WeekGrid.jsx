@@ -10,6 +10,7 @@ import timeGridPlugin from '@fullcalendar/timegrid'
 import { useT } from '../../i18n/t.js'
 import { subscribe, getSnapshot } from '../../state/locale.js'
 import { dayKey } from './calendarRows.js'
+import { eventContent } from './eventContent.js'
 
 const FIRST_HOUR = '07:00:00'
 const LAST_HOUR = '22:00:00'
@@ -60,6 +61,7 @@ export default function WeekGrid({ events, range, narrow, oneDay = false, onDay,
       height: '100%',
       expandRows: true,
       dayMaxEvents: DAY_MAX_EVENTS,
+      eventContent,
       nowIndicator: true,
       datesSet: ({ view }) => dayRef.current?.(dayKey(view.currentStart), Math.round((view.currentEnd - view.currentStart) / DAY_MS)),
     })

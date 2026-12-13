@@ -18,6 +18,8 @@ import { createContext, useContext } from 'react'
  * @property {{ id: number } | null} drag the row being dragged
  * @property {{ id: number, side: 'before' | 'after' } | null} dropAt where it would land
  * @property {(item: import('./boardData.js').Item) => void} toggle press or release the fold of a row
+ * @property {{ closeGoal: (item: import('./boardData.js').Item) => void, moveDeadline: (item: import('./boardData.js').Item) => void } | undefined} ask
+ *   what the operator writes from the list (the other screens that draw rows give none, so a goal's ⋯ and a ⚑ deadline are not pressable there)
  */
 
 export const ListContext = createContext(/** @type {ListBook | null} */ (null))

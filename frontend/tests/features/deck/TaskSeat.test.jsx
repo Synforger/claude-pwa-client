@@ -93,7 +93,7 @@ describe('the bar', () => {
     fireEvent.click(screen.getByTestId('deck-task-help'))
     const panel = screen.getByTestId('deck-help-panel')
     expect(panel.getAttribute('data-screen')).toBe('list')
-    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'states', 'list_columns', 'list_marks', 'list_fold', 'task_bar'])
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'states', 'list_columns', 'list_marks', 'list_fold', 'list_write', 'task_bar'])
     expect(within(panel).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Sub'])
     expect(panel.textContent).toContain('The five columns at the right')
     fireEvent.click(screen.getByTestId('deck-task-help'))

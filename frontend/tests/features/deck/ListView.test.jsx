@@ -2,11 +2,12 @@
 //
 // The list: every book's rows as one tree (a band for a goal, a card for a project with its tasks inside, a row for a task, its
 // subtasks folded under it), the tier that holds a row as a tag at its right, the narrowing and the order the bar of the task seat chose
-// (here set straight in seatState.js; the bar itself is tried in TaskSeat.test.jsx), and a row put in a new place among its brothers by the keys or by the pointer.
+// (here set straight in seatState.js; the bar itself is tried in TaskSeat.test.jsx), a row put in a new place among its brothers by the keys or by the pointer, and the
+// two things the operator writes from it: closing a goal and moving a deadline.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), postReorder: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), postReorder: vi.fn(), postState: vi.fn(), patchItem: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
 import ListView from '../../../src/features/deck/ListView.jsx'
@@ -393,5 +394,123 @@ describe('the new place of a row', () => {
     fireEvent.keyDown(handleOf('Check the sample'), { key: 'ArrowUp' })
     expect((await screen.findByTestId('deck-reorder-failed')).textContent).toContain('deck_refused')
     await waitFor(() => expect(api.fetchItems).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('closing a goal', () => {
+  const GOALS = [
+    sampleRow(1, 'goal', null, 1, 'Ship Deck', { deadline: '2026-12-31', deadline_with: 'the customer', done_condition: 'Deck is the only place of the tasks' }),
+    sampleRow(2, 'goal', null, 2, 'Old goal', { state: 'done' }),
+    sampleRow(3, 'goal', null, 3, 'Standing', { permanent_key: 'waiting' }),
+  ]
+  const openClose = async () => {
+    respondWith(GOALS)
+    await show()
+    fireEvent.click(within(rowOf('Ship Deck')).getByTestId('deck-goal-close-open'))
+    return screen.getByTestId('deck-goal-close')
+  }
+
+  it('has a ⋯ on an open goal only, and says what the goal has to reach to be done', async () => {
+    act(() => choose({ showClosed: true }))
+    respondWith(GOALS)
+    await show()
+    expect(within(rowOf('Ship Deck')).getAllByTestId('deck-goal-close-open')).toHaveLength(1)
+    expect(within(rowOf('Ship Deck')).getByTestId('deck-list-goal-condition').textContent).toBe('Done when: Deck is the only place of the tasks')
+    expect(within(rowOf('Old goal')).queryByTestId('deck-goal-close-open')).toBeNull()
+    expect(within(rowOf('Standing')).queryByTestId('deck-goal-close-open')).toBeNull()
+  })
+
+  it('marks the goal done without a reason, as the operator, and reads the board again', async () => {
+    api.postState.mockResolvedValue({ ok: true })
+    const dialog = await openClose()
+    expect(within(dialog).getByTestId('deck-goal-close-condition').textContent).toBe('Done when: Deck is the only place of the tasks')
+    expect(within(dialog).getByTestId('deck-goal-close-reason').disabled).toBe(true)
+    fireEvent.click(within(dialog).getByTestId('deck-goal-close-submit'))
+    await waitFor(() => expect(api.postState).toHaveBeenCalledWith({ book: 'personal', id: 1, to: 'done' }))
+    await waitFor(() => expect(screen.queryByTestId('deck-goal-close')).toBeNull())
+    expect(api.fetchItems).toHaveBeenCalledTimes(2)
+  })
+
+  it('cancels the goal only with a reason in a line, and sends the reason trimmed', async () => {
+    api.postState.mockResolvedValue({ ok: true })
+    const dialog = await openClose()
+    fireEvent.click(within(dialog).getByTestId('deck-goal-close-cancelled'))
+    const submit = within(dialog).getByTestId('deck-goal-close-submit')
+    expect(submit.disabled).toBe(true)
+    fireEvent.change(within(dialog).getByTestId('deck-goal-close-reason'), { target: { value: '  no longer wanted ' } })
+    expect(submit.disabled).toBe(false)
+    fireEvent.click(submit)
+    await waitFor(() => expect(api.postState).toHaveBeenCalledWith({ book: 'personal', id: 1, to: 'cancelled', reason: 'no longer wanted' }))
+  })
+
+  it('keeps the window open with the reasons when the backend refuses, and writes nothing else', async () => {
+    api.postState.mockRejectedValue(new DeckApiError('deck_refused', 'refused', 409, ['already_in_state', 'move_not_allowed:done>cancelled']))
+    const dialog = await openClose()
+    fireEvent.click(within(dialog).getByTestId('deck-goal-close-submit'))
+    const refused = await screen.findByTestId('deck-row-refused')
+    expect(refused.textContent).toContain('It is already in that state')
+    expect(refused.textContent).toContain('Deck refused: move_not_allowed:done>cancelled')
+    expect(screen.getByTestId('deck-goal-close')).toBeTruthy()
+    fireEvent.click(screen.getByTestId('deck-row-back'))
+    expect(screen.queryByTestId('deck-goal-close')).toBeNull()
+  })
+})
+
+describe('moving a deadline', () => {
+  const ROWS = [
+    sampleRow(1, 'goal', null, 1, 'Ship Deck', { deadline: '2026-12-31', deadline_with: 'the customer', due: '2026-12-28' }),
+    sampleRow(2, 'project', 1, 1, 'Deck core', { deadline: '2026-12-25', deadline_with: 'myself' }),
+    sampleRow(3, 'task', 2, 1, 'Doors for the tabs', { deadline: '2026-12-24', deadline_with: 'the customer', due: '2026-12-20' }),
+    sampleRow(4, 'task', 2, 2, 'Plain task', { due: '2026-12-21' }),
+  ]
+  const openDeadline = async (title) => {
+    respondWith(ROWS)
+    await show()
+    fireEvent.click(within(rowOf(title)).getAllByTestId('deck-list-deadline')[0])
+    return screen.getByTestId('deck-deadline-edit')
+  }
+
+  it('is pressed on a goal, a project and a task, opens on the deadline and the person it was promised to, and a row with no deadline has nothing to press', async () => {
+    const dialog = await openDeadline('Doors for the tabs')
+    expect(within(dialog).getByTestId('deck-deadline-day').value).toBe('2026-12-24')
+    expect(within(dialog).getByTestId('deck-deadline-who').value).toBe('the customer')
+    cleanup()
+    for (const title of ['Ship Deck', 'Deck core']) {
+      respondWith(ROWS)
+      await show()
+      expect(within(rowOf(title)).getAllByRole('button', { name: /deadline/i }).length).toBeGreaterThan(0)
+      cleanup()
+    }
+    respondWith(ROWS)
+    await show()
+    expect(within(rowOf('Plain task')).queryByTestId('deck-list-deadline')).toBeNull()
+  })
+
+  it('writes the day and whom it was promised to, and asks for both before it can be saved', async () => {
+    api.patchItem.mockResolvedValue({ ok: true })
+    const dialog = await openDeadline('Doors for the tabs')
+    const save = within(dialog).getByTestId('deck-deadline-save')
+    fireEvent.change(within(dialog).getByTestId('deck-deadline-who'), { target: { value: '  ' } })
+    expect(save.disabled).toBe(true)
+    fireEvent.change(within(dialog).getByTestId('deck-deadline-who'), { target: { value: ' the board ' } })
+    fireEvent.change(within(dialog).getByTestId('deck-deadline-day'), { target: { value: '2026-12-27' } })
+    fireEvent.click(save)
+    await waitFor(() => expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 3, changes: { deadline: '2026-12-27', deadline_with: 'the board' } }))
+    await waitFor(() => expect(screen.queryByTestId('deck-deadline-edit')).toBeNull())
+  })
+
+  it('takes the deadline off, and the person it was promised to with it', async () => {
+    api.patchItem.mockResolvedValue({ ok: true })
+    const dialog = await openDeadline('Deck core')
+    fireEvent.click(within(dialog).getByTestId('deck-deadline-remove'))
+    await waitFor(() => expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 2, changes: { deadline: null, deadline_with: null } }))
+  })
+
+  it('says why when the backend refuses, and keeps the window', async () => {
+    api.patchItem.mockRejectedValue(new DeckApiError('deck_refused', 'refused', 400, ['deadline_with_required']))
+    const dialog = await openDeadline('Deck core')
+    fireEvent.click(within(dialog).getByTestId('deck-deadline-save'))
+    expect((await screen.findByTestId('deck-row-refused')).textContent).toBe('Say whom the deadline was promised to')
+    expect(screen.getByTestId('deck-deadline-edit')).toBeTruthy()
   })
 })

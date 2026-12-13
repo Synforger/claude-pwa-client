@@ -1,11 +1,11 @@
 // What the three views of the calendar seat (today, the week, the month) share: the rows of the books, the tiers the bar picked, the events of
-// the calendars, the days of the tasks the grid draws and the tasks beside it, which follow the days the grid shows. The calendars are read for the
+// the calendars of every book (each with the small tag of its book when there are several), the days of the tasks the grid draws and the tasks beside it, which follow the days the grid shows. The calendars are read for the
 // range the view gives; the tasks need no read of their own.
 
-import { useCallback, useMemo, useState, useSyncExternalStore } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useT } from '../../i18n/t.js'
-import { getSnapshot as getSessionsSnapshot, subscribe as subscribeSessions } from '../../state/sessions.js'
 import { calendarRows, shownRange } from './calendarRows.js'
+import { labelOr } from './labelOr.js'
 import { orderedBooks } from './rowOrder.js'
 import { resolveScope } from './rowScope.js'
 import { PRIORITY, TODAY, WEEK, useSeats } from './seatState.js'
@@ -24,7 +24,7 @@ function scopeKeyOf(seat, shownDays, lateOn) {
   return seat === WEEK && shownDays && shownDays.days < WEEK_DAYS ? 'days' : seat
 }
 
-const calendarNote = (status) => ({ unconnected: 'deck.week_not_connected', unreadable: 'deck.week_load_error', failed: 'deck.week_load_failed', no_tab: 'deck.week_no_tab', unknown_tab: 'deck.week_unknown_tab', no_book: 'deck.week_no_book' })[status]
+const calendarNote = (status) => ({ unconnected: 'deck.week_not_connected', unreadable: 'deck.week_load_error', failed: 'deck.week_load_failed' })[status]
 
 /**
  * @param {'today' | 'week' | 'month'} seat
@@ -36,13 +36,12 @@ const calendarNote = (status) => ({ unconnected: 'deck.week_not_connected', unre
  */
 export function useCalendarSeat(seat, range) {
   const t = useT()
-  const { activeId } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const board = useBoard()
   const { books, today } = board
   const { calendarScope, showProvisional } = useSeats()
   const [shownDays, setShownDays] = useState(null)
   const showDay = useCallback((day, days) => setShownDays({ day, days }), [])
-  const calendar = useWeekEvents(activeId, range)
+  const calendar = useWeekEvents(range)
   const { tier, onlyYou } = useMemo(() => resolveScope(calendarScope, books), [calendarScope, books])
   const withAgent = useMemo(() => hasSeveralAgents(books), [books])
   const shown = useMemo(() => {
@@ -55,10 +54,12 @@ export function useCalendarSeat(seat, range) {
     () => (shown ? calendarRows(orderedBooks(books, PRIORITY), { range: shown, tier, onlyYou, lateOn, showProvisional }) : NO_ROWS),
     [books, shown, tier, onlyYou, lateOn, showProvisional],
   )
+  const severalBooks = calendar.books.length > 1
+  const bookTag = useCallback((book) => (severalBooks ? labelOr(t, `deck.book_${book}`, book) : null), [severalBooks, t])
   const events = useMemo(() => [
-    ...toGridEvents(calendar.events, t('deck.week_no_title')),
+    ...toGridEvents(calendar.events, t('deck.week_no_title'), bookTag),
     ...(today ? toTaskEvents(books, today, { deadlinePrefix: DEADLINE_PREFIX, tier, onlyYou, showProvisional }) : []),
-  ], [calendar.events, books, today, tier, onlyYou, showProvisional, t])
+  ], [calendar.events, bookTag, books, today, tier, onlyYou, showProvisional, t])
   const scopeKey = scopeKeyOf(seat, shownDays, lateOn)
   return { ...board, withAgent, calendar, events, rows, shown, showDay, scopeKey, note: calendarNote(calendar.status) }
 }

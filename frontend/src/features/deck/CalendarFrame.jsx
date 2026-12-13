@@ -2,6 +2,7 @@
 // the grid the view gives, and the tasks of the same days beside it (under it when there is no room beside it).
 
 import { useT } from '../../i18n/t.js'
+import { labelOr } from './labelOr.js'
 import CalendarTasks from './CalendarTasks.jsx'
 import './Board.css'
 import './Week.css'
@@ -24,7 +25,7 @@ export default function CalendarFrame({ seat, view, paneRef, sideBySide, childre
         <div className="deck-week-notes">
           {note && (
             <span className={calendar.status === 'unreadable' ? 'deck-note deck-note-error' : 'deck-note'} data-testid={`${id}-note`} data-code={calendar.code ?? undefined}>
-              {t(note, { code: calendar.code })}
+              {t(note, { code: calendar.code, books: calendar.unreachable.map((book) => labelOr(t, `deck.book_${book}`, book)).join(', ') })}
             </span>
           )}
           {calendar.unreadCount > 0 && <span className="deck-note deck-note-error" data-testid={`${id}-unread`}>{t('deck.week_unread', { count: calendar.unreadCount })}</span>}

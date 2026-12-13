@@ -19,8 +19,7 @@ from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender, tab_opener
 from backend.deck.doors.changes_view import read_changes
-from backend.deck.doors.book_access import default_book_name
-from backend.deck.doors.caller import OPERATOR_WRITER, caller_of
+from backend.deck.doors.caller import OPERATOR_WRITER
 from backend.deck.doors.fork_view import forks_of
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
@@ -176,13 +175,14 @@ async def get_outlook(request: Request, book: str | None = None) -> dict:
 
 
 @router.get("/deck/operator/calendar")
-async def get_calendar(request: Request, response: Response, session: str, time_from: str = Query(..., alias="from"),
-                       time_to: str = Query(..., alias="to")) -> dict:
-    """The events of the calendars of the book the tab the screen has open uses, between two times (the answer of `/deck/calendar`)."""
+async def get_calendar(request: Request, response: Response, time_from: str = Query(..., alias="from"),
+                       time_to: str = Query(..., alias="to"), book: str | None = None) -> dict:
+    """The events of the calendars of every book (or the named ones) between two times, merged, each event with its `book`; a book
+    that cannot be read says why on its own line and leaves the others be (`calendar_door.read_calendars`)."""
     _from_the_operators_screen(request)
-    book, = _declared(default_book_name(caller_of(session)))
-    database = await asyncio.to_thread(database_of, book)
-    return await calendar_door.read_calendar(response, book.name, database, time_from, time_to)
+    declared = _declared(book)
+    books = [(declaration, await asyncio.to_thread(database_of, declaration)) for declaration in declared]
+    return await calendar_door.read_calendars(response, books, time_from, time_to)
 
 
 # --- writing, as the operator ---

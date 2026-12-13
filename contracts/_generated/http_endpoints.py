@@ -1321,8 +1321,9 @@ class GetDeckOperatorOutlookResponse(BaseModel):
 class GetDeckOperatorCalendarResponse(BaseModel):
     """GET /deck/operator/calendar response"""
     model_config = ConfigDict(extra="forbid")
-    events: list[dict[str, Any]]  # id, color, title, start, end, all_day
-    unread_calendars: int
+    events: list[dict[str, Any]]  # id, color, title, start, end, all_day and the book each is of
+    unread_calendars: int  # the calendars that could not be read, over the books
+    books: list[dict[str, Any]]  # one line for each book read: how many of its calendars could not be read, and the code its read failed with (null when it was read)
 
 
 class PostDeckOperatorAnswerRequest(BaseModel):

@@ -29,7 +29,7 @@ export default function MonthView() {
   return (
     <CalendarFrame seat={MONTH} view={view} paneRef={paneRef} sideBySide={sideBySide}>
       <Suspense fallback={<span className="dim">{t('deck.loading')}</span>}>
-        <MonthGrid events={events} narrow={!wide} onRange={onRange} onDay={showDay} onReload={calendar.status === 'no_tab' ? undefined : calendar.reload} />
+        <MonthGrid events={events} narrow={!wide} onRange={onRange} onDay={showDay} onReload={calendar.reload} />
       </Suspense>
     </CalendarFrame>
   )
