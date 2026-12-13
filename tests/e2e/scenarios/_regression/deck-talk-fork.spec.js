@@ -109,6 +109,10 @@ test.describe('regression: Talk › reaches a conversation of its question at on
     expect(row.deck_fork, 'the fork is the question\'s').toMatch(new RegExp(`^${talkBook}:\\d+$`))
     expect(row.title).toBe('押したら移る › 問い 1')
     await expect(byId(page, 'tab-waking-note')).toHaveAttribute('data-wake', 'waking')
+    // the fork says which question it is for while its claude has not said a word (the old talk of the tab it was made from is not the topic)
+    await expect(byId(page, 'deck-question-band-title')).toHaveText('問い『問い 1』のための会話')
+    await expect(byId(page, 'deck-question-band-recommendation')).toHaveText('推奨: はい')
+    await expect(byId(page, 'deck-question-band-candidates')).toHaveText('候補: はい / いいえ')
     expect(await byId(page, 'deck-row-error').count(), 'no error line').toBe(0)
     // when the claude has taken input the line goes
     await expect(byId(page, 'tab-waking-note')).toHaveCount(0, { timeout: (SLOW_WAKE_SECONDS + 10) * 1000 })
@@ -124,6 +128,7 @@ test.describe('regression: Talk › reaches a conversation of its question at on
       expect(row.parent_id).toBe(parent)
       expect(row.deck_fork).toMatch(new RegExp(`^${talkBook}:\\d+$`))
       expect(row.title).toBe(`押したら移る › 問い ${number}`)
+      await expect(byId(page, 'deck-question-band-title')).toHaveText(`問い『問い ${number}』のための会話`)
     })
   }
 
@@ -174,6 +179,7 @@ test.describe('regression: Talk › of a proposal reaches the tab that put it fo
     expect(took).toBeLessThan(REACH_MS)
     expect(sid, 'the tab that put the proposal forward, not a fork').toBe(TABS.sleeping.id)
     expect(row.deck_fork ?? null).toBeNull()
+    await expect(byId(page, 'deck-question-band'), 'a proposal has no question band').toHaveCount(0)
     await expect(inputOf(page)).toHaveValue(/^提案『提案の画面を「見出し・理由・木」の形に直す仕事を 2 本足し、「票からの移し」を『Deck を作る』へ移す』について: $/)
     expect(sent.count, 'what is written in the field is not sent').toBe(0)
     await expect(byId(page, 'tab-waking-note')).toHaveAttribute('data-wake', 'waking')
