@@ -294,7 +294,7 @@ export default function SessionDrawer() {
     [sortedSessions, agents, toggledFolders, openedSessions, sessionBadges, order],
   )
   // 畳む印の列は、 畳める行が 1 つでも在る時だけ空ける (= 無ければ題の位置を今までと変えない)
-  const hasTree = orderedSessions.some(row => row.kind === 'folder' || row.children > 0)
+  const hasTree = orderedSessions.some(row => row.kind === 'folder' || row.tierHead || row.children > 0)
 
   // 開くたびに、 木の組み上がりを記録へ 1 行 (= treeReport.js)。 開いた時の 1 回だけで、 開いている間の
   // 変化では送らない
@@ -493,7 +493,7 @@ export default function SessionDrawer() {
                 </button>
               )
             }
-            const { session: s, depth, children, folded: isFolded, hidden, nested: isFork, inOther, badge, folderKey, pinned: isPinned, pinFirst, pinLast } = row
+            const { session: s, depth, children, folded: isFolded, hidden, nested: isFork, inOther, badge, folderKey, pinned: isPinned, pinFirst, pinLast, tierHead: isTierHead, heldCount } = row
             const isActive = s.id === activeId
             const isMenuOpen = menuFor === s.id
             const isRenaming = renameFor === s.id
@@ -520,10 +520,12 @@ export default function SessionDrawer() {
                 data-cpc-active={isActive ? '1' : '0'}
                 data-cpc-pinned={isPinned ? '1' : '0'}
               >
-                {hasTree && (children > 0 ? (
+                {hasTree && ((isTierHead ? heldCount > 0 : children > 0) ? (
                   <button
                     className="drawer-item-fold"
-                    onClick={() => setOpenedSessions(prev => toggleOpened(prev, s.id, sessions))}
+                    onClick={() => (isTierHead
+                      ? setToggledFolders(prev => toggleFolder(prev, folderKey, sessions, agents))
+                      : setOpenedSessions(prev => toggleOpened(prev, s.id, sessions)))}
                     aria-expanded={!isFolded}
                     aria-label={isFolded ? t('drawer.unfold') : t('drawer.fold')}
                     title={isFolded ? t('drawer.unfold') : t('drawer.fold')}
@@ -634,7 +636,8 @@ export default function SessionDrawer() {
                         onSetInOther={(id, value) => { setMenuFor(null); onSetListInOther(id, value) }}
                       />
                     )}
-                    {!isFork && (
+                    {/* The tab of a tier stands for its folder and is always the first there, so it is not pinned */}
+                    {!isFork && !isTierHead && (
                       <PinMenuItems
                         session={s}
                         folderKey={folderKey}
