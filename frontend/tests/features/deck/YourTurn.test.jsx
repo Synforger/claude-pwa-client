@@ -102,12 +102,27 @@ describe('the rows', () => {
 })
 
 describe('the button of a row only a human can finish', () => {
-  it('confirms the recommendation of the row and moves the row to "answered" with its answer, and the open count goes down', async () => {
-    api.postAnswer.mockImplementation(async ({ text }) => ({ ok: true, item: answeredVersionOf(QUESTION, text ?? 'Under the boundary'), told: ['tab-deck'] }))
+  const humanRow = (title) => rowOf(title).querySelector('[data-testid="deck-row-human"]')
+  const open = (title) => fireEvent.click(humanRow(title).querySelector('[data-testid="deck-confirm-human"]'))
+
+  it('opens a one-line field with the recommendation in it, and a confirm and a cancel button', async () => {
     await show()
-    const row = rowOf('Where do the books live?')
-    expect(textOf(row, 'deck-row-human')).toContain('Only a human')
-    fireEvent.click(row.querySelector('[data-testid="deck-confirm-human"]'))
+    expect(humanRow('Where do the books live?').textContent).toContain('Only a human')
+    expect(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-field"]')).toBeNull()
+    open('Where do the books live?')
+    expect(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-field"]').value).toBe('Under the boundary')
+    expect(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-submit"]').disabled).toBe(false)
+    expect(humanRow('Where do the books live?').querySelector('[data-testid="deck-confirm-human"]')).toBeNull()
+    fireEvent.click(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-cancel"]'))
+    expect(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-field"]')).toBeNull()
+    expect(api.postAnswer).not.toHaveBeenCalled()
+  })
+
+  it('confirms the recommendation as it stands as the recommendation of the row, and the row moves to "answered", the open count going down', async () => {
+    api.postAnswer.mockImplementation(async () => ({ ok: true, item: answeredVersionOf(QUESTION, 'Under the boundary'), told: ['tab-deck'] }))
+    await show()
+    open('Where do the books live?')
+    fireEvent.click(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-submit"]'))
     await waitFor(() => expect(screen.getAllByTestId('deck-answered-row')).toHaveLength(2))
     expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 13, recommend: true })
     expect(screen.getAllByTestId('deck-row')).toHaveLength(1)
@@ -115,15 +130,28 @@ describe('the button of a row only a human can finish', () => {
     expect(getDeckSnapshot().count).toBe(1)
   })
 
-  it('sends the answer the tab already wrote when the row has no recommendation, and has nothing to confirm when it has neither', async () => {
-    const written = { ...DECISION, item: { ...DECISION.item, recommendation: null, candidates: [], answer: 'Yes, once' } }
-    const empty = { ...QUESTION, item: { ...QUESTION.item, recommendation: null, candidates: [] } }
-    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [written, empty] })
-    api.postAnswer.mockResolvedValue({ ok: true, item: answeredVersionOf(written, 'Yes, once'), told: [] })
+  it('sends the words written over the recommendation as the answer', async () => {
+    api.postAnswer.mockResolvedValue({ ok: true, item: answeredVersionOf(QUESTION, 'In the state folder'), told: [] })
     await show()
-    expect(rowOf('Where do the books live?').querySelector('[data-testid="deck-confirm-human"]').disabled).toBe(true)
-    fireEvent.click(rowOf('Spend on the extra seat?').querySelector('[data-testid="deck-confirm-human"]'))
-    await waitFor(() => expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 19, text: 'Yes, once' }))
+    open('Where do the books live?')
+    fireEvent.change(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-field"]'), { target: { value: ' In the state folder ' } })
+    fireEvent.click(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-submit"]'))
+    await waitFor(() => expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 13, text: 'In the state folder' }))
+  })
+
+  it('does not let an empty field be confirmed, and opens empty for a row with no recommendation', async () => {
+    const bare = { ...QUESTION, item: { ...QUESTION.item, recommendation: null, candidates: [] } }
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [bare, DECISION] })
+    await show()
+    open('Where do the books live?')
+    const field = humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-field"]')
+    expect(field.value).toBe('')
+    expect(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-submit"]').disabled).toBe(true)
+    fireEvent.change(field, { target: { value: 'Next to the tabs' } })
+    expect(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-submit"]').disabled).toBe(false)
+    fireEvent.change(field, { target: { value: '   ' } })
+    expect(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-submit"]').disabled).toBe(true)
+    expect(api.postAnswer).not.toHaveBeenCalled()
   })
 
   it('has no such button on a row that is answered in the conversation', async () => {
@@ -132,14 +160,15 @@ describe('the button of a row only a human can finish', () => {
     expect(screen.queryByTestId('deck-row-human')).toBeNull()
   })
 
-  it('keeps the row and shows the reason when the backend refuses', async () => {
+  it('keeps the row and its field, and shows the reason, when the backend refuses', async () => {
     api.postAnswer.mockRejectedValue(new DeckApiError('deck_refused', 'その行は操作者の物ではありません', 409))
     await show()
-    fireEvent.click(rowOf('Where do the books live?').querySelector('[data-testid="deck-confirm-human"]'))
+    open('Where do the books live?')
+    fireEvent.click(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-submit"]'))
     const error = await screen.findByTestId('deck-row-error')
     expect(error.textContent).toBe('その行は操作者の物ではありません')
     expect(screen.getAllByTestId('deck-row')).toHaveLength(2)
-    expect(rowOf('Where do the books live?').querySelector('[data-testid="deck-confirm-human"]').disabled).toBe(false)
+    expect(humanRow('Where do the books live?').querySelector('[data-testid="deck-answer-submit"]').disabled).toBe(false)
   })
 })
 

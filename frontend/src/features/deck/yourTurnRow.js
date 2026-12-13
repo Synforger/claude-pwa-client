@@ -50,14 +50,22 @@ export function counterpartOf(id, tab) {
 }
 
 /**
- * What the button of a human-only row sends: the recommendation of the row, else the answer the tab already wrote. Null when there is
- * neither, and the button has nothing to confirm.
+ * The words the answer field of a human-only row opens with: the recommendation of the row, which the operator may keep or write over
+ * (an empty field when the row has none).
+ */
+export const answerDraftOf = (item) => clean(item.recommendation)
+
+/**
+ * What the answer field sends once it is confirmed: the row's own recommendation (`recommend`) when the words are still it, else the
+ * words typed. Null when the field is empty, which has nothing to confirm.
+ * @param {string} recommendation the row's recommendation
+ * @param {string} draft the words in the field
  * @returns {{ recommend: true } | { text: string } | null}
  */
-export function humanAnswerOf(item) {
-  if (clean(item.recommendation)) return { recommend: true }
-  const text = clean(item.answer)
-  return text ? { text } : null
+export function answerBodyOf(recommendation, draft) {
+  const text = clean(draft)
+  if (!text) return null
+  return text === clean(recommendation) ? { recommend: true } : { text }
 }
 
 /**
@@ -88,6 +96,6 @@ export function rowOf(entry, today = null) {
     isOperator: item.assignee === OPERATOR,
     tier,
     needsHuman: !!item.needs_human,
-    humanAnswer: humanAnswerOf(item),
+    recommendation: clean(item.recommendation),
   }
 }

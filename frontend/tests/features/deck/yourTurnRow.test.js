@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { counterpartOf, dueMarkOf, humanAnswerOf, rowOf, stampText, todayText } from '../../../src/features/deck/yourTurnRow.js'
+import { answerBodyOf, answerDraftOf, counterpartOf, dueMarkOf, rowOf, stampText, todayText } from '../../../src/features/deck/yourTurnRow.js'
 import { ANSWERED, DECISION, FORK_TALK, OPEN_TALK, PROVISIONAL, QUESTION } from './sampleYourTurn.js'
 
 const TODAY = '2026-12-13'
@@ -65,11 +65,24 @@ describe('counterpartOf', () => {
   })
 })
 
-describe('humanAnswerOf', () => {
-  it('is the recommendation of the row when it has one, else the answer the tab wrote, else none', () => {
-    expect(humanAnswerOf(DECISION.item)).toEqual({ recommend: true })
-    expect(humanAnswerOf({ recommendation: ' ', answer: 'Yes' })).toEqual({ text: 'Yes' })
-    expect(humanAnswerOf({ recommendation: null, answer: null })).toBeNull()
+describe('the answer field of a human-only row', () => {
+  it('opens with the recommendation of the row, and empty when the row has none', () => {
+    expect(answerDraftOf(DECISION.item)).toBe('Yes')
+    expect(answerDraftOf({ recommendation: '  ' })).toBe('')
+    expect(answerDraftOf({ recommendation: null })).toBe('')
+  })
+
+  it('sends the recommendation as the recommendation while the words are still it, and the words once they differ', () => {
+    expect(answerBodyOf('Yes', 'Yes')).toEqual({ recommend: true })
+    expect(answerBodyOf('Yes', ' Yes ')).toEqual({ recommend: true })
+    expect(answerBodyOf('Yes', 'Yes, once')).toEqual({ text: 'Yes, once' })
+    expect(answerBodyOf('', 'No')).toEqual({ text: 'No' })
+  })
+
+  it('has nothing to send for an empty field', () => {
+    expect(answerBodyOf('Yes', '')).toBeNull()
+    expect(answerBodyOf('Yes', '   ')).toBeNull()
+    expect(answerBodyOf('', '')).toBeNull()
   })
 })
 
