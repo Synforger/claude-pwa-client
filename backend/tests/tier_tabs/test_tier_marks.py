@@ -16,8 +16,7 @@ import pytest
 
 import backend._common.config as config_mod
 from backend._common.state import SessionDef
-from backend.routes import sessions as sessions_routes
-from backend.terminal import tab_tier
+from backend.terminal import tab_closing, tab_tier
 from backend.tier_tabs import tier_tabs
 
 TIER = "tiers/A"
@@ -157,10 +156,10 @@ def test_closing_a_tab_hands_over_its_forks(configured, isolated_state, monkeypa
     async def stopped(_: str) -> bool:
         return True
 
-    monkeypatch.setattr(sessions_routes, "stop_tab", stopped)
-    monkeypatch.setattr(sessions_routes, "clear_child_folder", lambda _: None)
+    monkeypatch.setattr(tab_closing, "stop_tab", stopped)
+    monkeypatch.setattr(tab_closing, "clear_child_folder", lambda _: None)
     forked_tabs(isolated_state)
-    asyncio.run(sessions_routes._close_tab("ses_x"))
+    asyncio.run(tab_closing.close_tab("ses_x", clear_child_memo=False))
     metas = isolated_state.sessions_meta
     assert "ses_x" not in metas
     assert (metas["ses_old"].parent_id, metas["ses_old"].tier_tab) == ("ses_top", TIER)
