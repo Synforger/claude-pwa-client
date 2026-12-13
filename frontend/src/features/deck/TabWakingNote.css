@@ -1,0 +1,13 @@
+.deck-waking-note {
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 0.85rem;
+  line-height: 1.4;
+  color: var(--text-secondary, #555);
+  background: var(--surface-muted, rgba(127, 127, 127, 0.12));
+  border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+}
+
+.deck-waking-note-failed {
+  color: var(--danger, #b3261e);
+}

@@ -95,6 +95,7 @@ from backend.peers.peer_call import (  # noqa: F401 (= re-exported: the tests an
     call_peer,
 )
 from backend.peers.seen_message_ids import delivering, release
+from backend.routes import e2e_wake
 from backend.terminal import input_ready
 from backend.terminal.first_message import LAUNCH_DISCOVER_SEC
 from backend.terminal.pane_order import deciding_launch, in_typing_order
@@ -461,6 +462,12 @@ def peer_of_caller(request: Request) -> tuple[str, dict] | None:
     return None
 
 
+def tab_needs_wake(tab_id: str) -> bool:
+    """Whether `wake_tab` has something to start for the tab: its claude sleeps, or none runs in its pane. Blocks (it looks at the panes)."""
+    meta = sessions_meta.get(tab_id)
+    return meta is not None and (meta.sleep is not None or not _tab_running(tab_id))
+
+
 def _tab_running(tab_id: str) -> bool:
     # e2e (= CPC_E2E=1) には本物の claude が居ない。 送信口と同じく、 端末の代わりに記録へ行を足す。
     return os.environ.get("CPC_E2E") == "1" or claude_in_pane(tab_id)
@@ -540,6 +547,8 @@ async def _wake(tab_id: str) -> bool:
     # Imported here: the sleep package reads the rollover, which reads this module.
     from backend.sleep.sleeper import wait_until_asleep  # noqa: PLC0415
     await wait_until_asleep(tab_id)
+    if await e2e_wake.simulate(tab_id):
+        return True
     if await asyncio.to_thread(_tab_running, tab_id):
         return False
     # A tab that is to be reopened (asleep, or with no claude and a conversation) is put on the account it may run on

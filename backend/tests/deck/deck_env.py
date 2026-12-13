@@ -20,6 +20,7 @@ from backend.deck.doors import caller as caller_module
 from backend.deck.doors import deck_wake, notice_sender, open_books, standing
 from backend.deck.rules.permanent_names import DAILY_GOAL_TITLE as STANDING_GOAL_TITLE
 from backend.routes import deck as deck_routes
+from backend.routes import tab_waking
 from backend.routes import deck_operator as deck_operator_routes
 from backend.tests.deck.builders import ACTUALS, ESTIMATES
 
@@ -108,6 +109,7 @@ def deck_env(isolated_state, tmp_path, monkeypatch):
     open_books.close_all()
     standing.forget_all()
     deck_wake.forget_all()
+    tab_waking.forget_all()
     app = FastAPI()
     app.include_router(deck_routes.router)
     app.include_router(deck_operator_routes.router)
@@ -118,6 +120,7 @@ def deck_env(isolated_state, tmp_path, monkeypatch):
     open_books.close_all()
     standing.forget_all()
     deck_wake.forget_all()
+    tab_waking.forget_all()
     config_mod.get_config.cache_clear()
 
 

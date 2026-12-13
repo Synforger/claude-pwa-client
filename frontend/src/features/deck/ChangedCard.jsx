@@ -9,13 +9,14 @@ import { applyChangesSeen } from './deckState.js'
 import ChangedEntry from './ChangedEntry.jsx'
 import { DrawerToggle } from './RowDrawer.jsx'
 import { errorText } from './YourTurnRow.jsx'
+import { changedPrefill } from './talkPrefill.js'
 import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf } from './yourTurnRow.js'
 
 /** @param {{ card: object, tab: object | null, t: Function }} props `tab` is the tab that wrote, from the list of tabs */
 export default function ChangedCard({ card, tab, t }) {
   const counterpart = counterpartOf(card.tab, tab)
-  const { go, opening, error: openError } = useGoToConversation(counterpart)
+  const { go, opening, error: openError } = useGoToConversation(counterpart, null, null, changedPrefill(card, t))
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)

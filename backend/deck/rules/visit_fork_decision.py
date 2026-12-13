@@ -1,8 +1,8 @@
-"""Whether the operator, pressing "to the conversation" on a question, is sent to a fork of the question's tab. A tab at work (in the middle
-of an answer, or of a job it started: not at a break) is not cut across by the operator's talk: they are sent to a fork made from the
-tab's latest finished turn, which holds the question, and the tab goes on. A tab at a break is moved to as it is. Left as it was: a fork
-or a child (the talk of a fork is the fork's), a tab with no conversation yet, and a tab whose prompt cache has run out (the fork would
-write the whole conversation again). Pure over the facts the door reads. Used by `doors/fork_door.py`.
+"""Whether the operator, pressing "to the conversation" on a question, is sent to a fork. They always are: the conversation they
+arrive in is of that question or that bundle only, and never the middle of another job of the tab, so the answer does not depend on whether the tab
+is at work, at a break or has stood still for hours (the first turn of a fork of a cold conversation writes it all again, which is paid for
+that). The one thing that cannot be forked is a tab with no conversation yet: there is nothing to cut a fork from, and nothing of another job
+to mix in, so the operator is sent to the tab itself. Pure over the fact the door reads. Used by `doors/fork_door.py`.
 """
 from __future__ import annotations
 
@@ -13,12 +13,9 @@ from dataclasses import dataclass
 class VisitFacts:
     """What decides it, of the tab the question is with."""
 
-    is_working: bool
-    is_fork_or_child: bool
     has_conversation: bool
-    cache_is_warm: bool
 
 
 def forks_the_visit(facts: VisitFacts) -> bool:
     """Whether the operator is sent to a fork of the tab."""
-    return facts.is_working and facts.has_conversation and facts.cache_is_warm and not facts.is_fork_or_child
+    return facts.has_conversation

@@ -17,9 +17,10 @@ from backend._common.state import sessions_meta
 from backend._internal.stop_signal import BackendStopping
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.tier_id import make_tier_id, split_tier_id
+from backend.deck.item import Item
 from backend.deck.notice import Notice
 from backend.deck.pending_notice import PendingNotice
-from backend.deck.service import pending_notice_service
+from backend.deck.service import pending_notice_service, read_service
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import NoticeKind
@@ -34,8 +35,8 @@ SENTENCES = {
     NoticeKind.UNBLOCKED: "Deck の行 {item} (帳面 {book}) が待っていた物が全部済みました。 続けてよい状態です",
     NoticeKind.ANSWERED: "Deck の行 {item} (帳面 {book}) に操作者の答えが入りました",
     NoticeKind.ASSIGNED: "Deck の行 {item} (帳面 {book}) があなたの段の担当になりました",
-    NoticeKind.FORKED: ("あなたは元のタブの会話から分かれたフォークで、 Deck の行 {item} (帳面 {book}) の操作者との会話を持ちます。 "
-                        "元のタブは別の用事を続けています。 行を読み、 操作者と話し、 答えが決まったら記録して済にしてください"),
+    NoticeKind.FORKED: ("あなたは元のタブの会話から分かれたフォークで、 Deck の行 {item} (帳面 {book}) の操作者との会話を持ちます。 この会話の話題はこの問い 1 つだけです。 "
+                        "元のタブは別の用事を続けています"),
     NoticeKind.DECIDED: "あなたが出した提案 {detail} (帳面 {book}) を操作者が決めました",
     NoticeKind.ASKING: ("操作者が Deck の行 {item} (帳面 {book}) の問いについて話しに来ました。 その問いを出したタブはもう無いので、 "
                         "あなたの段の担当としてこの行を引き継ぎ、 操作者と話して、 答えが決まったら記録して済にしてください"),
@@ -47,14 +48,35 @@ _tasks: set[asyncio.Task] = set()
 _in_flight: set[tuple[str, int]] = set()
 
 
-def notice_text(notice: Notice, book: str) -> str:
-    """The message a notice is sent as: the client's opening line, then a block that names the kind, the book and the row."""
+def notice_text(notice: Notice, book: str, content: str = "") -> str:
+    """The message a notice is sent as: the client's opening line, then a block that names the kind, the book and the row. `content` is the
+    question as the fork's conversation with the operator is to open with it (`question_content`), for a `forked` notice."""
     sentence = SENTENCES[notice.kind].format(item=notice.item_id, book=book, detail=notice.detail)
     if notice.kind in (NoticeKind.DECIDED, NoticeKind.PROPOSAL_ASKING):
         return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
                 f"{sentence}。 中身は `tabs deck proposals --book {book}` で読めます\n</{TAG}>")
+    if notice.kind is NoticeKind.FORKED:
+        return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
+                f"{sentence}。\n{content}\n全文は `tabs deck show {notice.item_id} --book {book}` で読めます。 "
+                f"操作者と話し、 答えが決まったら記録して済にしてください\n</{TAG}>")
     return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
             f"{sentence}。 中身は `tabs deck show {notice.item_id} --book {book}` で読めます\n</{TAG}>")
+
+
+def _line(label: str, text: str | None) -> str:
+    return f"{label}: {text.strip()}\n" if text and text.strip() else ""
+
+
+def question_content(item: Item | None, source_title: str) -> str:
+    """What a question of the operator's says, as the first message of the fork that holds it: the title, the conclusion, the recommendation, the
+    candidates, the due and deadline, who asked (the tab the fork was made from, and the tier that owns the row) and why."""
+    if item is None:
+        return ""
+    candidates = " / ".join(candidate for candidate in item.candidates if candidate.strip())
+    when = " ".join(part for part in (f"due {item.due}" if item.due else "", f"締切 {item.deadline}" if item.deadline else "") if part)
+    return (_line("問い", item.title) + _line("結論", item.conclusion) + _line("推奨", item.recommendation) + _line("候補", candidates)
+            + _line("期限", when) + _line("訊いたのは", " / ".join(part for part in (source_title, item.owner) if part))
+            + _line("訊いた理由", item.description or item.purpose)).rstrip("\n")
 
 
 def tab_for(to: str) -> str | None:
@@ -92,7 +114,7 @@ async def send_one(book: str, database: DeckDatabase, pending: PendingNotice) ->
         return False
     _in_flight.add(key)
     try:
-        await deliver_or_keep(tab_id, notice_text(pending.notice, book))
+        await deliver_or_keep(tab_id, notice_text(pending.notice, book, await _content_of(database, pending.notice, tab_id)))
     except BackendStopping:
         return False
     except Exception as error:  # noqa: BLE001 (a failed send is counted and tried again by the patrol, whatever it was)
@@ -104,6 +126,15 @@ async def send_one(book: str, database: DeckDatabase, pending: PendingNotice) ->
     await asyncio.to_thread(pending_notice_service.mark_delivered, database, pending.id)
     logger.info("deck notice delivered book=%s notice=%s kind=%s to=%s", book, pending.id, pending.notice.kind.value, tab_id)
     return True
+
+
+async def _content_of(database: DeckDatabase, notice: Notice, tab_id: str) -> str:
+    """What the fork's first message says of its question (empty for a kind that carries none), read when it is sent."""
+    if notice.kind is NoticeKind.FORKED:
+        parent = sessions_meta.get(tab_id)
+        source = sessions_meta.get(parent.parent_id or "") if parent is not None else None
+        return question_content(await asyncio.to_thread(read_service.get_item, database, notice.item_id), source.title if source is not None else "")
+    return ""
 
 
 async def resend_owed() -> int:

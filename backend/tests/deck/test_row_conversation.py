@@ -1,18 +1,19 @@
-"""The one door of "to the conversation" of a question of the operator's: a row whose own tab is gone or that has none goes to the tab of the
-tier that holds the row (placed when it was closed), which takes the row over and is told; a row whose tab is at work goes to a fork of that
-tab's conversation, which holds the row from then on and is told; any other row goes to its own tab, opened as the door of a tab opens it.
+"""The one door of "to the conversation" of a question of the operator's: the operator is always sent to a fork that holds that question only, made
+now of the conversation of the row's tab (or of the tab of the tier that holds the row, placed when it was closed, when the row's own tab is gone), whether the
+tab is at work, at a break or has stood still for days; the fork's first message says what the question is. A tab with no conversation to cut a fork from is
+moved to as it is (a tier tab that takes the row over is told). The door answers as soon as the tab is decided, and the claude starts in the background.
 A row nobody holds is refused with a code of its own, and a row that is not there is told so."""
 from __future__ import annotations
 
 from types import SimpleNamespace
 
-import time
+import asyncio
 
 import pytest
 
 from backend._common.state import SessionDef
-from backend.deck.doors import fork_door, fork_hands, row_conversation, tab_opener, tier_holder
-from backend.sleep.record_facts import RecordFacts
+from backend.deck.doors import fork_door, row_conversation, tab_opener, tier_holder
+from backend.routes import tab_waking
 from backend.tests.deck.deck_env import AGENT, DECK_TIER, DECK_TIER_ID, add_child_tab, deck_env, make_tree, wait_for  # noqa: F401
 
 
@@ -25,6 +26,8 @@ def woken(monkeypatch) -> list[str]:
         return False
 
     monkeypatch.setattr(tab_opener, "wake_tab", wake)
+    monkeypatch.setattr(fork_door, "wake_tab", wake)
+    monkeypatch.setattr(tab_opener, "tab_needs_wake", lambda tab_id: True)
     return started
 
 
@@ -116,76 +119,100 @@ class _Forks:
     def __init__(self, env) -> None:
         self.env, self.calls = env, []
 
-    async def open_fork(self, session_id: str, from_uuid, *, title=None) -> SessionDef:
-        self.calls.append((session_id, from_uuid, title))
+    async def open_fork(self, session_id: str, from_uuid, *, title=None, start=True) -> SessionDef:
+        self.calls.append((session_id, from_uuid, title, start))
         fork = SessionDef(id=f"ses_visit{len(self.calls)}", agent_id=AGENT, title=title or "fork", created_at=0, parent_id=session_id, tier=DECK_TIER)
         self.env.tabs[fork.id] = fork
         return fork
 
 
 @pytest.fixture
-def at_work(deck_env, monkeypatch) -> _Forks:
-    """The tab `ses_client` is at work, with a conversation whose cache is warm; forks are made by a list."""
-    forks = _Forks(deck_env)
-    monkeypatch.setattr(fork_door, "open_fork", forks.open_fork)
+def forks(deck_env, monkeypatch) -> _Forks:
+    """The tabs have a conversation to cut a fork from; forks are made by a list."""
+    made = _Forks(deck_env)
+    monkeypatch.setattr(fork_door, "open_fork", made.open_fork)
     monkeypatch.setattr(fork_door, "save_sessions_meta", lambda: None)
-    monkeypatch.setattr(fork_door, "is_busy", lambda tab_id: tab_id == "ses_client")
     monkeypatch.setattr(fork_door.jsonl_watcher, "get_jsonl_for", lambda tab_id: object())
-    monkeypatch.setattr(fork_hands, "read_record", lambda meta: (None, RecordFacts(last_answer_at=time.time() - 60)))
-    return forks
+    return made
 
 
-def test_a_question_whose_tab_is_at_work_goes_to_a_fork_that_holds_the_row_from_then_on_and_is_told(deck_env, woken, at_work):
+@pytest.mark.parametrize("busy", [True, False])
+def test_a_question_goes_to_a_fork_that_holds_the_row_from_then_on_and_says_the_question_first(deck_env, woken, forks, monkeypatch, busy):
+    monkeypatch.setattr("backend.routes.overview.is_busy", lambda tab_id: busy)
     row = _question(deck_env, counterpart="ses_client")
     answer = _open(deck_env, row).json()
     assert answer["tab"] == "ses_visit1" and answer["forked"] is True and answer["taken_over"] is False and answer["fork"] is True
     assert answer["forked_session"]["id"] == "ses_visit1" and answer["forked_session"]["deck_fork"] == f"personal:{row}"
-    assert at_work.calls == [("ses_client", None, "Task › Which one?")]
+    # the claude of the fork starts in the background: it was not started by the fork opener
+    assert forks.calls == [("ses_client", None, "Task › Which one?", False)]
     assert _counterpart(deck_env, row) == "ses_visit1"
+    assert wait_for(lambda: deck_env.typed) and deck_env.typed[0][0] == "ses_visit1"
+    first = deck_env.typed[0][1]
+    assert 'kind="forked"' in first and "問い: Which one?" in first and "推奨: a" in first and "候補: a / b" in first
+    assert "期限: due 2099-12-01" in first and "訊いたのは: " in first and "ses_visit1" not in first
+
+
+def test_a_tab_that_stood_still_for_days_is_forked_all_the_same(deck_env, woken, forks, monkeypatch):
+    monkeypatch.setattr("backend.routes.overview.is_busy", lambda tab_id: False)
+    row = _question(deck_env, counterpart="ses_client")
+    answer = _open(deck_env, row).json()
+    assert answer["tab"] == "ses_visit1" and answer["forked"] is True and len(forks.calls) == 1
+
+
+def test_a_question_whose_tab_is_gone_goes_to_a_fork_of_the_tab_of_the_tier_that_holds_it(deck_env, woken, forks):
+    row = _question(deck_env)
+    answer = _open(deck_env, row).json()
+    assert answer["tab"] == "ses_visit1" and answer["forked"] is True and answer["taken_over"] is True
+    assert forks.calls[0][0] == "ses_deck" and _counterpart(deck_env, row) == "ses_visit1"
     assert wait_for(lambda: deck_env.typed) and deck_env.typed[0][0] == "ses_visit1" and 'kind="forked"' in deck_env.typed[0][1]
 
 
-def test_pressing_again_moves_to_the_fork_and_makes_no_second(deck_env, woken, at_work):
+def test_pressing_again_moves_to_the_fork_and_makes_no_second(deck_env, woken, forks):
     row = _question(deck_env, counterpart="ses_client")
     _open(deck_env, row)
     again = _open(deck_env, row).json()
-    assert again["tab"] == "ses_visit1" and again["forked"] is False and len(at_work.calls) == 1
+    assert again["tab"] == "ses_visit1" and again["forked"] is False and len(forks.calls) == 1
 
 
-def test_a_question_whose_tab_is_at_a_break_goes_to_the_tab_itself(deck_env, woken, at_work, monkeypatch):
-    monkeypatch.setattr(fork_door, "is_busy", lambda tab_id: False)
+def test_the_door_answers_before_the_claude_of_the_fork_is_started(deck_env, forks, monkeypatch):
+    release = asyncio.Event()
+    started: list[str] = []
+
+    async def slow_wake(tab_id: str) -> bool:
+        started.append(tab_id)
+        await release.wait()
+        return True
+
+    monkeypatch.setattr(fork_door, "wake_tab", slow_wake)
     row = _question(deck_env, counterpart="ses_client")
     answer = _open(deck_env, row).json()
-    assert answer["tab"] == "ses_client" and answer["forked"] is False and at_work.calls == []
+    assert answer["tab"] == "ses_visit1" and tab_waking.state_of("ses_visit1") == tab_waking.WAKING
+    assert wait_for(lambda: started == ["ses_visit1"])
 
 
-def test_a_tab_at_work_whose_cache_has_run_out_is_moved_to_and_not_forked(deck_env, woken, at_work, monkeypatch):
-    monkeypatch.setattr(fork_hands, "read_record", lambda meta: (None, RecordFacts(last_answer_at=time.time() - 2 * 24 * 3600)))
-    row = _question(deck_env, counterpart="ses_client")
-    answer = _open(deck_env, row).json()
-    assert answer["tab"] == "ses_client" and answer["forked"] is False and at_work.calls == []
-
-
-def test_a_tab_with_no_conversation_a_child_and_a_fork_are_never_forked(deck_env, woken, at_work, monkeypatch):
-    child = add_child_tab(deck_env, parent="ses_client")
-    deck_env.tabs["ses_by_hand"] = SessionDef(id="ses_by_hand", agent_id=AGENT, title="fork", created_at=0, parent_id="ses_client")
-    monkeypatch.setattr(fork_door, "is_busy", lambda tab_id: True)
-    for tab in (child, "ses_by_hand"):
-        row = _question(deck_env, counterpart=tab)
-        assert _open(deck_env, row).json()["tab"] == tab
+def test_a_tab_with_no_conversation_is_moved_to_as_it_is(deck_env, woken, forks, monkeypatch):
     monkeypatch.setattr(fork_door.jsonl_watcher, "get_jsonl_for", lambda tab_id: None)
     row = _question(deck_env, counterpart="ses_client")
-    assert _open(deck_env, row).json()["tab"] == "ses_client" and at_work.calls == []
+    answer = _open(deck_env, row).json()
+    assert answer["tab"] == "ses_client" and answer["forked"] is False and forks.calls == [] and _counterpart(deck_env, row) == "ses_client"
 
 
-def test_a_fork_that_cannot_be_made_sends_the_operator_to_the_tab_itself(deck_env, woken, at_work, monkeypatch):
-    async def failing(session_id, from_uuid, *, title=None):
+def test_a_fork_that_cannot_be_made_sends_the_operator_to_the_tab_itself(deck_env, woken, forks, monkeypatch):
+    async def failing(session_id, from_uuid, *, title=None, start=True):
         raise RuntimeError("no record to fork")
 
     monkeypatch.setattr(fork_door, "open_fork", failing)
     row = _question(deck_env, counterpart="ses_client")
     answer = _open(deck_env, row).json()
     assert answer["tab"] == "ses_client" and answer["forked"] is False and _counterpart(deck_env, row) == "ses_client"
+
+
+def test_an_answered_row_whose_tab_is_there_opens_that_tab_and_makes_no_fork(deck_env, woken, forks):
+    row = _question(deck_env, counterpart="ses_client")
+    answered = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": row, "recommend": True})
+    assert answered.status_code == 200
+    answer = _open(deck_env, row).json()
+    assert answer["tab"] == "ses_client" and answer["forked"] is False and forks.calls == []
 
 
 def test_an_answered_row_whose_tab_is_gone_is_not_handed_over_and_is_told_the_tab_is_gone(deck_env, woken):

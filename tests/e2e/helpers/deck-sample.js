@@ -71,3 +71,19 @@ export function declareProposalsDeckBook(openTab) {
 export function dropProposalsDeckBook() {
   rmSync(PROPOSALS_DECLARATION, { force: true })
 }
+
+// The fourth notebook family, of questions of the operator's whose tabs are of the kinds a press of "Talk ›" has to reach (helpers/load_talk_deck_sample.py): one
+// question for each tab named. A press makes forks and moves the rows to them, so a scenario takes a notebook of its own name for each test and lets go of it after.
+const TALK_DECLARATIONS = resolve(RUNTIME, 'deck', 'books')
+
+/** Declare a talk notebook of the name `book` to the backend, filled with a question for each of `tabs`. */
+export function declareTalkDeckBook(book, tabs) {
+  const file = resolve(RUNTIME, 'deck', `${book}.sqlite3`)
+  execFileSync(PYTHON, [resolve(__dirname, 'load_talk_deck_sample.py'), file, ...tabs], { cwd: REPO_ROOT, stdio: 'inherit' })
+  writeFileSync(resolve(TALK_DECLARATIONS, `${book}.txt`), `${book} ${file} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
+}
+
+/** Let the backend forget the talk notebook `book`: only its declaration goes, the file with its rows stays (the backend may hold it open). */
+export function dropTalkDeckBook(book) {
+  rmSync(resolve(TALK_DECLARATIONS, `${book}.txt`), { force: true })
+}

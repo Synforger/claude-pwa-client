@@ -1,11 +1,13 @@
 """Finds the conversation a row of the operator's is talked about in when the operator presses "to the conversation", the one door of
-that press. In this order: a row whose tab is gone or that has none (the tab was closed, or the row was made with no tab) goes to the tab
-of the tier that holds the row (the tier of the task the row is under, else the row's owner), opened as `tabs open` opens a tier tab when
-it was closed; that tab becomes the row's counterpart and is told which row the operator comes about (`NoticeKind.ASKING`). A row whose tab
-is at work goes to a fork of that tab's conversation (`fork_door.fork_for_visit`), which holds the row from then on, so that the tab goes
-on and the operator does not cut across it. Any other row goes to its own tab, opened by `tab_opener.py`. A row nobody holds is refused
-(`deck_no_conversation`), so a question is never left with no door to a conversation. A row that is done or cancelled is not handed over:
-with its tab gone it is `deck_tab_gone`, as it was. Used by `routes/deck_operator.py`.
+that press. The conversation is always one of that question only: the fork that holds the row when there is one (a sleeping one is woken),
+else a fork made now of the conversation of the row's tab, or of the tab of the tier that holds the row (the tier of the task the row is under,
+else the row's owner) when the row's tab is gone or there is none (that tab is opened as `tabs open` opens a tier tab when it was closed). The
+fork becomes the row's counterpart and is told the question (`NoticeKind.FORKED`, `fork_door.fork_for_visit`); whether the tab is at work, at a break or asleep
+makes no difference. A tab with no conversation yet cannot be forked: the operator is sent to it, and a tier tab that had to take the row
+over is told which row the operator comes about (`NoticeKind.ASKING`). The door answers as soon as the tab is decided; starting its claude
+goes on in the background (`tab_opener.py`). A row nobody holds is refused (`deck_no_conversation`), so a question is never left with no door to a
+conversation. A row that is done or cancelled is not forked or handed over: its own tab is opened, and with the tab gone it is `deck_tab_gone`,
+as it was. Used by `routes/deck_operator.py`.
 """
 from __future__ import annotations
 
@@ -29,22 +31,28 @@ from backend.routes.sessions import session_row
 async def open_row_conversation(declaration: BookDeclaration, database: DeckDatabase, item_id: int) -> dict:
     """Open the conversation of the row `item_id`. → `tab_opener.open_tab`'s answer for the tab it moves to, with `taken_over` true
     when the row was handed to another tab than its own, and `forked` true (with the fork as the list shows it, `forked_session`)
-    when this call made a fork of the row's tab for it."""
+    when this call made a fork of a tab for it."""
     item = await asyncio.to_thread(read_service.get_item, database, item_id)
     if item is None:
         raise_error(404, "deck_row_gone", "その行はもうありません", item=item_id)
-    if item.counterpart_tab in sessions_meta:
-        fork_id = await fork_door.fork_for_visit(declaration, database, item)
-        if fork_id is None:
-            return {**await tab_opener.open_tab(item.counterpart_tab), "taken_over": False, "forked": False}
-        return {**await tab_opener.open_tab(fork_id), "taken_over": False, "forked": True, "forked_session": session_row(sessions_meta[fork_id])}
+    own_tab_is_there = item.counterpart_tab in sessions_meta
     if item.state in CLOSED_STATES:
-        # a row that was answered or cancelled is not handed to anyone: nothing is left to talk about, and its tab is gone
-        raise_error(404, "deck_tab_gone", f"そのタブはもうありません: {item.counterpart_tab or item_id}", tab=item.counterpart_tab or "")
-    holder = await _holder_tab(database, item)
-    opened = await tab_opener.open_tab(holder)
-    await asyncio.to_thread(item_service.update_item, database, OPERATOR_WRITER, item_id, {"counterpart_tab": holder})
-    notice_sender.tell(declaration.name, database, [Notice(NoticeKind.ASKING, holder, item_id)])
+        # a row that was answered or cancelled is not forked or handed to anyone: nothing is left to talk about, and its tab is gone
+        if not own_tab_is_there:
+            raise_error(404, "deck_tab_gone", f"そのタブはもうありません: {item.counterpart_tab or item_id}", tab=item.counterpart_tab or "")
+        return {**await tab_opener.open_tab(item.counterpart_tab), "taken_over": False, "forked": False}
+    held = fork_door.live_fork_of(fork_door.fork_mark(declaration.name, item_id))
+    if held is not None:
+        return {**await tab_opener.open_tab(held), "taken_over": False, "forked": False}
+    source = item.counterpart_tab if own_tab_is_there else await _holder_tab(database, item)
+    fork_id = await fork_door.fork_for_visit(declaration, database, item, source)
+    if fork_id is not None:
+        return {**await tab_opener.open_tab(fork_id), "taken_over": not own_tab_is_there, "forked": True, "forked_session": session_row(sessions_meta[fork_id])}
+    opened = await tab_opener.open_tab(source)
+    if own_tab_is_there:
+        return {**opened, "taken_over": False, "forked": False}
+    await asyncio.to_thread(item_service.update_item, database, OPERATOR_WRITER, item_id, {"counterpart_tab": source})
+    notice_sender.tell(declaration.name, database, [Notice(NoticeKind.ASKING, source, item_id)])
     return {**opened, "taken_over": True, "forked": False}
 
 

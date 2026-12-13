@@ -7,13 +7,14 @@ import { DrawerToggle, RowDrawer } from './RowDrawer.jsx'
 import RowCells from './RowCells.jsx'
 import RowHead from './RowHead.jsx'
 import { errorText } from './YourTurnRow.jsx'
+import { answeredPrefill } from './talkPrefill.js'
 import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf, rowOf } from './yourTurnRow.js'
 
 export default function AnsweredRow({ entry, tab, today, t }) {
   const row = rowOf(entry, today)
   const counterpart = counterpartOf(row.counterpart, tab)
-  const { go, opening, error } = useGoToConversation(counterpart, { book: row.book, id: row.id })
+  const { go, opening, error } = useGoToConversation(counterpart, { book: row.book, id: row.id }, null, answeredPrefill(row, t))
   const [open, setOpen] = useState(false)
   return (
     <article className="deck-turn-row" data-testid="deck-answered-row" data-book={row.book} data-item={row.id}>
