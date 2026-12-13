@@ -1,35 +1,92 @@
-/* The kanban: four columns side by side; in a narrow view (the list's own width, as for the columns of a row) the columns stand in one
-   row that is swiped sideways inside the board, each nearly as wide as the view so the next shows at its edge. The colours of the
-   levels are those of `.deck-list` (Board.css), which the view takes as its own class. */
-.deck-kanban-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; align-items: start; }
-.deck-kanban-column { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 8px; background: var(--bg3, #26282d); border-radius: 10px; }
-.deck-kanban-column-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; font-size: 13px; font-weight: 700; }
-.deck-kanban-column-count { min-width: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 9px; background: #3a3e48; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center; }
+/* The kanban: heads of four columns over bands. A goal's band (yellow line) holds its projects' bands (blue line), and each project's band is
+   four cells, one for each state, aligned under the heads. In a narrow view (the list's own width, as for the columns of a row) the board is
+   one row of columns swiped sideways, each column nearly as wide as the view so the next shows at its edge. The colours of the levels are
+   those of `.deck-list` (Board.css), which the view takes as its own class; a state is told by a sign, never a colour. */
+.deck-kanban { position: relative; }
+.deck-kanban-scroll { min-width: 0; }
+.deck-kanban-board { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.deck-kanban-book { display: flex; flex-direction: column; gap: 8px; }
+
+/* The heads and the cells share one grid, and the heads are inset by what the bands round the cells take (a line and a padding for the
+   goal, the same for the project), so a head stands over its cells. */
+.deck-kanban { --deck-kanban-inset-left: 20px; --deck-kanban-inset-right: 18px; --deck-kanban-gap: 10px; }
+.deck-kanban-heads, .deck-kanban-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--deck-kanban-gap); }
+.deck-kanban-heads { position: sticky; top: -12px; z-index: 2; padding: 8px var(--deck-kanban-inset-right) 8px var(--deck-kanban-inset-left); background: var(--bg, #17181b); }
+.deck-kanban-column-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; padding: 6px 10px; background: var(--bg3, #26282d); border-radius: 8px; font-size: 13px; font-weight: 700; }
+.deck-kanban-column-count, .deck-kanban-count {
+  min-width: 18px; padding: 0 6px; box-sizing: border-box; border-radius: 9px; background: #3a3e48; font-size: 11px; font-weight: 600; line-height: 18px; text-align: center;
+}
 .deck-kanban-column-note { flex: 1 0 100%; font-size: 11px; font-weight: 400; color: var(--dim, #8a8f98); }
-.deck-kanban-column-doing .deck-kanban-column-name { color: #7cc4ff; }
-.deck-kanban-column-waiting .deck-kanban-column-name { color: #d9a03b; }
-.deck-kanban-column-done .deck-kanban-column-name { color: #3fb27f; }
-.deck-kanban-cards { display: flex; flex-direction: column; gap: 8px; }
-.deck-kanban-none { font-size: 12px; }
+.deck-kanban-lane-head .deck-kanban-count, .deck-kanban-lane .deck-project-head .deck-kanban-count { margin-left: 4px; }
+
+.deck-kanban-goal .deck-goal-body { padding: 8px 8px 2px 8px; }
+.deck-kanban-lane { margin-left: 0; padding: 6px 8px 8px 4px; }
+.deck-kanban-loose { display: flex; flex-direction: column; gap: 8px; }
+.deck-kanban-cells { margin-top: 6px; align-items: start; }
+.deck-kanban-cell { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 28px; border-radius: 8px; }
+.deck-kanban-cell-over { outline: 2px solid var(--accent); outline-offset: 2px; }
+.deck-kanban-cell-barred { outline: 2px dashed var(--dim, #8a8f98); outline-offset: 2px; }
 
 .deck-kanban-card {
   display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 8px 10px;
   background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-task); border-radius: 8px;
 }
 .deck-kanban-card-provisional { border-style: dashed; border-left-style: dashed; }
-.deck-kanban-column-done .deck-kanban-card { opacity: .7; }
+.deck-kanban-card-provisional .deck-level-task { background: transparent; color: var(--deck-level-task); border: 1px dashed var(--deck-level-task); }
+.deck-kanban-cell-done .deck-kanban-card { opacity: .7; }
+.deck-kanban-card-movable { border-color: var(--text-dim, #5b616c); }
 .deck-kanban-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .deck-kanban-head .deck-tag { margin-left: auto; }
+.deck-kanban-handle { flex: 0 0 18px; width: 18px; height: 22px; font-size: 13px; }
+.deck-kanban-handle:disabled { cursor: default; opacity: .5; }
+.deck-kanban-label { font-size: 11px; color: var(--accent); overflow-wrap: anywhere; }
 .deck-kanban-provisional { font-size: 11px; color: var(--accent); }
 .deck-kanban-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
-.deck-kanban-project { font-size: 12px; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
-.deck-kanban-facts { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 12px; color: var(--dim, #8a8f98); }
-.deck-kanban-subs { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; font-size: 12px; color: #9aa0a8; }
+.deck-kanban-facts, .deck-kanban-marks { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; font-size: 12px; color: var(--dim, #8a8f98); }
+/* The subtasks of a card are one line one level inside the card: the grey-violet line of their level at its left, a dashed outline round the rest. */
+.deck-kanban-subs {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-top: 2px; padding: 3px 8px; font-size: 12px; color: #9aa0a8;
+  border: 1px dashed var(--deck-level-subtask); border-left: 3px solid var(--deck-level-subtask); border-radius: 0 6px 6px 0;
+}
+
+/* The window that asks for what a refused move is missing, over the board. */
+.deck-kanban-overlay { position: fixed; inset: 0; z-index: 110; display: flex; align-items: center; justify-content: center; padding: 16px; background: rgba(0, 0, 0, .6); }
+.deck-kanban-dialog {
+  display: flex; flex-direction: column; gap: 12px; width: min(620px, 100%); max-height: 100%; overflow-y: auto; box-sizing: border-box; padding: 16px 18px;
+  background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 12px; font-size: 13px;
+}
+.deck-kanban-dialog-head { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
+.deck-kanban-dialog-head strong { font-size: 15px; overflow-wrap: anywhere; }
+.deck-kanban-reasons { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.deck-kanban-group { margin: 0; padding: 0; border: none; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.deck-kanban-group legend { padding: 0; font-weight: 700; }
+.deck-kanban-group:disabled { opacity: .55; }
+.deck-kanban-group-note { font-weight: 400; color: var(--dim, #8a8f98); }
+.deck-kanban-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.deck-kanban-field { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: var(--dim, #8a8f98); }
+.deck-kanban-field input, .deck-kanban-evidence {
+  width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--text); background: var(--bg, #17181b); border: 1px solid var(--accent); border-radius: 6px;
+}
+.deck-kanban-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; }
+.deck-kanban-submit:disabled { opacity: .5; cursor: default; }
+
+/* The help of the board: the "?" at the top right and the panel it opens under it, in the flow over the board (it pushes the cells down, and the
+   one anchor the screen has for a thing that floats is the dialog). */
+.deck-kanban-help { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; }
+.deck-kanban-help-panel {
+  align-self: flex-end; width: min(620px, 100%); box-sizing: border-box; padding: 10px 14px;
+  background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 10px; font-size: 12px;
+}
+.deck-kanban-help-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 13px; }
+.deck-kanban-help dl { margin: 0; }
+.deck-kanban-help-row { display: grid; grid-template-columns: 7em minmax(0, 1fr); gap: 4px 12px; padding: 6px 0; border-top: 1px solid var(--border, #333); }
+.deck-kanban-help-row:first-child { border-top: none; }
+.deck-kanban-help dt { font-weight: 700; }
+.deck-kanban-help dd { margin: 0; line-height: 1.7; }
 
 @container (max-width: 680px) {
-  .deck-kanban-board {
-    grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 82%;
-    overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain;
-  }
-  .deck-kanban-column { scroll-snap-align: start; }
+  .deck-kanban-scroll { overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+  .deck-kanban-board { width: 328%; }
+  .deck-kanban-heads { position: static; }
+  .deck-kanban-help-row { grid-template-columns: minmax(0, 1fr); }
 }

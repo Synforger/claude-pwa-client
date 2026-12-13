@@ -79,6 +79,12 @@ def ordered_items(database: DeckDatabase, *, today: date | None = None) -> list[
     return priority_order(everything, links, today or database.today())
 
 
+def done_times_of_all(database: DeckDatabase) -> dict[int, str]:
+    """The time each row was last moved into done (the line of its record that says so), by id; a row never done is left out."""
+    with database.reading() as connection:
+        return event_log.done_times(connection)
+
+
 def marks_of_all(database: DeckDatabase, *, today: date | None = None, now: datetime | None = None) -> dict[int, list[Mark]]:
     """The marks of every row that has any, by id. The days a row has been quiet are counted from the last line of its
     record."""

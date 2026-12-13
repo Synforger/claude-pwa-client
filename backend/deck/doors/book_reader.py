@@ -11,6 +11,7 @@ from backend.deck.item import Item
 from backend.deck.refused import Refused
 from backend.deck.service import read_service
 from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.vocabulary import State
 
 
 def read_rows(database: DeckDatabase, book: str) -> list[dict[str, Any]]:
@@ -18,7 +19,9 @@ def read_rows(database: DeckDatabase, book: str) -> list[dict[str, Any]]:
     marks = read_service.marks_of_all(database)
     labels = read_service.labels_by_item(database)
     ranks = {item.id: place for place, item in enumerate(read_service.ordered_items(database))}
-    return [row_json(book, item, labels.get(item.id or 0, ()), marks.get(item.id or 0, ()), ranks.get(item.id))
+    done_times = read_service.done_times_of_all(database)
+    return [row_json(book, item, labels.get(item.id or 0, ()), marks.get(item.id or 0, ()), ranks.get(item.id),
+                     done_times.get(item.id or 0) if item.state is State.DONE else None)
             for item in read_service.list_items(database)]
 
 
