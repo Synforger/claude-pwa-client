@@ -3102,7 +3102,7 @@ endpoints:
                   required: [id, kind, item_id]
               health_advice: { type: object, additionalProperties: { type: string }, description: "by row id: the health Deck advises for a goal or project where it differs from what the owner set" }
               obstacles: { type: object, additionalProperties: { type: array, items: { type: string } }, description: "by row id of a goal or project that has late tasks (open, past their due) under it: their titles, by the ids of the tasks" }
-              forks: { type: object, additionalProperties: { type: object, properties: { tab: { type: string }, title: { type: string }, asleep: { type: boolean } }, required: [tab, title, asleep] }, description: "by row id of a question of the operator's that a fork Deck made holds: the fork's tab, its title and whether it sleeps" }
+              forks: { type: object, additionalProperties: { type: object, properties: { tab: { type: string }, title: { type: string } }, required: [tab, title] }, description: "by row id of a question of the operator's that a fork Deck made holds: the fork's tab and its title (whether the tab sleeps is read from the list's row of the tab)" }
               working_children: { type: object, additionalProperties: { type: integer }, description: "by row id of an open subtask: how many child tabs that took it up (a `started` line of its record) are working now; a subtask with none is left out" }
             required: [name, items, forks, links, health_advice, obstacles, working_children]
       required: [ok, today, books]

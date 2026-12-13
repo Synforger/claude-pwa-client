@@ -132,10 +132,9 @@ def test_the_operators_answer_goes_to_the_fork_and_the_list_shows_the_fork_of_th
     _ask(deck_env, title="First question?")
     held = _ask(deck_env, title="Second question?")
     row = held["item"]["id"]
-    deck_env.tabs["ses_fork1"].sleep = object()
     listed = deck_env.screen.get("/deck/operator/items").json()["books"]
     forks = next(book["forks"] for book in listed if book["name"] == "personal")
-    assert forks == {str(row): {"tab": "ses_fork1", "title": "Second question?", "asleep": True}}
+    assert forks == {str(row): {"tab": "ses_fork1", "title": "Second question?"}}
     wait_for(lambda: deck_env.typed)
     deck_env.typed.clear()
     answered = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": row, "recommend": True})
