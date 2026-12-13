@@ -58,6 +58,7 @@ claude-pwa-client は以下の OSS に依存している。 全 deps のライ�
 | node | flatbuffers | 25.9.23 | Apache-2.0 | [link](https://google.github.io/flatbuffers/) |
 | node | format | 0.2.2 | MIT | [link](http://samhuri.net/proj/format) |
 | node | guid-typescript | 1.0.9 | ISC | [link](https://github.com/NicolasDeveloper/guid-typescript#readme) |
+| node | has-flag | 4.0.0 | MIT | [link](https://github.com/sindresorhus/has-flag#readme) |
 | node | hast-util-parse-selector | 4.0.0 | MIT | [link](https://github.com/syntax-tree/hast-util-parse-selector#readme) |
 | node | hast-util-to-jsx-runtime | 2.3.6 | MIT | [link](https://github.com/syntax-tree/hast-util-to-jsx-runtime#readme) |
 | node | hast-util-whitespace | 3.0.0 | MIT | [link](https://github.com/syntax-tree/hast-util-whitespace#readme) |
@@ -143,6 +144,7 @@ claude-pwa-client は以下の OSS に依存している。 全 deps のライ�
 | node | stringify-entities | 4.0.4 | MIT | [link](https://github.com/wooorm/stringify-entities#readme) |
 | node | style-to-js | 1.1.21 | MIT | [link](https://github.com/remarkablemark/style-to-js#readme) |
 | node | style-to-object | 1.0.14 | MIT | [link](https://github.com/remarkablemark/style-to-object#readme) |
+| node | supports-color | 7.2.0 | MIT | [link](https://github.com/chalk/supports-color#readme) |
 | node | trim-lines | 3.0.1 | MIT | [link](https://github.com/wooorm/trim-lines#readme) |
 | node | trough | 2.2.0 | MIT | [link](https://github.com/wooorm/trough#readme) |
 | node | undici-types | 8.9.0 | MIT | [link](https://undici.nodejs.org) |
@@ -155,26 +157,26 @@ claude-pwa-client は以下の OSS に依存している。 全 deps のライ�
 | node | vfile | 6.0.3 | MIT | [link](https://github.com/vfile/vfile#readme) |
 | node | vfile-message | 4.0.3 | MIT | [link](https://github.com/vfile/vfile-message#readme) |
 | node | zwitch | 2.0.4 | MIT | [link](https://github.com/wooorm/zwitch#readme) |
-| python | aiohappyeyeballs | 2.7.1 | Python Software Foundation License | [link](https://github.com/aio-libs/aiohappyeyeballs) |
+| python | aiohappyeyeballs | 2.7.1 | PSF-2.0 | [link](https://github.com/aio-libs/aiohappyeyeballs) |
 | python | aiohttp | 3.14.5 | Apache-2.0 AND MIT | [link](https://github.com/aio-libs/aiohttp) |
-| python | aiosignal | 1.4.0 | Apache Software License | [link](https://github.com/aio-libs/aiosignal) |
+| python | aiosignal | 1.4.0 | Apache 2.0 | [link](https://github.com/aio-libs/aiosignal) |
 | python | annotated-doc | 0.0.5 | MIT | [link](https://github.com/fastapi/annotated-doc) |
 | python | annotated-types | 0.8.0 | MIT | [link](https://github.com/annotated-types/annotated-types) |
 | python | anyio | 4.15.1 | MIT | [link](https://anyio.readthedocs.io/en/stable/versionhistory.html) |
 | python | attrs | 26.1.0 | MIT | [link](https://www.attrs.org/en/stable/changelog.html) |
-| python | certifi | 2026.10.19 | Mozilla Public License 2.0 (MPL 2.0) | [link](https://github.com/certifi/python-certifi) |
+| python | certifi | 2026.10.19 | MPL-2.0 | [link](https://github.com/certifi/python-certifi) |
 | python | cffi | 2.1.1 | MIT-0 | [link](https://cffi.readthedocs.io/en/latest/whatsnew.html) |
 | python | charset-normalizer | 3.5.2 | MIT | [link](https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md) |
 | python | click | 8.5.0 | BSD-3-Clause | [link](https://github.com/pallets/click/) |
 | python | cryptography | 50.0.2 | Apache-2.0 OR BSD-3-Clause | [link](https://github.com/pyca/cryptography) |
 | python | fastapi | 0.157.0 | MIT | [link](https://github.com/fastapi/fastapi) |
 | python | frozenlist | 1.8.0 | Apache-2.0 | [link](https://github.com/aio-libs/frozenlist) |
-| python | h11 | 0.16.0 | MIT License | [link](https://github.com/python-hyper/h11) |
-| python | http_ece | 1.2.1 | MIT License | [link](https://github.com/martinthomson/encrypted-content-encoding) |
+| python | h11 | 0.16.0 | MIT | [link](https://github.com/python-hyper/h11) |
+| python | http_ece | 1.2.1 | MIT | [link](https://github.com/martinthomson/encrypted-content-encoding) |
 | python | httptools | 0.9.0 | MIT | [link](https://github.com/MagicStack/httptools) |
 | python | idna | 3.20 | BSD-3-Clause | [link](https://github.com/kjd/idna) |
 | python | multidict | 7.1.0 | Apache-2.0 | [link](https://github.com/aio-libs/multidict) |
-| python | opentelemetry-api | 1.45.1 | Apache-2.0 | [link](https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api) |
+| python | opentelemetry-api | 1.45.2 | Apache-2.0 | [link](https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api) |
 | python | propcache | 0.5.4 | Apache-2.0 | [link](https://github.com/aio-libs/propcache) |
 | python | psutil | 7.2.2 | BSD-3-Clause | [link](https://github.com/giampaolo/psutil) |
 | python | py-vapid | 1.9.6 | MPL-2.0 | [link](https://github.com/mozilla-services/vapid) |
@@ -184,16 +186,16 @@ claude-pwa-client は以下の OSS に依存している。 全 deps のライ�
 | python | python-dotenv | 1.2.4 | BSD-3-Clause | [link](https://github.com/theskumar/python-dotenv) |
 | python | python-multipart | 0.0.32 | Apache-2.0 | [link](https://github.com/Kludex/python-multipart) |
 | python | pywebpush | 2.5.0 | MPL-2.0 | [link](https://github.com/web-push-libs/pywebpush) |
-| python | PyYAML | 6.0.3 | MIT License | [link](https://pyyaml.org/) |
-| python | requests | 2.34.2 | Apache Software License | [link](https://github.com/psf/requests) |
+| python | PyYAML | 6.0.3 | MIT | [link](https://pyyaml.org/) |
+| python | requests | 2.34.2 | Apache-2.0 | [link](https://github.com/psf/requests) |
 | python | starlette | 1.9.0 | BSD-3-Clause | [link](https://github.com/Kludex/starlette) |
 | python | typing-inspection | 0.4.4 | MIT | [link](https://github.com/pydantic/typing-inspection) |
 | python | typing_extensions | 4.16.0 | PSF-2.0 | [link](https://github.com/python/typing_extensions) |
 | python | urllib3 | 2.8.0 | MIT | [link](https://github.com/urllib3/urllib3/blob/main/CHANGES.rst) |
 | python | uvicorn | 0.54.0 | BSD-3-Clause | [link](https://uvicorn.dev/) |
-| python | uvloop | 0.23.0 | Apache Software License; MIT License | UNKNOWN |
-| python | watchdog | 6.0.0 | Apache Software License | [link](https://github.com/gorakhargosh/watchdog) |
-| python | watchfiles | 1.3.0 | MIT License | [link](https://github.com/samuelcolvin/watchfiles) |
+| python | uvloop | 0.23.0 | MIT License (also Apache-2.0: the package ships LICENSE-APACHE and LICENSE-MIT) | UNKNOWN |
+| python | watchdog | 6.0.0 | Apache-2.0 | [link](https://github.com/gorakhargosh/watchdog) |
+| python | watchfiles | 1.3.0 | MIT | [link](https://github.com/samuelcolvin/watchfiles) |
 | python | websockets | 17.3 | BSD-3-Clause | [link](https://github.com/python-websockets/websockets) |
 | python | yarl | 1.25.1 | Apache-2.0 | [link](https://github.com/aio-libs/yarl) |
 <!-- generated:end -->

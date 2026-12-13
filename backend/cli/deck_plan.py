@@ -208,13 +208,13 @@ def _set(rest: list[str], tab: str, session: str | None) -> Plan:
 
 def _state(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
     values = set(ACTUAL_OPTIONS) if word == "done" else set()
-    plain, given, _ = _options(rest, {"--book", "--at", "--reason", "--evidence", *values})
+    plain, given, _ = _options(rest, {"--book", "--at", "--reason", "--evidence", "--due", *values})
     if len(plain) != 1:
-        raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>]"
+        raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>] [--due <日>]"
                        + (" --evidence <文か @file> [--actual-head-usd <$>] [--actual-children-usd <$>] [--actual-hours <時間>]"
                           if word == "done" else ""))
     given, (item,) = _rows(given, plain[0])
-    body = {"tab": tab, "to": STATE_WORDS[word], **_given(given, reason="--reason", evidence="--evidence", at="--at")}
+    body = {"tab": tab, "to": STATE_WORDS[word], **_given(given, reason="--reason", evidence="--evidence", due="--due", at="--at")}
     actuals = {key: _real(given[option], option) for option, key in ACTUAL_OPTIONS.items() if option in given}
     first = Plan("POST", _item_path(item, given, "/actual"), {"tab": tab, **actuals, **_given(given, at="--at")}) if actuals else None
     return Plan("POST", _item_path(item, given, "/state"), body, first)
