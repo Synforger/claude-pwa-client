@@ -22,7 +22,6 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, row } from './sampleBoard.js'
 
 const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(px)
@@ -30,8 +29,6 @@ const titles = () => screen.queryAllByTestId('deck-cal-title').map((node) => nod
 const openSubs = () => screen.queryAllByTestId('deck-list-fold').forEach((button) => fireEvent.click(button))
 
 beforeEach(() => {
-  setSessions([{ id: 'ses_a', title: 'work', created_at: 1 }])
-  setActiveId('ses_a')
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
   api.fetchCalendar.mockResolvedValue(CALENDAR_RESPONSE)
@@ -39,7 +36,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats() })
   vi.restoreAllMocks()
   vi.resetAllMocks()
 })

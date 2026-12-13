@@ -51,14 +51,21 @@ export function textColorOn(color) {
 
 const colored = (color) => ({ backgroundColor: color, borderColor: color, textColor: textColorOn(color) })
 
-/** The events of the calendars as FullCalendar takes them; `noTitle` names an event that has no title. */
-export function toGridEvents(events, noTitle) {
+/**
+ * The events of the calendars as FullCalendar takes them; `noTitle` names an event that has no title. `tagOf` gives the small tag of an event's book
+ * (null for no tag), so that events of several books stand apart. An id carries its book, since two books may keep an event under the same id.
+ * @param {Array<{ id: string, book?: string, color: string | null, title: string, start: string, end: string, all_day: boolean }>} events
+ * @param {string} noTitle
+ * @param {(book: string) => string | null} [tagOf]
+ */
+export function toGridEvents(events, noTitle, tagOf = () => null) {
   return events.map((event) => ({
-    id: event.id,
+    id: `${event.book ?? ''}:${event.id}`,
     title: event.title || noTitle,
     start: event.start,
     end: event.end,
     allDay: event.all_day,
+    extendedProps: { tag: event.book ? tagOf(event.book) : null },
     ...colored(event.color || NO_COLOR),
   }))
 }

@@ -64,7 +64,7 @@ backend/api_tabs | tests/e2e/scenarios/_golden/api-tab.spec.js | A tab without C
 backend/api_tabs | tests/e2e/scenarios/_golden/api-tab-source.spec.js | Tabs a program lists show its context and spend, follow the list it rewrites, and the settings screen writes its settings file.
 
 # --- deck ---
-frontend/src/features/deck | tests/e2e/scenarios/_golden/deck-views.spec.js | Over the sample notebook the list shows the goal, projects and tasks as a tree, the week draws its grid with the calendar and, when asked, the rows that have a day, with the rows to do now beside it, and a row moved in the list keeps its place after a reload.
+frontend/src/features/deck | tests/e2e/scenarios/_golden/deck-views.spec.js | Over the sample notebook the task seat's list shows every row at first as a tree of goals, projects and tasks, the calendar seat's week draws its grid with the days of the tasks and the tasks of the week beside it (not a cancelled row, not a row whose day is out of the week) cut by the tier the bar picks, and a row moved in the list keeps its place after a reload.
 frontend/src/features/deck | tests/e2e/scenarios/_golden/deck-no-overflow.spec.js | Over rows as long as they ever are (a title of 60 characters, a tier of four names, long labels and reasons) no screen of Deck lets its content out of its frame at 390 and 1280 px, and on a phone only the board of the kanban and the days of the gantt move sideways, never the page or the screen. (17s)
 
 # --- files, pages and notes ---

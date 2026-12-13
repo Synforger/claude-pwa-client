@@ -45,6 +45,12 @@ describe('the events of the grid', () => {
     expect([textColorOn('#ffffff'), textColorOn('#000000')]).toEqual(['#111111', '#ffffff'])
   })
 
+  it('keeps two books\' events of the same id apart, and gives each the tag its book is called by', () => {
+    const events = toGridEvents([{ ...CALENDAR_RESPONSE.events[0], book: 'company' }, CALENDAR_RESPONSE.events[0]], '(no title)',
+      (book) => (book === 'company' ? 'Company' : null))
+    expect(events.map((event) => [event.id, event.extendedProps.tag])).toEqual([['company:e1', 'Company'], ['personal:e1', null]])
+  })
+
   it('puts a row on its due day and a deadline on its own day, goals and projects too, leaving out the rows with no day', () => {
     const events = toTaskEvents(ITEMS_RESPONSE.books, TODAY, { deadlinePrefix: '⚑ ' })
     expect(events.map((event) => [event.title, event.start])).toEqual([

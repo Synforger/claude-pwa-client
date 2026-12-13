@@ -25,7 +25,7 @@ export default function TodayView() {
   return (
     <CalendarFrame seat={TODAY} view={view} paneRef={paneRef} sideBySide={sideBySide}>
       <Suspense fallback={<span className="dim">{t('deck.loading')}</span>}>
-        <WeekGrid events={events} range={range} narrow={false} oneDay onDay={showDay} onReload={calendar.status === 'no_tab' ? undefined : calendar.reload} />
+        <WeekGrid events={events} range={range} narrow={false} oneDay onDay={showDay} onReload={calendar.reload} />
       </Suspense>
     </CalendarFrame>
   )

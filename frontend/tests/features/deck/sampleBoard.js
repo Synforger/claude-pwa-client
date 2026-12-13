@@ -72,8 +72,9 @@ export const OVER_OUTLOOK = {
 
 export const CALENDAR_RESPONSE = {
   events: [
-    { id: 'e1', color: '#9fe1e7', title: 'Review', start: '2026-12-14T10:00:00+09:00', end: '2026-12-14T11:00:00+09:00', all_day: false },
-    { id: 'e2', color: null, title: '', start: '2026-12-15', end: '2026-12-16', all_day: true },
+    { id: 'e1', book: 'personal', color: '#9fe1e7', title: 'Review', start: '2026-12-14T10:00:00+09:00', end: '2026-12-14T11:00:00+09:00', all_day: false },
+    { id: 'e2', book: 'personal', color: null, title: '', start: '2026-12-15', end: '2026-12-16', all_day: true },
   ],
   unread_calendars: 0,
+  books: [{ book: 'personal', unread_calendars: 0, error: null }],
 }

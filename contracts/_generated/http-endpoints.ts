@@ -2894,9 +2894,17 @@ export interface GetDeckOperatorOutlookResponse {
 
 /** GET /deck/operator/calendar response */
 export interface GetDeckOperatorCalendarResponse {
-  /** id, color, title, start, end, all_day */
+  /** id, color, title, start, end, all_day and the book each is of */
   events: (Record<string, unknown>)[]
+  /** the calendars that could not be read, over the books */
   unread_calendars: number
+  /** one line for each book read: how many of its calendars could not be read, and the code its read failed with (null when it was read) */
+  books: ({
+      book: string
+      unread_calendars: number
+      /** calendar_not_configured or calendar_unreachable */
+      error?: string | null
+    })[]
 }
 
 /** POST /deck/operator/answer request body */

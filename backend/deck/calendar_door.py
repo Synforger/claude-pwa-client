@@ -4,7 +4,8 @@ is opened reads the calendars again when the book's last try is old (`rules/cale
 no older than that; when that read fails the book's own entries are shown. A book that has a key file and was never read well
 answers `calendar_unreachable` at every open, whether this open tried a read or not (a try a minute ago, or a read of the
 timer that failed, leaves the book as unread as before), so the screen can tell "no events" from "never read". The errors are
-those of `/calendar/events`. The answer is `no-store`. Called by the routes of Deck with the book the tab uses.
+those of `/calendar/events`. The answer is `no-store`. Called by the routes of Deck with the book the tab uses; the screen of the
+operator reads every book at once (`read_calendars`), each book answering for itself.
 """
 from __future__ import annotations
 
@@ -12,9 +13,10 @@ import asyncio
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import Response
+from fastapi import HTTPException, Response
 
 from backend._common.errors import raise_error
+from backend.deck.book_declaration import BookDeclaration
 from backend.deck.calendar_entry import CalendarEntry
 from backend.deck.rules import calendar_schedule, calendar_times
 from backend.deck.rules.dates import parse_time
@@ -29,9 +31,39 @@ async def read_calendar(response: Response, book: str, database: DeckDatabase, t
                         reader: ChangeSource | None = None, now: datetime | None = None) -> dict:
     """The events of the book `book` between `time_from` and `time_to` (ISO 8601 times with their offsets, 62 days apart at
     most). → `{"events": [{"id", "color", "title", "start", "end", "all_day"}], "unread_calendars": 0}`"""
+    window = _window_of(time_from, time_to)
+    entries, unread = await _read_book(book, database, window, reader, now)
+    response.headers["Cache-Control"] = "no-store"
+    return {"events": [_event_of(entry) for entry in entries], "unread_calendars": unread}
+
+
+async def read_calendars(response: Response, books: list[tuple[BookDeclaration, DeckDatabase]], time_from: str, time_to: str, *,
+                         reader: ChangeSource | None = None, now: datetime | None = None) -> dict:
+    """The events of every book in `books` between two times, merged, each event with the `book` it is of. A book that cannot be
+    read does not fail the others: its line in `books` carries the code it would have answered with alone (`calendar_not_configured`,
+    `calendar_unreachable`), so the screen tells a book with no calendar from one it could not read.
+    → `{"events": [{..., "book"}], "unread_calendars": total, "books": [{"book", "unread_calendars", "error": code | None}]}`"""
+    window = _window_of(time_from, time_to)
+    answers = await asyncio.gather(*(_read_book_or_code(book.name, database, window, reader, now) for book, database in books))
+    response.headers["Cache-Control"] = "no-store"
+    events: list[dict] = []
+    for (book, _), (entries, unread, error) in zip(books, answers):
+        events.extend({**_event_of(entry), "book": book.name} for entry in entries)
+    return {"events": events, "unread_calendars": sum(unread for _, unread, _ in answers),
+            "books": [{"book": book.name, "unread_calendars": unread, "error": error}
+                      for (book, _), (_, unread, error) in zip(books, answers)]}
+
+
+def _window_of(time_from: str, time_to: str) -> tuple[datetime, datetime]:
     window = calendar_times.parse_range(time_from, time_to)
     if window is None:
         raise_error(400, "calendar_bad_range", "予定を読む期間が正しくありません")
+    return window
+
+
+async def _read_book(book: str, database: DeckDatabase, window: tuple[datetime, datetime], reader: ChangeSource | None,
+                     now: datetime | None) -> tuple[list[CalendarEntry], int]:
+    """The entries of the book in the window and how many of its calendars could not be read; the errors of the door otherwise."""
     key_file = calendar_keys.key_file_of(book)
     if key_file is None and not await asyncio.to_thread(calendar_service.has_entries, database):
         raise_error(404, "calendar_not_configured", "この段の暦はまだ繋がっていません")
@@ -41,8 +73,17 @@ async def read_calendar(response: Response, book: str, database: DeckDatabase, t
             raise_error(502, "calendar_unreachable", "予定を読めません")
     entries = await asyncio.to_thread(calendar_service.list_entries, database, *window)
     unread = await asyncio.to_thread(calendar_service.unread_calendar_count, database)
-    response.headers["Cache-Control"] = "no-store"
-    return {"events": [_event_of(entry) for entry in entries], "unread_calendars": unread}
+    return entries, unread
+
+
+async def _read_book_or_code(book: str, database: DeckDatabase, window: tuple[datetime, datetime], reader: ChangeSource | None,
+                             now: datetime | None) -> tuple[list[CalendarEntry], int, str | None]:
+    """`_read_book` with the failure of the book as the code it came with (nothing to show and nothing unread for such a book)."""
+    try:
+        entries, unread = await _read_book(book, database, window, reader, now)
+    except HTTPException as failure:
+        return [], 0, failure.detail["code"]
+    return entries, unread, None
 
 
 async def _read_again_when_old(database: DeckDatabase, key_file: Path, reader: ChangeSource | None, now: datetime) -> None:

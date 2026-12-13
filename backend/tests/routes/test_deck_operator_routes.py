@@ -89,6 +89,30 @@ def test_the_operator_closes_a_goal_and_orders_rows_and_nothing_they_write_is_ju
     assert by_tab.status_code == 403
 
 
+def test_the_operator_cancels_a_goal_with_a_reason_and_is_refused_without_one(deck_env):
+    goal = make_tree(deck_env)["goal"]
+    asked = deck_env.screen.post(f"/deck/operator/items/personal/{goal}/state", json={"to": "cancelled"})
+    assert asked.status_code == 400 and "cancel_reason_required" in asked.json()["detail"]["params"]["codes"]
+    blank = deck_env.screen.post(f"/deck/operator/items/personal/{goal}/state", json={"to": "cancelled", "reason": "  "})
+    assert blank.status_code == 400 and "cancel_reason_required" in blank.json()["detail"]["params"]["codes"]
+    closed = deck_env.screen.post(f"/deck/operator/items/personal/{goal}/state", json={"to": "cancelled", "reason": "no longer wanted"})
+    assert closed.status_code == 200 and closed.json()["item"]["state"] == "cancelled" and closed.json()["item"]["cancel_reason"] == "no longer wanted"
+
+
+def test_the_operator_moves_a_deadline_with_whom_it_was_promised_to_and_takes_it_off(deck_env):
+    goal = make_tree(deck_env)["goal"]
+    path = f"/deck/operator/items/personal/{goal}"
+    moved = deck_env.screen.patch(path, json={"changes": {"deadline": "2099-12-25", "deadline_with": "the customer"}})
+    assert moved.status_code == 200
+    assert (moved.json()["item"]["deadline"], moved.json()["item"]["deadline_with"]) == ("2099-12-25", "the customer")
+    nobody = deck_env.screen.patch(path, json={"changes": {"deadline": "2099-12-26", "deadline_with": ""}})
+    assert nobody.status_code == 400 and "deadline_with_required" in nobody.json()["detail"]["params"]["codes"]
+    off = deck_env.screen.patch(path, json={"changes": {"deadline": None, "deadline_with": None}})
+    assert off.status_code == 200 and (off.json()["item"]["deadline"], off.json()["item"]["deadline_with"]) == (None, None)
+    record = deck_env.client.get(f"/deck/items/personal/{goal}/record", params={"tab": "ses_deck"}).json()["events"]
+    assert {(event["writer_kind"], event["writer_id"]) for event in record if event["kind"] == "dates_changed"} == {("human", "operator")}
+
+
 def test_the_screen_reads_every_book_with_the_picture_of_each_and_a_book_that_is_not_there_yet_is_left_out(deck_env):
     make_tree(deck_env)
     deck_env.client.post("/deck/items", json={"tab": "ses_company", "book": "company", "fields": {
