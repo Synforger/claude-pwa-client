@@ -1,23 +1,22 @@
 // @vitest-environment jsdom
 //
-// The calendar seat: the switch between the month and the week over the view it picks, the 7-day outlook band that folds under the switch,
-// and what was picked kept for the seat.
+// The calendar seat: the bar with the switch between the month, the week and today, the tiers to show and the "?" that opens the help of the
+// screen, over the view it picks, the 7-day outlook band that folds under the bar, and what was picked kept for the seat.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, screen, act } from '@testing-library/react'
+import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetchCalendar: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 // FullCalendar's drawing is tried in a browser (the screens' pictures); the grids are not drawn here.
-vi.mock('../../../src/features/deck/WeekGrid.jsx', () => ({ default: () => <div data-testid="deck-week-grid" /> }))
+vi.mock('../../../src/features/deck/WeekGrid.jsx', () => ({ default: ({ oneDay }) => <div data-testid={oneDay ? 'deck-today-grid' : 'deck-week-grid'} /> }))
 vi.mock('../../../src/features/deck/MonthGrid.jsx', () => ({ default: () => <div data-testid="deck-month-grid" /> }))
 
 import CalendarSeat from '../../../src/features/deck/CalendarSeat.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { resetViewMode } from '../../../src/features/deck/viewModeState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
-import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE } from './sampleBoard.js'
+import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT } from './sampleBoard.js'
 
 beforeEach(() => {
   setSessions([{ id: 'ses_a', title: 'work', created_at: 1 }])
@@ -29,37 +28,101 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetSeats(); resetViewMode(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
   vi.resetAllMocks()
 })
 
+const buttons = () => [...screen.getByTestId('deck-calendar-views').querySelectorAll('button')].map((node) => node.getAttribute('data-testid'))
+
 describe('the calendar seat', () => {
-  it('opens on the week, has the month and the week in its switch, and a press fills the seat with the view', async () => {
+  it('opens on the week, has the month, the week and today in its switch, and a press fills the seat with the view', async () => {
     render(<CalendarSeat />)
     expect(await screen.findByTestId('deck-week')).toBeTruthy()
-    expect([...screen.getByTestId('deck-calendar-views').querySelectorAll('button')].map((node) => node.getAttribute('data-testid'))).toEqual(['deck-calendar-view-month', 'deck-calendar-view-week'])
+    expect(buttons()).toEqual(['deck-calendar-view-month', 'deck-calendar-view-week', 'deck-calendar-view-today'])
     expect(screen.getByTestId('deck-calendar-view-week').getAttribute('aria-pressed')).toBe('true')
     fireEvent.click(screen.getByTestId('deck-calendar-view-month'))
     expect(await screen.findByTestId('deck-month')).toBeTruthy()
     expect(screen.queryByTestId('deck-week')).toBeNull()
     expect(screen.getByTestId('deck-calendar-view-month').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByTestId('deck-calendar-view-today'))
+    expect(await screen.findByTestId('deck-today')).toBeTruthy()
+    expect(screen.queryByTestId('deck-month')).toBeNull()
+    expect(screen.getByTestId('deck-calendar-view-today').getAttribute('aria-pressed')).toBe('true')
   })
 
-  it('keeps the view for the seat: closed and opened again, it shows the month', async () => {
+  it('has no switch between the events and the tasks: the three views each show both', async () => {
     render(<CalendarSeat />)
-    fireEvent.click(await screen.findByTestId('deck-calendar-view-month'))
+    await screen.findByTestId('deck-week')
+    expect(screen.queryByTestId('deck-week-mode')).toBeNull()
+    expect(screen.getByTestId('deck-week-today')).toBeTruthy()
+  })
+
+  it('keeps the view for the seat: closed and opened again, it shows what was picked', async () => {
+    render(<CalendarSeat />)
+    fireEvent.click(await screen.findByTestId('deck-calendar-view-today'))
     cleanup()
     render(<CalendarSeat />)
-    expect(await screen.findByTestId('deck-month')).toBeTruthy()
+    expect(await screen.findByTestId('deck-today')).toBeTruthy()
   })
 
-  it('has the outlook band once under the switch and over the view, for the week and for the month', async () => {
+  it('has the outlook band once under the bar and over the view, for each of the three views', async () => {
     render(<CalendarSeat />)
     const band = await screen.findByTestId('deck-outlook-fold')
     expect(screen.getByTestId('deck-calendar-bar').compareDocumentPosition(band) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(band.compareDocumentPosition(screen.getByTestId('deck-week')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    fireEvent.click(screen.getByTestId('deck-calendar-view-month'))
-    await screen.findByTestId('deck-month')
-    expect(screen.getAllByTestId('deck-outlook-fold')).toHaveLength(1)
+    for (const [view, shown] of [['month', 'deck-month'], ['today', 'deck-today']]) {
+      fireEvent.click(screen.getByTestId(`deck-calendar-view-${view}`))
+      await screen.findByTestId(shown)
+      expect(screen.getAllByTestId('deck-outlook-fold')).toHaveLength(1)
+    }
+  })
+})
+
+describe('the tiers of the bar', () => {
+  it('are picked as in the task seat: all at first (not the open tab\'s tier), then you, then each tier and the tiers below it', async () => {
+    render(<CalendarSeat />)
+    const select = await screen.findByTestId('deck-calendar-scope')
+    await waitFor(() => expect([...select.querySelectorAll('option')].map((node) => node.textContent)).toEqual(['All', 'You', 'AP and below', 'AP / Client and below', 'AP / Deck and below']))
+    expect(select.value).toBe('all')
+  })
+
+  it('narrow the tasks beside the grid and keep the choice for the seat, a change of the view leaving it as it is', async () => {
+    render(<CalendarSeat />)
+    const select = await screen.findByTestId('deck-calendar-scope')
+    await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(5))
+    fireEvent.change(select, { target: { value: 'you' } })
+    await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(4))
+    fireEvent.click(screen.getByTestId('deck-calendar-view-today'))
+    await screen.findByTestId('deck-today')
+    expect(screen.getByTestId('deck-calendar-scope').value).toBe('you')
+    fireEvent.change(screen.getByTestId('deck-calendar-scope'), { target: { value: TIER_CLIENT } })
+    await waitFor(() => expect(screen.queryAllByTestId('deck-cal-row')).toHaveLength(0))
+  })
+})
+
+describe('the "?" of the bar', () => {
+  it('opens the window that says what the colours, the signs and the red of the screen mean, and closes it with the cross or the "?" again', async () => {
+    render(<CalendarSeat />)
+    const help = await screen.findByTestId('deck-calendar-help')
+    expect(screen.queryByTestId('deck-calendar-help-window')).toBeNull()
+    fireEvent.click(help)
+    const window = screen.getByTestId('deck-calendar-help-window')
+    expect(help.getAttribute('aria-expanded')).toBe('true')
+    for (const row of ['levels', 'states', 'marks', 'grid', 'tasks', 'bar']) expect(within(window).getByTestId(`deck-calendar-help-${row}`)).toBeTruthy()
+    expect(within(screen.getByTestId('deck-calendar-help-levels')).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Sub'])
+    expect(window.textContent).toContain('Red is only for being late and for a ⚑ deadline')
+    fireEvent.click(screen.getByTestId('deck-calendar-help-close'))
+    expect(screen.queryByTestId('deck-calendar-help-window')).toBeNull()
+    fireEvent.click(help)
+    fireEvent.click(help)
+    expect(screen.queryByTestId('deck-calendar-help-window')).toBeNull()
+  })
+
+  it('stands in the bar, at the right of it, for each of the three views', async () => {
+    render(<CalendarSeat />)
+    for (const view of ['week', 'month', 'today']) {
+      fireEvent.click(await screen.findByTestId(`deck-calendar-view-${view}`))
+      expect(within(screen.getByTestId('deck-calendar-bar')).getByTestId('deck-calendar-help')).toBeTruthy()
+    }
   })
 })

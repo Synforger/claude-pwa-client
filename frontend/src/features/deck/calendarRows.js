@@ -1,0 +1,80 @@
+// The tasks the calendar seat shows beside its grid, the same set for today, the week and the month: the rows that have a due day or a
+// deadline inside the days shown, and the rows being done. A standing row (one with a `permanent_key`) and a cancelled row are left out. The
+// rows come as the tree the list draws, each kept row with the rows above it. No screen, no request.
+
+import { childrenByParent } from './boardData.js'
+import { rowMatcher } from './rowScope.js'
+import { MONTH, TODAY } from './seatState.js'
+import { addDays } from './todayData.js'
+import { tierResolver } from './tierId.js'
+
+const WORK_LEVELS = new Set(['task', 'subtask'])
+const MONDAY = 1
+const WEEK_DAYS = 7
+
+/** @typedef {{ item: import('./boardData.js').Item, tier: import('./tierId.js').Tier | null, children: CalendarNode[] }} CalendarNode */
+
+const weekdayOf = (day) => {
+  const [year, month, date] = day.split('-').map(Number)
+  return new Date(Date.UTC(year, month - 1, date)).getUTCDay()
+}
+
+/** The local day of a `Date`, as `YYYY-MM-DD`. */
+export const dayKey = (date) => [date.getFullYear(), date.getMonth() + 1, date.getDate()].map((part, at) => String(part).padStart(at === 0 ? 4 : 2, '0')).join('-')
+
+/**
+ * The days a view of the calendar seat shows the tasks of.
+ * @param {string} seat `today`, `week` or `month`
+ * @param {string} day the first day the view shows (any day of the week or of the month), `YYYY-MM-DD`
+ * @param {number} [days] how many days the grid of the week shows: fewer than seven (three days on a narrow screen) are those days, from `day`
+ * @returns {{ from: string, to: string }} the first and the last day, both included: the day, its Monday-to-Sunday week, or its month
+ */
+export function shownRange(seat, day, days = WEEK_DAYS) {
+  if (seat === TODAY) return { from: day, to: day }
+  if (seat === MONTH) {
+    const [year, month] = day.split('-').map(Number)
+    const last = new Date(Date.UTC(year, month, 0)).getUTCDate()
+    return { from: `${day.slice(0, 8)}01`, to: `${day.slice(0, 8)}${String(last).padStart(2, '0')}` }
+  }
+  if (days < WEEK_DAYS) return { from: day, to: addDays(day, days - 1) }
+  const monday = addDays(day, -((weekdayOf(day) - MONDAY + WEEK_DAYS) % WEEK_DAYS))
+  return { from: monday, to: addDays(monday, WEEK_DAYS - 1) }
+}
+
+/** Whether a row can be on the calendar at all: not a standing row, not a cancelled one. */
+export const isOnCalendar = (item) => !item.permanent_key && item.state !== 'cancelled'
+
+/** Whether the due day or the deadline of a row falls in `range` (both ends included). */
+export function hasDayIn(item, { from, to }) {
+  return [item.due, item.deadline].some((day) => !!day && day >= from && day <= to)
+}
+
+/** Whether a row is one of the tasks of the days `range`: it has a day inside them, or it is a task or a subtask being done. */
+export const isListed = (item, range) => isOnCalendar(item) && (hasDayIn(item, range) || (item.state === 'doing' && WORK_LEVELS.has(item.level)))
+
+/**
+ * The kept rows of every book as trees, goals down to subtasks, in the order the books and their rows come in.
+ * @param {import('./boardData.js').Book[]} books
+ * @param {{ range: { from: string, to: string }, tier: import('./tierId.js').Tier | null, onlyYou: boolean }} view `tier` and `onlyYou` cut the
+ *   rows as the bar's choice of the tiers does
+ * @returns {{ sections: { book: string, nodes: CalendarNode[] }[], count: number }} `count` is the rows that are themselves in the set, not the
+ *   rows above them that only hold them
+ */
+export function calendarRows(books, { range, tier, onlyYou }) {
+  let count = 0
+  const sections = books.map((book) => {
+    const tierOf = tierResolver(book.items)
+    const cut = rowMatcher({ tier, onlyYou }, tierOf)
+    const byId = new Map(book.items.map((item) => [item.id, item]))
+    const kept = new Set()
+    for (const item of book.items) {
+      if (!isListed(item, range) || (cut && !cut(item))) continue
+      count += 1
+      for (let row = item; row && !kept.has(row.id); row = byId.get(row.parent_id)) kept.add(row.id)
+    }
+    const groups = childrenByParent(book.items)
+    const grow = (parentId) => (groups.get(parentId) || []).filter((item) => kept.has(item.id)).map((item) => ({ item, tier: tierOf(item), children: grow(item.id) }))
+    return { book: book.name, nodes: grow(null) }
+  })
+  return { sections: sections.filter(({ nodes }) => nodes.length > 0), count }
+}

@@ -37,9 +37,16 @@ describe('the month\'s grid', () => {
     rerender(<MonthGrid events={[]} narrow={false} onRange={second} />)
     expect(made.options).toHaveLength(1)
     const range = { start: new Date(2026, 10, 30), end: new Date(2027, 0, 4) }
-    made.options[0].datesSet(range)
+    made.options[0].datesSet({ ...range, view: { currentStart: new Date(2026, 11, 1) } })
     expect(first).not.toHaveBeenCalled()
     expect(second).toHaveBeenCalledWith(range)
+  })
+
+  it('says the month it shows, by the first day of it, to the latest function given', () => {
+    const onDay = vi.fn()
+    render(<MonthGrid events={[]} narrow={false} onRange={() => {}} onDay={onDay} />)
+    made.options[0].datesSet({ start: new Date(2026, 10, 30), end: new Date(2027, 0, 4), view: { currentStart: new Date(2026, 11, 1) } })
+    expect(onDay).toHaveBeenCalledWith('2026-12-01')
   })
 
   it('stands a ⟳ button in the toolbar only with a function to reload by', () => {
