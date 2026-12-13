@@ -1,5 +1,5 @@
-// The folds of the rows that the list and the gantt share: which rows the operator pressed open or shut, kept above the two screens so that
-// a row folded in one stands folded in the other, and in the seat opened again. A row not pressed is open by its level (`isOpen`). Held in
+// The folds of the rows that the list, the kanban and the gantt share: which rows the operator pressed open or shut, kept above the screens so
+// that a row folded in one stands folded in the others, and in the seat opened again. A row not pressed is open by its level (`isOpen`). Held in
 // memory only.
 
 import { useSyncExternalStore } from 'react'

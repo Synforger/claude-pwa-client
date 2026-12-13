@@ -13,6 +13,7 @@ import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import KanbanView from '../../../src/features/deck/KanbanView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
+import { resetFolds, toggleFold } from '../../../src/features/deck/foldState.js'
 import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, TODAY, row } from './sampleBoard.js'
@@ -32,7 +33,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
   delete document.elementFromPoint
   delete Element.prototype.scrollBy
   vi.resetAllMocks()
@@ -100,6 +101,16 @@ describe('the board', () => {
     expect(cellOf('personal:2', 'todo')).toBeTruthy()
     fireEvent.click(screen.getByTestId('deck-kanban-goal-fold'))
     expect(screen.queryAllByTestId('deck-kanban-lane')).toHaveLength(0)
+  })
+
+  it('shares its folds with the list and the gantt: a project shut there is shut here, and one shut here stays shut there', async () => {
+    const deploy = ITEMS_RESPONSE.books[0].items.find((item) => item.title === 'Deploy')
+    act(() => toggleFold(deploy))
+    await show()
+    expect(cellOf('personal:3', 'todo')).toBeNull()
+    expect(cellOf('personal:2', 'todo')).toBeTruthy()
+    fireEvent.click(within(laneOf('Deploy')).getByTestId('deck-kanban-fold'))
+    expect(cellOf('personal:3', 'todo')).toBeTruthy()
   })
 
   it('gives no check for showing done and cancelled rows', async () => {
