@@ -7,12 +7,17 @@ is no tier, a claude running under it) and answers with one line of JSON, `{"fro
 refuse for them; the real run does, so the tabs are stopped first). This file only runs it and reads that line; it judges nothing. The script
 is looked for under the platform root (`tools/guard-dispatcher/scripts/tier-archive.sh`); a machine without it
 answers `tier_close_unavailable`, and nothing runs.
+
+The script reads a `CLAUDE_CODE_SESSION_ID` in its environment as a call from a Claude Code tool, and then asks for a
+message the operator typed in that conversation. The backend calls it for the operator's own door, so the variable is left
+out of the script's environment (`WITHHELD_VARIABLES`): a backend restarted from a tab's shell would carry that tab's.
 """
 from __future__ import annotations
 
 import asyncio
 import json
 import logging
+import os
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -24,6 +29,8 @@ logger = logging.getLogger(__name__)
 SCRIPT_RELATIVE = Path("tools") / "guard-dispatcher" / "scripts" / "tier-archive.sh"
 #: How long the script gets: it moves a folder and counts the lines that name it, and a folder with a long history is slow to look at
 RUN_TIMEOUT_SEC = 120.0
+#: Left out of the script's environment: with it, the script would take the backend for a Claude Code tool call
+WITHHELD_VARIABLES = ("CLAUDE_CODE_SESSION_ID",)
 
 
 @dataclass(frozen=True)
@@ -74,7 +81,7 @@ async def _run(words: list[str]) -> GuardAnswer:
 def _call(script: Path, words: list[str]) -> GuardAnswer:
     try:
         done = subprocess.run(["bash", str(script), *words], capture_output=True, text=True, errors="replace",
-                              timeout=RUN_TIMEOUT_SEC, check=False)
+                              timeout=RUN_TIMEOUT_SEC, check=False, env=script_environment())
     except (OSError, subprocess.TimeoutExpired) as error:
         logger.warning("tier-archive did not finish: %s", type(error).__name__)
         return GuardAnswer(None, None, f"the guard's script did not finish ({type(error).__name__})", 0)
@@ -83,6 +90,11 @@ def _call(script: Path, words: list[str]) -> GuardAnswer:
         return answer
     logger.warning("tier-archive gave no answer exit=%s", done.returncode)
     return GuardAnswer(None, None, f"the guard's script gave no answer (exit {done.returncode})", 0)
+
+
+def script_environment() -> dict[str, str]:
+    """The backend's environment without `WITHHELD_VARIABLES`."""
+    return {name: value for name, value in os.environ.items() if name not in WITHHELD_VARIABLES}
 
 
 def _read_answer(output: str) -> GuardAnswer | None:
