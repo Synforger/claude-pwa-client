@@ -54,6 +54,10 @@
     tabs deck actual <id> [--head $] [--children $] [--hours H]
     tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
+    tabs deck proposals [--book a,b]         the proposals of this tab's tier that are still to decide, with their rows
+    tabs deck proposals --count-missing-summary
+                                             only the number of open proposals with no summary, over all tiers of the books this tab may read
+                                             (no title, no text); it takes no other word
     tabs deck outlook [--book a,b]           each account's 7-day window: what is due in it, what it costs, what is left
     tabs deck calendar <from> <to> [--book B]   the events of the book (this tier's by default) between two ISO 8601 times
     tabs deck calendar add <title> <start> <end> [--all-day] [--book B]

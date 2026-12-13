@@ -298,7 +298,7 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 提案の語: `add`・`set`・`cancel` に `--proposal <束の名>` を付けると、 書かずに提案 (上の「提案」) として出します。 まだ無い束を作る時は `--summary <この提案が何をするかの 1 文>`・`--reason <なぜかの 1 行>`・`--context <提案に至った会話の要点。 @file も可>` の 3 つが全部要り、 1 つでも無ければ backend が `proposal_summary_missing`・`proposal_reason_missing`・`proposal_context_missing` で断って何も書きません (今ある束に足す 2 回目からは要りません)。 `add` は `POST /deck/proposals/{book}/rows` (`--reason` は束の理由の 1 行)、
 `set` は `.../changes` (出せる欄は `--title`・`--done-condition`・`--deadline`・`--deadline-with` と、 `--parent` による親の付け替え。 `--parent` は `--proposal` と一緒の時だけ書けます)、
 `cancel` は `.../changes` に取りやめの理由 (`--reason`。 必須) を載せます。 提案は操作者の言葉に頼らないので、 `--operator-said` と `--operator-quote` は付けられません。
-`proposals [--book B]` はこのタブの段が出してまだ決まっていない束 (同じ段の別のタブが出した物も) を、 `withdraw <束の番号>` はその段のタブが束を取り下げる口です
+`proposals [--book B]` はこのタブの段が出してまだ決まっていない束 (同じ段の別のタブが出した物も) を (`proposals --count-missing-summary` は、 読める帳面の全部の段の、 要約の無い束の数だけを 1 行で出し、 ほかの語とは使えません)、 `withdraw <束の番号>` はその段のタブが束を取り下げる口です
 (束は `proposals` が出す `束 personal/2` の形でも、 番号の `2` だけでも書けます。 `decide` も同じです。 仮の目標を含む束も取り下げられます)。
 `decide <束の番号> [--entry N] [--book B] --operator-said | --operator-quote <原文>` は、 操作者がチャットで「推奨どおりに」と言った時に、 その言葉を添えて束を決める口です
 (`--entry` は項目を 1 つだけ決めます)。 言葉の無い `decide` は CLI でも断ります。 決めた束の仮の行は todo になり、 変更 (親の付け替えを含む) は書かれます。
@@ -439,7 +439,7 @@ Deck が作ったフォークのタブを行が閉じてから残す日数 (`bac
   `POST /deck/proposals/{book}/{proposal}/decide` と `POST /deck/proposals/{book}/{proposal}/entries/{entry}/confirm` (操作者の言葉を添えて、 束の全部か項目を 1 つ決めます。 言葉は
   `operator_said` (この会話の操作者の最後の発話) か `operator_quote` (会話に在る発話の一部) で、 backend が記録から確かめます。 どちらも無い書きは `403 deck_refused` の `needs_approval:decide`、
   確かめられない quote は `409` の `operator_quote_not_found` で、 何も書きません。 出したタブと決めたタブが同じでもよく、 その時は出したタブに知らせません。 答えは操作者の口と同じ `{ok, settled, left, told}`)、
-  `GET /deck/proposals` (そのタブが出した、 まだ決める物がある束)。 出す文は番人の判定を通ります
+  `GET /deck/proposals` (そのタブが出した、 まだ決める物がある束)、 `GET /deck/proposals/missing-summary-count` (そのタブが読める帳面の全部の段の、 まだ決める物がある束のうち、 要約 (`summary`) が空の物の数。 数 1 つだけを `{ok, count}` で答え、 題や中身は出しません。 `tabs deck proposals --count-missing-summary` の口)。 出す文は番人の判定を通ります
 - **操作者の口** (`/deck/operator/`): `POST /deck/operator/proposals/{book}/{proposal}/conversation` (「会話へ ›」の口。 フォークは作りません。 出したタブが居れば、 眠っていれば裏で起こして (待たずに答えます)、 そのタブを答えます。
   居なければ、 束に近い段から順に、 その段のタブを答え (閉じていれば `tabs open` と同じに置きます)、 束の `tier`、 束の全部の行の持ち主と担当の段、 それぞれの上の段 (入れ子の段なら、 すぐ外の段、 その外の段の順に、 最後は `normal`)、 その帳面を書けるエージェント (その帳面が自分の境界のエージェント。 境界の無い帳面は全エージェント) の `normal` の順に探します。 後の場合は束をそのタブの物にして、 そのタブに `proposal_asking` を 1 通知らせます。
   この機械にそのどれも無い時だけ `409 deck_no_conversation` (画面の 1 行は「この帳面を書けるタブも、 タブを開けるエージェントも、 この機械にありません」)、 束が無ければ `404 deck_not_found`。 頭のタブの探し方と置き方は `backend/deck/doors/tier_holder.py` で、 問いの行の口 (`row_conversation.py`) と共有です)、

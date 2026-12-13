@@ -1190,6 +1190,13 @@ class GetDeckProposalsResponse(BaseModel):
     proposals: list[dict[str, Any]]
 
 
+class GetDeckProposalsMissingSummaryCountResponse(BaseModel):
+    """GET /deck/proposals/missing-summary-count response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    count: int
+
+
 class PostDeckLinksRequest(BaseModel):
     """POST /deck/links request body"""
     model_config = ConfigDict(extra="forbid")
@@ -1872,6 +1879,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/proposals/{book}/{proposal}/decide"): "agent",
     ("main", "POST", "/deck/proposals/{book}/{proposal}/entries/{entry}/confirm"): "agent",
     ("main", "GET", "/deck/proposals"): "agent",
+    ("main", "GET", "/deck/proposals/missing-summary-count"): "agent",
     ("main", "POST", "/deck/links"): "agent",
     ("main", "DELETE", "/deck/links/{book}/{link}"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/labels"): "agent",

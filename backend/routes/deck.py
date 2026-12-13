@@ -35,6 +35,7 @@ from backend.deck.proposal import ProposalWords
 from backend.deck.writer import Writer
 from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
+from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.source_key import split_source_key
 from backend.deck.service import (calendar_service, item_service, label_service, link_service, permanent_service, proposal_service,
                                   read_service)
@@ -571,3 +572,18 @@ async def get_proposals(request: Request, tab: str, book: str | None = None) -> 
             return [shown for shown in proposals_json(name, database, items, labels) if shown["tier"] == caller.tier_id or shown["tab"] == caller.tab_id]
         found += await _in_thread(read)
     return {"ok": True, "proposals": found}
+
+
+@router.get("/deck/proposals/missing-summary-count")
+async def get_missing_summary_count(request: Request, tab: str) -> dict:
+    """How many open proposals of the books the tab may read have no summary, whichever tier put them forward: the one number, no title or text."""
+    caller = await _serve(request, tab)
+    counted = 0
+    for declaration in await readable_books(caller):
+        counted += await _in_thread(_count_without_summary, await asyncio.to_thread(database_of, declaration))
+    return {"ok": True, "count": counted}
+
+
+def _count_without_summary(database: DeckDatabase) -> int:
+    """The proposals of the book that still have something to decide and say in no sentence what they do."""
+    return sum(is_blank(bundle.summary) for bundle, _ in proposal_service.live_proposals(database))

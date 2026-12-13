@@ -85,7 +85,9 @@ def review_text(body: dict[str, Any]) -> str:
 
 def proposals_text(body: dict[str, Any]) -> str:
     """The proposals of the tab, one bundle after another: its number, name and summary (a bundle made before it was kept: what it holds), its
-    reason and context, then each row put forward (`+`) or change (`~`)."""
+    reason and context, then each row put forward (`+`) or change (`~`). The answer of `--count-missing-summary` is the one number, said in a line."""
+    if "count" in body:
+        return f"要約の無い束: {body['count']}"
     lines: list[str] = []
     for bundle in body.get("proposals") or []:
         lines.append(f"束 {bundle['book']}/{bundle['id']}  {bundle['name']}  {bundle.get('summary') or _holds(bundle['entries'])}")

@@ -3,6 +3,7 @@ backend (a test client stands in for the connection), so that the words and the 
 from __future__ import annotations
 
 import json
+import sqlite3
 
 import pytest
 
@@ -515,3 +516,23 @@ def test_a_tab_that_calls_a_fresh_book_leaves_one_provisional_standing_goal_that
     assert code == 0 and "目標  仮" in out and "単発の用事" in out
     turn = deck_env.screen.get("/deck/operator/your-turn").json()
     assert (turn["proposals"], turn["count"]) == ([], 0)
+
+
+def test_the_count_of_proposals_with_no_summary_is_one_number_over_all_tiers_and_takes_no_other_word(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    ids = make_tree(deck_env)
+    for tab, name in (("ses_deck", "map"), ("ses_client", "legend"), ("ses_client", "scale")):
+        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": tab, "proposal": name, "reason": "needs one", "summary": f"adds {name}",
+                                                                         "context": "asked", "fields": {"level": "task", "parent_id": ids["project"], "title": name.title(), "assignee": "me",
+                                                                                                           "owner": "me", "due": "2099-12-10", "done_condition": "it works"}})
+        assert put.status_code == 200, put.text
+    assert _run(call, capsys, "proposals", "--count-missing-summary") == (0, "要約の無い束: 0\n", "")
+    with sqlite3.connect(deck_env.root / "state" / "personal.sqlite") as connection:
+        connection.execute("UPDATE proposals SET summary = '' WHERE name IN ('legend', 'scale')")
+    code, out, err = _run(call, capsys, "proposals", "--count-missing-summary")
+    assert (code, out, err) == (0, "要約の無い束: 2\n", "")
+    assert "legend" not in _run(call, capsys, "proposals")[1]
+    code, out, err = _run(call, capsys, "proposals", "--count-missing-summary", "--json")
+    assert code == 0 and json.loads(out) == {"ok": True, "count": 2}
+    code, _, err = _run(call, capsys, "proposals", "--count-missing-summary", "--book", "personal")
+    assert code == 2 and "ほかの語と一緒には使えません" in err

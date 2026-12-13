@@ -2255,6 +2255,12 @@ export interface GetDeckProposalsResponse {
   proposals: (Record<string, unknown>)[]
 }
 
+/** GET /deck/proposals/missing-summary-count response */
+export interface GetDeckProposalsMissingSummaryCountResponse {
+  ok: boolean
+  count: number
+}
+
 /** POST /deck/links request body */
 export interface PostDeckLinksRequest {
   tab: string
