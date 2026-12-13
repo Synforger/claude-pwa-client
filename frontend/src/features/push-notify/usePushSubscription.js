@@ -49,6 +49,7 @@ import {
   setPushBroken,
   setPushBusy,
 } from '../../state/push.js'
+import { sendSwLog } from '../app-effects/swLog.js'
 
 async function detectActualSubscription() {
   try {
@@ -165,6 +166,8 @@ export function usePushSubscription({ onCloseMenu, mountEffects = false } = {}) 
       if (!d || d.type !== 'sw-broken') return
       if (swBrokenHandled) return
       swBrokenHandled = true
+      // The reload below takes the focus off whatever field holds it, so it is recorded before it can happen.
+      sendSwLog({ stage: 'sw:broken', hidden: document.hidden })
       ;(async () => {
         try {
           if ('serviceWorker' in navigator) {

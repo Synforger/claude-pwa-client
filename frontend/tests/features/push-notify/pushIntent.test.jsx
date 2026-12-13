@@ -10,7 +10,10 @@ vi.mock('../../../src/_common/api.js', () => ({
   apiUrl: (path) => path,
 }))
 
+vi.mock('../../../src/features/app-effects/swLog.js', () => ({ sendSwLog: vi.fn() }))
+
 import { apiFetch } from '../../../src/_common/api.js'
+import { sendSwLog } from '../../../src/features/app-effects/swLog.js'
 import { enablePush, disablePush, isPushEnabledLocally, setPushIntent } from '../../../src/features/push-notify/push.js'
 import { usePushSubscription } from '../../../src/features/push-notify/usePushSubscription.js'
 import { getSnapshot, _resetForTest } from '../../../src/state/push.js'
@@ -186,6 +189,21 @@ describe('usePushSubscription', () => {
     await act(async () => { await settle() })
     expect(called('/push/subscribe')).toBe(1)
     expect(getSnapshot().enabled).toBe(true)
+    hub.unmount()
+  })
+
+  it('records the broken service worker before the screen is reloaded for it', async () => {
+    const { hub } = mount()
+    await act(async () => { await settle() })
+    const onMessage = navigator.serviceWorker.addEventListener.mock.calls.find(([type]) => type === 'message')[1]
+    // a hidden page is not reloaded, so the test stays on this page
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => true })
+    try {
+      await act(async () => { onMessage({ data: { type: 'sw-broken' } }); onMessage({ data: { type: 'sw-broken' } }); await settle() })
+    } finally {
+      delete document.hidden
+    }
+    expect(sendSwLog.mock.calls.filter(([line]) => line.stage === 'sw:broken')).toEqual([[{ stage: 'sw:broken', hidden: true }]])
     hub.unmount()
   })
 
