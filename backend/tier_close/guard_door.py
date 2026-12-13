@@ -2,8 +2,9 @@
 dispatcher). Called by `close_sequence` and `reopen_sequence`.
 
 The script decides whether the folder may move (uncommitted or unpushed work, a destination that exists, a folder that
-is no tier, a claude running under it) and answers with one line of JSON, `{"from", "to", "refused", "lines_naming_old_path"}`,
-for a real run and for `--dry-run` alike. This file only runs it and reads that line; it judges nothing. The script
+is no tier, a claude running under it) and answers with one line of JSON, `{"from", "to", "refused", "lines_naming_old_path",
+"stops_first"}`, for a real run and for `--dry-run` alike (the look counts the running claudes in `stops_first` and does not
+refuse for them; the real run does, so the tabs are stopped first). This file only runs it and reads that line; it judges nothing. The script
 is looked for under the platform root (`tools/guard-dispatcher/scripts/tier-archive.sh`); a machine without it
 answers `tier_close_unavailable`, and nothing runs.
 """
@@ -28,12 +29,14 @@ RUN_TIMEOUT_SEC = 120.0
 @dataclass(frozen=True)
 class GuardAnswer:
     """What the guard's script answered: where the folder is and would go, why it refused (None when it did not), and how many
-    lines of the operator's screens name the old path."""
+    lines of the operator's screens name the old path. `stops_first` is how many claudes run under the folder now (the look counts
+    them and does not refuse; the real run refuses with `running_claude`, so the tabs are stopped first)."""
 
     source: str | None
     destination: str | None
     refused: str | None
     lines_naming_old_path: int
+    stops_first: int = 0
 
 
 def script_path() -> Path | None:
@@ -56,9 +59,9 @@ async def archive(tier_folder: str, evidence: str, *, dry_run: bool) -> GuardAns
     return await _run(words)
 
 
-async def restore(archived_folder: str) -> GuardAnswer:
-    """Move a folder that is in an `_archive/` back to where it came from."""
-    return await _run(["--restore", archived_folder])
+async def restore(archived_folder: str, evidence: str) -> GuardAnswer:
+    """Move a folder that is in an `_archive/` back to where it came from. `evidence` is `operator-door` or `operator-said`."""
+    return await _run(["--restore", archived_folder, "--evidence", evidence])
 
 
 async def _run(words: list[str]) -> GuardAnswer:
@@ -92,8 +95,10 @@ def _read_answer(output: str) -> GuardAnswer | None:
         if isinstance(value, dict) and "refused" in value:
             refused = value.get("refused")
             count = value.get("lines_naming_old_path")
+            running = value.get("stops_first")
             return GuardAnswer(source=value.get("from") if isinstance(value.get("from"), str) else None,
                                destination=value.get("to") if isinstance(value.get("to"), str) else None,
                                refused=str(refused) if refused else None,
-                               lines_naming_old_path=count if isinstance(count, int) and count > 0 else 0)
+                               lines_naming_old_path=count if isinstance(count, int) and count > 0 else 0,
+                               stops_first=running if isinstance(running, int) and running > 0 else 0)
     return None

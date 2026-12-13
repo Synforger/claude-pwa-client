@@ -21,7 +21,7 @@ def test_the_steps_run_in_the_reverse_order_and_the_tabs_come_back_with_no_claud
     world.calls.clear()
     answer = reopen(world, mark)
     assert answer.status_code == 200 and answer.json() == {"mark": mark, "tabs": 4, "rows": 3, "still_closed_below": 0}
-    assert world.calls == ["deck.reopen"] and guard_words(world)[-1] == "--restore agents/a/tiers/AP/_archive/Deck"
+    assert world.calls == ["deck.reopen"] and guard_words(world)[-1] == "--restore agents/a/tiers/AP/_archive/Deck --evidence operator-said"
     assert IN_THE_TIER <= set(world.sessions) and world.stopped == ["ses_t", "ses_c", "ses_f", "ses_b"]
     assert world.sessions["ses_t"].tier_tab == "tiers/AP/tiers/Deck" and world.sessions["ses_c"].child is True
     assert world.sessions["ses_f"].parent_id == "ses_c" and world.client.get("/tiers/closed").json() == {"closed": []}
@@ -59,7 +59,7 @@ def test_a_reopening_stopped_at_the_rows_goes_on_from_there_without_moving_the_f
     assert closed_store.find(mark).folder_restored and not IN_THE_TIER & set(world.sessions)
     world.deck.fail_reopen = None
     assert reopen(world, mark).status_code == 200
-    assert [line for line in guard_words(world) if "--restore" in line] == ["--restore agents/a/tiers/AP/_archive/Deck"]
+    assert [line for line in guard_words(world) if "--restore" in line] == ["--restore agents/a/tiers/AP/_archive/Deck --evidence operator-said"]
     assert IN_THE_TIER <= set(world.sessions)
 
 

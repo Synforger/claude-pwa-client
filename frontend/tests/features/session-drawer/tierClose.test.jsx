@@ -13,7 +13,7 @@ import { TierCloseCard } from '../../../src/features/session-drawer/TierCloseCar
 import { cancelTierClose, getSnapshot } from '../../../src/features/session-drawer/tierCloseStore.js'
 
 const tab = (over = {}) => ({ id: 'ses_t', title: 'Deck', tier_tab: 'tiers/AP/tiers/Deck', ...over })
-const CARD = { dry_run: true, tabs: 4, hidden: 12, permanent: 2, assigned_elsewhere: ['work#3', 'work#9'], closed_below: 2, destination: 'agents/a/_archive/Deck' }
+const CARD = { dry_run: true, tabs: 4, hidden: 12, permanent: 2, assigned_elsewhere: ['work#3', 'work#9'], closed_below: 2, stops_first: 3, destination: 'agents/a/_archive/Deck' }
 const answer = (body, ok = true) => Promise.resolve({ ok, status: ok ? 200 : 409, json: () => Promise.resolve(body) })
 const sentForm = (call) => Object.fromEntries(call[1].body.entries())
 
@@ -51,7 +51,7 @@ describe('the card', () => {
     await findByText('agents/a/_archive/Deck')
     const text = getByTestId('tier-close-card').textContent
     expect(text).toContain('Deck')
-    for (const line of ['止めるタブ', '4', '帳面で隠す行', '12', 'うち常設の行', '2', '担当を付け替える行', '2', '先に閉じた下の段']) expect(text).toContain(line)
+    for (const line of ['止めるタブ', '4', '帳面で隠す行', '12', 'うち常設の行', '2', '残す行', '2', '先に閉じた下の段', 'いま動いている claude']) expect(text).toContain(line)
   })
 
   it('asks for real only when "close" is pressed, then goes away', async () => {

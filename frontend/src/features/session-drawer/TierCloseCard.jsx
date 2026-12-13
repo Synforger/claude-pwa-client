@@ -24,6 +24,7 @@ export function TierCloseCard() {
             <dt>{t('drawer.tier_close.rows')}</dt><dd>{card.hidden}</dd>
             <dt>{t('drawer.tier_close.standing')}</dt><dd>{card.permanent}</dd>
             <dt>{t('drawer.tier_close.reassigned')}</dt><dd>{card.assigned_elsewhere.length}</dd>
+            {card.stops_first > 0 && (<><dt>{t('drawer.tier_close.running')}</dt><dd>{card.stops_first}</dd></>)}
             {card.closed_below > 0 && (<><dt>{t('drawer.tier_close.below')}</dt><dd>{card.closed_below}</dd></>)}
             <dt>{t('drawer.tier_close.destination')}</dt><dd className="tier-close-path">{card.destination}</dd>
           </dl>

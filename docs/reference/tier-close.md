@@ -6,11 +6,13 @@ in a fixed order. A closed tier can be reopened.
 
 What a close does, in this order:
 
-1. **Look first.** Deck's door and the guard's script are both asked what they would do (`dry_run`). If either refuses,
+1. **Look first.** Deck's door and the guard's script are both asked what they would do (`dry_run`). The guard's look counts the
+   claudes running under the folder (`stops_first`) and does not refuse for them: the close stops them at step 3, and the real run
+   of the script refuses while one runs. If either refuses,
    nothing is changed and its reason is returned as it is. A door the machine does not have (`tier_close_unavailable`,
    `missing` names it) refuses before anything is called.
 2. **Deck's rows.** The rows of the tier's books, and of the books of the tiers below it, are hidden (standing rows too).
-   Rows that another tier holds stay, and are counted as rows that change hands.
+   Rows outside the tier that the tier is only assigned stay shown, and are named in the answer (`assigned_elsewhere`).
 3. **The tabs.** Every tab of the tier and of the tiers below it (child tabs and forks included) has its Claude stopped
    and leaves the list. Their records are written down first (`closed_tiers.json` beside the tab records), so the tier
    can be reopened. A tab's conversation record and its memo stay.
@@ -31,7 +33,7 @@ Only one closing or reopening runs at a time (`tier_close_busy`).
 
 | From | How |
 |---|---|
-| The list | The ⋯ menu of a tab placed for a tier has "Close this tier". It opens a card with the number of tabs it stops, of rows it hides, of standing rows, of rows that change hands and where the folder goes; only its "Close" closes. |
+| The list | The ⋯ menu of a tab placed for a tier has "Close this tier". It opens a card with the number of tabs it stops, of rows it hides, of standing rows among them, of rows it keeps, of claudes running now, and where the folder goes; only its "Close" closes. |
 | A command | `tabs tier-close <tab id or name> --operator-said [--dry-run]`, `tabs tier-reopen <mark> --operator-said`, `tabs tier-closed` |
 | HTTP | `POST /tiers/close`, `POST /tiers/reopen`, `GET /tiers/closed` (`contracts/schema/http-endpoints.yaml`) |
 

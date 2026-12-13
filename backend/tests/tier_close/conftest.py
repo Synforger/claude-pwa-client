@@ -15,7 +15,8 @@ from starlette.testclient import TestClient
 import backend._common.config as config_mod
 from backend._common.state import SessionDef
 from backend.routes import tier_close as tier_close_routes
-from backend.tier_close import closed_store, deck_door, guard_door, summary_notice, tab_closer, tier_root
+from backend.terminal import tab_closing
+from backend.tier_close import closed_store, deck_door, guard_door, summary_notice, tier_root
 
 TIER = "tiers/AP/tiers/Deck"
 SCRIPT = """#!/bin/bash
@@ -23,6 +24,7 @@ echo "$@" >> "$GUARD_LOG"
 mode="${GUARD_MODE:-ok}"
 refusal='{"from":"agents/a/tiers/AP/tiers/Deck","to":null,"refused":"uncommitted work in the folder","lines_naming_old_path":0}'
 if [[ "$*" == *--restore* ]]; then
+  [[ "$*" == *--evidence* ]] || { echo '{"from":"x","to":null,"refused":"evidence is needed","lines_naming_old_path":0}'; exit 3; }
   [ "$mode" = refuse_restore ] && { echo '{"from":"x","to":null,"refused":"the origin is taken","lines_naming_old_path":0}'; exit 3; }
   echo '{"from":"agents/a/tiers/AP/_archive/Deck","to":"agents/a/tiers/AP/tiers/Deck","refused":null,"lines_naming_old_path":0}'; exit 0
 fi
@@ -30,7 +32,9 @@ fi
 if [ "$mode" = fail_real ] && [[ "$*" != *--dry-run* ]]; then
   echo '{"from":"agents/a/tiers/AP/tiers/Deck","to":null,"refused":"the destination exists","lines_naming_old_path":0}'; exit 3
 fi
-echo "{\\"from\\":\\"agents/a/tiers/AP/tiers/Deck\\",\\"to\\":\\"agents/a/tiers/AP/_archive/Deck\\",\\"refused\\":null,\\"lines_naming_old_path\\":${GUARD_LINES:-0}}"
+running=0
+[[ "$*" == *--dry-run* ]] && running="${GUARD_RUNNING:-0}"
+echo "{\\"from\\":\\"agents/a/tiers/AP/tiers/Deck\\",\\"to\\":\\"agents/a/tiers/AP/_archive/Deck\\",\\"refused\\":null,\\"lines_naming_old_path\\":${GUARD_LINES:-0},\\"stops_first\\":$running}"
 """
 
 
@@ -77,7 +81,7 @@ def world(monkeypatch, tmp_path, isolated_state) -> World:
         stopped.append(tab_id)
         return True
 
-    monkeypatch.setattr(tab_closer, "stop_tab", fake_stop)
+    monkeypatch.setattr(tab_closing, "stop_tab", fake_stop)
     delivered: list[tuple[str, str]] = []
 
     async def fake_deliver(tab_id, text, *, sender=None):
@@ -85,7 +89,11 @@ def world(monkeypatch, tmp_path, isolated_state) -> World:
         return {"ok": True}
 
     monkeypatch.setattr(summary_notice, "deliver_or_keep", fake_deliver)
-    monkeypatch.setattr(summary_notice, "ask_outward_names", lambda folder, session: {"まとめの階層": str(tmp_path / "agents" / "a" / "tiers" / "Company")})
+    def ask_outward_names(folder, session):
+        calls.append("roles")
+        return {"まとめの階層": str(tmp_path / "agents" / "a" / "tiers" / "Company")}
+
+    monkeypatch.setattr(summary_notice, "ask_outward_names", ask_outward_names)
     sessions = isolated_state.sessions_meta
     sessions["ses_t"] = SessionDef(id="ses_t", agent_id="agent_a", title="Deck", created_at=1, tier_tab=TIER, tier=TIER)
     sessions["ses_c"] = SessionDef(id="ses_c", agent_id="agent_a", title="child", created_at=2, child=True,

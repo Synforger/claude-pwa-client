@@ -54,10 +54,12 @@ def _close(tab: str, dry_run: bool, call: Call) -> int:
     if status != 200 or not isinstance(body, dict):
         return _fail(f"the tier was not closed {_refusal(status, body)}")
     print(_card_line(body))
+    if body.get("stops_first"):
+        print(f"claudes running now (stopped when the tier closes): {body['stops_first']}")
     if body.get("closed_below"):
         print(f"{body['closed_below']} tiers below it, closed earlier, go along in the folder and stay closed when this one is reopened")
     if body.get("assigned_elsewhere"):
-        print(f"rows assigned elsewhere that stay: {', '.join(body['assigned_elsewhere'])}")
+        print(f"rows kept (outside the tier, assigned to it): {', '.join(body['assigned_elsewhere'])}")
     if dry_run:
         print("dry run: nothing was changed")
         return 0
@@ -92,7 +94,7 @@ def _list(call: Call) -> int:
 
 def _card_line(body: dict) -> str:
     return (f"tabs to stop: {body.get('tabs', 0)}  rows to hide: {body.get('hidden', 0)} "
-            f"(standing: {body.get('permanent', 0)})  rows assigned elsewhere: {len(body.get('assigned_elsewhere') or [])}  "
+            f"(standing: {body.get('permanent', 0)})  rows kept: {len(body.get('assigned_elsewhere') or [])}  "
             f"lines naming the old path: {body.get('lines_naming_old_path', 0)}")
 
 

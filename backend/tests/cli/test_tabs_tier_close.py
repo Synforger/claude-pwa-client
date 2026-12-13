@@ -6,7 +6,7 @@ import pytest
 
 from backend.cli import tabs, tier_close
 
-CARD = {"dry_run": True, "tabs": 4, "hidden": 3, "permanent": 1, "assigned_elsewhere": ["work#12"], "closed_below": 1,
+CARD = {"dry_run": True, "tabs": 4, "hidden": 3, "permanent": 1, "assigned_elsewhere": ["work#12"], "closed_below": 1, "stops_first": 2,
         "lines_naming_old_path": 2, "destination": "agents/a/tiers/AP/_archive/Deck", "mark": None, "notice": "none_needed"}
 
 
@@ -30,7 +30,7 @@ def test_close_sends_the_tab_the_evidence_and_who_asks_and_prints_the_card_witho
     assert tier_close.run("tier-close", ["Deck", "--operator-said"], calls) == 0
     assert calls.made == [("/tiers/close", {"tab": "Deck", "evidence": "operator-said", "dry_run": "false", "sender": "ses_me"})]
     out = capsys.readouterr().out
-    assert "tabs to stop: 4" in out and "1 tiers below it, closed earlier" in out and "tabs tier-reopen abc123def456 --operator-said" in out and "work#12" in out
+    assert "tabs to stop: 4" in out and "1 tiers below it, closed earlier" in out and "claudes running now (stopped when the tier closes): 2" in out and "tabs tier-reopen abc123def456 --operator-said" in out and "work#12" in out
     assert "agents/" not in out and "_archive" not in out
 
 

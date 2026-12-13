@@ -3803,8 +3803,10 @@ export interface PostTiersCloseResponse {
   hidden: number
   /** how many standing rows are among them */
   permanent: number
-  /** `<book>#<number>` of the rows that stay because another tier holds them */
+  /** `<book>#<number>` of the rows outside the tier that the tier is assigned; they stay shown, only named here */
   assigned_elsewhere: string[]
+  /** how many claudes run under the folder now; the close stops them first (counted by the guard's look, which does not refuse for them) */
+  stops_first: number
   /** how many tiers below this one were closed earlier; their folders go along, and they stay closed when this one is reopened */
   closed_below: number
   /** how many lines name the old folder path */

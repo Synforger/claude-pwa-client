@@ -33,7 +33,7 @@ async def reopen_tier(mark: str, *, evidence: str, caller: str | None) -> dict:
     if tier is None:
         raise_error(404, "tier_close_unknown_mark", "その印の閉じた段はありません (`tabs tier-closed` で見られます)", mark=mark)
     async with exclusive():
-        await _put_folder_back(tier)
+        await _put_folder_back(tier, evidence)
         rows = await _show_rows(tier)
         tabs = tab_closer.restore_tabs(tier.tabs)
         closed_store.remove(tier.mark)
@@ -42,12 +42,12 @@ async def reopen_tier(mark: str, *, evidence: str, caller: str | None) -> dict:
     return {"mark": mark, "tabs": tabs, "rows": rows, "still_closed_below": below}
 
 
-async def _put_folder_back(tier: ClosedTier) -> None:
+async def _put_folder_back(tier: ClosedTier, evidence: str) -> None:
     if tier.folder_restored or tier.destination is None:
         return
     if not guard_door.is_available():
         refusals.unavailable(["guard"])
-    answer = await guard_door.restore(tier.destination)
+    answer = await guard_door.restore(tier.destination, evidence)
     if answer.refused:
         refusals.refused("guard", answer.refused)
     tier.folder_restored = True

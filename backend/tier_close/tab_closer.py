@@ -1,23 +1,19 @@
 """Takes the tabs of a closing tier out of the list with their claude stopped, and puts them back for a reopening. Called by
 `close_sequence` and `reopen_sequence`.
 
-This is the close of `DELETE /sessions/{id}` with one difference: a tab's memo stays. The memo of a child lives in the
+This is the close of `DELETE /sessions/{id}` (`terminal/tab_closing.py`) with one difference: a tab's memo stays. The memo of a child lives in the
 tier's folder, which goes to the `_archive/` whole, and a reopened tier needs it. The tab's record is returned (not
 thrown away) so that the closed tier can write it down first; a reopened tab comes back as a tab with no claude, which
 starts when the next message reaches it.
 """
 from __future__ import annotations
 
-import asyncio
 import logging
 
-import backend.jsonl.jsonl_watcher as jsonl_watcher
 from backend._common import state
-from backend._common.state import register_session, save_sessions_meta, session_tmp_files, unregister_session
-from backend.terminal import input_ready
-from backend.terminal.runner import kill_tmux_session, pty_sessions
+from backend._common.state import register_session, save_sessions_meta
 from backend.terminal.session_resolver import spawn_lock
-from backend.terminal.tab_stop import stop_tab
+from backend.terminal.tab_closing import close_tab
 
 logger = logging.getLogger(__name__)
 
@@ -36,22 +32,7 @@ async def close_tabs(tab_ids: list[str]) -> None:
     for tab_id in tab_ids:
         if tab_id in state.sessions_meta:
             async with spawn_lock(tab_id):
-                await _close(tab_id)
-
-
-async def _close(tab_id: str) -> None:
-    try:
-        if not await stop_tab(tab_id):
-            # a closed tab leaves no terminal behind, even when its claude could not be ended
-            await asyncio.to_thread(kill_tmux_session, tab_id)
-        pty_sessions.pop(tab_id, None)
-        jsonl_watcher.unregister(tab_id)
-    except Exception:  # noqa: BLE001 - a stop that failed must not keep the tab in the list: the tab is gone either way
-        logger.warning("tier close: the claude of tab %s could not be stopped cleanly", tab_id, exc_info=True)
-    input_ready.forget(tab_id)
-    for path in session_tmp_files.pop(tab_id, []):
-        path.unlink(missing_ok=True)
-    unregister_session(tab_id)
+                await close_tab(tab_id, clear_child_memo=False)
 
 
 def restore_tabs(records: list[dict]) -> int:

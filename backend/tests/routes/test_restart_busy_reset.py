@@ -27,9 +27,12 @@ def _stub_restart_io(monkeypatch):
     import backend.jsonl.routes as jsonl_routes
     import backend.terminal.routes as pty_routes
 
-    monkeypatch.setattr(sessions_routes, "stop_tab", _stopped)
-    monkeypatch.setattr(sessions_routes.jsonl_watcher, "get_jsonl_for", lambda sid: None)
-    monkeypatch.setattr(sessions_routes.jsonl_watcher, "unregister", lambda sid: None)
+    import backend.jsonl.jsonl_watcher as jsonl_watcher
+    import backend.terminal.tab_closing as tab_closing
+
+    monkeypatch.setattr(tab_closing, "stop_tab", _stopped)
+    monkeypatch.setattr(jsonl_watcher, "get_jsonl_for", lambda sid: None)
+    monkeypatch.setattr(jsonl_watcher, "unregister", lambda sid: None)
     monkeypatch.setattr(jsonl_routes, "request_sid_tail_reset", lambda sid: None)
 
     async def _noop_spawn(_sid, **_kwargs):

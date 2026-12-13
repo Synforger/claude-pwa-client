@@ -148,3 +148,29 @@ def test_the_real_decks_door_is_the_one_called_and_takes_what_the_sequence_gives
     for name in ("close_tier_book", "reopen_tier_book"):
         parameters = inspect.signature(getattr(module, name)).parameters
         assert list(parameters)[0] == "tier_id" and parameters["dry_run"].kind is inspect.Parameter.KEYWORD_ONLY
+
+
+def test_the_summary_tier_is_looked_up_at_the_look_and_before_the_folder_moves(world, monkeypatch):
+    monkeypatch.setenv("GUARD_LINES", "1")
+    close(world)
+    assert world.calls.index("deck.close.dry") < world.calls.index("roles") < world.calls.index("deck.close")
+    assert world.calls.count("roles") == 1
+
+
+def test_a_look_does_not_ask_for_the_summary_tier(world):
+    assert close(world, dry_run=True).status_code == 200 and "roles" not in world.calls
+
+
+def test_the_look_reports_the_claudes_running_under_the_folder_and_does_not_refuse_for_them(world, monkeypatch):
+    monkeypatch.setenv("GUARD_RUNNING", "3")
+    body = close(world, dry_run=True).json()
+    assert body["stops_first"] == 3 and world.stopped == []
+    assert close(world).json()["stops_first"] == 3
+
+
+def test_a_childs_memo_stays_when_its_tier_closes(world, monkeypatch):
+    from backend.terminal import tab_closing
+    cleared = []
+    monkeypatch.setattr(tab_closing, "clear_child_folder", cleared.append)
+    close(world)
+    assert cleared == []
