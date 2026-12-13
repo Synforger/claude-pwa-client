@@ -45,6 +45,7 @@ from backend._common.state import (
     reparent_forks_of_missing_parents,
     save_sessions_meta,
     sessions_meta,
+    sessions_overview,
 )
 from backend.accounts.tier_account_settings import read_table
 from backend.accounts.tier_accounts import agent_takes_tier_accounts
@@ -228,6 +229,7 @@ def settle_records() -> tuple[int, int]:
                 marked += 1
     if marked:
         save_sessions_meta()
+        sessions_overview.notify()    # the screens list the tier's tab in its folder's row now, not at the next change
     logger.info("tier tab records settled marked=%d reparented=%d", marked, reparented)
     return marked, reparented
 
