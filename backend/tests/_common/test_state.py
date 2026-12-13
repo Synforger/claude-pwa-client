@@ -282,6 +282,33 @@ def test_the_fingerprint_of_a_childs_top_page_survives_a_restart_of_the_backend(
     assert loaded["s1"].top_page_sha == "ab" * 32 and loaded["s2"].top_page_sha is None
 
 
+def test_the_kept_messages_with_their_senders_and_the_mark_of_the_typing_survive_a_restart_of_the_backend(monkeypatch, tmp_path):
+    from backend._common.kept_head_mark import KeptHeadMark
+    path = tmp_path / "meta.json"
+    monkeypatch.setattr(state, "SESSION_META_PATH", path)
+    monkeypatch.setattr(state, "_agents", lambda: {"agent_a": {}})
+    mark = KeptHeadMark(text_sha="ab" * 32, path="/records/c.jsonl", pos=40, at=7.5)
+    tab = state.SessionDef(id="s1", agent_id="agent_a", title="t", created_at=1, kept_messages=["one", "two"],
+                           kept_senders=["s9", None], kept_times=[3.0, 4.0], kept_head_typed=mark)
+    path.write_text(json.dumps([tab.to_dict()]))
+    loaded = state._load_sessions_meta()["s1"]
+    assert (loaded.kept_messages, loaded.kept_senders, loaded.kept_times, loaded.kept_head_typed) == (
+        ["one", "two"], ["s9", None], [3.0, 4.0], mark)
+
+
+def test_a_queue_that_an_older_version_wrote_is_read_with_no_senders_and_no_mark(monkeypatch, tmp_path):
+    path = tmp_path / "meta.json"
+    monkeypatch.setattr(state, "SESSION_META_PATH", path)
+    monkeypatch.setattr(state, "_agents", lambda: {"agent_a": {}})
+    old = {key: value for key, value in state.SessionDef(id="s1", agent_id="agent_a", title="t", created_at=1,
+                                                       kept_messages=["one", "two"]).to_dict().items()
+           if key not in ("kept_senders", "kept_times", "kept_head_typed")}
+    path.write_text(json.dumps([old]))
+    loaded = state._load_sessions_meta()["s1"]
+    assert loaded.kept_messages == ["one", "two"] and loaded.kept_senders == [None, None]
+    assert len(loaded.kept_times) == 2 and loaded.kept_head_typed is None
+
+
 def test_holding_a_tab_on_its_account_tells_the_open_lists(isolated_state, monkeypatch):
     # 意図: 別の端末で口座への固定の印を変えた時、 開いている一覧の札が次の通知を待たずに変わる (= overview)
     state.sessions_meta["s1"] = state.SessionDef(id="s1", agent_id="a", title="t", created_at=0)

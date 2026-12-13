@@ -71,7 +71,7 @@ def typing(monkeypatch, pane):
     monkeypatch.setattr(receipt, "pty_send", pty_send)
     monkeypatch.setattr(receipt, "_taken", taken)
     monkeypatch.setattr(receipt, "tmux_send_keys", keys)
-    monkeypatch.setattr(receipt, "_record_end", lambda _sid: 0)
+    monkeypatch.setattr(receipt, "record_end", lambda _sid: 0)
     pane["screens"] = [CLAUDE_SCREEN]
     return log
 
@@ -178,7 +178,7 @@ def test_a_launch_given_up_is_not_typed_into(typing, monkeypatch):
         return False
     monkeypatch.setattr(receipt.input_ready, "launching", lambda _sid: True)
     monkeypatch.setattr(receipt.input_ready, "wait_launched", given_up)
-    assert run(receipt.deliver_to_woken("ses_x", TEXT)) is False
+    assert run(receipt.deliver_to_woken("ses_x", TEXT)) is receipt.NOTHING_TYPED
     assert typing["typed"] == 0
 
 
@@ -291,7 +291,7 @@ def test_a_command_the_send_refused_at_a_window_is_not_taken(typing, monkeypatch
         assert kwargs["hold"] is False
         return {"ok": False, "reason": "window_open"}
     monkeypatch.setattr(receipt, "pty_send", refused)
-    assert run(receipt.deliver_to_woken("ses_x", TEXT, hold=False)) is False
+    assert run(receipt.deliver_to_woken("ses_x", TEXT, hold=False)) is receipt.NOTHING_TYPED
 
 
 def test_no_enter_is_typed_for_a_waiting_text_while_a_window_is_open(typing, pane, short_rescue, monkeypatch):

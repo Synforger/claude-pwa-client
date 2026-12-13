@@ -9,6 +9,7 @@ from backend.account_hold.hold_envelope import CONTINUE, STOP
 from backend.jsonl.jsonl_predicates import CLIENT_NOTICE_OPENING
 from backend.sleep.sleep_judgement import PROCESSES_RUNNING, TURN_OPEN
 from backend.sleep.record_facts import LimitStop
+from backend.terminal.receipt import Stage
 from backend.tests.account_hold.conftest import accounts, usage_row
 from backend.tests.async_run import run
 from backend.tests.limit_samples import use_accounts
@@ -152,6 +153,19 @@ def test_a_request_that_was_not_delivered_is_made_again_at_the_next_look(env):
     env.deliver = True
     run(patrol.tick())
     assert len(env.sent) == 2 and env.tab.hold_asked_at is not None
+
+
+def test_a_request_that_may_have_been_typed_counts_as_sent_and_one_the_gate_refused_is_made_again(env):
+    env.rows = [usage_row(seven=90)]
+    env.blocked_by = (TURN_OPEN,)
+    env.deliver = Stage.GATED
+    run(patrol.tick())
+    assert env.tab.hold_asked_at is None and env.tab.owes_carry_on is False
+    env.deliver = Stage.MAYBE_TYPED
+    run(patrol.tick())
+    assert env.tab.hold_asked_at is not None and env.tab.owes_carry_on is True
+    run(patrol.tick())
+    assert len(env.sent) == 2                              # the request that may have arrived is not made a third time
 
 
 def test_the_request_is_forgotten_when_the_usage_goes_under_the_line(env):

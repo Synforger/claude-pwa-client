@@ -128,7 +128,7 @@ def test_s0_a_launch_that_failed_with_no_stop_is_still_not_taken(launcher, monke
     async def never_typeable(_sid, _timeout):
         return False
     monkeypatch.setattr(fm, "wait_until_typeable", never_typeable)
-    assert _run(deliver_to_woken(SID, "hello", sender="ses_b")) is False
+    assert _run(deliver_to_woken(SID, "hello", sender="ses_b")) is receipt.NOTHING_TYPED
 
 
 # --- S0': the stop comes as the launch has just been typed ---------------------------------------------------------------

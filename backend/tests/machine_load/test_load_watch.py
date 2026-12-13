@@ -97,7 +97,8 @@ def env(tmp_path, monkeypatch, isolated_state):
 
     async def _send(session_id, text):
         env.sent.append((session_id, text))
-        return Stage.DELIVERED if env.deliver is True else Stage.GATED if env.deliver == "gated" else Stage.NOT_TYPED
+        return Stage.DELIVERED if env.deliver is True else Stage.GATED if env.deliver == "gated" else (
+            Stage.MAYBE_TYPED if env.deliver == "maybe" else Stage.NOT_TYPED)
     monkeypatch.setattr(watch, "send_to_tab", _send)
     watch.forget_state()
     yield env
@@ -371,3 +372,13 @@ def test_of_two_recipients_only_the_one_the_gate_refused_is_told_again(env, monk
     assert 'notice="2"' in env.sent[-1][1]
     run(watch.look_once(now + 15 * 60 + 120))
     assert len(env.sent) == sent_before + 1
+
+
+def test_a_wake_that_may_have_been_typed_is_not_put_back_and_so_not_typed_again(env):
+    _block(env, (env.child.id, "pytest"))
+    env.machine(loops=1)
+    env.deliver = "maybe"
+    assert run(watch.look_once()).woken == env.child.id
+    env.deliver = True
+    assert run(watch.look_once()).woken is None
+    assert len(env.sent) == 1

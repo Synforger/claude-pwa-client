@@ -1234,10 +1234,7 @@ async def _true():
 def test_a_command_of_the_client_is_refused_at_a_window_and_asks_the_sender_to_send_again(window_open):
     """`hold` is false unless the caller says a message of another tab: a notice or an ask is not kept for later."""
     from backend.terminal import routes as terminal_routes
-    from fastapi import HTTPException
     assert am.deliver_message.__kwdefaults__["hold"] is False
     result = asyncio.run(terminal_routes.pty_send("ses_receiver", {"text": "a notice", "enter": True}, None))
     assert result == {"ok": False, "reason": "window_open"}
-    with pytest.raises(HTTPException) as refused:
-        am.refuse_untyped(result)
-    assert refused.value.detail["code"] == "agent_message_receiver_not_ready"
+    assert am.untyped_refusal(result)[:2] == (409, "agent_message_receiver_not_ready")

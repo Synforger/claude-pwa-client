@@ -118,7 +118,7 @@ def test_the_log_of_a_kept_message_says_which_kind_of_tab_it_waits_for(tab_env, 
     kept = [line for line in caplog.text.splitlines() if "account hold: kept a message" in line]
     assert "for a tab with no claude" in kept[0] and "for a sleeping tab" in kept[1]
     tab.sleep = None
-    tab_env.unstarted.clear()
+    tab_env.claude_pid = 777
     assert hold_mail.tab_kind(tab.id) == "an awake tab"
 
 

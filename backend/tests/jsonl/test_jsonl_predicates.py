@@ -190,3 +190,32 @@ def test_the_walk_over_the_envelopes_gives_each_block_and_what_follows():
                                                               (p.CLIENT_NOTICE_OPENING, "ticket-answer")]
     assert rest == "あと"
     assert p.client_blocks_in(f"{p.ROLLOVER_OPENING}\n<session-rollover phase=\"close\">\nContext …") == ([], "")
+
+
+# --- message_body ---------------------------------------------------------
+
+def test_the_words_of_a_message_of_another_tab_are_what_follows_its_opening_and_its_tag():
+    text = p.agent_envelope(p.AGENT_MESSAGE_OPENING, "tools", "ses_a", "please run the check")
+    assert p.message_body(text) == "please run the check\n</agent-message>"
+
+
+def test_the_operator_s_words_the_sender_added_are_not_the_words_of_the_message():
+    text = p.agent_envelope(p.AGENT_MESSAGE_OPENING, "tools", "ses_a", "the plan holds", operator_said="go on")
+    assert p.message_body(text) == "the plan holds\n</agent-message>"
+
+
+def test_two_messages_of_one_kind_differ_in_their_words_though_their_first_30_characters_are_the_same():
+    first = p.agent_envelope(p.AGENT_MESSAGE_OPENING, "tools", "ses_a", "do the build")
+    second = p.agent_envelope(p.AGENT_MESSAGE_OPENING, "tools", "ses_a", "cancel the build")
+    assert first[:30] == second[:30] and p.message_body(first)[:30] != p.message_body(second)[:30]
+
+
+def test_the_words_of_the_clients_own_notice_follow_its_block_tag():
+    text = f'{p.CLIENT_NOTICE_OPENING}\n<child-stopped child="ses_c" title="t" reason="idle">\nIt waits.\n</child-stopped>'
+    assert p.message_body(text) == "It waits.\n</child-stopped>"
+
+
+def test_a_text_that_is_no_envelope_and_a_pasted_one_are_read_as_they_are():
+    assert p.message_body("plain words") == "plain words"
+    wrapped = '<pasted_content id="1">\n' + p.agent_envelope(p.AGENT_MESSAGE_OPENING, "t", "s", "hello") + '\n</pasted_content id="1">'
+    assert p.message_body(wrapped) == "hello\n</agent-message>"

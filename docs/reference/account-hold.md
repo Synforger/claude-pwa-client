@@ -165,6 +165,16 @@ Sent by the client (the operator did not type this):
   送り手へ届かなかったと client が 1 行で知らせます (`reason="kept_not_taken"`。log: `account hold: gave up on the first kept message`)。
   後ろの連絡はそのまま続けて届きます。承認の窓が開いたタブへの先頭は、窓の預かりへ移ります ([permission-window.md](permission-window.md#窓の間に打った本文は預かる))
 
+- **先頭を打つ前に、打った印 (`kept_head_typed`: 文の sha・会話の記録の path と長さ・打ち始めた時刻) を書いて保存します。** 打っていないと決まった時
+  (動ける口座が無い・起動できなかった・何も打たずに断られた) だけ印を消します。打ち終えても記録に行が出なかった時 (約 6 秒・入力欄に無い・120 秒)、
+  打ち込みが途中で止まった時、backend が止まった時は、打ったかもしれないので印を残し、先頭を列に置いたままにします。
+  配備のたびに backend は再起動するので、この形が一番起きやすい穴でした。次の見回りは、印のある先頭を打つ前に、印の長さより後で時刻が印以後の
+  記録の行に、**封筒 (開き文とタグの行) を除いた本文**が同じ行 (またはその queue の行) が在るかを見ます。在れば打たずに列から消します (log: `account hold: the first kept message is in the record already`)。
+  無ければもう一度打ちます。本文で比べるのは、開き文が同じ種類の連絡で全部同じだからです。人の素の発話を数える確かめは使いません。
+  会話が替わった時 (入れ替え・`/clear`・開き直しで記録の file が変わった時) は、新しい記録の印の時刻以後の行だけを見るので、無ければ新しい会話へ打ち直します。
+  再起動の後でタブの記録がまだ結び付いていない間は、確かめを飛ばして何も打たず、次の見回りに回します
+- client のその時だけの頼みで「打ったかもしれない」が返った時は、送った扱いにして印を戻しません (止める頼み `hold_asked_at`・上限の誤りの続け・負荷で止めた呼びの起こし)。何も打っていない時だけ、今までどおり次の見回りで打ち直します
+
 ```
 account hold: kept a message for a sleeping tab session=ses_0123456789ab account=personal kept=1
 account hold: kept a message for an awake tab session=ses_0123456789ab account=personal kept=2

@@ -132,8 +132,62 @@ def test_the_message_of_the_clients_own_features_goes_through_the_same_door(tabs
     async def not_taken(session_id, text, **_):
         return False
     monkeypatch.setattr(am, "deliver_to_woken", not_taken)
-    assert run(send_to_tab("ses_idle", "carry on")) is Stage.NOT_TYPED                  # a refusal is not a delivery
+    assert run(send_to_tab("ses_idle", "carry on")) is Stage.MAYBE_TYPED                # a row that did not show is not a delivery
 
 
 async def _ready(session_id, timeout=None):
     return True
+
+
+# --- the stage a delivery got to (`deliver_staged`) ---
+
+def _staged(woke: bool, monkeypatch, *, pty=None, woken=None):
+    from backend.tests.async_run import run  # noqa: PLC0415
+
+    async def pty_send(*_args, **_kwargs):
+        return pty
+
+    async def deliver_to_woken(*_args, **_kwargs):
+        if isinstance(woken, BaseException):
+            raise woken
+        return woken
+    monkeypatch.setattr(am, "pty_send", pty_send)
+    monkeypatch.setattr(am, "deliver_to_woken", deliver_to_woken)
+    return run(am.deliver_staged("ses_idle", "hello", woke))
+
+
+@pytest.mark.parametrize("pty, stage, code", [
+    ({"ok": True, "confirmed": False}, am.Stage.DELIVERED, None),
+    ({"ok": False, "reason": "not_ready"}, am.Stage.NOT_TYPED, "agent_message_receiver_not_ready"),
+    ({"ok": False, "reason": "launch_failed"}, am.Stage.NOT_TYPED, "agent_message_receiver_not_ready"),
+    ({"ok": False, "reason": "window_open"}, am.Stage.NOT_TYPED, "agent_message_receiver_not_ready"),
+    ({"ok": False}, am.Stage.MAYBE_TYPED, am.UNCONFIRMED_CODE),
+])
+def test_a_tab_that_was_running_is_told_by_the_answer_of_its_typing(monkeypatch, pty, stage, code):
+    delivery = _staged(False, monkeypatch, pty=pty)
+    assert delivery.stage is stage and (delivery.error[1] if delivery.error else None) == code
+
+
+@pytest.mark.parametrize("answer, stage", [
+    (True, am.Stage.DELIVERED), (am.HELD, am.Stage.DELIVERED),
+    (False, am.Stage.MAYBE_TYPED), (am.NOTHING_TYPED, am.Stage.NOT_TYPED),
+])
+def test_a_tab_that_was_started_is_told_by_what_the_receipt_says(monkeypatch, answer, stage):
+    assert _staged(True, monkeypatch, woken=answer).stage is stage
+
+
+def test_a_stop_of_the_backend_before_the_typing_typed_nothing_and_one_after_it_may_have(monkeypatch):
+    from backend._internal.stop_signal import BackendStopping  # noqa: PLC0415
+    before = _staged(True, monkeypatch, woken=am.StoppedBeforeTyping())
+    after = _staged(True, monkeypatch, woken=BackendStopping())
+    assert (before.stage, after.stage) == (am.Stage.NOT_TYPED, am.Stage.MAYBE_TYPED)
+    assert isinstance(before.stop, am.StoppedBeforeTyping) and isinstance(after.stop, BackendStopping)
+
+
+def test_the_door_still_refuses_with_the_codes_it_always_had(monkeypatch):
+    from fastapi import HTTPException  # noqa: PLC0415
+    from backend.tests.async_run import run  # noqa: PLC0415
+    _staged(True, monkeypatch, woken=False)
+    with pytest.raises(HTTPException) as error:
+        run(am.deliver_message("ses_idle", "hello", True))
+    assert error.value.detail["code"] == "agent_message_not_taken"

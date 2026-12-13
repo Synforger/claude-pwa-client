@@ -198,7 +198,7 @@ async def _wake_one() -> str | None:
         return None
     stage = await send_to_tab(split.tab, wake_notice(split.taken))
     logger.info("load watch: woke tab=%s calls=%d sent=%s", split.tab, len(split.taken), stage.value)
-    if stage:
+    if stage not in (Stage.NOT_TYPED, Stage.GATED):          # a wake that may have been typed is not sent again
         return split.tab
     try:
         await asyncio.to_thread(put_back_blocked, split.taken)

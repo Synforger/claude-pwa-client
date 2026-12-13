@@ -77,10 +77,26 @@ class Stage(enum.Enum):
     caller that only asks "did it arrive" reads `DELIVERED` as true and every other stage as false."""
     DELIVERED = "delivered"
     NOT_TYPED = "not_typed"        # nothing was typed into the tab: sending again cannot arrive twice
+    MAYBE_TYPED = "maybe_typed"    # the text may be in the tab (typed, and its row did not show, or the typing stopped part way)
     GATED = "gated"                # the client's own gate refused it: no account is clear for the tab, nothing was tried
 
     def __bool__(self) -> bool:
         return self is Stage.DELIVERED
+
+
+class _NothingTyped:
+    """What `deliver_to_woken` says instead of False when it is sure nothing was typed (a launch given up before the
+    typing, a typing refused for a reason that typed nothing): false like False, and told apart from a text that may
+    have arrived."""
+
+    def __bool__(self) -> bool:
+        return False
+
+    def __repr__(self) -> str:
+        return "NOTHING_TYPED"
+
+
+NOTHING_TYPED = _NothingTyped()
 
 
 class StoppedBeforeTyping(BackendStopping):
@@ -117,7 +133,8 @@ async def _taken(session_id: str, initial_pos: int, timeout: float, text: str) -
                                 follow=lambda: jsonl_path_for_session(session_id))
 
 
-def _record_end(session_id: str) -> int:
+def record_end(session_id: str) -> int:
+    """How long the tab's record is now (0 when it has none): where what is typed next will be written after."""
     path = jsonl_path_for_session(session_id)
     try:
         return path.stat().st_size if path is not None else 0
@@ -126,12 +143,13 @@ def _record_end(session_id: str) -> int:
 
 
 async def deliver_to_woken(session_id: str, text: str, *, hold: bool = True, sender: str | None = None,
-                           send_id: str | None = None) -> bool | str:
+                           send_id: str | None = None) -> bool | str | _NothingTyped:
     """Type `text` into a tab that was just started and make sure it was taken. True when the record shows the message
     (maybe after the rescue: Enter again while the text waits in the input, typing it once more when it is gone); `HELD`
     when a window is open and the message is kept to be typed when it is gone (`hold` says whether a window keeps it
     or refuses it, as for `pty_send`; `sender` is the tab and `send_id` the screen's send to tell if it does not arrive); False when it did not
-    within `RESCUE_SEC`, or the launch in flight was given up, which is for the caller to refuse. A text that the typing
+    within `RESCUE_SEC`, which is for the caller to refuse (the text may be in the tab); `NOTHING_TYPED` (false too) when
+    the launch in flight was given up, or the typing was refused for a reason that typed nothing. A text that the typing
     handed to a launch is not typed again (`_taken_by_launch`). Raises `StoppedBeforeTyping` when the backend stops while
     the launch is waited for, and `BackendStopping` when it stops after the typing."""
     if input_ready.launching(session_id):
@@ -140,13 +158,13 @@ async def deliver_to_woken(session_id: str, text: str, *, hold: bool = True, sen
         except BackendStopping:
             raise StoppedBeforeTyping from None
         if not launched:
-            return False
+            return NOTHING_TYPED
     record = jsonl_path_for_session(session_id)
-    initial_pos = _record_end(session_id)
+    initial_pos = record_end(session_id)
     result = await pty_send(session_id, {"text": text, "enter": True}, None, hold=hold, sender=sender, send_id=send_id)
     if not result.get("ok"):
         _raise_if_stopped(result)
-        return False
+        return NOTHING_TYPED if result.get("reason") in NOTHING_TYPED_REASONS else False
     if result.get("held"):
         return HELD     # kept while a window is open: `window_hold` types it, once, when the window is gone
     try:

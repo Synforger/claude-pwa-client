@@ -69,7 +69,7 @@ def env(monkeypatch, isolated_state):
     async def _send(session_id, text, **kwargs):
         state.sent.append((session_id, text))
         state.sent_how.append(kwargs)
-        return Stage.DELIVERED if state.deliver else Stage.NOT_TYPED
+        return state.deliver if isinstance(state.deliver, Stage) else Stage.DELIVERED if state.deliver else Stage.NOT_TYPED
 
     async def _move_home(session_id):
         with claimed(session_id) as mine:

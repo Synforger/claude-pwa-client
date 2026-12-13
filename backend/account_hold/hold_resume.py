@@ -22,6 +22,7 @@ import asyncio
 import logging
 import time
 
+from backend._common.kept_head_mark import KeptHeadMark, text_sha
 from backend._common.state import SessionDef, save_sessions_meta, sessions_meta
 from backend.account_fallback.fallback_patrol import move_before_wake
 from backend.account_fallback.fallback_sensors import read_tab_break
@@ -32,7 +33,9 @@ from backend.account_hold.hold_settings import HoldRule
 from backend.account_hold.hold_tabs import account_of
 from backend.accounts.client_message import send_to_tab
 from backend.accounts.tab_claim import claimed
-from backend.terminal.receipt import Stage
+from backend.terminal.confirm import typed_body_row
+from backend.terminal.receipt import Stage, record_end
+from backend.terminal.runner import jsonl_path_for_session
 
 logger = logging.getLogger(__name__)
 
@@ -151,18 +154,58 @@ async def deliver_kept(session_id: str) -> int:
 
 
 async def _hand_head(session_id: str, meta: SessionDef) -> int:
-    """Type the first kept message. → 1 when the tab took it (it leaves the queue), 0 when it did not (it stays, or
-    leaves the queue because nothing has taken it for too long: `_gives_up_on_head`)."""
+    """Type the first kept message. → 1 when it left the queue because the tab took it (or already had it: `_already_typed`),
+    0 when it did not (it stays, or leaves the queue because nothing has taken it for too long: `_gives_up_on_head`).
+
+    The mark of the typing is written and saved before the typing and taken off only when it is known that nothing was
+    typed, so that a stop of the backend, a cancel or a typing whose row did not show leaves a trace: the next look reads
+    the record for the message before it types it again."""
     head, sender, now = meta.kept_messages[0], kept_queue.head_sender(meta), time.time()
+    if meta.kept_head_typed is not None and meta.kept_head_typed.text_sha != text_sha(head):
+        meta.kept_head_typed = None                              # the head is another message than the one typed
+    if meta.kept_head_typed is not None:
+        typed = await asyncio.to_thread(_already_typed, session_id, meta.kept_head_typed, head)
+        if typed is None:
+            logger.info("account hold: the record of the tab is not bound yet, the first kept message waits session=%s",
+                        session_id)
+            return 0
+        if typed:
+            logger.info("account hold: the first kept message is in the record already, not typed again session=%s",
+                        session_id)
+            kept_queue.pop_head(meta, now)
+            save_sessions_meta()
+            _failures.pop(session_id, None)
+            return 1
+    path = await asyncio.to_thread(jsonl_path_for_session, session_id)
+    meta.kept_head_typed = KeptHeadMark(text_sha=text_sha(head), path=str(path) if path is not None else None,
+                                        pos=await asyncio.to_thread(record_end, session_id), at=now)
+    save_sessions_meta()
     stage = await send_to_tab(session_id, head, hold=True, sender=sender)
     if stage:
         kept_queue.pop_head(meta, now)
         save_sessions_meta()
         _failures.pop(session_id, None)
         return 1
+    if stage is Stage.MAYBE_TYPED:
+        logger.info("account hold: the first kept message may have been typed, the mark stays session=%s", session_id)
+        return 0
+    meta.kept_head_typed = None                                  # nothing was typed: no trace to read
+    save_sessions_meta()
     if stage is Stage.NOT_TYPED:
         await _gives_up_on_head(session_id, meta, head, now)
     return 0
+
+
+def _already_typed(session_id: str, mark: KeptHeadMark, head: str) -> bool | None:
+    """Whether the record holds the message a mark says was typed: a row, written after the mark's position (in the
+    record it was typed into) or at the mark's time (in another one: the tab's conversation was replaced since, and the
+    new one has not been told), that begins with the words of `head` without its envelope. None when the tab's record is
+    not bound (a restart of the backend has not found it yet): the look is made later. Blocking."""
+    record = jsonl_path_for_session(session_id)
+    if record is None:
+        return None
+    pos = mark.pos if mark.path == str(record) else 0
+    return typed_body_row(record, pos, mark.at, head)
 
 
 async def _gives_up_on_head(session_id: str, meta: SessionDef, head: str, now: float) -> None:

@@ -101,3 +101,58 @@ def test_a_text_row_in_a_record_bound_later_is_seen(tmp_path):
     record = tmp_path / "r.jsonl"
     record.write_text(_prompt(MESSAGE))
     assert run(confirm.wait_text_row(None, 0, WAIT_SEC, MESSAGE, follow=lambda: record)) is True
+
+
+# --- typed_body_row: the words of a message without its envelope, after a position and a time ---
+
+def _message(words: str, opening: str = "Message from another session, relayed by the client (the operator did not type this):") -> str:
+    return f'{opening}\n<agent-message from="x" session="ses_x">\n{words}\n</agent-message>'
+
+
+def _stamped(text: str, stamp: str, kind: str = "user") -> str:
+    if kind == "queue":
+        return _row(type="queue-operation", operation="enqueue", timestamp=stamp, content=text)
+    return _row(type="user", message={"role": "user", "content": text}, timestamp=stamp)
+
+
+AT = 1_800_000_000.0                                    # 2027-01-15T08:00:00Z
+BEFORE, AFTER = "2027-01-15T07:59:59.000Z", "2027-01-15T08:00:01.000Z"
+
+
+def test_a_row_of_the_same_words_after_the_position_and_the_time_is_found(tmp_path):
+    record = tmp_path / "r.jsonl"
+    record.write_text(_stamped(_message("build the parser please"), AFTER))
+    assert confirm.typed_body_row(record, 0, AT, _message("build the parser please")) is True
+
+
+def test_a_message_of_the_same_kind_with_other_words_is_not_the_message(tmp_path):
+    record = tmp_path / "r.jsonl"
+    record.write_text(_stamped(_message("cancel the build now"), AFTER))
+    assert confirm.typed_body_row(record, 0, AT, _message("build the parser please")) is False
+
+
+def test_a_row_before_the_position_or_before_the_time_is_not_found(tmp_path):
+    record = tmp_path / "r.jsonl"
+    old = _stamped(_message("build the parser please"), AFTER)
+    record.write_text(old)
+    assert confirm.typed_body_row(record, len(old.encode()), AT, _message("build the parser please")) is False
+    record.write_text(_stamped(_message("build the parser please"), BEFORE))
+    assert confirm.typed_body_row(record, 0, AT, _message("build the parser please")) is False
+
+
+def test_the_queueing_of_the_message_is_found_too(tmp_path):
+    record = tmp_path / "r.jsonl"
+    record.write_text(_stamped(_message("build the parser please"), AFTER, kind="queue"))
+    assert confirm.typed_body_row(record, 0, AT, _message("build the parser please")) is True
+
+
+def test_a_missing_record_finds_nothing(tmp_path):
+    assert confirm.typed_body_row(tmp_path / "none.jsonl", 0, AT, _message("x")) is False
+
+
+def test_a_row_of_a_tool_result_or_a_side_conversation_is_not_a_prompt(tmp_path):
+    record = tmp_path / "r.jsonl"
+    side = json.dumps({"type": "user", "isSidechain": True, "message": {"role": "user", "content": _message("hello there")},
+                       "timestamp": AFTER}) + "\n"
+    record.write_text(side)
+    assert confirm.typed_body_row(record, 0, AT, _message("hello there")) is False

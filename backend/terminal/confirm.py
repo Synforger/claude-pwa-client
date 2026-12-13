@@ -23,10 +23,13 @@ import json
 import logging
 import re
 from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
 
 from backend._internal.stop_signal import BackendStopping, until_stop
-from backend.jsonl.jsonl_predicates import INTERRUPT_USER_RE, blocks_text, is_meta, is_sidechain, unwrap_pasted
+from backend.jsonl.jsonl_predicates import (
+    INTERRUPT_USER_RE, blocks_text, is_meta, is_sidechain, message_body, unwrap_pasted,
+)
 from backend.jsonl.jsonl_predicates import is_user_prompt as _is_user_prompt_pred
 from backend.jsonl.jsonl_tail import read_complete_lines
 from backend.terminal.runner import jsonl_path_for_session
@@ -210,6 +213,50 @@ def _text_row_counter(text: str):
             found += isinstance(d, dict) and (_is_text_row(d, head) or _is_queued_text(d, head))
         return (found, end_pos)
     return count
+
+
+def _row_time(d: dict) -> float | None:
+    """When a row of the record was written (epoch seconds), None when it has no readable time."""
+    stamp = d.get("timestamp")
+    if not isinstance(stamp, str):
+        return None
+    try:
+        return datetime.fromisoformat(stamp.replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+
+
+def _body_head(text: str) -> str:
+    """The beginning of the words of a message without its envelope (= `message_body`), whitespace folded."""
+    return _flat(message_body(text))[:TAKEN_HEAD_CHARS]
+
+
+def typed_body_row(path: Path, pos: int, at: float, text: str) -> bool:
+    """Whether the record `path` holds, after `pos` and written at `at` or later, a row of a prompt (or the queueing of
+    one) whose words, without the envelope, begin as those of `text`. The envelope is left out because its first line is
+    the same in every message of a kind (a beginning of 30 characters of the whole text would not tell one from
+    another). A row without a readable time is counted, since `pos` already says it is after the typing. Blocking."""
+    head = _body_head(text)
+    if not head:
+        return False
+    try:
+        lines, _end = read_complete_lines(path, pos)
+    except OSError:
+        return False
+    for raw in lines:
+        try:
+            d = json.loads(raw)
+        except (json.JSONDecodeError, ValueError):
+            continue
+        if not isinstance(d, dict) or ((written := _row_time(d)) is not None and written < at):
+            continue
+        if d.get("type") == "user" and not is_sidechain(d) and not is_meta(d):
+            if _body_head(blocks_text((d.get("message") or {}).get("content"))) == head:
+                return True
+        elif (d.get("type") == "queue-operation" and d.get("operation") == "enqueue"
+              and isinstance(d.get("content"), str) and _body_head(d["content"]) == head):
+            return True
+    return False
 
 
 async def wait_taken_row(path, initial_pos: int, timeout: float, text: str, *,

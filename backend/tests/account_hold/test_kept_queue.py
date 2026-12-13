@@ -12,9 +12,12 @@ import logging
 import pytest
 
 from backend._common import state as state_mod
+from backend._common.kept_head_mark import KeptHeadMark, text_sha
 from backend.account_hold import hold_mail, hold_resume, kept_queue
 from backend.account_hold import hold_patrol as patrol
+from backend.jsonl.jsonl_predicates import AGENT_MESSAGE_OPENING, agent_envelope
 from backend.routes import window_hold_wiring
+from backend.terminal.receipt import Stage
 from backend.tests.account_hold.conftest import usage_row
 from backend.tests.async_run import run, run_and_settle
 
@@ -179,3 +182,127 @@ def test_the_patrol_hands_over_a_queue_once_an_account_is_clear(kept):
     kept.rows = CLEAR
     run(patrol.tick())
     assert kept.sent == [(kept.tab.id, "first")] and kept.tab.kept_messages == []
+
+
+# --- the mark of a typing that may have reached the tab (`kept_head_typed`) ---
+
+HEAD = agent_envelope(AGENT_MESSAGE_OPENING, "tools", "ses_sender", "run the build for the parser")
+STAMP_AFTER = "2999-01-01T00:00:00.000Z"
+
+
+@pytest.fixture
+def marked(kept, monkeypatch, tmp_path):
+    """One kept message; the tab's record is `marked.record`, `marked.saves` counts the saves, `marked.typings` the calls
+    to type with the mark each saw, and `marked.stage` is what the typing answers."""
+    record = tmp_path / "conversation.jsonl"
+    record.write_text("")
+    kept.record, kept.saves, kept.typings, kept.stage = record, [], [], Stage.DELIVERED
+    kept.tab.kept_messages, kept.tab.kept_senders, kept.tab.kept_times = [HEAD], ["ses_sender"], [1000.0]
+    monkeypatch.setattr(hold_resume, "jsonl_path_for_session", lambda _sid: kept.record)
+    monkeypatch.setattr(hold_resume, "save_sessions_meta", lambda: kept.saves.append(kept.tab.kept_head_typed))
+
+    async def typing(session_id, text, **_kwargs):
+        kept.typings.append(kept.tab.kept_head_typed)
+        if isinstance(kept.stage, BaseException):
+            raise kept.stage
+        return kept.stage
+    monkeypatch.setattr(hold_resume, "send_to_tab", typing)
+    return kept
+
+
+def _typed_row(text: str, stamp: str = STAMP_AFTER) -> str:
+    return json.dumps({"type": "user", "message": {"role": "user", "content": text}, "timestamp": stamp}) + "\n"
+
+
+def test_the_mark_is_written_and_saved_before_the_typing_and_is_gone_once_the_tab_took_it(marked):
+    run(hold_resume.deliver_kept(marked.tab.id))
+    [seen] = marked.typings
+    assert seen is not None and seen.text_sha == text_sha(HEAD) and seen.path == str(marked.record) and seen.pos == 0
+    assert seen.at > 0 and marked.saves[0] is seen                          # saved with the mark in it, before the typing
+    assert marked.tab.kept_head_typed is None and marked.tab.kept_messages == []
+
+
+def test_a_typing_that_typed_nothing_takes_the_mark_off_and_one_that_may_have_stays_marked(marked):
+    marked.stage = Stage.NOT_TYPED
+    run(hold_resume.deliver_kept(marked.tab.id))
+    assert marked.tab.kept_head_typed is None and marked.tab.kept_messages == [HEAD]
+    marked.stage = Stage.GATED
+    run(hold_resume.deliver_kept(marked.tab.id))
+    assert marked.tab.kept_head_typed is None
+    marked.stage = Stage.MAYBE_TYPED
+    run(hold_resume.deliver_kept(marked.tab.id))
+    assert marked.tab.kept_head_typed is not None and marked.tab.kept_messages == [HEAD]
+
+
+def test_a_stop_or_a_cancel_in_the_middle_of_the_typing_leaves_the_mark(marked):
+    marked.stage = asyncio.CancelledError()
+    with pytest.raises(asyncio.CancelledError):
+        run(hold_resume.deliver_kept(marked.tab.id))
+    assert marked.tab.kept_head_typed is not None and marked.tab.kept_messages == [HEAD]
+
+
+def test_a_typing_that_may_have_arrived_is_not_counted_towards_giving_up(marked, monkeypatch):
+    monkeypatch.setattr(hold_resume.time, "time", lambda: 1000.0 + hold_resume.HEAD_KEPT_MAX_SEC + 1)
+    marked.stage = Stage.MAYBE_TYPED
+    for _ in range(hold_resume.HEAD_FAILURES_MAX + 2):
+        run(hold_resume.deliver_kept(marked.tab.id))
+        marked.record.write_text("")                                         # the row never shows
+    assert marked.tab.kept_messages == [HEAD] and marked.told == []
+
+
+def test_a_head_marked_by_an_earlier_look_is_not_typed_again_when_the_record_holds_its_words(marked):
+    marked.tab.kept_head_typed = KeptHeadMark(text_sha=text_sha(HEAD), path=str(marked.record), pos=0, at=1.0)
+    marked.record.write_text(_typed_row(HEAD))
+    assert run(hold_resume.deliver_kept(marked.tab.id)) == 1
+    assert marked.typings == [] and marked.tab.kept_messages == [] and marked.tab.kept_head_typed is None
+
+
+def test_a_head_marked_by_an_earlier_look_is_typed_once_more_when_the_record_does_not_hold_it(marked):
+    marked.tab.kept_head_typed = KeptHeadMark(text_sha=text_sha(HEAD), path=str(marked.record), pos=0, at=1.0)
+    marked.record.write_text(_typed_row(agent_envelope(AGENT_MESSAGE_OPENING, "tools", "ses_sender", "cancel the build")))
+    run(hold_resume.deliver_kept(marked.tab.id))
+    assert len(marked.typings) == 1 and marked.tab.kept_messages == []
+
+
+def test_a_row_before_the_position_of_the_mark_is_not_the_typing(marked):
+    old = _typed_row(HEAD)
+    marked.record.write_text(old)
+    marked.tab.kept_head_typed = KeptHeadMark(text_sha=text_sha(HEAD), path=str(marked.record), pos=len(old.encode()),
+                                              at=1.0)
+    run(hold_resume.deliver_kept(marked.tab.id))
+    assert len(marked.typings) == 1
+
+
+def test_a_mark_of_another_message_than_the_head_is_dropped(marked):
+    marked.tab.kept_head_typed = KeptHeadMark(text_sha=text_sha("an older head"), path=str(marked.record), pos=0, at=1.0)
+    marked.record.write_text(_typed_row(HEAD))
+    run(hold_resume.deliver_kept(marked.tab.id))
+    assert len(marked.typings) == 1                                          # the row of the head was not taken for it
+
+
+def test_while_the_record_of_the_tab_is_not_bound_the_check_is_left_and_nothing_is_typed(marked, monkeypatch):
+    marked.tab.kept_head_typed = KeptHeadMark(text_sha=text_sha(HEAD), path=str(marked.record), pos=0, at=1.0)
+    monkeypatch.setattr(hold_resume, "jsonl_path_for_session", lambda _sid: None)
+    assert run(hold_resume.deliver_kept(marked.tab.id)) == 0
+    assert marked.typings == [] and marked.tab.kept_messages == [HEAD] and marked.tab.kept_head_typed is not None
+
+
+def test_when_the_conversation_was_replaced_only_the_new_record_from_the_time_of_the_mark_counts(marked, tmp_path):
+    marked.tab.kept_head_typed = KeptHeadMark(text_sha=text_sha(HEAD), path=str(tmp_path / "old.jsonl"), pos=999, at=1.0)
+    marked.record.write_text(_typed_row(HEAD, "1970-01-01T00:00:00.000Z"))   # before the mark's time
+    run(hold_resume.deliver_kept(marked.tab.id))
+    assert len(marked.typings) == 1                                          # the new conversation is told again
+    marked.tab.kept_messages, marked.tab.kept_senders, marked.tab.kept_times = [HEAD], [None], [1000.0]
+    marked.tab.kept_head_typed = KeptHeadMark(text_sha=text_sha(HEAD), path=str(tmp_path / "old.jsonl"), pos=999, at=1.0)
+    marked.record.write_text(_typed_row(HEAD))
+    run(hold_resume.deliver_kept(marked.tab.id))
+    assert len(marked.typings) == 1 and marked.tab.kept_messages == []
+
+
+def test_the_mark_is_stored_and_a_malformed_one_is_read_as_none():
+    mark = KeptHeadMark(text_sha="abc", path="/r.jsonl", pos=12, at=5.5)
+    assert KeptHeadMark.from_dict(mark.to_dict()) == mark
+    assert KeptHeadMark.from_dict({**mark.to_dict(), "path": None}).path is None
+    for broken in (None, "x", {}, {**mark.to_dict(), "pos": -1}, {**mark.to_dict(), "at": "now"},
+                   {**mark.to_dict(), "text_sha": ""}, {**mark.to_dict(), "pos": True}):
+        assert KeptHeadMark.from_dict(broken) is None

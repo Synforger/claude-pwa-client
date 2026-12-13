@@ -46,7 +46,8 @@ def env(tmp_path, monkeypatch, isolated_state, agent_folder):
 
     async def _send(session_id, text):
         env.sent.append((session_id, text))
-        return Stage.GATED if env.deliver == "gated" else Stage.DELIVERED if env.deliver else Stage.NOT_TYPED
+        return (Stage.GATED if env.deliver == "gated" else Stage.MAYBE_TYPED if env.deliver == "maybe"
+                else Stage.DELIVERED if env.deliver else Stage.NOT_TYPED)
     monkeypatch.setattr(patrol, "send_to_tab", _send)
 
     async def _told(session_id, text, sender):
@@ -196,3 +197,10 @@ def test_a_message_the_gate_refused_is_not_counted_towards_giving_up(env):
 def _age_mark_if_any(env) -> None:
     if env.tab.error_resumed is not None:
         _age_mark(env, UNTAKEN_SEC + 1)
+
+
+def test_a_message_that_may_have_been_typed_is_marked_and_counted_as_sent(env):
+    env.deliver = "maybe"
+    assert run(patrol.tick()) == {env.tab.id: SEND}
+    assert env.tab.error_resumed.sent_count == 1 and len(env.sent) == 1
+    assert run(patrol.tick()) == {} and len(env.sent) == 1              # waits for it to show in the record
