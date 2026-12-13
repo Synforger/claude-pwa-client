@@ -8,6 +8,7 @@
 
 import { createStore } from './_store.js'
 import { clearPromptState } from './promptState.js'
+import { setOverlay } from './ui.js'
 
 // Phase J-12 (= 2026-06-29、 audit-w2-residue B sweep): accounts / status を retire。
 // 真値は SessionDrawer 内 useState (= accounts、 OAuth 切替の未配線機能用) と useStatus 経由の
@@ -112,8 +113,10 @@ export function hydrate(partial) {
 }
 
 // The operator chose a tab to look at: it becomes the active one and its unread dot goes at once
-// (= ahead of the 150 ms debounce of useSessionBadges).
+// (= ahead of the 150 ms debounce of useSessionBadges). Choosing another tab also closes the Deck screen
+// (it sits over the conversation); the page of an extension stays, as it belongs to each tab.
 export function selectTab(sid) {
+  if (getSnapshot().activeId !== sid) setOverlay('deck', false)
   setActiveId(sid)
   if (getSnapshot().unreadDone[sid]) clearUnreadDone(sid)
 }

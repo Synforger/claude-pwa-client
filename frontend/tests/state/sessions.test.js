@@ -11,7 +11,9 @@ import {
   clearUnreadDone,
   hydrate,
   setSessionTiers,
+  selectTab,
 } from '../../src/state/sessions.js'
+import { getSnapshot as getUi, setOverlay } from '../../src/state/ui.js'
 
 // Phase J-1 (= 2026-06-29、 ADR-026 末尾「将来 task」 1 件目) の contract test。
 // 旧実装は内部で `.sid !== sid` で filter していたため、 runtime の Session オブジェクト
@@ -131,5 +133,40 @@ describe('setSessionTiers (the tier each overview snapshot carries)', () => {
     const before = getSnapshot()
     setSessionTiers({ a: { tier: 'normal' }, b: { busy: true }, c: { tier: 'x' } })
     expect(getSnapshot()).toBe(before)
+  })
+})
+
+describe('selectTab (the operator chooses a tab) and the Deck screen', () => {
+  beforeEach(() => {
+    reset()
+    setSessions([{ id: 'a', title: 'A' }, { id: 'b', title: 'B' }])
+    setActiveId('a')
+    setOverlay('deck', false)
+    setOverlay('extensionOpen', null)
+  })
+
+  it('closes the Deck screen when another tab is chosen', () => {
+    setOverlay('deck', true)
+    selectTab('b')
+    expect(getSnapshot().activeId).toBe('b')
+    expect(getUi().overlays.deck).toBe(false)
+  })
+
+  it('keeps the Deck screen open when the tab that is already active is chosen', () => {
+    setOverlay('deck', true)
+    selectTab('a')
+    expect(getUi().overlays.deck).toBe(true)
+  })
+
+  it('leaves the page of an extension as it is', () => {
+    setOverlay('extensionOpen', 'ext-1')
+    selectTab('b')
+    expect(getUi().overlays.extensionOpen).toBe('ext-1')
+  })
+
+  it('does not close the Deck screen when the active tab changes by another way than a choice', () => {
+    setOverlay('deck', true)
+    setActiveId('b')
+    expect(getUi().overlays.deck).toBe(true)
   })
 })
