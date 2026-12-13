@@ -159,6 +159,10 @@
   padding: 6px 10px;
 }
 .md-preview th { background: var(--bg3); font-weight: 600; }
+/* md の先頭の frontmatter の表 (= 1 列目がキー、 2 列目が値。 値の改行は見えるまま残す)。 上の表と同じ罫と色 */
+.md-preview .md-frontmatter { font-size: 12px; margin: 8px 0 16px; }
+.md-preview .md-frontmatter th { text-align: left; vertical-align: top; white-space: nowrap; }
+.md-preview .md-frontmatter td { white-space: pre-wrap; }
 .md-preview hr { border-color: var(--border); margin: 12px 0; }
 
 /* 返事の中の画像 (= 吹き出しの幅まで、 縦は画面の半分まで。 押すと大きく開く) */

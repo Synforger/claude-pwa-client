@@ -171,6 +171,7 @@ src/features/dialogs/index.js                                 | tests/features/d
 
 # --- files and notes ---
 src/features/file-preview/FilePreviewModal.jsx                | tests/features/file-preview/FilePreviewModal.render.test.jsx              | The preview shows images, documents and HTML in place, zooms images, and closes by its button, Escape or a tap outside.
+src/features/file-preview/frontMatter.js                      | tests/features/file-preview/frontMatter.test.js                           | A md opened in the preview shows its leading frontmatter as a table above the body, never as text of the body.
 src/features/file-preview/imageZoom.js                        | tests/features/file-preview/imageZoom.test.js                             | An image in the preview zooms, pans and glides with fingers, mouse or trackpad and comes to rest inside the frame.
 src/features/file-preview/openPath.js                         | tests/features/file-preview/openPath.test.js                              | A tapped path opens in the right place for its kind and device: browser, preview, folder tree or the host computer.
 src/features/file-tree/favorites.js                           | tests/features/file-tree/favorites.test.js                                | Favorites are the list the host holds, shown at once on change, and a list the device kept is moved to the host without loss.
