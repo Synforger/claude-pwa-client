@@ -337,3 +337,10 @@ def test_mine_says_which_rows_are_assigned_and_which_are_under_an_owned_project(
     assert (code, err) == (0, "")
     lines = {int(line.split("#")[1].split()[0]): line for line in out.splitlines()}
     assert lines[ids["task"]].endswith("[担当・持ち主]") and lines[other].endswith("[持ち主]") and CLIENT_TIER_ID in lines[other]
+
+
+def test_a_write_that_gave_the_question_to_a_fork_says_so_to_the_tab() -> None:
+    from backend.cli.deck_text import wrote_text  # noqa: PLC0415
+    line = wrote_text({"ok": True, "forked_to": "ses_fork1"}, "操作者に訊きました")
+    assert "ses_fork1" in line and "フォーク" in line
+    assert "フォーク" not in wrote_text({"ok": True, "forked_to": None}, "操作者に訊きました")

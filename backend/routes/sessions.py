@@ -214,13 +214,20 @@ async def fork_session(session_id: str, payload: dict = Body(...), _: str = Depe
     from_uuid = payload.get("from_uuid")
     if not isinstance(from_uuid, str) or not from_uuid:
         raise_error(400, "from_uuid_required", "from_uuid が必要です")
+    return session_row(await open_fork(session_id, from_uuid))
 
+
+async def open_fork(session_id: str, from_uuid: str | None, *, title: str | None = None) -> SessionDef:
+    """Open a fork of a tab's conversation: the conversation up to `from_uuid` (up to its latest finished turn when that is
+    `None`) written as a new claude session, and a new tab under the tab that resumes it, started at once. The tab and its
+    conversation are not touched. `title` names the fork (the tab's title and `fork` when left out). Used by the fork route and
+    by Deck (`deck/doors/fork_door.py`)."""
     parent = sessions_meta[session_id]
     new_claude_id = (await asyncio.to_thread(write_lineage, session_id, from_uuid, None)).claude_id
 
     new_meta = register_session(
         parent.agent_id,
-        title=f"{parent.title} fork",
+        title=title or f"{parent.title} fork",
         parent_id=session_id,
         resume_session_id=new_claude_id,
         # 親の account_id を必ず継ぐ (= 2026-07-22 fork 空タブ根治)。 lineage jsonl は
@@ -259,7 +266,7 @@ async def fork_session(session_id: str, payload: dict = Body(...), _: str = Depe
         await ensure_pty_session_for(new_meta.id)
     except Exception:
         logger.exception("fork_session spawn phase failed for %s", new_meta.id)
-    return session_row(new_meta)
+    return new_meta
 
 
 @router.post("/sessions/{session_id}/restart")

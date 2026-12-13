@@ -51,6 +51,12 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   shows on the operator's "your turn" screen. This tab is the row's *counterpart*: the operator answers there, or in this
   tab's chat. When the operator tells you the answer in the chat, `tabs deck answer <id> ...` records it. When they answer on
   the screen, you are told in one line (`<deck-notice kind="answered" ...>`) and read it with `tabs deck show <id>`.
+  If this tab has something else on hand when it asks (child tabs at work, another row it took up and has not finished, another
+  question of the operator's it holds), the backend forks this tab's conversation and the fork becomes the row's counterpart:
+  the answer of `tabs deck ask` names it (`forked_to`), this tab goes on with its work and does not wait for the row, and the
+  fork talks with the operator, records the answer and marks the row done (`<deck-notice kind="forked" ...>` tells the fork it
+  holds the row). The fork sleeps while it waits for the operator, and wakes on their message or the notice of the answer. With nothing else on
+  hand no fork is made and this tab waits as before.
 - **Money, what reaches other people, the guard's yes, the operator's keys: a row whose answer only a human may write** is made
   with `--needs-human`; `answer` is refused for it (the operator's screen writes it), and you wait.
 - **A wait that ends.** A row that depends on another (`link <id> depends <other>`) is told to the tab that holds it when the
