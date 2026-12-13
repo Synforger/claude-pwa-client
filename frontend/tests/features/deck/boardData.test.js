@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { applyOrder, dropIndex, foldKey, isOpen, moveBefore, orderAfterDrag, siblingIds, wayOf } from '../../../src/features/deck/boardData.js'
 import { PERSONAL_ITEMS, row } from './sampleBoard.js'
+import { PERSONAL_BOOK_ITEMS, PROVISIONAL_GOAL, REAL_GOAL } from './sampleRealBoard.js'
 
 const none = new Map()
 
@@ -54,5 +55,14 @@ describe('putting a row in a new place', () => {
     expect(next.find((item) => item.id === 3).position).toBe(1)
     expect(next.find((item) => item.id === 2).position).toBe(2)
     expect(next).toHaveLength(PERSONAL_ITEMS.length)
+  })
+})
+
+describe('the standing goal of a book in the hand\'s order', () => {
+  const goals = PERSONAL_BOOK_ITEMS.filter((item) => item.level === 'goal')
+
+  it('stands after the other goals whatever its place in the hand, as the backend puts it last', () => {
+    expect(goals.find((item) => item.permanent_key).position).toBe(1)
+    expect(siblingIds(PERSONAL_BOOK_ITEMS, null).map((id) => goals.find((item) => item.id === id).title)).toEqual([REAL_GOAL, PROVISIONAL_GOAL, '日々の用事'])
   })
 })

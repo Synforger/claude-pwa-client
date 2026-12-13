@@ -56,4 +56,17 @@ describe('the line of a dependence', () => {
     const far = ITEMS.map((item) => (item.id === 2 ? { ...item, start_planned: '2025-01-01', due: '2025-01-05' } : item))
     expect(linesOf([dependsOn(1, 3, 2)], { items: far })).toEqual([])
   })
+
+  it('is not broken by days the rows have not set: a row that waits with no start day starts the day it was made, which is not a plan', () => {
+    const unplanned = ITEMS.map((item) => (item.id === 3 ? { ...item, start_planned: null } : item))
+    expect(linesOf([dependsOn(1, 3, 2)], { items: unplanned })[0].broken).toBe(false)
+    // the row that comes first has no day of its end either: it ends where it starts
+    const noEnd = ITEMS.map((item) => (item.id === 2 ? { ...item, due: null } : item.id === 3 ? { ...item, start_planned: '2026-12-08' } : item))
+    expect(linesOf([dependsOn(1, 3, 2)], { items: noEnd })[0].broken).toBe(false)
+  })
+
+  it('is broken all the same when the row that comes first ends past the deadline of the row that waits, whatever its start', () => {
+    const late = ITEMS.map((item) => (item.id === 3 ? { ...item, start_planned: null, deadline: '2026-12-12' } : item))
+    expect(linesOf([dependsOn(1, 3, 2)], { items: late })[0].broken).toBe(true)
+  })
 })

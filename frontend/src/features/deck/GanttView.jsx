@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react'
 import { useT } from '../../i18n/t.js'
 import GanttChart from './GanttChart.jsx'
 import { ganttChart } from './ganttData.js'
+import { barDaysText } from './ganttLabel.js'
 import GanttWidth from './GanttWidth.jsx'
 import { DEFAULT_WIDTH } from './ganttRange.js'
 import { useFolds } from './foldState.js'
@@ -20,10 +21,13 @@ export default function GanttView() {
   const { books, scope, onlyYou, showClosed, showProvisional } = useTaskRows(allBooks)
   const { pressed, toggle } = useFolds()
   const [width, setWidth] = useState(DEFAULT_WIDTH)
+  const [pickedKey, setPickedKey] = useState(null)
   const chart = useMemo(
     () => (today ? ganttChart(books, { scope, onlyYou, showClosed, showProvisional, pressed, today, width }) : null),
     [books, scope, onlyYou, showClosed, showProvisional, pressed, today, width],
   )
+  const pickRow = (key) => setPickedKey((was) => (was === key ? null : key))
+  const picked = chart?.rows.find((row) => row.key === pickedKey) ?? null
   const hasRows = allBooks.some((book) => book.items.length > 0)
 
   return (
@@ -40,10 +44,16 @@ export default function GanttView() {
       {chart && chart.rows.length > 0 && (
         <>
           <div className="deck-gantt-head" data-testid="deck-gantt-head">
+            {picked && (
+              <div className="deck-gantt-picked" data-testid="deck-gantt-picked">
+                <span className="deck-gantt-picked-title">{picked.item.title}</span>
+                {picked.span && <span className="deck-gantt-picked-days">{barDaysText(picked.span, today)}</span>}
+              </div>
+            )}
             <GanttWidth width={width} onWidth={setWidth} t={t} />
           </div>
           <div className="deck-gantt-scroll" data-testid="deck-gantt-scroll">
-            <GanttChart chart={chart} today={today} toggle={toggle} t={t} />
+            <GanttChart chart={chart} today={today} toggle={toggle} pickedKey={pickedKey} onPick={pickRow} t={t} />
           </div>
         </>
       )}

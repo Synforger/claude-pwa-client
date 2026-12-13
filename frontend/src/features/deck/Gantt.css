@@ -34,7 +34,15 @@
 .deck-gantt-fold { width: auto; padding: 0 2px; color: var(--dim, #8a8f98); }
 .deck-gantt-title .deck-list-fold { flex: none; height: auto; }
 .deck-gantt-title .deck-list-fold-none { width: 14px; }
-.deck-gantt-title-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.deck-gantt-title-text {
+  min-width: 0; overflow: hidden; text-overflow: ellipsis; padding: 0; font: inherit; color: inherit; text-align: left; white-space: nowrap;
+  background: none; border: 0; cursor: pointer;
+}
+.deck-gantt-title-text[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
+/* The whole title and the days of the row the operator pressed, in the line over the chart where the width is chosen. */
+.deck-gantt-picked { flex: 1 1 12em; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; }
+.deck-gantt-picked-title { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
+.deck-gantt-picked-days { color: var(--dim, #8a8f98); }
 .deck-gantt-row-goal .deck-gantt-title-text, .deck-gantt-row-project .deck-gantt-title-text { font-weight: 700; }
 .deck-gantt-row-task .deck-gantt-title-text { font-weight: 600; }
 .deck-gantt-row-subs .deck-gantt-title { color: #9aa0a8; }

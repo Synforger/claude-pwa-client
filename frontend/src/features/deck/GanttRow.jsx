@@ -3,11 +3,11 @@
 
 import GanttBar from './GanttBar.jsx'
 import GanttTitle from './GanttTitle.jsx'
-import { dayText } from './listFormat.js'
+import { rowLabel } from './ganttLabel.js'
 
-export default function GanttRow({ row, today, toggle, t }) {
+export default function GanttRow({ row, today, toggle, picked, onPick, t }) {
   const { bar, span, kind } = row
-  const label = span ? `${row.item.title}: ${dayText(span.start, today)}${span.isPoint ? '' : ` → ${dayText(span.end, today)}`}` : row.item.title
+  const label = rowLabel(row, today)
   return (
     <div
       className={`deck-gantt-row deck-gantt-row-${kind}${row.node.isWay ? ' deck-list-way' : ''}`}
@@ -16,7 +16,7 @@ export default function GanttRow({ row, today, toggle, t }) {
       data-kind={kind}
       data-state={row.item.state}
     >
-      <GanttTitle row={row} label={label} toggle={toggle} t={t} />
+      <GanttTitle row={row} label={label} toggle={toggle} picked={picked} onPick={onPick} t={t} />
       <div className="deck-gantt-track">
         {bar && <GanttBar row={row} label={label} />}
         {bar && bar.deadlineAt !== null && (

@@ -1,6 +1,7 @@
 // The lines of dependence of the gantt: each `depends` link of a book whose two rows stand on the screen with a bar, as the line from the end
 // of the row that has to come first down (or up) to the start of the row that waits for it. A line is `broken` when the row that waits
-// starts before the first is done, or ends its bar past its deadline: the lines the gantt is for. No screen, no request.
+// starts before the first is done (by days the rows have of their own, not the day they were made), or when the first ends past the
+// waiting row's deadline: the lines the gantt is for. No screen, no request.
 
 /**
  * @typedef {object} GanttLink
@@ -26,7 +27,7 @@ export function ganttLinks(books, rows) {
       const first = placed.get(`${book.name}:${link.other_id}`)
       const waits = placed.get(`${book.name}:${link.item_id}`)
       if (!first || !waits) continue
-      const startsEarly = first.row.span.end > waits.row.span.start
+      const startsEarly = first.row.span.hasEndDay && waits.row.span.hasStartDay && first.row.span.end > waits.row.span.start
       const pastDeadline = !!waits.row.span.deadline && first.row.span.end > waits.row.span.deadline
       lines.push({
         key: `${book.name}:${link.id}`, fromAt: first.at, toAt: waits.at, fromDay: first.row.bar.to, toDay: waits.row.bar.from, broken: startsEarly || pastDeadline,

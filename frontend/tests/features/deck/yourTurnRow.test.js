@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import { counterpartOf, dueMarkOf, needsOpening, rowOf, stampText, todayText } from '../../../src/features/deck/yourTurnRow.js'
 import { ANSWERED, DECISION, FORK_TALK, OPEN_TALK, PROVISIONAL, QUESTION } from './sampleYourTurn.js'
+import { WAITING, realYourTurn } from './sampleRealBoard.js'
 
 const TODAY = '2026-12-13'
 
@@ -121,5 +122,23 @@ describe('dueMarkOf', () => {
     expect(dueMarkOf(['due_after_parent_due', 'too_many_goals'])).toBeNull()
     expect(dueMarkOf([])).toBeNull()
     expect(dueMarkOf(undefined)).toBeNull()
+  })
+})
+
+describe('the way of a question under the standing rows', () => {
+  const { open } = realYourTurn()
+
+  it('is one step, the innermost standing row, instead of the same three lines for every question', () => {
+    expect(open[0].path).toHaveLength(3)
+    expect(open[0].path.map((step) => step.permanent_key)).toEqual(['goal:daily', expect.stringContaining('project:daily:'), expect.stringContaining('task:waiting:')])
+    expect(rowOf(open[0], TODAY).way).toEqual([{ level: 'task', title: WAITING }])
+  })
+
+  it('keeps the rows of a real goal after the standing ones, and every row of a way with none', () => {
+    const standing = { permanent_key: 'goal:daily' }
+    const entry = { ...QUESTION, path: [{ id: 20, level: 'goal', title: 'Standing', ...standing }, { id: 5, level: 'project', title: 'Real project' }, { id: 6, level: 'task', title: 'Real task' }] }
+    expect(rowOf(entry, TODAY).way.map((step) => step.title)).toEqual(['Standing', 'Real project', 'Real task'])
+    expect(rowOf({ ...entry, path: [entry.path[0], { ...entry.path[1], permanent_key: 'project:daily:x' }, entry.path[2]] }, TODAY).way.map((step) => step.title)).toEqual(['Real project', 'Real task'])
+    expect(rowOf(QUESTION, TODAY).way).toHaveLength(3)
   })
 })

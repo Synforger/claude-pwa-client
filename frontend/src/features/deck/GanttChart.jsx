@@ -21,7 +21,7 @@ function dayColumns(at, days, tick) {
   return `${at + 1} / ${(next === -1 ? days.length : next) + 1}`
 }
 
-export default function GanttChart({ chart, today, toggle, t }) {
+export default function GanttChart({ chart, today, toggle, pickedKey, onPick, t }) {
   const { range, rows, links } = chart
   return (
     <div
@@ -49,7 +49,7 @@ export default function GanttChart({ chart, today, toggle, t }) {
         </div>
       </div>
       <div className="deck-gantt-body">
-        {rows.map((row) => <GanttRow key={row.key} row={row} today={today} toggle={toggle} t={t} />)}
+        {rows.map((row) => <GanttRow key={row.key} row={row} today={today} toggle={toggle} picked={row.key === pickedKey} onPick={onPick} t={t} />)}
         <GanttLinks links={links} rowCount={rows.length} rowHeight={GANTT_ROW_PX} dayCount={range.days.length} dayPx={range.dayPx} />
       </div>
     </div>

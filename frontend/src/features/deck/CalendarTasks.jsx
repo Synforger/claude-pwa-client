@@ -3,7 +3,9 @@
 // running down the whole of what it holds. The folds are the list's and the gantt's (foldState.js). The rows are read only here; the list is where
 // they are changed.
 
+import { useState } from 'react'
 import { isOpen } from './boardData.js'
+import { FIRST_ROWS, firstRows } from './calendarRows.js'
 import { useFolds } from './foldState.js'
 import { Days } from './RowFacts.jsx'
 import { ListContext } from './ListContext.js'
@@ -70,24 +72,34 @@ function Row({ node, pressed }) {
 }
 
 /**
- * @param {{ rows: ReturnType<import('./calendarRows.js').calendarRows>, today: string | null, withAgent: boolean, scopeKey: string, t: Function }} props
- *   `scopeKey` names the days the tasks are for (`today`, `week` or `month`), for the line under the title
+ * @param {{ rows: ReturnType<import('./calendarRows.js').calendarRows>, today: string | null, withAgent: boolean, scopeKey: string, limited?: boolean, t: Function }} props
+ *   `scopeKey` names the days the tasks are for (`today`, `week` or `month`), for the line under the title; `limited` (the tasks stand over the grid) writes
+ *   the first few rows only, and a button under them writes the rest and folds it again
  */
-export default function CalendarTasks({ rows, today, withAgent, scopeKey, t }) {
+export default function CalendarTasks({ rows, today, withAgent, scopeKey, limited = false, t }) {
   const { pressed, toggle } = useFolds()
+  const [showAll, setShowAll] = useState(false)
+  const cut = limited && !showAll && rows.count > FIRST_ROWS
+  const sections = cut ? firstRows(rows.sections, FIRST_ROWS) : rows.sections
   const context = { t, today, withAgent, advice: NO_ADVICE, toggle }
   return (
     <ListContext.Provider value={context}>
       <div className="deck-group-title" data-testid="deck-cal-tasks-title">{t('deck.calendar_tasks_title', { count: rows.count })}</div>
       <p className="deck-note" data-testid="deck-cal-tasks-note">{t(`deck.calendar_tasks_note_${scopeKey}`)}</p>
+      {rows.questionCount > 0 && <p className="deck-note" data-testid="deck-cal-tasks-questions">{t('deck.calendar_tasks_questions', { count: rows.questionCount })}</p>}
       {rows.sections.length === 0 && <p className="dim" data-testid="deck-cal-tasks-empty">{t('deck.calendar_tasks_empty')}</p>}
       <div className="deck-cal-tasks" data-testid="deck-cal-tasks">
-        {rows.sections.map(({ book, nodes }) => (
+        {sections.map(({ book, nodes }) => (
           <div key={book} className="deck-cal-book" data-book={book}>
             {nodes.map((node) => <Row key={node.item.id} node={node} pressed={pressed} />)}
           </div>
         ))}
       </div>
+      {limited && rows.count > FIRST_ROWS && (
+        <button type="button" className="deck-choice deck-cal-more" onClick={() => setShowAll(!showAll)} aria-expanded={showAll} data-testid="deck-cal-tasks-more">
+          {showAll ? t('deck.calendar_tasks_less') : t('deck.calendar_tasks_more', { count: rows.count - FIRST_ROWS })}
+        </button>
+      )}
     </ListContext.Provider>
   )
 }

@@ -15,7 +15,7 @@ import { toGridEvents, toTaskEvents } from './weekData.js'
 import { useWeekEvents } from './useWeekEvents.js'
 
 const DEADLINE_PREFIX = '⚑ '
-const NO_ROWS = { sections: [], count: 0 }
+const NO_ROWS = { sections: [], count: 0, questionCount: 0 }
 const WEEK_DAYS = 7
 
 /** What the days of the tasks are called: today (with the late rows), a day other than today, the few days of a narrow week, the week or the month. */

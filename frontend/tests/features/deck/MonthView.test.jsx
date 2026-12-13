@@ -28,7 +28,7 @@ import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT } from './sampleBoard.js'
 
 const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(px)
-const TASK_DAYS = 'Ship Deck / ⚑ Ship Deck / Deck core / Tables and rules / Doors for the tabs / Release notes / Where do the books live? / Spend on the extra seat?'
+const TASK_DAYS = 'Ship Deck / ⚑ Ship Deck / Deck core / Tables and rules / Doors for the tabs / Release notes'
 const BOTH = `Review / (no title) / ${TASK_DAYS}`
 const titles = () => screen.queryAllByTestId('deck-cal-title').map((node) => node.textContent)
 const openSubs = () => screen.queryAllByTestId('deck-list-fold').forEach((button) => fireEvent.click(button))
@@ -94,19 +94,22 @@ describe('the tasks of the month', () => {
     await gridText(BOTH)
     expect(container.querySelector('.deck-week-body-side')).toBeTruthy()
     openSubs()
-    expect(titles()).toEqual([
-      'Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Where do the books live?', 'Doors for the tabs', 'Deploy', 'Release notes',
-      'Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?',
-    ])
-    expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (8)')
+    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Doors for the tabs', 'Deploy', 'Release notes'])
+    expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (6)')
     expect(screen.getByTestId('deck-cal-tasks-note').textContent).toBe('Rows due or with a deadline this month, and rows being done')
     cleanup()
     widthOfTheView(700)
     const narrow = render(<MonthView />)
     await gridText(BOTH)
     expect(narrow.container.querySelector('.deck-week-body-side')).toBeNull()
-    // the subtasks opened above stay open: the folds are kept above the screens
-    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(11)
+    // the subtasks opened above stay open: the folds are kept above the screens. Over the grid only the first five rows are written, the rest is behind a button.
+    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(5)
+    expect(screen.getByTestId('deck-cal-tasks-more').textContent).toBe('Show the other 1')
+    fireEvent.click(screen.getByTestId('deck-cal-tasks-more'))
+    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(7)
+    expect(screen.getByTestId('deck-cal-tasks-more').textContent).toBe('Fold')
+    fireEvent.click(screen.getByTestId('deck-cal-tasks-more'))
+    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(5)
   })
 
   it('follow the month the grid moves to', async () => {

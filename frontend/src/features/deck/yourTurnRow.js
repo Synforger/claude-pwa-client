@@ -53,6 +53,16 @@ export function counterpartOf(id, tab) {
 export const needsOpening = (counterpart) => counterpart.kind === 'gone' || counterpart.asleep
 
 /**
+ * The steps of the way as the screen draws them: the standing rows at the head of it (the goal of the daily errands, the tab's errands, "waiting for
+ * a decision": the same three lines for every question under them) are one step, the innermost of them; the rows after them stay as they are.
+ * @param {{ id: number, level: string, title: string, permanent_key?: string | null }[]} path the rows above the subtask, the goal first; a standing row has a `permanent_key`
+ */
+function wayOf(path) {
+  const last = path.findLastIndex((step) => !!step.permanent_key)
+  return path.slice(last === -1 ? 0 : last).map((step) => ({ level: step.level, title: step.title }))
+}
+
+/**
  * @param {import('./yourTurnData.js').Entry} entry
  * @param {string | null} today the day the days are written against
  * @returns the lines of a row
@@ -67,7 +77,7 @@ export function rowOf(entry, today = null) {
     state: item.state,
     // The way from the goal down to (not including) the subtask, one step for each level, and the subtask's own title apart: the screen
     // nests the steps under their level's line and draws the title innermost.
-    way: path.map((step) => ({ level: step.level, title: step.title })),
+    way: wayOf(path),
     title: item.title,
     conclusion: clean(item.conclusion),
     waiting: clean(item.wait_condition) || clean(item.waiting_on),

@@ -2136,6 +2136,7 @@ endpoints:
               id:    { type: integer }
               level: { type: string }
               title: { type: string }
+              permanent_key: { type: string, nullable: true, description: "the key of a standing row, null for any other row" }
             required: [id, level, title]
           description: "the rows above this one, the goal first"
         links:
@@ -2923,7 +2924,7 @@ endpoints:
             type: object
             properties:
               item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
-              path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string } }, required: [id, level, title] }, description: "goal, project, task above the subtask, the goal first" }
+              path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string }, permanent_key: { type: string, nullable: true, description: "the key of a standing row, null for any other row" } }, required: [id, level, title] }, description: "goal, project, task above the subtask, the goal first" }
               order_key: { type: array, items: { anyOf: [{ type: integer }, { type: string }] }, description: "[blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it" }
             required: [item, path, order_key]
           description: "not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last"
@@ -2933,7 +2934,7 @@ endpoints:
             type: object
             properties:
               item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
-              path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string } }, required: [id, level, title] } }
+              path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string }, permanent_key: { type: string, nullable: true, description: "the key of a standing row, null for any other row" } }, required: [id, level, title] } }
             required: [item, path]
           description: "done within the last 7 days (counted from the last move to done, as a fork of Deck is kept after its row is closed), newest first, with the answer in the row (the screen shows them under `answered`)"
         proposals:
@@ -2955,7 +2956,7 @@ endpoints:
                     id:      { type: integer, nullable: true, description: "the id of the entry, null for a provisional row that is in no proposal" }
                     kind:    { type: string, enum: [add, change], description: "add = a row put forward as provisional; change = a change to a row that is there, not written until it is confirmed" }
                     item:    { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
-                    path:    { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string } }, required: [id, level, title] }, description: "the rows above the row, the goal first" }
+                    path:    { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string }, permanent_key: { type: string, nullable: true, description: "the key of a standing row, null for any other row" } }, required: [id, level, title] }, description: "the rows above the row, the goal first" }
                     changes: { type: object, description: "for a change: `{field: {from, to}}` of title, done_condition, deadline and deadline_with (from and to as written), and of parent_id (from and to as `{id, level, title}` or null)" }
                     cancel:  { type: string, nullable: true, description: "for a change: the reason, when the row is to be cancelled" }
                   required: [id, kind, item, path, changes, cancel]

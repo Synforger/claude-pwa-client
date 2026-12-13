@@ -13,14 +13,20 @@ const OPEN_LEVELS = new Set(['goal', 'project'])
 
 export const isClosed = (item) => CLOSED_STATES.has(item.state)
 
+/** Whether a row is a standing goal (the one that holds the daily errands: it has a `permanent_key` and never ends). */
+export const isStanding = (item) => item.level === 'goal' && !!item.permanent_key
+
 /** Whether a row is left out for being provisional (put forward by a tab, not decided yet) while the bar does not ask for those. */
 export const isHiddenProvisional = (item, showProvisional) => !showProvisional && item.state === 'provisional'
 
 export const rowKey = (item) => `${item.book}:${item.id}`
 
-const byPositionThenId = (a, b) => a.position - b.position || a.id - b.id
 
-/** The rows grouped by their parent (`null` for the goals, and for a row whose parent is not among the rows), each group in the hand's order. */
+// The standing goal stands after the others, as the backend puts it last in the one order of what to do (rules/hand_position.py).
+const byPositionThenId = (a, b) => Number(isStanding(a)) - Number(isStanding(b)) || a.position - b.position || a.id - b.id
+
+/** The rows grouped by their parent (`null` for the goals, and for a row whose parent is not among the rows), each group in the hand's order,
+ *  the standing goal last of the goals. */
 export function childrenByParent(items) {
   const known = new Set(items.map((item) => item.id))
   const groups = new Map()

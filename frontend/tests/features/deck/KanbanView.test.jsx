@@ -17,6 +17,7 @@ import { resetFolds, toggleFold } from '../../../src/features/deck/foldState.js'
 import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, TODAY, row } from './sampleBoard.js'
+import { PROVISIONAL_GOAL, REAL_ITEMS_RESPONSE, REAL_GOAL } from './sampleRealBoard.js'
 
 const withRows = (...rows) => ({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: [...ITEMS_RESPONSE.books[0].items, ...rows] }] })
 // Two tasks given to the operator: one in "Deck core" (band `personal:2`) and one in "Deploy" (band `personal:3`).
@@ -296,5 +297,26 @@ describe('dragging a card to another column', () => {
     dragTo('Mine', cellOf('personal:2', 'doing'))
     expect((await screen.findByTestId('deck-kanban-move-failed')).textContent).toContain('network')
     expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull()
+  })
+})
+
+describe('the standing goal of a notebook in the shape of the operator\'s', () => {
+  it('puts the band of the real goal first and the band of the standing goal after them, open, so that the cards of the errands are in sight', async () => {
+    api.fetchItems.mockResolvedValue(REAL_ITEMS_RESPONSE)
+    await show()
+    const goals = screen.getAllByTestId('deck-kanban-goal')
+    expect(goals.map((node) => within(node).getByTestId('deck-kanban-goal-title').textContent)).toEqual([REAL_GOAL, PROVISIONAL_GOAL, '日々の用事', '日々の用事'])
+    const standing = goals[2]
+    expect(within(standing).queryAllByTestId('deck-kanban-lane').length).toBeGreaterThan(0)
+    expect(within(standing).queryByTestId('deck-kanban-goal-count')).toBeNull()
+  })
+
+  it('says how many cards a band holds when the operator has shut it', async () => {
+    api.fetchItems.mockResolvedValue(REAL_ITEMS_RESPONSE)
+    await show()
+    fireEvent.click(within(screen.getAllByTestId('deck-kanban-goal')[2]).getByTestId('deck-kanban-goal-fold'))
+    const standing = screen.getAllByTestId('deck-kanban-goal')[2]
+    expect(within(standing).queryAllByTestId('deck-kanban-lane')).toHaveLength(0)
+    expect(within(standing).getByTestId('deck-kanban-goal-count').textContent).toBe('9 cards')
   })
 })

@@ -102,9 +102,9 @@ describe('today', () => {
     render(<TodayView />)
     await waitFor(() => expect(titles()).toHaveLength(3))
     fireEvent.click(screen.getByTestId('deck-today-next'))
-    await waitFor(() => expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (3)'))
+    await waitFor(() => expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (2)'))
     openSubs()
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Where do the books live?'])
+    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
   })
 
   it('shows a task as a row with its level, state, days and tier, and a subtask without a name tag inside the region of its task once it is pressed open', async () => {

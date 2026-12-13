@@ -17,6 +17,7 @@ import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, getSnapshot as getDeckSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
 import { getSnapshot as getSessionsSnapshot, setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
+import { WAITING, realYourTurn } from './sampleRealBoard.js'
 import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => {
@@ -450,5 +451,18 @@ describe('the proposals', () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [] })
     await proposalsView()
     expect(screen.getByTestId('deck-proposals-empty')).not.toBeNull()
+  })
+})
+
+describe('a notebook in the shape of the operator\'s: the questions stand under the standing rows', () => {
+  it('shows the way of each question as one line, "waiting for a decision", where the same three lines stood, and shows all of the twenty questions', async () => {
+    api.fetchYourTurn.mockResolvedValue(realYourTurn())
+    await show()
+    await waitFor(() => expect(screen.getAllByTestId('deck-row')[0].querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(1))
+    const rows = screen.getAllByTestId('deck-row')
+    expect(rows).toHaveLength(22)
+    for (const row of rows) expect([...row.querySelectorAll('[data-testid="deck-row-way-step"]')].map((step) => step.textContent)).toEqual([WAITING])
+    expect(screen.getAllByTestId('deck-answered-row')).toHaveLength(4)
+    for (const row of screen.getAllByTestId('deck-answered-row')) expect(row.querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(1)
   })
 })
