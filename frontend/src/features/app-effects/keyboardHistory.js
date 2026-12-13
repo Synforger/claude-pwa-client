@@ -4,12 +4,18 @@
 // and the times the page was left with one open. useKeyboardLog.js feeds the events in and adds the counts to its
 // lines; ChatInput.jsx marks the places where it replaces the text of its field, and useCompositionClose.js the times
 // the page was left. Nothing is sent from here, and no text is kept: only counts, seconds and booleans.
+// It also keeps the last few seconds of what happened on the screen (the tab changed, the field was disabled or taken
+// out of the page, a script took the focus off), so the line written as a field loses the focus can name them.
 
 const MS_PER_TENTH_SECOND = 100
 // A conversion committed in kana counts only from this many characters: a single one is often meant as it is.
 const KANA_ONLY_MIN_LENGTH = 2
 // This many kana-only commits in a row are taken as the keyboard offering no candidates.
 const NO_CONVERSION_STREAK = 2
+// The screen events that a line carries are the ones this long before it.
+const RECENT_SCREEN_WINDOW_MS = 2_000
+// Older events are dropped; this many are enough for a window of seconds.
+const RECENT_SCREEN_MAX_COUNT = 20
 
 const CONVERTED_CHARACTER = /[\p{Script=Han}\p{Script=Katakana}]/u
 const HIRAGANA_CHARACTER = /\p{Script=Hiragana}/u
@@ -53,6 +59,7 @@ export function createKeyboardHistory({ now = () => Date.now() } = {}) {
   let wasNoConversionSeen = false
   let hiddenWhileComposing = 0
   let closedOnHide = 0
+  let screenEvents = []
 
   return {
     // The page went to the background. `visibilitychange` and `pagehide` both report it; it counts once.
@@ -96,6 +103,22 @@ export function createKeyboardHistory({ now = () => Date.now() } = {}) {
     // The page closed an open conversion as it went to the background.
     noteClosedOnHide() {
       closedOnHide += 1
+    },
+
+    // Something happened on the screen that may take the focus off a field. `kind` names it ('tab-changed',
+    // 'tab-emptied', 'input-disabled', 'input-enabled', 'input-detached', 'script-blur', 'script-focus-elsewhere')
+    // and `by` is where it came from, when that is known (a short place in the code, never text of the user).
+    noteScreenEvent(kind, by = null) {
+      const event = { kind, at: now(), by }
+      screenEvents = [...screenEvents, event].slice(-RECENT_SCREEN_MAX_COUNT)
+    },
+
+    // The screen events of the last few seconds, the oldest first, with how long ago each one was.
+    recentScreenEvents() {
+      const current = now()
+      return screenEvents
+        .filter(({ at }) => current - at <= RECENT_SCREEN_WINDOW_MS)
+        .map(({ kind, at, by }) => ({ kind, agoSec: tenthsOfSeconds(current - at), by }))
     },
 
     noteTerminalFocus() {

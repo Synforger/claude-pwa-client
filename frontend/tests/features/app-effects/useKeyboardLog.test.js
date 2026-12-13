@@ -3,6 +3,8 @@
 // The keyboard log writes one `keyboard:focus` line when a field that takes text gets the focus and one
 // `keyboard:composition` line when it leaves, so the record shows which field held the keyboard and whether a
 // Japanese conversion started in it. It never keeps what is typed, and a field tapped again and again is thinned out.
+// The line of a leave also names how the focus left, where it went, the state of the field and the screen events of the
+// two seconds before; a conversion left open is looked at again a little later.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { watchKeyboard, watchRollovers, describeField } from '../../../src/features/app-effects/useKeyboardLog.js'
 import { createKeyboardHistory } from '../../../src/features/app-effects/keyboardHistory.js'
@@ -11,12 +13,46 @@ import { ROLLOVER_OPENING } from '../../../src/features/chat/agentMessage.js'
 let send
 let clock
 let stop
+let tabId
+let tabListeners
+let scheduled
 
 function start() {
   clock = 1_000
   send = vi.fn()
+  tabId = 'tab-1'
+  tabListeners = new Set()
+  scheduled = []
   const now = () => clock
-  stop = watchKeyboard({ doc: document, win: window, send, now, history: createKeyboardHistory({ now }) })
+  const sessions = {
+    subscribe: (listener) => { tabListeners.add(listener); return () => tabListeners.delete(listener) },
+    activeId: () => tabId,
+  }
+  const schedule = (fn) => {
+    const task = { fn, cancelled: false }
+    scheduled.push(task)
+    return () => { task.cancelled = true }
+  }
+  stop = watchKeyboard({
+    doc: document, win: window, send, now, history: createKeyboardHistory({ now }), sessions, schedule,
+  })
+}
+
+function showTab(id) {
+  tabId = id
+  for (const listener of tabListeners) listener()
+}
+
+// Runs what the watcher asked to run later, skipping what it cancelled.
+function runScheduled() {
+  for (const task of scheduled.splice(0)) if (!task.cancelled) task.fn()
+}
+
+// MutationObserver reports in a microtask.
+const settleMutations = () => new Promise(resolve => setTimeout(resolve, 0))
+
+function leaveTo(field, relatedTarget) {
+  field.dispatchEvent(new FocusEvent('focusout', { bubbles: true, relatedTarget }))
 }
 
 function compose(field) {
@@ -52,6 +88,8 @@ beforeEach(() => {
            autocapitalize="off" enterkeyhint="send" type="text" />
     <textarea class="xterm-helper-textarea extra" readonly inputmode="none"></textarea>
     <div contenteditable="true" id="editable"></div>
+    <div class="inputarea" id="area"><textarea data-testid="boxed-input"></textarea></div>
+    <iframe id="frame" class="extension-iframe"></iframe>
     <button id="button">Send</button>
     <input type="checkbox" id="check" />
   `
@@ -260,6 +298,175 @@ describe('watchKeyboard', () => {
     clock += 6_000
     rollover('shown', 'u4')
     expect(history.snapshot()).toMatchObject({ rolloverCount: 1, sinceRolloverSec: 6 })
+  })
+
+  describe('how the focus left', () => {
+    function leftComposing(field) {
+      field.focus()
+      compose(field)
+    }
+    const compositionLine = () => lines('keyboard:composition').at(-1)
+
+    it('names the element that the focus went to on a focusout, and says it is another element', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      leaveTo(field, document.querySelector('#button'))
+
+      expect(compositionLine().leave).toMatchObject({
+        via: 'focusout', to: { tag: 'button', name: 'button' }, toIsSameElement: false,
+        disabled: false, readonly: false, isConnected: true, visibility: 'visible', hiddenBy: null,
+        detachedAgoSec: null, removedRoot: null,
+      })
+      expect(typeof compositionLine().leave.documentHasFocus).toBe('boolean')
+    })
+
+    it('names an iframe that the focus went into', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      leaveTo(field, document.querySelector('#frame'))
+
+      expect(compositionLine().leave).toMatchObject({ to: { tag: 'iframe', name: 'extension-iframe' } })
+    })
+
+    it('says the focus went nowhere known when a focusout has no related target', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      leaveTo(field, null)
+
+      expect(compositionLine().leave).toMatchObject({ via: 'focusout', to: null, toIsSameElement: null })
+    })
+
+    it('says a field that was disabled under the focus is, and puts the change among the recent events', async () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      clock += 500
+      field.disabled = true
+      await settleMutations()
+      clock += 300
+      leaveTo(field, null)
+
+      expect(compositionLine().leave).toMatchObject({ disabled: true })
+      expect(compositionLine().recentScreenEvents).toEqual([{ kind: 'input-disabled', agoSec: 0.3, by: null }])
+    })
+
+    it('names the part that hides the field, by its class', () => {
+      const field = document.querySelector('[data-testid=boxed-input]')
+      leftComposing(field)
+      document.querySelector('#area').style.display = 'none'
+      leaveTo(field, null)
+
+      expect(compositionLine().leave).toMatchObject({ hiddenBy: { tag: 'div', name: 'inputarea' } })
+    })
+
+    it('tells a field taken out of the page with its part, when a focusin on another field comes with no focusout', async () => {
+      const field = document.querySelector('[data-testid=boxed-input]')
+      leftComposing(field)
+      clock += 2_000
+      document.querySelector('#area').remove()
+      await settleMutations()
+      clock += 1_500
+      const other = document.querySelector('[data-testid=chat-input]')
+      other.focus()
+
+      expect(compositionLine()).toMatchObject({ name: 'boxed-input', leftComposing: true })
+      expect(compositionLine().leave).toMatchObject({
+        via: 'focusin', isConnected: false, to: { name: 'chat-input' }, toIsSameElement: false,
+        detachedAgoSec: 1.5, removedRoot: { tag: 'div', name: 'inputarea' },
+      })
+      // The test's own `focus()` call is a script that took the focus elsewhere.
+      expect(compositionLine().recentScreenEvents.map(({ kind }) => kind)).toEqual([
+        'input-detached', 'script-focus-elsewhere',
+      ])
+    })
+
+    it('tells a focusin on the same element with no focusout apart from one on a new element', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+
+      expect(compositionLine().leave).toMatchObject({
+        via: 'focusin', isConnected: true, to: { name: 'chat-input' }, toIsSameElement: true,
+      })
+    })
+
+    it('puts a tab change and the tab list emptying among the recent events, and drops what is older than two seconds', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      showTab('tab-2')
+      clock += 2_500
+      showTab(null)
+      clock += 500
+      showTab(null)
+      leaveTo(field, null)
+
+      expect(compositionLine().recentScreenEvents).toEqual([{ kind: 'tab-emptied', agoSec: 0.5, by: null }])
+    })
+
+    it('names the place in the code that took the focus off the field, without the host of the page', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      field.blur()
+
+      const [event] = compositionLine().recentScreenEvents
+      expect(event.kind).toBe('script-blur')
+      expect(event.by).toEqual(expect.any(String))
+      expect(event.by).not.toMatch(/https?:\/\//)
+    })
+
+    it('names a script that put the focus on another element while the field held it', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      document.querySelector('[data-testid=terminal-input]').focus()
+
+      expect(compositionLine().recentScreenEvents.map(({ kind }) => kind)).toEqual(['script-focus-elsewhere'])
+    })
+
+    it('puts the page\'s own blur and focus back when it stops', () => {
+      const { blur, focus } = window.HTMLElement.prototype
+      expect(blur.name).toBe('blurWrapper')
+      stop()
+      expect(window.HTMLElement.prototype.blur.name).toBe('blur')
+      expect(window.HTMLElement.prototype.focus.name).toBe('focus')
+      start()
+      expect(focus.name).toBe('focusWrapper')
+    })
+
+    it('looks again a little later after a conversion was left open, and says what holds the focus then', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      const terminal = document.querySelector('[data-testid=terminal-input]')
+      terminal.focus()
+      expect(lines('keyboard:left-settled')).toHaveLength(0)
+      runScheduled()
+
+      expect(lines('keyboard:left-settled')).toMatchObject([{
+        leaveId: compositionLine().leaveId, name: 'chat-input', activeElement: { name: 'terminal-input' },
+        fieldHoldsFocus: false, fieldIsConnected: true,
+      }])
+    })
+
+    it('says the field holds the focus again when it got it back by then', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      leaveTo(field, null)
+      field.focus()
+      runScheduled()
+
+      expect(lines('keyboard:left-settled')[0]).toMatchObject({ fieldHoldsFocus: true })
+    })
+
+    it('does not look again after a leave with no conversion open, or once it stopped', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      field.focus()
+      field.blur()
+      runScheduled()
+      leftComposing(field)
+      field.blur()
+      stop()
+      runScheduled()
+
+      expect(lines('keyboard:left-settled')).toHaveLength(0)
+    })
   })
 
   it('stops watching when told to', () => {
