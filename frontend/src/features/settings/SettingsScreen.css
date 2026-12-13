@@ -247,6 +247,7 @@
 }
 .settings-tier-path { overflow-wrap: anywhere; }
 .settings-tiers-hint { margin-bottom: 8px; }
+.settings-tiers-group { margin: 12px 0 6px; }
 
 /* 固定しているタブ */
 .settings-tab-title {

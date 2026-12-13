@@ -1,5 +1,6 @@
 // What the cards of the table of accounts by tier on the settings screen compute: the names of the tiers, the tiers a
-// row can be added for, and the update of `PUT /settings` a card sends. Pure.
+// row can be added for, which rows are hierarchies, and the request a card sends (an update of `PUT /settings`, or the
+// body of the write of a hierarchy). Pure.
 
 /** mark → the name of its tier, for the tiers a tab of the list works in. The settings answer gives the mark of each
  *  tab (`tab_marks`) and no name; the name comes from the tab's row of the list (`tier`). */
@@ -28,9 +29,17 @@ export function labelOfTier(tier) {
 /** The key of the `default` in `writtenKey`; a mark is hex digits, so no row has it. */
 export const DEFAULT_KEY = 'default'
 
-/** Which card an update writes: the mark of its row, or `DEFAULT_KEY`. */
-export function writtenKey(update) {
-  return Object.keys(update.tier_accounts.tiers ?? {})[0] ?? DEFAULT_KEY
+/** Which card a request writes: the mark of its row, or `DEFAULT_KEY`. A request is `{ update }` (PUT /settings) or
+ *  `{ body }` (POST /settings/tier-accounts/hierarchy). */
+export function writtenKey(request) {
+  if (request.body) return request.body.hierarchy
+  return Object.keys(request.update.tier_accounts.tiers ?? {})[0] ?? DEFAULT_KEY
+}
+
+/** The rows of the table that are hierarchies, and those of single tiers, each by name. → [[mark, row]] */
+export function splitRows(table) {
+  const rows = Object.entries(table.tiers).sort(([, a], [, b]) => a.label.localeCompare(b.label))
+  return { hierarchies: rows.filter(([, row]) => row.hierarchy), singles: rows.filter(([, row]) => !row.hierarchy) }
 }
 
 /** Writes the row of `mark`, or removes it (`row` null). */
@@ -38,7 +47,8 @@ export function rowUpdate(mark, row) {
   return { tier_accounts: { tiers: { [mark]: row } } }
 }
 
-/** Writes the accounts of every tier that has no row. */
-export function defaultUpdate({ parent, child }) {
-  return { tier_accounts: { default: { parent, child } } }
+/** The body of the write of a hierarchy as a whole: its row (`mark` null = every tier no hierarchy holds) and the accounts
+ *  of all the tiers in it. A row that is not there yet needs its `label`. */
+export function hierarchyBody(mark, { label, parent, child }) {
+  return { hierarchy: mark ?? DEFAULT_KEY, parent, child, ...(mark && label ? { label } : {}) }
 }

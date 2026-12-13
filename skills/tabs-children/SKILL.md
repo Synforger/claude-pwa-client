@@ -13,10 +13,11 @@ running when the parent restarts. Use `tabs` from the parent:
 tabs new <title> <task file>      open a child; the task becomes its first message
          [--model <name>] [--effort <level>]   the child's model and effort (the agent's launch script takes only values it allows)
          [--account <account>]    the account the child belongs to (see below); the answer prints the account it runs on
-tabs tier-account <tab> --label <name> --parent <account> --child <account> | <tab> --remove | --default ...
+tabs tier-account <tab> --label <name> --parent <account> --child <account> | <tab> --hierarchy --label ... | <tab> --remove | --default ...
                                   the account of the tab of a tier and of the children it opens, for the tier the named
-                                  tab works in; it also changes which account the existing tabs belong to. Change it
-                                  only when the operator asks. A child cannot run it
+                                  tab works in; it also changes which account the existing tabs belong to. `--hierarchy`
+                                  and `--default` set every tier of a folder at once and remove the rows set one by one
+                                  inside it. Change it only when the operator asks. A child cannot run it
 tabs children [--summary]         list the children this tab opened (id, memo state, what its Claude is doing, title)
 tabs close <child id|fork id> [--force]
                                   close a child and clear its memo and untouched top page; a child still working needs --force.

@@ -1,8 +1,10 @@
 // 設定の画面の値を持つ hook: 開いた時に読み、 変えた時と続けた時に読み直す。
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { continueAccount, fetchSameLogins, fetchSettings, updateApiSourceSettings, updateSettings } from './settingsApi.js'
+import {
+  continueAccount, fetchSameLogins, fetchSettings, updateApiSourceSettings, updateSettings, updateTierHierarchy,
+} from './settingsApi.js'
 
-/** → { view, sameLogins, loadedAt, error, save(patch), saveApiSource(source, values), continueTabs(account), reload() }。
+/** → { view, sameLogins, loadedAt, error, save(patch), saveApiSource(source, values), saveHierarchy(body), continueTabs(account), reload() }。
  *  view = null の間は読み込み中。 sameLogins = 口座の id → 同じ口座でログインしている別の口座の id (= 読めない間は空)。
  *  loadedAt = view を受け取った時刻 (epoch 秒。 戻る時刻が過ぎたかと今日の曜日を、 描くたびに時計を読まずに決める)。 */
 export function useSettings() {
@@ -52,6 +54,16 @@ export function useSettings() {
     return result
   }, [])
 
+  /** 階層 (か default) の口座を一括で書く。 → { ok, answer, view } か { ok: false, reasons }。 通れば画面の値を読み直した値にする。 */
+  const saveHierarchy = useCallback(async (body) => {
+    const result = await updateTierHierarchy(body)
+    if (!result.ok) return result
+    const fresh = await fetchSettings()
+    setView(fresh)
+    setLoadedAt(Date.now() / 1000)
+    return { ...result, view: fresh }
+  }, [])
+
   /** その口座の止まったタブを続ける。 → continueAccount の答え。 続けたら読み直す。 */
   const continueTabs = useCallback(async (account) => {
     const result = await continueAccount(account)
@@ -59,5 +71,5 @@ export function useSettings() {
     return result
   }, [reload])
 
-  return { view, sameLogins, loadedAt, error, save, saveApiSource, continueTabs, reload }
+  return { view, sameLogins, loadedAt, error, save, saveApiSource, saveHierarchy, continueTabs, reload }
 }

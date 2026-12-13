@@ -452,7 +452,8 @@ it, and **a child tab starts on the default account** (it does not take its pare
 "tier_accounts": {
   "default": { "parent": "personal", "child": "personal" },
   "tiers": {
-    "3f2a9c01d4e7": { "label": "Company", "parent": "work", "child": "personal" }
+    "3f2a9c01d4e7": { "label": "Company", "parent": "work", "child": "personal",
+                      "hierarchy": true, "above": [] }
   }
 }
 ```
@@ -462,12 +463,28 @@ written in no setting, answer or log. You do not make the mark yourself: name a 
 
 ```sh
 tabs tier-account <tab id or name> --label Company --parent work --child personal
+tabs tier-account <tab id or name> --hierarchy --label Company --parent work --child personal
 tabs tier-account <tab id or name> --remove
 tabs tier-account --default --parent personal --child personal
 ```
 
 The settings screen writes the same table (`tier_accounts` of `GET` / `PUT /settings`). A row covers its tier and the
 tiers in its folder, and the longest one wins. A tier no row covers takes `default`.
+
+### Hierarchies: setting a whole folder of tiers at once
+
+A row with `"hierarchy": true` is a hierarchy: a tier and all the tiers in its folder. `default` is always the
+hierarchy of every tier that no other hierarchy holds. Writing a hierarchy (`tabs tier-account <tab> --hierarchy ...`,
+`--default`, or the settings screen's "Save (the tiers inside too)", which is
+`POST /settings/tier-accounts/hierarchy` with `{"hierarchy": "<mark>" | "default", "parent", "child", "label"?}`) gives
+all of its tiers the same `parent` and `child`: it writes the hierarchy's row and **removes the rows of single tiers
+inside it** that were set one by one. Rows outside it, other hierarchies and their own rows stay. The answer carries the
+counts of the tabs it changed, as every write of the table does, and how many rows it removed (`removed_rows`).
+
+A row inside a hierarchy is found by `above`: the marks of the tiers that hold the row's tier, which the client writes
+with the row. A row written before `above` was kept gets it from the tabs that work in its tier; where no tab tells it,
+the row counts as inside no hierarchy, so only a write of `default` removes it. A hierarchy inside another hierarchy is
+a hierarchy row, so the outer one's write keeps it, and removes the rows of single tiers in both.
 
 ### Which account a child starts on
 

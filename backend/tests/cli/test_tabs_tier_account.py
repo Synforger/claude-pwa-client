@@ -29,10 +29,12 @@ def _not_a_child(monkeypatch):
     (["--child", "personal", "--parent", "work", "--label", "L", "a tab's name"],
      {"tab": "a tab's name", "label": "L", "parent": "work", "child": "personal"}),
     (["ses_a", "--remove"], {"tab": "ses_a", "remove": "true"}),
+    (["--hierarchy", "ses_a", "--label", "L", "--parent", "work", "--child", "personal"],
+     {"tab": "ses_a", "hierarchy": "true", "label": "L", "parent": "work", "child": "personal"}),
     (["--default", "--parent", "personal", "--child", "personal"],
      {"default": "true", "parent": "personal", "child": "personal"}),
 ])
-def test_the_three_forms_are_sent_as_they_are(words, form, capsys):
+def test_the_four_forms_are_sent_as_they_are(words, form, capsys):
     calls = _Calls(body={"applied": APPLIED, "parent": "work", "child": "personal", "label": "L"})
     assert tier_account.run(words, calls) == 0
     assert calls.made == [("/tier-accounts", form)]
@@ -43,11 +45,26 @@ def test_the_three_forms_are_sent_as_they_are(words, form, capsys):
     [], ["ses_a"], ["ses_a", "--parent", "work", "--child", "personal"], ["--label", "L", "--parent", "w", "--child", "p"],
     ["ses_a", "--remove", "--parent", "work"], ["--default", "--parent", "work"], ["ses_a", "ses_b", "--remove"],
     ["ses_a", "--label", "L", "--parent", "work", "--child"], ["ses_a", "--force"],
+    ["ses_a", "--hierarchy", "--parent", "work", "--child", "personal"],       # a hierarchy needs its name
+    ["ses_a", "--hierarchy", "--remove"], ["--default", "--hierarchy", "--parent", "work", "--child", "work"],
 ])
 def test_other_words_send_nothing(words, capsys):
     calls = _Calls()
     assert tier_account.run(words, calls) == 2 and calls.made == []
     assert "usage: tabs tier-account" in capsys.readouterr().err
+
+
+def test_a_hierarchy_and_the_default_say_how_many_single_rows_they_removed(capsys):
+    body = {"applied": APPLIED, "parent": "work", "child": "personal", "label": "L", "removed_rows": 2}
+    assert tier_account.run(["ses_a", "--hierarchy", "--label", "L", "--parent", "work", "--child", "personal"],
+                            _Calls(body={**body, "hierarchy": True})) == 0
+    assert "written: L (hierarchy)  parent=work  child=personal  (rows of single tiers inside removed: 2)" in capsys.readouterr().out
+    assert tier_account.run(["--default", "--parent", "work", "--child", "personal"],
+                            _Calls(body={**body, "default": True})) == 0
+    assert "written: default  parent=work  child=personal  (rows of single tiers inside removed: 2)" in capsys.readouterr().out
+    assert tier_account.run(["ses_a", "--label", "L", "--parent", "work", "--child", "personal"],
+                            _Calls(body=body)) == 0
+    assert "removed" not in capsys.readouterr().out.splitlines()[0]
 
 
 def test_a_child_tab_cannot_change_the_accounts_of_a_tier(monkeypatch, capsys):

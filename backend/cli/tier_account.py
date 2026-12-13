@@ -1,11 +1,14 @@
 """`tabs tier-account`: the account the tab of a tier belongs to, and the one its child tabs start on.
 
     tabs tier-account <tab id or name> --label <name> --parent <account> --child <account>
+    tabs tier-account <tab id or name> --hierarchy --label <name> --parent <account> --child <account>
     tabs tier-account <tab id or name> --remove
     tabs tier-account --default --parent <account> --child <account>
 
 The first writes the row of the table of accounts by tier (`tier_accounts` of the client's configuration) for the tier
-the named tab works in, and the tiers in its folder follow it. `--default` writes what the tiers without a row take. The
+the named tab works in, and the tiers in its folder follow it. `--hierarchy` writes that row as a hierarchy: every
+tier in its folder takes these accounts, so the rows of single tiers inside it are removed (the answer says how many).
+`--default` writes what the tiers without a row take, the same way for the tiers no hierarchy holds. The
 tier is named by a tab, so nobody types its path, and no answer prints it; `--label` is the name the settings screen
 shows the row by.
 
@@ -25,6 +28,7 @@ import sys
 from collections.abc import Callable
 
 USAGE = ("tabs tier-account <tab id or name> --label <name> --parent <account> --child <account>\n"
+         "       tabs tier-account <tab id or name> --hierarchy --label <name> --parent <account> --child <account>\n"
          "       tabs tier-account <tab id or name> --remove\n"
          "       tabs tier-account --default --parent <account> --child <account>")
 #: The options that take a value
@@ -41,14 +45,15 @@ def parse(argv: list[str]) -> dict[str, str] | None:
             if word[2:] in form or not words or not words[0].strip():
                 return None
             form[word[2:]] = words.pop(0).strip()
-        elif word in ("--remove", "--default"):
+        elif word in ("--remove", "--default", "--hierarchy"):
             form[word[2:]] = "true"
         elif word.startswith("--") or "tab" in form:
             return None
         else:
             form["tab"] = word
     given = set(form)
-    forms = ({"tab", "label", "parent", "child"}, {"tab", "remove"}, {"default", "parent", "child"})
+    forms = ({"tab", "label", "parent", "child"}, {"tab", "hierarchy", "label", "parent", "child"}, {"tab", "remove"},
+             {"default", "parent", "child"})
     return form if given in forms else None
 
 
@@ -80,8 +85,11 @@ def _refusal(status: int, body: object) -> str:
 
 
 def _written_line(body: dict) -> str:
+    inside = f"  (rows of single tiers inside removed: {body.get('removed_rows', 0)})"
     if body.get("default"):
-        return f"written: default  parent={body.get('parent')}  child={body.get('child')}"
+        return f"written: default  parent={body.get('parent')}  child={body.get('child')}{inside}"
+    if body.get("hierarchy"):
+        return f"written: {body.get('label')} (hierarchy)  parent={body.get('parent')}  child={body.get('child')}{inside}"
     if body.get("parent"):
         return f"written: {body.get('label')}  parent={body.get('parent')}  child={body.get('child')}"
     if body.get("removed"):

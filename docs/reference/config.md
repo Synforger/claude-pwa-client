@@ -152,7 +152,8 @@ the account the child tabs it opens start on (`child`).
 "tier_accounts": {
   "default": { "parent": "personal", "child": "personal" },
   "tiers": {
-    "3f2a9c01d4e7": { "label": "Company", "parent": "work", "child": "personal" }
+    "3f2a9c01d4e7": { "label": "Company", "parent": "work", "child": "personal",
+                      "hierarchy": true, "above": [] }
   }
 }
 ```
@@ -160,7 +161,10 @@ the account the child tabs it opens start on (`child`).
 - `default` (optional): what a tier without a row takes. Without it, a tab stays on the account it has and a child starts
   on the default account
 - `tiers`: one row per tier, keyed by the first 12 hex digits of the sha256 of the tier's path. `label`, `parent` and
-  `child` are all required; `parent` and `child` are keys of `accounts`. A row also covers the tiers in its folder
+  `child` are all required; `parent` and `child` are keys of `accounts`. A row also covers the tiers in its folder.
+  `hierarchy` (optional, true or false) marks a row written for all the tiers in its folder at once, and `above` (written
+  by the client) lists the marks of the tiers that hold the row's tier; see
+  [Hierarchies](account-fallback.md#hierarchies-setting-a-whole-folder-of-tiers-at-once)
 
 Write it with `tabs tier-account` or the settings screen, which make the key from a tab that works in the tier and also
 bring the existing tabs in line. Details: [`account-fallback.md`](account-fallback.md#accounts-by-tier)

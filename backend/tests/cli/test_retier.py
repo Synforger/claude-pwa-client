@@ -175,6 +175,18 @@ def test_a_new_key_that_already_holds_something_else_is_left_and_counted(sample,
     assert "変えなかった行: 1 件" in capsys.readouterr().out
 
 
+def test_a_row_inside_a_hierarchy_keeps_the_marks_of_the_tiers_above_it_after_the_move(sample):
+    config = sample.config()
+    config["tier_accounts"]["tiers"][tier_mark(OLD_SUB)]["above"] = [tier_mark(OLD_TOP)]
+    config["tier_accounts"]["tiers"]["0123456789ab"] = {**account_row("not known"), "above": [tier_mark(OLD_TOP)]}
+    paths.CONFIG_PATH.write_text(json.dumps(config), encoding="utf-8")
+    sample.move_folders()
+    assert sample.run("--stopped") == 0
+    rows = sample.config()["tier_accounts"]["tiers"]
+    assert rows[tier_mark(NEW_SUB)]["above"] == [tier_mark(NEW_TOP)]          # made again from the moved tier
+    assert rows["0123456789ab"]["above"] == [tier_mark(NEW_TOP)]              # a tier not known: the old mark replaced
+
+
 # --- the copies and the refusals ------------------------------------------------------------------------------------
 
 def test_each_file_is_copied_before_it_is_written_and_a_boundary_s_copy_stays_in_the_boundary(sample):
