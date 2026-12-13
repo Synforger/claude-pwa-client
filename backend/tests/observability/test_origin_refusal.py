@@ -80,6 +80,7 @@ main /deck/outlook
 main /deck/calendar
 main /deck/operator/books
 main /deck/operator/your-turn
+main /deck/operator/changes
 main /deck/operator/items
 main /deck/operator/outlook
 main /deck/operator/calendar

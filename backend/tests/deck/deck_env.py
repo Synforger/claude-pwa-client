@@ -102,6 +102,8 @@ def deck_env(isolated_state, tmp_path, monkeypatch):
         return {"ok": True}
 
     monkeypatch.setattr(notice_sender, "deliver_or_keep", deliver_or_keep)
+    # A write that says it rests on the operator's last words finds them (a test of the record itself is `test_operator_words.py`).
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab_id: "go ahead")
     open_books.close_all()
     standing.forget_all()
     deck_wake.forget_all()
@@ -130,7 +132,7 @@ def make_tree(env) -> dict[str, int]:
     goal = env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}})
     goal_id = goal.json()["item"]["id"]
-    project = env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+    project = env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": {
         "level": "project", "parent_id": goal_id, "title": "Project", "owner": "me", "deliverable": "a repo",
         "done_condition": "merged", "purpose": "to ship"}}).json()["item"]["id"]
     task = env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {

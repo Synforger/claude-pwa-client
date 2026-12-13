@@ -26,6 +26,8 @@ ACTUAL_OPTIONS = {f"--{name.replace('_', '-')}": name.removeprefix("actual_") fo
 SWITCH_FIELDS = {"needs_human"}
 # `add` takes the first words of a request (the field `request_text`, which no later write changes); `ask` takes `--box3`, which
 # stands the question as one only a human answers (`needs_human`).
+SAID_OPTION = "--operator-said"
+QUOTE_OPTION = "--operator-quote"
 REQUEST_OPTION = "--request"
 BOX3_SWITCH = "--box3"
 LIST_FIELDS = {"candidates"}
@@ -181,7 +183,7 @@ def _one(path_tail: str, rest: list[str], tab: str) -> Plan:
 
 def _add(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=True)
-    plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, *valued}, switches)
+    plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, QUOTE_OPTION, *valued}, {*switches, SAID_OPTION})
     if len(plain) != 2 or plain[0] not in ("goal", "project", "task", "subtask"):
         raise BadWords("使い方: tabs deck add <goal|project|task|subtask> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] ...")
     parent = {}
@@ -190,12 +192,12 @@ def _add(rest: list[str], tab: str, session: str | None) -> Plan:
         parent = {"parent_id": parent_id}
     request = {"request_text": given[REQUEST_OPTION]} if REQUEST_OPTION in given else {}
     fields = {"level": plain[0], "title": plain[1], **parent, **request, **_field_values(given, on)}
-    return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", source="--source", at="--at"), "fields": fields})
+    return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", source="--source", at="--at"), **_words(given, on), "fields": fields})
 
 
 def _set(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=False)
-    plain, given, on = _options(rest, {"--book", "--at", *valued}, switches)
+    plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION, *valued}, {*switches, SAID_OPTION})
     if len(plain) != 1:
         raise BadWords("使い方: tabs deck set <番号> [--book <名>] --<欄> <値> ...")
     changes = _field_values(given, on)
@@ -203,18 +205,18 @@ def _set(rest: list[str], tab: str, session: str | None) -> Plan:
         raise BadWords("直す欄がありません (--due、--assignee など)")
     given, (item,) = _rows(given, plain[0])
     return Plan("PATCH", _item_path(item, given),
-                {"tab": tab, "changes": changes, **_given(given, at="--at")})
+                {"tab": tab, "changes": changes, **_given(given, at="--at"), **_words(given, on)})
 
 
 def _state(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
     values = set(ACTUAL_OPTIONS) if word == "done" else set()
-    plain, given, _ = _options(rest, {"--book", "--at", "--reason", "--evidence", "--due", *values})
+    plain, given, on = _options(rest, {"--book", "--at", "--reason", "--evidence", "--due", QUOTE_OPTION, *values}, {SAID_OPTION})
     if len(plain) != 1:
         raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>] [--due <日>]"
                        + (" --evidence <文か @file> [--actual-head-usd <$>] [--actual-children-usd <$>] [--actual-hours <時間>]"
                           if word == "done" else ""))
     given, (item,) = _rows(given, plain[0])
-    body = {"tab": tab, "to": STATE_WORDS[word], **_given(given, reason="--reason", evidence="--evidence", due="--due", at="--at")}
+    body = {"tab": tab, "to": STATE_WORDS[word], **_given(given, reason="--reason", evidence="--evidence", due="--due", at="--at"), **_words(given, on)}
     actuals = {key: _real(given[option], option) for option, key in ACTUAL_OPTIONS.items() if option in given}
     first = Plan("POST", _item_path(item, given, "/actual"), {"tab": tab, **actuals, **_given(given, at="--at")}) if actuals else None
     return Plan("POST", _item_path(item, given, "/state"), body, first)
@@ -306,18 +308,24 @@ def _label(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
 
 
 def _reorder(rest: list[str], tab: str, session: str | None) -> Plan:
-    plain, given, _ = _options(rest, {"--book", "--at"})
+    plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION}, {SAID_OPTION})
     if len(plain) < 2:
         raise BadWords("使い方: tabs deck reorder <親の番号 | root> <子の番号を新しい順に全部> [--book <名>]")
     root = plain[0] == "root"
     given, numbers = _rows(given, *plain[1:] if root else plain)
     parent, ids = (None, numbers) if root else (numbers[0], numbers[1:])
-    return Plan("POST", f"/deck/items/{_book_segment(given)}/reorder", {"tab": tab, "parent_id": parent, "ids": ids, **_given(given, at="--at")})
+    return Plan("POST", f"/deck/items/{_book_segment(given)}/reorder", {"tab": tab, "parent_id": parent, "ids": ids, **_given(given, at="--at"), **_words(given, on)})
 
 
 def _given(given: dict[str, str], **names: str) -> dict[str, str]:
     """The options named in `names` (`field=option`) that were given, as `field: value`."""
     return {field: given[option] for field, option in names.items() if option in given}
+
+
+def _words(given: dict[str, str], on: set[str]) -> dict[str, Any]:
+    """The operator's own words a write rests on: `--operator-said` (the last thing they typed here) and `--operator-quote <words>` (a
+    part of what they said in this conversation). The backend reads or finds both in the record of the conversation."""
+    return {**({"operator_said": True} if SAID_OPTION in on else {}), **_given(given, operator_quote=QUOTE_OPTION)}
 
 
 def _calendar(rest: list[str], tab: str, session: str | None) -> Plan:

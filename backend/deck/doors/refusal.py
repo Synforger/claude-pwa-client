@@ -19,9 +19,10 @@ _NOT_FILLED = {
     "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件)",
     "unplaced_records": "区間の中に親の分からない会話の記録がある ({n} 本)",
 }
-_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer")
+_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
-                      "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words")
+                      "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words",
+                      "operator_quote_not_found")
 
 
 def status_of(codes: list[str]) -> int:
@@ -41,15 +42,20 @@ def raise_refused(error: Refused) -> NoReturn:
     codes = list(error.codes)
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
-    raise_error(status_of(codes), "deck_refused", f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}", codes=codes)
+    raise_error(status_of(codes), "deck_refused",
+                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}",
+                codes=codes)
     raise AssertionError("raise_error always raises")
 
 
 def _no_words_hint(codes: list[str]) -> str:
-    """What to do when `--operator-said` found no words of the operator in the conversation, else nothing."""
-    if "no_operator_words" not in codes:
-        return ""
-    return " (この会話に、 今の作業を始めた操作者の発話がありません。 別のタブの連絡や自動の入れ替えで始まった作業は、 操作者に会話で答えてもらってから書いてください)"
+    """What to do when `--operator-said` found no words of the operator in the conversation, or `--operator-quote` found no such words
+    there, else nothing."""
+    if "no_operator_words" in codes:
+        return " (この会話に、 今の作業を始めた操作者の発話がありません。 別のタブの連絡や自動の入れ替えで始まった作業は、 操作者に会話で答えてもらってから書いてください)"
+    if "operator_quote_not_found" in codes:
+        return " (引いた発話が、 この会話の操作者の発話にも、 `tabs send --operator-said` や入れ替えで運ばれた発話にもありません。 発話の原文をそのまま引いてください)"
+    return ""
 
 
 def _not_filled_words(codes: list[str]) -> str:
@@ -62,3 +68,15 @@ def _not_filled_words(codes: list[str]) -> str:
         reason, _, number = rest.partition(":")
         reasons.append(_NOT_FILLED.get(reason, reason).format(n=number))
     return f" (実績を記録から入れられませんでした: {'、'.join(dict.fromkeys(reasons))})" if reasons else ""
+
+
+def _approval_words(codes: list[str]) -> str:
+    """` (…)` that says what to do instead for the codes of the approval line: write the operator's own words with it, or put it forward."""
+    heads = {code.partition(":")[0] for code in codes}
+    words = []
+    if "needs_approval" in heads:
+        words.append("これは操作者の言葉が要る物です (締切・操作者が頼んだ行の題と完了の条件と取りやめ・目標)。 頼まれていれば発話を添えて書いてください (--operator-said で最後の発話、 --operator-quote <原文> で会話に在る発話の一部)。 "
+                     "自分から変えたい時は `tabs deck ask` で操作者に出してください")
+    if "not_the_requester" in heads:
+        words.append("頼まれた行は取りやめにできません。 理由を書いて、頼んだ側に返してください")
+    return f" ({'。 '.join(words)})" if words else ""

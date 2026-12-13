@@ -29,6 +29,7 @@ class Caller:
         return Writer(WriterKind.TAB, self.tab_id, tier=self.tier_id)
 
 
+
 def tier_id_of_tab(tab_id: str) -> str:
     """The id of the tier the tab `tab_id` holds rows for. A tab that has a parent (a child tab, a fork) holds its parent's
     work by hand, so it counts under the agent of the tab at the top of its parents, not under the agent it runs as; a tab

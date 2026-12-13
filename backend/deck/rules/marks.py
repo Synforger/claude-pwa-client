@@ -1,5 +1,5 @@
 """The warnings on a row: started late, a deadline past, a due past with no deadline past, a deadline within 3 days, a due within
-3 days, a due that falls after the nearest deadline above it or after the due of its parent, a goal among more than 7 open
+3 days, a due that falls after the nearest deadline above it or after the due of its parent, a due day pushed later again and again (3 times, or 7 days all together), a goal among more than 7 open
 goals, a task open more than 3 days, a size outside the guide, a waiting row that names its condition, a waiting row not touched
 for 5 days, a `someday` row not touched for 14. Pure. A mark is only returned: no write is refused for it. The days are counted
 from the last line of the row's record. Used by `service/read_service.py`.
@@ -11,6 +11,7 @@ from typing import Mapping, Sequence
 
 from backend.deck.item import Item
 from backend.deck.rules.dates import parse_date, parse_time
+from backend.deck.rules.due_slips import DueSlip
 from backend.deck.rules.hand_position import ancestors
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.thresholds import (
@@ -24,9 +25,10 @@ from backend.deck.vocabulary import CLOSED_STATES, Level, Mark, State
 REVIEW_MARKS = frozenset({Mark.OVERDUE, Mark.DUE_PASSED, Mark.DEADLINE_SOON, Mark.DATE_SOON, Mark.WAIT_HAS_CONDITION, Mark.WAIT_STALE, Mark.SOMEDAY_STALE})
 
 
-def marks_of(item: Item, items_by_id: Mapping[int, Item], today: date, now: datetime, last_changed: datetime | None = None) -> list[Mark]:
+def marks_of(item: Item, items_by_id: Mapping[int, Item], today: date, now: datetime, last_changed: datetime | None = None,
+             slip: DueSlip | None = None) -> list[Mark]:
     """The marks on `item`. A done or cancelled row has none. `last_changed` is the time of the last line of its record
-    (the time it was last written when that is not given)."""
+    (the time it was last written when that is not given); `slip` is how its due day was pushed (`rules/due_slips.py`)."""
     if item.state in CLOSED_STATES:
         return []
     marks: list[Mark] = []
@@ -46,6 +48,8 @@ def marks_of(item: Item, items_by_id: Mapping[int, Item], today: date, now: date
         marks.append(Mark.DUE_AFTER_DEADLINE)
     if due is not None and (parent_due := _parent_due(item, items_by_id)) is not None and due > parent_due:
         marks.append(Mark.DUE_AFTER_PARENT_DUE)
+    if slip is not None and slip.is_slipping:
+        marks.append(Mark.DUE_SLIPPING)
     if _is_among_too_many_goals(item, items_by_id):
         marks.append(Mark.TOO_MANY_GOALS)
     if _is_open_too_long(item, now):
@@ -62,11 +66,13 @@ def marks_of(item: Item, items_by_id: Mapping[int, Item], today: date, now: date
     return marks
 
 
-def all_marks(items: Sequence[Item], today: date, now: datetime, last_changed: Mapping[int, datetime] | None = None) -> dict[int, list[Mark]]:
+def all_marks(items: Sequence[Item], today: date, now: datetime, last_changed: Mapping[int, datetime] | None = None,
+              slips: Mapping[int, DueSlip] | None = None) -> dict[int, list[Mark]]:
     """The marks of every row of `items` that has any, by id. `last_changed` gives the time of the last line of each row's
-    record."""
+    record, `slips` the pushes of each row's due day."""
     by_id = {item.id: item for item in items if item.id is not None}
-    found = {item.id: marks_of(item, by_id, today, now, (last_changed or {}).get(item.id)) for item in items if item.id is not None}
+    found = {item.id: marks_of(item, by_id, today, now, (last_changed or {}).get(item.id), (slips or {}).get(item.id))
+             for item in items if item.id is not None}
     return {item_id: marks for item_id, marks in found.items() if marks}
 
 
