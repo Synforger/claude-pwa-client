@@ -3,7 +3,7 @@
    same grid. The colours of the levels are the list's (Board.css), so the line at the left of each step of the way is the colour of its
    level and runs down over what is inside it. */
 .deck-your-turn {
-  --turn-cols: minmax(0, 1fr) 76px 76px 72px 150px 88px 84px;
+  --turn-cols: minmax(220px, 1fr) 92px 68px 60px 130px 76px 76px;
   gap: 14px;
 }
 .deck-turn-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
@@ -22,12 +22,12 @@
 
 .deck-turn-row {
   display: grid; grid-template-columns: var(--turn-cols); align-items: start; gap: 4px 10px; padding: 10px 12px;
-  background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 8px; font-size: 12px; color: var(--dim, #8a8f98);
+  background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 8px; font-size: 12px; line-height: 1.5; color: var(--dim, #8a8f98);
 }
 .deck-turn-row-waiting { opacity: .75; }
 .deck-turn-row-provisional { border-style: dashed; }
 .deck-turn-cell { min-width: 0; display: flex; flex-direction: column; gap: 1px; overflow-wrap: anywhere; }
-.deck-turn-state .deck-row-state { color: var(--text); font-weight: 600; }
+.deck-turn-state .deck-row-state { align-self: flex-start; color: var(--text); font-weight: 600; border-bottom: none; }
 .deck-turn-cell .deck-tag { align-self: flex-start; max-width: 100%; overflow: hidden; text-overflow: ellipsis; box-sizing: border-box; }
 .deck-turn-tab-note { font-size: 11px; }
 .deck-turn-go { align-items: flex-end; }
@@ -64,7 +64,7 @@
 
 /* A screen narrower than the columns need: the head over a line of state, due and deadline, a line of the tab and the tier, and the way
    to the conversation at the right. */
-@container (max-width: 700px) {
+@container (max-width: 810px) {
   .deck-turn-heads { display: none; }
   .deck-turn-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .deck-turn-head { grid-column: 1 / -1; }
