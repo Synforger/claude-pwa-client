@@ -13,7 +13,7 @@ import shutil
 from pathlib import Path
 
 from backend._common import state
-from backend.terminal.tab_memo import memo_file, memo_path
+from backend.terminal.tab_memo import log_not_made, memo_file, memo_path
 
 logger = logging.getLogger(__name__)
 
@@ -21,8 +21,8 @@ logger = logging.getLogger(__name__)
 EARLIER_FOLDER = "notes"
 
 
-def destination(legacy: Path, session_id: str) -> Path:
-    """Where the memo of `session_id`, currently at `legacy`, belongs now.
+def destination(legacy: Path, session_id: str) -> Path | None:
+    """Where the memo of `session_id`, currently at `legacy`, belongs now (= None when its tier has no folder).
 
     A symlink into `<folder>/notes/<tab id>.md` was placed there for the tier whose folder it is, so the memo
     stays in that folder. Any other memo goes where the tab's memo is placed now."""
@@ -49,6 +49,10 @@ def migrate_memos(legacy_folder: Path) -> list[str]:
                 legacy.unlink()
             continue
         target = destination(legacy, session_id)
+        if target is None:
+            log_not_made(session_id, "memo")
+            records.append(f"memo left in place (= its tier has no folder): {legacy}")
+            continue
         if target.exists() and target != source:
             records.append(f"memo left in place (= {target} already exists): {legacy}")
             continue

@@ -110,6 +110,7 @@ backend と同じ機械の中からだけです。 `tier_tabs` を入れてい�
 
 ```sh
 cpc retier --agent-dir <エージェントの folder> --map <対応の file> --dry-run            # 変わる物の数を見る
+cpc retier --agent-dir <エージェントの folder> --map <対応の file> --deck-only --dry-run  # folder を改名した後に、 Deck の帳面だけを見る
 cpc retier --agent-dir <エージェントの folder> --map <対応の file> -- <folder を移す命令> …  # 止めて、 移して、 書いて、 起こす
 ```
 
@@ -118,6 +119,7 @@ cpc retier --agent-dir <エージェントの folder> --map <対応の file> -- 
 | `--agent-dir` | エージェントの folder (= 設定の `agents.<id>.cwd`)。 同じ folder を使う子のエージェントも一緒に移ります |
 | `--map` | 対応の file |
 | `--dry-run` | 変わる物の数を出すだけです。 backend を止めず、 移す命令も流さず、 何も書きません |
+| `--deck-only` | Deck の帳面だけを書き換えます。 folder を改名し終えた後に、 Deck の持ち主・担当・常設の行だけを直す時に使います (= ほかの置き場には触らず、 `--` の移す命令とは一緒に使えません)。 backend を止める決まりは同じです |
 | `--stopped` | 呼び手が backend を止めている時。 止めることも起こすこともしません。 backend の port が答えると、 何も書かずに断ります |
 | `--label` | backend の LaunchAgent の名前。 既定は、 `~/Library/LaunchAgents/` のうち、 この checkout を `WorkingDirectory` にして `backend.main:app` を起こす 1 本です。 0 本か 2 本以上なら、 この引数を求めて断ります |
 | `-- <命令>` | folder を移す命令。 backend を止めた後、 状態を書き換える前に流します。 失敗したら状態は書きません |
@@ -154,6 +156,7 @@ backend は状態を持っていて書き戻すので、 書き換える間は�
 |---|---|
 | 状態の `session_meta.json` | そのエージェントのタブの `tier` と `tier_tab` |
 | 状態の `tier_tabs.json` | そのエージェントがタブを置いたことのある階層 |
+| Deck の帳面 (= 宣言の file が指す SQLite) | `items` の `owner` と `assignee` (= `<エージェントの id>:<階層>` の形で、 そのエージェントの行で階層が移る物だけ)。 まだ配っていない知らせの宛先 (`pending_notices.to_party`) も同じ形で移ります。 常設の行 (= 日々の用事の project と判断待ちの task) は、 鍵 (`permanent_key`) と、 鍵の元のタブの名前でできた題・成果物も、 新しい階層のタブの名前へ付け替えます (= 題と成果物は、 client が作った文のままの時だけ)。 行の本文・頼みの原文と、 追記だけの記録 (`events`) は変えません |
 | `tickets/<id>.jsonl` (境界の外と、 エージェントの folder の下の境界の `tickets/`) | 各行の `tier`。 そのエージェントのタブの行と、 この機械が知らないタブ (= 閉じたタブ・別の機械のタブ) の行 |
 | 票の置き場の `index.json` | 移った境界の `tickets/` の置き場の鍵 (`place_key`。 folder の path の hash) |
 | `page-store/<hash>.json` | 移ったページの保存箱の file 名 (= ページの path の hash) |
@@ -172,6 +175,23 @@ backend は状態を持っていて書き戻すので、 書き換える間は�
 - `page_origin.folders` の `*` を含む行 (= `*/projects/**/pages` の形) は書き換えません。 移した後に配られなくなる
   ページがあれば本数を出すので、 新しい形の行を手で足します
 
+### Deck の常設の行を畳む
+
+新しい階層のタブが retier より先に起きると、 新しい名前の常設の行 (= 鍵が新しい名前の組) が作られて、 古い名前の組と
+二重になります。 付け替える先の鍵を持つ行が既に在る時は、 古い行を付け替えずに畳みます。
+
+- 古い行の子の行を、 新しい鍵の行の下へ、 元の順のまま後ろに足して移します。 古い行へ付いていた線・ラベル・配っていない知らせも
+  新しい行へ移し、 古い行を消します。 project を畳む時は、 その下の判断待ちの task も同じに畳みます
+- 畳むのは常設の行だけです。 ふつうの行はこれまでどおり持ち主・担当だけを付け替えます
+- 畳んだ行の記録 (`events`) は追記だけなので残り、 消した行の番号を指したままになります
+- `--dry-run` は、 付け替える行の数と畳む常設の行の数に加えて、 畳む行を `Deck で畳む常設の行: <帳面> #<古い番号> → #<入った先の番号>` の形で 1 本ずつ出します
+- 古い名前は、 対応の file の古い頭 (と、 状態が名指す階層) から作ります。 持ち主・担当が先に手で直されていて鍵だけが古い名前の組も、 同じに畳みます
+
+```sh
+cpc retier --agent-dir <エージェントの folder> --map <対応の file> --deck-only --dry-run   # 見るだけ
+cpc retier --agent-dir <エージェントの folder> --map <対応の file> --deck-only             # backend を止めて、 Deck だけを書き、 起こす
+```
+
 ### 書き換えない物
 
 Claude の会話の記録 (= `.jsonl`) は書き換えません。 改名の前に始まった会話の最初の発話の封筒は、 古い `tier=` の
@@ -181,7 +201,7 @@ Claude の会話の記録 (= `.jsonl`) は書き換えません。 改名の前�
 
 ### 出力と控え
 
-出力は置き場ごとの件数だけです。 path・階層の名前・印は出しません。
+出力は置き場ごとの件数だけです (= Deck は、 行の数と知らせの数)。 path・階層の名前・印は出しません。
 
 控えは状態の置き場の `backups/retier-<年月日-時分秒>/` に、 `data/`・`tickets/`・`page-store/`・`config/` (= 設定と
 お気に入り) の形で置きます。 境界の票の file の控えは境界の外に出さず、 その `tickets/_backups/retier-<年月日-時分秒>/` に
