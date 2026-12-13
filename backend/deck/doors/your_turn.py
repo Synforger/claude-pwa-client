@@ -1,5 +1,5 @@
 """The picture of "your turn" for the operator: the subtasks that wait for the operator in every book, each with its way from the goal
-and in the one order of what to do (`rules/priority_order.py`, put together over the books by `order_key`); the answered ones, which stay with their answer; and the rows that
+and in the one order of what to do (`rules/priority_order.py`, put together over the books by `order_key`); the answered ones of the last week, which stay with their answer; and the rows that
 are provisional, for the operator to confirm (each with the tab that made it, `made_by`). Reads only. Used by `routes/deck_operator.py` and by the `deck` channel (the count on the band).
 """
 from __future__ import annotations
@@ -8,13 +8,13 @@ from typing import Any, Sequence
 
 from backend.deck.doors.book_reader import path_of
 from backend.deck.doors.row_view import row_json
+from backend.deck.rules.answered_window import is_shown
+from backend.deck.rules.dates import parse_time
 from backend.deck.rules.priority_order import order_heads, priority_order
 from backend.deck.service import read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, EventKind, Level, State, WriterKind
 
-# How many answered rows the screen is given: the newest ones, as the screen shows a column of them.
-ANSWERED_SHOWN = 50
 FAR_DAY = "9999-12-31"
 # A row with no place in its book's order (put away for someday) goes after every row that has one: it is judged as blocked
 # and as no deadline near, and its place is past any rank.
@@ -37,9 +37,18 @@ def _made_by(database: DeckDatabase, item_id: int) -> str | None:
     return None
 
 
+def _events_by_row(database: DeckDatabase) -> dict[int, list]:
+    """The record of every row of the book, by the row's id, each oldest first."""
+    found: dict[int, list] = {}
+    for event in read_service.events_of(database):
+        found.setdefault(event.item_id, []).append(event)
+    return found
+
+
 def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
     """`{open, answered, provisional, count}` over the books. `open` is in the one order of what to do, each row with its
-    `order_key` (the screen puts the rows of books it read at different times together by the same key). `answered` is newest first."""
+    `order_key` (the screen puts the rows of books it read at different times together by the same key). `answered` is the rows answered
+    within the last `ANSWERED_KEEP_DAYS` days (`rules/answered_window.py`), newest first."""
     open_rows: list[dict[str, Any]] = []
     answered: list[dict[str, Any]] = []
     provisional: list[dict[str, Any]] = []
@@ -51,17 +60,20 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
         today = database.today()
         ranks = {item.id: place for place, item in enumerate(priority_order(items, links, today))}
         heads = order_heads(items, links, today)
+        now = parse_time(database.now())
+        records = _events_by_row(database) if now is not None and any(item.state is State.DONE for item in items) else {}
         for item in items:
             asked = {"item": row_json(name, item, labels.get(item.id or 0, ()), rank=ranks.get(item.id)), "path": path_of(item, by_id)}
             if item.state is State.PROVISIONAL:
                 provisional.append({**asked, "made_by": _made_by(database, item.id or 0)})
             elif item.assignee == OPERATOR and item.level is Level.SUBTASK:
                 if item.state is State.DONE:
-                    answered.append(asked)
+                    if now is None or is_shown(item, records.get(item.id or 0, ()), now):
+                        answered.append(asked)
                 elif item.state not in CLOSED_STATES:
                     asked["order_key"] = order_key(heads.get(item.id, NO_PLACE_HEAD), ranks.get(item.id), asked["item"])
                     open_rows.append(asked)
     open_rows.sort(key=lambda row: row["order_key"])
     answered.sort(key=lambda row: row["item"]["updated_at"], reverse=True)
-    return {"ok": True, "open": open_rows, "answered": answered[:ANSWERED_SHOWN], "provisional": provisional,
+    return {"ok": True, "open": open_rows, "answered": answered, "provisional": provisional,
             "count": len(open_rows)}

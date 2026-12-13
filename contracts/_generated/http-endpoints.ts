@@ -2266,7 +2266,7 @@ export interface GetDeckOperatorYourTurnResponse {
       /** [blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it */
       order_key: (number | string)[]
     })[]
-  /** done, newest first, with the answer in the row (the screen shows them under `answered`) */
+  /** done within the last 7 days (counted from the last move to done, as a fork of Deck is kept after its row is closed), newest first, with the answer in the row (the screen shows them under `answered`) */
   answered: ({
       item: {
         id: number

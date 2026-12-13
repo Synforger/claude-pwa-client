@@ -2617,7 +2617,7 @@ endpoints:
               item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
               path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string } }, required: [id, level, title] } }
             required: [item, path]
-          description: "done, newest first, with the answer in the row (the screen shows them under `answered`)"
+          description: "done within the last 7 days (counted from the last move to done, as a fork of Deck is kept after its row is closed), newest first, with the answer in the row (the screen shows them under `answered`)"
         provisional:
           type: array
           items:
