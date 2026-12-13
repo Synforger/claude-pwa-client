@@ -23,10 +23,10 @@ from backend._common.state import save_sessions_meta, sessions_meta
 from backend.account_fallback.fallback_patrol import move_before_wake
 from backend.account_fallback.fallback_sensors import read_tab_break
 from backend.account_hold.hold_continue import continue_tab, release_tab
-from backend.account_hold.hold_mail import clear_account_for, may_run
+from backend.account_hold.hold_mail import account_to_run_on, clear_account_for
 from backend.account_hold.hold_settings import HoldRule
 from backend.account_hold.hold_tabs import account_of
-from backend.account_hold.new_conversation_account import is_unstarted_tab
+from backend.account_hold.new_conversation_account import has_no_claude
 from backend.accounts.client_message import send_to_tab
 from backend.accounts.tab_claim import claimed
 
@@ -70,15 +70,17 @@ async def _carry_on(session_id: str, rows: list[dict], hold_rules: dict[str, Hol
     meta = sessions_meta.get(session_id)
     current = account_of(meta) if meta is not None else None
     if (meta is None or current is None or not meta.owes_carry_on or meta.held_at is not None or meta.sleep is not None
-            or meta.pause_asked_at is not None or meta.hold_asked_at is not None
-            or not may_run(meta, rows, hold_rules, now)):
+            or meta.pause_asked_at is not None or meta.hold_asked_at is not None):
+        return False
+    runs_on = await asyncio.to_thread(account_to_run_on, meta, rows, hold_rules, now)   # a tab with no claude opens there
+    if runs_on is None:
         return False
     tab_break = await asyncio.to_thread(read_tab_break, session_id)
     if not tab_break.at_break:
         return False
-    if not await continue_tab(session_id, current, stopped=False):
+    if not await continue_tab(session_id, runs_on, stopped=False):
         return False
-    logger.info("account hold: carried on without a stop session=%s account=%s", session_id, current)
+    logger.info("account hold: carried on without a stop session=%s account=%s", session_id, runs_on)
     return True
 
 
@@ -94,7 +96,7 @@ async def _hand_over(session_id: str, rows: list[dict], hold_rules: dict[str, Ho
     meta = sessions_meta.get(session_id)
     if meta is None or not meta.kept_messages:
         return 0
-    if ((meta.sleep is not None or await asyncio.to_thread(is_unstarted_tab, session_id))
+    if ((meta.sleep is not None or await asyncio.to_thread(has_no_claude, session_id))
             and clear_account_for(meta, rows, hold_rules, now, for_messages=True) is None):
         return 0
     taken = 0

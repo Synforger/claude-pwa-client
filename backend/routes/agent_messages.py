@@ -106,6 +106,7 @@ from backend.terminal.routes import pty_send
 from backend.terminal.runner import has_tmux_session, jsonl_path_for_session, tmux_send_keys
 from backend.terminal.session_resolver import (
     ensure_pty_session_for,
+    move_before_reopening,
     resolve_launch_alias,
     resume_command_for,
     uses_launcher,
@@ -541,6 +542,12 @@ async def _wake(tab_id: str) -> bool:
     await wait_until_asleep(tab_id)
     if await asyncio.to_thread(_tab_running, tab_id):
         return False
+    # A tab that is to be reopened (asleep, or with no claude and a conversation) is put on the account it may run on
+    # first, outside the locks of the openers: the move reopens it itself. A tab that should have moved and did not is
+    # not opened on the account that is at its line (the message kept for it stays kept).
+    if not await move_before_reopening(tab_id, with_shell=True):
+        raise_error(409, "agent_message_receiver_not_ready",
+                    "宛先のタブを、 動ける口座へ移せませんでした。 開き直していません。 もう一度送ってください")
     # A launch still starting is waited for, not typed a second time (= `input_ready.launching`).
     shell_left = (await asyncio.to_thread(has_tmux_session, tab_id)
                   and input_ready.is_ready(tab_id) and not input_ready.launching(tab_id))

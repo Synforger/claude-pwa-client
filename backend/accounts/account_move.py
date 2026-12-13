@@ -37,6 +37,18 @@ def holds_no_conversation(session_id: str, meta: SessionDef) -> bool:
             and meta.sleeping_claude_sid() is None and last_resumable_claude_sid(session_id) is None)
 
 
+def write_account_only(meta: SessionDef, account_id: str, *, fallback_from: str | None, pin: bool = False) -> None:
+    """Write the account the tab runs on and the one it belongs to, and nothing else: no record is carried over, no claude
+    stopped and no terminal opened. For a tab that holds no conversation to carry (`holds_no_conversation`), and for a
+    tab no conversation of which can be reopened (`new_conversation_account`: it has a record, which is then left
+    where it is)."""
+    meta.account_id = account_id
+    meta.fallback_from = fallback_from
+    meta.account_pinned = meta.account_pinned or pin
+    save_sessions_meta()
+    sessions_overview.notify()
+
+
 async def move_tab_account(session_id: str, account_id: str, *, cut: LineageCut = LineageCut.CLEAN_TURN,
                            fallback_from: str | None = None, pin: bool = False, at_break: bool = False) -> SessionDef:
     """Move the tab to `account_id` (= an account of the configuration) and return its definition. A tab already on
@@ -63,11 +75,7 @@ async def move_tab_account(session_id: str, account_id: str, *, cut: LineageCut 
     if holds_no_conversation(session_id, meta):
         # A tab with no conversation yet (= a tier tab before its first message) only changes its account: there is
         # nothing to carry over, and its first message starts it under the new account.
-        meta.account_id = account_id
-        meta.fallback_from = fallback_from
-        meta.account_pinned = meta.account_pinned or pin
-        save_sessions_meta()
-        sessions_overview.notify()
+        write_account_only(meta, account_id, fallback_from=fallback_from, pin=pin)
         return meta
     reopened = await asyncio.to_thread(record_to_reopen, session_id, account_id, cut, at_break=at_break)
     written: WrittenLineage | None = None

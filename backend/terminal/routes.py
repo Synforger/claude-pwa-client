@@ -77,6 +77,7 @@ from backend.terminal.pty_discover import claude_in_pane
 from backend.terminal.send_dedup import send_dedup
 from backend.terminal.session_resolver import (
     ensure_pty_session_for,
+    move_before_reopening,
     uses_launcher,
     last_resumable_claude_sid as _last_resumable_claude_sid,
     resolve_agent_cfg as _resolve_agent_cfg,
@@ -174,6 +175,9 @@ async def pty_socket(ws: WebSocket, session_id: str) -> None:
     # 見てから立てるまでは、 チャット画面の接続 (= ensure_pty_session_for) と、 タブを閉じる口と 1 本の並び。
     # 接続へは並びを抜けてから返す (= 遅い画面が、 立てる物と閉じる物を待たせない)
     refusal: tuple[int, str, str] | None = None    # (code, reason, message)
+    # A tab with no terminal that has a conversation to reopen is put on the account it may run on first: the move opens
+    # the tab again itself, so it is made before the lock is taken. The screen opens the tab where it is when it cannot.
+    await move_before_reopening(session_id)
     async with spawn_lock(session_id):
         session = pty_sessions.get(session_id)
         if not _may_have_terminal(session_id):

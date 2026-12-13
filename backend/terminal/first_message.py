@@ -61,6 +61,7 @@ from backend.terminal.runner import tmux_send_keys, wait_until_typeable
 from backend.terminal.session_resolver import (
     ensure_pty_session_for,
     first_message_command,
+    move_before_reopening,
     resume_command_for,
     uses_launcher,
 )
@@ -205,6 +206,10 @@ async def launch_with_first_message(session_id: str, text: str, send_id: str | N
     later is not taken; `hold_id` is the id of a held text that is sent again after its launch was given up."""
     if not uses_launcher(session_id):
         return None
+    # A tab with no claude that has a conversation to reopen is put on the account it may run on first: the move opens
+    # the tab again itself, so it is made outside `deciding_launch`. A message of another tab was refused by
+    # `agent_messages._wake` when the move was not made; what comes here is opened where the tab is.
+    await move_before_reopening(session_id, with_shell=True)
     await ensure_pty_session_for(session_id)
     async with deciding_launch(session_id) as waited:
         # what came while another's launch was being typed waits behind that launch

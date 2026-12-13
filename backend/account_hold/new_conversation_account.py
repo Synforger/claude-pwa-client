@@ -14,6 +14,12 @@ came up) is settled the same way (`settle_account_of_unstarted_tab`): its accoun
 on, whenever it is looked at and just before its terminal is created, since a terminal fixes the environment of the
 account it was made for. Its marks of borrowing and asking are not touched: it has run nothing.
 
+A tab with no claude that has a conversation to reopen (`is_shell_with_conversation`: the command that reopens it exists)
+is not written to by the patrol: the reopening would look for the record in another account. The doors that reopen it
+(a message, the first message, the terminal's start, the screen's terminal) call `move_before_reopen` before their locks,
+which moves it the way a sleeping tab is moved when it wakes. The boundary between the two kinds is that command, and
+only that.
+
 Used by `routes/sessions.py::restart_session`, between the end of the claude and the start of the new one, and by
 `routes/child_sessions.py`, which chooses the account of a new child tab the same way and asks `stops_at_once` for its
 answer. It also asks `account_to_start_on`, which writes nothing, to say which account a child would run on before one
@@ -32,16 +38,17 @@ import psutil
 from backend._common.state import SessionDef, save_sessions_meta, sessions_meta
 from backend.account_fallback import fallback_settings
 from backend.account_fallback.fallback_judgement import Move, decide
+from backend.account_fallback.fallback_patrol import move_before_wake
 from backend.account_hold.hold_judgement import is_over_line
 from backend.account_hold.hold_mail import clear_account_for
 from backend.account_hold.hold_settings import read_rules
 from backend.account_hold.hold_tabs import account_of
-from backend.accounts.account_move import holds_no_conversation, move_tab_account
+from backend.accounts.account_move import holds_no_conversation, write_account_only
 from backend.accounts.tab_claim import claimed
 from backend.terminal import input_ready, pane_order
 from backend.terminal.pty_discover import claude_pid_in_pane, tmux_pane_pids
 from backend.terminal.runner import kill_tmux_session, pty_sessions, terminate_pty_session
-from backend.terminal.session_resolver import spawn_lock
+from backend.terminal.session_resolver import resume_command_for, spawn_lock
 from backend.usage.usage import read_all_rate_limits_tail
 
 logger = logging.getLogger(__name__)
@@ -115,27 +122,70 @@ def _shell_runs_command(session_id: str) -> bool:
     return False
 
 
-def has_no_conversation_to_resume(session_id: str) -> bool:
-    """The part of `is_unstarted_tab` that costs no process look (memory, and at most the stat of one record): the tab
-    does not sleep, no launch is starting or being decided in it and it holds no conversation. A claude that has just
-    started and is not bound to its record yet passes it too, which is why what shows only the account the tab will
-    settle on (the lists) may use it alone, and nothing that writes may."""
-    meta = sessions_meta.get(session_id)
+def _is_idle(session_id: str, meta: SessionDef | None) -> bool:
+    """The part of the judgements below that costs no process look (memory): the tab is a tab with an account, does not
+    sleep, and no launch is starting or being decided in it."""
     if meta is None or account_of(meta) is None or meta.sleep is not None:
         return False
-    if (input_ready.launching(session_id) or not input_ready.is_ready(session_id)
-            or pane_order.is_deciding_launch(session_id)):
-        return False
-    return holds_no_conversation(session_id, meta)
+    return not (input_ready.launching(session_id) or not input_ready.is_ready(session_id)
+                or pane_order.is_deciding_launch(session_id))
+
+
+def _runs_no_claude_and_no_command(session_id: str) -> bool:
+    """Whether no claude runs in the tab's terminal, which runs no command either (a launch on its way, one someone
+    typed). Blocking (the process table, tmux)."""
+    return claude_pid_in_pane(session_id) is None and not _shell_runs_command(session_id)
+
+
+def has_no_conversation_to_resume(session_id: str) -> bool:
+    """The part of `is_unstarted_tab` that costs no process look (memory, and at most the stat of one record): the tab
+    does not sleep, no launch is starting or being decided in it and it holds no conversation at all, no record either.
+    A claude that has just started and is not bound to its record yet passes it too, which is why what shows only the
+    account the tab will settle on (the lists) may use it alone, and nothing that writes may."""
+    meta = sessions_meta.get(session_id)
+    return _is_idle(session_id, meta) and holds_no_conversation(session_id, meta)
+
+
+def has_no_claude(session_id: str) -> bool:
+    """Whether the tab has no claude, whether it holds a conversation or not (`is_unstarted_tab` or
+    `is_shell_with_conversation`): it does not sleep, no launch is starting or being decided in it, and no claude runs
+    in its terminal, which runs no command either. A message to it would start a claude. Blocking (the process table,
+    tmux)."""
+    return _is_idle(session_id, sessions_meta.get(session_id)) and _runs_no_claude_and_no_command(session_id)
 
 
 def is_unstarted_tab(session_id: str) -> bool:
-    """Whether the tab has no claude and no conversation, and nothing is on its way to start one: it does not sleep,
-    no launch is starting or being decided in it, it holds no conversation (`account_move.holds_no_conversation`), and
-    no claude runs in its terminal (which, when it has one, runs no command either). Its account may then be settled
-    without losing anything. Blocking (the process table, tmux, files)."""
-    return (has_no_conversation_to_resume(session_id) and claude_pid_in_pane(session_id) is None
-            and not _shell_runs_command(session_id))
+    """Whether the tab has no claude and no conversation to reopen, and nothing is on its way to start one
+    (`has_no_claude`). The boundary of the conversation is one: whether the command that reopens it exists
+    (`session_resolver.resume_command_for`); a tab that has a record that cannot be reopened (older than the
+    autoresume allows, or not confirmed) is on this side, and only its account is written. Its account may then be
+    settled without losing anything. Blocking (the process table, tmux, files)."""
+    return (_is_idle(session_id, sessions_meta.get(session_id)) and resume_command_for(session_id) is None
+            and _runs_no_claude_and_no_command(session_id))
+
+
+def is_shell_with_conversation(session_id: str) -> bool:
+    """Whether the tab has no claude but a conversation to reopen (`session_resolver.resume_command_for`): a shell is
+    left in its terminal, or it has no terminal. It does not sleep, no launch is starting or being decided in it, and
+    its terminal runs no command. What opens it again (`move_before_reopen`) must put its account right first, for the
+    claude is started again in the account's environment. Blocking (the process table, tmux, files)."""
+    return (_is_idle(session_id, sessions_meta.get(session_id)) and resume_command_for(session_id) is not None
+            and _runs_no_claude_and_no_command(session_id))
+
+
+async def move_before_reopen(session_id: str) -> bool:
+    """Called before a tab that is to be reopened is: a sleeping tab, and a tab with no claude and a conversation to
+    reopen (`is_shell_with_conversation`) are moved to the account they may run on (`move_before_wake`, the same
+    judgement for both); any other tab is left. Called outside the locks of the openers (`spawn_lock`,
+    `deciding_launch`), since the move opens the tab again itself. → False when the tab was to be moved and was not
+    (it is claimed by another move, or the move failed): an opener that must not open it on the account it has
+    refuses; True otherwise. Blocking calls run in a thread."""
+    meta = sessions_meta.get(session_id)
+    if meta is None:
+        return True
+    if meta.sleeping_claude_sid() is None and not await asyncio.to_thread(is_shell_with_conversation, session_id):
+        return True
+    return await move_before_wake(session_id)
 
 
 def account_to_settle_on(meta: SessionDef, rows: list[dict] | None = None) -> str | None:
@@ -175,7 +225,7 @@ async def _settle(session_id: str) -> bool:
         _say_stays(session_id, current)
         return False
     _last_stay.pop(session_id, None)
-    await move_tab_account(session_id, target, fallback_from=home if target != home else None)
+    write_account_only(meta, target, fallback_from=home if target != home else None)
     held = pty_sessions.pop(session_id, None)
     killed = await asyncio.to_thread(kill_tmux_session, session_id)
     if held is not None:
