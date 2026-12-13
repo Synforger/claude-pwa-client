@@ -9,7 +9,8 @@
 
 /* The heads and the cells share one grid, and the heads are inset by what the bands round the cells take (a line and a padding for the
    goal, the same for the project), so a head stands over its cells. */
-.deck-kanban { --deck-kanban-inset-left: 20px; --deck-kanban-inset-right: 18px; --deck-kanban-gap: 10px; }
+/* `--deck-kanban-band-inset` is what the lines and paddings round a band's head take from the width of the view (a goal's line and its body's padding, a project's line and its padding). */
+.deck-kanban { --deck-kanban-inset-left: 20px; --deck-kanban-inset-right: 18px; --deck-kanban-gap: 10px; --deck-kanban-band-inset: 24px; }
 .deck-kanban-heads, .deck-kanban-cells { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--deck-kanban-gap); }
 .deck-kanban-heads { position: sticky; top: -12px; z-index: 2; padding: 8px var(--deck-kanban-inset-right) 8px var(--deck-kanban-inset-left); background: var(--bg, #17181b); }
 .deck-kanban-column-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; padding: 6px 10px; background: var(--bg3, #26282d); border-radius: 8px; font-size: 13px; font-weight: 700; }
@@ -70,8 +71,14 @@
 .deck-kanban-dialog-foot { display: flex; justify-content: flex-end; gap: 8px; }
 .deck-kanban-submit:disabled { opacity: .5; cursor: default; }
 
+/* A narrow view (the list's own width) shows the board as one row of columns moved sideways inside `.deck-kanban-scroll`, and nothing else moves: the
+   seat, the bars over the board and the heads of the bands stay where they are. A column nearly as wide as the view stops at the edge of the view one
+   at a time, and the head of each column is inside the board, so it goes with its cells. The head of a goal's band and of a project's band is
+   held at the left edge of the board, as wide as the view, so its title is in view wherever the columns are. */
 @container (max-width: 680px) {
-  .deck-kanban-scroll { overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-x: contain; }
+  .deck-kanban-scroll { overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
   .deck-kanban-board { width: 328%; }
   .deck-kanban-heads { position: static; }
+  .deck-kanban-column-head { scroll-snap-align: start; }
+  .deck-kanban-goal .deck-goal-head, .deck-kanban-lane .deck-project-head { position: sticky; left: 0; z-index: 1; box-sizing: border-box; width: calc(100cqw - var(--deck-kanban-band-inset)); }
 }
