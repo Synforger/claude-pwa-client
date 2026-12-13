@@ -42,7 +42,9 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 - 段のタブには、 常設の行 (目標「日々の用事」・タブのプロジェクト・常設のタスク「判断待ち」) が、 そのタブが置かれた時に、
   既定の帳面へ裏で作られます (`backend/deck/doors/standing.py` の `ensure_for_new_tab`)。 タブが 1 度も Deck を呼ばないうちに
   別のタブから見えます。 手で開いたタブなど、 置かれた時に作られなかった段は、 そのタブが初めて Deck を呼んだ時に backend の
-  起動ごとに 1 回作ります。 どちらも鍵で探し直すので、 同じ段で何度呼んでも 1 組です。 子のタブ (親を持つタブ) は親の段の id で
+  起動ごとに 1 回作ります。 常設の目標だけは「仮」で作ります (タブは目標を確定できないので、 操作者がまだ決めていない物です)。 どの提案の束にも入らないので、
+  あなたの番の「束に入っていない仮の行」の 1 枚に出て、 操作者が 1 回「この行を確定」で未着手にします。 常設のプロジェクトとタスクは今までどおり未着手と進行中で作り、
+  目標が仮のままでも `mine`・あなたの番の問い・`ensure_for_new_tab` は変わらず使えます。 すでにある目標は状態を問わず、 そのまま探し直します。 どちらも鍵で探し直すので、 同じ段で何度呼んでも 1 組です。 子のタブ (親を持つタブ) は親の段の id で
   数えるので、 増えても新しい行は作りません。 既定の帳面が宣言されていない・帳面を開けない・規則が書きを断った時は、 行を作らずに
   log へ 1 行残し、 タブは置かれます。
 - **この機械に無いエージェントの、 誰も触らなかった常設の行は、 起動の時に 1 回だけ読みから外します** (`backend/deck/doors/stray_standing.py`)。 古い試験が、 作り物のエージェントの段の常設の行を本物の帳面へ書いた跡を片付ける物です。 行は消さず (行の記録 `events` は追記だけで、 消せません) `items.hidden_at` に時刻を入れ (表の 6 番目の step `step_006_hidden.py`)、 一覧と読みの口は `hidden_at` のある行を出しません。 外す前に、 その日の控え (`backups/`) が無ければ作ります。 外す行の条件は、 常設の行・段の id のエージェントがこの機械の設定 `agents` に無い・記録が作った 1 つだけ・線・ラベル・通知が無い・下の行がすべて同じ条件、 です。 data folder の `deck_stray_standing_hidden.json` が済みの印で、 あれば何もしません。 設定に `agents` が 1 つも無い機械は、 何も外しません。
@@ -260,14 +262,17 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 提案の語: `add`・`set`・`cancel` に `--proposal <束の名>` を付けると、 書かずに提案 (上の「提案」) として出します。 `add` は `POST /deck/proposals/{book}/rows` (`--reason` は束の理由の 1 行)、
 `set` は `.../changes` (出せる欄は `--title`・`--done-condition`・`--deadline`・`--deadline-with` と、 `--parent` による親の付け替え。 `--parent` は `--proposal` と一緒の時だけ書けます)、
 `cancel` は `.../changes` に取りやめの理由 (`--reason`。 必須) を載せます。 提案は操作者の言葉に頼らないので、 `--operator-said` と `--operator-quote` は付けられません。
-`proposals [--book B]` はこのタブが出してまだ決まっていない束を、 `withdraw <束の番号>` は出したタブだけが束を取り下げる口です。
+`proposals [--book B]` はこのタブが出してまだ決まっていない束を、 `withdraw <束の番号>` は出したタブだけが束を取り下げる口です
+(束は `proposals` が出す `束 personal/2` の形でも、 番号の `2` だけでも書けます。 `decide` も同じです。 仮の目標を含む束も取り下げられます)。
 `decide <束の番号> [--entry N] [--book B] --operator-said | --operator-quote <原文>` は、 操作者がチャットで「推奨どおりに」と言った時に、 その言葉を添えて束を決める口です
 (`--entry` は項目を 1 つだけ決めます)。 言葉の無い `decide` は CLI でも断ります。 決めた束の仮の行は todo になり、 変更 (親の付け替えを含む) は書かれます。
-断りの文 (`needs_approval`) は、 提案にする書き方を案内します。
+断りの文は、 通る書き方を案内します (`needs_approval` は提案にする書き方、 `operator_only:confirm_provisional`・`human_answer_required` は `--operator-said` を添える書き方、
+`operator_only:close_goal` は取りやめを提案にする書き方、 `not_the_closer:*` は済にできるタブ、 `not_found:parent` は `--parent`・`--under` の行が無いこと)。
 
 `mine` は、 担当 (`assignee`) が自分の段の、 済でも取り消しでもない行に加えて、 持ち主 (`owner`) が自分の段のプロジェクトの下の、 済でも取り消しでもない
 タスクも出します。 並びは全部で 1 本の優先の順で、 行ごとに持ち方 (`held_by`: `assignee` が担当、 `owner` が持ち主) が付き、 両方に当たる行は 2 つとも付きます
-(端末の表示は `[担当]`・`[持ち主]`・`[担当・持ち主]`)。 `list --assignee` と `order` は変わりません。
+(端末の表示は `[担当]`・`[持ち主]`・`[担当・持ち主]`)。 `mine` と `order` は仮の行を出さず、 着手しない行として末尾に 1 行 `仮 N 件` で数だけ出します
+(応答の `provisional_count`)。 `list --assignee` は変わらず仮の行も出します。
 
 `ask --box3` は、 人や外へ届く物・戻せない物・お金・暗号・sudo の問いに付けます。 行の `needs_human` が立ち、 人の答え (操作者の画面) でだけ済になります。
 
@@ -390,7 +395,7 @@ Deck が作ったフォークのタブを行が閉じてから残す日数 (`bac
   表は `proposals` と `proposal_entries` (`backend/deck/store/migration_steps/step_007_proposals.py`) で、 束に入っていなかった仮の行 (移し前のタブの仮の行) は migration が日付の束に入れます
 - **タブの口** (`/deck/*`): `POST /deck/proposals/{book}/rows` (行を仮で出す。 `proposal` で束の名、 `reason` で理由。 `item_service.make_item` が行と項目を同じ transaction で書きます)、
   `POST /deck/proposals/{book}/changes` (`item_id` と `changes` と `proposal`・`reason`。 行は書き換えません。 締切を出す時は `deadline_with` も要ります)、
-  `POST /deck/proposals/{book}/{proposal}/withdraw` (出したタブだけが取り下げます。 出した仮の行は取り消しになり、 変更の項目は決める物でなくなります。 ほかのタブは `403 deck_refused` の `not_the_proposer`)、
+  `POST /deck/proposals/{book}/{proposal}/withdraw` (出したタブだけが取り下げます。 出した仮の行は、 目標でも取り消しになり、 変更の項目は決める物でなくなります。 ほかのタブは `403 deck_refused` の `not_the_proposer`)、
   `POST /deck/proposals/{book}/{proposal}/decide` と `POST /deck/proposals/{book}/{proposal}/entries/{entry}/confirm` (操作者の言葉を添えて、 束の全部か項目を 1 つ決めます。 言葉は
   `operator_said` (この会話の操作者の最後の発話) か `operator_quote` (会話に在る発話の一部) で、 backend が記録から確かめます。 どちらも無い書きは `403 deck_refused` の `needs_approval:decide`、
   確かめられない quote は `409` の `operator_quote_not_found` で、 何も書きません。 出したタブと決めたタブが同じでもよく、 その時は出したタブに知らせません。 答えは操作者の口と同じ `{ok, settled, left, told}`)、

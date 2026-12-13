@@ -1323,6 +1323,8 @@ export interface GetDeckMineResponse {
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
     })[]
+  /** how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items` */
+  provisional_count: number
 }
 
 /** GET /deck/order response */
@@ -1392,6 +1394,8 @@ export interface GetDeckOrderResponse {
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
     })[]
+  /** how many provisional tasks and subtasks the books hold; they wait for the operator's confirmation and are not in `items` */
+  provisional_count: number
 }
 
 /** GET /deck/review response */

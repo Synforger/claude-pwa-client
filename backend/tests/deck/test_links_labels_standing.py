@@ -159,5 +159,6 @@ def test_a_decision_without_a_due_a_recommendation_or_candidates_is_refused_and_
 @pytest.mark.parametrize("to", [State.DONE, State.CANCELLED])
 def test_a_standing_row_cannot_be_closed_by_anyone(database: DeckDatabase, to: State) -> None:
     rows = permanent_service.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
+    item_service.move_state(database, HUMAN, rows.goal_id, State.TODO)
     for item_id in (rows.goal_id, rows.project_id, rows.waiting_task_id):
         assert codes(lambda: item_service.move_state(database, HUMAN, item_id, to, reason="r", evidence="e")) == ["permanent_cannot_close"]

@@ -35,8 +35,12 @@ def test_a_project_without_a_required_field_is_refused(name: str) -> None:
 
 
 def test_a_project_must_sit_under_a_goal() -> None:
-    assert "parent_must_be:goal" in item_problems(project(), None)
+    assert "parent_must_be:goal" in item_problems(project(parent_id=None), None)
     assert "parent_must_be:goal" in item_problems(project(), task(id=3))
+
+
+def test_a_parent_that_is_named_and_not_there_is_not_found_not_a_wrong_level() -> None:
+    assert item_problems(project(parent_id=7), None) == ["not_found:parent"]
 
 
 @pytest.mark.parametrize("name", ["assignee", "done_condition"])
@@ -70,7 +74,7 @@ def test_a_provisional_row_may_leave_the_required_fields_empty() -> None:
 def test_a_provisional_row_is_still_kept_to_its_place_and_dates() -> None:
     bare = task(state=State.PROVISIONAL, due="12/13")
     assert item_problems(bare, project(id=2)) == ["invalid_date:due"]
-    assert "parent_must_be:project" in item_problems(task(state=State.PROVISIONAL), None)
+    assert "parent_must_be:project" in item_problems(task(state=State.PROVISIONAL, parent_id=None), None)
 
 
 def test_a_done_task_needs_its_proof_and_a_done_subtask_does_not() -> None:

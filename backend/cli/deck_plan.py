@@ -353,25 +353,37 @@ def _no_words(given: dict[str, str], on: set[str]) -> None:
         raise BadWords("提案 (--proposal) に --operator-said と --operator-quote は要りません (提案はあなたの決めを待つ物です)")
 
 
+def _bundle_path(plain: list[str], given: dict[str, str], usage: str) -> tuple[str, int]:
+    """The book segment and the number of the bundle a command names: `2`, or `personal/2` as `tabs deck proposals` prints it. A book written
+    in both places must be the same one."""
+    if len(plain) != 1:
+        raise BadWords(usage)
+    book, slash, number = plain[0].rpartition("/")
+    if not number.isascii() or not number.isdigit() or (slash and not book):
+        raise BadWords(usage)
+    if book and given.get("--book", book) != book:
+        raise BadWords(f"束の名の帳面 ({book}) と --book ({given['--book']}) が違います。 {usage}")
+    return _book_segment({"--book": book} if book else given), int(number)
+
+
 def _withdraw(rest: list[str], tab: str, session: str | None) -> Plan:
     plain, given, _ = _options(rest, {"--book", "--at"})
-    if len(plain) != 1 or not plain[0].isascii() or not plain[0].isdigit():
-        raise BadWords("使い方: tabs deck withdraw <束の番号> [--book <名>] (番号は tabs deck proposals に出ます)")
-    return Plan("POST", f"/deck/proposals/{_book_segment(given)}/{int(plain[0])}/withdraw", {"tab": tab, **_given(given, at="--at")})
+    book, number = _bundle_path(plain, given, "使い方: tabs deck withdraw <束の番号 | 帳面/番号> [--book <名>] (束は tabs deck proposals に出ます)")
+    return Plan("POST", f"/deck/proposals/{book}/{number}/withdraw", {"tab": tab, **_given(given, at="--at")})
 
 
 def _decide(rest: list[str], tab: str, session: str | None) -> Plan:
-    usage = "使い方: tabs deck decide <束の番号> [--entry <項目の番号>] [--book <名>] (--operator-said | --operator-quote <原文>) (番号は tabs deck proposals に出ます)"
+    usage = ("使い方: tabs deck decide <束の番号 | 帳面/番号> [--entry <項目の番号>] [--book <名>] (--operator-said | --operator-quote <原文>) "
+             "(束は tabs deck proposals に出ます)")
     plain, given, on = _options(rest, {"--book", "--at", "--entry", QUOTE_OPTION}, {SAID_OPTION})
-    if len(plain) != 1 or not plain[0].isascii() or not plain[0].isdigit():
-        raise BadWords(usage)
+    book, number = _bundle_path(plain, given, usage)
     if SAID_OPTION not in on and QUOTE_OPTION not in given:
         raise BadWords(f"束を決めるには操作者の言葉が要ります。 {usage}")
     entry = given.get("--entry")
     if entry is not None and not (entry.isascii() and entry.isdigit()):
         raise BadWords(usage)
     door = "decide" if entry is None else f"entries/{int(entry)}/confirm"
-    return Plan("POST", f"/deck/proposals/{_book_segment(given)}/{int(plain[0])}/{door}", {"tab": tab, **_given(given, at="--at"), **_words(given, on)})
+    return Plan("POST", f"/deck/proposals/{book}/{number}/{door}", {"tab": tab, **_given(given, at="--at"), **_words(given, on)})
 
 
 def _given(given: dict[str, str], **names: str) -> dict[str, str]:

@@ -2,9 +2,10 @@
 
     tabs deck books                          the books this tab may read, and its default one
     tabs deck mine [--book a,b]              the rows held by this tab's tier that are not done, in the one order of what to do: the rows
-                                             assigned to it and the tasks under a project it owns (each says which: 担当 / 持ち主)
+                                             assigned to it and the tasks under a project it owns (each says which: 担当 / 持ち主). The
+                                             provisional rows wait for the operator and are left out; the last line says how many (仮 N 件)
     tabs deck order | review | marks [--book a,b]
-                                             the open rows in the one order / those with a mark of the review / the marks
+                                             the open rows in the one order (the provisional ones are left out and counted on the last line, 仮 N 件) / those with a mark of the review / the marks
     tabs deck list [--book a,b] [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
     tabs deck show|record|totals <id> [--book B]    one row in full / its record / its totals
     tabs deck add <goal|project|task|subtask> <title> [--parent N] [--book B] [--source <name>:<id>] [--at <time>] [--<field> <value>]...
@@ -77,8 +78,8 @@ WROTE = {"add": "書きました", "set": "直しました", "start": "着手し
          "link": "線を引きました", "unlink": "線を切りました", "reorder": "並べ替えました", "calendar": "予定を足しました"}
 READERS: dict[str, Callable[[dict[str, Any]], str]] = {
     "books": deck_text.books_text,
-    "mine": lambda body: deck_text.rows_text(body["items"], "担当の行はありません"),
-    "order": lambda body: deck_text.rows_text(body["items"], "順に並べる行はありません"),
+    "mine": lambda body: deck_text.waiting_rows_text(body, "担当の行はありません"),
+    "order": lambda body: deck_text.waiting_rows_text(body, "順に並べる行はありません"),
     "list": lambda body: deck_text.rows_text(body["items"], "行はありません"),
     "review": deck_text.review_text, "proposals": deck_text.proposals_text, "marks": deck_text.marks_text, "show": deck_text.one_text,
     "record": deck_text.record_text, "totals": deck_text.totals_text, "outlook": deck_text.outlook_text,

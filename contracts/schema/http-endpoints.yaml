@@ -2224,12 +2224,13 @@ endpoints:
         tier:  { type: string, description: "the tier id the rows are held by" }
         books: { type: array, items: { type: string } }
         items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks, held_by] } }
-      required: [ok, tier, books, items]
+        provisional_count: { type: integer, description: "how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items`" }
+      required: [ok, tier, books, items, provisional_count]
     response_kind: json
     auth: localhost
     caller: agent
     invariants:
-      - "a row is the tab's when its assignee is the tab's tier id, or it is a task under a project whose owner is the tab's tier id, and it is neither done nor cancelled; each row says which (`held_by`); the tab's id is not looked at, so a restarted or forked tab sees the same rows; a child tab (a tab with a parent) counts under the agent of its parent, so it sees the rows of its parent's tier"
+      - "a row is the tab's when its assignee is the tab's tier id, or it is a task under a project whose owner is the tab's tier id, and it is neither done nor cancelled nor provisional; each row says which (`held_by`); the tab's id is not looked at, so a restarted or forked tab sees the same rows; a child tab (a tab with a parent) counts under the agent of its parent, so it sees the rows of its parent's tier"
       - "the rows of a book keep that book's one order and the books follow in the order given"
     implementation: backend/routes/deck.py
 
@@ -2245,12 +2246,13 @@ endpoints:
         ok:    { type: boolean }
         books: { type: array, items: { type: string } }
         items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] } }
-      required: [ok, books, items]
+        provisional_count: { type: integer, description: "how many provisional tasks and subtasks the books hold; they wait for the operator's confirmation and are not in `items`" }
+      required: [ok, books, items, provisional_count]
     response_kind: json
     auth: localhost
     caller: agent
     invariants:
-      - "the order is: what waits for an open row last; a deadline within three days first; then the operator's hand order (goal, project, task), the daily errands last; then the nearer due; closed and someday rows are left out"
+      - "the order is: what waits for an open row last; a deadline within three days first; then the operator's hand order (goal, project, task), the daily errands last; then the nearer due; closed, someday and provisional rows are left out"
     implementation: backend/routes/deck.py
 
   - method: GET
