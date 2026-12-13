@@ -1,0 +1,6 @@
+# This repository's choices that the template's workflow (.github/workflows/ci.yml) reads.
+#
+# ci_shards: the count of jobs the gates run as. Each job keeps its share (TEST_SHARD=k/N) of the tests a change needs
+# (scripts/ci/run_tests.py). A pull request or a push selects few tests, which a few jobs would hold; six jobs hold the
+# run of every test that a night's schedule or a change to a shared file starts, in about a minute and a half.
+ci_shards: 6

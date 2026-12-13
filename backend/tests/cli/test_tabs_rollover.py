@@ -1,11 +1,11 @@
 """Tests of `tabs rollover` against the door's refusals while the operator talks to the tab and of a `wait` nobody asked
 for: the command sends its own conversation's id and prints the refusal's words as they are. Uses the fake backend and
-tabs of `test_tabs.py`."""
+tabs of `tabs_harness.py`."""
 from __future__ import annotations
 
 from backend.cli import tabs as tabs_cli
 from backend.rollover import operator_waiting, wait_asked
-from backend.tests.cli.test_tabs import SESSION, backend, family, tabs  # noqa: F401 (= fixtures)
+from backend.tests.cli.tabs_harness import SESSION, backend, family, tabs  # noqa: F401 (= fixtures)
 
 REFUSAL = "操作者の発話にまだ答えていません (1 件、最後は 23:41)。締めを止めて、この会話で答えて turn を返してください。"
 

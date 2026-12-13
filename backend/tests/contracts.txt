@@ -139,9 +139,15 @@ backend/cli/child_account.py | backend/tests/cli/test_tabs_child_account.py | `t
 backend/cli/tier_account.py | backend/tests/cli/test_tabs_tier_account.py | `tabs tier-account` sends one of its four forms (a row, a hierarchy, remove, the default) and refuses in a child tab, and `tabs new --account` goes with the request, never into the child's block.
 backend/cli/claude_launcher.py | backend/tests/cli/test_claude_launcher.py | The default launcher keeps the alias's arguments on every start, removes the first-message file and starts claude without API keys.
 backend/cli/tab_state.py | backend/tests/cli/test_tab_state.py | `tabs list` shows one state word for a tab, the same for tabs of this and another machine.
-bin/tabs | backend/tests/cli/test_tabs.py | `tabs` opens, lists, closes and reports child tabs, rolls over, lists and sends, and says why whenever it refuses or fails.
+bin/tabs | backend/tests/cli/test_tabs_where.py | `tabs` finds the agent folder and the place of its marks from the option, the variable and the root, and the shim hands everything to the script.
+bin/tabs | backend/tests/cli/test_tabs_children.py | `tabs` opens a child tab with its task kept in a note, lists the children by state, reports, closes, sleeps and renames them, and says why whenever it refuses or fails.
+bin/tabs | backend/tests/cli/test_tabs_child_rollover.py | A child rolls over only after it wrote what the next conversation continues from, and a journal is committed first.
+bin/tabs | backend/tests/cli/test_tabs_listing.py | `tabs list` shows the tier tabs, the tabs of another machine and a sleeping tab with their state.
+bin/tabs | backend/tests/cli/test_tabs_outward_names.py | `tabs send` sends a message to a tab named by its outward name, an id as it is, and says whether a message was delivered, kept or refused.
+bin/tabs | backend/tests/cli/test_tabs_send.py | `tabs send` says whether a message hands work, why the operator's words did not go, and what a failure the backend gave no code for means.
+bin/tabs | backend/tests/cli/test_tabs_page_url.py | `tabs page-url` prints the URL the backend makes for an absolute path and stops with the backend's reason.
 bin/tabs | backend/tests/cli/test_tabs_bare_python.py | `tabs` starts on a python3 that holds the standard library only, and so does `tabs ide`, every command of its table: the numbers its commands read from the hands are in a file of the standard library.
-backend/cli/hidden_tabs.py | backend/tests/cli/test_tabs.py | `tabs list` shows a tab's tier and name only to a tab that knows the boundaries it has read and works in, else `別の境界` and the outward name or `(別の境界のタブ)`, and `tabs capacity` hides that tab's heavy bundles with the same cells.
+backend/cli/hidden_tabs.py | backend/tests/cli/test_tabs_outward_names.py | `tabs list` shows a tab's tier and name only to a tab that knows the boundaries it has read and works in, else `別の境界` and the outward name or `(別の境界のタブ)`, and `tabs capacity` hides that tab's heavy bundles with the same cells.
 backend/cli/hidden_tabs.py | backend/tests/cli/test_hidden_tabs.py | One look at the other tabs (a listing, a round of the load watch, `tabs capacity`) asks the guard once per conversation, at most a few at once, and loads its boundary table once, and hides a tab as before whenever the guard cannot answer.
 backend/cli/tabs.py | backend/tests/cli/test_tabs_handover.py | A closed journal hands over under `## 今の状態と次の 1 手` or the older `## 入れ替えの時点`, at the start of a line.
 backend/cli/tabs.py | backend/tests/cli/test_tabs_rollover.py | `tabs rollover` sends its own conversation's id, and on the refusal because the operator waits or because nobody asked for a `wait` prints the refusal's words as they are and ends with 1.
@@ -497,6 +503,10 @@ backend/tickets/ticket_view.py | backend/tests/tickets/test_ticket_view.py | The
 backend/main.py | backend/tests/main/test_main_page_server.py | The page origin gets its own listener, and a busy port leaves the backend running.
 shell/ios/tools/crash-reports/crash-reports.py | backend/tests/tooling/test_ios_crash_reports.py | A crash report shows why and where the app ended, and an unreachable device says why.
 .tooling/local-ci/ios-privacy-check.py | backend/tests/tooling/test_ios_privacy_check.py | A feature the iPhone app uses without its usage description fails the check.
+scripts/ci/python_imports.py | backend/tests/tooling/test_python_imports.py | A file is reached through an import of it, of a module below its package, a relative import or a module's dotted name in a string, however many files apart, and a cycle ends.
+scripts/ci/related_tests.py | backend/tests/tooling/test_related_tests.py | A change runs the tests that reach it and the patrol tests, every test when the path is shared, none for a document, a table or a scenario, and says so when no test names the path.
+scripts/ci/lint_targets.py | backend/tests/tooling/test_lint_targets.py | A change lints only the Python and frontend script files it touched, and every file when a lint's own configuration changed or every test runs.
+scripts/ci/push_event.py | backend/tests/tooling/test_push_event.py | After a push the tests are those of what came after the commit the branch was at before it, which every job of a run reads from the event file and not from a service, and none is read when the file does not name one.
 backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_merge_helpers.py | A Stop clears the marks of the tools a tab was running, however many times it arrives.
 
 # --- permission window ---
