@@ -108,7 +108,8 @@ def test_a_row_given_to_the_operator_by_a_change_is_forked_the_same_way(deck_env
     ids = make_tree(deck_env)
     _ask(deck_env, title="First question?")
     made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "subtask", "parent_id": ids["task"], "title": "Later a question", "assignee": "me", "done_condition": "decided"}}).json()
+        "level": "subtask", "parent_id": ids["task"], "title": "Later a question", "assignee": "me", "done_condition": "decided",
+        "due": "2099-12-01"}}).json()
     assert made["forked_to"] is None and forks.calls == []
     changed = deck_env.client.patch(f"/deck/items/personal/{made['item']['id']}", json={"tab": "ses_deck", "changes": {
         "assignee": "operator", "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"]}}).json()
