@@ -19,7 +19,7 @@ from backend.deck.doors import deck_wake
 from backend.deck.doors.open_books import database_of
 from backend.deck.service import standing_words_service
 from backend.deck.store.book_declarations import read_declarations
-from backend.deck.store.daily_backup import copy_path, take_daily_copy
+from backend.deck.store.daily_backup import ensure_daily_copy
 from backend.deck.vocabulary import WriterKind
 from backend.deck.writer import Writer
 
@@ -56,8 +56,7 @@ def rename_standing_rows() -> dict[str, list[int]]:
             continue
         database = database_of(book)
         path = Path(database.path)
-        if not copy_path(path, database.today()).is_file():
-            take_daily_copy(path, database.today())
+        ensure_daily_copy(path, database.today())
         rows = standing_words_service.bring_to_new_words(database, CLIENT_WRITER)
         if rows:
             changed[book.name] = rows

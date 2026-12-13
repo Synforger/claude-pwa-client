@@ -19,7 +19,7 @@ from backend.deck.doors.open_books import database_of
 from backend.deck.doors.tier_id import split_tier_id
 from backend.deck.store import tier_close_rows
 from backend.deck.store.book_declarations import read_declarations
-from backend.deck.store.daily_backup import copy_path, take_daily_copy
+from backend.deck.store.daily_backup import ensure_daily_copy
 from backend.deck.store.deck_database import DeckDatabase
 
 logger = logging.getLogger(__name__)
@@ -39,7 +39,7 @@ def close_tier_book(tier_id: str, *, dry_run: bool = False) -> dict[str, Any]:
         else:
             if not tier_close_rows.rows_to_hide(database, tier_id).ids:
                 continue
-            _copy_first(database)
+            ensure_daily_copy(Path(database.path), database.today())
             found = tier_close_rows.hide_tier_rows(database, tier_id)
             deck_wake.changed(book.name)
             logger.warning("deck tier closed: book=%s tier=%s count=%d ids=%s", book.name, tier_id, len(found.ids), list(found.ids))
@@ -59,7 +59,7 @@ def reopen_tier_book(tier_id: str, *, dry_run: bool = False) -> dict[str, Any]:
             continue
         if not tier_close_rows.rows_to_restore(database, tier_id):
             continue
-        _copy_first(database)
+        ensure_daily_copy(Path(database.path), database.today())
         count = tier_close_rows.restore_tier_rows(database, tier_id)
         deck_wake.changed(book.name)
         logger.warning("deck tier reopened: book=%s tier=%s count=%d", book.name, tier_id, count)
@@ -76,9 +76,3 @@ def _open_books() -> list[tuple[BookDeclaration, DeckDatabase]]:
     """Every declared book whose file is there, with its open database."""
     return [(book, database_of(book)) for book in read_declarations().books if book.database_file.is_file()]
 
-
-def _copy_first(database: DeckDatabase) -> None:
-    """Make the day's copy of the file when the day has none (a copy made earlier today already holds the rows)."""
-    path = Path(database.path)
-    if not copy_path(path, database.today()).is_file():
-        take_daily_copy(path, database.today())
