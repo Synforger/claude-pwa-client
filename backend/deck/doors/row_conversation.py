@@ -10,13 +10,13 @@ with its tab gone it is `deck_tab_gone`, as it was. Used by `routes/deck_operato
 from __future__ import annotations
 
 import asyncio
-from pathlib import Path
 
 from backend._common.errors import raise_error
 from backend._common.state import sessions_meta
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors import fork_door, notice_sender, tab_opener
 from backend.deck.doors.caller import OPERATOR_WRITER
+from backend.deck.doors.tier_holder import holder_tab
 from backend.deck.doors.tier_id import split_tier_id
 from backend.deck.item import Item
 from backend.deck.notice import Notice
@@ -24,7 +24,6 @@ from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, NoticeKind
 from backend.routes.sessions import session_row
-from backend.tier_tabs.tier_tabs import folder_tiers, place_tab, tier_agents
 
 
 async def open_row_conversation(declaration: BookDeclaration, database: DeckDatabase, item_id: int) -> dict:
@@ -51,14 +50,7 @@ async def open_row_conversation(declaration: BookDeclaration, database: DeckData
 
 async def _holder_tab(database: DeckDatabase, item: Item) -> str:
     """The tab of the tier that holds the row; one is placed (a tier tab, as `tabs open <tier>` does) when its tab is closed."""
-    tier_ids = await asyncio.to_thread(_tiers_holding, database, item)
-    for tier_id in tier_ids:
-        if (tab := notice_sender.tab_for(tier_id)) is not None:
-            return tab
-    for tier_id in tier_ids:
-        if (placed := _place_for(tier_id)) is not None:
-            return placed
-    raise_error(409, "deck_no_conversation", "この行を持つタブがなく、 開ける段もありません", item=item.id)
+    return holder_tab(await asyncio.to_thread(_tiers_holding, database, item), item=item.id)
 
 
 def _tiers_holding(database: DeckDatabase, item: Item) -> list[str]:
@@ -67,11 +59,3 @@ def _tiers_holding(database: DeckDatabase, item: Item) -> list[str]:
     named = [task.assignee, task.owner] if task is not None else []
     return [tier_id for tier_id in dict.fromkeys([*named, item.owner]) if tier_id and split_tier_id(tier_id) is not None]
 
-
-def _place_for(tier_id: str) -> str | None:
-    """Place the tab of the tier `tier_id` names, None when the agent or the folder of the tier is not there."""
-    agent_id, tier = split_tier_id(tier_id)
-    config = tier_agents().get(agent_id)
-    if config is None or tier not in folder_tiers(Path(config["cwd"]).expanduser()):
-        return None
-    return place_tab(agent_id, tier).id

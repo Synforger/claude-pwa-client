@@ -1,7 +1,7 @@
 """What a proposal may hold and when an entry of it is still to be decided. A change names only the fields the operator's approval is asked
 for (`CHANGE_FIELDS`, and a cancel with its reason); an entry is live while there is still something to decide: an `add` while its row is
 provisional, a `change` while it is not settled, its row is open and the change is not already what the row is. Pure. Used by
-`service/proposal_service.py` and `doors/proposal_view.py`.
+`service/proposal_attach.py`, `service/proposal_service.py` and `doors/proposal_view.py`.
 """
 from __future__ import annotations
 
@@ -9,10 +9,11 @@ from datetime import date
 from typing import Any, Mapping
 
 from backend.deck.item import Item
-from backend.deck.proposal import EntryKind, ProposalEntry
+from backend.deck.proposal import EntryKind, Proposal, ProposalEntry
 from backend.deck.rules.dates import is_valid_date, local_day
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.vocabulary import CLOSED_STATES, State
+from backend.deck.writer import Writer
 
 # The fields of a row a tab may put forward a change of, for the operator to decide (the others it writes itself, or are the operator's).
 CHANGE_FIELDS = ("title", "done_condition", "parent_id", "deadline", "deadline_with")
@@ -59,9 +60,29 @@ def changes_left(entry: ProposalEntry, item: Item) -> dict[str, Any]:
     return left
 
 
+def tier_of(proposal: Proposal, first_owner: str | None) -> str | None:
+    """The id of the tier that put the proposal forward: the one the backend wrote when the bundle was made, else (a bundle made before
+    that was kept) the owner of the row of its first entry. None when neither is there."""
+    return proposal.tier or first_owner or None
+
+
+def is_proposer(proposal: Proposal, first_owner: str | None, writer: Writer) -> bool:
+    """Whether the writer may take the proposal back: a tab of the tier that put it forward (the tier of `tier_of`), or the tab that did when
+    the bundle has no tier."""
+    tier = tier_of(proposal, first_owner)
+    return writer.id == proposal.tab or (tier is not None and tier == writer.tier)
+
+
 def default_name(now: str) -> str:
     """The name of a tab's bundle when it gives none: the day (on this machine) of the time `now`."""
     return local_day(now) or date.today().isoformat()
+
+
+def missing_words(summary: str, reason: str, context: str) -> list[str]:
+    """The codes of the texts a new bundle must come with and does not: the sentence that says what it does, the line that says why, the
+    gist of the conversation it came out of. A bundle that is there already needs none of them again."""
+    wanted = (("proposal_summary_missing", summary), ("proposal_reason_missing", reason), ("proposal_context_missing", context))
+    return [code for code, text in wanted if is_blank(text)]
 
 
 def one_line(text: str | None) -> str:

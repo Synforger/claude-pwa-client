@@ -130,6 +130,18 @@
     grid-template-areas: "state due deadline" "marks marks tier";
   }
 }
+/* In a proposal's drawer the columns are the same and a sixth holds the row's done condition (on a narrow drawer it stands under the rest). */
+.deck-col-condition { grid-area: condition; }
+.deck-task-right-with-condition {
+  grid-template-columns: var(--deck-col-state) var(--deck-col-due) var(--deck-col-deadline) var(--deck-col-marks) var(--deck-col-tier) minmax(0, var(--deck-col-condition-width, 220px));
+  grid-template-areas: "state due deadline marks tier condition";
+}
+@container (max-width: 680px) {
+  .deck-task-right-with-condition {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    grid-template-areas: "state due deadline" "marks marks tier" "condition condition condition";
+  }
+}
 /* The colours belong to the four levels, so a state is told by a sign and a shape (▶ doing, ⏸ waiting, ✓ done), and red is only a day
    that has passed or a deadline. The ⏸ is followed by U+FE0E, which asks for its text form, so a phone does not draw it as a blue emoji box. */
 .deck-row-state-doing::before { content: '▶ '; font-size: 10px; }

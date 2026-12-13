@@ -17,7 +17,7 @@ import { resetFolds, toggleFold } from '../../../src/features/deck/foldState.js'
 import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, TODAY, row } from './sampleBoard.js'
-import { PROVISIONAL_GOAL, REAL_ITEMS_RESPONSE, REAL_GOAL } from './sampleRealBoard.js'
+import { PROVISIONAL_GOAL, REAL_ITEMS_RESPONSE, REAL_GOAL, STANDING_GOAL } from './sampleRealBoard.js'
 
 const withRows = (...rows) => ({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: [...ITEMS_RESPONSE.books[0].items, ...rows] }] })
 // Two tasks given to the operator: one in "Deck core" (band `personal:2`) and one in "Deploy" (band `personal:3`).
@@ -137,6 +137,26 @@ describe('a card', () => {
     expect(subs.getByTestId('deck-kanban-sub-count').textContent).toBe('▸ 3 subtasks')
     expect(subs.getByTestId('deck-kanban-your-turn').textContent).toBe('Your turn 1')
     expect(within(cardOf('Doors for the tabs')).queryByTestId('deck-kanban-subs')).toBeNull()
+  })
+
+  it('is a card of a subtask, with its task\'s title small at its head, only when the bar asks for the subtasks, and the count of the task stays', async () => {
+    await show()
+    expect(cardOf('Write the migration')).toBeUndefined()
+    act(() => choose({ showSubtasks: true }))
+    const sub = cardOf('Write the migration')
+    expect(within(sub).getByTestId('deck-list-level').textContent).toBe('Sub')
+    expect(within(sub).getByTestId('deck-kanban-parent').textContent).toBe('Tables and rules')
+    expect(sub.getAttribute('data-level')).toBe('subtask')
+    expect(cardTitles('doing')).toContain('Write the migration')
+    expect(within(cardOf('Tables and rules')).getByTestId('deck-kanban-sub-count').textContent).toBe('▸ 3 subtasks')
+    expect(cardOf('Spend on the extra seat?')).toBeUndefined()
+  })
+
+  it('has the handle on a subtask given to the operator, as on a task given to the operator, and not on the others', async () => {
+    await show()
+    act(() => choose({ showSubtasks: true }))
+    expect(within(cardOf('Where do the books live?')).queryByTestId('deck-kanban-handle')).not.toBeNull()
+    expect(within(cardOf('Write the migration')).queryByTestId('deck-kanban-handle')).toBeNull()
   })
 
   it('is a dashed card marked "Provisional" when the task is provisional', async () => {
@@ -305,7 +325,7 @@ describe('the standing goal of a notebook in the shape of the operator\'s', () =
     api.fetchItems.mockResolvedValue(REAL_ITEMS_RESPONSE)
     await show()
     const goals = screen.getAllByTestId('deck-kanban-goal')
-    expect(goals.map((node) => within(node).getByTestId('deck-kanban-goal-title').textContent)).toEqual([REAL_GOAL, PROVISIONAL_GOAL, '日々の用事', '日々の用事'])
+    expect(goals.map((node) => within(node).getByTestId('deck-kanban-goal-title').textContent)).toEqual([REAL_GOAL, PROVISIONAL_GOAL, STANDING_GOAL, STANDING_GOAL])
     const standing = goals[2]
     expect(within(standing).queryAllByTestId('deck-kanban-lane').length).toBeGreaterThan(0)
     expect(within(standing).queryByTestId('deck-kanban-goal-count')).toBeNull()

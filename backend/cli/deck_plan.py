@@ -31,6 +31,9 @@ SAID_OPTION = "--operator-said"
 QUOTE_OPTION = "--operator-quote"
 REQUEST_OPTION = "--request"
 PROPOSAL_OPTION = "--proposal"
+# What a bundle says about itself, written with the command that makes it (the second row put into a bundle needs none of them again).
+PROPOSAL_WORDS = ("--reason", "--summary", "--context")
+PROPOSAL_FIELDS = {"reason": "--reason", "summary": "--summary", "context": "--context"}
 BOX3_SWITCH = "--box3"
 LIST_FIELDS = {"candidates"}
 STATE_WORDS = {"todo": "todo", "wait": "waiting", "someday": "someday", "done": "done", "cancel": "cancelled"}
@@ -185,10 +188,11 @@ def _one(path_tail: str, rest: list[str], tab: str) -> Plan:
 
 def _add(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=True)
-    plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, QUOTE_OPTION, PROPOSAL_OPTION, "--reason", *valued}, {*switches, SAID_OPTION})
+    plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, QUOTE_OPTION, PROPOSAL_OPTION, *PROPOSAL_WORDS, *valued}, {*switches, SAID_OPTION})
     if len(plain) != 2 or plain[0] not in ("goal", "project", "task", "subtask"):
-        raise BadWords("使い方: tabs deck add <goal|project|task|subtask> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] [--proposal <束の名> [--reason <理由>]] ...")
-    _proposal_only(given, "--reason")
+        raise BadWords("使い方: tabs deck add <goal|project|task|subtask> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] "
+                       "[--proposal <束の名> --summary <何をする提案か> --reason <なぜ> --context <会話の要点>] ...")
+    _proposal_only(given, *PROPOSAL_WORDS)
     parent = {}
     if "--parent" in given:
         given, (parent_id,) = _rows(given, given["--parent"], name="--parent")
@@ -198,19 +202,20 @@ def _add(rest: list[str], tab: str, session: str | None) -> Plan:
     if PROPOSAL_OPTION in given:
         _no_words(given, on)
         return Plan("POST", f"/deck/proposals/{_book_segment(given)}/rows",
-                    {"tab": tab, "proposal": given[PROPOSAL_OPTION], "fields": fields, **_given(given, reason="--reason", at="--at")})
+                    {"tab": tab, "proposal": given[PROPOSAL_OPTION], "fields": fields, **_given(given, **PROPOSAL_FIELDS, at="--at")})
     return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", source="--source", at="--at"), **_words(given, on), "fields": fields})
 
 
 def _set(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=False)
-    plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION, PROPOSAL_OPTION, "--reason", "--parent", *valued}, {*switches, SAID_OPTION})
+    plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION, PROPOSAL_OPTION, *PROPOSAL_WORDS, "--parent", *valued}, {*switches, SAID_OPTION})
     if len(plain) != 1:
-        raise BadWords("使い方: tabs deck set <番号> [--book <名>] --<欄> <値> ... [--proposal <束の名> [--reason <理由>]]")
+        raise BadWords("使い方: tabs deck set <番号> [--book <名>] --<欄> <値> ... "
+                       "[--proposal <束の名> --summary <何をする提案か> --reason <なぜ> --context <会話の要点>]")
     changes = _field_values(given, on)
     if PROPOSAL_OPTION not in given and "--parent" in given:
         raise BadWords("親の付け替えは提案 (--proposal) でだけ出せます")
-    _proposal_only(given, "--reason")
+    _proposal_only(given, *PROPOSAL_WORDS)
     if "--parent" in given:
         given, (parent,) = _rows(given, given["--parent"], name="--parent")
         changes["parent_id"] = parent
@@ -220,26 +225,29 @@ def _set(rest: list[str], tab: str, session: str | None) -> Plan:
     if PROPOSAL_OPTION in given:
         _no_words(given, on)
         return Plan("POST", f"/deck/proposals/{_book_segment(given)}/changes",
-                    {"tab": tab, "item_id": item, "changes": changes, "proposal": given[PROPOSAL_OPTION], **_given(given, reason="--reason", at="--at")})
+                    {"tab": tab, "item_id": item, "changes": changes, "proposal": given[PROPOSAL_OPTION], **_given(given, **PROPOSAL_FIELDS, at="--at")})
     return Plan("PATCH", _item_path(item, given),
                 {"tab": tab, "changes": changes, **_given(given, at="--at"), **_words(given, on)})
 
 
 def _state(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
     values = set(ACTUAL_OPTIONS) if word == "done" else set()
-    proposable = {PROPOSAL_OPTION} if word == "cancel" else set()
+    proposable = {PROPOSAL_OPTION, "--summary", "--context"} if word == "cancel" else set()
     plain, given, on = _options(rest, {"--book", "--at", "--reason", "--evidence", "--due", QUOTE_OPTION, *proposable, *values}, {SAID_OPTION})
     if len(plain) != 1:
-        raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>] [--due <日>]" + (" [--reason <理由> --proposal <束の名>]" if word == "cancel" else "")
+        raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>] [--due <日>]"
+                       + (" [--reason <取りやめの理由> --proposal <束の名> --summary <何をする提案か> --context <会話の要点>]" if word == "cancel" else "")
                        + (" --evidence <文か @file> [--actual-head-usd <$>] [--actual-children-usd <$>] [--actual-hours <時間>]"
                           if word == "done" else ""))
     given, (item,) = _rows(given, plain[0])
+    _proposal_only(given, "--summary", "--context")
     if PROPOSAL_OPTION in given:
         _no_words(given, on)
         if "--reason" not in given:
-            raise BadWords("取りやめの提案には --reason (理由) が要ります")
+            raise BadWords("取りやめの提案には --reason (取りやめの理由。 新しい束ではその束の理由にもなります) が要ります")
         return Plan("POST", f"/deck/proposals/{_book_segment(given)}/changes",
-                    {"tab": tab, "item_id": item, "changes": {"cancel": given["--reason"]}, "proposal": given[PROPOSAL_OPTION], **_given(given, at="--at")})
+                    {"tab": tab, "item_id": item, "changes": {"cancel": given["--reason"]}, "proposal": given[PROPOSAL_OPTION],
+                     **_given(given, **PROPOSAL_FIELDS, at="--at")})
     body = {"tab": tab, "to": STATE_WORDS[word], **_given(given, reason="--reason", evidence="--evidence", due="--due", at="--at"), **_words(given, on)}
     actuals = {key: _real(given[option], option) for option, key in ACTUAL_OPTIONS.items() if option in given}
     first = Plan("POST", _item_path(item, given, "/actual"), {"tab": tab, **actuals, **_given(given, at="--at")}) if actuals else None
@@ -285,16 +293,20 @@ def _answer(rest: list[str], tab: str, session: str | None) -> Plan:
                 {"tab": tab, "answer": _text(plain[1]), **({"operator_said": True} if "--operator-said" in on else {}), **_given(given, at="--at")})
 
 
+ASK_UNDER_MISSING = "ask_under_missing"
+
+
 def _ask(rest: list[str], tab: str, session: str | None) -> Plan:
     valued, switches = _field_flags(creating=True)
     plain, given, on = _options(rest, {"--book", "--at", "--under", *valued}, {*switches, BOX3_SWITCH})
     if len(plain) != 1:
-        raise BadWords("使い方: tabs deck ask <題> --due <日> --recommendation <文> --candidates <a,b> [--conclusion <文>] "
-                       "[--under <タスクの番号>] [--box3] [--book <名>]")
+        raise BadWords("使い方: tabs deck ask <題> --under <タスクの番号> --due <日> --recommendation <文> --candidates <a,b> "
+                       "[--conclusion <文>] [--box3] [--book <名>]")
+    if "--under" not in given:
+        raise BadWords(f"{ASK_UNDER_MISSING}: この問いがどのタスクの判断かを --under <タスクの番号> で指してください。どのタスクにも"
+                       "属さない問いだけ、常設の「判断待ち」の番号 (tabs deck mine に出ます) を --under で名指します")
     box3 = {"needs_human": True} if BOX3_SWITCH in on else {}
     fields = {"title": plain[0], "done_condition": ASK_DONE_CONDITION, **_field_values(given, on), **box3}
-    if "--under" not in given:
-        return Plan("POST", "/deck/decisions", {"tab": tab, **_given(given, book="--book", at="--at"), "fields": fields})
     given, (parent_id,) = _rows(given, given["--under"], name="--under")
     fields = {"level": "subtask", "parent_id": parent_id, "assignee": "operator", **fields}
     return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", at="--at"), "fields": fields})
@@ -342,7 +354,7 @@ def _reorder(rest: list[str], tab: str, session: str | None) -> Plan:
 
 
 def _proposal_only(given: dict[str, str], *options: str) -> None:
-    """Refuse the options that mean something only with `--proposal` (the reason of the bundle) when it is left out."""
+    """Refuse the options that mean something only with `--proposal` (the texts of the bundle) when it is left out."""
     if PROPOSAL_OPTION not in given and (left := [option for option in options if option in given]):
         raise BadWords(f"{'・'.join(left)} は --proposal と一緒に書きます")
 

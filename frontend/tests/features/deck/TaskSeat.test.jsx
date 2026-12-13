@@ -186,6 +186,22 @@ describe('the check of done and cancelled rows', () => {
   })
 })
 
+describe('the check of subtasks', () => {
+  it('stands in the bar of the kanban only, off at first, and puts the subtasks on cards when it is checked', async () => {
+    await show()
+    expect(screen.queryByTestId('deck-task-subtasks')).toBeNull()
+    pickView('gantt')
+    expect(screen.queryByTestId('deck-task-subtasks')).toBeNull()
+    pickView('kanban')
+    expect(screen.getByTestId('deck-task-subtasks').checked).toBe(false)
+    expect(shown.kanban()).not.toContain('Write the migration')
+    fireEvent.click(screen.getByTestId('deck-task-subtasks'))
+    expect(shown.kanban()).toContain('Write the migration')
+    fireEvent.click(screen.getByTestId('deck-task-subtasks'))
+    expect(shown.kanban()).not.toContain('Write the migration')
+  })
+})
+
 describe('the check of provisional rows', () => {
   it('leaves what a tab put forward out of the list, the kanban and the gantt until it is checked, and shows it again for all three', async () => {
     await show()

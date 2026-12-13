@@ -144,6 +144,10 @@ def test_a_write_the_operator_has_to_agree_to_is_refused_with_the_way_out_and_go
     assert _error(made) == (403, "deck_refused") and _codes(made) == ["needs_approval:make_goal"]
     message = made.json()["detail"]["message"]
     assert "--operator-said" in message and "--operator-quote" in message and "--proposal" in message
+    project_fields = {"level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}
+    project_refused = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": project_fields})
+    assert _error(project_refused) == (403, "deck_refused") and _codes(project_refused) == ["needs_approval:make_project"]
+    assert deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": project_fields}).status_code == 200
     said = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": goal_fields})
     assert said.status_code == 200
     renamed = deck_env.client.patch(f"/deck/items/personal/{ids['goal']}", json={"tab": "ses_deck", "changes": {"title": "Other"}})
@@ -166,18 +170,17 @@ def test_what_a_tab_does_on_its_own_goes_in_and_the_operator_sees_it_once(deck_e
     assert deck_env.screen.get("/deck/operator/changes").json() == {"ok": True, "changes": []}
     renamed = deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={"tab": "ses_deck", "changes": {"title": "Other"}})
     assert renamed.status_code == 200 and renamed.json()["item"]["title"] == "Other"
-    made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}})
-    assert made.status_code == 200
+    delivered = deck_env.client.patch(f"/deck/items/personal/{ids['project']}", json={"tab": "ses_deck", "changes": {"deliverable": "x"}})
+    assert delivered.status_code == 200
     changes = deck_env.screen.get("/deck/operator/changes").json()["changes"]
-    assert [(change["kind"], change["item_id"]) for change in changes] == [("created", made.json()["item"]["id"]), ("fields_changed", ids["task"])]
+    assert [(change["kind"], change["item_id"]) for change in changes] == [("fields_changed", ids["project"]), ("fields_changed", ids["task"])]
     assert changes[1]["payload"] == {"title": {"from": "Task", "to": "Other"}, "review": True} and changes[1]["item"]["title"] == "Other"
     assert changes[1]["writer_id"] == "ses_deck" and changes[1]["book"] == "personal"
     assert deck_env.screen.get("/deck/operator/your-turn").json()["changed_count"] == 1
     assert deck_env.screen.get("/deck/operator/your-turn").json()["count"] == 1
     seen = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": [changes[1]["event_id"], 424242]})
     assert seen.json() == {"ok": True, "seen": 1}
-    assert [change["kind"] for change in deck_env.screen.get("/deck/operator/changes").json()["changes"]] == ["created"]
+    assert [change["kind"] for change in deck_env.screen.get("/deck/operator/changes").json()["changes"]] == ["fields_changed"]
     seen = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": [changes[0]["event_id"]]})
     assert deck_env.screen.get("/deck/operator/your-turn").json()["count"] == 0
     assert _error(deck_env.public.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": []})) == (403, "deck_local_only")
@@ -661,7 +664,7 @@ def test_a_row_whose_dependency_is_open_is_not_taken_up_by_the_tab_and_is_a_conf
 def test_mine_and_order_leave_the_provisional_rows_out_and_count_them(deck_env):
     ids = make_tree(deck_env)
     for title in ("Maybe 1", "Maybe 2"):
-        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
+        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "s", "context": "c", "fields": {
             "level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "due": "2099-12-19", "done_condition": "x"}})
         assert put.status_code == 200, put.text
     for door in ("/deck/mine", "/deck/order"):
@@ -674,7 +677,7 @@ def test_mine_and_order_leave_the_provisional_rows_out_and_count_them(deck_env):
 
 def test_a_tab_that_cannot_move_a_row_is_told_what_to_do_in_the_message(deck_env):
     ids = make_tree(deck_env)
-    put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
+    put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "s", "context": "c", "fields": {
         "level": "task", "parent_id": ids["project"], "title": "Maybe", "assignee": "me", "due": "2099-12-19", "done_condition": "x"}})
     row = put.json()["item"]["id"]
     refused = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "todo"})

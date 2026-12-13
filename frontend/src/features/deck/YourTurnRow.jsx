@@ -12,7 +12,13 @@ import RowHead from './RowHead.jsx'
 import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf, rowOf } from './yourTurnRow.js'
 
-export const errorText = (error, t) => (error instanceof DeckApiError && error.code !== 'network' ? error.message : t('deck.error_network'))
+// The words of a failure for the screen. The backend's own sentence names the tab that is gone, and a tab's id is not for the operator's eyes.
+const SCREEN_WORDS = { deck_tab_gone: 'deck.error_tab_gone' }
+
+export const errorText = (error, t) => {
+  if (!(error instanceof DeckApiError) || error.code === 'network') return t('deck.error_network')
+  return SCREEN_WORDS[error.code] ? t(SCREEN_WORDS[error.code]) : error.message
+}
 
 export default function YourTurnRow({ entry, tab, today, t }) {
   const row = rowOf(entry, today)

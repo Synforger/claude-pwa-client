@@ -15,12 +15,20 @@
                                              --request <text|@file> keeps the first words of a request as they were said (written
                                              once, with the row; no later write changes it)
     tabs deck set <id> [--book B] --<field> <value>...    change fields
+    tabs deck add ... | set <id> --<field> ... | cancel <id> --reason <text>   each with  --proposal <name> --summary <text> --reason <text> --context <text|@file>
+                                             put it forward as a proposal for the operator to decide instead of writing it. A bundle that is
+                                             not there yet is made only with all three: --summary (one sentence: what the proposal does, which
+                                             is the heading the operator reads), --reason (one line: why), --context (the gist of the
+                                             conversation it came out of: the operator's words quoted when there are some, else why you saw it
+                                             was needed, 2-3 lines); without one the command is refused (proposal_summary_missing,
+                                             proposal_reason_missing, proposal_context_missing). A row put into a bundle that is there needs none.
+                                             For `cancel`, --reason is the reason of the cancel and, in a new bundle, of the bundle too
     The words of the approval line: `add`, `set`, `reorder` and the moves (`cancel` …) take --operator-said (the last thing the operator typed in
                                              this conversation, which Deck reads from the record) or --operator-quote <text|@file> (a part of what
                                              the operator said here, which Deck finds in the record or in the words `tabs send --operator-said` carried
                                              to this tab). Without them a tab is refused what waits for the operator (a deadline, the title, condition
-                                             or cancel of a row the operator asked for or made, a goal made or its words, the order of goals); the
-                                             other words, cancels and projects it writes and the operator is told: put the first kind forward with `ask`
+                                             or cancel of a row the operator asked for or made, a goal or a project made, a goal's words, the order of goals); the
+                                             other words and cancels it writes and the operator is told: put the first kind forward with `ask`
     tabs deck start <id> [--session S] [--estimate-head-usd $] [--estimate-children-usd $] [--estimate-hours H]
                                              take a row up (this conversation is written in the record). A task or subtask is taken
                                              up only with its three estimates: written before with `set`, or given here
@@ -28,8 +36,10 @@
                                              close a task or subtask, only with its three actuals: written before with `actual`, given here, or left out, when
                                              they are counted from the cost records of the tab that took the row up
     tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state
-    tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>] [--box3]
-                                             put a decision in front of the operator (it shows on their `your turn`). --box3 stands a
+    tabs deck ask <title> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
+                                             put a decision in front of the operator (it shows on their `your turn`) under the task it is a
+                                             decision of; --under is required (`ask_under_missing`), and a decision of no task names the standing
+                                             task `判断待ち` (its number is in `mine`). --box3 stands a
                                              question about what reaches people or outside, cannot be undone, money, keys or sudo:
                                              only a human's answer closes it
     tabs deck answer <id> <text|@file> [--operator-said]

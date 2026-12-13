@@ -33,14 +33,14 @@ def checked_insert(connection: sqlite3.Connection, now: str, writer: Writer, ite
         problems.append("human_answer_required")
     if problems:
         raise Refused(list(dict.fromkeys(problems)))
-    return insert_with_record(connection, now, writer, item, review=approval_line.create_is_reviewed(item, writer, standing=standing))
+    return insert_with_record(connection, now, writer, item)
 
 
-def insert_with_record(connection: sqlite3.Connection, now: str, writer: Writer, item: Item, *, review: bool = False) -> Item:
-    """Add `item` without judging it. `review` marks the line of the record that says it was made, for the operator to be told. → the row as kept."""
+def insert_with_record(connection: sqlite3.Connection, now: str, writer: Writer, item: Item) -> Item:
+    """Add `item` without judging it. → the row as kept."""
     stored = item.with_changes(position=item_rows.next_position(connection, item.parent_id), created_at=now, updated_at=now)
     stored = stored.with_changes(id=item_rows.add(connection, stored))
     event_log.append(connection, stored.id or 0, now, writer, EventKind.CREATED,
                      {"level": stored.level.value, "title": stored.title, "parent_id": stored.parent_id, "state": stored.state.value,
-                      **writer_words(writer), **({approval_line.REVIEW_KEY: True} if review else {})})
+                      **writer_words(writer)})
     return stored

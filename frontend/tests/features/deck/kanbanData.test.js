@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { columnOf, kanbanBoard } from '../../../src/features/deck/kanbanData.js'
 import { taskEntries } from '../../../src/features/deck/taskEntries.js'
 import { parseTierId } from '../../../src/features/deck/tierId.js'
-import { PERSONAL_ITEMS, TIER_CLIENT, TODAY, row } from './sampleBoard.js'
+import { PERSONAL_ITEMS, TIER_CLIENT, TIER_DECK, TODAY, row } from './sampleBoard.js'
 
 const book = (items) => [{ name: 'personal', items, links: [], health_advice: {} }]
 const boardOf = (items, scope = null, options = {}) => {
@@ -130,5 +130,34 @@ describe('the tier a kanban is narrowed to', () => {
     expect(titlesIn(laneNamed(board, 'Deploy'), 'todo')).toEqual(['Release notes', 'Mirror of an outside row'])
     expect(titlesIn(laneNamed(board, 'Deploy'), 'waiting')).toEqual(['Phone signing'])
     expect(board.columns.find((column) => column.state === 'done').count).toBe(0)
+  })
+})
+
+describe('the subtasks as cards', () => {
+  const withSubs = (scope = null) => {
+    const books = book(PERSONAL_ITEMS)
+    return kanbanBoard(books, taskEntries(books, scope, { withSubtasks: true }), TODAY, { showProvisional: true })
+  }
+  const cardsOf = (board) => lanesOf(board).flatMap((lane) => lane.cells.flatMap((cell) => cell.cards))
+
+  it('are no card unless asked for, and then each stands in the column of its state in the lane of its task, with the title of its task', () => {
+    expect(cardsOf(boardOf(PERSONAL_ITEMS)).some((card) => card.isSubtask)).toBe(false)
+    const board = withSubs()
+    const subs = cardsOf(board).filter((card) => card.isSubtask)
+    expect(subs.map((card) => [card.item.title, card.column, card.parentTitle])).toEqual([
+      ['Where do the books live?', 'todo', 'Tables and rules'],
+      ['Write the migration', 'doing', 'Tables and rules'],
+      ['Name of the table', 'done', 'Tables and rules']])
+    expect(subs.every((card) => card.band === laneNamed(board, 'Deck core').key && card.subCount === 0)).toBe(true)
+    expect(board.columns.map((column) => column.count)).toEqual([7, 1, 1, 2])
+  })
+
+  it('leave out the questions under a standing task, which are the operator\'s turn and not a card of a task of the board', () => {
+    expect(cardsOf(withSubs()).some((card) => card.item.title === 'Spend on the extra seat?')).toBe(false)
+  })
+
+  it('follow the tier the screen is narrowed to (a subtask held by the operator is in the tier of its task)', () => {
+    expect(cardsOf(withSubs(parseTierId(TIER_CLIENT))).filter((card) => card.isSubtask)).toEqual([])
+    expect(cardsOf(withSubs(parseTierId(TIER_DECK))).filter((card) => card.isSubtask).map((card) => card.item.title)).toEqual(['Where do the books live?', 'Write the migration', 'Name of the table'])
   })
 })

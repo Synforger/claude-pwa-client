@@ -14,6 +14,7 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsResponse} ItemsResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorTabsTabOpenResponse} OpenTabResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookItemConversationResponse} RowConversationResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorProposalsBookProposalConversationResponse} ProposalConversationResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorOutlookResponse} OutlookResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookReorderResponse} ReorderResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookItemStateResponse} StateResponse */
@@ -94,6 +95,16 @@ export function postOpenTab(tab) {
  */
 export function postOpenRowConversation({ book, id }) {
   return call(`/deck/operator/items/${encodeURIComponent(book)}/${encodeURIComponent(id)}/conversation`, postJson({}))
+}
+
+/**
+ * Open the conversation of a proposal: the tab that put it forward when it is there (a sleeping one is woken), else the tab of the tier that
+ * made it, placed when it was closed, which takes the proposal over (`taken_over`). A proposal nobody holds is `DeckApiError('deck_no_conversation')`.
+ * @param {{ book: string, proposal: number }} bundle
+ * @returns {Promise<ProposalConversationResponse>}
+ */
+export function postOpenProposalConversation({ book, proposal }) {
+  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/conversation`, postJson({}))
 }
 
 /**

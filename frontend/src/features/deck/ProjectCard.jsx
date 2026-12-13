@@ -7,7 +7,8 @@ import LevelTag from './LevelTag.jsx'
 import Progress from './Progress.jsx'
 import { DragHandle, FoldButton } from './RowControls.jsx'
 import { Days, HealthChips } from './RowFacts.jsx'
-import { Obstacle } from './RowNotes.jsx'
+import { Obstacle, ProposalNotes } from './RowNotes.jsx'
+import RowTitle from './RowTitle.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
 import { progressOf, totalsOf } from './listStats.js'
 import { parseTierId, tierLabel } from './tierId.js'
@@ -26,7 +27,7 @@ export default function ProjectCard({ node, children }) {
         <DragHandle item={item} />
         <FoldButton node={node} />
         <LevelTag level="project" />
-        <span className="deck-list-title" data-testid="deck-list-title">{item.title}</span>
+        <RowTitle item={item} />
         {owner && <span className="deck-tag" title={ownerLabel} data-testid="deck-list-owner">{t('deck.list_owner', { tier: ownerLabel })}</span>}
         <div className="deck-project-meta">
           {item.permanent_key
@@ -47,6 +48,7 @@ export default function ProjectCard({ node, children }) {
           <HealthChips item={item} />
         </div>
         <Obstacle item={item} />
+        <ProposalNotes item={item} />
       </div>
       {children && <div className="deck-project-body">{children}</div>}
     </section>

@@ -1,5 +1,5 @@
 // The bar at the top of the task seat, one bar for the list, the kanban and the gantt: the switch of the view, the tiers' rows to show, the
-// order, whether done and cancelled rows show, whether provisional rows show, and the "?" that opens the help of the view (the list, the kanban or the gantt). What is chosen here is kept in seatState.js and is read
+// order, whether done and cancelled rows show, whether provisional rows show, whether the kanban shows the subtasks as cards (only in the kanban), and the "?" that opens the help of the view (the list, the kanban or the gantt). What is chosen here is kept in seatState.js and is read
 // by the three views. A narrow bar (an iPhone) is two lines: the view and the check of done rows, then the tiers, the order and the "?".
 
 import { useRef, useState } from 'react'
@@ -23,7 +23,7 @@ export default function TaskBar({ books, t }) {
   const barRef = useRef(null)
   const oneLine = useIsWide(barRef, ONE_LINE_PX)
   const [helpOpen, setHelpOpen] = useState(false)
-  const { taskView, scope, order, showClosed, showProvisional, choose } = useSeats()
+  const { taskView, scope, order, showClosed, showProvisional, showSubtasks, choose } = useSeats()
   const withAgent = hasSeveralAgents(books)
   const tiers = tierChoices(books)
   // A tier no row stands in any more is not among the choices, and the views let every row through for it.
@@ -44,6 +44,12 @@ export default function TaskBar({ books, t }) {
           {t('deck.list_show_closed')}
         </label>
         <ShowProvisional checked={showProvisional} onChange={(checked) => choose({ showProvisional: checked })} t={t} />
+        {taskView === KANBAN && (
+          <label className="deck-task-closed">
+            <input type="checkbox" checked={showSubtasks} onChange={(event) => choose({ showSubtasks: event.target.checked })} data-testid="deck-task-subtasks" />
+            {t('deck.kanban_show_subtasks')}
+          </label>
+        )}
       </div>
       <div className="deck-task-bar-line deck-task-bar-second">
         <label className="deck-task-select">

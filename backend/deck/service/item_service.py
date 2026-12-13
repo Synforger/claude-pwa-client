@@ -10,6 +10,7 @@ from typing import Any, Mapping, Sequence
 
 from backend.deck.item import ACTUAL_FIELDS, FIELD_NAMES, Item
 from backend.deck.notice import Notice
+from backend.deck.proposal import ProposalWords
 from backend.deck.refused import Refused
 from backend.deck.rules import change_events
 from backend.deck.rules.approval_line import (
@@ -57,17 +58,18 @@ def create_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str |
 
 
 def make_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | None = None,
-              proposal: str | None = None, reason: str | None = None) -> ChangeResult:
+              proposal: str | None = None, words: ProposalWords | None = None) -> ChangeResult:
     """`create_item` that also gives back the tab to tell: the tier the row was given to (not the operator, not the writer's own).
     A provisional row a tab makes is put into a proposal in the same transaction: the one named `proposal`, else the tab's of the
-    day, with the one-line `reason` when it is given. A `proposal` with a row that is not provisional is refused."""
+    day, with the texts of `words` when they are given. A `proposal` with a row that is not provisional is refused, and so is one that
+    makes a new bundle without its summary, reason and context (the door of the proposals names a `proposal`; the others do not)."""
     now = database.stamp(at)
     with database.transaction() as connection:
         if proposal is not None and item.state is not State.PROVISIONAL:
             raise Refused(["proposal_row_not_provisional"])
         made = checked_insert(connection, now, writer, item)
         if made.state is State.PROVISIONAL and not writer.is_human:
-            attach_row(connection, now, writer.id, made.id or 0, proposal, reason)
+            attach_row(connection, now, writer, made.id or 0, proposal, words, require=proposal is not None)
         return _inserted(made, writer)
 
 

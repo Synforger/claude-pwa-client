@@ -5,8 +5,9 @@ import { useListBook } from './ListContext.js'
 import LevelTag from './LevelTag.jsx'
 import { DragHandle } from './RowControls.jsx'
 import RowColumns from './RowColumns.jsx'
-import { Blockers, CancelReason, NextStep, SubtaskProgress } from './RowNotes.jsx'
+import { Blockers, CancelReason, NextStep, ProposalNotes, SubtaskProgress } from './RowNotes.jsx'
 import SubtaskSummary from './SubtaskSummary.jsx'
+import RowTitle from './RowTitle.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
 
 export default function TaskRow({ node, children }) {
@@ -18,13 +19,14 @@ export default function TaskRow({ node, children }) {
       <div className="deck-task-main">
         <span className="deck-task-name">
           <LevelTag level="task" />
-          <span className="deck-list-title" data-testid="deck-list-title">{item.title}</span>
+          <RowTitle item={item} />
         </span>
         <NextStep item={item} />
         <SubtaskProgress item={item} />
         <Blockers item={item} />
         {item.labels.length > 0 && <div className="deck-task-note">{item.labels.map((label) => <span key={label} className="deck-row-label">#{label}</span>)}</div>}
         <CancelReason item={item} />
+        <ProposalNotes item={item} />
       </div>
       <RowColumns node={node} />
       {node.children.length > 0 && <SubtaskSummary node={node}>{children}</SubtaskSummary>}

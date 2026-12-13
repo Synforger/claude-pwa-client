@@ -31,6 +31,7 @@ from backend.deck.doors.standing import ensure_once
 from backend.deck.doors.tier_id import standing_name
 from backend.deck.doors.write_check import check_write
 from backend.deck.item import Item
+from backend.deck.proposal import ProposalWords
 from backend.deck.writer import Writer
 from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
@@ -487,8 +488,9 @@ async def post_proposed_row(request: Request, book: str, body: PostDeckProposals
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     fields = {**_fields_of(body.fields, caller), "state": State.PROVISIONAL.value}
-    result = await _write(declaration, judged_text(fields, body.reason), lambda: item_service.make_item(
-        database, caller.writer, item_service.item_from_fields(fields), at=body.at, proposal=body.proposal or "", reason=body.reason))
+    words = ProposalWords(body.reason, body.summary, body.context)
+    result = await _write(declaration, judged_text(fields, body.reason, body.summary, body.context), lambda: item_service.make_item(
+        database, caller.writer, item_service.item_from_fields(fields), at=body.at, proposal=body.proposal or "", words=words))
     _tell(caller, declaration, database, result)
     bundle = await _in_thread(_proposal_of_row, database, caller.tab_id, result.item.id or 0)
     return {"ok": True, "proposal": bundle, "item": await _in_thread(_row, declaration, database, result.item.id or 0)}
@@ -509,8 +511,9 @@ async def post_proposed_change(request: Request, book: str, body: PostDeckPropos
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     words = [value for value in body.changes.values() if isinstance(value, str)]
-    bundle, entry = await _write(declaration, judged_text({}, *words, body.reason), lambda: proposal_service.propose_change(
-        database, caller.writer, body.item_id, body.changes, proposal=body.proposal, reason=body.reason, at=body.at))
+    texts = ProposalWords(body.reason, body.summary, body.context)
+    bundle, entry = await _write(declaration, judged_text({}, *words, body.reason, body.summary, body.context), lambda: proposal_service.propose_change(
+        database, caller.writer, body.item_id, body.changes, proposal=body.proposal, words=texts, at=body.at))
     return {"ok": True, "proposal": bundle.id, "entry": entry.id}
 
 
@@ -558,13 +561,13 @@ async def post_confirm_entry(request: Request, book: str, proposal: int, entry: 
 
 @router.get("/deck/proposals")
 async def get_proposals(request: Request, tab: str, book: str | None = None) -> dict:
-    """The proposals of the tab that still have something to decide."""
+    """The proposals of the tab's tier that still have something to decide, whichever of its tabs put them forward."""
     caller = await _serve(request, tab)
     found: list[dict[str, Any]] = []
     for declaration, database in await _books(caller, book):
         def read(database: DeckDatabase = database, name: str = declaration.name) -> list[dict[str, Any]]:
             items = read_service.list_items(database)
             labels = read_service.labels_by_item(database)
-            return [shown for shown in proposals_json(name, database, items, labels) if shown["tab"] == caller.tab_id]
+            return [shown for shown in proposals_json(name, database, items, labels) if shown["tier"] == caller.tier_id or shown["tab"] == caller.tab_id]
         found += await _in_thread(read)
     return {"ok": True, "proposals": found}

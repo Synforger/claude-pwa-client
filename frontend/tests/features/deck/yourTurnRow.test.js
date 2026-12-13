@@ -50,8 +50,8 @@ describe('counterpartOf', () => {
     expect(counterpartOf(null, null)).toBeNull()
   })
 
-  it('is gone, with the id for a name, when the tab is not in the list', () => {
-    expect(counterpartOf('tab-x', null)).toEqual({ id: 'tab-x', name: 'tab-x', kind: 'gone', asleep: false })
+  it('is gone, with no name (a tab\'s id is not for the operator\'s eyes), when the tab is not in the list', () => {
+    expect(counterpartOf('tab-x', null)).toEqual({ id: 'tab-x', name: '', kind: 'gone', asleep: false })
   })
 
   it('is a fork when the tab was made from another tab and is no child tab, else a plain tab', () => {
