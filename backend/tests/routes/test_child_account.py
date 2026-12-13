@@ -16,6 +16,7 @@ from starlette.testclient import TestClient
 import backend._common.config as config_mod
 import backend.account_hold.new_conversation_account as new_conversation
 from backend._common.state import SessionDef
+from backend.cli import child_start
 from backend.cli.child_start import child_start_text
 from backend.routes import child_sessions as cs
 from backend.routes.agent_messages import allowed_for_peer, peer_refusal_message
@@ -168,7 +169,7 @@ def test_an_unknown_account_is_refused_before_a_tab_is_opened(env):
 def test_the_answer_says_that_a_child_over_the_hold_line_stops_at_once(env):
     env.usage(personal=97, work=10)
     assert env.open().json()["stops_at_once"] == {"account": "personal", "name": "Personal",
-                                                  "instead": [{"id": "work", "name": "Work"}]}
+                                                  "instead": [{"id": "work", "name": "Work"}], "only": False}
     assert env.open("work").json()["stops_at_once"] is None
     env.usage(personal=10, work=10)
     assert env.open().json()["stops_at_once"] is None
@@ -214,14 +215,14 @@ DEFAULT_FALLS_BACK = {"personal": {**ACCOUNTS["personal"], "fallback": {"to": "w
 
 
 @pytest.mark.parametrize("way, at_line, expected", [
-    ("named", False, {"account": "work", "home": "work", "pinned": True}),
-    ("named", True, {"account": "work", "home": "work", "pinned": True}),      # a pinned child does not move
-    ("parent", False, {"account": "work", "home": "work", "pinned": False}),
-    ("parent", True, {"account": "personal", "home": "work", "pinned": False}),
-    ("table", False, {"account": "work", "home": "work", "pinned": False}),
-    ("table", True, {"account": "personal", "home": "work", "pinned": False}),
-    ("default", False, {"account": "personal", "home": "personal", "pinned": False}),
-    ("default", True, {"account": "work", "home": "personal", "pinned": False}),
+    ("named", False, {"account": "work", "home": "work", "pinned": True, "override": None}),
+    ("named", True, {"account": "work", "home": "work", "pinned": True, "override": None}),      # a pinned child does not move
+    ("parent", False, {"account": "work", "home": "work", "pinned": False, "override": None}),
+    ("parent", True, {"account": "personal", "home": "work", "pinned": False, "override": None}),
+    ("table", False, {"account": "work", "home": "work", "pinned": False, "override": None}),
+    ("table", True, {"account": "personal", "home": "work", "pinned": False, "override": None}),
+    ("default", False, {"account": "personal", "home": "personal", "pinned": False, "override": None}),
+    ("default", True, {"account": "work", "home": "personal", "pinned": False, "override": None}),
 ])
 def test_the_question_names_the_account_a_child_opened_the_same_way_runs_on(env, way, at_line, expected):
     values: dict = {"accounts": DEFAULT_FALLS_BACK} if way == "default" else {}
@@ -268,3 +269,72 @@ def test_the_question_refuses_an_unknown_account_as_opening_does(env):
 def test_the_question_is_for_this_machine_only(env):
     answer = ask(env, headers={"x-forwarded-for": "100.64.0.1"})
     assert answer.status_code == 403 and answer.json()["detail"]["code"] == "child_session_local_only"
+
+
+def only_child(env, account: str, **row) -> None:
+    """Make the tier of the parent force `account` on its children (`only.child`)."""
+    env.configure(tier_accounts={"tiers": {mark(TIER): {"label": "L", "parent": "work", "child": "work",
+                                                         "only": {"child": account}, **row}}})
+
+
+def test_a_tier_that_forces_an_account_on_its_children_overrides_the_name_and_the_parent_s_choice_and_says_so(env):
+    only_child(env, "personal")
+    env.parent.child_account = "work"
+    answer = env.open("work").json()
+    child = env.state.sessions_meta[answer["id"]]
+    assert accounts_of(child) == ("personal", None, False, "work") and child.account_named is False
+    assert answer["account_override"] == "この階層は Personal のみなので Work を上書きしました"
+    asked = ask(env, "work").json()
+    assert (asked["account"], asked["pinned"], asked["override"]) == ("personal", False, answer["account_override"])
+    assert env.state._load_sessions_meta()[child.id].account_named is False
+
+
+def test_the_parent_s_choice_alone_is_overridden_and_said(env):
+    only_child(env, "personal")
+    env.parent.child_account = "work"
+    assert env.open().json()["account_override"] == "この階層は Personal のみなので Work を上書きしました"
+
+
+def test_naming_the_account_the_tier_forces_keeps_the_name_and_says_nothing(env):
+    only_child(env, "work")
+    answer = env.open("work").json()
+    assert accounts_of(env.state.sessions_meta[answer["id"]]) == ("work", None, True, "work")
+    assert env.state.sessions_meta[answer["id"]].account_named is True and answer["account_override"] is None
+    only_child(env, "personal")
+    named = env.open("personal").json()
+    assert accounts_of(env.state.sessions_meta[named["id"]]) == ("personal", None, False, "work")
+    assert env.state.sessions_meta[named["id"]].account_named is True and named["account_override"] is None
+
+
+def test_a_forced_child_is_not_pinned_whatever_its_parent_is(env):
+    env.parent.account_id, env.parent.account_pinned = "personal", True
+    only_child(env, "personal")
+    assert accounts_of(env.child()) == ("personal", None, False, "personal")
+
+
+def test_a_child_of_a_tier_that_keeps_its_children_on_work_stays_on_work_near_the_line_of_work(env):
+    env.usage(personal=10, work=97)
+    only_child(env, "work")
+    child = env.child()
+    assert (child.account_id, child.fallback_from, child.account_pinned) == ("work", None, False)
+    assert ask(env).json()["account"] == "work"
+    env.configure()
+    assert env.child().account_id == "personal"                                  # without it the fallback takes it
+
+
+def test_a_child_that_is_forced_on_a_personal_over_its_line_is_told_it_waits_for_the_line(env):
+    env.usage(personal=97, work=10)
+    only_child(env, "personal")
+    answer = env.open().json()
+    assert answer["stops_at_once"] == {"account": "personal", "name": "Personal", "instead": [], "only": True}
+    assert child_start.account_lines(answer) == (
+        "\n  口座=personal\n  注意: この階層は Personal のみなので、Personal が線を下回るまでこの子は止まります。")
+
+
+def test_the_line_about_an_override_is_printed_by_tabs_new():
+    answer = {"account_id": "personal", "account_override": "この階層は Personal のみなので Work を上書きしました"}
+    assert child_start.account_lines(answer) == "\n  口座=personal\n  この階層は Personal のみなので Work を上書きしました"
+
+
+def test_a_child_named_to_an_account_without_a_fallback_is_marked_named_and_one_without_a_name_is_not(env):
+    assert env.child("personal").account_named is True and env.child().account_named is False

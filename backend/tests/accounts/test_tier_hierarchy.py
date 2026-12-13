@@ -111,7 +111,7 @@ def test_a_save_puts_the_table_onto_the_tabs_as_every_write_does(env):
     child = env.tab("ses_child", tier=COMPANY, account_id="personal", child=True, parent_id="ses_awake")
     outside = env.tab("ses_outside", tier=OTHER, account_id="personal")
     answer = save(env, mark(COMPANY), "work", "personal").json()
-    assert answer["applied"] == {"rewritten": 2, "unchanged": 1, "pinned": 1, "busy": 0}
+    assert answer["applied"] == {"rewritten": 2, "unchanged": 1, "pinned": 1, "kept": 1, "busy": 0}
     # the row of Alpha is gone, so its tab takes the hierarchy's; the tab account is only written, never moved
     assert (awake.fallback_from, inside.fallback_from, outside.fallback_from) == ("work", "work", None)
     assert (pinned.fallback_from, child.fallback_from) == (None, None)

@@ -20,6 +20,8 @@ export interface GetSessionsResponseItem {
   child_account?: string | null
   /** for a child tab (and a fork of one), the account its parent belonged to when it opened it; another machine is open to the tab only when it is open to this account too. null for every other tab, and for a child opened before this was kept */
   parent_home?: string | null
+  /** for a child tab (and a fork of one): its account is the one `tabs new --account` named, so a rewrite of the table of accounts by tier leaves it; false for every other tab, and for a child opened before this was kept */
+  account_named?: boolean
   /** the folder of the list this tab goes in (<agent id>/<folder>/...), ahead of its agent's list_folder; null for a tab placed by its agent */
   list_folder?: string | null
   /** where the operator put the tab in the list: true = in the folder Other at the bottom, false = above it; null = no choice, so the screen decides by what the tab is (an API tab and a tab of an agent a program asks are in Other). A tab under a listed parent goes where its parent is */
@@ -112,6 +114,8 @@ export interface GetSessionsSidChildAccountResponse {
   home?: string | null
   /** whether the child would be pinned to the account it belongs to */
   pinned: boolean
+  /** one line when the tier forces an account on its children (`only.child` of the table of accounts by tier) and that took the place of the account the request named or the parent chose; null otherwise */
+  override?: string | null
 }
 
 /** POST /sessions/{sid}/account request body */
@@ -298,12 +302,14 @@ export interface GetSettingsResponse {
   child_sessions_max?: number | null
   /** the table of accounts by tier as the client uses it, in the shape PUT /settings takes. No path of a tier is in it */
   tier_accounts: {
-    /** parent (account id, or null while the tabs of a tier without a row stay on the account they have) / child (the account their children start on) */
+    /** parent (account id, or null while the tabs of a tier without a row stay on the account they have) / child (the account their children start on) / only ({ parent?, child? }, {} for none) / resolved ({ parent, child }: what it gives with `only` applied) */
     default: Record<string, unknown>
-    /** mark → { label, parent, child }. The mark of a tier is the first 12 hex digits of the sha256 of its path; a row covers its tier and the tiers in its folder */
+    /** mark → { label, hierarchy, parent, child, only, resolved }. The mark of a tier is the first 12 hex digits of the sha256 of its path; a row covers its tier and the tiers in its folder. `parent` and `child` are the values the row gives when it has no `only`; `only` is { parent?, child? } (an account id each, {} for none), which makes every tab of the tier (every child it opens) belong to that account and keeps them from a fallback; `resolved` is { parent, child }, what the row gives with `only` applied */
     tiers: Record<string, unknown>
     /** tab id → the mark of its tier, for each tab (not a child) the table speaks for. The screen offers a tier by a tab in it (its name is in GET /sessions) and writes the row under the mark. Read only */
     tab_marks: Record<string, unknown>
+    /** tab id → { child_forced, unpin_to }, for each tab the table speaks for (a child too): the account its tier forces on the children it opens (`only.child`, null for none), and the account the tab would belong to if its pin were taken off (null when the table leaves it where it is). Read only */
+    tab_accounts: Record<string, unknown>
   }
   notification_title: string
   /** version / backend_started_at / loop_stall ({ stood_still_sec, back_at } か null) */
@@ -354,6 +360,10 @@ export interface PostTierAccountsRequest {
   parent?: string
   /** account id their child tabs start on */
   child?: string
+  /** an account id: the tab of the tier (and the tiers in its folder) belongs to it whatever parent says, and is never moved off it to a fallback; `none` takes it off; left out, it stays as the row has it */
+  only_parent?: string
+  /** the same for the child tabs: they start on it whatever `tabs new --account` and the parent's own choice say */
+  only_child?: string
 }
 
 /** POST /tier-accounts response */
@@ -368,7 +378,11 @@ export interface PostTierAccountsResponse {
   label?: string | null
   parent?: string | null
   child?: string | null
-  /** rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings */
+  /** the `only` the row has after the write ({ parent?, child? }, {} for none) */
+  only: Record<string, unknown>
+  /** { parent, child }: what the row gives with `only` applied; null for a removal */
+  resolved?: Record<string, unknown> | null
+  /** rewritten / unchanged / pinned / kept / busy, as tier_accounts_applied of PUT /settings */
   applied: Record<string, unknown>
 }
 
@@ -382,6 +396,8 @@ export interface PostSettingsTierAccountsHierarchyRequest {
   child: string
   /** the name of the row; needed when the mark has no row yet, else it renames the row */
   label?: string
+  /** { parent?, child? }: an account id sets that side of `only` of the row, null takes it off, a side left out stays as the row has it. The screen sends both sides every time */
+  only?: Record<string, unknown>
 }
 
 /** POST /settings/tier-accounts/hierarchy response */
@@ -393,7 +409,11 @@ export interface PostSettingsTierAccountsHierarchyResponse {
   child: string
   /** how many rows of single tiers were removed */
   removed_rows: number
-  /** rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings */
+  /** the `only` the row has after the write ({ parent?, child? }, {} for none) */
+  only: Record<string, unknown>
+  /** { parent, child }: what the row gives with `only` applied */
+  resolved?: Record<string, unknown> | null
+  /** rewritten / unchanged / pinned / kept / busy, as tier_accounts_applied of PUT /settings */
   applied: Record<string, unknown>
 }
 

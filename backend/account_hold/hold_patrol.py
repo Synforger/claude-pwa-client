@@ -32,6 +32,7 @@ from backend.account_hold.hold_judgement import both_at_lines, is_over_line, sho
 from backend.account_hold.hold_resume import carry_on_owed, hand_over_kept, resume_on_home
 from backend.account_hold.hold_settings import HoldRule, read_rules
 from backend.account_hold.hold_tabs import account_of
+from backend.accounts.account_kept import keeps_home
 from backend.accounts.client_message import send_to_tab
 from backend.accounts.tab_claim import claimed
 from backend.rollover.rollover import TICK_SEC
@@ -125,7 +126,7 @@ def _both_at_lines(meta: SessionDef, account: str, rows: list[dict], rules: dict
     """Whether the tab, on its own `account`, is stopped there because that account is at its fallback line and the
     account the fallback names is at its hold line."""
     rule = fallback_settings.read_rules().get(account)
-    if rule is None:
+    if rule is None or keeps_home(meta):                # a tab the tier keeps on its account is moved by no fallback
         return False
     return both_at_lines(current=account, home=meta.fallback_from or account, rule=rule,
                          limited=home_is_limited(rows, rule, now),
@@ -156,7 +157,8 @@ async def _look(session_id: str, rows: list[dict], rules: dict[str, HoldRule], n
         if tab_break.at_break:
             return await _hold(session_id, account, tab_break, now)
         await _ask(session_id, meta, account, tab_break, now,
-                   both=both or fallback_settings.read_rules().get(meta.fallback_from or account) is not None)
+                   both=both or (fallback_settings.read_rules().get(meta.fallback_from or account) is not None
+                                 and not keeps_home(meta)))
         return False
 
 

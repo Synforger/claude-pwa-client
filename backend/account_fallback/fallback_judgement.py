@@ -90,7 +90,7 @@ def returns_over_target_line(*, current: str, home: str, rule: FallbackRule | No
 
 def decide(*, current: str, home: str, rule: FallbackRule | None, limited: bool | None, at_break: bool,
            pinned: bool = False, near: bool | None = None, cold: bool = True,
-           target_over_line: bool | None = None) -> Move:
+           target_over_line: bool | None = None, keep: bool = False) -> Move:
     """What to do with a tab that runs on `current` and belongs to `home` (= the same account unless it was moved).
 
     `rule` is the fallback of `home` (None when it has none), `limited` whether the usage of `home` is at the rule's
@@ -105,6 +105,8 @@ def decide(*, current: str, home: str, rule: FallbackRule | None, limited: bool 
     back when its fallback has gone from the configuration, it is pinned (= even while the account is limited), or the
     account it runs on has reached its line and the account it belongs to has not; and, once the account it belongs
     to is not near its line any more, when its cache is cold. Whatever is not known leaves the tab where it is."""
+    if keep:
+        return Move.RETURN if current != home and at_break and (rule is None or cold) else Move.STAY
     near = limited if near is None else near
     if current != home:
         returns = (pinned or rule is None or (near is False and cold) or
@@ -119,11 +121,11 @@ def decide(*, current: str, home: str, rule: FallbackRule | None, limited: bool 
 
 
 def urgent_move(*, current: str, home: str, rule: FallbackRule | None, limited: bool | None,
-                target_over_line: bool | None, pinned: bool) -> Move:
+                target_over_line: bool | None, pinned: bool, keep: bool = False) -> Move:
     """The move a tab needs whatever its cache is: off an account at its line, or off an account that has reached its
     own line. Whatever the patrol waits for a cold cache to do is not urgent, and neither is what a pinned tab or a
     tab whose fallback is gone does (= they come back at a break without being asked)."""
-    if pinned or rule is None:
+    if pinned or keep or rule is None:
         return Move.STAY
     return decide(current=current, home=home, rule=rule, limited=limited, at_break=True, cold=False,
                   target_over_line=target_over_line)

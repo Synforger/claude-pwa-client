@@ -195,6 +195,9 @@ class SessionDef:
     # is closed. Another machine is open to the tab only when it is open to this account too
     # (`routes/agent_messages.py`). None for every other tab.
     parent_home: str | None = None
+    # For a child tab: its account was named by `tabs new --account` and kept, so a rewrite of the table of accounts by
+    # tier leaves it (`accounts/tier_accounts.py`). A child opened before this was kept has no mark and is not rewritten.
+    account_named: bool = False
     # When (epoch seconds) the account fallback asked this tab to come to a break because its account was at the
     # line while the tab kept answering (`backend/account_fallback/`). It is why no second request is sent during one
     # stay above the line, also after a restart; cleared when the usage is under the line or the tab has moved.
@@ -286,6 +289,7 @@ class SessionDef:
             "account_pinned": self.account_pinned,
             "child_account": self.child_account,
             "parent_home": self.parent_home,
+            "account_named": self.account_named,
             "pause_asked_at": self.pause_asked_at,
             "held_at": self.held_at,
             "hold_asked_at": self.hold_asked_at,
@@ -403,6 +407,7 @@ def _load_sessions_meta() -> dict[str, SessionDef]:
                 account_pinned=entry.get("account_pinned") is True,
                 child_account=_optional_str(entry.get("child_account")),
                 parent_home=_optional_str(entry.get("parent_home")),
+                account_named=entry.get("account_named") is True,
                 pause_asked_at=_optional_number(entry.get("pause_asked_at")),
                 held_at=_optional_number(entry.get("held_at")),
                 hold_asked_at=_optional_number(entry.get("hold_asked_at")),
@@ -873,6 +878,7 @@ def register_session(
     child_settings: dict[str, str] | None = None,
     child_account: str | None = None,
     parent_home: str | None = None,
+    account_named: bool = False,
 ) -> SessionDef:
     """新規セッションを登録して全状態 dict を初期化する。 永続化まで行う。
 
@@ -882,7 +888,7 @@ def register_session(
     tier は、 claude が起動する前から決まっている階層 (= 子のタブは親の階層で起動する)。
     account_pinned は子のタブが固定つきで立つ時の印。 fallback_from は、 本来の口座と違う口座で立てるタブの本来の口座。
     child_account は、 このタブが立てる子の口座 (= フォークは元のタブから写す)。 parent_home は子のタブ (とそのフォーク) の
-    親の本来の口座。
+    親の本来の口座。 account_named は、 子のタブの口座が `tabs new --account` で名指された物のままの時の印。
     list_folder は、 一覧でこのタブを並べる folder (= 確かめ済みの値。 `_common/list_folder.py`)。
     child_settings は、 親が子のタブに選んだ model と effort (= 子の最初の発話の `<child-start>` の塊から読んだ物)。
     account_id は config.json accounts の key (= 個人 / 会社 OAuth の選択)。 None は
@@ -903,6 +909,7 @@ def register_session(
         account_id=account_id, child=child, tier_tab=tier_tab, tier=tier,
         account_pinned=account_pinned, fallback_from=fallback_from, list_folder=list_folder,
         child_settings=dict(child_settings or {}), child_account=child_account, parent_home=parent_home,
+        account_named=account_named,
     )
     if child:
         # 子のタブは親が仕事を渡すために立てる物で、 進みは親への報告で届く。 通知は切って立てる (= 画面の ⚙ で入れ直せる)
