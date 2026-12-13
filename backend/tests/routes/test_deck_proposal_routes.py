@@ -126,6 +126,7 @@ def test_a_tab_decides_its_own_proposal_only_on_the_operators_words_and_the_rows
     bundle = first["proposal"]
     bare = _decide(deck_env, bundle)
     assert _error(bare) == (403, "deck_refused") and _codes(bare) == ["needs_approval:decide"]
+    assert "提案を決めるのは操作者です" in bare.json()["detail"]["message"] and "--proposal" not in bare.json()["detail"]["message"]
     monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "go with the recommendations")
     elsewhere = _decide(deck_env, bundle, operator_quote="something nobody said")
     assert _error(elsewhere) == (409, "deck_refused") and _codes(elsewhere) == ["operator_quote_not_found"]
