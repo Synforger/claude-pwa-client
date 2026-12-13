@@ -1,13 +1,15 @@
 """The fork of a tab's conversation for a question of the operator's: made only when the tab has something else on hand, held by
 the fork as the row's counterpart tab and told in one message, left with the tab when no fork can be made, answered to the fork,
-shown in the list, looked after by the patrol (closed when the row is over, put to sleep while it waits), and the door that opens
+shown in the list, looked after by the patrol (put to sleep, and closed a week after its row was closed or when the row is gone), and the door that opens
 the tab of a row."""
 from __future__ import annotations
 
 import asyncio
+from datetime import datetime, timedelta, timezone
 
 from backend._common.state import SessionDef
 from backend.deck.doors import fork_door, fork_hands, fork_patrol, tab_opener
+from backend.deck.rules.fork_keeping import FORK_KEEP_DAYS
 from backend.tests.deck.deck_env import AGENT, DECK_TIER, add_child_tab, deck_env, make_tree, wait_for  # noqa: F401
 
 ASK = {"title": "Which database should hold the rows of the calendar?", "due": "2099-12-01", "recommendation": "sqlite",
@@ -130,7 +132,7 @@ def test_the_operators_answer_goes_to_the_fork_and_the_list_shows_the_fork_of_th
     assert wait_for(lambda: deck_env.typed) and deck_env.typed[0][0] == "ses_fork1" and 'kind="answered"' in deck_env.typed[0][1]
 
 
-def test_the_patrol_closes_the_fork_of_a_row_that_is_over_and_sleeps_the_fork_of_an_open_row(deck_env, monkeypatch):
+def test_the_patrol_sleeps_a_fork_until_its_row_has_been_closed_for_a_week_and_then_closes_it(deck_env, monkeypatch):
     _forks(deck_env, monkeypatch)
     make_tree(deck_env)
     _ask(deck_env, title="First question?")
@@ -149,12 +151,34 @@ def test_the_patrol_closes_the_fork_of_a_row_that_is_over_and_sleeps_the_fork_of
     monkeypatch.setattr(fork_patrol, "is_busy", lambda tab_id: False)
     assert asyncio.run(fork_patrol.look_after_forks()) == 1
     assert slept == [("ses_fork1", fork_patrol.FORK_QUIET_MINUTES)] and closed == []
-    row = deck_env.tabs["ses_fork1"].deck_fork.split(":")[1]
-    deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": int(row), "recommend": True})
+    row = int(deck_env.tabs["ses_fork1"].deck_fork.split(":")[1])
+    deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": row, "recommend": True})
+    slept.clear()
+    assert asyncio.run(fork_patrol.look_after_forks()) == 1 and slept == [("ses_fork1", fork_patrol.FORK_QUIET_MINUTES)] and closed == []
+    in_six_days = datetime.now(timezone.utc) + timedelta(days=FORK_KEEP_DAYS) - timedelta(hours=1)
+    monkeypatch.setattr(fork_patrol, "_now", lambda: in_six_days)
+    assert asyncio.run(fork_patrol.look_after_forks()) == 1 and closed == []
+    in_seven_days = datetime.now(timezone.utc) + timedelta(days=FORK_KEEP_DAYS, hours=1)
+    monkeypatch.setattr(fork_patrol, "_now", lambda: in_seven_days)
     monkeypatch.setattr(fork_patrol, "is_busy", lambda tab_id: True)
     assert asyncio.run(fork_patrol.look_after_forks()) == 0 and closed == []
     monkeypatch.setattr(fork_patrol, "is_busy", lambda tab_id: False)
     assert asyncio.run(fork_patrol.look_after_forks()) == 1 and closed == ["ses_fork1"]
+
+
+def test_the_patrol_closes_the_fork_of_a_row_that_is_gone_from_its_book(deck_env, monkeypatch):
+    _forks(deck_env, monkeypatch)
+    deck_env.tabs["ses_gone"] = SessionDef(id="ses_gone", agent_id=AGENT, title="fork-gone", created_at=0, parent_id="ses_deck",
+                                           deck_fork="personal:999")
+    make_tree(deck_env)
+    closed: list[str] = []
+
+    async def close(tab_id: str) -> None:
+        closed.append(tab_id)
+
+    monkeypatch.setattr(fork_door, "delete_session", close)
+    monkeypatch.setattr(fork_patrol, "is_busy", lambda tab_id: False)
+    assert asyncio.run(fork_patrol.look_after_forks()) == 1 and closed == ["ses_gone"]
 
 
 def test_a_fork_the_operator_made_is_never_looked_after_by_deck(deck_env, monkeypatch):

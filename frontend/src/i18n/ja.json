@@ -76,6 +76,7 @@
   "drawer.delete_last": "削除 (最後の 1 個)",
   "drawer.delete_last_hint": "最後の 1 個は削除できません",
   "drawer.fork": "フォーク",
+  "drawer.deck_fork": "フォーク (Deck が操作者への問いを持たせた)",
   "drawer.child": "子のタブ",
   "drawer.fold": "下のタブを畳む",
   "drawer.unfold": "下のタブを開く",

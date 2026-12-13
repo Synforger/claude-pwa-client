@@ -44,7 +44,7 @@ endpoints:
           landed_at:   { type: number, nullable: true, description: "when (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count) or the operator sent to it. The list orders the tabs of a folder by it, newest first; null for a tab that has not landed since this was first kept (the list uses created_at)" }
           pin:         { type: integer, nullable: true, description: "the tab's place among the tabs the operator pinned to the top of their folder in the list (0 = the top); null when it is not pinned. Kept in a file of this machine's state folder, so each machine has its own" }
           pin_folder:  { type: string, nullable: true, description: "the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder" }
-          deck_fork:   { type: string, nullable: true, description: "for a fork that Deck made to hold a question of the operator's: `<book>:<row id>` of the row it holds (the fork sleeps until the row is done and is closed then); null for every other tab, a fork the operator made included" }
+          deck_fork:   { type: string, nullable: true, description: "for a fork that Deck made to hold a question of the operator's: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included" }
           asleep:      { type: boolean, description: "true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to)" }
           account_on_wake: { type: string, nullable: true, description: "for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake" }
           kind:        { type: string, enum: [api], description: "api = a tab with no Claude Code whose conversation a program outside the client writes to a record file and the client only shows (id api_<name>, account_id = its wallet, tier null, never asleep). A Claude tab's row has no kind" }
@@ -2753,7 +2753,7 @@ endpoints:
     auth: tailnet
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard"
-      - "a tab that is gone (a fork closed when its row was done, or a tab the operator closed) is 404 deck_tab_gone; a tab that cannot be started is the error of the message door (409 agent_message_receiver_not_ready), nothing is typed into it"
+      - "a tab that is gone (a fork closed a week after its row was closed or when the row was gone, or a tab the operator closed) is 404 deck_tab_gone; a tab that cannot be started is the error of the message door (409 agent_message_receiver_not_ready), nothing is typed into it"
     implementation: backend/routes/deck_operator.py
 
   - method: POST

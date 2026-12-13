@@ -76,6 +76,7 @@
   "drawer.delete_last": "Delete (last one)",
   "drawer.delete_last_hint": "Cannot delete the last conversation",
   "drawer.fork": "Fork",
+  "drawer.deck_fork": "Fork (Deck made it to hold a question of the operator's)",
   "drawer.child": "Child tab",
   "drawer.fold": "Fold the tabs below",
   "drawer.unfold": "Unfold the tabs below",

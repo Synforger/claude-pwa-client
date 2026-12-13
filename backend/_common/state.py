@@ -215,8 +215,9 @@ class SessionDef:
     # tab, when the tab was woken by someone else, or when it was started again with a new conversation (= the
     # rollover's first message hands the work over); asking marks (`pause_asked_at`, `hold_asked_at`) leave it.
     owes_carry_on: bool = False
-    # For a fork that Deck made to hold a row of the operator's: `<book>:<row id>` of that row. The fork sleeps until the
-    # row is done and is closed then (`deck/doors/fork_door.py`). None for every other tab, also a fork the operator made.
+    # For a fork that Deck made to hold a row of the operator's: `<book>:<row id>` of that row. The fork sleeps while it
+    # waits and is closed a week after the row was closed, or when the row is gone (`deck/doors/fork_patrol.py`). None for every
+    # other tab, also a fork the operator made.
     deck_fork: str | None = None
     # The fingerprint (sha256, hex) of the top page an earlier version of the client wrote for a child tab (child tabs
     # get no page now, `terminal/tab_page.py`). Clearing that page compares it with this (`terminal/child_folder.py`).

@@ -1,7 +1,7 @@
 """Opens the tab a row of the operator's names, so that the screen can move to its conversation: a tab whose claude is asleep or
 not running is started in its own conversation (as a message to it would), a tab that runs is left as it is. The one place that
 answers "open the tab of this row"; the operator's screen asks it when a row of "your turn" is pressed
-(`routes/deck_operator.py`). A tab that is gone (a fork closed when its row was done, or a tab the operator closed) is
+(`routes/deck_operator.py`). A tab that is gone (a fork closed a week after its row was closed or when the row was gone, or a tab the operator closed) is
 refused with `deck_tab_gone`. Used by `routes/deck_operator.py`.
 """
 from __future__ import annotations
