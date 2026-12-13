@@ -106,6 +106,13 @@ describe('the tasks as a tree', () => {
     expect(calendarRows([{ name: 'empty', items: [] }], { range: shownRange('week', TODAY), ...NO_CUT })).toEqual({ sections: [], count: 0 })
   })
 
+  it('leaves a provisional row out of the tasks of the days unless it is asked for', () => {
+    const month = shownRange('month', TODAY)
+    const withDay = [{ ...books[0], items: books[0].items.map((item) => (item.title === 'Maybe a map screen' ? { ...item, due: '2026-12-20' } : item)) }]
+    expect(titles(calendarRows(withDay, { range: month, ...NO_CUT }).sections[0].nodes)).not.toContain('Maybe a map screen')
+    expect(titles(calendarRows(withDay, { range: month, ...NO_CUT, showProvisional: true }).sections[0].nodes)).toContain('Maybe a map screen')
+  })
+
   it('keeps the rows of the tier given and the tiers below it, each with the rows above it', () => {
     const month = shownRange('month', TODAY)
     const client = listed({ range: month, tier: parseTierId(TIER_CLIENT), onlyYou: false })

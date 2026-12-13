@@ -1,7 +1,8 @@
-// The picture of "your turn" for the screen: reads it when the screen opens and again whenever a book's revision changes.
+// The picture of "your turn" (and the changes the tabs wrote) for the screen: reads it when the screen opens and again whenever a book's revision changes.
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { getSnapshot, subscribe } from './deckState.js'
+import { readChanges } from './changesReader.js'
 import { readYourTurn } from './yourTurnReader.js'
 
 export function useYourTurn() {
@@ -12,6 +13,7 @@ export function useYourTurn() {
   useEffect(() => {
     const controller = new AbortController()
     readYourTurn({ signal: controller.signal })
+    readChanges({ signal: controller.signal })
     return () => controller.abort()
   }, [revisionKey, retry])
   const reload = useCallback(() => setRetry((count) => count + 1), [])

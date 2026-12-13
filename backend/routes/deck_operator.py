@@ -29,7 +29,7 @@ from backend.deck.doors.row_view import link_json
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.refused import Refused
 from backend.deck.rules.source_key import split_source_key
-from backend.deck.service import item_service, read_service, review_service
+from backend.deck.service import item_service, proposal_service, read_service, review_service
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
@@ -222,6 +222,26 @@ async def post_confirm(request: Request, body: PostDeckOperatorConfirmRequest) -
     declaration, database = await asyncio.to_thread(_written_book, body.book)
     await _write(declaration, lambda: item_service.move_state(database, OPERATOR_WRITER, body.item_id, State.TODO))
     return {"ok": True, "item": await _in_thread(_row, declaration, database, body.item_id)}
+
+
+@router.post("/deck/operator/proposals/{book}/{proposal}/decide")
+async def post_decide_proposal(request: Request, book: str, proposal: int) -> dict:
+    """The operator decides a whole proposal by what it recommends: its rows are confirmed and its changes written, or none is."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, book)
+    decision = await _write(declaration, lambda: proposal_service.decide(database, OPERATOR_WRITER, proposal))
+    told = notice_sender.tell(declaration.name, database, decision.notices)
+    return {"ok": True, "settled": decision.settled, "left": decision.left, "told": told}
+
+
+@router.post("/deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm")
+async def post_confirm_entry(request: Request, book: str, proposal: int, entry: int) -> dict:
+    """The operator decides one entry of a proposal."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, book)
+    decision = await _write(declaration, lambda: proposal_service.decide_entry(database, OPERATOR_WRITER, proposal, entry))
+    told = notice_sender.tell(declaration.name, database, decision.notices)
+    return {"ok": True, "settled": decision.settled, "left": decision.left, "told": told}
 
 
 @router.post("/deck/operator/items")

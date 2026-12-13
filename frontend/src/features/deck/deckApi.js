@@ -1,5 +1,5 @@
 // The doors of the operator's side of Deck (`/deck/operator/*`) the screen calls: read "your turn", answer a row, confirm a
-// provisional one, open the tab of a row, read the rows and the 7-day outlook and the calendar, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
+// provisional one, decide a proposal whole or one entry of it, open the tab of a row, read the rows and the 7-day outlook and the calendar, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
 // The tab doors (`/deck/*`) are not used here: the guard closes the operator's doors to the tabs, and the screen is the only caller.
 
 import { apiFetch } from '../../_common/api.js'
@@ -8,6 +8,9 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorYourTurnResponse} YourTurnResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorAnswerResponse} AnswerResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorConfirmResponse} ConfirmResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorProposalsBookProposalDecideResponse} DecideResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorChangesResponse} ChangesResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorChangesSeenResponse} SeenResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsResponse} ItemsResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorTabsTabOpenResponse} OpenTabResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorOutlookResponse} OutlookResponse */
@@ -91,6 +94,42 @@ export function postConfirm({ book, id }) {
 }
 
 /**
+ * Decide a whole proposal by what it recommends: its rows are made firm and its changes written, or none is.
+ * @param {{ book: string, proposal: number }} bundle
+ * @returns {Promise<DecideResponse>}
+ */
+export function postDecideProposal({ book, proposal }) {
+  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/decide`, postJson({}))
+}
+
+/**
+ * Decide one entry of a proposal: a row put forward is made firm, or a change is written.
+ * @param {{ book: string, proposal: number, entry: number }} entry
+ * @returns {Promise<DecideResponse>}
+ */
+export function postConfirmEntry({ book, proposal, entry }) {
+  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/entries/${entry}/confirm`, postJson({}))
+}
+
+/**
+ * The changes the tabs wrote that the operator has not looked at, newest first (lines of the record marked for review).
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<ChangesResponse>}
+ */
+export function fetchChanges(signal) {
+  return call('/deck/operator/changes', { signal })
+}
+
+/**
+ * Mark changes as looked at (they leave the column), the lines `eventIds` of one book.
+ * @param {{ book: string, eventIds: number[] }} seen
+ * @returns {Promise<SeenResponse>}
+ */
+export function postSeenChanges({ book, eventIds }) {
+  return call('/deck/operator/changes/seen', postJson({ book, event_ids: eventIds }))
+}
+
+/**
  * Every row of the books named (all books when `books` is null), with the lines between rows and the advice on health.
  * @param {string[] | null} books
  * @param {AbortSignal} [signal]
@@ -133,11 +172,11 @@ export function postReorder({ book, parentId, ids }) {
 
 /**
  * Move a row to a state, as the operator. A refusal is `DeckApiError('deck_refused')` whose `codes` say what is missing or what holds the row.
- * @param {{ book: string, id: number, to: string, evidence?: string }} move
+ * @param {{ book: string, id: number, to: string, evidence?: string, reason?: string }} move
  * @returns {Promise<StateResponse>}
  */
-export function postState({ book, id, to, evidence }) {
-  return call(`/deck/operator/items/${encodeURIComponent(book)}/${id}/state`, postJson({ to, ...(evidence ? { evidence } : {}) }))
+export function postState({ book, id, to, evidence, reason }) {
+  return call(`/deck/operator/items/${encodeURIComponent(book)}/${id}/state`, postJson({ to, ...(evidence ? { evidence } : {}), ...(reason ? { reason } : {}) }))
 }
 
 /**

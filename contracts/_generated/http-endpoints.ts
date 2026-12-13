@@ -2034,6 +2034,125 @@ export interface PostDeckItemsBookReorderResponse {
     })[]
 }
 
+/** POST /deck/proposals/{book}/rows request body */
+export interface PostDeckProposalsBookRowsRequest {
+  tab: string
+  /** the name of the bundle; the day when left out */
+  proposal?: string | null
+  /** one line that says why; it replaces the reason the bundle held */
+  reason?: string | null
+  /** the fields of the row, as of `POST /deck/items`; its state is provisional whatever is given */
+  fields: Record<string, unknown>
+  at?: string | null
+}
+
+/** POST /deck/proposals/{book}/rows response */
+export interface PostDeckProposalsBookRowsResponse {
+  ok: boolean
+  /** the id of the proposal the row is in */
+  proposal: number
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_usd?: number | null
+    estimate_children_usd?: number | null
+    estimate_hours?: number | null
+    actual_head_usd?: number | null
+    actual_children_usd?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
+  }
+}
+
+/** POST /deck/proposals/{book}/changes request body */
+export interface PostDeckProposalsBookChangesRequest {
+  tab: string
+  item_id: number
+  /** title, done_condition, parent_id, deadline, deadline_with, and `cancel` (the reason) to cancel the row */
+  changes: Record<string, unknown>
+  proposal?: string | null
+  reason?: string | null
+  at?: string | null
+}
+
+/** POST /deck/proposals/{book}/changes response */
+export interface PostDeckProposalsBookChangesResponse {
+  ok: boolean
+  proposal: number
+  entry: number
+}
+
+/** POST /deck/proposals/{book}/{proposal}/withdraw request body */
+export interface PostDeckProposalsBookProposalWithdrawRequest {
+  tab: string
+  at?: string | null
+}
+
+/** POST /deck/proposals/{book}/{proposal}/withdraw response */
+export interface PostDeckProposalsBookProposalWithdrawResponse {
+  ok: boolean
+  /** how many entries were taken back */
+  taken: number
+}
+
+/** GET /deck/proposals response */
+export interface GetDeckProposalsResponse {
+  ok: boolean
+  proposals: (Record<string, unknown>)[]
+}
+
 /** POST /deck/links request body */
 export interface PostDeckLinksRequest {
   tab: string
@@ -2391,82 +2510,101 @@ export interface GetDeckOperatorYourTurnResponse {
           title: string
         })[]
     })[]
-  /** the rows in the state provisional: the operator confirms them (the line `confirm the provisional`) */
-  provisional: ({
-      item: {
-        id: number
-        book: string
-        level: "goal" | "project" | "task" | "subtask"
-        parent_id?: number | null
-        title: string
-        description?: string | null
-        purpose?: string | null
-        /** the tier id of the tab that owns a project */
-        owner?: string | null
-        /** `operator`, a tier id or a person's name */
-        assignee?: string | null
-        /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
-        counterpart_tab?: string | null
-        waiting_on?: string | null
-        wait_condition?: string | null
-        deliverable?: string | null
-        done_condition?: string | null
-        done_evidence?: string | null
-        state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
-        cancel_reason?: string | null
-        /** YYYY-MM-DD */
-        start_planned?: string | null
-        /** YYYY-MM-DD */
-        start_actual?: string | null
-        /** YYYY-MM-DD */
-        due?: string | null
-        /** YYYY-MM-DD */
-        deadline?: string | null
-        deadline_with?: string | null
-        health?: "on_track" | "at_risk" | "late" | null
-        /** the place among the rows of the same parent */
-        position: number
-        estimate_head_usd?: number | null
-        estimate_children_usd?: number | null
-        estimate_hours?: number | null
-        actual_head_usd?: number | null
-        actual_children_usd?: number | null
-        actual_hours?: number | null
-        needs_human?: boolean
-        conclusion?: string | null
-        recommendation?: string | null
-        candidates?: string[]
-        answer?: string | null
-        permanent_key?: string | null
-        source_name?: string | null
-        source_id?: string | null
-        created_at?: string
-        updated_at?: string
-        /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
-        request_text?: string | null
-        /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
-        next_step?: string | null
-        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-        held_by?: ("assignee" | "owner")[]
-        labels: string[]
-        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
-        marks: string[]
-        /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
-        rank?: number | null
-        /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
-        done_at?: string | null
-      }
-      path: ({
-          id: number
-          level: string
-          title: string
+  /** what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here */
+  proposals: ({
+      /** null for the bundle of provisional rows that are in no proposal */
+      id?: number | null
+      book: string
+      /** the name the tab gave the bundle, else its day */
+      name: string
+      /** the tab that put it forward: the conversation the screen goes to */
+      tab?: string | null
+      /** the one line that says why */
+      reason: string
+      created_at: string
+      entries: ({
+          /** the id of the entry, null for a provisional row that is in no proposal */
+          id?: number | null
+          /** add = a row put forward as provisional; change = a change to a row that is there, not written until it is confirmed */
+          kind: "add" | "change"
+          item: {
+            id: number
+            book: string
+            level: "goal" | "project" | "task" | "subtask"
+            parent_id?: number | null
+            title: string
+            description?: string | null
+            purpose?: string | null
+            /** the tier id of the tab that owns a project */
+            owner?: string | null
+            /** `operator`, a tier id or a person's name */
+            assignee?: string | null
+            /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+            counterpart_tab?: string | null
+            waiting_on?: string | null
+            wait_condition?: string | null
+            deliverable?: string | null
+            done_condition?: string | null
+            done_evidence?: string | null
+            state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+            cancel_reason?: string | null
+            /** YYYY-MM-DD */
+            start_planned?: string | null
+            /** YYYY-MM-DD */
+            start_actual?: string | null
+            /** YYYY-MM-DD */
+            due?: string | null
+            /** YYYY-MM-DD */
+            deadline?: string | null
+            deadline_with?: string | null
+            health?: "on_track" | "at_risk" | "late" | null
+            /** the place among the rows of the same parent */
+            position: number
+            estimate_head_usd?: number | null
+            estimate_children_usd?: number | null
+            estimate_hours?: number | null
+            actual_head_usd?: number | null
+            actual_children_usd?: number | null
+            actual_hours?: number | null
+            needs_human?: boolean
+            conclusion?: string | null
+            recommendation?: string | null
+            candidates?: string[]
+            answer?: string | null
+            permanent_key?: string | null
+            source_name?: string | null
+            source_id?: string | null
+            created_at?: string
+            updated_at?: string
+            /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+            request_text?: string | null
+            /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+            next_step?: string | null
+            /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+            held_by?: ("assignee" | "owner")[]
+            labels: string[]
+            /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+            marks: string[]
+            /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+            rank?: number | null
+            /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+            done_at?: string | null
+          }
+          /** the rows above the row, the goal first */
+          path: ({
+              id: number
+              level: string
+              title: string
+            })[]
+          /** for a change: `{field: {from, to}}` of title, done_condition, deadline and deadline_with (from and to as written), and of parent_id (from and to as `{id, level, title}` or null) */
+          changes: Record<string, unknown>
+          /** for a change: the reason, when the row is to be cancelled */
+          cancel?: string | null
         })[]
-      /** the tab that made the row (the writer of the first line of its record, when it is a tab): the conversation the screen goes to for a row with no counterpart_tab */
-      made_by?: string | null
     })[]
-  /** how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the date of `at` over `GET /deck/operator/changes`) */
+  /** how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`) */
   changed_count: number
-  /** how many rows are in `open`, and how many sittings are in `changed_count` (the number on the screen's band) */
+  /** how many things wait: the rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band) */
   count: number
 }
 
@@ -2862,6 +3000,25 @@ export interface PostDeckOperatorConfirmResponse {
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
   }
+}
+
+/** POST /deck/operator/proposals/{book}/{proposal}/decide response */
+export interface PostDeckOperatorProposalsBookProposalDecideResponse {
+  ok: boolean
+  /** how many entries were written */
+  settled: number
+  /** how many entries of the proposal are still to be decided */
+  left: number
+  /** the tabs told (the tab that put the proposal forward, when nothing is left) */
+  told: string[]
+}
+
+/** POST /deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm response */
+export interface PostDeckOperatorProposalsBookProposalEntriesEntryConfirmResponse {
+  ok: boolean
+  settled: number
+  left: number
+  told: string[]
 }
 
 /** POST /deck/operator/items request body */

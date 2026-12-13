@@ -3,6 +3,7 @@
 // card, a done task stays only seven days after the day the record moved it into done, and a task put away or cancelled has no card. When
 // done and cancelled rows are asked for, a done task stays at any age and a cancelled one stands in the done column. No screen, no request.
 
+import { isHiddenProvisional } from './boardData.js'
 import { isYours } from './rowScope.js'
 import { questionsOf } from './listStats.js'
 import { addDays } from './todayData.js'
@@ -20,9 +21,9 @@ const dayOf = (moment) => (typeof moment === 'string' ? moment.slice(0, 10) : ''
 /** The day a done task was done: the day of the line of its record that moved it into done; a row with no such line (one made done) has its last change. */
 const doneDayOf = (item) => dayOf(item.done_at || item.updated_at)
 
-/** The column a task stands in, null when it has none (put away, cancelled, or done more than the days kept ago). */
-export function columnOf(item, today, showClosed = false) {
-  if (item.state === 'provisional') return 'todo'
+/** The column a task stands in, null when it has none (put away, cancelled, done more than the days kept ago, or provisional while those are not asked for). */
+export function columnOf(item, today, { showClosed = false, showProvisional = false } = {}) {
+  if (item.state === 'provisional') return showProvisional ? 'todo' : null
   if (OPEN_COLUMNS.has(item.state)) return item.state
   if (item.state === 'done') return showClosed || doneDayOf(item) >= addDays(today, -DONE_KEEP_DAYS) ? 'done' : null
   return showClosed && item.state === 'cancelled' ? 'done' : null
@@ -48,16 +49,16 @@ function goalAbove(item, byId) {
  * @param {import('./boardData.js').Book[]} books the rows the entries were taken from
  * @param {import('./taskEntries.js').TaskEntry[]} entries the tasks, in the order the list draws them
  * @param {string} today YYYY-MM-DD
- * @param {{ showClosed?: boolean }} [options] `showClosed` shows every done task and the cancelled ones
+ * @param {{ showClosed?: boolean, showProvisional?: boolean }} [options] `showClosed` shows every done task and the cancelled ones, `showProvisional` the provisional ones
  * @returns {{ columns: { state: string, count: number }[], bands: KanbanBand[] }} how many cards each column holds, and the goals' bands in the order of the list, each with its projects' lanes of four cells; a goal or a project with no card is left out
  */
-export function kanbanBoard(books, entries, today, { showClosed = false } = {}) {
+export function kanbanBoard(books, entries, today, { showClosed = false, showProvisional = false } = {}) {
   const rowsById = new Map(books.map((book) => [book.name, new Map(book.items.map((item) => [item.id, item]))]))
   const counts = new Map(COLUMNS.map((state) => [state, 0]))
   const bands = new Map()
   const lanes = new Map()
   for (const entry of entries) {
-    const column = columnOf(entry.item, today, showClosed)
+    const column = columnOf(entry.item, today, { showClosed, showProvisional })
     if (!column) continue
     const goal = goalAbove(entry.item, rowsById.get(entry.book))
     const bandKey = `${entry.book}:${goal ? goal.id : 'none'}`
@@ -76,7 +77,7 @@ export function kanbanBoard(books, entries, today, { showClosed = false } = {}) 
       column,
       isProvisional: entry.item.state === 'provisional',
       canMove: isYours(entry.item),
-      subCount: entry.subtasks.filter((sub) => sub.state !== 'cancelled').length,
+      subCount: entry.subtasks.filter((sub) => sub.state !== 'cancelled' && !isHiddenProvisional(sub, showProvisional)).length,
       asked: questionsOf(entry.subtasks.map((item) => ({ item }))),
     })
     lane.count += 1

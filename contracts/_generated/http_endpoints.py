@@ -1057,6 +1057,64 @@ class PostDeckItemsBookReorderResponse(BaseModel):
     items: list[dict[str, Any]]
 
 
+class PostDeckProposalsBookRowsRequest(BaseModel):
+    """POST /deck/proposals/{book}/rows request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    proposal: Optional[str] = None  # the name of the bundle; the day when left out
+    reason: Optional[str] = None  # one line that says why; it replaces the reason the bundle held
+    fields: dict[str, Any]  # the fields of the row, as of `POST /deck/items`; its state is provisional whatever is given
+    at: Optional[str] = None
+
+
+class PostDeckProposalsBookRowsResponse(BaseModel):
+    """POST /deck/proposals/{book}/rows response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    proposal: int  # the id of the proposal the row is in
+    item: dict[str, Any]
+
+
+class PostDeckProposalsBookChangesRequest(BaseModel):
+    """POST /deck/proposals/{book}/changes request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    item_id: int
+    changes: dict[str, Any]  # title, done_condition, parent_id, deadline, deadline_with, and `cancel` (the reason) to cancel the row
+    proposal: Optional[str] = None
+    reason: Optional[str] = None
+    at: Optional[str] = None
+
+
+class PostDeckProposalsBookChangesResponse(BaseModel):
+    """POST /deck/proposals/{book}/changes response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    proposal: int
+    entry: int
+
+
+class PostDeckProposalsBookProposalWithdrawRequest(BaseModel):
+    """POST /deck/proposals/{book}/{proposal}/withdraw request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    at: Optional[str] = None
+
+
+class PostDeckProposalsBookProposalWithdrawResponse(BaseModel):
+    """POST /deck/proposals/{book}/{proposal}/withdraw response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    taken: int  # how many entries were taken back
+
+
+class GetDeckProposalsResponse(BaseModel):
+    """GET /deck/proposals response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    proposals: list[dict[str, Any]]
+
+
 class PostDeckLinksRequest(BaseModel):
     """POST /deck/links request body"""
     model_config = ConfigDict(extra="forbid")
@@ -1172,9 +1230,9 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     ok: bool
     open: list[dict[str, Any]]  # not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last
     answered: list[dict[str, Any]]  # done within the last 7 days (counted from the last move to done, as a fork of Deck is kept after its row is closed), newest first, with the answer in the row (the screen shows them under `answered`)
-    provisional: list[dict[str, Any]]  # the rows in the state provisional: the operator confirms them (the line `confirm the provisional`)
-    changed_count: int  # how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the date of `at` over `GET /deck/operator/changes`)
-    count: int  # how many rows are in `open`, and how many sittings are in `changed_count` (the number on the screen's band)
+    proposals: list[dict[str, Any]]  # what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here
+    changed_count: int  # how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`)
+    count: int  # how many things wait: the rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band)
 
 
 class GetDeckOperatorChangesResponse(BaseModel):
@@ -1261,6 +1319,24 @@ class PostDeckOperatorConfirmResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ok: bool
     item: dict[str, Any]
+
+
+class PostDeckOperatorProposalsBookProposalDecideResponse(BaseModel):
+    """POST /deck/operator/proposals/{book}/{proposal}/decide response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    settled: int  # how many entries were written
+    left: int  # how many entries of the proposal are still to be decided
+    told: list[str]  # the tabs told (the tab that put the proposal forward, when nothing is left)
+
+
+class PostDeckOperatorProposalsBookProposalEntriesEntryConfirmResponse(BaseModel):
+    """POST /deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    settled: int
+    left: int
+    told: list[str]
 
 
 class PostDeckOperatorItemsRequest(BaseModel):

@@ -76,8 +76,7 @@ export function rowOf(entry, today = null) {
     dueMark: dueMarkOf(item.marks),
     deadline: item.deadline ? dayText(item.deadline, today) : '',
     answeredAt: stampText(item.updated_at),
-    // The tab the row talks with; a provisional row with none is talked about with the tab that made it.
-    counterpart: item.counterpart_tab || entry.made_by || null,
+    counterpart: item.counterpart_tab || null,
     isOperator: item.assignee === OPERATOR,
     tier,
     needsHuman: !!item.needs_human,

@@ -20,10 +20,12 @@ from backend.deck.rules.dates import parse_time
 from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_problems
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
 from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, unblocked_notices
+from backend.deck.rules.required_fields import item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
 from backend.deck.rules.state_moves import move_problems
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.item_insert import checked_insert
+from backend.deck.service.proposal_attach import attach_row
 from backend.deck.store import event_log, item_rows, link_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import EventKind, Health, Level, LinkKind, State
@@ -54,11 +56,19 @@ def create_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str |
     return make_item(database, writer, item, at=at).item
 
 
-def make_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | None = None) -> ChangeResult:
-    """`create_item` that also gives back the tab to tell: the tier the row was given to (not the operator, not the writer's own)."""
+def make_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | None = None,
+              proposal: str | None = None, reason: str | None = None) -> ChangeResult:
+    """`create_item` that also gives back the tab to tell: the tier the row was given to (not the operator, not the writer's own).
+    A provisional row a tab makes is put into a proposal in the same transaction: the one named `proposal`, else the tab's of the
+    day, with the one-line `reason` when it is given. A `proposal` with a row that is not provisional is refused."""
     now = database.stamp(at)
     with database.transaction() as connection:
-        return _inserted(checked_insert(connection, now, writer, item), writer)
+        if proposal is not None and item.state is not State.PROVISIONAL:
+            raise Refused(["proposal_row_not_provisional"])
+        made = checked_insert(connection, now, writer, item)
+        if made.state is State.PROVISIONAL and not writer.is_human:
+            attach_row(connection, now, writer.id, made.id or 0, proposal, reason)
+        return _inserted(made, writer)
 
 
 def update_item(database: DeckDatabase, writer: Writer, item_id: int, changes: Mapping[str, Any], *, at: str | None = None) -> ChangeResult:
@@ -170,6 +180,36 @@ def reorder_children(database: DeckDatabase, writer: Writer, parent_id: int | No
                 event_log.append(connection, item_id, now, writer, EventKind.REORDERED,
                                  {"from": child.position, "to": position, **({REVIEW_KEY: True} if told else {})})
         return item_rows.list_children(connection, parent_id)
+
+
+def update_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, changes: Mapping[str, Any]) -> ChangeResult:
+    """`update_item` inside a transaction the caller holds (a decision of a proposal writes several rows in one)."""
+    return _update(connection, now, writer, item_id, changes)
+
+
+def move_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, to_state: State, reason: str | None = None) -> ChangeResult:
+    """`move_state` (with nothing but a reason) inside a transaction the caller holds."""
+    return _move(connection, now, writer, item_id, to_state, reason, None, None)
+
+
+def reparent_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, parent_id: int | None) -> ChangeResult:
+    """Put a row under another parent, at the end of its siblings, inside a transaction the caller holds. The parent must be of the level
+    above the row's, and the dates the row holds must still fit under it. A row has no other way to move: the parent is fixed when it
+    is made, and only an approved proposal moves it."""
+    before, _ = _load(connection, item_id)
+    if before.parent_id == parent_id:
+        return ChangeResult(before)
+    above = item_rows.ancestors_of(connection, parent_id)
+    parent = above[0] if above else None
+    if parent_id is not None and parent is None:
+        raise Refused(["not_found"])
+    if parent is not None and (parent.id == item_id or any(row.id == item_id for row in above)):
+        raise Refused(["parent_loop"])
+    after = before.with_changes(parent_id=parent_id, position=item_rows.next_position(connection, parent_id), updated_at=now)
+    _refuse(item_problems(after, parent) or parent_date_problems(before, after, above))
+    item_rows.replace(connection, after)
+    event_log.append(connection, item_id, now, writer, EventKind.FIELDS_CHANGED, {"parent_id": {"from": before.parent_id, "to": parent_id}})
+    return ChangeResult(after)
 
 
 def _inserted(made: Item, writer: Writer) -> ChangeResult:

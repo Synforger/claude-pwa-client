@@ -43,16 +43,16 @@ def test_the_questions_come_blocked_last_near_deadline_first_then_by_the_hand_or
         "personal:urgent", "personal:first in hand", "personal:second in hand", "personal:later task, nearer due", "personal:blocked"]
 
 
-def test_the_count_and_the_answered_and_provisional_rows_are_not_changed_by_the_order(database: DeckDatabase) -> None:
+def test_the_count_adds_the_bundles_and_the_answered_and_provisional_rows_are_not_changed_by_the_order(database: DeckDatabase) -> None:
     ids = build_tree(database)
     answered = ask(database, ids["task"], "answered", "2026-12-05")
     ask(database, ids["task"], "waiting", "2026-12-06")
     item_service.answer_item(database, HUMAN, answered, "yes")
     maybe = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="maybe", state=State.PROVISIONAL)).id
     turn = read_your_turn([("personal", database)])
-    assert [entry["item"]["title"] for entry in turn["open"]] == ["waiting"] and turn["count"] == 1
+    assert [entry["item"]["title"] for entry in turn["open"]] == ["waiting"] and turn["count"] == 2  # the open question and the bundle that holds the provisional row
     assert [entry["item"]["id"] for entry in turn["answered"]] == [answered]
-    assert [entry["item"]["id"] for entry in turn["provisional"]] == [maybe]
+    assert [[entry["item"]["id"] for entry in bundle["entries"]] for bundle in turn["proposals"]] == [[maybe]]
 
 
 def test_an_answered_row_stays_for_seven_days_from_the_time_it_was_answered_and_goes_after(database: DeckDatabase) -> None:

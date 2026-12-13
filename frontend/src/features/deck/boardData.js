@@ -13,6 +13,9 @@ const OPEN_LEVELS = new Set(['goal', 'project'])
 
 export const isClosed = (item) => CLOSED_STATES.has(item.state)
 
+/** Whether a row is left out for being provisional (put forward by a tab, not decided yet) while the bar does not ask for those. */
+export const isHiddenProvisional = (item, showProvisional) => !showProvisional && item.state === 'provisional'
+
 export const rowKey = (item) => `${item.book}:${item.id}`
 
 const byPositionThenId = (a, b) => a.position - b.position || a.id - b.id

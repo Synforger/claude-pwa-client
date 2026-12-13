@@ -3,7 +3,8 @@
 // picture are in yourTurnData.js; this file holds the store and sets it.
 
 import { createStore } from '../../state/_store.js'
-import { EMPTY_TURN, mergeRead, moveToAnswered, takeConfirmed } from './yourTurnData.js'
+import { takeBundle, takeEntry } from './proposalData.js'
+import { EMPTY_TURN, mergeRead, moveToAnswered } from './yourTurnData.js'
 
 const INITIAL = {
   count: null,          // how many rows wait for the operator (from the channel; null until its first picture)
@@ -11,6 +12,7 @@ const INITIAL = {
   loaded: false,        // the first read of "your turn" has come back
   readRevisions: {},    // the revisions the picture was read at
   turn: EMPTY_TURN,
+  changes: [],          // the lines of the record the operator has not looked at (changes a tab already wrote), as `GET /deck/operator/changes` gives them
   readFailure: null,    // the code of the failure of the last read, null after one that went through
 }
 
@@ -53,8 +55,26 @@ export function applyAnswered(item) {
   })
 }
 
-export function applyConfirmed(item) {
-  store.setState((prev) => ({ ...prev, turn: takeConfirmed(prev.turn, item) }))
+/** The operator decided the whole bundle `key` of the proposals. */
+export function applyBundleDecided(key) {
+  store.setState((prev) => ({ ...prev, turn: takeBundle(prev.turn, key) }))
+}
+
+/** The operator decided one entry (`entryKey`, see proposalData.js) of the bundle `key`. */
+export function applyEntryDecided(key, entryKey) {
+  store.setState((prev) => ({ ...prev, turn: takeEntry(prev.turn, key, entryKey) }))
+}
+
+/** A read of the changes came back: they are the whole column (a malformed picture leaves what is there). */
+export function applyChangesRead(response) {
+  if (!response || !Array.isArray(response.changes)) return
+  store.setState((prev) => ({ ...prev, changes: response.changes }))
+}
+
+/** The operator looked at (or put back) the lines `lines` (`{book, eventId}`: an id is the book's own): they leave the column at once. */
+export function applyChangesSeen(lines) {
+  const gone = new Set(lines.map(({ book, eventId }) => `${book}:${eventId}`))
+  store.setState((prev) => ({ ...prev, changes: prev.changes.filter((line) => !gone.has(`${line.book}:${line.event_id}`)) }))
 }
 
 /** Forget everything (a test starts from the same place). */

@@ -1,5 +1,6 @@
 // What the week and the month draw, worked out from the events the backend gives and the rows with a day. No screen, no request.
 
+import { isHiddenProvisional } from './boardData.js'
 import { isOnCalendar } from './calendarRows.js'
 import { rowMatcher } from './rowScope.js'
 import { tierResolver } from './tierId.js'
@@ -99,15 +100,16 @@ const deadlineEvent = (book, item, today, prefix) => ({
  * the day is past) and on its deadline too when that is another day, a red outline with a flag. A standing row and a cancelled one are left out.
  * @param {import('./boardData.js').Book[]} books
  * @param {string} today YYYY-MM-DD
- * @param {{ deadlinePrefix: string, tier?: import('./tierId.js').Tier | null, onlyYou?: boolean }} options `tier` keeps the rows of that tier and the tiers
- *   below it (all rows when null), `onlyYou` the rows given to the operator
+ * @param {{ deadlinePrefix: string, tier?: import('./tierId.js').Tier | null, onlyYou?: boolean, showProvisional?: boolean }} options `tier` keeps the rows of that tier and the tiers
+ *   below it (all rows when null), `onlyYou` the rows given to the operator,
+ *   `showProvisional` the provisional rows too
  */
-export function toTaskEvents(books, today, { deadlinePrefix, tier = null, onlyYou = false }) {
+export function toTaskEvents(books, today, { deadlinePrefix, tier = null, onlyYou = false, showProvisional = false }) {
   const events = []
   for (const book of books) {
     const cut = rowMatcher({ tier, onlyYou }, tierResolver(book.items))
     for (const item of book.items) {
-      if (!isOnCalendar(item) || (cut && !cut(item))) continue
+      if (!isOnCalendar(item) || isHiddenProvisional(item, showProvisional) || (cut && !cut(item))) continue
       if (item.due) events.push(dueEvent(book.name, item, today))
       if (item.deadline && item.deadline !== item.due) events.push(deadlineEvent(book.name, item, today, deadlinePrefix))
     }

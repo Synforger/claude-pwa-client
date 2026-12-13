@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { applyAnswered, applyDeckFrame, applyRead, getSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
-import { QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
+import { applyAnswered, applyChangesRead, applyChangesSeen, applyDeckFrame, applyRead, getSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
+import { CHANGES, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => resetDeck())
 
@@ -38,7 +38,25 @@ describe('an answered row', () => {
   it('keeps the revisions it was read at, so only a book that changed since is read again', () => {
     applyRead(null, { personal: 4, company: 2 }, SAMPLE_RESPONSE)
     expect(getSnapshot().readRevisions).toEqual({ personal: 4, company: 2 })
-    applyRead(['company'], { personal: 4, company: 3 }, { ...SAMPLE_RESPONSE, open: [], answered: [], provisional: [] })
+    applyRead(['company'], { personal: 4, company: 3 }, { ...SAMPLE_RESPONSE, open: [], answered: [], proposals: [] })
     expect(getSnapshot().readRevisions).toEqual({ personal: 4, company: 3 })
+  })
+})
+
+describe('the changes a tab wrote', () => {
+  beforeEach(() => resetDeck())
+
+  it('are the whole column when a read comes back, and a malformed picture leaves what is there', () => {
+    applyChangesRead({ ok: true, changes: CHANGES })
+    expect(getSnapshot().changes).toHaveLength(6)
+    applyChangesRead({ ok: true })
+    applyChangesRead(null)
+    expect(getSnapshot().changes).toHaveLength(6)
+  })
+
+  it('leave the column at once when the operator looked at their lines', () => {
+    applyChangesRead({ ok: true, changes: CHANGES })
+    applyChangesSeen([{ book: 'personal', eventId: 31 }, { book: 'personal', eventId: 32 }, { book: 'personal', eventId: 20 }, { book: 'company', eventId: 33 }])
+    expect(getSnapshot().changes.map((line) => line.event_id)).toEqual([35, 34, 33])
   })
 })

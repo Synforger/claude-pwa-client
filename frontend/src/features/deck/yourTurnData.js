@@ -2,16 +2,18 @@
 // answered row, take a confirmed row out. No screen and no network here.
 //
 // The shape is the one of `GET /deck/operator/your-turn` (contracts/_generated/http-endpoints.ts):
-// `{open, answered, provisional}`, each a list of `{item, path}` where `path` is the goal, project and task above a subtask.
+// `{open, answered, proposals}`. `open` and `answered` are lists of `{item, path}` where `path` is the goal, project and task above a subtask.
 // An `open` entry also holds `order_key`: the key the backend puts the rows of every book in the one order of what to do by.
 // The screen sorts the open rows by it, so rows read from different books at different times stand where the backend would put them.
+// `proposals` are what the tabs put forward: bundles, each `{id, book, name, tab, reason, created_at, entries}` (see proposalData.js).
 
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorYourTurnResponse} YourTurnResponse */
 /** @typedef {YourTurnResponse['open'][number]} Entry */
-/** @typedef {{ open: Entry[], answered: Entry[], provisional: Entry[] }} YourTurn */
+/** @typedef {YourTurnResponse['proposals'][number]} Bundle */
+/** @typedef {{ open: Entry[], answered: Entry[], proposals: Bundle[] }} YourTurn */
 
 /** @type {YourTurn} */
-export const EMPTY_TURN = Object.freeze({ open: [], answered: [], provisional: [] })
+export const EMPTY_TURN = Object.freeze({ open: [], answered: [], proposals: [] })
 
 const entryKey = (entry) => `${entry.item.book}:${entry.item.id}`
 const sameRow = (entry, book, id) => entry.item.book === book && entry.item.id === id
@@ -29,6 +31,8 @@ const newestFirst = (a, b) => (b.item.updated_at || '').localeCompare(a.item.upd
 
 const readable = (list) => (Array.isArray(list) ? list.filter((entry) => entry && entry.item && Array.isArray(entry.path)) : [])
 const readableOpen = (list) => readable(list).filter((entry) => Array.isArray(entry.order_key))
+const readableProposals = (list) => (Array.isArray(list) ? list.filter((bundle) => bundle && typeof bundle.book === 'string' && Array.isArray(bundle.entries)) : [])
+const oldestFirst = (a, b) => (a.created_at || '').localeCompare(b.created_at || '') || a.book.localeCompare(b.book)
 
 /** The books whose revision differs from the one last read (all books of `revisions` when nothing was read yet). */
 export function booksToRead(revisions, readRevisions) {
@@ -45,11 +49,11 @@ export function booksToRead(revisions, readRevisions) {
  */
 export function mergeRead(turn, books, response) {
   const keep = (list) => (books === null ? [] : list.filter((entry) => !books.includes(entry.item.book)))
+  const keepBundles = (list) => (books === null ? [] : list.filter((bundle) => !books.includes(bundle.book)))
   const open = [...keep(turn.open), ...readableOpen(response.open)].sort(byOrderKey)
   const answered = [...keep(turn.answered), ...readable(response.answered)].sort(newestFirst)
-  const provisional = [...keep(turn.provisional), ...readable(response.provisional)]
-    .sort((a, b) => a.item.book.localeCompare(b.item.book) || a.item.id - b.item.id)
-  return { open, answered, provisional }
+  const proposals = [...keepBundles(turn.proposals), ...readableProposals(response.proposals)].sort(oldestFirst)
+  return { open, answered, proposals }
 }
 
 /**
@@ -64,11 +68,6 @@ export function moveToAnswered(turn, item) {
     open: turn.open.filter((entry) => entry !== found),
     answered: [{ item, path: found.path }, ...turn.answered.filter((entry) => !sameRow(entry, item.book, item.id))],
   }
-}
-
-/** The operator confirmed a provisional row: it is no longer one. (When it is the operator's own, the next read puts it in `open`.) */
-export function takeConfirmed(turn, item) {
-  return { ...turn, provisional: turn.provisional.filter((entry) => !sameRow(entry, item.book, item.id)) }
 }
 
 export { entryKey }

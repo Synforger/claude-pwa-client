@@ -43,4 +43,15 @@ describe('the rows of the help', () => {
     expect(gantt.gantt_links).toContain('白の太い破線と「!」')
     expect(gantt.gantt_width).toContain('1 年')
   })
+
+  it('tell your turn what the proposals and the changed column are, and the bars of the tasks and the calendar what "show provisional too" does', () => {
+    const turn = Object.fromEntries(helpRows(words(ja), 'turn').map((row) => [row.id, row.body]))
+    expect(turn.turn_proposals).toContain('推奨で決める')
+    expect(turn.turn_changed).toContain('戻す')
+    for (const screen of ['list', 'kanban', 'gantt']) {
+      expect(helpRows(words(ja), screen).find((row) => row.id === 'task_bar').body).toContain('仮も出す')
+      expect(helpRows(words(en), screen).find((row) => row.id === 'task_bar').body).toContain('Show provisional too')
+    }
+    expect(helpRows(words(ja), 'calendar').find((row) => row.id === 'calendar_bar').body).toContain('仮も出す')
+  })
 })

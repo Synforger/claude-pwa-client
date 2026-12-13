@@ -1,0 +1,111 @@
+"""The doors of proposals: a tab puts a row or a change forward and takes a proposal back, the operator's screen reads the proposals in
+"your turn" and decides one whole or one entry at a time, and the guard judges what a tab puts forward before it is kept."""
+from __future__ import annotations
+
+from backend.tests.deck.deck_env import deck_env, make_tree  # noqa: F401
+
+
+def _error(response) -> tuple[int, str]:
+    return response.status_code, response.json()["detail"]["code"]
+
+
+def _codes(response) -> list[str]:
+    return response.json()["detail"]["params"]["codes"]
+
+
+def _row(deck_env, ids, title: str, **more) -> dict:
+    fields = {"level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "due": "2026-12-10", "done_condition": "it works", **more}
+    return deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "asked for a map", "fields": fields})
+
+
+def _proposals(deck_env) -> list[dict]:
+    return deck_env.screen.get("/deck/operator/your-turn").json()["proposals"]
+
+
+def test_a_tab_puts_rows_forward_as_provisional_and_the_screen_reads_them_in_one_bundle(deck_env):
+    ids = make_tree(deck_env)
+    first = _row(deck_env, ids, "Map screen")
+    assert first.status_code == 200 and first.json()["item"]["state"] == "provisional"
+    assert _row(deck_env, ids, "Legend").json()["proposal"] == first.json()["proposal"]
+    (bundle,) = _proposals(deck_env)
+    assert (bundle["id"], bundle["name"], bundle["tab"], bundle["reason"]) == (first.json()["proposal"], "map", "ses_deck", "asked for a map")
+    assert [entry["item"]["title"] for entry in bundle["entries"]] == ["Map screen", "Legend"]
+    assert [step["title"] for step in bundle["entries"][0]["path"]] == ["Goal", "Project"] and bundle["entries"][0]["kind"] == "add"
+
+
+def test_a_change_is_shown_with_what_it_would_write_and_is_written_by_the_operators_decision_only(deck_env):
+    ids = make_tree(deck_env)
+    put = deck_env.client.post("/deck/proposals/personal/changes", json={
+        "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed", "deadline": "2026-12-20", "deadline_with": "the client"}, "proposal": "rename", "reason": "clearer"})
+    assert put.status_code == 200, put.text
+    assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Task"
+    (bundle,) = _proposals(deck_env)
+    (entry,) = bundle["entries"]
+    assert entry["kind"] == "change" and entry["changes"]["title"] == {"from": "Task", "to": "Renamed"}
+    assert entry["changes"]["deadline"] == {"from": None, "to": "2026-12-20"} and entry["cancel"] is None
+    bare = deck_env.client.post("/deck/proposals/personal/changes", json={"tab": "ses_deck", "item_id": ids["task"], "changes": {"deadline": "2026-12-21"}})
+    assert bare.status_code == 400 and "deadline_with_required" in bare.text
+    decided = deck_env.screen.post(f"/deck/operator/proposals/personal/{bundle['id']}/decide")
+    assert decided.status_code == 200 and (decided.json()["settled"], decided.json()["left"]) == (1, 0)
+    assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Renamed"
+    assert _proposals(deck_env) == []
+
+
+def test_the_operator_decides_a_whole_bundle_or_one_entry_at_a_time(deck_env):
+    ids = make_tree(deck_env)
+    first, second = _row(deck_env, ids, "First").json(), _row(deck_env, ids, "Second").json()
+    (bundle,) = _proposals(deck_env)
+    one = deck_env.screen.post(f"/deck/operator/proposals/personal/{bundle['id']}/entries/{bundle['entries'][0]['id']}/confirm")
+    assert one.status_code == 200 and (one.json()["settled"], one.json()["left"]) == (1, 1)
+    states = {row["title"]: row["state"] for row in deck_env.client.get("/deck/items", params={"tab": "ses_deck", "state": "all"}).json()["items"]}
+    assert (states["First"], states["Second"]) == ("todo", "provisional")
+    rest = deck_env.screen.post(f"/deck/operator/proposals/personal/{bundle['id']}/decide")
+    assert (rest.json()["settled"], rest.json()["left"]) == (1, 0) and _proposals(deck_env) == []
+    missing = deck_env.screen.post("/deck/operator/proposals/personal/9999/decide")
+    assert _error(missing) == (400, "deck_refused") or missing.status_code == 404
+    assert first["item"]["id"] != second["item"]["id"]
+
+
+def test_a_decision_that_the_rules_refuse_writes_nothing_and_says_which_field_is_missing(deck_env):
+    ids = make_tree(deck_env)
+    _row(deck_env, ids, "Fine")
+    bare = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "Bare"}})
+    assert bare.status_code == 200
+    (bundle,) = _proposals(deck_env)
+    refused = deck_env.screen.post(f"/deck/operator/proposals/personal/{bundle['id']}/decide")
+    assert refused.status_code == 400 and any(code.startswith("missing_field") for code in _codes(refused))
+    assert [entry["item"]["state"] for entry in _proposals(deck_env)[0]["entries"]] == ["provisional", "provisional"]
+
+
+def test_a_tab_takes_a_proposal_back_and_only_the_tab_that_put_it_forward(deck_env):
+    ids = make_tree(deck_env)
+    row = _row(deck_env, ids, "Map screen").json()
+    bundle_id = row["proposal"]
+    other = deck_env.client.post(f"/deck/proposals/personal/{bundle_id}/withdraw", json={"tab": "ses_client"})
+    assert other.status_code in (403, 404), other.text
+    mine = deck_env.client.get("/deck/proposals", params={"tab": "ses_deck"}).json()["proposals"]
+    assert [bundle["id"] for bundle in mine] == [bundle_id]
+    assert deck_env.client.get("/deck/proposals", params={"tab": "ses_client"}).json()["proposals"] == []
+    taken = deck_env.client.post(f"/deck/proposals/personal/{bundle_id}/withdraw", json={"tab": "ses_deck"})
+    assert taken.status_code == 200 and taken.json()["taken"] == 1 and _proposals(deck_env) == []
+
+
+def test_what_a_tab_puts_forward_is_judged_by_the_guard_and_a_refused_text_keeps_nothing(deck_env):
+    ids = make_tree(deck_env)
+    deck_env.guard.answer(write={"refuse_containing": "SECRET", "reason": "names a boundary"})
+    refused = _row(deck_env, ids, "About SECRET")
+    assert _error(refused) == (403, "deck_refused")
+    assert _proposals(deck_env) == []
+    change = deck_env.client.post("/deck/proposals/personal/changes", json={
+        "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "SECRET plan"}, "reason": "why"})
+    assert _error(change) == (403, "deck_refused") and _proposals(deck_env) == []
+    reason = deck_env.client.post("/deck/proposals/personal/changes", json={
+        "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Fine"}, "reason": "because of SECRET"})
+    assert _error(reason) == (403, "deck_refused")
+
+
+def test_a_provisional_row_the_operator_made_stands_in_a_bundle_of_no_proposal(deck_env):
+    deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {"level": "goal", "title": "Mine", "state": "provisional"}})
+    (bundle,) = _proposals(deck_env)
+    assert (bundle["id"], bundle["tab"], [entry["id"] for entry in bundle["entries"]]) == (None, None, [None])

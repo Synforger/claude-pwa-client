@@ -36,6 +36,8 @@ const rowOf = (title) => screen.getAllByTestId('deck-gantt-row').find((node) => 
 const barOf = (title) => within(rowOf(title)).getByTestId('deck-gantt-bar')
 
 beforeEach(() => {
+  // The provisional rows are left out unless the bar asks for them; most of what is tried here is about the rows with them in.
+  act(() => choose({ showProvisional: true }))
   respondWith()
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
 })

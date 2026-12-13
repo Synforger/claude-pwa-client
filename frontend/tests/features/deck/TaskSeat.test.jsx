@@ -186,6 +186,25 @@ describe('the check of done and cancelled rows', () => {
   })
 })
 
+describe('the check of provisional rows', () => {
+  it('leaves what a tab put forward out of the list, the kanban and the gantt until it is checked, and shows it again for all three', async () => {
+    await show()
+    expect(shown.list()).not.toContain('Maybe a map screen')
+    fireEvent.click(screen.getByTestId('deck-task-provisional'))
+    expect(shown.list()).toContain('Maybe a map screen')
+    pickView('kanban')
+    expect(shown.kanban()).toContain('Maybe a map screen')
+    pickView('gantt')
+    expect(shown.gantt()).toContain('Maybe a map screen')
+    fireEvent.click(screen.getByTestId('deck-task-provisional'))
+    expect(shown.gantt()).not.toContain('Maybe a map screen')
+    pickView('kanban')
+    expect(shown.kanban()).not.toContain('Maybe a map screen')
+    pickView('list')
+    expect(shown.list()).not.toContain('Maybe a map screen')
+  })
+})
+
 describe('the order', () => {
   const crowded = [
     row(1, 'project', null, 1, 'P'),

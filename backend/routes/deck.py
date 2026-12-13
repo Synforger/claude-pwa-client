@@ -24,6 +24,7 @@ from backend.deck.doors.open_books import database_of
 from backend.deck.doors.operator_words import operator_quote_is_said, operator_words_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.party import parties_of_a_write, with_parties_resolved
+from backend.deck.doors.proposal_view import proposals_json
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors.row_view import event_json, link_json, row_json, totals_json
 from backend.deck.doors.standing import ensure_once
@@ -34,13 +35,15 @@ from backend.deck.writer import Writer
 from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
 from backend.deck.rules.source_key import split_source_key
-from backend.deck.service import calendar_service, item_service, label_service, link_service, permanent_service, read_service
+from backend.deck.service import (calendar_service, item_service, label_service, link_service, permanent_service, proposal_service,
+                                  read_service)
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, State
 from backend._generated.http_endpoints import (
-    PatchDeckItemsBookItemRequest, PostDeckCalendarRequest, PostDeckDecisionsRequest, PostDeckItemsBookItemActualRequest,
+    PatchDeckItemsBookItemRequest, PostDeckCalendarRequest, PostDeckProposalsBookChangesRequest, PostDeckProposalsBookProposalWithdrawRequest,
+    PostDeckProposalsBookRowsRequest, PostDeckDecisionsRequest, PostDeckItemsBookItemActualRequest,
     PostDeckItemsBookItemAnswerRequest, PostDeckItemsBookItemLabelsRequest, PostDeckItemsBookItemStartRequest,
     PostDeckItemsBookItemStateRequest, PostDeckItemsBookReorderRequest, PostDeckItemsRequest, PostDeckLinksRequest)
 
@@ -465,3 +468,62 @@ async def post_calendar_entry(request: Request, body: PostDeckCalendarRequest) -
         database, title=body.title, starts_at=body.starts_at, ends_at=body.ends_at, all_day=bool(body.all_day)))
     return {"ok": True, "book": declaration.name,
             "event": {"id": entry.entry_id, "title": entry.title, "start": entry.starts_at, "end": entry.ends_at, "all_day": entry.all_day}}
+
+
+# --- proposals: what a tab puts forward for the operator to decide ---
+
+
+@router.post("/deck/proposals/{book}/rows")
+async def post_proposed_row(request: Request, book: str, body: PostDeckProposalsBookRowsRequest) -> dict:
+    """Put a row forward as provisional, in the proposal the tab names (its bundle of the day when it names none)."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    fields = {**_fields_of(body.fields, caller), "state": State.PROVISIONAL.value}
+    result = await _write(declaration, judged_text(fields, body.reason), lambda: item_service.make_item(
+        database, caller.writer, item_service.item_from_fields(fields), at=body.at, proposal=body.proposal or "", reason=body.reason))
+    _tell(caller, declaration, database, result)
+    bundle = await _in_thread(_proposal_of_row, database, caller.tab_id, result.item.id or 0)
+    return {"ok": True, "proposal": bundle, "item": await _in_thread(_row, declaration, database, result.item.id or 0)}
+
+
+def _proposal_of_row(database: DeckDatabase, tab: str, item_id: int) -> int:
+    """The id of the proposal of `tab` that holds the provisional row `item_id`."""
+    found = next((bundle.id for bundle, live in proposal_service.live_proposals(database) if bundle.tab == tab
+                  and any(entry.item_id == item_id for entry, _ in live)), None)
+    if found is None:
+        raise Refused(["not_found:proposal"])
+    return found
+
+
+@router.post("/deck/proposals/{book}/changes")
+async def post_proposed_change(request: Request, book: str, body: PostDeckProposalsBookChangesRequest) -> dict:
+    """Put a change to a row forward instead of writing it: nothing is written to the row until the operator confirms it."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    words = [value for value in body.changes.values() if isinstance(value, str)]
+    bundle, entry = await _write(declaration, judged_text({}, *words, body.reason), lambda: proposal_service.propose_change(
+        database, caller.writer, body.item_id, body.changes, proposal=body.proposal, reason=body.reason, at=body.at))
+    return {"ok": True, "proposal": bundle.id, "entry": entry.id}
+
+
+@router.post("/deck/proposals/{book}/{proposal}/withdraw")
+async def post_withdraw(request: Request, book: str, proposal: int, body: PostDeckProposalsBookProposalWithdrawRequest) -> dict:
+    """The tab that put a proposal forward takes it back."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    taken = await _write(declaration, "", lambda: proposal_service.withdraw(database, caller.writer, proposal, at=body.at))
+    return {"ok": True, "taken": taken}
+
+
+@router.get("/deck/proposals")
+async def get_proposals(request: Request, tab: str, book: str | None = None) -> dict:
+    """The proposals of the tab that still have something to decide."""
+    caller = await _serve(request, tab)
+    found: list[dict[str, Any]] = []
+    for declaration, database in await _books(caller, book):
+        def read(database: DeckDatabase = database, name: str = declaration.name) -> list[dict[str, Any]]:
+            items = read_service.list_items(database)
+            labels = read_service.labels_by_item(database)
+            return [shown for shown in proposals_json(name, database, items, labels) if shown["tab"] == caller.tab_id]
+        found += await _in_thread(read)
+    return {"ok": True, "proposals": found}

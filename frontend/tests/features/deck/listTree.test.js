@@ -4,12 +4,26 @@ import { parseTierId } from '../../../src/features/deck/tierId.js'
 import { PERSONAL_ITEMS, TIER_CLIENT, TIER_DECK, row } from './sampleBoard.js'
 
 const none = new Map()
-const view = (extra = {}) => ({ scope: null, showClosed: false, pressed: none, ...extra })
+const view = (extra = {}) => ({ scope: null, showClosed: false, showProvisional: true, pressed: none, ...extra })
 
 // The titles of the rows that are drawn, from the top: a node is drawn under a parent that is open.
 function drawn(nodes) {
   return nodes.flatMap((node) => [node.item.title, ...(node.open ? drawn(node.children) : [])])
 }
+
+describe('the provisional rows of a book', () => {
+  it('are left out unless they are asked for', () => {
+    expect(drawn(listTree(PERSONAL_ITEMS, view({ showProvisional: false, pressed: new Map([['personal:2', true]]) })))).not.toContain('Maybe a map screen')
+    expect(drawn(listTree(PERSONAL_ITEMS, view({ pressed: new Map([['personal:2', true]]) })))).toContain('Maybe a map screen')
+  })
+
+  it('take the rows under them with them', () => {
+    const items = [...PERSONAL_ITEMS, row(90, 'subtask', 7, 1, 'Under the maybe', { state: 'todo' })]
+    const pressed = new Map([['personal:2', true], ['personal:7', true]])
+    expect(drawn(listTree(items, view({ showProvisional: false, pressed })))).not.toContain('Under the maybe')
+    expect(drawn(listTree(items, view({ pressed })))).toContain('Under the maybe')
+  })
+})
 
 describe('the one tree of a book', () => {
   it('has each row once, the goals down to the subtasks in the hand\'s order, and opens goals and projects but not tasks', () => {

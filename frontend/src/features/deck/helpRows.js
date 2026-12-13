@@ -7,7 +7,7 @@
 const TAGGED = new Set(['levels'])
 
 export const HELP_ROWS = {
-  turn: ['levels', 'turn_way', 'turn_drawer', 'turn_talk', 'turn_human', 'turn_tab'],
+  turn: ['levels', 'turn_way', 'turn_drawer', 'turn_talk', 'turn_proposals', 'turn_changed', 'turn_human', 'turn_tab'],
   list: ['levels', 'states', 'list_columns', 'list_marks', 'list_fold', 'task_bar'],
   kanban: ['kanban_board', 'levels', 'states', 'kanban_handle', 'kanban_refused', 'kanban_marks', 'task_bar'],
   gantt: ['levels', 'gantt_title', 'gantt_bar', 'gantt_red', 'gantt_links', 'gantt_width', 'task_bar'],

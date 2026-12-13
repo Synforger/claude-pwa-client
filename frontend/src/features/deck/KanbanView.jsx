@@ -27,13 +27,13 @@ import './Kanban.css'
 export default function KanbanView() {
   const t = useT()
   const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
-  const { books, scope, onlyYou, showClosed } = useTaskRows(allBooks)
+  const { books, scope, onlyYou, showClosed, showProvisional } = useTaskRows(allBooks)
   const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
   const [pressed, setPressed] = useState(() => new Map())
   const toggle = useCallback((item) => setPressed((was) => new Map(was).set(foldKey(item), !isOpen(item, was))), [])
   const board = useMemo(
-    () => (today ? kanbanBoard(books, keepYours(taskEntries(books, scope), onlyYou), today, { showClosed }) : null),
-    [books, scope, onlyYou, showClosed, today],
+    () => (today ? kanbanBoard(books, keepYours(taskEntries(books, scope), onlyYou), today, { showClosed, showProvisional }) : null),
+    [books, scope, onlyYou, showClosed, showProvisional, today],
   )
   const move = useCardMove({ reload })
   const { drag, handlersOf } = useKanbanDrag({ onDrop: move.drop })

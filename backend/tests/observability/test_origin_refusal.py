@@ -73,6 +73,7 @@ main /deck/items/{book}/{item}
 main /deck/items/{book}/{item}/record
 main /deck/items/{book}/{item}/totals
 main /deck/mine
+main /deck/proposals
 main /deck/order
 main /deck/review
 main /deck/marks

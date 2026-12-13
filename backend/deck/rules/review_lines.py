@@ -8,6 +8,7 @@ from typing import Sequence
 
 from backend.deck.event import Event
 from backend.deck.rules.approval_line import REVIEW_KEY
+from backend.deck.rules.dates import local_day
 from backend.deck.vocabulary import EventKind
 
 
@@ -19,5 +20,5 @@ def unseen_lines(lines: Sequence[Event]) -> list[Event]:
 
 
 def sitting_count(unseen: Sequence[Event]) -> int:
-    """How many sittings the lines make: the pairs of the tab that wrote and the day (the date of the time stamp) they were written."""
-    return len({(line.writer_id, line.at[:10]) for line in unseen})
+    """How many sittings the lines make: the pairs of the tab that wrote and the day (on this machine, `rules/dates.py` `local_day`) they were written."""
+    return len({(line.writer_id, local_day(line.at) or line.at[:10]) for line in unseen})

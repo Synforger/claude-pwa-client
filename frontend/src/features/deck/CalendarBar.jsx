@@ -8,6 +8,7 @@ import HelpButton from './HelpButton.jsx'
 import HelpPanel from './HelpPanel.jsx'
 import { helpRows } from './helpRows.js'
 import { tierChoices } from './rowScope.js'
+import ShowProvisional from './ShowProvisional.jsx'
 import { ALL, MONTH, TODAY, WEEK, YOU, useSeats } from './seatState.js'
 import { hasSeveralAgents, tierLabel } from './tierId.js'
 
@@ -21,7 +22,7 @@ export default function CalendarBar({ books, t }) {
   const barRef = useRef(null)
   const oneLine = useIsWide(barRef, ONE_LINE_PX)
   const [helpOpen, setHelpOpen] = useState(false)
-  const { calendarView, calendarScope, choose } = useSeats()
+  const { calendarView, calendarScope, showProvisional, choose } = useSeats()
   const withAgent = hasSeveralAgents(books)
   const tiers = tierChoices(books)
   // A tier no row stands in any more is not among the choices, and the views let every row through for it.
@@ -38,6 +39,7 @@ export default function CalendarBar({ books, t }) {
               </button>
             ))}
           </div>
+          <ShowProvisional checked={showProvisional} onChange={(checked) => choose({ showProvisional: checked })} t={t} />
         </div>
         <div className="deck-task-bar-line deck-task-bar-second">
           <label className="deck-task-select">

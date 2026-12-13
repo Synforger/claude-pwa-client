@@ -19,6 +19,8 @@ import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
 
 beforeEach(() => {
+  // The provisional rows are left out unless the bar asks for them; most of what is tried here is about the rows with them in.
+  act(() => choose({ showProvisional: true }))
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
 })
