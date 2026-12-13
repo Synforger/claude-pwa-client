@@ -82,9 +82,20 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **A row needs what its level must hold**: a goal a deadline or due and the state it is achieved in; a project an owner, a
   deliverable and a condition; a task an assignee and a condition; a question of the operator's a due day, a recommendation
   and candidates. A refusal names the missing field (`missing_field:<name>`).
-- **A deadline is a promise and does not move.** You may put one on a row that has none, and every write that puts one names whom
-  it was promised to (`deadline_with`); changing or removing a deadline that is there is the operator's (`deadline_fixed`), and a
-  write that puts a deadline with no `deadline_with` is refused (`deadline_with_required`). A due day you may move.
+- **The approval line.** (1) What the operator asked for you write directly, of any kind, with their words: `--operator-said` (the last thing they
+  typed in this conversation) or `--operator-quote "<what they said|@file>"` (a part of what they said here, or of the words `tabs send
+  --operator-said` or a rollover's `<operator-last>` carried to you, 3 characters or more). Deck reads or finds the words in the record of your conversation: you cannot write
+  them; none found is refused (`no_operator_words`, `operator_quote_not_found`). (2) (2) Three boxes cover what you start yourself. Box 1, written with no word: progress (state, next step, waiting
+  on, estimates, actuals, labels), a due day inside every deadline above it (beyond one it is refused), tasks and subtasks added to a
+  project, the order of tasks, the words of a subtask, handing a row to another tier, cancelling the subtask you asked for. Box 2, written and the operator
+  is told (the line of the record is marked `review`; the operator sees it in `GET /deck/operator/changes` and takes it back with the doors they have): making a
+  project, the title, done condition or deliverable of a task or a project, cancelling a task or a project, the order of a goal's projects. (3) Box 3 is
+  refused as `needs_approval:<field or move>` without the operator's words: a deadline put, moved or taken off, the title, done condition and cancel of a row the
+  operator asked for or made, making a goal, a goal's title and condition, the order of goals. Put those forward with `tabs deck ask`, or make the goal `--state provisional` as a proposal.
+  A row you were given is not yours to cancel (`not_the_requester`): write the reason and return it to the one who asked. A due day pushed
+  later 3 times, or 7 days all together, is marked `due_slipping` on the row.
+- **A deadline is a promise.** Every write that puts one names whom it was promised to (`deadline_with`; without it
+  `deadline_with_required`), and putting, moving or removing one is on the operator's words (line 3 above). A due day you may move.
 - **Name a holder a tab answers to.** An `--assignee`, `--owner` or counterpart that is none of `me`, `operator`, a tier id, or a tab's id or
   name is refused (`unknown_assignee:<field>`); a tier written without its agent (`tiers/...`) gets your agent's name put in front of it.
 - **A task under a dated row holds a due day that fits.** When any row above it (its parent, up to the goal) has a deadline or a due day, a

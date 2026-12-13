@@ -63,6 +63,15 @@ def test_a_row_is_named_by_its_number_or_by_its_book_and_number() -> None:
         "tab": "ses_a", "book": "personal", "fields": {"level": "task", "title": "T", "parent_id": 3}}
     assert plan("todo", "personal#3", "--due", "2026-12-22")[1] == {
         "tab": "ses_a", "to": "todo", "due": "2026-12-22"}
+    assert plan("set", "personal#3", "--title", "x", "--operator-said")[1] == {
+        "tab": "ses_a", "changes": {"title": "x"}, "operator_said": True}
+    assert plan("cancel", "personal#3", "--reason", "r", "--operator-quote", "drop it")[1] == {
+        "tab": "ses_a", "to": "cancelled", "reason": "r", "operator_quote": "drop it"}
+    assert plan("add", "project", "P", "--parent", "personal#3", "--operator-said", "--operator-quote", "make it")[1] == {
+        "tab": "ses_a", "book": "personal", "operator_said": True, "operator_quote": "make it",
+        "fields": {"level": "project", "title": "P", "parent_id": 3}}
+    assert plan("reorder", "root", "2", "3", "--operator-quote", "put it first")[1] == {
+        "tab": "ses_a", "parent_id": None, "ids": [2, 3], "operator_quote": "put it first"}
     assert plan("list", "--parent", "personal#3")[0] == "/deck/items?tab=ses_a&book=personal&parent=3"
 
 
@@ -227,11 +236,13 @@ def test_a_tab_makes_works_and_closes_a_row_with_the_words_against_the_real_door
     goal = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}}).json()["item"]["id"]
     code, out, err = _run(call, capsys, "add", "project", "Project", "--parent", str(goal), "--owner", "me", "--deliverable", "a repo",
-                          "--done-condition", "merged", "--purpose", "to ship")
+                          "--done-condition", "merged", "--purpose", "to ship",
+                          "--operator-said")
     assert (code, err) == (0, "") and out.startswith("書きました: personal#") and "プロジェクト" in out
     project = int(out.split("#")[1].split()[0])
     code, out, err = _run(call, capsys, "add", "task", "Write it", "--parent", str(project), "--assignee", "me", "--due", "2000-01-01",
-                          "--deadline", "2000-01-02", "--deadline-with", "the client", "--done-condition", "it works", "--estimate-hours", "2")
+                          "--deadline", "2000-01-02", "--deadline-with", "the client", "--done-condition", "it works", "--estimate-hours", "2",
+                          "--operator-said")
     task = int(out.split("#")[1].split()[0])
     assert code == 0 and "期限 2000-01-02" in out
     code, out, _ = _run(call, capsys, "mine")
@@ -319,6 +330,10 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     row = int(out.split("#")[1].split()[0])
     assert "request_text: Do this by Friday" in _run(call, capsys, "show", str(row))[1]
     assert _run(call, capsys, "set", str(row), "--title", "Renamed")[0] == 0
+    goal_id = ids["goal"]
+    refused_title = _run(call, capsys, "set", str(goal_id), "--title", "Renamed")
+    assert refused_title[0] == 1 and "needs_approval:title" in refused_title[2] and "--operator-said" in refused_title[2]
+    assert _run(call, capsys, "set", str(goal_id), "--title", "Renamed", "--operator-said")[0] == 0
     code, _, err = _run(call, capsys, "set", str(row), "--request", "other")
     assert code == 2 and "--request" in err
     code, _, err = _run(call, capsys, "ask", "Spend the money?", "--due", "2099-12-01", "--recommendation", "no", "--candidates", "yes,no",
