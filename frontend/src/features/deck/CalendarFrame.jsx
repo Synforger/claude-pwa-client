@@ -1,5 +1,5 @@
 // What the views of today, the week and the month have in common: the failure of a read of the rows, the line a calendar that cannot be drawn gets,
-// the grid the view gives, and the tasks of the same days beside it (over it when there is no room beside it: the day's work is read before the hours).
+// the grid the view gives, and the tasks of the same days beside it (under it when there is no room beside it: the calendar is the page's main thing and comes first).
 
 import { useT } from '../../i18n/t.js'
 import { labelOr } from './labelOr.js'
@@ -37,9 +37,8 @@ export default function CalendarFrame({ seat, view, paneRef, sideBySide, childre
         </div>
       )}
       <div className={`deck-week-body${sideBySide ? ' deck-week-body-side' : ''}`}>
-        {!sideBySide && tasks}
         <div className="deck-week-calendar">{children}</div>
-        {sideBySide && tasks}
+        {tasks}
       </div>
     </div>
   )

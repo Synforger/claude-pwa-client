@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 //
 // The week: the grid with the events of the calendars of every book and the days of the tasks together (whichever tab is open, or none), the tasks of the
-// week beside it on a wide screen and under it on a narrow one (the same set the today view and the month show, for the days of the week), three days or
-// the week as a list on a narrow one, one line when no book has a calendar or one cannot be read, and the events of the books that can be read still drawn.
+// week beside it on a wide screen and under it on a narrow one (the same set the today view and the month show, for the days of the week), the grid
+// first and seven days at every width, one line when no book has a calendar or one cannot be read, and the events of the books that can be read still drawn.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
@@ -11,11 +11,10 @@ vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ..
 // FullCalendar's drawing is tried in a browser (the screens' pictures); here the grid only names the events it is given and says the day it shows.
 const grid = vi.hoisted(() => ({ events: [] }))
 vi.mock('../../../src/features/deck/WeekGrid.jsx', () => ({
-  default: ({ events, narrow, onDay, onReload }) => (
-    <div data-testid="deck-week-grid" data-narrow={String(narrow)} ref={() => { grid.events = events }}>
+  default: ({ events, onDay, onReload }) => (
+    <div data-testid="deck-week-grid" ref={() => { grid.events = events }}>
       <span data-testid="deck-week-events">{events.map((event) => event.title).join(' / ')}</span>
       <button type="button" data-testid="deck-week-next" onClick={() => onDay('2026-12-14')}>next</button>
-      <button type="button" data-testid="deck-week-three" onClick={() => onDay('2026-12-13', 3)}>three days</button>
       {onReload && <button type="button" data-testid="deck-week-reload" onClick={onReload}>reload</button>}
     </div>
   ),
@@ -68,27 +67,20 @@ describe('the grid', () => {
     widthOfTheView(1280)
     const { container } = render(<WeekView />)
     await gridText(BOTH)
-    expect(screen.getByTestId('deck-week-grid').getAttribute('data-narrow')).toBe('false')
     expect(container.querySelector('.deck-week-body-side')).toBeTruthy()
     expect(container.querySelector('.deck-week-body').lastElementChild).toBe(screen.getByTestId('deck-week-today'))
     expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(3)
   })
 
-  it('shows seven days with the tasks under the grid on a middle screen, and three days or the list on a narrow one (an iPhone)', async () => {
-    widthOfTheView(700)
+  it.each([[700, 'a middle screen'], [358, 'an iPhone']])('puts the tasks under the grid, the calendar first, on %s px (%s)', async (px) => {
+    widthOfTheView(px)
     const { container } = render(<WeekView />)
     await gridText(BOTH)
-    expect(screen.getByTestId('deck-week-grid').getAttribute('data-narrow')).toBe('false')
     expect(container.querySelector('.deck-week-body-side')).toBeNull()
-    // with no room beside the grid the tasks of the days stand over it, so that the work is read before the hours
+    // with no room beside the grid the tasks of the days stand under it: the calendar is the page's main thing and is read first
     const body = container.querySelector('.deck-week-body')
-    expect(body.firstElementChild).toBe(screen.getByTestId('deck-week-today'))
-    expect(body.lastElementChild.className).toBe('deck-week-calendar')
-    cleanup()
-    widthOfTheView(358)
-    render(<WeekView />)
-    await gridText(BOTH)
-    expect(screen.getByTestId('deck-week-grid').getAttribute('data-narrow')).toBe('true')
+    expect(body.firstElementChild.className).toBe('deck-week-calendar')
+    expect(body.lastElementChild).toBe(screen.getByTestId('deck-week-today'))
     expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(3)
   })
 })
@@ -139,18 +131,6 @@ describe('the tasks of the week', () => {
     openSubs()
     expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Doors for the tabs', 'Deploy', 'Release notes'])
     expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (4)')
-  })
-
-  it('are those of the few days the grid shows when it shows three (a narrow screen), and say so', async () => {
-    widthOfTheView(358)
-    render(<WeekView />)
-    await gridText(BOTH)
-    fireEvent.click(screen.getByTestId('deck-week-three'))
-    await waitFor(() => expect(screen.getByTestId('deck-cal-tasks-note').textContent).toBe('Rows due or with a deadline in these days, and rows being done'))
-    // 12-13 to 12-15: Tables and rules (12-13), Doors for the tabs (12-14), the migration (being done); the two questions of the operator (12-13, 12-15) are not in it
-    openSubs()
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Doors for the tabs'])
-    expect(screen.getByTestId('deck-cal-tasks-questions').textContent).toBe('2 of your questions are not in this list (answer them in Your turn)')
   })
 
   it('say that nothing is due when nothing is, and a book with no row shows no section', async () => {

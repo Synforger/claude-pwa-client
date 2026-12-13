@@ -1,5 +1,5 @@
 /* The today, week and month views: the grid by the hour (today, the week) or in day cells (the month) in the colors of the Deck screen (FullCalendar takes them through its own
-   variables), the tasks of the same days beside it on a wide screen and under it on a narrow one. */
+   variables), the tasks of the same days beside it on a wide screen and under it on a narrow one (the grid always first). */
 .deck-week {
   --fc-border-color: var(--border);
   --fc-page-bg-color: var(--bg2);
@@ -42,8 +42,6 @@
 /* The month's cells: a task's day stands as one line, cut, like the events of a day. */
 .deck-month .fc .fc-daygrid-event { font-size: 11px; }
 .deck-month .fc .fc-daygrid-day-number { font-size: 11px; }
-/* On a phone the month is a list of days: a title that has no place to break (a long name, an address) breaks where the row ends, not past it. */
-.deck-month .fc .fc-list-event-title { overflow-wrap: anywhere; }
 /* The seat fills the view and the week stands in what is left under the bar, so that the grid takes the height of the view (beside the tasks); when
    the tasks stand under the grid the view is as tall as both and the view scrolls, the grid keeping the height of its hours. */
 .deck-cal-seat { height: 100%; min-height: 0; }
@@ -51,7 +49,7 @@
 .deck-cal-seat > .deck-week-stacked { flex: none; }
 .deck-week-stacked .deck-week-body { flex: none; }
 .deck-week-stacked .deck-week-calendar { height: 760px; }
-/* Over the grid the tasks of the days stand first, the first few rows only (the rest is behind a button), so that the page is the one thing that moves up and down. */
+/* Under the grid, when there is no room beside it, the tasks of the days stand as the first few rows only (the rest is behind a button), so that the page is the one thing that moves up and down. */
 .deck-cal-more { align-self: flex-start; padding: 4px 12px; font-size: 13px; }
 /* A task on its day is a chip in its level's colour: a done row is dimmed, a provisional one is dashed, a deadline is a red outline. */
 .deck-week .fc .deck-week-task-done { opacity: .6; }

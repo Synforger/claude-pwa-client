@@ -27,38 +27,43 @@ afterEach(() => {
 const RANGE = { start: new Date(2026, 11, 7), end: new Date(2027, 0, 11) }
 
 describe('the all-day row', () => {
-  it.each([[false, 'seven days'], [true, 'three days']])('folds a day past three events into "+N more" (narrow: %s, %s)', (narrow) => {
-    render(<WeekGrid events={[]} range={RANGE} narrow={narrow} />)
+  it('folds a day past three events into "+N more"', () => {
+    render(<WeekGrid events={[]} range={RANGE} />)
     expect(made.options.at(-1).dayMaxEvents).toBe(3)
+  })
+})
+
+describe('the week', () => {
+  it('is seven days by the hour whatever the width: no view of three days, no list, and the days headed by a short form that fits seven in a phone', () => {
+    render(<WeekGrid events={[]} range={RANGE} onDay={() => {}} />)
+    const options = made.options.at(-1)
+    expect(options.initialView).toBe('timeGridWeek')
+    expect(Object.keys(options.views)).toEqual(['timeGridWeek'])
+    expect(options.plugins).toHaveLength(1)
+    expect(options.headerToolbar).toEqual({ left: 'prev,next today', center: 'title', right: '' })
+    expect(options.views.timeGridWeek.dayHeaderFormat).toEqual({ weekday: 'short', day: 'numeric' })
   })
 })
 
 describe('the one day of the today view', () => {
   it('opens as one day by the hour, from 7:00 to 22:00, with the buttons of a day and no switch of views', () => {
-    render(<WeekGrid events={[]} range={RANGE} narrow={false} oneDay onDay={() => {}} />)
+    render(<WeekGrid events={[]} range={RANGE} oneDay onDay={() => {}} />)
     const options = made.options.at(-1)
     expect([options.initialView, options.slotMinTime, options.slotMaxTime]).toEqual(['timeGridDay', '07:00:00', '22:00:00'])
     expect(options.headerToolbar).toEqual({ left: 'prev,next today', center: 'title', right: '' })
   })
 
-  it('stays one day when the screen is narrow, where the week is three days', () => {
-    render(<WeekGrid events={[]} range={RANGE} narrow oneDay onDay={() => {}} />)
-    expect(made.options.at(-1).initialView).toBe('timeGridDay')
-    cleanup()
-    render(<WeekGrid events={[]} range={RANGE} narrow onDay={() => {}} />)
-    expect(made.options.at(-1).initialView).toBe('threeDays')
-  })
 })
 
 describe('the day it shows', () => {
-  it('is said to the latest function given as a local day with how many days the grid shows, without the grid being built again', () => {
+  it('is said to the latest function given as a local day, without the grid being built again', () => {
     const first = vi.fn()
     const second = vi.fn()
-    const { rerender } = render(<WeekGrid events={[]} range={RANGE} narrow={false} onDay={first} />)
-    rerender(<WeekGrid events={[]} range={RANGE} narrow={false} onDay={second} />)
+    const { rerender } = render(<WeekGrid events={[]} range={RANGE} onDay={first} />)
+    rerender(<WeekGrid events={[]} range={RANGE} onDay={second} />)
     expect(made.options).toHaveLength(1)
     made.options[0].datesSet({ view: { currentStart: new Date(2026, 11, 14), currentEnd: new Date(2026, 11, 17) } })
     expect(first).not.toHaveBeenCalled()
-    expect(second).toHaveBeenCalledWith('2026-12-14', 3)
+    expect(second).toHaveBeenCalledWith('2026-12-14')
   })
 })

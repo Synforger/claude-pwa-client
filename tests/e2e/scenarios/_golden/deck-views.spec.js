@@ -1,6 +1,6 @@
 // Golden path: the Deck screens over the sample notebook of Deck (backend/deck/sample/sample_deck.py).
 // The task seat's list shows the goals, projects and tasks as one tree (a project a card with its tasks inside) with every row at first (no tier of the open tab narrows it),
-// the calendar seat's week draws a grid with the calendar's events and the days of the tasks together, with the tasks of the week beside it (under it on a phone), and
+// the calendar seat's week draws a grid with the calendar's events and the days of the tasks together, with the tasks of the week beside it (under it on a phone: the calendar is first on a phone too), and
 // the bar's tier choice cuts both, and a row moved among its brothers in the list stays there after a reload because the backend holds the new order.
 
 import { test, expect } from '@playwright/test'
@@ -107,6 +107,29 @@ test.describe('Deck screens', () => {
     await expect(calendarRow(tasks, CUT_ROW, 'task')).toHaveCount(1)
   })
 
+  // The calendar is the page's main thing: on a phone the grid stands first and is the same grid as on a wide screen (seven days, a month's calendar), with the
+  // tasks of its days under it.
+  test('on a phone the calendar comes first: the week has seven columns, the month is a seven-column calendar, and the grid stands over the tasks', async ({ page, request }) => {
+    await page.setViewportSize({ width: PHONE_WIDTH, height: PHONE_HEIGHT })
+    await openDeck(page, request, 'calendar')
+    const grid = page.locator('[data-testid=deck-week-grid]')
+    await expect(grid.locator('.fc-col-header-cell')).toHaveCount(7)
+    await expectInsideTheScreen(grid.locator('.fc-col-header-cell'))
+    await expectGridOverTasks(page, grid)
+    await expect(page.locator('.fc-list')).toHaveCount(0)
+
+    await page.locator('[data-testid=deck-calendar-view-month]').click()
+    const month = page.locator('[data-testid=deck-month-grid]')
+    await expect(month.locator('.fc-col-header-cell')).toHaveCount(7)
+    await expect(month.locator('.fc-daygrid-body tr').first().locator('.fc-daygrid-day')).toHaveCount(7)
+    await expectInsideTheScreen(month.locator('.fc-col-header-cell'))
+    await expectGridOverTasks(page, month)
+    await expect(page.locator('.fc-list')).toHaveCount(0)
+
+    await page.locator('[data-testid=deck-calendar-view-today]').click()
+    await expectGridOverTasks(page, page.locator('[data-testid=deck-week-grid]'))
+  })
+
   test('a row moved among its brothers in the list keeps its place after a reload', async ({ page, request }) => {
     await openDeck(page, request, 'tasks')
     const goalId = await rowId(listRow(page, GOAL))
@@ -128,6 +151,26 @@ test.describe('Deck screens', () => {
     await expect.poll(() => titlesUnder(page, goalId)).toEqual(moved)
   })
 })
+
+const PHONE_WIDTH = 390
+const PHONE_HEIGHT = 844
+
+// Every box of `cells` stands inside the width of the screen (a calendar that needs a sideways move is not the calendar of a phone).
+async function expectInsideTheScreen(cells) {
+  const edges = await cells.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect()).map(({ left, right }) => [left, right, window.innerWidth]))
+  for (const [left, right, width] of edges) {
+    expect(left).toBeGreaterThanOrEqual(0)
+    expect(right).toBeLessThanOrEqual(width + 1)
+  }
+}
+
+// The grid ends where the tasks of its days begin: the tasks are under it, not over it.
+async function expectGridOverTasks(page, grid) {
+  const tasks = page.locator('[data-testid=deck-week-today]')
+  await expect(tasks).toBeVisible()
+  const [gridBox, tasksBox] = [await grid.boundingBox(), await tasks.boundingBox()]
+  expect(gridBox.y + gridBox.height).toBeLessThanOrEqual(tasksBox.y + 1)
+}
 
 // The day `days` after `day` (both as YYYY-MM-DD), by whole days on the calendar.
 function dayFrom(day, days) {
