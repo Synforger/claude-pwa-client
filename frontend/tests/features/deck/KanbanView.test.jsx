@@ -14,6 +14,7 @@ import KanbanView from '../../../src/features/deck/KanbanView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds, toggleFold } from '../../../src/features/deck/foldState.js'
+import { chooseDisplay } from '../../../src/features/deck/displayState.js'
 import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, TODAY, row } from './sampleBoard.js'
@@ -25,7 +26,7 @@ const OPERATOR_ROWS = [row(30, 'task', 2, 7, 'Mine', { assignee: 'operator', due
 
 beforeEach(() => {
   // The provisional rows are left out unless the bar asks for them; most of what is tried here is about the rows with them in.
-  act(() => choose({ showProvisional: true }))
+  act(() => chooseDisplay({ showProvisional: true }))
   // jsdom has no layout, so it does not scroll an element.
   Element.prototype.scrollBy = vi.fn()
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
@@ -142,7 +143,7 @@ describe('a card', () => {
   it('is a card of a subtask, with its task\'s title small at its head, only when the bar asks for the subtasks, and the count of the task stays', async () => {
     await show()
     expect(cardOf('Write the migration')).toBeUndefined()
-    act(() => choose({ showSubtasks: true }))
+    act(() => chooseDisplay({ showSubtasks: true }))
     const sub = cardOf('Write the migration')
     expect(within(sub).getByTestId('deck-list-level').textContent).toBe('Sub')
     expect(within(sub).getByTestId('deck-kanban-parent').textContent).toBe('Tables and rules')
@@ -154,7 +155,7 @@ describe('a card', () => {
 
   it('has the handle on a subtask given to the operator, as on a task given to the operator, and not on the others', async () => {
     await show()
-    act(() => choose({ showSubtasks: true }))
+    act(() => chooseDisplay({ showSubtasks: true }))
     expect(within(cardOf('Where do the books live?')).queryByTestId('deck-kanban-handle')).not.toBeNull()
     expect(within(cardOf('Write the migration')).queryByTestId('deck-kanban-handle')).toBeNull()
   })
@@ -194,7 +195,7 @@ describe('the tiers', () => {
 
   it('show done tasks of any age and the cancelled ones in the done column when done and cancelled rows are asked for', async () => {
     api.fetchItems.mockResolvedValue(withRows(row(30, 'task', 2, 7, 'Done long ago', { state: 'done', done_at: '2026-12-01T09:00:00+09:00' })))
-    act(() => choose({ showClosed: true }))
+    act(() => chooseDisplay({ showClosed: true }))
     await show()
     expect(cardTitles('done')).toEqual(['Write the plan', 'Own calendar widget', 'Done long ago'])
     expect(within(cardOf('Own calendar widget')).getByTestId('deck-kanban-cancelled').textContent).toBe('Cancelled')

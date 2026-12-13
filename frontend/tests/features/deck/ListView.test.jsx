@@ -15,14 +15,15 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
-import { PRIORITY, TURN_PROPOSALS, choose, getSnapshot as getSeats, resetSeats } from '../../../src/features/deck/seatState.js'
+import { PRIORITY, chooseDisplay } from '../../../src/features/deck/displayState.js'
+import { TURN_PROPOSALS, choose, getSnapshot as getSeats, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
 import { PROVISIONAL_GOAL, REAL_GOAL, REAL_ITEMS_RESPONSE, STANDING_GOAL, STANDING_PROJECT, WAITING } from './sampleRealBoard.js'
 
 beforeEach(() => {
   // The provisional rows are left out unless the bar asks for them; most of what is tried here is about the rows with them in.
-  act(() => choose({ showProvisional: true }))
+  act(() => chooseDisplay({ showProvisional: true }))
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
 })
@@ -144,7 +145,7 @@ describe('the tree', () => {
   it('leaves done and cancelled rows out until asked', async () => {
     await show()
     expect(titles()).not.toContain('Own calendar widget')
-    act(() => choose({ showClosed: true }))
+    act(() => chooseDisplay({ showClosed: true }))
     expect(titles()).toContain('Own calendar widget')
     expect(titles()).toContain('Write the plan')
   })
@@ -300,7 +301,7 @@ describe('a goal that holds only proposals', () => {
   ]
 
   it('has a line "提案 N 件 ›" under its band, and none under a goal that holds a confirmed row', async () => {
-    act(() => choose({ showProvisional: false }))
+    act(() => chooseDisplay({ showProvisional: false }))
     respondWith(PROPOSED)
     await show()
     const lines = screen.getAllByTestId('deck-list-goal-proposals')
@@ -310,7 +311,7 @@ describe('a goal that holds only proposals', () => {
   })
 
   it('goes to the proposals of Your turn when it is pressed', async () => {
-    act(() => choose({ showProvisional: false }))
+    act(() => chooseDisplay({ showProvisional: false }))
     respondWith(PROPOSED)
     await show()
     fireEvent.click(screen.getByTestId('deck-list-goal-proposals'))
@@ -331,7 +332,7 @@ describe('the order', () => {
     respondWith(PERSONAL_ITEMS.map((item) => (item.id === 6 ? { ...item, position: 0 } : item)))
     await show()
     expect(titles().slice(2, 4)).toEqual(['Doors for the tabs', 'Tables and rules'])
-    act(() => choose({ order: PRIORITY }))
+    act(() => chooseDisplay({ order: PRIORITY }))
     expect(titles().slice(2, 4)).toEqual(['Tables and rules', 'Doors for the tabs'])
   })
 
@@ -339,7 +340,7 @@ describe('the order', () => {
     api.postReorder.mockImplementation(answerFor(2))
     await show()
     expect(handleOf('Tables and rules').disabled).toBe(false)
-    act(() => choose({ order: PRIORITY }))
+    act(() => chooseDisplay({ order: PRIORITY }))
     expect(handleOf('Tables and rules').disabled).toBe(true)
     fireEvent.keyDown(handleOf('Tables and rules'), { key: 'ArrowDown' })
     expect(api.postReorder).not.toHaveBeenCalled()
@@ -451,7 +452,7 @@ describe('closing a goal', () => {
   }
 
   it('has a ⋯ on an open goal only, and says what the goal has to reach to be done', async () => {
-    act(() => choose({ showClosed: true }))
+    act(() => chooseDisplay({ showClosed: true }))
     respondWith(GOALS)
     await show()
     expect(within(rowOf('Ship Deck')).getAllByTestId('deck-goal-close-open')).toHaveLength(1)

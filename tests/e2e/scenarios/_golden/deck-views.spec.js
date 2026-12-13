@@ -74,6 +74,7 @@ test.describe('Deck screens', () => {
     await expect(listRow(page, 'Write the migration')).toHaveAttribute('data-parent', await rowId(listRow(page, 'Tables and rules')))
     // closed rows stay out until asked for (the bar's check)
     await expect(listRow(page, 'Write the plan')).toHaveCount(0)
+    await page.locator('[data-testid=deck-task-display]').click()
     await page.locator('[data-testid=deck-task-closed]').check()
     await expect(listRow(page, 'Write the plan')).toHaveCount(1)
   })

@@ -3,7 +3,7 @@
 // place after the rows that have one. No screen, no request.
 
 import { childrenByParent } from './boardData.js'
-import { PRIORITY } from './seatState.js'
+import { PRIORITY } from './displayState.js'
 
 const byRankThenHand = (a, b) => (a.rank === null || a.rank === undefined) - (b.rank === null || b.rank === undefined) || (a.rank ?? 0) - (b.rank ?? 0)
 

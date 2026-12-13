@@ -14,6 +14,7 @@ import ListView from '../../../src/features/deck/ListView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
+import { chooseDisplay } from '../../../src/features/deck/displayState.js'
 import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { readFileSync } from 'node:fs'
@@ -39,7 +40,7 @@ const barOf = (title) => within(rowOf(title)).getByTestId('deck-gantt-bar')
 
 beforeEach(() => {
   // The provisional rows are left out unless the bar asks for them; most of what is tried here is about the rows with them in.
-  act(() => choose({ showProvisional: true }))
+  act(() => chooseDisplay({ showProvisional: true }))
   respondWith()
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
 })
@@ -358,7 +359,7 @@ describe('the bar of the task seat', () => {
     ], [])
     await show()
     expect(screen.queryByText('finished')).toBeNull()
-    act(() => choose({ showClosed: true }))
+    act(() => chooseDisplay({ showClosed: true }))
     expect(barOf('finished').className).toBe('deck-gantt-bar deck-gantt-level-task')
     expect(within(rowOf('finished')).getByTestId('deck-gantt-state').textContent).toBe('✓')
     expect(barOf('put away').className).toContain('deck-gantt-bar-cancelled')
