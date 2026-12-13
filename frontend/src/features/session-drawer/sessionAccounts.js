@@ -44,3 +44,12 @@ export function accountLabelOf(session, accounts, defaultAccountId) {
   const id = session.account_on_wake || session.account_id || defaultAccountId
   return accounts.find((a) => a.id === id)?.display_name || id || null
 }
+
+/** The name of the account a pinned tab belongs to once its pin is taken off, when that is not the one it runs on (it
+ *  moves there at its next break); null when it stays. `tierAccounts` = { unpin_to } of the table of accounts by tier.
+ *  @returns {string|null} */
+export function unpinTargetOf(session, tierAccounts, accounts, defaultAccountId) {
+  const to = tierAccounts?.unpin_to
+  if (!to || to === (session.account_id || defaultAccountId)) return null
+  return accounts.find((a) => a.id === to)?.display_name || to
+}

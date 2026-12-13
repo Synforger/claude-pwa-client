@@ -22,13 +22,13 @@ const SINGLE = { label: 'client', parent: 'work', child: 'personal', hierarchy: 
 const WITH_HIERARCHY = { ...TABLE, default: { parent: 'personal', child: 'personal' },
   tiers: { [COMPANY]: HIERARCHY, [CLIENT]: SINGLE } }
 const SAVED = { hierarchy: COMPANY, label: '会社', parent: 'work', child: 'personal', removed_rows: 2,
-  applied: { rewritten: 2, unchanged: 3, pinned: 1, busy: 0 } }
+  applied: { rewritten: 2, unchanged: 3, pinned: 1, kept: 4, busy: 0 } }
 const SESSIONS = [
   { id: 'ses_company', title: 'C', tier: 'tiers/company' },
   { id: 'ses_client', title: 'A', tier: 'tiers/AP/tiers/client' },
   { id: 'ses_client2', title: 'B', tier: 'tiers/AP/tiers/client' },
 ]
-const COUNTS = { rewritten: 2, unchanged: 3, pinned: 1, busy: 0 }
+const COUNTS = { rewritten: 2, unchanged: 3, pinned: 1, kept: 4, busy: 0 }
 
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status })
 const withTable = (table, extra = {}) => ({ ...VIEW, tier_accounts: table, ...extra })
@@ -65,6 +65,8 @@ async function open() {
 }
 const card = key => within(screen.getByTestId(`settings-tier-${key}`))
 const choose = (element, value) => fireEvent.change(element, { target: { value } })
+const openDefaults = key => fireEvent.click(card(key).getByTestId('settings-tier-defaults-toggle'))
+const NO_ONLY = { parent: null, child: null }
 
 beforeEach(() => {
   setLang('ja')
@@ -89,6 +91,19 @@ describe('the rows', () => {
     expect(order).toEqual(['settings-tiers-hierarchies', 'settings-tier-default', 'settings-tiers-singles',
       `settings-tier-${COMPANY}`, 'settings-tier-add'])
     expect(card('default').getByText('個人の階層 (ほかの階層の外の全部の段)')).toBeTruthy()
+    // each side is chosen among the default (the row's value) and "<account> only"; the values are under a button
+    for (const key of ['default', COMPANY]) {
+      expect(card(key).getByTestId('settings-tier-only-parent').value).toBe('')
+      expect(card(key).getByTestId('settings-tier-only-child').value).toBe('')
+      expect(card(key).queryByTestId('settings-tier-defaults')).toBeNull()
+    }
+    expect([...card('default').getByTestId('settings-tier-only-parent').options].map(o => o.textContent))
+      .toEqual(['既定 (今のまま)', 'Workのみ', '個人のみ'])
+    expect([...card(COMPANY).getByTestId('settings-tier-only-parent').options].map(o => o.textContent))
+      .toEqual(['既定 (Work)', 'Workのみ', '個人のみ'])
+    expect([...card(COMPANY).getByTestId('settings-tier-only-child').options][0].textContent).toBe('既定 (個人)')
+    openDefaults('default')
+    openDefaults(COMPANY)
     expect(card('default').getByTestId('settings-tier-parent').value).toBe('')
     expect(card('default').getByTestId('settings-tier-child').value).toBe('personal')
     expect(card('default').queryByTestId('settings-tier-remove')).toBeNull()
@@ -140,18 +155,21 @@ describe('writing the table', () => {
     const save = card(COMPANY).getByTestId('settings-tier-save')
     expect(save.disabled).toBe(true)
     choose(card(COMPANY).getByTestId('settings-tier-label'), '会社 ')
+    openDefaults(COMPANY)
     choose(card(COMPANY).getByTestId('settings-tier-child'), 'work')
     fireEvent.click(save)
     await waitFor(() => expect(card(COMPANY).getByTestId('settings-tiers-applied')).toBeTruthy())
-    expect(puts).toEqual([{ tier_accounts: { tiers: { [COMPANY]: { label: '会社', parent: 'work', child: 'work' } } } }])
+    expect(puts).toEqual([{ tier_accounts: { tiers: { [COMPANY]: { label: '会社', parent: 'work', child: 'work',
+      only: NO_ONLY } } } }])
     expect(card(COMPANY).getByTestId('settings-tiers-applied').textContent)
-      .toBe('今あるタブ: 書き換えた 2・もう同じ 3・固定で残した 1・作業中で飛ばした 0')
+      .toBe('今あるタブ: 書き換えた 2・もう同じ 3・固定で残した 1・書かずに残した 4・作業中で飛ばした 0')
     expect(screen.queryByTestId('settings-tiers-retry')).toBeNull()
   })
 
   it('offers to write again when a tab was busy, and sends the same update', async () => {
     backend(withTable(TABLE), () => json(withTable(TABLE, { tier_accounts_applied: { ...COUNTS, busy: 1 } })))
     await open()
+    openDefaults(COMPANY)
     choose(card(COMPANY).getByTestId('settings-tier-child'), 'work')
     fireEvent.click(card(COMPANY).getByTestId('settings-tier-save'))
     fireEvent.click(await screen.findByTestId('settings-tiers-retry'))
@@ -162,12 +180,13 @@ describe('writing the table', () => {
   it('takes the accounts of every other tier only together with the parent one, and writes them as a hierarchy', async () => {
     backend(withTable(TABLE))
     await open()
+    openDefaults('default')
     choose(card('default').getByTestId('settings-tier-child'), 'work')
     expect(card('default').getByTestId('settings-tier-save').disabled).toBe(true)
     expect(card('default').getByText('親の口座も選ぶと保存できます')).toBeTruthy()
     choose(card('default').getByTestId('settings-tier-parent'), 'personal')
     fireEvent.click(card('default').getByTestId('settings-tier-save'))
-    await waitFor(() => expect(posts).toEqual([{ hierarchy: 'default', parent: 'personal', child: 'work' }]))
+    await waitFor(() => expect(posts).toEqual([{ hierarchy: 'default', parent: 'personal', child: 'work', only: NO_ONLY }]))
     expect(puts).toEqual([])
   })
 
@@ -214,10 +233,10 @@ describe('writing the table', () => {
     expect(save.disabled).toBe(false)                              // writing it again overwrites the rows inside it
     fireEvent.click(save)
     await waitFor(() => expect(card(COMPANY).getByTestId('settings-tiers-applied')).toBeTruthy())
-    expect(posts).toEqual([{ hierarchy: COMPANY, parent: 'work', child: 'personal', label: '会社' }])
+    expect(posts).toEqual([{ hierarchy: COMPANY, parent: 'work', child: 'personal', label: '会社', only: NO_ONLY }])
     expect(puts).toEqual([])
     expect(card(COMPANY).getByTestId('settings-tiers-applied').textContent)
-      .toBe('今あるタブ: 書き換えた 2・もう同じ 3・固定で残した 1・作業中で飛ばした 0上書きして消した個別の段: 2')
+      .toBe('今あるタブ: 書き換えた 2・もう同じ 3・固定で残した 1・書かずに残した 4・作業中で飛ばした 0上書きして消した個別の段: 2')
     // the screen reads the settings again: the row that was overwritten is gone
     await waitFor(() => expect(screen.queryByTestId(`settings-tier-${CLIENT}`)).toBeNull())
   })
@@ -279,9 +298,93 @@ describe('writing the table', () => {
   it('shows why the backend refused a write, and no counts', async () => {
     backend(withTable(TABLE), () => json({ detail: { code: 'settings_rejected', params: { reasons: ['no such account'] } } }, 400))
     await open()
+    openDefaults(COMPANY)
     choose(card(COMPANY).getByTestId('settings-tier-child'), 'work')
     fireEvent.click(card(COMPANY).getByTestId('settings-tier-save'))
     await waitFor(() => expect(card(COMPANY).getByText('no such account')).toBeTruthy())
     expect(screen.queryByTestId('settings-tiers-applied')).toBeNull()
   })
 })
+
+describe('only: the default, or one account only', () => {
+  const only = (row, onlyOf) => ({ ...row, only: onlyOf })
+  const WITH_ONLY = { ...TABLE, default: { parent: 'personal', child: 'personal' },
+    tiers: { [COMPANY]: only(TABLE.tiers[COMPANY], { child: 'personal' }) } }
+
+  it('starts each card from the only the row has, and names the default value beside "default"', async () => {
+    backend(withTable(WITH_ONLY))
+    await open()
+    expect(card(COMPANY).getByTestId('settings-tier-only-parent').value).toBe('')
+    expect(card(COMPANY).getByTestId('settings-tier-only-child').value).toBe('personal')
+    expect(card('default').getByTestId('settings-tier-only-parent').selectedOptions[0].textContent).toBe('既定 (個人)')
+  })
+
+  it('sends the choices of both sides every time: an account where one is chosen, null where it is the default', async () => {
+    const saved = { ...WITH_ONLY, tiers: { [COMPANY]: only(TABLE.tiers[COMPANY], { parent: 'personal' }) } }
+    backend(withTable(WITH_ONLY), () => json(withTable(saved, { tier_accounts_applied: COUNTS })))
+    await open()
+    choose(card(COMPANY).getByTestId('settings-tier-only-child'), '')
+    choose(card(COMPANY).getByTestId('settings-tier-only-parent'), 'personal')
+    fireEvent.click(card(COMPANY).getByTestId('settings-tier-save'))
+    await waitFor(() => expect(puts).toHaveLength(1))
+    expect(puts[0].tier_accounts.tiers[COMPANY]).toEqual({ label: '会社の段', parent: 'work', child: 'personal',
+      only: { parent: 'personal', child: null } })
+  })
+
+  it('writes a hierarchy with both sides of its only, and a default card with an only parent needs no default value', async () => {
+    backend(withTable(WITH_HIERARCHY))
+    await open()
+    choose(card(COMPANY).getByTestId('settings-tier-only-child'), 'work')
+    fireEvent.click(card(COMPANY).getByTestId('settings-tier-save'))
+    await waitFor(() => expect(posts).toHaveLength(1))
+    expect(posts[0]).toEqual({ hierarchy: COMPANY, parent: 'work', child: 'personal', label: '会社',
+      only: { parent: null, child: 'work' } })
+    cleanup()
+    vi.restoreAllMocks()
+    backend(withTable(TABLE))
+    await open()
+    expect(card('default').getByTestId('settings-tier-save').disabled).toBe(true)          // no default parent yet
+    choose(card('default').getByTestId('settings-tier-only-parent'), 'personal')
+    expect(card('default').getByTestId('settings-tier-save').disabled).toBe(false)
+    fireEvent.click(card('default').getByTestId('settings-tier-save'))
+    await waitFor(() => expect(posts).toEqual([{ hierarchy: 'default', parent: 'personal', child: 'personal',
+      only: { parent: 'personal', child: null } }]))
+  })
+
+  it('warns that an only parent loses the connectors of the account that falls back to it, and only then', async () => {
+    backend(withTable(WITH_HIERARCHY))
+    await open()
+    expect(card(COMPANY).queryByTestId('settings-tier-only-parent-note')).toBeNull()
+    choose(card(COMPANY).getByTestId('settings-tier-only-parent'), 'personal')
+    expect(card(COMPANY).getByTestId('settings-tier-only-parent-note').textContent)
+      .toBe('この階層の親はWorkの口座の connector を使えなくなります')
+    choose(card(COMPANY).getByTestId('settings-tier-only-parent'), 'work')
+    expect(card(COMPANY).queryByTestId('settings-tier-only-parent-note')).toBeNull()
+  })
+
+  it('opens the values of the row under a button, and shows them as they are', async () => {
+    backend(withTable(WITH_ONLY))
+    await open()
+    const toggle = card(COMPANY).getByTestId('settings-tier-defaults-toggle')
+    expect(toggle.textContent).toBe('既定の値を変える')
+    fireEvent.click(toggle)
+    expect(toggle.textContent).toBe('既定の値を閉じる')
+    expect(card(COMPANY).getByTestId('settings-tier-parent').value).toBe('work')
+    expect(card(COMPANY).getByTestId('settings-tier-child').value).toBe('personal')
+    fireEvent.click(toggle)
+    expect(card(COMPANY).queryByTestId('settings-tier-defaults')).toBeNull()
+  })
+
+  it('says, beside a pinned tab, the account it moves to at its next break once unpinned', async () => {
+    const tabAccounts = { ses_p: { child_forced: null, unpin_to: 'personal' } }
+    backend(withTable({ ...TABLE, tab_accounts: tabAccounts }))
+    await open()
+    expect(screen.getByTestId('settings-unpin-to').textContent).toBe('外すと、次の区切りで 個人 に移ります')
+    cleanup()
+    vi.restoreAllMocks()
+    backend(withTable({ ...TABLE, tab_accounts: { ses_p: { child_forced: null, unpin_to: 'work' } } }))
+    await open()
+    expect(screen.queryByTestId('settings-unpin-to')).toBeNull()                       // it stays where it is
+  })
+})
+

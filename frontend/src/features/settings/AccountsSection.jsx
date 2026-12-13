@@ -14,6 +14,7 @@ export default function AccountsSection({ view, sameLogins, nowSeconds, onSave, 
         <AccountCard
           key={account.id}
           account={account} accounts={view.accounts} sameLoginAs={sameLogins?.[account.id]} limits={view.limits} nowSeconds={nowSeconds}
+          tabAccounts={view.tier_accounts?.tab_accounts}
           onSave={onSave} onContinue={onContinue} onUnpin={onUnpin}
         />
       ))}

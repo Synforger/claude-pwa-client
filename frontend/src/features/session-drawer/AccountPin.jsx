@@ -13,8 +13,9 @@ export function AccountPinMark({ session, accountCount }) {
   )
 }
 
-/** The menu entry that pins an unpinned tab and unpins a pinned one, with the separator above it. */
-export function AccountPinMenuItem({ session, accountCount, onSetPinned }) {
+/** The menu entry that pins an unpinned tab and unpins a pinned one, with the separator above it. `unpinTo` = the name of the
+ *  account the tab belongs to once unpinned, when that is not the one it runs on: the entry says it moves there. */
+export function AccountPinMenuItem({ session, accountCount, unpinTo, onSetPinned }) {
   const t = useT()
   if (accountCount <= 1 || !onSetPinned) return null
   const pinned = session.account_pinned === true
@@ -24,6 +25,11 @@ export function AccountPinMenuItem({ session, accountCount, onSetPinned }) {
       <button onClick={() => onSetPinned(session.id, !pinned)} data-testid="session-account-pin-toggle">
         {pinned ? t('drawer.account_pin.off') : t('drawer.account_pin.on')}
       </button>
+      {pinned && unpinTo && (
+        <div className="drawer-popup-label" data-testid="session-account-unpin-to">
+          {t('drawer.account_pin.unpin_to', { account: unpinTo })}
+        </div>
+      )}
     </>
   )
 }

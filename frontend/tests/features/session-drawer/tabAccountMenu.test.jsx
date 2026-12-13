@@ -11,6 +11,7 @@ const TWO = [
 ]
 
 let accounts
+let tabAccounts   // tier_accounts.tab_accounts of GET /settings
 let refusal   // the `detail` the backend refuses a PATCH with, null when it takes it
 const patches = []
 vi.mock('../../../src/_common/api.js', () => ({
@@ -19,7 +20,8 @@ vi.mock('../../../src/_common/api.js', () => ({
       patches.push([path, JSON.parse(opts.body)])
       return Promise.resolve({ ok: !refusal, status: refusal ? 400 : 200, json: () => Promise.resolve({ detail: refusal }) })
     }
-    return Promise.resolve({ ok: true, json: () => Promise.resolve(path === '/accounts' ? accounts : []) })
+    const body = path === '/accounts' ? accounts : path === '/settings' ? { tier_accounts: { tab_accounts: tabAccounts } } : []
+    return Promise.resolve({ ok: true, json: () => Promise.resolve(body) })
   },
 }))
 vi.mock('../../../src/features/permission-window/useOpenPermissionWindows.js', () => ({ useOpenPermissionWindows: () => new Set() }))
@@ -41,6 +43,7 @@ const stored = () => getSnapshot().sessions[0].child_account ?? null
 
 beforeEach(() => {
   accounts = TWO
+  tabAccounts = {}
   refusal = null
   patches.length = 0
   setLang('ja')
@@ -113,6 +116,50 @@ describe('the account of the child tabs', () => {
     fireEvent.click(await shown(find, 'session-child-account-personal'))
     await waitFor(() => expect(alert).toHaveBeenCalledWith('口座の設定を変えられませんでした: そのアカウントは設定にありません'))
     expect(stored()).toBeNull()
+  })
+})
+
+describe('a tier that forces the account of the child tabs (only)', () => {
+  const forced = (account) => { tabAccounts = { ses_a: { child_forced: account, unpin_to: null } } }
+
+  it('says a choice that differs from it has no effect, and says nothing of a choice that is it or is none', async () => {
+    forced('work')
+    const { find } = await menuOf(tab({ child_account: 'personal' }))
+    const note = await waitFor(() => { expect(find('session-child-account-overridden')).not.toBeNull(); return find('session-child-account-overridden') })
+    expect(note.textContent).toBe('この階層は Workのみなので、この選びは効きません')
+    cleanup()
+    forced('work')
+    const same = await menuOf(tab({ child_account: 'work' }))
+    await shown(same.find, 'session-child-account-tier')
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(same.find('session-child-account-overridden')).toBeNull()
+    cleanup()
+    forced('work')
+    const none = await menuOf(tab())
+    await shown(none.find, 'session-child-account-tier')
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(none.find('session-child-account-overridden')).toBeNull()
+  })
+
+  it('says nothing when the tier forces none', async () => {
+    forced(null)
+    const { find } = await menuOf(tab({ child_account: 'personal' }))
+    await shown(find, 'session-child-account-tier')
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(find('session-child-account-overridden')).toBeNull()
+  })
+
+  it('says, under the entry that unpins a pinned tab, the account it moves to at its next break', async () => {
+    tabAccounts = { ses_a: { child_forced: null, unpin_to: 'personal' } }
+    const { find } = await menuOf(tab({ account_pinned: true }))
+    const note = await waitFor(() => { expect(find('session-account-unpin-to')).not.toBeNull(); return find('session-account-unpin-to') })
+    expect(note.textContent).toBe('次の区切りで 個人 に移ります')
+    cleanup()
+    tabAccounts = { ses_a: { child_forced: null, unpin_to: 'work' } }
+    const stays = await menuOf(tab({ account_pinned: true }))
+    await shown(stays.find, 'session-account-pin-toggle')
+    await act(() => new Promise(resolve => setTimeout(resolve, 0)))
+    expect(stays.find('session-account-unpin-to')).toBeNull()                    // it runs on work already
   })
 })
 
