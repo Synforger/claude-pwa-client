@@ -1,6 +1,7 @@
 // The window that opens when the backend refuses to move a card: what holds the move back, and the fields that can be typed (the three
-// estimates, the three actuals, the proof of done). A dependency that is not done cannot be solved by typing, so it is only said. What is
-// typed is written to the task and the move is asked again; a new refusal changes what the window says.
+// estimates, the three actuals, the proof of done). A dependency that is not done cannot be solved by typing, so while one holds the card the
+// window gives the reasons and "Back" only, with no field. What is typed is written to the task and the move is asked again; a new refusal
+// changes what the window says.
 
 import { useState } from 'react'
 import { ACTUAL_FIELDS, ESTIMATE_FIELDS, EVIDENCE_FIELD, canEnter, entryRequest, readRefusal } from './kanbanMove.js'
@@ -33,6 +34,7 @@ export default function KanbanMoveDialog({ card, to, codes, titleOf, busy, onSub
   const change = (name, text) => setValues((was) => ({ ...was, [name]: text }))
   // Taking a task up asks for the estimates only; what moving it to done will ask for is shown faint under them.
   const later = to === 'doing' && refusal.estimates && !refusal.actuals && !refusal.evidence
+  const canType = refusal.dependencies.length === 0 && (refusal.estimates || refusal.actuals || refusal.evidence)
   const ready = canEnter(refusal, values) && !busy
   const submit = () => {
     const request = entryRequest(refusal, values)
@@ -54,9 +56,9 @@ export default function KanbanMoveDialog({ card, to, codes, titleOf, busy, onSub
           {refusal.evidence && <li data-testid="deck-kanban-reason-evidence">{t('deck.kanban_refused_evidence')}</li>}
           {refusal.others.map((code) => <li key={code} data-testid="deck-kanban-reason-other">{t('deck.kanban_refused_other', { code })}</li>)}
         </ul>
-        {refusal.estimates && <AmountGroup title={t('deck.kanban_estimates')} names={ESTIMATE_FIELDS} values={values} onChange={change} t={t} />}
-        {(refusal.actuals || later) && <AmountGroup title={t('deck.kanban_actuals')} note={later ? t('deck.kanban_later') : null} names={ACTUAL_FIELDS} values={values} onChange={change} disabled={later} t={t} />}
-        {(refusal.evidence || later) && (
+        {canType && refusal.estimates && <AmountGroup title={t('deck.kanban_estimates')} names={ESTIMATE_FIELDS} values={values} onChange={change} t={t} />}
+        {canType && (refusal.actuals || later) && <AmountGroup title={t('deck.kanban_actuals')} note={later ? t('deck.kanban_later') : null} names={ACTUAL_FIELDS} values={values} onChange={change} disabled={later} t={t} />}
+        {canType && (refusal.evidence || later) && (
           <fieldset className="deck-kanban-group" disabled={later} data-testid="deck-kanban-group">
             <legend>{t('deck.kanban_evidence')}{later && <span className="deck-kanban-group-note"> {t('deck.kanban_later')}</span>}</legend>
             <input type="text" className="deck-kanban-evidence" value={values[EVIDENCE_FIELD] ?? ''} placeholder={t('deck.kanban_evidence_hint')} onChange={(event) => change(EVIDENCE_FIELD, event.target.value)} data-testid="deck-kanban-input-evidence" />
@@ -64,7 +66,7 @@ export default function KanbanMoveDialog({ card, to, codes, titleOf, busy, onSub
         )}
         <div className="deck-kanban-dialog-foot">
           <button type="button" className="deck-choice" onClick={onClose} data-testid="deck-kanban-back">{t('deck.kanban_back')}</button>
-          <button type="button" className="deck-choice deck-kanban-submit" disabled={!ready} onClick={submit} data-testid="deck-kanban-submit">{t(to === 'done' ? 'deck.kanban_enter_done' : 'deck.kanban_enter_move')}</button>
+          {canType && <button type="button" className="deck-choice deck-kanban-submit" disabled={!ready} onClick={submit} data-testid="deck-kanban-submit">{t(to === 'done' ? 'deck.kanban_enter_done' : 'deck.kanban_enter_move')}</button>}
         </div>
       </div>
     </div>

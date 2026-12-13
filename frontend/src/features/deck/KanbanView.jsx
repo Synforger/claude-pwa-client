@@ -10,7 +10,6 @@ import KanbanBand from './KanbanBand.jsx'
 import { kanbanBoard } from './kanbanData.js'
 import KanbanElsewhereDialog from './KanbanElsewhereDialog.jsx'
 import KanbanHeads from './KanbanHeads.jsx'
-import KanbanHelp from './KanbanHelp.jsx'
 import KanbanLane from './KanbanLane.jsx'
 import KanbanMoveDialog from './KanbanMoveDialog.jsx'
 import { ListContext } from './ListContext.js'
@@ -63,43 +62,40 @@ export default function KanbanView() {
       {loaded && !hasRows && <p className="dim" data-testid="deck-kanban-empty">{t('deck.list_empty')}</p>}
       {hasRows && board && !hasCards && <p className="dim" data-testid="deck-kanban-none-shown">{t('deck.kanban_none_shown')}</p>}
       {hasCards && (
-        <>
-          <KanbanHelp t={t} />
-          <div className="deck-kanban-scroll">
-            <div className="deck-kanban-board" data-testid="deck-kanban-board">
-              <KanbanHeads columns={board.columns} showClosed={showClosed} t={t} />
-              {books.map((book) => {
-                const bands = board.bands.filter((band) => band.book === book.name)
-                if (bands.length === 0) return null
-                const shared = { t, today, withAgent, facts: bookFacts(book), advice: book.health_advice || {} }
-                return (
-                  <ListContext.Provider key={book.name} value={shared}>
-                    <div className="deck-kanban-book" data-testid="deck-kanban-book" data-book={book.name}>
-                      {severalBooks && <div className="deck-group-title">{book.name}</div>}
-                      {bands.map((band) => (
-                        <KanbanBand key={band.goal?.id ?? 'none'} band={band} open={band.goal ? isOpen(band.goal, pressed) : true} onToggle={() => toggle(band.goal)} t={t}>
-                          {band.lanes.map((lane) => (
-                            <KanbanLane
-                              key={lane.key}
-                              lane={lane}
-                              open={lane.project ? isOpen(lane.project, pressed) : true}
-                              onToggle={() => toggle(lane.project)}
-                              drag={drag}
-                              handlersOf={handlersOf}
-                              busy={move.busy}
-                              withAgent={withAgent}
-                              t={t}
-                            />
-                          ))}
-                        </KanbanBand>
-                      ))}
-                    </div>
-                  </ListContext.Provider>
-                )
-              })}
-            </div>
+        <div className="deck-kanban-scroll">
+          <div className="deck-kanban-board" data-testid="deck-kanban-board">
+            <KanbanHeads columns={board.columns} showClosed={showClosed} t={t} />
+            {books.map((book) => {
+              const bands = board.bands.filter((band) => band.book === book.name)
+              if (bands.length === 0) return null
+              const shared = { t, today, withAgent, facts: bookFacts(book), advice: book.health_advice || {} }
+              return (
+                <ListContext.Provider key={book.name} value={shared}>
+                  <div className="deck-kanban-book" data-testid="deck-kanban-book" data-book={book.name}>
+                    {severalBooks && <div className="deck-group-title">{book.name}</div>}
+                    {bands.map((band) => (
+                      <KanbanBand key={band.goal?.id ?? 'none'} band={band} open={band.goal ? isOpen(band.goal, pressed) : true} onToggle={() => toggle(band.goal)} t={t}>
+                        {band.lanes.map((lane) => (
+                          <KanbanLane
+                            key={lane.key}
+                            lane={lane}
+                            open={lane.project ? isOpen(lane.project, pressed) : true}
+                            onToggle={() => toggle(lane.project)}
+                            drag={drag}
+                            handlersOf={handlersOf}
+                            busy={move.busy}
+                            withAgent={withAgent}
+                            t={t}
+                          />
+                        ))}
+                      </KanbanBand>
+                    ))}
+                  </div>
+                </ListContext.Provider>
+              )
+            })}
           </div>
-        </>
+        </div>
       )}
       {move.dialog?.kind === 'refused' && (
         <KanbanMoveDialog

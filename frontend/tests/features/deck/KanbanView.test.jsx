@@ -218,14 +218,18 @@ describe('dragging a card to another column', () => {
     expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull()
   })
 
-  it('says a dependency that is not done holds it back, names that task, and gives no way to type it away', async () => {
-    api.postState.mockRejectedValue(new DeckApiError('deck_refused', '', 409, ['dependency_open:6']))
+  it('says a dependency that is not done holds it back and names that task, with no field to type and "Back" only', async () => {
+    api.postState.mockRejectedValue(new DeckApiError('deck_refused', '', 409, ['dependency_open:6', 'missing_field:estimate_head_usd', 'missing_field:estimate_children_usd', 'missing_field:estimate_hours']))
     await show()
     dragTo('Mine', cellOf('personal:2', 'doing'))
     const window = await screen.findByTestId('deck-kanban-refused')
     expect(within(window).getByTestId('deck-kanban-reason-dependency').textContent).toContain('"Doors for the tabs" is not done')
     expect(within(window).getByTestId('deck-kanban-move-path').textContent).toBe('To do → Doing')
-    expect(within(window).getByTestId('deck-kanban-submit').disabled).toBe(true)
+    expect(within(window).queryAllByTestId('deck-kanban-group')).toHaveLength(0)
+    expect(within(window).queryAllByRole('textbox')).toHaveLength(0)
+    expect(within(window).queryByTestId('deck-kanban-submit')).toBeNull()
+    fireEvent.click(within(window).getByTestId('deck-kanban-back'))
+    expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull()
   })
 
   it('asks for the three estimates when taking a task up without them, writes them, and moves again', async () => {
@@ -277,18 +281,5 @@ describe('dragging a card to another column', () => {
     dragTo('Mine', cellOf('personal:2', 'doing'))
     expect((await screen.findByTestId('deck-kanban-move-failed')).textContent).toContain('network')
     expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull()
-  })
-})
-
-describe('the help', () => {
-  it('opens from the "?" at the top right with the seven things to know and shuts again', async () => {
-    await show()
-    expect(screen.queryByTestId('deck-kanban-help-panel')).toBeNull()
-    fireEvent.click(screen.getByTestId('deck-kanban-help-button'))
-    const panel = screen.getByTestId('deck-kanban-help-panel')
-    expect(within(panel).getAllByTestId('deck-kanban-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['board', 'levels', 'states', 'handle', 'refused', 'marks', 'scope'])
-    expect(within(panel).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Sub'])
-    fireEvent.click(within(panel).getByTestId('deck-kanban-help-close'))
-    expect(screen.queryByTestId('deck-kanban-help-panel')).toBeNull()
   })
 })
