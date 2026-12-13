@@ -16,10 +16,11 @@ from backend.deck.writer import Writer
 
 
 def proposal_of(connection: sqlite3.Connection, now: str, writer: Writer, name: str | None, words: ProposalWords | None = None, *,
-                require: bool = False) -> Proposal:
+                require: bool = False, reason_for_new_only: bool = False) -> Proposal:
     """The open bundle of the tier of `writer` named `name` (the day of `now` when no name is given), made when it is not there, with the tier of the
-    writer. Its tab becomes the writer's. A text given replaces the one the bundle held. With `require`, a bundle that is not there yet is not made
-    without all three texts (`Refused` with the code of each that is missing)."""
+    writer. Its tab becomes the writer's. A text given replaces the one the bundle held, except a reason with `reason_for_new_only` (the reason of a
+    cancel, which is the bundle's reason only when it makes the bundle). With `require`, a bundle that is not there yet is not made without all
+    three texts (`Refused` with the code of each that is missing)."""
     chosen = (name or "").strip() or default_name(now)
     given = words or ProposalWords()
     reason, summary, context = one_line(given.reason), one_line(given.summary), (given.context or "").strip()
@@ -31,6 +32,8 @@ def proposal_of(connection: sqlite3.Connection, now: str, writer: Writer, name: 
         return proposal_rows.add_proposal(connection, writer.id, chosen, now, reason=reason, summary=summary, context=context, tier=tier)
     if (writer.id, tier or found.tier) != (found.tab, found.tier):
         proposal_rows.set_proposer(connection, found.id, writer.id, tier or found.tier)
+    if reason_for_new_only:
+        reason = ""
     kept = {"reason": reason or found.reason, "summary": summary or found.summary, "context": context or found.context}
     if kept != {"reason": found.reason, "summary": found.summary, "context": found.context}:
         proposal_rows.set_words(connection, found.id, **kept)

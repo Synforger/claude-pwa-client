@@ -57,6 +57,18 @@ def test_the_second_row_of_a_bundle_needs_no_text_and_a_text_given_again_replace
     assert (bundle.summary, bundle.reason, bundle.context) == ("puts the map and the legend", FULL.reason, FULL.context)
 
 
+def test_the_reason_of_a_cancel_is_the_bundles_reason_only_when_it_makes_the_bundle(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    put(database, ids, "first", FULL)
+    proposal_service.propose_change(database, ALPHA, ids["task"], {"cancel": "done elsewhere"}, proposal="map",
+                                    words=ProposalWords("done elsewhere"))
+    (bundle, entries), = proposal_service.live_proposals(database)
+    assert (len(entries), bundle.reason) == (2, FULL.reason)
+    proposal_service.propose_change(database, ALPHA, ids["task"], {"cancel": "not needed"}, proposal="drop",
+                                    words=ProposalWords("not needed", "drops the task", "the tab saw it was not needed"))
+    assert [bundle.reason for bundle, _ in proposal_service.live_proposals(database)] == [FULL.reason, "not needed"]
+
+
 def test_the_context_keeps_its_lines_and_the_summary_and_the_reason_are_one_line(database: DeckDatabase) -> None:
     ids = build_tree(database)
     put(database, ids, "row", ProposalWords("why\nnot", "does\n  this", "line one\nline two\n"))

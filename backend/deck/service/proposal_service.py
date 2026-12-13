@@ -50,7 +50,7 @@ def propose_change(database: DeckDatabase, writer: Writer, item_id: int, changes
             problems.append("proposal_no_change")
         if problems:
             raise Refused(problems)
-        bundle = proposal_of(connection, now, writer, proposal, words, require=True)
+        bundle = proposal_of(connection, now, writer, proposal, words, require=True, reason_for_new_only=CANCEL in wanted)
         found = proposal_rows.find_entry(connection, bundle.id, EntryKind.CHANGE, item_id)
         if found is None:
             entry_id = proposal_rows.add_entry(connection, bundle.id, EntryKind.CHANGE, item_id, wanted, now)
