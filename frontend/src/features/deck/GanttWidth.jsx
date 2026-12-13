@@ -1,4 +1,4 @@
-// The switch of the gantt's width (a week, a month, three months, half a year, a year), at the right of the gantt's own heading.
+// The switch of the gantt's width (a week, a month, three months, half a year, a year), in a row of its own at the right, over the chart.
 
 import { WIDTH_NAMES } from './ganttRange.js'
 

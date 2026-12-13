@@ -3,8 +3,7 @@
    `--at`, as counts of days), and today's line is the track's own background. The lines of dependence are drawn in pixels in one layer over the
    rows (GanttLinks.jsx), which has the width of the track and the height of the rows. A narrow view (the list's own width) narrows the title column and the
    days scroll inside the chart. The colours of the levels are those of `.deck-list` (Board.css), which the view takes as its own class. */
-.deck-gantt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
-.deck-gantt-heading { font-size: 14px; font-weight: 700; }
+.deck-gantt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
 .deck-gantt-scroll { overflow-x: auto; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
 .deck-gantt-chart {
   --gantt-title: 268px;

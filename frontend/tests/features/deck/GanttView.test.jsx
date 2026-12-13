@@ -224,11 +224,11 @@ describe('the width', () => {
     expect(barOf('Write').getAttribute('data-from')).toBe('24')
   })
 
-  it('stands at the right of the gantt\'s own heading, above the chart', async () => {
+  it('stands alone in a row at the right, above the chart, with no heading of its own (the bar of the seat names the view)', async () => {
     await show()
     const head = screen.getByTestId('deck-gantt-head')
-    expect(head.firstElementChild.textContent).toBe('Gantt')
-    expect(head.contains(screen.getByTestId('deck-gantt-width'))).toBe(true)
+    expect(head.children).toHaveLength(1)
+    expect(head.firstElementChild).toBe(screen.getByTestId('deck-gantt-width'))
     expect(head.nextElementSibling).toBe(screen.getByTestId('deck-gantt-scroll'))
   })
 })
@@ -262,10 +262,29 @@ describe('the lines of dependence', () => {
     expect(within(linkOf()).getByTestId('deck-gantt-link-badge').textContent).toBe('!')
   })
 
-  it('are none when no row depends on another', async () => {
+  it('are none when no row depends on another, the layer for them standing all the same', async () => {
     respondWith(ITEMS, [])
     await show()
-    expect(screen.queryByTestId('deck-gantt-links')).toBeNull()
+    expect(screen.getByTestId('deck-gantt-links').querySelector('svg')).toBeNull()
+    expect(screen.queryByTestId('deck-gantt-link')).toBeNull()
+  })
+
+  it('are drawn at the width of the screen when the first one comes after the chart stood with none (a fold opened)', async () => {
+    // A line from the subtask `Sketch` (shown once its task's fold is pressed) to `Check`; the layer measures 1820 px, a day of 20 px, not the 8 px of the least width.
+    const measured = vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function measure() {
+      return this.getAttribute?.('data-testid') === 'deck-gantt-links' ? { width: 1820, height: 300, left: 0, top: 0, right: 1820, bottom: 300 } : { width: 0, height: 0, left: 0, top: 0, right: 0, bottom: 0 }
+    })
+    vi.stubGlobal('ResizeObserver', class { constructor(callback) { this.callback = callback } observe() { this.callback() } disconnect() {} })
+    respondWith(ITEMS, [{ id: 3, kind: 'depends', item_id: 5, other_id: 4, external_db: null }])
+    await show()
+    expect(screen.queryByTestId('deck-gantt-link')).toBeNull()
+    fireEvent.click(within(screen.getAllByTestId('deck-gantt-row')[3]).getByTestId('deck-gantt-fold'))
+    // `Sketch` ends on day 10 of the quarter (12-10 = place 5), so its end is at (5 + 1) x 20 px, in the middle of its row
+    const [first] = screen.getByTestId('deck-gantt-link-line').getAttribute('points').split(' ')
+    const rowAt = screen.getAllByTestId('deck-gantt-row').indexOf(rowOf('Sketch'))
+    expect(first).toBe(`120,${rowAt * 28 + 14}`)
+    measured.mockRestore()
+    vi.unstubAllGlobals()
   })
 })
 

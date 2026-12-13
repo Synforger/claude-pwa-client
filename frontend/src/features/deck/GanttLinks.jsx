@@ -24,27 +24,30 @@ function useWidth(ref, fallback) {
 export default function GanttLinks({ links, rowCount, rowHeight, dayCount, dayPx }) {
   const ref = useRef(null)
   const width = useWidth(ref, dayCount * dayPx)
-  if (links.length === 0) return null
   const size = { dayWidth: width / dayCount, rowHeight }
+  // The layer stands even with no line, so its width is measured from the first and a line that comes later (a fold opened, a width
+  // picked) is drawn at the width on the screen.
   return (
     <div ref={ref} className="deck-gantt-links" aria-hidden="true" data-testid="deck-gantt-links">
-      <svg width={width} height={rowCount * rowHeight}>
-        {links.map((link) => {
-          const { points, head, badge } = linkRoute(link, size)
-          return (
-            <g key={link.key} className={`deck-gantt-link${link.broken ? ' deck-gantt-link-broken' : ''}`} data-testid="deck-gantt-link" data-broken={link.broken ? 'true' : undefined}>
-              <polyline className="deck-gantt-link-line" points={pointsText(points)} data-testid="deck-gantt-link-line" />
-              <polygon className="deck-gantt-link-head" points={pointsText(head)} />
-              {badge && (
-                <g className="deck-gantt-link-badge" data-testid="deck-gantt-link-badge">
-                  <circle cx={badge.x} cy={badge.y} r="6" />
-                  <text x={badge.x} y={badge.y} textAnchor="middle" dominantBaseline="central">!</text>
-                </g>
-              )}
-            </g>
-          )
-        })}
-      </svg>
+      {links.length > 0 && (
+        <svg width={width} height={rowCount * rowHeight}>
+          {links.map((link) => {
+            const { points, head, badge } = linkRoute(link, size)
+            return (
+              <g key={link.key} className={`deck-gantt-link${link.broken ? ' deck-gantt-link-broken' : ''}`} data-testid="deck-gantt-link" data-broken={link.broken ? 'true' : undefined}>
+                <polyline className="deck-gantt-link-line" points={pointsText(points)} data-testid="deck-gantt-link-line" />
+                <polygon className="deck-gantt-link-head" points={pointsText(head)} />
+                {badge && (
+                  <g className="deck-gantt-link-badge" data-testid="deck-gantt-link-badge">
+                    <circle cx={badge.x} cy={badge.y} r="6" />
+                    <text x={badge.x} y={badge.y} textAnchor="middle" dominantBaseline="central">!</text>
+                  </g>
+                )}
+              </g>
+            )
+          })}
+        </svg>
+      )}
     </div>
   )
 }

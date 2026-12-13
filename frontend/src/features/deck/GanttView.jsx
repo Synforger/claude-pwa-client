@@ -40,7 +40,6 @@ export default function GanttView() {
       {chart && chart.rows.length > 0 && (
         <>
           <div className="deck-gantt-head" data-testid="deck-gantt-head">
-            <span className="deck-gantt-heading">{t('deck.task_view_gantt')}</span>
             <GanttWidth width={width} onWidth={setWidth} t={t} />
           </div>
           <div className="deck-gantt-scroll" data-testid="deck-gantt-scroll">
