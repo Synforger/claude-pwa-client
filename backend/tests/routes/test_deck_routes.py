@@ -520,21 +520,41 @@ def test_the_calendar_doors_answer_from_the_book_the_tab_uses(deck_env):
     window = {"from": "2026-12-14T00:00:00+09:00", "to": "2026-12-21T00:00:00+09:00"}
     asked = deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window})
     assert _error(asked) == (404, "calendar_not_configured")
-    on_screen = deck_env.screen.get("/deck/operator/calendar", params={"session": "ses_deck", **window})
-    assert _error(on_screen) == (404, "calendar_not_configured")
     assert _error(deck_env.client.get("/deck/calendar", params={"tab": "nobody", **window})) == (400, "deck_unknown_tab")
-    assert _error(deck_env.public.get("/deck/operator/calendar", params={"session": "ses_deck", **window})) == (403, "deck_local_only")
+    assert _error(deck_env.public.get("/deck/operator/calendar", params=window)) == (403, "deck_local_only")
 
     personal = open_books.database_of(read_declarations().find("personal"))
     calendar_service.add_deck_entry(personal, title="standing meeting", starts_at="2026-12-15T15:00:00+09:00",
                                     ends_at="2026-12-15T16:00:00+09:00")
-    for answer in (deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window}),
-                   deck_env.screen.get("/deck/operator/calendar", params={"session": "ses_deck", **window})):
-        assert answer.status_code == 200 and answer.headers["cache-control"] == "no-store"
-        assert [event["title"] for event in answer.json()["events"]] == ["standing meeting"]
-        assert answer.json()["unread_calendars"] == 0
+    answer = deck_env.client.get("/deck/calendar", params={"tab": "ses_deck", **window})
+    assert answer.status_code == 200 and answer.headers["cache-control"] == "no-store"
+    assert [event["title"] for event in answer.json()["events"]] == ["standing meeting"]
+    assert answer.json()["unread_calendars"] == 0
     other_book = deck_env.client.get("/deck/calendar", params={"tab": "ses_company", **window})
     assert _error(other_book) == (404, "calendar_not_configured")
+
+
+def test_the_screen_reads_the_calendars_of_every_book_at_once_and_tags_each_event_with_its_book(deck_env):
+    window = {"from": "2026-12-14T00:00:00+09:00", "to": "2026-12-21T00:00:00+09:00"}
+    nothing = deck_env.screen.get("/deck/operator/calendar", params=window)
+    assert nothing.status_code == 200 and nothing.headers["cache-control"] == "no-store"
+    assert nothing.json()["events"] == [] and nothing.json()["unread_calendars"] == 0
+    assert sorted((line["book"], line["error"]) for line in nothing.json()["books"]) == [
+        ("company", "calendar_not_configured"), ("personal", "calendar_not_configured")]
+
+    # the screen needs no open tab, and a book whose boundary the open tab cannot read is read too: the doors of the screen are the operator's
+    for name, title in (("personal", "standing meeting"), ("company", "board")):
+        calendar_service.add_deck_entry(open_books.database_of(read_declarations().find(name)), title=title,
+                                        starts_at="2026-12-15T15:00:00+09:00", ends_at="2026-12-15T16:00:00+09:00")
+    both = deck_env.screen.get("/deck/operator/calendar", params=window).json()
+    assert sorted((event["book"], event["title"]) for event in both["events"]) == [("company", "board"), ("personal", "standing meeting")]
+    assert sorted((line["book"], line["error"]) for line in both["books"]) == [("company", None), ("personal", None)]
+
+    only = deck_env.screen.get("/deck/operator/calendar", params={**window, "book": "company"}).json()
+    assert [event["title"] for event in only["events"]] == ["board"] and [line["book"] for line in only["books"]] == ["company"]
+    assert _error(deck_env.screen.get("/deck/operator/calendar", params={**window, "book": "nowhere"})) == (404, "deck_unknown_book")
+    assert _error(deck_env.screen.get("/deck/operator/calendar", params={"from": "2026-12-21T00:00:00+09:00", "to": window["from"]})) == (
+        400, "calendar_bad_range")
 
 
 def _event(title: str = "standing meeting", **changes) -> dict:

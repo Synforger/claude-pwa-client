@@ -25,7 +25,6 @@ import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
-import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT } from './sampleBoard.js'
 
 const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(px)
@@ -35,8 +34,6 @@ const titles = () => screen.queryAllByTestId('deck-cal-title').map((node) => nod
 const openSubs = () => screen.queryAllByTestId('deck-list-fold').forEach((button) => fireEvent.click(button))
 
 beforeEach(() => {
-  setSessions([{ id: 'ses_a', title: 'work', created_at: 1 }, { id: 'ses_b', title: 'home', created_at: 2 }])
-  setActiveId('ses_a')
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
   api.fetchCalendar.mockResolvedValue(CALENDAR_RESPONSE)
@@ -44,7 +41,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats() })
   vi.restoreAllMocks()
   vi.resetAllMocks()
 })
@@ -58,8 +55,7 @@ describe('the grid', () => {
     await gridText(BOTH)
     expect(screen.queryByTestId('deck-month-mode')).toBeNull()
     expect(api.fetchCalendar).toHaveBeenCalledTimes(1)
-    const [sessionId, range] = api.fetchCalendar.mock.calls[0]
-    expect(sessionId).toBe('ses_a')
+    const [range] = api.fetchCalendar.mock.calls[0]
     expect([range.start.getDay(), range.end.getDay(), range.start.getHours(), range.end.getHours()]).toEqual([1, 1, 0, 0])
     expect(Math.round((range.end - range.start) / 86_400_000)).toBeLessThanOrEqual(42)
   })
@@ -70,7 +66,7 @@ describe('the grid', () => {
     await gridText(BOTH)
     fireEvent.click(screen.getByTestId('deck-month-next'))
     await waitFor(() => expect(api.fetchCalendar).toHaveBeenCalledTimes(2))
-    const range = api.fetchCalendar.mock.calls[1][1]
+    const range = api.fetchCalendar.mock.calls[1][0]
     expect([range.start.getFullYear(), range.start.getMonth(), range.start.getDate()]).toEqual([2027, 0, 4])
     // the same days again are not read again
     fireEvent.click(screen.getByTestId('deck-month-next'))
@@ -137,10 +133,10 @@ describe('the tiers the bar picks', () => {
 describe('what the calendar says', () => {
   it('says in one line, in red only when the calendar cannot be reached, and counts the calendars it could not read', async () => {
     widthOfTheView(1280)
-    api.fetchCalendar.mockRejectedValue(new DeckApiError('calendar_unreachable', '', 502))
+    api.fetchCalendar.mockResolvedValue({ ...CALENDAR_RESPONSE, books: [{ book: 'personal', unread_calendars: 0, error: 'calendar_unreachable' }] })
     render(<MonthView />)
     const note = await screen.findByTestId('deck-month-note')
-    expect(note.textContent).toBe('Cannot read the calendar')
+    expect(note.textContent).toBe('Cannot read the calendar (Personal)')
     expect(note.className).toContain('deck-note-error')
     cleanup()
     api.fetchCalendar.mockResolvedValue({ ...CALENDAR_RESPONSE, unread_calendars: 2 })
@@ -162,12 +158,11 @@ describe('what the calendar says', () => {
     }
   })
 
-  it('says a tab is needed when no tab is open, and asks for nothing', async () => {
+  it('reads the calendars of every book with no tab open', async () => {
     widthOfTheView(1280)
-    act(() => setActiveId(null))
     render(<MonthView />)
-    expect((await screen.findByTestId('deck-month-note')).textContent).toBe('Open a tab to see the calendar of its tier')
-    await gridText(TASK_DAYS)
-    expect(api.fetchCalendar).not.toHaveBeenCalled()
+    await gridText(BOTH)
+    expect(screen.queryByTestId('deck-month-note')).toBeNull()
+    expect(api.fetchCalendar).toHaveBeenCalledTimes(1)
   })
 })

@@ -3080,22 +3080,32 @@ endpoints:
 
   - method: GET
     path: /deck/operator/calendar
-    description: "the events of the calendars of the tab the screen has open between two times, the same answer as /deck/calendar"
+    description: "the events of the calendars of every book (or the named ones) between two times, merged, each event with its book; a book that cannot be read says why on its own line"
     request_query:
-      session: { type: string, description: "the id of the tab the screen has open" }
       from:    { type: string, description: "an ISO 8601 time with its offset" }
       to:      { type: string, description: "a later one, 62 days after `from` at most" }
+      book:    { type: string, nullable: true, description: "the books to read, `a,b` (every declared book when left out)" }
     response:
       type: object
       properties:
-        events:           { type: array, items: { type: object }, description: "id, color, title, start, end, all_day" }
-        unread_calendars: { type: integer }
-      required: [events, unread_calendars]
+        events:           { type: array, items: { type: object }, description: "id, color, title, start, end, all_day and the book each is of" }
+        unread_calendars: { type: integer, description: "the calendars that could not be read, over the books" }
+        books:
+          type: array
+          description: "one line for each book read: how many of its calendars could not be read, and the code its read failed with (null when it was read)"
+          items:
+            type: object
+            properties:
+              book:             { type: string }
+              unread_calendars: { type: integer }
+              error:            { type: string, nullable: true, description: "calendar_not_configured or calendar_unreachable" }
+            required: [book, unread_calendars, error]
+      required: [events, unread_calendars, books]
     response_kind: json
     auth: tailnet
     caller: operator
     invariants:
-      - "the answer is `no-store`; the errors are those of /deck/calendar"
+      - "the answer is `no-store`; a book that cannot be read leaves the others be; `calendar_bad_range` (400) and `deck_unknown_book` (404) are those of the whole read"
     implementation: backend/routes/deck_operator.py
 
   - method: POST

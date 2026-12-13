@@ -150,14 +150,14 @@ export function fetchOutlook(signal) {
 }
 
 /**
- * The events of the calendars of the tab `sessionId` between two times. A tier with no calendar is `DeckApiError('calendar_not_configured')`.
- * @param {string} sessionId
+ * The events of the calendars of every book between two times, merged. A book that cannot be read leaves the others be: its line in `books` carries
+ * the code (`calendar_not_configured` for a book with no calendar, `calendar_unreachable` for one that was never read).
  * @param {{ start: Date, end: Date }} range
  * @param {AbortSignal} [signal]
- * @returns {Promise<{ events: Array<{ id: string, color: string | null, title: string, start: string, end: string, all_day: boolean }>, unread_calendars: number }>}
+ * @returns {Promise<{ events: Array<{ id: string, book: string, color: string | null, title: string, start: string, end: string, all_day: boolean }>, unread_calendars: number, books: Array<{ book: string, unread_calendars: number, error: string | null }> }>}
  */
-export function fetchCalendar(sessionId, { start, end }, signal) {
-  const query = new URLSearchParams({ session: sessionId, from: start.toISOString(), to: end.toISOString() })
+export function fetchCalendar({ start, end }, signal) {
+  const query = new URLSearchParams({ from: start.toISOString(), to: end.toISOString() })
   return call(`/deck/operator/calendar?${query}`, { signal, timeoutMs: CALENDAR_TIMEOUT_MS, retry: 0, cache: 'no-store' })
 }
 

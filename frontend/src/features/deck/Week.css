@@ -31,6 +31,8 @@
 .deck-week .fc .fc-button { font-size: 12px; padding: 4px 10px; }
 /* A half hour is one line high: a long title is cut there, not wrapped out of the event. */
 .deck-week .fc .fc-timegrid-event-short .fc-event-main-frame { overflow: hidden; white-space: nowrap; }
+/* The small tag of a book in front of an event's title, when the calendars of several books are drawn together. */
+.deck-week .fc .deck-event-tag { margin-right: 4px; padding: 0 6px; font-size: 10px; vertical-align: middle; }
 /* A task on its day stands in the all-day row: one line, cut, like the events. */
 .deck-week .fc .deck-week-task { cursor: default; }
 /* The month's cells: a task's day stands as one line, cut, like the events of a day. */

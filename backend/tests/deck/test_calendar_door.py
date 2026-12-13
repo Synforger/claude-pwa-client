@@ -11,6 +11,7 @@ from fastapi import HTTPException, Response
 
 from backend._common import config as _config
 from backend.deck import calendar_door
+from backend.deck.book_declaration import BookDeclaration
 from backend.deck.service import calendar_service, calendar_sync_service
 from backend.deck.store.deck_database import MEMORY_PATH, DeckDatabase
 from backend.google_calendar.calendar_failure import CalendarFailure
@@ -158,3 +159,30 @@ def test_the_answer_of_a_read_holds_only_the_range_asked_for(book: DeckDatabase,
                                                   token="a", full=True)]})
     answer, _ = ask(book, source, clock)
     assert [event["id"] for event in answer["events"]] == ["in"]
+
+
+def _declared(name: str) -> BookDeclaration:
+    return BookDeclaration(name, MEMORY_PATH, MEMORY_PATH, None)
+
+
+def test_the_screens_read_of_many_books_merges_their_events_and_a_book_that_cannot_be_read_does_not_fail_the_others(
+        clock: MovingClock, keyed: None) -> None:
+    """`personal` has a key file whose read fails, `empty` has neither a key file nor an entry, `own` has an entry of Deck's own."""
+    with (DeckDatabase.open(MEMORY_PATH, clock=clock) as personal, DeckDatabase.open(MEMORY_PATH, clock=clock) as empty,
+          DeckDatabase.open(MEMORY_PATH, clock=clock) as own):
+        calendar_service.add_deck_entry(own, title="board", starts_at="2026-12-16T09:00:00+09:00", ends_at="2026-12-16T10:00:00+09:00")
+        broken = StandInSource([WORK], {WORK.id: [CalendarFailure("api_http_500", 500)]})
+        books = [(_declared("personal"), personal), (_declared("empty"), empty), (_declared("own"), own)]
+        response = Response()
+        answer = run(calendar_door.read_calendars(response, books, FROM, TO, reader=broken, now=clock.now))
+    assert [(event["book"], event["title"]) for event in answer["events"]] == [("own", "board")]
+    assert answer["books"] == [{"book": "personal", "unread_calendars": 0, "error": "calendar_unreachable"},
+                               {"book": "empty", "unread_calendars": 0, "error": "calendar_not_configured"},
+                               {"book": "own", "unread_calendars": 0, "error": None}]
+    assert response.headers["cache-control"] == "no-store"
+
+
+def test_the_screens_read_of_many_books_refuses_a_bad_range_once_for_all_of_them(clock: MovingClock) -> None:
+    with pytest.raises(HTTPException) as raised:
+        run(calendar_door.read_calendars(Response(), [], TO, FROM))
+    assert (raised.value.status_code, raised.value.detail["code"]) == (400, "calendar_bad_range")

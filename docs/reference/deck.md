@@ -105,7 +105,7 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
   窓に due が入る葉 (見積もりか実績を持つ最も下の行。 due が無ければ上の行の due) の、 見積もり・これからの分・実績を足し、
   口座の残りと比べます。 頭の $ と時間は担当の段の口座 (`tier_accounts` の `parent`)、 子の $ は `child` の口座に数えます。 % は
   口座の物差し (`usage_yardstick` の file が持つ 1% の $) で割り、 値が無ければ出しません。
-- `/deck/calendar`・`/deck/operator/calendar`: タブが使う帳面が持つ予定を読んで答えます (取り込みと形は下の「予定」)。
+- `/deck/calendar`: タブが使う帳面が持つ予定を読んで答えます。 `/deck/operator/calendar`: 画面が全部の帳面 (`book` で絞れます) の予定を合流して答えます (取り込みと形は下の「予定」)。
 
 ### 座席・一覧・カンバン・ガント・週・月
 
@@ -475,17 +475,22 @@ log に書かず、 読みは件数の 1 行 (`deck calendar: calendars=2 unread
 
 ### 口
 
-`GET /deck/calendar?tab=<tab id>&from=<ISO>&to=<ISO>[&book=<帳面>]` と `GET /deck/operator/calendar?session=<tab id>&from=<ISO>&to=<ISO>` は、
-タブが使う帳面 (タブの口は `book` で別の帳面を選べ、 読めない帳面は書きと同じ 404 `deck_unknown_book`) から
-[`/calendar/events`](calendar.md#the-endpoint) と同じ形で答えます。
+`GET /deck/calendar?tab=<tab id>&from=<ISO>&to=<ISO>[&book=<帳面>]` は、 タブが使う帳面 (`book` で別の帳面を選べ、 読めない帳面は書きと同じ 404
+`deck_unknown_book`) から [`/calendar/events`](calendar.md#the-endpoint) と同じ形で答えます。
+
+`GET /deck/operator/calendar?from=<ISO>&to=<ISO>[&book=<帳面>,<帳面>]` は画面の口で、 開いているタブを問わず、 宣言のある帳面を全部 (`book` を省いた時)
+読んで合流します。 境界のある帳面も読みます (画面の口は操作者の口で、 一覧・あなたの番・見通しと同じく帳面の境界で絞りません)。 答えは
+`{events, unread_calendars, books}` で、 `events` の各予定は上と同じ id・形に `book` (その予定の帳面) を足した物、 `unread_calendars` は帳面ぜんぶの合計、
+`books` は読んだ帳面ごとの `{book, unread_calendars, error}` です。 読めなかった帳面は、 ほかの帳面を巻き込まずに `error` に下の code を入れます (読めた帳面は null)。
+`calendar_bad_range` と `deck_unknown_book` だけは全体の失敗 (400 / 404) で答えます。
 
 | 状態と code | |
 |---|---|
 | 400 `calendar_bad_range` | offset の無い時刻、 空の範囲、 62 日より長い範囲 |
-| 400 `deck_unknown_tab` | `tab` (画面の口では `session`) が、 この backend のタブではない |
-| 404 `deck_unknown_book` | タブが使う帳面が宣言に無い (そのタブの段が帳面を宣言していない) |
-| 404 `calendar_not_configured` | 帳面に鍵の file も、 その帳面だけの予定も無い |
-| 502 `calendar_unreachable` | 鍵の file がある帳面が、 一度も読めていない (開いた時に読みを試さなかった時も、 試みが 10 分以内だった時も、 見回りの読みだけが失敗している時も同じ) |
+| 400 `deck_unknown_tab` | `tab` が、 この backend のタブではない (タブの口だけ) |
+| 404 `deck_unknown_book` | タブが使う帳面が宣言に無い (そのタブの段が帳面を宣言していない)、 または `book` に宣言の無い名前がある |
+| 404 `calendar_not_configured` | 帳面に鍵の file も、 その帳面だけの予定も無い (画面の口では、 その帳面の `error`) |
+| 502 `calendar_unreachable` | 鍵の file がある帳面が、 一度も読めていない (開いた時に読みを試さなかった時も、 試みが 10 分以内だった時も、 見回りの読みだけが失敗している時も同じ。 画面の口では、 その帳面の `error`) |
 
 開いた時の読みが失敗しても、 前に一度でも読めた帳面は、 持っている予定を出します。
 
