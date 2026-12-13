@@ -277,14 +277,15 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, body.book or default_book_name(caller))
     fields = _fields_of(body.fields, caller)
+    writer = caller.writer_saying(body.operator_said)
 
     def work() -> ChangeResult:
         if body.source:
             name, source_id = split_source_key(body.source)
-            return item_service.upsert_by_source(database, caller.writer, name, source_id, fields, at=body.at)
-        return item_service.make_item(database, caller.writer, item_service.item_from_fields(fields), at=body.at)
+            return item_service.upsert_by_source(database, writer, name, source_id, fields, at=body.at)
+        return item_service.make_item(database, writer, item_service.item_from_fields(fields), at=body.at)
 
-    result = await _write(declaration, judged_text(fields), work)
+    result = await _write(declaration, judged_text(fields, body.operator_said), work)
     _tell(caller, declaration, database, result)
     return {"ok": True, "book": declaration.name, "created": result.created,
             "item": await _in_thread(_row, declaration, database, result.item.id or 0)}
@@ -296,8 +297,9 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckItem
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     changes = _fields_of(body.changes, caller)
-    result = await _write(declaration, judged_text(changes),
-                          lambda: item_service.update_item(database, caller.writer, item, changes, at=body.at))
+    writer = caller.writer_saying(body.operator_said)
+    result = await _write(declaration, judged_text(changes, body.operator_said),
+                          lambda: item_service.update_item(database, writer, item, changes, at=body.at))
     _tell(caller, declaration, database, result)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
 
@@ -307,8 +309,10 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
     """Move a row to a state, with the reason of a cancel and the proof of a done."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
+    writer = caller.writer_saying(body.operator_said)
+
     def move() -> ChangeResult:
-        return item_service.move_state(database, caller.writer, item, State(body.to), reason=body.reason, evidence=body.evidence,
+        return item_service.move_state(database, writer, item, State(body.to), reason=body.reason, evidence=body.evidence,
                                        due=body.due, at=body.at)
 
     def work() -> ChangeResult:
@@ -316,9 +320,9 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
             return move()
         if body.due is not None:
             raise Refused(["due_not_with_done"])
-        return actual_fill.done_with_fill(database, caller.writer, item, evidence=body.evidence, at=body.at)
+        return actual_fill.done_with_fill(database, writer, item, evidence=body.evidence, at=body.at)
 
-    result = await _write(declaration, judged_text({}, body.reason, body.evidence), work)
+    result = await _write(declaration, judged_text({}, body.reason, body.evidence, body.operator_said), work)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item),
             "told": _tell(caller, declaration, database, result)}
 
@@ -360,8 +364,9 @@ async def post_reorder(request: Request, book: str, body: PostDeckItemsBookReord
     """Put the rows under a parent in a new order."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    moved = await _write(declaration, "", lambda: item_service.reorder_children(
-        database, caller.writer, body.parent_id, body.ids, at=body.at))
+    writer = caller.writer_saying(body.operator_said)
+    moved = await _write(declaration, judged_text({}, body.operator_said), lambda: item_service.reorder_children(
+        database, writer, body.parent_id, body.ids, at=body.at))
     rows = {row["id"]: row for row in await _in_thread(_rows, declaration, database)}
     return {"ok": True, "items": [rows[found.id or 0] for found in moved]}
 

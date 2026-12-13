@@ -70,9 +70,17 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **A row needs what its level must hold**: a goal a deadline or due and the state it is achieved in; a project an owner, a
   deliverable and a condition; a task an assignee and a condition; a question of the operator's a due day, a recommendation
   and candidates. A refusal names the missing field (`missing_field:<name>`).
-- **A deadline is a promise and does not move.** You may put one on a row that has none, and every write that puts one names whom
-  it was promised to (`deadline_with`); changing or removing a deadline that is there is the operator's (`deadline_fixed`), and a
-  write that puts a deadline with no `deadline_with` is refused (`deadline_with_required`). A due day you may move.
+- **The approval line.** (1) What the operator asked for you write directly, of any kind, with their words as they said them:
+  `--operator-said "<their words|@file>"` (`operator_said` over HTTP). (2) Without being asked you may move progress (state, next step, waiting
+  on, estimates, actuals, labels), adjust a due day inside every deadline above it (beyond one it is refused), add tasks and subtasks to a
+  project, order tasks, write the words of a subtask, hand a row to another tier, and cancel the subtask you asked for. (3) Anything else
+  you start yourself is refused as `needs_approval:<field or move>`: making a goal or a project, the title or done condition of a goal,
+  a project or a task (and a project's deliverable), putting, moving or taking off a deadline, cancelling a task or a project, the order of
+  goals or of a goal's projects. Put those forward with `tabs deck ask`, or make the goal or project `--state provisional` as a proposal.
+  A row you were given is not yours to cancel (`not_the_requester`): write the reason and return it to the one who asked. A due day pushed
+  later 3 times, or 7 days all together, is marked `due_slipping` on the row.
+- **A deadline is a promise.** Every write that puts one names whom it was promised to (`deadline_with`; without it
+  `deadline_with_required`), and putting, moving or removing one is on the operator's words (line 3 above). A due day you may move.
 - **Name a holder a tab answers to.** An `--assignee`, `--owner` or counterpart that is none of `me`, `operator`, a tier id, or a tab's id or
   name is refused (`unknown_assignee:<field>`); a tier written without its agent (`tiers/...`) gets your agent's name put in front of it.
 - **A task under a dated row holds a due day that fits.** When any row above it (its parent, up to the goal) has a deadline or a due day, a

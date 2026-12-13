@@ -19,8 +19,8 @@ def tree(database: DeckDatabase) -> dict[str, int]:
     """A goal; a project of alpha with a task of beta, a task of alpha, and a task of nobody; a project of beta with a task of beta
     and a task of alpha."""
     top = item_service.create_item(database, HUMAN, goal()).id
-    mine = item_service.create_item(database, ALPHA, project(parent_id=top, title="alpha project", owner="alpha")).id
-    theirs = item_service.create_item(database, BETA, project(parent_id=top, title="beta project", owner="beta")).id
+    mine = item_service.create_item(database, HUMAN, project(parent_id=top, title="alpha project", owner="alpha")).id
+    theirs = item_service.create_item(database, HUMAN, project(parent_id=top, title="beta project", owner="beta")).id
     make = lambda parent, title, assignee: item_service.create_item(  # noqa: E731
         database, HUMAN, task(parent_id=parent, title=title, assignee=assignee, **ESTIMATES)).id
     return {"top": top, "mine": mine, "theirs": theirs,
@@ -49,7 +49,7 @@ def test_a_task_under_the_owned_project_that_is_done_or_cancelled_is_left_out_an
     item_service.start_item(database, BETA, ids["beta task in mine"], "s")
     item_service.update_item(database, BETA, ids["beta task in mine"], dict(ACTUALS))
     item_service.move_state(database, BETA, ids["beta task in mine"], State.DONE, evidence="x")
-    item_service.move_state(database, ALPHA, ids["alpha task in mine"], State.CANCELLED, reason="no")
+    item_service.move_state(database, ALPHA.saying("drop it"), ids["alpha task in mine"], State.CANCELLED, reason="no")
     rows = read_service.list_mine(database, "alpha")
     assert [item.title for item, _ in rows] == ["alpha task in theirs"]
     assert len({item.id for item, _ in rows}) == len(rows)

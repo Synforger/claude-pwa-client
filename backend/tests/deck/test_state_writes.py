@@ -10,6 +10,7 @@ from backend.deck.vocabulary import OPERATOR, EventKind, LinkKind, NoticeKind, S
 from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, build_tree, subtask, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
+ALPHA_SAID = ALPHA.saying("drop it")
 BETA = tab("beta", "tab-beta")
 
 
@@ -80,8 +81,8 @@ def test_the_owner_closes_a_project_and_a_stranger_does_not(database: DeckDataba
 
 def test_a_cancel_keeps_its_reason_and_leaving_the_cancel_clears_it(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.CANCELLED)) == ["cancel_reason_required"]
-    cancelled = item_service.move_state(database, ALPHA, ids["task"], State.CANCELLED, reason="dropped")
+    assert codes(lambda: item_service.move_state(database, ALPHA_SAID, ids["task"], State.CANCELLED)) == ["cancel_reason_required"]
+    cancelled = item_service.move_state(database, ALPHA_SAID, ids["task"], State.CANCELLED, reason="dropped")
     assert cancelled.item.cancel_reason == "dropped"
     assert lines(database, ids["task"], EventKind.STATE_CHANGED)[-1].payload == {"from": "todo", "to": "cancelled", "reason": "dropped"}
     assert item_service.move_state(database, ALPHA, ids["task"], State.TODO).item.cancel_reason is None
@@ -192,7 +193,7 @@ def test_a_cancelled_thing_does_not_free_the_rows_that_waited_for_it(database: D
     ids = build_tree(database)
     waiting = another_task(database, ids, "beta")
     link_service.add_link(database, BETA, waiting, LinkKind.DEPENDS, ids["task"])
-    assert item_service.move_state(database, ALPHA, ids["task"], State.CANCELLED, reason="r").notices == ()
+    assert item_service.move_state(database, ALPHA_SAID, ids["task"], State.CANCELLED, reason="r").notices == ()
     assert lines(database, waiting, EventKind.DEPENDENCY_RESOLVED) == []
 
 
@@ -316,7 +317,7 @@ def test_a_row_that_was_taken_up_before_its_dependency_was_added_is_stopped_only
     second = another_task(database, ids)
     item_service.start_item(database, ALPHA, second, "session-a")
     link_service.add_link(database, ALPHA, second, LinkKind.DEPENDS, ids["task"])
-    item_service.update_item(database, ALPHA, second, {"title": "still doing"})
+    item_service.update_item(database, ALPHA, second, {"next_step": "still doing"})
     item_service.record_actual(database, ALPHA, second, head_usd=1.0, children_usd=1.0, hours=1.0)
     assert codes(lambda: item_service.move_state(database, ALPHA, second, State.DONE, evidence="x")) == [f"dependency_open:{ids['task']}"]
 
@@ -324,7 +325,7 @@ def test_a_row_that_was_taken_up_before_its_dependency_was_added_is_stopped_only
 def test_a_dependency_that_was_cancelled_lets_the_row_through(database: DeckDatabase) -> None:
     ids = build_tree(database)
     second = task_that_needs(database, ids, ids["task"])
-    item_service.move_state(database, ALPHA, ids["task"], State.CANCELLED, reason="not needed")
+    item_service.move_state(database, ALPHA_SAID, ids["task"], State.CANCELLED, reason="not needed")
     assert item_service.start_item(database, ALPHA, second, "session-a").item.state is State.DOING
 
 

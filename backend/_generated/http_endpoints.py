@@ -937,6 +937,7 @@ class PostDeckItemsRequest(BaseModel):
     fields: dict[str, Any]  # the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab
     source: Optional[str] = None  # `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional`
     at: Optional[str] = None  # an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there
+    operator_said: Optional[str] = None  # the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it
 
 
 class PostDeckItemsResponse(BaseModel):
@@ -954,6 +955,7 @@ class PatchDeckItemsBookItemRequest(BaseModel):
     tab: str
     changes: dict[str, Any]  # only the fields that change; the level, the parent, the state, the position and the key of an outside list are not fields to change
     at: Optional[str] = None  # the time the record keeps
+    operator_said: Optional[str] = None  # the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it
 
 
 class PatchDeckItemsBookItemResponse(BaseModel):
@@ -972,6 +974,7 @@ class PostDeckItemsBookItemStateRequest(BaseModel):
     evidence: Optional[str] = None  # what shows it is done (a commit, a PR, a URL, a file), for a task
     due: Optional[str] = None  # the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`)
     at: Optional[str] = None
+    operator_said: Optional[str] = None  # the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it
 
 
 class PostDeckItemsBookItemStateResponse(BaseModel):
@@ -1036,6 +1039,7 @@ class PostDeckItemsBookReorderRequest(BaseModel):
     parent_id: Optional[int] = None  # the parent; null for the goals
     ids: list[int]  # every row under the parent, once each, in the new order
     at: Optional[str] = None
+    operator_said: Optional[str] = None  # the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it
 
 
 class PostDeckItemsBookReorderResponse(BaseModel):

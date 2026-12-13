@@ -1,7 +1,7 @@
-"""Who may put, change or remove a deadline and what a deadline must carry: a tab puts one on a row that has none and names whom
-it was promised to, only a human moves or removes one that is there, and a row already holding one with nobody named is left
-alone by a write that does not touch it. A task or subtask under a row that holds a deadline or a due day holds a due day, and
-none after that deadline, asked of a row being made and of a write that touches a date."""
+"""Who may put, change or remove a deadline and what a deadline must carry: a tab puts, moves or removes one only on the operator's
+word (`needs_approval:deadline`) and names whom it was promised to, the operator does as they like, and a row already holding one
+with nobody named is left alone by a write that does not touch it. A task or subtask under a row that holds a deadline or a due
+day holds a due day, and none after that deadline, asked of a row being made and of a write that touches a date."""
 from __future__ import annotations
 
 import pytest
@@ -12,37 +12,41 @@ from backend.deck.vocabulary import State
 from backend.tests.deck.builders import HUMAN, goal, project, subtask, tab, task
 
 TAB = tab("alpha")
+TAB_ON_WORD = TAB.saying("move the deadline to the 25th")
 PLACED = task(deadline="2026-12-20", deadline_with="the client", due="2026-12-19")
 NONE = task()
 LEGACY = task(deadline="2026-12-20", due="2026-12-19")
+APPROVAL = ["needs_approval:deadline"]
 
 
-@pytest.mark.parametrize("writer", [TAB, HUMAN], ids=["tab", "human"])
-def test_a_deadline_put_with_its_party_is_allowed_to_a_tab_and_to_a_human(writer) -> None:
+@pytest.mark.parametrize("writer", [TAB_ON_WORD, HUMAN], ids=["tab-on-the-operators-word", "human"])
+def test_a_deadline_put_with_its_party_is_allowed_to_the_operator_and_to_a_tab_on_their_word(writer) -> None:
     assert deadline_problems(NONE, PLACED, writer) == []
     assert deadline_problems(None, PLACED, writer) == []
 
 
-@pytest.mark.parametrize("writer", [TAB, HUMAN], ids=["tab", "human"])
+def test_a_tab_puts_moves_and_removes_a_deadline_only_on_the_operators_word() -> None:
+    assert deadline_problems(NONE, PLACED, TAB) == APPROVAL
+    assert deadline_problems(None, PLACED, TAB) == APPROVAL
+    assert deadline_problems(PLACED, PLACED.with_changes(deadline="2026-12-25"), TAB) == APPROVAL
+    assert deadline_problems(PLACED, PLACED.with_changes(deadline=None), TAB) == APPROVAL
+    assert deadline_problems(PLACED, PLACED.with_changes(deadline="2026-12-25"), TAB_ON_WORD) == []
+    assert deadline_problems(PLACED, PLACED.with_changes(deadline=None), TAB_ON_WORD) == []
+
+
+def test_a_deadline_on_a_proposal_that_is_still_provisional_is_not_asked() -> None:
+    proposal = PLACED.with_changes(state=State.PROVISIONAL)
+    assert deadline_problems(None, proposal, TAB) == []
+    assert deadline_problems(NONE.with_changes(state=State.PROVISIONAL), proposal, TAB) == []
+    assert deadline_problems(NONE, proposal, TAB) == APPROVAL
+
+
+@pytest.mark.parametrize("writer", [TAB_ON_WORD, HUMAN], ids=["tab-on-the-operators-word", "human"])
 def test_a_deadline_put_with_nobody_named_is_refused_whoever_writes(writer) -> None:
     unnamed = PLACED.with_changes(deadline_with=None)
     assert deadline_problems(NONE, unnamed, writer) == ["deadline_with_required"]
     assert deadline_problems(None, unnamed, writer) == ["deadline_with_required"]
     assert deadline_problems(NONE, PLACED.with_changes(deadline_with="  "), writer) == ["deadline_with_required"]
-
-
-def test_a_tab_cannot_change_or_remove_a_deadline_that_is_there() -> None:
-    assert deadline_problems(PLACED, PLACED.with_changes(deadline="2026-12-25"), TAB) == ["deadline_fixed"]
-    assert deadline_problems(PLACED, PLACED.with_changes(deadline=None), TAB) == ["deadline_fixed"]
-    assert deadline_problems(PLACED, PLACED.with_changes(deadline="2026-12-25", deadline_with=None), TAB) == [
-        "deadline_fixed", "deadline_with_required"]
-
-
-def test_a_human_changes_or_removes_a_deadline_and_keeps_its_party() -> None:
-    assert deadline_problems(PLACED, PLACED.with_changes(deadline="2026-12-25"), HUMAN) == []
-    assert deadline_problems(PLACED, PLACED.with_changes(deadline=None), HUMAN) == []
-    assert deadline_problems(PLACED, PLACED.with_changes(deadline="2026-12-25", deadline_with=None), HUMAN) == [
-        "deadline_with_required"]
 
 
 def test_a_write_that_leaves_the_deadline_alone_is_not_asked_even_on_a_row_with_nobody_named() -> None:
@@ -54,17 +58,17 @@ def test_a_write_that_leaves_the_deadline_alone_is_not_asked_even_on_a_row_with_
 
 def test_a_row_with_nobody_named_is_refused_when_its_deadline_is_touched() -> None:
     assert deadline_problems(LEGACY, LEGACY.with_changes(deadline="2026-12-22"), HUMAN) == ["deadline_with_required"]
-    assert deadline_problems(LEGACY, LEGACY.with_changes(deadline="2026-12-22"), TAB) == ["deadline_fixed", "deadline_with_required"]
-    assert deadline_problems(LEGACY, LEGACY.with_changes(deadline=None), TAB) == ["deadline_fixed"]
+    assert deadline_problems(LEGACY, LEGACY.with_changes(deadline="2026-12-22"), TAB) == APPROVAL + ["deadline_with_required"]
+    assert deadline_problems(LEGACY, LEGACY.with_changes(deadline=None), TAB) == APPROVAL
     assert deadline_problems(LEGACY, LEGACY.with_changes(deadline=None), HUMAN) == []
 
 
 def test_the_rule_is_part_of_the_judgement_of_a_field_change() -> None:
     parent = [project(id=2)]
-    assert edit_problems(PLACED, PLACED.with_changes(deadline="2026-12-25"), parent, TAB) == ["deadline_fixed"]
-    assert edit_problems(NONE, PLACED.with_changes(deadline_with=None), parent, TAB) == ["deadline_with_required"]
-    assert edit_problems(NONE, PLACED, parent, TAB) == []
-    assert edit_problems(LEGACY, LEGACY.with_changes(title="x"), parent, TAB) == []
+    assert edit_problems(PLACED, PLACED.with_changes(deadline="2026-12-25"), parent, TAB) == APPROVAL
+    assert edit_problems(NONE, PLACED.with_changes(deadline_with=None), parent, TAB_ON_WORD) == ["deadline_with_required"]
+    assert edit_problems(NONE, PLACED, parent, TAB_ON_WORD) == []
+    assert edit_problems(LEGACY, LEGACY.with_changes(due="2026-12-18"), parent, TAB) == []
 
 
 GOAL_DEADLINE = goal(id=1, deadline="2026-12-20", deadline_with="the client")
@@ -130,4 +134,4 @@ def test_the_rule_of_the_rows_above_is_part_of_the_judgement_of_a_field_change()
     dated = task(due="2026-12-10")
     assert edit_problems(dated, dated.with_changes(due="2026-12-25"), [DEADLINE_PARENT], TAB) == ["due_after_parent_deadline"]
     assert edit_problems(dated, dated.with_changes(due="2026-12-25"), [BARE_PARENT, GOAL_DEADLINE], TAB) == ["due_after_parent_deadline"]
-    assert edit_problems(dated, dated.with_changes(title="x"), [DEADLINE_PARENT], TAB) == []
+    assert edit_problems(dated, dated.with_changes(next_step="x"), [DEADLINE_PARENT], TAB) == []

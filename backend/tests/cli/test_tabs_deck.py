@@ -227,11 +227,13 @@ def test_a_tab_makes_works_and_closes_a_row_with_the_words_against_the_real_door
     goal = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}}).json()["item"]["id"]
     code, out, err = _run(call, capsys, "add", "project", "Project", "--parent", str(goal), "--owner", "me", "--deliverable", "a repo",
-                          "--done-condition", "merged", "--purpose", "to ship")
+                          "--done-condition", "merged", "--purpose", "to ship",
+                          "--operator-said", "make the project")
     assert (code, err) == (0, "") and out.startswith("書きました: personal#") and "プロジェクト" in out
     project = int(out.split("#")[1].split()[0])
     code, out, err = _run(call, capsys, "add", "task", "Write it", "--parent", str(project), "--assignee", "me", "--due", "2000-01-01",
-                          "--deadline", "2000-01-02", "--deadline-with", "the client", "--done-condition", "it works", "--estimate-hours", "2")
+                          "--deadline", "2000-01-02", "--deadline-with", "the client", "--done-condition", "it works", "--estimate-hours", "2",
+                          "--operator-said", "the deadline is the 2nd")
     task = int(out.split("#")[1].split()[0])
     assert code == 0 and "期限 2000-01-02" in out
     code, out, _ = _run(call, capsys, "mine")
@@ -318,7 +320,9 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     assert (code, err) == (0, "")
     row = int(out.split("#")[1].split()[0])
     assert "request_text: Do this by Friday" in _run(call, capsys, "show", str(row))[1]
-    assert _run(call, capsys, "set", str(row), "--title", "Renamed")[0] == 0
+    refused_title = _run(call, capsys, "set", str(row), "--title", "Renamed")
+    assert refused_title[0] == 1 and "needs_approval:title" in refused_title[2] and "--operator-said" in refused_title[2]
+    assert _run(call, capsys, "set", str(row), "--title", "Renamed", "--operator-said", "rename it to Renamed")[0] == 0
     code, _, err = _run(call, capsys, "set", str(row), "--request", "other")
     assert code == 2 and "--request" in err
     code, _, err = _run(call, capsys, "ask", "Spend the money?", "--due", "2099-12-01", "--recommendation", "no", "--candidates", "yes,no",

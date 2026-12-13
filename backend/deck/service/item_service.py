@@ -12,6 +12,9 @@ from backend.deck.item import ACTUAL_FIELDS, FIELD_NAMES, Item
 from backend.deck.notice import Notice
 from backend.deck.refused import Refused
 from backend.deck.rules import change_events
+from backend.deck.rules.approval_line import (
+    GUARDED_TEXT_FIELDS, Requester, cancel_problems, has_grounds, reorder_problems, requester_of, writer_words,
+)
 from backend.deck.rules.dates import parse_time
 from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_problems
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
@@ -151,6 +154,7 @@ def reorder_children(database: DeckDatabase, writer: Writer, parent_id: int | No
         children = item_rows.list_children(connection, parent_id)
         if sorted(ordered_ids) != sorted(child.id or 0 for child in children):
             raise Refused(["not_exactly_the_children"])
+        _refuse(reorder_problems(children, writer))
         by_id = {child.id: child for child in children}
         for position, item_id in enumerate(ordered_ids):
             child = by_id[item_id]
@@ -208,7 +212,7 @@ def _typed(changes: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, changes: Mapping[str, Any], *,
-            auto: str | None = None) -> ChangeResult:
+            auto: str | None = None, from_outside_list: bool = False) -> ChangeResult:
     before, _ = _load(connection, item_id)
     above = item_rows.ancestors_of(connection, before.parent_id)
     parent = above[0] if above else None
@@ -217,17 +221,29 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
     after = before.with_changes(**values)
     if after == before:
         return ChangeResult(before)
-    _refuse(edit_problems(before, after, above, writer))
+    _refuse(edit_problems(before, after, above, writer, _requester_for_text(connection, before, after, writer),
+                          from_outside_list=from_outside_list))
     after = after.with_changes(updated_at=now)
     item_rows.replace(connection, after)
     for kind, details in change_events.field_events(before, after, frozenset(values)):
-        event_log.append(connection, item_id, now, writer, kind, {**details, "auto": auto} if auto else details)
+        details = {**details, "auto": auto} if auto else details
+        event_log.append(connection, item_id, now, writer, kind, {**details, **writer_words(writer)} if kind is EventKind.ASSIGNEE_CHANGED else details)
     notices = [notice for notice in (answer_notice(before, after, parent), assigned_notice(before, after, writer)) if notice]
     return ChangeResult(after, tuple(notices))
 
 
+def _requester_for_text(connection: sqlite3.Connection, before: Item, after: Item, writer: Writer) -> Requester | None:
+    """Who asked for the subtask `before` when a tab changes its title or condition (they are the tab's own unless the operator
+    asked for the row); the record is read only then."""
+    guarded = any(getattr(before, name) != getattr(after, name) for name in GUARDED_TEXT_FIELDS)
+    if before.level is not Level.SUBTASK or not guarded or has_grounds(writer):
+        return None
+    return requester_of(event_log.read(connection, before.id))
+
+
 def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, to_state: State,
-          reason: str | None, evidence: str | None, session_id: str | None, due: str | None = None) -> ChangeResult:
+          reason: str | None, evidence: str | None, session_id: str | None, due: str | None = None, *,
+          from_outside_list: bool = False) -> ChangeResult:
     before, _ = _load(connection, item_id)
     above = item_rows.ancestors_of(connection, before.parent_id)
     parent = above[0] if above else None
@@ -246,7 +262,8 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
     after = before.with_changes(**changes)
     brought_back = before.state is State.SOMEDAY and to_state in BROUGHT_BACK_STATES
     _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before))
-            or parent_date_problems(None if brought_back else before, after, above))
+            or parent_date_problems(None if brought_back else before, after, above)
+            or _cancel_problems(connection, before, above, writer, to_state, from_outside_list))
     item_rows.replace(connection, after)
     state_details: dict[str, Any] = {"from": before.state.value, "to": to_state.value}
     if to_state is State.CANCELLED:
@@ -258,6 +275,15 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
         event_log.append(connection, item_id, now, writer, EventKind.STARTED, {"session_id": session_id})
     notices = _resolve_dependents(connection, now, writer, after) if to_state is State.DONE else []
     return ChangeResult(after, tuple(notices))
+
+
+def _cancel_problems(connection: sqlite3.Connection, before: Item, above: Sequence[Item], writer: Writer, to_state: State,
+                     from_outside_list: bool) -> list[str]:
+    """What stops a tab from cancelling the row (`rules/approval_line.py`); the record that says who asked is read only for a cancel.
+    A row of an outside list that the list itself cancelled is not asked."""
+    if to_state is not State.CANCELLED or has_grounds(writer) or from_outside_list:
+        return []
+    return cancel_problems(before, above, writer, requester_of(event_log.read(connection, before.id)))
 
 
 def _prerequisites_of(connection: sqlite3.Connection, item: Item) -> list[Item]:
@@ -288,8 +314,8 @@ def _mend(connection: sqlite3.Connection, now: str, writer: Writer, existing: It
         if name in typed and typed.pop(name) != getattr(existing, name):
             raise Refused([f"field_not_editable:{name}"])
     state, reason = typed.pop("state", None), typed.pop("cancel_reason", None)
-    result = _update(connection, now, writer, existing.id or 0, typed) if typed else ChangeResult(existing)
+    result = _update(connection, now, writer, existing.id or 0, typed, from_outside_list=True) if typed else ChangeResult(existing)
     if state is None or state is result.item.state:
         return result
-    moved = _move(connection, now, writer, existing.id or 0, state, reason, None, None)
+    moved = _move(connection, now, writer, existing.id or 0, state, reason, None, None, from_outside_list=True)
     return ChangeResult(moved.item, (*result.notices, *moved.notices))

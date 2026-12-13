@@ -19,7 +19,7 @@ _NOT_FILLED = {
     "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件)",
     "unplaced_records": "区間の中に親の分からない会話の記録がある ({n} 本)",
 }
-_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer")
+_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
                       "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators")
 
@@ -41,7 +41,8 @@ def raise_refused(error: Refused) -> NoReturn:
     codes = list(error.codes)
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
-    raise_error(status_of(codes), "deck_refused", f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}", codes=codes)
+    raise_error(status_of(codes), "deck_refused",
+                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_approval_words(codes)}", codes=codes)
     raise AssertionError("raise_error always raises")
 
 
@@ -55,3 +56,14 @@ def _not_filled_words(codes: list[str]) -> str:
         reason, _, number = rest.partition(":")
         reasons.append(_NOT_FILLED.get(reason, reason).format(n=number))
     return f" (実績を記録から入れられませんでした: {'、'.join(dict.fromkeys(reasons))})" if reasons else ""
+
+
+def _approval_words(codes: list[str]) -> str:
+    """` (…)` that says what to do instead for the codes of the approval line: write the operator's words with it, or put it forward."""
+    heads = {code.partition(":")[0] for code in codes}
+    words = []
+    if "needs_approval" in heads:
+        words.append("操作者に頼まれた物は、頼まれた発話の原文を添えて書いてください (--operator-said)。 自分から変えたい時は `tabs deck ask` で操作者に出してください")
+    if "not_the_requester" in heads:
+        words.append("頼まれた行は取りやめにできません。 理由を書いて、頼んだ側に返してください")
+    return f" ({'。 '.join(words)})" if words else ""

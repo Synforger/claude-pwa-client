@@ -1,5 +1,5 @@
 """Who may put, change or take off the deadline of a row, and what a deadline must carry: a deadline is a promise, so a tab
-may put one only on a row that has none, and only the operator moves or removes one that is there; every write that puts a
+puts, moves or removes one only on the operator's word (`rules/approval_line.py`: `needs_approval:deadline`); every write that puts a
 deadline names who it was promised to (`deadline_with`). A row that already holds a deadline with no `deadline_with` is left
 alone until a write touches its deadline. A task or subtask under a row that holds a deadline or a due day must hold a due day
 (`parent_date_problems`), and not one after the earliest deadline above it. Pure. Used by `rules/edit_rules.py` and `service/item_insert.py`.
@@ -9,6 +9,7 @@ from __future__ import annotations
 from typing import Sequence
 
 from backend.deck.item import Item
+from backend.deck.rules.approval_line import NEEDS_APPROVAL, has_grounds, is_own_proposal
 from backend.deck.rules.dates import is_valid_date
 from backend.deck.rules.required_fields import CHECKED_STATES, is_blank
 from backend.deck.vocabulary import Level, State
@@ -21,15 +22,15 @@ BROUGHT_BACK_STATES = frozenset({State.TODO, State.DOING})
 
 
 def deadline_problems(before: Item | None, after: Item, writer: Writer) -> list[str]:
-    """`deadline_fixed` for a tab that changes or removes a deadline that is there, and `deadline_with_required` for a write
-    that leaves a deadline with nobody named. `before` is `None` for a row being made. A write that leaves the deadline as it
+    """`needs_approval:deadline` for a tab that puts, changes or removes a deadline with no word of the operator's (a proposal that is
+    still `provisional` is not asked), and `deadline_with_required` for a write that leaves a deadline with nobody named. `before` is `None` for a row being made. A write that leaves the deadline as it
     was is not asked."""
     old = (before.deadline if before is not None else None) or None
     if (after.deadline or None) == old:
         return []
     problems: list[str] = []
-    if old is not None and not writer.is_human:
-        problems.append("deadline_fixed")
+    if not has_grounds(writer) and not is_own_proposal(before, after):
+        problems.append(f"{NEEDS_APPROVAL}:deadline")
     if after.deadline and is_blank(after.deadline_with):
         problems.append("deadline_with_required")
     return problems

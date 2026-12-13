@@ -2191,6 +2191,7 @@ endpoints:
         fields: { type: object, description: "the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab" }
         source: { type: string, nullable: true, description: "`<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional`" }
         at:     { type: string, nullable: true, description: "an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there" }
+        operator_said: { type: string, nullable: true, description: "the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it" }
       required: [tab, fields]
     response:
       type: object
@@ -2207,6 +2208,7 @@ endpoints:
       - "the title and every text of the fields are judged by the guard as a message to the book's place (peers.py --to-place) before anything is written, but a field that holds only the client's own fixed words (the done condition tabs deck ask writes) is left out: a refusal is 403 deck_refused with the reason and, in params.hits, the lines that hit; a check that cannot run is 503 deck_check_failed, and with none configured on a machine whose messages the guard judges 503 deck_check_missing"
       - "a row that the rules refuse (a field its level must hold, a loop, a parent of the wrong level) is 400 or 409 deck_refused with `codes`; nothing is written"
       - "a row of the operator's (assignee operator) with no counterpart_tab gets the writing tab as its counterpart_tab"
+      - "the approval line: without `operator_said` a tab may not make a goal or a project (`needs_approval:make_goal`, `needs_approval:make_project`; made `provisional` it is a proposal and goes), change the title or the done condition of a goal, a project or a task, the deliverable of a project, or put, move or take off a deadline (`needs_approval:<field>`), cancel a task or a project (`needs_approval:cancel`), or put the goals or the projects of a goal in a new order (`needs_approval:reorder`); the refusal's words name `--operator-said` and `tabs deck ask`. Progress, a due day inside every deadline above it (`due_after_deadline`, `due_after_parent_deadline` otherwise), tasks and subtasks added to a project, the order of tasks, the title and condition of a subtask, and a new assignee are the tab's own"
       - "an owner or an assignee written as a tier without its agent (`normal`, `tiers/...`) gets the agent of the writing tab; a name no tab answers to (an owner, an assignee or a counterpart_tab that is none of `me`, `operator`, a tier id, a tab's id or name) is 400 deck_refused `unknown_assignee:<field>` and nothing is written"
       - "a task or subtask needs a due day (`missing_field:due`) when any row above it (its parent, that one's parent, up to the goal) holds a deadline or a due day, and none after the earliest deadline above it (400 deck_refused `due_after_parent_deadline`); a row that is there is asked only by a write that touches its due day or deadline, and a due day after the due day of the row above is only marked"
       - "the tab to tell after the write (an answer that was waited for, or the tier a row was made for: an assignee that is a tier other than the writer's own and not the operator) is told in one message and, when it cannot be told now, kept (a mark kept in the book, sent again at the start and by a patrol)"
@@ -2222,6 +2224,7 @@ endpoints:
         tab:     { type: string }
         changes: { type: object, description: "only the fields that change; the level, the parent, the state, the position and the key of an outside list are not fields to change" }
         at:      { type: string, nullable: true, description: "the time the record keeps" }
+        operator_said: { type: string, nullable: true, description: "the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it" }
       required: [tab, changes]
     response:
       type: object
@@ -2236,6 +2239,7 @@ endpoints:
       - "each field that changed is a line of the record with its old and new value"
       - "an assignee changed to a tier other than the writer's own (not the operator) tells that tier's tab in one message, as a made row does"
       - "`request_text` is not changed by any write: naming it is 400 or 409 deck_refused `request_text_fixed`"
+      - "the parties and the approval line are asked as the make door asks (`needs_approval:title`, `needs_approval:done_condition`, `needs_approval:deliverable`, `needs_approval:deadline`; the title and condition of a subtask the operator asked for too)"
       - "the parties are written as the make door takes them (a tier without its agent gets the writing tab's agent; a name no tab answers to is 400 deck_refused `unknown_assignee:<field>`), and a change of the due day or the deadline of a task or subtask under a dated row is asked as the make door asks (`missing_field:due`, `due_after_parent_deadline`)"
     implementation: backend/routes/deck.py
 
@@ -2251,6 +2255,7 @@ endpoints:
         evidence: { type: string, nullable: true, description: "what shows it is done (a commit, a PR, a URL, a file), for a task" }
         due:      { type: string, nullable: true, description: "the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`)" }
         at:       { type: string, nullable: true }
+        operator_said: { type: string, nullable: true, description: "the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it" }
       required: [tab, to]
     response:
       type: object
@@ -2265,7 +2270,8 @@ endpoints:
       - "a state moves only along the table of moves: a provisional row leaves by the operator's hand alone (a tab may cancel it); a task is done only with its proof by its assignee's tier; a row that needs a human answer only by a human write; a project by its owner's tier; a goal by the operator; a cancel needs its reason; a standing row is never closed"
       - "a task or subtask moves to doing only with its three estimates (estimate_head_usd, estimate_children_usd, estimate_hours) and to done only with its three actuals (actual_head_usd, actual_children_usd, actual_hours), each written before this call (a number, 0 included); a lacking one is refused as `missing_field:<name>`. At a move to done the backend first fills each actual that is lacking from the cost of the conversations of the tab that took the row up (and of the child tabs it opened) between the `started` line and the done, writing a line of the record with `auto: cost_record` in the same transaction as the move, so that a done refused for any reason leaves neither the values nor the lines; a value that was given is never changed, and when a value cannot be counted nothing is written for it and the refusal adds `actuals_not_filled:<reason>` (`no_stretch`, `no_price_table`, `no_record`, `unpriced_answers:<n>`, `unplaced_records:<n>`). Only the move is asked: a row already in doing or done is not asked again when its other fields are changed. A provisional row, a question of the operator's (a subtask held by the operator) and a standing row are not asked, and the operator's own door asks the same"
       - "a done that ends the last wait of another row tells the tab that holds it, once"
-      - "a move to someday drops the due day the row holds (the record keeps the line of the value that went); a row that holds a deadline is refused as `someday_has_no_dates`, since only a human changes a deadline. A move from someday to todo or doing is asked for a due day as a made row is asked (`missing_field:due` when any row above it holds a deadline or a due day, `due_after_parent_deadline` after the earliest deadline above it), and takes the day in `due`"
+      - "a move to someday drops the due day the row holds (the record keeps the line of the value that went); a row that holds a deadline is refused as `someday_has_no_dates`. A move from someday to todo or doing is asked for a due day as a made row is asked (`missing_field:due` when any row above it holds a deadline or a due day, `due_after_parent_deadline` after the earliest deadline above it), and takes the day in `due`"
+      - "a subtask is cancelled by the assignee of its task (and by the operator); a task or a project is cancelled by a tab only with `operator_said` (`needs_approval:cancel`), and a tab it was given to returns it to the one who asked instead (403 deck_refused `not_the_requester`); a row still `provisional` is cancelled by any tab as before"
       - "a row moves to doing or done only when every row of the same book it depends on is done or cancelled: each one still open is refused as 409 deck_refused `dependency_open:<its id>`; a dependency on another Deck file is not checked, and a move to todo, waiting, someday or cancelled is not stopped by one. The operator's own door asks the same"
     implementation: backend/routes/deck.py
 
@@ -2350,6 +2356,7 @@ endpoints:
         parent_id: { type: integer, nullable: true, description: "the parent; null for the goals" }
         ids:       { type: array, items: { type: integer }, description: "every row under the parent, once each, in the new order" }
         at:        { type: string, nullable: true }
+        operator_said: { type: string, nullable: true, description: "the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it" }
       required: [tab, ids]
     response:
       type: object
@@ -2825,7 +2832,7 @@ endpoints:
     auth: tailnet
     invariants:
       - "the same table of moves as for a tab; a human may do the moves that are for a human alone (confirm a provisional row, close a goal, finish a row that needs a human answer)"
-      - "a move to someday drops the due day the row holds (the record keeps the line of the value that went); a row that holds a deadline is refused as `someday_has_no_dates`, since only a human changes a deadline. A move from someday to todo or doing is asked for a due day as a made row is asked (`missing_field:due` when any row above it holds a deadline or a due day, `due_after_parent_deadline` after the earliest deadline above it), and takes the day in `due`"
+      - "a move to someday drops the due day the row holds (the record keeps the line of the value that went); a row that holds a deadline is refused as `someday_has_no_dates`. A move from someday to todo or doing is asked for a due day as a made row is asked (`missing_field:due` when any row above it holds a deadline or a due day, `due_after_parent_deadline` after the earliest deadline above it), and takes the day in `due`"
     implementation: backend/routes/deck_operator.py
 
   - method: POST

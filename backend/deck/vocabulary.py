@@ -87,6 +87,7 @@ class Mark(StrEnum):
     DATE_SOON = "date_soon"
     DUE_AFTER_DEADLINE = "due_after_deadline"
     DUE_AFTER_PARENT_DUE = "due_after_parent_due"
+    DUE_SLIPPING = "due_slipping"
     TOO_MANY_GOALS = "too_many_goals"
     OPEN_TOO_LONG = "open_too_long"
     SIZE_OFF_GUIDE = "size_off_guide"

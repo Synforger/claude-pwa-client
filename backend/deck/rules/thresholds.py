@@ -23,3 +23,7 @@ TASK_HOURS_MIN = WORK_HOURS_PER_DAY / 2
 TASK_HOURS_MAX = WORK_HOURS_PER_DAY * 2
 PROJECT_DAYS_MIN, PROJECT_DAYS_MAX = 3, 14
 GOAL_DAYS_MIN, GOAL_DAYS_MAX = 14, 92
+# A due day pushed later this many times, or by more than this many days all together, marks the row as slipping (`DUE_SLIPPING`):
+# the pushes are free (a tab moves a due day by itself), so the record is what keeps count.
+DUE_SLIP_COUNT = 3
+DUE_SLIP_DAYS_MAX = 7

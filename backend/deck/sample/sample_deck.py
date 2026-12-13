@@ -63,10 +63,10 @@ def build_sample(database: DeckDatabase) -> SampleRows:
     make = lambda writer, **fields: item_service.create_item(database, writer, Item(**fields)).id or 0  # noqa: E731
     goal = make(OPERATOR_WRITER, level=Level.GOAL, title="Ship Deck", deadline="2026-12-31", deadline_with="the operator",
                 due="2026-12-28", done_condition="Deck runs on the real machine and the tabs use it")
-    project_deck = make(DECK_TAB, level=Level.PROJECT, parent_id=goal, title="Deck core", owner=TIER_DECK,
+    project_deck = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Deck core", owner=TIER_DECK,
                         deliverable="backend/deck/ in the client repo", done_condition="The core is merged",
                         purpose="One place for the work of every tab", start_planned="2026-12-10", due="2026-12-20")
-    project_client = make(CLIENT_TAB, level=Level.PROJECT, parent_id=goal, title="Deploy", owner=TIER_CLIENT,
+    project_client = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Deploy", owner=TIER_CLIENT,
                           deliverable="the signed app", done_condition="The app runs on the phone", purpose="Put Deck in a hand")
     task_done = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Write the plan", assignee=TIER_DECK,
                      done_condition="The plan is in the repo", due="2026-12-15", estimate_hours=4.0, estimate_head_usd=1.0,
@@ -77,7 +77,7 @@ def build_sample(database: DeckDatabase) -> SampleRows:
     task_blocking = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Tables and rules", assignee=TIER_DECK,
                          done_condition="The tests pass", estimate_hours=8.0, estimate_head_usd=4.0, estimate_children_usd=10.0,
                          due="2026-12-13")
-    task_blocked = make(CLIENT_TAB, level=Level.TASK, parent_id=project_deck, title="Doors for the tabs", assignee=TIER_CLIENT,
+    task_blocked = make(CLIENT_TAB.saying("put the deadline on this task"), level=Level.TASK, parent_id=project_deck, title="Doors for the tabs", assignee=TIER_CLIENT,
                         done_condition="`tabs deck mine` answers", deadline="2026-12-14", deadline_with="the operator",
                         due="2026-12-14")
     link_service.add_link(database, DECK_TAB, task_blocked, LinkKind.DEPENDS, task_blocking)
@@ -86,7 +86,7 @@ def build_sample(database: DeckDatabase) -> SampleRows:
                             state=State.PROVISIONAL)
     task_cancelled = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Own calendar widget",
                           assignee=TIER_DECK, done_condition="A widget exists", due="2026-12-18")
-    item_service.move_state(database, DECK_TAB, task_cancelled, State.CANCELLED, reason="FullCalendar is used instead")
+    item_service.move_state(database, OPERATOR_WRITER, task_cancelled, State.CANCELLED, reason="FullCalendar is used instead")
     task_waiting = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Phone signing", assignee=TIER_CLIENT,
                         done_condition="The app is installed", due="2026-12-22", waiting_on="the operator's unlock")
     item_service.move_state(database, CLIENT_TAB, task_waiting, State.WAITING)

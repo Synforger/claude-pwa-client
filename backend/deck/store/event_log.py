@@ -12,6 +12,9 @@ from backend.deck.vocabulary import EventKind, State, WriterKind
 from backend.deck.writer import Writer
 
 
+_SELECT = "SELECT id, item_id, at, writer_kind, writer_id, kind, payload FROM events"
+
+
 def append(connection: sqlite3.Connection, item_id: int, at: str, writer: Writer, kind: EventKind, payload: dict[str, Any]) -> None:
     """Add one line to the record of the row `item_id`."""
     connection.execute(
@@ -22,14 +25,14 @@ def append(connection: sqlite3.Connection, item_id: int, at: str, writer: Writer
 
 def read(connection: sqlite3.Connection, item_id: int | None = None) -> list[Event]:
     """The lines of the row `item_id` (of every row for `None`), oldest first."""
-    query = "SELECT id, item_id, at, writer_kind, writer_id, kind, payload FROM events"
-    rows = connection.execute(f"{query} WHERE item_id = ? ORDER BY id", (item_id,)) if item_id is not None \
-        else connection.execute(f"{query} ORDER BY id")
-    return [
-        Event(row["id"], row["item_id"], row["at"], WriterKind(row["writer_kind"]), row["writer_id"],
-              EventKind(row["kind"]), json.loads(row["payload"]))
-        for row in rows
-    ]
+    rows = connection.execute(f"{_SELECT} WHERE item_id = ? ORDER BY id", (item_id,)) if item_id is not None \
+        else connection.execute(f"{_SELECT} ORDER BY id")
+    return [_event(row) for row in rows]
+
+
+def _event(row: sqlite3.Row) -> Event:
+    return Event(row["id"], row["item_id"], row["at"], WriterKind(row["writer_kind"]), row["writer_id"],
+                 EventKind(row["kind"]), json.loads(row["payload"]))
 
 
 def last_times(connection: sqlite3.Connection) -> dict[int, str]:
@@ -42,3 +45,10 @@ def done_times(connection: sqlite3.Connection) -> dict[int, str]:
     return {row[0]: row[1] for row in connection.execute(
         "SELECT item_id, MAX(at) FROM events WHERE kind = ? AND json_extract(payload, '$.to') = ? GROUP BY item_id",
         (EventKind.STATE_CHANGED.value, State.DONE.value))}
+
+
+def read_due_changes(connection: sqlite3.Connection) -> list[Event]:
+    """The lines that changed the due day of a row (`dates_changed` lines that name `due`), oldest first."""
+    rows = connection.execute(f"{_SELECT} WHERE kind = ? AND json_extract(payload, '$.due') IS NOT NULL ORDER BY id",
+                              (EventKind.DATES_CHANGED.value,))
+    return [_event(row) for row in rows]

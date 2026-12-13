@@ -137,6 +137,41 @@ def test_a_task_under_a_row_with_a_deadline_needs_a_due_day_that_is_not_after_it
     assert _codes(moved) == ["due_after_parent_deadline"]
 
 
+def test_a_write_a_tab_may_not_start_by_itself_is_refused_with_the_way_out_and_goes_through_on_the_operators_words(deck_env):
+    ids = make_tree(deck_env)
+    made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}})
+    assert _error(made) == (403, "deck_refused") and _codes(made) == ["needs_approval:make_project"]
+    message = made.json()["detail"]["message"]
+    assert "--operator-said" in message and "tabs deck ask" in message
+    said = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": "make a second project", "fields": {
+        "level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}})
+    assert said.status_code == 200
+    renamed = deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={"tab": "ses_deck", "changes": {"title": "Other"}})
+    assert _error(renamed) == (403, "deck_refused") and _codes(renamed) == ["needs_approval:title"]
+    assert deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={
+        "tab": "ses_deck", "operator_said": "call it Other", "changes": {"title": "Other"}}).status_code == 200
+    state = f"/deck/items/personal/{ids['task']}/state"
+    dropped = deck_env.client.post(state, json={"tab": "ses_deck", "to": "cancelled", "reason": "not needed"})
+    assert _error(dropped) == (403, "deck_refused") and _codes(dropped) == ["needs_approval:cancel"]
+    order = {"tab": "ses_deck", "parent_id": ids["goal"], "ids": sorted([ids["project"], said.json()["item"]["id"]], reverse=True)}
+    ordered = deck_env.client.post("/deck/items/personal/reorder", json=order)
+    assert _error(ordered) == (403, "deck_refused") and _codes(ordered) == ["needs_approval:reorder"]
+    assert deck_env.client.post("/deck/items/personal/reorder", json={**order, "operator_said": "put the second first"}).status_code == 200
+    assert deck_env.client.post(state, json={"tab": "ses_deck", "to": "cancelled", "reason": "not needed",
+                                             "operator_said": "drop that task"}).status_code == 200
+
+
+def test_a_task_a_tab_was_given_is_returned_to_the_one_who_asked_not_cancelled_at_the_door(deck_env):
+    ids = make_tree(deck_env)
+    given = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "Handed", "assignee": "client", "done_condition": "x", "due": "2099-12-19"}})
+    row = given.json()["item"]["id"]
+    refused = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_client", "to": "cancelled", "reason": "no"})
+    assert _error(refused) == (403, "deck_refused") and _codes(refused) == ["not_the_requester"]
+    assert "頼んだ側" in refused.json()["detail"]["message"]
+
+
 def test_a_child_tab_holds_rows_under_its_parents_tier_while_the_writer_stays_the_child(deck_env):
     ids = make_tree(deck_env)
     child = add_child_tab(deck_env)
@@ -272,7 +307,7 @@ def test_a_tab_is_not_told_of_what_it_wrote_itself(deck_env):
 
 def test_the_questions_a_tab_asks_come_in_the_one_order_with_their_marks(deck_env):
     ids = make_tree(deck_env)
-    late = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+    late = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": "set the deadline", "fields": {
         "level": "task", "parent_id": ids["project"], "title": "Late", "assignee": "me", "done_condition": "x",
         "due": "2000-01-01", "deadline": "2000-01-02", "deadline_with": "the client"}}).json()["item"]["id"]
     mine = deck_env.client.get("/deck/mine", params={"tab": "ses_deck"}).json()["items"]

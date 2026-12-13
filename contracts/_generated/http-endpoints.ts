@@ -1471,6 +1471,8 @@ export interface PostDeckItemsRequest {
   source?: string | null
   /** an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there */
   at?: string | null
+  /** the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it */
+  operator_said?: string | null
 }
 
 /** POST /deck/items response */
@@ -1551,6 +1553,8 @@ export interface PatchDeckItemsBookItemRequest {
   changes: Record<string, unknown>
   /** the time the record keeps */
   at?: string | null
+  /** the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it */
+  operator_said?: string | null
 }
 
 /** PATCH /deck/items/{book}/{item} response */
@@ -1632,6 +1636,8 @@ export interface PostDeckItemsBookItemStateRequest {
   /** the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`) */
   due?: string | null
   at?: string | null
+  /** the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it */
+  operator_said?: string | null
 }
 
 /** POST /deck/items/{book}/{item}/state response */
@@ -1940,6 +1946,8 @@ export interface PostDeckItemsBookReorderRequest {
   /** every row under the parent, once each, in the new order */
   ids: number[]
   at?: string | null
+  /** the operator's own words (as they were said) that this write is on the ground of: what a tab may not start by itself (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, a cancel of a task or a project, the order of goals or of the projects of a goal) is refused as 403 deck_refused `needs_approval:<field or move>` without it */
+  operator_said?: string | null
 }
 
 /** POST /deck/items/{book}/reorder response */

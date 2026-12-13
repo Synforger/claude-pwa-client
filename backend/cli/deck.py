@@ -14,6 +14,10 @@
                                              --request <text|@file> keeps the first words of a request as they were said (written
                                              once, with the row; no later write changes it)
     tabs deck set <id> [--book B] --<field> <value>...    change fields
+    The words of the approval line: `add`, `set`, `reorder` and the moves (`cancel` …) take --operator-said <text|@file>, the operator's own words
+                                             that the write is on the ground of. Without them a tab is refused what it may not start by itself
+                                             (a goal or a project made, the title or condition of a goal, a project or a task, a deadline, the cancel
+                                             of a task or a project, the order of goals or of a goal's projects): put those forward with `ask` instead
     tabs deck start <id> [--session S] [--estimate-head-usd $] [--estimate-children-usd $] [--estimate-hours H]
                                              take a row up (this conversation is written in the record). A task or subtask is taken
                                              up only with its three estimates: written before with `set`, or given here

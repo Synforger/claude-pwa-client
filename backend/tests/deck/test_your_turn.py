@@ -14,10 +14,11 @@ from backend.deck.vocabulary import LinkKind, State
 from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, operator_subtask, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
+ALPHA_SAID = ALPHA.saying("put the deadline on it")
 
 
 def ask(database: DeckDatabase, parent: int, title: str, due: str, **more) -> int:
-    return item_service.create_item(database, ALPHA, operator_subtask(parent_id=parent, title=title, due=due, **more)).id
+    return item_service.create_item(database, ALPHA_SAID, operator_subtask(parent_id=parent, title=title, due=due, **more)).id
 
 
 def another_task(database: DeckDatabase, ids: dict) -> int:
