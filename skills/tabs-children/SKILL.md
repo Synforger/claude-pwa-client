@@ -18,7 +18,10 @@ tabs tier-account <tab> --label <name> --parent <account> --child <account> | <t
                                   tab works in; it also changes which account the existing tabs belong to. Change it
                                   only when the operator asks. A child cannot run it
 tabs children [--summary]         list the children this tab opened (id, memo state, what its Claude is doing, title)
-tabs close <child id> [--force]   close a child and clear its memo and untouched top page; a child still working needs --force
+tabs close <child id|fork id> [--force]
+                                  close a child and clear its memo and untouched top page; a child still working needs --force.
+                                  It also closes a fork Deck made for this tab's question (`tabs deck ask`): at once when its
+                                  row is done, cancelled or gone, only with --force while the row is open (the conversation record stays)
 tabs rename <child id> <title>    give a child the title of the work it holds now
 tabs sleep <child id>             put a child's Claude to sleep now; a message wakes it in the same conversation
 tabs capacity [--machine] [--json]

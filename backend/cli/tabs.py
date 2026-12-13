@@ -73,8 +73,11 @@
                                  (= その子の数を `静か` と数える)
     tabs    report <done|stuck> <本文の file>
                                  子のタブから親のタブへ結果を返し、 メモの状態を「完了」 か「詰まり」 にする
-    tabs    close <子の id> [--force]
-                                 このタブが立てた子を閉じ、 そのメモを消す。 作業中の子は --force の時だけ閉じる
+    tabs    close <子の id | fork の id> [--force]
+                                 このタブが立てた子を閉じ、 そのメモを消す。 作業中の子は --force の時だけ閉じる。
+                                 このタブの問いのために Deck が作った fork (= `tabs deck ask` の後に立つ) も閉じる:
+                                 持つ行が閉じている (済・取りやめ・消えた) fork はそのまま、 開いている行の fork は
+                                 --force の時だけ (= 会話の記録は残る)
     tabs    rename <子の id> <題>
                                  このタブが立てた子の題を、 今の仕事の物に替える (= 使い方: `backend/cli/rename.py`)
     tabs    sleep <子の id>      このタブが立てた子の claude を今すぐ眠らせる (= 静かなタブを眠らせる見回りと同じ眠り。
@@ -636,15 +639,21 @@ def open_tier(tier: str) -> int:
     return 0
 
 
-def my_children() -> tuple[list[dict] | None, str]:
-    """このタブが立てた子 (= 立てた順)。 取れなければ (None, 理由)。"""
+def my_tabs() -> tuple[list[dict] | None, str]:
+    """このタブの下のタブ全部 (= 立てた子と、 Deck が問いのために作った fork)。 取れなければ (None, 理由)。"""
     me = os.environ.get("PWA_SID")
     if not me:
         return None, "PWA のタブの外"
     status, tabs = call("/sessions")
     if status != 200 or not isinstance(tabs, list):
         return None, f"backend に繋がりません ({status})"
-    return [t for t in tabs if t.get("child") and t.get("parent_id") == me], ""
+    return [t for t in tabs if t.get("parent_id") == me], ""
+
+
+def my_children() -> tuple[list[dict] | None, str]:
+    """このタブが立てた子 (= 立てた順)。 取れなければ (None, 理由)。"""
+    tabs, why = my_tabs()
+    return (None if tabs is None else [t for t in tabs if t.get("child")]), why
 
 
 #: 区切りの判定で、 答えの途中を示す理由 (= backend の `sleep_judgement.TURN_OPEN`)。
@@ -725,22 +734,74 @@ def report(kind: str, file: Path) -> int:
     return 0
 
 
+def split_fork_mark(mark: str) -> tuple[str, int] | None:
+    """Deck が作った fork の印 `deck_fork` (= `<帳面>:<行の番号>`) の分け方。 backend の `fork_door.split_fork_mark` と同じ
+    (= 試験が同じ答えを返すことを確かめる。 CLI は backend の口の module を import しない)。 印でなければ None。"""
+    book, _, number = mark.rpartition(":")
+    return (book, int(number)) if book and number.isdigit() else None
+
+
+#: 閉じた行の状態 (= backend の `vocabulary.CLOSED_STATES`)
+CLOSED_ROW_STATES = ("done", "cancelled")
+#: 行が帳面から消えた時の `GET /deck/items/...` の符号 (= backend の `refusal._NOT_FOUND["not_found"]`)
+ROW_GONE_CODE = "deck_not_found"
+
+
+def fork_row_state(book: str, row: int) -> tuple[str | None, str]:
+    """fork が持つ行の今の状態 (= `GET /deck/items/<帳面>/<行>`)。 → (状態, 読めない理由)。 行が消えていれば状態は
+    `gone` で、 fork の見回りも消えた行の fork は閉じる。 読めなければ (None, 理由)。"""
+    me = urllib.parse.quote(os.environ.get("PWA_SID") or "", safe="")
+    status, body = call(f"/deck/items/{urllib.parse.quote(book, safe='')}/{row}?tab={me}", None, "GET")
+    detail = body.get("detail") if isinstance(body, dict) else None
+    if status == 404 and isinstance(detail, dict) and detail.get("code") == ROW_GONE_CODE:
+        return "gone", ""
+    item = body.get("item") if status == 200 and isinstance(body, dict) else None
+    if not isinstance(item, dict) or not isinstance(item.get("state"), str):
+        return None, refused(status, body)
+    return item["state"], ""
+
+
+def decide_fork_close(fork: str, mark: str, force: bool) -> tuple[str | None, str]:
+    """閉じてよい fork かを決める。 → (閉じる理由の語, 断る文)。 行が閉じている (済・取りやめ・消えた) fork は閉じ、
+    開いている行の fork は --force の時だけ閉じる (= 開いた問いの会話を持つ相手が消えるため)。"""
+    if force:
+        return "--force", ""
+    marked = split_fork_mark(mark)
+    if marked is None:
+        return None, f"{fork} は Deck の fork ですが、 持つ行が分かりません (印 {mark})。 --force で閉じてください"
+    row = f"{marked[0]}#{marked[1]}"
+    state, why = fork_row_state(*marked)
+    if state is None:
+        return None, f"{fork} が持つ行 {row} の状態を読めません {why}。 --force で閉じてください"
+    if state in (*CLOSED_ROW_STATES, "gone"):
+        return f"行 {row} {state}", ""
+    return None, (f"{fork} はまだ開いている行 {row} (状態 {state}) の問いを持つ fork です。 答えを受け取ってから閉じるか、"
+                  " --force で閉じてください")
+
+
 def close_child(child: str, force: bool) -> int:
-    found, why = my_children()
-    if found is None:
+    """このタブが立てた子か、 このタブの問いのために Deck が作った fork を閉じる (= `DELETE /sessions/<id>`。 会話の記録は残る)。"""
+    tabs, why = my_tabs()
+    if tabs is None:
         return fail(f"子の一覧を取れません: {why}")
-    if child not in {t["id"] for t in found}:
-        return fail(f"{child} はこのタブが立てた子ではありません (= 閉じられるのは自分の子だけ)")
-    tier = my_tier()
-    note = child_note(tier, child) if tier else None
-    state = memo_state(note)
-    if state == WORKING and not force:
-        return fail(f"{child} はまだ作業中です。 結果を受け取ってから閉じるか、 --force で閉じてください")
+    tab = next((t for t in tabs if t["id"] == child), None)
+    if tab is None or not (tab.get("child") or tab.get("deck_fork")):
+        return fail(f"{child} はこのタブが立てた子ではありません (= 閉じられるのは自分の子と、 自分の問いのために Deck が作った fork だけ)")
+    if tab.get("child"):
+        tier = my_tier()
+        closed_as = memo_state(child_note(tier, child) if tier else None)
+        if closed_as == WORKING and not force:
+            return fail(f"{child} はまだ作業中です。 結果を受け取ってから閉じるか、 --force で閉じてください")
+    else:
+        reason, refusal = decide_fork_close(child, tab["deck_fork"], force)
+        if reason is None:
+            return fail(refusal)
+        closed_as = f"fork: {reason}"
     status, body = call(f"/sessions/{urllib.parse.quote(child)}", method="DELETE")
     if status != 200:
         return fail(f"閉じられません {refused(status, body)}")
     # メモとトップページは backend が閉じる時に片付ける (= `backend/terminal/child_folder.py`)
-    print(f"閉じました: {child} ({state})")
+    print(f"閉じました: {child} ({closed_as})")
     return 0
 
 
