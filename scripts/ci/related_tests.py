@@ -1,0 +1,151 @@
+"""Which tests a change needs: the judgment of the gates' test stage, with no file, git or process touched.
+
+Used by run_tests.py, which reads the repository and hands the facts here. The template's own selection
+(.tooling/runners/select_tests.py) works by area, and every path of this repository falls in the backend area
+(its table is written from the root), so any change would run all the backend tests. This narrows a change to the
+tests that reach it. A changed path is decided in this order:
+
+  1. a path that every test shares (`all` of .tooling/repo/test-select.txt, the lock files, a conftest) runs everything;
+  2. a path that needs no test (`docs` of that file, a contract table, the weights of the shards, the end-to-end
+     scenarios, which the gates never run) runs nothing;
+  3. a test file runs itself;
+  4. a Python file of the backend or of scripts/ runs the tests that import it, however many files apart, the tests a row of the
+     backend's contract table ties to it, and the tests that spell its path;
+  5. a frontend script, stylesheet or test runs what vitest finds related to it (vitest reads the module graph);
+     any other file of frontend/ runs every frontend test;
+  6. a file of vscode/ runs the extension's checks;
+  7. any other path runs the tests that spell its path or one of its folders, and nothing when no test does.
+
+The tests that look over the whole backend (the patrol folders) join whenever a backend test is selected. Every test
+runs after each merge (TEST_SELECT=all on a push to the base branch), so a test this misses is caught there.
+"""
+
+from __future__ import annotations
+
+import posixpath
+from collections.abc import Callable, Mapping
+from typing import NamedTuple
+
+from scripts.ci.python_imports import importers_of
+
+BACKEND_TESTS_FOLDER = "backend/tests/"
+FRONTEND_FOLDER = "frontend/"
+VSCODE_FOLDER = "vscode/"
+END_TO_END_FOLDER = "tests/e2e/"
+CONFTEST = "conftest.py"
+# Scripts and styles under these folders of frontend/ are in vitest's module graph; the rest of frontend/ is not.
+FRONTEND_GRAPH_FOLDERS = ("frontend/src/", "frontend/tests/", "frontend/testing/")
+FRONTEND_GRAPH_SUFFIXES = (".js", ".jsx", ".ts", ".tsx", ".mjs", ".css")
+# The backend's tests that read the whole tree instead of one module; a backend change runs them whatever it touches.
+PATROL_FOLDERS = ("backend/tests/observability/", "backend/tests/architecture/")
+# A folder this deep or deeper is specific enough to say that a test which spells it is about the path.
+MENTIONED_FOLDER_DEPTH = 2
+# Paths no test reads and the gates check by their own step.
+NO_TEST_PATHS = (
+    "backend/tests/contracts.txt", "frontend/tests/contracts.txt", "tests/e2e/contracts.txt",
+    "vscode/tests/contracts.txt", ".tooling/repo/test-seconds.txt",
+)
+
+
+class Facts(NamedTuple):
+    """What the repository says, read once by the caller; every path is from the repository's root."""
+
+    backend_tests: frozenset[str]
+    frontend_tests: frozenset[str]
+    contract_rows: tuple[tuple[str, str], ...]  # (guarded thing, test file) of the backend's table
+    import_graph: Mapping[str, frozenset[str]]  # Python file (backend, scripts) -> files it imports
+    test_texts: Mapping[str, str]  # text of every backend and frontend test file
+    shares_everything: Callable[[str], bool]  # the path is one that every test shares
+    needs_no_test: Callable[[str], bool]  # the path is one that no test reads (docs)
+
+
+class Plan(NamedTuple):
+    """The tests to run; an empty plan runs none."""
+
+    backend_all: bool = False
+    backend_files: tuple[str, ...] = ()
+    frontend_all: bool = False
+    frontend_related_to: tuple[str, ...] = ()  # paths from frontend/ (sources, tests) whose related tests vitest runs
+    vscode: bool = False
+    notes: tuple[str, ...] = ()
+
+    def summary(self) -> str:
+        """One line for the log: what each stage runs."""
+        backend = "all" if self.backend_all else str(len(self.backend_files))
+        frontend = "all" if self.frontend_all else f"related-to-{len(self.frontend_related_to)}"
+        return f"test-plan: backend={backend} frontend={frontend} vscode={'yes' if self.vscode else 'no'}"
+
+
+def everything_plan(note: str) -> Plan:
+    """The plan that runs every test, with the reason."""
+    return Plan(backend_all=True, frontend_all=True, vscode=True, notes=(note,))
+
+
+def _is_under(path: str, folder: str) -> bool:
+    return path.startswith(folder)
+
+
+def _tests_spelling(path: str, facts: Facts, *, folders: bool) -> set[str]:
+    """The tests whose text holds the path; with `folders`, also one of its folders at least two deep."""
+    needles = [path]
+    if folders:
+        parent = posixpath.dirname(path)
+        while parent and parent.count("/") + 1 >= MENTIONED_FOLDER_DEPTH:
+            needles.append(parent)
+            parent = posixpath.dirname(parent)
+    return {test for test, text in facts.test_texts.items() if any(needle in text for needle in needles)}
+
+
+def _tests_of_row(path: str, facts: Facts) -> set[str]:
+    """The tests the backend's contract table ties to the path, or to a folder that holds it."""
+    return {test for guarded, test in facts.contract_rows
+            if path == guarded or path.startswith(guarded.rstrip("/") + "/")}
+
+
+def _tests_reaching(path: str, facts: Facts) -> set[str]:
+    """The tests that run the file: those importing it, those the table ties to it, those spelling its path."""
+    reaching = {*importers_of(facts.import_graph, [path]), *_tests_of_row(path, facts),
+                *_tests_spelling(path, facts, folders=False)}
+    return {test for test in reaching if test in facts.backend_tests or test in facts.frontend_tests}
+
+
+def choose(changes: tuple[str, ...], facts: Facts) -> Plan:
+    """The plan for the changed paths (see the list at the top of this file)."""
+    backend: set[str] = set()
+    related: set[str] = set()
+    backend_all = frontend_all = vscode = False
+    notes: list[str] = []
+    for path in changes:
+        if path in NO_TEST_PATHS:
+            continue
+        if facts.shares_everything(path) or posixpath.basename(path) == CONFTEST:
+            return everything_plan(f"runs every test: {path}")
+        if facts.needs_no_test(path) or _is_under(path, END_TO_END_FOLDER):
+            continue
+        if path in facts.backend_tests:
+            backend.add(path)
+        elif path in facts.frontend_tests:
+            related.add(path.removeprefix(FRONTEND_FOLDER))
+        elif path in facts.import_graph:
+            found = _tests_reaching(path, facts)
+            backend.update(test for test in found if test in facts.backend_tests)
+            related.update(test.removeprefix(FRONTEND_FOLDER) for test in found if test in facts.frontend_tests)
+            if not found:
+                notes.append(f"no test reaches {path}")
+        elif _is_under(path, FRONTEND_FOLDER):
+            if _is_under(path, FRONTEND_GRAPH_FOLDERS) and path.endswith(FRONTEND_GRAPH_SUFFIXES):
+                related.add(path.removeprefix(FRONTEND_FOLDER))
+            else:
+                frontend_all = True
+                notes.append(f"every frontend test: {path}")
+        elif _is_under(path, VSCODE_FOLDER):
+            vscode = True
+        else:
+            found = _tests_spelling(path, facts, folders=True) | _tests_of_row(path, facts)
+            backend.update(test for test in found if test in facts.backend_tests)
+            related.update(test.removeprefix(FRONTEND_FOLDER) for test in found if test in facts.frontend_tests)
+            if not found:
+                notes.append(f"no test names {path}")
+    if backend:
+        backend.update(test for test in facts.backend_tests if test.startswith(PATROL_FOLDERS))
+    return Plan(backend_all, tuple(sorted(backend)), frontend_all, tuple(sorted(related)), vscode, tuple(notes))

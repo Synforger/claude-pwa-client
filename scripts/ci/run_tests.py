@@ -1,0 +1,201 @@
+"""Run one stage of the gates' tests (backend, frontend or vscode) for the tests a change needs, and for this job's shard.
+
+  python -m scripts.ci.run_tests {backend|frontend|vscode} [-- <arguments for the runner>]
+
+Run from the repository's root by the stages of the Taskfile (`task test:backend`, `test:frontend`, `test:vscode`).
+It reads the change from git (the paths that differ from the base branch, fetched first; `GITHUB_BASE_REF` on a pull
+request), picks the tests with related_tests.py, keeps the share of this job (`TEST_SHARD=k/N`, as ci.yml and the
+template's runners read it) and runs it. `TEST_SELECT=all` runs every test, which ci.yml sets after a push to the base
+branch. The backend's files are split by seconds (`.tooling/repo/test-seconds.txt`, the template's form) or by size
+without it, heaviest first into the lightest shard; vitest splits its own files with `--shard`. After a backend run it
+prints each file's seconds as `===== <path> (<seconds>s) =====`, which `.tooling/runners/ci_seconds.py` reads from a CI log.
+Exit code: the runner's, 0 when nothing is selected.
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import subprocess
+import sys
+import xml.etree.ElementTree as ElementTree
+from collections import defaultdict
+from pathlib import Path
+
+from scripts.ci import related_tests
+from scripts.ci.python_imports import build_graph, module_name, read_sources
+
+for _template_folder in (".tooling/runners", ".tooling/local-ci"):
+    sys.path.insert(0, str(Path(_template_folder).resolve()))
+import change_source  # noqa: E402  (the template's reader of the changed paths)
+import check_test_contracts  # noqa: E402  (the template's reader of the areas)
+import select_rules  # noqa: E402  (the template's globs and declaration)
+import shards  # noqa: E402  (the template's split into shards)
+
+BACKEND_TABLE = "backend/tests/contracts.txt"
+FRONTEND_TABLE = "frontend/tests/contracts.txt"
+SECONDS_FILE = ".tooling/repo/test-seconds.txt"
+SELECT_FILE = ".tooling/repo/test-select.txt"
+PYTHON_SOURCE_GLOBS = ("backend/**/*.py", "scripts/**/*.py")
+FORCE_VARIABLE = "TEST_SELECT"
+FORCE_VALUE = "all"
+SHARD_VARIABLE = "TEST_SHARD"
+BASE_VARIABLE = "GITHUB_BASE_REF"
+ROW_FIELDS = 3
+BYTES_PER_WEIGHT = 1000  # a file without measured seconds weighs its size in kilobytes
+
+
+def read_table_rows(root: Path, table: str) -> tuple[tuple[str, str], ...]:
+    """The (guarded thing, test file) of each row of a contract table that names a test."""
+    rows = []
+    for line in (root / table).read_text(encoding="utf-8").splitlines():
+        fields = [field.strip() for field in line.split("|")]
+        if line.lstrip().startswith("#") or len(fields) != ROW_FIELDS or fields[1].startswith("-"):
+            continue
+        rows.append((fields[0], fields[1]))
+    return tuple(rows)
+
+
+def read_test_files(root: Path) -> dict[str, list[str]]:
+    """The test files of each area, by the path of the area's table."""
+    areas, findings = check_test_contracts.read_areas(root)
+    if findings:
+        raise SystemExit("\n".join(findings))
+    return {area.table: check_test_contracts.list_test_files(root, area.globs) for area in areas}
+
+
+def read_facts(root: Path) -> related_tests.Facts:
+    """The repository as related_tests.py judges it: the test files, the table, the imports and the declarations."""
+    tests = read_test_files(root)
+    backend_tests, frontend_tests = tests[BACKEND_TABLE], tests[FRONTEND_TABLE]
+    python_files = check_test_contracts.list_test_files(root, PYTHON_SOURCE_GLOBS)
+    declaration, findings = select_rules.parse_declaration((root / SELECT_FILE).read_text(encoding="utf-8"), SELECT_FILE)
+    if findings:
+        raise SystemExit("\n".join(findings))
+    return related_tests.Facts(
+        backend_tests=frozenset(backend_tests),
+        frontend_tests=frozenset(frontend_tests),
+        contract_rows=read_table_rows(root, BACKEND_TABLE),
+        import_graph=build_graph(read_sources(root, python_files)),
+        test_texts=read_texts(root, [*backend_tests, *frontend_tests]),
+        shares_everything=lambda path: select_rules.matches_any(path, declaration.everything),
+        needs_no_test=lambda path: select_rules.matches_any(path, declaration.docs),
+    )
+
+
+def read_texts(root: Path, paths: list[str]) -> dict[str, str]:
+    """The text of each file, whatever its language."""
+    return {path: (root / path).read_text(encoding="utf-8", errors="replace") for path in paths}
+
+
+def read_plan(root: Path) -> related_tests.Plan:
+    """The tests this change needs; every test when `TEST_SELECT=all` or when the change cannot be read."""
+    if os.environ.get(FORCE_VARIABLE) == FORCE_VALUE:
+        return related_tests.everything_plan(f"{FORCE_VARIABLE}={FORCE_VALUE} is set")
+    base_branch = os.environ.get(BASE_VARIABLE) or change_source.read_base_branch(root)
+    read = change_source.read_changes(root, base_branch)
+    if read.unreadable_reason:
+        return related_tests.everything_plan(read.unreadable_reason)
+    return related_tests.choose(read.paths, read_facts(root))
+
+
+def read_shard() -> shards.Shard | None:
+    """This job's shard from `TEST_SHARD`, none when the variable is empty."""
+    text = os.environ.get(SHARD_VARIABLE, "").strip()
+    return shards.parse_shard(text) if text else None
+
+
+def weigh(root: Path, paths: list[str]) -> dict[str, float]:
+    """What each file weighs for the split: its measured seconds, else its size."""
+    seconds_file = root / SECONDS_FILE
+    measured = shards.parse_seconds(seconds_file.read_text(encoding="utf-8"), SECONDS_FILE) if seconds_file.is_file() else {}
+    return {path: measured.get(path, max((root / path).stat().st_size / BYTES_PER_WEIGHT, 0.1)) for path in paths}
+
+
+def share_of(root: Path, paths: list[str], shard: shards.Shard | None) -> list[str]:
+    """The files of this job: all of them without a shard, else the k-th of N by weight."""
+    if shard is None:
+        return paths
+    return shards.split(weigh(root, paths), shard.count)[shard.index - 1]
+
+
+def run(command: list[str], folder: Path) -> int:
+    """Run a command in a folder with its output going on; its exit code."""
+    print(f"$ {' '.join(command)}", flush=True)
+    return subprocess.run(command, cwd=folder, check=False).returncode
+
+
+def print_seconds(junit_file: Path, root: Path) -> None:
+    """Print the seconds each test file took, from pytest's JUnit report, in the form ci_seconds.py reads."""
+    path_of = {module_name(path): path for path in check_test_contracts.list_test_files(root, ("backend/tests/**/*.py",))}
+    seconds: dict[str, float] = defaultdict(float)
+    for case in ElementTree.parse(junit_file).iter("testcase"):
+        parts = case.get("classname", "").split(".")
+        for end in range(len(parts), 0, -1):
+            if ".".join(parts[:end]) in path_of:
+                seconds[path_of[".".join(parts[:end])]] += float(case.get("time", 0))
+                break
+    for path in sorted(seconds):
+        print(shards.file_header(path, seconds[path]))
+
+
+def run_backend(root: Path, plan: related_tests.Plan, shard: shards.Shard | None, extra: list[str]) -> int:
+    """pytest over this job's share of the selected backend tests."""
+    files = read_test_files(root)[BACKEND_TABLE] if plan.backend_all else list(plan.backend_files)
+    mine = share_of(root, files, shard)
+    if not mine:
+        print("backend: no test for this job")
+        return 0
+    junit_file = Path(os.environ.get("TMPDIR", "/tmp")) / f"cpc-pytest-{os.getpid()}.xml"
+    code = run([sys.executable, "-m", "pytest", "-q", f"--junitxml={junit_file}", *extra, *mine], root)
+    if junit_file.is_file():
+        print_seconds(junit_file, root)
+        junit_file.unlink()
+    return code
+
+
+def run_frontend(root: Path, plan: related_tests.Plan, shard: shards.Shard | None, extra: list[str]) -> int:
+    """vitest over every test, or over the tests related to the paths the change touches."""
+    folder = root / "frontend"
+    split = [f"--shard={shard.label()}"] if shard else []
+    if plan.frontend_all:
+        return run(["pnpm", "exec", "vitest", "run", *split, *extra], folder)
+    if not plan.frontend_related_to:
+        print("frontend: no test selected")
+        return 0
+    return run(["pnpm", "exec", "vitest", "related", "--run", *split, *extra, *plan.frontend_related_to], folder)
+
+
+def run_vscode(root: Path, plan: related_tests.Plan, shard: shards.Shard | None) -> int:
+    """The extension's install, type check and tests, in the one job that runs it."""
+    if not plan.vscode:
+        print("vscode: no test selected")
+        return 0
+    if shard and shard.index != 1:
+        print("vscode: run by the first shard")
+        return 0
+    folder = root / "vscode"
+    for command in (["pnpm", "install", "--frozen-lockfile"], ["pnpm", "run", "typecheck"], ["pnpm", "test"]):
+        if code := run(command, folder):
+            return code
+    return 0
+
+
+def main(arguments: list[str] | None = None) -> int:
+    """Pick the tests of this change, keep this job's share, run the stage."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
+    parser.add_argument("stage", choices=("backend", "frontend", "vscode"))
+    parser.add_argument("runner_arguments", nargs="*", help="arguments for pytest or vitest, after `--`")
+    parsed = parser.parse_args(arguments)
+    root = Path.cwd()
+    plan, shard = read_plan(root), read_shard()
+    print(plan.summary(), *(f"note: {note}" for note in plan.notes), sep="\n")
+    if parsed.stage == "backend":
+        return run_backend(root, plan, shard, parsed.runner_arguments)
+    if parsed.stage == "frontend":
+        return run_frontend(root, plan, shard, parsed.runner_arguments)
+    return run_vscode(root, plan, shard)
+
+
+if __name__ == "__main__":
+    sys.exit(main())

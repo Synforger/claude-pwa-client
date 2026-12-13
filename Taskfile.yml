@@ -116,6 +116,12 @@ tasks:
     cmds:
       - uv run uvicorn backend.main:app --host 127.0.0.1 --port {{.PORT}}
 
+  install:backend:
+    desc: Sync the Python environment from the lockfile (= no-op when already up to date)
+    run: once
+    cmds:
+      - uv sync
+
   install:frontend:
     desc: Install frontend dependencies from the lockfile (= no-op when already up to date)
     run: once
@@ -210,16 +216,20 @@ tasks:
   ci:repo:
     desc: This repository's gates, run by `task ci` (lint + tests + contract drift)
     cmds:
-      - task: lint
-      - task: test
+      - task: ci:checks
+      # After the tests: it rewrites backend/_generated, which the backend tests import.
       - task: contracts:check
 
+  ci:checks:
+    desc: The lint and the tests, at the same time (the lint is no test and needs none of its files)
+    deps: [lint, test]
+
   test:
-    desc: Run backend pytest + frontend vitest (+ the macOS engines on macOS)
+    desc: Run the backend pytest, frontend vitest and the extension's tests a change needs (+ the macOS engines on macOS); TEST_SELECT=all runs every test
     cmds:
       - task: test:backend
       - task: test:frontend
-      - task: vscode:test
+      - task: test:vscode
       - task: test:engines
 
   test:engines:
@@ -229,16 +239,25 @@ tasks:
       - bash engines/apple-speech/build.sh
       - engines/apple-speech/.build/apple-speech-tests
 
+  # The three test stages below run the tests a change needs, and this job's share of them (TEST_SHARD=k/N): the plan
+  # is scripts/ci/related_tests.py. Arguments after `--` go to pytest or vitest (`task test:frontend -- --maxWorkers=2`).
   test:backend:
-    desc: pytest over backend/tests/
+    desc: pytest over the backend tests this change needs (TEST_SELECT=all runs every one)
+    deps: [install:backend]
     cmds:
-      - uv run python -m pytest backend/tests -q
+      - uv run python -m scripts.ci.run_tests backend -- {{.CLI_ARGS}}
 
   test:frontend:
-    desc: vitest over frontend/tests/
+    desc: vitest over the frontend tests this change needs (TEST_SELECT=all runs every one)
     deps: [install:frontend]
     cmds:
-      - cd frontend && pnpm test
+      - uv run python -m scripts.ci.run_tests frontend -- {{.CLI_ARGS}}
+
+  test:vscode:
+    desc: Type check and unit tests of the VS Code extension, when this change needs them (TEST_SELECT=all runs it always)
+    deps: [install:backend]
+    cmds:
+      - uv run python -m scripts.ci.run_tests vscode
 
   test:unit:
     desc: 'Deprecated alias for test:backend (kept for back-compat)'
@@ -247,11 +266,7 @@ tasks:
 
   lint:
     desc: Run lint for backend (flake8) and frontend (ESLint), and the iPhone app's usage descriptions
-    cmds:
-      - task: lint:backend
-      - task: lint:frontend
-      - task: lint:ios-privacy
-      - task: lint:w2-residue
+    deps: [lint:backend, lint:frontend, lint:ios-privacy, lint:w2-residue]
 
   ios:crashes:
     desc: Show why the iPhone app crashed, from the crash reports on a connected iPhone (DEVICE=<UDID>, SINCE=YYYY-MM-DD)
@@ -273,6 +288,7 @@ tasks:
 
   lint:ios-privacy:
     desc: Every feature the iPhone app uses (camera, microphone, …) has its usage description in Info.plist
+    deps: [install:backend]
     cmds:
       - uv run python .tooling/local-ci/ios-privacy-check.py
 
@@ -282,9 +298,10 @@ tasks:
       - python3 .tooling/local-ci/audit-w2-residue.py
 
   lint:backend:
-    desc: flake8 critical-only checks over backend/
+    desc: flake8 critical-only checks over backend/ and scripts/
+    deps: [install:backend]
     cmds:
-      - uv run python -m flake8 backend --jobs 1 --count --show-source --statistics
+      - uv run python -m flake8 backend scripts --jobs auto --count --show-source --statistics
 
   lint:frontend:
     desc: ESLint over frontend/src/
