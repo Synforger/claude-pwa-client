@@ -24,6 +24,7 @@ class GetSessionsResponseItem(BaseModel):
     tier_tab: Optional[str] = None  # the tier a tier tab was placed for (= its new conversations start in it); null for other tabs
     child_account: Optional[str] = None  # the account the operator chose for the child tabs this tab opens; null = the table of accounts by tier (tier_accounts) decides
     parent_home: Optional[str] = None  # for a child tab (and a fork of one), the account its parent belonged to when it opened it; another machine is open to the tab only when it is open to this account too. null for every other tab, and for a child opened before this was kept
+    account_named: Optional[bool] = None  # for a child tab (and a fork of one): its account is the one `tabs new --account` named, so a rewrite of the table of accounts by tier leaves it; false for every other tab, and for a child opened before this was kept
     list_folder: Optional[str] = None  # the folder of the list this tab goes in (<agent id>/<folder>/...), ahead of its agent's list_folder; null for a tab placed by its agent
     list_in_other: Optional[bool] = None  # where the operator put the tab in the list: true = in the folder Other at the bottom, false = above it; null = no choice, so the screen decides by what the tab is (an API tab and a tab of an agent a program asks are in Other). A tab under a listed parent goes where its parent is
     landed_at: Optional[float] = None  # when (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count) or the operator sent to it. The list orders the tabs of a folder by it, newest first; null for a tab that has not landed since this was first kept (the list uses created_at)
@@ -102,6 +103,7 @@ class GetSessionsSidChildAccountResponse(BaseModel):
     account: Optional[str] = None  # the account the child would run on. null when nothing names one and no account is the default one
     home: Optional[str] = None  # the account the child would belong to: `account` of the request, else the parent's choice for its children, else the table of accounts by tier, else the default account. null when none of them names one
     pinned: bool  # whether the child would be pinned to the account it belongs to
+    override: Optional[str] = None  # one line when the tier forces an account on its children (`only.child` of the table of accounts by tier) and that took the place of the account the request named or the parent chose; null otherwise
 
 
 class PostSessionsSidAccountRequest(BaseModel):
@@ -224,6 +226,8 @@ class PostTierAccountsRequest(BaseModel):
     label: Optional[str] = None  # the name the settings screen shows the row by
     parent: Optional[str] = None  # account id of the tabs of the tier
     child: Optional[str] = None  # account id their child tabs start on
+    only_parent: Optional[str] = None  # an account id: the tab of the tier (and the tiers in its folder) belongs to it whatever parent says, and is never moved off it to a fallback; `none` takes it off; left out, it stays as the row has it
+    only_child: Optional[str] = None  # the same for the child tabs: they start on it whatever `tabs new --account` and the parent's own choice say
 
 
 class PostTierAccountsResponse(BaseModel):
@@ -236,7 +240,9 @@ class PostTierAccountsResponse(BaseModel):
     label: Optional[str] = None
     parent: Optional[str] = None
     child: Optional[str] = None
-    applied: dict[str, Any]  # rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings
+    only: dict[str, Any]  # the `only` the row has after the write ({ parent?, child? }, {} for none)
+    resolved: Optional[dict[str, Any]] = None  # { parent, child }: what the row gives with `only` applied; null for a removal
+    applied: dict[str, Any]  # rewritten / unchanged / pinned / kept / busy, as tier_accounts_applied of PUT /settings
 
 
 class PostSettingsTierAccountsHierarchyRequest(BaseModel):
@@ -246,6 +252,7 @@ class PostSettingsTierAccountsHierarchyRequest(BaseModel):
     parent: str  # account id of the tabs of the tiers in the hierarchy
     child: str  # account id their child tabs start on
     label: Optional[str] = None  # the name of the row; needed when the mark has no row yet, else it renames the row
+    only: Optional[dict[str, Any]] = None  # { parent?, child? }: an account id sets that side of `only` of the row, null takes it off, a side left out stays as the row has it. The screen sends both sides every time
 
 
 class PostSettingsTierAccountsHierarchyResponse(BaseModel):
@@ -256,7 +263,9 @@ class PostSettingsTierAccountsHierarchyResponse(BaseModel):
     parent: str
     child: str
     removed_rows: int  # how many rows of single tiers were removed
-    applied: dict[str, Any]  # rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings
+    only: dict[str, Any]  # the `only` the row has after the write ({ parent?, child? }, {} for none)
+    resolved: Optional[dict[str, Any]] = None  # { parent, child }: what the row gives with `only` applied
+    applied: dict[str, Any]  # rewritten / unchanged / pinned / kept / busy, as tier_accounts_applied of PUT /settings
 
 
 class PutSettingsApiSourcesSourceRequest(BaseModel):

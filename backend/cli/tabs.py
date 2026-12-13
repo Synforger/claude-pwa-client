@@ -50,8 +50,8 @@
                                  the tasks and the calendar of the tabs and the operator, in books (usage: `backend/cli/deck.py`)
     tabs    ide <command> ...
                                  read, mark and ask the VS Code window the operator last spoke to this tab from (the commands are the table of `backend/cli/ide.py`; with no word it prints them)
-    tabs    tier-account <タブ> --label <名前> --parent <口座> --child <口座> | <タブ> --remove | --default ...
-                                 the accounts of the tab of a tier and of its child tabs (usage: `backend/cli/tier_account.py`)
+    tabs    tier-account <タブ> --label <名前> --parent <口座> --child <口座> | <タブ> --remove | --default ... [--only-parent|--only-child <口座|none>]
+                                 the accounts of the tab of a tier and of its child tabs, and `only` (usage: `backend/cli/tier_account.py`)
     tabs    page-url <file>      ページの origin (= client の設定の `page_origin`) の folder の中の <file> を、 操作者の端末で
                                  開ける tailnet の URL にして出す (= `tailscale serve` がページの port を出している口から組む)。
                                  folder の外の file・serve が無い時は、 理由を出して止まる。 操作者へページを渡す時の URL はこれ

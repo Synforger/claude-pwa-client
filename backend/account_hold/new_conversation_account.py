@@ -43,6 +43,7 @@ from backend.account_hold.hold_judgement import is_over_line
 from backend.account_hold.hold_mail import clear_account_for
 from backend.account_hold.hold_settings import read_rules
 from backend.account_hold.hold_tabs import account_of
+from backend.accounts.account_kept import keeps_home
 from backend.accounts.account_move import holds_no_conversation, write_account_only
 from backend.accounts.tab_claim import claimed
 from backend.terminal import input_ready, pane_order
@@ -61,10 +62,19 @@ def account_to_start_on(meta: SessionDef, rows: list[dict] | None = None) -> str
     """The account a new conversation of the tab `meta` runs on: the one it may run on now, else the one the tab is on
     (the default account for a tab that names none). None when the tab names none and no account is the default.
     `meta` need not be a registered tab. `rows` is the usage log, read when not given. Writes nothing. Blocking (the
-    usage rows, the settings)."""
+    usage rows, the settings). A tab that runs on another account than the one it belongs to starts on the one it
+    belongs to when that has no fallback (a new conversation costs nothing to move), and a tab its tier keeps on the
+    account it belongs to starts on it, once it is clear of its hold line (`hold_mail.clear_account_for`)."""
     current = account_of(meta)
     if current is None:
         return None
+    home = meta.fallback_from or current
+    if current != home and fallback_settings.read_rules().get(home) is None:
+        # the account it belongs to has no fallback to move it, and a new conversation has no cache to lose: it starts
+        # on the account it belongs to, unless that is known to be at its hold line
+        if is_over_line(read_all_rate_limits_tail() if rows is None else rows, read_rules().get(home),
+                        time.time()) is not True:
+            return home
     target = clear_account_for(meta, read_all_rate_limits_tail() if rows is None else rows, read_rules(), time.time(),
                                for_messages=True)
     return current if target is None else target
@@ -94,8 +104,10 @@ def choose_account_for_new_conversation(session_id: str) -> str | None:
 
 def stops_at_once(session_id: str) -> dict | None:
     """For a tab just opened: the account it runs on when that account is at its hold line, so that the tab is stopped
-    at its first break, with the accounts that move their tabs to it (naming one of those keeps a tab off the line).
-    → `{"account": id, "name": …, "instead": [{"id": …, "name": …}]}`; None when the tab runs on (= or is pinned).
+    at its first break, with the accounts that move their tabs to it (naming one of those keeps a tab off the line; none
+    when the tier keeps the tab on this account, `only` true: it stays stopped until the usage is under the line).
+    → `{"account": id, "name": …, "instead": [{"id": …, "name": …}], "only": bool}`; None when the tab runs on (= or is
+    pinned).
     Blocking (the usage rows, the settings)."""
     meta = sessions_meta.get(session_id)
     account = account_of(meta) if meta is not None else None
@@ -103,9 +115,10 @@ def stops_at_once(session_id: str) -> dict | None:
         return None
     if is_over_line(read_all_rate_limits_tail(), read_rules().get(account), time.time()) is not True:
         return None
-    instead = [{"id": name, "name": fallback_settings.display_name_of(name)}
-               for name, rule in fallback_settings.read_rules().items() if rule.to_account == account]
-    return {"account": account, "name": fallback_settings.display_name_of(account), "instead": instead}
+    only = keeps_home(meta)
+    instead = [] if only else [{"id": name, "name": fallback_settings.display_name_of(name)}
+                               for name, rule in fallback_settings.read_rules().items() if rule.to_account == account]
+    return {"account": account, "name": fallback_settings.display_name_of(account), "instead": instead, "only": only}
 
 
 def _shell_runs_command(session_id: str) -> bool:

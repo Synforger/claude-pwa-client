@@ -106,21 +106,31 @@ function HeldTabs({ account, blocked, onContinue }) {
   )
 }
 
-function PinnedTabs({ account, onUnpin }) {
+function PinnedTabs({ account, accounts, tabAccounts, onUnpin }) {
   const t = useT()
   if (account.pinned_tabs.length === 0) return null
+  const nameOf = id => accounts.find(a => a.id === id)?.display_name || id
   return (
     <div className="settings-block" data-testid="settings-pinned">
       <div className="settings-block-title">{t('settings.pinned.title')}</div>
-      {account.pinned_tabs.map(tab => (
-        <div className="settings-block-row" key={tab.id}>
-          <span className="settings-tab-title">📌 {tab.title}</span>
-          <button type="button" className="modal-cancel-btn" onClick={() => onUnpin(tab.id)}
-            data-testid="settings-unpin">
-            {t('settings.pinned.remove')}
-          </button>
-        </div>
-      ))}
+      {account.pinned_tabs.map(tab => {
+        // taking the pin off gives the tab the account its tier names, which it moves to at its next break
+        const unpinTo = tabAccounts?.[tab.id]?.unpin_to
+        return (
+          <div className="settings-block-row" key={tab.id}>
+            <span className="settings-tab-title">📌 {tab.title}</span>
+            <button type="button" className="modal-cancel-btn" onClick={() => onUnpin(tab.id)}
+              data-testid="settings-unpin">
+              {t('settings.pinned.remove')}
+            </button>
+            {unpinTo && unpinTo !== account.id && (
+              <span className="settings-note" data-testid="settings-unpin-to">
+                {t('settings.pinned.unpin_to', { account: nameOf(unpinTo) })}
+              </span>
+            )}
+          </div>
+        )
+      })}
     </div>
   )
 }
@@ -130,8 +140,8 @@ function modeLabel(t, account) {
   return t(account.mode === 'hold' ? 'settings.account.mode_hold' : 'settings.account.mode_none')
 }
 
-/** `account` = GET /settings の accounts の 1 件。 `accounts` = その全部、 `sameLoginAs` = 同じ口座でログインしている別の口座の id。 onSave(patch) → { ok, reasons }、 onContinue(id)、 onUnpin(tabId)。 */
-export default function AccountCard({ account, accounts, sameLoginAs, limits, nowSeconds, onSave, onContinue, onUnpin }) {
+/** `account` = GET /settings の accounts の 1 件。 `accounts` = その全部、 `sameLoginAs` = 同じ口座でログインしている別の口座の id。 onSave(patch) → { ok, reasons }、 onContinue(id)、 onUnpin(tabId)。 `tabAccounts` = GET /settings の tier_accounts.tab_accounts (= 固定を外した時にタブが属する口座を言うのに使う)。 */
+export default function AccountCard({ account, accounts, sameLoginAs, limits, nowSeconds, tabAccounts, onSave, onContinue, onUnpin }) {
   const t = useT()
   const [draft, setDraft] = useDraft(accountDraftOf(account), JSON.stringify([account.mode, account.fallback, account.hold]))
   const { saving, reasons, saved, run } = useCardSave(onSave)
@@ -227,7 +237,7 @@ export default function AccountCard({ account, accounts, sameLoginAs, limits, no
           onSave={() => run(patch)} testId="settings-account-save" />
       </div>
       <HeldTabs account={account} blocked={blocked} onContinue={onContinue} />
-      <PinnedTabs account={account} onUnpin={onUnpin} />
+      <PinnedTabs account={account} accounts={accounts} tabAccounts={tabAccounts} onUnpin={onUnpin} />
     </section>
   )
 }

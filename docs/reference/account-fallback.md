@@ -466,6 +466,7 @@ tabs tier-account <tab id or name> --label Company --parent work --child persona
 tabs tier-account <tab id or name> --hierarchy --label Company --parent work --child personal
 tabs tier-account <tab id or name> --remove
 tabs tier-account --default --parent personal --child personal
+tabs tier-account <tab id or name> --only-parent personal --only-child none
 ```
 
 The settings screen writes the same table (`tier_accounts` of `GET` / `PUT /settings`). A row covers its tier and the
@@ -486,10 +487,49 @@ with the row. A row written before `above` was kept gets it from the tabs that w
 the row counts as inside no hierarchy, so only a write of `default` removes it. A hierarchy inside another hierarchy is
 a hierarchy row, so the outer one's write keeps it, and removes the rows of single tiers in both.
 
+### One account only (`only`)
+
+`parent` and `child` say where the tabs of a tier go by default, and tabs still move to the fallback of their account at
+its line. When one account has to carry everything (the other is short of usage), a row or `default` takes an `only`:
+
+```json
+"only": { "parent": "personal", "child": "work" }
+```
+
+- `only.parent`: the tabs of the tier belong to that account whatever `parent` says. `only.child`: the children they
+  open belong to it whatever `child`, `tabs new --account` and the parent's own choice say.
+- **A tab kept on an account is never moved off it to a fallback**: not by the patrol, not when it wakes up, not in a new
+  conversation. When it runs elsewhere it comes back: at the next break to an account without a fallback, or when the
+  account it runs on is at its own line, and once its cache is cold to one that has a fallback. The
+  [hold line](account-hold.md) of the account still stops the tab at its line, and so does the fallback line of its own
+  account (no other account is offered): the tab stops at a break there, and goes on once the usage is under the line. This
+  is not a pin: nothing is pinned, and a pinned tab stays as it is.
+- `parent` and `child` stay in the row as the default. Taking `only` off gives them back; the settings screen shows
+  "Default (<value>)", "<account> only" for each side, and the values under "Change the default values".
+- Writing `only` changes which account the tabs belong to and nothing else: it moves no running tab by itself, and a
+  deployment writes no `only`. A tab moves at the next break, when it wakes up or at its rollover, like any change of the
+  table.
+- A hierarchy's `only` is its row's: a row added inside the hierarchy later does not take it.
+- An `only` that cannot be used (not an object of `parent` and `child`, or naming something that is not an account) is
+  left out alone; the row stays and the settings report why. Older clients ignore `only`, and writing the table with one
+  puts the tabs back on the row's values: take `only` off before going back.
+
+```sh
+tabs tier-account <tab> --only-parent personal      # sets one side, keeps the other as the row has it
+tabs tier-account <tab> --only-child none           # takes a side off
+tabs tier-account <tab> --hierarchy                 # writes the row as it is again, for every tier inside it
+```
+
+The first line of the answer says the `only` the row has and the accounts it gives with `only` applied. A command with
+`--only-…` and nothing else works on a row that is there.
+
 ### Which account a child starts on
 
 The first of these that names one:
 
+0. `only.child` of the parent tier's row (or `default`): it overrides all the others. If `tabs new --account` names the
+   very account that is forced, the name is kept. Otherwise the answer of `tabs new` and `tabs child-account` says which
+   choice was overridden
 1. `tabs new ... --account <account>`
 2. the account chosen for the children of the parent tab (`child_account`, `PATCH /sessions/{id}`)
 3. `child` of the parent tier's row
@@ -499,15 +539,25 @@ That account is the one the child belongs to. As with any new conversation, a ch
 [fallback](#設定) starts on the fallback while its own account is near its line. A child opened with `--account` naming
 an account that has a fallback is pinned to it, so that it does not start elsewhere without the tools it was opened for.
 `tabs new` prints the account the child runs on, and warns when that account is at its
-[hold line](account-hold.md), where the child would stop at once.
+[hold line](account-hold.md), where the child would stop at once (with `only.child` it says the child waits until the
+account is under the line, since no other account is offered).
 
 ### What writing the table does to the tabs that exist
 
 Every write of the table, also of the same values, sets which account the tabs belong to: every tab of a tier the table
-speaks for, except child tabs and pinned tabs. Nothing is stopped and no tab is moved by the write itself. A tab moves
-to the account it now belongs to the way it always does: at a break, when it wakes up, or at its rollover. The answer
-counts the tabs it changed, the tabs that already belonged there, the pinned tabs it left, and the tabs another part of
-the client was moving at that moment (write the table again to take those).
+speaks for, except pinned tabs. A child tab, and a fork of one, belongs to `only.child`, else the account its parent
+chose for its children, else `child` of the tier. Nothing is stopped and no tab is moved by the write itself: only the
+account a tab belongs to is written, never the account it runs on. A tab moves to the account it now belongs to the way
+it always does: at a break (at once to an account without a fallback, once its cache is cold to one with a fallback),
+when it wakes up, or at its rollover (a new conversation starts on the account the tab belongs to unless that is at its
+hold line).
+
+The answer counts the tabs it changed (`rewritten`), the tabs that already belonged there (`unchanged`), the pinned tabs
+it left (`pinned`: the operator's pins and the pins a child got from `--account` naming an account with a fallback or from
+its pinned parent), the tabs it left as they are (`kept`) and the tabs another part of the client was moving at that
+moment (`busy`; write the table again to take those). Left as they are are the children opened with `--account` (unless
+`only.child` names another account, which takes the place of the name), the children whose parent is gone (unless
+`only.child` names an account), and the children opened before these were kept.
 
 A tab opened with the + button is not placed by tier; writing the table again brings it in line.
 

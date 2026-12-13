@@ -105,7 +105,7 @@ def test_writing_a_row_changes_only_the_account_the_tabs_of_the_tier_belong_to(e
     before = {name: homes(getattr(family, name)) for name in UNTOUCHED}
     answer = env.row("ses_awake", "work")
     assert answer.status_code == 200, answer.text
-    assert answer.json()["applied"] == {"rewritten": 3, "unchanged": 2, "pinned": 1, "busy": 0}
+    assert answer.json()["applied"] == {"rewritten": 3, "unchanged": 2, "pinned": 1, "kept": 1, "busy": 0}
     assert homes(family.awake, family.default, family.asleep, family.moved, family.there) == [
         ("personal", "work"), (None, "work"), ("personal", "work"), ("personal", "work"), ("work", None)]
     # a sleeping tab still reopens the conversation it was put to sleep with
@@ -117,7 +117,7 @@ def test_writing_a_row_changes_only_the_account_the_tabs_of_the_tier_belong_to(e
 def test_writing_the_same_row_again_changes_nothing_and_writing_it_back_removes_the_mark(env, family):
     env.row("ses_awake", "work")
     again = env.row("ses_awake", "work").json()["applied"]
-    assert again == {"rewritten": 0, "unchanged": 5, "pinned": 1, "busy": 0}
+    assert again == {"rewritten": 0, "unchanged": 5, "pinned": 1, "kept": 1, "busy": 0}
     env.row("ses_awake", "personal")
     assert homes(family.awake, family.default, family.asleep, family.moved) == [
         ("personal", None), (None, None), ("personal", None), ("personal", None)]
@@ -167,8 +167,9 @@ def test_no_answer_and_no_log_line_carries_the_path_of_a_tier(env, family, caplo
     ({"tab": "ses_nobody", "label": "L", "parent": "work", "child": "work"}, 404, "agent_message_unknown_receiver"),
     ({"tab": "ses_unknown", "label": "L", "parent": "work", "child": "work"}, 409, "tier_account_no_tier"),
     ({"tab": "ses_asked", "label": "L", "parent": "work", "child": "work"}, 409, "tier_account_not_taken"),
-    ({"tab": "ses_awake", "parent": "work", "child": "work"}, 400, "tier_account_bad_request"),
-    ({"tab": "ses_awake", "label": "L", "parent": "work"}, 400, "tier_account_bad_request"),
+    ({"tab": "ses_awake", "parent": "work", "child": "work"}, 400, "tier_account_no_row"),
+    ({"tab": "ses_awake", "label": "L", "parent": "work"}, 400, "tier_account_no_row"),
+    ({"tab": "ses_awake"}, 400, "tier_account_bad_request"),
     ({"default": "true", "tab": "ses_awake", "parent": "work", "child": "work"}, 400, "tier_account_bad_request"),
     ({"tab": "ses_awake", "label": "L", "parent": "wrok", "child": "work"}, 400, "settings_rejected"),
 ])
@@ -187,17 +188,21 @@ def test_only_a_caller_on_this_machine_may_use_the_door(env, family):
 def test_the_settings_screen_reads_the_table_and_writes_a_row_under_a_tab_s_mark(env, family):
     with env.client() as client:
         shown = client.get("/settings").json()["tier_accounts"]
-        assert shown["default"] == {"parent": None, "child": "personal"} and shown["tiers"] == {}
+        assert shown["default"] == {"parent": None, "child": "personal", "only": {},
+                                    "resolved": {"parent": None, "child": "personal"}}
+        assert shown["tiers"] == {}
         assert shown["tab_marks"]["ses_awake"] == mark(TOP) and shown["tab_marks"]["ses_default"] == mark(SUB)
         assert set(shown["tab_marks"]) == {"ses_awake", "ses_default", "ses_asleep", "ses_moved", "ses_there",
                                            "ses_pinned", "ses_other"}
         row = {"label": "Company", "parent": "work", "child": "personal"}
         saved = client.put("/settings", json={"tier_accounts": {"tiers": {mark(TOP): row}}}).json()
-        assert saved["tier_accounts"]["tiers"] == {mark(TOP): {**row, "hierarchy": False}}
-        assert saved["tier_accounts_applied"] == {"rewritten": 3, "unchanged": 2, "pinned": 1, "busy": 0}
+        gives = {"only": {}, "resolved": {"parent": "work", "child": "personal"}}
+        assert saved["tier_accounts"]["tiers"] == {mark(TOP): {**row, "hierarchy": False, **gives}}
+        assert saved["tier_accounts_applied"] == {"rewritten": 3, "unchanged": 2, "pinned": 1, "kept": 1, "busy": 0}
         # one field of a row, then the row away
         changed = client.put("/settings", json={"tier_accounts": {"tiers": {mark(TOP): {"child": "work"}}}}).json()
-        assert changed["tier_accounts"]["tiers"][mark(TOP)] == {**row, "child": "work", "hierarchy": False}
+        assert changed["tier_accounts"]["tiers"][mark(TOP)] == {
+            **row, "child": "work", "hierarchy": False, "only": {}, "resolved": {"parent": "work", "child": "work"}}
         gone = client.put("/settings", json={"tier_accounts": {"tiers": {mark(TOP): None}}}).json()
         assert gone["tier_accounts"]["tiers"] == {}
         untouched = client.put("/settings", json={"child_sessions_max": 3}).json()

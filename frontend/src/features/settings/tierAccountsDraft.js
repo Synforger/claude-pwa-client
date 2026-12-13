@@ -48,7 +48,27 @@ export function rowUpdate(mark, row) {
 }
 
 /** The body of the write of a hierarchy as a whole: its row (`mark` null = every tier no hierarchy holds) and the accounts
- *  of all the tiers in it. A row that is not there yet needs its `label`. */
-export function hierarchyBody(mark, { label, parent, child }) {
-  return { hierarchy: mark ?? DEFAULT_KEY, parent, child, ...(mark && label ? { label } : {}) }
+ *  of all the tiers in it. A row that is not there yet needs its `label`. `only` = { parent, child } (an account or null
+ *  for each) is sent whenever it is given: a side that is null takes `only` off, so what the operator chose is what the
+ *  row has. */
+export function hierarchyBody(mark, { label, parent, child, only }) {
+  return { hierarchy: mark ?? DEFAULT_KEY, parent, child, ...(mark && label ? { label } : {}), ...(only ? { only } : {}) }
+}
+
+/** What a card's three choices (default / <account> only) start from: the `only` of the row. '' = default. */
+export function onlyDraft(row) {
+  return { onlyParent: row.only?.parent ?? '', onlyChild: row.only?.child ?? '' }
+}
+
+/** The `only` a card sends: both sides, always (an account, or null for "default"). */
+export function onlyOf(draft) {
+  return { parent: draft.onlyParent || null, child: draft.onlyChild || null }
+}
+
+/** The name of the account that falls back to `accountId` (its tabs move there at their line), null when none does:
+ *  keeping the tabs of a tier on `accountId` takes them away from what that other account has. `accounts` = the
+ *  `accounts` of GET /settings. */
+export function accountLostBy(accounts, accountId) {
+  const other = accounts.find(a => a.fallback?.to === accountId)
+  return other ? (other.display_name || other.id) : null
 }

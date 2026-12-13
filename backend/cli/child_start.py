@@ -74,9 +74,14 @@ def account_lines(child: dict) -> str:
     """What `tabs new` prints about the account of the child it opened, from the backend's answer: the account it runs
     on, and a warning when it will be stopped at its first break."""
     lines = f"\n  口座={child.get('account_id') or 'personal'}" + (" (固定)" if child.get("account_pinned") else "")
+    if child.get("account_override"):
+        lines += f"\n  {child['account_override']}"
     stops = child.get("stops_at_once")
     if not isinstance(stops, dict):
         return lines
+    if stops.get("only"):
+        name = stops.get("name")
+        return lines + f"\n  注意: この階層は {name} のみなので、{name} が線を下回るまでこの子は止まります。"
     lines += f"\n  注意: {stops.get('name')} の口座が止める線の上なので、この子はすぐ止まります。"
     for other in stops.get("instead") or []:
         lines += f"{other.get('name')} の口座で立てるなら `{ACCOUNT_OPTION} {other.get('id')}`"

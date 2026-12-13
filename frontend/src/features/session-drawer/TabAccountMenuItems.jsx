@@ -5,12 +5,15 @@ import { useT } from '../../i18n/t.js'
 import { accountLabelOf } from './sessionAccounts.js'
 
 /** The entries, with the separator above them. onSetChildAccount(tabId, accountId or null = as the tier says).
- *  A child tab has no choice for child tabs, since it opens none. */
-export function TabAccountMenuItems({ session, accounts, defaultAccountId, onSetChildAccount }) {
+ *  A child tab has no choice for child tabs, since it opens none. `tierAccounts` = { child_forced } of the table: when the
+ *  tier forces an account on the children, a different choice of the tab has no effect, and the menu says so. */
+export function TabAccountMenuItems({ session, accounts, defaultAccountId, tierAccounts, onSetChildAccount }) {
   const t = useT()
   if (accounts.length <= 1) return null
   const account = accountLabelOf(session, accounts, defaultAccountId)
   const chosen = session.child_account || null
+  const forced = tierAccounts?.child_forced || null
+  const forcedName = accounts.find(a => a.id === forced)?.display_name || forced
   const choices = [
     { id: null, name: t('drawer.child_account.by_tier') },
     ...accounts.map(a => ({ id: a.id, name: a.display_name || a.id })),
@@ -38,6 +41,11 @@ export function TabAccountMenuItems({ session, accounts, defaultAccountId, onSet
               {choice.name}
             </button>
           ))}
+          {forced && chosen && chosen !== forced && (
+            <div className="drawer-popup-label" data-testid="session-child-account-overridden">
+              {t('drawer.child_account.overridden', { account: forcedName })}
+            </div>
+          )}
         </>
       )}
     </>

@@ -1,8 +1,10 @@
 """`tabs child-account`: the account a child tab opened now would run on.
 
     tabs child-account [--account <account>]
-                                prints that account's name alone, one line. `--account` asks for
-                                `tabs new --account <account>`. No tab is opened and nothing is written.
+                                prints that account's name alone, one line (when the tier forces the account of
+                                its children and that took the place of the one named, one line on stderr says so).
+                                `--account` asks for `tabs new --account <account>`. No tab is opened and nothing is
+                                written.
 
 A program that has to know the account before a child is opened reads the one line. It ends with 0 and the name, with 1
 when the question is refused (an unknown account, an unknown tab, not inside a tab of the client), and with 3 when the
@@ -37,6 +39,8 @@ def run(argv: list[str], call: Callable[..., tuple[int, object]]) -> int:
     status, body = call(f"/sessions/{urllib.parse.quote(me)}/child-account{query}")
     if status == 200 and isinstance(body, dict) and body.get("account"):
         print(body["account"])
+        if body.get("override"):
+            print(body["override"], file=sys.stderr)
         return 0
     detail = body.get("detail") if isinstance(body, dict) else None
     if isinstance(detail, dict) and detail.get("code"):

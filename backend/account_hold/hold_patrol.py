@@ -32,6 +32,7 @@ from backend.account_hold.hold_judgement import both_at_lines, is_over_line, sho
 from backend.account_hold.hold_resume import carry_on_owed, hand_over_kept, resume_on_home
 from backend.account_hold.hold_settings import HoldRule, read_rules
 from backend.account_hold.hold_tabs import account_of
+from backend.accounts.account_kept import keeps_home
 from backend.accounts.client_message import send_to_tab
 from backend.accounts.tab_claim import claimed
 from backend.rollover.rollover import TICK_SEC
@@ -127,9 +128,11 @@ def _both_at_lines(meta: SessionDef, account: str, rows: list[dict], rules: dict
     rule = fallback_settings.read_rules().get(account)
     if rule is None:
         return False
+    # a tab the tier keeps on its account is moved by no fallback, so its own line stops it whatever the fallback's
+    # account is doing
+    fallback_over = True if keeps_home(meta) else is_over_line(rows, rules.get(rule.to_account), now)
     return both_at_lines(current=account, home=meta.fallback_from or account, rule=rule,
-                         limited=home_is_limited(rows, rule, now),
-                         fallback_over=is_over_line(rows, rules.get(rule.to_account), now))
+                         limited=home_is_limited(rows, rule, now), fallback_over=fallback_over)
 
 
 async def _look(session_id: str, rows: list[dict], rules: dict[str, HoldRule], now: float) -> bool:

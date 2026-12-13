@@ -13,7 +13,7 @@ running when the parent restarts. Use `tabs` from the parent:
 tabs new <title> <task file>      open a child; the task becomes its first message
          [--model <name>] [--effort <level>]   the child's model and effort (the agent's launch script takes only values it allows)
          [--account <account>]    the account the child belongs to (see below); the answer prints the account it runs on
-tabs tier-account <tab> --label <name> --parent <account> --child <account> | <tab> --hierarchy --label ... | <tab> --remove | --default ...
+tabs tier-account <tab> --label <name> --parent <account> --child <account> | <tab> --hierarchy --label ... | <tab> --remove | --default ... | <tab> --only-parent|--only-child <account|none>
                                   the account of the tab of a tier and of the children it opens, for the tier the named
                                   tab works in; it also changes which account the existing tabs belong to. `--hierarchy`
                                   and `--default` set every tier of a folder at once and remove the rows set one by one
@@ -47,8 +47,10 @@ the ones that have reported. A positive `child_sessions_max` in the client's con
 number.
 Read `tabs capacity` before opening several children at once: it shows how many more claudes the free memory holds
 and how much of each account is used.
-A child does not take its parent's account. It belongs to the account `--account` names, else the one chosen for this
-tab's children (the tab's ⋯ menu), else the one the table of accounts by tier gives this tier, else the default account.
+A child does not take its parent's account. It belongs to the account the tier forces on its children (`only.child` of
+the table of accounts by tier; `tabs new` says when that took the place of what was named), else the account `--account`
+names, else the one chosen for this tab's children (the tab's ⋯ menu), else the one the table of accounts by tier gives
+this tier, else the default account.
 Name `--account` only for a child that needs what another account has (its tools or connections): a named account with a
 fallback pins the child to it. `tabs new` warns when the child's account is at its hold line and the child would stop at
 once.

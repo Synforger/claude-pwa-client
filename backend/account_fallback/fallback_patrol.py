@@ -33,6 +33,7 @@ from backend.account_fallback.fallback_judgement import (
 from backend.account_fallback.fallback_sensors import TabBreak, read_tab_break, sleeping_stop
 from backend.account_fallback.fallback_settings import FallbackRule, display_name_of, read_rules
 from backend.accounts.account_move import move_tab_account
+from backend.accounts.account_kept import keeps_home
 from backend.accounts.client_message import send_to_tab
 from backend.accounts.tab_claim import claimed
 from backend.fork.lineage import LineageCut
@@ -206,9 +207,10 @@ async def _look(session_id: str, rows: list[dict], now: float) -> bool:
         return False
     current, home = accounts
     rule = read_rules().get(home)
+    keep = keeps_home(meta)
     lines = _lines(rows, rule, current, home, now)
     urgent = urgent_move(current=current, home=home, rule=rule, limited=lines.limited,
-                         target_over_line=lines.target_over, pinned=meta.account_pinned)
+                         target_over_line=lines.target_over, pinned=meta.account_pinned, keep=keep)
     if rule is None or meta.account_pinned or (lines.limited is not None and urgent is Move.STAY):
         _clear_pause(session_id, meta)                                   # nothing needs the tab to move now
     if meta.sleep is not None:
@@ -219,10 +221,10 @@ async def _look(session_id: str, rows: list[dict], now: float) -> bool:
         # to wait for, nothing to carry on and nothing owed
         return await unstarted.settle_account_of_unstarted_tab(session_id)
     wanted = decide(current=current, home=home, rule=rule, limited=lines.limited, at_break=True,
-                    pinned=meta.account_pinned, near=lines.near, target_over_line=lines.target_over)
+                    pinned=meta.account_pinned, near=lines.near, target_over_line=lines.target_over, keep=keep)
     if wanted is Move.STAY:
         _last_blocked.pop(session_id, None)
-        _say_stay(session_id, _stay_note(session_id, current, home, rule, lines, None, meta.account_pinned))
+        _say_stay(session_id, _stay_note(session_id, current, home, rule, lines, None, meta.account_pinned or keep))
         return False
     with claimed(session_id) as mine:
         if not mine:
@@ -230,7 +232,8 @@ async def _look(session_id: str, rows: list[dict], now: float) -> bool:
         tab_break = await asyncio.to_thread(read_tab_break, session_id)
         cold = cold_reasons(quiet_minutes=tab_break.quiet_minutes)
         action = decide(current=current, home=home, rule=rule, limited=lines.limited, at_break=tab_break.at_break,
-                        pinned=meta.account_pinned, near=lines.near, cold=bool(cold), target_over_line=lines.target_over)
+                        pinned=meta.account_pinned, near=lines.near, cold=bool(cold), target_over_line=lines.target_over,
+                        keep=keep)
         if _last_blocked.get(session_id) != tab_break.blocked_by:
             _last_blocked[session_id] = tab_break.blocked_by
             if tab_break.blocked_by:
@@ -239,7 +242,8 @@ async def _look(session_id: str, rows: list[dict], now: float) -> bool:
         if action is Move.STAY:
             await _pause(session_id, meta, urgent, tab_break, current, home, rule, now)
             if tab_break.at_break:
-                _say_stay(session_id, _stay_note(session_id, current, home, rule, lines, cold, meta.account_pinned))
+                _say_stay(session_id, _stay_note(session_id, current, home, rule, lines, cold,
+                                                 meta.account_pinned or keep))
             return False
         return await _move(session_id, current, home, rule, action, tab_break, lines, cold)
 
@@ -281,12 +285,14 @@ def wake_decision(session_id: str, read_rows: Callable[[], list[dict]]) -> WakeD
         return None
     current, home = accounts
     rule = read_rules().get(home)
-    if rule is None and current == home:
+    meta = sessions_meta[session_id]
+    keep = keeps_home(meta)
+    if (rule is None or keep) and current == home:
         return WakeDecision(current, home, rule, _Lines(), Move.STAY)
     rows = read_rows()
     lines = _lines(rows, rule, current, home, time.time())
     wanted = decide(current=current, home=home, rule=rule, limited=lines.limited, at_break=True,
-                    pinned=sessions_meta[session_id].account_pinned, near=lines.near, target_over_line=lines.target_over)
+                    pinned=meta.account_pinned, near=lines.near, target_over_line=lines.target_over, keep=keep)
     return WakeDecision(current, home, rule, lines, wanted)
 
 
