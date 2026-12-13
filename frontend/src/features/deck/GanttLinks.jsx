@@ -1,26 +1,50 @@
-// The lines of dependence over the rows of the gantt: from the end of the bar of the row that comes first, along its row and then down (or
-// up) at the day the waiting row starts, to an arrow at the start of its bar. The layer has the grid of the days and of the rows, so a line is
-// placed by days and rows like a bar. A line that is broken (the waiting row starts before the first is done, or past its deadline) is red.
+// The lines of dependence over the rows of the gantt, drawn in pixels over the track (the days' side of the chart): each from the end of the
+// bar of the row that comes first to the start of the bar of the row that waits (see ganttRoute.js). A line is grey and solid; one that is
+// broken (the waiting row starts before the first is done, or the first ends after its deadline) is a thick bright dashed line with a "!" badge
+// at the waiting row, never red, which the deadline and a late row keep.
 
-export default function GanttLinks({ links, rowCount }) {
+import { useLayoutEffect, useRef, useState } from 'react'
+import { linkRoute } from './ganttRoute.js'
+
+const pointsText = (points) => points.map(([x, y]) => `${x},${y}`).join(' ')
+
+/** The width of the layer in pixels: what it measures once it stands on the screen, else `fallback` (the days at their least width). */
+function useWidth(ref, fallback) {
+  const [measured, setMeasured] = useState(0)
+  useLayoutEffect(() => {
+    const element = ref.current
+    if (!element || typeof ResizeObserver === 'undefined') return undefined
+    const observer = new ResizeObserver(() => setMeasured(element.getBoundingClientRect().width))
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [ref])
+  return measured || fallback
+}
+
+export default function GanttLinks({ links, rowCount, rowHeight, dayCount, dayPx }) {
+  const ref = useRef(null)
+  const width = useWidth(ref, dayCount * dayPx)
   if (links.length === 0) return null
+  const size = { dayWidth: width / dayCount, rowHeight }
   return (
-    <div className="deck-gantt-links" style={{ gridTemplateRows: `repeat(${rowCount}, var(--gantt-row))` }} aria-hidden="true" data-testid="deck-gantt-links">
-      {links.map((link) => {
-        const dayFrom = link.fromDay + 1
-        const dayTo = link.toDay + 1
-        const rowFrom = link.fromAt + 1
-        const rowTo = link.toAt + 1
-        const top = Math.min(rowFrom, rowTo)
-        const bottom = Math.max(rowFrom, rowTo)
-        return (
-          <div key={link.key} className={`deck-gantt-link${link.broken ? ' deck-gantt-link-broken' : ''}`} style={{ display: 'contents' }} data-testid="deck-gantt-link" data-broken={link.broken ? 'true' : undefined}>
-            {dayTo > dayFrom + 1 && <i className="deck-gantt-link-run" style={{ gridRow: rowFrom, gridColumn: `${dayFrom + 1} / ${dayTo}` }} />}
-            <i className="deck-gantt-link-drop" style={{ gridRow: `${top} / ${bottom + 1}`, gridColumn: dayTo }} />
-            <i className="deck-gantt-link-head" style={{ gridRow: rowTo, gridColumn: dayTo }}>▶</i>
-          </div>
-        )
-      })}
+    <div ref={ref} className="deck-gantt-links" aria-hidden="true" data-testid="deck-gantt-links">
+      <svg width={width} height={rowCount * rowHeight}>
+        {links.map((link) => {
+          const { points, head, badge } = linkRoute(link, size)
+          return (
+            <g key={link.key} className={`deck-gantt-link${link.broken ? ' deck-gantt-link-broken' : ''}`} data-testid="deck-gantt-link" data-broken={link.broken ? 'true' : undefined}>
+              <polyline className="deck-gantt-link-line" points={pointsText(points)} data-testid="deck-gantt-link-line" />
+              <polygon className="deck-gantt-link-head" points={pointsText(head)} />
+              {badge && (
+                <g className="deck-gantt-link-badge" data-testid="deck-gantt-link-badge">
+                  <circle cx={badge.x} cy={badge.y} r="6" />
+                  <text x={badge.x} y={badge.y} textAnchor="middle" dominantBaseline="central">!</text>
+                </g>
+              )}
+            </g>
+          )
+        })}
+      </svg>
     </div>
   )
 }

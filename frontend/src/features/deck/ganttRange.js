@@ -18,6 +18,9 @@ export const WIDTHS = {
   year: { days: 365, before: 28, tick: 'month', dayPx: 2 },
 }
 
+// The height of a row of the chart in pixels (the CSS's `--gantt-row` is this).
+export const GANTT_ROW_PX = 28
+
 export const WIDTH_NAMES = Object.keys(WIDTHS)
 export const DEFAULT_WIDTH = 'quarter'
 

@@ -62,6 +62,15 @@ describe('the place of a bar among the days', () => {
     expect(placed({ start_planned: '2027-03-07', due: '2027-04-01' }).edge).toBe('after')
   })
 
+  it('puts the deadline on the day it falls on: inside the bar when it is on or before the due day, to the right of the bar when it is after', () => {
+    const onDue = placed({ start_planned: '2026-12-08', due: '2026-12-14', deadline: '2026-12-14' })
+    expect([onDue.to, onDue.deadlineAt]).toEqual([9, 9])
+    const after = placed({ start_planned: '2026-12-08', due: '2026-12-14', deadline: '2026-12-18' })
+    expect([after.to, after.deadlineAt]).toEqual([9, 13])
+    const before = placed({ start_planned: '2026-12-08', due: '2026-12-14', deadline: '2026-12-11' })
+    expect([before.to, before.deadlineAt]).toEqual([9, 6])
+  })
+
   it('gives the place of the deadline only when it falls inside the range', () => {
     expect(placed({ due: '2026-12-14', deadline: '2026-12-16' }).deadlineAt).toBe(11)
     expect(placed({ due: '2026-12-14', deadline: '2027-09-01' }).deadlineAt).toBeNull()

@@ -1,13 +1,13 @@
 /* The gantt: a title column that stays at the left and, beside it, a track whose columns are the days of the width chosen. Every row is one
    height (`--gantt-row`). A bar, a dot, an arrow and a deadline's flag line are items of the track's grid placed by days (`--from`, `--span`,
-   `--at`, as counts of days), and today's line is the track's own background. The lines of dependence are one layer over the rows with the grid
-   of the days and of the rows, so they too are placed by days and rows. A narrow view (the list's own width) narrows the title column and the
+   `--at`, as counts of days), and today's line is the track's own background. The lines of dependence are drawn in pixels in one layer over the
+   rows (GanttLinks.jsx), which has the width of the track and the height of the rows. A narrow view (the list's own width) narrows the title column and the
    days scroll inside the chart. The colours of the levels are those of `.deck-list` (Board.css), which the view takes as its own class. */
 .deck-gantt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; }
 .deck-gantt-heading { font-size: 14px; font-weight: 700; }
 .deck-gantt-scroll { overflow-x: auto; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
 .deck-gantt-chart {
-  --gantt-title: 268px; --gantt-row: 28px;
+  --gantt-title: 268px;
   min-width: calc(var(--gantt-title) + var(--gantt-days) * var(--gantt-day));
 }
 @container (max-width: 680px) {
@@ -88,12 +88,13 @@
 }
 
 .deck-gantt-body { position: relative; }
-.deck-gantt-links {
-  position: absolute; top: 0; right: 0; bottom: 0; left: var(--gantt-title); z-index: 2; display: grid; pointer-events: none;
-  grid-template-columns: repeat(var(--gantt-days), minmax(0, 1fr));
-}
+.deck-gantt-links { position: absolute; top: 0; right: 0; bottom: 0; left: var(--gantt-title); z-index: 2; pointer-events: none; }
+.deck-gantt-links svg { display: block; overflow: visible; }
+/* A dependence is a grey solid line; a broken one is thick, bright and dashed with a "!" badge. Neither is red: red is the deadline's and a late row's. */
 .deck-gantt-link { color: #9aa0a8; }
-.deck-gantt-link-broken { color: #e5534b; }
-.deck-gantt-link-run { align-self: center; height: 0; border-top: 2px solid currentColor; }
-.deck-gantt-link-drop { justify-self: start; width: 0; margin: calc(var(--gantt-row) / 2) 0; border-left: 2px solid currentColor; }
-.deck-gantt-link-head { justify-self: start; align-self: center; margin-left: -9px; font-size: 10px; font-style: normal; line-height: 1; }
+.deck-gantt-link-line { fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linejoin: round; }
+.deck-gantt-link-head { fill: currentColor; }
+.deck-gantt-link-broken { color: #f4f6f8; }
+.deck-gantt-link-broken .deck-gantt-link-line { stroke-width: 2.5; stroke-dasharray: 6 3; }
+.deck-gantt-link-badge circle { fill: #f4f6f8; stroke: #202024; stroke-width: 1; }
+.deck-gantt-link-badge text { fill: #202024; font-size: 10px; font-weight: 800; }

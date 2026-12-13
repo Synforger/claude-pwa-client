@@ -234,24 +234,32 @@ describe('the width', () => {
 })
 
 describe('the lines of dependence', () => {
-  it('run from the end of the row that comes first to the start of the row that waits, with an arrow at the start of its bar', async () => {
+  const linkOf = (at = 0) => screen.getAllByTestId('deck-gantt-link')[at]
+
+  it('run from the end of the row that comes first to the start of the row that waits, grey and solid with a large arrowhead', async () => {
     respondWith(ITEMS, [...LINKS, { id: 2, kind: 'depends', item_id: 6, other_id: 3, external_db: null }])
     await show()
-    const [near, far] = screen.getAllByTestId('deck-gantt-link')
-    expect(near.getAttribute('data-broken')).toBeNull()
-    // `Write` ends on day 9 (column 10); `Check` starts the next day (column 11), so the line only drops and the arrow stands at column 11.
-    expect(near.querySelector('.deck-gantt-link-run')).toBeNull()
-    expect(near.querySelector('.deck-gantt-link-drop').style.gridColumn).toBe('11')
-    expect(near.querySelector('.deck-gantt-link-head').style.gridColumn).toBe('11')
-    // `Wait` starts on day 11 (column 12): the line runs along the row of `Write` over column 11 and drops at column 12.
-    expect(far.querySelector('.deck-gantt-link-run').style.gridColumn).toBe('11 / 12')
-    expect(far.querySelector('.deck-gantt-link-drop').style.gridColumn).toBe('12')
+    expect(screen.getAllByTestId('deck-gantt-link')).toHaveLength(2)
+    expect(linkOf(0).getAttribute('data-broken')).toBeNull()
+    expect(linkOf(0).querySelector('polyline')).toBeTruthy()
+    expect(linkOf(0).querySelector('polygon').getAttribute('points').split(' ')).toHaveLength(3)
+    expect(within(linkOf(0)).queryByTestId('deck-gantt-link-badge')).toBeNull()
   })
 
-  it('are red where the row that waits starts before the first is done', async () => {
+  it('are drawn over the days: the line starts at the right edge of the first bar (days from the left x the least width of a day)', async () => {
+    await show()
+    // `Write` ends on day 9 (the first 10 days end at 80 px with a day of 8 px); the first point of the line is that edge, in the middle of `Write`'s row
+    const [first] = linkOf().querySelector('polyline').getAttribute('points').split(' ')
+    const rowAt = screen.getAllByTestId('deck-gantt-row').indexOf(rowOf('Write'))
+    expect(first).toBe(`80,${rowAt * 28 + 14}`)
+  })
+
+  it('are a thick bright dashed line with a "!" badge where the row that waits starts before the first is done, and are not red', async () => {
     respondWith(ITEMS.map((item) => (item.id === 5 ? { ...item, start_planned: '2026-12-12' } : item)))
     await show()
-    expect(screen.getByTestId('deck-gantt-link').getAttribute('data-broken')).toBe('true')
+    expect(linkOf().getAttribute('data-broken')).toBe('true')
+    expect(linkOf().getAttribute('class')).toContain('deck-gantt-link-broken')
+    expect(within(linkOf()).getByTestId('deck-gantt-link-badge').textContent).toBe('!')
   })
 
   it('are none when no row depends on another', async () => {

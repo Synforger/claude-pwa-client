@@ -3,7 +3,7 @@
 
 import GanttLinks from './GanttLinks.jsx'
 import GanttRow from './GanttRow.jsx'
-import { isTick } from './ganttRange.js'
+import { GANTT_ROW_PX, isTick } from './ganttRange.js'
 
 /** The words over a day of the axis: the day (with the year's last two digits in front when it is not this year's) for a day or a week, the month for the first of a month. */
 function tickText(day, range, today, t) {
@@ -19,7 +19,7 @@ export default function GanttChart({ chart, today, toggle, t }) {
   return (
     <div
       className="deck-gantt-chart"
-      style={{ '--gantt-days': range.days.length, '--gantt-today': range.todayAt, '--gantt-day': `${range.dayPx}px` }}
+      style={{ '--gantt-days': range.days.length, '--gantt-today': range.todayAt, '--gantt-day': `${range.dayPx}px`, '--gantt-row': `${GANTT_ROW_PX}px` }}
       data-testid="deck-gantt-chart"
       data-width={range.width}
     >
@@ -42,7 +42,7 @@ export default function GanttChart({ chart, today, toggle, t }) {
       </div>
       <div className="deck-gantt-body">
         {rows.map((row) => <GanttRow key={row.key} row={row} today={today} toggle={toggle} t={t} />)}
-        <GanttLinks links={links} rowCount={rows.length} />
+        <GanttLinks links={links} rowCount={rows.length} rowHeight={GANTT_ROW_PX} dayCount={range.days.length} dayPx={range.dayPx} />
       </div>
     </div>
   )
