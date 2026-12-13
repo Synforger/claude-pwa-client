@@ -22,10 +22,15 @@ def _setup_session(state, sid="ses_cfg"):
     return sid
 
 
-def test_build_sessions_overview_reflects_busy(isolated_state):
-    """全session overview payload が各 session の busy を反映する (= 案B)。"""
+def test_build_sessions_overview_reflects_busy(isolated_state, monkeypatch):
+    """全session overview payload が各 session の busy を反映する (= 案B)。 2 本とも会話の記録を持つ (= 動いたタブ。
+    記録の無いタブは一覧が最初に起動する口座を出す)。"""
+    from pathlib import Path
+
+    import backend.jsonl.resolver as jsonl_resolver
     import backend.routes.chat as chat_routes
     from backend._common.state import StreamState
+    monkeypatch.setattr(jsonl_resolver, "resolve_jsonl", lambda session_id, **_prefer: Path(f"/tmp/{session_id}.jsonl"))
     state = isolated_state
     state.sessions_meta.clear()
     state.stream_states.clear()
