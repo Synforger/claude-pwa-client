@@ -27,8 +27,7 @@ const SUMMARY_LEVELS = new Set(['goal', 'project'])
 /** The span of every task and subtask under `node` (shown or folded), the rows left out by the view excepted; a project under a goal gives its rows, not its own days. */
 function spansBelow(node, options) {
   return node.children.flatMap((child) => {
-    if (child.item.permanent_key) return []
-    const own = SUMMARY_LEVELS.has(child.item.level) ? [] : [spanOf(child.item, options)]
+    const own = SUMMARY_LEVELS.has(child.item.level) || child.item.permanent_key ? [] : [spanOf(child.item, options)]
     return [...own, ...spansBelow(child, options)]
   })
 }
@@ -38,7 +37,8 @@ const isLate = (item) => item.state !== 'done' && item.marks.some((mark) => LATE
 function rowOf(node, book, guides, range, options) {
   const { item } = node
   const isSummary = SUMMARY_LEVELS.has(item.level)
-  const span = isSummary ? coverOf(spansBelow(node, options), item.deadline || null) : spanOf(item, options)
+  // A standing row is a holder with no day of its own: it stands in the tree as the list draws it, with no bar.
+  const span = item.permanent_key ? null : isSummary ? coverOf(spansBelow(node, options), item.deadline || null) : spanOf(item, options)
   return {
     key: `${book}:${item.id}`, kind: item.level, item, node, book, guides, isSummary, isLate: !isSummary && isLate(item),
     span, bar: span ? placeBar(span, range) : null, asked: null,
@@ -51,7 +51,6 @@ function subsRow(node, book, guides) {
 
 function walk(nodes, book, above, range, options, out) {
   for (const node of nodes) {
-    if (node.item.permanent_key) continue
     const guides = [...above, node.item.level]
     out.push(rowOf(node, book, guides, range, options))
     if (node.item.level === 'task' && node.children.length > 0) {
@@ -67,7 +66,8 @@ function walk(nodes, book, above, range, options, out) {
  * @param {import('./boardData.js').Book[]} books
  * @param {{ scope: import('./tierId.js').Tier | null, onlyYou?: boolean, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean> }} view as the list takes them
  * @param {ReturnType<typeof import('./ganttRange.js').rangeOf>} range
- * @returns {GanttRow[]} the rows from the top, the books one after the other; a standing row (one with a `permanent_key`) holds no day and is left out
+ * @returns {GanttRow[]} the rows from the top, the books one after the other; a standing row (one with a `permanent_key`) holds no day and has
+ *   no bar, and the rows under it are drawn as under any other
  */
 export function ganttRows(books, view, range) {
   const rows = []
