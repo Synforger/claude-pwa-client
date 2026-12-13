@@ -67,10 +67,12 @@ def may_run(meta: SessionDef, rows: list[dict], hold_rules: dict[str, HoldRule],
 
 
 def must_keep(session_id: str) -> bool:
-    """Whether a message to the tab waits instead of waking it: the tab sleeps (stopped by the hold or not) and no
-    account is clear for it."""
+    """Whether a message to the tab waits instead of waking it: the tab sleeps (stopped by the hold or not), or has no
+    claude and no conversation (`new_conversation_account.is_unstarted_tab`: the message would start its claude), and
+    no account is clear for it. Blocking (the process table, the usage rows)."""
+    from backend.account_hold.new_conversation_account import is_unstarted_tab  # noqa: PLC0415 (= imports this module)
     meta = sessions_meta.get(session_id)
-    if meta is None or meta.sleep is None:
+    if meta is None or (meta.sleep is None and not is_unstarted_tab(session_id)):
         return False
     return clear_account_for(meta, read_all_rate_limits_tail(), read_rules(), time.time(), for_messages=True) is None
 

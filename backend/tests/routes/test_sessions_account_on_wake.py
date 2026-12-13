@@ -3,11 +3,13 @@ screen and `tabs list` show it beside the account the tab last ran on."""
 from __future__ import annotations
 
 import time
+from pathlib import Path
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
+import backend.jsonl.resolver as jsonl_resolver
 import backend.routes.overview as overview
 import backend.usage.usage as usage_log
 from backend.tests.account_fallback.conftest import accounts_with_fallback, usage_row
@@ -16,7 +18,8 @@ from backend.tests.limit_samples import use_accounts
 
 @pytest.fixture
 def tabs(isolated_state, monkeypatch):
-    """A tab on `work` (whose fallback is `personal`) that sleeps, and one that is awake. `usage` is the usage log."""
+    """A tab on `work` (whose fallback is `personal`) that sleeps, and one that is awake and has a conversation (= a
+    record of its claude, as a tab that runs has). `usage` is the usage log."""
     monkeypatch.setattr(isolated_state, "save_sessions_meta", lambda: None)
     use_accounts(monkeypatch, accounts_with_fallback())
     usage: list[dict] = []
@@ -24,6 +27,8 @@ def tabs(isolated_state, monkeypatch):
     monkeypatch.setattr(overview, "_read_rate_limits_tail_cached", lambda: usage)
     asleep = isolated_state.register_session("agent_a", title="asleep", account_id="work")
     awake = isolated_state.register_session("agent_a", title="awake", account_id="work")
+    monkeypatch.setattr(jsonl_resolver, "resolve_jsonl",
+                        lambda session_id, **_prefer: Path("/tmp/awake.jsonl") if session_id == awake.id else None)
     asleep.sleep = isolated_state.SleepMark(claude_sid="OLD", record="/tmp/old.jsonl", slept_at=int(time.time()),
                                             account_id="work")
     return asleep, awake, usage
