@@ -19,7 +19,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from backend._common.page_folders import is_served
-from backend.accounts.tier_account_settings import tier_mark
+from backend.accounts.tier_account_settings import above_marks, tier_mark
 from backend.cli.retier_map import RetierMap
 
 
@@ -63,6 +63,7 @@ def moved_config(settings: dict, agent_folder: Path, retier_map: RetierMap, agen
         unknown |= set(accounts["tiers"]) - known
         accounts["tiers"], account_count, left = _rekeyed(accounts["tiers"], marks, shared)
         conflicts += left
+        _move_above(accounts["tiers"], marks, retier_map, tiers)
     for extension in new.get("extensions") if isinstance(new.get("extensions"), list) else []:
         urls = extension.get("urls") if isinstance(extension, dict) else None
         if isinstance(urls, dict) and isinstance(urls.get("tiers"), dict):
@@ -102,6 +103,18 @@ def unserved_pages(before: dict, after: dict, agent_folder: Path, retier_map: Re
         old, new = (end.relative_to(base).as_posix() for end in move)
         count += is_served(old, old_folders) and not is_served(new, new_folders)
     return count
+
+
+def _move_above(rows: dict, marks: dict[str, str], retier_map: RetierMap, tiers: KnownTiers) -> None:
+    """Give each row that keeps the marks of the tiers above its own (`above`) the marks after the move: made again from
+    the row's tier where the caller knows it, else each old mark replaced by its new one. Without this a row inside a
+    hierarchy would look outside it once the hierarchy's tier moved."""
+    paths = {tier_mark(tier): tier for tier in tiers.every}
+    paths |= {tier_mark(moved): moved for tier in tiers.every if (moved := retier_map.moved(tier))}
+    for mark, row in rows.items():
+        if isinstance(row, dict) and isinstance(row.get("above"), list):
+            row["above"] = (list(above_marks(paths[mark])) if mark in paths
+                            else [marks.get(held, held) for held in row["above"]])
 
 
 def _rekeyed(table: dict, moves: dict[str, str], shared: set[str]) -> tuple[dict, int, int]:
