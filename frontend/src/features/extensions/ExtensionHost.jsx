@@ -11,13 +11,15 @@ import './ExtensionHost.css'
 // 一度開いた拡張の iframe は閉じても破棄せず畳むだけにする (= 閉じた瞬間に拡張の音や接続が
 // 切れないように)。 破棄されるのは PWA の再読込の時だけ。 そのため overlayRegistry には載せない
 // (= OverlayHost は閉じた overlay を unmount する)。 開閉の真値は `ui.overlays.extensionOpen`
-// (= 開いている id、 null で全部畳む) で、 画面共有との排他は state/ui.js が持つ。
+// (= 開いている id、 null で全部畳む) で、 Deck の画面との排他は state/ui.js が持つ。
 //
 // 帯の高さは下端の取っ手をドラッグして変え、 端末ごとに保存する (= 範囲と既定値は bandHeight.js)。
 // ドラッグ中は取っ手が pointer を capture し、 iframe に指を取られない。
 //
 // 拡張がタブの段ごとに URL を持つ時は、 今のタブの URL を映す。 iframe は URL ごとに 1 つ持ち、 タブを
 // 切り替えても前の物は破棄せず畳む (= 戻った時に読み直さない)。
+//
+// An extension this screen has no address for (= `frameUrl` is null) gets no frame: the band says so.
 //
 // 宣言が `view: 'page'` の拡張は、 帯ではなく頁として開く (= 入力欄の上の残り全部を使う。 メッセージの
 // 一覧と端末は、 開いている間その場所を譲る)。 頁には決める高さが無いので、 取っ手も全画面も出さない。
@@ -54,7 +56,7 @@ export default function ExtensionHost() {
   const isShown = (frame) => frame.id === open?.id && frame.url === openUrl
   // 映す物を mount 済みに加える (= render 中の state 調整、 初めて映す時の 1 回だけ走る)。 並びは足した順の
   // まま変えない (= iframe は DOM の中で動かすと読み直される)。
-  if (open && !frames.some(isShown)) {
+  if (openUrl && !frames.some(isShown)) {
     setFrames([...frames, { id: open.id, url: openUrl }])
   }
   const page = open !== null && open.view === 'page'
@@ -63,7 +65,8 @@ export default function ExtensionHost() {
     const ext = extensions.find((other) => other.id === frame.id)
     return ext ? [{ ...frame, title: ext.title }] : []
   })
-  if (mounted.length === 0) return null
+  const unopenable = open !== null && openUrl === null
+  if (mounted.length === 0 && !unopenable) return null
 
   return (
     <div
@@ -81,7 +84,10 @@ export default function ExtensionHost() {
           data-testid={`extension-iframe-${frame.id}`}
         />
       ))}
-      {open && !page && (
+      {unopenable && (
+        <p className="extension-unopenable" data-testid="extension-unopenable">{t('extensions.unopenable')}</p>
+      )}
+      {openUrl && !page && (
         <button
           className="extension-ctrl-btn extension-ctrl-full"
           onClick={() => setFullId(full ? null : open.id)}

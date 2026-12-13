@@ -5,16 +5,13 @@
 #   - 行頭 `#` はコメント、 空行は無視
 #
 # 追加判断:
-#   - A: 名前衝突だが概念違い (= moonlight available vs Web Push available)
+#   - A: 名前衝突だが概念違い
 #   - B: setter export だが意図的に外部公開 (= 将来配線予定、 reset 系)
 #   - C: heuristic が拾った position:absolute だが親 wrapper の relative を別 css file 経由で
 #        正しく持っているもの。 個別確認済の case は理由を comment で残す
 
 # === A: 状態二重管理 偽陽性 ===
-
-# screenshare の moonlight capability (= /moonlight/ probe 結果) と state/push.available
-# (= iOS 16.4+ Web Push 可用性) は同名だが完全に別概念。 detector の name match heuristic 限界。
-A:frontend/src/features/screenshare/useMoonlightAvailable.js:12:available
+# (現状なし)
 
 # === B: 意図的に残してる setter export ===
 # (現状なし、 audit B = 0 達成済)
@@ -33,15 +30,13 @@ C:frontend/src/layout/App.css:649:.attach-remove
 C:frontend/src/features/chat/MessageItem.css:23:.scroll-btn
 C:frontend/src/features/chat/MessageItem.css:41:.scroll-dot
 C:frontend/src/features/chat/MessageRenderer.css:64:.md-code-copy
-C:frontend/src/features/screenshare/MoonlightFrame.css:43:.moonlight-ctrl-right
-C:frontend/src/features/screenshare/MoonlightFrame.css:75:.moonlight-error
 C:frontend/src/features/session-drawer/SessionDrawer.css:80:.drawer-global-popup
 C:frontend/src/features/tasks/ActivityBar.css:80:.ab-todos-bar-fill
 # ⋯ メニューの dropdown popup: 親 .more-menu-root が position:relative の anchor、
 # 意図した absolute positioning (= 2026-09-23 に上部バーからステータスバーへ移設)。
 C:frontend/src/features/status-bar/StatusBar.css:102:.more-menu-popup
-# 拡張の枠の ⛶ ボタン: 直接の親 .extension-band が position:relative (= 全画面時は fixed) の anchor で、
-# 画面共有の .moonlight-ctrl-right と同じ意図した absolute positioning。
+# 拡張の枠の ⛶ ボタン: 直接の親 .extension-band が position:relative (= 全画面時は fixed) の anchor の、
+# 意図した absolute positioning。
 C:frontend/src/features/extensions/ExtensionHost.css:45:.extension-ctrl-btn
 # 拡張の一覧の dropdown popup: 親 .ext-menu-root が position:relative の anchor、 意図した absolute positioning。
 C:frontend/src/features/extensions/ExtensionMenu.css:9:.ext-menu-popup

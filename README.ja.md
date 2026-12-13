@@ -47,12 +47,8 @@
 
 ### 追加機能 (任意セットアップ)
 
-- **デスクトップ画面共有**: [Sunshine](https://github.com/LizardByte/Sunshine) +
-  [moonlight-web-stream](https://github.com/MrCreativ3001/moonlight-web-stream) 経由でホスト機
-  デスクトップを PWA 内に映してタッチ遠隔操作する。 詳細は
-  [docs/setup/path-b-screenshare.md](docs/setup/path-b-screenshare.md)
 - **拡張**: 自作の Web アプリを上部バー右端の 🧩 から開き、 チャットの上に帯で出す。 アプリは別プロセスで
-  動かし、 Tailscale Serve 経由で載せる。 開いている間もチャット入力欄は使え、 畳んでもアプリは
+  動かし、 Tailscale Serve の別の port (= 別の origin) に載せる。 開いている間もチャット入力欄は使え、 畳んでもアプリは
   動き続ける。 詳細は [docs/setup/extensions.md](docs/setup/extensions.md)
 
 ## アーキテクチャ
@@ -65,9 +61,7 @@
        │                    ├─▶ │   │   subprocess     │
        │                    │   │   └ Web Push (VAPID) │
    ホーム画面追加で             │   │                      │
-   standalone 起動           │   │ moonlight-web-stream │ ← 任意
-                            │   │   └ Sunshine         │ ← 任意
-                            │   └──────────────────────┘
+   standalone 起動           │   └──────────────────────┘
                             │              ↕ Tailscale
                             └──────────────┘
 ```
@@ -103,10 +97,9 @@ WebSocket (`/ws/pty/{sid}`, `/views/ws`, `/jsonl/stream/{sid}`) や `/sessions/*
 
 利用者向け動線は `task` コマンドに統一済 (= [go-task](https://taskfile.dev) 必須、 macOS は `brew install go-task/tap/go-task`)。 `task --list` で全 task 一覧。 `task setup` は `~/.claude/settings.json` / shell rc 等の user-global 設定は変更しない (= 既存設定への意図しない上書き回避)。 下記前提 4 点は利用者側で対応。
 
-2 段階構成:
+セットアップの手引き:
 
 - **Path A** (= チャット + 通知のみ): [docs/setup/path-a-chat.md](docs/setup/path-a-chat.md)
-- **Path B** (= 上記 + デスクトップ画面共有): [docs/setup/path-b-screenshare.md](docs/setup/path-b-screenshare.md)
 - **Windows (WSL2)** の場合: [docs/setup/windows-wsl.md](docs/setup/windows-wsl.md)
 
 ### 前提 (= 詰まりやすい 4 点、 task setup の前に潰す)
@@ -182,13 +175,13 @@ LaunchAgent KeepAlive で自動起動するはずなので、 まず `task statu
 ## Troubleshooting
 
 代表的なつまずきポイントと復旧手順は [docs/troubleshooting/troubleshoot.md](docs/troubleshooting/troubleshoot.md) に集約
-(Chromium 系の HTTPS 証明書エラー、 Sunshine encoder hang、 moonlight ペアリング破損、
+(Chromium 系の HTTPS 証明書エラー、 Sunshine encoder hang、
 `__pycache__` import 事故、 PWA bundle 更新の流れ、 セッション終了後の claude_sid 復旧、 等)。
 
 ## ドキュメント
 
 - 利用者向けガイドの目次: [docs/README.md](docs/README.md)
-- セットアップ手順: [docs/setup/path-a-chat.md](docs/setup/path-a-chat.md) (Path A、 macOS / Linux 最短) / [docs/setup/path-b-screenshare.md](docs/setup/path-b-screenshare.md) (画面共有を足す) / [docs/setup/windows-wsl.md](docs/setup/windows-wsl.md) (Windows)
+- セットアップ手順: [docs/setup/path-a-chat.md](docs/setup/path-a-chat.md) (Path A、 macOS / Linux 最短) / [docs/setup/windows-wsl.md](docs/setup/windows-wsl.md) (Windows)
 - 困ったとき: [docs/troubleshooting/troubleshoot.md](docs/troubleshooting/troubleshoot.md)
 - 設定リファレンス: [docs/reference/config.md](docs/reference/config.md)
 
@@ -200,12 +193,8 @@ Apache License 2.0 (`LICENSE` / `NOTICE` 参照)。
 
 依存 OSS の license audit (2026-06-29): backend Python deps + frontend npm production deps は全て **permissive** (MIT / BSD / Apache-2.0 / ISC / MPL-2.0 weak copyleft / PSF / CC0-1.0)、 strong copyleft (GPL / AGPL / LGPL / SSPL) はゼロ。 全 dependency の per-package listing + license summary は [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 参照。
 
-Sunshine / moonlight-web-stream は GPL-3.0 だが、 本リポジトリはこれらをバンドル / リンクせず、 別プロセスとして起動し HTTP / WebRTC 経由で連携するため GPL copyleft は波及しない (= FSF GPL FAQ「プロセス分離は通常 derivative work には当たらない」 に依拠)。 とくに moonlight-web-stream は PWA frontend が `<iframe src="/moonlight/">` で読み込むだけで、 ユーザが個別に build / 別プロセス起動した web server を Tailscale Serve でリバプロするだけ (= 本リポは source / binary を含まない、 iframe は separate document context = aggregation であり derivative work でない)。 端末側 Moonlight client (= iOS / Android / PC native アプリ) は本リポの経路に居ない (= PWA はブラウザ完結で moonlight-web-stream のみ使用)。
-
 派生物では `NOTICE` を保持し、 改変した主要ファイルにその旨を明記すること (Apache-2.0 §4)。 依存追加 / 削除 / version bump 時は `task gen-notices` で `THIRD_PARTY_NOTICES.md` を再生成。
 
 ## 謝辞
 
 - [Claude Code](https://docs.claude.com/en/docs/claude-code) — Anthropic 公式 CLI
-- [Sunshine](https://github.com/LizardByte/Sunshine) — 自己ホスト型ゲームストリームサーバ
-- [moonlight-web-stream](https://github.com/MrCreativ3001/moonlight-web-stream) — Sunshine をブラウザ WebRTC で受ける bridge

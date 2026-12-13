@@ -17,8 +17,6 @@
    ホーム画面追加 → PWA       │     │   ├ push/ usage/ fork/ (= 機能ごと)    │
                             │     │   └ _common/  (= 共有状態 + path + 設定) │
                             │     │                                          │
-                            │     │ moonlight-web-stream                    │ ← 任意 (Path B)
-                            │     │   └ Sunshine                            │
                             │     └─────────────────────────────────────────┘
                             │              ↕ Tailscale (= tailnet 内 only)
                             └──────────────┘

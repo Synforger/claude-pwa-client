@@ -255,8 +255,10 @@ class GetExtensionsResponseItem(BaseModel):
     title: str  # 一覧の名前と iframe の title (= 未指定なら id)
     icon: str  # 🧩 の一覧で名前の前に出す文字 (= 未指定なら 🧩)
     path: str  # /ext/<id>/ (= id から導出、 config には書かない)
+    https_port: Optional[int] = None  # 拡張を client と別の origin で配る https の port。 画面は自分の hostname のこの port の path を開く (= config に無ければ key ごと無い)
+    local_url: Optional[str] = None  # 画面を loopback の address で開いている時に https_port の代わりに開く URL (= config の urls.local。 無ければ key ごと無い)
     view: Literal["band", "page"]  # 開き方。 band = チャットの上の帯、 page = 入力欄の上を全部使う頁 (= 未指定なら band)
-    url: Optional[str] = None  # 枠に path の代わりに出す URL (= config の urls.default。 無ければ key ごと無い)
+    url: Optional[str] = None  # 枠に拡張の置き場の代わりに出す URL (= config の urls.default。 無ければ key ごと無い)
     tab_urls: Optional[dict[str, Any]] = None  # タブの id → そのタブの段の URL (= urls.tiers の行が当たるタブだけが並ぶ)。 urls.tiers を持つ拡張だけにある key
 
 

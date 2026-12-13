@@ -44,9 +44,7 @@ See `README.md § セキュリティモデル` for the same description in Japan
 
 - Attacks **from inside** the tailnet (= violates the documented threat model; users opting into multi-tenant tailnet must add auth themselves)
 - DoS / resource exhaustion (= personal host, capacity is the operator's concern)
-- Vulnerabilities in **separate processes** invoked over HTTP/WebRTC: Sunshine, moonlight-web-stream, Tailscale daemon, Claude Code CLI, `claude-agent-sdk`. Please report those upstream:
-  - Sunshine → https://github.com/LizardByte/Sunshine/security
-  - moonlight-web-stream → https://github.com/MrCreativ3001/moonlight-web-stream
+- Vulnerabilities in **separate processes** invoked over HTTP: Tailscale daemon, Claude Code CLI, `claude-agent-sdk`. Please report those upstream:
   - Claude Code / claude-agent-sdk → https://docs.claude.com/en/docs/claude-code
   - Tailscale → https://tailscale.com/security/
 

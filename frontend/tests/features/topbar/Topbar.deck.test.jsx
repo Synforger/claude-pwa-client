@@ -5,7 +5,6 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, act } from '@testing-library/react'
 
 vi.mock('../../../src/features/status-bar/useStatus.js', () => ({ useStatus: () => null }))
-vi.mock('../../../src/features/screenshare/useMoonlightAvailable.js', () => ({ useMoonlightAvailable: () => false }))
 vi.mock('../../../src/features/extensions/ExtensionMenu.jsx', () => ({ default: () => null }))
 // The Deck button takes the unified stream in; these tests have no stream (jsdom has no EventSource).
 vi.mock('../../../src/features/deck/useDeckChannel.js', () => ({ useDeckChannel: () => {} }))

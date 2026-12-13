@@ -39,7 +39,7 @@ tailscale serve reset         # 全 serve 設定をクリア
 tailscale serve --bg http://localhost:8765    # backend を / に再マウント
 ```
 
-複数の path mount (= `/` に backend + `/moonlight` に moonlight-web-stream) を併用する
+複数の mount (= `/` に backend と、 [拡張](../setup/extensions.md) の port) を併用する
 場合は `tailscale serve status` で意図通りに登録されているか確認する。
 
 ## backend: import 事故 / `__pycache__` 残骸
@@ -232,29 +232,3 @@ kill -9 <sunshine pid>    # SIGKILL
 
 OS 再起動経由では発生しない。 SIGTERM 経路を避け SIGKILL → KeepAlive respawn を運用標準
 にすると安定する。
-
-## moonlight-web-stream: ペアリング cert 不整合の復旧
-
-ホスト再起動の挙動で moonlight-web-stream の `data.json` 内 `pair_info` と Sunshine の
-`named_devices` 内 cert が不整合になる場合がある。
-
-復旧手順:
-
-1. moonlight-web-stream の `data.json` の `hosts` エントリを空にする
-2. moonlight-web-stream を再起動
-3. PWA から Add Host → Pair で PIN を表示
-4. Sunshine admin (`https://localhost:47990`) の PIN タブで入力 → Send
-5. 再ペアリング完了
-
-## 音声が出ない (macOS + BlackHole 構成)
-
-[Path B](../setup/path-b-screenshare.md) の音声ルーティングで BlackHole を audio_sink に
-設定すると、 PWA 未接続時にもホスト本体スピーカーから音が出なくなる。 これは出力先が
-BlackHole に固定されているため。
-
-`switchaudio-osx` + LaunchAgent で「PWA 接続中だけ BlackHole に切り替え、 接続終了時に
-元の出力に戻す」常駐スクリプトを動かす運用が前提。 詳細手順は
-[Path B](../setup/path-b-screenshare.md) の「音声を PWA に流す」 section を参照。
-
-スクリプトが死んでいると BlackHole に固定されたままになるので、 `launchctl list` で
-`com.example.sunshine-audio-switch` が動いているか確認する。

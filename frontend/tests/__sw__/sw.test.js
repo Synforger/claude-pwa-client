@@ -86,12 +86,9 @@ describe('sw.js fetch strategy', () => {
   })
 
   it.each([
-    ['/moonlight/', 'navigate', 'iframe'],
-    ['/moonlight/stream.html', 'navigate', 'document'],
     ['/ext/notes/', 'navigate', 'iframe'],
     ['/ext/notes/', 'navigate', 'document'],
     ['/ext/notes/icon.svg', 'no-cors', 'image'],
-    ['/moonlight/logo.png', 'no-cors', 'image'],
     ['/file/view/home/me/pages/deck/index.html', 'navigate', 'document'],
     ['/file/view/home/me/pages/deck/cam/a.png', 'no-cors', 'image'],
   ])('never intercepts embedded app %s (%s / %s)', async (pathname, mode, destination) => {
@@ -218,13 +215,13 @@ describe('sw.js moves the screens that cannot move themselves, when a new worker
 
   it('leaves frames and the embedded apps alone, and counts the apps but not the frames', async () => {
     const frame = screenAt('c1', '/', { frameType: 'nested' })
-    const embedded = [screenAt('c2', '/ext/fixture/'), screenAt('c3', '/moonlight/'), screenAt('c4', '/file/page.html')]
+    const embedded = [screenAt('c2', '/ext/fixture/'), screenAt('c4', '/file/page.html')]
     const sw = loadSw({ replacing: true, screens: [frame, ...embedded] })
     await install(sw)
     await activate(sw)
     expect([frame, ...embedded].flatMap((screen) => screen.navigated)).toEqual([])
     expect(sw.logs).toEqual([
-      { stage: 'update:sw-navigate', moved: [], announced: 0, controlled: 4, skippedVisible: 0, skippedOther: 3 },
+      { stage: 'update:sw-navigate', moved: [], announced: 0, controlled: 3, skippedVisible: 0, skippedOther: 2 },
     ])
   })
 

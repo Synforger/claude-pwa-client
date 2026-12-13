@@ -24,7 +24,6 @@ const REQUIRED = [
   'push-notify',
   'fork',
   'status-bar',
-  'screenshare',
   'extensions',
   'terminal',
   'agent-message',

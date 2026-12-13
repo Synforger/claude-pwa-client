@@ -257,7 +257,7 @@ def _accounts() -> dict[str, Any]:
 
 
 # --- 拡張 (= 別 repo のアプリを iframe で嵌める口) ---
-# 拡張の置き場は `/ext/<id>/` に固定する (= config に path を書かせない)。 id は URL の 1 段と
+# 拡張の置き場の path は `/ext/<id>/` に固定する (= config に path を書かせない)。 id は URL の 1 段と
 # DOM の識別子にそのまま使うので、 英小文字・数字・ハイフンの 32 文字までに絞る。
 EXTENSION_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,31}$")
 EXTENSION_DEFAULT_ICON = "🧩"
@@ -268,6 +268,8 @@ EXTENSION_DEFAULT_VIEW = "band"
 # The shape of the mark that keys a row of `urls.tiers` (what `accounts.tier_account_settings.tier_mark` makes; this
 # layer cannot import it).
 EXTENSION_TIER_MARK_RE = re.compile(r"^[0-9a-f]{12}$")
+# The port `tailscale serve` publishes the client itself on: an extension given it would share the client's origin.
+EXTENSION_CLIENT_HTTPS_PORT = 443
 
 
 def _is_web_url(value: object) -> bool:
@@ -280,11 +282,18 @@ def _is_web_url(value: object) -> bool:
     return parts.scheme in ("http", "https") and bool(parts.netloc)
 
 
-def _scan_extension_urls(raw: object, where: str) -> tuple[dict[str, object], list[str]]:
-    """The `urls` of one extension, which put an address of its own in the frame instead of `/ext/<id>/`: `default` for
-    every tab, `tiers` for the tabs of a tier, keyed by the tier's mark as in `tier_accounts`.
+def _is_extension_port(value: object) -> bool:
+    if not isinstance(value, int) or isinstance(value, bool):
+        return False
+    return 0 < value <= 65535 and value != EXTENSION_CLIENT_HTTPS_PORT
 
-    Returns (the fields it adds to the extension: `url`, `tier_urls`; problems). A part that cannot be used is left out
+
+def _scan_extension_urls(raw: object, where: str) -> tuple[dict[str, object], list[str]]:
+    """The `urls` of one extension, which put an address of its own in the frame: `default` for every tab, `tiers` for
+    the tabs of a tier, keyed by the tier's mark as in `tier_accounts`, and `local` for a screen opened on this machine
+    by its loopback address, where the `https_port` of the extension is not served.
+
+    Returns (the fields it adds to the extension: `url`, `tier_urls`, `local_url`; problems). A part that cannot be used is left out
     and the extension stays.
     """
     if raw is None:
@@ -298,6 +307,11 @@ def _scan_extension_urls(raw: object, where: str) -> tuple[dict[str, object], li
             fields["url"] = raw["default"]
         else:
             problems.append(f"{where}.urls.default: it must be an http(s) address")
+    if "local" in raw:
+        if _is_web_url(raw["local"]):
+            fields["local_url"] = raw["local"]
+        else:
+            problems.append(f"{where}.urls.local: it must be an http(s) address")
     tiers = raw.get("tiers", {})
     if not isinstance(tiers, dict):
         return fields, problems + [f"{where}.urls.tiers: it must be an object"]
@@ -318,7 +332,8 @@ def _scan_extension_urls(raw: object, where: str) -> tuple[dict[str, object], li
 def _scan_extensions() -> tuple[list[dict[str, object]], list[str]]:
     """config.json の `extensions` を (= 採用した拡張, 書き損じの指摘) に分ける。
 
-    捨てるのは id が不正な 1 件だけで、 残りは生かす (= 1 件の書き損じで全拡張が消えない)。
+    捨てるのは id か `https_port` が不正な 1 件だけで、 残りは生かす (= 1 件の書き損じで全拡張が消えない)。
+    `https_port` の書き損じを外して採用すると client と同じ origin に載るので、 その 1 件ごと捨てる。
     `view` の書き損じは捨てずに既定の開き方で採用する (= 拡張は使えるまま、 指摘だけ残す)。
     `urls` の書き損じも同じで、 使えない所だけを外す (= `_scan_extension_urls`)。
     指摘の文面は起動時の warn にそのまま使う。
@@ -341,6 +356,13 @@ def _scan_extensions() -> tuple[list[dict[str, object]], list[str]]:
         if ext_id in seen:
             problems.append(f"config.extensions[{i}] dropped: duplicate id {ext_id!r}")
             continue
+        own_port = entry.get("https_port")
+        if "https_port" in entry and not _is_extension_port(own_port):
+            problems.append(
+                f"config.extensions[{i}] dropped: https_port must be a port number "
+                f"other than {EXTENSION_CLIENT_HTTPS_PORT}"
+            )
+            continue
         seen.add(ext_id)
         title = entry.get("title")
         icon = entry.get("icon")
@@ -353,6 +375,10 @@ def _scan_extensions() -> tuple[list[dict[str, object]], list[str]]:
             view = EXTENSION_DEFAULT_VIEW
         url_fields, url_problems = _scan_extension_urls(entry.get("urls"), f"config.extensions[{i}]")
         problems.extend(url_problems)
+        if own_port is not None:
+            url_fields["https_port"] = own_port
+        elif url_fields.pop("local_url", None):
+            problems.append(f"config.extensions[{i}].urls.local: only an extension with https_port reads it")
         accepted.append({
             "id": ext_id,
             "title": title if isinstance(title, str) and title else ext_id,

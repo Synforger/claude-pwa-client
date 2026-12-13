@@ -358,19 +358,22 @@ program がタブの一覧を自分の file に書き、 client がその行を 
 
 ```json
 "extensions": [
-  { "id": "<id>", "title": "<name>", "icon": "🎛" },
+  { "id": "<id>", "title": "<name>", "icon": "🎛", "https_port": 8444 },
   { "id": "<id>", "title": "<name>", "icon": "📄", "view": "page" }
 ]
 ```
 
-- `id`: 英小文字・数字・ハイフンの 32 文字まで (= 先頭はハイフン不可)。 拡張は `/ext/<id>/` に固定で
-  載り、 path は config に書かない
+- `id`: 英小文字・数字・ハイフンの 32 文字まで (= 先頭はハイフン不可)。 拡張の path は `/ext/<id>/` に固定で、
+  config に書かない
+- `https_port` (任意): 拡張を配る https の port (= 443 以外)。 画面は `https://<今の host 名>:<https_port>/ext/<id>/`
+  を開き、 client と同じ origin では開かない。 書かないと client の origin の `/ext/<id>/` を開く
 - `title` (任意): 未指定なら `id`
 - `icon` (任意): 未指定なら 🧩
 - `view` (任意): 開き方。 `"band"` (= 未指定の時) はチャットの上の帯、 `"page"` は入力欄の上を全部使う頁
-- `urls` (任意): `/ext/<id>/` の代わりに枠に出す URL。 タブの段ごとに変えられる (= [extension-urls.md](extension-urls.md))
+- `urls` (任意): 拡張の置き場の代わりに枠に出す URL (= タブの段ごとに変えられる) と、 画面を loopback で開いた時の
+  `local` (= [extension-urls.md](extension-urls.md))
 
-不正な entry (= id の書式違反 / id の重複) はその 1 件だけ捨て、 起動ログに理由を出す。 `view` の
+不正な entry (= id の書式違反 / id の重複 / `https_port` が port でないか 443) はその 1 件だけ捨て、 起動ログに理由を出す。 `view` の
 書き損じは拡張を捨てずに帯として載せ、 起動ログに指摘を出す。 拡張の
 載せ方は [../setup/extensions.md](../setup/extensions.md)。
 

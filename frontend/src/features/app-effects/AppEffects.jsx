@@ -1,7 +1,6 @@
 // AppShell.jsx に残っていた app-wide effect 群を 1 経路に集約する不可視 component
 // (= W2 Phase F-5、 2026-06-29)。 旧 AppShell.jsx の以下責務を物理移送、 ロジック改変ゼロ:
 //   - viewModes localStorage write (= ui.viewModes 変化で lsSet)
-//   - document.visibilityState=hidden で desktopOpen overlay を強制 close
 //   - useReadOnSessionOpen(activeSid) (= active タブ切替で既読化)
 //   - useDeepLink(setActiveId) (= ?ses= URL から session 切替、 Phase J-5 で hook 一本化、
 //     旧 AppShell 由来の inline duplicate useEffect は削除済)
@@ -31,7 +30,6 @@ import { useCompositionClose } from './useCompositionClose.js'
 import {
   subscribe as subscribeUi,
   getSnapshot as getUiSnapshot,
-  setOverlay,
   hydrate as hydrateUi,
 } from '../../state/ui.js'
 import { lsGet, lsSet } from '../../_common/storage.js'
@@ -59,15 +57,6 @@ export default function AppEffects() {
   // viewModes を localStorage に書き戻す (= 旧 useViewMode の `useEffect(() => lsSet(KEY, viewModes))`
   // と同等)。 hydrate は module load 時に済ませているので、 ここは write 専任。
   useEffect(() => { lsSet(VIEW_MODES_LS_KEY, ui.viewModes) }, [ui.viewModes])
-
-  // 画面共有 (= Sunshine ストリーム) は見てる間だけ生かす。 PWA がバックグラウンド / 画面ロック
-  // に入ったら iframe を unmount して WebRTC を切る。 復帰時は自動再開せず、 ユーザが 🖥 を再タップ
-  // して開き直す。
-  useEffect(() => {
-    const onHidden = () => { if (document.hidden) setOverlay('desktopOpen', false) }
-    document.addEventListener('visibilitychange', onHidden)
-    return () => document.removeEventListener('visibilitychange', onHidden)
-  }, [])
 
   // backend / 通知 / deep link 系の effect は feature ごとの hook に分散 (= W2 Phase C 移送済)
   useReadOnSessionOpen(activeSid)

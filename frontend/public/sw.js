@@ -17,10 +17,10 @@
 // activate せず、 開いたままの画面が差し替えで消えた chunk を読みに行く状態を作ったので build に移した。
 const SHELL_CACHE = 'claude-pwa-shell-__BUILD_ID__'
 
-// iframe に嵌める別アプリの置き場 (= 画面共有 / 拡張) と、 backend の file の口 (= HTML の page と隣の画像)。
+// iframe に嵌める別アプリの置き場 (= 拡張) と、 backend の file の口 (= HTML の page と隣の画像)。
 // 本体のアプリシェルではないので SW は一切介入しない (= 保存しない、 cache から返さない)。 file の口を
 // 外し忘れると、 PWA の画面ごと開いた HTML が `/` として保存され、 圏外で開くと本体の代わりにそれが出る。
-const EMBEDDED_PREFIXES = ['/moonlight/', '/ext/', '/file/']
+const EMBEDDED_PREFIXES = ['/ext/', '/file/']
 
 // Screens that run `src/_common/appUpdate.js` move themselves to a new build (when nobody is looking at them), and say
 // so with a message of this type (`announceSelfUpdating`). A screen of an older build has no such code and no check of

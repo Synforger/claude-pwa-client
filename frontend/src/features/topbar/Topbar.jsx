@@ -20,7 +20,6 @@ import {
 import { useT } from '../../i18n/t.js'
 import { useStatus } from '../status-bar/useStatus.js'
 import { isApiTab } from '../../_common/apiTab.js'
-import { useMoonlightAvailable } from '../screenshare/useMoonlightAvailable.js'
 import ExtensionMenu from '../extensions/ExtensionMenu.jsx'
 import { useDockedDrawer } from '../session-drawer/useDockedDrawer.js'
 import { setDrawerOpen } from '../session-drawer/dockedDrawerOpen.js'
@@ -52,7 +51,6 @@ export default function Topbar() {
   // topbar の 📑 ボタン (= plan 承認待ち) は status.pending_plan で出すかを判定し、 click で
   // ui.overlays.planOpen を立てる。 PlanApprovalBubble 本体の render + auto-close は ChatPanel が担う。
   const status = useStatus(activeSession)
-  const moonlightAvailable = useMoonlightAvailable()
 
   return (
     <header className="topbar">
@@ -74,7 +72,7 @@ export default function Topbar() {
       )}
       {/* topbar 右側のアイコン群。 並びは左→右で ⭐ お気に入り → 🗂 Deck → 📋 メモ →
           (📑 plan 承認、 条件付き) → (🔊 声、 声を持つ agent のタブだけ) →
-          🖥 モニター → 🧩 拡張。 */}
+          🧩 拡張。 */}
       {activeViewMode === 'chat' && activeSid && (
         <button
           className="topbar-icon-btn"
@@ -123,17 +121,6 @@ export default function Topbar() {
           data-testid="permission-window-open-button"
         >
           🔐
-        </button>
-      )}
-      {moonlightAvailable && (
-        <button
-          className={`screen-toggle ${ui.overlays.desktopOpen ? 'active' : ''}`}
-          onClick={() => setOverlay('desktopOpen', !ui.overlays.desktopOpen)}
-          aria-label={t('topbar.screenshare_label')}
-          title={ui.overlays.desktopOpen ? t('topbar.screenshare_close') : t('topbar.screenshare_open')}
-          data-testid="screenshare-toggle"
-        >
-          🖥
         </button>
       )}
       {/* 拡張の差し口: 🧩 1 個で、 押すと届く拡張の一覧 (= ExtensionMenu)。 右端に置く

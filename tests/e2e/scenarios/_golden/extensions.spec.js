@@ -70,16 +70,29 @@ test.describe('golden: extensions', () => {
     await expect(born).toHaveText(bornAt)
   })
 
-  test('opening screenshare collapses the extension band', async ({ page, request }) => {
+  test('an extension with a port of its own is framed from another origin, which cannot read what the screen stored', async ({ page, request, baseURL }) => {
     await seedSession(request, 'e2e-chat-golden')
-    await page.goto('/', { waitUntil: 'domcontentloaded' })
-    await page.evaluate(() => localStorage.setItem('cpc_e2e_moonlight', '1'))
+    // The screen is on the loopback address, so the frame takes the local address: the other loopback name of the
+    // same test backend, which is another origin.
+    const other = new URL('/ext/fixture/', baseURL)
+    other.hostname = other.hostname === 'localhost' ? '127.0.0.1' : 'localhost'
+    await page.route((url) => url.pathname === '/extensions', async (route) => {
+      const list = await (await route.fetch()).json()
+      await route.fulfill({
+        json: list.map((ext) => (ext.id === 'fixture' ? { ...ext, https_port: 8444, local_url: other.href } : ext)),
+      })
+    })
     await openClient(page, { sid: SID })
 
     await page.locator('[data-testid=extension-menu-toggle]').click()
-    await expect(page.locator('[data-testid=extension-band]')).not.toHaveClass(/collapsed/)
-    await page.locator('[data-testid=screenshare-toggle]').click()
-    await expect(page.locator('[data-testid=extension-band]')).toHaveClass(/collapsed/)
+    const frame = page.locator('[data-testid=extension-iframe-fixture]')
+    await expect(frame).toHaveAttribute('src', other.href)
+    await expect(page.frameLocator('[data-testid=extension-iframe-fixture]').locator('#born')).not.toHaveText('')
+    const inside = await (await frame.elementHandle()).contentFrame()
+    const reads = await inside.evaluate(() => {
+      try { return window.parent.localStorage.length >= 0 } catch { return false }
+    })
+    expect(reads).toBe(false)
   })
 
   test('dragging the bottom handle resizes the band and the height survives a reload', async ({ page, request }) => {

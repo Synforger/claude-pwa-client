@@ -2,10 +2,10 @@
 
 - GET /extensions : config.json の `extensions` を検証済みの形で返す
 
-本体は拡張の中身を知らない。 返すのは名前・アイコン・置き場 (= `/ext/<id>/`) と、 config が `urls` を
-持つ拡張ではその URL (= 全部のタブの物と、 段の行が当たるタブの物)。 拡張への経路は Tailscale Serve が
-持つ (= backend は proxy しない)。 届くかどうかの判定は frontend が各 path に HEAD を投げて行う
-(= URL を持つ拡張は判定せずに出す)。
+本体は拡張の中身を知らない。 返すのは名前・アイコン・置き場の path (= `/ext/<id>/`)・client と別の origin で
+配る拡張の `https_port` と `local_url`・config の `urls` が持つ URL (= 全部のタブの物と、 段の行が当たる
+タブの物)。 拡張への経路は Tailscale Serve が持つ (= backend は proxy しない)。 開く URL を組むのと、
+届くかどうかの判定 (= path への HEAD。 別の origin の拡張は判定せずに出す) は frontend が行う。
 """
 from __future__ import annotations
 

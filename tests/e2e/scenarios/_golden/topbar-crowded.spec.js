@@ -1,10 +1,8 @@
 // Golden path: the topbar in its most crowded form still fits a phone. Every button it can show is there at once:
-// ⭐, 📋, 📑 (a plan waits for approval), 🔐 (a permission window is open), 🖥 (screen sharing is
-// set up) and 🧩. The rightmost button must stay on the screen at 375 and 390 px, the widths of the phones the screen
+// ⭐, 📋, 📑 (a plan waits for approval), 🔐 (a permission window is open) and 🧩. The rightmost button must stay on the screen at 375 and 390 px, the widths of the phones the screen
 // is used on.
 //
-// The plan and the permission window are put into the tab's status through the e2e doors, screen sharing through the
-// e2e localStorage switch.
+// The plan and the permission window are put into the tab's status through the e2e doors.
 
 import { test, expect } from '@playwright/test'
 import { seedSession } from '../../helpers/fixture.js'
@@ -17,8 +15,6 @@ test.describe('golden: topbar', () => {
   test('the most crowded topbar keeps every button on a phone screen', async ({ page, request }, testInfo) => {
     await seedSession(request, 'e2e-chat-golden')
     await openClient(page, { sid: SID })
-    await page.evaluate(() => localStorage.setItem('cpc_e2e_moonlight', '1'))
-    await page.reload({ waitUntil: 'domcontentloaded' })
 
     try {
       const plan = await request.post(`/debug/e2e/inject-pending-plan/${SID}`, {
@@ -32,7 +28,6 @@ test.describe('golden: topbar', () => {
 
       await expect(page.locator('[data-testid=plan-approval-open-button]')).toBeVisible({ timeout: 15_000 })
       await expect(page.locator('[data-testid=permission-window-open-button]')).toBeVisible()
-      await expect(page.locator('[data-testid=screenshare-toggle]')).toBeVisible()
 
       for (const width of PHONE_WIDTHS) {
         await page.setViewportSize({ width, height: 844 })
