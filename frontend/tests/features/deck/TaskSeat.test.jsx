@@ -40,7 +40,7 @@ const optionLabels = (testId) => [...screen.getByTestId(testId).querySelectorAll
 const shown = {
   list: () => screen.queryAllByTestId('deck-list-row').map((node) => node.querySelector('[data-testid="deck-list-title"]').textContent),
   kanban: () => screen.queryAllByTestId('deck-kanban-title').map((node) => node.textContent),
-  gantt: () => screen.queryAllByTestId('deck-gantt-title').map((node) => node.textContent),
+  gantt: () => screen.queryAllByTestId('deck-gantt-row').filter((node) => node.getAttribute('data-kind') === 'task').map((node) => node.querySelector('.deck-gantt-title-text').textContent),
 }
 const READY = { list: 'deck-list-book', kanban: 'deck-kanban-board', gantt: 'deck-gantt-chart' }
 

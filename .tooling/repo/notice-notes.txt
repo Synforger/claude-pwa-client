@@ -1,0 +1,2 @@
+# One `<package> | <note>` per line: what the license tools cannot list (read by .tooling/generate/gen_third_party_notices.py)
+uvloop | also Apache-2.0: the package ships LICENSE-APACHE and LICENSE-MIT
