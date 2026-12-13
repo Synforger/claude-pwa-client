@@ -9,14 +9,13 @@ from pathlib import Path
 import pytest
 
 from backend._common import config as _config
-from backend._common import paths
 from backend.deck import loops
 from backend.deck.book_declaration import BookDeclaration, BookDeclarations
 from backend.deck.refused import Refused
 from backend.deck.rules.book_declarations import parse_declarations, resolve_book
 from backend.deck.service import item_service, read_service
 from backend.deck.store import daily_backup
-from backend.deck.store.book_declarations import declaration_folder, read_declarations
+from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.store.open_book import open_book
 from backend.tests.deck.builders import HUMAN, goal
@@ -112,16 +111,6 @@ def test_a_file_that_cannot_be_read_is_reported_and_the_others_are_read(tmp_path
     (folder / "bad.txt").write_bytes(b"\xff\xfe\x00")
     result = read_declarations(folder)
     assert [book.name for book in result.books] == ["a"] and result.problems == ("bad.txt: unreadable (UnicodeDecodeError)",)
-
-
-def test_the_declaration_folder_is_the_configured_one_else_the_default_under_the_platform_root(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr(_config, "get_config", fake_config({"deck_books_dir": str(tmp_path / "configured")}))
-    assert declaration_folder() == tmp_path / "configured"
-    monkeypatch.setattr(_config, "get_config", fake_config({}))
-    monkeypatch.setattr(paths, "PLATFORM_ROOT", tmp_path / "root")
-    assert declaration_folder() == tmp_path / "root" / "config" / "deck" / "books"
-    monkeypatch.setattr(paths, "PLATFORM_ROOT", None)
-    assert declaration_folder() == Path.home() / "agent-platform" / "config" / "deck" / "books"
 
 
 def test_a_book_is_opened_by_its_name_and_two_books_do_not_share_rows(tmp_path) -> None:

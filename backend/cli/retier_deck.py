@@ -28,14 +28,12 @@ from backend.cli.retier_deck_standing import StandingRow, standing_changes
 from backend.cli.retier_map import RetierMap
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors.tier_id import make_tier_id, split_tier_id, standing_name
-from backend.deck.store.book_declarations import platform_root, read_declarations
+from backend.deck.store.book_declarations import default_declaration_folder, read_declarations
 
 #: The columns of `items` that hold a tier id
 TIER_COLUMNS = ("owner", "assignee")
 #: How long the read of a book waits for a lock another process holds
 BUSY_TIMEOUT_SEC = 5.0
-#: Where the declaration files are when the configuration names no folder
-DEFAULT_DECLARATION_PATH = ("config", "deck", "books")
 
 
 @dataclass
@@ -55,7 +53,9 @@ def declared_books(settings: dict) -> list[BookDeclaration]:
     if isinstance(configured, str) and configured.strip():
         folder = Path(configured).expanduser()
     else:
-        folder = platform_root().joinpath(*DEFAULT_DECLARATION_PATH)
+        folder = default_declaration_folder()
+        if folder is None:
+            return []
     return list(read_declarations(folder).books)
 
 
