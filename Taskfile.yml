@@ -226,10 +226,9 @@ tasks:
 
   test:
     desc: Run the backend pytest, frontend vitest and the extension's tests a change needs (+ the macOS engines on macOS); TEST_SELECT=all runs every test
+    deps: [install:backend, install:frontend]
     cmds:
-      - task: test:backend
-      - task: test:frontend
-      - task: test:vscode
+      - uv run python -m scripts.ci.run_tests all
       - task: test:engines
 
   test:engines:

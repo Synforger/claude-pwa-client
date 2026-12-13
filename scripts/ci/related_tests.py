@@ -22,6 +22,7 @@ runs after each merge (TEST_SELECT=all on a push to the base branch), so a test 
 
 from __future__ import annotations
 
+import functools
 import posixpath
 from collections.abc import Callable, Mapping
 from typing import NamedTuple
@@ -47,16 +48,22 @@ NO_TEST_PATHS = (
 )
 
 
+class Rules(NamedTuple):
+    """What the repository declares about paths; cheap to read, so it is read before any change is looked at."""
+
+    shares_everything: Callable[[str], bool]  # the path is one that every test shares
+    needs_no_test: Callable[[str], bool]  # the path is one that no test reads (docs)
+
+
 class Facts(NamedTuple):
-    """What the repository says, read once by the caller; every path is from the repository's root."""
+    """What the repository's files say; dear to read (every Python file is parsed), so `choose` asks for it only when
+    a changed path needs it. Every path is from the repository's root."""
 
     backend_tests: frozenset[str]
     frontend_tests: frozenset[str]
     contract_rows: tuple[tuple[str, str], ...]  # (guarded thing, test file) of the backend's table
     import_graph: Mapping[str, frozenset[str]]  # Python file (backend, scripts) -> files it imports
     test_texts: Mapping[str, str]  # text of every backend and frontend test file
-    shares_everything: Callable[[str], bool]  # the path is one that every test shares
-    needs_no_test: Callable[[str], bool]  # the path is one that no test reads (docs)
 
 
 class Plan(NamedTuple):
@@ -109,30 +116,21 @@ def _tests_reaching(path: str, facts: Facts) -> set[str]:
     return {test for test in reaching if test in facts.backend_tests or test in facts.frontend_tests}
 
 
-def choose(changes: tuple[str, ...], facts: Facts) -> Plan:
-    """The plan for the changed paths (see the list at the top of this file)."""
+def choose(changes: tuple[str, ...], rules: Rules, read_facts: Callable[[], Facts]) -> Plan:
+    """The plan for the changed paths (see the list at the top of this file); `read_facts` is called at most once."""
+    facts = functools.cache(read_facts)
     backend: set[str] = set()
     related: set[str] = set()
-    backend_all = frontend_all = vscode = False
+    frontend_all = vscode = False
     notes: list[str] = []
     for path in changes:
         if path in NO_TEST_PATHS:
             continue
-        if facts.shares_everything(path) or posixpath.basename(path) == CONFTEST:
+        if rules.shares_everything(path) or posixpath.basename(path) == CONFTEST:
             return everything_plan(f"runs every test: {path}")
-        if facts.needs_no_test(path) or _is_under(path, END_TO_END_FOLDER):
+        if rules.needs_no_test(path) or _is_under(path, END_TO_END_FOLDER):
             continue
-        if path in facts.backend_tests:
-            backend.add(path)
-        elif path in facts.frontend_tests:
-            related.add(path.removeprefix(FRONTEND_FOLDER))
-        elif path in facts.import_graph:
-            found = _tests_reaching(path, facts)
-            backend.update(test for test in found if test in facts.backend_tests)
-            related.update(test.removeprefix(FRONTEND_FOLDER) for test in found if test in facts.frontend_tests)
-            if not found:
-                notes.append(f"no test reaches {path}")
-        elif _is_under(path, FRONTEND_FOLDER):
+        if _is_under(path, FRONTEND_FOLDER):
             if _is_under(path, FRONTEND_GRAPH_FOLDERS) and path.endswith(FRONTEND_GRAPH_SUFFIXES):
                 related.add(path.removeprefix(FRONTEND_FOLDER))
             else:
@@ -140,12 +138,15 @@ def choose(changes: tuple[str, ...], facts: Facts) -> Plan:
                 notes.append(f"every frontend test: {path}")
         elif _is_under(path, VSCODE_FOLDER):
             vscode = True
+        elif path in facts().backend_tests:
+            backend.add(path)
         else:
-            found = _tests_spelling(path, facts, folders=True) | _tests_of_row(path, facts)
-            backend.update(test for test in found if test in facts.backend_tests)
-            related.update(test.removeprefix(FRONTEND_FOLDER) for test in found if test in facts.frontend_tests)
+            found = _tests_reaching(path, facts()) if path in facts().import_graph else (
+                _tests_spelling(path, facts(), folders=True) | _tests_of_row(path, facts()))
+            backend.update(test for test in found if test in facts().backend_tests)
+            related.update(test.removeprefix(FRONTEND_FOLDER) for test in found if test in facts().frontend_tests)
             if not found:
-                notes.append(f"no test names {path}")
+                notes.append(f"no test reaches {path}" if path in facts().import_graph else f"no test names {path}")
     if backend:
-        backend.update(test for test in facts.backend_tests if test.startswith(PATROL_FOLDERS))
-    return Plan(backend_all, tuple(sorted(backend)), frontend_all, tuple(sorted(related)), vscode, tuple(notes))
+        backend.update(test for test in facts().backend_tests if test.startswith(PATROL_FOLDERS))
+    return Plan(False, tuple(sorted(backend)), frontend_all, tuple(sorted(related)), vscode, tuple(notes))

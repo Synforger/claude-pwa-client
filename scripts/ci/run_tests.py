@@ -1,8 +1,9 @@
 """Run one stage of the gates' tests (backend, frontend or vscode) for the tests a change needs, and for this job's shard.
 
-  python -m scripts.ci.run_tests {backend|frontend|vscode} [-- <arguments for the runner>]
+  python -m scripts.ci.run_tests {backend|frontend|vscode|all} [-- <arguments for the runner>]
 
-Run from the repository's root by the stages of the Taskfile (`task test:backend`, `test:frontend`, `test:vscode`).
+Run from the repository's root by the Taskfile (`task test` runs `all`, which picks the tests once and runs the three
+stages one after the other; `task test:backend`, `test:frontend` and `test:vscode` run one).
 It reads the change from git (the paths that differ from the base branch, fetched first; `GITHUB_BASE_REF` on a pull
 request), picks the tests with related_tests.py, keeps the share of this job (`TEST_SHARD=k/N`, as ci.yml and the
 template's runners read it) and runs it. `TEST_SELECT=all` runs every test, which ci.yml sets after a push to the base
@@ -65,19 +66,25 @@ def read_test_files(root: Path) -> dict[str, list[str]]:
 
 
 def read_facts(root: Path) -> related_tests.Facts:
-    """The repository as related_tests.py judges it: the test files, the table, the imports and the declarations."""
+    """The repository's files as related_tests.py judges them: the test files, the table and the imports."""
     tests = read_test_files(root)
     backend_tests, frontend_tests = tests[BACKEND_TABLE], tests[FRONTEND_TABLE]
     python_files = check_test_contracts.list_test_files(root, PYTHON_SOURCE_GLOBS)
-    declaration, findings = select_rules.parse_declaration((root / SELECT_FILE).read_text(encoding="utf-8"), SELECT_FILE)
-    if findings:
-        raise SystemExit("\n".join(findings))
     return related_tests.Facts(
         backend_tests=frozenset(backend_tests),
         frontend_tests=frozenset(frontend_tests),
         contract_rows=read_table_rows(root, BACKEND_TABLE),
         import_graph=build_graph(read_sources(root, python_files)),
         test_texts=read_texts(root, [*backend_tests, *frontend_tests]),
+    )
+
+
+def read_rules(root: Path) -> related_tests.Rules:
+    """The globs of `.tooling/repo/test-select.txt` as the two questions about a path that the judgment asks."""
+    declaration, findings = select_rules.parse_declaration((root / SELECT_FILE).read_text(encoding="utf-8"), SELECT_FILE)
+    if findings:
+        raise SystemExit("\n".join(findings))
+    return related_tests.Rules(
         shares_everything=lambda path: select_rules.matches_any(path, declaration.everything),
         needs_no_test=lambda path: select_rules.matches_any(path, declaration.docs),
     )
@@ -96,7 +103,7 @@ def read_plan(root: Path) -> related_tests.Plan:
     read = change_source.read_changes(root, base_branch)
     if read.unreadable_reason:
         return related_tests.everything_plan(read.unreadable_reason)
-    return related_tests.choose(read.paths, read_facts(root))
+    return related_tests.choose(read.paths, read_rules(root), lambda: read_facts(root))
 
 
 def read_shard() -> shards.Shard | None:
@@ -184,17 +191,25 @@ def run_vscode(root: Path, plan: related_tests.Plan, shard: shards.Shard | None)
 def main(arguments: list[str] | None = None) -> int:
     """Pick the tests of this change, keep this job's share, run the stage."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
-    parser.add_argument("stage", choices=("backend", "frontend", "vscode"))
+    parser.add_argument("stage", choices=("backend", "frontend", "vscode", "all"))
     parser.add_argument("runner_arguments", nargs="*", help="arguments for pytest or vitest, after `--`")
     parsed = parser.parse_args(arguments)
     root = Path.cwd()
+    if parsed.stage == "all" and parsed.runner_arguments:
+        parser.error("arguments for the runner go to one stage: pytest and vitest take different ones")
     plan, shard = read_plan(root), read_shard()
     print(plan.summary(), *(f"note: {note}" for note in plan.notes), sep="\n")
-    if parsed.stage == "backend":
-        return run_backend(root, plan, shard, parsed.runner_arguments)
-    if parsed.stage == "frontend":
-        return run_frontend(root, plan, shard, parsed.runner_arguments)
-    return run_vscode(root, plan, shard)
+    stages = ("backend", "frontend", "vscode") if parsed.stage == "all" else (parsed.stage,)
+    for stage in stages:
+        if stage == "backend":
+            code = run_backend(root, plan, shard, parsed.runner_arguments)
+        elif stage == "frontend":
+            code = run_frontend(root, plan, shard, parsed.runner_arguments)
+        else:
+            code = run_vscode(root, plan, shard)
+        if code:
+            return code
+    return 0
 
 
 if __name__ == "__main__":
