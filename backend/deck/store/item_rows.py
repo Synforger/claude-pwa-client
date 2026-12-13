@@ -38,6 +38,21 @@ def get(connection: sqlite3.Connection, item_id: int) -> Item | None:
     return to_item(row) if row is not None else None
 
 
+def ancestors_of(connection: sqlite3.Connection, parent_id: int | None) -> list[Item]:
+    """The row `parent_id` names and the rows above it up to the goal, nearest first; none for no parent. A row that is not there
+    or a loop ends the walk."""
+    found: list[Item] = []
+    seen: set[int] = set()
+    while parent_id is not None and parent_id not in seen:
+        seen.add(parent_id)
+        row = get(connection, parent_id)
+        if row is None:
+            break
+        found.append(row)
+        parent_id = row.parent_id
+    return found
+
+
 def list_all(connection: sqlite3.Connection) -> list[Item]:
     """Every row, by id."""
     return [to_item(row) for row in connection.execute(f"SELECT {_COLUMNS} FROM items ORDER BY id")]

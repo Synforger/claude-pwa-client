@@ -130,8 +130,8 @@ def test_a_done_row_may_be_reopened_and_a_cancelled_row_brought_back() -> None:
 
 
 def test_a_row_may_be_put_away_for_someday_and_taken_up_again() -> None:
-    assert move(task(), State.SOMEDAY, tab("alpha")) == []
-    assert move(task(state=State.SOMEDAY), State.TODO, tab("alpha")) == []
+    assert move(task(due=None), State.SOMEDAY, tab("alpha")) == []
+    assert move(task(state=State.SOMEDAY, due=None), State.TODO, tab("alpha")) == []
     assert move(task(due="2026-12-20"), State.SOMEDAY, tab("alpha")) == ["someday_has_no_dates"]
 
 
@@ -215,7 +215,7 @@ def test_a_row_may_be_put_to_wait_put_away_or_cancelled_while_its_dependency_is_
     row = task(state=State.DOING)
     assert move_problems(row, row.with_changes(state=State.WAITING), PROJECT, owner, prerequisites) == []
     assert move_problems(row, row.with_changes(state=State.CANCELLED, cancel_reason="dropped"), PROJECT, owner, prerequisites) == []
-    todo = task()
+    todo = task(due=None)
     assert move_problems(todo, todo.with_changes(state=State.SOMEDAY), PROJECT, owner, prerequisites) == []
     waiting = task(state=State.WAITING)
     assert move_problems(waiting, waiting.with_changes(state=State.TODO), PROJECT, owner, prerequisites) == []

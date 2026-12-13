@@ -236,6 +236,17 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-usd <$> --actual
   タブが触ると `deadline_fixed` で断られます。 締切を置く書き (作る時も直す時も) は、 誰との約束か `deadline_with` を必ず持ち、
   無ければ `deadline_with_required` で断られます。 すでにある行 (締切があって `deadline_with` が空) は、 締切に触る書きの時だけ断られ、
   触らない書きは通ります。
+- **担当・持ち主・相手のタブは、どのタブとも一致しない値だと断られます**。 `owner`・`assignee`・`counterpart_tab` に `me`・`operator`・段の id・タブの id か名前のどれでもない
+  値を書くと `unknown_assignee:<欄の名前>` (400) で、何も書きません。 エージェントの名の無い段の path (`normal`・`tiers/...`) は、書いた側のエージェントの名を補って
+  `<エージェント>:tiers/...` にします。 読みの `--assignee` は断らず、一致する行が無いだけです。
+- **上の段のどれかに締切か due がある時、下の段 (タスク・サブタスク) は due を持ち、上の締切のうち一番早い物より後にできません**。 上の段は親・その親…目標までで、
+  日付の無いプロジェクトの下でも、目標に日付があれば同じです。 作る書きと、due か締切に触る書きだけが、 due が無ければ
+  `missing_field:due`、 上の一番早い締切より後なら `due_after_parent_deadline` で断られます (触らない書きと今ある行は通ります)。 「いつか」・仮・常設の行は due を求めません。
+  上の due より後の due は断らず、印 `due_after_parent_due` のままです。
+- **「いつか」へ移すと、その行の due は外れます** (記録に外した値が残ります)。 日付は「いつか」の行が持たない約束だからです。 締切は人だけが変えるので外さず、
+  締切のある行を「いつか」へ移す書きは `someday_has_no_dates` で断られます。 **「いつか」から未着手・進行中へ戻す移し**は、祖先に締切か due があれば due を求め
+  (`missing_field:due`)、上の一番早い締切より後なら `due_after_parent_deadline` で断ります。 戻す移しで due を一緒に渡せます (`tabs deck todo <番号> --due <日>`・HTTP は
+  状態の移しの `due`)。 進行中へは、 先に `todo --due` で戻してから `start` します。 `done` と一緒に渡すと `due_not_with_done` です。
 - **待っている相手が残る行は済にできません**。 `waiting_on` が空でない行の `done` への移りは `waiting_on_left` で断られます。
   相手から結果が返ってから `waiting_on` を空にして、 済にします。
 - **依存の先が済でない行は、 進行中にも済にもできません**。 `depends` の相手 (同じ帳面の行) のうち済でも取り消しでもない物が 1 つでもあれば、
