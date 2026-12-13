@@ -1,7 +1,7 @@
 // Golden path: the proposals of "your turn" are read like a pull request. A card says what the proposal does (a sentence, never the name of the bundle), the counts
 // and the places it lands in, who put it forward (the tier and the tab's title) and why and out of what conversation; opened it draws the rows with the list's own
-// parts, and a row pressed opens its drawer. A tab that is gone shows no id anywhere, in the proposals or in the questions, and the card still goes to a conversation
-// through the head tab of its tier. The notebook is helpers/load_proposals_deck_sample.py; what sticks out of its frame is counted by helpers/overflow.js.
+// parts, and a row pressed opens its drawer. A tab that is gone shows no id anywhere, in the proposals or in the questions; the card of a proposal of a tab that is there has "Talk ›", and that of a tab
+// that is gone has no "Talk ›" and a "Take back" button. The notebook is helpers/load_proposals_deck_sample.py; what sticks out of its frame is counted by helpers/overflow.js.
 
 import { test, expect } from '@playwright/test'
 import { declareProposalsDeckBook, dropProposalsDeckBook } from '../../helpers/deck-sample.js'
@@ -58,6 +58,8 @@ test.describe('golden: the proposals of your turn', () => {
       // the goal above the place a row moves to comes from the rows of the book, which are read as the view opens: wait for them
       await expect(card(page, OPEN).locator('[data-testid=deck-proposal-route]'), 'the goal once, its projects joined').toHaveText('行き先: Deck を 1 つの画面で回せるようにする › Deck を作る・Deck の見え方')
       await look(page, testInfo, 'proposals-shut', width)
+      await card(page, OPEN).screenshot({ path: testInfo.outputPath(`card-tab-alive-${width}.png`) })
+      await card(page, GONE).screenshot({ path: testInfo.outputPath(`card-tab-gone-${width}.png`) })
 
       // the card of the open tab, opened: the list's rows with the signs of what each does, and a row pressed opens its drawer
       await card(page, OPEN).locator('[data-testid=deck-row-toggle]').click()
@@ -73,6 +75,10 @@ test.describe('golden: the proposals of your turn', () => {
 
       // the bundle of a tab that is gone: its tier only, and the old bundle that has no sentence says what it holds
       expect(await card(page, GONE).locator('[data-testid=deck-proposal-by]').innerText()).toBe('AP / Client')
+      await expect(card(page, GONE).locator('[data-testid=deck-proposal-go]')).toHaveCount(0)
+      await expect(card(page, GONE).locator('[data-testid=deck-proposal-withdraw]')).toHaveText('取り下げる')
+      await expect(card(page, OPEN).locator('[data-testid=deck-proposal-go]')).toHaveText('会話へ ›')
+      await expect(card(page, OPEN).locator('[data-testid=deck-proposal-withdraw]')).toHaveCount(0)
       await card(page, GONE).locator('[data-testid=deck-row-toggle]').click()
       await look(page, testInfo, 'proposal-gone-tab', width)
       await card(page, OLD).locator('[data-testid=deck-row-toggle]').click()

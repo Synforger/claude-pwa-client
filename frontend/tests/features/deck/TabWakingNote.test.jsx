@@ -73,7 +73,7 @@ describe('the press of "Talk ›"', () => {
   })
 
   it('moves to the tab that put a proposal forward, whose door answers with that tab and no fork', async () => {
-    api.postOpenProposalConversation.mockResolvedValue({ ok: true, tab: 'tab-b', title: 'b', was: 'asleep', opened: true, fork: false, taken_over: false })
+    api.postOpenProposalConversation.mockResolvedValue({ ok: true, tab: 'tab-b', title: 'b', was: 'asleep', opened: true, fork: false })
     const { result } = renderHook(() => useGoToConversation({ id: 'tab-b', name: 'b', kind: 'tab', asleep: true }, null, { book: 'personal', id: 3 }))
     await act(async () => { await result.current.go() })
     await waitFor(() => expect(getSnapshot().activeId).toBe('tab-b'))
@@ -81,7 +81,7 @@ describe('the press of "Talk ›"', () => {
   })
 
   it('writes the sentence it was given for the conversation it moves to, and none for a question', async () => {
-    api.postOpenProposalConversation.mockResolvedValue({ ok: true, tab: 'tab-b', title: 'b', was: 'running', opened: false, fork: false, taken_over: false })
+    api.postOpenProposalConversation.mockResolvedValue({ ok: true, tab: 'tab-b', title: 'b', was: 'running', opened: false, fork: false })
     const { result } = renderHook(() => useGoToConversation({ id: 'tab-b', name: 'b', kind: 'tab', asleep: false }, null, { book: 'personal', id: 3 }, '提案『地図』について: '))
     await act(async () => { await result.current.go() })
     expect(getPrefills()['tab-b']).toBe('提案『地図』について: ')

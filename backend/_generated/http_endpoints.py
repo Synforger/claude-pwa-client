@@ -1423,7 +1423,13 @@ class PostDeckOperatorProposalsBookProposalConversationResponse(BaseModel):
     was: Literal["asleep", "running"]
     opened: bool
     fork: bool
-    taken_over: bool  # true when the tab that put the proposal forward was gone and the tab of its tier was opened instead
+
+
+class PostDeckOperatorProposalsBookProposalWithdrawResponse(BaseModel):
+    """POST /deck/operator/proposals/{book}/{proposal}/withdraw response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    taken: int  # how many entries were taken back
 
 
 class PostDeckOperatorConfirmRequest(BaseModel):
@@ -1909,6 +1915,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/operator/tabs/{tab}/open"): "operator",
     ("main", "POST", "/deck/operator/items/{book}/{item}/conversation"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/conversation"): "operator",
+    ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/withdraw"): "operator",
     ("main", "POST", "/deck/operator/confirm"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/decide"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm"): "operator",

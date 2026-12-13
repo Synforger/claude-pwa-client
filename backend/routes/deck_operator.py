@@ -174,13 +174,22 @@ async def post_open_row_conversation(request: Request, book: str, item: int) -> 
 @router.post("/deck/operator/proposals/{book}/{proposal}/conversation")
 async def post_open_proposal_conversation(request: Request, book: str, proposal: int) -> dict:
     """Open the conversation a proposal is talked about in, so that the screen moves to it: the tab that put it forward (a sleeping one is
-    woken), or when that is gone the tab of the tier that made the bundle (else of its rows' tiers, the tiers above them, an agent of the book),
-    which takes the proposal over (`taken_over`). `deck_no_conversation` (409) only when this machine has no such tab."""
+    woken). A proposal whose tab is gone has none: `deck_tab_gone` (404), and no tab is placed or given the proposal."""
+    _from_the_operators_screen(request)
+    _, database = await asyncio.to_thread(_written_book, book)
+    return await proposal_conversation.open_proposal_conversation(database, proposal)
+
+
+@router.post("/deck/operator/proposals/{book}/{proposal}/withdraw")
+async def post_withdraw_proposal(request: Request, book: str, proposal: int) -> dict:
+    """The operator takes a proposal back (the button of a proposal whose tab is gone): its provisional rows are cancelled and its recorded changes
+    dropped, by the service a tab's `tabs deck withdraw` uses, written as the operator."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    result = await proposal_conversation.open_proposal_conversation(declaration, database, proposal)
-    deck_wake.changed(declaration.name)
-    return result
+    if await asyncio.to_thread(proposal_service.get_proposal, database, proposal) is None:
+        raise_error(404, "deck_not_found", "その提案はありません", proposal=proposal)
+    taken = await _write(declaration, lambda: proposal_service.withdraw(database, OPERATOR_WRITER, proposal))
+    return {"ok": True, "taken": taken}
 
 
 def _book_picture(book: BookDeclaration, database: DeckDatabase) -> dict[str, Any]:

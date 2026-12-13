@@ -1,8 +1,8 @@
 // The way of a row of "your turn" to its conversation. A row of the operator's has one door, `POST /deck/operator/items/{book}/{item}/conversation`: the fork
 // that holds the question alone, made now of the row's own tab (the tab of the tier that holds the row when its own is gone or there is none); an answered row
 // goes to the same fork. A proposal has one door too, `POST /deck/operator/proposals/{book}/{proposal}/conversation`, and a card of a change has none of its
-// own: they make no fork and go to the tab that put it forward (the head tab of its tier when that is gone), a tab that sleeps being opened first (`POST
-// /deck/operator/tabs/{tab}/open`). Each door answers with the tab at once, and the screen moves to it without waiting for its claude, which starts in
+// own: they make no fork and go to the tab that put it forward, a tab that sleeps being opened first (`POST /deck/operator/tabs/{tab}/open`). The cards
+// show the button only while that tab is alive (the backend's `tab_alive` and `writer_alive`), so a gone tab is never gone to. Each door answers with the tab at once, and the screen moves to it without waiting for its claude, which starts in
 // the background (the tab says `waking` in the overview, and `TabWakingNote` says so in the conversation). The sentence for the field of the conversation
 // (`talkPrefill.js`) is written before the screen moves. A failure (no tab holds the row, or it cannot be reached) keeps the screen where it is and gives the
 // sentence for the row.

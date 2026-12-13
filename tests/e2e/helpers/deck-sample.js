@@ -55,39 +55,37 @@ export function dropLongDeckBook() {
   rmSync(LONG_DECLARATION, { force: true })
 }
 
-// The third notebook, of the proposals a tab hands over (helpers/load_proposals_deck_sample.py): a bundle of a tab that is open, of one that is gone, one made before
-// the bundles kept their sentence, rows of no bundle, and a question whose tab is gone. Declared for the scenario that draws them and let go of after.
+// The third notebooks, of the proposals a tab hands over (helpers/load_proposals_deck_sample.py): a bundle of a tab that is open, of one that is gone, one made before
+// the bundles kept their sentence, rows of no bundle, and a question whose tab is gone. Declared for the scenario that draws them and let go of after. Each scenario
+// has a book (and a file) of its own: a file that has rows is left as it is, so one that took a bundle away, or named another tab as the open one, would change
+// what the next scenario reads.
 export const PROPOSALS_BOOK = 'e2e-proposals'
-const PROPOSALS_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${PROPOSALS_BOOK}.txt`)
-const PROPOSALS_BOOK_FILE = resolve(RUNTIME, 'deck', `${PROPOSALS_BOOK}.sqlite3`)
+export const TALK_PROPOSALS_BOOK = 'e2e-proposals-talk'
+export const WITHDRAW_PROPOSALS_BOOK = 'e2e-proposals-withdraw'
 
-/** Declare the proposals notebook to the backend and fill it when it has no rows yet; `openTab` is the id of the tab that puts the first bundle forward. */
-export function declareProposalsDeckBook(openTab) {
-  execFileSync(PYTHON, [resolve(__dirname, 'load_proposals_deck_sample.py'), PROPOSALS_BOOK_FILE, openTab], { cwd: REPO_ROOT, stdio: 'inherit' })
-  writeFileSync(PROPOSALS_DECLARATION, `${PROPOSALS_BOOK} ${PROPOSALS_BOOK_FILE} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
+const declarationOf = (book) => resolve(RUNTIME, 'deck', 'books', `${book}.txt`)
+const bookFileOf = (book) => resolve(RUNTIME, 'deck', `${book}.sqlite3`)
+
+/** Declare the proposals notebook `book` to the backend and fill it when it has no rows yet; `openTab` is the id of the tab that puts the first bundle forward. */
+function declareProposals(book, openTab) {
+  execFileSync(PYTHON, [resolve(__dirname, 'load_proposals_deck_sample.py'), bookFileOf(book), openTab], { cwd: REPO_ROOT, stdio: 'inherit' })
+  writeFileSync(declarationOf(book), `${book} ${bookFileOf(book)} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
 }
 
-/** Let the backend forget the proposals notebook: only its declaration goes, the file with its rows stays. */
-export function dropProposalsDeckBook() {
-  rmSync(PROPOSALS_DECLARATION, { force: true })
-}
+/** Let the backend forget the notebook `book`: only its declaration goes, the file with its rows stays. */
+const dropProposals = (book) => rmSync(declarationOf(book), { force: true })
 
-// The proposals notebook with one more bundle, of a tier the folder lost (the third argument of helpers/load_proposals_deck_sample.py): a book of its own, so the
-// scenarios that count the bundles of the one above keep their four.
-export const RETIRED_PROPOSALS_BOOK = 'e2e-proposals-retired'
-const RETIRED_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${RETIRED_PROPOSALS_BOOK}.txt`)
-const RETIRED_BOOK_FILE = resolve(RUNTIME, 'deck', `${RETIRED_PROPOSALS_BOOK}.sqlite3`)
+/** The notebook of the scenario that draws the proposals. */
+export const declareProposalsDeckBook = (openTab) => declareProposals(PROPOSALS_BOOK, openTab)
+export const dropProposalsDeckBook = () => dropProposals(PROPOSALS_BOOK)
 
-/** Declare the notebook of the bundles with the one of `retiredTier`; `openTab` is the tab that puts the first bundle forward. */
-export function declareRetiredProposalsDeckBook(openTab, retiredTier) {
-  execFileSync(PYTHON, [resolve(__dirname, 'load_proposals_deck_sample.py'), RETIRED_BOOK_FILE, openTab, retiredTier], { cwd: REPO_ROOT, stdio: 'inherit' })
-  writeFileSync(RETIRED_DECLARATION, `${RETIRED_PROPOSALS_BOOK} ${RETIRED_BOOK_FILE} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
-}
+/** The notebook of the scenario that presses "Talk ›" of a proposal. */
+export const declareTalkProposalsDeckBook = (openTab) => declareProposals(TALK_PROPOSALS_BOOK, openTab)
+export const dropTalkProposalsDeckBook = () => dropProposals(TALK_PROPOSALS_BOOK)
 
-/** Let the backend forget the notebook of the retired tier: only its declaration goes, the file with its rows stays. */
-export function dropRetiredProposalsDeckBook() {
-  rmSync(RETIRED_DECLARATION, { force: true })
-}
+/** The notebook of the scenario that takes a proposal back. */
+export const declareWithdrawProposalsDeckBook = (openTab) => declareProposals(WITHDRAW_PROPOSALS_BOOK, openTab)
+export const dropWithdrawProposalsDeckBook = () => dropProposals(WITHDRAW_PROPOSALS_BOOK)
 
 // The fourth notebook, of a company's rows (helpers/load_tier_scope_deck_sample.py): a goal with a project and tasks of the tier of another agent, and a goal that holds only
 // proposals. Declared for the scenario that reads it beside the sample notebook and let go of after.

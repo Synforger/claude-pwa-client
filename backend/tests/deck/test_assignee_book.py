@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
-from backend.deck.doors import assignee_book
+from backend.deck.doors import assignee_book, tier_holder
+from backend.deck.store.book_declarations import read_declarations
 from backend.tests.deck.deck_env import AGENT, COMPANY_TIER_ID, DECK_TIER, deck_env  # noqa: F401
 
 FIRM_AGENT = "agent_firm"
@@ -110,3 +112,19 @@ def test_a_tier_whose_folder_is_not_on_this_machine_is_not_judged(deck_env, agen
     assert assignee_book._folder_of_tier("operator") is None
     assert assignee_book._folder_of_tier(GONE) is None
     assert assignee_book._folder_of_tier(OUTSIDE) == Path(deck_env.root / "agents" / AGENT)
+
+
+def test_a_tier_that_cannot_read_a_book_is_not_the_tier_that_holds_it(deck_env, agents):
+    company = read_declarations().find("company")
+    assert [assignee_book.tier_reads_book(tier_id, company) for tier_id in (OUTSIDE, INSIDE, GONE, "me")] == [False, True, True, True]
+    assert assignee_book.tier_reads_book(OUTSIDE, read_declarations().find("personal"))
+
+
+def test_the_tab_a_question_moves_to_is_never_one_of_a_tier_that_cannot_read_its_book(deck_env, agents, monkeypatch):
+    monkeypatch.setattr(tier_holder, "tier_agents", assignee_book.tier_agents)
+    placed: list[tuple[str, str]] = []
+    monkeypatch.setattr(tier_holder, "place_tab", lambda agent_id, tier: placed.append((agent_id, tier)) or SimpleNamespace(id="ses_placed"))
+    company = read_declarations().find("company")
+    # `ses_deck` (a tab of the tier the row names) and the tab of the agent's `normal` stand outside the boundary of the company's book
+    assert tier_holder.holder_tab([f"{AGENT}:{DECK_TIER}"], company) == "ses_placed"
+    assert placed == [(FIRM_AGENT, "normal")]

@@ -18,7 +18,7 @@ from backend.deck.service import item_service
 from backend.deck.service.proposal_attach import proposal_of
 from backend.deck.store import item_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import NoticeKind, State
+from backend.deck.vocabulary import NoticeKind, State, WriterKind
 from backend.deck.writer import Writer
 
 
@@ -117,7 +117,8 @@ def _write_entry(connection: sqlite3.Connection, now: str, writer: Writer, entry
 
 def withdraw(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: str | None = None) -> int:
     """The tab that put the proposal forward takes it back: the rows it put forward as provisional are cancelled, the changes it
-    recorded are dropped, and the operator is no longer asked. Any tab of the tier that put the proposal forward may, no other. → how many entries it took back."""
+    recorded are dropped, and the operator is no longer asked. Any tab of the tier that put the proposal forward may, and the operator (a human
+    writer) may whichever tab put it forward; no other. → how many entries it took back."""
     now = database.stamp(at)
     with database.transaction() as connection:
         bundle = proposal_rows.get_proposal(connection, proposal_id)
@@ -125,7 +126,7 @@ def withdraw(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: st
             raise Refused(["not_found:proposal"])
         entries = proposal_rows.entries_of(connection, proposal_id)
         first = item_rows.get(connection, entries[0].item_id) if entries else None
-        if not is_proposer(bundle, first.owner if first is not None else None, writer):
+        if writer.kind is not WriterKind.HUMAN and not is_proposer(bundle, first.owner if first is not None else None, writer):
             raise Refused(["not_the_proposer"])
         taken = 0
         for entry in entries:
@@ -171,35 +172,9 @@ def unbundled_provisional(database: DeckDatabase) -> list[Item]:
         return [item for item in item_rows.list_all(connection) if item.state is State.PROVISIONAL and item.id not in bundled and item.permanent_key is None]
 
 
-def tier_and_row_holders(database: DeckDatabase, proposal_id: int) -> tuple[Proposal, list[str]] | None:
-    """The proposal and the owners and assignees of the rows of all its entries (the rows still to decide first, each name once), what names
-    the tiers that hold it when the tier the bundle was made by is gone or was never kept; None when there is no such proposal."""
+def get_proposal(database: DeckDatabase, proposal_id: int) -> Proposal | None:
+    """The proposal `proposal_id`, None when there is no such proposal."""
     with database.reading() as connection:
-        bundle = proposal_rows.get_proposal(connection, proposal_id)
-        if bundle is None:
-            return None
-        rows = [(entry, item_rows.get(connection, entry.item_id)) for entry in proposal_rows.entries_of(connection, proposal_id)]
-        live = [item for entry, item in rows if entry_is_live(entry, item)]
-        rest = [item for entry, item in rows if item is not None and item not in live]
-        names = [name for item in (*live, *rest) for name in (item.owner, item.assignee)]
-        return bundle, list(dict.fromkeys(name for name in names if name))
+        return proposal_rows.get_proposal(connection, proposal_id)
 
 
-def first_item_of(database: DeckDatabase, proposal_id: int) -> int:
-    """The id of the row of the first entry of the proposal (0 when it holds none): what a notice about the proposal names."""
-    with database.reading() as connection:
-        return _first_item(connection, proposal_id)
-
-
-def hand_over(database: DeckDatabase, proposal_id: int, tab: str) -> None:
-    """Make `tab` the tab of the proposal (the one that put it forward is gone): it reads it with `tabs deck proposals` and may take it back.
-    A name that `tab` has for another bundle of its own gets a number after it."""
-    with database.transaction() as connection:
-        bundle = proposal_rows.get_proposal(connection, proposal_id)
-        if bundle is None or bundle.tab == tab:
-            return
-        name, number = bundle.name, 1
-        while proposal_rows.find_proposal(connection, tab, bundle.tier, name) is not None:
-            number += 1
-            name = f"{bundle.name} ({number})"
-        proposal_rows.set_tab(connection, proposal_id, tab, name)
