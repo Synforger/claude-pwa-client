@@ -244,6 +244,7 @@ session) を受け取り、 見せてよい名前ごとに `<外向きの名前>
 | `agent_message_refused` | 検査が連絡を通さなかった。 理由が `reason` に、 検査が「本文のどこが当たったか」 を出していればその行が `hits` に入っている |
 | `agent_message_sender_not_allowed` | 宛先のタブは、 名指しされた送り主からの連絡だけを受ける (= 下の「受けるタブが送り主を絞る」)。 何も打っていない。 理由の文 (`reason` はその設定の `refusal`) に書かれた先へ送る (403) |
 | `agent_message_not_sent` | 何かを打つ前に、 想定外のエラーが起きた、 または backend が止まる所だった (`detail.params.reason` が `backend_stopping`、 503)。 宛先には何も届いていない。 もう一度送る (= 止まる所だった時は、 backend の起動を待ってから)。 繰り返す時は code と時刻を client の不具合として送る |
+| `agent_message_body_unreadable` | (= `tabs send` が出す。 backend には届かない) 本文の file を読めなかった (= 無い・読めない・UTF-8 の文字ではない)。 何も送っていない。 file を UTF-8 で書き直して、 もう一度送る |
 | `agent_message_unconfirmed` | 打った後で、 届いたかを確かめられなかった (= 入力が途中で止まった、 打つ途中に想定外のエラーが起きた、 相手の機械を呼んだ後に答えが途切れた、 記録に行が来るのを待つ間に backend が止まる所だった (`detail.params.reason` が `backend_stopping`))。 届いているかもしれない。 宛先で確かめてから送り直す |
 | `agent_message_check_failed` | 検査を実行できなかった、 時間内に終わらなかった、 または検査の最中に backend が止まる所だった。 何も打っていないので、 もう一度送る |
 | `agent_message_local_only` | 別の機械から呼ばれた |

@@ -134,6 +134,7 @@ from backend.child_watch.child_memo import (  # noqa: E402
 from backend.rollover.tool_shells import (  # noqa: E402
     ProcessRow, ToolShell, elapsed_text, own_tool_shell, seconds_of_elapsed, tool_shells)
 from backend.cli import ask as ask_command  # noqa: E402
+from backend.cli.body_file import BodyFileUnreadable, read_body_file  # noqa: E402
 from backend.cli import capacity as capacity_command  # noqa: E402
 from backend.cli import child_account as child_account_command  # noqa: E402
 from backend.cli import rename as rename_command  # noqa: E402
@@ -169,6 +170,8 @@ TIMEOUT_SEC = 240
 #: unforeseen errors).
 NOT_SENT_CODE = "agent_message_not_sent"
 UNCONFIRMED_CODE = "agent_message_unconfirmed"
+#: The code for a send whose body file could not be read (= nothing was sent; the file has to be written again).
+BODY_UNREADABLE_CODE = "agent_message_body_unreadable"
 #: What a call that failed before any answer is, when it may have reached the backend's handler (= the connection broke
 #: or timed out after the request was sent). A refused connection did not.
 MAY_HAVE_ARRIVED = (TimeoutError, ConnectionResetError, ConnectionAbortedError, http.client.HTTPException, ValueError)
@@ -496,10 +499,9 @@ def send(to: str, file: Path, operator_said: bool = False, hands_work: bool = Tr
         print("tabs: このタブの id (= PWA_SID) がありません。 PWA のタブの中から打ってください", file=sys.stderr)
         return 1
     try:
-        text = file.read_text(encoding="utf-8")
-    except OSError as error:
-        print(f"tabs: {file} を読めません: {error}", file=sys.stderr)
-        return 1
+        text = read_body_file(file)
+    except BodyFileUnreadable as error:
+        return not_delivered(BODY_UNREADABLE_CODE, f"{error}。 何も送っていません")
     receiver, refusal = outward_receiver(to)
     if refusal is not None:
         return not_delivered(*refusal)
@@ -614,9 +616,9 @@ def new_child(title: str, file: Path, settings: dict[str, str] | None = None, ac
     if not tier or launcher().tier_folder(tier) is None:
         return fail(f"このタブの階層が分かりません ({tier or 'AGENT_TIER も会話の記録も無い'})")
     try:
-        task = file.read_text(encoding="utf-8").strip()
-    except OSError as error:
-        return fail(f"{file} を読めません: {error}")
+        task = read_body_file(file).strip()
+    except BodyFileUnreadable as error:
+        return fail(str(error))
     if not task:
         return fail(f"{file} が空です")
     text = child_start.child_start_text(tier, settings or {}, task)
@@ -716,9 +718,9 @@ def report(kind: str, file: Path) -> int:
     if mine is None or not mine.get("parent_id"):
         return fail(f"親のタブが分かりません ({status})")
     try:
-        text = file.read_text(encoding="utf-8").strip()
-    except OSError as error:
-        return fail(f"{file} を読めません: {error}")
+        text = read_body_file(file).strip()
+    except BodyFileUnreadable as error:
+        return fail(str(error))
     body = f"子のタブ {me} の報告 ({STATES[kind]})\n\n{text}"
     # The state is written before the report is sent: a parent that answers at once with more work has the backend set
     # the memo back to working, and a state written after the send would overwrite that and leave the child unwatched.
