@@ -212,6 +212,18 @@ def register_wake_hook(hook: Callable[[str], Awaitable[None]] | None) -> None:
     _wake_hook = hook
 
 
+# What runs, holding the spawn lock, before a tab's terminal is created (= registered at startup by the feature that
+# decides the account the terminal's environment is made for). The terminal layer only offers the place.
+_spawn_hook: Callable[[str], Awaitable[None]] | None = None
+
+
+def register_spawn_hook(hook: Callable[[str], Awaitable[None]] | None) -> None:
+    """Set the coroutine function called, with the tab's id and under its spawn lock, before its terminal is created
+    (None clears it)."""
+    global _spawn_hook
+    _spawn_hook = hook
+
+
 # ensure_pty_session_for の per-sid 直列化 lock。 「pty_sessions 未登録確認 → spawn 完了」
 # の間に await (= spawn_pty_session 内の subprocess 起動) があり、 同一 sid の並行呼び出し
 # (= per-sid SSE 開通と /jsonl/stream/all の再接続 sweep が time-close に発火する等) が
@@ -276,6 +288,12 @@ async def ensure_pty_session_for(session_id: str, *, prefer_fresh: bool = False)
             return
         if session_id not in sessions_meta:
             return  # closed while tmux was asked
+        if _spawn_hook is not None:
+            # the terminal fixes its environment (= the account's) when it is created, so the account is settled first
+            try:
+                await _spawn_hook(session_id)
+            except Exception:
+                logger.exception("spawn hook failed session=%s; the terminal is created for the account it has", session_id)
         cfg = resolve_agent_cfg(session_id) or {}
         cwd = cfg.get("cwd")
         launch_alias = resolve_launch_alias(session_id, prefer_fresh=prefer_fresh)

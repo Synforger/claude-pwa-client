@@ -9,35 +9,57 @@ wrote into the fallback account (`fallback_copy`; the file stays, as the record 
 history, and must not be deleted by a later move), the "carry on" owed (the rollover's first message hands the work
 over) and the requests for a break or a stop (the patrols ask the new conversation again when it still needs it).
 
+A tab with no claude and no conversation (`is_unstarted_tab`: one nobody has written to yet, or whose claude never
+came up) is settled the same way (`settle_account_of_unstarted_tab`): its account is the one a sleeping tab would wake
+on, whenever it is looked at and just before its terminal is created, since a terminal fixes the environment of the
+account it was made for. Its marks of borrowing and asking are not touched: it has run nothing.
+
 Used by `routes/sessions.py::restart_session`, between the end of the claude and the start of the new one, and by
 `routes/child_sessions.py`, which chooses the account of a new child tab the same way and asks `stops_at_once` for its
 answer. It also asks `account_to_start_on`, which writes nothing, to say which account a child would run on before one
-is opened.
+is opened. The account fallback's patrol (`account_fallback/fallback_patrol.py`), the message hold (`hold_mail.py`) and
+the terminal's start (`main.py` registers `settle_before_spawn` with `terminal/session_resolver.py`) ask about unstarted
+tabs.
 """
 from __future__ import annotations
 
+import asyncio
 import logging
 import time
 
+import psutil
+
 from backend._common.state import SessionDef, save_sessions_meta, sessions_meta
 from backend.account_fallback import fallback_settings
+from backend.account_fallback.fallback_judgement import Move, decide
 from backend.account_hold.hold_judgement import is_over_line
 from backend.account_hold.hold_mail import clear_account_for
 from backend.account_hold.hold_settings import read_rules
 from backend.account_hold.hold_tabs import account_of
+from backend.accounts.account_move import holds_no_conversation, move_tab_account
+from backend.accounts.tab_claim import claimed
+from backend.terminal import input_ready, pane_order
+from backend.terminal.pty_discover import claude_pid_in_pane, tmux_pane_pids
+from backend.terminal.runner import kill_tmux_session, pty_sessions, terminate_pty_session
+from backend.terminal.session_resolver import spawn_lock
 from backend.usage.usage import read_all_rate_limits_tail
 
 logger = logging.getLogger(__name__)
 
+# What was last said about a tab left on its account, so that the same thing is said once, not on every look.
+_last_stay: dict[str, str] = {}
 
-def account_to_start_on(meta: SessionDef) -> str | None:
+
+def account_to_start_on(meta: SessionDef, rows: list[dict] | None = None) -> str | None:
     """The account a new conversation of the tab `meta` runs on: the one it may run on now, else the one the tab is on
     (the default account for a tab that names none). None when the tab names none and no account is the default.
-    `meta` need not be a registered tab. Writes nothing. Blocking (the usage rows, the settings)."""
+    `meta` need not be a registered tab. `rows` is the usage log, read when not given. Writes nothing. Blocking (the
+    usage rows, the settings)."""
     current = account_of(meta)
     if current is None:
         return None
-    target = clear_account_for(meta, read_all_rate_limits_tail(), read_rules(), time.time(), for_messages=True)
+    target = clear_account_for(meta, read_all_rate_limits_tail() if rows is None else rows, read_rules(), time.time(),
+                               for_messages=True)
     return current if target is None else target
 
 
@@ -77,3 +99,106 @@ def stops_at_once(session_id: str) -> dict | None:
     instead = [{"id": name, "name": fallback_settings.display_name_of(name)}
                for name, rule in fallback_settings.read_rules().items() if rule.to_account == account]
     return {"account": account, "name": fallback_settings.display_name_of(account), "instead": instead}
+
+
+def _shell_runs_command(session_id: str) -> bool:
+    """Whether a command runs in the shell of the tab's terminal (= a process under the shell: a launch on its way, a
+    command someone typed). A process that cannot be read counts as a command. Blocking."""
+    for shell_pid in tmux_pane_pids(session_id):
+        try:
+            if psutil.Process(shell_pid).children():
+                return True
+        except psutil.NoSuchProcess:
+            continue
+        except psutil.Error:
+            return True
+    return False
+
+
+def has_no_conversation_to_resume(session_id: str) -> bool:
+    """The part of `is_unstarted_tab` that costs no process look (memory, and at most the stat of one record): the tab
+    does not sleep, no launch is starting or being decided in it and it holds no conversation. A claude that has just
+    started and is not bound to its record yet passes it too, which is why what shows only the account the tab will
+    settle on (the lists) may use it alone, and nothing that writes may."""
+    meta = sessions_meta.get(session_id)
+    if meta is None or account_of(meta) is None or meta.sleep is not None:
+        return False
+    if (input_ready.launching(session_id) or not input_ready.is_ready(session_id)
+            or pane_order.is_deciding_launch(session_id)):
+        return False
+    return holds_no_conversation(session_id, meta)
+
+
+def is_unstarted_tab(session_id: str) -> bool:
+    """Whether the tab has no claude and no conversation, and nothing is on its way to start one: it does not sleep,
+    no launch is starting or being decided in it, it holds no conversation (`account_move.holds_no_conversation`), and
+    no claude runs in its terminal (which, when it has one, runs no command either). Its account may then be settled
+    without losing anything. Blocking (the process table, tmux, files)."""
+    return (has_no_conversation_to_resume(session_id) and claude_pid_in_pane(session_id) is None
+            and not _shell_runs_command(session_id))
+
+
+def account_to_settle_on(meta: SessionDef, rows: list[dict] | None = None) -> str | None:
+    """The account an unstarted tab runs on: the one its new conversation would start on (`account_to_start_on`), which
+    is where it is when no account is clear. A pinned tab follows the fallback's own judgement (`decide`: it goes back
+    to the account it belongs to, whatever the usage there). None when the tab names no account. Writes nothing.
+    Blocking (the usage rows, the settings)."""
+    current = account_of(meta)
+    if current is not None and meta.account_pinned:
+        home = meta.fallback_from or current
+        rule = fallback_settings.read_rules().get(home)
+        brought_back = decide(current=current, home=home, rule=rule, limited=None, at_break=True, pinned=True)
+        return home if brought_back is Move.RETURN else current
+    return account_to_start_on(meta, rows)
+
+
+def _say_stays(session_id: str, current: str) -> None:
+    """Log that an unstarted tab stays on `current`, once while that stays true."""
+    note = f"stays on {current}"
+    if _last_stay.get(session_id) != note:
+        _last_stay[session_id] = note
+        logger.info("account settle: an unstarted tab stays session=%s account=%s", session_id, current)
+
+
+async def _settle(session_id: str) -> bool:
+    """Settle the account of the tab if it is unstarted. The caller holds the tab's claim and its spawn lock. True when
+    the account was written."""
+    if not await asyncio.to_thread(is_unstarted_tab, session_id):
+        return False
+    meta = sessions_meta.get(session_id)
+    if meta is None:
+        return False
+    current = account_of(meta)
+    home = meta.fallback_from or current
+    target = await asyncio.to_thread(account_to_settle_on, meta)
+    if target is None or target == current:
+        _say_stays(session_id, current)
+        return False
+    _last_stay.pop(session_id, None)
+    await move_tab_account(session_id, target, fallback_from=home if target != home else None)
+    held = pty_sessions.pop(session_id, None)
+    killed = await asyncio.to_thread(kill_tmux_session, session_id)
+    if held is not None:
+        await terminate_pty_session(held)
+    logger.info("account settle: moved an unstarted tab session=%s from=%s to=%s killed_tmux=%d", session_id, current,
+                target, killed)
+    return True
+
+
+async def settle_account_of_unstarted_tab(session_id: str) -> bool:
+    """Write the account an unstarted tab runs on (`account_to_settle_on`), and end its terminal when it has one, whose
+    environment was fixed for the account it had (and forgets the terminal the backend held for it). Nothing of what it borrowed or was asked is touched. → True when the
+    account changed; False when it stays, or the tab is not unstarted or is claimed by another."""
+    with claimed(session_id) as mine:
+        if not mine:
+            return False
+        async with spawn_lock(session_id):
+            return await _settle(session_id)
+
+
+async def settle_before_spawn(session_id: str) -> None:
+    """The same, for the terminal's start (`session_resolver.ensure_pty_session_for`, which holds the spawn lock and
+    calls this before the terminal is created)."""
+    with claimed(session_id) as mine:
+        if mine:
+            await _settle(session_id)

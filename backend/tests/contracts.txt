@@ -39,6 +39,7 @@ backend/account_fallback/fallback_patrol.py | backend/tests/account_fallback/tes
 backend/account_fallback/fallback_patrol.py | backend/tests/account_fallback/test_fallback_routing.py | Tabs with a cold cache move ahead of the line and return when the account is clear, and come back at once when the fallback reaches its own line.
 backend/account_fallback/fallback_sensors.py | backend/tests/account_fallback/test_fallback_sensors.py | A tab counts as movable only when nothing real is running in it, including after a stop by a usage limit.
 backend/account_fallback/fallback_settings.py | backend/tests/account_fallback/test_fallback_settings.py | A fallback setting that cannot be used is left out and named in one warning at start.
+backend/account_fallback/fallback_patrol.py | backend/tests/account_fallback/test_fallback_unstarted_tab.py | A tab with no claude and no conversation is given the account its first start runs on by the patrol's look, and shown on it, without a break to wait for.
 backend/account_fallback/fallback_patrol.py | backend/tests/account_fallback/test_fallback_wake_account.py | A sleeping tab is shown on the account it will wake on, and showing it moves nothing.
 backend/account_hold/hold_patrol.py | backend/tests/account_hold/test_hold_both_lines.py | While both accounts are at their lines tabs stop instead of moving, carry on on whichever clears first, and messages to them wait.
 backend/account_hold/hold_resume.py | backend/tests/account_hold/test_hold_carry_on.py | The message to carry on goes once, only to a tab the client owes it, and only when the tab may run.
@@ -47,6 +48,7 @@ backend/account_hold/hold_judgement.py | backend/tests/account_hold/test_hold_ju
 backend/account_hold/hold_patrol.py | backend/tests/account_hold/test_hold_patrol.py | At its line the tabs of an account are put to sleep at a break and marked, and pinned or already sleeping tabs are left alone.
 backend/account_hold/hold_resume.py | backend/tests/account_hold/test_hold_resume.py | A tab stopped on the account it was moved to returns and continues once an account it may run on is clear.
 backend/account_hold/hold_settings.py | backend/tests/account_hold/test_hold_settings.py | A hold setting that cannot be used is left out with its reason without dropping the others.
+backend/account_hold/new_conversation_account.py | backend/tests/account_hold/test_settle_unstarted_tab.py | A tab with no claude and no conversation, and nothing running or starting in it, is written onto the account it may run on and its terminal ended, while what it borrowed or was asked is left alone, and messages to it wait while no account is clear.
 backend/account_hold/new_conversation_account.py | backend/tests/account_hold/test_new_conversation_account.py | A tab's new conversation starts on an account it may run on now.
 backend/accounts/account_move.py | backend/tests/accounts/test_account_move.py | A move by the fallback records where the tab belongs, and only records inside an account's record folder are ever deleted.
 backend/accounts/account_move.py | backend/tests/accounts/test_account_move_pin.py | A move by the operator pins the tab to that account and a move by the fallback does not.
@@ -433,6 +435,7 @@ backend/terminal/screen_snapshot.py | backend/tests/terminal/test_screen_snapsho
 backend/terminal/send_dedup.py | backend/tests/terminal/test_send_dedup.py | A send repeated with the same id is dropped, and each id is tied to its own row.
 backend/terminal/runner.py | backend/tests/terminal/test_send_keys_text.py | Chat text arrives in the terminal character for character, with control characters removed.
 backend/terminal/routes.py | backend/tests/terminal/test_send_one_at_a_time.py | Messages to one tab are typed one at a time and arrive whole.
+backend/terminal/session_resolver.py | backend/tests/terminal/test_spawn_hook.py | What the platform registers is asked under a tab's spawn lock before its terminal is created, and a hook that breaks does not stop the terminal from being made.
 backend/terminal/session_resolver.py | backend/tests/terminal/test_session_resolver.py | A restarted tab starts fresh, and two openings of one tab start one terminal.
 backend/terminal | backend/tests/terminal/test_stop.py | A stop of the backend ends delivery waits and says whether anything was typed.
 backend/terminal/tab_environment.py | backend/tests/terminal/test_tab_environment.py | A tab starts without the backend's Python environment and without API keys.

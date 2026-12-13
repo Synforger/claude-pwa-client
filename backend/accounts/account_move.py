@@ -24,8 +24,17 @@ from backend.accounts.tab_restart import reset_tab_status, stop_tab_claude
 from backend.fork.lineage import LineageCut, WrittenLineage, write_lineage
 from backend.jsonl import resolver as jsonl_resolver
 from backend.sleep.sleep_sensors import note_woken
+from backend.terminal.session_resolver import last_resumable_claude_sid
 
 logger = logging.getLogger(__name__)
+
+
+def holds_no_conversation(session_id: str, meta: SessionDef) -> bool:
+    """Whether the tab has no conversation to carry over or reopen: no record of its claude to be read, no conversation
+    it was put to sleep in or forked from, and none the bindings name for a reopening (`last_resumable_claude_sid`).
+    Blocking (files)."""
+    return (jsonl_resolver.resolve_jsonl(session_id, prefer="live") is None and not meta.resume_session_id
+            and meta.sleeping_claude_sid() is None and last_resumable_claude_sid(session_id) is None)
 
 
 async def move_tab_account(session_id: str, account_id: str, *, cut: LineageCut = LineageCut.CLEAN_TURN,
@@ -51,8 +60,7 @@ async def move_tab_account(session_id: str, account_id: str, *, cut: LineageCut 
             save_sessions_meta()
             sessions_overview.notify()
         return meta
-    if (jsonl_resolver.resolve_jsonl(session_id, prefer="live") is None and not meta.resume_session_id
-            and meta.sleeping_claude_sid() is None):
+    if holds_no_conversation(session_id, meta):
         # A tab with no conversation yet (= a tier tab before its first message) only changes its account: there is
         # nothing to carry over, and its first message starts it under the new account.
         meta.account_id = account_id

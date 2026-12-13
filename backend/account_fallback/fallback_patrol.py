@@ -212,6 +212,11 @@ async def _look(session_id: str, rows: list[dict], now: float) -> bool:
         _clear_pause(session_id, meta)                                   # nothing needs the tab to move now
     if meta.sleep is not None:
         return False
+    from backend.account_hold import new_conversation_account as unstarted  # noqa: PLC0415 (= imports this module)
+    if await asyncio.to_thread(unstarted.is_unstarted_tab, session_id):
+        # no claude and no conversation: the account is the one its first start would run on, and there is no break
+        # to wait for, nothing to carry on and nothing owed
+        return await unstarted.settle_account_of_unstarted_tab(session_id)
     wanted = decide(current=current, home=home, rule=rule, limited=lines.limited, at_break=True,
                     pinned=meta.account_pinned, near=lines.near, target_over_line=lines.target_over)
     if wanted is Move.STAY:
@@ -285,8 +290,11 @@ def wake_decision(session_id: str, read_rows: Callable[[], list[dict]]) -> WakeD
 
 
 def accounts_on_wake(read_rows: Callable[[], list[dict]]) -> dict[str, str]:
-    """The account each sleeping tab runs on when it is woken, for the lists (= a tab that is awake is not in it).
-    Blocks on reading the usage log, which is read once for all the tabs; call it off the event loop."""
+    """The account each sleeping tab runs on when it is woken, and each tab with no claude and no conversation runs on
+    when it is first started (`account_hold.new_conversation_account`), for the lists (= a tab that is awake is not in
+    it). Blocks on reading the usage log, which is read once for all the tabs; call it off the event loop (a tab with
+    no claude is told from memory and one record's stat, never from the process table)."""
+    from backend.account_hold import new_conversation_account as unstarted  # noqa: PLC0415 (= imports this module)
     rows: list[dict] | None = None
 
     def read_once() -> list[dict]:
@@ -297,6 +305,9 @@ def accounts_on_wake(read_rows: Callable[[], list[dict]]) -> dict[str, str]:
     out: dict[str, str] = {}
     for session_id, meta in list(sessions_meta.items()):
         if meta.sleep is None:
+            if (unstarted.has_no_conversation_to_resume(session_id)
+                    and (target := unstarted.account_to_settle_on(meta, read_once()))):
+                out[session_id] = target
             continue
         decision = wake_decision(session_id, read_once)
         if decision is not None:

@@ -10,6 +10,7 @@ import pytest
 import backend.account_hold.hold_continue as hold_continue
 import backend.account_hold.hold_patrol as patrol
 import backend.account_hold.hold_resume as hold_resume
+import backend.account_hold.new_conversation_account as new_conversation_account
 from backend._common.state import SleepMark, register_session, sessions_meta
 from backend.account_fallback.fallback_sensors import TabBreak
 from backend.account_fallback.fallback_settings import WEEKDAYS
@@ -43,13 +44,14 @@ def env(monkeypatch, isolated_state):
     log; `env.blocked_by` / `env.stop` say what is read about every tab; `env.sleep_reasons` is what keeps a tab awake
     when it is put to sleep; `env.sent` collects the messages sent and `env.slept` the tabs put to sleep; `env.moved`
     collects the tabs the fallback was asked to bring back to the account they belong to, which it does while
-    `env.move_works`."""
+    `env.move_works`; `env.unstarted` holds the ids of the tabs that have no claude and no conversation (none of the
+    fixture's tabs does: they have no terminal here, which is read as a claude that runs)."""
     use_accounts(monkeypatch, accounts())
     monkeypatch.setattr(isolated_state, "save_sessions_meta", lambda: None)
     state = SimpleNamespace(tab=register_session("agent_a", "on personal", account_id="personal"),
                             other=register_session("agent_a", "on work", account_id="work"),
                             rows=[], blocked_by=(), stop=None, sleep_reasons=(), sent=[], slept=[], deliver=True,
-                            moved=[], move_works=True)
+                            moved=[], move_works=True, unstarted=set())
     monkeypatch.setattr(patrol, "save_sessions_meta", lambda: None)
     monkeypatch.setattr(hold_continue, "save_sessions_meta", lambda: None)
     for module in (patrol, hold_continue):
@@ -76,6 +78,8 @@ def env(monkeypatch, isolated_state):
             if state.move_works and meta.fallback_from is not None:
                 meta.account_id, meta.fallback_from = meta.fallback_from, None
 
+    for module in (new_conversation_account, hold_resume):
+        monkeypatch.setattr(module, "is_unstarted_tab", lambda session_id: session_id in state.unstarted)
     monkeypatch.setattr(patrol, "sleep_at_break", _sleep)
     monkeypatch.setattr(hold_resume, "move_before_wake", _move_home)
     for module in (patrol, hold_continue, hold_resume):

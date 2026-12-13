@@ -26,6 +26,7 @@ from backend.account_hold.hold_continue import continue_tab, release_tab
 from backend.account_hold.hold_mail import clear_account_for, may_run
 from backend.account_hold.hold_settings import HoldRule
 from backend.account_hold.hold_tabs import account_of
+from backend.account_hold.new_conversation_account import is_unstarted_tab
 from backend.accounts.client_message import send_to_tab
 from backend.accounts.tab_claim import claimed
 
@@ -93,7 +94,8 @@ async def _hand_over(session_id: str, rows: list[dict], hold_rules: dict[str, Ho
     meta = sessions_meta.get(session_id)
     if meta is None or not meta.kept_messages:
         return 0
-    if meta.sleep is not None and clear_account_for(meta, rows, hold_rules, now, for_messages=True) is None:
+    if ((meta.sleep is not None or await asyncio.to_thread(is_unstarted_tab, session_id))
+            and clear_account_for(meta, rows, hold_rules, now, for_messages=True) is None):
         return 0
     taken = 0
     while meta.kept_messages:

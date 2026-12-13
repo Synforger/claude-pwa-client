@@ -117,6 +117,7 @@ import backend.sleep as sleep  # noqa: E402
 import backend.cache_warm.warm_patrol as cache_warm  # noqa: E402
 import backend.account_fallback as account_fallback  # noqa: E402
 import backend.account_hold as account_hold  # noqa: E402
+import backend.account_hold.new_conversation_account as new_conversation_account  # noqa: E402
 import backend.api_tabs as api_tabs  # noqa: E402
 import backend.limit_resume as limit_resume  # noqa: E402
 import backend.error_resume.error_patrol as error_resume  # noqa: E402
@@ -329,6 +330,7 @@ async def lifespan(app: FastAPI):
     # (= `backend/account_fallback/`)。 眠っているタブは、 起こす時に移す。 設定の無い口座のタブには何もしない。
     account_fallback.warn_unusable()
     session_resolver.register_wake_hook(account_fallback.move_before_wake)
+    session_resolver.register_spawn_hook(new_conversation_account.settle_before_spawn)
     fallback_task = asyncio.create_task(account_fallback.fallback_loop())
 
     # 口座の止める線: 設定に `hold` を書いた口座のタブを、 7 日の使用率が線に届いた間だけ区切りで止める
