@@ -518,6 +518,7 @@
   "deck.calendar_tasks_note_week": "この週が due か締切の行と、進行中の行",
   "deck.calendar_tasks_note_days": "この数日が due か締切の行と、進行中の行",
   "deck.calendar_tasks_note_month": "この月が due か締切の行と、進行中の行",
+  "deck.calendar_tasks_questions": "あなたの番の問い {count} 件は、この一覧に入れていません (「あなたの番」で答えられます)",
   "deck.calendar_tasks_empty": "この範囲のタスクはありません",
   "deck.pane_soon": "この画面はこれから入ります",
   "deck.group_open": "あなたの番",

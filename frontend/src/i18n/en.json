@@ -518,6 +518,7 @@
   "deck.calendar_tasks_note_week": "Rows due or with a deadline this week, and rows being done",
   "deck.calendar_tasks_note_days": "Rows due or with a deadline in these days, and rows being done",
   "deck.calendar_tasks_note_month": "Rows due or with a deadline this month, and rows being done",
+  "deck.calendar_tasks_questions": "{count} of your questions are not in this list (answer them in Your turn)",
   "deck.calendar_tasks_empty": "No tasks in this range",
   "deck.pane_soon": "This screen is coming",
   "deck.group_open": "Your turn",

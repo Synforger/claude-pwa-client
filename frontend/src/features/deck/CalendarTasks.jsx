@@ -80,6 +80,7 @@ export default function CalendarTasks({ rows, today, withAgent, scopeKey, t }) {
     <ListContext.Provider value={context}>
       <div className="deck-group-title" data-testid="deck-cal-tasks-title">{t('deck.calendar_tasks_title', { count: rows.count })}</div>
       <p className="deck-note" data-testid="deck-cal-tasks-note">{t(`deck.calendar_tasks_note_${scopeKey}`)}</p>
+      {rows.questionCount > 0 && <p className="deck-note" data-testid="deck-cal-tasks-questions">{t('deck.calendar_tasks_questions', { count: rows.questionCount })}</p>}
       {rows.sections.length === 0 && <p className="dim" data-testid="deck-cal-tasks-empty">{t('deck.calendar_tasks_empty')}</p>}
       <div className="deck-cal-tasks" data-testid="deck-cal-tasks">
         {rows.sections.map(({ book, nodes }) => (
