@@ -11,7 +11,7 @@ export const CronCreate = {
     if (prompt) lines.push('', 'prompt:', prompt)
     return {
       label: lines.join('\n'),
-      shortLabel: `⏰ cron[${cron}] ${truncate(prompt, SHORT_LABEL_MAX - cron.length - 12)}`,
+      shortLabel: `cron[${cron}] ${truncate(prompt, SHORT_LABEL_MAX - cron.length - 12)}`,
     }
   },
 }
@@ -20,14 +20,14 @@ export const CronDelete = {
   format(input) {
     return {
       label: `delete cron job id=${input?.id ?? '?'}`,
-      shortLabel: `⏰ cron del ${input?.id ?? '?'}`,
+      shortLabel: `cron del ${input?.id ?? '?'}`,
     }
   },
 }
 
 export const CronList = {
   format() {
-    return { label: `list all scheduled cron jobs`, shortLabel: `⏰ cron list` }
+    return { label: `list all scheduled cron jobs`, shortLabel: `cron list` }
   },
 }
 
@@ -39,7 +39,7 @@ export const ScheduleWakeup = {
     if (input?.prompt) lines.push('', 'prompt:', input.prompt)
     return {
       label: lines.join('\n'),
-      shortLabel: `⏰ wakeup +${sec}s ${truncate(reason, SHORT_LABEL_MAX - 16)}`,
+      shortLabel: `wakeup +${sec}s ${truncate(reason, SHORT_LABEL_MAX - 16)}`,
     }
   },
 }
