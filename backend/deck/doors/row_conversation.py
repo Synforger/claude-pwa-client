@@ -1,9 +1,10 @@
-"""Finds the conversation a row of the operator's is talked about in when the operator presses "to the conversation": the row's own
-tab (or its fork) when that is there (`tab_opener.py`); when it is gone or the row has none (the tab was closed, or the row was made
-with no tab), the tab of the tier that holds the row (the tier of the task the row is under, else the row's owner), opened as
-`tabs open` opens a tier tab when it was closed. That tab becomes the row's counterpart and is told which row the operator comes to
-talk about (`NoticeKind.ASKING`). A row nobody holds is refused (`deck_no_conversation`), so a question is never left with no door to
-a conversation. Used by `routes/deck_operator.py`.
+"""Finds the conversation a row of the operator's is talked about in when the operator presses "to the conversation", the one door of
+that press. In this order: a row whose tab is gone or that has none (the tab was closed, or the row was made with no tab) goes to the tab
+of the tier that holds the row (the tier of the task the row is under, else the row's owner), opened as `tabs open` opens a tier tab when
+it was closed; that tab becomes the row's counterpart and is told which row the operator comes about (`NoticeKind.ASKING`). A row whose tab
+is at work goes to a fork of that tab's conversation (`fork_door.fork_for_visit`), which holds the row from then on, so that the tab goes
+on and the operator does not cut across it. Any other row goes to its own tab, opened by `tab_opener.py`. A row nobody holds is refused
+(`deck_no_conversation`), so a question is never left with no door to a conversation. Used by `routes/deck_operator.py`.
 """
 from __future__ import annotations
 
@@ -13,7 +14,7 @@ from pathlib import Path
 from backend._common.errors import raise_error
 from backend._common.state import sessions_meta
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import notice_sender, tab_opener
+from backend.deck.doors import fork_door, notice_sender, tab_opener
 from backend.deck.doors.caller import OPERATOR_WRITER
 from backend.deck.doors.tier_id import split_tier_id
 from backend.deck.item import Item
@@ -21,22 +22,27 @@ from backend.deck.notice import Notice
 from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import NoticeKind
+from backend.routes.sessions import session_row
 from backend.tier_tabs.tier_tabs import folder_tiers, place_tab, tier_agents
 
 
 async def open_row_conversation(declaration: BookDeclaration, database: DeckDatabase, item_id: int) -> dict:
-    """Open the conversation of the row `item_id`. → `tab_opener.open_tab`'s answer for the tab it moves to, with `taken_over`
-    true when the row was handed to another tab than its own."""
+    """Open the conversation of the row `item_id`. → `tab_opener.open_tab`'s answer for the tab it moves to, with `taken_over` true
+    when the row was handed to another tab than its own, and `forked` true (with the fork as the list shows it, `forked_session`)
+    when this call made a fork of the row's tab for it."""
     item = await asyncio.to_thread(read_service.get_item, database, item_id)
     if item is None:
         raise_error(404, "deck_row_gone", "その行はもうありません", item=item_id)
     if item.counterpart_tab in sessions_meta:
-        return {**await tab_opener.open_tab(item.counterpart_tab), "taken_over": False}
+        fork_id = await fork_door.fork_for_visit(declaration, database, item)
+        if fork_id is None:
+            return {**await tab_opener.open_tab(item.counterpart_tab), "taken_over": False, "forked": False}
+        return {**await tab_opener.open_tab(fork_id), "taken_over": False, "forked": True, "forked_session": session_row(sessions_meta[fork_id])}
     holder = await _holder_tab(database, item)
     opened = await tab_opener.open_tab(holder)
     await asyncio.to_thread(item_service.update_item, database, OPERATOR_WRITER, item_id, {"counterpart_tab": holder})
     notice_sender.tell(declaration.name, database, [Notice(NoticeKind.ASKING, holder, item_id)])
-    return {**opened, "taken_over": True}
+    return {**opened, "taken_over": True, "forked": False}
 
 
 async def _holder_tab(database: DeckDatabase, item: Item) -> str:

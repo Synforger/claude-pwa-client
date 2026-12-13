@@ -74,7 +74,6 @@ from backend.speech.speech import VOICE_INPUT_MARK, mark_voice_input
 from backend.terminal.input_ready import launching, wait_ready
 from backend.terminal.pane_order import in_typing_order
 from backend.terminal.pty_discover import claude_in_pane
-from backend.terminal import send_redirect
 from backend.terminal.send_dedup import send_dedup
 from backend.terminal.session_resolver import (
     ensure_pty_session_for,
@@ -699,9 +698,6 @@ async def pty_send_from_person(
         if is_voice_open(session_id):
             text = mark_voice_input(text)
         payload = {**payload, "text": text}
-        if (forked := await send_redirect.redirected(session_id, text, idempotency_key)) is not None:
-            _note_operator_send(forked["forked_to"], forked)
-            return operator_send.with_ide_line(forked, ide_window, added)
     started_at = time.time()
     was_busy = _is_in_a_turn(session_id)
     result = await pty_send(session_id, payload, idempotency_key, hold=True, answers_choice=answers_choice)
@@ -972,10 +968,6 @@ async def pty_send_with_files(
     # 声で聞いている印は、 本文と添付の行を並べた後に付ける (= 写真だけの発話にも付く。 決まりは pty_send_from_person)
     if is_voice_open(session_id):
         full_text = mark_voice_input(full_text)
-    if (forked := await send_redirect.redirected(session_id, full_text, idempotency_key)) is not None:
-        _note_operator_send(forked["forked_to"], forked)
-        return operator_send.with_ide_line({**forked, "saved_files": [{"name": s["name"], "path": s["path"]} for s in saved]},
-                                           ide_window, added)
     result = await _send_with_attachments(session_id, full_text, idempotency_key)
     operator_send.note_sent(session_id, ide_window, result)
     saved_files = [{"name": s["name"], "path": s["path"]} for s in saved]

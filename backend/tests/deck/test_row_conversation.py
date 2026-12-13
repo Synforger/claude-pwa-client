@@ -1,15 +1,19 @@
-"""The way of a question of the operator's to a conversation when its own tab is gone or it has none: the tab of the tier that holds the row
-(placed when it was closed) takes the row over and is told; the row's own tab is opened as the door of a tab opens it; a row nobody holds
-is refused with a code of its own, and a row that is not there is told so."""
+"""The one door of "to the conversation" of a question of the operator's: a row whose own tab is gone or that has none goes to the tab of the
+tier that holds the row (placed when it was closed), which takes the row over and is told; a row whose tab is at work goes to a fork of that
+tab's conversation, which holds the row from then on and is told; any other row goes to its own tab, opened as the door of a tab opens it.
+A row nobody holds is refused with a code of its own, and a row that is not there is told so."""
 from __future__ import annotations
 
 from types import SimpleNamespace
 
+import time
+
 import pytest
 
 from backend._common.state import SessionDef
-from backend.deck.doors import row_conversation, tab_opener
-from backend.tests.deck.deck_env import AGENT, DECK_TIER, DECK_TIER_ID, deck_env, make_tree, wait_for  # noqa: F401
+from backend.deck.doors import fork_door, fork_hands, row_conversation, tab_opener
+from backend.sleep.record_facts import RecordFacts
+from backend.tests.deck.deck_env import AGENT, DECK_TIER, DECK_TIER_ID, add_child_tab, deck_env, make_tree, wait_for  # noqa: F401
 
 
 @pytest.fixture
@@ -104,3 +108,81 @@ def test_a_row_that_is_not_there_is_told_so_and_the_door_is_closed_to_the_tabs(d
 def test_a_tab_that_is_gone_is_not_what_the_screen_is_sent_to(deck_env, woken):
     row = _question(deck_env)
     assert _open(deck_env, row).json()["tab"] != "ses_gone"
+
+
+class _Forks:
+    """The fork opener of a test: what it was asked, and the forks it made (each a tab of the table)."""
+
+    def __init__(self, env) -> None:
+        self.env, self.calls = env, []
+
+    async def open_fork(self, session_id: str, from_uuid, *, title=None) -> SessionDef:
+        self.calls.append((session_id, from_uuid, title))
+        fork = SessionDef(id=f"ses_visit{len(self.calls)}", agent_id=AGENT, title=title or "fork", created_at=0, parent_id=session_id, tier=DECK_TIER)
+        self.env.tabs[fork.id] = fork
+        return fork
+
+
+@pytest.fixture
+def at_work(deck_env, monkeypatch) -> _Forks:
+    """The tab `ses_client` is at work, with a conversation whose cache is warm; forks are made by a list."""
+    forks = _Forks(deck_env)
+    monkeypatch.setattr(fork_door, "open_fork", forks.open_fork)
+    monkeypatch.setattr(fork_door, "save_sessions_meta", lambda: None)
+    monkeypatch.setattr(fork_door, "is_busy", lambda tab_id: tab_id == "ses_client")
+    monkeypatch.setattr(fork_door.jsonl_watcher, "get_jsonl_for", lambda tab_id: object())
+    monkeypatch.setattr(fork_hands, "read_record", lambda meta: (None, RecordFacts(last_answer_at=time.time() - 60)))
+    return forks
+
+
+def test_a_question_whose_tab_is_at_work_goes_to_a_fork_that_holds_the_row_from_then_on_and_is_told(deck_env, woken, at_work):
+    row = _question(deck_env, counterpart="ses_client")
+    answer = _open(deck_env, row).json()
+    assert answer["tab"] == "ses_visit1" and answer["forked"] is True and answer["taken_over"] is False and answer["fork"] is True
+    assert answer["forked_session"]["id"] == "ses_visit1" and answer["forked_session"]["deck_fork"] == f"personal:{row}"
+    assert at_work.calls == [("ses_client", None, "Task › Which one?")]
+    assert _counterpart(deck_env, row) == "ses_visit1"
+    assert wait_for(lambda: deck_env.typed) and deck_env.typed[0][0] == "ses_visit1" and 'kind="forked"' in deck_env.typed[0][1]
+
+
+def test_pressing_again_moves_to_the_fork_and_makes_no_second(deck_env, woken, at_work):
+    row = _question(deck_env, counterpart="ses_client")
+    _open(deck_env, row)
+    again = _open(deck_env, row).json()
+    assert again["tab"] == "ses_visit1" and again["forked"] is False and len(at_work.calls) == 1
+
+
+def test_a_question_whose_tab_is_at_a_break_goes_to_the_tab_itself(deck_env, woken, at_work, monkeypatch):
+    monkeypatch.setattr(fork_door, "is_busy", lambda tab_id: False)
+    row = _question(deck_env, counterpart="ses_client")
+    answer = _open(deck_env, row).json()
+    assert answer["tab"] == "ses_client" and answer["forked"] is False and at_work.calls == []
+
+
+def test_a_tab_at_work_whose_cache_has_run_out_is_moved_to_and_not_forked(deck_env, woken, at_work, monkeypatch):
+    monkeypatch.setattr(fork_hands, "read_record", lambda meta: (None, RecordFacts(last_answer_at=time.time() - 2 * 24 * 3600)))
+    row = _question(deck_env, counterpart="ses_client")
+    answer = _open(deck_env, row).json()
+    assert answer["tab"] == "ses_client" and answer["forked"] is False and at_work.calls == []
+
+
+def test_a_tab_with_no_conversation_a_child_and_a_fork_are_never_forked(deck_env, woken, at_work, monkeypatch):
+    child = add_child_tab(deck_env, parent="ses_client")
+    deck_env.tabs["ses_by_hand"] = SessionDef(id="ses_by_hand", agent_id=AGENT, title="fork", created_at=0, parent_id="ses_client")
+    monkeypatch.setattr(fork_door, "is_busy", lambda tab_id: True)
+    for tab in (child, "ses_by_hand"):
+        row = _question(deck_env, counterpart=tab)
+        assert _open(deck_env, row).json()["tab"] == tab
+    monkeypatch.setattr(fork_door.jsonl_watcher, "get_jsonl_for", lambda tab_id: None)
+    row = _question(deck_env, counterpart="ses_client")
+    assert _open(deck_env, row).json()["tab"] == "ses_client" and at_work.calls == []
+
+
+def test_a_fork_that_cannot_be_made_sends_the_operator_to_the_tab_itself(deck_env, woken, at_work, monkeypatch):
+    async def failing(session_id, from_uuid, *, title=None):
+        raise RuntimeError("no record to fork")
+
+    monkeypatch.setattr(fork_door, "open_fork", failing)
+    row = _question(deck_env, counterpart="ses_client")
+    answer = _open(deck_env, row).json()
+    assert answer["tab"] == "ses_client" and answer["forked"] is False and _counterpart(deck_env, row) == "ses_client"

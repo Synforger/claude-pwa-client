@@ -109,7 +109,6 @@ import backend.routes.notes as notes_routes  # noqa: E402
 import backend.routes.page_url as page_url_routes  # noqa: E402
 import backend.routes.permission_window as permission_window_routes  # noqa: E402
 import backend.routes.window_hold_wiring  # noqa: E402,F401 (= what the kept messages are typed and told with)
-import backend.routes.talk_fork_wiring  # noqa: E402,F401 (= what makes the fork of a tab at work for the operator's words)
 from backend.permission_window import window_hold  # noqa: E402
 from backend.terminal import first_message, input_ready  # noqa: E402
 import backend.routes.restart as restart_routes  # noqa: E402

@@ -5,24 +5,30 @@ assignee and the writing tab as `counterpart_tab`), `fork_for_question` counts w
 makes the fork the row's `counterpart_tab` and tells it (`NoticeKind.FORKED`, which carries the row). The fork is named after
 the task the question is under (none for a question under a standing row) and the question (`rules/fork_title.py`). The fork is marked
 with the row it holds (`SessionDef.deck_fork`). A fork that cannot be made leaves the row with the tab and is logged; a question
-is never lost for it. Used by `routes/deck.py`.
+is never lost for it. The same fork is made when the operator presses "to the conversation" on a question whose tab is at work
+(`fork_for_visit`, `rules/visit_fork_decision.py`): the tab goes on and the fork talks with the operator. Used by `routes/deck.py` and
+`doors/row_conversation.py`.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
 
+import backend.jsonl.jsonl_watcher as jsonl_watcher
 from backend._common.state import save_sessions_meta, sessions_meta
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors import fork_hands, notice_sender
-from backend.deck.doors.caller import Caller
+from backend.deck.doors.caller import OPERATOR_WRITER, Caller
 from backend.deck.notice import Notice
 from backend.deck.refused import Refused
 from backend.deck.rules.fork_decision import ForkReason, fork_reason
 from backend.deck.rules.fork_title import fork_title
+from backend.deck.rules.visit_fork_decision import VisitFacts, forks_the_visit
 from backend.deck.service import item_service, read_service
+from backend.deck.writer import Writer
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, NoticeKind
+from backend.routes.overview import is_busy
 from backend.routes.sessions import delete_session, open_fork
 
 logger = logging.getLogger(__name__)
@@ -49,11 +55,35 @@ async def fork_for_question(caller: Caller, declaration: BookDeclaration, databa
         reason = fork_reason(await asyncio.to_thread(fork_hands.hands_of, database, caller.tab_id, item_id))
         if reason is None:
             return None
-        task = await asyncio.to_thread(_task_title_of, database, item)
-        return await _fork(caller, declaration, database, item_id, fork_title(task, item.title, item.title), reason)
+        return await _fork(caller.tab_id, caller.writer, declaration, database, item, await _title_of(database, item), reason)
     except Exception:  # noqa: BLE001 (the question stays with the tab, whatever went wrong)
         logger.exception("deck fork not made book=%s item=%s tab=%s", declaration.name, item_id, caller.tab_id)
         return None
+
+
+async def fork_for_visit(declaration: BookDeclaration, database: DeckDatabase, item) -> str | None:
+    """Fork the conversation of the tab that holds the question `item` when the operator comes to talk and the tab is at work
+    (`rules/visit_fork_decision.py`). → the fork's tab id, None when the operator is sent to the tab itself (also when the fork
+    could not be made, which is logged). Called from the event loop."""
+    tab_id = item.counterpart_tab
+    meta = sessions_meta.get(tab_id or "")
+    if meta is None or not _is_question_of_tab(item, meta.id) or not is_busy(meta.id):
+        return None
+    try:
+        facts = VisitFacts(is_working=True, is_fork_or_child=meta.child or meta.parent_id is not None,
+                           has_conversation=jsonl_watcher.get_jsonl_for(meta.id) is not None,
+                           cache_is_warm=(await asyncio.to_thread(fork_hands.cache_of, meta.id)).is_warm)
+        if not forks_the_visit(facts):
+            return None
+        return await _fork(meta.id, OPERATOR_WRITER, declaration, database, item, await _title_of(database, item), ForkReason.AT_WORK)
+    except Exception:  # noqa: BLE001 (the operator is sent to the tab, whatever went wrong)
+        logger.exception("deck fork not made for a visit book=%s item=%s tab=%s", declaration.name, item.id, meta.id)
+        return None
+
+
+async def _title_of(database: DeckDatabase, question) -> str:
+    """The name of the fork that holds `question`: `<the task it is under> › <the question>` (`rules/fork_title.py`)."""
+    return fork_title(await asyncio.to_thread(_task_title_of, database, question), question.title, question.title)
 
 
 def _task_title_of(database: DeckDatabase, question) -> str | None:
@@ -68,18 +98,20 @@ def _is_question_of_tab(item, tab_id: str) -> bool:
             and item.state not in CLOSED_STATES)
 
 
-async def _fork(caller: Caller, declaration: BookDeclaration, database: DeckDatabase, item_id: int, title: str,
+async def _fork(tab_id: str, writer: Writer, declaration: BookDeclaration, database: DeckDatabase, item, title: str,
                 reason: ForkReason) -> str:
-    fork = await open_fork(caller.tab_id, None, title=title)
+    """Fork the conversation of `tab_id` to hold the question `item`, written as `writer`."""
+    item_id = item.id or 0
+    fork = await open_fork(tab_id, None, title=title)
     fork.deck_fork = fork_mark(declaration.name, item_id)
     save_sessions_meta()
     try:
-        await asyncio.to_thread(item_service.update_item, database, caller.writer, item_id, {"counterpart_tab": fork.id})
+        await asyncio.to_thread(item_service.update_item, database, writer, item_id, {"counterpart_tab": fork.id})
     except Refused:
         await close_fork(fork.id)
         raise
     notice_sender.tell(declaration.name, database, [Notice(NoticeKind.FORKED, fork.id, item_id, reason.value)])
-    logger.info("deck fork made book=%s item=%s tab=%s fork=%s reason=%s", declaration.name, item_id, caller.tab_id, fork.id, reason.value)
+    logger.info("deck fork made book=%s item=%s tab=%s fork=%s reason=%s", declaration.name, item_id, tab_id, fork.id, reason.value)
     return fork.id
 
 

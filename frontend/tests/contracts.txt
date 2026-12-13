@@ -280,7 +280,6 @@ src/features/voice/turn/smartTurn.js                          | tests/features/v
 src/features/voice/turn/whisperFeatures.js                    | tests/features/voice/turn/whisperFeatures.test.js                         | The sound features match those of the Whisper feature extractor.
 
 # --- permission window ---
-src/features/chat/forkedSend.js | tests/features/chat/forkedSend.test.js | The answer of a send names the fork the words went to when the tab was at work, and the sent bubble with the empty answer bubble behind it leaves the tab's list.
 src/features/chat/holdUserBubble.js | tests/features/chat/holdUserBubble.test.js | A text kept at a window is marked on its bubble and the empty answer bubble goes, while a bubble the record confirmed stays.
 src/features/permission-window/PermissionWindowDialog.jsx | tests/features/permission-window/PermissionWindowDialog.test.jsx | The dialog prints the whole input, the guard's rewrite beside the original, and sends the window's number with Allow or Deny.
 src/features/permission-window/answerWindow.js | tests/features/permission-window/answerWindow.test.js | Each reply of the answer door is told apart: sent, already closed, not the window shown, stale, or failed.

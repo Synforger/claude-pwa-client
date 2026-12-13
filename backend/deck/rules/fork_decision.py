@@ -19,6 +19,8 @@ class ForkReason(StrEnum):
     PARALLEL_WORK = "parallel_work"
     OTHER_ERRAND = "other_errand"
     OTHER_TALK = "other_talk"
+    # Not decided when the question is asked: the operator came to the tab to talk while it was at work (`rules/visit_fork_decision.py`).
+    AT_WORK = "at_work"
 
 
 @dataclass(frozen=True, slots=True)

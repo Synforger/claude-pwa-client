@@ -65,9 +65,9 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   holds the row). The fork is named after the task the question is under and the question (`<task> › <question>`). The fork sleeps while
   it waits for the operator, and wakes on their message or the notice of the answer. With nothing else on hand, or when this tab has been
   quiet for an hour or more (its prompt cache has run out, and a fork would write the whole conversation again), no fork is made and this
-  tab waits as before. Apart from questions: words the operator sends to this tab while it is at work (not at a break) go to a fork of
-  its conversation, and this tab goes on; a fork is told nothing by Deck unless it holds a row. When the tab that asked a question is
-  closed and the operator comes to talk about it, the tab of your tier is told (`<deck-notice kind="asking" ...>`): read the row with
+  tab waits as before. When the operator presses "to the conversation" on a question whose tab is at work, the same fork is made then
+  (the tab goes on, the fork holds the row). Words the operator types straight into a tab's chat always go to that tab. When the tab
+  that asked a question is closed and the operator comes to talk about it, the tab of your tier is told (`<deck-notice kind="asking" ...>`): read the row with
   `tabs deck show <id>`, talk with the operator and record the answer.
 - **Money, what reaches other people, the guard's yes, the operator's keys: a row whose answer only a human may write** is made
   with `--needs-human`. The operator answers it on the screen (the "decide by the recommendation" button) or in your chat. When they

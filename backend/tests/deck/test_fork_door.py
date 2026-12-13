@@ -249,3 +249,12 @@ def test_a_question_under_a_task_names_its_fork_after_that_task_and_the_question
     deck_env.client.patch(f"/deck/items/personal/{made['item']['id']}", json={"tab": "ses_deck", "changes": {
         "assignee": "operator", "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"]}})
     assert forks.calls[-1][2] == "Task › Later a question"
+
+
+def test_a_tab_that_is_in_its_own_turn_when_it_asks_is_not_forked_for_that_alone(deck_env, monkeypatch):
+    """The tab that asks runs `tabs deck ask` inside a turn, so it always counts as at work when the question is made: that is no
+    "something else on hand". Only the operator coming to a tab that works on is told apart (`row_conversation`)."""
+    forks = _forks(deck_env, monkeypatch)
+    make_tree(deck_env)
+    monkeypatch.setattr(fork_hands, "is_busy", lambda tab_id: True)
+    assert _ask(deck_env)["forked_to"] is None and forks.calls == []

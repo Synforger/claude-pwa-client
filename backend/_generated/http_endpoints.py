@@ -388,8 +388,6 @@ class PostPtySidSendResponse(BaseModel):
     delivered: Optional[bool] = None
     incomplete: Optional[bool] = None
     ide_line: Optional[str] = None  # only in the answer of a send that carried ide_window: the line that was added to the end of the text, null when none was
-    forked_to: Optional[str] = None  # only when the words went to a fork of the tab instead of the tab (the tab was at work): the fork's tab id, where the screen moves to
-    forked_session: Optional[dict[str, Any]] = None  # only with forked_to: the fork as `GET /sessions` lists it (the screen puts it in its list and moves to it)
 
 
 class PostPtySidSendWithFilesRequest(BaseModel):
@@ -404,8 +402,6 @@ class PostPtySidSendWithFilesResponse(BaseModel):
     ok: bool
     saved_files: Optional[list[str]] = None
     ide_line: Optional[str] = None  # only in the answer of a send that carried ide_window: the line that was added after the attachments, null when none was
-    forked_to: Optional[str] = None  # only when the message went to a fork of the tab instead of the tab (the tab was at work, as in /pty/{sid}/send): the fork's tab id
-    forked_session: Optional[dict[str, Any]] = None  # only with forked_to: the fork as `GET /sessions` lists it (the screen puts it in its list and moves to it)
 
 
 class PutIdeWindowsWindowPlaceRequest(BaseModel):
@@ -1362,12 +1358,14 @@ class PostDeckOperatorItemsBookItemConversationResponse(BaseModel):
     """POST /deck/operator/items/{book}/{item}/conversation response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    tab: str
+    tab: str  # the tab the screen moves to
     title: str
     was: Literal["asleep", "running"]  # asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already
     opened: bool  # true when a claude was started for the tab by this call
     fork: bool  # true for a fork Deck made to hold a question of the operator's
     taken_over: bool  # true when the row's own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on)
+    forked: bool  # true when this call made the fork because the row's tab was at work (the fork is the row's counterpart tab from now on)
+    forked_session: Optional[dict[str, Any]] = None  # only with forked: the fork as `GET /sessions` lists it (the screen puts it in its list before it moves to it)
 
 
 class PostDeckOperatorConfirmRequest(BaseModel):
