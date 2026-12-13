@@ -70,7 +70,11 @@
 .deck-level-project { color: var(--deck-level-project-ink); background: var(--deck-level-project); }
 .deck-level-task { color: var(--deck-level-task-ink); background: var(--deck-level-task); }
 .deck-level-subtask { color: var(--deck-level-subtask); border: 1px dashed var(--deck-level-subtask); }
-.deck-tag { flex: none; padding: 1px 8px; font-size: 11px; color: #b9c3d6; background: #2b2f3a; border-radius: 10px; white-space: nowrap; }
+/* A tag of a tier or a name can be longer than the frame it stands in: it shrinks to the frame and cuts its text with an ellipsis (its `title` holds the whole). */
+.deck-tag {
+  flex: 0 1 auto; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 1px 8px; overflow: hidden; text-overflow: ellipsis;
+  font-size: 11px; color: #b9c3d6; background: #2b2f3a; border-radius: 10px; white-space: nowrap;
+}
 .deck-tag-operator { color: var(--accent); }
 .deck-standing { color: #cdbb85; }
 
@@ -116,7 +120,7 @@
 .deck-col-deadline { grid-area: deadline; }
 .deck-col-marks { grid-area: marks; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
 .deck-col-tier { grid-area: tier; }
-.deck-col-tier .deck-tag { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: top; box-sizing: border-box; }
+.deck-col-tier .deck-tag { display: inline-block; vertical-align: top; }
 .deck-marks-fold { padding: 0 6px; font: inherit; font-size: 11px; color: inherit; background: none; border: 1px dashed currentColor; border-radius: 8px; cursor: pointer; }
 /* A list narrower than its five columns need (the widths above and the room of a row's own handle, box and indent): two lines, state / due /
    deadline over marks / tier, and the row never grows sideways. */

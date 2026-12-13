@@ -193,6 +193,13 @@ describe('the width', () => {
     expect(days().filter((day) => day.getAttribute('data-today'))).toHaveLength(1)
   })
 
+  it('gives the day that carries a date the columns up to the next date, so a date is written inside its own room', async () => {
+    await show()
+    // the first day (a Saturday) carries no date; Monday 12/7 is the third day and its date runs to the next Monday
+    expect(days().slice(0, 4).map((day) => day.style.gridColumn)).toEqual(['1', '2', '3 / 10', '4'])
+    expect(days().at(-1).style.gridColumn).toBe('91')
+  })
+
   it.each([
     ['week', 7, 1],
     ['month', 31, 3],

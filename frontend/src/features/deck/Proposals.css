@@ -10,6 +10,8 @@
 .deck-proposal {
   display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; font-size: 12px; line-height: 1.5; color: var(--dim, #8a8f98);
   background: var(--surface, #1e2127); border: 1px dashed var(--border, #333); border-radius: 8px;
+  /* A title or a value with no place to break is cut where the card ends, wherever it stands in the card (the tree, the old and the new value). */
+  overflow-wrap: anywhere;
 }
 .deck-proposal-head { display: grid; grid-template-columns: 26px minmax(0, 1fr) auto; align-items: start; gap: 4px 10px; }
 .deck-proposal-who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; min-width: 0; }
