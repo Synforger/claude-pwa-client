@@ -139,13 +139,19 @@
 .deck-row-label { margin-right: 6px; }
 .deck-row-assignee { color: var(--dim, #8a8f98); }
 
-.deck-subs { flex: 1 0 100%; display: flex; flex-direction: column; gap: 2px; padding-left: 36px; font-size: 12px; color: #9aa0a8; }
+/* The region of a task's subtasks is one level inside the task, as a project is inside a goal: a grey-violet line at its left (the level's colour),
+   a dashed outline round the rest, and in it the head line and the rows. */
+.deck-subs {
+  flex: 1 1 100%; min-width: 0; box-sizing: border-box; display: flex; flex-direction: column; gap: 2px; margin: 2px 0 0 30px; padding: 4px 8px;
+  font-size: 12px; color: #9aa0a8; border: 1px dashed var(--deck-level-subtask); border-left: 3px solid var(--deck-level-subtask); border-radius: 0 6px 6px 0;
+}
 .deck-subs-line { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .deck-subs-fold { flex: none; width: auto; height: auto; padding: 0; font-size: 12px; color: inherit; }
 .deck-you { color: var(--accent); font-weight: 700; }
 .deck-subs-question { min-width: 0; overflow-wrap: anywhere; }
 .deck-subtask { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0 4px 6px; border-left: 3px solid var(--deck-level-subtask); }
 .deck-subtask .deck-task-main { flex: 1 1 180px; }
+.deck-subs .deck-subtask { padding-left: 0; border-left: none; }
 .deck-subtask .deck-list-title { font-size: 13px; font-weight: 500; }
 .deck-mark { padding: 0 6px; font-size: 11px; color: var(--text); border: 1px solid currentColor; border-radius: 8px; }
 .deck-mark-late { color: #e5534b; }
