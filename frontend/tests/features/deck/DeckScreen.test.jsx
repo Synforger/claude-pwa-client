@@ -17,7 +17,7 @@ import DeckScreen from '../../../src/features/deck/DeckScreen.jsx'
 import DeckHost from '../../../src/layout/DeckHost.jsx'
 import { usePageOpen } from '../../../src/layout/usePageOpen.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
-import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { openProposals, resetSeats } from '../../../src/features/deck/seatState.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
 
 afterEach(() => {
@@ -27,6 +27,21 @@ afterEach(() => {
 })
 
 beforeEach(() => act(() => setOverlay('deck', true)))
+
+describe('a move to the proposals', () => {
+  it('opens Your turn on its proposals from any seat, and the screen opens on the questions again once it was closed', () => {
+    const { unmount } = render(<DeckScreen />)
+    fireEvent.click(screen.getByTestId('deck-nav-tasks'))
+    expect(screen.queryByTestId('deck-your-turn')).toBeNull()
+    act(() => openProposals())
+    expect(screen.getByTestId('deck-nav-your_turn').getAttribute('aria-current')).toBe('page')
+    expect(screen.getByTestId('deck-switch-proposals').getAttribute('aria-selected')).toBe('true')
+    unmount()
+    render(<DeckScreen />)
+    expect(screen.getByTestId('deck-nav-your_turn').getAttribute('aria-current')).toBe('page')
+    expect(screen.getByTestId('deck-switch-questions').getAttribute('aria-selected')).toBe('true')
+  })
+})
 
 describe('the layout', () => {
   it('puts the seats as a band under the view on a narrow screen, in the order your turn, tasks, calendar', () => {

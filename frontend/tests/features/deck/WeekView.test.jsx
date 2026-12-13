@@ -25,7 +25,7 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds, toggleFold } from '../../../src/features/deck/foldState.js'
-import { YOU, choose, resetSeats } from '../../../src/features/deck/seatState.js'
+import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT, TIER_DECK } from './sampleBoard.js'
 
 const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(px)
@@ -152,16 +152,6 @@ describe('the tiers the bar picks', () => {
     // nothing of that tier is due this week or being done: its days are in the grid, and the week beside it has none
     expect(titles()).toEqual([])
     expect(screen.getByTestId('deck-cal-tasks-empty')).toBeTruthy()
-  })
-
-  it('keep the tasks given to the operator when "You" is picked, and none of the questions: they are in Your turn', async () => {
-    widthOfTheView(1280)
-    render(<WeekView />)
-    await gridText(BOTH)
-    act(() => choose({ calendarScope: YOU }))
-    await gridText(EVENTS)
-    expect(titles()).toEqual([])
-    expect(screen.getByTestId('deck-cal-tasks-questions').textContent).toBe('1 of your questions are not in this list (answer them in Your turn)')
   })
 
   it('keep the rows of a tier and the tiers below it', async () => {

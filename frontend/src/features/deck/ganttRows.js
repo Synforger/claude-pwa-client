@@ -64,7 +64,7 @@ function walk(nodes, book, above, range, options, out) {
 
 /**
  * @param {import('./boardData.js').Book[]} books
- * @param {{ scope: import('./tierId.js').Tier | null, onlyYou?: boolean, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean> }} view as the list takes them
+ * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean> }} view as the list takes them
  * @param {ReturnType<typeof import('./ganttRange.js').rangeOf>} range
  * @returns {GanttRow[]} the rows from the top, the books one after the other; a standing row (one with a `permanent_key`) holds no day and has
  *   no bar, and the rows under it are drawn as under any other

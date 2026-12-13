@@ -73,18 +73,18 @@ export const isListed = (item, range, lateOn = null) => isOnCalendar(item) && re
 /**
  * The kept rows of every book as trees, goals down to subtasks, in the order the books and their rows come in.
  * @param {import('./boardData.js').Book[]} books
- * @param {{ range: { from: string, to: string }, tier: import('./tierId.js').Tier | null, onlyYou: boolean, lateOn?: string | null, showProvisional?: boolean }} view `tier` and
- *   `onlyYou` cut the rows as the bar's choice of the tiers does; `lateOn` is the day the late rows are listed on (null for none); provisional rows
+ * @param {{ range: { from: string, to: string }, tier: import('./tierId.js').Tier | null, lateOn?: string | null, showProvisional?: boolean }} view `tier`
+ *   cuts the rows as the bar's choice of the tiers does; `lateOn` is the day the late rows are listed on (null for none); provisional rows
  *   are left out unless `showProvisional`
  * @returns {{ sections: { book: string, nodes: CalendarNode[] }[], count: number, questionCount: number }} `count` is the rows that are themselves in
  *   the set, not the rows above them that only hold them; `questionCount` is the open questions of the operator that the days reach and are left out
  */
-export function calendarRows(books, { range, tier, onlyYou, lateOn = null, showProvisional = false }) {
+export function calendarRows(books, { range, tier, lateOn = null, showProvisional = false }) {
   let count = 0
   let questionCount = 0
   const sections = books.map((book) => {
     const tierOf = tierResolver(book.items)
-    const cut = rowMatcher({ tier, onlyYou }, tierOf)
+    const cut = rowMatcher(tier, tierOf)
     const byId = new Map(book.items.map((item) => [item.id, item]))
     const kept = new Set()
     const members = new Set()

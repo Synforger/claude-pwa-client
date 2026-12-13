@@ -18,7 +18,7 @@ const byId = (page, testid) => page.locator(`[data-testid=${testid}]`)
 const card = (page, heading) => page.locator('[data-testid=deck-proposal]').filter({ has: page.locator('[data-testid=deck-proposal-title]', { hasText: heading }) })
 const OPEN = /提案の画面を/
 const GONE = /「配備」の下に/
-const OLD = /^足す 1$/
+const OLD = /^「配備の手順書を作る」 \(足す 1\)$/
 const LOOSE = /束に入っていない仮の行 1 本/
 
 async function openProposals(page, request, width) {

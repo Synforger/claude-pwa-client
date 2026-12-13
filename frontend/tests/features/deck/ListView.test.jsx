@@ -15,7 +15,7 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
-import { PRIORITY, choose, resetSeats } from '../../../src/features/deck/seatState.js'
+import { PRIORITY, TURN_PROPOSALS, choose, getSnapshot as getSeats, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
 import { PROVISIONAL_GOAL, REAL_GOAL, REAL_ITEMS_RESPONSE, STANDING_GOAL, STANDING_PROJECT, WAITING } from './sampleRealBoard.js'
@@ -286,16 +286,42 @@ describe('the list narrowed to a tier', () => {
     await show()
     expect(titles()).toEqual(DEFAULT_TITLES)
   })
+})
 
-  it('keeps the rows given to the operator and the rows above them, those above drawn as the way, when "you" is chosen', async () => {
-    act(() => choose({ scope: 'you' }))
+describe('a goal that holds only proposals', () => {
+  // The provisional rows are left out, and the goal would look empty: a line under its band says how many proposals wait and goes to them.
+  const PROPOSED = [
+    sampleRow(1, 'goal', null, 1, 'Empty looking goal'),
+    sampleRow(2, 'project', 1, 1, 'Proposed project', { state: 'provisional' }),
+    sampleRow(3, 'task', 2, 1, 'Proposed task', { state: 'provisional' }),
+    sampleRow(4, 'goal', null, 2, 'Goal with a row'),
+    sampleRow(5, 'project', 4, 1, 'Real project'),
+    sampleRow(6, 'project', 4, 2, 'Proposed too', { state: 'provisional' }),
+  ]
+
+  it('has a line "提案 N 件 ›" under its band, and none under a goal that holds a confirmed row', async () => {
+    act(() => choose({ showProvisional: false }))
+    respondWith(PROPOSED)
     await show()
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?'])
-    expect(rowOf('Spend on the extra seat?').getAttribute('data-way')).toBeNull()
-    expect(rowOf('Tables and rules').getAttribute('data-way')).toBe('true')
-    fireEvent.click(foldOf('Tables and rules'))
-    expect(titles()).toContain('Where do the books live?')
-    expect(titles()).not.toContain('Write the migration')
+    const lines = screen.getAllByTestId('deck-list-goal-proposals')
+    expect(lines).toHaveLength(1)
+    expect(lines[0].textContent).toBe('2 proposals ›')
+    expect(rowOf('Empty looking goal').contains(lines[0])).toBe(true)
+  })
+
+  it('goes to the proposals of Your turn when it is pressed', async () => {
+    act(() => choose({ showProvisional: false }))
+    respondWith(PROPOSED)
+    await show()
+    fireEvent.click(screen.getByTestId('deck-list-goal-proposals'))
+    expect(getSeats().pane).toBe('your_turn')
+    expect(getSeats().turnView).toBe(TURN_PROPOSALS)
+  })
+
+  it('is not drawn when the bar shows the provisional rows: the goal is not empty then', async () => {
+    respondWith(PROPOSED)
+    await show()
+    expect(screen.queryByTestId('deck-list-goal-proposals')).toBeNull()
   })
 })
 

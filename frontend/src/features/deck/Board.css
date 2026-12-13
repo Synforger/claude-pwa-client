@@ -81,6 +81,8 @@
 /* A goal holds its projects inside, so the yellow line at its left runs down the whole of what it holds (as a project's blue line does). */
 .deck-goal { margin-top: 6px; padding-bottom: 6px; background: #2a2617; border: 1px solid #4a3f1c; border-left: 4px solid var(--deck-level-goal); border-radius: 8px; }
 .deck-goal-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 12px 0 4px; }
+.deck-goal-proposals { display: block; margin: 2px 12px 0 36px; padding: 2px 0; max-width: calc(100% - 48px); border: 0; background: none; color: #cdbb85; font: inherit; font-size: 12px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+.deck-goal-proposals:hover { text-decoration: underline; }
 .deck-goal-body { display: flex; flex-direction: column; gap: 8px; padding: 8px 8px 0 8px; }
 .deck-goal-body > .deck-project { margin-left: 0; }
 .deck-goal .deck-list-title { font-size: 15px; font-weight: 700; }

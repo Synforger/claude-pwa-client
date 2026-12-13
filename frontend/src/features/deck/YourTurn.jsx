@@ -11,6 +11,7 @@ import HelpButton from './HelpButton.jsx'
 import HelpPanel from './HelpPanel.jsx'
 import { helpRows } from './helpRows.js'
 import Inbox from './Inbox.jsx'
+import { TURN_PROPOSALS, TURN_QUESTIONS, useSeats } from './seatState.js'
 import YourTurnRow from './YourTurnRow.jsx'
 import './YourTurn.css'
 import './Proposals.css'
@@ -48,7 +49,7 @@ export default function YourTurn() {
   const { loaded, turn, changes, readFailure, reload } = useYourTurn()
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
-  const [view, setView] = useState('questions')
+  const { turnView: view, choose } = useSeats()
   const tabOf = (entry) => tabs[entry.item.counterpart_tab] || null
   const today = todayText()
   const { open, proposals, answered } = turn
@@ -57,7 +58,7 @@ export default function YourTurn() {
     <div className="deck-pane deck-pane-board deck-list deck-your-turn" data-testid="deck-your-turn">
       <div className="deck-turn-bar">
         <h2 className="deck-turn-heading">{t('deck.group_open')}</h2>
-        <YourTurnSwitch view={view} onChange={setView} counts={{ questions: open.length, proposals: proposals.length + cardCount(changes) }} t={t} />
+        <YourTurnSwitch view={view} onChange={(name) => choose({ turnView: name })} counts={{ questions: open.length, proposals: proposals.length + cardCount(changes) }} t={t} />
         <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-turn-help" />
         {helpOpen && <HelpPanel t={t} screen="turn" rows={helpRows(t, 'turn')} />}
       </div>
@@ -68,14 +69,14 @@ export default function YourTurn() {
         </div>
       )}
       {!loaded && !readFailure && <span className="dim" data-testid="deck-loading">{t('deck.loading')}</span>}
-      {view === 'proposals' && <Inbox bundles={proposals} changes={changes} tabOf={(id) => tabs[id] || null} loaded={loaded} t={t} />}
-      {view === 'questions' && loaded && open.length === 0 && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
-      {view === 'questions' && open.length > 0 && (
+      {view === TURN_PROPOSALS && <Inbox bundles={proposals} changes={changes} tabOf={(id) => tabs[id] || null} loaded={loaded} t={t} />}
+      {view === TURN_QUESTIONS && loaded && open.length === 0 && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
+      {view === TURN_QUESTIONS && open.length > 0 && (
         <Group name="open" title={t('deck.group_open')} count={open.length} heads={<ColumnHeads t={t} />}>
           {open.map((entry) => <YourTurnRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
         </Group>
       )}
-      {view === 'questions' && answered.length > 0 && (
+      {view === TURN_QUESTIONS && answered.length > 0 && (
         <Group name="answered" title={t('deck.group_answered')} count={answered.length}>
           {answered.map((entry) => <AnsweredRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
         </Group>

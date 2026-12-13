@@ -192,12 +192,6 @@ describe('the tiers', () => {
     expect(cardTitles('todo')).toHaveLength(6)
   })
 
-  it('keep the tasks given to the operator and the tasks with a subtask given to the operator when "you" is chosen', async () => {
-    act(() => choose({ scope: 'you' }))
-    await show()
-    expect(screen.getAllByTestId('deck-kanban-title').map((node) => node.textContent)).toEqual(['Tables and rules'])
-  })
-
   it('show done tasks of any age and the cancelled ones in the done column when done and cancelled rows are asked for', async () => {
     api.fetchItems.mockResolvedValue(withRows(row(30, 'task', 2, 7, 'Done long ago', { state: 'done', done_at: '2026-12-01T09:00:00+09:00' })))
     act(() => choose({ showClosed: true }))

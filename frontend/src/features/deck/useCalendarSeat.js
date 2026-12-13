@@ -37,7 +37,7 @@ export function useCalendarSeat(seat, range) {
   const { calendarScope, showProvisional } = useSeats()
   const [shownDay, showDay] = useState(null)
   const calendar = useWeekEvents(range)
-  const { tier, onlyYou } = useMemo(() => resolveScope(calendarScope, books), [calendarScope, books])
+  const tier = useMemo(() => resolveScope(calendarScope, books), [calendarScope, books])
   const withAgent = useMemo(() => hasSeveralAgents(books), [books])
   const shown = useMemo(() => {
     const day = shownDay ?? today
@@ -46,15 +46,15 @@ export function useCalendarSeat(seat, range) {
   // Today lists what is late too, on the day it is today and not on another day the screen has moved to.
   const lateOn = seat === TODAY && shown?.from === today ? today : null
   const rows = useMemo(
-    () => (shown ? calendarRows(orderedBooks(books, PRIORITY), { range: shown, tier, onlyYou, lateOn, showProvisional }) : NO_ROWS),
-    [books, shown, tier, onlyYou, lateOn, showProvisional],
+    () => (shown ? calendarRows(orderedBooks(books, PRIORITY), { range: shown, tier, lateOn, showProvisional }) : NO_ROWS),
+    [books, shown, tier, lateOn, showProvisional],
   )
   const severalBooks = calendar.books.length > 1
   const bookTag = useCallback((book) => (severalBooks ? labelOr(t, `deck.book_${book}`, book) : null), [severalBooks, t])
   const events = useMemo(() => [
     ...toGridEvents(calendar.events, t('deck.week_no_title'), bookTag),
-    ...(today ? toTaskEvents(books, today, { deadlinePrefix: DEADLINE_PREFIX, tier, onlyYou, showProvisional }) : []),
-  ], [calendar.events, bookTag, books, today, tier, onlyYou, showProvisional, t])
+    ...(today ? toTaskEvents(books, today, { deadlinePrefix: DEADLINE_PREFIX, tier, showProvisional }) : []),
+  ], [calendar.events, bookTag, books, today, tier, showProvisional, t])
   const scopeKey = scopeKeyOf(seat, lateOn)
   return { ...board, withAgent, calendar, events, rows, shown, showDay, scopeKey, note: calendarNote(calendar.status) }
 }

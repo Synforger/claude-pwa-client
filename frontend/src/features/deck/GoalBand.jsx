@@ -11,6 +11,7 @@ import { HealthChips } from './RowFacts.jsx'
 import { Obstacle, ProposalNotes } from './RowNotes.jsx'
 import RowTitle from './RowTitle.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
+import { openProposals } from './seatState.js'
 import { progressOf } from './listStats.js'
 import './RowWrite.css'
 
@@ -47,6 +48,11 @@ export default function GoalBand({ node, children }) {
         <ProposalNotes item={item} />
         {item.done_condition && !item.permanent_key && <p className="deck-goal-condition" data-testid="deck-list-goal-condition">{t('deck.list_goal_condition', { text: item.done_condition })}</p>}
       </div>
+      {node.proposalCount > 0 && (
+        <button type="button" className="deck-goal-proposals" onClick={openProposals} data-testid="deck-list-goal-proposals">
+          {t('deck.list_goal_proposals', { count: node.proposalCount })}
+        </button>
+      )}
       {children && <div className="deck-goal-body">{children}</div>}
     </section>
   )

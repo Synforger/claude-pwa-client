@@ -7,11 +7,11 @@ import { rangeOf } from './ganttRange.js'
 
 /**
  * @param {import('./boardData.js').Book[]} books
- * @param {{ scope: import('./tierId.js').Tier | null, onlyYou: boolean, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean>, today: string, width: string }} view
+ * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean>, today: string, width: string }} view
  * @returns {{ range: ReturnType<typeof rangeOf>, rows: import('./ganttRows.js').GanttRow[], links: import('./ganttLinks.js').GanttLink[] }}
  */
-export function ganttChart(books, { scope, onlyYou, showClosed, showProvisional = false, pressed, today, width }) {
+export function ganttChart(books, { scope, showClosed, showProvisional = false, pressed, today, width }) {
   const range = rangeOf(today, width)
-  const rows = ganttRows(books, { scope, onlyYou, showClosed, showProvisional, pressed }, range)
+  const rows = ganttRows(books, { scope, showClosed, showProvisional, pressed }, range)
   return { range, rows, links: ganttLinks(books, rows) }
 }

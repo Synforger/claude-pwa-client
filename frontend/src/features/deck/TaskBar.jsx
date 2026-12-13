@@ -7,10 +7,9 @@ import { useIsWide } from '../../_common/useIsWide.js'
 import HelpButton from './HelpButton.jsx'
 import HelpPanel from './HelpPanel.jsx'
 import { helpRows } from './helpRows.js'
-import { tierChoices } from './rowScope.js'
 import ShowProvisional from './ShowProvisional.jsx'
-import { ALL, GANTT, HAND, KANBAN, LIST, PRIORITY, YOU, useSeats } from './seatState.js'
-import { tierLabel, hasSeveralAgents } from './tierId.js'
+import { GANTT, HAND, KANBAN, LIST, PRIORITY, useSeats } from './seatState.js'
+import TierScopeSelect from './TierScopeSelect.jsx'
 
 const VIEWS = [LIST, KANBAN, GANTT]
 const ORDERS = [HAND, PRIORITY]
@@ -24,10 +23,6 @@ export default function TaskBar({ books, t }) {
   const oneLine = useIsWide(barRef, ONE_LINE_PX)
   const [helpOpen, setHelpOpen] = useState(false)
   const { taskView, scope, order, showClosed, showProvisional, showSubtasks, choose } = useSeats()
-  const withAgent = hasSeveralAgents(books)
-  const tiers = tierChoices(books)
-  // A tier no row stands in any more is not among the choices, and the views let every row through for it.
-  const shownScope = scope === ALL || scope === YOU || tiers.some((tier) => tier.id === scope) ? scope : ALL
 
   return (
     <div className={`deck-task-bar${oneLine ? '' : ' deck-task-bar-two'}`} ref={barRef} data-testid="deck-task-bar">
@@ -52,14 +47,7 @@ export default function TaskBar({ books, t }) {
         )}
       </div>
       <div className="deck-task-bar-line deck-task-bar-second">
-        <label className="deck-task-select">
-          <span>{t('deck.task_scope')}</span>
-          <select value={shownScope} onChange={(event) => choose({ scope: event.target.value })} data-testid="deck-task-scope">
-            <option value={ALL}>{t('deck.task_scope_all')}</option>
-            <option value={YOU}>{t('deck.task_scope_you')}</option>
-            {tiers.map((tier) => <option key={tier.id} value={tier.id}>{t('deck.task_scope_below', { tier: tierLabel(tier, { withAgent }) })}</option>)}
-          </select>
-        </label>
+        <TierScopeSelect books={books} value={scope} onChange={(value) => choose({ scope: value })} testId="deck-task-scope" t={t} />
         <label className="deck-task-select">
           <span>{t('deck.task_order')}</span>
           <select value={order} onChange={(event) => choose({ order: event.target.value })} data-testid="deck-task-order">
