@@ -45,11 +45,21 @@ describe('a goal that holds only proposals', () => {
     expect(countOf(goalWith(proposed), { showProvisional: true })).toBe(0)
   })
 
-  it('counts a done row as confirmed, and counts only the rows of the tier the list is narrowed to', () => {
+  it('counts a done row as confirmed only while the list shows done rows, and counts only the rows of the tier the list is narrowed to', () => {
     const proposed = row(2, 'project', 1, 1, 'P', { state: 'provisional', owner: TIER_DECK })
-    expect(countOf(goalWith(proposed, row(5, 'project', 1, 2, 'Finished', { state: 'done' })))).toBe(0)
+    const finished = row(5, 'project', 1, 2, 'Finished', { state: 'done' })
+    expect(countOf(goalWith(proposed, finished))).toBe(1)
+    expect(countOf(goalWith(proposed, finished), { showClosed: true })).toBe(0)
     const other = row(6, 'project', 1, 3, 'Q', { state: 'provisional', owner: TIER_CLIENT })
     expect(countOf(goalWith(proposed, other), { scope: parseTierId(TIER_DECK) })).toBe(1)
+  })
+
+  it('looks under a row of a tier above the chosen one for a confirmed row of the chosen tier', () => {
+    const proposed = row(2, 'project', 1, 1, 'P', { state: 'provisional', owner: TIER_DECK })
+    const above = row(7, 'project', 1, 2, 'Platform', { owner: 'agent_a:tiers/AP' })
+    const confirmed = row(8, 'task', 7, 1, 'Deck work', { assignee: TIER_DECK })
+    expect(countOf(goalWith(proposed, above, confirmed), { scope: parseTierId(TIER_DECK) })).toBe(0)
+    expect(countOf(goalWith(proposed, above), { scope: parseTierId(TIER_DECK) })).toBe(1)
   })
 
   it('is zero for a row that is not a goal', () => {

@@ -32,19 +32,21 @@ function keptIds(items, matches) {
 }
 
 /**
- * How many provisional rows a goal holds when it holds nothing else: a goal whose rows are all still proposals looks empty while the list leaves them
- * out. Zero when it holds a confirmed row (a row above a provisional row is the way to it, a confirmed row below one is held by the proposal), or no
- * provisional row, or when the list shows the provisional rows.
+ * How many provisional rows a goal holds when it shows nothing else: a goal whose rows are all still proposals looks empty while the list leaves them
+ * out. Zero when it shows a confirmed row of the chosen tier (a confirmed row below a provisional one is held by the proposal), or holds no
+ * provisional row of the tier, or when the list shows the provisional rows. A row of another tier is only the way to the rows under it, so the
+ * walk goes on under it; a done or cancelled row the list leaves out is left out here too, with the rows under it.
  */
-function proposalCountOf(goal, groups, matches, showProvisional) {
+function proposalCountOf(goal, groups, { matches, showClosed, showProvisional }) {
   if (showProvisional) return 0
   let provisional = 0
   const walk = (parentId, underProposal) => {
     for (const row of groups.get(parentId) || []) {
-      if (matches && !matches(row)) continue
+      if (!showClosed && isClosed(row)) continue
       const proposed = underProposal || row.state === 'provisional'
-      if (!proposed) return true
-      if (row.state === 'provisional') provisional += 1
+      const inTier = !matches || matches(row)
+      if (inTier && !proposed) return true
+      if (inTier && row.state === 'provisional') provisional += 1
       if (walk(row.id, proposed)) return true
     }
     return false
@@ -73,7 +75,7 @@ export function listTree(items, { scope, showClosed, showProvisional = false, pr
       tier,
       isWay: !!matches && !matches(item),
       open: isOpen(item, pressed),
-      proposalCount: item.level === 'goal' ? proposalCountOf(item, groups, matches, showProvisional) : 0,
+      proposalCount: item.level === 'goal' ? proposalCountOf(item, groups, { matches, showClosed, showProvisional }) : 0,
       children: grow(item.id),
     }
   })
