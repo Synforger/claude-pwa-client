@@ -1,0 +1,64 @@
+// The lines under the title of a row of the list: what the task does next, how many of its subtasks are done, who it waits for, the child
+// tabs that work on a subtask, why a row was cancelled, and for a goal or a project the late tasks under it. Each draws nothing when the row has none.
+
+import { isClosed } from './boardData.js'
+import { useListBook } from './ListContext.js'
+import { blockersOf, progressOf } from './listStats.js'
+import { tierLabel } from './tierId.js'
+
+function blockerText(blocker, { t, withAgent }) {
+  if (blocker.kind === 'book') return t('deck.list_blocked_by_book', { book: blocker.book })
+  if (blocker.kind === 'wait') return t('deck.list_waiting', { text: blocker.text })
+  if (!blocker.tier) return t('deck.list_blocked_by', { title: blocker.title })
+  return t('deck.list_blocked_by_tier', { title: blocker.title, tier: tierLabel(blocker.tier, { withAgent }) })
+}
+
+/** "Waiting for: <row> (<tier that holds it>)", one line for each row, book or wait that holds the row back. */
+export function Blockers({ item }) {
+  const book = useListBook()
+  return blockersOf(item, book.facts).map((blocker) => (
+    <div key={`${blocker.kind}:${blocker.title || blocker.book || blocker.text}`} className="deck-task-note" data-testid="deck-list-blocker">{blockerText(blocker, book)}</div>
+  ))
+}
+
+/** What a task that is not closed does next (the field `next_step`). */
+export function NextStep({ item }) {
+  const { t } = useListBook()
+  if (!item.next_step || isClosed(item)) return null
+  return <div className="deck-task-note" data-testid="deck-list-next-step">{t('deck.list_next_step', { text: item.next_step })}</div>
+}
+
+/** How many of a task's subtasks are done out of all of them (cancelled ones are not counted). */
+export function SubtaskProgress({ item }) {
+  const { t, facts } = useListBook()
+  const subtasks = progressOf(item, facts, 'subtask')
+  if (subtasks.total === 0) return null
+  return <div className="deck-task-note" data-testid="deck-list-subtask-progress">{t('deck.list_subtask_progress', subtasks)}</div>
+}
+
+/** How many child tabs that took the subtask up are working on it now (a child tab is never written as the holder). */
+export function WorkingChildren({ item }) {
+  const { t, workingChildren } = useListBook()
+  const count = workingChildren[String(item.id)] || 0
+  if (count === 0) return null
+  return <div className="deck-task-note" data-testid="deck-list-working-children">{t('deck.list_working_children', { count })}</div>
+}
+
+/** Why a row was cancelled, under the cancelled row. */
+export function CancelReason({ item }) {
+  const { t } = useListBook()
+  if (item.state !== 'cancelled' || !item.cancel_reason) return null
+  return <div className="deck-task-note" data-testid="deck-list-cancel-reason">{t('deck.list_cancel_reason', { text: item.cancel_reason })}</div>
+}
+
+/** "Obstacle: late — <the late tasks>" under a goal or a project. */
+export function Obstacle({ item }) {
+  const { t, obstacles } = useListBook()
+  const titles = obstacles[String(item.id)] || []
+  if (titles.length === 0) return null
+  return (
+    <div className="deck-obstacle" data-testid="deck-list-obstacle">
+      {t('deck.list_obstacle')} <span className="deck-late">{t('deck.list_late')}</span> — {titles.join(' / ')}
+    </div>
+  )
+}

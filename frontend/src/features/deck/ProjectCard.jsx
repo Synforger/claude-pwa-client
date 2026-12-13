@@ -1,5 +1,5 @@
-// A project in the list: a card with a coloured line at its left, its owner, how many of its tasks are done (a bar and the number), its due day and what
-// its leaves estimate and have spent; its tasks stand inside.
+// A project in the list: a card with a coloured line at its left, its owner, how many of its tasks are done (a bar and the number), its due day, what
+// its leaves estimate and have spent and the late tasks under it; its tasks stand inside.
 
 import { figuresText } from './listFormat.js'
 import { useListBook } from './ListContext.js'
@@ -7,6 +7,7 @@ import LevelTag from './LevelTag.jsx'
 import Progress from './Progress.jsx'
 import { DragHandle, FoldButton } from './RowControls.jsx'
 import { Days, HealthChips } from './RowFacts.jsx'
+import { Obstacle } from './RowNotes.jsx'
 import { rowAttributes, rowClasses } from './rowClasses.js'
 import { progressOf, totalsOf } from './listStats.js'
 import { parseTierId, tierLabel } from './tierId.js'
@@ -44,6 +45,7 @@ export default function ProjectCard({ node, children }) {
             )}
           <HealthChips item={item} />
         </div>
+        <Obstacle item={item} />
       </div>
       {children && <div className="deck-project-body">{children}</div>}
     </section>

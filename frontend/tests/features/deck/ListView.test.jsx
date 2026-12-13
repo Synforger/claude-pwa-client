@@ -71,21 +71,29 @@ describe('the tree', () => {
     expect(new Set(titles()).size).toBe(titles().length)
   })
 
-  it('draws a project as a card with its tasks inside, and a goal as a band that its projects stand after, not inside', async () => {
+  it('draws a project as a card with its tasks inside, and a goal as a band with its projects inside too, so its line runs down all it holds', async () => {
     await show()
     expect(rowOf('Deck core').contains(rowOf('Tables and rules'))).toBe(true)
     expect(rowOf('Deploy').contains(rowOf('Phone signing'))).toBe(true)
     expect(rowOf('Deck core').contains(rowOf('Phone signing'))).toBe(false)
-    expect(rowOf('Ship Deck').contains(rowOf('Deck core'))).toBe(false)
+    expect(rowOf('Ship Deck').contains(rowOf('Deck core'))).toBe(true)
+    expect(rowOf('Ship Deck').contains(rowOf('Deploy'))).toBe(true)
+    expect(rowOf('Ship Deck').contains(rowOf('Questions to the operator'))).toBe(false)
     expect(rowOf('Deck core').getAttribute('data-parent')).toBe('1')
   })
 
-  it('names the four levels with tags that differ in words and in classes', async () => {
+  it('names the four levels with tags that differ in words and in classes, the sub tag standing only on the head line of the subtasks', async () => {
     await show()
     fireEvent.click(foldOf('Tables and rules'))
-    const tags = ['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'].map((title) => within(rowOf(title)).getAllByTestId('deck-list-level')[0])
+    const head = within(rowOf('Tables and rules')).getAllByTestId('deck-list-level')
+    const tags = [...['Ship Deck', 'Deck core'].map((title) => within(rowOf(title)).getAllByTestId('deck-list-level')[0]), ...head]
     expect(tags.map((tag) => tag.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Sub'])
     expect(new Set(tags.map((tag) => tag.className)).size).toBe(4)
+    expect(screen.getByTestId('deck-list-book').querySelectorAll('.deck-level-subtask')).toHaveLength(1)
+    for (const title of ['Write the migration', 'Where do the books live?']) {
+      expect(within(rowOf(title)).queryByTestId('deck-list-level')).toBeNull()
+      expect(rowOf(title).className).toBe('deck-subtask')
+    }
   })
 
   it('tells the tier that holds a row at its right, a question to the operator as theirs, and the owner of a project beside its title', async () => {
@@ -205,10 +213,11 @@ describe('what each row shows', () => {
     expect(rowOf('Doors for the tabs').querySelector('.deck-row-due-soon')).not.toBeNull()
   })
 
-  it('draws a provisional row with a dashed box and "Provisional (awaiting confirmation)"', async () => {
+  it('draws a provisional row dashed with "Provisional (awaiting confirmation)", and no task row has a box that looks pressable', async () => {
     await show()
     expect(textOf('Maybe a map screen', 'deck-list-state')).toBe('Provisional (awaiting confirmation)')
-    expect(rowOf('Maybe a map screen').querySelector('.deck-box').className).toContain('deck-box-provisional')
+    expect(rowOf('Maybe a map screen').className).toContain('deck-task-provisional')
+    expect(document.querySelectorAll('.deck-box, input[type="checkbox"]:not(.deck-list-closed input)')).toHaveLength(0)
   })
 
   it('says what holds a task back: the rows it depends on that are not done, a book it waits for, and what a waiting task waits for', async () => {
@@ -218,9 +227,9 @@ describe('what each row shows', () => {
       { id: 3, kind: 'depends', item_id: 15, other_id: null, external_db: 'company' },
     ])
     await show()
-    expect(textOf('Doors for the tabs', 'deck-list-blocker')).toBe('Held by: Tables and rules')
+    expect(textOf('Doors for the tabs', 'deck-list-blocker')).toBe('Waiting for: Tables and rules (AP / Deck)')
     expect(within(rowOf('Release notes')).queryByTestId('deck-list-blocker')).toBeNull()
-    expect(textOf('Mirror of an outside row', 'deck-list-blocker')).toBe('Held by a row of the book company')
+    expect(textOf('Mirror of an outside row', 'deck-list-blocker')).toBe('Waiting for a row of the book company')
     expect(textOf('Phone signing', 'deck-list-blocker')).toBe('Waiting: the phone is on the desk')
     expect(within(rowOf('Tables and rules')).queryByTestId('deck-list-blocker')).toBeNull()
   })

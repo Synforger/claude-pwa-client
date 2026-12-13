@@ -41,6 +41,11 @@ describe('the colours of the levels', () => {
     }
   })
 
+  it('draws the region of the subtasks one level inside its task, with the line of the subtask level at its left', () => {
+    expect(rule('.deck-subs')).toMatch(/border-left:[^;]*var\(--deck-level-subtask\)/)
+    expect(rule('.deck-subs')).toMatch(/margin:\s*\d+px 0 0 \d+px/)
+  })
+
   it('keeps the text of a filled tag at 4.5:1 and a subtask tag at 4.5:1 against the card', () => {
     for (const level of FILLED) {
       expect(ratio(variable(`deck-level-${level}-ink`), variable(`deck-level-${level}`)), level).toBeGreaterThanOrEqual(TEXT_RATIO)

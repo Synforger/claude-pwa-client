@@ -10,7 +10,7 @@ from typing import Any, Mapping
 # The fields of a row that are text anyone reads.
 TEXT_FIELDS = (
     "title", "description", "purpose", "owner", "assignee", "counterpart_tab", "waiting_on", "wait_condition", "deliverable",
-    "done_condition", "done_evidence", "deadline_with", "conclusion", "recommendation", "answer", "cancel_reason", "request_text",
+    "done_condition", "done_evidence", "deadline_with", "conclusion", "recommendation", "answer", "cancel_reason", "request_text", "next_step",
 )
 # The fields that hold a list of texts.
 LIST_FIELDS = ("candidates",)
