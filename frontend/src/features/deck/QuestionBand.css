@@ -1,0 +1,22 @@
+.deck-question-band {
+  margin: 0;
+  padding: 8px 12px;
+  max-height: 9.5em;
+  overflow-y: auto;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  background: var(--surface-muted, rgba(127, 127, 127, 0.12));
+  border-bottom: 1px solid var(--border, rgba(127, 127, 127, 0.25));
+}
+
+.deck-question-band-title {
+  margin: 0 0 2px;
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.deck-question-band-line {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

@@ -104,8 +104,8 @@ export function postOpenRowConversation({ book, id }) {
 }
 
 /**
- * Open the conversation of a proposal: the fork that holds the bundle alone (made now of the conversation of the tab that put it forward, else of the tab
- * of the tier that made it, which takes the proposal over: `taken_over`; `forked`, `forked_session`). A proposal nobody holds is `DeckApiError('deck_no_conversation')`.
+ * Open the conversation of a proposal: the tab that put it forward (a sleeping one is started in the background, the answer comes at once), else the tab of the
+ * tier that made it, which takes the proposal over (`taken_over`). No fork is made for a proposal. A proposal nobody holds is `DeckApiError('deck_no_conversation')`.
  * @param {{ book: string, proposal: number }} bundle
  * @returns {Promise<ProposalConversationResponse>}
  */
