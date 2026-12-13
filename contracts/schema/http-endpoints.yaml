@@ -2797,7 +2797,7 @@ endpoints:
     response_kind: json
     auth: tailnet
     invariants:
-      - "a change is taken back with the doors the operator has: a field with `PATCH /deck/operator/items/{book}/{item}` to the value in `from`, a cancel with `POST /deck/operator/items/{book}/{item}/state` to `payload.from`, a project made with the same door to cancelled, the order with `POST /deck/operator/items/{book}/reorder`; the screen then marks the line seen"
+      - "a change is taken back with the doors the operator has: a field with `PATCH /deck/operator/items/{book}/{item}` to the value in `from`, a cancel with `POST /deck/operator/items/{book}/{item}/state` to `todo` (the only move out of cancelled; the state it had before is in `payload.from`), a project made with the same door to cancelled, the order with `POST /deck/operator/items/{book}/reorder`; the screen then marks the line seen"
     implementation: backend/routes/deck_operator.py
 
   - method: POST

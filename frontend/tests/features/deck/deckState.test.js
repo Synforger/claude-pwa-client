@@ -56,7 +56,7 @@ describe('the changes a tab wrote', () => {
 
   it('leave the column at once when the operator looked at their lines', () => {
     applyChangesRead({ ok: true, changes: CHANGES })
-    applyChangesSeen([31, 32, 20])
+    applyChangesSeen([{ book: 'personal', eventId: 31 }, { book: 'personal', eventId: 32 }, { book: 'personal', eventId: 20 }, { book: 'company', eventId: 33 }])
     expect(getSnapshot().changes.map((line) => line.event_id)).toEqual([35, 34, 33])
   })
 })

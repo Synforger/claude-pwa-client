@@ -297,7 +297,7 @@ describe('the changed column', () => {
     expect(api.postSeenChanges).toHaveBeenCalledWith({ book: 'personal', eventIds: [31, 32] })
   })
 
-  it('puts a cancelled row back to the state it had, and a made row away by cancelling it', async () => {
+  it('puts a cancelled row back to todo, and a made row away by cancelling it', async () => {
     api.postState.mockResolvedValue({ ok: true })
     api.postSeenChanges.mockResolvedValue({ ok: true, seen: 1 })
     await inbox()

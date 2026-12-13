@@ -10,23 +10,23 @@ import { brothersWithRowAt, canRevert, revertPlan } from './changesTree.js'
 import { errorText } from './YourTurnRow.jsx'
 
 /** Do the steps that put the entry back, through the operator's own doors, then mark its lines seen. */
-async function putBack(card, entry) {
+async function putBack(entry) {
   for (const step of revertPlan(entry)) {
-    if (step.op === 'patch') await patchItem({ book: card.book, id: entry.itemId, changes: step.changes })
-    if (step.op === 'state') await postState({ book: card.book, id: entry.itemId, to: step.to })
-    if (step.op === 'cancel') await postState({ book: card.book, id: entry.itemId, to: 'cancelled', reason: 'put back' })
+    if (step.op === 'patch') await patchItem({ book: entry.book, id: entry.itemId, changes: step.changes })
+    if (step.op === 'state') await postState({ book: entry.book, id: entry.itemId, to: step.to })
+    if (step.op === 'cancel') await postState({ book: entry.book, id: entry.itemId, to: 'cancelled', reason: 'put back' })
     if (step.op === 'order') {
-      const { books } = await fetchItems([card.book])
-      const items = books.find((book) => book.name === card.book)?.items || []
-      await postReorder({ book: card.book, parentId: entry.item.parent_id ?? null, ids: brothersWithRowAt(items, entry.item, step.from) })
+      const { books } = await fetchItems([entry.book])
+      const items = books.find((book) => book.name === entry.book)?.items || []
+      await postReorder({ book: entry.book, parentId: entry.item.parent_id ?? null, ids: brothersWithRowAt(items, entry.item, step.from) })
     }
   }
-  await postSeenChanges({ book: card.book, eventIds: entry.eventIds })
-  applyChangesSeen(entry.eventIds)
+  await postSeenChanges({ book: entry.book, eventIds: entry.eventIds })
+  applyChangesSeen(entry.eventIds.map((eventId) => ({ book: entry.book, eventId })))
 }
 
-/** @param {{ card: object, entry: object, t: Function }} props */
-export default function ChangedEntry({ card, entry, t }) {
+/** @param {{ entry: object, t: Function }} props */
+export default function ChangedEntry({ entry, t }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
   const cancelled = entry.cancel !== null
@@ -35,7 +35,7 @@ export default function ChangedEntry({ card, entry, t }) {
     setBusy(true)
     setError(null)
     try {
-      await putBack(card, entry)
+      await putBack(entry)
     } catch (caught) {
       setError(caught)
       setBusy(false)

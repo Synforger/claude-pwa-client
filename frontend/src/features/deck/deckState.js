@@ -71,10 +71,10 @@ export function applyChangesRead(response) {
   store.setState((prev) => ({ ...prev, changes: response.changes }))
 }
 
-/** The operator looked at (or put back) the lines `eventIds`: they leave the column at once. */
-export function applyChangesSeen(eventIds) {
-  const gone = new Set(eventIds)
-  store.setState((prev) => ({ ...prev, changes: prev.changes.filter((line) => !gone.has(line.event_id)) }))
+/** The operator looked at (or put back) the lines `lines` (`{book, eventId}`: an id is the book's own): they leave the column at once. */
+export function applyChangesSeen(lines) {
+  const gone = new Set(lines.map(({ book, eventId }) => `${book}:${eventId}`))
+  store.setState((prev) => ({ ...prev, changes: prev.changes.filter((line) => !gone.has(`${line.book}:${line.event_id}`)) }))
 }
 
 /** Forget everything (a test starts from the same place). */

@@ -4,6 +4,7 @@
 
 import { useState } from 'react'
 import { postSeenChanges } from './deckApi.js'
+import { idsByBook } from './changesTree.js'
 import { applyChangesSeen } from './deckState.js'
 import ChangedEntry from './ChangedEntry.jsx'
 import { DrawerToggle } from './RowDrawer.jsx'
@@ -24,8 +25,8 @@ export default function ChangedCard({ card, tab, t }) {
     setBusy(true)
     setError(null)
     try {
-      await postSeenChanges({ book: card.book, eventIds: card.eventIds })
-      applyChangesSeen(card.eventIds)
+      for (const [book, eventIds] of Object.entries(idsByBook(card.lines))) await postSeenChanges({ book, eventIds })
+      applyChangesSeen(card.lines)
     } catch (caught) {
       setError(caught)
       setBusy(false)
@@ -34,7 +35,7 @@ export default function ChangedCard({ card, tab, t }) {
 
   const shown = error || openError
   return (
-    <article className="deck-proposal deck-changed" data-testid="deck-changed" data-book={card.book} data-day={card.day}>
+    <article className="deck-proposal deck-changed" data-testid="deck-changed" data-day={card.day}>
       <div className="deck-proposal-head">
         <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={who} t={t} />
         <span className="deck-proposal-who">
@@ -47,7 +48,7 @@ export default function ChangedCard({ card, tab, t }) {
       {open && (
         <div className="deck-proposal-body" data-testid="deck-changed-body">
           <ul className="deck-changed-entries">
-            {card.entries.map((entry) => <ChangedEntry key={entry.key} card={card} entry={entry} t={t} />)}
+            {card.entries.map((entry) => <ChangedEntry key={entry.key} entry={entry} t={t} />)}
           </ul>
           <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={busy} onClick={seen} data-testid="deck-changed-seen">{t('deck.changed_seen')}</button>
         </div>

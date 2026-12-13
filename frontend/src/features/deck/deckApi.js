@@ -9,6 +9,8 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorAnswerResponse} AnswerResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorConfirmResponse} ConfirmResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorProposalsBookProposalDecideResponse} DecideResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorChangesResponse} ChangesResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorChangesSeenResponse} SeenResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsResponse} ItemsResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorTabsTabOpenResponse} OpenTabResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorOutlookResponse} OutlookResponse */
@@ -112,7 +114,7 @@ export function postConfirmEntry({ book, proposal, entry }) {
 /**
  * The changes the tabs wrote that the operator has not looked at, newest first (lines of the record marked for review).
  * @param {AbortSignal} [signal]
- * @returns {Promise<{ ok: boolean, changes: object[] }>}
+ * @returns {Promise<ChangesResponse>}
  */
 export function fetchChanges(signal) {
   return call('/deck/operator/changes', { signal })
@@ -121,7 +123,7 @@ export function fetchChanges(signal) {
 /**
  * Mark changes as looked at (they leave the column), the lines `eventIds` of one book.
  * @param {{ book: string, eventIds: number[] }} seen
- * @returns {Promise<{ ok: boolean, seen: number }>}
+ * @returns {Promise<SeenResponse>}
  */
 export function postSeenChanges({ book, eventIds }) {
   return call('/deck/operator/changes/seen', postJson({ book, event_ids: eventIds }))

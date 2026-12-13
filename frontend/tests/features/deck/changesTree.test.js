@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { brothersWithRowAt, canRevert, cardCount, cardsOf, revertPlan } from '../../../src/features/deck/changesTree.js'
+import { brothersWithRowAt, canRevert, cardCount, cardsOf, idsByBook, revertPlan } from '../../../src/features/deck/changesTree.js'
 import { CHANGES } from './sampleYourTurn.js'
 
 describe('cardsOf', () => {
@@ -14,7 +14,7 @@ describe('cardsOf', () => {
     const tables = today.entries.find((entry) => entry.itemId === 5)
     expect(tables.diffs).toEqual([{ field: 'title', from: 'Tables and rules', to: 'Tables' }, { field: 'done_condition', from: 'Tests pass', to: 'Tests pass and are listed' }])
     expect(tables.eventIds).toEqual([31, 32])
-    expect(today.eventIds).toEqual([31, 32, 33, 34, 35])
+    expect(today.lines.map((line) => line.eventId)).toEqual([31, 32, 33, 34, 35])
   })
 
   it('tells a cancel with its reason, a row that was made, and a new place among the brothers', () => {
@@ -31,6 +31,18 @@ describe('cardsOf', () => {
   })
 })
 
+describe('the books of a card', () => {
+  const other = { ...CHANGES[3], book: 'company', event_id: 7 }
+
+  it('make one card for one tab and day whatever the book, as the count of the band counts them, and keep each book\'s own ids apart', () => {
+    const lines = [other, ...CHANGES]
+    expect(cardCount(lines)).toBe(2)
+    const [today] = cardsOf(lines)
+    expect(today.entries.map((entry) => `${entry.book}:${entry.itemId}`).sort()).toEqual(['company:5', 'personal:40', 'personal:5', 'personal:6', 'personal:8'])
+    expect(idsByBook(today.lines)).toEqual({ company: [7], personal: [31, 32, 33, 34, 35] })
+  })
+})
+
 describe('revertPlan', () => {
   const [today] = cardsOf(CHANGES)
   const byItem = (id) => today.entries.find((entry) => entry.itemId === id)
@@ -41,6 +53,11 @@ describe('revertPlan', () => {
     expect(revertPlan(byItem(40))).toEqual([{ op: 'cancel' }])
     expect(revertPlan(byItem(8))).toEqual([{ op: 'order', from: 2 }])
     expect(canRevert(byItem(5))).toBe(true)
+  })
+
+  it('puts a cancelled row back to todo whatever state it was cancelled from, as the table of moves allows no other move out of cancelled', () => {
+    const waiting = { ...byItem(6), cancelFrom: 'waiting' }
+    expect(revertPlan(waiting)).toEqual([{ op: 'state', to: 'todo' }])
   })
 
   it('has no way back for an entry that holds nothing to undo', () => {

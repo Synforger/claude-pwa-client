@@ -1,8 +1,10 @@
 // The changes a tab already wrote that the operator has not looked at (`GET /deck/operator/changes`: lines of the record marked for review), put
-// into the cards of the "changed" column: one card for each tab, book and day, each row once with what was changed in it, and the steps that put
-// a row back. Pure: no screen, no request. Used by Changes.jsx.
-//
-// A line is `{book, event_id, item_id, at, writer_id, kind, payload, item}`; `kind` is `created`, `fields_changed` (`payload` is `{field: {from, to}}`),
+// into the cards of the "changed" column: one card for each tab and day (the books are not told apart), each row once with what was changed in it, and
+// the steps that put a row back. Pure: no screen, no request. Used by Inbox.jsx and ChangedEntry.jsx.
+
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorChangesResponse['changes'][number]} ChangeLine */
+
+// A line is a `ChangeLine` (`{book, event_id, item_id, at, writer_id, kind, payload, item}`); `kind` is `created`, `fields_changed` (`payload` is `{field: {from, to}}`),
 // `state_changed` (`{from, to, reason?}`) or `reordered` (`{from, to}`, the places among the brothers).
 
 /** The kinds of line that are a change a row can show. */
@@ -11,8 +13,8 @@ const KINDS = new Set(['created', 'fields_changed', 'state_changed', 'reordered'
 /** The day of a line, as the backend wrote it (`2026-12-13T09:30:00+09:00` is `2026-12-13`). */
 export const dayOf = (at) => (typeof at === 'string' ? at.slice(0, 10) : '')
 
-/** The key of a card in the picture: the book, the tab that wrote and the day. */
-export const cardKey = (card) => `${card.book}:${card.tab}:${card.day}`
+/** The key of a card in the picture: the tab that wrote and the day (the books are not told apart: the count of the band counts the same pairs). */
+export const cardKey = (card) => `${card.tab}:${card.day}`
 
 const readable = (line) => !!line && typeof line.book === 'string' && Number.isInteger(line.event_id) && !!line.item && KINDS.has(line.kind)
 
@@ -23,9 +25,9 @@ function fieldsOf(payload) {
 }
 
 function entryFor(card, line) {
-  let entry = card.entries.find((found) => found.itemId === line.item_id)
+  let entry = card.entries.find((found) => found.book === line.book && found.itemId === line.item_id)
   if (!entry) {
-    entry = { key: `${cardKey(card)}:${line.item_id}`, itemId: line.item_id, item: line.item, added: false, diffs: [], cancel: null, cancelFrom: null, order: null, eventIds: [] }
+    entry = { key: `${cardKey(card)}:${line.book}:${line.item_id}`, book: line.book, itemId: line.item_id, item: line.item, added: false, diffs: [], cancel: null, cancelFrom: null, order: null, eventIds: [] }
     card.entries.push(entry)
   }
   entry.eventIds.push(line.event_id)
@@ -48,20 +50,20 @@ function fold(entry, line) {
 }
 
 /**
- * @param {object[]} lines the lines the backend gave, newest first
- * @returns {{ book: string, tab: string, day: string, entries: object[], eventIds: number[] }[]} the cards, the newest day first; the lines of a row the
- *   tab wrote in one day are one entry (oldest line first, so a row changed twice shows the first old value and the last new one is the later line)
+ * @param {ChangeLine[]} lines the lines the backend gave, newest first
+ * @returns {{ tab: string, day: string, entries: object[], lines: { book: string, eventId: number }[] }[]} the cards, the newest day first; the lines of a row
+ *   the tab wrote in one day are one entry (oldest line first, so a row changed twice shows the first old value and the last new one is the later line)
  */
 export function cardsOf(lines) {
   const cards = []
   for (const line of [...(Array.isArray(lines) ? lines : [])].filter(readable).reverse()) {
     const [tab, day] = [line.writer_id, dayOf(line.at)]
-    let card = cards.find((found) => found.book === line.book && found.tab === tab && found.day === day)
+    let card = cards.find((found) => found.tab === tab && found.day === day)
     if (!card) {
-      card = { book: line.book, tab, day, entries: [], eventIds: [] }
+      card = { tab, day, entries: [], lines: [] }
       cards.push(card)
     }
-    card.eventIds.push(line.event_id)
+    card.lines.push({ book: line.book, eventId: line.event_id })
     fold(entryFor(card, line), line)
   }
   return cards.reverse()
@@ -70,11 +72,15 @@ export function cardsOf(lines) {
 /** How many cards the lines make (the number the switch and the band show for this column). */
 export const cardCount = (lines) => cardsOf(lines).length
 
-/** The line ids of the cards, so that a card read again with the same lines keeps its place. */
-export const eventIdsOf = (card) => card.eventIds
+/** The ids of the lines of a card for each book (`{book: [id, ...]}`): the ids are those of the book's own record, so `seen` is sent for one book at a time. */
+export function idsByBook(lines) {
+  const byBook = {}
+  for (const { book, eventId } of lines) (byBook[book] ||= []).push(eventId)
+  return byBook
+}
 
 /**
- * What puts an entry back, in the order it is done: `patch` (the old values of the fields), `state` (back to the state before a cancel), `cancel`
+ * What puts an entry back, in the order it is done: `patch` (the old values of the fields), `state` (a cancelled row back to todo, the one move out of cancelled), `cancel`
  * (a row that was made is cancelled, as the way back from a row that was made) and `order` (the place among the brothers before).
  * @returns {{ op: 'patch', changes: object } | { op: 'state', to: string } | { op: 'cancel' } | { op: 'order', from: number }}[]
  */
@@ -82,7 +88,8 @@ export function revertPlan(entry) {
   const steps = []
   const fields = entry.diffs.filter((diff) => diff.field !== 'state')
   if (fields.length > 0) steps.push({ op: 'patch', changes: Object.fromEntries(fields.map((diff) => [diff.field, diff.from])) })
-  if (entry.cancel !== null && entry.cancelFrom) steps.push({ op: 'state', to: entry.cancelFrom })
+  // Out of cancelled a row can only go to todo (the table of moves), whatever state it was cancelled from.
+  if (entry.cancel !== null && entry.cancelFrom) steps.push({ op: 'state', to: 'todo' })
   else if (entry.added) steps.push({ op: 'cancel' })
   if (entry.order && Number.isInteger(entry.order.from)) steps.push({ op: 'order', from: entry.order.from })
   return steps
