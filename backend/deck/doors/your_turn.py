@@ -39,7 +39,7 @@ def _events_by_row(database: DeckDatabase) -> dict[int, list]:
 
 
 def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
-    """`{open, answered, proposals, count}` over the books. `open` is in the one order of what to do, each row with its
+    """`{open, answered, proposals, count}` over the books; `count` is what waits for the operator: the open questions and the bundles of proposals. `open` is in the one order of what to do, each row with its
     `order_key` (the screen puts the rows of books it read at different times together by the same key). `answered` is the rows answered
     within the last `ANSWERED_KEEP_DAYS` days (`rules/answered_window.py`), newest first."""
     open_rows: list[dict[str, Any]] = []
@@ -70,4 +70,4 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
     open_rows.sort(key=lambda row: row["order_key"])
     answered.sort(key=lambda row: row["item"]["updated_at"], reverse=True)
     return {"ok": True, "open": open_rows, "answered": answered, "proposals": proposals,
-            "count": len(open_rows)}
+            "count": len(open_rows) + len(proposals)}

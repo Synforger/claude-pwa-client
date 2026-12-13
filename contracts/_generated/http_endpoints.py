@@ -1223,7 +1223,7 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     open: list[dict[str, Any]]  # not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last
     answered: list[dict[str, Any]]  # done within the last 7 days (counted from the last move to done, as a fork of Deck is kept after its row is closed), newest first, with the answer in the row (the screen shows them under `answered`)
     proposals: list[dict[str, Any]]  # what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here
-    count: int  # how many rows are in `open` (the number on the screen's band)
+    count: int  # how many things wait: the rows in `open` and the bundles in `proposals` (the number on the screen's band)
 
 
 class GetDeckOperatorItemsResponse(BaseModel):

@@ -2586,7 +2586,7 @@ export interface GetDeckOperatorYourTurnResponse {
           cancel?: string | null
         })[]
     })[]
-  /** how many rows are in `open` (the number on the screen's band) */
+  /** how many things wait: the rows in `open` and the bundles in `proposals` (the number on the screen's band) */
   count: number
 }
 

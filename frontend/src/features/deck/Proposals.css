@@ -18,6 +18,7 @@
 .deck-proposal-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 36px; }
 .deck-proposal-tree { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .deck-proposal-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding: 2px 0; }
+.deck-proposal .deck-turn-title { color: var(--text); }
 .deck-proposal-plus { font-size: 15px; font-weight: 700; color: var(--deck-level-task); }
 .deck-proposal-struck { text-decoration: line-through; color: var(--dim, #8a8f98); }
 .deck-proposal-diff { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
