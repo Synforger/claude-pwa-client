@@ -4,3 +4,7 @@ allowBuilds:
   esbuild: true
   '@vscode/vsce-sign': false
   keytar: false
+# vsce (最新 4.1.1) は minimatch ^10 を求めるが、 直った版は 11.0.8 から (GHSA-g3hv-75wg-m249・GHSA-c859-jr93-m5j4)。
+# 上流に直しが無いので上げる (= shell/package.json と同じ)。
+overrides:
+  minimatch: ^11.0.8
