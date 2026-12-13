@@ -193,7 +193,7 @@ claude-pwa-client は以下の OSS に依存している。 全 deps のライ�
 | python | typing_extensions | 4.16.0 | PSF-2.0 | [link](https://github.com/python/typing_extensions) |
 | python | urllib3 | 2.8.0 | MIT | [link](https://github.com/urllib3/urllib3/blob/main/CHANGES.rst) |
 | python | uvicorn | 0.54.0 | BSD-3-Clause | [link](https://uvicorn.dev/) |
-| python | uvloop | 0.23.0 | MIT License (also Apache-2.0: the package ships LICENSE-APACHE and LICENSE-MIT) | UNKNOWN |
+| python | uvloop | 0.23.0 | MIT License (also Apache-2.0: the package ships LICENSE-APACHE and LICENSE-MIT) | [link](https://github.com/MagicStack/uvloop) |
 | python | watchdog | 6.0.0 | Apache-2.0 | [link](https://github.com/gorakhargosh/watchdog) |
 | python | watchfiles | 1.3.0 | MIT | [link](https://github.com/samuelcolvin/watchfiles) |
 | python | websockets | 17.3 | BSD-3-Clause | [link](https://github.com/python-websockets/websockets) |
