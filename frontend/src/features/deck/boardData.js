@@ -8,13 +8,18 @@
 /** @typedef {Book['items'][number]} Item */
 
 const CLOSED_STATES = new Set(['done', 'cancelled'])
-// The levels whose children are shown at first; a task folds its subtasks until it is pressed.
-const OPEN_LEVELS = new Set(['goal', 'project'])
+// What is open at first, by the kind of row: a goal and a project show their children, a task folds its subtasks until it is pressed, and the
+// standing goal (the one that holds the daily errands) is a kind of its own, so that it can be folded while the other goals stay open. The bar's
+// "Display" menu keeps the operator's own choice (displayState.js) in this shape.
+export const DEFAULT_OPEN_LEVELS = Object.freeze({ goal: true, project: true, task: false, standing: true })
 
 export const isClosed = (item) => CLOSED_STATES.has(item.state)
 
 /** Whether a row is a standing goal (the one that holds the daily errands: it has a `permanent_key` and never ends). */
 export const isStanding = (item) => item.level === 'goal' && !!item.permanent_key
+
+/** The kind of a row in `openLevels`: its level, and `standing` for the standing goal. */
+const openKindOf = (item) => (isStanding(item) ? 'standing' : item.level)
 
 /** Whether a row is left out for being provisional (put forward by a tab, not decided yet) while the bar does not ask for those. */
 export const isHiddenProvisional = (item, showProvisional) => !showProvisional && item.state === 'provisional'
@@ -42,8 +47,8 @@ export function childrenByParent(items) {
 /** The key of a fold in `pressed`. */
 export const foldKey = (item) => rowKey(item)
 
-/** Whether the children of `item` are shown: what the operator pressed, else by the level. */
-export const isOpen = (item, pressed) => (pressed.has(foldKey(item)) ? pressed.get(foldKey(item)) : OPEN_LEVELS.has(item.level))
+/** Whether the children of `item` are shown: what the operator pressed, else what `openLevels` says of its kind (a subtask has no children to show). */
+export const isOpen = (item, pressed, openLevels = DEFAULT_OPEN_LEVELS) => (pressed.has(foldKey(item)) ? pressed.get(foldKey(item)) : openLevels[openKindOf(item)] === true)
 
 /** The ids of every child of `parentId` (hidden ones too, as the backend wants exactly the children), in the hand's order. */
 export function siblingIds(items, parentId) {

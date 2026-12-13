@@ -2,7 +2,7 @@
 // hand's order, each row once. A tier narrows the tree to the rows it holds and the rows above them (the way, drawn faint). No screen,
 // no request.
 
-import { childrenByParent, isClosed, isHiddenProvisional, isOpen } from './boardData.js'
+import { DEFAULT_OPEN_LEVELS, childrenByParent, isClosed, isHiddenProvisional, isOpen } from './boardData.js'
 import { rowMatcher } from './rowScope.js'
 import { tierResolver } from './tierId.js'
 
@@ -56,12 +56,12 @@ function proposalCountOf(goal, groups, { matches, showClosed, showProvisional })
 
 /**
  * @param {import('./boardData.js').Item[]} items every row of one book
- * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean> }} view `scope` is
+ * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean>, openLevels?: Record<string, boolean> }} view `scope` is
  *   the tier the list is narrowed to (null for every row); done and cancelled rows, and the
- *   rows under them, are left out unless `showClosed`, and so are provisional rows unless `showProvisional`
+ *   rows under them, are left out unless `showClosed`, and so are provisional rows unless `showProvisional`; a row not pressed is open as `openLevels` says of its kind
  * @returns {ListNode[]} the goals
  */
-export function listTree(items, { scope, showClosed, showProvisional = false, pressed }) {
+export function listTree(items, { scope, showClosed, showProvisional = false, pressed, openLevels = DEFAULT_OPEN_LEVELS }) {
   const groups = childrenByParent(items)
   const tierOf = tierResolver(items)
   const matches = rowMatcher(scope, tierOf)
@@ -74,7 +74,7 @@ export function listTree(items, { scope, showClosed, showProvisional = false, pr
       parent: parentId === null ? ROOT : String(parentId),
       tier,
       isWay: !!matches && !matches(item),
-      open: isOpen(item, pressed),
+      open: isOpen(item, pressed, openLevels),
       proposalCount: item.level === 'goal' ? proposalCountOf(item, groups, { matches, showClosed, showProvisional }) : 0,
       children: grow(item.id),
     }

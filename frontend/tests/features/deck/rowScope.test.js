@@ -3,7 +3,8 @@
 import { describe, it, expect } from 'vitest'
 import { orderedBooks } from '../../../src/features/deck/rowOrder.js'
 import { resolveScope, rowMatcher, tierChoices } from '../../../src/features/deck/rowScope.js'
-import { ALL, HAND, PRIORITY } from '../../../src/features/deck/seatState.js'
+import { HAND, PRIORITY } from '../../../src/features/deck/displayState.js'
+import { ALL } from '../../../src/features/deck/seatState.js'
 import { tierResolver } from '../../../src/features/deck/tierId.js'
 import { TIER_CLIENT, TIER_DECK, row } from './sampleBoard.js'
 

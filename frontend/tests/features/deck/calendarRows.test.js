@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { FIRST_ROWS, calendarRows, dayKey, firstRows, hasDayIn, isLateOn, isListed, isOnCalendar, isQuestion, shownRange } from '../../../src/features/deck/calendarRows.js'
 import { orderedBooks } from '../../../src/features/deck/rowOrder.js'
 import { parseTierId } from '../../../src/features/deck/tierId.js'
-import { PRIORITY } from '../../../src/features/deck/seatState.js'
+import { PRIORITY } from '../../../src/features/deck/displayState.js'
 import { ITEMS_RESPONSE, TIER_CLIENT, TIER_DECK, TODAY, row } from './sampleBoard.js'
 
 const books = ITEMS_RESPONSE.books

@@ -8,7 +8,8 @@ import { calendarRows, shownRange } from './calendarRows.js'
 import { labelOr } from './labelOr.js'
 import { orderedBooks } from './rowOrder.js'
 import { resolveScope } from './rowScope.js'
-import { PRIORITY, TODAY, useSeats } from './seatState.js'
+import { PRIORITY, useDisplay } from './displayState.js'
+import { TODAY, useSeats } from './seatState.js'
 import { hasSeveralAgents } from './tierId.js'
 import { useBoard } from './useBoard.js'
 import { toGridEvents, toTaskEvents } from './weekData.js'
@@ -34,7 +35,8 @@ export function useCalendarSeat(seat, range) {
   const t = useT()
   const board = useBoard()
   const { books, today } = board
-  const { calendarScope, showProvisional } = useSeats()
+  const { calendarScope } = useSeats()
+  const { showProvisional } = useDisplay()
   const [shownDay, showDay] = useState(null)
   const calendar = useWeekEvents(range)
   const tier = useMemo(() => resolveScope(calendarScope, books), [calendarScope, books])

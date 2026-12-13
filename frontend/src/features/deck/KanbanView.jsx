@@ -28,7 +28,7 @@ import './Kanban.css'
 export default function KanbanView() {
   const t = useT()
   const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
-  const { books, scope, showClosed, showProvisional, showSubtasks } = useTaskRows(allBooks)
+  const { books, scope, showClosed, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks)
   const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
   const { pressed, toggle } = useFolds()
   const board = useMemo(
@@ -74,12 +74,12 @@ export default function KanbanView() {
                   <div className="deck-kanban-book" data-testid="deck-kanban-book" data-book={book.name}>
                     {severalBooks && <div className="deck-group-title">{book.name}</div>}
                     {bands.map((band) => (
-                      <KanbanBand key={band.goal?.id ?? 'none'} band={band} open={band.goal ? isOpen(band.goal, pressed) : true} onToggle={() => toggle(band.goal)} t={t}>
+                      <KanbanBand key={band.goal?.id ?? 'none'} band={band} open={band.goal ? isOpen(band.goal, pressed, openLevels) : true} onToggle={() => toggle(band.goal)} t={t}>
                         {band.lanes.map((lane) => (
                           <KanbanLane
                             key={lane.key}
                             lane={lane}
-                            open={lane.project ? isOpen(lane.project, pressed) : true}
+                            open={lane.project ? isOpen(lane.project, pressed, openLevels) : true}
                             onToggle={() => toggle(lane.project)}
                             drag={drag}
                             handlersOf={handlersOf}

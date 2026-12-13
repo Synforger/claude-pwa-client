@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { isOpen } from './boardData.js'
 import { FIRST_ROWS, firstRows } from './calendarRows.js'
+import { useDisplay } from './displayState.js'
 import { useFolds } from './foldState.js'
 import { Days } from './RowFacts.jsx'
 import { ListContext } from './ListContext.js'
@@ -29,9 +30,9 @@ function Head({ item, children }) {
   )
 }
 
-function Row({ node, pressed }) {
+function Row({ node, pressed, openLevels }) {
   const { item } = node
-  const below = node.children.map((child) => <Row key={child.item.id} node={child} pressed={pressed} />)
+  const below = node.children.map((child) => <Row key={child.item.id} node={child} pressed={pressed} openLevels={openLevels} />)
   if (item.level === 'goal') {
     return (
       <section className="deck-goal" {...attributes(item)}>
@@ -56,7 +57,7 @@ function Row({ node, pressed }) {
       </div>
     )
   }
-  const open = isOpen(item, pressed)
+  const open = isOpen(item, pressed, openLevels)
   return (
     <div className={`deck-task${item.state === 'provisional' ? ' deck-task-provisional' : ''}${item.state === 'done' ? ' deck-cal-done' : ''}`} {...attributes(item)}>
       <div className="deck-task-main">
@@ -78,6 +79,7 @@ function Row({ node, pressed }) {
  */
 export default function CalendarTasks({ rows, today, withAgent, scopeKey, limited = false, t }) {
   const { pressed, toggle } = useFolds()
+  const { openLevels } = useDisplay()
   const [showAll, setShowAll] = useState(false)
   const cut = limited && !showAll && rows.count > FIRST_ROWS
   const sections = cut ? firstRows(rows.sections, FIRST_ROWS) : rows.sections
@@ -91,7 +93,7 @@ export default function CalendarTasks({ rows, today, withAgent, scopeKey, limite
       <div className="deck-cal-tasks" data-testid="deck-cal-tasks">
         {sections.map(({ book, nodes }) => (
           <div key={book} className="deck-cal-book" data-book={book}>
-            {nodes.map((node) => <Row key={node.item.id} node={node} pressed={pressed} />)}
+            {nodes.map((node) => <Row key={node.item.id} node={node} pressed={pressed} openLevels={openLevels} />)}
           </div>
         ))}
       </div>

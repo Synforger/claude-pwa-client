@@ -1,6 +1,6 @@
 // Golden path: no screen of Deck lets its content out of its frame, on a phone (390 px) and on a wide screen (1280 px). The notebook is of rows as long as the
 // screens ever meet them (a title of 60 characters, a tier of four names of 20, long labels, reasons and conditions: helpers/load_long_deck_sample.py), and
-// every screen is opened over it with its "?" help open: your turn (the questions with a row's drawer open, the proposals with the changes), the tasks
+// every screen is opened over it with its "?" help open (and the face of its "Display ▾" button, which stays open as the views are switched): your turn (the questions with a row's drawer open, the proposals with the changes), the tasks
 // (the list, the kanban, the gantt) and the calendar (today, the week, the month). What counts as sticking out is in helpers/overflow.js.
 //
 // The kanban and the gantt are the two places that move sideways: only their own region does, never the page or the screen of Deck. The test moves the
@@ -43,12 +43,14 @@ const SCREENS = [
   { name: 'turn-proposals', open: async (page) => { await press('deck-switch-proposals')(page); await openAll('deck-inbox')(page) }, ready: 'deck-changed-body' },
   { name: 'turn-help', open: press('deck-turn-help'), ready: 'deck-help-panel' },
   { name: 'task-list', open: async (page) => { await openSeat('tasks')(page); await allRows('deck-task-scope')(page) }, ready: 'deck-list-row' },
+  { name: 'task-list-display', open: press('deck-task-display'), ready: 'deck-display-face' },
   { name: 'task-list-help', open: press('deck-task-help'), ready: 'deck-help-panel' },
   { name: 'task-kanban', open: async (page) => { await press('deck-task-help')(page); await press('deck-task-view-kanban')(page) }, ready: 'deck-kanban-card' },
   { name: 'task-kanban-help', open: press('deck-task-help'), ready: 'deck-help-panel' },
   { name: 'task-gantt', open: async (page) => { await press('deck-task-help')(page); await press('deck-task-view-gantt')(page) }, ready: 'deck-gantt-scroll' },
   { name: 'task-gantt-help', open: press('deck-task-help'), ready: 'deck-help-panel' },
   { name: 'calendar-week', open: async (page) => { await openSeat('calendar')(page); await allRows('deck-calendar-scope')(page) }, ready: 'deck-week-grid' },
+  { name: 'calendar-week-display', open: press('deck-calendar-display'), ready: 'deck-display-face' },
   { name: 'calendar-week-help', open: press('deck-calendar-help'), ready: 'deck-help-panel' },
   { name: 'calendar-today', open: async (page) => { await press('deck-calendar-help')(page); await press('deck-calendar-view-today')(page) }, ready: 'deck-week-grid' },
   { name: 'calendar-today-help', open: press('deck-calendar-help'), ready: 'deck-help-panel' },

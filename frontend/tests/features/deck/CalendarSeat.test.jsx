@@ -15,7 +15,8 @@ import CalendarSeat from '../../../src/features/deck/CalendarSeat.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
-import { getSnapshot as getSeats, resetSeats } from '../../../src/features/deck/seatState.js'
+import { getSnapshot as getDisplay } from '../../../src/features/deck/displayState.js'
+import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT } from './sampleBoard.js'
 
 beforeEach(() => {
@@ -80,13 +81,21 @@ describe('the check of provisional rows', () => {
   it('stands in the bar and is the same choice as the task seat\'s: a press on it is kept for the seat', async () => {
     render(<CalendarSeat />)
     await screen.findByTestId('deck-week')
-    const check = within(screen.getByTestId('deck-calendar-bar')).getByTestId('deck-task-provisional')
+    const bar = within(screen.getByTestId('deck-calendar-bar'))
+    expect(bar.queryByTestId('deck-task-provisional')).toBeNull()
+    fireEvent.click(bar.getByTestId('deck-calendar-display'))
+    // the calendar's face has the check of provisional rows alone
+    const face = within(screen.getByTestId('deck-display-face'))
+    expect(face.queryByTestId('deck-task-closed')).toBeNull()
+    expect(face.queryByTestId('deck-task-order')).toBeNull()
+    expect(face.queryByTestId('deck-open-goal')).toBeNull()
+    const check = face.getByTestId('deck-task-provisional')
     expect(check.checked).toBe(false)
     fireEvent.click(check)
-    expect(getSeats().showProvisional).toBe(true)
+    expect(getDisplay().showProvisional).toBe(true)
     fireEvent.click(screen.getByTestId('deck-calendar-view-month'))
     await screen.findByTestId('deck-month')
-    expect(within(screen.getByTestId('deck-calendar-bar')).getByTestId('deck-task-provisional').checked).toBe(true)
+    expect(within(screen.getByTestId('deck-display-face')).getByTestId('deck-task-provisional').checked).toBe(true)
   })
 })
 
