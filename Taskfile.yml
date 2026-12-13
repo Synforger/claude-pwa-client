@@ -221,8 +221,8 @@ tasks:
       - task: contracts:check
 
   ci:checks:
-    desc: The lint and the tests, at the same time (the lint is no test and needs none of its files)
-    deps: [lint, test]
+    desc: The lint and the three stages of the tests, all at the same time (none needs another's files or installs)
+    deps: [lint, test:backend, test:frontend, test:vscode, test:engines]
 
   test:
     desc: Run the backend pytest, frontend vitest and the extension's tests a change needs (+ the macOS engines on macOS); TEST_SELECT=all runs every test
