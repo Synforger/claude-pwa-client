@@ -12,6 +12,7 @@ const INITIAL = {
   loaded: false,        // the first read of "your turn" has come back
   readRevisions: {},    // the revisions the picture was read at
   turn: EMPTY_TURN,
+  changes: [],          // the lines of the record the operator has not looked at (changes a tab already wrote), as `GET /deck/operator/changes` gives them
   readFailure: null,    // the code of the failure of the last read, null after one that went through
 }
 
@@ -62,6 +63,18 @@ export function applyBundleDecided(key) {
 /** The operator decided one entry (`entryKey`, see proposalData.js) of the bundle `key`. */
 export function applyEntryDecided(key, entryKey) {
   store.setState((prev) => ({ ...prev, turn: takeEntry(prev.turn, key, entryKey) }))
+}
+
+/** A read of the changes came back: they are the whole column (a malformed picture leaves what is there). */
+export function applyChangesRead(response) {
+  if (!response || !Array.isArray(response.changes)) return
+  store.setState((prev) => ({ ...prev, changes: response.changes }))
+}
+
+/** The operator looked at (or put back) the lines `eventIds`: they leave the column at once. */
+export function applyChangesSeen(eventIds) {
+  const gone = new Set(eventIds)
+  store.setState((prev) => ({ ...prev, changes: prev.changes.filter((line) => !gone.has(line.event_id)) }))
 }
 
 /** Forget everything (a test starts from the same place). */

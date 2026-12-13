@@ -7,19 +7,8 @@ import { postConfirm, postConfirmEntry } from './deckApi.js'
 import { applyEntryDecided } from './deckState.js'
 import { bundleKey, proposalEntryKey } from './proposalData.js'
 import { diffOf } from './proposalTree.js'
+import DiffLine from './DiffLine.jsx'
 import { errorText } from './YourTurnRow.jsx'
-
-function Diff({ line, t }) {
-  const empty = t('deck.proposal_none')
-  return (
-    <span className="deck-proposal-diff" data-testid="deck-proposal-diff" data-field={line.field}>
-      <span className="deck-proposal-field">{t(`deck.proposal_field_${line.field}`)}</span>
-      <span className="deck-proposal-from">{line.from ?? empty}</span>
-      <span aria-hidden="true">→</span>
-      <span className="deck-proposal-to">{line.to ?? empty}</span>
-    </span>
-  )
-}
 
 /** @param {{ bundle: object, entry: object, t: Function }} props */
 export default function ProposalEntry({ bundle, entry, t }) {
@@ -49,7 +38,7 @@ export default function ProposalEntry({ bundle, entry, t }) {
         <span className={`deck-turn-title${cancelled ? ' deck-proposal-struck' : ''}`} data-testid="deck-proposal-title">{entry.item.title}</span>
       </span>
       {cancelled && <span className="deck-turn-line" data-testid="deck-proposal-cancel">{t('deck.proposal_cancel', { reason: entry.cancel })}</span>}
-      {lines.map((line) => <Diff key={line.field} line={line} t={t} />)}
+      {lines.map((line) => <DiffLine key={line.field} line={line} t={t} />)}
       <button type="button" className="deck-turn-button" disabled={busy} onClick={confirm} data-testid="deck-proposal-confirm">
         {t(added ? 'deck.proposal_confirm_add' : 'deck.proposal_confirm_change')}
       </button>

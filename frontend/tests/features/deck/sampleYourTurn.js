@@ -111,6 +111,21 @@ export const LOOSE = {
   entries: [bundleEntry(null, 'add', taskItem(10, 2, { title: 'My own maybe', state: 'provisional' }), PROJECT_WAY)],
 }
 
+const line = (eventId, itemId, kind, payload, item, at = '2026-12-13T09:10:00+09:00') => ({
+  book: 'personal', event_id: eventId, item_id: itemId, at, writer_id: 'tab-deck', kind, payload: { ...payload, review: true }, item,
+})
+
+// What `tab-deck` already wrote today that the operator has not looked at, newest line first: a title and a done condition of one task (two lines),
+// a task cancelled with its reason, a project made, and a task moved up among its brothers; and a line another tab wrote the day before.
+export const CHANGES = [
+  line(35, 8, 'reordered', { from: 2, to: 0 }, taskItem(8, 2, { title: 'Week on a phone', position: 0 })),
+  line(34, 40, 'created', {}, { ...taskItem(40, 1, { title: 'Phone app' }), level: 'project' }),
+  line(33, 6, 'state_changed', { from: 'todo', to: 'cancelled', reason: 'Replaced by the board' }, taskItem(6, 2, { title: 'Old idea', state: 'cancelled' })),
+  line(32, 5, 'fields_changed', { done_condition: { from: 'Tests pass', to: 'Tests pass and are listed' } }, taskItem(5, 2, { title: 'Tables' })),
+  line(31, 5, 'fields_changed', { title: { from: 'Tables and rules', to: 'Tables' } }, taskItem(5, 2, { title: 'Tables' })),
+  { ...line(20, 9, 'fields_changed', { title: { from: 'Map', to: 'Maps' } }, taskItem(9, 2, { title: 'Maps' }), '2026-12-12T20:00:00+09:00'), writer_id: 'tab-other' },
+]
+
 export const SAMPLE_RESPONSE = {
   ok: true,
   open: [QUESTION, DECISION],

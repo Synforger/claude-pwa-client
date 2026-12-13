@@ -110,6 +110,24 @@ export function postConfirmEntry({ book, proposal, entry }) {
 }
 
 /**
+ * The changes the tabs wrote that the operator has not looked at, newest first (lines of the record marked for review).
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<{ ok: boolean, changes: object[] }>}
+ */
+export function fetchChanges(signal) {
+  return call('/deck/operator/changes', { signal })
+}
+
+/**
+ * Mark changes as looked at (they leave the column), the lines `eventIds` of one book.
+ * @param {{ book: string, eventIds: number[] }} seen
+ * @returns {Promise<{ ok: boolean, seen: number }>}
+ */
+export function postSeenChanges({ book, eventIds }) {
+  return call('/deck/operator/changes/seen', postJson({ book, event_ids: eventIds }))
+}
+
+/**
  * Every row of the books named (all books when `books` is null), with the lines between rows and the advice on health.
  * @param {string[] | null} books
  * @param {AbortSignal} [signal]
@@ -152,11 +170,11 @@ export function postReorder({ book, parentId, ids }) {
 
 /**
  * Move a row to a state, as the operator. A refusal is `DeckApiError('deck_refused')` whose `codes` say what is missing or what holds the row.
- * @param {{ book: string, id: number, to: string, evidence?: string }} move
+ * @param {{ book: string, id: number, to: string, evidence?: string, reason?: string }} move
  * @returns {Promise<StateResponse>}
  */
-export function postState({ book, id, to, evidence }) {
-  return call(`/deck/operator/items/${encodeURIComponent(book)}/${id}/state`, postJson({ to, ...(evidence ? { evidence } : {}) }))
+export function postState({ book, id, to, evidence, reason }) {
+  return call(`/deck/operator/items/${encodeURIComponent(book)}/${id}/state`, postJson({ to, ...(evidence ? { evidence } : {}), ...(reason ? { reason } : {}) }))
 }
 
 /**

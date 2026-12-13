@@ -8,6 +8,7 @@ import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-libra
 
 const api = vi.hoisted(() => ({
   fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postDecideProposal: vi.fn(), postConfirmEntry: vi.fn(),
+  fetchChanges: vi.fn(), postSeenChanges: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), postReorder: vi.fn(), fetchItems: vi.fn(),
 }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
@@ -16,13 +17,14 @@ import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, getSnapshot as getDeckSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
 import { getSnapshot as getSessionsSnapshot, setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
-import { DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
+import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => {
   // Only the date is fake: the days of the rows are written against it, and the timers the screen waits on stay real.
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(new Date('2026-12-13T10:00:00'))
   api.fetchYourTurn.mockResolvedValue(SAMPLE_RESPONSE)
+  api.fetchChanges.mockResolvedValue({ ok: true, changes: [] })
   api.postOpenTab.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false })
   setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1 }, { id: 'tab-other', title: 'Other', created_at: 2 }])
   setActiveId('tab-other')
@@ -248,6 +250,80 @@ describe('going to the conversation', () => {
   })
 })
 
+describe('the changed column', () => {
+  const inbox = async () => {
+    api.fetchChanges.mockResolvedValue({ ok: true, changes: CHANGES })
+    await show()
+    await waitFor(() => expect(textOf(screen.getByTestId('deck-turn-switch'), 'deck-switch-count-proposals')).toBe('3'))
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+  }
+  const cards = () => screen.getAllByTestId('deck-changed')
+  const entryOf = (title) => screen.getAllByTestId('deck-changed-entry').find((entry) => textOf(entry, 'deck-changed-title') === title)
+
+  it('stands beside the proposals as its own column, with the cards of the tabs and days, and adds its cards to the count of the switch', async () => {
+    await inbox()
+    expect([...document.querySelectorAll('.deck-group-title')].map((title) => title.textContent)).toEqual(['Proposals (1)', 'Changed (2)'])
+    expect(cards().map((card) => [textOf(card, 'deck-changed-day'), textOf(card, 'deck-changed-count')])).toEqual([['2026-12-13', '4 rows'], ['2026-12-12', '1 rows']])
+    expect(textOf(cards()[0], 'deck-changed-tab')).toBe('Deck tab')
+    expect(part(cards()[0], 'deck-changed-body')).toBeNull()
+  })
+
+  it('opens into the rows with what each changed: old → new, a cancel with its reason, a row that was made, a new place', async () => {
+    await inbox()
+    fireEvent.click(part(cards()[0], 'deck-row-toggle'))
+    expect([...entryOf('Tables').querySelectorAll('[data-testid="deck-proposal-diff"]')].map((diff) => diff.textContent)).toEqual(['TitleTables and rules→Tables', 'Done conditionTests pass→Tests pass and are listed'])
+    expect(textOf(entryOf('Old idea'), 'deck-changed-cancel')).toBe('Cancel: Replaced by the board')
+    expect(part(entryOf('Phone app'), 'deck-changed-made')).not.toBeNull()
+    expect(textOf(entryOf('Week on a phone'), 'deck-changed-order')).toBe('Moved from place 3 to place 1')
+  })
+
+  it('takes a card out of the column with "Seen"', async () => {
+    api.postSeenChanges.mockResolvedValue({ ok: true, seen: 5 })
+    await inbox()
+    fireEvent.click(part(cards()[0], 'deck-row-toggle'))
+    fireEvent.click(part(cards()[0], 'deck-changed-seen'))
+    await waitFor(() => expect(cards()).toHaveLength(1))
+    expect(api.postSeenChanges).toHaveBeenCalledWith({ book: 'personal', eventIds: [31, 32, 33, 34, 35] })
+  })
+
+  it('puts a row back through the operator\'s own door with the old values, then marks its lines seen and takes the row out of the card', async () => {
+    api.patchItem.mockResolvedValue({ ok: true })
+    api.postSeenChanges.mockResolvedValue({ ok: true, seen: 2 })
+    await inbox()
+    fireEvent.click(part(cards()[0], 'deck-row-toggle'))
+    fireEvent.click(part(entryOf('Tables'), 'deck-changed-revert'))
+    await waitFor(() => expect(entryOf('Tables')).toBeUndefined())
+    expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 5, changes: { title: 'Tables and rules', done_condition: 'Tests pass' } })
+    expect(api.postSeenChanges).toHaveBeenCalledWith({ book: 'personal', eventIds: [31, 32] })
+  })
+
+  it('puts a cancelled row back to the state it had, and a made row away by cancelling it', async () => {
+    api.postState.mockResolvedValue({ ok: true })
+    api.postSeenChanges.mockResolvedValue({ ok: true, seen: 1 })
+    await inbox()
+    fireEvent.click(part(cards()[0], 'deck-row-toggle'))
+    fireEvent.click(part(entryOf('Old idea'), 'deck-changed-revert'))
+    await waitFor(() => expect(api.postState).toHaveBeenCalledWith({ book: 'personal', id: 6, to: 'todo' }))
+    fireEvent.click(part(entryOf('Phone app'), 'deck-changed-revert'))
+    await waitFor(() => expect(api.postState).toHaveBeenCalledWith({ book: 'personal', id: 40, to: 'cancelled', reason: 'put back' }))
+  })
+
+  it('shows what the backend says when a row cannot be put back, and keeps it', async () => {
+    api.patchItem.mockRejectedValue(new DeckApiError('deck_refused', 'その題は使えません', 409))
+    await inbox()
+    fireEvent.click(part(cards()[0], 'deck-row-toggle'))
+    fireEvent.click(part(entryOf('Tables'), 'deck-changed-revert'))
+    expect((await screen.findByTestId('deck-changed-error')).textContent).toBe('その題は使えません')
+    expect(entryOf('Tables')).not.toBeUndefined()
+  })
+
+  it('says nothing is waiting when no change is unseen', async () => {
+    await show()
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    expect(screen.getByTestId('deck-changed-empty')).not.toBeNull()
+  })
+})
+
 describe('the proposals', () => {
   const proposalsView = async () => {
     await show()
@@ -266,7 +342,7 @@ describe('the proposals', () => {
     expect(textOf(screen.getByTestId('deck-turn-switch'), 'deck-switch-count-proposals')).toBe('1')
     expect(screen.getByTestId('deck-switch-questions').getAttribute('aria-selected')).toBe('true')
     fireEvent.click(screen.getByTestId('deck-switch-proposals'))
-    expect(screen.getByTestId('deck-group-proposals')).not.toBeNull()
+    expect(screen.getByTestId('deck-inbox')).not.toBeNull()
     expect(screen.queryByTestId('deck-group-open')).toBeNull()
     fireEvent.click(screen.getByTestId('deck-switch-questions'))
     expect(screen.getByTestId('deck-group-open')).not.toBeNull()
@@ -276,7 +352,7 @@ describe('the proposals', () => {
     await proposalsView()
     expect(textOf(card(), 'deck-proposal-tab')).toBe('Deck tab')
     expect(textOf(card(), 'deck-proposal-name')).toBe('map')
-    expect(textOf(card(), 'deck-proposal-count')).toBe('4 entries')
+    expect(textOf(card(), 'deck-proposal-count')).toBe('4 rows')
     expect(textOf(card(), 'deck-proposal-reason')).toBe('The week needs a map of the screens')
     expect(part(card(), 'deck-proposal-body')).toBeNull()
     expect(part(card(), 'deck-proposal-decide')).toBeNull()
@@ -315,7 +391,7 @@ describe('the proposals', () => {
     api.postConfirmEntry.mockResolvedValue({ ok: true, settled: 1, left: 3, told: [] })
     await openCard()
     fireEvent.click(part(entryOf('Tables and rules'), 'deck-proposal-confirm'))
-    await waitFor(() => expect(textOf(card(), 'deck-proposal-count')).toBe('3 entries'))
+    await waitFor(() => expect(textOf(card(), 'deck-proposal-count')).toBe('3 rows'))
     expect(api.postConfirmEntry).toHaveBeenCalledWith({ book: 'personal', proposal: 4, entry: 12 })
     expect(entryOf('Tables and rules')).toBeUndefined()
   })

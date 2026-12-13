@@ -1,0 +1,64 @@
+import { describe, it, expect } from 'vitest'
+import { brothersWithRowAt, canRevert, cardCount, cardsOf, revertPlan } from '../../../src/features/deck/changesTree.js'
+import { CHANGES } from './sampleYourTurn.js'
+
+describe('cardsOf', () => {
+  it('makes one card for each tab and day, the newest day first', () => {
+    const cards = cardsOf(CHANGES)
+    expect(cards.map((card) => [card.tab, card.day, card.entries.length])).toEqual([['tab-deck', '2026-12-13', 4], ['tab-other', '2026-12-12', 1]])
+    expect(cardCount(CHANGES)).toBe(2)
+  })
+
+  it('puts the lines of a row in one entry, with every field it changed and the ids of the lines', () => {
+    const [today] = cardsOf(CHANGES)
+    const tables = today.entries.find((entry) => entry.itemId === 5)
+    expect(tables.diffs).toEqual([{ field: 'title', from: 'Tables and rules', to: 'Tables' }, { field: 'done_condition', from: 'Tests pass', to: 'Tests pass and are listed' }])
+    expect(tables.eventIds).toEqual([31, 32])
+    expect(today.eventIds).toEqual([31, 32, 33, 34, 35])
+  })
+
+  it('tells a cancel with its reason, a row that was made, and a new place among the brothers', () => {
+    const [today] = cardsOf(CHANGES)
+    const byItem = (id) => today.entries.find((entry) => entry.itemId === id)
+    expect([byItem(6).cancel, byItem(6).cancelFrom]).toEqual(['Replaced by the board', 'todo'])
+    expect(byItem(40).added).toBe(true)
+    expect(byItem(8).order).toEqual({ from: 2, to: 0 })
+  })
+
+  it('leaves out a line that cannot be read, so that a newer backend cannot fall the screen', () => {
+    expect(cardsOf([null, { book: 'personal' }, { ...CHANGES[0], kind: 'something_new' }])).toEqual([])
+    expect(cardsOf(undefined)).toEqual([])
+  })
+})
+
+describe('revertPlan', () => {
+  const [today] = cardsOf(CHANGES)
+  const byItem = (id) => today.entries.find((entry) => entry.itemId === id)
+
+  it('puts the old value of every field back in one write, a cancel back to the state before it, a made row away, a place back', () => {
+    expect(revertPlan(byItem(5))).toEqual([{ op: 'patch', changes: { title: 'Tables and rules', done_condition: 'Tests pass' } }])
+    expect(revertPlan(byItem(6))).toEqual([{ op: 'state', to: 'todo' }])
+    expect(revertPlan(byItem(40))).toEqual([{ op: 'cancel' }])
+    expect(revertPlan(byItem(8))).toEqual([{ op: 'order', from: 2 }])
+    expect(canRevert(byItem(5))).toBe(true)
+  })
+
+  it('has no way back for an entry that holds nothing to undo', () => {
+    expect(canRevert({ diffs: [], cancel: null, cancelFrom: null, added: false, order: null })).toBe(false)
+  })
+})
+
+describe('brothersWithRowAt', () => {
+  const items = [
+    { id: 1, parent_id: 2, position: 0 }, { id: 2, parent_id: 2, position: 1 }, { id: 3, parent_id: 2, position: 2 }, { id: 9, parent_id: 7, position: 0 },
+  ]
+
+  it('puts the row at the place it had among its brothers, and leaves the rows of other parents out', () => {
+    expect(brothersWithRowAt(items, { id: 3, parent_id: 2 }, 0)).toEqual([3, 1, 2])
+    expect(brothersWithRowAt(items, { id: 1, parent_id: 2 }, 2)).toEqual([2, 3, 1])
+  })
+
+  it('keeps the row at the end for a place past the end', () => {
+    expect(brothersWithRowAt(items, { id: 1, parent_id: 2 }, 9)).toEqual([2, 3, 1])
+  })
+})

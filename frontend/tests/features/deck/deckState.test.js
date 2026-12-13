@@ -1,6 +1,6 @@
 import { describe, it, expect, beforeEach } from 'vitest'
-import { applyAnswered, applyDeckFrame, applyRead, getSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
-import { QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
+import { applyAnswered, applyChangesRead, applyChangesSeen, applyDeckFrame, applyRead, getSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
+import { CHANGES, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => resetDeck())
 
@@ -40,5 +40,23 @@ describe('an answered row', () => {
     expect(getSnapshot().readRevisions).toEqual({ personal: 4, company: 2 })
     applyRead(['company'], { personal: 4, company: 3 }, { ...SAMPLE_RESPONSE, open: [], answered: [], proposals: [] })
     expect(getSnapshot().readRevisions).toEqual({ personal: 4, company: 3 })
+  })
+})
+
+describe('the changes a tab wrote', () => {
+  beforeEach(() => resetDeck())
+
+  it('are the whole column when a read comes back, and a malformed picture leaves what is there', () => {
+    applyChangesRead({ ok: true, changes: CHANGES })
+    expect(getSnapshot().changes).toHaveLength(6)
+    applyChangesRead({ ok: true })
+    applyChangesRead(null)
+    expect(getSnapshot().changes).toHaveLength(6)
+  })
+
+  it('leave the column at once when the operator looked at their lines', () => {
+    applyChangesRead({ ok: true, changes: CHANGES })
+    applyChangesSeen([31, 32, 20])
+    expect(getSnapshot().changes.map((line) => line.event_id)).toEqual([35, 34, 33])
   })
 })

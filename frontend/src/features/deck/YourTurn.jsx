@@ -1,5 +1,5 @@
 // The "your turn" view, with a switch between the two things that wait for the operator: the questions (and under them the rows already
-// answered), and the proposals the tabs put forward to make firm. Every row of a question stands in the same fixed columns (way and title,
+// answered), and what the tabs hand over: the proposals to decide and the changes they already wrote. Every row of a question stands in the same fixed columns (way and title,
 // state, due, deadline, counterpart tab, tier, and the way to the conversation).
 
 import { useMemo, useState, useSyncExternalStore } from 'react'
@@ -7,13 +7,14 @@ import { useT } from '../../i18n/t.js'
 import { subscribe as subscribeSessions, getSnapshot as getSessionsSnapshot } from '../../state/sessions.js'
 import AnsweredRow from './AnsweredRow.jsx'
 import './Board.css'
-import Proposals from './Proposals.jsx'
+import Inbox from './Inbox.jsx'
 import YourTurnHelp from './YourTurnHelp.jsx'
 import YourTurnRow from './YourTurnRow.jsx'
 import './YourTurn.css'
 import './Proposals.css'
 import YourTurnSwitch from './YourTurnSwitch.jsx'
 import { useYourTurn } from './useYourTurn.js'
+import { cardCount } from './changesTree.js'
 import { entryKey } from './yourTurnData.js'
 import { todayText } from './yourTurnRow.js'
 
@@ -41,7 +42,7 @@ function ColumnHeads({ t }) {
 
 export default function YourTurn() {
   const t = useT()
-  const { loaded, turn, readFailure, reload } = useYourTurn()
+  const { loaded, turn, changes, readFailure, reload } = useYourTurn()
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
   const [view, setView] = useState('questions')
@@ -53,7 +54,7 @@ export default function YourTurn() {
     <div className="deck-pane deck-pane-board deck-list deck-your-turn" data-testid="deck-your-turn">
       <div className="deck-turn-bar">
         <h2 className="deck-turn-heading">{t('deck.group_open')}</h2>
-        <YourTurnSwitch view={view} onChange={setView} counts={{ questions: open.length, proposals: proposals.length }} t={t} />
+        <YourTurnSwitch view={view} onChange={setView} counts={{ questions: open.length, proposals: proposals.length + cardCount(changes) }} t={t} />
         <YourTurnHelp t={t} />
       </div>
       {readFailure && (
@@ -63,7 +64,7 @@ export default function YourTurn() {
         </div>
       )}
       {!loaded && !readFailure && <span className="dim" data-testid="deck-loading">{t('deck.loading')}</span>}
-      {view === 'proposals' && <Proposals bundles={proposals} tabOf={(bundle) => tabs[bundle.tab] || null} loaded={loaded} t={t} />}
+      {view === 'proposals' && <Inbox bundles={proposals} changes={changes} tabOf={(id) => tabs[id] || null} loaded={loaded} t={t} />}
       {view === 'questions' && loaded && open.length === 0 && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
       {view === 'questions' && open.length > 0 && (
         <Group name="open" title={t('deck.group_open')} count={open.length} heads={<ColumnHeads t={t} />}>
