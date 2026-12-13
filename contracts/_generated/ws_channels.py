@@ -87,3 +87,8 @@ class DeviceServerToClient0(BaseModel):
     args: dict[str, Any]
 
 
+CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
+    ("main", "WS", "/ws/pty/{sid}"): "operator",
+    ("main", "WS", "/views/ws"): "operator",
+    ("main", "WS", "/device/ws"): "operator",
+}

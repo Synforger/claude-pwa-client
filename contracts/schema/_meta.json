@@ -17,6 +17,10 @@
     { "$ref": "#/$defs/lifecycle" }
   ],
   "$defs": {
+    "caller": {
+      "description": "who calls the door: the programs of the agents, the screens of the operator, or both",
+      "enum": ["agent", "operator", "both"]
+    },
     "fieldSchema": {
       "type": "object",
       "description": "JSON Schema 2020-12 互換の property 記述 (= 必要最小サブセット)",
@@ -74,7 +78,7 @@
           "minProperties": 1,
           "additionalProperties": {
             "type": "object",
-            "required": ["path", "direction", "frame_format", "lifecycle", "invariants"],
+            "required": ["path", "direction", "frame_format", "lifecycle", "invariants", "caller"],
             "properties": {
               "path": { "type": "string", "pattern": "^/" },
               "direction": { "enum": ["client_to_server", "server_to_client", "bidirectional"] },
@@ -94,6 +98,7 @@
                 "additionalProperties": false
               },
               "auth": { "type": "string" },
+              "caller": { "$ref": "#/$defs/caller" },
               "invariants": { "type": "array", "items": { "type": "string" }, "minItems": 1 }
             },
             "additionalProperties": false
@@ -121,7 +126,7 @@
           "minItems": 1,
           "items": {
             "type": "object",
-            "required": ["method", "path", "description", "auth", "invariants"],
+            "required": ["method", "path", "description", "auth", "caller", "invariants"],
             "properties": {
               "method": { "enum": ["GET", "POST", "PUT", "PATCH", "DELETE"] },
               "path": { "type": "string", "pattern": "^/" },
@@ -131,6 +136,8 @@
               "response": { "$ref": "#/$defs/fieldSchema" },
               "response_kind": { "enum": ["json", "sse", "multipart", "raw"] },
               "auth": { "enum": ["tailnet", "localhost", "uid_check", "peer", "none"] },
+              "caller": { "$ref": "#/$defs/caller" },
+              "app": { "enum": ["main", "page"] },
               "rate_limit": { "type": "string" },
               "invariants": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
               "implementation": { "type": "string", "description": "backend file:func reference" }

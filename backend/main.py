@@ -507,6 +507,10 @@ from backend.observability.request_origin import APP_NAME_MAIN, APP_NAME_PAGE  #
 from backend.observability.request_origin import install as _install_request_origin  # noqa: E402
 from backend.observability.served_names import ServedNames  # noqa: E402
 _served_names = ServedNames()
+# Log a request to an operator's door without a credential. Added before the count, which stays the outermost.
+from backend.observability.operator_door import install as _install_operator_door  # noqa: E402
+_install_operator_door(app, app_name=APP_NAME_MAIN)
+_install_operator_door(files_routes.page_app, app_name=APP_NAME_PAGE)
 _install_request_origin(app, app_name=APP_NAME_MAIN, names=_served_names,
                         extra_origins=lambda: tuple(_config.CORS_ALLOW_ORIGINS or ()),
                         is_refusing=lambda: _config.REQUEST_ORIGIN_REFUSE)

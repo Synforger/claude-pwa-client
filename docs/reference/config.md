@@ -297,6 +297,28 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
   - tailnet の名前が読めていない間は、 `.ts.net` で終わる名前を断らない (= log に `outside=unread`)
   - 送り元の header を見るだけで、 誰が送ったかの認証ではない
 
+### 口の台帳の `caller` と、資格の無い呼びの記録
+
+口の台帳は `contracts/schema/http-endpoints.yaml` (WebSocket は `ws-channels.yaml`) です。 backend の route は全部ここに
+載せ、 口ごとに `caller` で誰が呼ぶかを書きます。 欄の無い口は `task contracts:check` が、 台帳に無い route は試験が落とします。
+
+| `caller` | 呼び手 |
+|---|---|
+| `agent` | エージェントの側の program (= `backend/cli`・hook・エージェントの道具・別の機械の backend) だけ |
+| `operator` | 操作者の画面 (= `frontend/`・`shell/`・`vscode/`) だけ。 呼び手が分からない口もこれにする |
+| `both` | 両方 |
+
+- 呼び手によらず `operator` にする口: `/pty/*`・`/ws/pty/*`・`/deck/operator/*`・通話 (`/sessions/{sid}/voice/call*`)・
+  backend とタブの再起動・`PUT /settings`・口座の続行 (`/accounts/{account}/continue`) と切り替え・タブの削除
+- `app: page` は、 保存箱とページを別の port で配る page app の口です (省くと backend の本体)
+
+`caller` が `operator` の口に `Authorization` の header の無い要求が来ると、 backend は**断らずに** log へ 1 行残します
+(header の中身は見ません)。 同じ口と `User-Agent` の組は 10 分に 1 行までです。 設定はありません。
+
+```
+operator door without credential: method=POST path=/pty/{session_id}/send ua=<先頭 80 字> from=<loopback|tailnet|other>
+```
+
 ### `api_tabs` と `api_accounts` (任意)
 
 `api_tabs` は、 Claude Code の居ないタブを宣言する。 client の外の program が Messages API を呼んで会話を記録の
