@@ -17,7 +17,7 @@ export const errorText = (error, t) => (error instanceof DeckApiError && error.c
 export default function YourTurnRow({ entry, tab, today, t }) {
   const row = rowOf(entry, today)
   const counterpart = counterpartOf(row.counterpart, tab)
-  const { go, opening, error: openError } = useGoToConversation(counterpart)
+  const { go, opening, error: openError } = useGoToConversation(counterpart, { book: row.book, id: row.id })
   const [open, setOpen] = useState(false)
   const [deciding, setDeciding] = useState(false)
   const [error, setError] = useState(null)

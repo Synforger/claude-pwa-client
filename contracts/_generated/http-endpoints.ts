@@ -533,6 +533,10 @@ export interface PostPtySidSendResponse {
   incomplete?: boolean
   /** only in the answer of a send that carried ide_window: the line that was added to the end of the text, null when none was */
   ide_line?: string | null
+  /** only when the words went to a fork of the tab instead of the tab (the tab was at work): the fork's tab id, where the screen moves to */
+  forked_to?: string
+  /** only with forked_to: the fork as `GET /sessions` lists it (the screen puts it in its list and moves to it) */
+  forked_session?: Record<string, unknown>
 }
 
 /** POST /pty/{sid}/send-with-files request body */
@@ -544,6 +548,10 @@ export interface PostPtySidSendWithFilesResponse {
   saved_files?: string[]
   /** only in the answer of a send that carried ide_window: the line that was added after the attachments, null when none was */
   ide_line?: string | null
+  /** only when the message went to a fork of the tab instead of the tab (the tab was at work, as in /pty/{sid}/send): the fork's tab id */
+  forked_to?: string
+  /** only with forked_to: the fork as `GET /sessions` lists it (the screen puts it in its list and moves to it) */
+  forked_session?: Record<string, unknown>
 }
 
 /** PUT /ide/windows/{window}/place request body */
@@ -2990,6 +2998,21 @@ export interface PostDeckOperatorTabsTabOpenResponse {
   opened: boolean
   /** true for a fork Deck made to hold a question of the operator's */
   fork: boolean
+}
+
+/** POST /deck/operator/items/{book}/{item}/conversation response */
+export interface PostDeckOperatorItemsBookItemConversationResponse {
+  ok: boolean
+  tab: string
+  title: string
+  /** asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already */
+  was: "asleep" | "running"
+  /** true when a claude was started for the tab by this call */
+  opened: boolean
+  /** true for a fork Deck made to hold a question of the operator's */
+  fork: boolean
+  /** true when the row's own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on) */
+  taken_over: boolean
 }
 
 /** POST /deck/operator/confirm request body */

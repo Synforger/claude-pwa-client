@@ -2,7 +2,8 @@
 with the operator and the tab goes on. After a write that made a question of the operator's (a subtask with the operator as
 assignee and the writing tab as `counterpart_tab`), `fork_for_question` counts what the tab has on hand (`fork_hands.py`), asks
 `rules/fork_decision.py`, and, when a fork is wanted, opens the fork of the tab's conversation up to its latest finished turn,
-makes the fork the row's `counterpart_tab` and tells it (`NoticeKind.FORKED`, which carries the row). The fork is marked
+makes the fork the row's `counterpart_tab` and tells it (`NoticeKind.FORKED`, which carries the row). The fork is named after
+the task the question is under (none for a question under a standing row) and the question (`rules/fork_title.py`). The fork is marked
 with the row it holds (`SessionDef.deck_fork`). A fork that cannot be made leaves the row with the tab and is logged; a question
 is never lost for it. Used by `routes/deck.py`.
 """
@@ -18,16 +19,13 @@ from backend.deck.doors.caller import Caller
 from backend.deck.notice import Notice
 from backend.deck.refused import Refused
 from backend.deck.rules.fork_decision import ForkReason, fork_reason
+from backend.deck.rules.fork_title import fork_title
 from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, NoticeKind
 from backend.routes.sessions import delete_session, open_fork
 
 logger = logging.getLogger(__name__)
-
-# A fork's title: this, then the start of the question it holds (at most `TITLE_CHARS` of it).
-FORK_TITLE_PREFIX = "fork-"
-TITLE_CHARS = 40
 
 
 def fork_mark(book: str, item_id: int) -> str:
@@ -49,10 +47,20 @@ async def fork_for_question(caller: Caller, declaration: BookDeclaration, databa
         if item is None or not _is_question_of_tab(item, caller.tab_id):
             return None
         reason = fork_reason(await asyncio.to_thread(fork_hands.hands_of, database, caller.tab_id, item_id))
-        return None if reason is None else await _fork(caller, declaration, database, item_id, item.title, reason)
+        if reason is None:
+            return None
+        task = await asyncio.to_thread(_task_title_of, database, item)
+        return await _fork(caller, declaration, database, item_id, fork_title(task, item.title, item.title), reason)
     except Exception:  # noqa: BLE001 (the question stays with the tab, whatever went wrong)
         logger.exception("deck fork not made book=%s item=%s tab=%s", declaration.name, item_id, caller.tab_id)
         return None
+
+
+def _task_title_of(database: DeckDatabase, question) -> str | None:
+    """The title of the row the question is under, None for a question under a standing row (the tab's `判断待ち` takes a decision
+    that has no task of its own, and says nothing of what the question is about)."""
+    above = read_service.get_item(database, question.parent_id) if question.parent_id is not None else None
+    return None if above is None or above.permanent_key is not None else above.title
 
 
 def _is_question_of_tab(item, tab_id: str) -> bool:
@@ -62,7 +70,7 @@ def _is_question_of_tab(item, tab_id: str) -> bool:
 
 async def _fork(caller: Caller, declaration: BookDeclaration, database: DeckDatabase, item_id: int, title: str,
                 reason: ForkReason) -> str:
-    fork = await open_fork(caller.tab_id, None, title=f"{FORK_TITLE_PREFIX}{title[:TITLE_CHARS]}")
+    fork = await open_fork(caller.tab_id, None, title=title)
     fork.deck_fork = fork_mark(declaration.name, item_id)
     save_sessions_meta()
     try:

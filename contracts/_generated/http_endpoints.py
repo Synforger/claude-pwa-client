@@ -388,6 +388,8 @@ class PostPtySidSendResponse(BaseModel):
     delivered: Optional[bool] = None
     incomplete: Optional[bool] = None
     ide_line: Optional[str] = None  # only in the answer of a send that carried ide_window: the line that was added to the end of the text, null when none was
+    forked_to: Optional[str] = None  # only when the words went to a fork of the tab instead of the tab (the tab was at work): the fork's tab id, where the screen moves to
+    forked_session: Optional[dict[str, Any]] = None  # only with forked_to: the fork as `GET /sessions` lists it (the screen puts it in its list and moves to it)
 
 
 class PostPtySidSendWithFilesRequest(BaseModel):
@@ -402,6 +404,8 @@ class PostPtySidSendWithFilesResponse(BaseModel):
     ok: bool
     saved_files: Optional[list[str]] = None
     ide_line: Optional[str] = None  # only in the answer of a send that carried ide_window: the line that was added after the attachments, null when none was
+    forked_to: Optional[str] = None  # only when the message went to a fork of the tab instead of the tab (the tab was at work, as in /pty/{sid}/send): the fork's tab id
+    forked_session: Optional[dict[str, Any]] = None  # only with forked_to: the fork as `GET /sessions` lists it (the screen puts it in its list and moves to it)
 
 
 class PutIdeWindowsWindowPlaceRequest(BaseModel):
@@ -1354,6 +1358,18 @@ class PostDeckOperatorTabsTabOpenResponse(BaseModel):
     fork: bool  # true for a fork Deck made to hold a question of the operator's
 
 
+class PostDeckOperatorItemsBookItemConversationResponse(BaseModel):
+    """POST /deck/operator/items/{book}/{item}/conversation response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    tab: str
+    title: str
+    was: Literal["asleep", "running"]  # asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already
+    opened: bool  # true when a claude was started for the tab by this call
+    fork: bool  # true for a fork Deck made to hold a question of the operator's
+    taken_over: bool  # true when the row's own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on)
+
+
 class PostDeckOperatorConfirmRequest(BaseModel):
     """POST /deck/operator/confirm request body"""
     model_config = ConfigDict(extra="forbid")
@@ -1833,6 +1849,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/operator/calendar"): "operator",
     ("main", "POST", "/deck/operator/answer"): "operator",
     ("main", "POST", "/deck/operator/tabs/{tab}/open"): "operator",
+    ("main", "POST", "/deck/operator/items/{book}/{item}/conversation"): "operator",
     ("main", "POST", "/deck/operator/confirm"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/decide"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm"): "operator",

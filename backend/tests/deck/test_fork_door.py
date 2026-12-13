@@ -5,15 +5,22 @@ the tab of a row."""
 from __future__ import annotations
 
 import asyncio
+import time
 from datetime import datetime, timedelta, timezone
 
 from backend._common.state import SessionDef
+from backend.sleep.record_facts import RecordFacts
+from backend.cache_warm.warm_settings import CACHE_LIFETIME_MINUTES
 from backend.deck.doors import fork_door, fork_hands, fork_patrol, tab_opener
 from backend.deck.rules.fork_keeping import FORK_KEEP_DAYS
+from backend.deck.rules.fork_title import PART_CHARS
 from backend.tests.deck.deck_env import AGENT, DECK_TIER, add_child_tab, deck_env, make_tree, wait_for  # noqa: F401
 
 ASK = {"title": "Which database should hold the rows of the calendar?", "due": "2099-12-01", "recommendation": "sqlite",
        "candidates": ["sqlite", "postgres"], "done_condition": "decided"}
+
+
+_QUIET_MINUTES = [1]
 
 
 class Forks:
@@ -36,6 +43,8 @@ def _forks(deck_env, monkeypatch) -> Forks:
     monkeypatch.setattr(fork_door, "save_sessions_meta", lambda: None)
     monkeypatch.setattr(fork_hands, "_conversation_of", lambda tab_id: "conversation-1")
     monkeypatch.setattr(fork_hands, "is_busy", lambda tab_id: False)
+    monkeypatch.setattr(fork_hands, "read_record", lambda meta: (None, RecordFacts(last_answer_at=time.time() - _QUIET_MINUTES[0] * 60)))
+    _QUIET_MINUTES[0] = 1
     return forks
 
 
@@ -59,7 +68,7 @@ def test_a_tab_with_a_child_at_work_gets_a_fork_that_holds_the_row_and_is_told(d
     asked = _ask(deck_env)
     fork_id = asked["forked_to"]
     assert fork_id == "ses_fork1" and asked["item"]["counterpart_tab"] == fork_id
-    assert forks.calls == [("ses_deck", None, fork_door.FORK_TITLE_PREFIX + ASK["title"][:fork_door.TITLE_CHARS])]
+    assert forks.calls == [("ses_deck", None, ASK["title"][:PART_CHARS])]
     assert deck_env.tabs[fork_id].deck_fork == f"personal:{asked['item']['id']}"
     assert wait_for(lambda: deck_env.typed) and deck_env.typed[0][0] == fork_id
     assert 'kind="forked"' in deck_env.typed[0][1] and f'item="{asked["item"]["id"]}"' in deck_env.typed[0][1]
@@ -125,7 +134,7 @@ def test_the_operators_answer_goes_to_the_fork_and_the_list_shows_the_fork_of_th
     deck_env.tabs["ses_fork1"].sleep = object()
     listed = deck_env.screen.get("/deck/operator/items").json()["books"]
     forks = next(book["forks"] for book in listed if book["name"] == "personal")
-    assert forks == {str(row): {"tab": "ses_fork1", "title": "fork-Second question?", "asleep": True}}
+    assert forks == {str(row): {"tab": "ses_fork1", "title": "Second question?", "asleep": True}}
     wait_for(lambda: deck_env.typed)
     deck_env.typed.clear()
     answered = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": row, "recommend": True})
@@ -214,3 +223,29 @@ def test_opening_a_tab_that_is_gone_is_refused_and_the_door_is_closed_to_the_tab
     gone = deck_env.screen.post("/deck/operator/tabs/ses_closed/open")
     assert gone.status_code == 404 and gone.json()["detail"]["code"] == "deck_tab_gone"
     assert deck_env.public.post("/deck/operator/tabs/ses_deck/open").status_code == 403
+
+
+def test_a_tab_quiet_for_longer_than_the_cache_lives_keeps_its_question_and_is_not_forked(deck_env, monkeypatch):
+    forks = _forks(deck_env, monkeypatch)
+    make_tree(deck_env)
+    child = add_child_tab(deck_env)
+    monkeypatch.setattr(fork_hands, "is_busy", lambda tab_id: tab_id == child)
+    _QUIET_MINUTES[0] = CACHE_LIFETIME_MINUTES + 1
+    cold = _ask(deck_env)
+    assert cold["forked_to"] is None and cold["item"]["counterpart_tab"] == "ses_deck" and forks.calls == []
+    _QUIET_MINUTES[0] = CACHE_LIFETIME_MINUTES - 1
+    warm = _ask(deck_env, title="Another question?")
+    assert warm["forked_to"] == "ses_fork1"
+
+
+def test_a_question_under_a_task_names_its_fork_after_that_task_and_the_question(deck_env, monkeypatch):
+    forks = _forks(deck_env, monkeypatch)
+    ids = make_tree(deck_env)
+    child = add_child_tab(deck_env)
+    monkeypatch.setattr(fork_hands, "is_busy", lambda tab_id: tab_id == child)
+    made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "subtask", "parent_id": ids["task"], "title": "Later a question", "assignee": "me", "done_condition": "decided",
+        "due": "2099-12-01"}}).json()
+    deck_env.client.patch(f"/deck/items/personal/{made['item']['id']}", json={"tab": "ses_deck", "changes": {
+        "assignee": "operator", "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"]}})
+    assert forks.calls[-1][2] == "Task › Later a question"

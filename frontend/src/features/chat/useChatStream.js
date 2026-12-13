@@ -7,6 +7,8 @@ import { observeVoiceEvent, subscribeVoice, voiceOnSids } from '../voice/index.j
 import { reconcileUserEvent } from './reconcileUserMessage.js'
 import { createCacheWarmFilter } from './cacheWarm.js'
 import { holdUserBubble } from './holdUserBubble.js'
+import { forkOf, withoutSentBubble } from './forkedSend.js'
+import { appendSession, getSnapshot as getSessionsSnapshot, selectTab } from '../../state/sessions.js'
 import { failUserBubble } from './failUserBubble.js'
 import { logSendFailed } from './sendFailedLog.js'
 import { postSend } from './postSend.js'
@@ -479,6 +481,18 @@ export function useChatStream({
       setLoading(prev => ({ ...prev, [to]: false }))
       optimisticRef.current[to] = null
     }
+    // The words were typed into a fork of the tab (the tab was at work): the bubble leaves the tab, and the screen moves to the fork
+    // when it still shows the tab.
+    const moveToFork = (fork) => {
+      setMessages(prev => {
+        const next = withoutSentBubble(prev[to] || [], m => m.id === optimisticUserId)
+        return next ? { ...prev, [to]: next } : prev
+      })
+      setLoading(prev => ({ ...prev, [to]: false }))
+      optimisticRef.current[to] = null
+      if (fork.session && !getSessionsSnapshot().sessions.some(s => s.id === fork.id)) appendSession(fork.session)
+      if (to === sid) selectTab(fork.id)
+    }
     await earlier
     // A message sent from the side panel of VS Code names its window. An answer to a question does not: the backend
     // leaves the window of the tab as it was for an answer.
@@ -514,6 +528,8 @@ export function useChatStream({
             uploadErrDetail = translateHttpErrorDetail(
               { code: body.reason }, body.reason || '',
             )
+          } else if (forkOf(body)) {
+            moveToFork(forkOf(body))
           } else if (body?.held) {
             holdBubble()
           }
@@ -560,6 +576,8 @@ export function useChatStream({
         // 旧来の setInput 経路は failBubble 内に内包済 (= F-36 ChatInput.localText の onSendFailed
         // callback も同関数内で呼ぶ)。
         failBubble(true, { path: 'text', status, error, reason: result.reason || null, tries })
+      } else if (forkOf(result)) {
+        moveToFork(forkOf(result))
       } else if (result.held) {
         holdBubble()
       }

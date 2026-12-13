@@ -7,7 +7,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({
-  fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postDecideProposal: vi.fn(), postConfirmEntry: vi.fn(),
+  fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn(), postOpenRowConversation: vi.fn(), postDecideProposal: vi.fn(), postConfirmEntry: vi.fn(),
   fetchChanges: vi.fn(), postSeenChanges: vi.fn(), patchItem: vi.fn(), postState: vi.fn(), postReorder: vi.fn(), fetchItems: vi.fn(),
 }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
@@ -216,9 +216,9 @@ describe('going to the conversation', () => {
     expect(getUiSnapshot().overlays.deck).toBe(false)
   })
 
-  it('opens a tab that is not in the list first and moves to it', async () => {
+  it('goes through the row to the tab that holds it when the row\'s own tab is gone from the list, and moves to that tab', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
-    api.postOpenTab.mockResolvedValue({ ok: true, tab: 'tab-gone', title: 'Gone', was: 'asleep', opened: true, fork: false })
+    api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false, taken_over: true })
     act(() => setOverlay('deck', true))
     await show()
     const row = rowOf('How should the week look on a phone?')
@@ -227,19 +227,31 @@ describe('going to the conversation', () => {
     expect(textOf(row, 'deck-row-due')).toBe('due 12/9')
     expect(part(row, 'deck-row-due').className).toContain('deck-row-due-late')
     fireEvent.click(part(row, 'deck-row-go'))
-    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-gone'))
-    expect(api.postOpenTab).toHaveBeenCalledWith('tab-gone')
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
+    expect(api.postOpenRowConversation).toHaveBeenCalledWith({ book: OPEN_TALK.item.book, id: OPEN_TALK.item.id })
+    expect(api.postOpenTab).not.toHaveBeenCalled()
   })
 
-  it('stays on the screen and says so when the tab is gone for good or cannot be started', async () => {
+  it('stays on the screen and says so when no tab holds the row', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
-    api.postOpenTab.mockRejectedValue(new DeckApiError('deck_tab_gone', 'そのタブはもうありません: tab-gone', 404))
+    api.postOpenRowConversation.mockRejectedValue(new DeckApiError('deck_no_conversation', 'No tab holds this row, so there is no conversation to go to.', 409))
     act(() => setOverlay('deck', true))
     await show()
     fireEvent.click(part(rowOf('How should the week look on a phone?'), 'deck-row-head'))
-    expect((await screen.findByTestId('deck-row-error')).textContent).toBe('そのタブはもうありません: tab-gone')
+    expect((await screen.findByTestId('deck-row-error')).textContent).toBe('No tab holds this row, so there is no conversation to go to.')
     expect(getSessionsSnapshot().activeId).toBe('tab-other')
     expect(getUiSnapshot().overlays.deck).toBe(true)
+  })
+
+  it('has a way to a conversation for a row that has no tab at all', async () => {
+    const loose = { ...OPEN_TALK, item: { ...OPEN_TALK.item, counterpart_tab: null } }
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [loose] })
+    api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false, taken_over: true })
+    act(() => setOverlay('deck', true))
+    await show()
+    fireEvent.click(part(rowOf('How should the week look on a phone?'), 'deck-row-go'))
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
+    expect(api.postOpenRowConversation).toHaveBeenCalledTimes(1)
   })
 
   it('puts the "Talk ›" on the answered rows too', async () => {

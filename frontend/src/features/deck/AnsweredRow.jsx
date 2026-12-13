@@ -13,7 +13,7 @@ import { counterpartOf, rowOf } from './yourTurnRow.js'
 export default function AnsweredRow({ entry, tab, today, t }) {
   const row = rowOf(entry, today)
   const counterpart = counterpartOf(row.counterpart, tab)
-  const { go, opening, error } = useGoToConversation(counterpart)
+  const { go, opening, error } = useGoToConversation(counterpart, { book: row.book, id: row.id })
   const [open, setOpen] = useState(false)
   return (
     <article className="deck-turn-row" data-testid="deck-answered-row" data-book={row.book} data-item={row.id}>
