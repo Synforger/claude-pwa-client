@@ -219,6 +219,7 @@ class PostTierAccountsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tab: Optional[str] = None  # a tab's id or title
     default: Optional[bool] = None
+    hierarchy: Optional[bool] = None  # with tab + label + parent + child: write the row as a hierarchy
     remove: Optional[bool] = None
     label: Optional[str] = None  # the name the settings screen shows the row by
     parent: Optional[str] = None  # account id of the tabs of the tier
@@ -229,10 +230,32 @@ class PostTierAccountsResponse(BaseModel):
     """POST /tier-accounts response"""
     model_config = ConfigDict(extra="forbid")
     default: bool
+    hierarchy: bool  # true when the row was written as a hierarchy
     removed: bool  # true when there was a row and it was removed
+    removed_rows: int  # how many rows of single tiers a hierarchy or the default write removed (0 for the other forms)
     label: Optional[str] = None
     parent: Optional[str] = None
     child: Optional[str] = None
+    applied: dict[str, Any]  # rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings
+
+
+class PostSettingsTierAccountsHierarchyRequest(BaseModel):
+    """POST /settings/tier-accounts/hierarchy request body"""
+    model_config = ConfigDict(extra="forbid")
+    hierarchy: str  # the mark of the hierarchy's row, or `default`
+    parent: str  # account id of the tabs of the tiers in the hierarchy
+    child: str  # account id their child tabs start on
+    label: Optional[str] = None  # the name of the row; needed when the mark has no row yet, else it renames the row
+
+
+class PostSettingsTierAccountsHierarchyResponse(BaseModel):
+    """POST /settings/tier-accounts/hierarchy response"""
+    model_config = ConfigDict(extra="forbid")
+    hierarchy: str  # the mark or `default`, as sent
+    label: Optional[str] = None
+    parent: str
+    child: str
+    removed_rows: int  # how many rows of single tiers were removed
     applied: dict[str, Any]  # rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings
 
 
@@ -1762,6 +1785,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/settings"): "operator",
     ("main", "PUT", "/settings"): "operator",
     ("main", "POST", "/tier-accounts"): "agent",
+    ("main", "POST", "/settings/tier-accounts/hierarchy"): "operator",
     ("main", "PUT", "/settings/api-sources/{source}"): "operator",
     ("main", "GET", "/extensions"): "operator",
     ("main", "GET", "/file"): "operator",

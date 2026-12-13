@@ -3,7 +3,8 @@ account its child tabs start on.
 
     "tier_accounts": {
       "default": { "parent": "personal", "child": "personal" },
-      "tiers": { "<mark>": { "label": "Company", "parent": "work", "child": "personal" } }
+      "tiers": { "<mark>": { "label": "Company", "parent": "work", "child": "personal",
+                             "hierarchy": true, "above": ["<mark>", ...] } }
     }
 
 A row is keyed by the mark of its tier (`tier_mark`), so that the path of a tier is written in no setting, answer or
@@ -12,14 +13,21 @@ longest one wins. A tier no row covers takes `default`. Without a `default`, a t
 child starts on the default account. A row (or a `default`) that does not name accounts of the configuration is left
 out; `problems` says why, and the settings doors refuse to write one.
 
-Reads the configuration in `read_table`; everything else is pure. Used by `tier_accounts.py` and by the settings screen's
-backend (`settings/`).
+A row with `hierarchy` true is a hierarchy: it is written for all the tiers in its folder at once (`plan_hierarchy_write`),
+which removes the rows of single tiers inside it. `default` is always the hierarchy of the tiers no other hierarchy holds.
+`above` is the marks of the tiers that hold the row's tier, written when the row is: a row is inside the hierarchy `H`
+when the mark of `H` is in its `above`. A row written before `above` was kept has none; `known_above` (the marks of the
+tiers the tabs work in) fills it, and where that cannot, the row counts as inside no hierarchy.
+
+Reads the configuration in `read_table`; everything else is pure. Used by `tier_accounts.py`, by the settings screen's
+backend (`settings/`) and by `routes/settings.py`.
 """
 from __future__ import annotations
 
+import copy
 import hashlib
 import re
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from dataclasses import dataclass, field
 from typing import TypeVar
 
@@ -35,11 +43,15 @@ Row = TypeVar("Row")
 
 @dataclass(frozen=True)
 class TierAccounts:
-    """The accounts of one tier. `parent` is None when its tabs stay where they are; `label` is None for `default`."""
+    """The accounts of one tier. `parent` is None when its tabs stay where they are; `label` is None for `default`.
+    `hierarchy` is whether the row is written for the tiers in its folder as a whole; `above` the marks of the tiers
+    that hold its tier, None for a row written before they were kept."""
 
     parent: str | None
     child: str | None
     label: str | None = None
+    hierarchy: bool = False
+    above: tuple[str, ...] | None = None
 
 
 @dataclass(frozen=True)
@@ -86,7 +98,15 @@ def _entry_problem(entry: object, accounts: Collection[str], *, labelled: bool) 
     for name in ACCOUNT_FIELDS:
         if entry.get(name) not in accounts:
             return f"`{name}` must be one of the accounts ({', '.join(sorted(accounts))}), got {entry.get(name)!r}"
+    if labelled and not isinstance(entry.get("hierarchy", False), bool):
+        return "`hierarchy` must be true or false"
+    if labelled and not is_marks(entry.get("above", [])):
+        return f"`above` must be a list of the {MARK_LENGTH} hex digits of a tier's mark"
     return None
+
+
+def is_marks(value: object) -> bool:
+    return isinstance(value, list) and all(isinstance(item, str) and MARK.match(item) for item in value)
 
 
 def _accounts_of(settings: dict) -> Collection[str]:
@@ -127,10 +147,84 @@ def parse_table(settings: dict, default_account: str | None) -> TierTable:
     else:
         default = TierAccounts(parent=None, child=default_account)
     rows = raw.get("tiers")
-    usable = {key: TierAccounts(parent=row["parent"], child=row["child"], label=row["label"])
+    usable = {key: TierAccounts(parent=row["parent"], child=row["child"], label=row["label"],
+                                hierarchy=row.get("hierarchy", False),
+                                above=tuple(row["above"]) if "above" in row else None)
               for key, row in (rows.items() if isinstance(rows, dict) else ())
               if MARK.match(str(key)) and _entry_problem(row, accounts, labelled=True) is None}
     return TierTable(default=default, rows=usable)
+
+
+def above_marks(tier: str) -> tuple[str, ...]:
+    """The marks of the tiers that hold `tier`, the nearest first (its own is not among them)."""
+    return tuple(tier_mark(holding) for holding in tiers_holding(tier)[1:])
+
+
+def known_above(tiers: Iterable[str | None]) -> dict[str, tuple[str, ...]]:
+    """For each of `tiers` (the tiers the tabs work in) and each tier that holds one: its mark → the marks of the tiers
+    that hold it. A row whose mark is not here cannot be told its `above`."""
+    found: dict[str, tuple[str, ...]] = {}
+    for tier in tiers:
+        for holding in tiers_holding(tier):
+            found[tier_mark(holding)] = above_marks(holding)
+    return found
+
+
+def _above_of(mark: str, row: TierAccounts, known: Mapping[str, tuple[str, ...]]) -> tuple[str, ...]:
+    """The marks of the tiers above a row's tier: the row's own, else what `known` tells, else none (so the row is inside
+    no hierarchy)."""
+    return row.above if row.above is not None else known.get(mark, ())
+
+
+def with_above(update: dict, table: TierTable, known: Mapping[str, tuple[str, ...]]) -> dict:
+    """`update` of the table with the `above` of each row it writes, and of each row the table holds without one, as far as
+    `known` tells. `update` is not changed."""
+    accounts = update.get("tier_accounts")
+    if not isinstance(accounts, dict) or ("tiers" in accounts and not isinstance(accounts["tiers"], dict)):
+        return update
+    tiers = accounts.get("tiers", {})
+    removed = {mark for mark, row in tiers.items() if row is None}
+    written = {mark: row for mark, row in tiers.items() if isinstance(row, dict)}
+    unfilled = {mark for mark, row in table.rows.items() if row.above is None} - removed
+    added = {mark: {**written.get(mark, {}), "above": list(known[mark])}
+             for mark in {*written, *unfilled} if mark in known and "above" not in written.get(mark, {})}
+    if not added:
+        return update
+    result = copy.deepcopy(update)
+    result["tier_accounts"]["tiers"] = {**tiers, **added}
+    return result
+
+
+@dataclass(frozen=True)
+class HierarchyWrite:
+    """The update that writes a hierarchy as a whole, and how many rows of single tiers it removes."""
+
+    update: dict
+    removed_count: int
+
+
+def plan_hierarchy_write(table: TierTable, target: str | None, *, parent: str, child: str, label: str | None,
+                         known: Mapping[str, tuple[str, ...]]) -> HierarchyWrite:
+    """The update that gives the tiers of a hierarchy `parent` and `child`: the hierarchy's own row (`target` is its
+    mark; `label` is kept when None), and the removal of the rows of single tiers inside it. `target` None is the
+    `default`: the rows of single tiers that no hierarchy holds are removed. A row that is a hierarchy itself stays,
+    whatever it is inside."""
+    rows = table.rows
+    if target is None:
+        held_by = {mark for mark, row in rows.items() if row.hierarchy}
+        gone = [mark for mark, row in rows.items()
+                if not row.hierarchy and not held_by.intersection(_above_of(mark, row, known))]
+        update: dict = {"tier_accounts": {"default": {"parent": parent, "child": child}}}
+        tiers: dict = {}
+    else:
+        gone = [mark for mark, row in rows.items()
+                if mark != target and not row.hierarchy and target in _above_of(mark, row, known)]
+        own = {"parent": parent, "child": child, "hierarchy": True, **({"label": label} if label else {})}
+        update, tiers = {"tier_accounts": {}}, {target: own}
+    tiers.update({mark: None for mark in gone})
+    if tiers:
+        update["tier_accounts"]["tiers"] = tiers
+    return HierarchyWrite(update, len(gone))
 
 
 def read_table() -> TierTable:

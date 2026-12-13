@@ -193,11 +193,11 @@ def test_the_settings_screen_reads_the_table_and_writes_a_row_under_a_tab_s_mark
                                            "ses_pinned", "ses_other"}
         row = {"label": "Company", "parent": "work", "child": "personal"}
         saved = client.put("/settings", json={"tier_accounts": {"tiers": {mark(TOP): row}}}).json()
-        assert saved["tier_accounts"]["tiers"] == {mark(TOP): row}
+        assert saved["tier_accounts"]["tiers"] == {mark(TOP): {**row, "hierarchy": False}}
         assert saved["tier_accounts_applied"] == {"rewritten": 3, "unchanged": 2, "pinned": 1, "busy": 0}
         # one field of a row, then the row away
         changed = client.put("/settings", json={"tier_accounts": {"tiers": {mark(TOP): {"child": "work"}}}}).json()
-        assert changed["tier_accounts"]["tiers"][mark(TOP)] == {**row, "child": "work"}
+        assert changed["tier_accounts"]["tiers"][mark(TOP)] == {**row, "child": "work", "hierarchy": False}
         gone = client.put("/settings", json={"tier_accounts": {"tiers": {mark(TOP): None}}}).json()
         assert gone["tier_accounts"]["tiers"] == {}
         untouched = client.put("/settings", json={"child_sessions_max": 3}).json()

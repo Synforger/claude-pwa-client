@@ -131,7 +131,7 @@ def _tier_accounts_view() -> dict:
     table = read_table()
     return {
         "default": {"parent": table.default.parent, "child": table.default.child},
-        "tiers": {mark: {"label": row.label, "parent": row.parent, "child": row.child}
+        "tiers": {mark: {"label": row.label, "parent": row.parent, "child": row.child, "hierarchy": row.hierarchy}
                   for mark, row in table.rows.items()},
         "tab_marks": {meta.id: tier_mark(tab_tier(meta.id)) for meta in list(state.sessions_meta.values())
                       if not meta.child and takes_tier_accounts(meta)},

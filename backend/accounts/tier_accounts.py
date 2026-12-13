@@ -9,7 +9,7 @@ tab, whose conversation is reopened by that account.
 The table speaks for a tab whose tier is known and whose agent starts its claude through a launcher and is not set up
 for a program to ask.
 
-Used by `routes/settings.py`, `routes/sessions.py`, `routes/child_sessions.py`, `tier_tabs/tier_tabs.py` and
+Used by `routes/settings.py` (also for the `above` of a row), `routes/sessions.py`, `routes/child_sessions.py`, `tier_tabs/tier_tabs.py` and
 `settings/settings_view.py`. Logs tab ids, labels and counts, never the path of a tier.
 """
 from __future__ import annotations
@@ -20,7 +20,7 @@ from dataclasses import asdict, dataclass
 import backend._common.config as config
 from backend._common.state import SessionDef, save_sessions_meta, sessions_meta, sessions_overview
 from backend.accounts.tab_claim import claimed
-from backend.accounts.tier_account_settings import TierTable, read_table
+from backend.accounts.tier_account_settings import TierTable, known_above, read_table
 from backend.terminal.tab_tier import tab_tier
 
 logger = logging.getLogger(__name__)
@@ -53,6 +53,12 @@ def agent_takes_tier_accounts(agent_id: str) -> bool:
 def takes_tier_accounts(meta: SessionDef) -> bool:
     """Whether the table speaks for the tab."""
     return tab_tier(meta.id) is not None and agent_takes_tier_accounts(meta.agent_id)
+
+
+def tabs_known_above() -> dict[str, tuple[str, ...]]:
+    """The marks of the tiers above each tier the tabs work in, and above each tier that holds one (`known_above`): what
+    tells a row of the table its `above`."""
+    return known_above(tab_tier(meta.id) for meta in list(sessions_meta.values()))
 
 
 def _named_for(meta: SessionDef, table: TierTable) -> str | None:

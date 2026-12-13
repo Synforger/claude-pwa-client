@@ -345,6 +345,8 @@ export interface PostTierAccountsRequest {
   /** a tab's id or title */
   tab?: string
   default?: boolean
+  /** with tab + label + parent + child: write the row as a hierarchy */
+  hierarchy?: boolean
   remove?: boolean
   /** the name the settings screen shows the row by */
   label?: string
@@ -357,11 +359,40 @@ export interface PostTierAccountsRequest {
 /** POST /tier-accounts response */
 export interface PostTierAccountsResponse {
   default: boolean
+  /** true when the row was written as a hierarchy */
+  hierarchy: boolean
   /** true when there was a row and it was removed */
   removed: boolean
+  /** how many rows of single tiers a hierarchy or the default write removed (0 for the other forms) */
+  removed_rows: number
   label?: string | null
   parent?: string | null
   child?: string | null
+  /** rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings */
+  applied: Record<string, unknown>
+}
+
+/** POST /settings/tier-accounts/hierarchy request body */
+export interface PostSettingsTierAccountsHierarchyRequest {
+  /** the mark of the hierarchy's row, or `default` */
+  hierarchy: string
+  /** account id of the tabs of the tiers in the hierarchy */
+  parent: string
+  /** account id their child tabs start on */
+  child: string
+  /** the name of the row; needed when the mark has no row yet, else it renames the row */
+  label?: string
+}
+
+/** POST /settings/tier-accounts/hierarchy response */
+export interface PostSettingsTierAccountsHierarchyResponse {
+  /** the mark or `default`, as sent */
+  hierarchy: string
+  label?: string | null
+  parent: string
+  child: string
+  /** how many rows of single tiers were removed */
+  removed_rows: number
   /** rewritten / unchanged / pinned / busy, as tier_accounts_applied of PUT /settings */
   applied: Record<string, unknown>
 }

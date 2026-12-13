@@ -57,6 +57,8 @@ CHANGEABLE_PATHS = (
     "tier_accounts.tiers.<mark>.label",
     "tier_accounts.tiers.<mark>.parent",
     "tier_accounts.tiers.<mark>.child",
+    "tier_accounts.tiers.<mark>.hierarchy",
+    "tier_accounts.tiers.<mark>.above",
     "child_sessions_max",
     "notification_title",
 )
@@ -102,6 +104,10 @@ def _problem_of(path: Path, value: object) -> str | None:
         return None if _is_whole(value, 0) else "a whole number of 0 or more"
     if kind == "removal":
         return "an object of its fields, or null to remove it"
+    if kind == "flag":
+        return None if isinstance(value, bool) else "true or false"
+    if kind == "marks":
+        return None if tier_account_settings.is_marks(value) else "a list of the marks of tiers"
     return None if isinstance(value, str) and value.strip() else "a text that is not empty"
 
 
@@ -132,6 +138,10 @@ def _kind_of(path: Path) -> str | None:
             return "removal"
         case ("tier_accounts", "tiers", mark, "label" | "parent" | "child") if tier_account_settings.MARK.match(mark):
             return "text"
+        case ("tier_accounts", "tiers", mark, "hierarchy") if tier_account_settings.MARK.match(mark):
+            return "flag"
+        case ("tier_accounts", "tiers", mark, "above") if tier_account_settings.MARK.match(mark):
+            return "marks"
         case ("child_sessions_max",):
             return "count"
         case ("notification_title",):
