@@ -4221,11 +4221,12 @@ endpoints:
         hidden:                { type: integer, description: "how many rows of the tier's books are hidden" }
         permanent:             { type: integer, description: "how many standing rows are among them" }
         assigned_elsewhere:    { type: array, items: { type: string }, description: "`<book>#<number>` of the rows that stay because another tier holds them" }
+        closed_below:          { type: integer, description: "how many tiers below this one were closed earlier; their folders go along, and they stay closed when this one is reopened" }
         lines_naming_old_path: { type: integer, description: "how many lines name the old folder path" }
         destination:           { type: string, nullable: true, description: "where the folder goes (from the platform root)" }
         mark:                  { type: string, nullable: true, description: "the mark the closed tier is reopened by; null for dry_run" }
         notice:                { type: string, description: "how the summary tier was told: none_needed, sent, kept, no_receiver or failed" }
-      required: [dry_run, tabs, hidden, permanent, assigned_elsewhere, lines_naming_old_path, destination, mark, notice]
+      required: [dry_run, tabs, hidden, permanent, assigned_elsewhere, closed_below, lines_naming_old_path, destination, mark, notice]
     response_kind: json
     auth: tailnet
     caller: both
@@ -4256,7 +4257,8 @@ endpoints:
         mark: { type: string }
         tabs: { type: integer, description: "how many tabs were listed again" }
         rows: { type: integer, description: "how many rows of the books were shown again" }
-      required: [mark, tabs, rows]
+        still_closed_below: { type: integer, description: "how many tiers below it, closed earlier, stay closed (each is reopened by its own mark)" }
+      required: [mark, tabs, rows, still_closed_below]
     response_kind: json
     auth: tailnet
     caller: both

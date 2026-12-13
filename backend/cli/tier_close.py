@@ -54,6 +54,8 @@ def _close(tab: str, dry_run: bool, call: Call) -> int:
     if status != 200 or not isinstance(body, dict):
         return _fail(f"the tier was not closed {_refusal(status, body)}")
     print(_card_line(body))
+    if body.get("closed_below"):
+        print(f"{body['closed_below']} tiers below it, closed earlier, go along in the folder and stay closed when this one is reopened")
     if body.get("assigned_elsewhere"):
         print(f"rows assigned elsewhere that stay: {', '.join(body['assigned_elsewhere'])}")
     if dry_run:
@@ -69,6 +71,8 @@ def _reopen(mark: str, call: Call) -> int:
     if status != 200 or not isinstance(body, dict):
         return _fail(f"the tier was not reopened {_refusal(status, body)}")
     print(f"reopened: {body.get('tabs', 0)} tabs are in the list again (no claude yet), {body.get('rows', 0)} rows shown")
+    if body.get("still_closed_below"):
+        print(f"{body['still_closed_below']} tiers below it, closed earlier, stay closed (reopen each with its own `tabs tier-reopen`)")
     return 0
 
 

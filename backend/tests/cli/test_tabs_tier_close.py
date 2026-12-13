@@ -6,7 +6,7 @@ import pytest
 
 from backend.cli import tabs, tier_close
 
-CARD = {"dry_run": True, "tabs": 4, "hidden": 3, "permanent": 1, "assigned_elsewhere": ["work#12"],
+CARD = {"dry_run": True, "tabs": 4, "hidden": 3, "permanent": 1, "assigned_elsewhere": ["work#12"], "closed_below": 1,
         "lines_naming_old_path": 2, "destination": "agents/a/tiers/AP/_archive/Deck", "mark": None, "notice": "none_needed"}
 
 
@@ -30,7 +30,7 @@ def test_close_sends_the_tab_the_evidence_and_who_asks_and_prints_the_card_witho
     assert tier_close.run("tier-close", ["Deck", "--operator-said"], calls) == 0
     assert calls.made == [("/tiers/close", {"tab": "Deck", "evidence": "operator-said", "dry_run": "false", "sender": "ses_me"})]
     out = capsys.readouterr().out
-    assert "tabs to stop: 4" in out and "tabs tier-reopen abc123def456 --operator-said" in out and "work#12" in out
+    assert "tabs to stop: 4" in out and "1 tiers below it, closed earlier" in out and "tabs tier-reopen abc123def456 --operator-said" in out and "work#12" in out
     assert "agents/" not in out and "_archive" not in out
 
 
@@ -45,6 +45,9 @@ def test_reopen_and_the_list(capsys):
     assert tier_close.run("tier-reopen", ["m", "--operator-said"], calls) == 0
     assert calls.made == [("/tiers/reopen", {"mark": "m", "evidence": "operator-said", "sender": "ses_me"})]
     assert "4 tabs are in the list again" in capsys.readouterr().out
+    below = _Calls(body={"mark": "m", "tabs": 4, "rows": 3, "still_closed_below": 2})
+    assert tier_close.run("tier-reopen", ["m", "--operator-said"], below) == 0
+    assert "2 tiers below it, closed earlier, stay closed" in capsys.readouterr().out
     listing = _Calls(body={"closed": [{"mark": "m", "title": "Deck", "closed_at": 0, "tabs": 4, "folder_restored": False}]})
     assert tier_close.run("tier-closed", [], listing) == 0 and listing.made == [("/tiers/closed", None)]
     assert "m  " in capsys.readouterr().out

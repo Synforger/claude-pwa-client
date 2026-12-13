@@ -3805,6 +3805,8 @@ export interface PostTiersCloseResponse {
   permanent: number
   /** `<book>#<number>` of the rows that stay because another tier holds them */
   assigned_elsewhere: string[]
+  /** how many tiers below this one were closed earlier; their folders go along, and they stay closed when this one is reopened */
+  closed_below: number
   /** how many lines name the old folder path */
   lines_naming_old_path: number
   /** where the folder goes (from the platform root) */
@@ -3832,6 +3834,8 @@ export interface PostTiersReopenResponse {
   tabs: number
   /** how many rows of the books were shown again */
   rows: number
+  /** how many tiers below it, closed earlier, stay closed (each is reopened by its own mark) */
+  still_closed_below: number
 }
 
 /** GET /tiers/closed response */

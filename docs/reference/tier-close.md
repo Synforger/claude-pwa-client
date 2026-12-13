@@ -21,6 +21,10 @@ What a close does, in this order:
    company's summary tier is told once, by the client's own notice. The notice carries how many lines, never a path. When no
    tab can receive it, the answer says `no_receiver` and the close stands.
 
+A tier below that was closed earlier is not reopened with its parent: its folder goes along into the parent's `_archive/` and
+comes back with it, its rows stay hidden, and it is reopened by its own mark. The card and `tabs tier-reopen` say how
+many (`closed_below`, `still_closed_below`).
+
 Only one closing or reopening runs at a time (`tier_close_busy`).
 
 ## Ways in

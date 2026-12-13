@@ -139,3 +139,12 @@ def test_a_tab_inside_the_tier_cannot_close_it_for_it_would_stop_its_own_command
     answer = close(world, sender="ses_t")
     assert answer.status_code == 409 and code_of(answer) == "tier_close_caller_inside"
     assert world.stopped == [] and len(world.sessions) == 7
+
+
+def test_the_real_decks_door_is_the_one_called_and_takes_what_the_sequence_gives_it():
+    import inspect
+    from backend.tier_close import deck_door
+    module = deck_door.importlib.import_module(deck_door.MODULE)
+    for name in ("close_tier_book", "reopen_tier_book"):
+        parameters = inspect.signature(getattr(module, name)).parameters
+        assert list(parameters)[0] == "tier_id" and parameters["dry_run"].kind is inspect.Parameter.KEYWORD_ONLY

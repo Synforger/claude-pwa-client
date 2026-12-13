@@ -24,7 +24,7 @@ from backend.tier_close import closed_store, deck_door, guard_door, refusals, su
 from backend.tier_close.closed_tier import ClosedTier
 from backend.tier_close.operation_lock import exclusive
 from backend.tier_close.tier_root import TierRoot, tier_root_of
-from backend.tier_close.tier_scope import TabPlace, tabs_in_scope
+from backend.tier_close.tier_scope import TabPlace, closed_below, tabs_in_scope
 from backend.terminal.tab_tier import tab_tier
 
 logger = logging.getLogger(__name__)
@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 
 async def close_tier(tab: str, *, evidence: str, dry_run: bool, caller: str | None) -> dict:
     """Close the tier the tab `tab` is the tab of, or look at what closing it would do (`dry_run`). → what the confirmation card
-    shows (`tabs`, `hidden`, `permanent`, `assigned_elsewhere`, `lines_naming_old_path`, `destination`) and, for a real
+    shows (`tabs`, `hidden`, `permanent`, `assigned_elsewhere`, `closed_below`, `lines_naming_old_path`, `destination`) and, for a real
     run, the `mark` the closed tier is reopened by and `notice` (how the summary tier was told)."""
     refusals.require_evidence(evidence)
     refusals.refuse_a_child(caller)
@@ -45,6 +45,7 @@ async def close_tier(tab: str, *, evidence: str, dry_run: bool, caller: str | No
         card = {"dry_run": dry_run, "tabs": len(tab_ids), "hidden": preview.deck.hidden, "permanent": preview.deck.permanent,
                 "assigned_elsewhere": preview.deck.assigned_elsewhere,
                 "lines_naming_old_path": preview.guard.lines_naming_old_path, "destination": preview.guard.destination,
+                "closed_below": closed_below([tier.tier_id for tier in closed_store.load()], root.tier_id),
                 "mark": None, "notice": summary_notice.NONE_NEEDED}
         if dry_run:
             return card

@@ -12,6 +12,7 @@ from backend._common.errors import raise_error
 from backend.tier_close import closed_store, deck_door, guard_door, refusals, tab_closer
 from backend.tier_close.closed_tier import ClosedTier
 from backend.tier_close.operation_lock import exclusive
+from backend.tier_close.tier_scope import closed_below
 
 logger = logging.getLogger(__name__)
 
@@ -24,7 +25,8 @@ def list_closed() -> list[dict]:
 
 
 async def reopen_tier(mark: str, *, evidence: str, caller: str | None) -> dict:
-    """Bring the closed tier `mark` back. → `{"mark", "tabs", "rows"}`: how many tabs were listed again and how many rows came back."""
+    """Bring the closed tier `mark` back. → `{"mark", "tabs", "rows", "still_closed_below"}`: how many tabs were listed again, how many
+    rows came back, and how many tiers below it, closed earlier, stay closed (each is reopened by its own mark)."""
     refusals.require_evidence(evidence)
     refusals.refuse_a_child(caller)
     tier = closed_store.find(mark)
@@ -35,8 +37,9 @@ async def reopen_tier(mark: str, *, evidence: str, caller: str | None) -> dict:
         rows = await _show_rows(tier)
         tabs = tab_closer.restore_tabs(tier.tabs)
         closed_store.remove(tier.mark)
-    logger.info("tier reopened mark=%s tabs=%d rows=%d", mark, tabs, rows)
-    return {"mark": mark, "tabs": tabs, "rows": rows}
+    below = closed_below([known.tier_id for known in closed_store.load()], tier.tier_id)
+    logger.info("tier reopened mark=%s tabs=%d rows=%d still_closed_below=%d", mark, tabs, rows, below)
+    return {"mark": mark, "tabs": tabs, "rows": rows, "still_closed_below": below}
 
 
 async def _put_folder_back(tier: ClosedTier) -> None:

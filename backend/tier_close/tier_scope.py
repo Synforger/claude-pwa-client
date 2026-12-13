@@ -31,6 +31,12 @@ def is_in_tier(tier: str | None, root: str) -> bool:
     return tier is not None and (tier == root or tier.startswith(f"{root}/"))
 
 
+def closed_below(closed_tier_ids: list[str], tier_id: str) -> int:
+    """How many of the closed tiers `closed_tier_ids` are below the tier `tier_id` (ids as Deck knows them, `<agent>:<tier>`): the
+    tiers closed earlier, whose folders sit in this tier's folder and whose rows stay hidden when this one is reopened."""
+    return sum(1 for other in closed_tier_ids if other.startswith(f"{tier_id}/"))
+
+
 def tabs_in_scope(places: list[TabPlace], agent_id: str, root: str) -> list[str]:
     """The ids of the tabs that go with the closing of the tier `root` of `agent_id`: the tabs working in it or below it, then
     the tabs that grew out of one of them (a fork or a child whose own tier is not known), in the order of `places`."""

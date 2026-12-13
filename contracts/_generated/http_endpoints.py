@@ -1781,6 +1781,7 @@ class PostTiersCloseResponse(BaseModel):
     hidden: int  # how many rows of the tier's books are hidden
     permanent: int  # how many standing rows are among them
     assigned_elsewhere: list[str]  # `<book>#<number>` of the rows that stay because another tier holds them
+    closed_below: int  # how many tiers below this one were closed earlier; their folders go along, and they stay closed when this one is reopened
     lines_naming_old_path: int  # how many lines name the old folder path
     destination: Optional[str] = None  # where the folder goes (from the platform root)
     mark: Optional[str] = None  # the mark the closed tier is reopened by; null for dry_run
@@ -1801,6 +1802,7 @@ class PostTiersReopenResponse(BaseModel):
     mark: str
     tabs: int  # how many tabs were listed again
     rows: int  # how many rows of the books were shown again
+    still_closed_below: int  # how many tiers below it, closed earlier, stay closed (each is reopened by its own mark)
 
 
 class GetTiersClosedResponse(BaseModel):

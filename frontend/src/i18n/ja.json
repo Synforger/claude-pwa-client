@@ -98,6 +98,7 @@
   "drawer.tier_close.rows": "帳面で隠す行",
   "drawer.tier_close.standing": "うち常設の行",
   "drawer.tier_close.reassigned": "担当を付け替える行",
+  "drawer.tier_close.below": "先に閉じた下の段 (戻す時は別に再開)",
   "drawer.tier_close.destination": "folder の行き先",
   "drawer.tier_close.kept": "記録と中身は残り、 閉じた段は戻せます",
   "drawer.tier_close.cancel": "やめる",

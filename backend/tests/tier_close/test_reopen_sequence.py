@@ -20,7 +20,7 @@ def test_the_steps_run_in_the_reverse_order_and_the_tabs_come_back_with_no_claud
     mark = close(world)
     world.calls.clear()
     answer = reopen(world, mark)
-    assert answer.status_code == 200 and answer.json() == {"mark": mark, "tabs": 4, "rows": 3}
+    assert answer.status_code == 200 and answer.json() == {"mark": mark, "tabs": 4, "rows": 3, "still_closed_below": 0}
     assert world.calls == ["deck.reopen"] and guard_words(world)[-1] == "--restore agents/a/tiers/AP/_archive/Deck"
     assert IN_THE_TIER <= set(world.sessions) and world.stopped == ["ses_t", "ses_c", "ses_f", "ses_b"]
     assert world.sessions["ses_t"].tier_tab == "tiers/AP/tiers/Deck" and world.sessions["ses_c"].child is True
@@ -70,3 +70,16 @@ def test_an_unknown_mark_and_a_child_caller_are_refused(world):
     refused = reopen(world, mark, sender="ses_k")
     assert refused.status_code == 403 and refused.json()["detail"]["code"] == "tier_close_child_refused"
     assert closed_store.find(mark) is not None
+
+
+def test_a_tier_closed_earlier_below_stays_closed_and_is_counted_in_the_card_and_the_reopening(world):
+    below = SessionDef(id="ses_l", agent_id="agent_a", title="Lower", created_at=8, tier_tab="tiers/AP/tiers/Deck/tiers/Lower",
+                       tier="tiers/AP/tiers/Deck/tiers/Lower")
+    world.sessions["ses_l"] = below
+    lower = world.client.post("/tiers/close", data={"tab": "ses_l", "evidence": "operator-said"}).json()["mark"]
+    card = world.client.post("/tiers/close", data={"tab": "ses_t", "evidence": "operator-said", "dry_run": "true"}).json()
+    assert card["closed_below"] == 1
+    mark = close(world)
+    answer = reopen(world, mark).json()
+    assert answer["still_closed_below"] == 1 and closed_store.find(lower) is not None
+    assert "ses_l" not in world.sessions
