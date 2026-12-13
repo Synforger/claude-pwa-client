@@ -1,4 +1,4 @@
-// The kanban: a board of the tasks. The columns are states (not started, in progress, waiting, done in the last seven days), the bands across
+// The kanban: a board of the tasks (and the subtasks too when the bar's check asks for them). The columns are states (not started, in progress, waiting, done in the last seven days), the bands across
 // are the projects under their goals (a goal's band shuts the projects under it), and a task is a card in the cell of its project and its state.
 // The bar of the task seat (the tiers, "you", the order, done and cancelled rows) cuts the cards. The folds of the bands are the list's and the
 // gantt's (foldState.js): a band shut here is shut there. A card given to the operator is dragged to
@@ -29,12 +29,12 @@ import './Kanban.css'
 export default function KanbanView() {
   const t = useT()
   const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
-  const { books, scope, onlyYou, showClosed, showProvisional } = useTaskRows(allBooks)
+  const { books, scope, onlyYou, showClosed, showProvisional, showSubtasks } = useTaskRows(allBooks)
   const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
   const { pressed, toggle } = useFolds()
   const board = useMemo(
-    () => (today ? kanbanBoard(books, keepYours(taskEntries(books, scope), onlyYou), today, { showClosed, showProvisional }) : null),
-    [books, scope, onlyYou, showClosed, showProvisional, today],
+    () => (today ? kanbanBoard(books, keepYours(taskEntries(books, scope, { withSubtasks: showSubtasks }), onlyYou), today, { showClosed, showProvisional }) : null),
+    [books, scope, onlyYou, showClosed, showProvisional, showSubtasks, today],
   )
   const move = useCardMove({ reload })
   const { drag, handlersOf } = useKanbanDrag({ onDrop: move.drop })

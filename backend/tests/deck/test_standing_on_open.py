@@ -47,9 +47,8 @@ def standing_rows(env, tier: str) -> list[dict]:
     """The standing project and task of `tier`, read by another tab (`ses_client`)."""
     rows = env.client.get("/deck/items", params={"tab": "ses_client", "book": "personal", "state": "all"}).json()["items"]
     name = standing_name(make_tier_id(AGENT, tier))
-    wanted = {names.tab_project_title(name), names.WAITING_TASK_TITLE}
-    project = [row for row in rows if row["title"] == names.tab_project_title(name)]
-    return [row for row in rows if row["title"] in wanted and (row in project or row["parent_id"] in {p["id"] for p in project})]
+    keys = {names.tab_project_key(name), names.waiting_task_key(name)}
+    return [row for row in rows if row["permanent_key"] in keys]
 
 
 def test_placing_a_tab_makes_its_standing_rows_before_the_tab_calls_deck(placing) -> None:

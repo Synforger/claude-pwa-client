@@ -35,6 +35,9 @@
 .deck-kanban-card-provisional { border-style: dashed; border-left-style: dashed; }
 .deck-kanban-card-provisional .deck-level-task { background: transparent; color: var(--deck-level-task); border: 1px dashed var(--deck-level-task); }
 .deck-kanban-cell-done .deck-kanban-card { opacity: .7; }
+/* A subtask's card: the left edge in the subtask's grey-purple, the title of its task small above it. */
+.deck-kanban-card-sub { border-left: 3px solid var(--deck-level-subtask); }
+.deck-kanban-parent { overflow: hidden; font-size: 11px; color: var(--text-dim, #8a8f98); text-overflow: ellipsis; white-space: nowrap; }
 .deck-kanban-card-movable { border-color: var(--text-dim, #5b616c); }
 .deck-kanban-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
 .deck-kanban-head .deck-tag { margin-left: auto; }

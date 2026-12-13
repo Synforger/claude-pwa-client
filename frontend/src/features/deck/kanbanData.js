@@ -1,4 +1,4 @@
-// The board of the kanban: a task is a card in the column of its state (not started, in progress, waiting, done in the last seven days), and
+// The board of the kanban: a task (and, when the bar asks for them, a subtask) is a card in the column of its state (not started, in progress, waiting, done in the last seven days), and
 // the cards stand in bands, one band for each project under the band of its goal. A provisional task stands in "not started" as a dashed
 // card, a done task stays only seven days after the day the record moved it into done, and a task put away or cancelled has no card. When
 // done and cancelled rows are asked for, a done task stays at any age and a cancelled one stands in the done column. No screen, no request.
@@ -37,7 +37,7 @@ function goalAbove(item, byId) {
 
 /**
  * @typedef {import('./taskEntries.js').TaskEntry & {
- *   key: string, band: string, column: string, isProvisional: boolean, canMove: boolean, subCount: number,
+ *   key: string, band: string, column: string, isProvisional: boolean, canMove: boolean, subCount: number, isSubtask: boolean, parentTitle: string | null,
  *   asked: { count: number, first: string | null } }} KanbanCard
  *   `band` names the project band the card stands in (a card moves between columns only inside its band); `canMove` is true for a task
  *   given to the operator, the only cards the operator moves
@@ -77,6 +77,8 @@ export function kanbanBoard(books, entries, today, { showClosed = false, showPro
       column,
       isProvisional: entry.item.state === 'provisional',
       canMove: isYours(entry.item),
+      isSubtask: entry.item.level === 'subtask',
+      parentTitle: entry.parent ? entry.parent.title : null,
       subCount: entry.subtasks.filter((sub) => sub.state !== 'cancelled' && !isHiddenProvisional(sub, showProvisional)).length,
       asked: questionsOf(entry.subtasks.map((item) => ({ item }))),
     })

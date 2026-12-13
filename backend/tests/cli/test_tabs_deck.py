@@ -39,7 +39,6 @@ def test_the_words_make_the_call_the_doors_expect() -> None:
     assert plan("link", "3", "depends", "--external", "shared")[2]["external_db"] == "shared"
     assert plan("reorder", "root", "2", "1")[2] == {"tab": "ses_a", "parent_id": None, "ids": [2, 1]}
     assert plan("unlabel", "3", "a b")[:2] == ("DELETE", "/deck/items/{book}/3/labels/a%20b?tab=ses_a")
-    assert plan("ask", "Pick?", "--due", "2026-12-20", "--recommendation", "a", "--candidates", "a,b")[1] == "/deck/decisions"
     assert plan("ask", "Pick?", "--under", "9", "--due", "2026-12-20")[2]["fields"]["assignee"] == "operator"
 
 
@@ -259,11 +258,12 @@ def test_the_next_step_of_a_task_is_written_with_add_and_changed_with_set() -> N
     assert plan_of("set", ["5", "--next-step", "Run the test"], "t", None).body["changes"] == {"next_step": "Run the test"}
 
 
-def test_ask_with_box3_stands_the_question_as_one_only_a_human_answers_whichever_door_it_goes_by() -> None:
-    plain = plan_of("ask", ["Spend?", "--due", "2099-12-01"], "t", None)
-    assert "needs_human" not in plain.body["fields"]
-    box3 = plan_of("ask", ["Spend?", "--due", "2099-12-01", "--box3"], "t", None)
-    assert (box3.path, box3.body["fields"]["needs_human"]) == ("/deck/decisions", True)
+def test_ask_names_the_row_it_is_a_decision_of_and_is_refused_without_one_with_or_without_box3() -> None:
+    for words in (["Spend?", "--due", "2099-12-01"], ["Spend?", "--due", "2099-12-01", "--box3"]):
+        with pytest.raises(BadWords, match="^ask_under_missing: .*--under"):
+            plan_of("ask", words, "t", None)
+    plain = plan_of("ask", ["Spend?", "--under", "5", "--due", "2099-12-01"], "t", None)
+    assert "needs_human" not in plain.body["fields"] and plain.body["fields"]["parent_id"] == 5
     under = plan_of("ask", ["Spend?", "--box3", "--under", "5", "--due", "2099-12-01"], "t", None)
     assert (under.path, under.body["fields"]["needs_human"]) == ("/deck/items", True)
     with pytest.raises(BadWords):
@@ -289,6 +289,14 @@ def _through(env, tab: str, monkeypatch):
         return answer.status_code, answer.json()
 
     return call
+
+
+def _waiting_task(env, call, capsys) -> str:
+    """The number of the standing task `判断待ち` of the tab, which the first call of the tab to the book makes."""
+    _run(call, capsys, "mine")
+    rows = env.client.get("/deck/items", params={"tab": "ses_deck", "book": "personal", "state": "all", "level": "task"}).json()["items"]
+    (waiting,) = [row for row in rows if (row["permanent_key"] or "").startswith("task:waiting:")]
+    return str(waiting["id"])
 
 
 def _run(call, capsys, *words: str) -> tuple[int, str, str]:
@@ -333,7 +341,7 @@ def test_a_tab_makes_works_and_closes_a_row_with_the_words_against_the_real_door
 
 def test_a_decision_asked_with_the_words_shows_on_the_operators_screen_and_its_answer_comes_back(deck_env, monkeypatch, capsys) -> None:
     call = _through(deck_env, "ses_deck", monkeypatch)
-    code, out, err = _run(call, capsys, "ask", "Which one?", "--due", "2099-12-01", "--recommendation", "A", "--candidates", "A,B",
+    code, out, err = _run(call, capsys, "ask", "Which one?", "--under", _waiting_task(deck_env, call, capsys), "--due", "2099-12-01", "--recommendation", "A", "--candidates", "A,B",
                           "--conclusion", "Pick one")
     assert (code, err) == (0, "") and "操作者に訊きました" in out
     turn = deck_env.screen.get("/deck/operator/your-turn").json()
@@ -402,7 +410,7 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     assert _run(call, capsys, "set", str(goal_id), "--title", "Renamed", "--operator-said")[0] == 0
     code, _, err = _run(call, capsys, "set", str(row), "--request", "other")
     assert code == 2 and "--request" in err
-    code, _, err = _run(call, capsys, "ask", "Spend the money?", "--due", "2099-12-01", "--recommendation", "no", "--candidates", "yes,no",
+    code, _, err = _run(call, capsys, "ask", "Spend the money?", "--under", _waiting_task(deck_env, call, capsys), "--due", "2099-12-01", "--recommendation", "no", "--candidates", "yes,no",
                         "--box3")
     assert (code, err) == (0, "")
     (waiting,) = [entry["item"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]]
@@ -415,7 +423,7 @@ def test_answer_with_operator_said_asks_the_backend_to_read_the_operators_words(
     make_tree(deck_env)
     monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "no, keep it")
     call = _through(deck_env, "ses_deck", monkeypatch)
-    code, _, err = _run(call, capsys, "ask", "Spend the money?", "--due", "2099-12-01", "--recommendation", "yes", "--candidates", "yes,no",
+    code, _, err = _run(call, capsys, "ask", "Spend the money?", "--under", _waiting_task(deck_env, call, capsys), "--due", "2099-12-01", "--recommendation", "yes", "--candidates", "yes,no",
                         "--box3")
     assert (code, err) == (0, "")
     (waiting,) = [entry["item"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]]
@@ -498,7 +506,7 @@ def test_a_tab_that_calls_a_fresh_book_leaves_one_provisional_standing_goal_for_
     code, out, err = _run(call, capsys, "mine")
     assert (code, err) == (0, "") and "仮" not in out
     code, out, _ = _run(call, capsys, "list", "--state", "all", "--level", "goal")
-    assert code == 0 and "目標  仮" in out and "日々の用事" in out
+    assert code == 0 and "目標  仮" in out and "単発の用事" in out
     turn = deck_env.screen.get("/deck/operator/your-turn").json()
     (loose,) = turn["proposals"]
-    assert loose["id"] is None and [entry["item"]["title"] for entry in loose["entries"]] == ["日々の用事"]
+    assert loose["id"] is None and [entry["item"]["title"] for entry in loose["entries"]] == ["単発の用事"]

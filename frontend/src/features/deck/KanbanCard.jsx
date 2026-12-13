@@ -1,6 +1,6 @@
-// One card of the kanban, a task: the name tag of its level, its labels, the tier that holds it, its title, who it waits for, its due day,
+// One card of the kanban, a task or (when the bar asks for them) a subtask: the name tag of its level, its labels, the tier that holds it, its title, who it waits for, its due day,
 // deadline and marks (as the list draws them, from the list's context), and its subtasks as one count with the number of questions waiting
-// for the operator. A card given to the operator has a handle at its left, the one place that drags it to another column.
+// for the operator. A subtask's card has the tag of a subtask and, small at its head, the title of the task it belongs to. A card given to the operator has a handle at its left, the one place that drags it to another column.
 
 import LevelTag from './LevelTag.jsx'
 import { describeRow } from './boardRow.js'
@@ -10,15 +10,17 @@ import { Blockers } from './RowNotes.jsx'
 import TierTag from './TierTag.jsx'
 
 export default function KanbanCard({ card, t, busy, dragging, handlers }) {
-  const { item, tier, subCount, asked, isProvisional, canMove } = card
+  const { item, tier, subCount, asked, isProvisional, canMove, isSubtask, parentTitle } = card
   const info = describeRow(item)
   return (
     <article
-      className={`deck-kanban-card${isProvisional ? ' deck-kanban-card-provisional' : ''}${canMove ? ' deck-kanban-card-movable' : ''}${dragging ? ' deck-list-dragging' : ''}`}
+      className={`deck-kanban-card${isProvisional ? ' deck-kanban-card-provisional' : ''}${isSubtask ? ' deck-kanban-card-sub' : ''}${canMove ? ' deck-kanban-card-movable' : ''}${dragging ? ' deck-list-dragging' : ''}`}
       data-testid="deck-kanban-card"
       data-row-id={item.id}
       data-state={item.state}
+      data-level={item.level}
     >
+      {isSubtask && parentTitle && <div className="deck-kanban-parent" data-testid="deck-kanban-parent">{parentTitle}</div>}
       <div className="deck-kanban-head">
         {canMove && (
           <button
@@ -31,7 +33,7 @@ export default function KanbanCard({ card, t, busy, dragging, handlers }) {
             {...handlers}
           >⠿</button>
         )}
-        <LevelTag level="task" />
+        <LevelTag level={item.level} />
         {item.state === 'cancelled' && <span className="deck-kanban-provisional" data-testid="deck-kanban-cancelled">{t('deck.state_cancelled')}</span>}
         {isProvisional && <span className="deck-kanban-provisional" data-testid="deck-kanban-provisional">{t('deck.state_provisional')}</span>}
         {info.labels.map((label) => <span key={label} className="deck-kanban-label" data-testid="deck-kanban-label">#{label}</span>)}

@@ -1,10 +1,9 @@
-"""What `cpc retier` does to the standing rows of Deck (the project "daily errands (<tab name>)" and the task "waiting on a
-decision" of each tab, `deck/rules/permanent_names.py`) when a tier gets a new name. Pure: it takes the rows as read and gives
+"""What `cpc retier` does to the standing rows of Deck (the project "one-off errands and decisions waiting" and the task "waiting
+on a decision" of each tab, `deck/rules/permanent_names.py`) when a tier gets a new name. Pure: it takes the rows as read and gives
 the statements to run; called by `retier_deck.py`.
 
-The keys and the text of a standing row are made from the tab name (`standing_name` of the tier id), so a renamed tier
-leaves them under the old name. A row whose key names an old tab name gets the key made from the new name, and its title and
-deliverable too when they are still the text the client made. When the new key is already a row's (= the new tier's tab woke
+The key of a standing row is made from the tab name (`standing_name` of the tier id), so a renamed tier leaves it under the
+old name. A row whose key names an old tab name gets the key made from the new name (its words do not hold the tab name). When the new key is already a row's (= the new tier's tab woke
 up first and made its own pair), the old row is folded into it instead: its child rows go under that row after the ones it has,
 in their order, its links, labels and owed notices follow, and it is removed. A standing project is folded with the waiting task
 under it. Rows that are not standing rows are not touched here.
@@ -29,8 +28,6 @@ class StandingRow:
     parent_id: int | None
     position: int
     permanent_key: str | None
-    title: str
-    deliverable: str | None
 
 
 @dataclass
@@ -82,12 +79,7 @@ def standing_changes(rows: list[StandingRow], renames: dict[str, str]) -> Standi
     for row in rows:
         if row.id not in new_keys:
             continue
-        old_name, new_name = _names_of(row.permanent_key, renames)
-        title = names.tab_project_title(new_name) if row.title == names.tab_project_title(old_name) else row.title
-        deliverable = (names.tab_project_deliverable(new_name)
-                       if row.deliverable == names.tab_project_deliverable(old_name) else row.deliverable)
-        changes.statements.append(("UPDATE items SET permanent_key = ?, title = ?, deliverable = ? WHERE id = ?",
-                                   (new_keys[row.id], title, deliverable, row.id)))
+        changes.statements.append(("UPDATE items SET permanent_key = ? WHERE id = ?", (new_keys[row.id], row.id)))
         changes.rekeyed.add(row.id)
     return changes
 
@@ -104,12 +96,6 @@ def _renamed_key(key: str | None, renames: dict[str, str]) -> tuple[str, str] | 
             new = renames.get(old)
             return (prefix + new, old) if new is not None else None
     return None
-
-
-def _names_of(key: str | None, renames: dict[str, str]) -> tuple[str, str]:
-    found = _renamed_key(key, renames)
-    assert found is not None and key is not None
-    return found[1], renames[found[1]]
 
 
 def _end_of(rows: list[StandingRow]) -> int:

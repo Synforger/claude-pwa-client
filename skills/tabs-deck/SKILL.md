@@ -32,7 +32,7 @@ tabs deck done <id> --evidence <text|@file> [--actual-head-usd $] [--actual-chil
                                        a task is done only with its proof (a commit, a PR, a URL, a file) and its three actuals
                                        (an actual left out is counted from the records of the tab, see below)
 tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
-tabs deck ask <title> --due D --recommendation R --candidates a,b [--conclusion C] [--under <task id>] [--box3]
+tabs deck ask <title> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
 tabs deck answer <id> <text|@file> [--operator-said]
                                        write the answer the operator gave you in this conversation, and close the row. A row that only a
                                        human may answer (--box3) takes it only with --operator-said (see below)
@@ -55,7 +55,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   tab's tier, `operator` for the operator, a tab's name or id for that tab's tier, or a person's name. Only the owner closes a
   project and only the assignee a task; a goal is the operator's.
 - **A decision that is the operator's.** `tabs deck ask` makes a subtask held by the operator, with a due day, a recommendation
-  and candidates (a tab that cannot name a task to put it under uses the standing task `判断待ち`; `--under` names one). It
+  and candidates, under the task it is a decision of (`--under` is required: `ask_under_missing` refuses without it; a decision of no task names the standing task `判断待ち`, whose number `mine` prints). It
   shows on the operator's "your turn" screen. This tab is the row's *counterpart*: the operator answers there, or in this
   tab's chat. When the operator tells you the answer in the chat, `tabs deck answer <id> ...` records it. When they answer on
   the screen, you are told in one line (`<deck-notice kind="answered" ...>`) and read it with `tabs deck show <id>`.
@@ -99,10 +99,9 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   them; none found is refused (`no_operator_words`, `operator_quote_not_found`). (2) Three boxes cover what you start yourself. Box 1, written with no word: progress (state, next step, waiting
   on, estimates, actuals, labels), a due day inside every deadline above it (beyond one it is refused), tasks and subtasks added to a
   project, the order of tasks, the words of a subtask, handing a row to another tier, cancelling the subtask you asked for. Box 2, written and the operator
-  is told (the line of the record is marked `review`; the operator sees it in `GET /deck/operator/changes` and takes it back with the doors they have): making a
-  project, the title, done condition or deliverable of a task or a project, cancelling a task or a project, the order of a goal's projects. (3) Box 3 is
+  is told (the line of the record is marked `review`; the operator sees it in `GET /deck/operator/changes` and takes it back with the doors they have): the title, done condition or deliverable of a task or a project, cancelling a task or a project, the order of a goal's projects. (3) Box 3 is
   refused as `needs_approval:<field or move>` without the operator's words: a deadline put, moved or taken off, the title, done condition and cancel of a row the
-  operator asked for or made, making a goal, a goal's title and condition, the order of goals. Put those forward as a proposal (next item).
+  operator asked for or made, making a goal or a project (`make_goal`, `make_project`), a goal's title and condition, the order of goals. Put those forward as a proposal (next item).
   A row you were given is not yours to cancel (`not_the_requester`): write the reason and return it to the one who asked. A due day pushed
   later 3 times, or 7 days all together, is marked `due_slipping` on the row.
 - **A proposal: what waits for the operator's yes.** Box 3 is always a proposal; box 2 you write directly and it shows under "Changed" on

@@ -5,11 +5,11 @@ tier ids (`<agent id>:<tier>`, `deck/doors/tier_id.py`):
 
 - `items.owner` and `items.assignee`: the rows of the agent whose tier moves
 - `pending_notices.to_party`: the notices owed and not yet delivered or given up (= a tier id, or a tab id that stays)
-- the key, the title and the deliverable of the standing rows, which are made from the tab name of the tier
+- the key of the standing rows, which is made from the tab name of the tier
   (`retier_deck_standing.py`: also where an old pair of standing rows is folded into the pair the new tier made)
 
 The record (`events`) is only ever added to, and a row's words (title, description, the text of a request, an answer) are
-the people's; both stay as they were written (a standing row's title is the client's own text, and moves with its key). A row
+the people's; both stay as they were written (a standing row's title does not hold the tab name, so only its key moves). A row
 of another agent, a row held by the operator or by a person's name, and a tier no old head fits stay too.
 
 Like `retier_stores.py` this file loads no state of the backend: it reads the declaration files and the books themselves.
@@ -108,10 +108,10 @@ def _statements(file: Path, retier_map: RetierMap, agents: set[str], renames: di
     it cannot be read."""
     with closing(sqlite3.connect(f"{file.resolve().as_uri()}?mode=ro", uri=True, timeout=BUSY_TIMEOUT_SEC)) as connection:
         item_rows = connection.execute(
-            f"SELECT id, parent_id, position, permanent_key, title, deliverable, {', '.join(TIER_COLUMNS)} FROM items").fetchall()
+            f"SELECT id, parent_id, position, permanent_key, {', '.join(TIER_COLUMNS)} FROM items").fetchall()
         notice_rows = connection.execute(
             "SELECT id, to_party FROM pending_notices WHERE delivered_at IS NULL AND gave_up_at IS NULL").fetchall()
-    standing = standing_changes([StandingRow(*row[:6]) for row in item_rows], renames)
+    standing = standing_changes([StandingRow(*row[:4]) for row in item_rows], renames)
     statements = list(standing.statements)
     moved_rows = set(standing.rekeyed)
     for row_id, *_, owner, assignee in item_rows:
