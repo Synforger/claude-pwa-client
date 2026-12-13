@@ -36,6 +36,12 @@ def test_a_refusal_a_tab_cannot_get_past_by_itself_says_what_to_do(code: str, wo
     assert status in (403, 404)
 
 
+def test_an_assignee_that_cannot_read_the_book_is_a_conflict_and_the_words_send_the_asking_by_a_message():
+    status, message = said("assignee_cannot_read_book:agent_a:tiers/Guard")
+    assert status == 409
+    assert "担当の段 agent_a:tiers/Guard はこの帳面を読めません" in message and "`tabs send <段> <本文の file>`" in message and "行を作らずに" in message
+
+
 def test_a_refusal_that_needs_no_words_stays_as_it_was() -> None:
     assert said("move_not_allowed:todo>todo") == (409, "Deck が書きを断りました: move_not_allowed:todo>todo")
 

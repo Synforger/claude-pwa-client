@@ -18,6 +18,7 @@ from backend._common.local_door import require_this_machine
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors import actual_fill, book_reader, deck_wake, fork_door, notice_sender
+from backend.deck.doors.assignee_book import refuse_assignee_who_cannot_read
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
 from backend.deck.doors.caller import Caller, caller_of
 from backend.deck.doors.open_books import database_of
@@ -299,11 +300,12 @@ async def _writer_on_words(caller: Caller, last_said: bool | None, quote: str | 
     return caller.writer.with_operator_said(words), words
 
 
-def _fields_of(fields: dict[str, Any], caller: Caller) -> dict[str, Any]:
-    """The fields of a row a tab wrote: the parties resolved (a name no tab answers to is refused), and a question of the
-    operator's given the tab that asks it."""
+def _fields_of(fields: dict[str, Any], caller: Caller, declaration: BookDeclaration) -> dict[str, Any]:
+    """The fields of a row a tab wrote in the book `declaration`: the parties resolved (a name no tab answers to is refused, and so is
+    a tier that cannot read the book as the assignee), and a question of the operator's given the tab that asks it."""
     try:
         resolved = parties_of_a_write(fields, caller)
+        refuse_assignee_who_cannot_read(resolved, declaration)
     except Refused as error:
         raise_refused(error)
     if resolved.get("assignee") == OPERATOR and not resolved.get("counterpart_tab"):
@@ -316,7 +318,7 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
     """Make a row, or mend the row of an outside list (`source`)."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, body.book or default_book_name(caller))
-    fields = _fields_of(body.fields, caller)
+    fields = _fields_of(body.fields, caller, declaration)
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
 
     def work() -> ChangeResult:
@@ -337,7 +339,7 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckItem
     """Change fields of a row."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    changes = _fields_of(body.changes, caller)
+    changes = _fields_of(body.changes, caller, declaration)
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
     result = await _write(declaration, judged_text(changes, said),
                           lambda: item_service.update_item(database, writer, item, changes, at=body.at))
@@ -463,7 +465,7 @@ async def post_decision(request: Request, body: PostDeckDecisionsRequest) -> dic
     """A decision the operator is asked for that has no task of its own: it goes under the tab's standing task `判断待ち`."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, body.book or default_book_name(caller))
-    fields = _fields_of(body.fields, caller)
+    fields = _fields_of(body.fields, caller, declaration)
 
     def work() -> Item:
         return permanent_service.add_decision_without_parent(
@@ -496,7 +498,7 @@ async def post_proposed_row(request: Request, book: str, body: PostDeckProposals
     """Put a row forward as provisional, in the proposal the tab names (its bundle of the day when it names none)."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    fields = {**_fields_of(body.fields, caller), "state": State.PROVISIONAL.value}
+    fields = {**_fields_of(body.fields, caller, declaration), "state": State.PROVISIONAL.value}
     words = ProposalWords(body.reason, body.summary, body.context)
     result = await _write(declaration, judged_text(fields, body.reason, body.summary, body.context), lambda: item_service.make_item(
         database, caller.writer, item_service.item_from_fields(fields), at=body.at, proposal=body.proposal or "", words=words))
