@@ -12,7 +12,7 @@ export const AskUserQuestion = {
     const headers = questions.map(qq => qq?.header || qq?.question || '').filter(Boolean)
     return {
       label: `ask user: ${questions.length} question(s)\n${headers.map(h => `  • ${h}`).join('\n')}`,
-      shortLabel: `❓ ${truncate(q, SHORT_LABEL_MAX - 4)}`,
+      shortLabel: `ask ${truncate(q, SHORT_LABEL_MAX - 4)}`,
     }
   },
 }
@@ -28,7 +28,7 @@ export const Monitor = {
     if (input?.persistent) lines.push(`persistent: true`)
     return {
       label: lines.join('\n'),
-      shortLabel: `👁 monitor ${truncate(desc || cmd, SHORT_LABEL_MAX - 12)}`,
+      shortLabel: `monitor ${truncate(desc || cmd, SHORT_LABEL_MAX - 12)}`,
     }
   },
 }
@@ -49,7 +49,7 @@ function formatAgent(input) {
   if (input?.prompt) lines.push('', `prompt: ${input.prompt.length} chars (${tRaw('tools.agent_open_hint')})`)
   return {
     label: lines.join('\n'),
-    shortLabel: `🤖 agent[${sub}] ${truncate(desc, SHORT_LABEL_MAX - sub.length - 12)}`,
+    shortLabel: `agent[${sub}] ${truncate(desc, SHORT_LABEL_MAX - sub.length - 12)}`,
   }
 }
 
@@ -63,7 +63,7 @@ export const Workflow = {
     if (input?.args !== undefined) lines.push('', 'args:', JSON.stringify(input.args, null, 2))
     return {
       label: lines.join('\n'),
-      shortLabel: `🔀 workflow ${truncate(wfName, SHORT_LABEL_MAX - 12)}`,
+      shortLabel: `workflow ${truncate(wfName, SHORT_LABEL_MAX - 12)}`,
     }
   },
 }

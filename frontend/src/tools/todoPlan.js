@@ -8,10 +8,10 @@ export const TodoWrite = {
     const doing = todos.filter(t => t?.status === 'in_progress').length
     const done = todos.filter(t => t?.status === 'completed').length
     const shortLabel = doing > 0
-      ? `📋 ${n} todos (${doing} doing)`
+      ? `${n} todos (${doing} doing)`
       : done === n && n > 0
-        ? `📋 ${n} todos (all done)`
-        : `📋 ${n} todos`
+        ? `${n} todos (all done)`
+        : `${n} todos`
     const lines = todos.map(t => {
       const mark = t?.status === 'completed' ? '✓'
         : t?.status === 'in_progress' ? '◉'
@@ -28,7 +28,7 @@ export const ExitPlanMode = {
     const firstLine = plan.split('\n').find(l => l.trim()) || ''
     return {
       label: `plan:\n${plan}`,
-      shortLabel: `📑 plan: ${truncate(firstLine, SHORT_LABEL_MAX - 10)}`,
+      shortLabel: `plan: ${truncate(firstLine, SHORT_LABEL_MAX - 10)}`,
     }
   },
 }
@@ -37,7 +37,7 @@ export const EnterPlanMode = {
   format() {
     return {
       label: `enter plan mode (= read-only, no edits until ExitPlanMode)`,
-      shortLabel: `📑 plan mode ON`,
+      shortLabel: `plan mode ON`,
     }
   },
 }
