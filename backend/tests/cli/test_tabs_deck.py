@@ -442,3 +442,63 @@ def test_a_write_that_gave_the_question_to_a_fork_says_so_to_the_tab() -> None:
     line = wrote_text({"ok": True, "forked_to": "ses_fork1"}, "操作者に訊きました")
     assert "ses_fork1" in line and "フォーク" in line
     assert "フォーク" not in wrote_text({"ok": True, "forked_to": None}, "操作者に訊きました")
+
+
+def test_a_bundle_is_named_as_proposals_prints_it_or_by_its_number_alone() -> None:
+    def plan(*words: str):
+        made = plan_of(words[0], list(words[1:]), "ses_a", "conv-1")
+        return made.path
+
+    assert plan("withdraw", "personal/4") == "/deck/proposals/personal/4/withdraw"
+    assert plan("withdraw", "personal/4", "--book", "personal") == "/deck/proposals/personal/4/withdraw"
+    assert plan("withdraw", "4") == "/deck/proposals/{book}/4/withdraw"
+    assert plan("decide", "personal/4", "--operator-said") == "/deck/proposals/personal/4/decide"
+    assert plan("decide", "company/4", "--entry", "9", "--operator-said") == "/deck/proposals/company/4/entries/9/confirm"
+
+
+@pytest.mark.parametrize("words", [["withdraw", "personal/"], ["withdraw", "/4"], ["withdraw", "personal/x"], ["withdraw", "personal/4", "--book", "company"],
+                                   ["withdraw", "personal/4", "5"], ["decide", "personal/4", "--book", "company", "--operator-said"], ["decide", "personal/", "--operator-said"]])
+def test_a_bundle_named_wrongly_is_refused_with_the_use(words, monkeypatch, capsys) -> None:
+    monkeypatch.setenv("PWA_SID", "ses_a")
+    called: list[str] = []
+    assert deck.run(words, lambda *args, **kwargs: called.append(args[0]) or (200, {"ok": True})) == 2
+    assert "使い方" in capsys.readouterr().err and called == []
+
+
+def test_a_tab_takes_back_a_bundle_of_a_goal_and_a_project_by_the_name_proposals_printed(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    code, out, err = _run(call, capsys, "add", "goal", "Maybe a goal", "--proposal", "plan", "--reason", "from a stock-taking")
+    assert (code, err) == (0, ""), err
+    goal = int(out.split("#")[1].split()[0])
+    code, _, err = _run(call, capsys, "add", "project", "Maybe a project", "--parent", str(goal), "--proposal", "plan")
+    assert (code, err) == (0, ""), err
+    code, out, err = _run(call, capsys, "proposals")
+    bundle_name = next(line.split()[1] for line in out.splitlines() if line.startswith("束 ") and "plan" in line)
+    assert bundle_name.startswith("personal/")
+    code, out, err = _run(call, capsys, "withdraw", bundle_name)
+    assert (code, err) == (0, "") and "取り下げた項目: 2" in out
+    assert _run(call, capsys, "proposals")[1] == "決まっていない提案はありません\n"
+
+
+def test_mine_and_order_leave_the_provisional_rows_out_and_say_how_many_in_a_last_line(deck_env, monkeypatch, capsys) -> None:
+    ids = make_tree(deck_env)
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    for title in ("Maybe 1", "Maybe 2"):
+        code, _, err = _run(call, capsys, "add", "task", title, "--parent", str(ids["project"]), "--assignee", "me", "--due", "2099-12-19",
+                            "--done-condition", "x", "--proposal", "map")
+        assert (code, err) == (0, ""), err
+    for word in ("mine", "order"):
+        code, out, err = _run(call, capsys, word)
+        assert (code, err) == (0, "") and "Maybe" not in out.rsplit("\n仮", 1)[0]
+        assert out.splitlines()[-1].startswith("仮 2 件") and f"personal#{ids['task']}" in out
+
+
+def test_a_tab_that_calls_a_fresh_book_leaves_one_provisional_standing_goal_for_the_operator_and_mine_does_not_count_it(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    code, out, err = _run(call, capsys, "mine")
+    assert (code, err) == (0, "") and "仮" not in out
+    code, out, _ = _run(call, capsys, "list", "--state", "all", "--level", "goal")
+    assert code == 0 and "目標  仮" in out and "日々の用事" in out
+    turn = deck_env.screen.get("/deck/operator/your-turn").json()
+    (loose,) = turn["proposals"]
+    assert loose["id"] is None and [entry["item"]["title"] for entry in loose["entries"]] == ["日々の用事"]

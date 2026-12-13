@@ -43,7 +43,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}",
                 codes=codes)
     raise AssertionError("raise_error always raises")
 
@@ -84,4 +84,37 @@ def _approval_words(codes: list[str]) -> str:
                      "自分から変えたい時は、 同じ命令に `--proposal <束の名>` を付けて提案にしてください (取りやめは `cancel <番号> --reason <理由> --proposal <束の名>`)。 操作者があなたの番で決めるまで、 行は書き換わりません")
     if "not_the_requester" in heads:
         words.append("頼まれた行は取りやめにできません。 理由を書いて、頼んだ側に返してください")
+    return f" ({'。 '.join(words)})" if words else ""
+
+
+# Who may close a row of each level, said for `not_the_closer:<level>`.
+_CLOSERS = {
+    "project": "プロジェクトを済にできるのは、 持ち主 (owner) の段のタブだけです",
+    "task": "タスクを済にできるのは、 担当 (assignee) の段のタブだけです",
+    "subtask": "サブタスクを済にできるのは、 担当の段のタブか、 操作者の問いを持っているタブだけです",
+}
+
+
+def _move_words(codes: list[str]) -> str:
+    """` (…)` that says what to do for a move a tab was refused: the operator's words that confirm a provisional row or answer a question
+    only a human answers, the proposal that asks the operator to cancel a goal, and who may close a row. Also the row that a `parent` names
+    and is not there."""
+    words = []
+    if "operator_only:confirm_provisional" in codes:
+        words.append("仮の行を確定できるのは操作者です。 操作者がこの会話で確定してよいと言った時は、 その発話を添えて動かしてください "
+                     "(`todo <番号> --operator-said`、 束なら `decide <束の番号> --operator-said`。 原文を引くなら --operator-quote <原文>)。 "
+                     "言われていなければ、 操作者があなたの番の「この行を確定」か「推奨で決める」で決めるのを待ってください")
+    if "human_answer_required" in codes:
+        words.append("人の答えが要る行です。 操作者がこの会話で答えた時だけ、 `answer <番号> <答え> --operator-said` で書いて閉じられます。 "
+                     "答えが無ければ、 操作者があなたの番で答えるのを待ってください")
+    if "operator_only:close_goal" in codes:
+        words.append("目標を済や取りやめにできるのは操作者だけで、 操作者の言葉を添えても通りません。 取りやめたい時は "
+                     "`cancel <番号> --reason <理由> --proposal <束の名>` で提案にして、 操作者があなたの番で決めるのを待ってください "
+                     "(仮の目標は、 取り下げか `cancel` で取りやめられます)")
+    for code in codes:
+        head, _, level = code.partition(":")
+        if head == "not_the_closer":
+            words.append(f"{_CLOSERS.get(level, '済にできるのは、 持ち主か担当のタブだけです')}。 `show <番号>` で持ち主と担当が見えます。 そのタブに頼んでください")
+    if "not_found:parent" in codes:
+        words.append("親に書いた行 (--parent・--under) がこの帳面にありません。 `list` で番号を確かめ、 別の帳面の行なら --book を付けてください")
     return f" ({'。 '.join(words)})" if words else ""

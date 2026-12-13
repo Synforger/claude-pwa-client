@@ -656,3 +656,32 @@ def test_a_row_whose_dependency_is_open_is_not_taken_up_by_the_tab_and_is_a_conf
     deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x"})
     started = deck_env.client.post(f"/deck/items/personal/{waiting}/start", json={"tab": "ses_client", "session_id": "s1"})
     assert started.status_code == 200 and started.json()["item"]["state"] == "doing"
+
+
+def test_mine_and_order_leave_the_provisional_rows_out_and_count_them(deck_env):
+    ids = make_tree(deck_env)
+    for title in ("Maybe 1", "Maybe 2"):
+        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
+            "level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "due": "2099-12-19", "done_condition": "x"}})
+        assert put.status_code == 200, put.text
+    for door in ("/deck/mine", "/deck/order"):
+        answer = deck_env.client.get(door, params={"tab": "ses_deck"}).json()
+        titles = [row["title"] for row in answer["items"]]
+        assert answer["provisional_count"] == 2 and "Task" in titles and not any(title.startswith("Maybe") for title in titles), door
+    listed = deck_env.client.get("/deck/items", params={"tab": "ses_deck", "state": "provisional"}).json()["items"]
+    assert sorted(row["title"] for row in listed) == ["Maybe 1", "Maybe 2"]
+
+
+def test_a_tab_that_cannot_move_a_row_is_told_what_to_do_in_the_message(deck_env):
+    ids = make_tree(deck_env)
+    put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "Maybe", "assignee": "me", "due": "2099-12-19", "done_condition": "x"}})
+    row = put.json()["item"]["id"]
+    refused = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "todo"})
+    assert _error(refused) == (403, "deck_refused") and _codes(refused) == ["operator_only:confirm_provisional"]
+    assert "--operator-said" in refused.json()["detail"]["message"]
+    closed = deck_env.client.post(f"/deck/items/personal/{ids['goal']}/state", json={"tab": "ses_deck", "to": "cancelled", "reason": "no"})
+    assert _codes(closed) == ["operator_only:close_goal"] and "--proposal" in closed.json()["detail"]["message"]
+    gone = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "subtask", "parent_id": 9999, "title": "Orphan", "assignee": "me", "done_condition": "x", "due": "2099-12-19"}})
+    assert _error(gone)[0] == 404 and _codes(gone) == ["not_found:parent"] and "--under" in gone.json()["detail"]["message"]

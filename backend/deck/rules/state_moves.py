@@ -3,7 +3,7 @@ move, the parent and the writer, and answers with the codes of what is wrong, an
 
 The moves: a provisional row leaves only by the operator's hand or on the operator's own words (a tab may still cancel its own mistake), a task is done
 only with its proof, a row that needs a human answer is done only by a human write, a project is closed by its owner, a
-task by its assignee, a goal by the operator, a row that still names whom it waits on is not done, a row whose dependency is
+task by its assignee, a goal by the operator (a goal still provisional is only a proposal, so a tab may cancel it), a row that still names whom it waits on is not done, a row whose dependency is
 not closed is neither taken up nor done, a row is cancelled only with a reason, a task or subtask enters `doing` only with
 its estimates and `done` only with its actuals, and a standing row is never closed.
 Used by `service/item_service.py`.
@@ -49,7 +49,7 @@ def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]
         return ["human_answer_required"]
     if after.state is State.DONE and not writer.is_human and not _may_close(before, writer):
         return [f"not_the_closer:{before.level.value}"]
-    if before.level is Level.GOAL and after.state in CLOSED_STATES and not writer.is_human:
+    if before.level is Level.GOAL and after.state in CLOSED_STATES and before.state is not State.PROVISIONAL and not writer.is_human:
         return ["operator_only:close_goal"]
     return []
 

@@ -62,6 +62,8 @@ def _placement_problems(item: Item, parent: Item | None) -> list[str]:
     wanted = PARENT_LEVEL[item.level]
     if wanted is None:
         return ["parent_not_allowed"] if parent is not None else []
+    if parent is None and item.parent_id is not None:
+        return ["not_found:parent"]
     if parent is None or parent.level is not wanted:
         return [f"parent_must_be:{wanted.value}"]
     return []

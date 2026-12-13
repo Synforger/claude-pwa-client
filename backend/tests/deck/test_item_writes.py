@@ -67,8 +67,13 @@ def test_a_tab_puts_a_goal_forward_as_provisional_and_makes_it_outright_only_on_
     assert item_service.create_item(database, HUMAN, goal()).state is State.TODO
 
 
-def test_a_row_under_a_parent_that_is_not_there_is_refused(database: DeckDatabase) -> None:
-    assert codes(lambda: item_service.create_item(database, ALPHA, task(parent_id=77))) == ["parent_must_be:project"]
+def test_a_row_under_a_parent_that_is_not_there_is_refused_as_not_found(database: DeckDatabase) -> None:
+    assert codes(lambda: item_service.create_item(database, ALPHA, task(parent_id=77))) == ["not_found:parent"]
+
+
+def test_a_row_under_a_parent_of_the_wrong_level_is_still_refused_by_the_level(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    assert codes(lambda: item_service.create_item(database, ALPHA, task(parent_id=ids["task"]))) == ["parent_must_be:project"]
 
 
 def test_changing_a_field_writes_it_and_adds_one_line_for_it_with_the_old_and_the_new(database: DeckDatabase) -> None:

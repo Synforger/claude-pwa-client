@@ -196,27 +196,34 @@ def _known(database: DeckDatabase, item_id: int) -> None:
 @router.get("/deck/mine")
 async def get_mine(request: Request, tab: str, book: str | None = None) -> dict:
     """The rows held by the tab's tier that are not done, in the one order of what to do: the rows assigned to it and the tasks under
-    a project it owns, each with how it holds it (`held_by`)."""
+    a project it owns, each with how it holds it (`held_by`). The provisional rows wait for the operator and are only counted
+    (`provisional_count`)."""
     caller = await _serve(request, tab)
     chosen = await _books(caller, book)
     items: list[dict[str, Any]] = []
+    provisional_count = 0
     for declaration, database in chosen:
         rows = {row["id"]: row for row in await asyncio.to_thread(_rows, declaration, database)}
         mine = await asyncio.to_thread(read_service.list_mine, database, caller.tier_id)
         items.extend({**rows[found.id], "held_by": [kind.value for kind in held_by]} for found, held_by in mine)
-    return {"ok": True, "tier": caller.tier_id, "books": [declaration.name for declaration, _ in chosen], "items": items}
+        provisional_count += await asyncio.to_thread(read_service.count_provisional_mine, database, caller.tier_id)
+    return {"ok": True, "tier": caller.tier_id, "books": [declaration.name for declaration, _ in chosen], "items": items,
+            "provisional_count": provisional_count}
 
 
 @router.get("/deck/order")
 async def get_order(request: Request, tab: str, book: str | None = None) -> dict:
-    """The open tasks and subtasks of the books in the one order of what to do."""
+    """The open tasks and subtasks of the books in the one order of what to do. The provisional ones wait for the operator and are only
+    counted (`provisional_count`)."""
     caller = await _serve(request, tab)
     chosen = await _books(caller, book)
     items: list[dict[str, Any]] = []
+    provisional_count = 0
     for declaration, database in chosen:
         ranked = [row for row in await asyncio.to_thread(_rows, declaration, database) if row["rank"] is not None]
         items.extend(sorted(ranked, key=lambda row: row["rank"]))
-    return {"ok": True, "books": [declaration.name for declaration, _ in chosen], "items": items}
+        provisional_count += await asyncio.to_thread(read_service.count_provisional_open, database)
+    return {"ok": True, "books": [declaration.name for declaration, _ in chosen], "items": items, "provisional_count": provisional_count}
 
 
 @router.get("/deck/review")

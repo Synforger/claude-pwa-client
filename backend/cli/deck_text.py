@@ -31,6 +31,14 @@ def rows_text(rows: list[dict[str, Any]], empty: str) -> str:
     return "\n".join(row_line(row) for row in rows) if rows else empty
 
 
+def waiting_rows_text(body: dict[str, Any], empty: str) -> str:
+    """`rows_text` of the rows, then one last line `仮 N 件` for the provisional rows left out (they wait for the operator to confirm, and
+    nobody takes them up); no such line when there are none."""
+    text = rows_text(body["items"], empty)
+    count = body.get("provisional_count") or 0
+    return f"{text}\n仮 {count} 件 (操作者の確定待ち。 着手しない)" if count else text
+
+
 def one_text(body: dict[str, Any]) -> str:
     """One row in full: the way from the goal, the fields it holds, its lines and its totals."""
     row = body["item"]

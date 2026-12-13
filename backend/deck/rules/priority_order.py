@@ -1,6 +1,6 @@
 """The one order of what to do: a lexicographic key of (is it blocked, is a deadline within 3 days, the place in
 the operator's hand order, the due date). A row that blocks others takes the earliest deadline of the rows it blocks. Pure:
-it takes every row and every line and returns the open tasks and subtasks (not the ones put away for someday) in order. Every tab takes its own rows from the
+it takes every row and every line and returns the open tasks and subtasks (not the ones put away for someday, and not the provisional ones: they wait for the operator's confirmation, so nobody takes them up) in order. Every tab takes its own rows from the
 top of the same order. `order_heads` gives the first two parts of the key, so that a screen that puts several books together
 judges "blocked" and "a deadline within 3 days" as this order does. Used by `service/read_service.py` and `doors/your_turn.py`.
 """
@@ -18,8 +18,8 @@ from backend.deck.vocabulary import CLOSED_STATES, Level, LinkKind, State
 
 _NO_DATE = date.max
 RANKED_LEVELS = frozenset({Level.TASK, Level.SUBTASK})
-# A row put away for someday is not work to take up.
-_NOT_RANKED = CLOSED_STATES | {State.SOMEDAY}
+# A row put away for someday is not work to take up, and neither is a provisional one (it waits to be confirmed).
+_NOT_RANKED = CLOSED_STATES | {State.SOMEDAY, State.PROVISIONAL}
 
 
 def priority_order(items: Sequence[Item], links: Sequence[Link], today: date) -> list[Item]:

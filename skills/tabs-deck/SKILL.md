@@ -19,7 +19,8 @@ operator is a Deck row too (below).
 
 ```
 tabs deck mine [--book a,b]            the rows this tab's tier holds that are not done, in the one order of what to do: start here
-                                       (the rows assigned to it, `[担当]`, and the tasks under a project it owns, `[持ち主]`)
+                                       (the rows assigned to it, `[担当]`, and the tasks under a project it owns, `[持ち主]`). Provisional rows
+                                       wait for the operator and are left out: the last line says how many (`仮 N 件`); `order` does the same
 tabs deck review [--book a,b]          open rows with a mark: a date past or within 3 days, a wait with its condition, a wait quiet 5 days, "someday" quiet 14
 tabs deck show <id> | record <id> | totals <id>     one row in full / what happened to it / its estimates and actuals
 tabs deck list [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
@@ -40,7 +41,7 @@ tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / 
 tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each with  --proposal <name> [--reason "why"]
                                        put it forward as a proposal for the operator to decide instead of writing it (below)
 tabs deck proposals [--book B]         the proposals of this tab that are not decided yet
-tabs deck withdraw <proposal id>       take back a proposal this tab put forward
+tabs deck withdraw <proposal id>       take back a proposal this tab put forward (`2` or `personal/2`, as `proposals` prints it)
 tabs deck decide <proposal id> [--entry N] --operator-said | --operator-quote <words>   decide a proposal on the operator's own words
 tabs deck outlook                      each account's 7-day window: what is due in it, what it costs, what is left
 tabs deck calendar <from> <to> [--book B]   the events of the book (this tab's by default) between two ISO 8601 times (with their offset)
@@ -107,7 +108,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   and name, so rows put forward under the same name (a short name for the job, or the day) stand on one card on the operator's "your turn" ▸ "Proposals" screen,
   with the one-line `--reason`. A proposal rests on no word of the operator's (`--operator-said` is refused with it). The operator decides the whole bundle,
   or one row at a time; you are told once all of it is decided (`<deck-notice kind="decided" ...>`). If they disagree they say so in this conversation. `proposals`
-  lists yours that are still open, and `withdraw <proposal id>` takes one back (only the tab that put it forward can).
+  lists yours that are still open, and `withdraw <proposal id>` takes one back (only the tab that put it forward can; a bundle that holds a provisional goal too).
   When the operator says in the chat to go with the recommendations, decide with their words: `decide <proposal id> --operator-said` (or `--operator-quote <words>`, one entry with `--entry N`); without their words it is refused.
 - **A deadline is a promise.** Every write that puts one names whom it was promised to (`deadline_with`; without it
   `deadline_with_required`), and putting, moving or removing one is on the operator's words (line 3 above). A due day you may move.
