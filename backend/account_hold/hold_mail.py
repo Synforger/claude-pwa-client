@@ -2,9 +2,10 @@
 another tab sends wakes a tab on an account at its line. `hold_resume.hand_over_kept` hands the kept messages over once
 the tab may run, or is awake.
 
-`clear_account_for` is the account a sleeping tab may run on: the one it wakes on (the fallback's wake-up move takes it
-there) and the one a stopped tab is continued on (`hold_resume.py`). `may_run` is the same question for any tab, asleep
-or awake, which the limit resume asks before it sends its message.
+`clear_account_for` is the account a sleeping tab, or a tab with no claude, may run on: the one it wakes or is opened
+again on (the fallback's wake-up move takes it there) and the one a stopped tab is continued on (`hold_resume.py`).
+`may_run` is the same question for any tab, asleep, with no claude or awake, which the limit resume asks before it sends
+its message.
 
 Used by `routes/agent_messages.py`, `child_watch/watch_patrol.py` and `limit_resume/resume_patrol.py` (which import it
 where they call it: this package imports the fallback, which sends its messages through the message route) and
@@ -50,29 +51,38 @@ def clear_account_for(meta: SessionDef, rows: list[dict], hold_rules: dict[str, 
                             pinned=meta.account_pinned)
 
 
-def may_run(meta: SessionDef, rows: list[dict], hold_rules: dict[str, HoldRule], now: float) -> bool:
-    """Whether the tab may run now: a sleeping one when an account is clear for it (it wakes there), an awake one
-    where it is (`hold_judgement.runs_where_it_is`)."""
-    if meta.sleep is not None:
-        return clear_account_for(meta, rows, hold_rules, now, for_messages=True) is not None
+def account_to_run_on(meta: SessionDef, rows: list[dict], hold_rules: dict[str, HoldRule], now: float) -> str | None:
+    """The account the tab runs on if it may run now, None when it may not. A sleeping tab, and a tab with no claude (it
+    is started again), run on the account that is clear for them (`clear_account_for`: it is where they are opened); an
+    awake one on the account it is on, when it may stay there (`hold_judgement.runs_where_it_is`). Blocking (the
+    process table)."""
+    from backend.account_hold.new_conversation_account import has_no_claude  # noqa: PLC0415 (= imports this module)
+    if meta.sleep is not None or has_no_claude(meta.id):
+        return clear_account_for(meta, rows, hold_rules, now, for_messages=True)
     current = account_of(meta)
     if current is None:
-        return False
+        return None
     home = meta.fallback_from or current
     rule = fallback_settings.read_rules().get(home)
-    return runs_where_it_is(current=current, home=home, rule=rule,
+    runs = runs_where_it_is(current=current, home=home, rule=rule,
                             limited=home_is_limited(rows, rule, now) if rule is not None else None,
                             current_over=is_over_line(rows, hold_rules.get(current), now),
                             pinned=meta.account_pinned)
+    return current if runs else None
+
+
+def may_run(meta: SessionDef, rows: list[dict], hold_rules: dict[str, HoldRule], now: float) -> bool:
+    """Whether the tab may run now (`account_to_run_on`). Blocking (the process table)."""
+    return account_to_run_on(meta, rows, hold_rules, now) is not None
 
 
 def must_keep(session_id: str) -> bool:
     """Whether a message to the tab waits instead of waking it: the tab sleeps (stopped by the hold or not), or has no
-    claude and no conversation (`new_conversation_account.is_unstarted_tab`: the message would start its claude), and
-    no account is clear for it. Blocking (the process table, the usage rows)."""
-    from backend.account_hold.new_conversation_account import is_unstarted_tab  # noqa: PLC0415 (= imports this module)
+    claude, with a conversation to reopen or none (`new_conversation_account.has_no_claude`: the message would start its
+    claude), and no account is clear for it. Blocking (the process table, the usage rows)."""
+    from backend.account_hold.new_conversation_account import has_no_claude  # noqa: PLC0415 (= imports this module)
     meta = sessions_meta.get(session_id)
-    if meta is None or (meta.sleep is None and not is_unstarted_tab(session_id)):
+    if meta is None or (meta.sleep is None and not has_no_claude(session_id)):
         return False
     return clear_account_for(meta, read_all_rate_limits_tail(), read_rules(), time.time(), for_messages=True) is None
 
@@ -82,5 +92,6 @@ def keep(session_id: str, text: str) -> None:
     meta = sessions_meta[session_id]
     meta.kept_messages.append(text)
     save_sessions_meta()
-    logger.info("account hold: kept a message for a sleeping tab session=%s account=%s kept=%d", session_id,
-                account_of(meta), len(meta.kept_messages))
+    logger.info("account hold: kept a message for %s session=%s account=%s kept=%d",
+                "a sleeping tab" if meta.sleep is not None else "a tab with no claude", session_id, account_of(meta),
+                len(meta.kept_messages))

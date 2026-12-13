@@ -32,6 +32,7 @@ SHELL_PID = 4242
 
 # the real judgement, which the fixture of the hold's tests replaces with a list of ids
 REAL_IS_UNSTARTED_TAB = unstarted.is_unstarted_tab
+REAL_HAS_NO_CLAUDE = unstarted.has_no_claude
 
 
 @pytest.fixture
@@ -48,7 +49,8 @@ def tab_env(env, monkeypatch):
     env.ended = []
     env.rows = [usage_row("work", five=20, seven=10), usage_row("personal", five=10, seven=10)]
     monkeypatch.setattr(unstarted, "is_unstarted_tab", REAL_IS_UNSTARTED_TAB)
-    monkeypatch.setattr(hold_resume, "is_unstarted_tab", REAL_IS_UNSTARTED_TAB)
+    monkeypatch.setattr(unstarted, "has_no_claude", REAL_HAS_NO_CLAUDE)
+    monkeypatch.setattr(hold_resume, "has_no_claude", REAL_HAS_NO_CLAUDE)
     monkeypatch.setattr(unstarted, "claude_pid_in_pane", lambda _sid: env.claude_pid)
     monkeypatch.setattr(unstarted, "tmux_pane_pids", lambda _sid: env.panes)
     monkeypatch.setattr(unstarted.psutil, "Process",
@@ -189,7 +191,8 @@ def _forked(env, _monkeypatch):
 
 
 def _bindings_name_a_conversation(_env, monkeypatch):
-    monkeypatch.setattr(account_move, "last_resumable_claude_sid", lambda _sid: "old-sid")
+    monkeypatch.setattr(resolver, "last_resumable_claude_sid", lambda _sid: "old-sid")
+    monkeypatch.setattr(resolver._config, "CLAUDE_PATH", "/bin/claude")
 
 
 @pytest.mark.parametrize("arrange", [_sleeping, _claude_runs, _command_runs_in_the_shell, _launch_starting,

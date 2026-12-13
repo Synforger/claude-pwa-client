@@ -44,8 +44,8 @@ def env(monkeypatch, isolated_state):
     log; `env.blocked_by` / `env.stop` say what is read about every tab; `env.sleep_reasons` is what keeps a tab awake
     when it is put to sleep; `env.sent` collects the messages sent and `env.slept` the tabs put to sleep; `env.moved`
     collects the tabs the fallback was asked to bring back to the account they belong to, which it does while
-    `env.move_works`; `env.unstarted` holds the ids of the tabs that have no claude and no conversation (none of the
-    fixture's tabs does: they have no terminal here, which is read as a claude that runs)."""
+    `env.move_works`; `env.unstarted` holds the ids of the tabs that have no claude (none of the fixture's tabs does:
+    they have no terminal here, which is read as a claude that runs)."""
     use_accounts(monkeypatch, accounts())
     monkeypatch.setattr(isolated_state, "save_sessions_meta", lambda: None)
     state = SimpleNamespace(tab=register_session("agent_a", "on personal", account_id="personal"),
@@ -78,8 +78,9 @@ def env(monkeypatch, isolated_state):
             if state.move_works and meta.fallback_from is not None:
                 meta.account_id, meta.fallback_from = meta.fallback_from, None
 
+    monkeypatch.setattr(new_conversation_account, "is_unstarted_tab", lambda session_id: session_id in state.unstarted)
     for module in (new_conversation_account, hold_resume):
-        monkeypatch.setattr(module, "is_unstarted_tab", lambda session_id: session_id in state.unstarted)
+        monkeypatch.setattr(module, "has_no_claude", lambda session_id: session_id in state.unstarted)
     monkeypatch.setattr(patrol, "sleep_at_break", _sleep)
     monkeypatch.setattr(hold_resume, "move_before_wake", _move_home)
     for module in (patrol, hold_continue, hold_resume):

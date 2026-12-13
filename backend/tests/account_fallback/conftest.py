@@ -1,5 +1,5 @@
 """A tab on the `work` account whose fallback is `personal`, with the pieces the account fallback reads and does
-replaced: the log of usage, what is read about the tab, and the message it is sent. The move itself is the real one."""
+replaced: the log of usage, what is read about the tab (its claude runs), and the message it is sent. The move itself is the real one."""
 from __future__ import annotations
 
 import time
@@ -9,11 +9,14 @@ import pytest
 
 import backend._common.config as config
 import backend.account_fallback.fallback_patrol as patrol
+import backend.account_hold.new_conversation_account as unstarted
 from backend.account_fallback.fallback_judgement import PROMPT_CACHE_LIFETIME_MIN
 from backend.account_fallback.fallback_sensors import TabBreak
 from backend.sleep.record_facts import LimitStop
 from backend.tests.fork.test_fork import _setup_account_move
 from backend.tests.limit_samples import lines_of, stopped_mid_turn, use_accounts
+
+CLAUDE_PID = 4242
 
 
 def usage_row(account="work", five=10, seven=10, five_resets=None, seven_resets=None, ts=None) -> dict:
@@ -46,6 +49,7 @@ def env(tmp_path, monkeypatch, isolated_state):
     state = SimpleNamespace(tab=tab, src=src, work_dir=work_dir, events=events, rows=[], stop=None, blocked_by=(),
                             owed=None, sent=[], tmp_path=tmp_path, quiet_minutes=0)
     monkeypatch.setattr(patrol, "read_all_rate_limits_tail", lambda: state.rows)
+    monkeypatch.setattr(unstarted, "claude_pid_in_pane", lambda _sid: CLAUDE_PID)      # the tab's claude runs
     monkeypatch.setattr(patrol, "read_tab_break",
                         lambda _sid: TabBreak(state.stop, state.blocked_by, owed=state.owed or state.stop,
                                               quiet_minutes=state.quiet_minutes))

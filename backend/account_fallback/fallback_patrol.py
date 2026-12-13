@@ -5,7 +5,8 @@ width; at once when the account they run on has reached its own line and theirs 
 
 What is configured is in `fallback_settings.py`, the judgement in `fallback_judgement.py`, what is read about a tab in
 `fallback_sensors.py`; the move itself is `accounts/account_move.py` (see `docs/reference/account-fallback.md`). A
-tab asleep is not moved (that would wake it): `move_before_wake` moves it, or brings it back, when it is woken. A tab
+tab asleep is not moved (that would wake it): `move_before_wake` moves it, or brings it back, when it is woken; a tab with
+no claude that has a conversation to reopen gets the same move when it is opened again. A tab
 whose turn the limit stopped is moved at once, with the tool results of that turn, and told to carry on. A tab that
 keeps answering is asked once to come to a break (the mark is `pause_asked_at`) when it must move whatever its cache
 is; when it does, the same look moves it and tells it to carry on. No tab is moved to an account at its hold line, so
@@ -290,7 +291,7 @@ def wake_decision(session_id: str, read_rows: Callable[[], list[dict]]) -> WakeD
 
 
 def accounts_on_wake(read_rows: Callable[[], list[dict]]) -> dict[str, str]:
-    """The account each sleeping tab runs on when it is woken, and each tab with no claude and no conversation runs on
+    """The account each sleeping tab runs on when it is woken, and each tab with no claude and no conversation to reopen runs on
     when it is first started (`account_hold.new_conversation_account`), for the lists (= a tab that is awake is not in
     it). Blocks on reading the usage log, which is read once for all the tabs; call it off the event loop (a tab with
     no claude is told from memory and one record's stat, never from the process table)."""
@@ -315,41 +316,47 @@ def accounts_on_wake(read_rows: Callable[[], list[dict]]) -> dict[str, str]:
     return out
 
 
-async def move_before_wake(session_id: str) -> None:
-    """Called before a sleeping tab is reopened: when the account it belongs to is at its line, or near it (`ahead_pct`),
-    the tab is moved to the account its fallback names and wakes there; when it runs on the fallback account and the
-    account it belongs to is clear of its line, or the account it runs on has reached its own line, it is brought
-    back and wakes there. It is asleep, so it is at a break by definition, and its cache is cold. The judgement is
-    `wake_decision`, the same one the lists show."""
+async def move_before_wake(session_id: str) -> bool:
+    """Called before a sleeping tab, or a tab with no claude that has a conversation to reopen
+    (`new_conversation_account.move_before_reopen`), is reopened: when the account it belongs to is at its line, or near
+    it (`ahead_pct`), the tab is moved to the account its fallback names and wakes there; when it runs on the fallback
+    account and the account it belongs to is clear of its line, or the account it runs on has reached its own line, it
+    is brought back and wakes there. It has no claude, so it is at a break by definition, and its cache is cold. The
+    judgement is `wake_decision`, the same one the lists show. → True when the tab is on the account it is to be reopened
+    on (it stays, or it was moved); False when it was to be moved and was not (another move holds it, or the move
+    failed)."""
     decision = await asyncio.to_thread(wake_decision, session_id, read_all_rate_limits_tail)
     if decision is None or decision.move is Move.STAY:
-        return
+        return True
     current, home, rule, lines = decision.current, decision.home, decision.rule, decision.lines
     moving = decision.move is Move.MOVE
     target = decision.target
     with claimed(session_id) as mine:
         if not mine:
-            return
+            return False
+        asleep = sessions_meta[session_id].sleep is not None
         stop = await asyncio.to_thread(sleeping_stop, session_id)
         cut = LineageCut.THROUGH_TOOL_RESULTS if stop is not None else LineageCut.CLEAN_TURN
+        kind = "asleep=1" if asleep else "no_claude=1"
         try:
             await move_tab_account(session_id, target, cut=cut, fallback_from=home if moving else None,
                                    at_break=True)
         except HTTPException as error:
-            logger.warning("account fallback: a sleeping tab stays on its account session=%s: %s", session_id,
-                           error.detail)
-            return
+            logger.warning("account fallback: a tab with no claude stays on its account session=%s asleep=%d: %s",
+                           session_id, asleep, error.detail)
+            return False
         _clear_pause(session_id, sessions_meta[session_id])
         _last_note.pop(session_id, None)
         if moving:
-            logger.info("account fallback: moved%s session=%s from=%s to=%s asleep=1",
-                        "" if lines.limited is True else " ahead", session_id, current, target)
+            logger.info("account fallback: moved%s session=%s from=%s to=%s %s",
+                        "" if lines.limited is True else " ahead", session_id, current, target, kind)
         elif returns_over_target_line(current=current, home=home, rule=rule, limited=lines.limited,
                                       target_over_line=lines.target_over):
-            logger.info("account fallback: back because %s is at its line session=%s from=%s to=%s asleep=1", current,
-                        session_id, current, target)
+            logger.info("account fallback: back because %s is at its line session=%s from=%s to=%s %s", current,
+                        session_id, current, target, kind)
         else:
-            logger.info("account fallback: returned session=%s from=%s to=%s asleep=1", session_id, current, target)
+            logger.info("account fallback: returned session=%s from=%s to=%s %s", session_id, current, target, kind)
+        return True
 
 
 async def fallback_loop(interval_sec: float = TICK_SEC) -> None:

@@ -327,9 +327,9 @@ async def lifespan(app: FastAPI):
     warm_task = asyncio.create_task(cache_warm.warm_loop())
 
     # 口座の逃げ先: 設定に `fallback` を書いた口座のタブを、 使用率が線に届いた間だけ逃げ先の口座で動かす
-    # (= `backend/account_fallback/`)。 眠っているタブは、 起こす時に移す。 設定の無い口座のタブには何もしない。
+    # (= `backend/account_fallback/`)。 眠っているタブと、 claude の居ない会話を持つタブは、 開き直す時に移す。 設定の無い口座のタブには何もしない。
     account_fallback.warn_unusable()
-    session_resolver.register_wake_hook(account_fallback.move_before_wake)
+    session_resolver.register_wake_hook(new_conversation_account.move_before_reopen)
     session_resolver.register_spawn_hook(new_conversation_account.settle_before_spawn)
     fallback_task = asyncio.create_task(account_fallback.fallback_loop())
 

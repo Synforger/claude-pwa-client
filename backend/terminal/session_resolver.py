@@ -201,15 +201,44 @@ def resolve_autoresume_fallback(session_id: str, *, prefer_fresh: bool = False) 
     return cfg.get("launch_alias")
 
 
-# What runs before a sleeping tab is reopened (= registered at startup by the feature that may want the tab to wake
-# on another account). The terminal layer only offers the place: it never imports that feature.
-_wake_hook: Callable[[str], Awaitable[None]] | None = None
+# What runs before a tab that is to be reopened is (= registered at startup by the feature that may want the tab to wake
+# on another account): a sleeping tab, and a tab with no claude that has a conversation to reopen. The terminal layer
+# only offers the place: it never imports that feature. It answers False when the tab was to be moved and was not.
+_wake_hook: Callable[[str], Awaitable[bool]] | None = None
 
 
-def register_wake_hook(hook: Callable[[str], Awaitable[None]] | None) -> None:
-    """Set the coroutine function called, with the tab's id, before a sleeping tab is reopened (None clears it)."""
+def register_wake_hook(hook: Callable[[str], Awaitable[bool]] | None) -> None:
+    """Set the coroutine function called, with the tab's id, before a tab that is to be reopened is (None clears it). It
+    answers whether the tab is on the account it is to be reopened on."""
     global _wake_hook
     _wake_hook = hook
+
+
+async def move_before_reopening(session_id: str, *, with_shell: bool = False) -> bool:
+    """Put the tab on the account it is to be reopened on, before it is: the registered hook moves a sleeping tab, and a
+    tab with no claude that has a conversation to reopen. It moves the tab itself, which then opens again, so the
+    caller holds no lock of the openers (`spawn_lock`, `pane_order.deciding_launch`) while it asks.
+
+    `with_shell` says the caller may open a tab whose terminal holds a shell (a message, the first message); without
+    it only a tab with no terminal is asked about (the terminal's own start, which every screen that follows a tab
+    makes, would otherwise start claude in every shell). A hook that fails leaves the tab where it is.
+    → False when the tab was to be moved and was not; True when it is where it is to be opened, or no hook is set."""
+    meta = sessions_meta.get(session_id)
+    if _wake_hook is None or meta is None:
+        return True
+    if meta.sleeping_claude_sid() is None:
+        existing = pty_sessions.get(session_id)
+        if existing is not None and not existing.exit_event.is_set():
+            return True
+        if resume_command_for(session_id) is None:
+            return True
+        if not with_shell and await asyncio.to_thread(has_tmux_session, session_id):
+            return True
+    try:
+        return await _wake_hook(session_id)
+    except Exception:
+        logger.exception("wake hook failed session=%s; the tab is opened where it is", session_id)
+        return True
 
 
 # What runs, holding the spawn lock, before a tab's terminal is created (= registered at startup by the feature that
@@ -269,12 +298,8 @@ async def ensure_pty_session_for(session_id: str, *, prefer_fresh: bool = False)
         # Not a tab of the client's (an API tab has no terminal, and an unknown id has nothing to start): no cwd to
         # start in, and it must never fall back to the backend's own folder.
         return
-    if _wake_hook is not None and meta.sleeping_claude_sid() is not None:
-        # before the lock: the hook may move the tab, which starts it again through this function
-        try:
-            await _wake_hook(session_id)
-        except Exception:
-            logger.exception("wake hook failed session=%s; the tab wakes where it slept", session_id)
+    # before the lock: the hook may move the tab, which starts it again through this function
+    await move_before_reopening(session_id)
     async with spawn_lock(session_id):
         if session_id not in sessions_meta:
             return  # closed while the lock was waited for
