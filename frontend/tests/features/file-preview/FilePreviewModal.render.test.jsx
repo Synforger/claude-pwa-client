@@ -237,3 +237,19 @@ it('opens fitted again after being closed while zoomed and still moving', () => 
   expect(again.style.width).toBe('200px')
   expect(again.style.transform).toBe('translate(0px, 0px)')
 })
+
+it('shows the frontmatter of a md as a table above the body, and not as text of the body', async () => {
+  const content = '---\ntitle: Plan\nowner: me\n---\n# Heading\n\nbody text\n'
+  const fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ content }), { status: 200 }))
+  act(() => setOverlay('previewPath', '~/plans/a.md'))
+  const { container } = render(<FilePreviewModal />)
+  await act(async () => { await vi.advanceTimersByTimeAsync(0) })
+  const rows = [...container.querySelectorAll('table.md-frontmatter tr')].map(row => [...row.children].map(cell => cell.textContent))
+  expect(rows).toEqual([['title', 'Plan'], ['owner', 'me']])
+  const preview = container.querySelector('.md-preview')
+  expect(preview.querySelector('h1').textContent).toBe('Heading')
+  expect(preview.querySelector('hr')).toBeNull()
+  const bodyText = [...preview.children].filter(el => !el.matches('table.md-frontmatter')).map(el => el.textContent).join('\n')
+  expect(bodyText).not.toContain('title:')
+  fetchSpy.mockRestore()
+})

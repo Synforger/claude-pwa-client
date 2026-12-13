@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter'
@@ -22,6 +22,7 @@ import { useEscape } from '../../_common/useEscape.js'
 import { useTextZoom } from '../../_common/useTextZoom.js'
 import { useT } from '../../i18n/t.js'
 import { translateHttpErrorDetail } from '../../_common/httpError.js'
+import { splitFrontMatter } from './frontMatter.js'
 import ConfirmDialog from '../../_common/ConfirmDialog.jsx'
 import ZoomableImage from './ZoomableImage.jsx'
 import { isPagePath } from './openPath.js'
@@ -256,6 +257,8 @@ function FilePreviewModalBody({ path, onClose }) {
   const isPage = isPagePath(path)
   const pageSrc = isPage ? apiUrl(`/file/open?path=${encodeURIComponent(path)}`) : null
   const isMarkdown = /\.(md|mdx|markdown)$/i.test(path)
+  // md の先頭の frontmatter は本文から外し、 本文の上に表 (表にできない時は yaml のコード) で出す
+  const frontMatter = useMemo(() => (isMarkdown && content !== null ? splitFrontMatter(content) : null), [isMarkdown, content])
   const lang = detectLang(path)
   const isEditable = TEXT_EXTENSIONS.has(ext) || BASENAME_TO_LANG[base] !== undefined || lang !== null
 
@@ -416,8 +419,29 @@ function FilePreviewModalBody({ path, onClose }) {
           ) : content !== null && (
             isMarkdown ? (
               <div className="md-preview" ref={markdownRef}>
+                {frontMatter?.fields?.length > 0 && (
+                  <table className="md-frontmatter">
+                    <tbody>
+                      {frontMatter.fields.map(({ key, value }, index) => (
+                        <tr key={index}>
+                          <th scope="row">{key}</th>
+                          <td>{value}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {frontMatter?.fields === null && frontMatter.raw !== null && (
+                  <SyntaxHighlighter
+                    language="yaml"
+                    style={oneDark}
+                    customStyle={{ margin: '8px 0 16px', borderRadius: '8px', fontSize: '12px', background: 'var(--bg3)' }}
+                  >
+                    {frontMatter.raw}
+                  </SyntaxHighlighter>
+                )}
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {content}
+                  {frontMatter ? frontMatter.body : content}
                 </ReactMarkdown>
               </div>
             ) : lang && langReady ? (
