@@ -237,6 +237,18 @@ def test_fork_endpoint_creates_indented_child(tmp_path, monkeypatch, isolated_st
     assert _uuids(files[0].read_text().splitlines()) == ["u1", "a1", "u2"]
 
 
+def test_open_fork_without_a_point_cuts_at_the_latest_finished_turn_and_names_the_fork(tmp_path, monkeypatch, isolated_state):
+    """Deck forks a tab's conversation while the tab runs a command: no point is given, the fork takes the conversation up to its
+    latest finished turn and is the title it is given."""
+    from backend.routes.sessions import open_fork  # noqa: PLC0415
+    _, parent, src = _setup_fork_env(tmp_path, monkeypatch, isolated_state)
+    opened = _run(open_fork(parent.id, None, title="the question"))
+    assert opened.parent_id == parent.id and opened.title == "the question" and not opened.child
+    files = [p for p in tmp_path.glob("*.jsonl") if p.name != "OLD.jsonl"]
+    assert [p.stem for p in files] == [opened.resume_session_id]
+    assert _uuids(files[0].read_text().splitlines()) == ["u1", "a1", "u2", "a2"]
+
+
 def test_fork_keeps_the_chain_across_a_unicode_line_separator(
     tmp_path, monkeypatch, isolated_state,
 ):

@@ -1,5 +1,6 @@
 // The month's grid, drawn by FullCalendar: the days of the month in cells on a screen wide enough for them, else the month as a list. It
-// moves from month to month and says which days it shows (`onRange`) each time, so that the calendars are read for them.
+// moves from month to month and says which days it shows (`onRange`) and which month it is (`onDay`, the first day of it) each time, so that the calendars are
+// read for the days and the tasks are those of the month.
 
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { Calendar } from '@fullcalendar/core'
@@ -8,12 +9,13 @@ import dayGridPlugin from '@fullcalendar/daygrid'
 import listPlugin from '@fullcalendar/list'
 import { useT } from '../../i18n/t.js'
 import { subscribe, getSnapshot } from '../../state/locale.js'
+import { dayKey } from './calendarRows.js'
 
 const MONDAY = 1
 
-/** @param {{ events: object[], narrow: boolean, onRange: (range: { start: Date, end: Date }) => void, onReload?: () => void }} props `events` are in
+/** @param {{ events: object[], narrow: boolean, onRange: (range: { start: Date, end: Date }) => void, onDay: (day: string) => void, onReload?: () => void }} props `events` are in
     FullCalendar's form; with `onReload` a ⟳ button stands in the toolbar. */
-export default function MonthGrid({ events, narrow, onRange, onReload }) {
+export default function MonthGrid({ events, narrow, onRange, onDay, onReload }) {
   const t = useT()
   const { lang } = useSyncExternalStore(subscribe, getSnapshot)
   const hostRef = useRef(null)
@@ -21,10 +23,12 @@ export default function MonthGrid({ events, narrow, onRange, onReload }) {
   // The latest functions, so that the grid need not be built again when the caller's change.
   const reloadRef = useRef(onReload)
   const rangeRef = useRef(onRange)
+  const dayRef = useRef(onDay)
   useEffect(() => {
     reloadRef.current = onReload
     rangeRef.current = onRange
-  }, [onReload, onRange])
+    dayRef.current = onDay
+  }, [onReload, onRange, onDay])
   const hasReload = !!onReload
 
   useEffect(() => {
@@ -40,7 +44,10 @@ export default function MonthGrid({ events, narrow, onRange, onReload }) {
       height: '100%',
       expandRows: true,
       dayMaxEvents: true,
-      datesSet: ({ start, end }) => rangeRef.current({ start, end }),
+      datesSet: ({ start, end, view }) => {
+        rangeRef.current({ start, end })
+        dayRef.current?.(dayKey(view.currentStart))
+      },
     })
     calendar.render()
     calendarRef.current = calendar

@@ -2,8 +2,10 @@
 
 The memo is one file, `<tier folder>/pages/<tab id>/memo.md` (see `terminal/tab_memo.py` for how the folder
 is chosen). The screen reads and writes it through these routes; the tab's agent writes the same file
-directly, at the path in its `PWA_NOTE` variable. A tab with no memo reads as empty: the backend never writes
-a memo template. The tab's top page (= `index.html` next to the memo) is made by the backend from the agent's
+directly, at the path in its `PWA_NOTE` variable. A tab whose tier is known but has no folder has no place for a
+memo: it reads as empty (`path` is null) and a write is refused with 409 (`note_tier_folder_missing`), since a memo
+made in the agent's own folder instead would be left behind there. A tab with no memo reads as empty: the backend
+never writes a memo template. The tab's top page (= `index.html` next to the memo) is made by the backend from the agent's
 template when the tab's tier is recorded (`terminal/tab_page.py`); the read tells the screen where it is. A child
 or a fork has no page of its own: the read names the page of the tab it came from.
 
@@ -24,7 +26,7 @@ from backend._common.config import FILE_SIZE_LIMIT
 from backend._common.errors import raise_error
 from backend.routes.sessions import require_session
 from backend._common.state import atomic_write_text
-from backend.terminal.tab_memo import memo_path
+from backend.terminal.tab_memo import log_not_made, memo_path
 from backend.terminal.tab_page import shown_page
 
 logger = logging.getLogger(__name__)
@@ -60,10 +62,10 @@ def _read_memo(path: Path) -> tuple[str, str]:
 @router.get("/sessions/{session_id}/note")
 def get_note(response: Response, session_id: str, _: str = Depends(require_session)):
     path = memo_path(session_id)
-    content, version = _read_memo(path)
+    content, version = _read_memo(path) if path is not None else ("", _version(b""))
     response.headers["ETag"] = version
     page = shown_page(session_id)
-    return {"path": str(path), "content": content, "page": str(page) if page else None}
+    return {"path": str(path) if path is not None else None, "content": content, "page": str(page) if page else None}
 
 
 @router.put("/sessions/{session_id}/note")
@@ -75,6 +77,9 @@ def put_note(
     _: str = Depends(require_session),
 ):
     path = memo_path(session_id)
+    if path is None:
+        log_not_made(session_id, "memo")
+        raise_error(409, "note_tier_folder_missing", "このタブの階層の folder が無いので、 メモを置けません")
     if len(content.encode("utf-8")) > FILE_SIZE_LIMIT:
         raise_error(413, "file_too_large", "ファイルが大きすぎます（上限 1MB）", limit="1MB")
     if if_match is not None and if_match != _version(_memo_bytes(path)):

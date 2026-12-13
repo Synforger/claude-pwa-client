@@ -1,27 +1,24 @@
 // What the week and the month draw, worked out from the events the backend gives and the rows with a day. No screen, no request.
 
-import { isInScope, tierResolver } from './tierId.js'
+import { isOnCalendar } from './calendarRows.js'
+import { rowMatcher } from './rowScope.js'
+import { tierResolver } from './tierId.js'
 
 // How many weeks are read: the week before this one, this one and the three after it. The backend allows 62 days at most.
 const WEEKS_BEFORE = 1
 const WEEKS_READ = 5
 const WEEK_DAYS = 7
 const MONDAY = 1
-// An event of a calendar that has no color of its own is drawn in the screen's accent color.
-const NO_COLOR = '#7c6fff'
+// An event of a calendar that has no color of its own is drawn in a neutral slate, so that no level's colour is taken for an event.
+const NO_COLOR = '#3a4254'
 // Above this lightness (0 to 1) a color takes black text, at or below it white.
 const LIGHT_FROM = 0.6
-const COLOR_LATE = '#e5534b'
-const COLOR_DOING = '#7c6fff'
-const COLOR_TASK = '#4a5568'
-const COLOR_DEADLINE = '#c2410c'
-// A question for the operator (a row given to the operator) and a goal or a project stand apart from the tasks by their colors.
-const COLOR_QUESTION = '#0e7490'
-const COLOR_PROJECT = '#2f855a'
-const OPERATOR = 'operator'
-const DATED_LEVELS = new Set(['goal', 'project', 'task', 'subtask'])
-const PROJECT_LEVELS = new Set(['goal', 'project'])
-const TASK_STATES = new Set(['todo', 'doing', 'waiting'])
+// The colours of the four levels, the same as the ones Board.css sets for the name tags and the lines of the list (FullCalendar takes a colour as a
+// value, not as a variable). Red is only for a day that has passed and a deadline.
+export const LEVEL_COLORS = { goal: '#e0b341', project: '#4fa3e0', task: '#3fb27f', subtask: '#a79ccf' }
+const COLOR_RED = '#e5534b'
+const DONE_STATES = new Set(['done', 'cancelled'])
+const STATE_SIGNS = { doing: '▶ ', waiting: '❚❚ ', done: '✓ ', provisional: '仮 ' }
 // From this width of a calendar a grid of days (seven days of a week, the cells of a month) is drawn; below it the grid gives way to fewer days or a list.
 export const WIDE_GRID_PX = 640
 
@@ -65,37 +62,54 @@ export function toGridEvents(events, noTitle) {
   }))
 }
 
-const colorOf = (item, today) => {
-  if (item.due && item.due < today) return COLOR_LATE
-  if (item.assignee === OPERATOR) return COLOR_QUESTION
-  if (PROJECT_LEVELS.has(item.level)) return COLOR_PROJECT
-  return item.state === 'doing' ? COLOR_DOING : COLOR_TASK
+const isLate = (item, today) => !!item.due && item.due < today && !DONE_STATES.has(item.state)
+
+/** The classes of an event of a row: its level, and the state that changes how it is drawn. */
+const classesOf = (item, today) => [
+  'deck-week-task',
+  `deck-week-task-${item.level}`,
+  ...(item.state === 'provisional' ? ['deck-week-task-provisional'] : []),
+  ...(item.state === 'done' ? ['deck-week-task-done'] : []),
+  ...(isLate(item, today) ? ['deck-week-task-late'] : []),
+]
+
+/** A day of a row in its level's colour (red when the day has passed, an outline when the row is awaiting confirmation). */
+function dueEvent(book, item, today) {
+  const color = LEVEL_COLORS[item.level]
+  const base = { id: `task:${book}:${item.id}`, title: `${STATE_SIGNS[item.state] || ''}${item.title}`, start: item.due, allDay: true, classNames: classesOf(item, today) }
+  if (isLate(item, today)) return { ...base, ...colored(COLOR_RED) }
+  if (item.state === 'provisional') return { ...base, backgroundColor: 'transparent', borderColor: color, textColor: color }
+  return { ...base, ...colored(color) }
 }
 
-const kindOf = (item) => (item.assignee === OPERATOR ? 'question' : item.level)
+/** The deadline of a row: a red outline, the flag in front. */
+const deadlineEvent = (book, item, today, prefix) => ({
+  id: `deadline:${book}:${item.id}`,
+  title: `${prefix}${item.title}`,
+  start: item.deadline,
+  allDay: true,
+  classNames: [...classesOf(item, today), 'deck-week-task-deadline'],
+  backgroundColor: 'transparent',
+  borderColor: COLOR_RED,
+  textColor: COLOR_RED,
+})
 
 /**
- * The rows with a day as all-day events: a row on its due day (red when the day is past, the color of a question for a row given to the
- * operator, of a goal or a project for those, the accent color when it is being done), and on its deadline too when that is another day.
- * Rows that are done, cancelled, provisional or put away are left out.
+ * The days of the rows as all-day events: a row on its due day in the colour of its level (the sign of its state in front of the title, red when
+ * the day is past) and on its deadline too when that is another day, a red outline with a flag. A standing row and a cancelled one are left out.
  * @param {import('./boardData.js').Book[]} books
  * @param {string} today YYYY-MM-DD
- * @param {{ deadlinePrefix: string, scope?: import('./tierId.js').Tier | null }} options `scope` keeps the rows of that tier and the tiers below it (all rows when null)
+ * @param {{ deadlinePrefix: string, tier?: import('./tierId.js').Tier | null, onlyYou?: boolean }} options `tier` keeps the rows of that tier and the tiers
+ *   below it (all rows when null), `onlyYou` the rows given to the operator
  */
-export function toTaskEvents(books, today, { deadlinePrefix, scope = null }) {
+export function toTaskEvents(books, today, { deadlinePrefix, tier = null, onlyYou = false }) {
   const events = []
   for (const book of books) {
-    const tierOf = tierResolver(book.items)
+    const cut = rowMatcher({ tier, onlyYou }, tierResolver(book.items))
     for (const item of book.items) {
-      if (!DATED_LEVELS.has(item.level) || !TASK_STATES.has(item.state)) continue
-      if (scope && !isInScope(tierOf(item), scope)) continue
-      const classNames = ['deck-week-task', `deck-week-task-${kindOf(item)}`]
-      if (item.due) {
-        events.push({ id: `task:${book.name}:${item.id}`, title: item.title, start: item.due, allDay: true, classNames, ...colored(colorOf(item, today)) })
-      }
-      if (item.deadline && item.deadline !== item.due) {
-        events.push({ id: `deadline:${book.name}:${item.id}`, title: `${deadlinePrefix}${item.title}`, start: item.deadline, allDay: true, classNames, ...colored(COLOR_DEADLINE) })
-      }
+      if (!isOnCalendar(item) || (cut && !cut(item))) continue
+      if (item.due) events.push(dueEvent(book.name, item, today))
+      if (item.deadline && item.deadline !== item.due) events.push(deadlineEvent(book.name, item, today, deadlinePrefix))
     }
   }
   return events

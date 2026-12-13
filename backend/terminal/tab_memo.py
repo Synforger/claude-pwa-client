@@ -2,19 +2,24 @@
 
 The tier folder is the agent's folder with the tab's tier added (see `tier`; a tab whose tier is not known
 is placed like `normal`). The same folder holds the tab's other pages, so a tab's memo and its top page sit
-side by side (`page_path`). Called by `runner` (to tell the tab's agent where the memo is), by the memo
-routes, by `tab_page` (to place the top page), and by the move of the memos an earlier version kept elsewhere
-(`memo_migration`).
+side by side (`page_path`). A tab whose tier is known but whose folder is not there (= the folder was renamed or
+removed) has no place: `memo_path` and `page_path` answer None, and what writes there makes nothing, since a memo or a
+page made in the agent's own folder instead would be left behind there. Called by `runner` (to tell the tab's agent
+where the memo is), by the memo routes, by `tab_page` (to place the top page), and by the move of the memos an earlier
+version kept elsewhere (`memo_migration`).
 """
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import backend._common.config as _config
 from backend._common import state
 from backend.terminal.tab_tier import tab_tier
-from backend.terminal.tier import tier_path
+from backend.terminal.tier import DEFAULT_TIER, tier_path
+
+logger = logging.getLogger(__name__)
 
 PAGES_FOLDER = "pages"
 MEMO_NAME = "memo.md"
@@ -38,17 +43,27 @@ def agent_folder(session_id: str) -> Path:
     return Path(cwd).expanduser() if cwd else Path.home()
 
 
-def tier_folder(session_id: str) -> Path:
-    """The folder of the tier a tab works in (= the agent's folder when the tier is not known or has no folder)."""
+def memo_folder(session_id: str) -> Path | None:
+    """The folder a tab's memo and pages are put in: the agent's folder for a tab whose tier is `normal` or not known, the
+    tier's folder otherwise. None when the tab's tier is known and its folder is not there."""
     folder = agent_folder(session_id)
-    below = tier_path(folder, tab_tier(session_id))
-    return below if below.is_dir() else folder
+    tier = tab_tier(session_id)
+    if tier is None or tier == DEFAULT_TIER:
+        return folder
+    below = tier_path(folder, tier)
+    return below if below.is_dir() else None
 
 
-def memo_path(session_id: str) -> Path:
-    """The memo file of a tab."""
-    return memo_file(tier_folder(session_id), session_id)
+def tier_folder(session_id: str) -> Path:
+    """The folder of the tier a tab works in, for what only reads (= the agent's folder when the tier is not known or has no
+    folder). What writes asks `memo_folder`."""
+    return memo_folder(session_id) or agent_folder(session_id)
 
+
+def memo_path(session_id: str) -> Path | None:
+    """The memo file of a tab, or None when its tier folder is not there (= there is no place to put one)."""
+    folder = memo_folder(session_id)
+    return None if folder is None else memo_file(folder, session_id)
 
 
 def page_file(tier_folder: Path, session_id: str) -> Path:
@@ -56,6 +71,13 @@ def page_file(tier_folder: Path, session_id: str) -> Path:
     return memo_file(tier_folder, session_id).with_name(PAGE_NAME)
 
 
-def page_path(session_id: str) -> Path:
-    """The top page file of a tab (= where it lives, whether or not it exists yet)."""
-    return page_file(tier_folder(session_id), session_id)
+def page_path(session_id: str) -> Path | None:
+    """The top page file of a tab (= where it lives, whether or not it exists yet), or None when its tier folder is not
+    there."""
+    folder = memo_folder(session_id)
+    return None if folder is None else page_file(folder, session_id)
+
+
+def log_not_made(session_id: str, what: str) -> None:
+    """Say in the log that `what` (= the memo or the top page) of a tab was not made, since its tier folder is not there."""
+    logger.info("%s not made: the tier folder of the tab has none session=%s tier=%s", what, session_id, tab_tier(session_id))

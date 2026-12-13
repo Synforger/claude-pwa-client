@@ -15,7 +15,7 @@ from pathlib import Path
 from backend._common import state
 from backend._common.state import atomic_write_text
 from backend.terminal.page_template import fill_template, pages_root_from, template_file
-from backend.terminal.tab_memo import agent_folder, page_path
+from backend.terminal.tab_memo import agent_folder, log_not_made, page_path
 from backend.terminal.tab_tier import tab_tier
 
 logger = logging.getLogger(__name__)
@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 def existing_page(session_id: str) -> Path | None:
     """The top page of a tab, or `None` when it has none yet."""
     path = page_path(session_id)
-    return path if path.is_file() else None
+    return path if path is not None and path.is_file() else None
 
 
 def page_owner(session_id: str) -> str | None:
@@ -52,7 +52,7 @@ def shown_page(session_id: str) -> Path | None:
 
 def make_page(session_id: str) -> Path | None:
     """Make the top page of a tab from its agent's template, when the tab comes from no other tab, its tier is known,
-    the page does not exist yet and the agent has a template. Returns the page that was made, or `None` when nothing
+    the page does not exist yet, the tier has a folder and the agent has a template. Returns the page that was made, or `None` when nothing
     was made."""
     tier = tab_tier(session_id)
     meta = state.sessions_meta.get(session_id)
@@ -61,6 +61,10 @@ def make_page(session_id: str) -> Path | None:
     page = page_path(session_id)
     agent = agent_folder(session_id)
     template = template_file(agent)
+    if page is None:
+        if template.is_file():
+            log_not_made(session_id, "top page")
+        return None
     if page.exists() or not template.is_file():
         return None
     try:
