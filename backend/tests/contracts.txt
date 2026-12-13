@@ -506,7 +506,6 @@ shell/ios/tools/crash-reports/crash-reports.py | backend/tests/tooling/test_ios_
 scripts/ci/python_imports.py | backend/tests/tooling/test_python_imports.py | A file is reached through an import of it, of a module below its package, a relative import or a module's dotted name in a string, however many files apart, and a cycle ends.
 scripts/ci/related_tests.py | backend/tests/tooling/test_related_tests.py | A change runs the tests that reach it and the patrol tests, every test when the path is shared, none for a document, a table or a scenario, and says so when no test names the path.
 scripts/ci/lint_targets.py | backend/tests/tooling/test_lint_targets.py | A change lints only the Python and frontend script files it touched, and every file when a lint's own configuration changed or every test runs.
-scripts/ci/push_event.py | backend/tests/tooling/test_push_event.py | After a push the tests are those of what came after the commit the branch was at before it, which every job of a run reads from the event file and not from a service, and none is read when the file does not name one.
 backend/jsonl/session_status.py | backend/tests/jsonl/test_jsonl_merge_helpers.py | A Stop clears the marks of the tools a tab was running, however many times it arrives.
 
 # --- permission window ---
@@ -521,3 +520,4 @@ backend/permission_window/window_table.py | backend/tests/permission_window/test
 backend/routes/hooks.py | backend/tests/routes/test_hooks_permission_window.py | The `PermissionRequest` hook keeps the window's input and pushes once, only from the tab the conversation is bound to and only for a call not answered yet.
 backend/routes/window_hold_wiring.py | backend/tests/routes/test_window_hold_wiring.py | A kept message is typed as a message again, and a sender that cannot be reached is told by the client's own notice, kept for it while it sleeps with no account clear to run on.
 backend/terminal/routes.py | backend/tests/terminal/test_send_window.py | Text sent while a window is open is kept and nothing is typed, the client's commands are refused, and after a restart the screen and the record decide.
+scripts/ci/run_tests.py | backend/tests/tooling/test_push_base.py | After a push the tests are those of what came after TEST_BASE, which ci.yml passes to every job; a new branch and a commit the clone does not hold run every test, TEST_SELECT=all wins, and a run by hand or by the night runs every test.
