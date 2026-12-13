@@ -30,4 +30,9 @@
   .deck-proposal-head { grid-template-columns: 26px minmax(0, 1fr); }
   .deck-proposal-head .deck-turn-link { grid-column: 2; justify-self: start; }
   .deck-proposal-body { padding-left: 0; }
+  .deck-proposal-field { flex: 1 0 100%; }
 }
+
+.deck-changed-entries { display: flex; flex-direction: column; gap: 10px; width: 100%; margin: 0; padding: 0; list-style: none; }
+.deck-changed-entry { display: flex; flex-direction: column; align-items: flex-start; gap: 3px; padding-left: 10px; border-left: 3px solid var(--deck-level-task); }
+.deck-inbox { display: flex; flex-direction: column; gap: 18px; }
