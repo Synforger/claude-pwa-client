@@ -2592,7 +2592,7 @@ export interface GetDeckOperatorYourTurnResponse {
       book: string
       /** the name the tab gave the bundle, else its day */
       name: string
-      /** the tab that put it forward: the conversation the screen goes to */
+      /** the tab that put forward last (a bundle is one of a tier and a name, whichever of the tier's tabs put rows in it): the conversation the screen goes to */
       tab?: string | null
       /** the one line that says why */
       reason: string

@@ -13,6 +13,7 @@ from backend.deck.proposal import EntryKind, Proposal, ProposalEntry
 from backend.deck.rules.dates import is_valid_date, local_day
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.vocabulary import CLOSED_STATES, State
+from backend.deck.writer import Writer
 
 # The fields of a row a tab may put forward a change of, for the operator to decide (the others it writes itself, or are the operator's).
 CHANGE_FIELDS = ("title", "done_condition", "parent_id", "deadline", "deadline_with")
@@ -63,6 +64,13 @@ def tier_of(proposal: Proposal, first_owner: str | None) -> str | None:
     """The id of the tier that put the proposal forward: the one the backend wrote when the bundle was made, else (a bundle made before
     that was kept) the owner of the row of its first entry. None when neither is there."""
     return proposal.tier or first_owner or None
+
+
+def is_proposer(proposal: Proposal, first_owner: str | None, writer: Writer) -> bool:
+    """Whether the writer may take the proposal back: a tab of the tier that put it forward (the tier of `tier_of`), or the tab that did when
+    the bundle has no tier."""
+    tier = tier_of(proposal, first_owner)
+    return writer.id == proposal.tab or (tier is not None and tier == writer.tier)
 
 
 def default_name(now: str) -> str:

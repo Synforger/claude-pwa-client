@@ -561,13 +561,13 @@ async def post_confirm_entry(request: Request, book: str, proposal: int, entry: 
 
 @router.get("/deck/proposals")
 async def get_proposals(request: Request, tab: str, book: str | None = None) -> dict:
-    """The proposals of the tab that still have something to decide."""
+    """The proposals of the tab's tier that still have something to decide, whichever of its tabs put them forward."""
     caller = await _serve(request, tab)
     found: list[dict[str, Any]] = []
     for declaration, database in await _books(caller, book):
         def read(database: DeckDatabase = database, name: str = declaration.name) -> list[dict[str, Any]]:
             items = read_service.list_items(database)
             labels = read_service.labels_by_item(database)
-            return [shown for shown in proposals_json(name, database, items, labels) if shown["tab"] == caller.tab_id]
+            return [shown for shown in proposals_json(name, database, items, labels) if shown["tier"] == caller.tier_id or shown["tab"] == caller.tab_id]
         found += await _in_thread(read)
     return {"ok": True, "proposals": found}

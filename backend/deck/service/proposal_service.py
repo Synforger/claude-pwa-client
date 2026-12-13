@@ -13,7 +13,7 @@ from backend.deck.item import Item
 from backend.deck.notice import Notice
 from backend.deck.proposal import EntryKind, Proposal, ProposalEntry, ProposalWords
 from backend.deck.refused import Refused
-from backend.deck.rules.proposal_rules import CANCEL, CHANGE_FIELDS, change_problems, changes_left, entry_is_live
+from backend.deck.rules.proposal_rules import CANCEL, CHANGE_FIELDS, change_problems, changes_left, entry_is_live, is_proposer
 from backend.deck.service import item_service
 from backend.deck.service.proposal_attach import proposal_of
 from backend.deck.store import item_rows, proposal_rows
@@ -117,16 +117,18 @@ def _write_entry(connection: sqlite3.Connection, now: str, writer: Writer, entry
 
 def withdraw(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: str | None = None) -> int:
     """The tab that put the proposal forward takes it back: the rows it put forward as provisional are cancelled, the changes it
-    recorded are dropped, and the operator is no longer asked. Only that tab may. → how many entries it took back."""
+    recorded are dropped, and the operator is no longer asked. Any tab of the tier that put the proposal forward may, no other. → how many entries it took back."""
     now = database.stamp(at)
     with database.transaction() as connection:
         bundle = proposal_rows.get_proposal(connection, proposal_id)
         if bundle is None:
             raise Refused(["not_found:proposal"])
-        if bundle.tab != writer.id:
+        entries = proposal_rows.entries_of(connection, proposal_id)
+        first = item_rows.get(connection, entries[0].item_id) if entries else None
+        if not is_proposer(bundle, first.owner if first is not None else None, writer):
             raise Refused(["not_the_proposer"])
         taken = 0
-        for entry in proposal_rows.entries_of(connection, proposal_id):
+        for entry in entries:
             item = item_rows.get(connection, entry.item_id)
             if item is None or not entry_is_live(entry, item):
                 continue
@@ -196,7 +198,7 @@ def hand_over(database: DeckDatabase, proposal_id: int, tab: str) -> None:
         if bundle is None or bundle.tab == tab:
             return
         name, number = bundle.name, 1
-        while proposal_rows.find_proposal(connection, tab, name) is not None:
+        while proposal_rows.find_proposal(connection, tab, bundle.tier, name) is not None:
             number += 1
             name = f"{bundle.name} ({number})"
         proposal_rows.set_tab(connection, proposal_id, tab, name)

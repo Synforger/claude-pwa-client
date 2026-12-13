@@ -2,7 +2,7 @@
 "your turn" and decides one whole or one entry at a time, and the guard judges what a tab puts forward before it is kept."""
 from __future__ import annotations
 
-from backend.tests.deck.deck_env import DECK_TIER_ID, deck_env, make_tree  # noqa: F401
+from backend.tests.deck.deck_env import DECK_TIER_ID, add_child_tab, deck_env, make_tree  # noqa: F401
 
 
 def _error(response) -> tuple[int, str]:
@@ -52,6 +52,23 @@ def test_a_new_bundle_without_its_three_texts_is_refused_with_their_codes_and_no
     assert made.status_code == 200
     again = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {**fields, "title": "Legend"}})
     assert again.status_code == 200 and again.json()["proposal"] == made.json()["proposal"]
+
+
+def test_a_child_tab_of_the_tier_puts_a_row_into_the_bundle_of_its_parent_and_both_read_and_take_it_back(deck_env):
+    ids = make_tree(deck_env)
+    child = add_child_tab(deck_env)
+    first = _row(deck_env, ids, "Map screen")
+    fields = {"level": "task", "parent_id": ids["project"], "title": "Legend", "assignee": "me", "due": "2026-12-10", "done_condition": "it works"}
+    second = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": child, "proposal": "map", "fields": fields})
+    assert second.status_code == 200 and second.json()["proposal"] == first.json()["proposal"]
+    (bundle,) = _proposals(deck_env)
+    assert (bundle["tab"], bundle["tier"], len(bundle["entries"]), bundle["summary"]) == (child, DECK_TIER_ID, 2, TEXTS["summary"])
+    for tab in ("ses_deck", child):
+        mine = deck_env.client.get("/deck/proposals", params={"tab": tab}).json()["proposals"]
+        assert [found["id"] for found in mine] == [bundle["id"]]
+    assert deck_env.client.get("/deck/proposals", params={"tab": "ses_client"}).json()["proposals"] == []
+    taken = deck_env.client.post(f"/deck/proposals/personal/{bundle['id']}/withdraw", json={"tab": "ses_deck"})
+    assert taken.status_code == 200 and taken.json()["taken"] == 2
 
 
 def test_a_change_is_shown_with_what_it_would_write_and_is_written_by_the_operators_decision_only(deck_env):

@@ -28,18 +28,36 @@ export function countsOf(entries) {
   return counts
 }
 
+/** The goal and project steps of the way to the place an entry lands in: the way it carries, or for a move the place it moves to with what is above it in the book. */
+function placeOf(entry, byId) {
+  const moved = entry.changes?.parent_id
+  if (!moved) return entry.path.filter((step) => WAY_LEVELS.has(step.level))
+  if (!moved.to) return []
+  const steps = []
+  for (let row = byId.get(moved.to.id); row; row = byId.get(row.parent_id)) steps.unshift(row)
+  const way = (steps.length > 0 ? steps : [moved.to]).filter((step) => WAY_LEVELS.has(step.level))
+  return way.length > 0 ? way : [moved.to]
+}
+
 /**
- * The places the entries of a bundle land in, as the heading names them: the goal and the project above a row put forward or changed, the
- * parent a moved row goes to; each place once, in the order of the entries.
+ * The places the entries of a bundle land in, as the heading names them: for each goal once, the projects of it, joined with "・"
+ * (`Goal › Project A・Project B`); a place with no goal above it stands alone. A place the entries share is named once, and the places stand
+ * in the order the entries first name them.
+ * @param {import('./proposalData.js').BundleEntry[]} entries
+ * @param {import('./boardData.js').Item[]} [bookRows] the book's rows, which tell the goal above a place a row moves to
  * @returns {string[]}
  */
-export function routeOf(entries) {
-  const places = entries.map((entry) => {
-    const moved = entry.changes?.parent_id
-    if (moved) return moved.to ? moved.to.title : ''
-    return entry.path.filter((step) => WAY_LEVELS.has(step.level)).map((step) => step.title).join(' › ')
-  })
-  return [...new Set(places.filter(Boolean))]
+export function routeOf(entries, bookRows = []) {
+  const byId = new Map(bookRows.map((row) => [row.id, row]))
+  const goals = new Map()
+  for (const entry of entries) {
+    const way = placeOf(entry, byId)
+    const goal = way.find((step) => step.level === 'goal')?.title ?? ''
+    const projects = way.filter((step) => step.level !== 'goal').map((step) => step.title)
+    if (!goals.has(goal)) goals.set(goal, [])
+    for (const title of projects) if (!goals.get(goal).includes(title)) goals.get(goal).push(title)
+  }
+  return [...goals].map(([goal, projects]) => [goal, projects.join('・')].filter(Boolean).join(' › ')).filter(Boolean)
 }
 
 const textOf = (value) => (typeof value === 'string' && value.trim() ? value.trim() : null)

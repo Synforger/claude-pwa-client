@@ -55,6 +55,8 @@ test.describe('golden: the proposals of your turn', () => {
       expect(await cards.count(), 'bundles: one of the open tab, one of the gone tab, the old one, the rows of no bundle').toBe(4)
       expect(await card(page, OPEN).locator('[data-testid=deck-proposal-counts]').innerText()).toBe('足す 2・移す 1・取りやめ 1・直す 1')
       expect(await card(page, OPEN).locator('[data-testid=deck-proposal-by]').innerText()).toBe('AP / Deck · chat golden')
+      // the goal above the place a row moves to comes from the rows of the book, which are read as the view opens: wait for them
+      await expect(card(page, OPEN).locator('[data-testid=deck-proposal-route]'), 'the goal once, its projects joined').toHaveText('行き先: Deck を 1 つの画面で回せるようにする › Deck を作る・Deck の見え方')
       await look(page, testInfo, 'proposals-shut', width)
 
       // the card of the open tab, opened: the list's rows with the signs of what each does, and a row pressed opens its drawer

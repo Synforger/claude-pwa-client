@@ -39,8 +39,8 @@ function whoText(bundle, counterpart, withAgent) {
   return [tier ? tierLabel(tier, { withAgent }) : '', tab].filter(Boolean).join(' · ')
 }
 
-/** @param {{ bundle: object, tab: object | null, withAgent: boolean, t: Function }} props `tab` is the tab that put the bundle forward, from the list of tabs */
-export default function ProposalCard({ bundle, tab, withAgent, t }) {
+/** @param {{ bundle: object, tab: object | null, withAgent: boolean, bookRows: object[], t: Function }} props `tab` is the tab that put the bundle forward, from the list of tabs, `bookRows` the rows of the bundle's book (empty before they are read) */
+export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
   const loose = bundle.id === null
   const counterpart = counterpartOf(bundle.tab, tab)
   const { go, opening, error: openError } = useGoToConversation(counterpart, null, loose ? null : { book: bundle.book, id: bundle.id })
@@ -49,7 +49,7 @@ export default function ProposalCard({ bundle, tab, withAgent, t }) {
   const [error, setError] = useState(null)
   const counts = countsText(bundle.entries, t)
   const heading = loose ? t('deck.proposal_loose_title', { count: bundle.entries.length }) : bundle.summary || counts
-  const places = routeOf(bundle.entries)
+  const places = routeOf(bundle.entries, bookRows)
   const who = whoText(bundle, counterpart, withAgent)
 
   const decide = async () => {

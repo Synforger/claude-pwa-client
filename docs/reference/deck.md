@@ -285,7 +285,7 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 提案の語: `add`・`set`・`cancel` に `--proposal <束の名>` を付けると、 書かずに提案 (上の「提案」) として出します。 まだ無い束を作る時は `--summary <この提案が何をするかの 1 文>`・`--reason <なぜかの 1 行>`・`--context <提案に至った会話の要点。 @file も可>` の 3 つが全部要り、 1 つでも無ければ backend が `proposal_summary_missing`・`proposal_reason_missing`・`proposal_context_missing` で断って何も書きません (今ある束に足す 2 回目からは要りません)。 `add` は `POST /deck/proposals/{book}/rows` (`--reason` は束の理由の 1 行)、
 `set` は `.../changes` (出せる欄は `--title`・`--done-condition`・`--deadline`・`--deadline-with` と、 `--parent` による親の付け替え。 `--parent` は `--proposal` と一緒の時だけ書けます)、
 `cancel` は `.../changes` に取りやめの理由 (`--reason`。 必須) を載せます。 提案は操作者の言葉に頼らないので、 `--operator-said` と `--operator-quote` は付けられません。
-`proposals [--book B]` はこのタブが出してまだ決まっていない束を、 `withdraw <束の番号>` は出したタブだけが束を取り下げる口です
+`proposals [--book B]` はこのタブの段が出してまだ決まっていない束 (同じ段の別のタブが出した物も) を、 `withdraw <束の番号>` はその段のタブが束を取り下げる口です
 (束は `proposals` が出す `束 personal/2` の形でも、 番号の `2` だけでも書けます。 `decide` も同じです。 仮の目標を含む束も取り下げられます)。
 `decide <束の番号> [--entry N] [--book B] --operator-said | --operator-quote <原文>` は、 操作者がチャットで「推奨どおりに」と言った時に、 その言葉を添えて束を決める口です
 (`--entry` は項目を 1 つだけ決めます)。 言葉の無い `decide` は CLI でも断ります。 決めた束の仮の行は todo になり、 変更 (親の付け替えを含む) は書かれます。
@@ -412,7 +412,7 @@ Deck が作ったフォークのタブを行が閉じてから残す日数 (`bac
 
 タブが「これを足したい・直したい」と操作者に出す物を、 1 回の提案 (束) として持ちます。 操作者が決めるまで行は書き換わりません。
 
-- **束**: タブごと・名前ごとに 1 つです (名を省くとその日の日付)。 束は出したタブ・名前・理由の 1 行 (`reason`)・何をする提案かの 1 文 (`summary`。 画面の見出し)・提案に至った会話の要点 (`context`。 操作者の言葉があれば原文の引用、
+- **束**: 段ごと・名前ごとに 1 つです (名を省くとその日の日付)。 同じ段の子のタブ・フォーク・入れ替えの後の会話が同じ名で出した物は、 1 つの束に入ります。 別の段は同じ名でも別の束です。 束は最後に足したタブ (`tab`。 「会話へ ›」の行き先)・名前・理由の 1 行 (`reason`)・何をする提案かの 1 文 (`summary`。 画面の見出し)・提案に至った会話の要点 (`context`。 操作者の言葉があれば原文の引用、
   無ければタブがなぜ要ると見たかの 2〜3 行)・出したタブの段の id (`tier`。 束を作る時に backend が出したタブの段から書き、 タブには書かせません)・出した時刻を持ち、 中に項目 (entry) が入ります。
   `summary`・`reason`・`context` は、 まだ無い束を作る口 (`POST /deck/proposals/{book}/rows` と `.../changes`) が 3 つとも要求し、 無ければ `400 deck_refused` の `proposal_summary_missing`・`proposal_reason_missing`・`proposal_context_missing` で断ります。 前から在る束は 3 欄とも空のまま読めます
   項目は 2 種類で、 足す行 (`add`。 状態が仮の行) と、 今ある行の変更 (`change`。 題・完了の条件・親・締切・誰との約束・取りやめの理由の中から、 変えたい欄だけ) です。

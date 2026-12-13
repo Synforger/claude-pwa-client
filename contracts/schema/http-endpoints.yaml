@@ -2579,7 +2579,7 @@ endpoints:
 
   - method: POST
     path: /deck/proposals/{book}/{proposal}/withdraw
-    description: "the tab that put a proposal forward takes it back: its provisional rows are cancelled and its recorded changes dropped (= `tabs deck withdraw <proposal>`)"
+    description: "a tab of the tier that put a proposal forward takes it back: its provisional rows are cancelled and its recorded changes dropped (= `tabs deck withdraw <proposal>`)"
     request_body:
       type: object
       properties:
@@ -2671,7 +2671,7 @@ endpoints:
     auth: localhost
     caller: agent
     invariants:
-      - "only the proposals the tab put forward itself; a proposal with nothing left to decide is not listed"
+      - "the proposals of the tab's tier (whichever of its tabs put them forward); a proposal with nothing left to decide is not listed"
     implementation: backend/routes/deck.py
 
   - method: POST
@@ -2951,7 +2951,7 @@ endpoints:
               id:         { type: integer, nullable: true, description: "null for the bundle of provisional rows that are in no proposal" }
               book:       { type: string }
               name:       { type: string, description: "the name the tab gave the bundle, else its day" }
-              tab:        { type: string, nullable: true, description: "the tab that put it forward: the conversation the screen goes to" }
+              tab:        { type: string, nullable: true, description: "the tab that put forward last (a bundle is one of a tier and a name, whichever of the tier's tabs put rows in it): the conversation the screen goes to" }
               reason:     { type: string, description: "the one line that says why" }
               summary:    { type: string, description: "the one sentence that says what the proposal does; empty for a bundle made before it was kept, and for the bundle of provisional rows that are in no proposal" }
               context:    { type: string, description: "the gist of the conversation the proposal came out of; empty for a bundle made before it was kept" }

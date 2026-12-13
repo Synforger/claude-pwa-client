@@ -24,8 +24,14 @@ def get_proposal(connection: sqlite3.Connection, proposal_id: int) -> Proposal |
     return None if row is None else _proposal(row)
 
 
-def find_proposal(connection: sqlite3.Connection, tab: str, name: str) -> Proposal | None:
-    row = connection.execute("SELECT * FROM proposals WHERE tab = ? AND name = ?", (tab, name)).fetchone()
+def find_proposal(connection: sqlite3.Connection, tab: str, tier: str, name: str) -> Proposal | None:
+    """The bundle of the tier `tier` named `name`, whichever of its tabs made it. A bundle made before the tier was kept (its tier is empty)
+    is the one of the tab `tab` and that name, when the tier has none."""
+    if tier:
+        row = connection.execute("SELECT * FROM proposals WHERE tier = ? AND name = ? ORDER BY id LIMIT 1", (tier, name)).fetchone()
+        if row is not None:
+            return _proposal(row)
+    row = connection.execute("SELECT * FROM proposals WHERE tab = ? AND name = ? AND tier = ''", (tab, name)).fetchone()
     return None if row is None else _proposal(row)
 
 
@@ -49,6 +55,14 @@ def set_words(connection: sqlite3.Connection, proposal_id: int, *, reason: str, 
 def set_tab(connection: sqlite3.Connection, proposal_id: int, tab: str, name: str) -> None:
     """Hand the proposal to `tab`, under `name` (the table holds one bundle of a name for a tab)."""
     connection.execute("UPDATE proposals SET tab = ?, name = ? WHERE id = ?", (tab, name, proposal_id))
+
+
+def set_proposer(connection: sqlite3.Connection, proposal_id: int, tab: str, tier: str) -> None:
+    """The tab that put the bundle forward last, and its tier (the one the bundle had when it was made before the tier was kept). A bundle of the
+    same name that was made before the tier was kept, for that tab, is put aside under another name: the table holds one bundle of a name for a tab."""
+    name = connection.execute("SELECT name FROM proposals WHERE id = ?", (proposal_id,)).fetchone()["name"]
+    connection.execute("UPDATE proposals SET name = name || ' (before)' WHERE tab = ? AND name = ? AND tier = '' AND id != ?", (tab, name, proposal_id))
+    connection.execute("UPDATE proposals SET tab = ?, tier = ? WHERE id = ?", (tab, tier, proposal_id))
 
 
 def entries_of(connection: sqlite3.Connection, proposal_id: int) -> list[ProposalEntry]:

@@ -8,6 +8,8 @@ import ProposalCard from './ProposalCard.jsx'
 import { hasSeveralAgents } from './tierId.js'
 import { useBoard } from './useBoard.js'
 
+const NO_ROWS = Object.freeze([])
+
 function Column({ name, title, count, children }) {
   return (
     <section className="deck-group" data-testid={`deck-inbox-${name}`}>
@@ -28,7 +30,7 @@ export default function Inbox({ bundles, changes, tabOf, loaded, t }) {
       <Column name="proposals" title={t('deck.inbox_proposals')} count={bundles.length}>
         {loaded && bundles.length === 0 && <p className="dim" data-testid="deck-proposals-empty">{t('deck.proposal_empty')}</p>}
         <div className="deck-group-rows">
-          {bundles.map((bundle) => <ProposalCard key={bundleKey(bundle)} bundle={bundle} tab={tabOf(bundle.tab)} withAgent={withAgent} t={t} />)}
+          {bundles.map((bundle) => <ProposalCard key={bundleKey(bundle)} bundle={bundle} tab={tabOf(bundle.tab)} withAgent={withAgent} bookRows={books.find((book) => book.name === bundle.book)?.items ?? NO_ROWS} t={t} />)}
         </div>
       </Column>
       <Column name="changed" title={t('deck.inbox_changed')} count={cards.length}>

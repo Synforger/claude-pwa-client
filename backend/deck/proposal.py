@@ -17,8 +17,8 @@ class EntryKind(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class Proposal:
-    """`tab` is the tab that put it forward (and whose conversation the operator goes to), `name` the bundle's name (the day when the
-    tab gave none), `reason` the one line that says why, `summary` the one sentence that says what the proposal does, `context` the
+    """`tab` is the tab that put forward last (and whose conversation the operator goes to), `name` the bundle's name (the day when the
+    tab gave none; one bundle of a name for a tier, whichever of its tabs put rows in it), `reason` the one line that says why, `summary` the one sentence that says what the proposal does, `context` the
     gist of the conversation it came out of (the operator's words quoted when there are some, else why the tab saw it was needed), `tier`
     the id of the tier the tab works in, which the backend wrote when the bundle was made. A bundle made before these three were kept
     holds them empty."""

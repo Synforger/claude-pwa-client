@@ -378,9 +378,10 @@ describe('the proposals', () => {
 
   it('shows a proposal shut as one card read like a pull request: what it does as the heading, the counts and the places under it, who put it forward, why, and out of what talk', async () => {
     await proposalsView()
+    await waitFor(() => expect(getBoardSnapshot().loaded).toBe(true))
     expect(textOf(card(), 'deck-proposal-title')).toBe('Put a map screen under Deck core and tidy three of its tasks')
     expect(textOf(card(), 'deck-proposal-counts')).toBe('add 1 · move 1 · cancel 1 · change 1')
-    expect(textOf(card(), 'deck-proposal-route')).toBe('Goes to: Ship Deck › Deck core / Deck views')
+    expect(textOf(card(), 'deck-proposal-route')).toBe('Goes to: Ship Deck › Deck core・Deck views')
     expect(textOf(card(), 'deck-proposal-by')).toBe('AP / Deck · Deck tab')
     expect(textOf(card(), 'deck-proposal-reason')).toBe('Why: The week needs a map of the screens')
     expect(textOf(card(), 'deck-proposal-context')).toBe('From the conversation: operator: "the week has no map of the screens"\nthe tab saw three tasks that no longer fit')
