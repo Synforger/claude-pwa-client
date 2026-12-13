@@ -5,9 +5,10 @@
 // アプリが完全終了していても OS が SW を起こしてくれるので届く。
 
 // アプリシェル (HTML / JS / CSS) のキャッシュ世代名。 名前が変わると activate で旧世代を全削除し
-// (= 確実な刷新経路)、 controllerchange で 1 回自動リロードして全 client が最新 bundle へ移る。
+// (= 確実な刷新経路)、 controllerchange で全 client へ新しい bundle の存在を知らせる。
 // sw.js は backend が no-cache で配信するので、 新しい sw.js は PWA 起動時に必ず取得される。
-// 開いたままの画面は、 前面へ戻った時と一定の間隔で更新を確かめる (= src/_common/appUpdate.js)。
+// 開いたままの画面は、 前面へ戻った時と一定の間隔で更新を確かめ、 見られていない時に新しい bundle へ移る
+// (= src/_common/appUpdate.js)。 見られている間の画面は、 この service worker も読み込み直さない。
 //
 // 名前は build が決める: 下の置き場所を、 その build の bundle の file 名 (= 中身の hash 入り) と
 // 本 file の中身から作った hash で置き換える (= frontend/build/stampServiceWorker.js、 vite plugin)。
@@ -21,10 +22,15 @@ const SHELL_CACHE = 'claude-pwa-shell-__BUILD_ID__'
 // 外し忘れると、 PWA の画面ごと開いた HTML が `/` として保存され、 圏外で開くと本体の代わりにそれが出る。
 const EMBEDDED_PREFIXES = ['/moonlight/', '/ext/', '/file/']
 
-// Screens that run `src/_common/appUpdate.js` move themselves to a new build, and say so with a message of this type
-// (`announceSelfUpdating`). A screen of an older build has no such code and no check of its own: it would run on for as
-// long as the browser keeps it. So when a new worker takes over, it reloads the screens that did not announce.
+// Screens that run `src/_common/appUpdate.js` move themselves to a new build (when nobody is looking at them), and say
+// so with a message of this type (`announceSelfUpdating`). A screen of an older build has no such code and no check of
+// its own: it would run on for as long as the browser keeps it. So when a new worker takes over, it reloads the screens
+// of the client that did not announce and are hidden.
 const SELF_UPDATING_MESSAGE = 'self-updating'
+
+// The only path the client's own screen is served at (the entry page, with or without a `?ses=` deep link). Other tools
+// serve their pages under the same scope (`/pptx/`, ...): they are not the client's builds and are never moved.
+const CLIENT_SCREEN_PATH = '/'
 
 // How long the new worker waits after claiming its screens before it moves those that did not announce: a screen that
 // runs the announcing code answers the takeover (controllerchange) at once (measured on WebKit: the announcement
@@ -55,23 +61,29 @@ self.addEventListener('activate', (event) => {
   })())
 })
 
-// Reloads every top-level screen this worker controls that did not announce itself, onto the entry page the network
-// serves now, and records which ones in the backend's log. Screens embedded from the folders the worker never touches
-// (`EMBEDDED_PREFIXES`) and frames are left alone. The reloads are started and not awaited: the browser answers a
-// navigation through the worker, and only once the worker has finished activating, so waiting for one here would wait
-// for this very activation.
+// Reloads every screen of the client this worker controls that did not announce itself and is hidden (= nobody sees
+// the reload), onto the entry page the network serves now, and records in the backend's log which ones, and how many it
+// left alone: `skippedVisible` (= someone is looking at it; a new build waits until it is hidden) and `skippedOther`
+// (= not the client's screen: another tool's page or an embedded app). Frames are not screens and are not counted. The
+// reloads are started and not awaited: the browser answers a navigation through the worker, and only once the worker
+// has finished activating, so waiting for one here would wait for this very activation.
 async function moveScreensThatCannotMoveThemselves() {
   const screens = await self.clients.matchAll({ type: 'window', includeUncontrolled: false })
   const moved = []
+  let skippedVisible = 0
+  let skippedOther = 0
   for (const screen of screens) {
     if (screen.frameType && screen.frameType !== 'top-level') continue
     if (selfUpdating.has(screen.id)) continue
     const { pathname } = new URL(screen.url)
-    if (EMBEDDED_PREFIXES.some((prefix) => pathname.startsWith(prefix))) continue
+    if (pathname !== CLIENT_SCREEN_PATH) { skippedOther += 1; continue }
+    if (screen.visibilityState !== 'hidden') { skippedVisible += 1; continue }
     moved.push(pathname)
     screen.navigate(screen.url).catch(() => diagLog('update:sw-navigate-failed', { path: pathname }))
   }
-  if (moved.length > 0) diagLog('update:sw-navigate', { moved, announced: selfUpdating.size, controlled: screens.length })
+  if (moved.length + skippedVisible + skippedOther > 0) {
+    diagLog('update:sw-navigate', { moved, announced: selfUpdating.size, controlled: screens.length, skippedVisible, skippedOther })
+  }
 }
 
 // アプリシェルの fetch 戦略 (= 2026-07-09 再改定、 「更新地獄」 の根治)。

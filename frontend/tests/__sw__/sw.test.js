@@ -113,13 +113,15 @@ describe('sw.js fetch strategy', () => {
 })
 
 
-// A screen as `clients.matchAll` gives it: it can be told to navigate, and says what kind of frame it is.
-function screenAt(id, pathname, { frameType = 'top-level', fails = false } = {}) {
+// A screen as `clients.matchAll` gives it: it can be told to navigate, and says what kind of frame it is and whether
+// anybody sees it (a screen is hidden unless a test says it is seen).
+function screenAt(id, pathname, { frameType = 'top-level', fails = false, visibilityState = 'hidden' } = {}) {
   const navigated = []
   return {
     id,
     url: `${ORIGIN}${pathname}`,
     frameType,
+    visibilityState,
     navigated,
     navigate: (url) => { navigated.push(url); return fails ? Promise.reject(new Error('refused')) : Promise.resolve({}) },
   }
@@ -141,13 +143,49 @@ function announce(sw, id) {
 }
 
 describe('sw.js moves the screens that cannot move themselves, when a new worker takes over', () => {
-  it('reloads a screen that did not announce, onto its own address, and records it', async () => {
+  it('reloads a hidden screen that did not announce, onto its own address, and records it', async () => {
     const old = screenAt('c1', '/?ses=ses_a')
     const sw = loadSw({ replacing: true, screens: [old] })
     await install(sw)
     await activate(sw)
     expect(old.navigated).toEqual([`${ORIGIN}/?ses=ses_a`])
-    expect(sw.logs).toEqual([{ stage: 'update:sw-navigate', moved: ['/'], announced: 0, controlled: 1 }])
+    expect(sw.logs).toEqual([
+      { stage: 'update:sw-navigate', moved: ['/'], announced: 0, controlled: 1, skippedVisible: 0, skippedOther: 0 },
+    ])
+  })
+
+  it('leaves a screen somebody is looking at alone, and counts it', async () => {
+    const seen = screenAt('c1', '/?ses=ses_a', { visibilityState: 'visible' })
+    const hidden = screenAt('c2', '/')
+    const sw = loadSw({ replacing: true, screens: [seen, hidden] })
+    await install(sw)
+    await activate(sw)
+    expect(seen.navigated).toEqual([])
+    expect(hidden.navigated).toHaveLength(1)
+    expect(sw.logs).toEqual([
+      { stage: 'update:sw-navigate', moved: ['/'], announced: 0, controlled: 2, skippedVisible: 1, skippedOther: 0 },
+    ])
+  })
+
+  it('leaves a screen alone when it cannot say whether it is seen', async () => {
+    const unknown = screenAt('c1', '/', { visibilityState: null })
+    const sw = loadSw({ replacing: true, screens: [unknown] })
+    await install(sw)
+    await activate(sw)
+    expect(unknown.navigated).toEqual([])
+  })
+
+  it("leaves the pages of other tools alone even when they are hidden, and counts them", async () => {
+    const other = [screenAt('c1', '/pptx/'), screenAt('c2', '/pptx/deck/index.html'), screenAt('c3', '/some/page')]
+    const client = screenAt('c4', '/')
+    const sw = loadSw({ replacing: true, screens: [...other, client] })
+    await install(sw)
+    await activate(sw)
+    expect(other.flatMap((screen) => screen.navigated)).toEqual([])
+    expect(client.navigated).toHaveLength(1)
+    expect(sw.logs).toEqual([
+      { stage: 'update:sw-navigate', moved: ['/'], announced: 0, controlled: 4, skippedVisible: 0, skippedOther: 3 },
+    ])
   })
 
   it('waits before it moves anything, so a screen has time to announce', async () => {
@@ -178,27 +216,29 @@ describe('sw.js moves the screens that cannot move themselves, when a new worker
     expect(sw.logs).toEqual([])
   })
 
-  it('leaves frames and the embedded apps alone', async () => {
+  it('leaves frames and the embedded apps alone, and counts the apps but not the frames', async () => {
     const frame = screenAt('c1', '/', { frameType: 'nested' })
     const embedded = [screenAt('c2', '/ext/fixture/'), screenAt('c3', '/moonlight/'), screenAt('c4', '/file/page.html')]
     const sw = loadSw({ replacing: true, screens: [frame, ...embedded] })
     await install(sw)
     await activate(sw)
     expect([frame, ...embedded].flatMap((screen) => screen.navigated)).toEqual([])
-    expect(sw.logs).toEqual([])
+    expect(sw.logs).toEqual([
+      { stage: 'update:sw-navigate', moved: [], announced: 0, controlled: 4, skippedVisible: 0, skippedOther: 3 },
+    ])
   })
 
   it('keeps going when one screen refuses, and records what it started and what failed', async () => {
-    const refuses = screenAt('c1', '/a', { fails: true })
-    const fine = screenAt('c2', '/b')
+    const refuses = screenAt('c1', '/', { fails: true })
+    const fine = screenAt('c2', '/')
     const sw = loadSw({ replacing: true, screens: [refuses, fine] })
     await install(sw)
     await activate(sw)
     await new Promise((resolve) => setTimeout(resolve, 0))
     expect(fine.navigated).toHaveLength(1)
     expect(sw.logs).toEqual([
-      { stage: 'update:sw-navigate', moved: ['/a', '/b'], announced: 0, controlled: 2 },
-      { stage: 'update:sw-navigate-failed', path: '/a' },
+      { stage: 'update:sw-navigate', moved: ['/', '/'], announced: 0, controlled: 2, skippedVisible: 0, skippedOther: 0 },
+      { stage: 'update:sw-navigate-failed', path: '/' },
     ])
   })
 
