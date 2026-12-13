@@ -1840,6 +1840,8 @@ export interface PostDeckItemsBookItemAnswerRequest {
   tab: string
   answer: string
   at?: string | null
+  /** keep with the row what the operator last typed in the tab's conversation, which the backend reads from the record (= `tabs deck answer --operator-said`) */
+  operator_said?: boolean | null
 }
 
 /** POST /deck/items/{book}/{item}/answer response */
@@ -2401,6 +2403,8 @@ export interface GetDeckOperatorYourTurnResponse {
           level: string
           title: string
         })[]
+      /** the tab that made the row (the writer of the first line of its record, when it is a tab): the conversation the screen goes to for a row with no counterpart_tab */
+      made_by?: string | null
     })[]
   /** how many rows are in `open` (the number on the screen's band) */
   count: number

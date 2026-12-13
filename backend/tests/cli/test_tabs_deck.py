@@ -328,6 +328,20 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     assert code == 1 and "human_answer_required" in err
 
 
+def test_answer_with_operator_said_asks_the_backend_to_read_the_operators_words(deck_env, monkeypatch, capsys) -> None:
+    make_tree(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "no, keep it")
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    code, _, err = _run(call, capsys, "ask", "Spend the money?", "--due", "2099-12-01", "--recommendation", "yes", "--candidates", "yes,no",
+                        "--box3")
+    assert (code, err) == (0, "")
+    (waiting,) = [entry["item"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["open"]]
+    code, _, err = _run(call, capsys, "answer", str(waiting["id"]), "no", "--operator-said")
+    assert (code, err) == (0, "")
+    (answered,) = deck_env.screen.get("/deck/operator/your-turn").json()["answered"]
+    assert (answered["item"]["answer"], answered["item"]["done_evidence"]) == ("no", "operator said: no, keep it")
+
+
 def test_mine_says_which_rows_are_assigned_and_which_are_under_an_owned_project(deck_env, monkeypatch, capsys) -> None:
     ids = make_tree(deck_env)
     call = _through(deck_env, "ses_deck", monkeypatch)

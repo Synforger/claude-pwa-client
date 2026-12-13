@@ -30,6 +30,7 @@ function Group({ name, title, count, heads, children }) {
 function ColumnHeads({ t }) {
   return (
     <div className="deck-turn-heads" aria-hidden="true" data-testid="deck-turn-heads">
+      <span className="deck-turn-head-toggle" />
       {COLUMNS.map((name) => <span key={name} className={`deck-turn-head-${name}`}>{t(`deck.turn_col_${name}`)}</span>)}
     </div>
   )
@@ -40,7 +41,8 @@ export default function YourTurn() {
   const { loaded, turn, readFailure, reload } = useYourTurn()
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
-  const tabOf = (entry) => tabs[entry.item.counterpart_tab] || null
+  // The tab a row talks with: its counterpart, else (a provisional row) the tab that made it.
+  const tabOf = (entry) => tabs[entry.item.counterpart_tab || entry.made_by] || null
   const today = todayText()
   const { open, provisional, answered } = turn
 

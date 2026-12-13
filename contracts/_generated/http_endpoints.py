@@ -1019,6 +1019,7 @@ class PostDeckItemsBookItemAnswerRequest(BaseModel):
     tab: str
     answer: str
     at: Optional[str] = None
+    operator_said: Optional[bool] = None  # keep with the row what the operator last typed in the tab's conversation, which the backend reads from the record (= `tabs deck answer --operator-said`)
 
 
 class PostDeckItemsBookItemAnswerResponse(BaseModel):

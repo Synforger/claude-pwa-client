@@ -45,7 +45,7 @@ def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer
 def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]:
     if before.state is State.PROVISIONAL and after.state is not State.CANCELLED and not writer.is_human:
         return ["operator_only:confirm_provisional"]
-    if after.state is State.DONE and before.needs_human and not writer.is_human:
+    if after.state is State.DONE and before.needs_human and not writer.answers_for_human:
         return ["human_answer_required"]
     if after.state is State.DONE and not writer.is_human and not _may_close(before, writer):
         return [f"not_the_closer:{before.level.value}"]

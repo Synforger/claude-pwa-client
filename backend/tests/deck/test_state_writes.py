@@ -220,6 +220,33 @@ def test_the_tab_that_holds_a_question_records_what_the_operator_said_in_its_con
     assert [e.writer_kind.value for e in lines(database, held, EventKind.STATE_CHANGED)] == ["tab"]
 
 
+def test_a_tab_that_carries_the_operators_words_answers_a_row_that_needs_a_human_and_the_row_keeps_them(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    held = question(database, ids, needs_human=True, done_evidence="decided in the call")
+    result = item_service.answer_item(database, ALPHA.with_operator_said("take the cheaper one"), held, "cheaper")
+    assert (result.item.state, result.item.answer) == (State.DONE, "cheaper")
+    assert result.item.done_evidence == "decided in the call\noperator said: take the cheaper one"
+    assert [e.writer_kind.value for e in lines(database, held, EventKind.ANSWERED)] == ["tab"]
+    assert result.item.needs_human is True
+
+
+def test_the_operators_words_open_the_answer_of_the_tab_that_holds_the_row_and_no_other_door(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    held = question(database, ids, needs_human=True)
+    stranger = tab("beta", "tab-beta").with_operator_said("yes")
+    assert codes(lambda: item_service.answer_item(database, stranger, held, "a")) == ["not_the_closer:subtask"]
+    assert codes(lambda: item_service.update_item(database, ALPHA.with_operator_said("yes"), held, {"needs_human": False})) == ["human_only:needs_human"]
+    assert read_service.get_item(database, held).state is State.TODO and read_service.get_item(database, held).done_evidence is None
+
+
+def test_the_words_of_the_operator_are_not_kept_for_a_row_a_tab_may_answer_by_itself_unless_it_carries_them(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    plain = question(database, ids)
+    assert item_service.answer_item(database, ALPHA, plain, "a").item.done_evidence is None
+    carried = question(database, ids)
+    assert item_service.answer_item(database, ALPHA.with_operator_said("a, please"), carried, "a").item.done_evidence == "operator said: a, please"
+
+
 def test_a_stranger_tab_cannot_answer_a_row_it_does_not_hold(database: DeckDatabase) -> None:
     ids = build_tree(database)
     held = question(database, ids)

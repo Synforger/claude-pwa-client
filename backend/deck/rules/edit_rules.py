@@ -25,7 +25,7 @@ def edit_problems(before: Item, after: Item, parent: Item | None, writer: Writer
     """The codes of everything wrong with changing `before` into `after` by `writer`."""
     problems: list[str] = []
     if before.needs_human and not writer.is_human:
-        if after.answer != before.answer:
+        if after.answer != before.answer and not writer.answers_for_human:
             problems.append("human_answer_required")
         if not after.needs_human:
             problems.append("human_only:needs_human")

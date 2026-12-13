@@ -1,5 +1,5 @@
 // The doors of the operator's side of Deck (`/deck/operator/*`) the screen calls: read "your turn", answer a row, confirm a
-// provisional one, read the rows and the 7-day outlook and the calendar, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
+// provisional one, open the tab of a row, read the rows and the 7-day outlook and the calendar, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
 // The tab doors (`/deck/*`) are not used here: the guard closes the operator's doors to the tabs, and the screen is the only caller.
 
 import { apiFetch } from '../../_common/api.js'
@@ -9,6 +9,7 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorAnswerResponse} AnswerResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorConfirmResponse} ConfirmResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsResponse} ItemsResponse */
+/** @typedef {{ ok: boolean, tab: string, title: string, was: 'asleep' | 'running', opened: boolean, fork: boolean }} OpenTabResponse the answer of `POST /deck/operator/tabs/{tab}/open` */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorOutlookResponse} OutlookResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookReorderResponse} ReorderResponse */
 
@@ -64,6 +65,16 @@ export function fetchYourTurn(books, signal) {
  */
 export function postAnswer({ book, id, text, recommend }) {
   return call('/deck/operator/answer', postJson(recommend ? { book, item_id: id, recommend: true } : { book, item_id: id, text }))
+}
+
+/**
+ * Open the tab of a row so that the screen can move to its conversation: a tab asleep, or with no claude running, is started in its own
+ * conversation; one that runs is left. A tab that is gone is `DeckApiError('deck_tab_gone')`.
+ * @param {string} tab
+ * @returns {Promise<OpenTabResponse>}
+ */
+export function postOpenTab(tab) {
+  return call(`/deck/operator/tabs/${encodeURIComponent(tab)}/open`, postJson({}))
 }
 
 /**

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { answerBodyOf, answerDraftOf, counterpartOf, dueMarkOf, rowOf, stampText, todayText } from '../../../src/features/deck/yourTurnRow.js'
+import { counterpartOf, dueMarkOf, needsOpening, rowOf, stampText, todayText } from '../../../src/features/deck/yourTurnRow.js'
 import { ANSWERED, DECISION, FORK_TALK, OPEN_TALK, PROVISIONAL, QUESTION } from './sampleYourTurn.js'
 
 const TODAY = '2026-12-13'
@@ -65,24 +65,36 @@ describe('counterpartOf', () => {
   })
 })
 
-describe('the answer field of a human-only row', () => {
-  it('opens with the recommendation of the row, and empty when the row has none', () => {
-    expect(answerDraftOf(DECISION.item)).toBe('Yes')
-    expect(answerDraftOf({ recommendation: '  ' })).toBe('')
-    expect(answerDraftOf({ recommendation: null })).toBe('')
+describe('needsOpening', () => {
+  it('is true for a tab that is gone from the list or sleeps, and false for one that is open and awake', () => {
+    expect(needsOpening(counterpartOf('x', null))).toBe(true)
+    expect(needsOpening(counterpartOf('x', { id: 'x', title: 't', asleep: true }))).toBe(true)
+    expect(needsOpening(counterpartOf('x', { id: 'x', title: 't' }))).toBe(false)
+    expect(needsOpening(counterpartOf('f', { id: 'f', title: 'fork', parent_id: 'p' }))).toBe(false)
+  })
+})
+
+describe('what the drawer shows', () => {
+  it('holds the candidates, the recommendation, who the deadline is with, why the row was asked and the proof of the operator\'s words', () => {
+    const row = rowOf(QUESTION, TODAY)
+    expect(row.candidates).toEqual(['Under the boundary', 'In the state folder'])
+    expect(row.recommendation).toBe('Under the boundary')
+    expect(row.deadlineWith).toBe('the operator')
+    expect(row.why).toBe('The books must live where the guard can read them')
+    expect(row.needsHuman).toBe(true)
+    const said = { ...ANSWERED, item: { ...ANSWERED.item, done_evidence: 'operator said: rows' } }
+    expect(rowOf(said, TODAY).evidence).toBe('operator said: rows')
   })
 
-  it('sends the recommendation as the recommendation while the words are still it, and the words once they differ', () => {
-    expect(answerBodyOf('Yes', 'Yes')).toEqual({ recommend: true })
-    expect(answerBodyOf('Yes', ' Yes ')).toEqual({ recommend: true })
-    expect(answerBodyOf('Yes', 'Yes, once')).toEqual({ text: 'Yes, once' })
-    expect(answerBodyOf('', 'No')).toEqual({ text: 'No' })
+  it('takes the purpose when the row has no description, and nothing otherwise', () => {
+    expect(rowOf({ ...QUESTION, item: { ...QUESTION.item, description: null, purpose: 'to ship' } }, TODAY).why).toBe('to ship')
+    expect(rowOf(OPEN_TALK, TODAY).why).toBe('')
   })
 
-  it('has nothing to send for an empty field', () => {
-    expect(answerBodyOf('Yes', '')).toBeNull()
-    expect(answerBodyOf('Yes', '   ')).toBeNull()
-    expect(answerBodyOf('', '')).toBeNull()
+  it('talks to the tab of the row, else to the tab that made it', () => {
+    expect(rowOf(PROVISIONAL, TODAY).counterpart).toBe('tab-deck')
+    expect(rowOf({ ...PROVISIONAL, made_by: null }, TODAY).counterpart).toBeNull()
+    expect(rowOf({ ...PROVISIONAL, item: { ...PROVISIONAL.item, counterpart_tab: 'tab-own' } }, TODAY).counterpart).toBe('tab-own')
   })
 })
 

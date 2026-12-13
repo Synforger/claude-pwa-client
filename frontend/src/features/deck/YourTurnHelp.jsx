@@ -1,11 +1,11 @@
-// The "?" of the your-turn screen and the short explanation it opens: the name tags of the four levels, what a press on a row does, the one
-// button of a row only a human can finish, and the marks of the tab column.
+// The "?" of the your-turn screen and the short explanation it opens: the name tags of the four levels, the drawer of a row, what a press on a row does, the 🔒 of a row only a human
+// can finish, and the marks of the tab column.
 
 import { useState } from 'react'
 import LevelTag from './LevelTag.jsx'
 
 const LEVELS = ['goal', 'project', 'task', 'subtask']
-const NOTES = ['deck.turn_help_way', 'deck.turn_help_talk', 'deck.turn_help_human', 'deck.turn_help_tab']
+const NOTES = ['deck.turn_help_way', 'deck.turn_help_drawer', 'deck.turn_help_talk', 'deck.turn_help_human', 'deck.turn_help_tab']
 
 export default function YourTurnHelp({ t }) {
   const [open, setOpen] = useState(false)

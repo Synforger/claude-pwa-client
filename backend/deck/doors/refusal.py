@@ -21,7 +21,7 @@ _NOT_FILLED = {
 }
 _FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
-                      "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators")
+                      "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words")
 
 
 def status_of(codes: list[str]) -> int:
@@ -41,8 +41,15 @@ def raise_refused(error: Refused) -> NoReturn:
     codes = list(error.codes)
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
-    raise_error(status_of(codes), "deck_refused", f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}", codes=codes)
+    raise_error(status_of(codes), "deck_refused", f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}", codes=codes)
     raise AssertionError("raise_error always raises")
+
+
+def _no_words_hint(codes: list[str]) -> str:
+    """What to do when `--operator-said` found no words of the operator in the conversation, else nothing."""
+    if "no_operator_words" not in codes:
+        return ""
+    return " (この会話に、 今の作業を始めた操作者の発話がありません。 別のタブの連絡や自動の入れ替えで始まった作業は、 操作者に会話で答えてもらってから書いてください)"
 
 
 def _not_filled_words(codes: list[str]) -> str:

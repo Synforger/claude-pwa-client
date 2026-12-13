@@ -3,9 +3,9 @@
 // The tab column of "your turn": the name of the counterpart tab, "⑂" before the name of a forked tab, "Asleep" under a tab that sleeps,
 // "Not open" under one that is gone; the waiting line; and the "?" with its short explanation.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, screen, act } from '@testing-library/react'
+import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
-const api = vi.hoisted(() => ({ fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn() }))
+const api = vi.hoisted(() => ({ fetchYourTurn: vi.fn(), postAnswer: vi.fn(), postConfirm: vi.fn(), postOpenTab: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 
 import YourTurn from '../../../src/features/deck/YourTurn.jsx'
@@ -59,6 +59,13 @@ describe('the tab column', () => {
     expect(cell('How many colours?', 'deck-row-go').textContent).toBe('Talk ›')
   })
 
+  it('opens a fork that sleeps before it moves to its conversation', async () => {
+    api.postOpenTab.mockResolvedValue({ ok: true, tab: 'tab-fork', title: 'fork-colours', was: 'asleep', opened: true, fork: true })
+    await show([FORK_TALK])
+    fireEvent.click(cell('How many colours?', 'deck-row-go'))
+    await waitFor(() => expect(api.postOpenTab).toHaveBeenCalledWith('tab-fork'))
+  })
+
   it('does not call a child tab a fork', async () => {
     const child = { ...FORK_TALK, item: { ...FORK_TALK.item, counterpart_tab: 'tab-child' } }
     await show([child])
@@ -91,7 +98,8 @@ describe('the "?"', () => {
     fireEvent.click(screen.getByTestId('deck-turn-help'))
     const body = screen.getByTestId('deck-turn-help-body')
     expect(body.querySelectorAll('[data-testid="deck-list-level"]')).toHaveLength(4)
-    expect(body.textContent).toContain('Confirm the human answer')
+    expect(body.textContent).toContain('Decide by the recommendation')
+    expect(body.textContent).toContain('▸')
     fireEvent.click(screen.getByTestId('deck-turn-help'))
     expect(screen.queryByTestId('deck-turn-help-body')).toBeNull()
   })

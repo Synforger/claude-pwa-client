@@ -1,7 +1,6 @@
-// The cells at the right of the head of a row of "your turn", in fixed columns (state, due, deadline, counterpart tab, tier, then what the
-// row offers to do), an empty cell where there is no value, so a value keeps its place from row to row. The grid is the row's own.
+// The cells at the right of the head of a row of "your turn", in fixed columns (state, due, deadline, counterpart tab, tier, then the way to
+// the conversation), an empty cell where there is no value, so a value keeps its place from row to row. The grid is the row's own.
 
-import { openConversation } from './RowHead.jsx'
 import { tierLabel } from './tierId.js'
 
 const FORK_MARK = '⑂'
@@ -26,11 +25,10 @@ function TierCell({ row, t }) {
   return <span className="deck-tag" data-testid="deck-row-tier">{tierLabel(row.tier, { withAgent: false })}</span>
 }
 
-/** @param {{ row: object, counterpart: object | null, t: Function, stateKey?: string, whenText?: string, action?: import('react').ReactNode }} props
- *  `stateKey` names the state's words when they are not the row's state's; `whenText` stands in the due column when it is not the due day;
- *  `action` stands in the last column in place of the way to the conversation. */
-export default function RowCells({ row, counterpart, t, stateKey, whenText, action }) {
-  const goes = counterpart && counterpart.kind !== 'gone'
+/** @param {{ row: object, counterpart: object | null, t: Function, onGo: (() => void) | null, busy?: boolean, stateKey?: string, whenText?: string, extra?: import('react').ReactNode }} props
+ *  `onGo` goes to the conversation (null for a row with no tab); `stateKey` names the state's words when they are not the row's state's;
+ *  `whenText` stands in the due column when it is not the due day; `extra` stands under the "Talk ›" in the last column. */
+export default function RowCells({ row, counterpart, t, onGo, busy = false, stateKey, whenText, extra }) {
   const dueText = whenText ?? (row.due ? t('deck.list_due', { date: row.due }) : '')
   return (
     <>
@@ -46,9 +44,8 @@ export default function RowCells({ row, counterpart, t, stateKey, whenText, acti
       <span className="deck-turn-cell deck-turn-tab" data-col="tab"><TabCell counterpart={counterpart} t={t} /></span>
       <span className="deck-turn-cell deck-turn-tier" data-col="tier"><TierCell row={row} t={t} /></span>
       <span className="deck-turn-cell deck-turn-go" data-col="go">
-        {action ?? (goes && (
-          <button type="button" className="deck-turn-link" onClick={() => openConversation(counterpart.id)} data-testid="deck-row-go">{t('deck.turn_go')}</button>
-        ))}
+        {onGo && <button type="button" className="deck-turn-link" disabled={busy} onClick={onGo} data-testid="deck-row-go">{t('deck.turn_go')}</button>}
+        {extra}
       </span>
     </>
   )

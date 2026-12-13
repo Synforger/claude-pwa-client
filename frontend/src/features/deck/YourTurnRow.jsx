@@ -1,66 +1,56 @@
-// A row that waits for the operator: its head (the way, the title, the conclusion), the cells of its fixed columns, and the way to the
-// conversation, where the answer is given. A row that only a human's answer can finish (money, what reaches outside, a guard's "yes")
-// also holds one button that opens a one-line field for the human's answer (the recommendation of the row is in it when there is one, to
-// keep or write over), and says that an answer given in the conversation does not finish it.
+// A row that waits for the operator. It is shut at first: the ▸, the head (the way and the title), the cells of its fixed columns and the "Talk ›"
+// at its right, which goes to the conversation of the tab (opening the tab first when it sleeps or is gone), where the recommendation is argued
+// about. The drawer holds what the row says and the one button that decides by the recommendation, the operator's own write, which also finishes
+// a row only a human's answer can finish; an answer other than the recommendation is said in the conversation.
 
 import { useState } from 'react'
 import { DeckApiError, postAnswer } from './deckApi.js'
 import { applyAnswered } from './deckState.js'
+import { DrawerToggle, RowDrawer } from './RowDrawer.jsx'
 import RowCells from './RowCells.jsx'
 import RowHead from './RowHead.jsx'
-import { answerBodyOf, answerDraftOf, counterpartOf, rowOf } from './yourTurnRow.js'
+import { useGoToConversation } from './useGoToConversation.js'
+import { counterpartOf, rowOf } from './yourTurnRow.js'
 
 export const errorText = (error, t) => (error instanceof DeckApiError && error.code !== 'network' ? error.message : t('deck.error_network'))
 
 export default function YourTurnRow({ entry, tab, today, t }) {
   const row = rowOf(entry, today)
   const counterpart = counterpartOf(row.counterpart, tab)
-  const [draft, setDraft] = useState(null)
-  const [busy, setBusy] = useState(false)
+  const { go, opening, error: openError } = useGoToConversation(counterpart)
+  const [open, setOpen] = useState(false)
+  const [deciding, setDeciding] = useState(false)
   const [error, setError] = useState(null)
-  const body = draft === null ? null : answerBodyOf(row.recommendation, draft)
 
-  const confirmAnswer = async (event) => {
-    event.preventDefault()
-    if (!body) return
-    setBusy(true)
+  const decide = async () => {
+    setDeciding(true)
     setError(null)
     try {
-      const { item } = await postAnswer({ book: row.book, id: row.id, ...body })
+      const { item } = await postAnswer({ book: row.book, id: row.id, recommend: true })
       applyAnswered(item)
     } catch (caught) {
       setError(caught)
-      setBusy(false)
+      setDeciding(false)
     }
   }
 
+  const shown = error || openError
   return (
     <article className={`deck-turn-row${row.state === 'waiting' ? ' deck-turn-row-waiting' : ''}`} data-testid="deck-row" data-book={row.book} data-item={row.id}>
-      <RowHead row={row} counterpart={counterpart}>
-        {row.conclusion && <span className="deck-turn-line" data-testid="deck-row-conclusion">{row.conclusion}</span>}
+      <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
+      <RowHead row={row} onGo={go} lock={row.needsHuman ? t('deck.turn_human_mark') : undefined}>
         {row.waiting && <span className="deck-turn-line" data-testid="deck-row-waiting">{t('deck.turn_waiting', { text: row.waiting })}</span>}
       </RowHead>
-      <RowCells row={row} counterpart={counterpart} t={t} />
-      {row.needsHuman && (
-        <div className="deck-turn-extra" data-testid="deck-row-human">
-          <span className="deck-turn-human-note">🔒 {t('deck.turn_human_note')}</span>
-          {draft === null ? (
-            <button type="button" className="deck-turn-button" onClick={() => setDraft(answerDraftOf(entry.item))} data-testid="deck-confirm-human">
-              {t('deck.turn_confirm_human')}
-            </button>
-          ) : (
-            <form className="deck-turn-answer-form" onSubmit={confirmAnswer} data-testid="deck-answer-form">
-              <input
-                className="deck-turn-answer-field" type="text" value={draft} disabled={busy} autoFocus
-                aria-label={t('deck.turn_answer_field')} onChange={(event) => setDraft(event.target.value)} data-testid="deck-answer-field"
-              />
-              <button type="submit" className="deck-turn-button deck-turn-button-primary" disabled={busy || !body} data-testid="deck-answer-submit">{t('deck.turn_answer_submit')}</button>
-              <button type="button" className="deck-turn-button" disabled={busy} onClick={() => { setDraft(null); setError(null) }} data-testid="deck-answer-cancel">{t('deck.turn_answer_cancel')}</button>
-            </form>
+      <RowCells row={row} counterpart={counterpart} t={t} onGo={go} busy={opening} />
+      {open && (
+        <RowDrawer row={row} counterpart={counterpart} t={t}>
+          {row.needsHuman && <p className="deck-turn-human-note" data-testid="deck-row-human">🔒 {t('deck.turn_human_note')}</p>}
+          {row.recommendation && (
+            <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} onClick={decide} data-testid="deck-decide">{t('deck.turn_decide')}</button>
           )}
-        </div>
+        </RowDrawer>
       )}
-      {error && <p className="deck-turn-error" role="alert" data-testid="deck-row-error">{errorText(error, t)}</p>}
+      {shown && <p className="deck-turn-error" role="alert" data-testid="deck-row-error">{errorText(shown, t)}</p>}
     </article>
   )
 }

@@ -1,5 +1,5 @@
 // What one row of "your turn" shows, worked out from the entry the backend sent: the way from the goal, the cells of its fixed
-// columns, the tab it talks with, and the answer the button of a human-only row sends. A pure function, so the screen only draws it.
+// columns, the tab it talks with, and what its drawer shows. A pure function, so the screen only draws it.
 
 import { dayText } from './listFormat.js'
 import { ownTierOf } from './tierId.js'
@@ -49,24 +49,8 @@ export function counterpartOf(id, tab) {
   return { id, name: tab.title || id, kind: tab.parent_id && !tab.child ? 'fork' : 'tab', asleep: !!tab.asleep }
 }
 
-/**
- * The words the answer field of a human-only row opens with: the recommendation of the row, which the operator may keep or write over
- * (an empty field when the row has none).
- */
-export const answerDraftOf = (item) => clean(item.recommendation)
-
-/**
- * What the answer field sends once it is confirmed: the row's own recommendation (`recommend`) when the words are still it, else the
- * words typed. Null when the field is empty, which has nothing to confirm.
- * @param {string} recommendation the row's recommendation
- * @param {string} draft the words in the field
- * @returns {{ recommend: true } | { text: string } | null}
- */
-export function answerBodyOf(recommendation, draft) {
-  const text = clean(draft)
-  if (!text) return null
-  return text === clean(recommendation) ? { recommend: true } : { text }
-}
+/** Whether the tab has to be opened before the screen moves to its conversation: one that is gone from the list, or that sleeps. */
+export const needsOpening = (counterpart) => counterpart.kind === 'gone' || counterpart.asleep
 
 /**
  * @param {import('./yourTurnData.js').Entry} entry
@@ -92,10 +76,17 @@ export function rowOf(entry, today = null) {
     dueMark: dueMarkOf(item.marks),
     deadline: item.deadline ? dayText(item.deadline, today) : '',
     answeredAt: stampText(item.updated_at),
-    counterpart: item.counterpart_tab || null,
+    // The tab the row talks with; a provisional row with none is talked about with the tab that made it.
+    counterpart: item.counterpart_tab || entry.made_by || null,
     isOperator: item.assignee === OPERATOR,
     tier,
     needsHuman: !!item.needs_human,
     recommendation: clean(item.recommendation),
+    candidates: (Array.isArray(item.candidates) ? item.candidates : []).map(clean).filter(Boolean),
+    deadlineWith: clean(item.deadline_with),
+    // Why the row was asked: what the asking tab wrote about it.
+    why: clean(item.description) || clean(item.purpose),
+    // What the row keeps of the operator's own words, when a tab wrote the answer with them.
+    evidence: clean(item.done_evidence),
   }
 }

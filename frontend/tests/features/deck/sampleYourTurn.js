@@ -30,6 +30,7 @@ export const QUESTION = {
     title: 'Where do the books live?', needs_human: true, due: '2026-12-13', marks: ['date_soon'],
     conclusion: 'One file for each boundary', recommendation: 'Under the boundary',
     candidates: ['Under the boundary', 'In the state folder'], done_condition: 'The place is decided',
+    description: 'The books must live where the guard can read them', deadline: '2026-12-15', deadline_with: 'the operator',
   }),
   path: WAY_BLOCKING,
   order_key: [0, 1, 1, '2026-12-13', 'personal', 13],
@@ -76,6 +77,7 @@ export const ANSWERED = {
 }
 
 export const PROVISIONAL = {
+  made_by: 'tab-deck',
   item: { ...fields, id: 9, book: 'personal', level: 'task', parent_id: 2, title: 'Maybe a map screen', assignee: null, counterpart_tab: null,
     state: 'provisional', position: 9, needs_human: false, conclusion: null, recommendation: null, candidates: [], answer: null, marks: [], due: null },
   path: [WAY_BLOCKING[0], WAY_BLOCKING[1]],

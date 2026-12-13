@@ -1,6 +1,6 @@
 """The picture of "your turn" for the operator: the subtasks that wait for the operator in every book, each with its way from the goal
 and in the one order of what to do (`rules/priority_order.py`, put together over the books by `order_key`); the answered ones, which stay with their answer; and the rows that
-are provisional, for the operator to confirm. Reads only. Used by `routes/deck_operator.py` and by the `deck` channel (the count on the band).
+are provisional, for the operator to confirm (each with the tab that made it, `made_by`). Reads only. Used by `routes/deck_operator.py` and by the `deck` channel (the count on the band).
 """
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from backend.deck.doors.row_view import row_json
 from backend.deck.rules.priority_order import order_heads, priority_order
 from backend.deck.service import read_service
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, State
+from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, EventKind, Level, State, WriterKind
 
 # How many answered rows the screen is given: the newest ones, as the screen shows a column of them.
 ANSWERED_SHOWN = 50
@@ -27,6 +27,14 @@ def order_key(head: tuple[int, int], rank: int | None, item: dict[str, Any]) -> 
     `[blocked (0/1), no deadline within 3 days (0/1), rank in its own book, due day (`FAR_DAY` when none), book, id]`.
     The first two parts are `rules/priority_order.py`'s, so a blocked row of one book is below an unblocked row of another."""
     return [*head, NO_PLACE_RANK if rank is None else rank, item["due"] or FAR_DAY, item["book"], item["id"]]
+
+
+def _made_by(database: DeckDatabase, item_id: int) -> str | None:
+    """The tab that made the row (the writer of the first line of its record when it is a tab), or None."""
+    for event in read_service.events_of(database, item_id):
+        if event.kind is EventKind.CREATED:
+            return event.writer_id if event.writer_kind is WriterKind.TAB else None
+    return None
 
 
 def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
@@ -46,7 +54,7 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
         for item in items:
             asked = {"item": row_json(name, item, labels.get(item.id or 0, ()), rank=ranks.get(item.id)), "path": path_of(item, by_id)}
             if item.state is State.PROVISIONAL:
-                provisional.append(asked)
+                provisional.append({**asked, "made_by": _made_by(database, item.id or 0)})
             elif item.assignee == OPERATOR and item.level is Level.SUBTASK:
                 if item.state is State.DONE:
                     answered.append(asked)
