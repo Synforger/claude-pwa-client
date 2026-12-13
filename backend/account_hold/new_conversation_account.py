@@ -11,14 +11,15 @@ over) and the requests for a break or a stop (the patrols ask the new conversati
 
 Used by `routes/sessions.py::restart_session`, between the end of the claude and the start of the new one, and by
 `routes/child_sessions.py`, which chooses the account of a new child tab the same way and asks `stops_at_once` for its
-answer.
+answer. It also asks `account_to_start_on`, which writes nothing, to say which account a child would run on before one
+is opened.
 """
 from __future__ import annotations
 
 import logging
 import time
 
-from backend._common.state import save_sessions_meta, sessions_meta
+from backend._common.state import SessionDef, save_sessions_meta, sessions_meta
 from backend.account_fallback import fallback_settings
 from backend.account_hold.hold_judgement import is_over_line
 from backend.account_hold.hold_mail import clear_account_for
@@ -27,6 +28,17 @@ from backend.account_hold.hold_tabs import account_of
 from backend.usage.usage import read_all_rate_limits_tail
 
 logger = logging.getLogger(__name__)
+
+
+def account_to_start_on(meta: SessionDef) -> str | None:
+    """The account a new conversation of the tab `meta` runs on: the one it may run on now, else the one the tab is on
+    (the default account for a tab that names none). None when the tab names none and no account is the default.
+    `meta` need not be a registered tab. Writes nothing. Blocking (the usage rows, the settings)."""
+    current = account_of(meta)
+    if current is None:
+        return None
+    target = clear_account_for(meta, read_all_rate_limits_tail(), read_rules(), time.time(), for_messages=True)
+    return current if target is None else target
 
 
 def choose_account_for_new_conversation(session_id: str) -> str | None:
@@ -40,8 +52,8 @@ def choose_account_for_new_conversation(session_id: str) -> str | None:
     meta.owes_carry_on = False
     meta.pause_asked_at = None
     meta.hold_asked_at = None
-    target = clear_account_for(meta, read_all_rate_limits_tail(), read_rules(), time.time(), for_messages=True)
-    moved = target is not None and target != current
+    target = account_to_start_on(meta)
+    moved = target != current
     if moved:
         home = meta.fallback_from or current
         meta.account_id = target

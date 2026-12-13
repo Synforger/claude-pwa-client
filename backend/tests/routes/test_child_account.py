@@ -197,3 +197,74 @@ def test_a_child_passes_the_line_to_another_machine_only_when_its_parent_s_accou
 def test_the_parent_s_account_is_the_one_it_belongs_to_not_the_one_it_runs_on(env):
     env.parent.account_id, env.parent.fallback_from = "personal", "work"
     assert env.child().parent_home == "work"
+
+
+def ask(env, account: str | None = None, session: str = "ses_p", headers: dict | None = None):
+    app = FastAPI()
+    app.include_router(cs.router)
+    params = {"account": account} if account is not None else {}
+    with TestClient(app) as client:
+        return client.get(f"/sessions/{session}/child-account", params=params, headers=headers)
+
+
+#: The default account is the one with a fallback, so that a child nothing names an account for can be moved too (an
+#: account a fallback leads to may have none of its own)
+DEFAULT_FALLS_BACK = {"personal": {**ACCOUNTS["personal"], "fallback": {"to": "work", "at_pct": 100}},
+                      "work": {key: value for key, value in ACCOUNTS["work"].items() if key != "fallback"}}
+
+
+@pytest.mark.parametrize("way, at_line, expected", [
+    ("named", False, {"account": "work", "home": "work", "pinned": True}),
+    ("named", True, {"account": "work", "home": "work", "pinned": True}),      # a pinned child does not move
+    ("parent", False, {"account": "work", "home": "work", "pinned": False}),
+    ("parent", True, {"account": "personal", "home": "work", "pinned": False}),
+    ("table", False, {"account": "work", "home": "work", "pinned": False}),
+    ("table", True, {"account": "personal", "home": "work", "pinned": False}),
+    ("default", False, {"account": "personal", "home": "personal", "pinned": False}),
+    ("default", True, {"account": "work", "home": "personal", "pinned": False}),
+])
+def test_the_question_names_the_account_a_child_opened_the_same_way_runs_on(env, way, at_line, expected):
+    values: dict = {"accounts": DEFAULT_FALLS_BACK} if way == "default" else {}
+    if way == "table":
+        values["tier_accounts"] = {"tiers": {mark(TIER): {"label": "L", "parent": "work", "child": "work"}}}
+    env.configure(**values)
+    if way == "parent":
+        env.parent.child_account = "work"
+    if at_line:
+        env.usage(**{"personal": 10, "work": 10, expected["home"]: 100})
+    named = "work" if way == "named" else None
+
+    answer = ask(env, named)
+    assert answer.status_code == 200, answer.text
+    assert answer.json() == expected
+    child = env.child(named)
+    assert (child.account_id, child.account_pinned) == (expected["account"], expected["pinned"])
+    assert (child.fallback_from or child.account_id) == expected["home"]
+
+
+def test_the_question_opens_no_tab_and_writes_nothing(env):
+    env.parent.child_account = "work"
+    env.usage(personal=10, work=100)
+    env.state.save_sessions_meta()
+    before = {sid: meta.to_dict() for sid, meta in env.state.sessions_meta.items()}
+    # the bytes of the file, since a load fills the time a tab was made where the file has none
+    stored = env.state.SESSION_META_PATH.read_bytes()
+
+    assert ask(env).json()["account"] == "personal"
+    assert {sid: meta.to_dict() for sid, meta in env.state.sessions_meta.items()} == before
+    assert env.state.SESSION_META_PATH.read_bytes() == stored
+
+
+def test_the_question_about_a_tab_that_does_not_exist_is_404(env):
+    answer = ask(env, session="ses_gone")
+    assert answer.status_code == 404 and answer.json()["detail"]["code"] == "child_session_unknown_parent"
+
+
+def test_the_question_refuses_an_unknown_account_as_opening_does(env):
+    asked, opened = ask(env, "wrok"), env.open("wrok")
+    assert (asked.status_code, asked.json()) == (400, opened.json())
+
+
+def test_the_question_is_for_this_machine_only(env):
+    answer = ask(env, headers={"x-forwarded-for": "100.64.0.1"})
+    assert answer.status_code == 403 and answer.json()["detail"]["code"] == "child_session_local_only"

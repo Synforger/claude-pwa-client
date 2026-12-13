@@ -96,6 +96,14 @@ class PostSessionsSidForkResponse(BaseModel):
     sid: str  # 新 session id
 
 
+class GetSessionsSidChildAccountResponse(BaseModel):
+    """GET /sessions/{sid}/child-account response"""
+    model_config = ConfigDict(extra="forbid")
+    account: Optional[str] = None  # the account the child would run on. null when nothing names one and no account is the default one
+    home: Optional[str] = None  # the account the child would belong to: `account` of the request, else the parent's choice for its children, else the table of accounts by tier, else the default account. null when none of them names one
+    pinned: bool  # whether the child would be pinned to the account it belongs to
+
+
 class PostSessionsSidAccountRequest(BaseModel):
     """POST /sessions/{sid}/account request body"""
     model_config = ConfigDict(extra="forbid")

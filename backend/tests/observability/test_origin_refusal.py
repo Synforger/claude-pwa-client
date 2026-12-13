@@ -38,6 +38,7 @@ main /sessions/overview
 main /agents
 main /accounts
 main /sessions/{session_id}/children
+main /sessions/{session_id}/child-account
 main /sessions/{session_id}/ide
 main /ide/windows/{window}/talker
 main /calendar/events
