@@ -19,6 +19,7 @@ export default function KanbanCard({ card, t }) {
     >
       <div className="deck-kanban-head">
         <LevelTag level="task" />
+        {item.state === 'cancelled' && <span className="deck-kanban-provisional" data-testid="deck-kanban-cancelled">{t('deck.state_cancelled')}</span>}
         {isProvisional && <span className="deck-kanban-provisional" data-testid="deck-kanban-provisional">{t('deck.state_provisional')}</span>}
         <TierTag node={{ item, tier }} />
       </div>

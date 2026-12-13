@@ -13,6 +13,7 @@ import { createContext, useContext } from 'react'
  * @property {Record<string, string[]>} obstacles the titles of the late tasks under a goal or a project, by row id
  * @property {Record<string, number>} workingChildren by the id of a subtask: how many child tabs that took it up are working now
  * @property {object} handlers the handlers of a drag handle
+ * @property {boolean} canDrag a row can be dragged (only while the list is in the hand's order)
  * @property {{ id: number } | null} drag the row being dragged
  * @property {{ id: number, side: 'before' | 'after' } | null} dropAt where it would land
  * @property {(item: import('./boardData.js').Item) => void} toggle press or release the fold of a row

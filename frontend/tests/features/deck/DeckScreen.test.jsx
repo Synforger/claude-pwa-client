@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The Deck screen: the seats in a column beside the view on a wide screen, as a band at the foot on a narrow one; each seat opens its
-// own view (your turn, the list, the kanban, the gantt, the week, the month). It stands where an extension's page stands, and gives way to an extension when one opens.
+// own view (your turn, the tasks, the calendar; the list, the kanban and the gantt are views of the task seat, the week and the month of the calendar seat). It stands where an extension's page stands, and gives way to an extension when one opens.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, renderHook, cleanup, screen, act, fireEvent } from '@testing-library/react'
 
@@ -17,23 +17,24 @@ import DeckScreen from '../../../src/features/deck/DeckScreen.jsx'
 import DeckHost from '../../../src/layout/DeckHost.jsx'
 import { usePageOpen } from '../../../src/layout/usePageOpen.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
+import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); setOverlay('deck', false) })
+  act(() => { resetDeck(); resetSeats(); setOverlay('deck', false) })
   wide.value = false
 })
 
 beforeEach(() => act(() => setOverlay('deck', true)))
 
 describe('the layout', () => {
-  it('puts the seats as a band under the view on a narrow screen, in the order your turn, list, kanban, gantt, week, month', () => {
+  it('puts the seats as a band under the view on a narrow screen, in the order your turn, tasks, calendar', () => {
     render(<DeckScreen />)
     const nav = screen.getByTestId('deck-nav')
     expect(nav.className).toContain('deck-nav-band')
     expect(nav.compareDocumentPosition(screen.getByTestId('deck-your-turn')) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy()
-    expect([...nav.querySelectorAll('button')].map((button) => button.getAttribute('data-testid'))).toEqual(['deck-nav-your_turn', 'deck-nav-list', 'deck-nav-kanban', 'deck-nav-gantt', 'deck-nav-week', 'deck-nav-month'])
+    expect([...nav.querySelectorAll('button')].map((button) => button.getAttribute('data-testid'))).toEqual(['deck-nav-your_turn', 'deck-nav-tasks', 'deck-nav-calendar'])
   })
 
   it('puts the seats in a column before the view on a wide screen', () => {
@@ -47,10 +48,24 @@ describe('the layout', () => {
   it('opens on "your turn", and a press on a seat opens its view', () => {
     render(<DeckScreen />)
     expect(screen.getByTestId('deck-nav-your_turn').getAttribute('aria-current')).toBe('page')
-    for (const [id, view] of [['list', 'deck-list'], ['kanban', 'deck-kanban'], ['gantt', 'deck-gantt'], ['week', 'deck-week'], ['month', 'deck-month'], ['your_turn', 'deck-your-turn']]) {
+    for (const [id, view] of [['tasks', 'deck-task-seat'], ['calendar', 'deck-calendar-seat'], ['your_turn', 'deck-your-turn']]) {
       expect(screen.getByTestId(`deck-nav-${id}`).disabled).toBe(false)
       fireEvent.click(screen.getByTestId(`deck-nav-${id}`))
       expect(screen.getByTestId(`deck-nav-${id}`).getAttribute('aria-current')).toBe('page')
+      expect(screen.getByTestId(view)).toBeTruthy()
+    }
+  })
+
+  it('opens the three views of the task seat and the two of the calendar seat', () => {
+    render(<DeckScreen />)
+    fireEvent.click(screen.getByTestId('deck-nav-tasks'))
+    for (const [button, view] of [['kanban', 'deck-kanban'], ['gantt', 'deck-gantt'], ['list', 'deck-list']]) {
+      fireEvent.click(screen.getByTestId(`deck-task-view-${button}`))
+      expect(screen.getByTestId(view)).toBeTruthy()
+    }
+    fireEvent.click(screen.getByTestId('deck-nav-calendar'))
+    for (const [button, view] of [['month', 'deck-month'], ['week', 'deck-week']]) {
+      fireEvent.click(screen.getByTestId(`deck-calendar-view-${button}`))
       expect(screen.getByTestId(view)).toBeTruthy()
     }
   })

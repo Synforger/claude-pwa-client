@@ -24,7 +24,7 @@ import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetViewMode, setViewMode } from '../../../src/features/deck/viewModeState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
-import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, OVER_OUTLOOK } from './sampleBoard.js'
+import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE } from './sampleBoard.js'
 
 const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(px)
 const TASKS = 'Ship Deck / ⚑ Ship Deck / Deck core / Tables and rules / Doors for the tabs / Release notes / Where do the books live? / Spend on the extra seat?'
@@ -252,15 +252,5 @@ describe('what the calendar says', () => {
     await gridText(EVENTS)
     fireEvent.click(screen.getByTestId('deck-week-reload'))
     await waitFor(() => expect(api.fetchCalendar).toHaveBeenCalledTimes(2))
-  })
-})
-
-describe('the outlook over the week', () => {
-  it('stands over the grid, with a mark on an account whose plan is over what is left', async () => {
-    widthOfTheView(1280)
-    api.fetchOutlook.mockResolvedValue(OVER_OUTLOOK)
-    const { container } = render(<WeekView />)
-    await screen.findByTestId('deck-outlook-over')
-    expect(container.firstElementChild.firstElementChild).toBe(screen.getByTestId('deck-outlook'))
   })
 })

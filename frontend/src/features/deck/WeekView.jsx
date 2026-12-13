@@ -1,13 +1,12 @@
 // The week view (Fantastical's form): the week's grid by the hour with either the events of the calendars or the days of the tasks (the
 // operator's switch), the rows to do today beside it (the rows are those of the open tab's tier and below it, or all of them as the operator
-// picks; the calendars' events are not cut), and the 7-day outlook over it all. Seven days need about 640 px of grid: a narrower screen (an
+// picks; the calendars' events are not cut), and, over it all, the bar of the calendar seat. Seven days need about 640 px of grid: a narrower screen (an
 // iPhone) gets three days or the week as a list, and the rows to do today go under the grid when there is no room beside it.
 
 import { Suspense, lazy, useMemo, useRef } from 'react'
 import { useT } from '../../i18n/t.js'
 import { useIsWide } from '../../_common/useIsWide.js'
 import CalendarBar from './CalendarBar.jsx'
-import OutlookBand from './OutlookBand.jsx'
 import TodayList from './TodayList.jsx'
 import { pickToday } from './todayData.js'
 import { isInScope, tierLabel } from './tierId.js'
@@ -28,7 +27,7 @@ export default function WeekView() {
   const sideBySide = useIsWide(paneRef, SIDE_BY_SIDE_PX)
   const range = useMemo(() => rangeFrom(new Date()), [])
   const view = useCalendarSeat('week', range)
-  const { loaded, books, today, outlook, outlookFailed, readFailure, reload, open, scope, withAgent, calendar, events } = view
+  const { books, today, readFailure, reload, open, scope, withAgent, calendar, events } = view
   const entries = useMemo(
     () => (today ? pickToday(books, today).filter(({ tier }) => !scope || isInScope(tier, scope)) : []),
     [books, today, scope],
@@ -36,7 +35,6 @@ export default function WeekView() {
 
   return (
     <div className="deck-pane deck-pane-board deck-week" ref={paneRef} data-testid="deck-week">
-      <OutlookBand outlook={outlook} failed={loaded && outlookFailed} t={t} />
       {readFailure && (
         <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">
           <span>{t('deck.read_failed')}</span>
