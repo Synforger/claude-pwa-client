@@ -142,6 +142,7 @@ src/features/session-drawer/treeReport.js                     | tests/features/s
 src/features/session-drawer/useDeepLink.js                    | tests/features/session-drawer/useDeepLink.test.jsx                        | A tab or file named in the page address opens once and the mark leaves the address.
 src/features/push-notify/useSessionBadges.js                  | tests/features/push-notify/deriveSessionBadges.test.js                    | A tab shows one badge for working, waiting or unread by priority, and an API tab none.
 src/features/push-notify/usePushSubscription.js               | tests/features/push-notify/pushIntent.test.jsx                            | Notifications turned off stay off even when the device answers late, and ones left on are subscribed again.
+src/features/push-notify/usePushSubscription.js               | tests/features/push-notify/pushIntent.test.jsx                            | A broken service worker is recorded once in the device log before the screen is reloaded for it.
 
 # --- bars ---
 src/features/topbar/Topbar.jsx                                | tests/features/topbar/Topbar.api.test.jsx                                 | The top bar offers notes and plan approval only for a Claude tab.
@@ -163,6 +164,8 @@ src/features/app-effects/useKeyboardLog.js                    | tests/features/a
 src/features/app-effects/keyboardHistory.js                   | tests/features/app-effects/useKeyboardLog.test.js                         | The conversion lines of the keyboard log carry the time in the background and the terminal focus since the page started.
 src/features/app-effects/useKeyboardLog.js                    | tests/features/app-effects/useKeyboardLog.test.js                         | A rollover of the tab on the screen is counted once, and the conversion lines carry the count.
 src/features/app-effects/useKeyboardLog.js                    | tests/features/app-effects/useKeyboardLog.test.js                         | A conversion still open as the focus leaves is counted once, by the text it showed.
+src/features/app-effects/useKeyboardLog.js                    | tests/features/app-effects/useKeyboardLog.test.js                         | The conversion line says how the focus left the field, where it went, the field's state and the screen events of the two seconds before.
+src/features/app-effects/useKeyboardLog.js                    | tests/features/app-effects/useKeyboardLog.test.js                         | A conversion left open is looked at again a short while later: what holds the focus and whether the field is still in the page.
 src/features/chat/ChatInput.jsx                               | tests/features/chat/ChatInput.keyboardHistory.test.jsx                    | A tab switch, a returned failed send and a send that change the focused input are counted by cause.
 src/features/chat/ChatInput.jsx                               | tests/features/chat/ChatInput.keyboardHistory.test.jsx                    | A send that empties the input while a conversion is open is counted, with or without the focus.
 src/features/app-effects/useCompositionClose.js               | tests/features/app-effects/useCompositionClose.test.js                    | A page left with a conversion open in the focused field closes it and gives up the focus, and with none open touches no field.

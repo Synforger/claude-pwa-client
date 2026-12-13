@@ -4,7 +4,13 @@
 //
 //   keyboard:focus          a field that takes text got the focus (one line, skipped for a repeat on the same field)
 //   keyboard:composition    the focus left it: how many conversions started in it, when the first one did, how many
-//                           were committed in kana only or converted, and whether one was still open
+//                           were committed in kana only or converted, and whether one was still open; and, under
+//                           `leave`, how it left (focusout, a focusin with no focusout, the page hiding), where the
+//                           focus went, the state of the field in that instant, and the screen events of the two
+//                           seconds before (a tab change, the field disabled or taken out of the page, a script
+//                           that took the focus off)
+//   keyboard:left-settled   a short while after a conversion was left open: what holds the focus by then, and
+//                           whether the field is still in the page
 //   keyboard:no-conversion  conversions were first committed in kana only, one after another (once in a run)
 //
 // The last two also carry what happened to the page since it started (keyboardHistory.js).
@@ -14,9 +20,9 @@
 // and what is sent is the field's attributes and sizes, counts, seconds and booleans.
 import { useEffect } from 'react'
 import { containerOf } from '../../_common/appUpdate.js'
-import { getSnapshot } from '../../state/sessions.js'
 import { chatTransport } from '../../transport/select.ts'
 import { parseRollover } from '../chat/agentMessage.js'
+import { getSnapshot, subscribe } from '../../state/sessions.js'
 import { commitKindOf, keyboardHistory, tenthsOfSeconds } from './keyboardHistory.js'
 import { sendSwLog } from './swLog.js'
 
@@ -35,6 +41,12 @@ const TERMINAL_FIELD_CLASS = 'xterm-helper-textarea'
 // A focus on the same field within this long of the last one writes no `keyboard:focus` line, so a field that is
 // tapped again and again does not swell the record.
 const REPEAT_FOCUS_WINDOW_MS = 10_000
+// How long after a conversion was left open the focus is looked at again: past the taps and the redraw that follow.
+const SETTLE_DELAY_MS = 250
+// A place in the code kept for a script that took the focus: this many frames, this long at most.
+const CALLER_FRAME_COUNT = 2
+const CALLER_MAX_LENGTH = 160
+const ELEMENT_NODE = 1
 
 // The field that takes text and holds `target`, or null for a button, a checkbox and the like.
 function fieldOf(target) {
@@ -67,13 +79,87 @@ export function describeField(field) {
   }
 }
 
+// Short name of a node of the page (an ancestor that was taken out, one that hides the field), or null.
+function describeNode(node) {
+  return node?.nodeType === ELEMENT_NODE ? { tag: node.tagName.toLowerCase(), name: nameOf(node) } : null
+}
+
+// What the record keeps of the element that the focus went to (or that holds it now), or null for none.
+function describeTarget(node) {
+  return node?.nodeType === ELEMENT_NODE ? describeField(node) : null
+}
+
+// The nearest element from `field` up that is not drawn (`display: none`), or null.
+function hiddenAncestorOf(field, win) {
+  for (let node = field; node?.nodeType === ELEMENT_NODE; node = node.parentElement) {
+    if (win.getComputedStyle(node).display === 'none') return describeNode(node)
+  }
+  return null
+}
+
+// The state of `field` in the instant the focus leaves it.
+export function describeFieldState(field, { doc, win }) {
+  return {
+    disabled: !!field.disabled,
+    readonly: !!field.readOnly,
+    isConnected: field.isConnected,
+    hasOffsetParent: field.offsetParent !== null,
+    hiddenBy: hiddenAncestorOf(field, win),
+    visibility: doc.visibilityState,
+    documentHasFocus: doc.hasFocus(),
+  }
+}
+
+// What the page does to the focus from a script is told apart from the user's taps by the place in the code that
+// called `blur()` or `focus()`: the frames above this helper and the wrapper that called it, without the host.
+function callerOf() {
+  const lines = (new Error().stack ?? '').split('\n')
+  const frames = lines[0].startsWith('Error') ? lines.slice(1) : lines
+  return frames
+    .slice(2, 2 + CALLER_FRAME_COUNT)
+    .map(frame => frame.trim().replace(/^at\s+/, '').replace(/https?:\/\/[^/\s)]+/g, ''))
+    .join(' < ')
+    .slice(0, CALLER_MAX_LENGTH)
+}
+
+// Makes the `blur()` of the field that holds the focus, and the `focus()` of any other element, leave a screen event
+// in `history` while `getFocusedField()` names a field. Returns a function that puts the page's own methods back.
+function watchFocusCalls({ win, history, getFocusedField }) {
+  const proto = win.HTMLElement?.prototype
+  if (!proto) return () => {}
+  const { blur, focus } = proto
+  const wrappedBlur = function blurWrapper(...args) {
+    if (getFocusedField() && this === getFocusedField()) history.noteScreenEvent('script-blur', callerOf())
+    return blur.apply(this, args)
+  }
+  const wrappedFocus = function focusWrapper(...args) {
+    if (getFocusedField() && this !== getFocusedField()) history.noteScreenEvent('script-focus-elsewhere', callerOf())
+    return focus.apply(this, args)
+  }
+  proto.blur = wrappedBlur
+  proto.focus = wrappedFocus
+  return () => {
+    if (proto.blur === wrappedBlur) proto.blur = blur
+    if (proto.focus === wrappedFocus) proto.focus = focus
+  }
+}
+
 // Watches the document's focus, composition and visibility events and writes the lines through `send`.
 // Returns a function that stops watching. `now` is the clock in milliseconds (injected for tests), and `history`
-// keeps the counts of this run of the page.
+// keeps the counts of this run of the page. `sessions` tells which tab is on the screen, and `schedule(fn, ms)` runs
+// `fn` later and returns a function that cancels it (both injected for tests).
 export function watchKeyboard({
   doc = document, win = window, send = sendSwLog, now = () => Date.now(), history = keyboardHistory,
+  sessions = { subscribe, activeId: () => getSnapshot().activeId },
+  schedule = (fn, delayMs) => {
+    const id = win.setTimeout(fn, delayMs)
+    return () => win.clearTimeout(id)
+  },
 } = {}) {
-  let focused = null // { field, at, wroteFocusLine, compositionCount, firstCompositionAt, commitCounts }
+  // { field, at, wroteFocusLine, compositionCount, firstCompositionAt, commitCounts, observer, detached }
+  let focused = null
+  let leaveCount = 0
+  const pendingSettles = new Set()
   let lastFocus = { field: null, at: -Infinity }
   // The conversion under way, which can outlast the focus on its field: { field, text, wasCounted }
   let conversion = null
@@ -88,18 +174,62 @@ export function watchKeyboard({
     }
   }
 
-  const finish = () => {
+  // Looks, while `focused.field` holds the focus, for the field being disabled and for it or an ancestor being taken
+  // out of the page (WebKit sends no `focusout` for that), and leaves each as a screen event.
+  const observeField = (field) => {
+    if (typeof win.MutationObserver !== 'function') return null
+    const state = { observer: null, detached: null }
+    state.observer = new win.MutationObserver((records) => {
+      for (const record of records) {
+        if (record.type === 'attributes') {
+          history.noteScreenEvent(field.disabled ? 'input-disabled' : 'input-enabled')
+        }
+      }
+      if (state.detached || field.isConnected) return
+      const removedRoot = records.flatMap(record => [...record.removedNodes]).find(node => node.contains(field))
+      state.detached = { at: now(), removedRoot: describeNode(removedRoot) }
+      history.noteScreenEvent('input-detached')
+    })
+    state.observer.observe(doc, { childList: true, subtree: true })
+    state.observer.observe(field, { attributes: true, attributeFilter: ['disabled'] })
+    return state
+  }
+
+  // A short while after a conversion was left open, says what holds the focus and whether the field is still there.
+  const settleLater = (field, leaveId) => {
+    const cancel = schedule(() => {
+      pendingSettles.delete(cancel)
+      const active = doc.activeElement
+      send({
+        stage: 'keyboard:left-settled',
+        leaveId,
+        name: nameOf(field),
+        activeElement: describeTarget(active),
+        fieldHoldsFocus: active === field,
+        fieldIsConnected: field.isConnected,
+        vvHeight: win.visualViewport ? Math.round(win.visualViewport.height) : null,
+      })
+    }, SETTLE_DELAY_MS)
+    pendingSettles.add(cancel)
+  }
+
+  // Ends the focus on the field: `via` is how it ended ('focusout', 'focusin' with no focusout before it, 'pagehide')
+  // and `next` the element that the focus went to, when it is known.
+  const finish = (via, next = null) => {
     if (!focused) return
-    const { field, at, wroteFocusLine, compositionCount, firstCompositionAt, commitCounts } = focused
+    const { field, at, wroteFocusLine, compositionCount, firstCompositionAt, commitCounts, observed } = focused
     const leftComposing = conversion?.field === field
     if (leftComposing && !conversion.wasCounted) {
       conversion.wasCounted = true
       countCommit(field, conversion.text)
     }
     focused = null
+    observed?.observer.disconnect()
     if (!wroteFocusLine && compositionCount === 0) return
+    leaveCount += 1
     send({
       stage: 'keyboard:composition',
+      leaveId: leaveCount,
       name: nameOf(field),
       compositions: compositionCount,
       kanaOnlyCommits: commitCounts.kanaOnly,
@@ -107,12 +237,25 @@ export function watchKeyboard({
       leftComposing,
       firstAfterSec: firstCompositionAt === null ? null : tenthsOfSeconds(firstCompositionAt - at),
       focusSec: tenthsOfSeconds(now() - at),
+      leave: {
+        via,
+        to: describeTarget(next),
+        // null when the focus has not gone anywhere that is known (a focusout with no related target, the page hiding)
+        toIsSameElement: next ? next === field : null,
+        ...describeFieldState(field, { doc, win }),
+        detachedAgoSec: observed?.detached ? tenthsOfSeconds(now() - observed.detached.at) : null,
+        removedRoot: observed?.detached?.removedRoot ?? null,
+      },
+      recentScreenEvents: history.recentScreenEvents(),
       ...history.snapshot(),
     })
+    if (leftComposing) settleLater(field, leaveCount)
   }
 
   const onFocusIn = (event) => {
-    finish()
+    // A focus on an element while the last field never sent `focusout`: the field was taken out of the page, or the
+    // focus came back to it without having left.
+    finish('focusin', event.target)
     const field = fieldOf(event.target)
     if (!field) return
     if (field.classList.contains(TERMINAL_FIELD_CLASS)) history.noteTerminalFocus()
@@ -121,7 +264,7 @@ export function watchKeyboard({
     lastFocus = { field, at }
     focused = {
       field, at, wroteFocusLine: !isRepeat, compositionCount: 0, firstCompositionAt: null,
-      commitCounts: { kanaOnly: 0, converted: 0 },
+      commitCounts: { kanaOnly: 0, converted: 0 }, observed: observeField(field),
     }
     if (isRepeat) return
     send({
@@ -134,7 +277,7 @@ export function watchKeyboard({
   }
 
   const onFocusOut = (event) => {
-    if (focused && event.target === focused.field) finish()
+    if (focused && event.target === focused.field) finish('focusout', event.relatedTarget)
   }
 
   const onCompositionStart = (event) => {
@@ -162,7 +305,7 @@ export function watchKeyboard({
   }
 
   const onPageHide = () => {
-    finish()
+    finish('pagehide')
     history.noteHidden()
   }
 
@@ -170,6 +313,16 @@ export function watchKeyboard({
     if (event.persisted) history.notePersistedPageShow()
     history.noteShown()
   }
+
+  // The tab on the screen changing (or the list of tabs emptying) is told as a screen event.
+  let shownTabId = sessions.activeId()
+  const stopWatchingTabs = sessions.subscribe(() => {
+    const id = sessions.activeId()
+    if (id === shownTabId) return
+    shownTabId = id
+    history.noteScreenEvent(id ? 'tab-changed' : 'tab-emptied')
+  })
+  const stopWatchingFocusCalls = watchFocusCalls({ win, history, getFocusedField: () => focused?.field ?? null })
 
   doc.addEventListener('focusin', onFocusIn, true)
   doc.addEventListener('focusout', onFocusOut, true)
@@ -180,6 +333,11 @@ export function watchKeyboard({
   win.addEventListener('pagehide', onPageHide)
   win.addEventListener('pageshow', onPageShow)
   return () => {
+    stopWatchingTabs()
+    stopWatchingFocusCalls()
+    focused?.observed?.observer.disconnect()
+    for (const cancel of pendingSettles) cancel()
+    pendingSettles.clear()
     doc.removeEventListener('focusin', onFocusIn, true)
     doc.removeEventListener('focusout', onFocusOut, true)
     doc.removeEventListener('compositionstart', onCompositionStart, true)
