@@ -6,7 +6,7 @@ import { PRIORITY } from '../../../src/features/deck/seatState.js'
 import { ITEMS_RESPONSE, TIER_CLIENT, TIER_DECK, TODAY, row } from './sampleBoard.js'
 
 const books = ITEMS_RESPONSE.books
-const NO_CUT = { tier: null, onlyYou: false }
+const NO_CUT = { tier: null }
 const titles = (nodes) => nodes.flatMap((node) => [node.item.title, ...titles(node.children)])
 const listed = (view) => calendarRows(orderedBooks(books, PRIORITY), view)
 
@@ -126,19 +126,11 @@ describe('the tasks as a tree', () => {
 
   it('keeps the rows of the tier given and the tiers below it, each with the rows above it', () => {
     const month = shownRange('month', TODAY)
-    const client = listed({ range: month, tier: parseTierId(TIER_CLIENT), onlyYou: false })
+    const client = listed({ range: month, tier: parseTierId(TIER_CLIENT) })
     expect(titles(client.sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Doors for the tabs', 'Deploy', 'Release notes'])
     expect(client.count).toBe(2)
-    const deck = listed({ range: month, tier: parseTierId(TIER_DECK), onlyYou: false })
+    const deck = listed({ range: month, tier: parseTierId(TIER_DECK) })
     expect(titles(deck.sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
-  })
-
-  it('keeps the tasks given to the operator when only those are asked for, and none of the questions', () => {
-    const own = [{ ...books[0], items: books[0].items.map((item) => (item.title === 'Release notes' ? { ...item, assignee: 'operator' } : item)) }]
-    const { sections, count } = calendarRows(own, { range: shownRange('month', TODAY), tier: null, onlyYou: true })
-    expect(titles(sections[0].nodes)).toEqual(['Ship Deck', 'Deploy', 'Release notes'])
-    expect(count).toBe(1)
-    expect(listed({ range: shownRange('month', TODAY), tier: null, onlyYou: true }).sections).toEqual([])
   })
 })
 

@@ -15,6 +15,7 @@ export const ROOT = 'root'
  * @property {import('./tierId.js').Tier | null} tier the tier the row stands in (its own, else that of the row above)
  * @property {boolean} isWay the row stands only for the way to the rows of the tier the list is narrowed to
  * @property {boolean} open the children are drawn under the row
+ * @property {number} proposalCount for a goal that holds no confirmed row, only provisional ones the list leaves out: how many of them (else 0)
  * @property {ListNode[]} children every child that is shown, drawn or folded
  */
 
@@ -31,16 +32,37 @@ function keptIds(items, matches) {
 }
 
 /**
+ * How many provisional rows a goal holds when it holds nothing else: a goal whose rows are all still proposals looks empty while the list leaves them
+ * out. Zero when it holds a confirmed row (a row above a provisional row is the way to it, a confirmed row below one is held by the proposal), or no
+ * provisional row, or when the list shows the provisional rows.
+ */
+function proposalCountOf(goal, groups, matches, showProvisional) {
+  if (showProvisional) return 0
+  let provisional = 0
+  const walk = (parentId, underProposal) => {
+    for (const row of groups.get(parentId) || []) {
+      if (matches && !matches(row)) continue
+      const proposed = underProposal || row.state === 'provisional'
+      if (!proposed) return true
+      if (row.state === 'provisional') provisional += 1
+      if (walk(row.id, proposed)) return true
+    }
+    return false
+  }
+  return walk(goal.id, false) ? 0 : provisional
+}
+
+/**
  * @param {import('./boardData.js').Item[]} items every row of one book
- * @param {{ scope: import('./tierId.js').Tier | null, onlyYou?: boolean, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean> }} view `scope` is
- *   the tier the list is narrowed to (null for every row), `onlyYou` keeps the rows given to the operator; done and cancelled rows, and the
+ * @param {{ scope: import('./tierId.js').Tier | null, showClosed: boolean, showProvisional?: boolean, pressed: Map<string, boolean> }} view `scope` is
+ *   the tier the list is narrowed to (null for every row); done and cancelled rows, and the
  *   rows under them, are left out unless `showClosed`, and so are provisional rows unless `showProvisional`
  * @returns {ListNode[]} the goals
  */
-export function listTree(items, { scope, onlyYou = false, showClosed, showProvisional = false, pressed }) {
+export function listTree(items, { scope, showClosed, showProvisional = false, pressed }) {
   const groups = childrenByParent(items)
   const tierOf = tierResolver(items)
-  const matches = rowMatcher({ tier: scope, onlyYou }, tierOf)
+  const matches = rowMatcher(scope, tierOf)
   const kept = keptIds(items, matches)
   const shown = (item) => (showClosed || !isClosed(item)) && !isHiddenProvisional(item, showProvisional) && (!kept || kept.has(item.id))
   const grow = (parentId) => (groups.get(parentId) || []).filter(shown).map((item) => {
@@ -51,6 +73,7 @@ export function listTree(items, { scope, onlyYou = false, showClosed, showProvis
       tier,
       isWay: !!matches && !matches(item),
       open: isOpen(item, pressed),
+      proposalCount: item.level === 'goal' ? proposalCountOf(item, groups, matches, showProvisional) : 0,
       children: grow(item.id),
     }
   })

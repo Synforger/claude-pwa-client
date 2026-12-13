@@ -349,17 +349,6 @@ describe('the bar of the task seat', () => {
     expect(screen.getAllByTestId('deck-gantt-row')).toHaveLength(4)
   })
 
-  it('keeps the rows given to the operator and the rows above them when "you" is chosen', async () => {
-    respondWith([
-      row(1, 'project', null, 1, 'P'),
-      row(2, 'task', 1, 1, 'asked', { assignee: 'operator', due: '2026-12-14' }),
-      row(3, 'task', 1, 2, 'not asked', { assignee: 'agent_a:tiers/AP/tiers/Deck', due: '2026-12-14' }),
-    ], [])
-    act(() => choose({ scope: 'you' }))
-    await show()
-    expect(screen.getAllByTestId('deck-gantt-title').map((node) => node.querySelector('.deck-gantt-title-text').textContent)).toEqual(['P', 'asked'])
-  })
-
   it('leaves out done and cancelled rows until the seat asks for them, then draws a cancelled bar pale and a done one with its mark', async () => {
     respondWith([
       row(1, 'task', null, 1, 'open', { due: '2026-12-14' }),

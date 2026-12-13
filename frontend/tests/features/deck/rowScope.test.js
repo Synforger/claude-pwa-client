@@ -1,9 +1,9 @@
 // The tiers the bar of the task seat offers and what a choice lets through: a tier and the tiers above it, the agent's own folder only when
-// several agents hold rows, the rows given to the operator, and the order of what to do first. No screen.
+// several agents hold rows, and the order of what to do first. No screen.
 import { describe, it, expect } from 'vitest'
 import { orderedBooks } from '../../../src/features/deck/rowOrder.js'
-import { keepYours, resolveScope, rowMatcher, tierChoices } from '../../../src/features/deck/rowScope.js'
-import { ALL, HAND, PRIORITY, YOU } from '../../../src/features/deck/seatState.js'
+import { resolveScope, rowMatcher, tierChoices } from '../../../src/features/deck/rowScope.js'
+import { ALL, HAND, PRIORITY } from '../../../src/features/deck/seatState.js'
 import { tierResolver } from '../../../src/features/deck/tierId.js'
 import { TIER_CLIENT, TIER_DECK, row } from './sampleBoard.js'
 
@@ -31,38 +31,27 @@ describe('tierChoices', () => {
 describe('resolveScope', () => {
   const books = [book(row(1, 'task', null, 1, 'a', { assignee: TIER_DECK }))]
 
-  it('lets every row through for "all" and for a tier no row stands in, and only the operator\'s rows for "you"', () => {
-    expect(resolveScope(ALL, books)).toEqual({ tier: null, onlyYou: false })
-    expect(resolveScope('agent_a:tiers/Home', books)).toEqual({ tier: null, onlyYou: false })
-    expect(resolveScope(YOU, books)).toEqual({ tier: null, onlyYou: true })
+  it('lets every row through for "all" and for a tier no row stands in', () => {
+    expect(resolveScope(ALL, books)).toBeNull()
+    expect(resolveScope('agent_a:tiers/Home', books)).toBeNull()
   })
 
   it('cuts to a tier that holds a row or stands above one', () => {
-    expect(resolveScope('agent_a:tiers/AP', books).tier.names).toEqual(['AP'])
-    expect(resolveScope(TIER_DECK, books).tier.names).toEqual(['AP', 'Deck'])
+    expect(resolveScope('agent_a:tiers/AP', books).names).toEqual(['AP'])
+    expect(resolveScope(TIER_DECK, books).names).toEqual(['AP', 'Deck'])
   })
 })
 
-describe('rowMatcher and keepYours', () => {
-  const items = [row(1, 'task', null, 1, 'a', { assignee: TIER_DECK }), row(2, 'subtask', 1, 1, 'q', { assignee: 'operator' })]
+describe('rowMatcher', () => {
+  const items = [row(1, 'task', null, 1, 'a', { assignee: TIER_DECK }), row(2, 'task', null, 2, 'b', { assignee: TIER_CLIENT })]
 
-  it('is null when nothing is cut, and tests the tier and the operator together', () => {
+  it('is null when nothing is cut, and tests the tier and the tiers below it otherwise', () => {
     const tierOf = tierResolver(items)
-    expect(rowMatcher({ tier: null, onlyYou: false }, tierOf)).toBeNull()
-    const yours = rowMatcher({ tier: null, onlyYou: true }, tierOf)
-    expect([yours(items[0]), yours(items[1])]).toEqual([false, true])
-    const both = rowMatcher({ tier: resolveScope('agent_a:tiers/AP', [book(...items)]).tier, onlyYou: true }, tierOf)
-    expect([both(items[0]), both(items[1])]).toEqual([false, true])
-  })
-
-  it('keeps the tasks of the kanban and the gantt that are the operator\'s or hold a subtask that is', () => {
-    const entries = [
-      { item: items[0], subtasks: [items[1]] },
-      { item: row(3, 'task', null, 2, 'b', { assignee: TIER_DECK }), subtasks: [] },
-      { item: row(4, 'task', null, 3, 'c', { assignee: 'operator' }), subtasks: [] },
-    ]
-    expect(keepYours(entries, true).map(({ item }) => item.id)).toEqual([1, 4])
-    expect(keepYours(entries, false)).toBe(entries)
+    expect(rowMatcher(null, tierOf)).toBeNull()
+    const inDeck = rowMatcher(resolveScope(TIER_DECK, [book(...items)]), tierOf)
+    expect([inDeck(items[0]), inDeck(items[1])]).toEqual([true, false])
+    const inAp = rowMatcher(resolveScope('agent_a:tiers/AP', [book(...items)]), tierOf)
+    expect([inAp(items[0]), inAp(items[1])]).toEqual([true, true])
   })
 })
 

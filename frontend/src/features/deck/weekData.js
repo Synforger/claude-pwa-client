@@ -105,14 +105,14 @@ const deadlineEvent = (book, item, today, prefix) => ({
  * the day is past) and on its deadline too when that is another day, a red outline with a flag. A standing row and a cancelled one are left out.
  * @param {import('./boardData.js').Book[]} books
  * @param {string} today YYYY-MM-DD
- * @param {{ deadlinePrefix: string, tier?: import('./tierId.js').Tier | null, onlyYou?: boolean, showProvisional?: boolean }} options `tier` keeps the rows of that tier and the tiers
- *   below it (all rows when null), `onlyYou` the rows given to the operator,
+ * @param {{ deadlinePrefix: string, tier?: import('./tierId.js').Tier | null, showProvisional?: boolean }} options `tier` keeps the rows of that tier and the tiers
+ *   below it (all rows when null),
  *   `showProvisional` the provisional rows too
  */
-export function toTaskEvents(books, today, { deadlinePrefix, tier = null, onlyYou = false, showProvisional = false }) {
+export function toTaskEvents(books, today, { deadlinePrefix, tier = null, showProvisional = false }) {
   const events = []
   for (const book of books) {
-    const cut = rowMatcher({ tier, onlyYou }, tierResolver(book.items))
+    const cut = rowMatcher(tier, tierResolver(book.items))
     for (const item of book.items) {
       if (!isOnCalendar(item) || isHiddenProvisional(item, showProvisional) || (cut && !cut(item))) continue
       if (item.due) events.push(dueEvent(book.name, item, today))

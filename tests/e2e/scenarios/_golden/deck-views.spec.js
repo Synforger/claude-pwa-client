@@ -16,7 +16,7 @@ const PROJECT = 'Deck core'
 const WEEK_ROW = 'Tables and rules'
 // A row the operator cancelled is kept out of the tasks of the week even on a day inside it; a row whose day is long past is not in the week (a day far ahead
 // would stand past the deadline of its goal, which the backend refuses).
-// A task of a tab that holds no subtask of the operator's: the tier choice "you" takes it away (a row with a subtask of the operator's stays as the way to it).
+// A task of a tab that is due in the week.
 const CUT_ROW = 'Phone signing'
 const CANCELLED_ROW = 'Own calendar widget'
 const FAR_ROW = 'Release notes'
@@ -78,7 +78,7 @@ test.describe('Deck screens', () => {
     await expect(listRow(page, 'Write the plan')).toHaveCount(1)
   })
 
-  test('the week draws its grid with the events and the days of the tasks, and the tasks of the week beside it, cut by the tier the bar picks', async ({ page, request }) => {
+  test('the week draws its grid with the events and the days of the tasks, and the tasks of the week beside it, kept to the tier the bar picks', async ({ page, request }) => {
     await openDeck(page, request, 'calendar')
     await expect(page.locator('[data-testid=deck-calendar-view-week]')).toHaveAttribute('aria-pressed', 'true')
     const grid = page.locator('[data-testid=deck-week-grid]')
@@ -98,11 +98,11 @@ test.describe('Deck screens', () => {
     // a cancelled row with its day in the week and a row whose day is long past are not among them
     await expect(calendarRow(tasks, CANCELLED_ROW, 'task')).toHaveCount(0)
     await expect(calendarRow(tasks, FAR_ROW, 'task')).toHaveCount(0)
-    // the tier choice cuts the days in the grid and the tasks beside it: "you" keeps the rows given to the operator, and the task of a tab goes
-    await page.locator('[data-testid=deck-calendar-scope]').selectOption('you')
-    await expect(grid.locator('.fc-event').filter({ hasText: CUT_ROW })).toHaveCount(0)
-    await expect(calendarRow(tasks, CUT_ROW, 'task')).toHaveCount(0)
-    await page.locator('[data-testid=deck-calendar-scope]').selectOption('all')
+    // the tier choice is "all" and the tiers that hold a row, with "and below" after each (the sample's rows are not under a tier, so it is "all" alone), and never the operator's own rows;
+    // the cut by a tier is tried in deck-tier-scope.spec.js
+    const scope = page.locator('[data-testid=deck-calendar-scope]')
+    await expect(scope.locator('option')).toHaveText(['All'])
+    await scope.selectOption('all')
     await expect(grid.locator('.fc-event').filter({ hasText: CUT_ROW })).toHaveCount(1)
     await expect(calendarRow(tasks, CUT_ROW, 'task')).toHaveCount(1)
   })

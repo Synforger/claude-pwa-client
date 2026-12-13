@@ -129,10 +129,10 @@ describe('the bar', () => {
 })
 
 describe('the tiers', () => {
-  it('are "all" at first, then "you", then every tier that holds a row or stands above one, with no number on them', async () => {
+  it('are "all" at first, then every tier that holds a row or stands above one, with no number on them', async () => {
     await show()
     expect(screen.getByTestId(SCOPE).value).toBe('all')
-    expect(optionLabels(SCOPE)).toEqual(['All', 'You', 'AP and below', 'AP / Client and below', 'AP / Deck and below'])
+    expect(optionLabels(SCOPE)).toEqual(['All', 'AP and below', 'AP / Client and below', 'AP / Deck and below'])
   })
 
   it('are not cut to the open tab\'s tier: every row shows although a tab of a tier is open', async () => {
@@ -158,14 +158,9 @@ describe('the tiers', () => {
     expect(shown.gantt()).not.toContain('Tables and rules')
   })
 
-  it('"you" keeps only the rows given to the operator in the list, and in the kanban and the gantt the tasks that hold such a row', async () => {
+  it('have no choice of the operator\'s own rows: those are in Your turn', async () => {
     await show()
-    pick(SCOPE, 'you')
-    expect(shown.list()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?'])
-    pickView('kanban')
-    expect(shown.kanban()).toEqual(['Tables and rules'])
-    pickView('gantt')
-    expect(shown.gantt()).toEqual(['Tables and rules'])
+    expect([...screen.getByTestId(SCOPE).querySelectorAll('option')].map((option) => option.value)).not.toContain('you')
   })
 })
 

@@ -25,6 +25,39 @@ describe('the provisional rows of a book', () => {
   })
 })
 
+describe('a goal that holds only proposals', () => {
+  const goalWith = (...rows) => [row(1, 'goal', null, 1, 'G'), ...rows]
+  const countOf = (items, extra = {}) => listTree(items, view({ showProvisional: false, ...extra }))[0].proposalCount
+
+  it('counts the provisional rows under it, at any depth, when no confirmed row stands there', () => {
+    const items = goalWith(
+      row(2, 'project', 1, 1, 'P', { state: 'provisional' }),
+      row(3, 'task', 2, 1, 'T1', { state: 'provisional' }),
+      row(4, 'task', 2, 2, 'T2', { state: 'provisional' }),
+    )
+    expect(countOf(items)).toBe(3)
+  })
+
+  it('is zero when a confirmed row stands under it, when it holds no provisional row, or when the list shows the provisional rows', () => {
+    const proposed = row(2, 'project', 1, 1, 'P', { state: 'provisional' })
+    expect(countOf(goalWith(proposed, row(5, 'project', 1, 2, 'Real')))).toBe(0)
+    expect(countOf(goalWith())).toBe(0)
+    expect(countOf(goalWith(proposed), { showProvisional: true })).toBe(0)
+  })
+
+  it('counts a done row as confirmed, and counts only the rows of the tier the list is narrowed to', () => {
+    const proposed = row(2, 'project', 1, 1, 'P', { state: 'provisional', owner: TIER_DECK })
+    expect(countOf(goalWith(proposed, row(5, 'project', 1, 2, 'Finished', { state: 'done' })))).toBe(0)
+    const other = row(6, 'project', 1, 3, 'Q', { state: 'provisional', owner: TIER_CLIENT })
+    expect(countOf(goalWith(proposed, other), { scope: parseTierId(TIER_DECK) })).toBe(1)
+  })
+
+  it('is zero for a row that is not a goal', () => {
+    const items = goalWith(row(2, 'project', 1, 1, 'P'), row(3, 'task', 2, 1, 'T', { state: 'provisional' }))
+    expect(listTree(items, view({ showProvisional: false, pressed: new Map([['personal:2', true]]) }))[0].children[0].proposalCount).toBe(0)
+  })
+})
+
 describe('the one tree of a book', () => {
   it('has each row once, the goals down to the subtasks in the hand\'s order, and opens goals and projects but not tasks', () => {
     const tree = listTree(PERSONAL_ITEMS, view())

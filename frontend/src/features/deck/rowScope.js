@@ -1,7 +1,7 @@
-// Which rows the bar of the task seat lets through: every row, the rows given to the operator, or the rows a tier holds and the tiers
-// below it; and the tiers the operator can pick. No screen, no request.
+// Which rows the bar of a seat lets through: every row, or the rows a tier holds and the tiers below it; and the tiers the operator can
+// pick. No screen, no request.
 
-import { ALL, YOU } from './seatState.js'
+import { ALL } from './seatState.js'
 import { compareTiers, isInScope, parseTierId, tierResolver } from './tierId.js'
 
 const OPERATOR = 'operator'
@@ -39,30 +39,23 @@ export function tierChoices(books) {
 }
 
 /**
- * What a choice lets through. A choice that names a tier no row stands in any more lets every row through.
- * @param {string} choice `ALL`, `YOU` or a tier's id
+ * The tier a choice cuts the rows to. A choice that names a tier no row stands in any more lets every row through.
+ * @param {string} choice `ALL` or a tier's id
  * @param {import('./boardData.js').Book[]} books
- * @returns {{ tier: import('./tierId.js').Tier | null, onlyYou: boolean }} `tier` is the tier the rows are cut to (null for no cut)
+ * @returns {import('./tierId.js').Tier | null} null for no cut
  */
 export function resolveScope(choice, books) {
-  if (choice === YOU) return { tier: null, onlyYou: true }
-  if (choice === ALL) return { tier: null, onlyYou: false }
+  if (choice === ALL) return null
   const tier = tierChoices(books).find((candidate) => candidate.id === choice)
-  return { tier: tier ? parseTierId(tier.id) : null, onlyYou: false }
+  return tier ? parseTierId(tier.id) : null
 }
 
 /**
- * Whether a row stays: it is the tier's or below it, and is given to the operator when `onlyYou`.
- * @param {{ tier: import('./tierId.js').Tier | null, onlyYou: boolean }} scope
+ * Whether a row stays: it is the tier's or below it.
+ * @param {import('./tierId.js').Tier | null} tier the tier the rows are cut to
  * @param {(item: object) => import('./tierId.js').Tier | null} tierOf the tier of a row of its book
  * @returns {((item: object) => boolean) | null} null when nothing is cut
  */
-export function rowMatcher({ tier, onlyYou }, tierOf) {
-  if (!tier && !onlyYou) return null
-  return (item) => (!tier || isInScope(tierOf(item), tier)) && (!onlyYou || isYours(item))
-}
-
-/** The tasks of the kanban and the gantt that stay when only the operator's rows show: a task given to the operator, and a task with a subtask given to the operator. */
-export function keepYours(entries, onlyYou) {
-  return onlyYou ? entries.filter(({ item, subtasks }) => isYours(item) || subtasks.some(isYours)) : entries
+export function rowMatcher(tier, tierOf) {
+  return tier ? (item) => isInScope(tierOf(item), tier) : null
 }
