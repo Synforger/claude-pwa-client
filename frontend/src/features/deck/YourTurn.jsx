@@ -15,6 +15,8 @@ import YourTurnRow from './YourTurnRow.jsx'
 import './YourTurn.css'
 import './Proposals.css'
 import YourTurnSwitch from './YourTurnSwitch.jsx'
+import { standingKeys } from './boardData.js'
+import { useBoard } from './useBoard.js'
 import { useYourTurn } from './useYourTurn.js'
 import { cardCount } from './changesTree.js'
 import { entryKey } from './yourTurnData.js'
@@ -46,6 +48,9 @@ export default function YourTurn() {
   const t = useT()
   const [helpOpen, setHelpOpen] = useState(false)
   const { loaded, turn, changes, readFailure, reload } = useYourTurn()
+  // The way of a question names the standing rows by id only: the books say which ones they are (until they are read, the way is written whole).
+  const { books } = useBoard()
+  const standing = useMemo(() => standingKeys(books), [books])
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
   const [view, setView] = useState('questions')
@@ -72,12 +77,12 @@ export default function YourTurn() {
       {view === 'questions' && loaded && open.length === 0 && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
       {view === 'questions' && open.length > 0 && (
         <Group name="open" title={t('deck.group_open')} count={open.length} heads={<ColumnHeads t={t} />}>
-          {open.map((entry) => <YourTurnRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
+          {open.map((entry) => <YourTurnRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} standing={standing} t={t} />)}
         </Group>
       )}
       {view === 'questions' && answered.length > 0 && (
         <Group name="answered" title={t('deck.group_answered')} count={answered.length}>
-          {answered.map((entry) => <AnsweredRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
+          {answered.map((entry) => <AnsweredRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} standing={standing} t={t} />)}
         </Group>
       )}
     </div>

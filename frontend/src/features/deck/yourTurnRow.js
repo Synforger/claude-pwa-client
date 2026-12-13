@@ -52,12 +52,27 @@ export function counterpartOf(id, tab) {
 /** Whether the tab has to be opened before the screen moves to its conversation: one that is gone from the list, or that sleeps. */
 export const needsOpening = (counterpart) => counterpart.kind === 'gone' || counterpart.asleep
 
+const NO_STANDING = new Set()
+
+/**
+ * The steps of the way as the screen draws them: the standing rows at the head of it (the goal of the daily errands, the tab's errands, "waiting for
+ * a decision": the same three lines for every question under them) are one step, the innermost of them; the rows after them stay as they are.
+ * @param {{ id: number, level: string, title: string }[]} path the rows above the subtask, the goal first
+ * @param {string} book
+ * @param {Set<string>} standing the keys (`book:id`) of the standing rows
+ */
+function wayOf(path, book, standing) {
+  const last = path.findLastIndex((step) => standing.has(`${book}:${step.id}`))
+  return path.slice(last === -1 ? 0 : last).map((step) => ({ level: step.level, title: step.title }))
+}
+
 /**
  * @param {import('./yourTurnData.js').Entry} entry
  * @param {string | null} today the day the days are written against
+ * @param {Set<string>} [standing] the keys (`book:id`) of the standing rows, which the way names as one step
  * @returns the lines of a row
  */
-export function rowOf(entry, today = null) {
+export function rowOf(entry, today = null, standing = NO_STANDING) {
   const { item, path } = entry
   const tier = ownTierOf(item)
   return {
@@ -67,7 +82,7 @@ export function rowOf(entry, today = null) {
     state: item.state,
     // The way from the goal down to (not including) the subtask, one step for each level, and the subtask's own title apart: the screen
     // nests the steps under their level's line and draws the title innermost.
-    way: path.map((step) => ({ level: step.level, title: step.title })),
+    way: wayOf(path, item.book, standing),
     title: item.title,
     conclusion: clean(item.conclusion),
     waiting: clean(item.wait_condition) || clean(item.waiting_on),

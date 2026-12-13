@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { calendarRows, dayKey, hasDayIn, isLateOn, isListed, isOnCalendar, shownRange } from '../../../src/features/deck/calendarRows.js'
+import { calendarRows, dayKey, hasDayIn, isLateOn, isListed, isOnCalendar, isQuestion, shownRange } from '../../../src/features/deck/calendarRows.js'
 import { orderedBooks } from '../../../src/features/deck/rowOrder.js'
 import { parseTierId } from '../../../src/features/deck/tierId.js'
 import { PRIORITY } from '../../../src/features/deck/seatState.js'
@@ -78,8 +78,8 @@ describe('the tasks as a tree', () => {
   it('shows the week as goal → project → task → subtasks, the rows in the order of what to do first, and counts the rows themselves, not the rows above them', () => {
     const { sections, count } = listed({ range: shownRange('week', TODAY), ...NO_CUT })
     expect(sections.map(({ book }) => book)).toEqual(['personal'])
-    expect(titles(sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Where do the books live?'])
-    expect(count).toBe(3)
+    expect(titles(sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
+    expect(count).toBe(2)
   })
 
   it('makes today the same set for one day: the rows due or with a deadline that day and the rows being done', () => {
@@ -87,23 +87,39 @@ describe('the tasks as a tree', () => {
     expect(titles(today.sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
     expect(today.count).toBe(1)
     const thirteenth = listed({ range: shownRange('today', '2026-12-13'), ...NO_CUT })
-    expect(thirteenth.count).toBe(3)
+    expect(thirteenth.count).toBe(2)
   })
 
   it('makes the month the same set for the month, the goals and projects that have a day in it too', () => {
     const { sections, count } = listed({ range: shownRange('month', TODAY), ...NO_CUT })
     expect(titles(sections[0].nodes)).toEqual([
-      'Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Where do the books live?', 'Doors for the tabs', 'Deploy', 'Release notes',
-      'Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?',
+      'Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Doors for the tabs', 'Deploy', 'Release notes',
     ])
-    expect(count).toBe(8)
+    expect(count).toBe(6)
+  })
+
+  it('leaves the open questions of the operator out of the days and counts them apart, the answered ones and the ones the days do not reach not counted', () => {
+    const month = calendarRows(books, { range: shownRange('month', TODAY), ...NO_CUT })
+    expect(titles(month.sections[0].nodes)).not.toContain('Where do the books live?')
+    expect(titles(month.sections[0].nodes)).not.toContain('Spend on the extra seat?')
+    expect(month.questionCount).toBe(2)
+    expect(calendarRows(books, { range: { from: '2026-12-15', to: '2026-12-15' }, ...NO_CUT }).questionCount).toBe(1)
+    expect(calendarRows(books, { range: { from: '2027-03-01', to: '2027-03-07' }, ...NO_CUT }).questionCount).toBe(0)
+  })
+
+  it('takes a subtask only a human can finish as a question, and a task given to the operator as an ordinary task', () => {
+    expect(isQuestion(row(1, 'subtask', 1, 1, 'a', { assignee: 'operator' }))).toBe(true)
+    expect(isQuestion(row(1, 'subtask', 1, 1, 'a', { assignee: TIER_DECK, needs_human: true }))).toBe(true)
+    expect(isQuestion(row(1, 'task', null, 1, 'a', { assignee: 'operator' }))).toBe(false)
+    expect(isOnCalendar(row(1, 'task', null, 1, 'a', { assignee: 'operator' }))).toBe(true)
+    expect(isOnCalendar(row(1, 'subtask', 1, 1, 'a', { assignee: 'operator' }))).toBe(false)
   })
 
   it('shows only the rows being done for days that hold no day of any row, and no section for a book with no row', () => {
     const far = listed({ range: shownRange('week', '2027-03-01'), ...NO_CUT })
     expect(titles(far.sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
     expect(far.count).toBe(1)
-    expect(calendarRows([{ name: 'empty', items: [] }], { range: shownRange('week', TODAY), ...NO_CUT })).toEqual({ sections: [], count: 0 })
+    expect(calendarRows([{ name: 'empty', items: [] }], { range: shownRange('week', TODAY), ...NO_CUT })).toEqual({ sections: [], count: 0, questionCount: 0 })
   })
 
   it('leaves a provisional row out of the tasks of the days unless it is asked for', () => {
@@ -119,12 +135,14 @@ describe('the tasks as a tree', () => {
     expect(titles(client.sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Doors for the tabs', 'Deploy', 'Release notes'])
     expect(client.count).toBe(2)
     const deck = listed({ range: month, tier: parseTierId(TIER_DECK), onlyYou: false })
-    expect(titles(deck.sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Where do the books live?'])
+    expect(titles(deck.sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
   })
 
-  it('keeps the rows given to the operator when only those are asked for', () => {
-    const { sections, count } = listed({ range: shownRange('month', TODAY), tier: null, onlyYou: true })
-    expect(titles(sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Where do the books live?', 'Standing: deck tab', 'Questions to the operator', 'Spend on the extra seat?'])
-    expect(count).toBe(2)
+  it('keeps the tasks given to the operator when only those are asked for, and none of the questions', () => {
+    const own = [{ ...books[0], items: books[0].items.map((item) => (item.title === 'Release notes' ? { ...item, assignee: 'operator' } : item)) }]
+    const { sections, count } = calendarRows(own, { range: shownRange('month', TODAY), tier: null, onlyYou: true })
+    expect(titles(sections[0].nodes)).toEqual(['Ship Deck', 'Deploy', 'Release notes'])
+    expect(count).toBe(1)
+    expect(listed({ range: shownRange('month', TODAY), tier: null, onlyYou: true }).sections).toEqual([])
   })
 })

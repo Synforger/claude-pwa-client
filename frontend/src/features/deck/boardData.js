@@ -21,6 +21,9 @@ export const isHiddenProvisional = (item, showProvisional) => !showProvisional &
 
 export const rowKey = (item) => `${item.book}:${item.id}`
 
+/** The keys (`book:id`) of every standing row, at any level, of the books: the rows a way from "your turn" can name only by their id. */
+export const standingKeys = (books) => new Set(books.flatMap((book) => book.items.filter((item) => item.permanent_key).map((item) => `${book.name}:${item.id}`)))
+
 // The standing goal stands after the others, as the backend puts it last in the one order of what to do (rules/hand_position.py).
 const byPositionThenId = (a, b) => Number(isStanding(a)) - Number(isStanding(b)) || a.position - b.position || a.id - b.id
 

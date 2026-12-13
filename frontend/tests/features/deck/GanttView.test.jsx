@@ -16,6 +16,8 @@ import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setSessions } from '../../../src/state/sessions.js'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { OUTLOOK_RESPONSE, TODAY, row } from './sampleBoard.js'
 
 const ITEMS = [
@@ -239,6 +241,42 @@ describe('the width', () => {
     expect(head.children).toHaveLength(1)
     expect(head.firstElementChild).toBe(screen.getByTestId('deck-gantt-width'))
     expect(head.nextElementSibling).toBe(screen.getByTestId('deck-gantt-scroll'))
+  })
+
+  it('fills the width that is chosen as the choice of the views is filled, and moves the fill with the choice', async () => {
+    const css = readFileSync(resolve(import.meta.dirname, '../../../src/features/deck/Deck.css'), 'utf-8')
+    expect(css).toContain('.deck-task-view[aria-pressed="true"] { background: var(--accent)')
+    await show()
+    const button = (name) => screen.getByTestId(`deck-gantt-width-${name}`)
+    expect(button('quarter').className).toContain('deck-task-view')
+    expect(button('quarter').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(button('week'))
+    expect(button('week').getAttribute('aria-pressed')).toBe('true')
+    expect(button('quarter').getAttribute('aria-pressed')).toBe('false')
+    expect(screen.getByTestId('deck-gantt-width').className).toContain('deck-task-views')
+  })
+})
+
+describe('the title of a row that the column cuts', () => {
+  const pick = (title) => fireEvent.click(within(rowOf(title)).getByTestId('deck-gantt-pick'))
+
+  it('is written whole, with the days of its bar, over the chart when the title is pressed, and goes when it is pressed again', async () => {
+    await show()
+    expect(screen.queryByTestId('deck-gantt-picked')).toBeNull()
+    pick('Write')
+    expect(screen.getByTestId('deck-gantt-picked').textContent).toBe('Write12/8 → 12/14')
+    expect(within(rowOf('Write')).getByTestId('deck-gantt-pick').getAttribute('aria-pressed')).toBe('true')
+    pick('Check')
+    expect(screen.getByTestId('deck-gantt-picked').textContent).toContain('Check')
+    pick('Check')
+    expect(screen.queryByTestId('deck-gantt-picked')).toBeNull()
+  })
+
+  it('stands in the line of the width, and a row with no bar has its title alone', async () => {
+    await show()
+    pick('Empty')
+    expect(screen.getByTestId('deck-gantt-picked').textContent).toBe('Empty')
+    expect(screen.getByTestId('deck-gantt-head').contains(screen.getByTestId('deck-gantt-picked'))).toBe(true)
   })
 })
 

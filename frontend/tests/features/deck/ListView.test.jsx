@@ -17,6 +17,7 @@ import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { PRIORITY, choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
+import { PROVISIONAL_GOAL, REAL_GOAL, REAL_ITEMS_RESPONSE, WAITING } from './sampleRealBoard.js'
 
 beforeEach(() => {
   // The provisional rows are left out unless the bar asks for them; most of what is tried here is about the rows with them in.
@@ -243,6 +244,7 @@ describe('what each row shows', () => {
     respondWith(PERSONAL_ITEMS.map((item) => (item.id === 20 || item.id === 21 ? { ...item, permanent_key: `standing-${item.id}` } : item)))
     await show()
     expect(textOf('Standing: deck tab', 'deck-list-standing')).toBe('Standing')
+    fireEvent.click(foldOf('Standing: deck tab'))
     expect(textOf('Questions to the operator', 'deck-list-standing')).toBe('Standing')
     expect(within(rowOf('Standing: deck tab')).queryByTestId('deck-list-goal-progress')).toBeNull()
   })
@@ -393,5 +395,19 @@ describe('the new place of a row', () => {
     fireEvent.keyDown(handleOf('Check the sample'), { key: 'ArrowUp' })
     expect((await screen.findByTestId('deck-reorder-failed')).textContent).toContain('deck_refused')
     await waitFor(() => expect(api.fetchItems).toHaveBeenCalledTimes(2))
+  })
+})
+
+describe('a notebook in the shape of the operator\'s: every working row stands under the standing goal', () => {
+  it('opens on the real goals, with the standing goal after them and shut, so that the errands are not a wall in front of them', async () => {
+    api.fetchItems.mockResolvedValue(REAL_ITEMS_RESPONSE)
+    render(<ListView />)
+    const books = await screen.findAllByTestId('deck-list-book')
+    const own = (book) => [...book.querySelectorAll('[data-testid="deck-list-row"]')].map(titleOf)
+    expect(own(books[0]).filter((title) => ['日々の用事', REAL_GOAL, PROVISIONAL_GOAL].includes(title))).toEqual([REAL_GOAL, PROVISIONAL_GOAL, '日々の用事'])
+    expect(own(books[0]).at(-1)).toBe('日々の用事')
+    expect(own(books[1])).toEqual(['日々の用事'])
+    fireEvent.click(within(books[1]).getAllByTestId('deck-list-fold')[0])
+    expect(own(books[1]).slice(0, 3)).toEqual(['日々の用事', expect.stringContaining('日々の用事 ('), WAITING])
   })
 })

@@ -105,8 +105,10 @@ describe('the tiers of the bar', () => {
     render(<CalendarSeat />)
     const select = await screen.findByTestId('deck-calendar-scope')
     await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(3))
+    // "You" keeps the tasks given to the operator, and the sample has none: its questions are in "Your turn", counted in one line
     fireEvent.change(select, { target: { value: 'you' } })
-    await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(3))
+    await waitFor(() => expect(screen.queryAllByTestId('deck-cal-row')).toHaveLength(0))
+    expect(screen.getByTestId('deck-cal-tasks-questions')).toBeTruthy()
     fireEvent.click(screen.getByTestId('deck-calendar-view-today'))
     await screen.findByTestId('deck-today')
     expect(screen.getByTestId('deck-calendar-scope').value).toBe('you')
