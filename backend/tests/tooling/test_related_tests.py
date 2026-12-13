@@ -87,3 +87,12 @@ def test_a_change_that_needs_no_file_reading_reads_none():
 def test_a_frontend_file_vitest_does_not_read_runs_every_frontend_test_and_a_vscode_file_the_extension():
     plan = choose("frontend/index.html", "vscode/src/extension.ts")
     assert plan.frontend_all and plan.vscode and not plan.backend_all
+
+
+def test_a_plan_written_for_the_stages_is_the_plan_they_read(tmp_path):
+    from scripts.ci import run_tests
+
+    plan = related_tests.Plan(backend_files=("backend/tests/x/test_b.py",), frontend_related_to=("src/a.js",), vscode=True,
+                              notes=("no test names bin/x",))
+    run_tests.write_plan(tmp_path, plan)
+    assert run_tests.load_plan(tmp_path) == plan

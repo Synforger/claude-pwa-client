@@ -240,21 +240,28 @@ tasks:
 
   # The three test stages below run the tests a change needs, and this job's share of them (TEST_SHARD=k/N): the plan
   # is scripts/ci/related_tests.py. Arguments after `--` go to pytest or vitest (`task test:frontend -- --maxWorkers=2`).
+  test:plan:
+    desc: Pick the tests this change needs, for the stages that run after it (written to logs/ci/test-plan.json)
+    deps: [install:backend]
+    run: once
+    cmds:
+      - uv run python -m scripts.ci.run_tests plan
+
   test:backend:
     desc: pytest over the backend tests this change needs (TEST_SELECT=all runs every one)
-    deps: [install:backend]
+    deps: [test:plan]
     cmds:
       - uv run python -m scripts.ci.run_tests backend -- {{.CLI_ARGS}}
 
   test:frontend:
     desc: vitest over the frontend tests this change needs (TEST_SELECT=all runs every one)
-    deps: [install:frontend]
+    deps: [test:plan, install:frontend]
     cmds:
       - uv run python -m scripts.ci.run_tests frontend -- {{.CLI_ARGS}}
 
   test:vscode:
     desc: Type check and unit tests of the VS Code extension, when this change needs them (TEST_SELECT=all runs it always)
-    deps: [install:backend]
+    deps: [test:plan]
     cmds:
       - uv run python -m scripts.ci.run_tests vscode
 

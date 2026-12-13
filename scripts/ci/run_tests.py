@@ -1,9 +1,11 @@
 """Run one stage of the gates' tests (backend, frontend or vscode) for the tests a change needs, and for this job's shard.
 
-  python -m scripts.ci.run_tests {backend|frontend|vscode|all} [-- <arguments for the runner>]
+  python -m scripts.ci.run_tests {plan|backend|frontend|vscode|all} [-- <arguments for the runner>]
 
-Run from the repository's root by the Taskfile (`task test` runs `all`, which picks the tests once and runs the three
-stages one after the other; `task test:backend`, `test:frontend` and `test:vscode` run one).
+Run from the repository's root by the Taskfile. `plan` picks the tests and writes the plan to `logs/ci/test-plan.json`;
+`backend`, `frontend` and `vscode` run one stage of that plan (`task test:backend` and the others run `plan` first, so
+the three stages that run at the same time pick once, not three times); `all` picks the tests once and runs the three
+stages one after the other (`task test`).
 It reads the change from git (the paths that differ from the base branch, fetched first; `GITHUB_BASE_REF` on a pull
 request), picks the tests with related_tests.py, keeps the share of this job (`TEST_SHARD=k/N`, as ci.yml and the
 template's runners read it) and runs it. `TEST_SELECT=all` runs every test, which ci.yml sets after a push to the base
@@ -16,6 +18,7 @@ Exit code: the runner's, 0 when nothing is selected.
 from __future__ import annotations
 
 import argparse
+import json
 import os
 import subprocess
 import sys
@@ -26,8 +29,9 @@ from pathlib import Path
 from scripts.ci import related_tests
 from scripts.ci.python_imports import build_graph, module_name, read_sources
 
+REPOSITORY_ROOT = Path(__file__).resolve().parents[2]
 for _template_folder in (".tooling/runners", ".tooling/local-ci"):
-    sys.path.insert(0, str(Path(_template_folder).resolve()))
+    sys.path.insert(0, str(REPOSITORY_ROOT / _template_folder))
 import change_source  # noqa: E402  (the template's reader of the changed paths)
 import check_test_contracts  # noqa: E402  (the template's reader of the areas)
 import select_rules  # noqa: E402  (the template's globs and declaration)
@@ -42,6 +46,7 @@ FORCE_VARIABLE = "TEST_SELECT"
 FORCE_VALUE = "all"
 SHARD_VARIABLE = "TEST_SHARD"
 BASE_VARIABLE = "GITHUB_BASE_REF"
+PLAN_FILE = "logs/ci/test-plan.json"
 ROW_FIELDS = 3
 BYTES_PER_WEIGHT = 1000  # a file without measured seconds weighs its size in kilobytes
 
@@ -104,6 +109,22 @@ def read_plan(root: Path) -> related_tests.Plan:
     if read.unreadable_reason:
         return related_tests.everything_plan(read.unreadable_reason)
     return related_tests.choose(read.paths, read_rules(root), lambda: read_facts(root))
+
+
+def write_plan(root: Path, plan: related_tests.Plan) -> None:
+    """Keep the plan for the stages that run after this."""
+    path = root / PLAN_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(plan._asdict()), encoding="utf-8")
+
+
+def load_plan(root: Path) -> related_tests.Plan:
+    """The plan `plan` wrote; one is picked here when none is there (a stage run by hand)."""
+    path = root / PLAN_FILE
+    if not path.is_file():
+        return read_plan(root)
+    return related_tests.Plan(**{name: tuple(value) if isinstance(value, list) else value
+                                 for name, value in json.loads(path.read_text(encoding="utf-8")).items()})
 
 
 def read_shard() -> shards.Shard | None:
@@ -191,14 +212,18 @@ def run_vscode(root: Path, plan: related_tests.Plan, shard: shards.Shard | None)
 def main(arguments: list[str] | None = None) -> int:
     """Pick the tests of this change, keep this job's share, run the stage."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
-    parser.add_argument("stage", choices=("backend", "frontend", "vscode", "all"))
+    parser.add_argument("stage", choices=("plan", "backend", "frontend", "vscode", "all"))
     parser.add_argument("runner_arguments", nargs="*", help="arguments for pytest or vitest, after `--`")
     parsed = parser.parse_args(arguments)
     root = Path.cwd()
     if parsed.stage == "all" and parsed.runner_arguments:
         parser.error("arguments for the runner go to one stage: pytest and vitest take different ones")
-    plan, shard = read_plan(root), read_shard()
+    plan = read_plan(root) if parsed.stage in ("plan", "all") else load_plan(root)
+    shard = read_shard()
     print(plan.summary(), *(f"note: {note}" for note in plan.notes), sep="\n")
+    if parsed.stage == "plan":
+        write_plan(root, plan)
+        return 0
     stages = ("backend", "frontend", "vscode") if parsed.stage == "all" else (parsed.stage,)
     for stage in stages:
         if stage == "backend":
