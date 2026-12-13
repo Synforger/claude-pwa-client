@@ -5,7 +5,8 @@ else the row's owner) when the row's tab is gone or there is none (that tab is o
 fork becomes the row's counterpart and is told the question (`NoticeKind.FORKED`, `fork_door.fork_for_visit`); whether the tab is at work, at a break or asleep
 makes no difference. A tab with no conversation yet cannot be forked: the operator is sent to it, and a tier tab that had to take the row
 over is told which row the operator comes about (`NoticeKind.ASKING`). The door answers as soon as the tab is decided; starting its claude
-goes on in the background (`tab_opener.py`). A row nobody holds is refused (`deck_no_conversation`), so a question is never left with no door to a
+goes on in the background (`tab_opener.py`). A tier that cannot be had (its agent is not started here, its folder lost it) is replaced by the tiers above it and then by the `normal` of an
+agent of the book (`tier_holder.py`); a row is refused (`deck_no_conversation`) only when this machine has none, so a question is never left with no door to a
 conversation. A row that is done or cancelled is not forked or handed over: its own tab is opened, and with the tab gone it is `deck_tab_gone`,
 as it was. Used by `routes/deck_operator.py`.
 """
@@ -44,7 +45,7 @@ async def open_row_conversation(declaration: BookDeclaration, database: DeckData
     held = fork_door.live_fork_of(fork_door.fork_mark(declaration.name, item_id))
     if held is not None:
         return {**await tab_opener.open_tab(held), "taken_over": False, "forked": False}
-    source = item.counterpart_tab if own_tab_is_there else await _holder_tab(database, item)
+    source = item.counterpart_tab if own_tab_is_there else await _holder_tab(declaration, database, item)
     fork_id = await fork_door.fork_for_visit(declaration, database, item, source)
     if fork_id is not None:
         return {**await tab_opener.open_tab(fork_id), "taken_over": not own_tab_is_there, "forked": True, "forked_session": session_row(sessions_meta[fork_id])}
@@ -56,9 +57,10 @@ async def open_row_conversation(declaration: BookDeclaration, database: DeckData
     return {**opened, "taken_over": True, "forked": False}
 
 
-async def _holder_tab(database: DeckDatabase, item: Item) -> str:
-    """The tab of the tier that holds the row; one is placed (a tier tab, as `tabs open <tier>` does) when its tab is closed."""
-    return holder_tab(await asyncio.to_thread(_tiers_holding, database, item), item=item.id)
+async def _holder_tab(declaration: BookDeclaration, database: DeckDatabase, item: Item) -> str:
+    """The tab of the tier that holds the row, else of a tier above it, else of an agent of the book (`tier_holder.py`); one is placed (a tier tab, as
+    `tabs open <tier>` does) when its tab is closed."""
+    return holder_tab(await asyncio.to_thread(_tiers_holding, database, item), declaration, item=item.id)
 
 
 def _tiers_holding(database: DeckDatabase, item: Item) -> list[str]:

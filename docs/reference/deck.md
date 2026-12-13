@@ -129,7 +129,7 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 - 画面の口は全部 `/deck/operator/`: `your-turn` (あなたの番。 担当が操作者のサブタスクと、 道筋・答えた行・タブが出した提案)、 `items` (一覧・週・月の元。
   全行と印と順と線)、 `outlook`、 `calendar`、 書く口 (答える・提案を決める・作る・直す・状態・並べ替え)。
 - `POST /deck/operator/tabs/{tab}/open`: 行の相手のタブ (フォークも) を開く口。 眠っているか claude が動いていないタブをその会話のまま起こし、 動いているタブはそのままにして、 起こすのを待たずに `{ok, tab, title, was, opened, fork}` を返す (`opened` は「起こしている」で、 起きるまで overview の `wake` が `waking`)。 閉じたタブ (行が閉じてから 7 日たって閉じたフォーク・操作者が閉じたタブ) は `404 deck_tab_gone`。 画面はこの後で、 そのタブの会話へ移る
-- `POST /deck/operator/items/{book}/{item}/conversation`: 行の会話の口 (「会話へ ›」の 1 本の口)。 開いている行は、 その問いを持つフォークがあればそれを、 無ければ行の相手のタブ (閉じている・無ければ、 行を持つ段 (入っているタスクの担当、 その持ち主、 行の持ち主の順) のタブ。 閉じていれば `tabs open` と同じ道で置く) のフォークを今作って、 `forked: true` と `forked_session` を返す。 相手が閉じていて行が引き継がれた時は `taken_over: true`。 起こすのは待たずに答える (上の「「会話へ ›」の動き」)。 会話の記録の無いタブはフォークせず、 そのタブを開く (行を持つ段のタブなら行を付け替えて `asking` の知らせを 1 通)。 持つ段が無い行は `409 deck_no_conversation`、 行が無ければ `404 deck_row_gone`。 済・取りやめの行は相手のタブをそのまま開き、 そのタブがもう無い時は `404 deck_tab_gone`。 返事の `tab` が画面の移る先
+- `POST /deck/operator/items/{book}/{item}/conversation`: 行の会話の口 (「会話へ ›」の 1 本の口)。 開いている行は、 その問いを持つフォークがあればそれを、 無ければ行の相手のタブ (閉じている・無ければ、 行を持つ段 (入っているタスクの担当、 その持ち主、 行の持ち主の順) のタブ。 閉じていれば `tabs open` と同じ道で置く) のフォークを今作って、 `forked: true` と `forked_session` を返す。 相手が閉じていて行が引き継がれた時は `taken_over: true`。 起こすのは待たずに答える (上の「「会話へ ›」の動き」)。 会話の記録の無いタブはフォークせず、 そのタブを開く (行を持つ段のタブなら行を付け替えて `asking` の知らせを 1 通)。 行を持つ段の探し方は提案の口と同じ (上の段、 その帳面を書けるエージェントの `normal` へ辿る) で、 この機械にどれも無い行だけ `409 deck_no_conversation`、 行が無ければ `404 deck_row_gone`。 済・取りやめの行は相手のタブをそのまま開き、 そのタブがもう無い時は `404 deck_tab_gone`。 返事の `tab` が画面の移る先
 - **`deck` channel** (`/stream/unified`): `{ch: deck, data: {revisions, your_turn}}`。 `revisions` は帳面ごとの、 書きが通るたびに進む数、
   `your_turn` は「あなたの番」の件数。 接続した時と、 書きが通った時 (変わった時だけ) に流れます。 題も本文も載せません。
 - `/deck/outlook` (タブ用) と `/deck/operator/outlook` (画面用): 口座ごとの 7 日の窓 (その口座の `seven_day_resets_at` までの 7 日)。
@@ -438,8 +438,8 @@ Deck が作ったフォークのタブを行が閉じてから残す日数 (`bac
   確かめられない quote は `409` の `operator_quote_not_found` で、 何も書きません。 出したタブと決めたタブが同じでもよく、 その時は出したタブに知らせません。 答えは操作者の口と同じ `{ok, settled, left, told}`)、
   `GET /deck/proposals` (そのタブが出した、 まだ決める物がある束)。 出す文は番人の判定を通ります
 - **操作者の口** (`/deck/operator/`): `POST /deck/operator/proposals/{book}/{proposal}/conversation` (「会話へ ›」の口。 フォークは作りません。 出したタブが居れば、 眠っていれば裏で起こして (待たずに答えます)、 そのタブを答えます。
-  居なければ、 束の `tier` (3 欄が空の古い束は、 最初の行の持ち主の段) の頭のタブを答え、 その段のタブが閉じていれば `tabs open` と同じに置きます。 後の場合は束をそのタブの物にして、 そのタブに `proposal_asking` を 1 通知らせます。
-  段のタブも置く場所も無ければ `409 deck_no_conversation`、 束が無ければ `404 deck_not_found`。 頭のタブの探し方と置き方は `backend/deck/doors/tier_holder.py` で、 問いの行の口 (`row_conversation.py`) と共有です)、
+  居なければ、 束に近い段から順に、 その段のタブを答え (閉じていれば `tabs open` と同じに置きます)、 束の `tier`、 束の全部の行の持ち主と担当の段、 それぞれの上の段 (入れ子の段なら、 すぐ外の段、 その外の段の順に、 最後は `normal`)、 その帳面を書けるエージェント (その帳面が自分の境界のエージェント。 境界の無い帳面は全エージェント) の `normal` の順に探します。 後の場合は束をそのタブの物にして、 そのタブに `proposal_asking` を 1 通知らせます。
+  この機械にそのどれも無い時だけ `409 deck_no_conversation` (画面の 1 行は「この帳面を書けるタブも、 タブを開けるエージェントも、 この機械にありません」)、 束が無ければ `404 deck_not_found`。 頭のタブの探し方と置き方は `backend/deck/doors/tier_holder.py` で、 問いの行の口 (`row_conversation.py`) と共有です)、
   `POST /deck/operator/proposals/{book}/{proposal}/decide` (束を全部、 推奨どおりに決める。 足す行は todo にし、 変更は書き、 取りやめは取り消しにします。
   全部を 1 つの transaction で書き、 1 つでも規則が断れば何も書かずにその断りを返します) と
   `POST /deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm` (項目を 1 つだけ決める)。 答えは `{ok, settled, left, told}` で、 `left` は束にまだ決める項目がいくつ残るかです。

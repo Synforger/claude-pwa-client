@@ -45,7 +45,26 @@ def _forget_tier(deck_env) -> None:
         connection.execute("UPDATE proposals SET tier = '', summary = '', context = ''")
 
 
-def _place(deck_env, monkeypatch) -> list[tuple[str, str]]:
+def _set_tier(deck_env, tier_id: str) -> None:
+    """Make the bundle one that the tier `tier_id` made."""
+    with sqlite3.connect(deck_env.root / "state" / "personal.sqlite") as connection:
+        connection.execute("UPDATE proposals SET tier = ?", (tier_id,))
+
+
+def _disown(deck_env, title: str | None = None) -> None:
+    """Make the owner and assignee of the rows (of the row `title` alone, when given) a name that is no tier's."""
+    with sqlite3.connect(deck_env.root / "state" / "personal.sqlite") as connection:
+        connection.execute("UPDATE items SET owner = 'me', assignee = 'me'" + (" WHERE title = ?" if title else ""), (title,) if title else ())
+
+
+def _put_second_row(deck_env, ids: dict, tab: str, owner: str) -> None:
+    """A second row `tab` puts in the bundle `map`, owned by `owner`."""
+    put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": tab, "proposal": "map", **TEXTS, "fields": {
+        "level": "task", "parent_id": ids["project"], "title": "Legend", "assignee": "me", "owner": owner, "due": "2099-12-10", "done_condition": "it works"}})
+    assert put.status_code == 200, put.text
+
+
+def _place(deck_env, monkeypatch, tiers: tuple[str, ...] = ("normal", DECK_TIER)) -> list[tuple[str, str]]:
     """The tab of a tier that was closed is placed by a list."""
     placed: list[tuple[str, str]] = []
 
@@ -57,7 +76,7 @@ def _place(deck_env, monkeypatch) -> list[tuple[str, str]]:
 
     monkeypatch.setattr(tier_holder, "place_tab", place)
     monkeypatch.setattr(tier_holder, "tier_agents", lambda: {AGENT: {"cwd": "/agent"}})
-    monkeypatch.setattr(tier_holder, "folder_tiers", lambda folder: ["normal", DECK_TIER])
+    monkeypatch.setattr(tier_holder, "folder_tiers", lambda folder: list(tiers))
     return placed
 
 
@@ -110,3 +129,73 @@ def test_a_proposal_nobody_holds_is_refused_with_its_own_code(deck_env, woken, m
 def test_a_proposal_that_is_not_there_is_told_so_and_the_door_is_closed_to_the_tabs(deck_env, woken):
     assert _open(deck_env, 9999).json()["detail"]["code"] == "deck_not_found"
     assert deck_env.public.post("/deck/operator/proposals/personal/1/conversation").status_code == 403
+
+
+# The press always moves to some conversation while a tab can be had on this machine for the book: the three ways a tier gave none before.
+
+def test_a_bundle_with_no_tier_and_no_owner_of_a_tier_shape_goes_to_the_normal_tab_of_an_agent_of_the_book(deck_env, woken, monkeypatch):
+    child = add_child_tab(deck_env)
+    proposal, _ = _proposal(deck_env, child)
+    _forget_tier(deck_env)
+    _disown(deck_env)
+    del deck_env.tabs[child]
+    del deck_env.tabs["ses_deck"]
+    placed = _place(deck_env, monkeypatch)
+    answer = _open(deck_env, proposal)
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_placed" and answer.json()["taken_over"] is True
+    assert placed == [(AGENT, "normal")]
+
+
+def test_a_tier_of_an_agent_that_does_not_start_tabs_here_goes_to_the_normal_tab_of_an_agent_that_does(deck_env, woken, monkeypatch):
+    child = add_child_tab(deck_env)
+    proposal, _ = _proposal(deck_env, child)
+    _set_tier(deck_env, "agent_elsewhere:tiers/AP/tiers/Deck")
+    _disown(deck_env)
+    del deck_env.tabs[child]
+    del deck_env.tabs["ses_deck"]
+    placed = _place(deck_env, monkeypatch)
+    answer = _open(deck_env, proposal)
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_placed" and placed == [(AGENT, "normal")]
+
+
+def test_a_tier_the_folder_has_no_longer_goes_up_to_the_tier_above_that_has_a_tab(deck_env, woken):
+    child = add_child_tab(deck_env)
+    proposal, _ = _proposal(deck_env, child)
+    _set_tier(deck_env, f"{AGENT}:{DECK_TIER}/tiers/Gone")
+    _disown(deck_env)
+    del deck_env.tabs[child]
+    answer = _open(deck_env, proposal)
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_deck" and answer.json()["taken_over"] is True
+    assert wait_for(lambda: deck_env.typed) and 'kind="proposal_asking"' in deck_env.typed[0][1]
+
+
+def test_a_tier_the_folder_has_no_longer_goes_up_to_the_nearest_tier_above_that_can_be_placed(deck_env, woken, monkeypatch):
+    child = add_child_tab(deck_env)
+    proposal, _ = _proposal(deck_env, child)
+    _set_tier(deck_env, f"{AGENT}:tiers/AP/tiers/Gone")
+    _disown(deck_env)
+    del deck_env.tabs[child]
+    del deck_env.tabs["ses_deck"]
+    placed = _place(deck_env, monkeypatch, ("normal", "tiers/AP"))
+    answer = _open(deck_env, proposal)
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_placed" and placed == [(AGENT, "tiers/AP")]
+
+
+def test_every_row_of_the_bundle_names_a_tier_not_only_the_first(deck_env, woken):
+    child = add_child_tab(deck_env)
+    proposal, ids = _proposal(deck_env, child)
+    _put_second_row(deck_env, ids, child, DECK_TIER_ID)
+    _forget_tier(deck_env)
+    _disown(deck_env, "Map screen")
+    del deck_env.tabs[child]
+    answer = _open(deck_env, proposal)
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_deck" and answer.json()["taken_over"] is True
+
+
+def test_a_proposal_is_refused_only_when_no_agent_of_this_machine_can_hold_it(deck_env, woken, monkeypatch):
+    proposal, _ = _proposal(deck_env)
+    del deck_env.tabs["ses_deck"]
+    _forget_tier(deck_env)
+    monkeypatch.setattr(tier_holder, "tier_agents", lambda: {})
+    refused = _open(deck_env, proposal)
+    assert refused.status_code == 409 and refused.json()["detail"]["code"] == "deck_no_conversation"
