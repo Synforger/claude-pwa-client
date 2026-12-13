@@ -1,7 +1,7 @@
 """Finds the conversation a proposal is talked about in when the operator presses "to the conversation" on it, the one door of that press.
 The tab that put the proposal forward, when it is there, is opened as `tab_opener.py` opens a tab (a sleeping one is woken). When it is
 gone, the tab of the tier that made the bundle is opened instead, one placed when it was closed, else the tier of an owner or assignee of
-any of its rows, else the tiers above those, else the `normal` of an agent of the book (`tier_holder.py`): the proposal becomes that tab's and
+any of its rows, else the tiers above those, else the tier that holds the place of the book, else the `normal` of an agent of the book (`tier_holder.py`): the proposal becomes that tab's and
 the tab is told which proposal the operator comes about (`NoticeKind.PROPOSAL_ASKING`). Used by `routes/deck_operator.py`.
 """
 from __future__ import annotations

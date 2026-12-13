@@ -4,6 +4,7 @@ was kept, the tier of the owner of its first row. A proposal nobody holds is ref
 from __future__ import annotations
 
 import sqlite3
+from pathlib import Path
 
 import pytest
 
@@ -35,8 +36,8 @@ def _proposal(deck_env, tab: str = "ses_deck") -> tuple[int, dict]:
     return put.json()["proposal"], ids
 
 
-def _open(deck_env, proposal: int):
-    return deck_env.screen.post(f"/deck/operator/proposals/personal/{proposal}/conversation")
+def _open(deck_env, proposal: int, book: str = "personal"):
+    return deck_env.screen.post(f"/deck/operator/proposals/{book}/{proposal}/conversation")
 
 
 def _forget_tier(deck_env) -> None:
@@ -64,8 +65,8 @@ def _put_second_row(deck_env, ids: dict, tab: str, owner: str) -> None:
     assert put.status_code == 200, put.text
 
 
-def _place(deck_env, monkeypatch, tiers: tuple[str, ...] = ("normal", DECK_TIER)) -> list[tuple[str, str]]:
-    """The tab of a tier that was closed is placed by a list."""
+def record_placing(deck_env, monkeypatch) -> list[tuple[str, str]]:
+    """The tab of a tier that was closed is placed by a list: what was asked to be placed (agent, tier) is the list returned."""
     placed: list[tuple[str, str]] = []
 
     def place(agent_id: str, tier: str) -> SessionDef:
@@ -75,9 +76,41 @@ def _place(deck_env, monkeypatch, tiers: tuple[str, ...] = ("normal", DECK_TIER)
         return meta
 
     monkeypatch.setattr(tier_holder, "place_tab", place)
+    return placed
+
+
+def _place(deck_env, monkeypatch, tiers: tuple[str, ...] = ("normal", DECK_TIER)) -> list[tuple[str, str]]:
+    """The tab of a tier that was closed is placed by a list, and the agent's folder has the tiers `tiers`."""
+    placed = record_placing(deck_env, monkeypatch)
     monkeypatch.setattr(tier_holder, "tier_agents", lambda: {AGENT: {"cwd": "/agent"}})
     monkeypatch.setattr(tier_holder, "folder_tiers", lambda folder: list(tiers))
     return placed
+
+
+#: The tier of the agent's tree that a book with a boundary stands in (two tiers down, as a company's folder sits in the agent's tree)
+PLACE_TIER = "tiers/Company/tiers/Sales"
+
+
+def agent_tree(deck_env, monkeypatch) -> Path:
+    """The agent's own folder on disk, with the tiers `tiers/AP/tiers/Deck`, `tiers/Company` and `PLACE_TIER`, as the one agent of this machine."""
+    folder = deck_env.root / "agent_tree"
+    for tier in (DECK_TIER, PLACE_TIER):
+        (folder / tier).mkdir(parents=True)
+    monkeypatch.setattr(tier_holder, "tier_agents", lambda: {AGENT: {"cwd": str(folder)}})
+    return folder
+
+
+def stand_book_in(deck_env, place: Path) -> str:
+    """Declare the book `hub`, a book with a boundary that stands for the folder `place` as a company's book stands in its folder, over the file of
+    the book `personal` (so the rows the tests make are in it). → its name. The agent of this machine is not in its boundary, and `personal` is
+    its own book."""
+    (deck_env.root / "books" / "hub.txt").write_text(f"hub {deck_env.root / 'state' / 'personal.sqlite'} {place} hub\n")
+    return "hub"
+
+
+def put_tab_in_tier(deck_env, tab_id: str, tier: str) -> None:
+    """A tab of the agent that works in `tier`."""
+    deck_env.tabs[tab_id] = SessionDef(id=tab_id, agent_id=AGENT, title=tab_id, created_at=0, tier=tier)
 
 
 def test_a_proposal_whose_tab_is_there_opens_that_tab_and_takes_nothing_over(deck_env, woken):
@@ -199,3 +232,55 @@ def test_a_proposal_is_refused_only_when_no_agent_of_this_machine_can_hold_it(de
     monkeypatch.setattr(tier_holder, "tier_agents", lambda: {})
     refused = _open(deck_env, proposal)
     assert refused.status_code == 409 and refused.json()["detail"]["code"] == "deck_no_conversation"
+
+
+# A book with a boundary stands in a folder of the agent's tree: when no tier the bundle names is here, the tier of that folder holds it.
+
+def _bundle_of_a_tier_not_here(deck_env, tree: Path) -> int:
+    """A bundle (of a book that stands in `PLACE_TIER`'s folder) made by a tier of an agent that does not start tabs here."""
+    stand_book_in(deck_env, tree / PLACE_TIER)
+    proposal, _ = _proposal(deck_env)
+    _set_tier(deck_env, "agent_elsewhere:tiers/Company/tiers/Sales")
+    _disown(deck_env)
+    del deck_env.tabs["ses_deck"]
+    return proposal
+
+
+def test_a_bundle_of_a_book_with_a_boundary_goes_to_the_tab_of_the_tier_that_holds_its_place_when_the_tiers_it_names_are_not_here(deck_env, woken, monkeypatch):
+    tree = agent_tree(deck_env, monkeypatch)
+    proposal = _bundle_of_a_tier_not_here(deck_env, tree)
+    put_tab_in_tier(deck_env, "ses_company_head", "tiers/Company")
+    put_tab_in_tier(deck_env, "ses_sales", PLACE_TIER)
+    answer = _open(deck_env, proposal, "hub")
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_sales" and answer.json()["taken_over"] is True
+
+
+def test_a_bundle_that_names_no_tier_goes_the_same_way(deck_env, woken, monkeypatch):
+    tree = agent_tree(deck_env, monkeypatch)
+    stand_book_in(deck_env, tree / PLACE_TIER)
+    proposal, _ = _proposal(deck_env)
+    _forget_tier(deck_env)
+    _disown(deck_env)
+    del deck_env.tabs["ses_deck"]
+    put_tab_in_tier(deck_env, "ses_sales", PLACE_TIER)
+    answer = _open(deck_env, proposal, "hub")
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_sales" and answer.json()["taken_over"] is True
+
+
+def test_the_tier_that_holds_the_place_gets_its_tab_placed_when_it_has_none(deck_env, woken, monkeypatch):
+    tree = agent_tree(deck_env, monkeypatch)
+    proposal = _bundle_of_a_tier_not_here(deck_env, tree)
+    placed = record_placing(deck_env, monkeypatch)
+    answer = _open(deck_env, proposal, "hub")
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_placed" and placed == [(AGENT, PLACE_TIER)]
+
+
+def test_a_book_whose_place_is_in_no_tier_goes_to_the_normal_tab_as_before(deck_env, woken, monkeypatch):
+    agent_tree(deck_env, monkeypatch)
+    proposal, _ = _proposal(deck_env)
+    _set_tier(deck_env, "agent_elsewhere:tiers/Company/tiers/Sales")
+    _disown(deck_env)
+    del deck_env.tabs["ses_deck"]
+    placed = record_placing(deck_env, monkeypatch)
+    answer = _open(deck_env, proposal)
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_placed" and placed == [(AGENT, "normal")]

@@ -2710,6 +2710,24 @@ endpoints:
       - "the proposals of the tab's tier (whichever of its tabs put them forward); a proposal with nothing left to decide is not listed"
     implementation: backend/routes/deck.py
 
+  - method: GET
+    path: /deck/proposals/missing-summary-count
+    description: "how many open proposals have no summary, over all tiers of the books the tab may read (= `tabs deck proposals --count-missing-summary`)"
+    request_query:
+      tab: { type: string }
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        count: { type: integer }
+      required: [ok, count]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only the number is answered, no title or text of a proposal; a proposal with nothing left to decide is not counted"
+    implementation: backend/routes/deck.py
+
   - method: POST
     path: /deck/links
     description: "a tab ties two rows with a line: a dependency, a relation or a duplicate; a wait on another book is a line that names the book (= `tabs deck link`)"

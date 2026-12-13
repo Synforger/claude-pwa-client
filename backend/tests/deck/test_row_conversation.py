@@ -5,6 +5,7 @@ moved to as it is (a tier tab that takes the row over is told). The door answers
 A row nobody holds is refused with a code of its own, and a row that is not there is told so."""
 from __future__ import annotations
 
+import sqlite3
 from types import SimpleNamespace
 
 import asyncio
@@ -15,6 +16,7 @@ from backend._common.state import SessionDef
 from backend.deck.doors import fork_door, row_conversation, tab_opener, tier_holder
 from backend.routes import tab_waking
 from backend.tests.deck.deck_env import AGENT, DECK_TIER, DECK_TIER_ID, add_child_tab, deck_env, make_tree, wait_for  # noqa: F401
+from backend.tests.deck.test_proposal_conversation import PLACE_TIER, agent_tree, put_tab_in_tier, record_placing, stand_book_in
 
 
 @pytest.fixture
@@ -45,8 +47,8 @@ def _question(deck_env, *, tier_id: str = DECK_TIER_ID, counterpart: str | None 
     return made.json()["item"]["id"]
 
 
-def _open(deck_env, row: int):
-    return deck_env.screen.post(f"/deck/operator/items/personal/{row}/conversation")
+def _open(deck_env, row: int, book: str = "personal"):
+    return deck_env.screen.post(f"/deck/operator/items/{book}/{row}/conversation")
 
 
 def _counterpart(deck_env, row: int) -> str | None:
@@ -244,3 +246,44 @@ def test_an_answered_row_whose_tab_is_gone_is_not_handed_over_and_is_told_the_ta
     gone = _open(deck_env, row)
     assert gone.status_code == 404 and gone.json()["detail"]["code"] == "deck_tab_gone"
     assert _counterpart(deck_env, row) == "ses_gone" and woken == [] and deck_env.typed == []
+
+
+# A book with a boundary stands in a folder of the agent's tree: when no tier the row names is here, the tier of that folder holds it.
+
+def test_a_question_of_a_book_with_a_boundary_goes_to_the_tab_of_the_tier_that_holds_its_place_when_the_tiers_it_names_are_not_here(deck_env, woken, monkeypatch):
+    tree = agent_tree(deck_env, monkeypatch)
+    stand_book_in(deck_env, tree / PLACE_TIER)
+    row = _question(deck_env, tier_id="agent_elsewhere:tiers/Company/tiers/Sales")
+    del deck_env.tabs["ses_deck"]
+    put_tab_in_tier(deck_env, "ses_company_head", "tiers/Company")
+    put_tab_in_tier(deck_env, "ses_sales", PLACE_TIER)
+    answer = _open(deck_env, row, "hub")
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_sales" and answer.json()["taken_over"] is True
+    assert _counterpart(deck_env, row) == "ses_sales"
+
+
+def _disown(deck_env) -> None:
+    """Make the owner and assignee of every row a name that is no tier's."""
+    with sqlite3.connect(deck_env.root / "state" / "personal.sqlite") as connection:
+        connection.execute("UPDATE items SET owner = 'me' WHERE owner LIKE '%:%'")
+        connection.execute("UPDATE items SET assignee = 'me' WHERE assignee LIKE '%:%'")
+
+
+def test_a_question_that_names_no_tier_goes_the_same_way_and_places_the_tab_when_it_has_none(deck_env, woken, monkeypatch):
+    tree = agent_tree(deck_env, monkeypatch)
+    stand_book_in(deck_env, tree / PLACE_TIER)
+    row = _question(deck_env, tier_id="me")
+    _disown(deck_env)
+    del deck_env.tabs["ses_deck"]
+    placed = record_placing(deck_env, monkeypatch)
+    answer = _open(deck_env, row, "hub")
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_placed" and placed == [(AGENT, PLACE_TIER)]
+
+
+def test_a_question_of_a_book_whose_place_is_in_no_tier_goes_to_the_normal_tab_as_before(deck_env, woken, monkeypatch):
+    agent_tree(deck_env, monkeypatch)
+    row = _question(deck_env, tier_id="agent_elsewhere:tiers/Company/tiers/Sales")
+    del deck_env.tabs["ses_deck"]
+    placed = record_placing(deck_env, monkeypatch)
+    answer = _open(deck_env, row)
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_placed" and placed == [(AGENT, "normal")]
