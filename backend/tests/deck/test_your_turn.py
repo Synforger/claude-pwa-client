@@ -51,7 +51,7 @@ def test_the_count_and_the_answered_and_provisional_rows_are_not_changed_by_the_
     turn = read_your_turn([("personal", database)])
     assert [entry["item"]["title"] for entry in turn["open"]] == ["waiting"] and turn["count"] == 1
     assert [entry["item"]["id"] for entry in turn["answered"]] == [answered]
-    assert [entry["item"]["id"] for entry in turn["provisional"]] == [maybe]
+    assert [[entry["item"]["id"] for entry in bundle["entries"]] for bundle in turn["proposals"]] == [[maybe]]
 
 
 def test_an_answered_row_stays_for_seven_days_from_the_time_it_was_answered_and_goes_after(database: DeckDatabase) -> None:

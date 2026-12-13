@@ -5,7 +5,7 @@ Used by `store/deck_database.py`.
 from __future__ import annotations
 
 from backend.deck.store.migration_steps import (
-    step_001_core, step_002_pending_notices, step_003_calendar, step_004_request_text, step_005_next_step,
+    step_001_core, step_002_pending_notices, step_003_calendar, step_004_request_text, step_005_next_step, step_006_proposals,
 )
 from backend.deck.store.migrations import Migration
 
@@ -15,4 +15,5 @@ MIGRATIONS: tuple[Migration, ...] = (
     step_003_calendar.STEP,
     step_004_request_text.STEP,
     step_005_next_step.STEP,
+    step_006_proposals.STEP,
 )

@@ -21,9 +21,9 @@ def test_your_turn_lists_the_operators_subtasks_with_their_way_from_the_goal_and
     assert [entry["item"]["id"] for entry in turn["open"]] == [asked] and turn["count"] == 1
     assert [step["title"] for step in turn["open"][0]["path"]] == ["Goal", "Project", "Task"]
     assert turn["open"][0]["order_key"] == [0, 1, turn["open"][0]["item"]["rank"], "2099-12-01", "personal", asked]
-    assert all("order_key" not in entry for entry in turn["answered"] + turn["provisional"])
+    assert all("order_key" not in entry for entry in turn["answered"])
     assert [entry["item"]["id"] for entry in turn["answered"]] == [other] and turn["answered"][0]["item"]["answer"] == "no"
-    assert turn["provisional"] == []
+    assert turn["proposals"] == []
 
 
 def test_the_operator_answers_with_words_or_with_the_recommendation_and_the_record_says_a_human_wrote_it(deck_env):
@@ -62,14 +62,14 @@ def test_only_the_operator_confirms_a_provisional_row_and_it_shows_in_your_turn_
     ids = make_tree(deck_env)
     maybe = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "task", "due": "2099-12-19", "parent_id": ids["project"], "title": "Maybe", "state": "provisional"}}).json()["item"]["id"]
-    assert [entry["item"]["id"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["provisional"]] == [maybe]
-    assert [entry["made_by"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["provisional"]] == ["ses_deck"]
+    (bundle,) = deck_env.screen.get("/deck/operator/your-turn").json()["proposals"]
+    assert bundle["tab"] == "ses_deck" and [entry["item"]["id"] for entry in bundle["entries"]] == [maybe]
     missing = deck_env.screen.post("/deck/operator/confirm", json={"book": "personal", "item_id": maybe})
     assert missing.status_code == 400 and any(code.startswith("missing_field") for code in missing.json()["detail"]["params"]["codes"])
     deck_env.screen.patch(f"/deck/operator/items/personal/{maybe}", json={"changes": {"assignee": "agent_a:tiers/AP/tiers/Deck", "done_condition": "x"}})
     confirmed = deck_env.screen.post("/deck/operator/confirm", json={"book": "personal", "item_id": maybe})
     assert confirmed.status_code == 200 and confirmed.json()["item"]["state"] == "todo"
-    assert deck_env.screen.get("/deck/operator/your-turn").json()["provisional"] == []
+    assert deck_env.screen.get("/deck/operator/your-turn").json()["proposals"] == []
 
 
 def test_the_operator_closes_a_goal_and_orders_rows_and_nothing_they_write_is_judged(deck_env):
@@ -101,7 +101,8 @@ def test_the_screen_reads_every_book_with_the_picture_of_each_and_a_book_that_is
     only = deck_env.screen.get("/deck/operator/items", params={"book": "personal"}).json()
     assert [book["name"] for book in only["books"]] == ["personal"]
     assert deck_env.screen.get("/deck/operator/items", params={"book": "nope"}).status_code == 404
-    assert [entry["item"]["title"] for entry in deck_env.screen.get("/deck/operator/your-turn").json()["provisional"]] == ["Company goal"]
+    (bundle,) = deck_env.screen.get("/deck/operator/your-turn").json()["proposals"]
+    assert [entry["item"]["title"] for entry in bundle["entries"]] == ["Company goal"] and bundle["book"] == "company"
 
 
 def test_the_operator_is_stopped_by_an_open_dependency_as_a_tab_is(deck_env):

@@ -1,0 +1,49 @@
+"""The proposals of a book as the JSON the operator's screen reads: each bundle with the tab, the reason and its live entries, each entry
+with the row it is about, the way from the goal to that row and, for a change, what it would write (`from` and `to` for each field, the
+parents by name) and the reason of a cancel. The provisional rows that are in no proposal stand in one bundle of their own with no id.
+Used by `doors/your_turn.py`.
+"""
+from __future__ import annotations
+
+from typing import Any, Mapping, Sequence
+
+from backend.deck.doors.book_reader import path_of
+from backend.deck.doors.row_view import row_json
+from backend.deck.item import Item
+from backend.deck.proposal import EntryKind, ProposalEntry
+from backend.deck.rules.proposal_rules import CANCEL, changes_left
+from backend.deck.service import proposal_service
+from backend.deck.store.deck_database import DeckDatabase
+
+
+def _parent(by_id: Mapping[int | None, Item], parent_id: int | None) -> dict[str, Any] | None:
+    found = by_id.get(parent_id)
+    return None if found is None else {"id": found.id, "level": found.level.value, "title": found.title}
+
+
+def _entry_json(book: str, entry: ProposalEntry | None, item: Item, by_id: Mapping[int | None, Item], labels: Mapping[int, Sequence[str]]) -> dict[str, Any]:
+    shown: dict[str, Any] = {"id": entry.id if entry else None, "kind": (entry.kind if entry else EntryKind.ADD).value,
+                             "item": row_json(book, item, labels.get(item.id or 0, ())), "path": path_of(item, by_id),
+                             "changes": {}, "cancel": None}
+    if entry is not None and entry.kind is EntryKind.CHANGE:
+        for name, value in changes_left(entry, item).items():
+            if name == CANCEL:
+                shown["cancel"] = value
+            elif name == "parent_id":
+                shown["changes"][name] = {"from": _parent(by_id, item.parent_id), "to": _parent(by_id, value)}
+            else:
+                shown["changes"][name] = {"from": getattr(item, name), "to": value}
+    return shown
+
+
+def proposals_json(book: str, database: DeckDatabase, items: Sequence[Item], labels: Mapping[int, Sequence[str]]) -> list[dict[str, Any]]:
+    """The proposals of the book that still have something to decide, oldest first, and last the provisional rows that are in none."""
+    by_id: Mapping[int | None, Item] = {item.id: item for item in items}
+    shown = [{"id": bundle.id, "book": book, "name": bundle.name, "tab": bundle.tab, "reason": bundle.reason, "created_at": bundle.created_at,
+              "entries": [_entry_json(book, entry, item, by_id, labels) for entry, item in live]}
+             for bundle, live in proposal_service.live_proposals(database)]
+    loose = proposal_service.unbundled_provisional(database)
+    if loose:
+        shown.append({"id": None, "book": book, "name": "", "tab": None, "reason": "", "created_at": min(item.created_at for item in loose),
+                      "entries": [_entry_json(book, None, item, by_id, labels) for item in loose]})
+    return shown

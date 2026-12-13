@@ -1,0 +1,158 @@
+"""Proposals: a provisional row a tab makes goes into the bundle of that tab (the one it names, else its day) with a one-line reason,
+a change to a row is recorded and written only when the operator confirms it, the operator decides a whole bundle in one transaction or
+one entry at a time, the tab takes a bundle back, and a row decided or taken back leaves the bundle."""
+from __future__ import annotations
+
+import pytest
+
+from backend.deck.refused import Refused
+from backend.deck.service import item_service, proposal_service, read_service
+from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.vocabulary import NoticeKind, State
+from backend.tests.deck.builders import HUMAN, build_tree, tab, task
+
+ALPHA = tab("alpha", "tab-alpha")
+BETA = tab("beta", "tab-beta")
+
+
+def put(database: DeckDatabase, ids: dict, title: str, *, proposal: str | None = None, reason: str | None = None, writer=ALPHA) -> int:
+    made = item_service.make_item(database, writer, task(parent_id=ids["project"], title=title, state=State.PROVISIONAL, due="2026-12-10"),
+                                  proposal=proposal, reason=reason)
+    return made.item.id or 0
+
+
+def live(database: DeckDatabase) -> dict[str, list[int]]:
+    return {f"{bundle.tab}/{bundle.name}": [item.id for _, item in entries] for bundle, entries in proposal_service.live_proposals(database)}
+
+
+def test_provisional_rows_of_one_tab_and_day_come_to_one_bundle_and_another_tab_has_its_own(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    first, second = put(database, ids, "first"), put(database, ids, "second")
+    other = put(database, ids, "other", writer=BETA)
+    found = live(database)
+    assert sorted(found.values()) == sorted([[first, second], [other]])
+    assert {key.split("/")[0] for key in found} == {"tab-alpha", "tab-beta"}
+
+
+def test_a_named_bundle_keeps_the_reason_and_a_later_reason_replaces_it(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    put(database, ids, "a", proposal="map", reason="the operator asked\nfor a map")
+    put(database, ids, "b", proposal="map")
+    (bundle, entries), = proposal_service.live_proposals(database)
+    assert (bundle.name, bundle.reason, len(entries)) == ("map", "the operator asked for a map", 2)
+    put(database, ids, "c", proposal="map", reason="and a legend")
+    (bundle, entries), = proposal_service.live_proposals(database)
+    assert (bundle.reason, len(entries)) == ("and a legend", 3)
+
+
+def test_a_proposal_with_a_row_that_is_not_provisional_is_refused_and_a_row_the_operator_makes_is_in_no_bundle(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    with pytest.raises(Refused) as refused:
+        item_service.make_item(database, ALPHA, task(parent_id=ids["project"], title="x"), proposal="map")
+    assert refused.value.codes == ["proposal_row_not_provisional"]
+    item_service.make_item(database, HUMAN, task(parent_id=ids["project"], title="mine", state=State.PROVISIONAL, due="2026-12-10"))
+    assert live(database) == {}
+    assert [item.title for item in proposal_service.unbundled_provisional(database)] == ["mine"]
+
+
+def test_a_change_is_recorded_and_writes_nothing_until_the_operator_confirms_it(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    bundle, entry = proposal_service.propose_change(database, ALPHA, ids["task"], {"title": "Renamed", "deadline": "2026-12-20", "deadline_with": "the client"},
+                                                    proposal="rename", reason="clearer name")
+    assert (bundle.name, bundle.reason, entry.changes["title"]) == ("rename", "clearer name", "Renamed")
+    row = read_service.get_item(database, ids["task"])
+    assert row.title == "task" and row.deadline is None
+    proposal_service.propose_change(database, ALPHA, ids["task"], {"done_condition": "it ships"}, proposal="rename")
+    (bundle, entries), = proposal_service.live_proposals(database)
+    assert len(entries) == 1 and set(entries[0][0].changes) == {"title", "deadline", "deadline_with", "done_condition"}
+    decision = proposal_service.decide(database, HUMAN, bundle.id)
+    row = read_service.get_item(database, ids["task"])
+    assert (row.title, row.deadline, row.done_condition) == ("Renamed", "2026-12-20", "it ships")
+    assert (decision.settled, decision.left) == (1, 0)
+    assert [(n.kind, n.to) for n in decision.notices] == [(NoticeKind.DECIDED, "tab-alpha")]
+    assert live(database) == {}
+
+
+def test_a_cancel_and_a_new_parent_are_written_by_the_decision(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    other_project = item_service.create_item(database, HUMAN, task(level=item_service.Level.PROJECT, parent_id=ids["goal"], title="Other project",
+                                                                   owner="alpha", deliverable="d", done_condition="c", purpose="p")).id
+    moved = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="moves")).id
+    gone = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="goes")).id
+    bundle, _ = proposal_service.propose_change(database, ALPHA, moved, {"parent_id": other_project}, proposal="tidy", reason="belongs there")
+    proposal_service.propose_change(database, ALPHA, gone, {"cancel": "not needed"}, proposal="tidy")
+    proposal_service.decide(database, HUMAN, bundle.id)
+    assert read_service.get_item(database, moved).parent_id == other_project
+    cancelled = read_service.get_item(database, gone)
+    assert (cancelled.state, cancelled.cancel_reason) == (State.CANCELLED, "not needed")
+
+
+def test_a_change_that_cannot_be_recorded_is_refused_with_its_code(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+
+    def code(changes: dict) -> list[str]:
+        with pytest.raises(Refused) as refused:
+            proposal_service.propose_change(database, ALPHA, ids["task"], changes)
+        return refused.value.codes
+
+    assert code({}) == ["proposal_change_empty"]
+    assert code({"title": " "}) == ["empty_title"]
+    assert code({"title": "task"}) == ["proposal_no_change"]
+    assert code({"due": "2099-01-01"}) == ["proposal_field_not_allowed:due"]
+    assert code({"deadline": "tomorrow"}) == ["invalid_date:deadline"]
+    assert code({"cancel": " "}) == ["cancel_reason_required"]
+    assert code({"parent_id": 9999}) == ["not_found:parent"]
+    with pytest.raises(Refused) as refused:
+        proposal_service.propose_change(database, ALPHA, 9999, {"title": "x"})
+    assert refused.value.codes == ["not_found"]
+    assert live(database) == {}
+
+
+def test_deciding_a_whole_proposal_is_one_transaction_and_one_refused_entry_writes_none(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    fine = put(database, ids, "fine")
+    bare = item_service.make_item(database, ALPHA, task(parent_id=ids["project"], title="bare", state=State.PROVISIONAL, assignee=None)).item.id
+    (bundle, _), = proposal_service.live_proposals(database)
+    with pytest.raises(Refused) as refused:
+        proposal_service.decide(database, HUMAN, bundle.id)
+    assert any(code.startswith("missing_field") for code in refused.value.codes)
+    assert read_service.get_item(database, fine).state is State.PROVISIONAL
+    assert read_service.get_item(database, bare).state is State.PROVISIONAL
+
+
+def test_one_entry_at_a_time_leaves_the_rest_and_the_last_one_tells_the_tab(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    first, second = put(database, ids, "first"), put(database, ids, "second")
+    (bundle, entries), = proposal_service.live_proposals(database)
+    by_item = {item.id: entry for entry, item in entries}
+    one = proposal_service.decide_entry(database, HUMAN, bundle.id, by_item[first].id)
+    assert (one.settled, one.left, one.notices) == (1, 1, ())
+    assert read_service.get_item(database, first).state is State.TODO and read_service.get_item(database, second).state is State.PROVISIONAL
+    last = proposal_service.decide_entry(database, HUMAN, bundle.id, by_item[second].id)
+    assert (last.settled, last.left, len(last.notices)) == (1, 0, 1)
+    with pytest.raises(Refused) as refused:
+        proposal_service.decide_entry(database, HUMAN, bundle.id, 9999)
+    assert refused.value.codes == ["not_found:proposal_entry"]
+
+
+def test_a_row_confirmed_on_its_own_leaves_its_bundle_and_a_new_row_the_same_day_makes_it_live_again(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    first = put(database, ids, "first")
+    item_service.move_state(database, HUMAN, first, State.TODO)
+    assert live(database) == {}
+    second = put(database, ids, "second")
+    assert list(live(database).values()) == [[second]]
+
+
+def test_the_tab_takes_its_proposal_back_and_no_other_tab_may(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    row = put(database, ids, "row", proposal="map")
+    proposal_service.propose_change(database, ALPHA, ids["task"], {"title": "Renamed"}, proposal="map")
+    (bundle, _), = proposal_service.live_proposals(database)
+    with pytest.raises(Refused) as refused:
+        proposal_service.withdraw(database, BETA, bundle.id)
+    assert refused.value.codes == ["not_the_proposer"]
+    assert proposal_service.withdraw(database, ALPHA, bundle.id) == 2
+    taken = read_service.get_item(database, row)
+    assert (taken.state, taken.cancel_reason) == (State.CANCELLED, "withdrawn: map")
+    assert read_service.get_item(database, ids["task"]).title == "task" and live(database) == {}

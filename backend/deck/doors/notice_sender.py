@@ -36,6 +36,7 @@ SENTENCES = {
     NoticeKind.ASSIGNED: "Deck の行 {item} (帳面 {book}) があなたの段の担当になりました",
     NoticeKind.FORKED: ("あなたは元のタブの会話から分かれたフォークで、 Deck の行 {item} (帳面 {book}) の操作者との会話を持ちます。 "
                         "元のタブは別の用事を続けています。 行を読み、 操作者と話し、 答えが決まったら記録して済にしてください"),
+    NoticeKind.DECIDED: "あなたが出した提案 {detail} (帳面 {book}) を操作者が決めました",
 }
 
 _tasks: set[asyncio.Task] = set()
@@ -44,7 +45,10 @@ _in_flight: set[tuple[str, int]] = set()
 
 def notice_text(notice: Notice, book: str) -> str:
     """The message a notice is sent as: the client's opening line, then a block that names the kind, the book and the row."""
-    sentence = SENTENCES[notice.kind].format(item=notice.item_id, book=book)
+    sentence = SENTENCES[notice.kind].format(item=notice.item_id, book=book, detail=notice.detail)
+    if notice.kind is NoticeKind.DECIDED:
+        return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
+                f"{sentence}。 中身は `tabs deck proposals --book {book}` で読めます\n</{TAG}>")
     return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
             f"{sentence}。 中身は `tabs deck show {notice.item_id} --book {book}` で読めます\n</{TAG}>")
 

@@ -19,7 +19,7 @@ _NOT_FILLED = {
     "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件)",
     "unplaced_records": "区間の中に親の分からない会話の記録がある ({n} 本)",
 }
-_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer")
+_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "not_the_proposer")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
                       "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words")
 

@@ -1,0 +1,68 @@
+"""What a proposal may hold and when an entry of it is still to be decided. A change names only the fields the operator's approval is asked
+for (`CHANGE_FIELDS`, and a cancel with its reason); an entry is live while there is still something to decide: an `add` while its row is
+provisional, a `change` while it is not settled, its row is open and the change is not already what the row is. Pure. Used by
+`service/proposal_service.py` and `doors/proposal_view.py`.
+"""
+from __future__ import annotations
+
+from datetime import date
+from typing import Any, Mapping
+
+from backend.deck.item import Item
+from backend.deck.proposal import EntryKind, ProposalEntry
+from backend.deck.rules.dates import is_valid_date, parse_time
+from backend.deck.rules.required_fields import is_blank
+from backend.deck.vocabulary import CLOSED_STATES, State
+
+# The fields of a row a tab may put forward a change of, for the operator to decide (the others it writes itself, or are the operator's).
+CHANGE_FIELDS = ("title", "done_condition", "parent_id", "deadline", "deadline_with")
+CANCEL = "cancel"
+
+
+def change_problems(item: Item, changes: Mapping[str, Any]) -> list[str]:
+    """The codes of what is wrong with putting `changes` forward for `item`: nothing to change, a field that is not one of those a proposal
+    carries, an empty title, a date that is not one, a cancel with no reason, or a row that is closed already."""
+    problems: list[str] = []
+    if not changes:
+        return ["proposal_change_empty"]
+    if item.state in CLOSED_STATES:
+        problems.append("proposal_row_closed")
+    unknown = [name for name in changes if name not in (*CHANGE_FIELDS, CANCEL)]
+    problems += [f"proposal_field_not_allowed:{name}" for name in unknown]
+    if "title" in changes and is_blank(changes["title"]):
+        problems.append("empty_title")
+    deadline = changes.get("deadline")
+    if deadline and not is_valid_date(deadline):
+        problems.append("invalid_date:deadline")
+    if CANCEL in changes and is_blank(changes[CANCEL]):
+        problems.append("cancel_reason_required")
+    return problems
+
+
+def entry_is_live(entry: ProposalEntry, item: Item | None) -> bool:
+    """Whether there is still something to decide in `entry`, given the row it is about now."""
+    if item is None:
+        return False
+    if entry.kind is EntryKind.ADD:
+        return item.state is State.PROVISIONAL
+    return entry.settled_at is None and item.state not in CLOSED_STATES and bool(changes_left(entry, item))
+
+
+def changes_left(entry: ProposalEntry, item: Item) -> dict[str, Any]:
+    """The changes of `entry` that the row `item` does not already have (a cancel is always left while the row is open)."""
+    left: dict[str, Any] = {}
+    for name, value in entry.changes.items():
+        if name == CANCEL or (getattr(item, name) or None) != (value or None):
+            left[name] = value
+    return left
+
+
+def default_name(now: str) -> str:
+    """The name of a tab's bundle when it gives none: the day (on this machine) of the time `now`."""
+    moment = parse_time(now)
+    return (moment.astimezone().date() if moment is not None else date.today()).isoformat()
+
+
+def one_line(text: str | None) -> str:
+    """The reason as one line: the words of `text` with its line breaks and runs of spaces made one space."""
+    return " ".join((text or "").split())
