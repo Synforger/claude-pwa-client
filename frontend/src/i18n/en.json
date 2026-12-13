@@ -584,6 +584,8 @@
   "deck.mark_due_after_deadline_hint": "The due day is set after the deadline",
   "deck.mark_due_after_parent_due": "Due after parent's due",
   "deck.mark_due_after_parent_due_hint": "The due day is set after the due day of the row above",
+  "deck.mark_due_slipping": "Due keeps slipping",
+  "deck.mark_due_slipping_hint": "The due day was pushed later again and again",
   "deck.mark_too_many_goals": "Too many goals",
   "deck.mark_too_many_goals_hint": "More than 7 goals are open. Narrow them down",
   "deck.mark_open_too_long": "Open too long",

@@ -5,7 +5,7 @@ receives the write (HTTP, `tabs deck`) makes it;
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 from backend.deck.vocabulary import WriterKind
 
@@ -13,9 +13,10 @@ from backend.deck.vocabulary import WriterKind
 @dataclass(frozen=True, slots=True)
 class Writer:
     """`id` is what the record keeps (a tab's id, or the operator's name); `tier` is the tab's tier id, which decides whose
-    row it may close. `operator_said` is the last thing the operator typed in the tab's conversation, which the backend read
-    from the record of that conversation (never something the tab wrote): a write that carries it may give a row that needs a
-    human's answer the answer the operator said."""
+    row it may close. `operator_said` is the operator's own words that the backend found for the write, never something the tab
+    wrote and the backend did not check: the last thing the operator typed in the tab's conversation, or the words a tab quoted
+    that the record of the conversation holds (`doors/operator_words.py`). A write that carries it may give a row that needs a
+    human's answer the answer the operator said, and is on the operator's word for the approval line (`rules/approval_line.py`)."""
 
     kind: WriterKind
     id: str
@@ -28,10 +29,9 @@ class Writer:
 
     @property
     def answers_for_human(self) -> bool:
-        """Whether this writer may give the answer of a row that needs a human's: the operator, or a tab that carries the
-        operator's own words."""
+        """Whether the operator's own word is behind this write: the operator, or a tab that carries the operator's own words."""
         return self.is_human or bool(self.operator_said)
 
-    def with_operator_said(self, said: str) -> Writer:
-        """The same writer carrying the words the operator said."""
-        return Writer(self.kind, self.id, self.tier, said)
+    def with_operator_said(self, said: str | None) -> Writer:
+        """The same writer carrying the words the operator said (none for a blank text)."""
+        return replace(self, operator_said=said.strip() if said and said.strip() else None)

@@ -938,6 +938,8 @@ class PostDeckItemsRequest(BaseModel):
     fields: dict[str, Any]  # the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab
     source: Optional[str] = None  # `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional`
     at: Optional[str] = None  # an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there
+    operator_said: Optional[bool] = None  # write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words
+    operator_quote: Optional[str] = None  # write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write
 
 
 class PostDeckItemsResponse(BaseModel):
@@ -956,6 +958,8 @@ class PatchDeckItemsBookItemRequest(BaseModel):
     tab: str
     changes: dict[str, Any]  # only the fields that change; the level, the parent, the state, the position and the key of an outside list are not fields to change
     at: Optional[str] = None  # the time the record keeps
+    operator_said: Optional[bool] = None  # write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words
+    operator_quote: Optional[str] = None  # write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write
 
 
 class PatchDeckItemsBookItemResponse(BaseModel):
@@ -975,6 +979,8 @@ class PostDeckItemsBookItemStateRequest(BaseModel):
     evidence: Optional[str] = None  # what shows it is done (a commit, a PR, a URL, a file), for a task
     due: Optional[str] = None  # the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`)
     at: Optional[str] = None
+    operator_said: Optional[bool] = None  # write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words
+    operator_quote: Optional[str] = None  # write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write
 
 
 class PostDeckItemsBookItemStateResponse(BaseModel):
@@ -1040,6 +1046,8 @@ class PostDeckItemsBookReorderRequest(BaseModel):
     parent_id: Optional[int] = None  # the parent; null for the goals
     ids: list[int]  # every row under the parent, once each, in the new order
     at: Optional[str] = None
+    operator_said: Optional[bool] = None  # write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words
+    operator_quote: Optional[str] = None  # write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write
 
 
 class PostDeckItemsBookReorderResponse(BaseModel):
@@ -1223,7 +1231,29 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     open: list[dict[str, Any]]  # not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last
     answered: list[dict[str, Any]]  # done within the last 7 days (counted from the last move to done, as a fork of Deck is kept after its row is closed), newest first, with the answer in the row (the screen shows them under `answered`)
     proposals: list[dict[str, Any]]  # what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here
-    count: int  # how many things wait: the rows in `open` and the bundles in `proposals` (the number on the screen's band)
+    changed_count: int  # how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the date of `at` over `GET /deck/operator/changes`)
+    count: int  # how many things wait: the rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band)
+
+
+class GetDeckOperatorChangesResponse(BaseModel):
+    """GET /deck/operator/changes response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    changes: list[dict[str, Any]]  # the lines marked `review` that no `reviewed` line names yet, newest first
+
+
+class PostDeckOperatorChangesSeenRequest(BaseModel):
+    """POST /deck/operator/changes/seen request body"""
+    model_config = ConfigDict(extra="forbid")
+    book: str
+    event_ids: list[int]  # the `event_id` of each change seen
+
+
+class PostDeckOperatorChangesSeenResponse(BaseModel):
+    """POST /deck/operator/changes/seen response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    seen: int  # how many lines were marked (an id that is not a change not yet seen is left out)
 
 
 class GetDeckOperatorItemsResponse(BaseModel):

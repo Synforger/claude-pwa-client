@@ -11,6 +11,7 @@ from backend.deck.item import Item
 from backend.deck.link import Link
 from backend.deck.rules import marks as marks_rules
 from backend.deck.rules.dates import parse_time
+from backend.deck.rules.due_slips import due_slips
 from backend.deck.rules.health_advice import advised_health, late_tasks
 from backend.deck.rules.priority_order import priority_order
 from backend.deck.rules.totals import Totals, totals_of
@@ -87,12 +88,13 @@ def done_times_of_all(database: DeckDatabase) -> dict[int, str]:
 
 def marks_of_all(database: DeckDatabase, *, today: date | None = None, now: datetime | None = None) -> dict[int, list[Mark]]:
     """The marks of every row that has any, by id. The days a row has been quiet are counted from the last line of its
-    record."""
+    record, and the pushes of its due day from the lines that moved it."""
     with database.reading() as connection:
         everything = item_rows.list_all(connection)
         last_times = event_log.last_times(connection)
+        slips = due_slips(event_log.read_due_changes(connection))
     last_changed = {item_id: moment for item_id, text in last_times.items() if (moment := parse_time(text)) is not None}
-    return marks_rules.all_marks(everything, today or database.today(), now or parse_time(database.now()), last_changed)
+    return marks_rules.all_marks(everything, today or database.today(), now or parse_time(database.now()), last_changed, slips)
 
 
 def review(database: DeckDatabase, *, today: date | None = None, now: datetime | None = None) -> list[tuple[Item, list[Mark]]]:

@@ -73,6 +73,7 @@ main /deck/items/{book}/{item}
 main /deck/items/{book}/{item}/record
 main /deck/items/{book}/{item}/totals
 main /deck/mine
+main /deck/proposals
 main /deck/order
 main /deck/review
 main /deck/marks
@@ -80,6 +81,7 @@ main /deck/outlook
 main /deck/calendar
 main /deck/operator/books
 main /deck/operator/your-turn
+main /deck/operator/changes
 main /deck/operator/items
 main /deck/operator/outlook
 main /deck/operator/calendar

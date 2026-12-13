@@ -18,6 +18,7 @@ from backend._common.state import sessions_meta
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender, tab_opener
+from backend.deck.doors.changes_view import read_changes
 from backend.deck.doors.book_access import default_book_name
 from backend.deck.doors.caller import OPERATOR_WRITER, caller_of
 from backend.deck.doors.fork_view import forks_of
@@ -28,14 +29,14 @@ from backend.deck.doors.row_view import link_json
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.refused import Refused
 from backend.deck.rules.source_key import split_source_key
-from backend.deck.service import item_service, proposal_service, read_service
+from backend.deck.service import item_service, proposal_service, read_service, review_service
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, State
 from backend.routes.overview import is_busy
 from backend._generated.http_endpoints import (
-    PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorConfirmRequest,
+    PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorChangesSeenRequest, PostDeckOperatorConfirmRequest,
     PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest)
 
 router = APIRouter()
@@ -114,6 +115,23 @@ async def get_your_turn(request: Request, book: str | None = None) -> dict:
     _from_the_operators_screen(request)
     books = await asyncio.to_thread(_read_books, book)
     return await asyncio.to_thread(read_your_turn, [(declaration.name, database) for declaration, database in books])
+
+
+@router.get("/deck/operator/changes")
+async def get_changes(request: Request, book: str | None = None) -> dict:
+    """The changes a tab made on its own that the operator has not seen, one line of the record each, newest first."""
+    _from_the_operators_screen(request)
+    books = await asyncio.to_thread(_read_books, book)
+    return {"ok": True, "changes": await asyncio.to_thread(read_changes, [(declaration.name, database) for declaration, database in books])}
+
+
+@router.post("/deck/operator/changes/seen")
+async def post_changes_seen(request: Request, body: PostDeckOperatorChangesSeenRequest) -> dict:
+    """The operator saw the changes named: they are marked seen and leave the list and the count."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, body.book)
+    seen = await _write(declaration, lambda: review_service.mark_seen(database, OPERATOR_WRITER, body.event_ids))
+    return {"ok": True, "seen": seen}
 
 
 @router.get("/deck/operator/items")

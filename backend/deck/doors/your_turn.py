@@ -1,6 +1,7 @@
 """The picture of "your turn" for the operator: the subtasks that wait for the operator in every book, each with its way from the goal
 and in the one order of what to do (`rules/priority_order.py`, put together over the books by `order_key`); the answered ones of the last week, which stay with their answer; and the rows that
-are put forward by the tabs for the operator to decide (`proposals`, see `doors/proposal_view.py`). Reads only. Used by `routes/deck_operator.py` and by the `deck` channel (the count on the band).
+are put forward by the tabs for the operator to decide (`proposals`, see `doors/proposal_view.py`). The count on the band also holds the sittings of the changes a tab
+made on its own that the operator has not seen (`changed_count`, `rules/review_lines.py`). Reads only. Used by `routes/deck_operator.py` and by the `deck` channel (the count on the band).
 """
 from __future__ import annotations
 
@@ -12,7 +13,8 @@ from backend.deck.doors.row_view import row_json
 from backend.deck.rules.answered_window import is_shown
 from backend.deck.rules.dates import parse_time
 from backend.deck.rules.priority_order import order_heads, priority_order
-from backend.deck.service import read_service
+from backend.deck.rules.review_lines import sitting_count
+from backend.deck.service import read_service, review_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, EventKind, Level, State, WriterKind
 
@@ -39,13 +41,15 @@ def _events_by_row(database: DeckDatabase) -> dict[int, list]:
 
 
 def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
-    """`{open, answered, proposals, count}` over the books; `count` is what waits for the operator: the open questions and the bundles of proposals. `open` is in the one order of what to do, each row with its
+    """`{open, answered, proposals, changed_count, count}` over the books; `count` is what waits for the operator: the open questions, the bundles of proposals and the sittings of unseen changes. `open` is in the one order of what to do, each row with its
     `order_key` (the screen puts the rows of books it read at different times together by the same key). `answered` is the rows answered
     within the last `ANSWERED_KEEP_DAYS` days (`rules/answered_window.py`), newest first."""
     open_rows: list[dict[str, Any]] = []
     answered: list[dict[str, Any]] = []
     proposals: list[dict[str, Any]] = []
+    changed_count = 0
     for name, database in books:
+        changed_count += sitting_count(review_service.unseen_changes(database))
         items = read_service.list_items(database)
         by_id = {item.id: item for item in items}
         labels = read_service.labels_by_item(database)
@@ -69,5 +73,5 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
         proposals.extend(proposals_json(name, database, items, labels))
     open_rows.sort(key=lambda row: row["order_key"])
     answered.sort(key=lambda row: row["item"]["updated_at"], reverse=True)
-    return {"ok": True, "open": open_rows, "answered": answered, "proposals": proposals,
-            "count": len(open_rows) + len(proposals)}
+    return {"ok": True, "open": open_rows, "answered": answered, "proposals": proposals, "changed_count": changed_count,
+            "count": len(open_rows) + len(proposals) + changed_count}
