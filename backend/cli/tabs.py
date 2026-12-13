@@ -67,6 +67,9 @@
                                  このタブの id を親として覚える。 子の口座は親から継がない (= --account > このタブの
                                  子の口座の設定 > 段の口座の表。 答えに立った口座が出る)。 渡した本文は子のタブのメモ (= 階層の
                                  `pages/<子の id>/memo.md`) にも残る (= 子が入れ替わった後に読み直す)。 子のタブからは立てられない
+    tabs    child-account [--account <口座>]
+                                 今 `tabs new [--account <口座>]` で子を立てたら、 その子が走る口座の名前を 1 行で出す
+                                 (= タブは立てない。 使い方: `backend/cli/child_account.py`)
     tabs    children [--summary] このタブが立てた子の一覧 (= id / メモの状態 / claude の欄 / 題)。 claude の欄は
                                  `作業中` (答えの途中) / `入力待ち` (claude は動いていて答えていない) / `眠り` / `Claude なし`。
                                  メモが作業中のまま入力待ちの子には `← 報告なしで止まっている` が付く。 --summary は 1 行
@@ -132,6 +135,7 @@ from backend.rollover.tool_shells import (  # noqa: E402
     ProcessRow, ToolShell, elapsed_text, own_tool_shell, seconds_of_elapsed, tool_shells)
 from backend.cli import ask as ask_command  # noqa: E402
 from backend.cli import capacity as capacity_command  # noqa: E402
+from backend.cli import child_account as child_account_command  # noqa: E402
 from backend.cli import rename as rename_command  # noqa: E402
 from backend.cli import tab_status as tab_status_command  # noqa: E402
 from backend.cli import child_start  # noqa: E402
@@ -1034,6 +1038,8 @@ def main(argv: list[str]) -> int:
         return open_tier(argv[1])
     if argv[:1] == ["new"] and (asked := child_start.parse_new(argv[1:])) is not None:
         return fail(asked) if isinstance(asked, str) else new_child(*asked)
+    if argv[:1] == ["child-account"]:
+        return child_account_command.run(argv[1:], call)
     if argv[:1] == ["children"] and argv[1:] in ([], ["--summary"]):
         return children(summary=len(argv) == 2)
     if len(argv) == 3 and argv[0] == "report" and argv[1] in STATES:

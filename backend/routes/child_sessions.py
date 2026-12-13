@@ -18,6 +18,9 @@ claude も、 端末の入力を読む外の道具も、 「人が打った文�
 だけ、 「どの会話でもない宛先」 の名前で通す (= 何も読んでいない相手)。 検査が通るまでタブは立てない
 (= 断られた本文で空のタブを残さない)。
 
+子が走る口座は、 立てる前にも `GET /sessions/{親}/child-account` で訊ける (= `tabs child-account`)。 答えは立てる口と
+同じ 2 つの関数 (= 本来の口座は `_account_of_new_child`、 走る口座は `account_to_start_on`) で決め、 何も書かない。
+
 子のタブの agent は、 呼び手が `agent_id` で選ぶか、 親の agent の設定の `child_agent` (= 子のタブはこの agent で
 立てる) が決める。 どちらも無ければ親と同じ agent で立てる。 1 つのタブが同時に持てる子の数は
 `child_sessions_max` が決める (= 書かなければ上限なし。 数を書いた時だけその数で止める)。 閉じるのは今までの
@@ -71,6 +74,25 @@ def children_of(parent_id: str) -> list[str]:
     return [m.id for m in sessions_meta.values() if m.child and m.parent_id == parent_id]
 
 
+def _parent_tab(session_id: str) -> SessionDef:
+    """子を立てる側のタブ。 無ければ 404。"""
+    parent = sessions_meta.get(session_id)
+    if parent is None:
+        raise_error(404, "child_session_unknown_parent", f"親のタブが見つかりません: {session_id}", session=session_id)
+    return parent
+
+
+def _named_account(account: str | None) -> str | None:
+    """呼び手が名指した口座。 名指しが無ければ None、 設定に無い口座なら 400。"""
+    from backend._common.config import ACCOUNTS  # noqa: PLC0415
+    account = (account or "").strip() or None
+    if account is not None and account not in ACCOUNTS:
+        known = ", ".join(ACCOUNTS)
+        raise_error(400, "child_account_unknown", f"口座 {account} は設定にありません。 在る口座: {known}",
+                    account=account, accounts=known)
+    return account
+
+
 def _account_of_new_child(parent: SessionDef, named: str | None) -> ChildAccount:
     """子の本来の口座と固定の印。 親のタブの選びが設定から消えた口座なら、 段の口座の表に戻る。"""
     from backend._common.config import ACCOUNTS  # noqa: PLC0415
@@ -104,26 +126,20 @@ async def post_child_session(
     立った直後の区切りで止まる時の口座。 そうでなければ null) を足した物。 本文の頭の `<child-start>` の塊に親が選んだ model と effort が在れば、
     タブの記録に覚える (= 入れ替えで起き直した子も同じ値で起動する。 `routes/rollover.py`)。
     """
-    from backend._common.config import ACCOUNTS, AGENT_MESSAGE_CHECK, AGENTS, CHILD_SESSIONS_MAX  # noqa: PLC0415
+    from backend._common.config import AGENT_MESSAGE_CHECK, AGENTS, CHILD_SESSIONS_MAX  # noqa: PLC0415
     # The account hold imports the account fallback, which sends its messages through the message route.
     from backend.account_hold.new_conversation_account import (  # noqa: PLC0415
         choose_account_for_new_conversation,
         stops_at_once,
     )
     require_this_machine(request, "child_session_local_only")
-    parent = sessions_meta.get(session_id)
-    if parent is None:
-        raise_error(404, "child_session_unknown_parent", f"親のタブが見つかりません: {session_id}", session=session_id)
+    parent = _parent_tab(session_id)
     agent_id = agent_id or (AGENTS.get(parent.agent_id) or {}).get("child_agent") or parent.agent_id
     if agent_id not in AGENTS:
         raise_error(400, "invalid_agent_id", "agent_id が無効です")
     if not text.strip():
         raise_error(400, "child_session_empty", "本文が空です")
-    account = (account or "").strip() or None
-    if account is not None and account not in ACCOUNTS:
-        known = ", ".join(ACCOUNTS)
-        raise_error(400, "child_account_unknown", f"口座 {account} は設定にありません。 在る口座: {known}",
-                    account=account, accounts=known)
+    account = _named_account(account)
     held = children_of(session_id)
     if CHILD_SESSIONS_MAX is not None and len(held) >= CHILD_SESSIONS_MAX:
         raise_error(409, "child_session_limit",
@@ -157,6 +173,24 @@ async def post_child_session(
                 session_id, meta.id, agent_id, meta.account_id, meta.account_pinned, len(text), result.get("ok"))
     return {**meta.to_dict(), "started": bool(result.get("ok")),
             "stops_at_once": await asyncio.to_thread(stops_at_once, meta.id)}
+
+
+@router.get("/sessions/{session_id}/child-account")
+async def get_child_account(request: Request, session_id: str, account: str | None = None) -> dict:
+    """The account a child the tab opened now (`POST /sessions/{id}/children`, with `account` when given) would run on.
+    Opens no tab and writes nothing. → `{"account": the account it would run on, "home": the account it would belong
+    to, "pinned": bool}`; `home` is null when nothing names an account, `account` when there is no default one
+    either."""
+    # The account hold imports the account fallback, which sends its messages through the message route.
+    from backend.account_hold.new_conversation_account import account_to_start_on  # noqa: PLC0415
+    require_this_machine(request, "child_session_local_only")
+    parent = _parent_tab(session_id)
+    chosen = _account_of_new_child(parent, _named_account(account))
+    # the fields of the child's record the account is chosen from, on a record that is never registered
+    unopened = SessionDef(id="", agent_id=parent.agent_id, title="", created_at=0, child=True,
+                          account_id=chosen.account, account_pinned=chosen.pinned)
+    return {"account": await asyncio.to_thread(account_to_start_on, unopened), "home": chosen.account,
+            "pinned": chosen.pinned}
 
 
 @router.get("/sessions/{session_id}/children")

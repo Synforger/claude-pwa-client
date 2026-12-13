@@ -104,6 +104,16 @@ export interface PostSessionsSidForkResponse {
   sid: string
 }
 
+/** GET /sessions/{sid}/child-account response */
+export interface GetSessionsSidChildAccountResponse {
+  /** the account the child would run on. null when nothing names one and no account is the default one */
+  account?: string | null
+  /** the account the child would belong to: `account` of the request, else the parent's choice for its children, else the table of accounts by tier, else the default account. null when none of them names one */
+  home?: string | null
+  /** whether the child would be pinned to the account it belongs to */
+  pinned: boolean
+}
+
 /** POST /sessions/{sid}/account request body */
 export interface PostSessionsSidAccountRequest {
   /** 移し先 account */

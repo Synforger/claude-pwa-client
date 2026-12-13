@@ -166,6 +166,26 @@ endpoints:
       - "child_account と parent_home も親から写す"
     implementation: backend/routes/sessions.py
 
+  - method: GET
+    path: /sessions/{sid}/child-account
+    description: "the account a child tab the tab opened now would run on (`tabs child-account`). Opens no tab"
+    request_query:
+      account: { type: string, nullable: true, description: "the account `tabs new --account` would name (optional)" }
+    response:
+      type: object
+      properties:
+        account: { type: string, nullable: true, description: "the account the child would run on. null when nothing names one and no account is the default one" }
+        home:    { type: string, nullable: true, description: "the account the child would belong to: `account` of the request, else the parent's choice for its children, else the table of accounts by tier, else the default account. null when none of them names one" }
+        pinned:  { type: boolean, description: "whether the child would be pinned to the account it belongs to" }
+      required: [account, home, pinned]
+    response_kind: json
+    auth: localhost
+    invariants:
+      - "chosen by the same functions as POST /sessions/{sid}/children; writes nothing and opens no tab"
+      - "a request handed on by tailscale serve is 403 (code = child_session_local_only)"
+      - "an unknown tab is 404 child_session_unknown_parent; an account the settings do not have is 400 child_account_unknown"
+    implementation: backend/routes/child_sessions.py
+
   - method: POST
     path: /sessions/{sid}/account
     description: "同じタブのまま口座を移して会話を続ける (= 題も id も変わらない)"

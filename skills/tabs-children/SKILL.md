@@ -51,6 +51,8 @@ tab's children (the tab's ⋯ menu), else the one the table of accounts by tier 
 Name `--account` only for a child that needs what another account has (its tools or connections): a named account with a
 fallback pins the child to it. `tabs new` warns when the child's account is at its hold line and the child would stop at
 once.
+`tabs child-account [--account <account>]` prints, on one line, the account a child opened now would run on, without
+opening one (exit 3 when the backend does not say).
 A child that has reported but will take the next piece of the same work can wait asleep instead of closed: `tabs
 sleep <child id>` ends its Claude and frees its memory at once, without the quiet minutes of the sleep patrol, and
 the next `tabs send` to it reopens the same conversation. A message the parent delivers to a child that has reported

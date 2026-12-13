@@ -35,6 +35,30 @@ port は backend を起動した port に合わせてください。 受け付�
 - 子の記録は `parent_id` に親のタブの id を、 `child` に `true` を持ちます
 - タブの id は自動の入れ替えでも変わりません。 子は親のタブの id 宛てに連絡を送れば、 親の今の会話に届きます
 
+## 立てる前に口座を訊く口
+
+```sh
+tabs child-account [--account <account>]
+curl -s "http://127.0.0.1:8765/sessions/$PWA_SID/child-account?account=<account>"
+```
+
+今 `tabs new [--account <account>]` で子を立てたら、 その子がどの口座で走るかを答えます。 タブは立てず、 何も書きません。
+口座は立てる口と同じ関数で決めます (= 上の順の本来の口座を決め、 逃げ先の線に掛かっていれば逃げ先)。 子のタブからも
+訊けます。
+
+口の答えは `{"account": 走る口座, "home": 本来の口座, "pinned": 固定して立つか}` です。 `home` はどれも口座を名指さない時、
+`account` はその上に既定の口座も無い時に `null` です。 存在しないタブは `404` (`child_session_unknown_parent`)、 設定に無い
+口座は立てる口と同じ `400` (`child_account_unknown`)、 同じ機械の外からは `403` です。
+
+`tabs child-account` は `account` の 1 行だけを標準出力に出します。
+
+| 終了コード | 意味 |
+|---|---|
+| `0` | 口座の名前を出した |
+| `1` | 断られた (= 設定に無い口座、 存在しないタブ、 client のタブの外)。 理由は標準エラーに 1 行 |
+| `2` | 引数の形が違う |
+| `3` | 口座が分からない (= backend が答えない、 この口の無い backend、 `account` が `null`)。 理由は標準エラーに 1 行 |
+
 ## 最初の発話
 
 親のタブから届いた連絡と同じ封筒です ([agent-messages.md](agent-messages.md))。
