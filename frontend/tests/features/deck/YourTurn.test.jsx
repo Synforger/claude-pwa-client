@@ -396,10 +396,11 @@ describe('the proposals', () => {
     expect(card().textContent).not.toMatch(/tab-deck|ses_/)
   })
 
-  it('says how many rows the bundle adds, moves, cancels and changes instead of a sentence when it was made before the tabs gave one, and names the tier of its first row', async () => {
+  it('names the titles of its first rows and what it does to them instead of a sentence when it was made before the tabs gave one, and names the tier of its first row', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [{ ...PROPOSAL, summary: '', context: '', tier: 'agent_a:tiers/AP/tiers/Deck' }] })
     await proposalsView()
-    expect(textOf(card(), 'deck-proposal-title')).toBe('add 1 · move 1 · cancel 1 · change 1')
+    const [first, second] = PROPOSAL.entries.map((entry) => entry.item.title)
+    expect(textOf(card(), 'deck-proposal-title')).toBe(`“${first}” “${second}” and ${PROPOSAL.entries.length - 2} more (add 1 · move 1 · cancel 1 · change 1)`)
     expect(part(card(), 'deck-proposal-counts')).toBeNull()
     expect(part(card(), 'deck-proposal-context')).toBeNull()
     expect(textOf(card(), 'deck-proposal-by')).toBe('AP / Deck · Deck tab')
@@ -570,14 +571,14 @@ describe('the proposals', () => {
 })
 
 describe('a notebook in the shape of the operator\'s: the questions stand under the standing rows', () => {
-  it('shows the way of each question as one line, "waiting for a decision", where the same three lines stood, and shows all of the twenty questions', async () => {
+  it('shows the way of each question from its goal: the goal, the project and "waiting for a decision", and shows all of the twenty questions', async () => {
     api.fetchYourTurn.mockResolvedValue(realYourTurn())
     await show()
-    await waitFor(() => expect(screen.getAllByTestId('deck-row')[0].querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(1))
+    await waitFor(() => expect(screen.getAllByTestId('deck-row')[0].querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(3))
     const rows = screen.getAllByTestId('deck-row')
     expect(rows).toHaveLength(22)
-    for (const row of rows) expect([...row.querySelectorAll('[data-testid="deck-row-way-step"]')].map((step) => step.textContent)).toEqual([WAITING])
+    for (const row of rows) expect([...row.querySelectorAll('[data-testid="deck-row-way-step"]')].map((step) => step.textContent).at(-1)).toBe(WAITING)
     expect(screen.getAllByTestId('deck-answered-row')).toHaveLength(4)
-    for (const row of screen.getAllByTestId('deck-answered-row')) expect(row.querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(1)
+    for (const row of screen.getAllByTestId('deck-answered-row')) expect(row.querySelectorAll('[data-testid="deck-row-way-step"]')).toHaveLength(3)
   })
 })
