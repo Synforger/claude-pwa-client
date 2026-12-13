@@ -3,7 +3,7 @@ goes in), a question answered tells the tab that holds it, and nothing the opera
 from __future__ import annotations
 
 from backend.tests.deck.builders import ESTIMATES
-from backend.tests.deck.deck_env import deck_env, make_tree, wait_for  # noqa: F401
+from backend.tests.deck.deck_env import confirm_standing_goal, deck_env, make_tree, wait_for  # noqa: F401
 
 
 def _ask(env, ids, *, needs_human=False, title="Where?") -> int:
@@ -93,6 +93,7 @@ def test_the_screen_reads_every_book_with_the_picture_of_each_and_a_book_that_is
     make_tree(deck_env)
     deck_env.client.post("/deck/items", json={"tab": "ses_company", "book": "company", "fields": {
         "level": "goal", "title": "Company goal", "state": "provisional"}})
+    confirm_standing_goal(deck_env, "company")
     picture = deck_env.screen.get("/deck/operator/items").json()
     assert [book["name"] for book in picture["books"]] == ["company", "personal"] and picture["today"]
     personal = next(book for book in picture["books"] if book["name"] == "personal")

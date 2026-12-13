@@ -130,8 +130,8 @@ def add_child_tab(env, tab_id: str = "ses_child", parent: str | None = "ses_deck
 def confirm_standing_goal(env, book: str = "personal") -> None:
     """The operator confirms the standing goal of the book's tabs on the screen. The goal is made provisional (the tabs cannot confirm it),
     so it waits in the operator's turn until then; a book of the operator's own has had it confirmed."""
-    rows = env.client.get("/deck/items", params={"tab": "ses_deck", "book": book, "state": "all"}).json()["items"]
-    for row in rows:
+    books = env.screen.get("/deck/operator/items", params={"book": book}).json()["books"]
+    for row in (row for shown in books for row in shown["items"]):
         if row["title"] == STANDING_GOAL_TITLE and row["state"] == "provisional":
             assert env.screen.post("/deck/operator/confirm", json={"book": book, "item_id": row["id"]}).status_code == 200
 
