@@ -16,7 +16,6 @@ import KanbanLane from './KanbanLane.jsx'
 import KanbanMoveDialog from './KanbanMoveDialog.jsx'
 import { ListContext } from './ListContext.js'
 import { bookFacts } from './listStats.js'
-import { keepYours } from './rowScope.js'
 import { taskEntries } from './taskEntries.js'
 import { hasSeveralAgents } from './tierId.js'
 import { useBoard } from './useBoard.js'
@@ -29,12 +28,12 @@ import './Kanban.css'
 export default function KanbanView() {
   const t = useT()
   const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
-  const { books, scope, onlyYou, showClosed, showProvisional, showSubtasks } = useTaskRows(allBooks)
+  const { books, scope, showClosed, showProvisional, showSubtasks } = useTaskRows(allBooks)
   const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
   const { pressed, toggle } = useFolds()
   const board = useMemo(
-    () => (today ? kanbanBoard(books, keepYours(taskEntries(books, scope, { withSubtasks: showSubtasks }), onlyYou), today, { showClosed, showProvisional }) : null),
-    [books, scope, onlyYou, showClosed, showProvisional, showSubtasks, today],
+    () => (today ? kanbanBoard(books, taskEntries(books, scope, { withSubtasks: showSubtasks }), today, { showClosed, showProvisional }) : null),
+    [books, scope, showClosed, showProvisional, showSubtasks, today],
   )
   const move = useCardMove({ reload })
   const { drag, handlersOf } = useKanbanDrag({ onDrop: move.drop })

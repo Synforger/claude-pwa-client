@@ -20,6 +20,7 @@ import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.
 import { WAITING, realYourTurn } from './sampleRealBoard.js'
 import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
 import { getSnapshot as getBoardSnapshot, resetBoard } from '../../../src/features/deck/boardState.js'
+import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => {
@@ -39,7 +40,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); resetBoard(); setOverlay('deck', false); setSessions([]) })
+  act(() => { resetDeck(); resetBoard(); resetSeats(); setOverlay('deck', false); setSessions([]) })
   vi.resetAllMocks()
   vi.useRealTimers()
 })

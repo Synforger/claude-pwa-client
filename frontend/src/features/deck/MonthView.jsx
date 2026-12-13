@@ -1,5 +1,5 @@
 // The month view: the month's grid of days with the events of the calendars and the days of the tasks, and the tasks of the month beside it (under
-// it on a narrow screen). A narrow screen (an iPhone) gets the month as a list. The calendars are read for the days the grid shows, so that every
+// it on a narrow screen). The grid is always the month's calendar, on a phone too. The calendars are read for the days the grid shows, so that every
 // month it moves to is read when it is reached.
 
 import { Suspense, lazy, useCallback, useRef, useState } from 'react'
@@ -8,7 +8,7 @@ import { useIsWide } from '../../_common/useIsWide.js'
 import CalendarFrame from './CalendarFrame.jsx'
 import { MONTH } from './seatState.js'
 import { useCalendarSeat } from './useCalendarSeat.js'
-import { WIDE_GRID_PX, monthRange } from './weekData.js'
+import { monthRange } from './weekData.js'
 
 const MonthGrid = lazy(() => import('./MonthGrid.jsx'))
 
@@ -18,7 +18,6 @@ const SIDE_BY_SIDE_PX = 960
 export default function MonthView() {
   const t = useT()
   const paneRef = useRef(null)
-  const wide = useIsWide(paneRef, WIDE_GRID_PX)
   const sideBySide = useIsWide(paneRef, SIDE_BY_SIDE_PX)
   const [range, setRange] = useState(() => monthRange(new Date()))
   const view = useCalendarSeat(MONTH, range)
@@ -29,7 +28,7 @@ export default function MonthView() {
   return (
     <CalendarFrame seat={MONTH} view={view} paneRef={paneRef} sideBySide={sideBySide}>
       <Suspense fallback={<span className="dim">{t('deck.loading')}</span>}>
-        <MonthGrid events={events} narrow={!wide} onRange={onRange} onDay={showDay} onReload={calendar.reload} />
+        <MonthGrid events={events} onRange={onRange} onDay={showDay} onReload={calendar.reload} />
       </Suspense>
     </CalendarFrame>
   )

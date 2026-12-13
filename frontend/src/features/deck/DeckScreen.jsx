@@ -2,7 +2,7 @@
 // over the input field, and a view that runs past it scrolls inside it. The seats are on the left and the open seat's view on the right
 // on a wide screen, the open seat's view and the seats as a band at the foot on a narrow one (an iPhone).
 
-import { useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { useT } from '../../i18n/t.js'
 import { setOverlay } from '../../state/ui.js'
 import { useEscape } from '../../_common/useEscape.js'
@@ -11,6 +11,7 @@ import '../../_common/Modal.css'
 import './Deck.css'
 import { FIRST_PANE } from './deckPanes.js'
 import { getSnapshot, subscribe } from './deckState.js'
+import { TURN_QUESTIONS, useSeats } from './seatState.js'
 import PaneNav from './PaneNav.jsx'
 import { PANE_VIEWS } from './paneViews.js'
 
@@ -19,14 +20,16 @@ const SIDE_BY_SIDE_PX = 720
 
 export default function DeckScreen() {
   const t = useT()
-  const [pane, setPane] = useState(FIRST_PANE)
+  const { pane, choose } = useSeats()
   const { count } = useSyncExternalStore(subscribe, getSnapshot)
   const screenRef = useRef(null)
   const isWide = useIsWide(screenRef, SIDE_BY_SIDE_PX)
   const onClose = () => setOverlay('deck', false)
   useEscape(onClose)
+  // The screen opens again on the first seat, whichever seat a list moved to.
+  useEffect(() => () => choose({ pane: FIRST_PANE, turnView: TURN_QUESTIONS }), [choose])
   const View = PANE_VIEWS[pane]
-  const nav = <PaneNav active={pane} onPick={setPane} count={count ?? 0} band={!isWide} t={t} />
+  const nav = <PaneNav active={pane} onPick={(id) => choose({ pane: id })} count={count ?? 0} band={!isWide} t={t} />
 
   return (
     <div className="deck-screen" ref={screenRef} data-testid="deck-screen">

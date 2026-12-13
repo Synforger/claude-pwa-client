@@ -89,11 +89,6 @@ describe('the events of the grid', () => {
     expect(titles(null)).toHaveLength(6)
   })
 
-  it('keeps only the tasks given to the operator when that is asked for, and none of the questions', () => {
-    expect(toTaskEvents(ITEMS_RESPONSE.books, TODAY, { deadlinePrefix: '⚑ ', onlyYou: true })).toEqual([])
-    const own = [{ ...ITEMS_RESPONSE.books[0], items: ITEMS_RESPONSE.books[0].items.map((item) => (item.title === 'Release notes' ? { ...item, assignee: 'operator' } : item)) }]
-    expect(toTaskEvents(own, TODAY, { deadlinePrefix: '⚑ ', onlyYou: true }).map((event) => event.title)).toEqual(['Release notes'])
-  })
 })
 
 describe('the colours of the days of the tasks', () => {

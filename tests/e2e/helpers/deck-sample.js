@@ -72,7 +72,24 @@ export function dropProposalsDeckBook() {
   rmSync(PROPOSALS_DECLARATION, { force: true })
 }
 
-// The fourth notebook family, of questions of the operator's whose tabs are of the kinds a press of "Talk ›" has to reach (helpers/load_talk_deck_sample.py): one
+// The fourth notebook, of a company's rows (helpers/load_tier_scope_deck_sample.py): a goal with a project and tasks of the tier of another agent, and a goal that holds only
+// proposals. Declared for the scenario that reads it beside the sample notebook and let go of after.
+export const TIER_SCOPE_BOOK = 'e2e-scope'
+const TIER_SCOPE_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${TIER_SCOPE_BOOK}.txt`)
+const TIER_SCOPE_BOOK_FILE = resolve(RUNTIME, 'deck', `${TIER_SCOPE_BOOK}.sqlite3`)
+
+/** Declare the company notebook to the backend and fill it when it has no rows yet. */
+export function declareTierScopeDeckBook() {
+  execFileSync(PYTHON, [resolve(__dirname, 'load_tier_scope_deck_sample.py'), TIER_SCOPE_BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
+  writeFileSync(TIER_SCOPE_DECLARATION, `${TIER_SCOPE_BOOK} ${TIER_SCOPE_BOOK_FILE} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
+}
+
+/** Let the backend forget the company notebook: only its declaration goes, the file with its rows stays. */
+export function dropTierScopeDeckBook() {
+  rmSync(TIER_SCOPE_DECLARATION, { force: true })
+}
+
+// The fifth notebook family, of questions of the operator's whose tabs are of the kinds a press of "Talk ›" has to reach (helpers/load_talk_deck_sample.py): one
 // question for each tab named. A press makes forks and moves the rows to them, so a scenario takes a notebook of its own name for each test and lets go of it after.
 const TALK_DECLARATIONS = resolve(RUNTIME, 'deck', 'books')
 

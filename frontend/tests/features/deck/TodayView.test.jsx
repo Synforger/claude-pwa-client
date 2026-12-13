@@ -9,8 +9,8 @@ const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetc
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 // FullCalendar's drawing is tried in a browser (the screens' pictures); here the grid only names what it is given and says the day it shows.
 vi.mock('../../../src/features/deck/WeekGrid.jsx', () => ({
-  default: ({ events, oneDay, narrow, onDay }) => (
-    <div data-testid="deck-today-grid" data-one-day={String(oneDay)} data-narrow={String(narrow)}>
+  default: ({ events, oneDay, onDay }) => (
+    <div data-testid="deck-today-grid" data-one-day={String(oneDay)}>
       <span data-testid="deck-today-events">{events.map((event) => event.title).join(' / ')}</span>
       <button type="button" data-testid="deck-today-next" onClick={() => onDay('2026-12-13')}>next</button>
     </div>
@@ -52,6 +52,8 @@ describe('today', () => {
     const narrow = render(<TodayView />)
     await screen.findByTestId('deck-today-grid')
     expect(narrow.container.querySelector('.deck-week-body-side')).toBeNull()
+    // the grid is first on a narrow screen too
+    expect(narrow.container.querySelector('.deck-week-body').firstElementChild.className).toBe('deck-week-calendar')
   })
 
   it('puts the events of the calendars and the days of the tasks into the one grid', async () => {

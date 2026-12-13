@@ -18,13 +18,13 @@ import './Gantt.css'
 export default function GanttView() {
   const t = useT()
   const { loaded, today, books: allBooks, readFailure, reload } = useBoard()
-  const { books, scope, onlyYou, showClosed, showProvisional } = useTaskRows(allBooks)
+  const { books, scope, showClosed, showProvisional } = useTaskRows(allBooks)
   const { pressed, toggle } = useFolds()
   const [width, setWidth] = useState(DEFAULT_WIDTH)
   const [pickedKey, setPickedKey] = useState(null)
   const chart = useMemo(
-    () => (today ? ganttChart(books, { scope, onlyYou, showClosed, showProvisional, pressed, today, width }) : null),
-    [books, scope, onlyYou, showClosed, showProvisional, pressed, today, width],
+    () => (today ? ganttChart(books, { scope, showClosed, showProvisional, pressed, today, width }) : null),
+    [books, scope, showClosed, showProvisional, pressed, today, width],
   )
   const pickRow = (key) => setPickedKey((was) => (was === key ? null : key))
   const picked = chart?.rows.find((row) => row.key === pickedKey) ?? null

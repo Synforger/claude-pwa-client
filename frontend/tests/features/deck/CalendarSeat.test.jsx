@@ -91,10 +91,10 @@ describe('the check of provisional rows', () => {
 })
 
 describe('the tiers of the bar', () => {
-  it('are picked as in the task seat: all at first (not the open tab\'s tier), then you, then each tier and the tiers below it', async () => {
+  it('are picked as in the task seat: all at first (not the open tab\'s tier), then each tier and the tiers below it', async () => {
     render(<CalendarSeat />)
     const select = await screen.findByTestId('deck-calendar-scope')
-    await waitFor(() => expect([...select.querySelectorAll('option')].map((node) => node.textContent)).toEqual(['All', 'You', 'AP and below', 'AP / Client and below', 'AP / Deck and below']))
+    await waitFor(() => expect([...select.querySelectorAll('option')].map((node) => node.textContent)).toEqual(['All', 'AP and below', 'AP / Client and below', 'AP / Deck and below']))
     expect(select.value).toBe('all')
   })
 
@@ -102,15 +102,11 @@ describe('the tiers of the bar', () => {
     render(<CalendarSeat />)
     const select = await screen.findByTestId('deck-calendar-scope')
     await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(3))
-    // "You" keeps the tasks given to the operator, and the sample has none: its questions are in "Your turn", counted in one line
-    fireEvent.change(select, { target: { value: 'you' } })
+    fireEvent.change(select, { target: { value: TIER_CLIENT } })
     await waitFor(() => expect(screen.queryAllByTestId('deck-cal-row')).toHaveLength(0))
-    expect(screen.getByTestId('deck-cal-tasks-questions')).toBeTruthy()
     fireEvent.click(screen.getByTestId('deck-calendar-view-today'))
     await screen.findByTestId('deck-today')
-    expect(screen.getByTestId('deck-calendar-scope').value).toBe('you')
-    fireEvent.change(screen.getByTestId('deck-calendar-scope'), { target: { value: TIER_CLIENT } })
-    await waitFor(() => expect(screen.queryAllByTestId('deck-cal-row')).toHaveLength(0))
+    expect(screen.getByTestId('deck-calendar-scope').value).toBe(TIER_CLIENT)
   })
 })
 

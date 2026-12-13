@@ -7,10 +7,9 @@ import { useIsWide } from '../../_common/useIsWide.js'
 import HelpButton from './HelpButton.jsx'
 import HelpPanel from './HelpPanel.jsx'
 import { helpRows } from './helpRows.js'
-import { tierChoices } from './rowScope.js'
 import ShowProvisional from './ShowProvisional.jsx'
-import { ALL, MONTH, TODAY, WEEK, YOU, useSeats } from './seatState.js'
-import { hasSeveralAgents, tierLabel } from './tierId.js'
+import { MONTH, TODAY, WEEK, useSeats } from './seatState.js'
+import TierScopeSelect from './TierScopeSelect.jsx'
 
 const VIEWS = [MONTH, WEEK, TODAY]
 
@@ -23,10 +22,6 @@ export default function CalendarBar({ books, t }) {
   const oneLine = useIsWide(barRef, ONE_LINE_PX)
   const [helpOpen, setHelpOpen] = useState(false)
   const { calendarView, calendarScope, showProvisional, choose } = useSeats()
-  const withAgent = hasSeveralAgents(books)
-  const tiers = tierChoices(books)
-  // A tier no row stands in any more is not among the choices, and the views let every row through for it.
-  const shownScope = calendarScope === ALL || calendarScope === YOU || tiers.some((tier) => tier.id === calendarScope) ? calendarScope : ALL
 
   return (
     <div className="deck-cal-top">
@@ -42,14 +37,7 @@ export default function CalendarBar({ books, t }) {
           <ShowProvisional checked={showProvisional} onChange={(checked) => choose({ showProvisional: checked })} t={t} />
         </div>
         <div className="deck-task-bar-line deck-task-bar-second">
-          <label className="deck-task-select">
-            <span>{t('deck.task_scope')}</span>
-            <select value={shownScope} onChange={(event) => choose({ calendarScope: event.target.value })} data-testid="deck-calendar-scope">
-              <option value={ALL}>{t('deck.task_scope_all')}</option>
-              <option value={YOU}>{t('deck.task_scope_you')}</option>
-              {tiers.map((tier) => <option key={tier.id} value={tier.id}>{t('deck.task_scope_below', { tier: tierLabel(tier, { withAgent }) })}</option>)}
-            </select>
-          </label>
+          <TierScopeSelect books={books} value={calendarScope} onChange={(value) => choose({ calendarScope: value })} testId="deck-calendar-scope" t={t} />
           <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-calendar-help" />
         </div>
       </div>

@@ -10,8 +10,8 @@ const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetc
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
 // FullCalendar's drawing is tried in a browser (the screens' pictures); here the grid only names the events it is given and says which days it shows.
 vi.mock('../../../src/features/deck/MonthGrid.jsx', () => ({
-  default: ({ events, narrow, onRange, onDay, onReload }) => (
-    <div data-testid="deck-month-grid" data-narrow={String(narrow)}>
+  default: ({ events, onRange, onDay, onReload }) => (
+    <div data-testid="deck-month-grid">
       <span data-testid="deck-month-events">{events.map((event) => event.title).join(' / ')}</span>
       <button type="button" data-testid="deck-month-next" onClick={() => { onRange({ start: new Date(2027, 0, 4), end: new Date(2027, 1, 1) }); onDay('2027-01-01') }}>next</button>
       {onReload && <button type="button" data-testid="deck-month-reload" onClick={onReload}>reload</button>}
@@ -74,16 +74,14 @@ describe('the grid', () => {
     expect(api.fetchCalendar).toHaveBeenCalledTimes(2)
   })
 
-  it('gives the month as a list on a narrow screen (an iPhone) and as cells on a wide one', async () => {
-    widthOfTheView(1280)
-    render(<MonthView />)
+  it.each([[1280, true], [700, false], [358, false]])('stands the grid first at %s px, the tasks beside it only where they fit (beside: %s)', async (px, beside) => {
+    widthOfTheView(px)
+    const { container } = render(<MonthView />)
     await gridText(BOTH)
-    expect(screen.getByTestId('deck-month-grid').getAttribute('data-narrow')).toBe('false')
-    cleanup()
-    widthOfTheView(358)
-    render(<MonthView />)
-    await gridText(BOTH)
-    expect(screen.getByTestId('deck-month-grid').getAttribute('data-narrow')).toBe('true')
+    const body = container.querySelector('.deck-week-body')
+    expect(!!container.querySelector('.deck-week-body-side')).toBe(beside)
+    expect(body.firstElementChild.className).toBe('deck-week-calendar')
+    expect(body.lastElementChild).toBe(screen.getByTestId('deck-week-today'))
   })
 })
 
@@ -102,7 +100,7 @@ describe('the tasks of the month', () => {
     const narrow = render(<MonthView />)
     await gridText(BOTH)
     expect(narrow.container.querySelector('.deck-week-body-side')).toBeNull()
-    // the subtasks opened above stay open: the folds are kept above the screens. Over the grid only the first five rows are written, the rest is behind a button.
+    // the subtasks opened above stay open: the folds are kept above the screens. Under the grid only the first five rows are written, the rest is behind a button.
     expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(5)
     expect(screen.getByTestId('deck-cal-tasks-more').textContent).toBe('Show the other 1')
     fireEvent.click(screen.getByTestId('deck-cal-tasks-more'))

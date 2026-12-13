@@ -1,12 +1,11 @@
-// The month's grid, drawn by FullCalendar: the days of the month in cells on a screen wide enough for them, else the month as a list. It
-// moves from month to month and says which days it shows (`onRange`) and which month it is (`onDay`, the first day of it) each time, so that the calendars are
-// read for the days and the tasks are those of the month.
+// The month's grid, drawn by FullCalendar: the days of the month in cells, seven columns by the weeks the month has, whatever the width; what a day's
+// cell cannot hold is "+N". It moves from month to month and says which days it shows (`onRange`) and which month it is (`onDay`, the first day of it)
+// each time, so that the calendars are read for the days and the tasks are those of the month.
 
 import { useEffect, useRef, useSyncExternalStore } from 'react'
 import { Calendar } from '@fullcalendar/core'
 import jaLocale from '@fullcalendar/core/locales/ja'
 import dayGridPlugin from '@fullcalendar/daygrid'
-import listPlugin from '@fullcalendar/list'
 import { useT } from '../../i18n/t.js'
 import { subscribe, getSnapshot } from '../../state/locale.js'
 import { dayKey } from './calendarRows.js'
@@ -14,9 +13,9 @@ import { eventContent } from './eventContent.js'
 
 const MONDAY = 1
 
-/** @param {{ events: object[], narrow: boolean, onRange: (range: { start: Date, end: Date }) => void, onDay: (day: string) => void, onReload?: () => void }} props `events` are in
+/** @param {{ events: object[], onRange: (range: { start: Date, end: Date }) => void, onDay: (day: string) => void, onReload?: () => void }} props `events` are in
     FullCalendar's form; with `onReload` a ⟳ button stands in the toolbar. */
-export default function MonthGrid({ events, narrow, onRange, onDay, onReload }) {
+export default function MonthGrid({ events, onRange, onDay, onReload }) {
   const t = useT()
   const { lang } = useSyncExternalStore(subscribe, getSnapshot)
   const hostRef = useRef(null)
@@ -34,9 +33,9 @@ export default function MonthGrid({ events, narrow, onRange, onDay, onReload }) 
 
   useEffect(() => {
     const calendar = new Calendar(hostRef.current, {
-      plugins: [dayGridPlugin, listPlugin],
+      plugins: [dayGridPlugin],
       locale: lang === 'ja' ? jaLocale : 'en',
-      initialView: narrow ? 'listMonth' : 'dayGridMonth',
+      initialView: 'dayGridMonth',
       customButtons: { reload: { text: '⟳', hint: t('deck.month_reload'), click: () => reloadRef.current?.() } },
       headerToolbar: { left: 'prev,next today', center: 'title', right: hasReload ? 'reload' : '' },
       firstDay: MONDAY,
@@ -45,6 +44,7 @@ export default function MonthGrid({ events, narrow, onRange, onDay, onReload }) 
       height: '100%',
       expandRows: true,
       dayMaxEvents: true,
+      moreLinkContent: ({ num }) => `+${num}`,
       eventContent,
       datesSet: ({ start, end, view }) => {
         rangeRef.current({ start, end })
@@ -54,12 +54,12 @@ export default function MonthGrid({ events, narrow, onRange, onDay, onReload }) 
     calendar.render()
     calendarRef.current = calendar
     return () => calendar.destroy()
-  }, [lang, t, narrow, hasReload])
+  }, [lang, t, hasReload])
 
   useEffect(() => {
     calendarRef.current.removeAllEventSources()
     calendarRef.current.addEventSource(events)
-  }, [events, lang, t, narrow, hasReload])
+  }, [events, lang, t, hasReload])
 
   return <div className="deck-week-grid" ref={hostRef} data-testid="deck-month-grid" />
 }

@@ -24,7 +24,7 @@ const texts = (container) => [...container.querySelectorAll('.fc-event')].map((n
 
 describe('the tags on the grids', () => {
   it('stand in front of the title of an event in the week, and the day of a task keeps its title alone', async () => {
-    const { container } = render(<WeekGrid events={EVENTS} range={rangeFrom(DAY)} narrow={false} onDay={() => {}} />)
+    const { container } = render(<WeekGrid events={EVENTS} range={rangeFrom(DAY)} onDay={() => {}} />)
     await waitFor(() => expect(container.querySelectorAll('.deck-event-tag')).toHaveLength(2))
     const all = texts(container)
     expect(all).toContain('Ship Deck')
@@ -32,7 +32,7 @@ describe('the tags on the grids', () => {
   })
 
   it('stand in front of the title of an event in the month, and the day of a task keeps its title alone', async () => {
-    const { container } = render(<MonthGrid events={EVENTS} narrow={false} onRange={() => {}} onDay={() => {}} />)
+    const { container } = render(<MonthGrid events={EVENTS} onRange={() => {}} onDay={() => {}} />)
     await waitFor(() => expect(container.querySelectorAll('.deck-event-tag')).toHaveLength(2))
     expect(texts(container)).toContain('Ship Deck')
   })
