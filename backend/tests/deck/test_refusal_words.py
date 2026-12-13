@@ -1,0 +1,47 @@
+"""What a refused write says to a tab: each refusal that a tab cannot get past by itself says what to do, and a parent that is not there is
+said to be not there."""
+from __future__ import annotations
+
+import pytest
+from fastapi import HTTPException
+
+from backend.deck.doors.refusal import raise_refused
+from backend.deck.refused import Refused
+from backend.deck.service import item_service
+from backend.deck.store.deck_database import DeckDatabase
+from backend.tests.deck.builders import tab, task
+
+ALPHA = tab("alpha", "tab-alpha")
+
+
+def said(*codes: str) -> tuple[int, str]:
+    """The status and the message of the refusal with `codes`."""
+    with pytest.raises(HTTPException) as caught:
+        raise_refused(Refused(list(codes)))
+    return caught.value.status_code, caught.value.detail["message"]
+
+
+@pytest.mark.parametrize("code, words", [
+    ("operator_only:confirm_provisional", ["--operator-said", "decide", "確定"]),
+    ("human_answer_required", ["answer", "--operator-said"]),
+    ("operator_only:close_goal", ["--proposal", "cancel"]),
+    ("not_the_closer:project", ["持ち主", "show"]),
+    ("not_the_closer:task", ["担当", "show"]),
+    ("not_the_closer:subtask", ["担当", "問い"]),
+    ("not_found:parent", ["--parent", "--under", "list"]),
+])
+def test_a_refusal_a_tab_cannot_get_past_by_itself_says_what_to_do(code: str, words: list[str]) -> None:
+    status, message = said(code)
+    assert message.startswith(f"Deck が書きを断りました: {code} (") and all(word in message for word in words)
+    assert status in (403, 404)
+
+
+def test_a_refusal_that_needs_no_words_stays_as_it_was() -> None:
+    assert said("move_not_allowed:todo>todo") == (409, "Deck が書きを断りました: move_not_allowed:todo>todo")
+
+
+def test_a_row_under_a_parent_that_is_not_there_is_not_found_and_the_words_say_where_to_look(database: DeckDatabase) -> None:
+    with pytest.raises(Refused) as refused:
+        item_service.create_item(database, ALPHA, task(parent_id=404))
+    assert refused.value.codes == ["not_found:parent"]
+    assert said(*refused.value.codes)[0] == 404

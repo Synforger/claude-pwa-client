@@ -915,6 +915,7 @@ class GetDeckMineResponse(BaseModel):
     tier: str  # the tier id the rows are held by
     books: list[str]
     items: list[dict[str, Any]]
+    provisional_count: int  # how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items`
 
 
 class GetDeckOrderResponse(BaseModel):
@@ -923,6 +924,7 @@ class GetDeckOrderResponse(BaseModel):
     ok: bool
     books: list[str]
     items: list[dict[str, Any]]
+    provisional_count: int  # how many provisional tasks and subtasks the books hold; they wait for the operator's confirmation and are not in `items`
 
 
 class GetDeckReviewResponse(BaseModel):

@@ -18,6 +18,7 @@ import backend._common.config as config_mod
 from backend._common.state import SessionDef
 from backend.deck.doors import caller as caller_module
 from backend.deck.doors import deck_wake, notice_sender, open_books, standing
+from backend.deck.rules.permanent_names import DAILY_GOAL_TITLE as STANDING_GOAL_TITLE
 from backend.routes import deck as deck_routes
 from backend.routes import deck_operator as deck_operator_routes
 from backend.tests.deck.builders import ACTUALS, ESTIMATES
@@ -126,9 +127,18 @@ def add_child_tab(env, tab_id: str = "ses_child", parent: str | None = "ses_deck
     return tab_id
 
 
+def confirm_standing_goal(env, book: str = "personal") -> None:
+    """The operator confirms the standing goal of the book's tabs on the screen. The goal is made provisional (the tabs cannot confirm it),
+    so it waits in the operator's turn until then; a book of the operator's own has had it confirmed."""
+    rows = env.client.get("/deck/items", params={"tab": "ses_deck", "book": book, "state": "all"}).json()["items"]
+    for row in rows:
+        if row["title"] == STANDING_GOAL_TITLE and row["state"] == "provisional":
+            assert env.screen.post("/deck/operator/confirm", json={"book": book, "item_id": row["id"]}).status_code == 200
+
+
 def make_tree(env) -> dict[str, int]:
     """A goal (made by the operator), a project of the Deck tier and a task of it (with the estimates and the actuals a task is
-    taken up and done with), through the doors. → their ids."""
+    taken up and done with), through the doors; the standing goal the first call made is confirmed (`confirm_standing_goal`). → their ids."""
     goal = env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}})
     goal_id = goal.json()["item"]["id"]
@@ -138,6 +148,7 @@ def make_tree(env) -> dict[str, int]:
     task = env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "task", "parent_id": project, "title": "Task", "assignee": "me", "done_condition": "it works",
         "due": "2099-12-20", **ESTIMATES, **ACTUALS}}).json()["item"]["id"]
+    confirm_standing_goal(env)
     return {"goal": goal_id, "project": project, "task": task}
 
 

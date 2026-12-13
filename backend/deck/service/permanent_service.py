@@ -1,6 +1,7 @@
 """The standing rows every tab has: the goal for the daily errands, the tab's project "daily errands (<tab
-name>)" and, under it, the task "waiting on a decision". They are made when missing and found again by key. A decision
-that has no parent goes under the tab's waiting task. Called by the HTTP and command mouths.
+name>)" and, under it, the task "waiting on a decision". They are made when missing and found again by key. The goal is made
+`provisional` (a tab never confirms a goal, so the operator confirms it once, from the proposals of the operator's turn); a goal already made, in any
+state, is left as it is. A decision that has no parent goes under the tab's waiting task. Called by the HTTP and command mouths.
 """
 from __future__ import annotations
 
@@ -45,7 +46,8 @@ def add_decision_without_parent(database: DeckDatabase, writer: Writer, *, tab_n
 
 def _ensure(connection: sqlite3.Connection, now: str, writer: Writer, tab_name: str, tier_id: str) -> StandingRows:
     goal = _find_or_make(connection, now, writer, Item(
-        level=Level.GOAL, title=names.DAILY_GOAL_TITLE, done_condition=names.GOAL_ACHIEVED_STATE, permanent_key=names.DAILY_GOAL_KEY))
+        level=Level.GOAL, title=names.DAILY_GOAL_TITLE, done_condition=names.GOAL_ACHIEVED_STATE, state=State.PROVISIONAL,
+        permanent_key=names.DAILY_GOAL_KEY))
     project = _find_or_make(connection, now, writer, Item(
         level=Level.PROJECT, parent_id=goal.id, title=names.tab_project_title(tab_name), owner=tier_id,
         deliverable=names.tab_project_deliverable(tab_name), done_condition=names.STANDING_DONE_CONDITION,
