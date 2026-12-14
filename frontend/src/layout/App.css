@@ -1,6 +1,6 @@
 .app {
   /* Width of the tab list kept on the left of a wide screen: the body is pushed right by it, and the list reads the same value */
-  --docked-drawer-w: 320px;
+  --docked-drawer-w: 400px;
   display: flex;
   flex-direction: column;
   height: 100dvh;
