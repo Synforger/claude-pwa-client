@@ -36,6 +36,7 @@ globalThis.localStorage = {
 }
 
 beforeEach(() => {
+  globalThis.sessionStorage?.clear()   // each test is a new window (= the folds a window keeps, `windowGet`)
   patches.length = 0
   refuse = false
   setLang('en')

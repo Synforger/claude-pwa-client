@@ -64,6 +64,7 @@ const folderNames = (tree, sessions) => tree
   .filter(row => row.kind === 'folder').map(row => row.name)
 
 beforeEach(() => {
+  globalThis.sessionStorage?.clear()   // each test is a new window (= the folds a window keeps, `windowGet`)
   vi.clearAllMocks()
 })
 

@@ -31,6 +31,7 @@ globalThis.localStorage = {
 }
 
 beforeEach(() => {
+  globalThis.sessionStorage?.clear()   // each test is a new window (= the folds a window keeps, `windowGet`)
   setLang('en')
   localStorage.setItem(TOGGLED_FOLDERS_KEY, JSON.stringify(['agent_a/AP']))
   setSessions([HEAD, FORK, PLAIN, LEAF])
@@ -73,9 +74,28 @@ describe('the row of the tab of a tier', () => {
     expect(sidsOf(container)).toEqual(['ses_head', 'ses_fork', 'ses_plain', 'ses_leaf'])
     expect(forks().getAttribute('aria-expanded')).toBe('true')
     expect(JSON.parse(localStorage.getItem(OPENED_KEY))).toEqual(['ses_head'])
+    expect(rowOf(container, 'ses_plain').getAttribute('data-cpc-active')).toBe('1')   // the press opened no tab
     fireEvent.click(forks())
     await waitFor(() => expect(rowOf(container, 'ses_fork')).toBeNull())
     expect(sidsOf(container)).toEqual(['ses_head', 'ses_plain', 'ses_leaf'])
+  })
+
+  it('sits right after the name, inside the row that opens the tab', async () => {
+    const container = await drawer()
+    const title = rowOf(container, 'ses_head').querySelector('.drawer-item-title')
+    expect(title.nextElementSibling.getAttribute('data-testid')).toBe('session-forks-fold')
+  })
+
+  it('keeps the folds of this window when the list is made again after another window changed its own', async () => {
+    const view = await drawer()
+    fireEvent.click(rowOf(view, 'ses_head').querySelector('[data-testid="session-forks-fold"]'))
+    await waitFor(() => expect(rowOf(view, 'ses_fork')).not.toBeNull())
+    cleanup()
+    // another window of the device folds the forks and the folder of AP
+    localStorage.setItem(OPENED_KEY, JSON.stringify([]))
+    localStorage.setItem(TOGGLED_FOLDERS_KEY, JSON.stringify([]))
+    const again = await drawer()
+    expect(sidsOf(again)).toEqual(['ses_head', 'ses_fork', 'ses_plain', 'ses_leaf'])
   })
 
   it('folds all its folder holds with its ▾, the tier below too, and keeps the tab itself in view with what it hides', async () => {

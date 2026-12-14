@@ -21,10 +21,11 @@
 // (`list_in_other`) puts it in or above that folder; without one, API tabs and the tabs of an agent a program asks
 // (`asked_by_program`) are in it. As with folders, the tab at the top of a line of parents decides for the whole line.
 // Inside a folder the tabs the operator pinned come first, then the rest by when each last landed (`landingOrder.js`).
-// Called by the drawer; which folders were switched from how they start is kept per device.
+// Called by the drawer; which folders were switched from how they start is kept per window, a new window starting
+// from the device's last (`windowGet`).
 
 import { isApiTab } from '../../_common/apiTab.js'
-import { lsGet, lsSet } from '../../_common/storage.js'
+import { windowGet, windowSet } from '../../_common/storage.js'
 import { orderByLanding, pinnedIds } from './landingOrder.js'
 import { sessionTree } from './sessionTree.js'
 
@@ -251,7 +252,7 @@ export function folderTree(sorted, { agents = [], toggledFolders = new Set(), op
 }
 
 export function loadToggledFolders() {
-  const saved = lsGet(TOGGLED_FOLDERS_KEY, [])
+  const saved = windowGet(TOGGLED_FOLDERS_KEY, [])
   return new Set(Array.isArray(saved) ? saved.filter(key => typeof key === 'string') : [])
 }
 
@@ -276,6 +277,6 @@ export function toggleFolder(toggled, key, sessions, agents = []) {
   else next.add(key)
   const keys = folderKeys(sessions, agents)
   const kept = [...next].filter(k => keys.has(k))
-  lsSet(TOGGLED_FOLDERS_KEY, kept)
+  windowSet(TOGGLED_FOLDERS_KEY, kept)
   return new Set(kept)
 }

@@ -29,7 +29,10 @@ const shape = rows => rows.map(r => (r.kind === 'folder'
   ? ['folder', r.key, r.depth]
   : [r.session.id, r.depth, r.nested, r.tierHead === true]))
 
-beforeEach(() => store.clear())
+beforeEach(() => {
+  store.clear()
+  globalThis.sessionStorage?.clear()   // each test is a new window (= the folds a window keeps, `windowGet`)
+})
 
 describe('the tab of a tier in the place of the heading row', () => {
   it('shows one row for a folder and its tier tab, at the depth of the folder, and keeps the folder without one', () => {

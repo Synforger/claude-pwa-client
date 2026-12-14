@@ -22,6 +22,39 @@ export function lsRemove(key) {
   try { localStorage.removeItem(key) } catch { /* ignore */ }
 }
 
+// --- per window ---------------------------------------------------------------
+//
+// A value each window keeps for itself (= sessionStorage, which outlives a reload of the window but no other window
+// sees), starting from the device's last one (= localStorage) in a window that has none yet: the first read keeps that
+// value in the window, so what another window writes later does not reach it. Writing sets both, so the next new
+// window starts from it, while the windows already open keep their own.
+
+export function windowGet(key, fallback = null) {
+  let own = null
+  try {
+    own = sessionStorage.getItem(key)
+    if (own == null) {
+      own = localStorage.getItem(key)
+      if (own != null) sessionStorage.setItem(key, own)
+    }
+  } catch { /* no sessionStorage: the device's value alone */
+    return lsGet(key, fallback)
+  }
+  if (own == null) return fallback
+  try {
+    return JSON.parse(own)
+  } catch {
+    return fallback
+  }
+}
+
+export function windowSet(key, value) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value))
+  } catch { /* quota / private mode: the device's value still holds it */ }
+  lsSet(key, value)
+}
+
 // --- debounced setter (= F-46) ---------------------------------------------
 //
 // 「同じ key への write が短時間に連発する」 ケースで、 末尾値だけ commit する。

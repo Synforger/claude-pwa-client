@@ -10,7 +10,10 @@ globalThis.localStorage = {
   setItem: (k, v) => { store.set(k, String(v)) },
   removeItem: (k) => { store.delete(k) },
 }
-beforeEach(() => store.clear())
+beforeEach(() => {
+  store.clear()
+  globalThis.sessionStorage?.clear()   // each test is a new window (= the folds a window keeps, `windowGet`)
+})
 
 const tab = (id, extra = {}) => ({ id, agent_id: 'main', created_at: 1, ...extra })
 const ids = tabs => tabs.map(t => t.id)

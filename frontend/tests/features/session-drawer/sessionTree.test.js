@@ -15,7 +15,10 @@ const SESSIONS = [tab('a'), tab('a1', 'a', true), tab('b'), tab('a2', 'a'), tab(
 
 const shape = rows => rows.map(r => [r.session.id, r.depth, r.children, r.folded, r.hidden])
 
-beforeEach(() => store.clear())
+beforeEach(() => {
+  store.clear()
+  globalThis.sessionStorage?.clear()   // each test is a new window (= the folds a window keeps, `windowGet`)
+})
 
 describe('sessionTree', () => {
   it('puts children right under their parent, in the order given', () => {
@@ -49,7 +52,7 @@ describe('sessionTree', () => {
   })
 })
 
-describe('folded tabs are kept per device', () => {
+describe('folded tabs are kept per window', () => {
   it('starts with nothing opened', () => {
     expect(loadOpened()).toEqual(new Set())
   })
@@ -71,7 +74,19 @@ describe('folded tabs are kept per device', () => {
   it('reads a broken record as nothing opened', () => {
     localStorage.setItem(OPENED_KEY, '{"a": 1}')
     expect(loadOpened()).toEqual(new Set())
+    sessionStorage.clear()   // a new window
     localStorage.setItem(OPENED_KEY, '[1, "a"]')
     expect(loadOpened()).toEqual(new Set(['a']))
+  })
+
+  it('keeps what a window first read, whatever another window writes later, and starts a new window from the last', () => {
+    localStorage.setItem(OPENED_KEY, '["a"]')
+    expect(loadOpened()).toEqual(new Set(['a']))
+    localStorage.setItem(OPENED_KEY, '["b"]')   // another window of the device
+    expect(loadOpened()).toEqual(new Set(['a']))
+    toggleOpened(new Set(['a']), 'b', SESSIONS)
+    expect(loadOpened()).toEqual(new Set(['a', 'b']))
+    sessionStorage.clear()   // a new window
+    expect(loadOpened()).toEqual(new Set(['a', 'b']))
   })
 })
