@@ -502,6 +502,7 @@ tabs usage-cost --peer <相手の名前> --account <口座> --since <epoch 秒> 
 
 - `{file}` は本文を書いたファイルの path に、 `{session}` は宛先の Claude の session id に置き換わります
 - `{folder}` は宛先のタブが働く段の folder (= 段が分からなければエージェントの folder) に置き換わります。 別の機械のタブには folder が無いので、 `{folder}` の語と、 その直前の `-` で始まる語 (= `--folder`) を外して走らせます
+- `{sender_session}` は送り主の Claude の session id に、 `{sender_folder}` は送り主のタブが働く段の folder に置き換わります (= 検査が、 送り主が中継した文をその段の言葉として覚えるため)。 この機械のタブからの連絡だけに在り、 別の機械から届いた連絡・client が書く知らせ・会話のまだ無い送り主では、 その語と直前の `-` で始まる語 (= `--from`・`--from-folder`) を外して走らせます
 - 終了コードが 0 なら届けます。 0 以外なら届けず、 標準エラーの最後の 1 行を理由として送り主に返します。 その前に、 空白 4 つ以上で字下げした行が在れば、 「本文のどこが当たったか」 として一緒に返します (= 20 行まで)
 - 書いていなければ、 検査なしで届けます
 
@@ -514,7 +515,7 @@ tabs usage-cost --peer <相手の名前> --account <口座> --since <epoch 秒> 
 ```
 
 - `{file}` は人の発話を書いたファイルの path に、 `{session}` は宛先の、 `{sender_session}` は送り主の
-  Claude の session id に置き換わります
+  Claude の session id に、 `{sender_folder}` は送り主のタブが働く段の folder に置き換わります
 - 終了コードが 0 なら発話を付けます。 0 以外なら**発話を付けずに本文だけ届けます** (= 連絡は止めません)
 - 通さない時に、 標準エラーの最後の 1 行に `what the operator typed in a session that has read inside` を
   含めると、 送り主へ返す理由が `boundary_not_read` になります。 含めなければ `refused` です

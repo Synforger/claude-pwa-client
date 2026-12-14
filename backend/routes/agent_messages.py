@@ -348,11 +348,12 @@ def hits_of(lines: list[str]) -> list[str]:
     return [line.strip()[:HIT_LINE_CHARS] for line in lines[:-1] if line.startswith("    ")][:HIT_LINES]
 
 
-async def check(receiver_id: str, text: str) -> None:
+async def check(receiver_id: str, text: str, sender: str | None = None) -> None:
     """`agent_message_check` を走らせる。 通れば戻り、 拒否と実行不能は HTTP エラーにする。
 
     コマンドの語の中の `{file}` は本文を書いた file、 `{session}` は宛先の claude の session id
-    (= その会話の記録 file の名前)、 `{folder}` は宛先のタブの段の folder に置き換わる。
+    (= その会話の記録 file の名前)、 `{folder}` は宛先のタブの段の folder に置き換わる。 `sender` は
+    この機械の送り主のタブで、 `{sender_session}` と `{sender_folder}` になる (`_sender_names`)。
     """
     from backend._common.config import AGENT_MESSAGE_CHECK  # noqa: PLC0415
     if not AGENT_MESSAGE_CHECK:
@@ -360,12 +361,23 @@ async def check(receiver_id: str, text: str) -> None:
     record = jsonl_path_for_session(receiver_id)
     if record is None and await _message_starts_claude(receiver_id):
         # まだ始まっていない会話: 何も読んでいない相手として通す (= この連絡で始まる会話)
-        await judge(f"tier-tab:{receiver_id}", text, receiver_id)
+        await judge(f"tier-tab:{receiver_id}", text, receiver_id, sender)
         return
     if record is None:
         raise_error(409, "agent_message_receiver_not_ready",
                     "宛先の会話がまだ始まっていないため、 検査できません")
-    await judge(record.stem, text, receiver_id)
+    await judge(record.stem, text, receiver_id, sender)
+
+
+def _sender_names(sender: str | None) -> dict[str, str | None]:
+    """`{sender_session}` and `{sender_folder}` of the checks: the sender's claude session id and the folder of the tier
+    it works in, so that the guard keeps what it relays as words of the area it works for. Both None when there is no
+    sender of this machine with a conversation (a message from another machine, a notice of the client), which drops
+    the words and the option before each, as the check ran before the names existed."""
+    record = jsonl_path_for_session(sender) if sender is not None and sender in sessions_meta else None
+    if record is None:
+        return {"sender_session": None, "sender_folder": None}
+    return {"sender_session": record.stem, "sender_folder": str(tier_folder(sender))}
 
 
 def _receiver_folder(receiver: str) -> str | None:
@@ -377,11 +389,13 @@ def _receiver_folder(receiver: str) -> str | None:
     return str(tier_folder(receiver))
 
 
-async def judge(session: str, text: str, receiver: str) -> None:
-    """検査コマンドを、 宛先を `session` として走らせる (= 設定が在る前提)。 通れば戻る。"""
+async def judge(session: str, text: str, receiver: str, sender: str | None = None) -> None:
+    """検査コマンドを、 宛先を `session` として走らせる (= 設定が在る前提)。 通れば戻る。 `sender` は
+    この機械の送り主のタブ (= client が書く知らせと別の機械からの連絡は None)。"""
     from backend._common.config import AGENT_MESSAGE_CHECK  # noqa: PLC0415
     status, reason, hits = await _run_check(AGENT_MESSAGE_CHECK, text,
-                                            {"session": session, "folder": _receiver_folder(receiver)})
+                                            {"session": session, "folder": _receiver_folder(receiver),
+                                             **_sender_names(sender)})
     if status is None:
         raise_error(503, "agent_message_check_failed", f"連絡の検査を実行できませんでした: {reason}")
     if status != 0:
@@ -416,7 +430,7 @@ async def operator_said_for(sender_id: str, receiver_id: str) -> tuple[str | Non
     理由は `no_operator_words` (= 今の作業を始めたのが人の発話でない)、 `receiver_unknown` (= 宛先の会話の記録が
     まだ無い)、 `check_failed` (= `agent_message_operator_check` が判定できなかった。 走らない・時間切れ・exit 2)、 `boundary_not_read` (=
     検査の理由の行が `BOUNDARY_NOT_READ_PHRASE` を含む)、 `refused` (= それ以外で検査が通さなかった)。
-    語の `{sender_session}` は送り主の claude の session id。"""
+    語の `{sender_session}` は送り主の claude の session id、 `{sender_folder}` は送り主の段の folder。"""
     from backend._common.config import AGENT_MESSAGE_OPERATOR_CHECK  # noqa: PLC0415
     sender_record = jsonl_path_for_session(sender_id)
     said = last_operator_text(sender_record)
@@ -428,7 +442,7 @@ async def operator_said_for(sender_id: str, receiver_id: str) -> tuple[str | Non
     if receiver_record is None:
         return None, OPERATOR_SAID_RECEIVER_UNKNOWN
     status, reason, _hits = await _run_check(AGENT_MESSAGE_OPERATOR_CHECK, said,
-                                      {"session": receiver_record.stem, "sender_session": sender_record.stem})
+                                      {"session": receiver_record.stem, **_sender_names(sender_id)})
     if status == 0:
         return said, None
     logger.info("agent message: operator's words left out sender=%s receiver=%s (%s)", sender_id, receiver_id, reason)
@@ -791,7 +805,7 @@ async def post_agent_message(
         with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
             if not await tab_reachable(receiver_id):
                 raise_error(409, "agent_message_receiver_not_running", "宛先のタブで claude が動いておらず、 起動できません")
-            await check(receiver_id, text)
+            await check(receiver_id, text, sender)
             said, left_out = await operator_said_for(sender, receiver_id) if operator_said else (None, None)
             title = await sender_title(sender, receiver_id)
             message = envelope(sender, text, said, title)

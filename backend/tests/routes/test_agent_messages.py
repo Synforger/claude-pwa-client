@@ -1109,7 +1109,7 @@ def test_the_guard_judges_a_tab_to_be_reopened_by_its_last_conversation(
         client, tabs, typed, started, no_tmux, monkeypatch, tmp_path):
     judged: list[str] = []
 
-    async def fake_judge(session, text, receiver):
+    async def fake_judge(session, text, receiver, sender=None):
         judged.append(session)
 
     _config(monkeypatch, tmp_path, agent_message_check=["true", "{file}", "{session}"])
@@ -1248,6 +1248,45 @@ def test_the_check_sees_the_folder_of_the_receiver_s_tier(client, tabs, typed, m
     monkeypatch.setattr(am, "tier_folder", lambda sid: tmp_path / "tiers" / sid)
     assert _send(client).status_code == 200
     assert seen.read_text() == f"0f0f0f0f-0000-4000-8000-000000000001|--folder|{tmp_path / 'tiers' / 'ses_receiver'}"
+
+
+def test_the_check_sees_the_sender_s_session_and_the_folder_of_its_tier(client, tabs, typed, monkeypatch, tmp_path):
+    """The guard keeps what a sender relays as words of the area it works for (`--from`, `--from-folder`)."""
+    seen = tmp_path / "seen.txt"
+    _checker(monkeypatch, tmp_path, f"open({str(seen)!r}, 'w').write('|'.join(sys.argv[2:]))\n")
+    _config(monkeypatch, tmp_path, agent_message_check=[
+        sys.executable, str(tmp_path / "check.py"), "{file}", "{session}",
+        "--from", "{sender_session}", "--from-folder", "{sender_folder}"])
+    monkeypatch.setattr(am, "tier_folder", lambda sid: tmp_path / "tiers" / sid)
+    _two_records(monkeypatch, tmp_path, [_human("anything")])
+    assert _send(client).status_code == 200
+    assert seen.read_text() == (f"0f0f0f0f-0000-4000-8000-000000000001|--from|5e5e5e5e-0000-4000-8000-00000000000a"
+                                f"|--from-folder|{tmp_path / 'tiers' / 'ses_sender'}")
+
+
+def test_a_sender_with_no_conversation_runs_the_check_without_the_sender_s_words(client, tabs, typed, monkeypatch, tmp_path):
+    seen = tmp_path / "seen.txt"
+    _checker(monkeypatch, tmp_path, f"open({str(seen)!r}, 'w').write('|'.join(sys.argv[2:]))\n")
+    _config(monkeypatch, tmp_path, agent_message_check=[
+        sys.executable, str(tmp_path / "check.py"), "{file}", "{session}",
+        "--from", "{sender_session}", "--from-folder", "{sender_folder}"])
+    receiver = _record(tmp_path, [], "0f0f0f0f-0000-4000-8000-000000000001")
+    monkeypatch.setattr(am, "jsonl_path_for_session", {"ses_receiver": receiver}.get)
+    assert _send(client).status_code == 200
+    assert seen.read_text() == "0f0f0f0f-0000-4000-8000-000000000001"
+    assert am._sender_names(None) == {"sender_session": None, "sender_folder": None}   # a message of another machine
+
+
+def test_the_operator_check_sees_the_folder_of_the_sender_s_tier(client, tabs, typed, monkeypatch, tmp_path):
+    seen = tmp_path / "seen.txt"
+    script = tmp_path / "operator_check.py"
+    script.write_text(f"import sys\nopen({str(seen)!r}, 'w').write('|'.join(sys.argv[2:]))\n")
+    _config(monkeypatch, tmp_path, agent_message_operator_check=[
+        sys.executable, str(script), "{file}", "--from", "{sender_session}", "--from-folder", "{sender_folder}"])
+    monkeypatch.setattr(am, "tier_folder", lambda sid: tmp_path / "tiers" / sid)
+    _two_records(monkeypatch, tmp_path, [_human("fix the title")])
+    assert _send(client, operator_said="true").json()["operator_said"] is True
+    assert seen.read_text() == f"--from|5e5e5e5e-0000-4000-8000-00000000000a|--from-folder|{tmp_path / 'tiers' / 'ses_sender'}"
 
 
 def test_a_name_with_no_value_drops_its_word_and_the_option_before_it():
