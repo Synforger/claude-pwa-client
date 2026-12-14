@@ -46,7 +46,7 @@ import { setDrawerOpen } from './dockedDrawerOpen.js'
 import { accountLabelOf, pinTargetOf, unpinTargetOf } from './sessionAccounts.js'
 import SameLoginNote from '../../_common/SameLoginNote.jsx'
 import { formatContext, isApiTab } from '../../_common/apiTab.js'
-import { loadOpened, toggleOpened } from './sessionTree.js'
+import { childrenKey, loadOpened, toggleOpened } from './sessionTree.js'
 import { OTHER_FOLDER_KEY, folderTree, loadToggledFolders, toggleFolder } from './folderTree.js'
 import { sendTreeReport, treeReport } from './treeReport.js'
 import {
@@ -499,7 +499,7 @@ export default function SessionDrawer() {
                 </button>
               )
             }
-            const { session: s, depth, children, folded: isFolded, hidden, nested: isFork, inOther, badge, folderKey, pinned: isPinned, pinFirst, pinLast, tierHead: isTierHead, heldCount, forkCount, forksFolded } = row
+            const { session: s, depth, children, folded: isFolded, hidden, nested: isFork, inOther, badge, folderKey, pinned: isPinned, pinFirst, pinLast, tierHead: isTierHead, heldCount, forkCount, forksFolded, kidCount, kidsFolded } = row
             const isActive = s.id === activeId
             const isMenuOpen = menuFor === s.id
             const isRenaming = renameFor === s.id
@@ -569,22 +569,43 @@ export default function SessionDrawer() {
                         >⑂</span>
                       ))}
                     <span className="drawer-item-title">{s.title}</span>
-                    {/* The tab of a tier folds its forks and child tabs apart from its folder, so the tiers below can stay
-                        in view. It sits in the button that opens the tab, so its press stops there and opens nothing. */}
-                    {isTierHead && !isFolded && forkCount > 0 && (
-                      <span
-                        className="drawer-item-forks"
-                        role="button"
-                        onClick={e => {
-                          e.stopPropagation()
-                          setOpenedSessions(prev => toggleOpened(prev, s.id, sessions))
-                        }}
-                        aria-expanded={!forksFolded}
-                        aria-label={forksFolded ? t('drawer.forks.unfold') : t('drawer.forks.fold')}
-                        title={forksFolded ? t('drawer.forks.unfold') : t('drawer.forks.fold')}
-                        data-testid="session-forks-fold"
-                      >
-                        ⑂{forkCount}
+                    {/* The tab of a tier folds its forks (⑂N) and its child tabs (↳N) each on its own and apart from its
+                        folder, so either opens with one press whatever else is folded. The marks sit in the button that
+                        opens the tab, so a press on one stops there and opens nothing. */}
+                    {isTierHead && (forkCount > 0 || kidCount > 0) && (
+                      <span className="drawer-item-folds">
+                        {forkCount > 0 && (
+                          <span
+                            className="drawer-item-forks"
+                            role="button"
+                            onClick={e => {
+                              e.stopPropagation()
+                              setOpenedSessions(prev => toggleOpened(prev, s.id, sessions))
+                            }}
+                            aria-expanded={!forksFolded}
+                            aria-label={forksFolded ? t('drawer.forks.unfold') : t('drawer.forks.fold')}
+                            title={forksFolded ? t('drawer.forks.unfold') : t('drawer.forks.fold')}
+                            data-testid="session-forks-fold"
+                          >
+                            ⑂{forkCount}
+                          </span>
+                        )}
+                        {kidCount > 0 && (
+                          <span
+                            className="drawer-item-forks"
+                            role="button"
+                            onClick={e => {
+                              e.stopPropagation()
+                              setOpenedSessions(prev => toggleOpened(prev, childrenKey(s.id), sessions))
+                            }}
+                            aria-expanded={!kidsFolded}
+                            aria-label={kidsFolded ? t('drawer.children.unfold') : t('drawer.children.fold')}
+                            title={kidsFolded ? t('drawer.children.unfold') : t('drawer.children.fold')}
+                            data-testid="session-children-fold"
+                          >
+                            ↳{kidCount}
+                          </span>
+                        )}
                       </span>
                     )}
                     {!isApi && s.asleep && <span className="drawer-item-asleep" data-testid="session-asleep">💤</span>}

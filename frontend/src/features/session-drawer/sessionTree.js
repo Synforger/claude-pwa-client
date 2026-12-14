@@ -6,6 +6,10 @@ import { windowGet, windowSet } from '../../_common/storage.js'
 
 export const OPENED_KEY = 'cpc.drawer.opened'
 
+// The key under which a tab whose child tabs fold apart from its forks (= the tab of a tier, `folderTree.js`) keeps its
+// child tabs open; its forks are kept under its own id, as the tabs below any parent
+export const childrenKey = id => `${id}:children`
+
 // 並びは渡された順 (= 最終活動の降順) を保つ。 親が一覧に居ない孤児はトップレベル扱い。
 // 1 行 = { session, depth, children (= 直下の子の数), folded (= 畳まれている), hidden (= 畳んで隠れた数),
 //          hiddenTabs (= 畳んで隠れたタブ) }
@@ -44,7 +48,7 @@ export function toggleOpened(opened, id, sessions) {
   if (next.has(id)) next.delete(id)
   else next.add(id)
   const ids = new Set(sessions.map(s => s.id))
-  const kept = [...next].filter(sid => ids.has(sid))
+  const kept = [...next].filter(key => ids.has(key) || ids.has(key.replace(/:children$/, '')))
   windowSet(OPENED_KEY, kept)
   return new Set(kept)
 }
