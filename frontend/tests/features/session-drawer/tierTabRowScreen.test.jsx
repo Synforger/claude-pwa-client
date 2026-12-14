@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The row of a tier's own tab on the screen: it stands in the place of the heading row, its ▾ folds the folder, its ⑂N
-// folds its own forks and child tabs, and the name opens the tab.
+// its forks and its ↳N its child tabs, each apart from the others, and the name opens the tab.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, cleanup, waitFor, fireEvent } from '@testing-library/react'
 
@@ -21,6 +21,7 @@ const TIER = 'tiers/AP'
 const HEAD = { id: 'ses_head', agent_id: 'agent_a', title: 'AP', created_at: 3, tier: TIER, tier_tab: TIER }
 const FORK = { id: 'ses_fork', agent_id: 'agent_a', title: 'AP fork', created_at: 2, parent_id: 'ses_head', tier: TIER }
 const LEAF = { id: 'ses_leaf', agent_id: 'agent_a', title: 'Leaf', created_at: 0, tier: `${TIER}/tiers/Leaf`, tier_tab: `${TIER}/tiers/Leaf` }
+const KID = { id: 'ses_kid', agent_id: 'agent_a', title: 'AP kid', created_at: 2, parent_id: 'ses_head', child: true, tier: TIER }
 const PLAIN = { id: 'ses_plain', agent_id: 'agent_a', title: 'Plain', created_at: 1, tier: TIER }
 
 const store = new Map()
@@ -83,7 +84,8 @@ describe('the row of the tab of a tier', () => {
   it('sits right after the name, inside the row that opens the tab', async () => {
     const container = await drawer()
     const title = rowOf(container, 'ses_head').querySelector('.drawer-item-title')
-    expect(title.nextElementSibling.getAttribute('data-testid')).toBe('session-forks-fold')
+    expect(title.nextElementSibling.className).toBe('drawer-item-folds')
+    expect(title.nextElementSibling.firstElementChild.getAttribute('data-testid')).toBe('session-forks-fold')
   })
 
   it('keeps the folds of this window when the list is made again after another window changed its own', async () => {
@@ -98,16 +100,30 @@ describe('the row of the tab of a tier', () => {
     expect(sidsOf(again)).toEqual(['ses_head', 'ses_fork', 'ses_plain', 'ses_leaf'])
   })
 
-  it('folds all its folder holds with its ▾, the tier below too, and keeps the tab itself in view with what it hides', async () => {
+  it('folds the other tabs and the tier below with its ▾, keeps ⑂N, and says how many it hides', async () => {
     const container = await drawer()
     fireEvent.click(rowOf(container, 'ses_head').querySelector('.drawer-item-fold'))
     await waitFor(() => expect(rowOf(container, 'ses_plain')).toBeNull())
     const head = rowOf(container, 'ses_head')
     expect(head.querySelector('.drawer-item-fold').textContent).toBe('▸')
-    expect(head.querySelector('.drawer-item-hidden').textContent).toBe('+3')
-    expect(head.querySelector('[data-testid="session-forks-fold"]')).toBeNull()
+    expect(head.querySelector('.drawer-item-hidden').textContent).toBe('+2')
     expect(sidsOf(container)).toEqual(['ses_head'])
     expect(JSON.parse(localStorage.getItem(TOGGLED_FOLDERS_KEY))).toEqual([])
+    // ⑂N stays, and opens the forks with one press while the folder stays folded
+    fireEvent.click(head.querySelector('[data-testid="session-forks-fold"]'))
+    await waitFor(() => expect(rowOf(container, 'ses_fork')).not.toBeNull())
+    expect(sidsOf(container)).toEqual(['ses_head', 'ses_fork'])
+  })
+
+  it('opens its child tabs with ↳N apart from its forks', async () => {
+    setSessions([HEAD, FORK, KID, PLAIN, LEAF])
+    const container = await drawer()
+    const head = rowOf(container, 'ses_head')
+    expect([...head.querySelector('.drawer-item-folds').children].map(el => el.textContent)).toEqual(['⑂1', '↳1'])
+    fireEvent.click(head.querySelector('[data-testid="session-children-fold"]'))
+    await waitFor(() => expect(rowOf(container, 'ses_kid')).not.toBeNull())
+    expect(sidsOf(container)).toEqual(['ses_head', 'ses_kid', 'ses_plain', 'ses_leaf'])
+    expect(JSON.parse(localStorage.getItem(OPENED_KEY))).toEqual(['ses_head:children'])
   })
 
   it('opens the tab by its name, without folding anything', async () => {

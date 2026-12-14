@@ -98,14 +98,15 @@ describe('the tab of a tier in the place of the heading row', () => {
     // the folder of the first tier starts folded: its row hides the other tab of the tier and the tier below
     expect(shape(rows)).toEqual([['ap', 0, false, true]])
     expect(rows[0]).toMatchObject({ folded: true, hidden: 3, heldCount: 3, folderKey: 'main/AP', badge: { kind: 'pending' } })
-    // the key of the folder switches it open, the folders below start folded and say what they hold
+    // the key of the folder switches it open
     const open = folderTree(tabs, { agents: AGENTS, badges, toggledFolders: new Set(['main/AP']), openedSessions: new Set() })
     expect(shape(open)).toEqual([['ap', 0, false, true], ['note', 1, false, false], ['deck', 1, false, true]])
     expect(open[0]).toMatchObject({ folded: false, hidden: 0, badge: null })
-    expect(open[2]).toMatchObject({ folded: true, hidden: 1, folderKey: 'main/AP/Deck', badge: { kind: 'new' } })
+    // Deck holds nothing but its tab and its fork: its ▾ has nothing to fold, and ⑂N holds the fork, which still speaks
+    expect(open[2]).toMatchObject({ folded: false, hidden: 0, heldCount: 0, forkCount: 1, forksFolded: true, folderKey: 'main/AP/Deck', badge: { kind: 'new' } })
   })
 
-  it('folds its forks and child tabs apart from its folder, in all four ways', () => {
+  it('folds its forks, its child tabs and its folder each apart from the others, in every way', () => {
     const tabs = [
       tab('ap', AP, { placedFor: AP }),
       tab('fork', AP, { parent: 'ap' }),
@@ -114,29 +115,49 @@ describe('the tab of a tier in the place of the heading row', () => {
       tab('client', CLIENT, { placedFor: CLIENT }),
     ]
     const badges = { kid: { kind: 'pending', label: '?' } }
-    const at = (folderOpen, forksOpen) => folderTree(tabs, {
+    const at = (folderOpen, forksOpen, kidsOpen) => folderTree(tabs, {
       agents: AGENTS, badges,
       toggledFolders: new Set(folderOpen ? ['main/AP'] : []),
-      openedSessions: new Set(forksOpen ? ['ap'] : []),
+      openedSessions: new Set([...(forksOpen ? ['ap'] : []), ...(kidsOpen ? ['ap:children'] : [])]),
     })
-    // folder open, forks open: everything
-    expect(shape(at(true, true))).toEqual([
-      ['ap', 0, false, true], ['fork', 1, true, false], ['kid', 1, true, false], ['note', 1, false, false], ['client', 1, false, true]])
-    expect(at(true, true)[0]).toMatchObject({ forkCount: 2, forksFolded: false, badge: null })
-    // folder open, forks folded: the forks and child tabs go, the other tab of the tier and the tier below stay
-    expect(shape(at(true, false))).toEqual([['ap', 0, false, true], ['note', 1, false, false], ['client', 1, false, true]])
-    expect(at(true, false)[0]).toMatchObject({ folded: false, hidden: 0, forkCount: 2, forksFolded: true, badge: { kind: 'pending' } })
-    // folder folded: everything goes, however the forks were left
-    for (const forksOpen of [true, false]) {
-      expect(shape(at(false, forksOpen))).toEqual([['ap', 0, false, true]])
-      expect(at(false, forksOpen)[0]).toMatchObject({ folded: true, hidden: 4, badge: { kind: 'pending' } })
-    }
+    const ids = rows => shape(rows).map(r => r[0])
+    // the folder open: its other tab and the tier below, with what the two marks open
+    expect(ids(at(true, true, true))).toEqual(['ap', 'fork', 'kid', 'note', 'client'])
+    expect(ids(at(true, true, false))).toEqual(['ap', 'fork', 'note', 'client'])
+    expect(ids(at(true, false, true))).toEqual(['ap', 'kid', 'note', 'client'])
+    expect(ids(at(true, false, false))).toEqual(['ap', 'note', 'client'])
+    // the folder folded: the forks and child tabs still open by their own marks
+    expect(ids(at(false, true, true))).toEqual(['ap', 'fork', 'kid'])
+    expect(ids(at(false, true, false))).toEqual(['ap', 'fork'])
+    expect(ids(at(false, false, true))).toEqual(['ap', 'kid'])
+    expect(ids(at(false, false, false))).toEqual(['ap'])
+    expect(shape(at(false, true, true))).toEqual([['ap', 0, false, true], ['fork', 1, true, false], ['kid', 1, true, false]])
+    // the row says what each fold holds; the count after it is what the folded folder hides
+    expect(at(false, false, false)[0]).toMatchObject({
+      folded: true, hidden: 2, heldCount: 2, forkCount: 1, forksFolded: true, kidCount: 1, kidsFolded: true, badge: { kind: 'pending' },
+    })
+    expect(at(true, true, true)[0]).toMatchObject({ folded: false, hidden: 0, forksFolded: false, kidsFolded: false, badge: null })
+    expect(at(true, true, false)[0]).toMatchObject({ badge: { kind: 'pending' } })   // the folded child tab still speaks
   })
 
-  it('has no fork fold when the tab has neither forks nor child tabs', () => {
+  it('keeps a fork of a child tab with that child tab, and a child tab of a fork with that fork', () => {
+    const tabs = [
+      tab('ap', AP, { placedFor: AP }),
+      tab('fork', AP, { parent: 'ap' }),
+      tab('fork-kid', AP, { parent: 'fork', child: true }),
+      tab('kid', AP, { parent: 'ap', child: true }),
+      tab('kid-fork', AP, { parent: 'kid' }),
+    ]
+    const rows = folderTree(tabs, { agents: AGENTS, toggledFolders: new Set(), openedSessions: new Set(['ap', 'fork', 'kid']) })
+    expect(shape(rows).map(r => r[0])).toEqual(['ap', 'fork', 'fork-kid'])
+    expect(rows[0]).toMatchObject({ forkCount: 1, kidCount: 1, kidsFolded: true })
+    expect(rows[0].hiddenTabs.map(s => s.id).sort()).toEqual(['kid', 'kid-fork'])   // the child tab hides its fork with it
+  })
+
+  it('counts no forks and no child tabs when the tab has neither', () => {
     const tabs = [tab('ap', AP, { placedFor: AP }), tab('note', AP)]
     const rows = folderTree(tabs, { agents: AGENTS, toggledFolders: new Set(['main/AP']), openedSessions: new Set() })
-    expect(rows[0]).toMatchObject({ tierHead: true, forkCount: 0, forksFolded: false })
+    expect(rows[0]).toMatchObject({ tierHead: true, forkCount: 0, kidCount: 0 })
   })
 
   it('has no fold of its own when the folder holds nothing but the tab, whatever the folder was switched to', () => {
