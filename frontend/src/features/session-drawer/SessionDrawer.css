@@ -345,15 +345,18 @@ span.drawer-item-fold {
 }
 /* The folds of a tier tab's own forks (= ⑂N) and child tabs (= ↳N), right after the name: the colour and size of the
    count a folded parent shows */
+/* Kept narrow (no padding, a small gap), so that on a deep row with its account and badges the name keeps its width */
 .drawer-item-folds {
   flex: 0 0 auto;
   display: inline-flex;
+  gap: 3px;
+  margin-left: -4px;
   margin-right: auto;
 }
 .drawer-item-forks {
-  padding: 0 4px;
+  padding: 0;
   color: var(--text-dim, #8a8f98);
-  font-size: 11px;
+  font-size: 10px;
   cursor: pointer;
 }
 /* With the marks the name takes only its own width, so they sit right after it and the space goes after them */
