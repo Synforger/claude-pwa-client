@@ -112,10 +112,17 @@ describe('sw.js fetch strategy', () => {
 
 // A screen as `clients.matchAll` gives it: it can be told to navigate, and says what kind of frame it is and whether
 // anybody sees it (a screen is hidden unless a test says it is seen).
-function screenAt(id, pathname, { frameType = 'top-level', fails = false, visibilityState = 'hidden' } = {}) {
+function screenAt(id, pathname, { frameType = 'top-level', fails = false, visibilityState = 'hidden', focused = false } = {}) {
   const navigated = []
+  const posted = []
+  const focusedBy = []
   return {
     id,
+    focused,
+    posted,
+    focusedBy,
+    postMessage: (message) => { posted.push(message) },
+    focus: () => { focusedBy.push('notification'); return Promise.resolve() },
     url: `${ORIGIN}${pathname}`,
     frameType,
     visibilityState,
@@ -245,5 +252,58 @@ describe('sw.js moves the screens that cannot move themselves, when a new worker
     const sw = loadSw({ replacing: true, screens: [slow] })
     await install(sw)
     await activate(sw)
+  })
+})
+
+// A notification pressed while windows of the client are open: one window opens the tab, the others are left as they are
+async function pressNotification(sw, sid = 'ses_n') {
+  let waited = null
+  sw.listeners.notificationclick({ notification: { data: { sid }, close: () => {} }, waitUntil: (p) => { waited = p } })
+  await waited
+}
+
+describe('sw.js opens the tab of a pressed notification in one window only', () => {
+  it('opens it in the window in front and leaves the other windows on their own tabs', async () => {
+    const behind = screenAt('c1', '/', { visibilityState: 'visible' })
+    const front = screenAt('c2', '/', { visibilityState: 'visible', focused: true })
+    const hidden = screenAt('c3', '/')
+    const sw = loadSw({ screens: [behind, front, hidden] })
+    await pressNotification(sw)
+    expect(front.posted).toEqual([{ type: 'open-session', sid: 'ses_n' }])
+    expect(front.focusedBy).toEqual(['notification'])
+    expect([...behind.posted, ...hidden.posted, ...behind.focusedBy, ...hidden.focusedBy]).toEqual([])
+  })
+
+  it('takes a window that is seen when none is in front, then the first', async () => {
+    const hidden = screenAt('c1', '/')
+    const seen = screenAt('c2', '/', { visibilityState: 'visible' })
+    let sw = loadSw({ screens: [hidden, seen] })
+    await pressNotification(sw)
+    expect(seen.posted).toHaveLength(1)
+    expect(hidden.posted).toEqual([])
+
+    const first = screenAt('c3', '/')
+    const second = screenAt('c4', '/')
+    sw = loadSw({ screens: [first, second] })
+    await pressNotification(sw)
+    expect(first.posted).toHaveLength(1)
+    expect(second.posted).toEqual([])
+  })
+
+  it("never picks another tool's page or a frame, and opens a new window when no window of the client is open", async () => {
+    const tool = screenAt('c1', '/pptx/deck/index.html', { visibilityState: 'visible', focused: true })
+    const frame = screenAt('c2', '/', { frameType: 'nested', visibilityState: 'visible' })
+    const client = screenAt('c3', '/')
+    let sw = loadSw({ screens: [tool, frame, client] })
+    await pressNotification(sw)
+    expect(client.posted).toHaveLength(1)
+    expect([...tool.posted, ...frame.posted]).toEqual([])
+
+    const opened = []
+    sw = loadSw({ screens: [tool] })
+    sw.context.self.clients.openWindow = (url) => { opened.push(url); return Promise.resolve() }
+    await pressNotification(sw)
+    expect(tool.posted).toEqual([])
+    expect(opened).toEqual(['/?ses=ses_n'])
   })
 })

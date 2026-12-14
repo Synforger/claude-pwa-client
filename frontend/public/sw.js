@@ -317,28 +317,41 @@ self.addEventListener('push', (event) => {
   })())
 })
 
+// Whether `screen` is a screen of the client (= a top-level window on the client's page), not a frame or another
+// tool's page
+function isClientScreen(screen) {
+  if (screen.frameType && screen.frameType !== 'top-level') return false
+  try {
+    return new URL(screen.url).pathname === CLIENT_SCREEN_PATH
+  } catch {
+    return false
+  }
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const data = event.notification.data || {}
   const sid = data.sid || null
   // 経路は 2 つだけ:
-  //   (a) ホット = PWA が起動中: matchAll で controlled client 取得 → 全員に postMessage、
-  //       1 つを focus でフォアに引き上げる。 SW と App は controllerchange で version 整合済。
+  //   (a) ホット = client の窓が開いている: client の窓を 1 つだけ選び (= 前にある窓、 無ければ見えている窓、
+  //       無ければ最初の窓)、 その窓にだけ postMessage して focus で前へ出す。 ほかの窓は操作者が別の物を見ている
+  //       窓なので、 開いているタブを動かさない。 ほかの道具のページと frame は選ばない。 SW と App は
+  //       controllerchange で version 整合済。
   //   (b) コールド = PWA 完全終了: openWindow('/?ses=<sid>') で新規起動、 App.jsx は起動時に
   //       URL param を読んで activeId を反映する。 cold start の唯一の経路なので汚さではなく仕様。
   const targetUrl = sid ? `/?ses=${encodeURIComponent(sid)}` : '/'
   event.waitUntil((async () => {
     const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    if (allClients.length > 0) {
+    const screens = allClients.filter(isClientScreen)
+    if (screens.length > 0) {
+      const target = screens.find(c => c.focused)
+        || screens.find(c => c.visibilityState === 'visible')
+        || screens[0]
       if (sid) {
-        for (const client of allClients) {
-          try { client.postMessage({ type: 'open-session', sid }) } catch { /* ignore */ }
-        }
+        try { target.postMessage({ type: 'open-session', sid }) } catch { /* ignore */ }
       }
-      for (const client of allClients) {
-        if ('focus' in client) {
-          try { await client.focus(); break } catch { /* ignore */ }
-        }
+      if ('focus' in target) {
+        try { await target.focus() } catch { /* ignore */ }
       }
       return
     }
