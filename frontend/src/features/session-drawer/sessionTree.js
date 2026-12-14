@@ -1,8 +1,8 @@
 // 会話の一覧の親子の並び。 フォークのタブと子のタブ (= parent_id を持つ) を親の直下に字下げして並べ、
-// 畳んだ親の下は出さない。 親は畳んで始まり、 開いた親を端末ごとに覚える (= その端末の一覧の見え方で、
-// 他の端末に合わせる物ではない)。
+// 畳んだ親の下は出さない。 親は畳んで始まり、 開いた親を窓ごとに覚える (= その窓の一覧の見え方で、 同じ端末の
+// ほかの窓にも他の端末にも合わせない。 新しい窓は端末で最後に覚えた形から始まる。 `windowGet`)。
 
-import { lsGet, lsSet } from '../../_common/storage.js'
+import { windowGet, windowSet } from '../../_common/storage.js'
 
 export const OPENED_KEY = 'cpc.drawer.opened'
 
@@ -33,7 +33,7 @@ export function sessionTree(sorted, opened) {
 }
 
 export function loadOpened() {
-  const saved = lsGet(OPENED_KEY, [])
+  const saved = windowGet(OPENED_KEY, [])
   return new Set(Array.isArray(saved) ? saved.filter(id => typeof id === 'string') : [])
 }
 
@@ -45,6 +45,6 @@ export function toggleOpened(opened, id, sessions) {
   else next.add(id)
   const ids = new Set(sessions.map(s => s.id))
   const kept = [...next].filter(sid => ids.has(sid))
-  lsSet(OPENED_KEY, kept)
+  windowSet(OPENED_KEY, kept)
   return new Set(kept)
 }

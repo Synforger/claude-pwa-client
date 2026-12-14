@@ -32,7 +32,10 @@ const shape = rows => rows.map(r => (r.kind === 'folder'
   ? ['folder', r.key, r.depth, r.folded, r.count]
   : [r.session.id, r.depth, r.nested]))
 
-beforeEach(() => store.clear())
+beforeEach(() => {
+  store.clear()
+  globalThis.sessionStorage?.clear()   // each test is a new window (= the folds a window keeps, `windowGet`)
+})
 
 describe('tierFolders', () => {
   it('makes a folder of every name of a tier, outermost first', () => {

@@ -27,6 +27,7 @@ globalThis.localStorage = {
 }
 
 beforeEach(() => {
+  globalThis.sessionStorage?.clear()   // each test is a new window (= the folds a window keeps, `windowGet`)
   setLang('en')
   localStorage.removeItem(TOGGLED_FOLDERS_KEY)
   localStorage.setItem('cpc.drawer.opened', JSON.stringify(['ses_desk']))

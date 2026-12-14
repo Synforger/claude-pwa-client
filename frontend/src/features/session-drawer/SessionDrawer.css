@@ -343,16 +343,19 @@ span.drawer-item-fold {
   color: var(--text-dim, #8a8f98);
   font-size: 11px;
 }
-/* The fold of a tier tab's own forks and child tabs (= ⑂N): the colour and size of the count a folded parent shows */
+/* The fold of a tier tab's own forks and child tabs (= ⑂N), right after the name: the colour and size of the count a
+   folded parent shows */
 .drawer-item-forks {
   flex: 0 0 auto;
-  align-self: stretch;
-  background: none;
-  border: none;
-  padding: 0 6px;
+  padding: 0 4px;
   color: var(--text-dim, #8a8f98);
   font-size: 11px;
   cursor: pointer;
+  margin-right: auto;
+}
+/* With ⑂N the name takes only its own width, so the mark sits right after it and the space goes after the mark */
+.drawer-item-title:has(+ .drawer-item-forks) {
+  flex: 0 1 auto;
 }
 .drawer-item-forks[aria-expanded="true"] {
   color: var(--text, inherit);

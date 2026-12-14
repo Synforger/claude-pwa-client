@@ -33,6 +33,7 @@ globalThis.localStorage = {
 }
 
 beforeEach(() => {
+  globalThis.sessionStorage?.clear()   // each test is a new window (= the folds a window keeps, `windowGet`)
   // An API tab sits in the folder "Other", which starts folded: open it to see the row
   localStorage.setItem(TOGGLED_FOLDERS_KEY, JSON.stringify([OTHER_FOLDER_KEY]))
   setSessions([CLAUDE, API])

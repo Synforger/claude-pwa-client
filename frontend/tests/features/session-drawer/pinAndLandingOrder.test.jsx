@@ -40,6 +40,7 @@ globalThis.localStorage = {
 }
 
 beforeEach(() => {
+  globalThis.sessionStorage?.clear()   // each test is a new window (= the folds a window keeps, `windowGet`)
   posts.length = 0
   pinAnswer = { pin: 0, pin_folder: '' }
   refusePin = false
