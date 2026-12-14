@@ -8,6 +8,14 @@ globalThis.localStorage = {
   setItem: (k, v) => { store.set(k, String(v)) },
   removeItem: (k) => { store.delete(k) },
 }
+// The window's own store (`windowGet`), made here as localStorage is: not every Node has one
+const windowStore = new Map()
+globalThis.sessionStorage = {
+  getItem: (k) => (windowStore.has(k) ? windowStore.get(k) : null),
+  setItem: (k, v) => { windowStore.set(k, String(v)) },
+  removeItem: (k) => { windowStore.delete(k) },
+  clear: () => windowStore.clear(),
+}
 
 const tab = (id, parent_id = null, child = false) => ({ id, parent_id, child })
 // 渡す順 = 一覧の順 (= 最終活動の降順)
