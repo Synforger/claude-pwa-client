@@ -426,7 +426,7 @@ def test_a_message_to_a_placed_tab_is_checked_as_for_a_conversation_that_read_no
     monkeypatch.setattr(config_mod, "AGENT_MESSAGE_CHECK", ["true"], raising=False)
     judged: list[str] = []
 
-    async def fake_judge(session, text, receiver):
+    async def fake_judge(session, text, receiver, sender=None):
         judged.append(session)
 
     monkeypatch.setattr(agent_messages, "judge", fake_judge)
