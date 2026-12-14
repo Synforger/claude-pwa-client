@@ -343,6 +343,20 @@ span.drawer-item-fold {
   color: var(--text-dim, #8a8f98);
   font-size: 11px;
 }
+/* The fold of a tier tab's own forks and child tabs (= ⑂N): the colour and size of the count a folded parent shows */
+.drawer-item-forks {
+  flex: 0 0 auto;
+  align-self: stretch;
+  background: none;
+  border: none;
+  padding: 0 6px;
+  color: var(--text-dim, #8a8f98);
+  font-size: 11px;
+  cursor: pointer;
+}
+.drawer-item-forks[aria-expanded="true"] {
+  color: var(--text, inherit);
+}
 /* A tab whose claude is asleep (backend/sleep/): it wakes, in the same conversation, when it is opened or written to. */
 .drawer-item-asleep {
   flex: none;

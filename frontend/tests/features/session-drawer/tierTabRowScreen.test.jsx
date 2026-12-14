@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
-// The row of a tier's own tab on the screen: it stands in the place of the heading row, with one ▾ for the folder and
-// the tab's children together, and the name opens the tab.
+// The row of a tier's own tab on the screen: it stands in the place of the heading row, its ▾ folds the folder, its ⑂N
+// folds its own forks and child tabs, and the name opens the tab.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, cleanup, waitFor, fireEvent } from '@testing-library/react'
 
@@ -14,6 +14,7 @@ import SessionDrawer from '../../../src/features/session-drawer/SessionDrawer.js
 import { setSessions, setActiveId } from '../../../src/state/sessions.js'
 import { setOverlay } from '../../../src/state/ui.js'
 import { TOGGLED_FOLDERS_KEY } from '../../../src/features/session-drawer/folderTree.js'
+import { OPENED_KEY } from '../../../src/features/session-drawer/sessionTree.js'
 import { setLang } from '../../../src/state/locale.js'
 
 const TIER = 'tiers/AP'
@@ -52,40 +53,56 @@ async function drawer() {
 }
 
 describe('the row of the tab of a tier', () => {
-  it('stands in the place of the heading row, with one ▾ and the name once', async () => {
+  it('stands in the place of the heading row, with one ▾, its forks folded and the name once', async () => {
     const container = await drawer()
     expect(container.querySelector('[data-testid="session-folder"]')).toBeNull()
     const head = rowOf(container, 'ses_head')
     expect(head.querySelectorAll('.drawer-item-fold').length).toBe(1)
     expect(head.querySelector('.drawer-item-fold').textContent).toBe('▾')
-    expect([...container.querySelectorAll('.drawer-item-title')].map(el => el.textContent)).toEqual(['AP', 'AP fork', 'Plain', 'Leaf'])
-    expect(sidsOf(container)).toEqual(['ses_head', 'ses_fork', 'ses_plain', 'ses_leaf'])
+    expect(head.querySelector('[data-testid="session-forks-fold"]').textContent).toBe('⑂1')
+    expect([...container.querySelectorAll('.drawer-item-title')].map(el => el.textContent)).toEqual(['AP', 'Plain', 'Leaf'])
+    expect(sidsOf(container)).toEqual(['ses_head', 'ses_plain', 'ses_leaf'])
   })
 
-  it('folds the tabs of the tier with its ▾, keeps the tab itself in view with what it hides, and leaves the tier below in view', async () => {
+  it('opens and folds its forks with ⑂N, leaving the other tabs and the tier below in view', async () => {
+    const container = await drawer()
+    const forks = () => rowOf(container, 'ses_head').querySelector('[data-testid="session-forks-fold"]')
+    expect(forks().getAttribute('aria-expanded')).toBe('false')
+    fireEvent.click(forks())
+    await waitFor(() => expect(rowOf(container, 'ses_fork')).not.toBeNull())
+    expect(sidsOf(container)).toEqual(['ses_head', 'ses_fork', 'ses_plain', 'ses_leaf'])
+    expect(forks().getAttribute('aria-expanded')).toBe('true')
+    expect(JSON.parse(localStorage.getItem(OPENED_KEY))).toEqual(['ses_head'])
+    fireEvent.click(forks())
+    await waitFor(() => expect(rowOf(container, 'ses_fork')).toBeNull())
+    expect(sidsOf(container)).toEqual(['ses_head', 'ses_plain', 'ses_leaf'])
+  })
+
+  it('folds all its folder holds with its ▾, the tier below too, and keeps the tab itself in view with what it hides', async () => {
     const container = await drawer()
     fireEvent.click(rowOf(container, 'ses_head').querySelector('.drawer-item-fold'))
     await waitFor(() => expect(rowOf(container, 'ses_plain')).toBeNull())
     const head = rowOf(container, 'ses_head')
     expect(head.querySelector('.drawer-item-fold').textContent).toBe('▸')
-    expect(head.querySelector('.drawer-item-hidden').textContent).toBe('+2')
-    expect(rowOf(container, 'ses_leaf')).not.toBeNull()
+    expect(head.querySelector('.drawer-item-hidden').textContent).toBe('+3')
+    expect(head.querySelector('[data-testid="session-forks-fold"]')).toBeNull()
+    expect(sidsOf(container)).toEqual(['ses_head'])
     expect(JSON.parse(localStorage.getItem(TOGGLED_FOLDERS_KEY))).toEqual([])
   })
 
   it('opens the tab by its name, without folding anything', async () => {
     const container = await drawer()
     fireEvent.click(rowOf(container, 'ses_head').querySelector('[data-testid="session-list-item-select"]'))
-    expect(sidsOf(container)).toEqual(['ses_head', 'ses_fork', 'ses_plain', 'ses_leaf'])
+    expect(sidsOf(container)).toEqual(['ses_head', 'ses_plain', 'ses_leaf'])
     expect(rowOf(container, 'ses_head').getAttribute('data-cpc-active')).toBe('1')
   })
 
-  it('has no fold mark when its folder holds nothing but the tab', async () => {
+  it('has no fold mark and no ⑂N when its folder holds nothing but the tab', async () => {
     const container = await drawer()
     expect(rowOf(container, 'ses_leaf').querySelector('button.drawer-item-fold')).toBeNull()
     expect(rowOf(container, 'ses_leaf').querySelector('span.drawer-item-fold')).not.toBeNull()   // its place is kept
+    expect(rowOf(container, 'ses_leaf').querySelector('[data-testid="session-forks-fold"]')).toBeNull()
   })
-
   it('offers no pin in its menu, as it is always the first of its folder', async () => {
     const container = await drawer()
     fireEvent.click(rowOf(container, 'ses_head').querySelector('.drawer-item-menu'))

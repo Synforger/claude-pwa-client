@@ -499,7 +499,7 @@ export default function SessionDrawer() {
                 </button>
               )
             }
-            const { session: s, depth, children, folded: isFolded, hidden, nested: isFork, inOther, badge, folderKey, pinned: isPinned, pinFirst, pinLast, tierHead: isTierHead, heldCount } = row
+            const { session: s, depth, children, folded: isFolded, hidden, nested: isFork, inOther, badge, folderKey, pinned: isPinned, pinFirst, pinLast, tierHead: isTierHead, heldCount, forkCount, forksFolded } = row
             const isActive = s.id === activeId
             const isMenuOpen = menuFor === s.id
             const isRenaming = renameFor === s.id
@@ -578,6 +578,20 @@ export default function SessionDrawer() {
                     {accountLabel && <span className="drawer-item-account">{accountLabel}</span>}
                     {contextLabel && <span className="drawer-item-context" data-testid="session-context">{contextLabel}</span>}
                     {badge && <span className={`tab-badge ${badge.kind}`}>{badge.label}</span>}
+                  </button>
+                )}
+
+                {/* The tab of a tier folds its forks and child tabs apart from its folder, so the tiers below can stay in view */}
+                {!isRenaming && isTierHead && !isFolded && forkCount > 0 && (
+                  <button
+                    className="drawer-item-forks"
+                    onClick={() => setOpenedSessions(prev => toggleOpened(prev, s.id, sessions))}
+                    aria-expanded={!forksFolded}
+                    aria-label={forksFolded ? t('drawer.forks.unfold') : t('drawer.forks.fold')}
+                    title={forksFolded ? t('drawer.forks.unfold') : t('drawer.forks.fold')}
+                    data-testid="session-forks-fold"
+                  >
+                    ⑂{forkCount}
                   </button>
                 )}
 

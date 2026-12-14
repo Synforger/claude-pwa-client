@@ -77,6 +77,8 @@
   "drawer.child": "Child tab",
   "drawer.fold": "Fold the tabs below",
   "drawer.unfold": "Unfold the tabs below",
+  "drawer.forks.fold": "Fold the forks and child tabs",
+  "drawer.forks.unfold": "Unfold the forks and child tabs",
   "drawer.hidden": "{count} tabs folded",
   "drawer.move_account.label": "Switch account:",
   "drawer.move_account.action": "Switch to {account}",
