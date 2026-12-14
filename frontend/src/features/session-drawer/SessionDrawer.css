@@ -16,7 +16,7 @@
   top: 0;
   left: 0;
   bottom: 0;
-  width: min(78vw, 320px);
+  width: min(78vw, 400px);
   background: var(--bg);
   border-right: 1px solid var(--border);
   z-index: 71;
