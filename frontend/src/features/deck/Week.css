@@ -35,6 +35,10 @@
 .deck-week .fc .deck-event-tag { display: inline-block; max-width: 45%; margin-right: 4px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 10px; vertical-align: middle; }
 /* The event that has a tag is drawn by hand (eventContent.js), so FullCalendar does not cut its title: the tag, the time and the title stand in one line and are cut at the event's edge. */
 .deck-week .fc .fc-event-main:has(.deck-event-tag) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* The week keeps each day at least DAY_MIN_PX (120 px) wide, so that the titles of its events can be read: on a screen narrower than
+   seven of them and the hours (888 px) the grid under the bar scrolls sideways, the bar staying where it is. The day view is not touched. */
+.deck-week .fc .fc-view-harness:has(> .fc-timeGridWeek-view) { overflow-x: auto; overflow-y: hidden; }
+.deck-week .fc .fc-view-harness > .fc-timeGridWeek-view { right: auto; width: max(100%, 888px); }
 /* A cell of the all-day row and of the month is as wide as its column whatever stands in it, so that a long title is cut in it and does not push the column out. */
 .deck-week .fc .fc-scrollgrid-sync-table { table-layout: fixed; }
 /* A task on its day stands in the all-day row: one line, cut, like the events. */
