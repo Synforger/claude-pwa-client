@@ -1016,7 +1016,7 @@ endpoints:
       - "そのタブの会話がどこかで開いている間 (= どれかの画面が op=voice で宣言している / app の通話がつながっている) は、 本文 (= text + enter) の頭に [voice] の印を付けてから打つ。 / ! # で始まる本文と、 印の付いた本文はそのまま。 別のタブからの連絡と自動の入れ替えは backend の中から印の無い経路で打つ"
       - "頭に [voice] の印が付いた本文は、 turn の実行中なら先に Escape で止め、 claude が中断の行を書くか入力欄へ前の発話を戻すのを見届けてから (= 上限 3 秒、 過ぎても打つ)、 入力欄を消さずに後ろへ打つ (= 戻された発話と空白 1 つで区切り、 1 つの発話になる)。 停止の印 (= user_stopped) は付けない"
       - "本文の無い key=Escape は停止ボタン: すぐ打って返り、 claude が受け終えるのを見届けてから、 本文の送信と順番に入力欄を消す"
-      - "a message with ide_window gets one line at its end, after one space, `[VS Code <window name>: <path from home>:<start>-<end> 選択中]` or `[VS Code <window name>: <path from home> 見ている行 <start>-<end>]`, only when all of these hold: it has text and enter, it is no answer (answers_choice, or a word that answers a permission window), the text does not begin with / ! #, it is not the message that starts the tab's conversation, and the window is connected now and shows a file with lines. The line holds no content of the file, and the operator's words are read without it"
+      - "a message with ide_window gets one line at its end, after one space, `[VS Code <window name>: <path from home>:<start>-<end> 選択中]`, `[VS Code <window name>: <path from home> 見ている行 <start>-<end>]`, `[VS Code <window name>: <path from home> プレビュー]` (a Markdown preview of that file is in front) or, when no file is known, `[VS Code <window name>]`, only when all of these hold: it has text and enter, it is no answer (answers_choice, or a word that answers a permission window), the text does not begin with / ! #, it is not the message that starts the tab's conversation, and the window is connected now. The line holds no content of the file, and the operator's words are read without it"
       - "a message (text and enter, no answer) that went in (ok, not deduped; a kept one included) decides the window the tab reaches: the one ide_window names, or none when it names none. A key, an answer, text without enter, a repeat and a failed send leave it as it was; another tab's message and the client's own messages do not come through this door"
     implementation: backend/terminal/routes.py
 
@@ -1055,6 +1055,7 @@ endpoints:
         file:      { type: string, nullable: true, description: "the absolute path of the file shown, null when the window shows no file (no editor, an untitled one, a diff)" }
         selection: { type: object, nullable: true, description: "{start, end}: the selected lines, counted from 1" }
         visible:   { type: object, nullable: true, description: "{start, end}: the lines on screen, counted from 1" }
+        preview:   { type: boolean, description: "true when file is the source of the Markdown preview in front (then selection and visible are null); left out by an extension older than the preview, which counts as false" }
         protocol:  { type: integer, description: "the protocol of the extension (2 for the second version). Left out by the first version, which counts as 1: it gets only open, mark and clear, in their flat frames, and every other hand is refused 409 ide_extension_old" }
         last_error: { type: object, nullable: true, description: "{kind, message}: the last hand the window could not carry out. Left out until there is one" }
     response:
@@ -1067,7 +1068,7 @@ endpoints:
     caller: operator
     invariants:
       - "{window} is 1 to 64 letters, digits, - or _ (400 ide_bad_window otherwise)"
-      - "a body of another shape is 400 ide_bad_place; start and end are integers with 1 <= start <= end; protocol is an integer from 1; last_error is {kind: string, message: string}"
+      - "a body of another shape is 400 ide_bad_place; start and end are integers with 1 <= start <= end; preview is a boolean; protocol is an integer from 1; last_error is {kind: string, message: string}"
       - "kept in memory only; a window that is not connected (GET /ide/windows/{window}/actions) is forgotten 60 s after it was last heard from"
     implementation: backend/routes/ide.py
 
@@ -1113,6 +1114,7 @@ endpoints:
         file:      { type: string, nullable: true }
         selection: { type: object, nullable: true, description: "{start, end}" }
         visible:   { type: object, nullable: true, description: "{start, end}" }
+        preview:   { type: boolean, description: "true when file is the source of a Markdown preview in front" }
         at:        { type: number, nullable: true, description: "when (epoch seconds) the window last said its place; null when it has not yet" }
         last_error: { type: object, nullable: true, description: "{kind, message}: the last hand the window could not carry out; left out until there is one" }
       required: [window, name, folder]
