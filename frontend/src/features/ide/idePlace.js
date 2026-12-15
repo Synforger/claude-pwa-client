@@ -10,7 +10,7 @@ import { ideWindow } from './ideWindow.js'
 let place = null
 const listeners = new Set()
 
-// → { window, name, file, selection, visible } of the last message, or null before the first one
+// → { window, name, file, selection, visible, preview } of the last message, or null before the first one
 export function getIdePlace() {
   return place
 }
@@ -23,8 +23,9 @@ export function subscribeIdePlace(listener) {
 function receive(event) {
   // any page that holds a handle to this one can post to it: only the parent is the editor
   if (event.source !== window.parent || event.data?.type !== 'ide-place') return
-  const { window: windowId, name, file, selection, visible } = event.data
-  place = { window: windowId, name, file, selection, visible }
+  const { window: windowId, name, file, selection, visible, preview } = event.data
+  // an extension older than the preview sends none
+  place = { window: windowId, name, file, selection, visible, preview: preview === true }
   for (const listener of listeners) listener()
 }
 

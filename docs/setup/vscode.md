@@ -43,14 +43,24 @@ Command Palette and select **Claude PWA Client**. You can drag its icon to the o
 
 ## What the tab sees
 
-While you have a file open, a message sent from the panel ends with one line naming it:
+A message sent from the panel always ends with one line that says it came from this window, so you can see the link
+is working. What the line says after the window's name depends on what is in front:
 
 ```text
 [VS Code <folder name>: <path of the file>:12-18 選択中]
+[VS Code <folder name>: <path of the file> 見ている行 1-40]
+[VS Code <folder name>: <path of the file> プレビュー]
+[VS Code <folder name>]
 ```
 
-With nothing selected, the line gives the lines on screen instead. It holds a path and line numbers, never the file's
-contents. Nothing is added when what is in front is not a file on disk, such as an untitled buffer or a diff view.
+- A file in the editor gives its path and the lines you selected (`選択中`); with nothing selected, the lines on screen
+  (`見ている行`).
+- A Markdown preview gives the path of the file it shows, marked `プレビュー`, and no lines. The file is the open file
+  whose name is the last word of the preview's title; when no open file has that name, or two do, the line is the
+  fourth form.
+- Anything else in front (an untitled buffer, a diff, the terminal, nothing) gives the window's name alone.
+
+The line holds a path and line numbers, never the file's contents.
 
 Until your next message from somewhere else, that tab can use `tabs ide` to read where you are, open a file at a
 line, and highlight lines in one of three colours (info, warn, ok) or clear them. It acts only on the window you last

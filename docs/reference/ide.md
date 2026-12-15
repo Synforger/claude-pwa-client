@@ -11,18 +11,23 @@ A message sent from the side panel gets one line at its end:
 ```
 fix this [VS Code my-app: ~/demo/my-app/src/server.py:12-20 選択中]
 how does this work [VS Code my-app: ~/demo/my-app/src/server.py 見ている行 1-45]
+read this [VS Code my-app: ~/demo/my-app/README.md プレビュー]
+what is this [VS Code my-app]
 ```
 
 The first form (`選択中`) names the lines you selected; the second (`見ている行`), the lines on your screen when
-nothing is selected. The line holds the path and line numbers only, never the file's content. The tab reads the file
-with its own tools, under the same permissions as always.
+nothing is selected. The third (`プレビュー`) names the file whose Markdown preview is in front, with no lines. The
+fourth is the window's name alone, for a window that shows no file (no editor open, an untitled one, a diff, the
+terminal), or a preview whose file cannot be told (it is not open, or two open files have its name). The line holds the
+path and line numbers only, never the file's content. The tab reads the file with its own tools, under the same
+permissions as always.
 
-The side panel shows the same place above the message box (`VS Code <window> · <file>:<start>-<end>`), so you can see
-what will be sent before you send it. It shows only the window's name while no file is in front.
+The side panel shows the same place above the message box (`VS Code <window> · <file>:<start>-<end>`, or
+`VS Code <window> · <file> プレビュー`), so you can see what will be sent before you send it. It shows only the
+window's name while no file is in front.
 
 No line is added when:
 
-- the window shows no file (no editor open, an untitled one, a diff);
 - the extension is not connected;
 - the message begins with `/`, `!` or `#`;
 - the message answers a question, a plan or a permission window;

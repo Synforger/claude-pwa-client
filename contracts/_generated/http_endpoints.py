@@ -444,6 +444,7 @@ class PutIdeWindowsWindowPlaceRequest(BaseModel):
     file: Optional[str] = None  # the absolute path of the file shown, null when the window shows no file (no editor, an untitled one, a diff)
     selection: Optional[dict[str, Any]] = None  # {start, end}: the selected lines, counted from 1
     visible: Optional[dict[str, Any]] = None  # {start, end}: the lines on screen, counted from 1
+    preview: Optional[bool] = None  # true when file is the source of the Markdown preview in front (then selection and visible are null); left out by an extension older than the preview, which counts as false
     protocol: Optional[int] = None  # the protocol of the extension (2 for the second version). Left out by the first version, which counts as 1: it gets only open, mark and clear, in their flat frames, and every other hand is refused 409 ide_extension_old
     last_error: Optional[dict[str, Any]] = None  # {kind, message}: the last hand the window could not carry out. Left out until there is one
 
@@ -469,6 +470,7 @@ class GetSessionsSidIdeResponse(BaseModel):
     file: Optional[str] = None
     selection: Optional[dict[str, Any]] = None  # {start, end}
     visible: Optional[dict[str, Any]] = None  # {start, end}
+    preview: Optional[bool] = None  # true when file is the source of a Markdown preview in front
     at: Optional[float] = None  # when (epoch seconds) the window last said its place; null when it has not yet
     last_error: Optional[dict[str, Any]] = None  # {kind, message}: the last hand the window could not carry out; left out until there is one
 

@@ -36,6 +36,7 @@ test('a window reports its place, follows it, does what is asked and says when i
       file: '/work/project/a.py',
       selection: null,
       visible: { start: 1, end: 40 },
+      preview: false,
       protocol: 2,
     },
   });

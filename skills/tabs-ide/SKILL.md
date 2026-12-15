@@ -12,6 +12,8 @@ where they are. The client added it; they did not type it:
 ```
 [VS Code <window>: <path>:<start>-<end> 選択中]        lines they selected
 [VS Code <window>: <path> 見ている行 <start>-<end>]     nothing selected: the lines on their screen
+[VS Code <window>: <path> プレビュー]                   the Markdown preview of that file is in front: no lines
+[VS Code <window>]                                      no file is known: nothing open, a terminal, a diff
 ```
 
 Read the file at that path yourself when you need what it says: the line carries no content. From then on, until the
@@ -20,7 +22,7 @@ operator talks to the tab from somewhere else, `tabs ide` reaches that window.
 ## Commands
 
 ```
-tabs ide where                                   what they have open now: file, selected lines, lines on screen
+tabs ide where                                   what they have open now: file (marked preview for a Markdown preview), selected lines, lines on screen
 tabs ide open <file>:<line>                      show them that line
 tabs ide mark <file> <start>-<end> [--color info|warn|ok]
                                                  colour those lines (info unless told)

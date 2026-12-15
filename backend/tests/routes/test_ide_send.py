@@ -17,6 +17,8 @@ from backend.jsonl.jsonl_predicates import operator_words_in
 FILE = str(Path.home() / "demo" / "app" / "[id]" / "page.py")
 SELECTED = "[VS Code app: ~/demo/app/[id]/page.py:3-5 選択中]"
 VISIBLE = "[VS Code app: ~/demo/app/[id]/page.py 見ている行 1-40]"
+PREVIEW = "[VS Code app: ~/demo/app/[id]/page.py プレビュー]"
+NO_FILE = "[VS Code app]"
 
 
 @pytest.fixture(autouse=True)
@@ -52,9 +54,11 @@ def typed(monkeypatch) -> _Typed:
     return got
 
 
-def _open_window(window: str, *, file: str | None = FILE, selection=LineRange(3, 5), name: str = "app"):
+def _open_window(window: str, *, file: str | None = FILE, selection=LineRange(3, 5), name: str = "app",
+                 preview: bool = False):
     """A connected window of the extension. → the queue its actions go to."""
-    window_table.save_place(window, Place(name, str(Path.home() / "demo"), file, selection, LineRange(1, 40)))
+    window_table.save_place(window, Place(name, str(Path.home() / "demo"), file, selection, LineRange(1, 40),
+                                          preview=preview))
     return window_table.connect(window)
 
 
@@ -244,11 +248,30 @@ def test_a_tab_whose_conversation_starts_without_reading_the_message_gets_the_li
     assert typed[-1]["text"].endswith(SELECTED)
 
 
-def test_a_window_that_shows_no_file_gets_no_line_but_is_the_tab_s(typed):
+def test_a_window_that_shows_no_file_gets_its_name_alone_and_is_the_tab_s(typed):
     _open_window("A", file=None, selection=None)
     _send("ses_x", ide_window="A")
-    assert typed[-1]["text"] == "ここを直して"
+    assert typed[-1]["text"] == f"ここを直して {NO_FILE}"
     assert _reached("ses_x") == "A"
+
+
+def test_a_window_with_a_markdown_preview_in_front_names_the_file_and_says_preview(typed):
+    _open_window("A", preview=True)
+    _send("ses_x", ide_window="A")
+    assert typed[-1]["text"] == f"ここを直して {PREVIEW}"
+
+
+def test_an_extension_that_sends_no_preview_is_a_window_with_none(typed):
+    window_table.save_place("A", Place("app", "", FILE, None, LineRange(1, 40)))
+    window_table.connect("A")
+    _send("ses_x", ide_window="A")
+    assert typed[-1]["text"] == f"ここを直して {VISIBLE}"
+
+
+def test_a_command_gets_no_line_even_from_a_window_that_shows_no_file(typed):
+    _open_window("A", file=None, selection=None)
+    _send("ses_x", "/clear", ide_window="A")
+    assert typed[-1]["text"] == "/clear"
 
 
 def test_a_window_that_is_not_connected_gets_no_line(typed):
@@ -348,7 +371,7 @@ def test_a_message_with_attachments_from_elsewhere_takes_the_window_away(attache
 
 # --- the operator's words --------------------------------------------------------------------------------------
 
-@pytest.mark.parametrize("line", [SELECTED, VISIBLE])
+@pytest.mark.parametrize("line", [SELECTED, VISIBLE, PREVIEW, NO_FILE])
 def test_the_operator_s_words_are_read_without_the_line(line):
     assert operator_words_in(f"ここを直して {line}") == "ここを直して"
     pasted = f'<pasted_content id="1">\n一行目\n二行目 {line}\n</pasted_content id="1">'
@@ -359,6 +382,8 @@ def test_the_operator_s_words_are_read_without_the_line(line):
     "[VS Code の設定を見て]",
     "[VS Code app: x.py:1-2 選択中] と出るのはなぜ",
     "手順は [VS Code docs: setup]",
+    "見出しは [VS Code proj: メモ]",
+    "[VS Code] を直して",
 ])
 def test_words_that_only_look_like_the_line_are_kept(words):
     assert operator_words_in(words) == words

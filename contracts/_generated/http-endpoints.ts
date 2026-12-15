@@ -609,6 +609,8 @@ export interface PutIdeWindowsWindowPlaceRequest {
   selection?: Record<string, unknown> | null
   /** {start, end}: the lines on screen, counted from 1 */
   visible?: Record<string, unknown> | null
+  /** true when file is the source of the Markdown preview in front (then selection and visible are null); left out by an extension older than the preview, which counts as false */
+  preview?: boolean
   /** the protocol of the extension (2 for the second version). Left out by the first version, which counts as 1: it gets only open, mark and clear, in their flat frames, and every other hand is refused 409 ide_extension_old */
   protocol?: number
   /** {kind, message}: the last hand the window could not carry out. Left out until there is one */
@@ -635,6 +637,8 @@ export interface GetSessionsSidIdeResponse {
   selection?: Record<string, unknown> | null
   /** {start, end} */
   visible?: Record<string, unknown> | null
+  /** true when file is the source of a Markdown preview in front */
+  preview?: boolean
   /** when (epoch seconds) the window last said its place; null when it has not yet */
   at?: number | null
   /** {kind, message}: the last hand the window could not carry out; left out until there is one */

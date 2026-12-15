@@ -44,6 +44,13 @@ def test_where_reads_the_window_and_prints_the_file_and_lines(asked, capsys):
         "window:    app", "folder:    /work/app", "file:      /work/app/a.py", "selection: none", "visible:   1-40"]
 
 
+def test_where_says_when_the_file_is_the_source_of_a_preview(asked, capsys):
+    asked.answer = (200, {"window": "w", "name": "app", "folder": "/work/app", "file": "/work/app/a.md",
+                          "selection": None, "visible": None, "preview": True, "at": 1.0})
+    assert _run("where") == 0
+    assert capsys.readouterr().out.splitlines()[2] == "file:      /work/app/a.md (preview)"
+
+
 @pytest.mark.parametrize(("argv", "kind", "args"), [
     (["open", "src/a.py:12"], "open", {"start": 12, "end": 12}),
     (["mark", "src/a.py", "3-5"], "mark", {"start": 3, "end": 5, "color": "info"}),

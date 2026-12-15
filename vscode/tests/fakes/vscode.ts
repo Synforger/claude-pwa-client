@@ -43,6 +43,20 @@ export const contentProviders = new Map<string, ContentProvider>();
 
 export class TabInputTextDiff {}
 
+export class TabInputText {
+  constructor(readonly uri: { scheme: string; fsPath: string }) {}
+}
+
+export class TabInputWebview {
+  constructor(readonly viewType: string) {}
+}
+
+/** A tab of the editor, as the tab groups list it. */
+export interface FakeTab {
+  input: unknown;
+  label?: string;
+}
+
 export class Disposable {
   constructor(readonly dispose: () => void) {}
 
@@ -128,7 +142,8 @@ export const window = {
   activeTextEditor: undefined as ReturnType<typeof fakeEditor> | undefined,
   visibleTextEditors: [] as ReturnType<typeof fakeEditor>[],
   tabGroups: {
-    activeTabGroup: { activeTab: undefined as { input: unknown } | undefined },
+    activeTabGroup: { activeTab: undefined as FakeTab | undefined },
+    all: [] as { tabs: FakeTab[] }[],
     onDidChangeTabs: events.tabs.subscribe,
   },
   onDidChangeActiveTextEditor: events.activeEditor.subscribe,
@@ -224,6 +239,8 @@ export const workspace = {
   workspaceFolders: [{ name: 'project', uri: Uri.file('/work/project') }] as
     | { name: string; uri: { scheme: string; fsPath: string } }[]
     | undefined,
+  /** The text documents the editor holds; a test puts some in. */
+  textDocuments: [] as { uri: { scheme: string; fsPath: string } }[],
   getConfiguration: () => ({ get: (key: string, fallback: string) => settings[key] ?? fallback }),
   registerTextDocumentContentProvider: (scheme: string, provider: ContentProvider) => {
     contentProviders.set(scheme, provider);
