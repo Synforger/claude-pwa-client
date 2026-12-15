@@ -5,7 +5,7 @@ import { PanelView } from '../../src/panel/panelView';
 import { fakeView } from '../fakes/vscode';
 
 const identity = { id: 'w1', name: 'my project', folder: '/work/my project' };
-const place = { name: 'my project', folder: identity.folder, file: '/a.py', selection: null, visible: { start: 1, end: 9 } };
+const place = { name: 'my project', folder: identity.folder, file: '/a.py', selection: null, visible: { start: 1, end: 9 }, preview: false };
 const message = placeMessage('w1', place);
 
 test('the frame shows the client with the window id and name, may use the clipboard, and nothing else may be framed', () => {
@@ -37,6 +37,7 @@ test('each load of the frame sends the current place once', () => {
     file: '/a.py',
     selection: null,
     visible: { start: 1, end: 9 },
+    preview: false,
   });
 });
 

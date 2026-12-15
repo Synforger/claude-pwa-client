@@ -8,16 +8,15 @@ import { getIdePlace, subscribeIdePlace } from './idePlace.js'
 import './IdePlaceChip.css'
 
 // The two parts of `VS Code <window> · <file>:<start>-<end>`: the names, which are cut short when the panel is narrow,
-// and the lines, which are always shown whole. The lines are the selected ones, else the ones in view. The window alone
-// while the editor shows no file.
+// and the lines, which are always shown whole. The lines are the selected ones, else the ones in view; for a Markdown
+// preview they are the word `プレビュー`. The window alone while no file is known (what the message will carry too).
 function placeParts(windowName, place) {
   const head = `VS Code ${windowName}`
   if (!place?.file) return { names: head, lines: '' }
+  const names = `${head} · ${place.file.split(/[\\/]/).pop()}`
+  if (place.preview) return { names, lines: ' プレビュー' }
   const range = place.selection || place.visible
-  return {
-    names: `${head} · ${place.file.split(/[\\/]/).pop()}`,
-    lines: range ? `:${range.start}-${range.end}` : '',
-  }
+  return { names, lines: range ? `:${range.start}-${range.end}` : '' }
 }
 
 export default function IdePlaceChip() {
@@ -29,7 +28,7 @@ export default function IdePlaceChip() {
     <div className="ide-place-bar">
       <span className="ide-place-chip" data-testid="ide-place">
         <span className="ide-place-names">{names}</span>
-        <span>{lines}</span>
+        <span className="ide-place-lines">{lines}</span>
       </span>
     </div>
   )

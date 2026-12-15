@@ -11,8 +11,8 @@ export const FRAME_LOADED = 'frame-loaded';
 /** What the client's screen is told about the window it is shown in. */
 export type PlaceMessage = { type: 'ide-place'; window: string } & Omit<Place, 'folder'>;
 
-export function placeMessage(windowId: string, { name, file, selection, visible }: Place): PlaceMessage {
-  return { type: 'ide-place', window: windowId, name, file, selection, visible };
+export function placeMessage(windowId: string, { name, file, selection, visible, preview }: Place): PlaceMessage {
+  return { type: 'ide-place', window: windowId, name, file, selection, visible, preview };
 }
 
 /** The client's address, saying which window is asking: messages sent from that screen carry the window's id. */

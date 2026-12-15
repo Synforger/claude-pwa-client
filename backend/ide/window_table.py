@@ -54,8 +54,9 @@ class LastError:
 @dataclass(frozen=True)
 class Place:
     """Where the operator is in a window. `file` is None when the window shows no file (no editor, an untitled one, a
-    diff). `protocol` is the protocol of the extension that reports it, None for the first version, which did not
-    say."""
+    diff). `preview` is True when `file` is the source of a Markdown preview in front, not an editor of its own (then
+    there are no lines). `protocol` is the protocol of the extension that reports it, None for the first version,
+    which did not say."""
 
     name: str
     folder: str
@@ -64,6 +65,7 @@ class Place:
     visible: LineRange | None
     protocol: int | None = None
     last_error: LastError | None = None
+    preview: bool = False
 
 
 @dataclass(frozen=True)

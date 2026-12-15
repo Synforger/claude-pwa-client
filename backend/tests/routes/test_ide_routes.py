@@ -54,7 +54,7 @@ def test_a_tab_spoken_to_from_a_connected_window_reads_its_place(client):
     window_table.speak("ses_x", "win-1")
     seen = client.get("/sessions/ses_x/ide").json()
     assert seen.pop("at") > 0
-    assert seen == {"window": "win-1", **PLACE}
+    assert seen == {"window": "win-1", **PLACE, "preview": False}
 
 
 def test_a_window_with_no_folder_and_no_file_is_taken(client):
@@ -62,7 +62,17 @@ def test_a_window_with_no_folder_and_no_file_is_taken(client):
     assert client.put("/ide/windows/win-1/place", json=nothing).status_code == 200
 
 
+def test_a_preview_is_kept_and_read_back_and_a_place_without_it_is_no_preview(client):
+    client.put("/ide/windows/win-1/place", json={**PLACE, "selection": None, "visible": None, "preview": True})
+    window_table.connect("win-1")
+    window_table.speak("ses_x", "win-1")
+    assert client.get("/sessions/ses_x/ide").json()["preview"] is True
+    client.put("/ide/windows/win-1/place", json=PLACE)
+    assert client.get("/sessions/ses_x/ide").json()["preview"] is False
+
+
 @pytest.mark.parametrize("change", [
+    {"preview": "yes"}, {"preview": 1},
     {"name": None}, {"folder": None}, {"file": "a.py"}, {"selection": {"start": 0, "end": 1}},
     {"selection": {"start": 5, "end": 3}}, {"visible": {"start": 1}}, {"visible": [1, 2]},
 ])

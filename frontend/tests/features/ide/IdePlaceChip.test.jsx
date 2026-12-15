@@ -39,6 +39,15 @@ describe('the place in VS Code above the input', () => {
     expect(shown()).toBe('VS Code proj')
   })
 
+  it('says preview for a Markdown preview, with the file it shows and no lines', async () => {
+    const IdePlaceChip = await openScreen('/?ide_window=w-1&ide_name=proj')
+    const { getByTestId } = render(<IdePlaceChip />)
+    arrive({ file: '/home/me/proj/README.md', preview: true, selection: null, visible: null })
+    expect(getByTestId('ide-place').textContent).toBe('VS Code proj · README.md プレビュー')
+    arrive({ file: '/home/me/proj/README.md', preview: false, visible: { start: 1, end: 9 } })
+    expect(getByTestId('ide-place').textContent).toBe('VS Code proj · README.md:1-9')
+  })
+
   it('is not there on a screen outside the side panel', async () => {
     const IdePlaceChip = await openScreen('/')
     const { container } = render(<IdePlaceChip />)

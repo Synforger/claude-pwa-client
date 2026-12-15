@@ -69,7 +69,8 @@ def end_streams() -> None:
 
 @router.put("/ide/windows/{window}/place")
 async def put_window_place(window: str, payload: dict = Body(...)) -> dict:
-    """Keep where the operator is in the window: `{name, folder, file, selection, visible, protocol?, last_error?}`."""
+    """Keep where the operator is in the window: `{name, folder, file, selection, visible, preview?, protocol?,
+    last_error?}`. An extension that does not send `preview` is one that has no previews to tell of."""
     _require_window_id(window)
     window_table.save_place(window, _place_from(payload))
     return {"ok": True}
@@ -219,7 +220,16 @@ def _place_from(payload: dict) -> Place:
     if not isinstance(name, str) or not isinstance(folder, str) or not is_file_absolute_or_none:
         _refuse_place()
     return Place(name, folder, file, _line_range(payload.get("selection")), _line_range(payload.get("visible")),
-                 _protocol(payload.get("protocol")), _last_error(payload.get("last_error")))
+                 _protocol(payload.get("protocol")), _last_error(payload.get("last_error")),
+                 _preview(payload.get("preview")))
+
+
+def _preview(value: object) -> bool:
+    if value is None:
+        return False
+    if type(value) is not bool:
+        _refuse_place()
+    return value
 
 
 def _protocol(value: object) -> int | None:

@@ -21,3 +21,8 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+/* keeps the space that sets the word of a preview apart from the file name before it */
+.ide-place-lines {
+  white-space: pre;
+}
