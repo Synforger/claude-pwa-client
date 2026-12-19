@@ -34,7 +34,7 @@ def _request(sha: str, command: list[str], label: str = "unit:one", cwd: str | N
 
 
 async def _finished(stage: Platform, request: RunRequest) -> run_state.RunState:
-    run_id = await runner.start(request, stage.clone)
+    run_id = await runner.start(request, stage.clone, stage.check)
     await runner._tasks[run_id]
     state = runner.current(run_id)
     assert state is not None
@@ -116,7 +116,7 @@ def test_without_the_door_the_command_itself_runs_in_the_folder(platform):
 def test_a_folder_the_commit_does_not_have_is_refused_and_its_worktree_is_taken_away(platform, cwd):
     sha = platform.push({"frontend/marker.txt": "x"})
     with pytest.raises(runner.NotStarted) as refused:
-        run(runner.start(_request(sha, ["true"], cwd=cwd), platform.clone))
+        run(runner.start(_request(sha, ["true"], cwd=cwd), platform.clone, platform.check))
     assert refused.value.code == request_judgement.BAD_CWD
     assert _worktrees(platform) == [] and runner._held == {} and "unit-one" not in git(platform.clone, "worktree", "list")
 
@@ -125,14 +125,14 @@ def test_a_link_in_the_commit_that_leads_out_of_the_worktree_is_not_a_folder_of_
     (platform.pusher / "out").symlink_to(tmp_path)
     sha = platform.push({"x": "x"})
     with pytest.raises(runner.NotStarted) as refused:
-        run(runner.start(_request(sha, ["true"], cwd="out"), platform.clone))
+        run(runner.start(_request(sha, ["true"], cwd="out"), platform.clone, platform.check))
     assert refused.value.code == request_judgement.BAD_CWD and _worktrees(platform) == []
 
 
 def test_after_a_folder_was_refused_the_same_label_and_commit_can_begin(platform):
     sha = platform.push({"frontend/marker.txt": "x"})
     with pytest.raises(runner.NotStarted):
-        run(runner.start(_request(sha, ["true"], cwd="nope"), platform.clone))
+        run(runner.start(_request(sha, ["true"], cwd="nope"), platform.clone, platform.check))
     assert run(_finished(platform, _request(sha, ["true"], cwd="frontend"))).exit_code == 0
 
 
@@ -142,9 +142,9 @@ def test_a_run_of_the_same_label_and_commit_that_is_going_is_refused_and_the_fir
 
     async def scenario() -> tuple[str, str]:
         waiting = ["sh", "-c", f"while [ ! -f {release} ]; do sleep 0.05; done; echo done"]
-        run_id = await runner.start(_request(sha, waiting), platform.clone)
+        run_id = await runner.start(_request(sha, waiting), platform.clone, platform.check)
         with pytest.raises(runner.NotStarted) as refused:
-            await runner.start(_request(sha, ["true"]), platform.clone)
+            await runner.start(_request(sha, ["true"]), platform.clone, platform.check)
         assert refused.value.code == runner.DUPLICATE
         assert runner.current(run_id).state == run_state.RUNNING
         release.write_text("go")
@@ -160,7 +160,7 @@ def test_another_label_at_the_same_commit_runs_beside_it(platform):
     waiting = ["sh", "-c", f"while [ ! -f {release} ]; do sleep 0.05; done"]
 
     async def scenario() -> list[int | None]:
-        ids = [await runner.start(_request(sha, waiting, label=label), platform.clone) for label in ("a", "b")]
+        ids = [await runner.start(_request(sha, waiting, label=label), platform.clone, platform.check) for label in ("a", "b")]
         assert [runner.current(run_id).state for run_id in ids] == [run_state.RUNNING] * 2
         tasks = [runner._tasks[run_id] for run_id in ids]
         release.write_text("go")
@@ -182,14 +182,14 @@ def test_a_worktree_a_gone_run_left_behind_is_taken_away_and_the_run_begins(plat
 
 def test_a_commit_that_is_not_there_is_not_started_and_no_worktree_is_made(platform):
     with pytest.raises(runner.NotStarted) as refused:
-        run(runner.start(_request("0" * 40, ["true"]), platform.clone))
+        run(runner.start(_request("0" * 40, ["true"]), platform.clone, platform.check))
     assert refused.value.code == runner.NOT_STARTED and "fetch" in str(refused.value)
     assert _worktrees(platform) == [] and runner._held == {}
 
 
 def test_a_repository_with_no_clone_here_is_not_started(platform, tmp_path):
     with pytest.raises(runner.NotStarted) as refused:
-        run(runner.start(_request("a" * 40, ["true"]), tmp_path / "missing"))
+        run(runner.start(_request("a" * 40, ["true"]), tmp_path / "missing", platform.check))
     assert refused.value.code == runner.NOT_STARTED
 
 

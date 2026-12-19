@@ -15,7 +15,7 @@ import backend._common.config as config_mod
 from backend.peers import peer_call
 from backend.remote_run import run_state, runner
 from backend.routes import remote_run as routes
-from backend.tests.remote_run.samples import GIT_TEST_TIMEOUT_SEC, REPO_NAME, Platform
+from backend.tests.remote_run.samples import GIT_TEST_TIMEOUT_SEC, REPO_NAME, Platform, fake_guard
 from backend.tests.remote_run.samples import _seed, platform  # noqa: F401  (= fixtures, shared)
 
 pytestmark = pytest.mark.timeout(GIT_TEST_TIMEOUT_SEC)
@@ -28,8 +28,9 @@ WAIT_SEC = 20
 
 @pytest.fixture(autouse=True)
 def _peers(monkeypatch, tmp_path):
-    """The other machine `home`, which calls from `PEER_ADDRESS`, and this machine accepts its runs; no run is held by this process."""
-    _write_config(monkeypatch, tmp_path, remote_run_accept=True)
+    """The other machine `home`, which calls from `PEER_ADDRESS`, and this machine accepts its runs behind a guard that lets every run
+    go; no run is held by this process."""
+    _write_config(monkeypatch, tmp_path, remote_run_check=fake_guard(tmp_path, "allow-empty")[0])
     runner._held.clear()
     runner._tasks.clear()
 
@@ -88,12 +89,26 @@ def test_a_caller_that_is_not_the_configured_machine_is_refused(platform, method
     assert runner._held == {} and not run_state.runs_dir().exists()
 
 
-@pytest.mark.parametrize("settings", [{}, {"remote_run_accept": False}, {"remote_run_accept": "true"}])
-def test_a_machine_that_does_not_say_it_accepts_runs_refuses_with_403_and_runs_nothing(platform, monkeypatch, tmp_path, settings):
+@pytest.mark.parametrize("settings", [{}, {"remote_run_check": []}, {"remote_run_check": "area-guard"}, {"remote_run_check": [3]},
+                                      {"remote_run_accept": True}])
+def test_a_machine_with_no_guard_command_refuses_with_403_and_runs_nothing(platform, monkeypatch, tmp_path, settings):
     _write_config(monkeypatch, tmp_path, **settings)
     with _from(PEER_ADDRESS) as client:
         refused = client.post(RECEIVING, json=_request(platform))
     assert refused.status_code == 403 and refused.json()["detail"]["code"] == "remote_run_not_accepted"
+    assert runner._held == {} and not run_state.runs_dir().exists()
+
+
+@pytest.mark.parametrize("mode, status, code", [
+    ("deny", 403, "remote_run_guard_refused"), ("exit-2", 403, "remote_run_guard_refused"),
+    ("updated-input", 403, "remote_run_guard_refused"), ("exit-1", 503, "remote_run_guard_failed"),
+    ("garbage", 503, "remote_run_guard_failed")])
+def test_a_command_the_guard_does_not_let_run_is_refused_with_its_status_and_code_and_nothing_runs(
+        platform, monkeypatch, tmp_path, mode, status, code):
+    _write_config(monkeypatch, tmp_path, remote_run_check=fake_guard(tmp_path, mode)[0])
+    with _from(PEER_ADDRESS) as client:
+        refused = client.post(RECEIVING, json=_request(platform))
+    assert refused.status_code == status and refused.json()["detail"]["code"] == code
     assert runner._held == {} and not run_state.runs_dir().exists()
 
 

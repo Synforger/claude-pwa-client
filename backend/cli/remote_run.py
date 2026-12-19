@@ -11,10 +11,11 @@ When the run is over, the command ends with the exit code of the command that ra
 ends its output with the line `remote-run log: <machine>:<the log's absolute path there>`. When the command could not be run
 there, it prints one line on stderr, `remote-run: <exit code>: <reason>`, and ends with one of:
 
-    NOT_STARTED (75)   nothing was run: the machine does not answer, the same label at the same commit is running, or fetching
-                       or the worktree failed there. The caller may run the command here
+    NOT_STARTED (75)   nothing was run: the machine does not answer, the same label at the same commit is running, fetching
+                       or the worktree failed there, or its guard gave no answer that can be read. The caller may run the command here
     REFUSED (77)       refused: the repository is not listed, the commit or the label is not of the form, the command is empty,
-                       the folder is absolute, leaves the root or is not in the commit, or the machine is not one of the peers
+                       the folder is absolute, leaves the root or is not in the commit, the machine is not one of the peers, the
+                       machine has no guard command for runs, or its guard refused the command
     LOST (70)          the run went missing: the other backend restarted, the machine stopped answering, or the wait ran out.
                        The caller may run the command again here
 

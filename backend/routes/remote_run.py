@@ -14,7 +14,7 @@ from fastapi import APIRouter, Body, Request
 from backend._common import config as _config
 from backend._common.errors import raise_error
 from backend._common.local_door import require_this_machine
-from backend.remote_run import relay, repo_list, request_judgement, run_state, runner
+from backend.remote_run import guard_judgement, relay, repo_list, request_judgement, run_state, runner
 from backend.remote_run.request_judgement import Refusal
 from backend.routes.agent_messages import require_peer
 
@@ -24,7 +24,8 @@ LOCAL_ONLY = "remote_run_local_only"
 NOT_ACCEPTED = "remote_run_not_accepted"
 UNKNOWN_RUN = "remote_run_unknown"
 #: The status of a run that could not begin, by its code; any other is 502
-_STATUS_OF = {runner.DUPLICATE: 409, request_judgement.BAD_CWD: 400}
+_STATUS_OF = {runner.DUPLICATE: 409, request_judgement.BAD_CWD: 400, guard_judgement.GUARD_REFUSED: 403,
+              guard_judgement.GUARD_FAILED: 503}
 
 
 # --- the doors of this machine's programs ---
@@ -53,16 +54,19 @@ async def post_relayed_remote_run(request: Request, body: dict = Body(...)) -> d
     """Run a command at a commit for the other machine. Refused (400) when the repository is not in the platform's list, the commit
     or the label is not of the form, the command is empty, or `cwd` is not a folder of the commit inside its root (400);
     refused (409 `remote_run_duplicate`, 502 `remote_run_not_started`) when it could not begin; refused (403 `remote_run_not_accepted`)
-    on a machine whose configuration does not say `remote_run_accept: true`. → `{run_id}` once the commit is checked out and the command is going."""
+    on a machine whose configuration has no `remote_run_check`. This machine's guard is asked about the command once the worktree is
+    cut: it refuses with 403 `remote_run_guard_refused`, and gives no answer that can be read with 503 `remote_run_guard_failed`; no
+    command was run for these. → `{run_id}` once the commit is checked out and the command is going."""
     require_peer(request)
-    if not _config.REMOTE_RUN_ACCEPT:
-        raise_error(403, NOT_ACCEPTED, "この機械は別の機械からの流しを受けない設定です (remote_run_accept)")
+    check = _config.REMOTE_RUN_CHECK
+    if not check:
+        raise_error(403, NOT_ACCEPTED, "この機械は別の機械からの流しを受けない設定です (remote_run_check)")
     repos = repo_list.known_repos()
     judged = request_judgement.judge(body, repos)
     if isinstance(judged, Refusal):
         raise_error(400, judged.code, judged.message)
     try:
-        run_id = await runner.start(judged, repos[judged.repo])
+        run_id = await runner.start(judged, repos[judged.repo], check)
     except runner.NotStarted as error:
         raise_error(_STATUS_OF.get(error.code, 502), error.code, str(error))
     return {"run_id": run_id}
