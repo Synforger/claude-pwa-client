@@ -56,6 +56,38 @@ for, each for a reason: the rule of a repeating event (a repeating event is read
 series, so no rule is needed to draw or read one), the reminders (they belong to the calendar's own notifications, which this machine does
 not send) and the colour id of an event (the sheet shows the colour of the calendar, which the book already keeps).
 
+## Deck's own events in a CalDAV calendar
+
+The direction depends on the calendar. Google's calendars are only read into Deck and are never written. Apple's calendars (iCloud's
+CalDAV) and other CalDAV calendars are written: **Deck is the truth**, and the events that only Deck has (the ones added with
+`tabs deck calendar add`) are written into one calendar of the account named `Deck`, which is made when it is not there. The
+account's other calendars and events are neither read nor changed: every request after the calendar is found is for that calendar or an
+event in it.
+
+A key file for each book, `deck-caldav-<book>.json` in the client's folder of keys (the `secrets` folder of the client under the platform root), kept
+with only you able to read it (`chmod 600`):
+
+```json
+{ "url": "https://caldav.icloud.com/", "username": "you@example.com", "password": "abcd-efgh-ijkl-mnop" }
+```
+
+A book with no such file does nothing, and the log says so once (`deck caldav: books without a key file=N`). For iCloud, `username` is the
+Apple Account and `password` an app-specific password (made at account.apple.com, Sign-In and Security, App-Specific Passwords); the account's
+own password does not work. The door must be HTTPS (a server on this machine is the one exception). The backend finds the principal and the
+calendar home from the door, and follows what the server answers only to the same host or a host under its parent domain
+(`caldav.icloud.com` leads to `p12-caldav.icloud.com`, never to a stranger): the password is sent nowhere else, and a redirect is not followed.
+
+One event is the file `<id of the event in Deck>.ics`, with its title, start, end and whether it is of whole days; nothing else of the event
+is written. Deck changes the calendar in two ways: at once when an event is added, and by a look every ten minutes (in the backend's own loop, no
+other resident) that reads the calendar `Deck`, **deletes the events Deck does not have** (an event added to that calendar by hand is gone
+at the next look) and puts again those that are missing or differ.
+
+When the server cannot be written to, the events stay in Deck, and the book's line for the calendar `deck` keeps the kind of the failure, which the
+next good look clears: `caldav_refused` (the server said no: a wrong or withdrawn password, a refused request, a key file that cannot be used) or
+`caldav_unreachable` (the network, a timeout, a server fault, an answer that cannot be read). The calendar counts as one of `unread_calendars` while
+it is failing. The log has one line for each look, `deck caldav: put=1 deleted=0 kept=3 ms=420` or `deck caldav: failed reason=caldav_unreachable
+detail=put_timeout`, and never the password, the address, the user name or the words of an event.
+
 ## The endpoint
 
 `GET /calendar/events?session=<tab id>&from=<ISO>&to=<ISO>` answers this machine and the devices of your tailnet.

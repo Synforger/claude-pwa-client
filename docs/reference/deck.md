@@ -545,7 +545,7 @@ deadline が 3 日以内の物 (止めている行は、 止められている�
 ## 予定
 
 Deck は、 暦の予定を段ごとの帳面 (SQLite の file) に持ち、 `/deck/calendar` (タブ用) と `/deck/operator/calendar` (画面用) はそこから答えます。
-Google の暦は読むだけで、 書きません。 Deck で作った予定は Deck の中にだけ残ります。
+Google の暦は読むだけで、 書きません。 Deck で作った予定は Deck の帳面が真値で、 CalDAV (Apple の暦ほか) の鍵がある帳面では、 その暦の 1 つへも書きます ([下](#caldav-の暦へ書く))。
 
 ### 設定
 
@@ -600,11 +600,23 @@ log に書かず、 読みは件数の 1 行 (`deck calendar: calendars=2 unread
 ### Deck だけの予定
 
 どの暦にも無い予定 (定例の会議など) は `calendar_service.add_deck_entry` で足します。 題と、 始まりと終わり (offset 付きの時刻、 終日なら日付で、
-終わりは最後の日の翌日) を渡します。 Deck だけの予定として印を付け、 読みは上書きも削除もせず、 外の暦へは書きません。 暦の名前は `deck` です。
+終わりは最後の日の翌日) を渡します。 Deck だけの予定として印を付け、 Google の読みは上書きも削除もしません。 Google へは書きません (CalDAV の暦へは [下](#caldav-の暦へ書く))。 暦の名前は `deck` です。
 
 タブは `tabs deck calendar add <題> <開始> <終わり> [--all-day] [--book <帳面>]` で足します。 開始と終わりは offset 付きの ISO 8601 の時刻で、
 `--all-day` の時は `YYYY-MM-DD` (終わりは最後の日の翌日) です。 `--book` を省くと、 呼んだタブの段の既定の帳面に入ります。
 足した予定は `tabs deck calendar <from> <to> [--book <帳面>]` の読みにそのまま出ます (`--book` を省くと既定の帳面)。
+
+### CalDAV の暦へ書く
+
+Deck だけの予定は Deck が真値で、 帳面ごとに `deck-caldav-<帳面>.json` (client の鍵の folder (器の根の下の `secrets` の client の folder)。 権限 600) がある帳面は、
+その CalDAV の口 (iCloud など) の `Deck` という暦 1 つへ書きます。 無ければ `MKCALENDAR` で作ります。 ほかの暦と予定には触りません (読みも消しもしません)。
+鍵の形、 iCloud の App 用パスワード、 書く中身、 失敗の種類は [calendar](calendar.md#decks-own-events-in-a-caldav-calendar) にあります。
+
+- 予定 1 本は `<Deck の予定の id>.ics` 1 本で、 中身は題・始まり・終わり・終日かだけです
+- 足した時はすぐ、 そのうえ 10 分ごとの見回り (`backend/deck/caldav_loop.py`。 `start_loops()` の 1 本で、 新しい常駐ではありません) が、 `Deck` の暦を読み、
+  Deck に無い予定を消し、 足りない物と食い違う物を書き直します。 鍵の file が無い帳面は何もせず、 log に数を 1 回出すだけです
+- 書けない時は予定を Deck に残したまま、 帳面の `deck` の暦の失敗の行 (`calendar_syncs.failed_reason`) に `caldav_unreachable` か `caldav_refused` を入れ、
+  次の見回りで直ります (`unread_calendars` に数えます)。 log は件数と種類だけで、 鍵・住所・予定の中身は出しません
 
 ### 口
 
@@ -632,7 +644,7 @@ log に書かず、 読みは件数の 1 行 (`deck calendar: calendars=2 unread
 `GET /deck/calendar` の予定と同じ id・形です。 帳面を読めないタブには 404 `deck_unknown_book` (宣言の無い帳面と同じ答え) を返します。
 題は行の書きと同じく番人が帳面の置き場への文として照らし、 断られたら 403 `deck_refused` (理由と当たった行つき)、 照らしが走らなかった時は 503
 `deck_check_failed` です。 題が空・時刻の形が違う (offset の無い時刻も)・終わりが始まりより前の時は 400 `deck_refused` で、 `params.codes` に `missing_field:title`・
-`invalid_time:starts_at`・`invalid_time:ends_at`・`end_before_start` を返し、 何も残しません。 外の暦 (Google・CalDAV) へは書きません。
+`invalid_time:starts_at`・`invalid_time:ends_at`・`end_before_start` を返し、 何も残しません。 Google の暦へは書きません。 CalDAV の鍵がある帳面では、 足したらすぐ CalDAV の暦へも書きます (見回りに頼みます。 失敗しても予定は残ります)。
 
 ### 表
 
