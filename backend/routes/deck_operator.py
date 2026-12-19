@@ -135,15 +135,18 @@ async def post_changes_seen(request: Request, body: PostDeckOperatorChangesSeenR
     return {"ok": True, "seen": seen}
 
 
+def _book_pictures(books: list[tuple[BookDeclaration, DeckDatabase]]) -> list[dict[str, Any]]:
+    """The picture of each book, read in one go (the list of the screen)."""
+    return [book_picture(declaration, database) for declaration, database in books]
+
+
 @router.get("/deck/operator/items")
 async def get_items(request: Request, book: str | None = None) -> dict:
     """Every row of the books with its labels, marks and place in the order, the lines between rows, and the advised health."""
     _from_the_operators_screen(request)
     books = await asyncio.to_thread(_read_books, book)
-    found = asyncio.create_task(peer_books.read(peer_books.PEER_ITEMS_PATH))
-    own = {"ok": True, "today": date.today().isoformat(),
-           "books": [await asyncio.to_thread(book_picture, declaration, database) for declaration, database in books]}
-    return peer_books.merge_items(own, await found)
+    pictures, found = await asyncio.gather(asyncio.to_thread(_book_pictures, books), peer_books.read(peer_books.PEER_ITEMS_PATH))
+    return peer_books.merge_items({"ok": True, "today": date.today().isoformat(), "books": pictures}, found)
 
 
 @router.get("/deck/operator/items/{book}/{item}/record")
