@@ -1,12 +1,14 @@
-"""Reading the entries of a book's calendars, and adding an entry only Deck has (a meeting no calendar holds). Nothing here
-writes to a calendar outside: an entry added is kept in the book, marked `deck_only`, and a sync never overwrites or deletes
-it. Used by `calendar_door.py`, `calendar_loop.py` and the tests.
+"""Reading the entries of a book's calendars, and adding an entry only Deck has (a meeting no calendar holds). An entry added is
+kept in the book, marked `deck_only`, and a read of Google's calendars never overwrites or deletes it. It reaches the CalDAV
+calendar of the book (`caldav_loop.py`) by the patrol being asked to look at once. Used by `calendar_door.py`,
+`calendar_loop.py` and the tests.
 """
 from __future__ import annotations
 
 import uuid
 from datetime import datetime
 
+from backend.deck import caldav_wake
 from backend.deck.calendar_entry import DECK_CALENDAR_ID, CalendarBookState, CalendarEntry
 from backend.deck.refused import Refused
 from backend.deck.rules import calendar_times
@@ -29,6 +31,7 @@ def add_deck_entry(database: DeckDatabase, *, title: str, starts_at: str, ends_a
                           all_day, None, None, True)
     with database.transaction() as connection:
         calendar_rows.add_deck_entry(connection, entry, span, database.now())
+    caldav_wake.request_pass()
     return entry
 
 

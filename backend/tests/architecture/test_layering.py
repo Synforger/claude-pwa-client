@@ -2,7 +2,7 @@
 
 依存方向の真値 (= この test が法律):
 
-    L0: _common / _internal / observability / _generated / documents / push / speech / usage / fork / page_url / message_guards / link_preview / google_calendar / ide
+    L0: _common / _internal / observability / _generated / documents / push / speech / usage / fork / page_url / message_guards / link_preview / google_calendar / caldav / ide
         + jsonl の共有部品 (jsonl_tail / jsonl_predicates / jsonl_watcher / tab_records)
         + api_tabs の表・額・文脈の量・program が並べるタブの一覧 (api_tab_table / api_spend / context_tokens / log_throttle /
           api_tab_sources / api_tab_source_file)
@@ -49,6 +49,7 @@ LEVELS: dict[str, int] = {
     "deck.doors": 3,
     "deck.loops": 3,
     "google_calendar": 0,
+    "caldav": 0,
     "ide": 0,
     "api_tabs.api_tab_table": 0,
     "api_tabs.api_spend": 0,
