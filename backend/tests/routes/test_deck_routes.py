@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import asyncio
 
+from fastapi import HTTPException
+
 from backend.deck.doors import notice_sender, open_books
 from backend.deck.rules.judged_text import ASK_DONE_CONDITION
 from backend.deck.service import calendar_service
@@ -438,6 +440,25 @@ def test_a_notice_that_could_not_be_sent_stays_owed_and_is_sent_again_once(deck_
     assert asyncio.run(notice_sender.resend_owed()) == 1
     assert [tab for tab, _ in deck_env.typed] == ["ses_client"]
     assert asyncio.run(notice_sender.resend_owed()) == 0 and len(deck_env.typed) == 1
+
+
+def test_a_notice_typed_but_not_confirmed_counts_as_delivered_and_is_not_sent_again(deck_env):
+    # `agent_message_unconfirmed`: the text may be in the tab, and a second one would be read twice.
+    first, waiting = _two_tasks_with_a_wait(deck_env)
+    deck_env.fail["ses_client"] = HTTPException(500, detail={"code": "agent_message_unconfirmed", "message": "may have arrived"})
+    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x"})
+    assert wait_for(lambda: not notice_sender._tasks)
+    del deck_env.fail["ses_client"]
+    assert asyncio.run(notice_sender.resend_owed()) == 0 and deck_env.typed == []
+
+
+def test_a_notice_refused_with_another_code_stays_owed(deck_env):
+    first, waiting = _two_tasks_with_a_wait(deck_env)
+    deck_env.fail["ses_client"] = HTTPException(409, detail={"code": "agent_message_receiver_not_ready", "message": "nothing typed"})
+    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x"})
+    assert wait_for(lambda: not notice_sender._tasks)
+    del deck_env.fail["ses_client"]
+    assert asyncio.run(notice_sender.resend_owed()) == 1 and [tab for tab, _ in deck_env.typed] == ["ses_client"]
 
 
 def test_a_notice_for_a_tier_with_no_tab_waits_until_a_tab_works_there(deck_env):

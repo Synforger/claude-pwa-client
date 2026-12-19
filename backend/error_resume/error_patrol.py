@@ -5,14 +5,16 @@ operator (any other tab) once. A tab asleep is woken by the message, in the same
 
 The judgement is `error_judgement.py`, read through `error_sensors.py`. A tab found due is claimed, and read and judged
 again inside the claim, since another feature may have sent it a message in between. The message is marked in the
-tab's definition after sending returns, with how many times it was sent for the same error row, so neither a later look
-nor a restart sends it again until the time for it to show in the record has passed.
+tab's definition before it is typed (write-ahead), with how many times it was sent for the same error row, so neither a
+later look nor a restart, nor a backend killed while it was typed, sends it again until the time for it to show in the
+record has passed.
 """
 from __future__ import annotations
 
 import asyncio
 import logging
 import time
+from dataclasses import replace
 
 from backend._common.state import ErrorResumeMark, SessionDef, save_sessions_meta, sessions_meta
 from backend.accounts.client_message import send_to_tab
@@ -38,17 +40,25 @@ def _sent_count(meta: SessionDef, stop: ErrorStop) -> int:
 
 
 async def _send(meta: SessionDef, stop: ErrorStop, streak: int) -> bool:
-    """Type the message to carry on, and mark it, whether the tab took it or not (a message that keeps failing is
-    counted towards giving up like one that never shows in the record). A message the client's gate refused is not
-    counted: nothing was tried, and the next look asks again. True when the tab took it."""
+    """Type the message to carry on. The mark is written and saved before the typing (write-ahead): a stop or a kill of
+    the backend after the keys went in, which loses the answer of the typing, must not leave a tab with no mark that the
+    next look carries on a second time. A message that keeps failing is counted towards giving up like one that never
+    shows in the record; one the client's gate refused is not: nothing was tried, and the mark goes back to what it was so
+    that the next look asks again. True when the tab took it."""
+    before = meta.error_resumed
+    mark = ErrorResumeMark(stop=stop.uuid, sent_at=time.time(), sent_count=_sent_count(meta, stop) + 1)
+    meta.error_resumed = mark
+    save_sessions_meta()
     stage = await send_to_tab(meta.id, resume_envelope(stop, streak))
     if stage is Stage.GATED:
+        meta.error_resumed = before
+        save_sessions_meta()
         logger.info("error resume: no account is clear, not counted session=%s stop=%s", meta.id, stop.uuid)
         return False
-    meta.error_resumed = ErrorResumeMark(stop=stop.uuid, sent_at=time.time(), sent_count=_sent_count(meta, stop) + 1)
+    meta.error_resumed = replace(mark, sent_at=time.time())       # the time it had to show in the record counts from here
     save_sessions_meta()
     logger.info("error resume: session=%s stop=%s cause=%s streak=%d asleep=%d sent=%s sent_count=%d", meta.id,
-                stop.uuid, stop.cause, streak, meta.sleep is not None, stage.value, meta.error_resumed.sent_count)
+                stop.uuid, stop.cause, streak, meta.sleep is not None, stage.value, mark.sent_count)
     return bool(stage)
 
 

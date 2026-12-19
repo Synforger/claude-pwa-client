@@ -1,7 +1,9 @@
 """Sends the kept messages again once a machine answers, and drops those that waited too long.
 
 One flush runs per machine at a time (a lock each), oldest message first. A message that arrived (or was already taken:
-the other machine knows its id) or was refused for good (400, 403, 404) is deleted and its sender told. Any other answer
+the other machine knows its id) or was refused for good (400, 403, 404) is deleted and its sender told, and so is one the
+other machine typed and could not confirm (`agent_message_unconfirmed`: it may have arrived, so it is not sent again; its
+sender is told to check). Any other answer
 (409, 5xx) keeps it, and the messages after it for the same tab wait for it; a machine that does not answer again stops
 the flush. A message new for a machine whose outbox is not empty is added to the outbox (`peer_send.py`) and goes out
 through the same flush, so messages reach a tab in the order they were sent.
@@ -65,6 +67,12 @@ async def _send_again(name: str, peer: dict, entry: dict, waiting_tabs: set[str]
         outbox_store.remove(entry["id"])
         await notify_sender(entry, outbox_notice.notice_envelope(outbox_notice.REFUSED, entry, message, code))
         logger.info("kept message %s refused by %s:%s (%s), dropped", entry["id"], name, entry["to"], code)
+    elif verdict == outbox_judgement.UNCONFIRMED:
+        outbox_store.remove(entry["id"])
+        await peer_health.record_reply(name, peer, reply)
+        await notify_sender(entry, outbox_notice.notice_envelope(outbox_notice.UNCONFIRMED, entry))
+        logger.info("kept message %s typed by %s:%s but its arrival was not confirmed, dropped (not sent again)",
+                    entry["id"], name, entry["to"])
     elif verdict == outbox_judgement.NOT_REACHED:
         outbox_store.count_try(entry)
         await peer_health.record_reply(name, peer, reply)

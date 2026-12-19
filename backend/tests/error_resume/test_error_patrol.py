@@ -199,6 +199,33 @@ def _age_mark_if_any(env) -> None:
         _age_mark(env, UNTAKEN_SEC + 1)
 
 
+def test_the_mark_is_written_and_saved_before_the_message_is_typed(env, monkeypatch):
+    # A stop or a kill of the backend after the keys went in loses the answer of the typing: with the mark written only
+    # afterwards, the tab has none and the next look carries it on a second time.
+    seen: dict = {}
+    saved: list = []
+    monkeypatch.setattr(patrol, "save_sessions_meta", lambda: saved.append(env.tab.error_resumed))
+
+    async def _typing(session_id, text):
+        seen["mark"], seen["saved"] = env.tab.error_resumed, list(saved)
+        raise RuntimeError("the backend was killed while the keys went in")
+    monkeypatch.setattr(patrol, "send_to_tab", _typing)
+    with pytest.raises(RuntimeError):
+        run(patrol.tick())
+    assert seen["mark"].stop == "e1" and seen["mark"].sent_count == 1
+    assert seen["saved"] == [seen["mark"]]                              # saved before the typing began
+
+
+def test_a_message_the_gate_refused_leaves_the_mark_as_it_was(env):
+    env.deliver = False
+    run(patrol.tick())
+    _age_mark(env, UNTAKEN_SEC + 1)
+    before = env.tab.error_resumed
+    env.deliver = "gated"
+    run(patrol.tick())
+    assert env.tab.error_resumed == before
+
+
 def test_a_message_that_may_have_been_typed_is_marked_and_counted_as_sent(env):
     env.deliver = "maybe"
     assert run(patrol.tick()) == {env.tab.id: SEND}

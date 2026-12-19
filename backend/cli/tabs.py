@@ -397,8 +397,16 @@ def not_delivered_headline(code: str) -> str:
     return "届いたか確かめられていません" if code == UNCONFIRMED_CODE else "届いていません"
 
 
+#: The line that follows a send whose arrival could not be checked: the backend checks for at most 60 seconds, and a send
+#: the shell's own time limit cut off before it heard the answer is the same case.
+UNCONFIRMED_NOTE = ("Bash の時間切れなどで答えを受け取れなかった時も同じです。 宛先の会話に届いているかを確かめてから、 "
+                    "届いていなければ送り直してください")
+
+
 def not_delivered(code: str, message: str) -> int:
     print(f"tabs: {not_delivered_headline(code)} [{code}]: {message}", file=sys.stderr)
+    if code == UNCONFIRMED_CODE:
+        print(f"tabs: {UNCONFIRMED_NOTE}", file=sys.stderr)
     return 1
 
 

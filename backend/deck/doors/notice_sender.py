@@ -13,6 +13,8 @@ import asyncio
 import logging
 from typing import Sequence
 
+from fastapi import HTTPException
+
 from backend._common.state import sessions_meta
 from backend._internal.stop_signal import BackendStopping
 from backend.deck.doors.open_books import database_of
@@ -25,7 +27,7 @@ from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import NoticeKind
 from backend.jsonl.jsonl_predicates import CLIENT_NOTICE_OPENING
-from backend.routes.agent_messages import deliver_or_keep
+from backend.routes.agent_messages import UNCONFIRMED_CODE, deliver_or_keep
 from backend.terminal.tab_tier import tab_tier
 
 logger = logging.getLogger(__name__)
@@ -104,8 +106,9 @@ def tell(book: str, database: DeckDatabase, notices: Sequence[Notice]) -> list[s
 
 
 async def send_one(book: str, database: DeckDatabase, pending: PendingNotice) -> bool:
-    """Send one owed notice. → True when the tab took it (it is marked delivered). A notice with no tab to go to is left owed and
-    not counted; one that failed is counted and left owed."""
+    """Send one owed notice. → True when the tab took it (it is marked delivered), or took it maybe (typed, its row did not
+    show: marked delivered too). A notice with no tab to go to is left owed and not counted; one that failed is counted and
+    left owed."""
     key = (str(database.path), pending.id)
     if key in _in_flight:
         return False
@@ -118,14 +121,25 @@ async def send_one(book: str, database: DeckDatabase, pending: PendingNotice) ->
     except BackendStopping:
         return False
     except Exception as error:  # noqa: BLE001 (a failed send is counted and tried again by the patrol, whatever it was)
-        logger.warning("deck notice not delivered book=%s notice=%s to=%s: %s", book, pending.id, tab_id, error)
-        await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
-        return False
+        if not _may_have_arrived(error):
+            logger.warning("deck notice not delivered book=%s notice=%s to=%s: %s", book, pending.id, tab_id, error)
+            await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
+            return False
+        # Typed, and its row did not show: it may be in the tab, and a notice sent again would be read twice, while one
+        # that did not arrive is made up for by the next notice or the tab's own reading of the row.
+        logger.warning("deck notice typed but its arrival was not confirmed, counted as delivered book=%s notice=%s to=%s",
+                       book, pending.id, tab_id)
     finally:
         _in_flight.discard(key)
     await asyncio.to_thread(pending_notice_service.mark_delivered, database, pending.id)
     logger.info("deck notice delivered book=%s notice=%s kind=%s to=%s", book, pending.id, pending.notice.kind.value, tab_id)
     return True
+
+
+def _may_have_arrived(error: Exception) -> bool:
+    """Whether the refusal of the delivery says the notice may be in the tab (`agent_message_unconfirmed`)."""
+    return (isinstance(error, HTTPException) and isinstance(error.detail, dict)
+            and error.detail.get("code") == UNCONFIRMED_CODE)
 
 
 async def _content_of(database: DeckDatabase, notice: Notice, tab_id: str) -> str:

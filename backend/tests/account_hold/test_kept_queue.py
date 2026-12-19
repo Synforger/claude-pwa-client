@@ -41,6 +41,7 @@ def kept(env, monkeypatch):
         env.told.append((sender, receiver, text, reason))
     monkeypatch.setattr(window_hold_wiring, "tell_sender", tell)
     hold_resume._failures.clear()
+    hold_resume._unconfirmed.clear()
     return env
 
 
@@ -242,13 +243,37 @@ def test_a_stop_or_a_cancel_in_the_middle_of_the_typing_leaves_the_mark(marked):
     assert marked.tab.kept_head_typed is not None and marked.tab.kept_messages == [HEAD]
 
 
-def test_a_typing_that_may_have_arrived_is_not_counted_towards_giving_up(marked, monkeypatch):
+def test_a_typing_that_may_have_arrived_is_not_counted_with_the_tries_that_typed_nothing(marked, monkeypatch):
+    # Two looks are fewer than `HEAD_UNCONFIRMED_MAX`: the head stays, whatever its age.
     monkeypatch.setattr(hold_resume.time, "time", lambda: 1000.0 + hold_resume.HEAD_KEPT_MAX_SEC + 1)
     marked.stage = Stage.MAYBE_TYPED
-    for _ in range(hold_resume.HEAD_FAILURES_MAX + 2):
+    for _ in range(hold_resume.HEAD_UNCONFIRMED_MAX - 1):
         run(hold_resume.deliver_kept(marked.tab.id))
         marked.record.write_text("")                                         # the row never shows
     assert marked.tab.kept_messages == [HEAD] and marked.told == []
+
+
+def test_a_head_typed_three_times_with_no_row_is_taken_off_and_its_sender_told_to_check(marked):
+    marked.stage = Stage.MAYBE_TYPED
+    for _ in range(hold_resume.HEAD_UNCONFIRMED_MAX):
+        run(hold_resume.deliver_kept(marked.tab.id))
+        marked.record.write_text("")
+    assert len(marked.typings) == hold_resume.HEAD_UNCONFIRMED_MAX            # it was never typed a fourth time
+    assert marked.tab.kept_messages == [] and marked.tab.kept_head_typed is None
+    [(sender, receiver, text, reason)] = marked.told
+    assert (sender, receiver, reason) == ("ses_sender", marked.tab.id, window_hold_wiring.KEPT_UNCONFIRMED)
+    assert text == HEAD
+    notice = window_hold_wiring.not_delivered_envelope("Tab", HEAD, reason)
+    assert "may have arrived" in notice and "before sending it again" in notice and "did not arrive" not in notice
+
+
+def test_a_delivery_in_between_starts_the_count_of_the_next_head_again(marked):
+    marked.stage = Stage.MAYBE_TYPED
+    run(hold_resume.deliver_kept(marked.tab.id))
+    run(hold_resume.deliver_kept(marked.tab.id))
+    marked.stage = Stage.DELIVERED
+    run(hold_resume.deliver_kept(marked.tab.id))
+    assert marked.tab.kept_messages == [] and marked.told == [] and marked.tab.id not in hold_resume._unconfirmed
 
 
 def test_a_head_marked_by_an_earlier_look_is_not_typed_again_when_the_record_holds_its_words(marked):

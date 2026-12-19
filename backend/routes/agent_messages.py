@@ -676,12 +676,13 @@ async def deliver_staged(tab_id: str, text: str, woke: bool, *, hold: bool = Fal
     return Delivery(taken.stage, error=not_confirmed_refusal(taken.stage))
 
 
-async def deliver_message(tab_id: str, text: str, woke: bool, *, hold: bool = False, sender: str | None = None) -> dict:
-    """Type `text` (= a message already in its envelope) into the tab and press Enter. A tab that `wake_tab` started
-    (`woke`) is only said to have taken it when its record shows the message (after one rescue, see
-    `terminal/receipt.py`); otherwise 409 `agent_message_not_taken`. A tab that was running already gets the plain
-    `pty_send`, whose answer is that of the typing: an answer that says it did not type is refused with the code that
-    tells the sender whether the message may have arrived (`untyped_refusal`).
+async def deliver_message(tab_id: str, text: str, woke: bool, *, hold: bool = False, sender: str | None = None,
+                          confirm: bool = True) -> dict:
+    """Type `text` (= a message already in its envelope) into the tab and press Enter. A tab that was running and a tab
+    that `wake_tab` started (`woke`) take the same check (`terminal/receipt.py`): it is only said to have taken the message
+    when its record shows it. Otherwise the refusal says whether the message may have arrived: 500
+    `agent_message_unconfirmed` (it may be in the tab), 409 `agent_message_receiver_not_ready` (nothing is in the tab: it
+    was not typed, or the text left in the input was wiped). `confirm` false (an ask) does not check.
 
     A tab with a window open (a permission, a question, a plan approval) answers `held: "window"` for a message of
     another tab (`hold`): it is kept and typed when the window closes (`permission_window/window_hold.py`), also for a tab
@@ -690,7 +691,7 @@ async def deliver_message(tab_id: str, text: str, woke: bool, *, hold: bool = Fa
 
     A stop of the backend ends the waits for the record (`terminal/receipt.py`): `BackendStopping` when the text may have
     been typed, `StoppedBeforeTyping` when it was not. The same delivery that answers a stage is `deliver_staged`."""
-    delivery = await deliver_staged(tab_id, text, woke, hold=hold, sender=sender)
+    delivery = await deliver_staged(tab_id, text, woke, hold=hold, sender=sender, confirm=confirm)
     if delivery.stop is not None:
         raise delivery.stop
     if delivery.error is not None:
@@ -699,8 +700,13 @@ async def deliver_message(tab_id: str, text: str, woke: bool, *, hold: bool = Fa
 
 
 def not_confirmed_refusal(stage: Stage) -> tuple[int, str, str]:
-    """The refusal of a typing whose row was not seen (`receipt.confirm_taken`)."""
-    return (409, "agent_message_not_taken", "宛先が受け取りませんでした。 もう一度送ってください")
+    """The refusal of a typing whose row was not seen (`receipt.confirm_taken`): `NOT_TYPED` (the text was wiped from the
+    input, which was seen empty) is `agent_message_receiver_not_ready`, so that the sender may send again; any other stage
+    is `agent_message_unconfirmed`, the one code of every door for a text that may be in the tab."""
+    if stage is Stage.NOT_TYPED:
+        return (409, "agent_message_receiver_not_ready",
+                "宛先の入力欄に連絡が残っていたので消して空けました。 何も届いていません。 もう一度送ってください")
+    return (500, UNCONFIRMED_CODE, UNCONFIRMED_MESSAGE)
 
 
 def untyped_refusal(result: dict) -> tuple[int, str, str]:

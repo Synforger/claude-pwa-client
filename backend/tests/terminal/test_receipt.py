@@ -58,6 +58,14 @@ def test_the_input_box_says_whether_the_text_waits_in_it(box, waits):
     assert receipt.input_waits_text(box, TEXT) is waits
 
 
+@pytest.mark.parametrize("stage, sent", [
+    (Stage.DELIVERED, True), (Stage.MAYBE_TYPED, True), (Stage.NOT_TYPED, False), (Stage.GATED, False),
+])
+def test_a_request_of_the_client_counts_as_sent_unless_nothing_was_typed(stage, sent):
+    # The reading of every caller of `send_to_tab`: a request that may be in the tab is not sent again.
+    assert stage.counts_as_sent is sent
+
+
 # --- the check of a typed message ---
 
 class _Desk(SimpleNamespace):

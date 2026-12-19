@@ -65,6 +65,7 @@ def test_a_failure_the_backend_gave_no_code_for_says_the_message_may_have_arrive
     assert "届いたか確かめられていません [agent_message_unconfirmed]" in family.err
     assert "もう一度送る前に" in family.err
     assert "届いていません" not in family.err.replace("届いたか確かめられていません", "")
+    assert "Bash の時間切れ" in family.err and "宛先の会話に届いているかを確かめてから" in family.err      # also for a cut-off call
 
 
 def test_a_request_the_backend_turned_down_with_no_code_says_nothing_was_sent(family):
