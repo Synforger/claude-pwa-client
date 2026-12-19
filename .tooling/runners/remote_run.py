@@ -1,15 +1,16 @@
 """Start a heavy command on the other machine through `tabs remote-run`, for heavy_run.py.
 
-  tabs remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeout-minutes N] -- <command...>
+  tabs remote-run <machine> --repo <name> --ref <commit> --label <label> [--cwd <folder>] [--timeout-minutes N] \
+      -- <command...>
 
-The other machine runs the command in its own checkout of the repository at the commit, behind its own gate, so what
-runs is the committed work (not the work tree), and nothing is sent on the standard input. It is used only when `tabs`
-lists `remote-run`, when the repository's origin is a row of the platform's repository list, when HEAD is on a branch
-of `origin` (it has been pushed), when the command is run from the repository's root (`remote-run` has no folder to
-run in) and when the label is one `remote-run` takes; otherwise `plan` says in one line why
-the command runs here. The machine names are the client's own, in
-`<platform root>/config/claude-pwa-client/config.json` (`machine_name` for this machine, `agent_message_peers` for the
-others); the repositories are the rows of
+The other machine runs the command in its own checkout of the repository at the commit, behind its own gate, in the
+folder `--cwd` names (written from the repository's root, and left out at the root), so what runs is the committed work
+(not the work tree), and nothing is sent on the standard input. It is used only when `tabs` lists `remote-run`, when the
+repository's origin is a row of the platform's repository list, when HEAD is on a branch of `origin` (it has been
+pushed) and when the label is one `remote-run` takes; otherwise `plan` says in one line why the command runs here. A
+`tabs remote-run` that has no `--cwd` refuses a run with one (77), which then runs here. The machine names are the
+client's own, in `<platform root>/config/claude-pwa-client/config.json` (`machine_name` for this machine,
+`agent_message_peers` for the others); the repositories are the rows of
 `<platform root>/manifest/repos.toml` and `<platform root>/config/platform/repos.toml`, found by their `url`.
 
 The command's exit code is `tabs remote-run`'s. A run that was not taken ends with one line `remote-run: <code>: <why>`
@@ -45,11 +46,13 @@ LOOK_TIMEOUT_SECONDS = 10.0
 
 
 class RemotePlan(NamedTuple):
-    """Where and what a run goes to: the machine, the repository's name in the list and the commit to run at."""
+    """Where and what a run goes to: the machine, the repository's name in the list, the commit to run at and the folder
+    to run in, written from the repository's root (empty at the root)."""
 
     machine: str
     repo: str
     ref: str
+    cwd: str = ""
 
 
 class Started(NamedTuple):
@@ -92,9 +95,6 @@ def plan(where: str, platform_root: Path, folder: Path, label: str, say: Callabl
     if not origin or not head:
         say("this is no repository with an origin")
         return None
-    if _git(folder, "rev-parse", "--show-prefix"):
-        say("the command runs in a folder of the repository, and remote-run runs at its root")
-        return None
     name = repo_name(origin, platform_root)
     if name is None:
         say(f"origin {origin} is on no row of the repository list")
@@ -102,7 +102,7 @@ def plan(where: str, platform_root: Path, folder: Path, label: str, say: Callabl
     if not _git(folder, "branch", "--remotes", "--contains", head):
         say(f"HEAD {head[:9]} is not on origin (not pushed)")
         return None
-    return RemotePlan(machine, name, head)
+    return RemotePlan(machine, name, head, _git(folder, "rev-parse", "--show-prefix").rstrip("/"))
 
 
 def repo_name(origin: str, platform_root: Path) -> str | None:
@@ -126,10 +126,11 @@ def repo_name(origin: str, platform_root: Path) -> str | None:
 
 def start(remote: RemotePlan, label: str, command: list[str], timeout_minutes: float | None) -> Started:
     """Start `tabs remote-run` for the command; its standard error goes on to ours line by line."""
+    folder = ["--cwd", remote.cwd] if remote.cwd else []
     timeout = [] if timeout_minutes is None else ["--timeout-minutes", f"{timeout_minutes:g}"]
     process = subprocess.Popen(
         [TABS_PROGRAM, REMOTE_COMMAND, remote.machine, "--repo", remote.repo, "--ref", remote.ref, "--label", label,
-         *timeout, "--", *command], stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
+         *folder, *timeout, "--", *command], stdin=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True)
     named_codes: list[int] = []
     relay = threading.Thread(target=_relay_lines, args=(process, named_codes), daemon=True)
     relay.start()
