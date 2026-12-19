@@ -18,8 +18,8 @@ function defaultFormat(name, input) {
     ? Object.values(input).find(v => typeof v === 'string' && v.length > 0)
     : null
   const shortLabel = firstString
-    ? `🔧 ${displayName} ${truncate(firstString, SHORT_LABEL_MAX - displayName.length - 4)}`
-    : `🔧 ${displayName}`
+    ? `${displayName} ${truncate(firstString, SHORT_LABEL_MAX - displayName.length - 1)}`
+    : displayName
   return { label, shortLabel }
 }
 

@@ -278,7 +278,6 @@ backend/tests/rollover/test_rollover.py 0.6
 backend/tests/rollover/test_rollover_after_typed.py 0.1
 backend/tests/rollover/test_rollover_operator_waiting.py 0.3
 backend/tests/rollover/test_rollover_read_again.py 0.0
-backend/tests/rollover/test_rollover_wait_not_asked.py 0.2
 backend/tests/rollover/test_tool_shells.py 0.6
 backend/tests/routes/test_accounts_same_login.py 0.0
 backend/tests/routes/test_agent_message_reopen.py 0.1

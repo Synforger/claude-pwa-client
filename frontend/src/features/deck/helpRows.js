@@ -12,7 +12,7 @@ export const HELP_ROWS = {
   turn: ['levels', 'level_defs', 'turn_way', 'turn_drawer', 'turn_talk', 'turn_proposals', 'turn_changed', 'turn_human', 'turn_tab'],
   list: ['levels', 'level_defs', 'states', 'list_columns', 'list_marks', 'list_fold', 'list_write', 'task_bar'],
   kanban: ['kanban_board', 'levels', 'level_defs', 'states', 'kanban_handle', 'kanban_refused', 'kanban_marks', 'task_bar'],
-  gantt: ['levels', 'level_defs', 'gantt_title', 'gantt_bar', 'gantt_red', 'gantt_links', 'gantt_width', 'task_bar'],
+  gantt: ['levels', 'level_defs', 'gantt_title', 'gantt_bar', 'gantt_ends', 'gantt_red', 'gantt_links', 'gantt_width', 'task_bar'],
   calendar: ['levels', 'level_defs', 'states', 'calendar_marks', 'calendar_grid', 'calendar_tasks', 'calendar_bar'],
 }
 

@@ -4,7 +4,7 @@
 // that is gone has no "Talk ›" and a "Take back" button. The notebook is helpers/load_proposals_deck_sample.py; what sticks out of its frame is counted by helpers/overflow.js.
 
 import { test, expect } from '@playwright/test'
-import { declareProposalsDeckBook, dropProposalsDeckBook } from '../../helpers/deck-sample.js'
+import { bringBackSampleDeckBook, declareProposalsDeckBook, dropProposalsDeckBook, holdBackSampleDeckBook } from '../../helpers/deck-sample.js'
 import { seedSession } from '../../helpers/fixture.js'
 import { findOverflows } from '../../helpers/overflow.js'
 import { openClient } from '../../helpers/pwa.js'
@@ -39,8 +39,15 @@ async function look(page, testInfo, name, width) {
 test.describe('golden: the proposals of your turn', () => {
   // the operator reads it in Japanese
   test.use({ locale: 'ja-JP' })
-  test.beforeAll(() => declareProposalsDeckBook(SID))
-  test.afterAll(() => dropProposalsDeckBook())
+  // The proposals counted here are those of this notebook alone: the sample notebook, once another scenario has filled it, holds proposals too.
+  test.beforeAll(() => {
+    holdBackSampleDeckBook()
+    declareProposalsDeckBook(SID)
+  })
+  test.afterAll(() => {
+    dropProposalsDeckBook()
+    bringBackSampleDeckBook()
+  })
 
   for (const width of WIDTHS) {
     test(`a proposal is read from its card and its tree, with no tab id on the screen, at ${width} px`, async ({ page, request }, testInfo) => {

@@ -63,7 +63,7 @@ export function toGridEvents(events, noTitle, tagOf = () => null) {
     start: event.start,
     end: event.end,
     allDay: event.all_day,
-    extendedProps: { tag: event.book ? tagOf(event.book) : null },
+    extendedProps: { tag: event.book ? tagOf(event.book) : null, calendarEvent: event },
     ...colored(event.color || NO_COLOR),
   }))
 }
@@ -82,7 +82,7 @@ const classesOf = (item, today) => [
 /** A day of a row in its level's colour (red when the day has passed, an outline when the row is awaiting confirmation). */
 function dueEvent(book, item, today) {
   const color = LEVEL_COLORS[item.level]
-  const base = { id: `task:${book}:${item.id}`, title: `${STATE_SIGNS[item.state] || ''}${item.title}`, start: item.due, allDay: true, classNames: classesOf(item, today) }
+  const base = { id: `task:${book}:${item.id}`, extendedProps: { row: { book, id: item.id } }, title: `${STATE_SIGNS[item.state] || ''}${item.title}`, start: item.due, allDay: true, classNames: classesOf(item, today) }
   if (isLate(item, today)) return { ...base, ...colored(COLOR_RED) }
   if (item.state === 'provisional') return { ...base, backgroundColor: 'transparent', borderColor: color, textColor: color }
   return { ...base, ...colored(color) }
@@ -91,6 +91,7 @@ function dueEvent(book, item, today) {
 /** The deadline of a row: a red outline, the flag in front. */
 const deadlineEvent = (book, item, today, prefix) => ({
   id: `deadline:${book}:${item.id}`,
+  extendedProps: { row: { book, id: item.id } },
   title: `${prefix}${item.title}`,
   start: item.deadline,
   allDay: true,

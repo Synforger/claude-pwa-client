@@ -468,6 +468,12 @@ export interface PostFileOsOpenResponse {
   opened: boolean
 }
 
+/** GET /file/resolve response */
+export interface GetFileResolveResponse {
+  /** 実物の絶対 path。 どの folder にも無ければ null で、 画面は書かれた文字のままにする */
+  path?: string | null
+}
+
 /** PUT /file request body */
 export interface PutFileRequest {
   path: string
@@ -2868,6 +2874,19 @@ export interface GetDeckOperatorItemsResponse {
         }>
       /** by row id of an open subtask: how many child tabs that took it up (a `started` line of its record) are working now; a subtask with none is left out */
       working_children: Record<string, number>
+    })[]
+}
+
+/** GET /deck/operator/items/{book}/{item}/record response */
+export interface GetDeckOperatorItemsBookItemRecordResponse {
+  ok: boolean
+  events: ({
+      id: number
+      at: string
+      writer_kind: "human" | "tab"
+      writer_id: string
+      kind: string
+      payload: Record<string, unknown>
     })[]
 }
 

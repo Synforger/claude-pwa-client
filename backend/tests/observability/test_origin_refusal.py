@@ -54,6 +54,7 @@ main /extensions
 main /favorites
 main /file
 main /file/raw
+main /file/resolve
 main /file/open
 main /file/view/{path:path}
 main /task-output
@@ -86,6 +87,7 @@ main /deck/operator/books
 main /deck/operator/your-turn
 main /deck/operator/changes
 main /deck/operator/items
+main /deck/operator/items/{book}/{item}/record
 main /deck/operator/outlook
 main /deck/operator/calendar
 main /tickets

@@ -1,5 +1,5 @@
 // The doors of the operator's side of Deck (`/deck/operator/*`) the screen calls: read "your turn", answer a row, confirm a
-// provisional one, decide a proposal whole or one entry of it, take a proposal back, open the tab of a row, read the rows and the 7-day outlook and the calendar, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
+// provisional one, decide a proposal whole or one entry of it, take a proposal back, open the tab of a row, read the rows and the 7-day outlook and the calendar, read the record of a row, put the rows under a parent in a new order. A failure is thrown as `DeckApiError` (the backend's code and a sentence for the operator).
 // The tab doors (`/deck/*`) are not used here: the guard closes the operator's doors to the tabs, and the screen is the only caller.
 
 import { apiFetch } from '../../_common/api.js'
@@ -20,6 +20,7 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookReorderResponse} ReorderResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PostDeckOperatorItemsBookItemStateResponse} StateResponse */
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').PatchDeckOperatorItemsBookItemResponse} ChangeResponse */
+/** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorItemsBookItemRecordResponse} RecordResponse */
 
 // The backend asks Google for every calendar, so the calendar gets longer than the usual request.
 const CALENDAR_TIMEOUT_MS = 20_000
@@ -224,4 +225,14 @@ export function postState({ book, id, to, evidence, reason }) {
  */
 export function patchItem({ book, id, changes }) {
   return call(`/deck/operator/items/${encodeURIComponent(book)}/${id}`, { ...postJson({ changes }), method: 'PATCH' })
+}
+
+/**
+ * The lines of the record of a row, oldest first.
+ * @param {{ book: string, id: number }} row
+ * @param {AbortSignal} [signal]
+ * @returns {Promise<RecordResponse>}
+ */
+export function fetchRecord({ book, id }, signal) {
+  return call(`/deck/operator/items/${encodeURIComponent(book)}/${id}/record`, { signal })
 }

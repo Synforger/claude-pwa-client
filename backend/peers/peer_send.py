@@ -2,8 +2,9 @@
 
 A message gets an id when it is first handed over, and keeps it when it is sent again from the outbox, so that the other
 machine delivers it once even when the first send did arrive and only the answer was lost (`seen_message_ids.py`). A
-message is kept (answer `outbox: true`) when the machine could not be reached or gave no answer, and when messages kept
-earlier for the same machine are still waiting (they go first, `outbox_flush.py`). A machine that answers and refuses
+message is kept (answer `outbox: true`) when the machine could not be reached or gave no answer, when the proxy in front
+of its backend (Tailscale serve) answered that the backend is not there, and when messages kept earlier for the same
+machine are still waiting (they go first, `outbox_flush.py`). A machine that answers and refuses
 gives its refusal back to the sender; nothing is kept for that.
 
 Used by `routes/agent_messages.py` after it has checked the message.
@@ -22,6 +23,12 @@ from backend.peers.peer_call import RELAYED_PATH, PeerReply, call_peer
 from backend.peers.peer_health_judgement import EARLIER_WAITING, error_code, reason_of, unreachable_message
 
 logger = logging.getLogger(__name__)
+
+# What the proxy in front of the other backend (Tailscale serve) answers when the backend behind it does not take the
+# connection (502, 503: the message did not reach it) or took it and did not answer in time (504: it may have). The
+# backend's own errors carry a code (`detail.code`); the proxy's do not.
+_PROXY_NOT_REACHED = (502, 503)
+_PROXY_TIMED_OUT = 504
 
 # The flushes started for a message queued behind earlier ones (= kept here so that they are not collected while running).
 _flushes: set[asyncio.Task] = set()
@@ -65,14 +72,22 @@ async def send(peer_name: str, peer: dict, *, tab: str, sender: str, title: str,
     reply = await call_peer(peer_name, peer, RELAYED_PATH, {
         "to": tab, "from_title": title, "from_session": sender, "text": text, "message_id": entry["id"],
     })
-    if reply.status is None:
+    if reply.status is None or _from_the_proxy(reply):
         record = await peer_health.record_reply(peer_name, peer, reply)
         return _keep(entry, record, reason_of(record), unreachable_message(peer_name, record, datetime.now(timezone.utc)),
-                     maybe_delivered=reply.connected)
+                     maybe_delivered=reply.connected if reply.status is None else reply.status == _PROXY_TIMED_OUT)
     if reply.status != 200:
         _raise_refusal(peer_name, reply)
     await peer_health.record_reply(peer_name, peer, reply)
     return {**reply.body, "to": f"{peer_name}:{reply.body.get('to', tab)}", "operator_said": False}
+
+
+def _from_the_proxy(reply: PeerReply) -> bool:
+    """Whether the answer came from the proxy in front of the other backend, not from the backend: a gateway status with
+    no code of the backend's own."""
+    detail = reply.body.get("detail")
+    has_code = isinstance(detail, dict) and bool(detail.get("code"))
+    return reply.status in (*_PROXY_NOT_REACHED, _PROXY_TIMED_OUT) and not has_code
 
 
 def _raise_refusal(peer_name: str, reply: PeerReply) -> None:

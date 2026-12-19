@@ -101,6 +101,7 @@ import backend.routes.tab_status as tab_status_routes  # noqa: E402
 import backend.routes.device as device_routes  # noqa: E402
 import backend.routes.extensions as extensions_routes  # noqa: E402
 import backend.routes.favorites as favorites_routes  # noqa: E402
+import backend.routes.file_resolve as file_resolve_routes  # noqa: E402
 import backend.routes.files as files_routes  # noqa: E402
 import backend.routes.hooks as hooks_routes  # noqa: E402
 import backend.routes.ide as ide_routes  # noqa: E402
@@ -493,6 +494,10 @@ from backend.observability.server_timing import install as _install_server_timin
 _install_correlation(app)
 _install_server_timing(app)
 
+# 誰も扱わなかった失敗は、 code つきの 500 にして traceback を error log に残す。
+from backend.observability.unhandled_error import install as _install_unhandled_error  # noqa: E402
+_install_unhandled_error(app)
+
 # JSON response の gzip (= 2026-07-27 体感速度)。 携帯 + Tailscale 経由で効く。
 # SSE (= text/event-stream) は対象外なのでライブ更新の滞留は起きない (= 詳細は module docstring)。
 from backend._internal.compression import install as _install_compression  # noqa: E402
@@ -543,6 +548,7 @@ app.include_router(tab_status_routes.router)
 app.include_router(device_routes.router)
 app.include_router(extensions_routes.router)
 app.include_router(favorites_routes.router)
+app.include_router(file_resolve_routes.router)
 app.include_router(files_routes.router)
 app.include_router(hooks_routes.router)
 app.include_router(ide_routes.router)

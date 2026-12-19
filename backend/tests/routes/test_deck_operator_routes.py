@@ -138,3 +138,15 @@ def test_the_operator_is_stopped_by_an_open_dependency_as_a_tab_is(deck_env):
     assert refused.status_code == 409 and refused.json()["detail"]["params"]["codes"] == [f"dependency_open:{ids['task']}"]
     deck_env.screen.post(f"/deck/operator/items/personal/{ids['task']}/state", json={"to": "done", "evidence": "x"})
     assert deck_env.screen.post(f"/deck/operator/items/personal/{waiting}/state", json={"to": "doing"}).status_code == 200
+
+
+def test_the_screen_reads_the_record_of_a_row_as_a_tab_does_and_a_row_that_is_not_there_is_not_found(deck_env):
+    goal = make_tree(deck_env)["goal"]
+    deck_env.screen.patch(f"/deck/operator/items/personal/{goal}", json={"changes": {"deadline": "2099-12-25", "deadline_with": "the customer"}})
+    read = deck_env.screen.get(f"/deck/operator/items/personal/{goal}/record")
+    by_tab = deck_env.client.get(f"/deck/items/personal/{goal}/record", params={"tab": "ses_deck"}).json()["events"]
+    assert read.status_code == 200 and read.json()["events"] == by_tab
+    assert [event["at"] for event in by_tab] == sorted(event["at"] for event in by_tab) and by_tab[-1]["writer_kind"] == "human"
+    missing = deck_env.screen.get("/deck/operator/items/personal/999999/record")
+    assert missing.status_code == 404 and missing.json()["detail"]["code"] == "deck_not_found"
+    assert deck_env.screen.get(f"/deck/operator/items/nowhere/{goal}/record").status_code == 404

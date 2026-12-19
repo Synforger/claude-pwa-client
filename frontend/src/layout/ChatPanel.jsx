@@ -10,6 +10,7 @@
 // ChatPanel 配下に置けない)。 詳細は AppShell.jsx 末尾の F-1 注釈参照。
 import { useEffect, useRef, useMemo, useCallback, useState, useSyncExternalStore } from 'react'
 import { openLinkedPath } from '../features/file-preview/openPath.js'
+import { ReplyTabContext } from '../features/chat/writtenPath.js'
 import {
   subscribe as subscribeUi,
   getSnapshot as getUiSnapshot,
@@ -368,18 +369,20 @@ export default function ChatPanel({ sid }) {
       {/* メッセージ一覧 + ↓ 最新へ。 旧 AppShell の `<div className="messages-container">` 配下を
         F-1 で features/chat/MessageList.jsx に移送 (= ロジック改変ゼロ)。 messages-container CSS
         class は drop (= App.css に該当 rule 無し、 layout 影響なし)。 */}
-      <MessageList
-        scrollerDomRef={scrollerDomRef}
-        onScroll={onScroll}
-        viewMode={listMode}
-        displayMessages={displayMessages}
-        onOpenFile={handleOpenPath}
-        onFork={activeSid && !isApi ? handleFork : null}
-        showScrollBtn={showScrollBtn}
-        hasNew={hasNew}
-        scrollToBottom={scrollToBottom}
-        onTopChange={noteScroll}
-      />
+      <ReplyTabContext.Provider value={activeSid}>
+        <MessageList
+          scrollerDomRef={scrollerDomRef}
+          onScroll={onScroll}
+          viewMode={listMode}
+          displayMessages={displayMessages}
+          onOpenFile={handleOpenPath}
+          onFork={activeSid && !isApi ? handleFork : null}
+          showScrollBtn={showScrollBtn}
+          hasNew={hasNew}
+          scrollToBottom={scrollToBottom}
+          onTopChange={noteScroll}
+        />
+      </ReplyTabContext.Provider>
 
       <AttachmentsBar
         activeSid={activeSid}

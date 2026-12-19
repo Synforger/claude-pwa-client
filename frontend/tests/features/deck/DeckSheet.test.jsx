@@ -1,0 +1,191 @@
+// @vitest-environment jsdom
+//
+// The sheet that comes over the screen when a row or an event is pressed: every field of the row with "none" for an empty one, its record, an "Edit" that writes a field
+// through the door of changes (and the state through the door of states), and the three ways to shut it. A press opens it from the list, the kanban, the gantt and a day of the grid.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
+
+const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetchRecord: vi.fn(), postState: vi.fn(), patchItem: vi.fn() }))
+vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
+
+import DeckSheet from '../../../src/features/deck/DeckSheet.jsx'
+import GanttView from '../../../src/features/deck/GanttView.jsx'
+import KanbanView from '../../../src/features/deck/KanbanView.jsx'
+import ListView from '../../../src/features/deck/ListView.jsx'
+import { applyBoardRead, resetBoard } from '../../../src/features/deck/boardState.js'
+import { DeckApiError } from '../../../src/features/deck/deckApi.js'
+import { resetDeck } from '../../../src/features/deck/deckState.js'
+import { pressEvent } from '../../../src/features/deck/eventPress.js'
+import { resetFolds } from '../../../src/features/deck/foldState.js'
+import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { closeSheet, openRowSheet } from '../../../src/features/deck/sheetState.js'
+import en from '../../../src/i18n/en.json'
+import { setSessions } from '../../../src/state/sessions.js'
+import { OUTLOOK_RESPONSE, TIER_DECK, TODAY, row } from './sampleBoard.js'
+
+const ROWS = [
+  row(1, 'goal', null, 1, 'Ship Deck', { deadline: '2026-12-31', deadline_with: 'the customer', done_condition: 'Deck is used for real' }),
+  row(2, 'project', 1, 1, 'Deck core', { owner: TIER_DECK }),
+  row(3, 'task', 2, 1, 'Doors for the tabs', {
+    state: 'doing', assignee: TIER_DECK, description: 'The doors a tab writes through', recommendation: 'ship it', candidates: ['ship it', 'wait'], estimate_hours: 2, labels: ['backend'],
+    waiting_on: 'Sato', wait_condition: 'the reply comes', due: '2026-12-20', updated_at: '2026-12-19T10:00:00+09:00',
+  }),
+  row(4, 'task', 2, 2, 'Plain task'),
+]
+const RECORD = [
+  { id: 1, at: '2026-12-10T09:00:00+09:00', writer_kind: 'tab', writer_id: TIER_DECK, kind: 'created', payload: { level: 'task', title: 'Doors for the tabs' } },
+  { id: 2, at: '2026-12-11T10:30:00+09:00', writer_kind: 'tab', writer_id: TIER_DECK, kind: 'state_changed', payload: { from: 'todo', to: 'doing' } },
+  { id: 3, at: '2026-12-12T11:00:00+09:00', writer_kind: 'human', writer_id: 'operator', kind: 'dates_changed', payload: { due: { from: '2026-12-18', to: '2026-12-20' } } },
+]
+
+const show = async () => {
+  render(<DeckSheet />)
+  await read()
+}
+const read = () => act(async () => applyBoardRead({ items: { today: TODAY, books: [{ name: 'personal', items: ROWS, links: [], health_advice: {} }] }, outlook: OUTLOOK_RESPONSE }))
+const sheet = () => screen.getByTestId('deck-sheet')
+const fieldOf = (name) => within(sheet()).getByTestId('deck-sheet-fields').querySelector(`[data-field="${name}"]`)
+
+beforeEach(() => {
+  api.fetchItems.mockResolvedValue({ ok: true, today: TODAY, books: [{ name: 'personal', items: ROWS, links: [], health_advice: {} }] })
+  api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
+  api.fetchRecord.mockResolvedValue({ ok: true, events: RECORD })
+})
+
+afterEach(() => {
+  cleanup()
+  act(() => { closeSheet(); resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
+  vi.restoreAllMocks()
+  vi.resetAllMocks()
+})
+
+describe('the sheet of a row', () => {
+  it('is opened by pressing the title of a row in the list, and shows the fields the row holds and "none" for the ones it does not', async () => {
+    render(<><ListView /><DeckSheet /></>)
+    await screen.findByTestId('deck-list-book')
+    fireEvent.click(screen.getAllByTestId('deck-sheet-open').find((node) => node.textContent === 'Doors for the tabs'))
+    expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
+    expect(fieldOf('path').textContent).toContain('Ship Deck › Deck core')
+    expect(fieldOf('description').textContent).toContain('The doors a tab writes through')
+    expect(fieldOf('candidates').textContent).toContain('ship it')
+    expect(fieldOf('wait').textContent).toContain('Sato')
+    expect(fieldOf('labels').textContent).toContain('#backend')
+    expect(fieldOf('due').textContent).toContain('12/20')
+    expect(fieldOf('deliverable').dataset.empty).toBe('1')
+    expect(fieldOf('purpose').dataset.empty).toBe('1')
+  })
+
+  it('writes the record of the row, oldest first, one line for each thing that happened', async () => {
+    await show()
+    act(() => openRowSheet('personal', 3))
+    const lines = await screen.findAllByTestId('deck-sheet-record-line')
+    expect(api.fetchRecord).toHaveBeenCalledWith({ book: 'personal', id: 3 }, expect.anything())
+    expect(lines).toHaveLength(3)
+    expect(lines[0].textContent).toContain('Doors for the tabs')
+    expect(lines[1].textContent).toMatch(/→/)
+    expect(lines[2].textContent).toContain('2026-12-18')
+    expect(lines[2].textContent).toContain('2026-12-20')
+  })
+
+  it('says so when the record cannot be read, and when the row is not in the board', async () => {
+    api.fetchRecord.mockRejectedValue(new DeckApiError('network', '', 0))
+    await show()
+    act(() => openRowSheet('personal', 4))
+    expect(await screen.findByTestId('deck-sheet-record-failed')).toBeTruthy()
+    act(() => openRowSheet('personal', 999))
+    expect(screen.getByTestId('deck-sheet-missing')).toBeTruthy()
+  })
+
+  it('is shut by its cross, by a press outside it and by Escape, and Escape shuts only the sheet', async () => {
+    await show()
+    const shown = () => screen.queryByTestId('deck-sheet')
+    for (const shut of [
+      () => fireEvent.click(screen.getByTestId('deck-sheet-close')),
+      () => fireEvent.click(screen.getByTestId('deck-sheet-overlay')),
+      () => fireEvent.keyDown(document, { key: 'Escape' }),
+    ]) {
+      act(() => openRowSheet('personal', 3))
+      expect(shown()).toBeTruthy()
+      shut()
+      expect(shown()).toBeNull()
+    }
+    act(() => openRowSheet('personal', 3))
+    fireEvent.click(within(sheet()).getByTestId('deck-sheet-body'))
+    expect(shown()).toBeTruthy()
+  })
+})
+
+describe('editing in the sheet', () => {
+  it('writes only the field that was changed, and shows the sheet again as it was read', async () => {
+    api.patchItem.mockResolvedValue({ ok: true })
+    await show()
+    act(() => openRowSheet('personal', 3))
+    fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
+    expect(screen.getByTestId('deck-sheet-edit-description').value).toBe('The doors a tab writes through')
+    fireEvent.change(screen.getByTestId('deck-sheet-edit-description'), { target: { value: 'The doors a tab and the screen write through' } })
+    fireEvent.click(screen.getByTestId('deck-sheet-edit-save'))
+    await waitFor(() => expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 3, changes: { description: 'The doors a tab and the screen write through' } }))
+    await waitFor(() => expect(screen.queryByTestId('deck-sheet-edit')).toBeNull())
+    expect(api.postState).not.toHaveBeenCalled()
+  })
+
+  it('moves the state through its own door, asks for the reason of a cancel, and stays on the form with the reasons of a refusal', async () => {
+    api.postState.mockRejectedValue(new DeckApiError('deck_refused', 'refused', 400, ['dependency_open:7']))
+    await show()
+    act(() => openRowSheet('personal', 3))
+    fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
+    fireEvent.change(screen.getByTestId('deck-sheet-edit-state'), { target: { value: 'cancelled' } })
+    fireEvent.click(screen.getByTestId('deck-sheet-edit-save'))
+    expect((await screen.findByTestId('deck-sheet-refused')).textContent).toMatch(/./)
+    expect(api.postState).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByTestId('deck-sheet-edit-reason'), { target: { value: 'no longer needed' } })
+    fireEvent.click(screen.getByTestId('deck-sheet-edit-save'))
+    await waitFor(() => expect(api.postState).toHaveBeenCalledWith({ book: 'personal', id: 3, to: 'cancelled', reason: 'no longer needed' }))
+    expect(await screen.findByTestId('deck-sheet-edit')).toBeTruthy()
+    expect(api.patchItem).not.toHaveBeenCalled()
+  })
+})
+
+describe('the estimate of a row that has an estimate below it', () => {
+  it('is read with "the sum of the rows below" beside it and is not offered in the form, while the row below is written as before', async () => {
+    api.patchItem.mockResolvedValue({ ok: true })
+    await show()
+    act(() => openRowSheet('personal', 2))
+    expect(fieldOf('estimate').textContent).toContain(en['deck.sheet_estimate_summed'])
+    fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
+    expect(screen.getByTestId('deck-sheet-edit-summed')).toBeTruthy()
+    for (const key of ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']) expect(screen.queryByTestId(`deck-sheet-edit-${key}`)).toBeNull()
+    expect(screen.getByTestId('deck-sheet-edit-actual_hours')).toBeTruthy()
+    act(() => openRowSheet('personal', 3))
+    if (screen.queryByTestId('deck-sheet-edit-open')) fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
+    expect(screen.getByTestId('deck-sheet-edit-estimate_hours')).toBeTruthy()
+    expect(screen.queryByTestId('deck-sheet-edit-summed')).toBeNull()
+  })
+})
+
+describe('what presses the sheet open', () => {
+  it('is the card of the kanban and the title of a row of the gantt', async () => {
+    const view = render(<><KanbanView /><DeckSheet /></>)
+    const card = (await screen.findAllByTestId('deck-kanban-card')).find((node) => node.textContent.includes('Doors for the tabs'))
+    fireEvent.click(within(card).getByTestId('deck-sheet-open'))
+    expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
+    act(() => closeSheet())
+    view.unmount()
+    render(<><GanttView /><DeckSheet /></>)
+    const pick = (await screen.findAllByTestId('deck-gantt-pick')).find((node) => node.textContent === 'Deck core')
+    fireEvent.click(pick)
+    expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Deck core')
+  })
+
+  it('is a day of a row on the grid (the sheet of the row) and an event of a calendar (the sheet of the event, read only)', async () => {
+    await show()
+    act(() => pressEvent({ event: { extendedProps: { row: { book: 'personal', id: 3 } } } }))
+    expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
+    const event = { id: 'e1', book: 'personal', color: '#112233', title: 'Dentist', start: '2026-12-21T10:00:00+09:00', end: '2026-12-21T11:00:00+09:00', all_day: false }
+    act(() => pressEvent({ event: { extendedProps: { calendarEvent: event, tag: null } } }))
+    expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Dentist')
+    expect(within(sheet()).getByTestId('deck-sheet-fields').querySelector('[data-field="event_when"]').textContent).toMatch(/12\/21 \d\d:\d\d – \d\d:\d\d/)
+    expect(screen.queryByTestId('deck-sheet-edit-open')).toBeNull()
+    expect(screen.getByTestId('deck-sheet-event-note')).toBeTruthy()
+  })
+})
