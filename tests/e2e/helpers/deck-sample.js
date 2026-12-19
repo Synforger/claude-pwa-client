@@ -136,3 +136,20 @@ export function declareTalkDeckBook(book, tabs) {
 export function dropTalkDeckBook(book) {
   rmSync(resolve(TALK_DECLARATIONS, `${book}.txt`), { force: true })
 }
+
+// The sixth notebook, of the rows the gantt draws in its different ways (helpers/load_gantt_ends_deck_sample.py): both days, a due day only, a start day only,
+// one day and no day. Declared for the scenario that reads the gantt over it and let go of after.
+export const GANTT_ENDS_BOOK = 'e2e-gantt-ends'
+const GANTT_ENDS_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${GANTT_ENDS_BOOK}.txt`)
+const GANTT_ENDS_BOOK_FILE = resolve(RUNTIME, 'deck', `${GANTT_ENDS_BOOK}.sqlite3`)
+
+/** Declare the gantt-ends notebook to the backend and fill it when it has no rows yet. */
+export function declareGanttEndsDeckBook() {
+  execFileSync(PYTHON, [resolve(__dirname, 'load_gantt_ends_deck_sample.py'), GANTT_ENDS_BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
+  writeFileSync(GANTT_ENDS_DECLARATION, `${GANTT_ENDS_BOOK} ${GANTT_ENDS_BOOK_FILE} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
+}
+
+/** Let the backend forget the gantt-ends notebook: only its declaration goes, the file with its rows stays. */
+export function dropGanttEndsDeckBook() {
+  rmSync(GANTT_ENDS_DECLARATION, { force: true })
+}

@@ -182,6 +182,94 @@ describe('the bars', () => {
   })
 })
 
+describe('a row that has one end only, one day or none', () => {
+  const tagOf = (title) => within(rowOf(title)).queryByTestId('deck-gantt-tag')
+  beforeEach(() => {
+    respondWith([
+      row(1, 'task', null, 1, 'both', { start_planned: '2026-12-08', due: '2026-12-14' }),
+      row(2, 'task', null, 2, 'due only', { due: '2026-12-20' }),
+      row(3, 'task', null, 3, 'late', { due: '2026-12-10', marks: ['due_passed'] }),
+      row(4, 'task', null, 4, 'start only', { start_planned: '2026-12-08' }),
+      row(5, 'task', null, 5, 'start ahead', { start_planned: '2026-12-20' }),
+      row(6, 'task', null, 6, 'one day', { start_planned: '2026-12-18', due: '2026-12-18' }),
+      row(7, 'task', null, 7, 'no days'),
+      row(8, 'task', null, 8, 'far right', { due: '2027-02-10' }),
+      row(9, 'task', null, 9, 'put away', { state: 'someday' }),
+    ], [])
+  })
+
+  it('draws a diamond on the due day of a row with no start, with the due day beside it and no bar from the day it was made', async () => {
+    await show()
+    const diamond = barOf('due only')
+    expect(diamond.getAttribute('data-shape')).toBe('diamond')
+    expect([diamond.getAttribute('data-from'), diamond.getAttribute('data-to')]).toEqual(['15', '15'])
+    expect(diamond.className).toContain('deck-gantt-bar-diamond')
+    expect(tagOf('due only').getAttribute('data-tag')).toBe('diamond')
+    expect(tagOf('due only').textContent).toContain('12/20')
+    expect(tagOf('due only').className).toContain('deck-gantt-tag-after')
+  })
+
+  it('gives a late diamond the red ring a late bar has', async () => {
+    await show()
+    expect(barOf('late').className).toContain('deck-gantt-bar-late')
+  })
+
+  it('draws an open bar from the start to today for a row with no due day, with its start and the want of a due day beside it', async () => {
+    await show()
+    const open = barOf('start only')
+    expect(open.getAttribute('data-shape')).toBe('open')
+    expect([open.getAttribute('data-from'), open.getAttribute('data-to')]).toEqual(['3', '7'])
+    expect(tagOf('start only').getAttribute('data-tag')).toBe('open')
+    expect(tagOf('start only').textContent).toContain('12/8')
+  })
+
+  it('draws an open bar of the least width on the start day when it is after today', async () => {
+    await show()
+    expect([barOf('start ahead').getAttribute('data-from'), barOf('start ahead').getAttribute('data-to')]).toEqual(['15', '18'])
+  })
+
+  it('draws no bar for a row with no day, and a tag at the head of the days that says so', async () => {
+    await show()
+    expect(within(rowOf('no days')).queryByTestId('deck-gantt-bar')).toBeNull()
+    expect(within(rowOf('no days')).queryByTestId('deck-gantt-edge')).toBeNull()
+    expect(tagOf('no days').getAttribute('data-tag')).toBe('none')
+    expect(tagOf('no days').className).toContain('deck-gantt-tag-none')
+  })
+
+  it('draws a row put away with neither a bar nor a tag, and a bar of two days with no tag', async () => {
+    await show()
+    expect(within(rowOf('put away')).queryByTestId('deck-gantt-bar')).toBeNull()
+    expect(tagOf('put away')).toBeNull()
+    expect(tagOf('both')).toBeNull()
+  })
+
+  it('draws a dot for a row of one day, with its day beside it', async () => {
+    await show()
+    expect(barOf('one day').className).toContain('deck-gantt-bar-point')
+    expect(tagOf('one day').getAttribute('data-tag')).toBe('day')
+  })
+
+  it('puts the tag of a shape in the right half of the days to its left', async () => {
+    await show()
+    expect(tagOf('far right').className).toContain('deck-gantt-tag-before')
+  })
+
+  it('writes the days of a row of one end over the chart when its title is pressed, and says "no days" for a row with none', async () => {
+    await show()
+    fireEvent.click(within(rowOf('start only')).getByTestId('deck-gantt-pick'))
+    expect(screen.getByTestId('deck-gantt-picked').textContent).toContain('12/8')
+    fireEvent.click(within(rowOf('no days')).getByTestId('deck-gantt-pick'))
+    expect(screen.getByTestId('deck-gantt-picked').querySelector('.deck-gantt-picked-days').textContent).toBe(tagOf('no days').textContent)
+  })
+
+  it('puts a tag on no row that lies wholly outside the days, where an arrow stands for it', async () => {
+    respondWith([row(1, 'task', null, 1, 'came before', { due: '2026-11-20' })], [])
+    await show()
+    expect(within(rowOf('came before')).getByTestId('deck-gantt-edge').getAttribute('data-edge')).toBe('before')
+    expect(tagOf('came before')).toBeNull()
+  })
+})
+
 describe('the width', () => {
   const days = () => screen.getAllByTestId('deck-gantt-day')
   const labels = () => days().map((day) => day.textContent).filter(Boolean)
@@ -360,7 +448,7 @@ describe('the bar of the task seat', () => {
     await show()
     expect(screen.queryByText('finished')).toBeNull()
     act(() => chooseDisplay({ showClosed: true }))
-    expect(barOf('finished').className).toBe('deck-gantt-bar deck-gantt-level-task')
+    expect(barOf('finished').className).toBe('deck-gantt-bar deck-gantt-level-task deck-gantt-bar-diamond')
     expect(within(rowOf('finished')).getByTestId('deck-gantt-state').textContent).toBe('✓')
     expect(barOf('put away').className).toContain('deck-gantt-bar-cancelled')
     expect(within(rowOf('put away')).getByTestId('deck-gantt-state').textContent).toBe('✕')
