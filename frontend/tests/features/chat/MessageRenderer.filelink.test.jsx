@@ -42,7 +42,11 @@ describe('file paths in a message', () => {
 describe('a path written without its start', () => {
   // the home folder of the Mac, built so that no staged line holds it written out
   const homeFolder = ['', 'Users', 'someone'].join('/')
-  const found = new Map([['tiers/AP/plans/x.md', `${homeFolder}/agent/tiers/AP/plans/x.md`]])
+  const found = new Map([
+    ['tiers/AP/plans/x.md', `${homeFolder}/agent/tiers/AP/plans/x.md`],
+    ['tiers/AP/tiers/クライアントアプリ', `${homeFolder}/agent/tiers/AP/tiers/クライアントアプリ`],
+  ])
+  const askedPaths = () => api.apiFetch.mock.calls.map(([url]) => decodeURIComponent(new URL(url, 'http://x').searchParams.get('path')))
 
   const renderReply = async (text, onOpenFile = vi.fn()) => {
     vi.spyOn(api, 'apiFetch').mockImplementation(async (url) => {
@@ -79,6 +83,29 @@ describe('a path written without its start', () => {
     const { container } = await renderReply('and/or see https://example.com/a/b.html or nowhere/at/all.md')
     expect(container.querySelectorAll('.file-link')).toHaveLength(0)
     expect(container.textContent).toBe('and/or see https://example.com/a/b.html or nowhere/at/all.md')
+  })
+
+  it('links a folder or a branch, whose last name has no extension, as a whole', async () => {
+    const onOpenFile = vi.fn()
+    const { container } = await renderReply('look in tiers/AP/tiers/クライアントアプリ.', onOpenFile)
+    const links = container.querySelectorAll('.file-link')
+    expect([...links].map(el => el.textContent)).toEqual(['tiers/AP/tiers/クライアントアプリ'])
+    fireEvent.click(links[0])
+    expect(onOpenFile).toHaveBeenCalledWith(`${homeFolder}/agent/tiers/AP/tiers/クライアントアプリ`)
+    expect(container.textContent).toBe('look in tiers/AP/tiers/クライアントアプリ.')
+  })
+
+  it('asks about the whole of a name that is not there, and leaves it as written', async () => {
+    const { container } = await renderReply('branch fix/d-units is not a path')
+    expect(askedPaths()).toEqual(['fix/d-units'])
+    expect(container.querySelectorAll('.file-link')).toHaveLength(0)
+    expect(container.textContent).toBe('branch fix/d-units is not a path')
+  })
+
+  it('ends a file at its extension when Japanese is written on without a blank', async () => {
+    const { container } = await renderReply('tiers/AP/plans/x.mdを見て')
+    expect(askedPaths()).toEqual(['tiers/AP/plans/x.md'])
+    expect([...container.querySelectorAll('.file-link')].map(el => el.textContent)).toEqual(['tiers/AP/plans/x.md'])
   })
 
   it('does not ask about the part of a path that starts with ~/ or /Users', async () => {

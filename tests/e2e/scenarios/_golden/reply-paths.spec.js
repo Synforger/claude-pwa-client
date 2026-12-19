@@ -22,10 +22,10 @@ test('golden: reply paths', async ({ page, request }, testInfo) => {
   writeFileSync(join(HOME_FILE_DIR, 'reply-home.md'), '# home\n')
   const absolute = join(AGENT_DIR, 'tiers', 'AP', 'plans', 'x.md')
   const text = [
-    'Relative: tiers/AP/plans/x.md and ./tiers/AP/plans/x.md',
+    'Relative: tiers/AP/plans/x.md and ./tiers/AP/plans/x.md, in the folder tiers/AP/plans',
     `Absolute: ${absolute}`,
     'Home: ~/.cache/cpc-e2e/reply-home.md',
-    'Not paths: and/or, or nowhere/at/all.md',
+    'Not paths: and/or, or nowhere/at/all.md, or the branch fix/d-units',
   ].join('\n\n')
   const seeded = await seedSession(request, 'e2e-chat-golden')
   appendEvent(seeded.jsonl_path, {
@@ -36,10 +36,10 @@ test('golden: reply paths', async ({ page, request }, testInfo) => {
   await openClient(page, { sid: SID })
 
   const links = page.locator('.message .file-link')
-  await expect(links).toHaveCount(4)
+  await expect(links).toHaveCount(5)
   expect(await links.allTextContents()).toEqual([
-    'tiers/AP/plans/x.md', './tiers/AP/plans/x.md', absolute, '~/.cache/cpc-e2e/reply-home.md',
+    'tiers/AP/plans/x.md', './tiers/AP/plans/x.md', 'tiers/AP/plans', absolute, '~/.cache/cpc-e2e/reply-home.md',
   ])
-  await expect(page.locator('.message').filter({ hasText: 'Not paths' })).toContainText('and/or, or nowhere/at/all.md')
+  await expect(page.locator('.message').filter({ hasText: 'Not paths' })).toContainText('and/or, or nowhere/at/all.md, or the branch fix/d-units')
   await page.screenshot({ path: testInfo.outputPath('reply-paths.png') })
 })

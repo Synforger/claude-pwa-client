@@ -44,6 +44,12 @@ def test_the_nearest_folder_that_holds_the_path_wins(client, a_tab, agent_folder
     assert ask(client, a_tab, "./docs/a.md").json() == {"path": str(agent_folder / "docs" / "a.md")}
 
 
+def test_a_folder_is_resolved_like_a_file(client, a_tab, agent_folder):
+    (agent_folder / "docs" / "guide").mkdir(parents=True)
+    assert ask(client, a_tab, "docs/guide").json() == {"path": str(agent_folder / "docs" / "guide")}
+    assert ask(client, a_tab, "fix/d-units").json() == {"path": None}
+
+
 def test_a_path_that_is_nowhere_is_null(client, a_tab):
     assert ask(client, a_tab, "and/or.md").json() == {"path": None}
 
