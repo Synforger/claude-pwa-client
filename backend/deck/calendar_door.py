@@ -31,7 +31,7 @@ async def read_calendar(response: Response, book: str, database: DeckDatabase, t
                         reader: ChangeSource | None = None, now: datetime | None = None) -> dict:
     """The events of the book `book` between `time_from` and `time_to` (ISO 8601 times with their offsets, 62 days apart at
     most). → `{"events": [{"id", "color", "title", "start", "end", "all_day", "location", "description", "guests", "calendar_name",
-    "html_link"}], "unread_calendars": 0}`"""
+    "html_link", "organizer", "meeting_url", "attachments"}], "unread_calendars": 0}`"""
     window = _window_of(time_from, time_to)
     entries, unread = await _read_book(book, database, window, reader, now)
     response.headers["Cache-Control"] = "no-store"
@@ -104,4 +104,6 @@ def _event_of(entry: CalendarEntry) -> dict:
     return {"id": entry.entry_id, "color": entry.color, "title": entry.title, "start": entry.starts_at, "end": entry.ends_at,
             "all_day": entry.all_day, "location": entry.location, "description": entry.description,
             "guests": [{"name": guest.name, "email": guest.email, "response": guest.response} for guest in entry.guests],
-            "calendar_name": entry.calendar_name, "html_link": entry.html_link}
+            "calendar_name": entry.calendar_name, "html_link": entry.html_link,
+            "organizer": {"name": entry.organizer.name, "email": entry.organizer.email} if entry.organizer else None,
+            "meeting_url": entry.meeting_url, "attachments": [{"title": item.title, "url": item.url} for item in entry.attachments]}

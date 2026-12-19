@@ -91,7 +91,9 @@ def test_an_event_is_taken_with_its_id_status_updated_title_start_end_whole_day_
 def test_the_events_are_asked_for_the_fields_the_sheet_shows_and_the_guests_only_by_name_address_and_answer() -> None:
     for field in ("location", "description", "htmlLink", "attendees(displayName,email,responseStatus)", "nextSyncToken", "recurringEventId"):
         assert field in EVENT_FIELDS
-    assert "organizer" not in EVENT_FIELDS and "conferenceData" not in EVENT_FIELDS
+    for field in ("organizer(displayName,email)", "hangoutLink", "conferenceData(entryPoints(entryPointType,uri))", "attachments(title,fileUrl)"):
+        assert field in EVENT_FIELDS
+    assert "recurrence" not in EVENT_FIELDS.replace("recurringEventId", "")
 
 
 def test_an_event_keeps_its_place_its_description_as_text_its_guests_and_the_address_of_its_page() -> None:
@@ -103,11 +105,27 @@ def test_an_event_keeps_its_place_its_description_as_text_its_guests_and_the_add
     assert change.html_link == "https://www.google.com/calendar/event?eid=x"
 
 
+def test_an_event_keeps_its_organizer_the_address_of_its_video_meeting_and_its_attachments() -> None:
+    change = change_of({**TIMED, "organizer": {"displayName": "Cy", "email": "cy@example.com", "self": True}, "hangoutLink": "https://meet.google.com/aaa",
+                        "conferenceData": {"entryPoints": [{"entryPointType": "phone", "uri": "tel:+8100"},
+                                                           {"entryPointType": "video", "uri": "https://zoom.example.com/j/1"}]},
+                        "attachments": [{"title": "Slides", "fileUrl": "https://drive.google.com/file/d/1/view"},
+                                        {"fileUrl": "https://drive.google.com/file/d/2/view"}, {"title": "Local", "fileUrl": "file:///etc/hosts"}, "stray"]})
+    assert tuple(change.organizer) == ("Cy", "cy@example.com", None)
+    assert change.meeting_url == "https://zoom.example.com/j/1"
+    assert [tuple(item) for item in change.attachments] == [("Slides", "https://drive.google.com/file/d/1/view"),
+                                                            ("https://drive.google.com/file/d/2/view", "https://drive.google.com/file/d/2/view")]
+    assert change_of({**TIMED, "hangoutLink": "https://meet.google.com/aaa"}).meeting_url == "https://meet.google.com/aaa"
+    only_phone = {"entryPoints": [{"entryPointType": "phone", "uri": "tel:+8100"}, {"entryPointType": "video", "uri": "http://not-secure.example.com"}]}
+    assert change_of({**TIMED, "conferenceData": only_phone}).meeting_url is None
+
+
 def test_an_event_with_none_of_them_has_nothing_and_an_address_that_is_no_web_address_is_not_kept() -> None:
     bare = change_of(TIMED)
-    assert (bare.location, bare.description, bare.guests, bare.html_link) == (None, None, (), None)
-    odd = change_of({**TIMED, "location": "", "description": "   ", "attendees": "none", "htmlLink": "javascript:alert(1)"})
-    assert (odd.location, odd.description, odd.guests, odd.html_link) == (None, None, (), None)
+    assert (bare.location, bare.description, bare.guests, bare.html_link, bare.organizer, bare.meeting_url, bare.attachments) == (None, None, (), None, None, None, ())
+    odd = change_of({**TIMED, "location": "", "description": "   ", "attendees": "none", "htmlLink": "javascript:alert(1)", "organizer": {},
+                     "hangoutLink": "javascript:alert(2)", "conferenceData": "x", "attachments": [{"fileUrl": "javascript:alert(3)"}]})
+    assert (odd.location, odd.description, odd.guests, odd.html_link, odd.organizer, odd.meeting_url, odd.attachments) == (None, None, (), None, None, None, ())
 
 
 def test_a_read_by_token_sends_the_token_with_no_window_and_gets_deleted_events_too(api) -> None:

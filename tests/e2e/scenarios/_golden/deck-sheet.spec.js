@@ -17,7 +17,8 @@ const ROW_FIELDS = [
   'path', 'description', 'purpose', 'done_condition', 'deliverable', 'done_evidence', 'wait', 'next_step', 'conclusion', 'recommendation', 'candidates', 'answer',
   'estimate', 'actual', 'start_planned', 'start_actual', 'due', 'deadline', 'dependency', 'labels', 'owner', 'assignee',
 ]
-const EVENT_FIELDS = ['event_title', 'event_when', 'event_all_day', 'event_location', 'event_description', 'event_guests', 'event_calendar_name', 'event_book', 'event_color', 'event_id', 'event_link']
+// in the order the sheet reads them: what a person reads first, the fields for the machine last
+const EVENT_FIELDS = ['event_title', 'event_when', 'event_all_day', 'event_location', 'event_meeting', 'event_description', 'event_guests', 'event_organizer', 'event_attachments', 'event_calendar_name', 'event_link', 'event_book', 'event_color', 'event_id']
 // From this width of the screen the sheet is a plate at the right with the screen beside it; below it the sheet fills the screen.
 const WIDE_FROM_PX = 720
 // What is written differs at each run: the notebook is kept between the runs of the two browsers, and a field written with the value it has is no change.
@@ -112,7 +113,11 @@ test.describe('the sheet', () => {
     await page.locator('[data-testid=deck-week-grid] .fc-event', { hasText: EVENT }).first().click()
     await expect(sheet(page).locator('[data-testid=deck-sheet-title]')).toHaveText(EVENT)
     for (const name of EVENT_FIELDS) await expect(fieldOf(page, name)).toHaveCount(1)
+    expect(await sheet(page).locator('[data-testid=deck-sheet-field]').evaluateAll((nodes) => nodes.map((node) => node.dataset.field))).toEqual(EVENT_FIELDS)
     await expect(fieldOf(page, 'event_title')).toContainText(EVENT)
+    await expect(fieldOf(page, 'event_meeting').locator('a')).toHaveAttribute('href', 'https://meet.google.com/dnt-visit-now')
+    await expect(fieldOf(page, 'event_organizer')).toContainText('Dr. Mori')
+    await expect(fieldOf(page, 'event_attachments').locator('a')).toHaveText(['Intake form', 'X-ray list'])
     await expect(fieldOf(page, 'event_location')).toContainText('Clinic, 2nd floor')
     await expect(fieldOf(page, 'event_description')).toContainText('Bring the insurance card')
     await expect(fieldOf(page, 'event_description').locator('p')).toHaveCount(14)

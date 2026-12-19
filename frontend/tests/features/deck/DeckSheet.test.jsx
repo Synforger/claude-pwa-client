@@ -166,6 +166,8 @@ describe('what presses the sheet open', () => {
     const event = {
       id: 'e1', book: 'personal', color: '#112233', title: 'Dentist', start: '2026-12-21T10:00:00+09:00', end: '2026-12-21T11:00:00+09:00', all_day: false,
       location: 'Clinic', description: 'Bring the card\nand the x-rays', calendar_name: 'Family', html_link: 'https://www.google.com/calendar/event?eid=x',
+      organizer: { name: 'Cy', email: 'cy@example.com' }, meeting_url: 'https://meet.google.com/aaa',
+      attachments: [{ title: 'Slides', url: 'https://drive.google.com/file/d/1/view' }],
       guests: [{ name: 'Aki', email: 'aki@example.com', response: 'accepted' }, { name: null, email: 'bo@example.com', response: 'needsAction' }],
     }
     act(() => pressEvent({ event: { extendedProps: { calendarEvent: event, tag: null } } }))
@@ -177,8 +179,14 @@ describe('what presses the sheet open', () => {
     expect([...field('event_description').querySelectorAll('p')].map((line) => line.textContent)).toEqual(['Bring the card', 'and the x-rays'])
     expect([...field('event_guests').querySelectorAll('p')].map((line) => line.textContent)).toEqual(['Aki (going)', 'bo@example.com'])
     expect(field('event_calendar_name').textContent).toContain('Family')
-    const link = field('event_link').querySelector('a')
-    expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual(['https://www.google.com/calendar/event?eid=x', '_blank', 'noopener noreferrer'])
+    expect(field('event_organizer').textContent).toContain('Cy')
+    const opened = (name) => {
+      const link = field(name).querySelector('a')
+      return [link.textContent, link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]
+    }
+    expect(opened('event_link')).toEqual(['Open in the calendar', 'https://www.google.com/calendar/event?eid=x', '_blank', 'noopener noreferrer'])
+    expect(opened('event_meeting')).toEqual(['Join the meeting', 'https://meet.google.com/aaa', '_blank', 'noopener noreferrer'])
+    expect(opened('event_attachments')).toEqual(['Slides', 'https://drive.google.com/file/d/1/view', '_blank', 'noopener noreferrer'])
     expect(screen.queryByTestId('deck-sheet-event-note')).toBeNull()
   })
 })

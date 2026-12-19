@@ -3,20 +3,24 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from backend.google_calendar.calendar_attachment import CalendarAttachment
 from backend.google_calendar.calendar_guest import CalendarGuest
 from backend.google_calendar.plain_text import plain_text_of
 
 #: The `status` Google gives an event that was deleted (or one instance of a repeating event that was cancelled).
 CANCELLED_STATUS = "cancelled"
-#: What the address of an event must begin with to be kept.
+#: What an address (of an event's page, a meeting or an attachment) must begin with to be kept.
 WEB_ADDRESS_PREFIX = "https://"
+#: The kind of entry point of a conference that joins the meeting by video.
+VIDEO_ENTRY_POINT = "video"
 
 
 class CalendarChange(NamedTuple):
     """An event as it stands now, or the news that it is gone (`deleted`; then only `id` is held, since Google may give
     nothing else of a deleted event). `start` and `end` are as Google gives them: a time with its offset, or for an event of
     whole days a date, where `end` is the day after the last one. `location`, `description` (as plain text), `guests` and `html_link`
-    (the address of the event in the calendar's own page) are None, or empty, where the event has none."""
+    (the address of the event in the calendar's own page), `organizer` (a guest with no answer), `meeting_url` (the address that joins the
+    video meeting of the event) and `attachments` are None, or empty, where the event has none."""
 
     id: str
     deleted: bool
@@ -30,6 +34,9 @@ class CalendarChange(NamedTuple):
     description: str | None = None
     guests: tuple[CalendarGuest, ...] = ()
     html_link: str | None = None
+    organizer: CalendarGuest | None = None
+    meeting_url: str | None = None
+    attachments: tuple[CalendarAttachment, ...] = ()
 
 
 def change_of(item: object) -> CalendarChange | None:
@@ -52,7 +59,8 @@ def change_of(item: object) -> CalendarChange | None:
     return CalendarChange(event_id, False, _text_or_none(item.get("updated")), _text_or_none(item.get("summary")) or "",
                           starts_at, ends_at, all_day, _text_or_none(item.get("recurringEventId")),
                           _text_or_none(item.get("location")), _description_of(item.get("description")), _guests_of(item.get("attendees")),
-                          _link_or_none(item.get("htmlLink")))
+                          _link_or_none(item.get("htmlLink")), _organizer_of(item.get("organizer")), _meeting_url_of(item),
+                          _attachments_of(item.get("attachments")))
 
 
 def _text_or_none(value: object) -> str | None:
@@ -76,3 +84,30 @@ def _guests_of(value: object) -> tuple[CalendarGuest, ...]:
 def _link_or_none(value: object) -> str | None:
     """The address of the event, kept only when it is a web address (it is opened from the screen)."""
     return value if isinstance(value, str) and value.startswith(WEB_ADDRESS_PREFIX) else None
+
+
+def _organizer_of(value: object) -> CalendarGuest | None:
+    """The organizer in Google's `organizer`; None when it names neither a name nor an address."""
+    if not isinstance(value, dict):
+        return None
+    name, email = _text_or_none(value.get("displayName")), _text_or_none(value.get("email"))
+    return CalendarGuest(name, email, None) if name or email else None
+
+
+def _meeting_url_of(item: dict) -> str | None:
+    """The address that joins the video meeting: the video entry point of the conference, else Google Meet's own link."""
+    conference = item.get("conferenceData")
+    entry_points = conference.get("entryPoints") if isinstance(conference, dict) else None
+    for entry_point in entry_points if isinstance(entry_points, list) else []:
+        if isinstance(entry_point, dict) and entry_point.get("entryPointType") == VIDEO_ENTRY_POINT:
+            if address := _link_or_none(entry_point.get("uri")):
+                return address
+    return _link_or_none(item.get("hangoutLink"))
+
+
+def _attachments_of(value: object) -> tuple[CalendarAttachment, ...]:
+    """The attachments in Google's `attachments`; one whose address is no web address is left out."""
+    if not isinstance(value, list):
+        return ()
+    attachments = [(item.get("title"), _link_or_none(item.get("fileUrl"))) for item in value if isinstance(item, dict)]
+    return tuple(CalendarAttachment(_text_or_none(title) or address, address) for title, address in attachments if address)

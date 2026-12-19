@@ -1293,7 +1293,7 @@ class GetDeckOutlookResponse(BaseModel):
 class GetDeckCalendarResponse(BaseModel):
     """GET /deck/calendar response"""
     model_config = ConfigDict(extra="forbid")
-    events: list[dict[str, Any]]  # id, color, title, start, end, all_day and what the calendar holds of the event: location (text or null), description (plain text or null), guests ([{name, email, response}], empty for none), calendar_name and html_link (the address of the event in the calendar's own page; null for none). An event only Deck has holds none of them
+    events: list[dict[str, Any]]  # id, color, title, start, end, all_day and what the calendar holds of the event: location (text or null), description (plain text or null), guests ([{name, email, response}], empty for none), calendar_name, html_link (the address of the event in the calendar's own page; null for none), organizer ({name, email} or null), meeting_url (the address that joins its video meeting; null for none) and attachments ([{title, url}], empty for none). Every address begins with https://. An event only Deck has holds none of them
     unread_calendars: int
 
 
@@ -1382,7 +1382,7 @@ class GetDeckOperatorOutlookResponse(BaseModel):
 class GetDeckOperatorCalendarResponse(BaseModel):
     """GET /deck/operator/calendar response"""
     model_config = ConfigDict(extra="forbid")
-    events: list[dict[str, Any]]  # id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link (as in GET /deck/calendar)
+    events: list[dict[str, Any]]  # id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link, organizer, meeting_url, attachments (as in GET /deck/calendar)
     unread_calendars: int  # the calendars that could not be read, over the books
     books: list[dict[str, Any]]  # one line for each book read: how many of its calendars could not be read, and the code its read failed with (null when it was read)
 

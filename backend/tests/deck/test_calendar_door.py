@@ -63,9 +63,12 @@ def test_the_first_open_reads_the_calendars_and_answers_the_fields_of_an_event_a
          "end": "2026-12-15T11:00:00+09:00", "all_day": False, "location": f"{MARK} room 4", "description": f"{MARK} agenda\nsecond line",
          "guests": [{"name": f"{MARK} Aki", "email": "aki@example.com", "response": "accepted"},
                     {"name": None, "email": "bo@example.com", "response": None}],
-         "calendar_name": "Work", "html_link": "https://www.google.com/calendar/event?eid=abc"},
+         "calendar_name": "Work", "html_link": "https://www.google.com/calendar/event?eid=abc",
+         "organizer": {"name": f"{MARK} Cy", "email": "cy@example.com"}, "meeting_url": "https://meet.google.com/abc-defg-hij",
+         "attachments": [{"title": f"{MARK} slides", "url": "https://drive.google.com/file/d/1/view"}]},
         {"id": "w2", "color": "#9fe1e7", "title": f"{MARK} trip", "start": "2026-12-17", "end": "2026-12-19", "all_day": True,
-         "location": None, "description": None, "guests": [], "calendar_name": "Work", "html_link": None}]}
+         "location": None, "description": None, "guests": [], "calendar_name": "Work", "html_link": None, "organizer": None,
+         "meeting_url": None, "attachments": []}]}
     assert response.headers["cache-control"] == "no-store"
 
 

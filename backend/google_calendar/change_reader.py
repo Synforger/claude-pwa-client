@@ -30,9 +30,12 @@ EVENTS_PER_PAGE = 2500
 MAX_PAGES = 20
 #: The HTTP status Google answers a sync token it no longer knows with.
 SYNC_TOKEN_GONE_STATUS = 410
-#: What is asked of each event: its times and title, and its place, description, guests (name, address, answer) and the address of its page.
+#: What is asked of each event: its times and title, its place, description, guests (name, address, answer) and the address of its page, its
+#: organizer (name, address), the address that joins its video meeting and its attachments (title, address). A repeating event is read as single
+#: events (`singleEvents`), so its rule (`recurrence`) is not asked for: an event is kept with the id of the series it belongs to.
 EVENT_FIELDS = ("nextPageToken,nextSyncToken,items(id,status,updated,summary,start,end,recurringEventId,location,description,htmlLink,"
-                "attendees(displayName,email,responseStatus))")
+                "attendees(displayName,email,responseStatus),organizer(displayName,email),hangoutLink,"
+                "conferenceData(entryPoints(entryPointType,uri)),attachments(title,fileUrl))")
 
 
 class CalendarSource(NamedTuple):

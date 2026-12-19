@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import NamedTuple
 
+from backend.google_calendar.calendar_attachment import CalendarAttachment
 from backend.google_calendar.calendar_guest import CalendarGuest
 
 #: The calendar an entry that only Deck has belongs to. It is no id Google gives a calendar, so a sync never meets it.
@@ -17,7 +18,8 @@ class CalendarEntry(NamedTuple):
     entry of whole days a date, where `ends_at` is the day after the last one. `deck_only` marks an entry no calendar has: a
     sync neither overwrites nor deletes it. The rest is what the calendar holds of the event, empty where it holds nothing (and for an
     entry only Deck has): `location`, `description` (plain text), `guests`, `html_link` (the address of the event in the calendar's own
-    page) and `calendar_name` (the name of the calendar it is in)."""
+    page), `calendar_name` (the name of the calendar it is in), `organizer` (a guest with no answer), `meeting_url` (the address that
+    joins its video meeting) and `attachments`."""
 
     entry_id: str
     calendar_id: str
@@ -34,6 +36,9 @@ class CalendarEntry(NamedTuple):
     guests: tuple[CalendarGuest, ...] = ()
     html_link: str | None = None
     calendar_name: str | None = None
+    organizer: CalendarGuest | None = None
+    meeting_url: str | None = None
+    attachments: tuple[CalendarAttachment, ...] = ()
 
 
 class CalendarSyncState(NamedTuple):

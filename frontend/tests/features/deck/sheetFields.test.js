@@ -79,12 +79,20 @@ describe('the fields of the sheet of an event', () => {
     const fields = Object.fromEntries(eventFields(event, { t, bookName: (book) => `book:${book}` }).map(({ key, lines }) => [key, lines]))
     expect(fields).toMatchObject({ event_title: ['Weekly'], event_book: ['book:company'], event_color: ['#112233'], event_id: ['e1'], event_all_day: ['deck.sheet_no'] })
     expect(eventFields({ ...event, title: '', color: null, book: undefined }, { t, bookName: String }).filter(({ lines }) => lines.length === 0).map(({ key }) => key))
-      .toEqual(['event_title', 'event_location', 'event_description', 'event_guests', 'event_calendar_name', 'event_book', 'event_color', 'event_link'])
+      .toEqual(['event_title', 'event_location', 'event_meeting', 'event_description', 'event_guests', 'event_organizer', 'event_attachments', 'event_calendar_name', 'event_link',
+        'event_book', 'event_color'])
   })
 
-  it('gives the place, the description by its lines, the guests by name with their answer, the calendar and the link of the page', () => {
+  it('reads what a person reads above what is for the machine', () => {
+    expect(eventFields(event, { t, bookName: String }).map(({ key }) => key)).toEqual(['event_title', 'event_when', 'event_all_day', 'event_location', 'event_meeting',
+      'event_description', 'event_guests', 'event_organizer', 'event_attachments', 'event_calendar_name', 'event_link', 'event_book', 'event_color', 'event_id'])
+  })
+
+  it('gives the place, the description by its lines, the guests by name with their answer, the organizer, the attachments, the calendar and the links', () => {
     const body = {
       location: 'Room 4', description: 'One\n\nThree', calendar_name: 'Work', html_link: 'https://www.google.com/calendar/event?eid=x',
+      meeting_url: 'https://meet.google.com/aaa', organizer: { name: null, email: 'cy@x' },
+      attachments: [{ title: 'Slides', url: 'https://drive.google.com/file/d/1/view' }, { title: 'Bad', url: 'javascript:alert(1)' }],
       guests: [{ name: 'Aki', email: 'a@x', response: 'accepted' }, { name: 'Bo', email: 'b@x', response: 'declined' }, { name: null, email: 'c@x', response: 'tentative' },
         { name: 'Di', email: 'd@x', response: 'needsAction' }, { name: null, email: null, response: null }],
     }
@@ -92,14 +100,18 @@ describe('the fields of the sheet of an event', () => {
     expect(fields.event_location.lines).toEqual(['Room 4'])
     expect(fields.event_description).toMatchObject({ lines: ['One', '', 'Three'], scroll: true })
     expect(fields.event_guests.lines).toEqual(['Aki (deck.sheet_guest_accepted)', 'Bo (deck.sheet_guest_declined)', 'c@x (deck.sheet_guest_tentative)', 'Di'])
+    expect(fields.event_organizer.lines).toEqual(['cy@x'])
     expect(fields.event_calendar_name.lines).toEqual(['Work'])
-    expect(fields.event_link).toMatchObject({ lines: ['deck.sheet_event_open'], href: body.html_link })
+    expect(fields.event_link.lines).toEqual([{ text: 'deck.sheet_event_open', href: body.html_link }])
+    expect(fields.event_meeting.lines).toEqual([{ text: 'deck.sheet_event_join', href: body.meeting_url }])
+    expect(fields.event_attachments.lines).toEqual([{ text: 'Slides', href: 'https://drive.google.com/file/d/1/view' }])
   })
 
   it('opens a link only when it is a web address', () => {
-    const link = (html_link) => eventFields({ ...event, html_link }, { t, bookName: String }).find(({ key }) => key === 'event_link')
-    expect(link('javascript:alert(1)')).toMatchObject({ lines: [], href: null })
-    expect(link(null)).toMatchObject({ lines: [], href: null })
+    const lines = (key, change) => eventFields({ ...event, ...change }, { t, bookName: String }).find((field) => field.key === key).lines
+    expect(lines('event_link', { html_link: 'javascript:alert(1)' })).toEqual([])
+    expect(lines('event_link', { html_link: null })).toEqual([])
+    expect(lines('event_meeting', { meeting_url: 'http://meet.example.com/a' })).toEqual([])
   })
 
   it('writes the time of one day, of two days, and the days of a whole-day event (whose end is the day after the last)', () => {

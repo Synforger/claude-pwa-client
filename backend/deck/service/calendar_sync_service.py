@@ -144,7 +144,7 @@ def _keep(connection: sqlite3.Connection, calendar: CalendarSource, change: Cale
         return
     entry = CalendarEntry(change.id, calendar.id, calendar.color, change.title, change.start, change.end, change.all_day,
                           change.recurring_event_id, change.updated, False, change.location, change.description, change.guests,
-                          change.html_link, calendar.name)
+                          change.html_link, calendar.name, change.organizer, change.meeting_url, change.attachments)
     calendar_rows.put_synced_entry(connection, entry, span, at)
 
 

@@ -49,8 +49,12 @@ Google for an event's id, title, start and end only (no description, place or gu
 nothing but the access token, in memory.
 
 Deck's books are the exception, and only theirs: the events they keep also hold the place, the description (as plain text), the
-guests (name, address and answer), the name of the calendar and the address of the event's page, for the sheet of an event. They stay in
-the book's own file, inside the folder of its boundary, and are never logged: see [the calendar of Deck](deck.md#予定).
+guests (name, address and answer), the organizer, the address that joins the video meeting, the attachments (title and address), the name
+of the calendar and the address of the event's page, for the sheet of an event. They stay in the book's own file, inside the folder of its
+boundary, and are never logged: see [the calendar of Deck](deck.md#予定). Three more things a calendar holds of an event are not asked
+for, each for a reason: the rule of a repeating event (a repeating event is read as single events, each with its own time and the id of its
+series, so no rule is needed to draw or read one), the reminders (they belong to the calendar's own notifications, which this machine does
+not send) and the colour id of an event (the sheet shows the colour of the calendar, which the book already keeps).
 
 ## The endpoint
 
