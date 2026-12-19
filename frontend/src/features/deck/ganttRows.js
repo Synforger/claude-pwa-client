@@ -2,7 +2,7 @@
 // into one line of their own, which stands one level inside its task as the subtasks do): each row with the levels above it (for the lines at the left), its bar and what the bar says of it. A goal's
 // and a project's bar is a summary of what stands under it. The folds are the list's. No screen, no request.
 
-import { coverOf, placeBar, spanOf } from './ganttBar.js'
+import { coverOf, isUndated, placeBar, spanOf } from './ganttBar.js'
 import { listTree } from './listTree.js'
 import { questionsOf } from './listStats.js'
 
@@ -20,6 +20,7 @@ const SUMMARY_LEVELS = new Set(['goal', 'project'])
  * @property {boolean} isSummary the bar sums up the rows below (a goal, a project)
  * @property {boolean} isLate the row is open and past its due day or deadline
  * @property {ReturnType<typeof spanOf>} span null when the row has no bar
+ * @property {boolean} noDate a task or a subtask that has no day at all: no bar, and a tag that says so
  * @property {ReturnType<typeof placeBar> | null} bar
  * @property {{ count: number, first: string | null }} asked on the line of subtasks: how many wait for the operator
  */
@@ -41,12 +42,12 @@ function rowOf(node, book, guides, range, options) {
   const span = item.permanent_key ? null : isSummary ? coverOf(spansBelow(node, options), item.deadline || null) : spanOf(item, options)
   return {
     key: `${book}:${item.id}`, kind: item.level, item, node, book, guides, isSummary, isLate: !isSummary && isLate(item),
-    span, bar: span ? placeBar(span, range) : null, asked: null,
+    span, bar: span ? placeBar(span, range) : null, noDate: !isSummary && !item.permanent_key && isUndated(item, options), asked: null,
   }
 }
 
 function subsRow(node, book, guides) {
-  return { key: `${book}:${node.item.id}:subs`, kind: 'subs', item: node.item, node, book, guides: [...guides, 'subtask'], isSummary: false, isLate: false, span: null, bar: null, asked: questionsOf(node.children) }
+  return { key: `${book}:${node.item.id}:subs`, kind: 'subs', item: node.item, node, book, guides: [...guides, 'subtask'], isSummary: false, isLate: false, span: null, bar: null, noDate: false, asked: questionsOf(node.children) }
 }
 
 function walk(nodes, book, above, range, options, out) {

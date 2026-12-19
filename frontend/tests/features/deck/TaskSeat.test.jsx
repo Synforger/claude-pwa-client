@@ -119,7 +119,7 @@ describe('the bar', () => {
     panel = screen.getByTestId('deck-help-panel')
     expect(screen.getAllByTestId('deck-help-panel')).toHaveLength(1)
     expect(panel.getAttribute('data-screen')).toBe('gantt')
-    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'gantt_title', 'gantt_bar', 'gantt_red', 'gantt_links', 'gantt_width', 'task_bar'])
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'gantt_title', 'gantt_bar', 'gantt_ends', 'gantt_red', 'gantt_links', 'gantt_width', 'task_bar'])
   })
 
   it('tells in the help of the gantt what red, the flag and the two lines of dependence mean', async () => {
