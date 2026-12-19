@@ -31,11 +31,11 @@ beforeEach(() => setLang('ja'))
 afterEach(() => cleanup())
 
 describe('MachineLoadBandView', () => {
-  it.each(['narrow', 'stop'])('shows the state and the load against the line in one line in %s', (state) => {
+  it.each([['narrow', '制限'], ['stop', '停止']])('shows the state and the load against the line in one line in %s', (state, word) => {
     const { container } = render(<MachineLoadBandView answer={answer(state)} />)
     expect(band(container).dataset.state).toBe(state)
     expect(band(container).className).toContain(`machine-load-${state}`)
-    expect(container.textContent).toContain(state)
+    expect(container.textContent).toContain(word)
     expect(container.textContent).toContain('負荷 6.5 / 線 6.0')
     expect(container.querySelectorAll('.machine-load-row')).toHaveLength(1)
   })
