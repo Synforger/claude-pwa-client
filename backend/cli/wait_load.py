@@ -31,12 +31,12 @@ from backend.machine_load.line_config import read_line_config
 from backend.machine_load.line_judge import UNDER
 from backend.machine_load.line_state import read_line_state
 
-USAGE = 'tabs wait-load "<what to do when the load is back under the line>"'
+USAGE = 'tabs wait-load "<線の下に戻ったら何をするか>"'
 #: How much of the sentence is kept
 SENTENCE_CHARS = 300
 
-NO_ROOT = "AGENT_PLATFORM_ROOT is not set, so nothing reads the record and nobody could wake this tab"
-NO_TAB = "PWA_SID is not set: this is not a tab of the client, so it could not be woken"
+NO_ROOT = "AGENT_PLATFORM_ROOT がありません。記録を読む backend が無いので、このタブは起こせません"
+NO_TAB = "PWA_SID がありません。client のタブの中から打ってください (起こす先が無いため)"
 IS_UNDER = "今は線の下です。流してください"
 ALREADY_ASKED = "既に頼んであります"
 ASKED = "線の下に戻ったら起こします"
@@ -48,7 +48,7 @@ def run(argv: Sequence[str], env: Mapping[str, str] | None = None, *, now: float
     env = os.environ if env is None else env
     sentence = argv[0].strip() if len(argv) == 1 else ""
     if not sentence:
-        return _fail(f"usage: {USAGE}")
+        return _fail(f"使い方: {USAGE}")
     sentence = sentence[:SENTENCE_CHARS]
     if not env.get("AGENT_PLATFORM_ROOT"):
         return _fail(NO_ROOT)
@@ -74,7 +74,7 @@ def run(argv: Sequence[str], env: Mapping[str, str] | None = None, *, now: float
                    "tab": tab, "cwd": os.getcwd(), "command": sentence, "kind": WAIT_KIND}
             handle.write(json.dumps(row, ensure_ascii=False) + "\n")
     except OSError as error:
-        return _fail(f"the record of stopped calls could not be written: {error}")
+        return _fail(f"止めた記録に書けませんでした: {error}")
     print(ASKED)
     return 0
 

@@ -94,7 +94,7 @@ def test_a_sentence_that_is_not_one_word_group_is_a_usage_error(tmp_path, capsys
     assert wait_load.run([], _env(tmp_path), now=NOW) == 1
     assert wait_load.run(["  "], _env(tmp_path), now=NOW) == 1
     assert wait_load.run(["a", "b"], _env(tmp_path), now=NOW) == 1
-    assert capsys.readouterr().err.count("usage:") == 3 and _rows(tmp_path) == []
+    assert capsys.readouterr().err.count("使い方:") == 3 and _rows(tmp_path) == []
 
 
 def test_without_a_tab_it_is_an_error(tmp_path, capsys):
