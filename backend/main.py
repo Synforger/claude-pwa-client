@@ -326,6 +326,9 @@ async def lifespan(app: FastAPI):
     # 眠り: 設定に `sleep` を書いた agent の静かなタブの claude を終わらせ、 同じ会話で起こせる形にする
     # (= `backend/sleep/`。 設定の無い agent のタブには何もしない)。
     sleep_task = asyncio.create_task(sleep.sleep_loop())
+    # 眠りの逼迫: メモリの判定を 15 秒おきに読み、 機械が逼迫している間は静かなタブを 1 本ずつ眠らせる (= `backend/sleep/memory_watch.py`)。
+    # 眠りの見回りの周が長くなっても止まらないよう、 周の外に置く。
+    memory_task = asyncio.create_task(sleep.memory_loop())
 
     # 温め: 設定に `warm` を書いた agent の黙ったタブに、 cache が切れる前に短い 1 通を打つ (= `backend/cache_warm/`)。
     warm_task = asyncio.create_task(cache_warm.warm_loop())
@@ -451,6 +454,7 @@ async def lifespan(app: FastAPI):
     if launch_check_task is not None:
         launch_check_task.cancel()
     sleep_task.cancel()
+    memory_task.cancel()
     warm_task.cancel()
     fallback_task.cancel()
     hold_task.cancel()
@@ -469,7 +473,7 @@ async def lifespan(app: FastAPI):
     prompt_detector_task.cancel()
     loop_stall_task.cancel()
     served_names_task.cancel()
-    for _t in (blocker_monitor_task, uploads_gc_task, maintenance_task, rollover_task, sleep_task, warm_task, fallback_task,
+    for _t in (blocker_monitor_task, uploads_gc_task, maintenance_task, rollover_task, sleep_task, memory_task, warm_task, fallback_task,
                hold_task, resume_task, error_resume_task, child_watch_task, ticket_relocate_task, ticket_move_task, stray_standing_task, standing_words_task, child_agent_tiers_task, *deck_tasks, load_watch_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, prompt_detector_task,
                loop_stall_task, served_names_task):
         try:

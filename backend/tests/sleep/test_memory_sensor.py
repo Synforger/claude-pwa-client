@@ -1,5 +1,5 @@
-"""Reading how short of memory the machine is (`sleep/memory_sensor.py`): the pressure level and the swap read back
-since the previous look, from `vm_stat`'s page count."""
+"""Reading the swap of the machine (`sleep/memory_sensor.py`): what was read back since the previous look, from
+`vm_stat`'s page count, and what is in use."""
 from __future__ import annotations
 
 import subprocess
@@ -19,7 +19,6 @@ Swapouts:                                 99.
 def _darwin(monkeypatch):
     monkeypatch.setattr(m.sys, "platform", "darwin")
     monkeypatch.setattr(m, "_last_swapins", None)
-    monkeypatch.setattr(m, "read_level", lambda: 2)
 
 
 def _vm_stat(monkeypatch, *outputs: str) -> None:
@@ -30,7 +29,7 @@ def _vm_stat(monkeypatch, *outputs: str) -> None:
 def test_the_swap_read_back_is_the_page_count_since_the_previous_look_times_the_page_size(monkeypatch):
     _vm_stat(monkeypatch, VM_STAT.format(swapins=1000), VM_STAT.format(swapins=1064))
     first, second = m.read_memory(), m.read_memory()
-    assert first.level == 2 and first.swapins_mb is None
+    assert first.swapins_mb is None
     assert second.swapins_mb == 1.0                     # 64 pages of 16 KB
 
 
