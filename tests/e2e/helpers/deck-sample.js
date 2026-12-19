@@ -35,7 +35,7 @@ export function loadDeckSample() {
   execFileSync(PYTHON, [resolve(__dirname, 'load_deck_sample.py'), BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
 }
 
-// The notebook of the one event of a calendar the sheet of an event is tried on (helpers/load_sheet_event.py: it stands at the hour that is now, for an hour). It is declared for the scenario
+// The notebook of the one event of a calendar the sheet of an event is tried on (helpers/load_sheet_event.py: it stands at noon today, for an hour). It is declared for the scenario
 // and let go of after, so that the event is not in the week the other scenarios read.
 export const SHEET_EVENT_BOOK = 'e2e-sheet-event'
 const SHEET_EVENT_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${SHEET_EVENT_BOOK}.txt`)
