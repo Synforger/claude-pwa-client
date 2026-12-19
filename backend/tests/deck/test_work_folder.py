@@ -35,20 +35,21 @@ def _goal(env) -> int:
 def _project(env, title: str = "Ship the log") -> int:
     made = env.client.post("/deck/items", json={**WRITER, "operator_said": True, "fields": {
         "level": "project", "parent_id": _goal(env), "title": title, "owner": "me", "deliverable": "a repo", "done_condition": "merged",
-        "purpose": "to ship"}})
+        "purpose": "to ship", "start_planned": "2099-12-01", "due": "2099-12-25"}})
     return made.json()["item"]["id"]
 
 
 def _task(env, parent: int, title: str = "Build the log") -> int:
     made = env.client.post("/deck/items", json={**WRITER, "fields": {
-        "level": "task", "parent_id": parent, "title": title, "assignee": "me", "done_condition": "it works", "due": "2099-12-20",
-        **ESTIMATES, **ACTUALS}})
+        "level": "task", "parent_id": parent, "title": title, "assignee": "me", "done_condition": "it works", "start_planned": "2099-12-01",
+        "due": "2099-12-20", **ESTIMATES, **ACTUALS}})
     return made.json()["item"]["id"]
 
 
 def _subtask(env, parent: int) -> int:
     made = env.client.post("/deck/items", json={**WRITER, "fields": {
-        "level": "subtask", "parent_id": parent, "title": "Part", "assignee": "me", "done_condition": "part done", "due": "2099-12-20"}})
+        "level": "subtask", "parent_id": parent, "title": "Part", "assignee": "me", "done_condition": "part done", "start_planned": "2099-12-01",
+        "due": "2099-12-20"}})
     return made.json()["item"]["id"]
 
 
@@ -97,6 +98,19 @@ def test_a_task_of_a_project_with_a_folder_is_made_inside_it(deck_env, agent_fol
     assert made_project.json()["work_path"] == f"{DECK_TIER}/work/{project}-ship-the-log/"
     task = _task(deck_env, project)
     assert _work(deck_env, task).json()["work_path"] == f"{DECK_TIER}/work/{project}-ship-the-log/{task}-build-the-log/"
+
+
+def test_a_task_under_a_goal_or_with_no_parent_is_made_in_the_work_of_its_tier_and_not_inside_a_folder(deck_env, agent_folder) -> None:
+    goal = _goal(deck_env)
+    under_goal = _task(deck_env, goal, title="Under the goal")
+    parentless = deck_env.client.post("/deck/items", json={**WRITER, "fields": {
+        "level": "task", "title": "No parent", "assignee": "me", "done_condition": "it works", "start_planned": "2099-12-01",
+        "due": "2099-12-20", **ESTIMATES, **ACTUALS}}).json()["item"]["id"]
+    assert _work(deck_env, under_goal).json()["work_path"] == f"{DECK_TIER}/work/{under_goal}-under-the-goal/"
+    assert _work(deck_env, parentless).json()["work_path"] == f"{DECK_TIER}/work/{parentless}-no-parent/"
+    assert sorted(path.name for path in (agent_folder / DECK_TIER / "work").iterdir()) == sorted([f"{under_goal}-under-the-goal", f"{parentless}-no-parent"])
+    assert _log(deck_env, parentless, what="written with no project above").status_code == 200
+    assert [entry["what"] for entry in _record(deck_env, parentless)["work_log"]] == ["written with no project above"]
 
 
 def test_a_goal_and_a_subtask_have_no_folder_of_their_own(deck_env, agent_folder) -> None:
