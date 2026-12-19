@@ -232,6 +232,7 @@ def test_a_long_heavy_bundle_is_told_to_its_tab_alone_first(env):
     assert "process group 299" in text and "python3 -c while True: pass" in text and "orphaned (no parent)" in text
     assert "CPU 7.93 of 8 cores" in text and "line 6.0 (8 cores x 0.75)" in text
     assert "Choose one: stop it, run it again with fewer processes in parallel, or answer with the reason" in text
+    assert 'run `tabs load-wait "<what to do then>"` and end your turn' in text
 
 
 def test_no_second_notice_within_notify_minutes_then_the_parent_too(env):
