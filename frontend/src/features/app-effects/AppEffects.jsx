@@ -7,7 +7,8 @@
 //   - useNotificationClear() (= 通知クリア)
 //   - SW への active-session post (= visibility 連動 + activeSid 変化)
 //   - usePushSubscription() (= Web Push 購読状態管理)
-//   - open / shut of the tab list (starts from what the machine remembered, decided again when the window changes size)
+//   - open / shut of the tab list (starts from what the window remembered, decided again when the window changes size)
+//   - the Deck screen / extension the window has open (restored at module load, written when it changes)
 //
 // hydrate (= module load 時の windowGet → state/ui.hydrate({viewModes})) も本 file の module-level で行う
 // (= 旧 AppShell.jsx の module-level hydrate と同方針、 first render で ui.viewModes が即座に正しい値
@@ -33,6 +34,7 @@ import {
   hydrate as hydrateUi,
 } from '../../state/ui.js'
 import { windowGet, windowSet } from '../../_common/storage.js'
+import { restoreWindowPage, saveWindowPage } from './windowPage.js'
 import { useSyncExternalStore } from 'react'
 
 // viewModes (= タブごとの chat/terminal 表示モード) の永続化キー。 窓ごとに覚える (= 新しい窓は端末で最後の物から
@@ -49,6 +51,10 @@ try {
 // the body pushed aside and nothing shifts after the list opens.
 restoreDrawerOpen()
 
+// Open again the Deck screen or the extension this window had open before it was read again (a new build), as the tab
+// is: the tab is read above, so the Deck's close on a change of tab does not touch what is restored here.
+restoreWindowPage()
+
 export default function AppEffects() {
   const { sessions, activeId, setActiveId } = useSessions()
   const activeSid = sessions.find(s => s.id === activeId)?.id || null
@@ -57,6 +63,11 @@ export default function AppEffects() {
   // viewModes を窓の置き場に書き戻す (= 端末の最後の値も更新する。 `windowSet`)。
   // hydrate は module load 時に済ませているので、 ここは write 専任。
   useEffect(() => { windowSet(VIEW_MODES_LS_KEY, ui.viewModes) }, [ui.viewModes])
+
+  // The Deck screen / extension this window has open, for the window's next read (`windowPage.js`).
+  useEffect(() => {
+    saveWindowPage({ deck: ui.overlays.deck, extensionOpen: ui.overlays.extensionOpen })
+  }, [ui.overlays.deck, ui.overlays.extensionOpen])
 
   // backend / 通知 / deep link 系の effect は feature ごとの hook に分散 (= W2 Phase C 移送済)
   useReadOnSessionOpen(activeSid)

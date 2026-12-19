@@ -55,6 +55,24 @@ export function windowSet(key, value) {
   lsSet(key, value)
 }
 
+// What a window keeps for itself and no new window starts from (= sessionStorage alone, never localStorage): a reload of
+// the window finds it again, a window opened new does not. `windowOnlyGet` gives the fallback when nothing is kept.
+
+export function windowOnlyGet(key, fallback = null) {
+  try {
+    const own = sessionStorage.getItem(key)
+    return own == null ? fallback : JSON.parse(own)
+  } catch { /* no sessionStorage, or a broken value */
+    return fallback
+  }
+}
+
+export function windowOnlySet(key, value) {
+  try {
+    sessionStorage.setItem(key, JSON.stringify(value))
+  } catch { /* quota / private mode: the window starts from the first screen next time */ }
+}
+
 // --- debounced setter (= F-46) ---------------------------------------------
 //
 // 「同じ key への write が短時間に連発する」 ケースで、 末尾値だけ commit する。
