@@ -498,6 +498,10 @@ from backend.observability.server_timing import install as _install_server_timin
 _install_correlation(app)
 _install_server_timing(app)
 
+# 誰も扱わなかった失敗は、 code つきの 500 にして traceback を error log に残す。
+from backend.observability.unhandled_error import install as _install_unhandled_error  # noqa: E402
+_install_unhandled_error(app)
+
 # JSON response の gzip (= 2026-07-27 体感速度)。 携帯 + Tailscale 経由で効く。
 # SSE (= text/event-stream) は対象外なのでライブ更新の滞留は起きない (= 詳細は module docstring)。
 from backend._internal.compression import install as _install_compression  # noqa: E402

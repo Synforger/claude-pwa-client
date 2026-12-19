@@ -93,7 +93,7 @@
 
 運ぶのは PWA の backend (= `POST /agent-messages`)、 通すかどうかを決めるのは番人。 この script は
 呼び出しを 1 つにまとめるだけで、 判定は持たない。 port は `pwa-hook.sh` と同じ決め方
-(= 既定 8765、 別 port の PC は `PWA_PORT`)、 送り主は自分のタブの `PWA_SID`。
+(= `PWA_PORT`、 無ければ常駐の LaunchAgent の port、 checkout の `.env` の `PORT`、 既定 8765 の順。 `backend/cli/backend_port.py`)、 送り主は自分のタブの `PWA_SID`。
 
 エージェントの folder は、 `--agent-dir` > 環境変数 `AGENT_ROOT` > 器の根 (= `AGENT_PLATFORM_ROOT`) の `agents/` の下で
 起動 script (= `.tooling/lib/claude-launch.py`) を持つ物、 の順に決める。 器の根の下に 2 つ以上ある時は、 作業 folder を
@@ -148,6 +148,7 @@ from backend.cli import deck as deck_command  # noqa: E402
 from backend.cli import ticket as ticket_command  # noqa: E402
 from backend.cli import tier_account as tier_account_command  # noqa: E402
 from backend.cli import tier_close as tier_close_command  # noqa: E402
+from backend.cli.backend_port import backend_port  # noqa: E402
 from backend.cli.peer_tab_lines import peer_tab_lines  # noqa: E402
 from backend.cli.claude_sessions import running_claudes as running, status_of  # noqa: E402
 from backend.cli.tab_state import state_word  # noqa: E402
@@ -156,7 +157,7 @@ from backend.cli.hidden_tabs import (  # noqa: E402
 from backend.usage import cost_command as usage_cost_command  # noqa: E402
 
 HOME = Path.home()
-BASE = f"http://127.0.0.1:{os.environ.get('PWA_PORT', '8765')}"
+BASE = f"http://127.0.0.1:{backend_port()}"
 PLATFORM_ROOT = Path(os.environ["AGENT_PLATFORM_ROOT"]).expanduser() if os.environ.get("AGENT_PLATFORM_ROOT") else None
 #: `--agent-dir` で渡されたエージェントの folder
 agent_dir_option: Path | None = None

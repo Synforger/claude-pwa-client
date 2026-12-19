@@ -19,6 +19,7 @@
 .tooling/local-ci/audit_targets.py
 .tooling/local-ci/check_test_contracts.py
 .tooling/local-ci/clean.sh
+.tooling/local-ci/commit_gate_checks.py
 .tooling/local-ci/docs-check-ignore.base.txt
 .tooling/local-ci/docs-check.sh
 .tooling/local-ci/doctor.sh
@@ -31,10 +32,13 @@
 .tooling/runners/change_source.py
 .tooling/runners/ci_seconds.py
 .tooling/runners/heavy_claim.py
+.tooling/runners/held_parallel.py
 .tooling/runners/load_line.py
 .tooling/runners/parallel_rules.py
+.tooling/runners/repo_inputs.py
 .tooling/runners/run_bats.py
 .tooling/runners/run_scripts.py
+.tooling/runners/running_scripts.py
 .tooling/runners/select_rules.py
 .tooling/runners/select_tests.py
 .tooling/runners/shards.py
