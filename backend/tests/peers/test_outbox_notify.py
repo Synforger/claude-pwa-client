@@ -29,13 +29,14 @@ def _notify(event: str) -> bool:
     return run(outbox_notify.notify_sender(entry, outbox_notice.notice_envelope(event, entry), event))
 
 
-@pytest.mark.parametrize("event", [outbox_notice.DELIVERED, outbox_notice.REFUSED, outbox_notice.EXPIRED])
+@pytest.mark.parametrize("event", [outbox_notice.DELIVERED, outbox_notice.REFUSED, outbox_notice.UNCONFIRMED,
+                                   outbox_notice.EXPIRED])
 def test_a_sender_that_runs_is_typed_the_notice_whatever_became_of_the_message(sender, kept, event):
     assert _notify(event) is True
     assert [tab for tab, _ in sender] == ["ses_sender"] and f'event="{event}"' in sender[0][1] and kept == []
 
 
-@pytest.mark.parametrize("event", [outbox_notice.REFUSED, outbox_notice.EXPIRED])
+@pytest.mark.parametrize("event", [outbox_notice.REFUSED, outbox_notice.UNCONFIRMED, outbox_notice.EXPIRED])
 def test_a_sender_that_sleeps_is_told_that_the_message_did_not_arrive_by_the_kept_messages(sender, kept, monkeypatch,
                                                                                          event):
     monkeypatch.setattr(am, "_tab_running", lambda tab_id: False)
@@ -52,7 +53,8 @@ def test_a_sender_that_sleeps_is_not_told_that_the_message_arrived(sender, kept,
     assert sender == [] and kept == [] and "is not running, so it was not told" in caplog.text
 
 
-@pytest.mark.parametrize("event", [outbox_notice.DELIVERED, outbox_notice.REFUSED, outbox_notice.EXPIRED])
+@pytest.mark.parametrize("event", [outbox_notice.DELIVERED, outbox_notice.REFUSED, outbox_notice.UNCONFIRMED,
+                                   outbox_notice.EXPIRED])
 def test_a_sender_that_is_gone_is_told_nothing(sender, kept, isolated_state, event):
     del isolated_state.sessions_meta["ses_sender"]
     assert _notify(event) is False
