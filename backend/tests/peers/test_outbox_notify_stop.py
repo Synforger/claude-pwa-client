@@ -19,4 +19,4 @@ def test_a_notice_that_the_stop_ends_is_not_delivered_and_not_an_error(isolated_
     monkeypatch.setattr(agent_messages, "_tab_running", lambda tab_id: True)
     monkeypatch.setattr(agent_messages, "deliver_message", stopped)
     entry = {"id": "m1", "peer": "home", "to": "notes", "from_session": "ses_sender"}
-    assert run(outbox_notify.notify_sender(entry, "the message was delivered")) is False
+    assert run(outbox_notify.notify_sender(entry, "the message was delivered", "delivered")) is False
