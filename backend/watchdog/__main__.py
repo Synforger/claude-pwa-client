@@ -1,4 +1,4 @@
-"""Entry of the watchdog: `python -m backend.watchdog --port <port> --label <launchd label>`. Started by launchd every minute."""
+"""Entry of the watchdog: `python -m backend.watchdog --port <port> --label <launchd label>`. Started by launchd every 30 seconds."""
 from __future__ import annotations
 
 import sys

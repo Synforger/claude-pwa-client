@@ -5,9 +5,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 # A backend that has not answered for this long is read as standing still, and a backend just woken is let alone for as
-# long (a start that is not over is not a stall). With launchd's looks 60 s apart the silence is first seen up to 60 s
-# after the backend stood still, so 120 s puts the wake within 180 s of it; the backend takes about a minute to come up
-# on the slowest machine measured.
+# long (a start that is not over is not a stall). launchd counts its interval (30 s) from the end of a run, so while the
+# backend is silent the looks are 40 s apart (30 s + the timeout): the silence is first seen up to 30 s after the
+# backend stood still, the fourth silent look wakes it, and the wake lands within about 160 s of the stall (measured
+# with real launchd and a frozen stand-in). The backend takes about a minute to come up on the slowest machine measured.
 STALL_SEC_DEFAULT = 120.0
 # One answer is waited for this long; the backend answers in a few milliseconds when it is well.
 TIMEOUT_SEC_DEFAULT = 10.0

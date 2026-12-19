@@ -73,12 +73,12 @@ loop stall: the event loop stood still 42s; the stacks are in <log folder>/loop-
 
 backend の process は生きているのに何も答えなくなった時、 launchd の `KeepAlive` は process が死なない限り起こしません。
 `python -m backend.watchdog` は、 backend とは別の process で `/healthz` を見て、 答えなくなったままなら launchd の job を起こす
-見張りです。 常駐せず、 launchd が 60 秒ごとに起こして、 1 回見て終わります。
+見張りです。 常駐せず、 launchd が 30 秒ごとに起こして、 1 回見て終わります。
 
 **見るもの**: `http://127.0.0.1:<port>/healthz` に 10 秒の時間切れで 1 回 GET します。 200 が返れば「答えた」、 それ以外
 (繋がらない・10 秒答えない・200 以外) は「答えない」です。
 
-**起こす時**: 「答えない」が 120 秒以上続いた時だけです (60 秒ごとの見張りなら 3 回目で、 固まってから 180 秒以内に起こします)。
+**起こす時**: 「答えない」が 120 秒以上続いた時だけです (launchd は前の回の終わりから 30 秒を数えるので、 答えない間は 40 秒おきに見て 4 回目で起こし、 固まってから 160 秒ほどで起こします)。
 
 - job が launchd に居る (`launchctl print gui/<uid>/<label>` が通る): `launchctl kickstart -k gui/<uid>/<label>`
 - job が launchd に居ない: `launchctl bootstrap gui/<uid> ~/Library/LaunchAgents/<label>.plist`
@@ -112,7 +112,7 @@ backend の process は生きているのに何も答えなくなった時、 la
   <string>cd /path/to/claude-pwa-client && exec python3 -m backend.watchdog --port 8765 --label com.claudepwa.client</string>
 </array>
 <key>StartInterval</key>
-<integer>60</integer>
+<integer>30</integer>
 <key>RunAtLoad</key>
 <true/>
 <key>KeepAlive</key>
