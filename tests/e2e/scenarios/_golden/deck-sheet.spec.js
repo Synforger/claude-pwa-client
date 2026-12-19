@@ -141,6 +141,8 @@ test.describe('the sheet', () => {
     await expect(lines.last()).toContainText('Hand it to the parent')
     for (const [name, size] of [['1280', { width: 1280, height: 900 }], ['390', { width: 390, height: 844 }]]) {
       await page.setViewportSize(size)
+      // The screen behind the sheet lays itself out again after a change of the width: wait until nothing leaves its frame, then check the rest
+      await expect.poll(() => findOverflows(page)).toEqual([])
       await expectFitted(page)
       await pictureOfFoot(page, testInfo.outputPath(`sheet-record-with-log-${name}.png`))
     }
