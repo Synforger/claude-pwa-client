@@ -4,8 +4,8 @@ only a due day (`scenarios/_golden/deck-gantt-ends.spec.js`, through `helpers/de
     python load_gantt_ends_deck_sample.py <notebook file>
 
 A goal with a project of tasks, one for each way a row's days can stand: both days, a due day only (also one that is late and one far to the right), a start day
-only (one that has begun and one that is still ahead), one day, and no day at all. The rules of a new row ask a task for a due day when a row above it has a
-date, so the rows without one are written the way the rows made before that rule are kept: without the rules (`insert_with_record`). A notebook that already
+only (one that has begun and one that is still ahead), one day, and no day at all. The rules of a new row ask a task for a start day and a due day when a row above it has a
+date, so the rows without one of them are written the way the rows made before that rule are kept: without the rules (`insert_with_record`). A notebook that already
 has rows is left as it is.
 """
 from __future__ import annotations
@@ -39,11 +39,11 @@ def build_gantt_ends_sample(database: DeckDatabase) -> None:
     project = make(level=Level.PROJECT, parent_id=goal, title="Gantt ends project", owner=TIER, deliverable="the gantt", done_condition="drawn",
                    purpose="show how a row's days stand", start_planned=_day(-6), due=_day(90))
     task = lambda title, **days: Item(level=Level.TASK, parent_id=project, title=title, assignee=TIER, done_condition=f"{title} is read", **days)  # noqa: E731
-    for item in (task("Both days", start_planned=_day(-3), due=_day(9)), task("Due only", due=_day(12)), task("Due only, late", due=_day(-2)),
-                 task("Due only, far right", due=_day(60)), task("One day", start_planned=_day(4), due=_day(4))):
+    for item in (task("Both days", start_planned=_day(-3), due=_day(9)), task("One day", start_planned=_day(4), due=_day(4))):
         item_service.create_item(database, OPERATOR_WRITER, item)
     with database.transaction() as connection:
-        for item in (task("Start only, begun", start_planned=_day(-5)), task("Start only, ahead", start_planned=_day(6)), task("No days")):
+        for item in (task("Due only", due=_day(12)), task("Due only, late", due=_day(-2)), task("Due only, far right", due=_day(60)),
+                     task("Start only, begun", start_planned=_day(-5)), task("Start only, ahead", start_planned=_day(6)), task("No days")):
             insert_with_record(connection, database.stamp(None), OPERATOR_WRITER, item)
 
 

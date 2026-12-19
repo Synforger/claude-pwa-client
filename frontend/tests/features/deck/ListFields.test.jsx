@@ -76,6 +76,12 @@ describe('the lines under the title of a task', () => {
     expect(textsOf('Doors for the tabs', 'deck-list-blocker')[0]).toBe('Waiting for: Tables and rules (AP / Deck)')
     expect(textsOf('Write the migration', 'deck-list-blocker')).toEqual(['Waiting for: Doors for the tabs (AP / Client)'])
   })
+
+  it.each([['operator', 'You'], ['Sato', 'Sato']])('writes the holder of the row it waits for in the word of the tag at the right of that row: %s is %s', async (assignee, word) => {
+    respondWith({ items: withChanges({ 5: { assignee } }), links: [{ id: 1, kind: 'depends', item_id: 6, other_id: TASK }] })
+    await show()
+    expect(textsOf('Doors for the tabs', 'deck-list-blocker')).toEqual([`Waiting for: Tables and rules (${word})`])
+  })
 })
 
 describe('the lines under a subtask', () => {

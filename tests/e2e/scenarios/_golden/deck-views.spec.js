@@ -88,13 +88,12 @@ test.describe('Deck screens', () => {
     await expect(page.locator('[data-testid=deck-calendar-scope]')).toHaveValue('all')
     await expect(grid.locator('.fc-event').filter({ hasText: WEEK_ROW })).toHaveCount(1)
     await expect(grid.locator('.fc-event').filter({ hasText: CUT_ROW })).toHaveCount(1)
-    // the tasks of the week: the row that has its day in the week, under the rows above it (the goal, then the project), with its state
+    // the tasks of the week: the row that has its day in the week, in the one line of rows, with the titles of the rows above it (the goal, then the project) under its title and its state
     const aside = page.locator('[data-testid=deck-week-today]')
     const tasks = aside.locator('[data-testid=deck-cal-tasks]')
-    const goal = tasks.locator('[data-testid=deck-cal-row][data-level=goal]').filter({ has: page.locator('[data-testid=deck-cal-title]', { hasText: new RegExp(`^${GOAL}$`) }) })
-    const project = goal.locator('[data-testid=deck-cal-row][data-level=project]').filter({ has: page.locator('[data-testid=deck-cal-title]', { hasText: new RegExp(`^${PROJECT}$`) }) })
-    const row = project.locator('[data-testid=deck-cal-row][data-level=task]').filter({ has: page.locator('[data-testid=deck-cal-title]', { hasText: new RegExp(`^${WEEK_ROW}$`) }) })
+    const row = calendarRow(tasks, WEEK_ROW, 'task')
     await expect(row).toHaveCount(1)
+    await expect(row.locator('[data-testid=deck-cal-path]')).toHaveText(`${GOAL} › ${PROJECT}`)
     await expect(row.locator('[data-testid=deck-list-state]').first()).toBeVisible()
     // a cancelled row with its day in the week and a row whose day is long past are not among them
     await expect(calendarRow(tasks, CANCELLED_ROW, 'task')).toHaveCount(0)

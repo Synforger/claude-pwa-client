@@ -10,7 +10,7 @@
   min-width: calc(var(--gantt-title) + var(--gantt-days) * var(--gantt-day));
 }
 @container (max-width: 680px) {
-  .deck-gantt-chart { --gantt-title: 176px; }
+  .deck-gantt-chart { --gantt-title: 224px; }
   .deck-gantt-guide { width: 8px; }
 }
 .deck-gantt-axis, .deck-gantt-row { display: grid; grid-template-columns: var(--gantt-title) minmax(0, 1fr); }
@@ -39,6 +39,13 @@
   background: none; border: 0; cursor: pointer;
 }
 .deck-gantt-title-text[aria-pressed="true"] { text-decoration: underline; text-underline-offset: 3px; }
+/* On a narrow view the title column is 224 px (above) and a title that does not fit on a line goes on to a second (the row is as high as two lines of this size),
+   so that the titles of rows that begin alike ("depends: B", "depends: C") can be told from each other. */
+@container (max-width: 680px) {
+  .deck-gantt-title-text {
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 11px; line-height: 13px;
+  }
+}
 /* The whole title and the days of the row the operator pressed, in the line over the chart where the width is chosen. */
 .deck-gantt-picked { flex: 1 1 12em; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; }
 .deck-gantt-picked-title { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
@@ -87,8 +94,9 @@
   -webkit-mask-image: linear-gradient(90deg, #000 0, #000 3px, rgba(0, 0, 0, .5) 3px, transparent 100%);
   mask-image: linear-gradient(90deg, #000 0, #000 3px, rgba(0, 0, 0, .5) 3px, transparent 100%);
 }
-.deck-gantt-bar-cut-before { border-top-left-radius: 0; border-bottom-left-radius: 0; }
-.deck-gantt-bar-cut-after { border-top-right-radius: 0; border-bottom-right-radius: 0; }
+/* A bar that goes on past the edge of the days is cut square there and leaves room for its arrow (`.deck-gantt-cut`), but never more than a bar of a day or two can spare. */
+.deck-gantt-bar-cut-before { margin-left: min(14px, calc(100% - 4px)); border-top-left-radius: 0; border-bottom-left-radius: 0; }
+.deck-gantt-bar-cut-after { margin-right: min(14px, calc(100% - 4px)); border-top-right-radius: 0; border-bottom-right-radius: 0; }
 /* A goal's or a project's bar: a thin one that sums up the rows under it, with a cap at each end where it really ends. */
 .deck-gantt-bar-sum { position: relative; height: 6px; border: 0; border-radius: 0; background: var(--gantt-ink); }
 .deck-gantt-bar-sum::before, .deck-gantt-bar-sum::after { content: ''; position: absolute; top: -3px; width: 2px; height: 12px; background: var(--gantt-ink); }
@@ -98,6 +106,10 @@
 .deck-gantt-edge { grid-row: 1; font-size: 12px; line-height: 16px; color: var(--gantt-ink); }
 .deck-gantt-edge-before { grid-column: 1; justify-self: start; padding-left: 3px; }
 .deck-gantt-edge-after { grid-column: -2; justify-self: end; padding-right: 3px; }
+/* The arrow of a cut bar stands in the track's first or last column, where the bar's cut end is, as the arrow of a row wholly outside does. */
+.deck-gantt-cut { grid-row: 1; font-size: 12px; line-height: 16px; color: var(--gantt-ink); white-space: nowrap; }
+.deck-gantt-cut-before { grid-column: 1; justify-self: start; padding-left: 2px; }
+.deck-gantt-cut-after { grid-column: -2; justify-self: end; padding-right: 2px; }
 /* The small tag beside a shape that does not say its days by itself (a due day only, a start day only, one day): to its right, or to its left in the right half of the
    days where there is no room. A row of no day has no shape: its tag stands at the head of the days and stays there as they scroll. */
 .deck-gantt-tag {

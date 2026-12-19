@@ -4,21 +4,21 @@
 import { useSyncExternalStore } from 'react'
 import { subscribe as subscribeSessions, getSnapshot as getSessionsSnapshot } from '../../state/sessions.js'
 import { isClosed } from './boardData.js'
+import { holderText } from './holderLabel.js'
 import { useListBook } from './ListContext.js'
 import { blockersOf, progressOf } from './listStats.js'
 import ProposalEntry from './ProposalEntry.jsx'
 import { RowDrawer } from './RowDrawer.jsx'
-import { tierLabel } from './tierId.js'
 import { rowOf } from './yourTurnRow.js'
 
 function blockerText(blocker, { t, withAgent }) {
   if (blocker.kind === 'book') return t('deck.list_blocked_by_book', { book: blocker.book })
   if (blocker.kind === 'wait') return t('deck.list_waiting', { text: blocker.text })
-  if (!blocker.tier) return t('deck.list_blocked_by', { title: blocker.title })
-  return t('deck.list_blocked_by_tier', { title: blocker.title, tier: tierLabel(blocker.tier, { withAgent }) })
+  if (!blocker.holder) return t('deck.list_blocked_by', { title: blocker.title })
+  return t('deck.list_blocked_by_holder', { title: blocker.title, holder: holderText(blocker.holder, { t, withAgent }) })
 }
 
-/** "Waiting for: <row> (<tier that holds it>)", one line for each row, book or wait that holds the row back. */
+/** "Waiting for: <row> (<who holds it>)", one line for each row, book or wait that holds the row back. */
 export function Blockers({ item }) {
   const book = useListBook()
   return blockersOf(item, book.facts).map((blocker) => (

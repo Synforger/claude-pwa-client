@@ -41,7 +41,7 @@
   --deck-level-task: #3fb27f; --deck-level-task-ink: #0b1f16;
   --deck-level-subtask: #a79ccf;
   /* The width of each column at the right of a task row and a subtask row. */
-  --deck-col-state: 76px; --deck-col-due: 72px; --deck-col-deadline: 64px; --deck-col-marks: 176px; --deck-col-tier: 116px;
+  --deck-col-state: 76px; --deck-col-due: 90px; --deck-col-deadline: 76px; --deck-col-marks: 160px; --deck-col-tier: 116px;
   /* The list's own width, not the screen's, decides when the columns go to two lines (see `@container` below). */
   container-type: inline-size;
 }
@@ -118,8 +118,8 @@
 }
 .deck-col { min-width: 0; overflow-wrap: anywhere; }
 .deck-col-state { grid-area: state; }
-.deck-col-due { grid-area: due; }
-.deck-col-deadline { grid-area: deadline; }
+.deck-col-due { grid-area: due; white-space: nowrap; }
+.deck-col-deadline { grid-area: deadline; white-space: nowrap; }
 .deck-col-marks { grid-area: marks; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; }
 .deck-col-tier { grid-area: tier; }
 .deck-col-tier .deck-tag { display: inline-block; vertical-align: top; }
