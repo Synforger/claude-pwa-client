@@ -29,6 +29,12 @@ os.environ.setdefault("CPC_USER_DIR", tempfile.mkdtemp(prefix="cpc-test-user-"))
 # 器の根も外す。 根の下の置き場は上の 2 つより強いので、 器の中の機械で回すと test が本物の置き場を読む。
 # 根の振る舞いを確かめる test は、 自分で根を渡す。
 os.environ.pop("AGENT_PLATFORM_ROOT", None)
+# tmux の socket も使い捨てにする。 `CPC_TMUX_SOCKET` が無いと、 backend は `-L` を付けずに tmux を呼び、 タブの中で流せば `$TMUX` の
+# 指す本番の socket を掴む。 そこへタブを起こす経路に届いた試験が session を作る (= 2026-12-20 に `pwa-ses_child` が本番の
+# tmux にできた)。 これも backend を import する前に決める。 外から渡された名前は、 渡した人の物なので片付けない。
+_OWN_TMUX_SOCKET = None if "CPC_TMUX_SOCKET" in os.environ else f"cpc-test-{os.getpid()}"
+if _OWN_TMUX_SOCKET is not None:
+    os.environ["CPC_TMUX_SOCKET"] = _OWN_TMUX_SOCKET
 
 import backend._common.config as _config_mod  # noqa: E402  (= 上の 3 つを決めた後で読む)
 
@@ -233,6 +239,27 @@ def isolated_state(monkeypatch, tmp_path):
         live = getattr(state, name)
         live.clear()
         live.update(snap)
+
+
+@pytest.fixture(scope="session", autouse=True)
+def own_tmux_socket_is_removed():
+    """この run が決めた tmux の socket (= 上の `_OWN_TMUX_SOCKET`) の server を、 run の終わりに止めて socket の file を消す
+    (`kill-server` は file を残す)。 server が起きていない時は何もしない。"""
+    yield
+    if _OWN_TMUX_SOCKET is None:
+        return
+    import subprocess  # noqa: PLC0415
+    tmux = ["tmux", "-L", _OWN_TMUX_SOCKET]
+    try:
+        asked = subprocess.run([*tmux, "display-message", "-p", "#{socket_path}"], capture_output=True, timeout=30)
+        if asked.returncode != 0:
+            return
+        subprocess.run([*tmux, "kill-server"], capture_output=True, timeout=30)
+    except (OSError, subprocess.TimeoutExpired):
+        return
+    socket_path = asked.stdout.decode().strip()
+    if socket_path:
+        pathlib.Path(socket_path).unlink(missing_ok=True)
 
 
 def pytest_sessionfinish(session, exitstatus):
