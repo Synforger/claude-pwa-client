@@ -49,4 +49,5 @@ def _remove_quietly(path: Path) -> None:
     try:
         path.unlink(missing_ok=True)
     except OSError:
+        # benign: the path cannot be looked at because its folder is no folder; the caller raises the reason that made it so.
         pass
