@@ -15,7 +15,7 @@ export const STANDING_GOAL = '単発の用事'
 export const STANDING_PROJECT = '単発の用事と判断待ち'
 export const WAITING = '判断待ち'
 export const REAL_GOAL = '器を公開の製品にする'
-export const PROVISIONAL_GOAL = 'Deck で目標からサブまで 1 か所で回す'
+export const PROVISIONAL_GOAL = 'Deck で目標から依頼まで 1 か所で回す'
 export const QUESTION_COUNT = 24
 // Of the questions of a tab, the first ones are open, the next ones only a human can finish, the last ones are answered.
 const OPEN_QUESTIONS = 6

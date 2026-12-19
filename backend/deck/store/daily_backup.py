@@ -1,7 +1,8 @@
 """The day's copy of a Deck file: `backups/<date>.sqlite` in the folder of the file, made with SQLite's own backup (a
 consistent copy while the file is in use, from a second read-only connection), written under a temporary name and put in
-place whole. Copies older than `BACKUP_KEEP_DAYS` days are removed; nothing else in the folder is touched. Used by
-`loops.py` (the day's copy) and by the doors that mark many rows at once (`ensure_daily_copy` before they write).
+place whole, and its text copy committed to a git of the folder (`backup_git.py`). Copies older than `BACKUP_KEEP_DAYS` days
+are removed (the git's history stays); nothing else in the folder is touched. Used by `loops.py`
+(the day's copy) and by the doors that mark many rows at once (`ensure_daily_copy` before they write).
 """
 from __future__ import annotations
 
@@ -10,6 +11,8 @@ import re
 import sqlite3
 from datetime import date, timedelta
 from pathlib import Path
+
+from backend.deck.store.backup_git import commit_daily_copy
 
 # How many days of copies are kept (today's among them).
 BACKUP_KEEP_DAYS = 30
@@ -37,6 +40,7 @@ def take_daily_copy(database_path: Path, day: date) -> Path:
     finally:
         source.close()
     os.replace(temporary, target)
+    commit_daily_copy(target, day)
     remove_old_copies(target.parent, day)
     return target
 

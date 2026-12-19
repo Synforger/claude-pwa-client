@@ -16,7 +16,8 @@ from backend._common import config as _config
 from backend._common.agent_roles import parent_agent_ids
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors import child_agent_tiers, notice_sender, open_books, tier_holder
-from backend.deck.service import item_service, permanent_service
+from backend.deck.service import item_service
+from backend.deck.sample import legacy_standing
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.store.open_book import open_book
 from backend.tests.deck.builders import HUMAN, goal, tab
@@ -63,7 +64,7 @@ def book(tmp_path: Path, monkeypatch):
     database = open_book("personal", folder=folder)
     ids = {"child": _goal(database, CHILD_TIER, "agent_sub:normal"), "parent": _goal(database, PARENT_TIER, PARENT_TIER),
            "names": _goal(database, "me", "operator"), "mixed": _goal(database, None, "agent_sub:tiers/Y")}
-    ids["standing"] = permanent_service.ensure_standing_rows(database, tab(CHILD_TIER), tab_name="agent_sub X", tier_id=CHILD_TIER).project_id
+    ids["standing"] = legacy_standing.ensure_standing_rows(database, tab(CHILD_TIER), tab_name="agent_sub X", tier_id=CHILD_TIER).project_id
     with database.transaction() as connection:
         for number, tier in enumerate((CHILD_TIER, PARENT_TIER, "")):
             connection.execute("INSERT INTO proposals (name, tab, reason, created_at, tier) VALUES (?, 'ses_gone', '', '2026-12-13T00:00:00Z', ?)",

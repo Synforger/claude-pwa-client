@@ -91,7 +91,7 @@ describe('the tree', () => {
     fireEvent.click(foldOf('Tables and rules'))
     const head = within(rowOf('Tables and rules')).getAllByTestId('deck-list-level')
     const tags = [...['Ship Deck', 'Deck core'].map((title) => within(rowOf(title)).getAllByTestId('deck-list-level')[0]), ...head]
-    expect(tags.map((tag) => tag.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Sub'])
+    expect(tags.map((tag) => tag.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Request'])
     expect(new Set(tags.map((tag) => tag.className)).size).toBe(4)
     expect(screen.getByTestId('deck-list-book').querySelectorAll('.deck-level-subtask')).toHaveLength(1)
     for (const title of ['Write the migration', 'Where do the books live?']) {

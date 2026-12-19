@@ -17,7 +17,12 @@ export default function HelpPanel({ t, screen, rows }) {
             <dt>{row.title}</dt>
             <dd>
               {row.tags && LEVELS.map((level) => <LevelTag key={level} level={level} />)}
-              {row.body}
+              {row.lines ? row.lines.map((line, place) => (
+                <p key={line} className="deck-help-line" data-testid="deck-help-line">
+                  {LEVELS[place] && <LevelTag level={LEVELS[place]} />}
+                  {line}
+                </p>
+              )) : row.body}
             </dd>
           </div>
         ))}

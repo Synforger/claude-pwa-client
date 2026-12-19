@@ -15,7 +15,8 @@ from backend.deck.doors import open_books, stray_standing
 from backend.deck.doors import tier_id
 from backend.deck.rules import stray_standing as rule
 from backend.deck.rules.stray_standing import BookRow, stray_ids
-from backend.deck.service import item_service, permanent_service, read_service
+from backend.deck.service import item_service, read_service
+from backend.deck.sample import legacy_standing
 from backend.deck.store import item_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.store.open_book import open_book
@@ -71,7 +72,7 @@ def book(tmp_path: Path, monkeypatch):
     database = open_book("personal", folder=folder)
     ids = {}
     for name, tier_id in (("real", "real_agent:normal"), ("stray", "agent_a:tiers/A"), ("touched", "agent_b:normal")):
-        ids[name] = permanent_service.ensure_standing_rows(database, tab(tier_id), tab_name=name, tier_id=tier_id)
+        ids[name] = legacy_standing.ensure_standing_rows(database, tab(tier_id), tab_name=name, tier_id=tier_id)
     item_service.create_item(database, HUMAN, task(parent_id=ids["touched"].project_id))
     yield database, ids, tmp_path
     database.close()
@@ -105,7 +106,7 @@ def test_the_start_hides_the_strays_after_a_copy_keeps_their_record_and_places_t
 def test_with_the_marker_there_a_start_does_nothing(book) -> None:
     database, _, _ = book
     asyncio.run(stray_standing.hide_on_start())
-    permanent_service.ensure_standing_rows(database, tab("agent_c:normal"), tab_name="c", tier_id="agent_c:normal")
+    legacy_standing.ensure_standing_rows(database, tab("agent_c:normal"), tab_name="c", tier_id="agent_c:normal")
     after_new = listed(database)
     asyncio.run(stray_standing.hide_on_start())
     assert listed(database) == after_new

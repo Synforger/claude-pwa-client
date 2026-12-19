@@ -14,8 +14,9 @@ from backend._common import paths
 from backend.cli import retier_changes
 from backend.deck.doors.tier_id import make_tier_id, standing_name
 from backend.deck.item import Item
-from backend.deck.rules.permanent_names import TAB_PROJECT_DELIVERABLE, TAB_PROJECT_TITLE
-from backend.deck.service import item_service, label_service, link_service, permanent_service
+from backend.deck.sample.legacy_standing import TAB_PROJECT_DELIVERABLE, TAB_PROJECT_TITLE
+from backend.deck.service import item_service, label_service, link_service
+from backend.deck.sample import legacy_standing
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, LinkKind
 from backend.tests.cli import retier_sample
@@ -67,10 +68,10 @@ def table_of(file: Path, name: str) -> list[tuple]:
         return connection.execute(f"SELECT * FROM {name} ORDER BY 1").fetchall()
 
 
-def standing(database: DeckDatabase, tier: str, agent: str = "main") -> permanent_service.StandingRows:
+def standing(database: DeckDatabase, tier: str, agent: str = "main") -> legacy_standing.StandingRows:
     """The standing rows of the tab of `tier`, as the backend makes them when that tier's tab starts."""
     identifier = tier_id(tier, agent)
-    return permanent_service.ensure_standing_rows(database, tab(identifier), tab_name=standing_name(identifier), tier_id=identifier)
+    return legacy_standing.ensure_standing_rows(database, tab(identifier), tab_name=standing_name(identifier), tier_id=identifier)
 
 
 def make_rows(file: Path) -> dict[str, int]:
@@ -184,7 +185,7 @@ def test_a_write_that_fails_halfway_leaves_the_book_as_it_was(book):
 
 # --- the standing rows -----------------------------------------------------------------------------------------------
 
-def hand_fixed_old_pair(database: DeckDatabase) -> permanent_service.StandingRows:
+def hand_fixed_old_pair(database: DeckDatabase) -> legacy_standing.StandingRows:
     """What the old tier's tab made, its owner and assignee set to the new tier by hand, its key left under the old name."""
     old = standing(database, OLD_SUB)
     with database.transaction() as connection:

@@ -31,7 +31,19 @@ describe('the rows of the help', () => {
     for (const screen of ['turn', 'list', 'kanban', 'gantt', 'calendar']) {
       const levels = helpRows(words(en), screen).find((row) => row.id === 'levels')
       expect(levels.tags).toBe(true)
-      expect(levels.body).toContain('goal yellow, project blue, task green, subtask grey-violet')
+      expect(levels.body).toContain('goal yellow, project blue, task green, request grey-violet')
+    }
+  })
+
+  it('define the four levels and who closes each, in words and in tags, on every screen of Deck, with the request named as a request', () => {
+    for (const screen of SCREENS) {
+      for (const [lang, closer, request] of [[ja, '済にするのは', '依頼'], [en, 'Closed by', 'Request']]) {
+        const defs = helpRows(words(lang), screen).find((row) => row.id === 'level_defs')
+        expect(defs.lines, `${screen} lines`).toHaveLength(5)
+        expect(defs.lines.slice(0, 4).every((line) => line.includes(closer))).toBe(true)
+        expect(defs.lines[3]).toContain(request)
+        expect(defs.body).not.toMatch(/サブ|[Ss]ubtask/)
+      }
     }
   })
 

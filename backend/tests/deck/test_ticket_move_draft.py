@@ -4,6 +4,8 @@ description that keeps the head of the request and names the ticket, and a log l
 """
 from __future__ import annotations
 
+import pytest
+
 from backend.deck.rules.judged_text import ASK_DONE_CONDITION
 from backend.deck.ticket_move import (CREATED, EXISTED, LEFT, TicketMove, candidates_of, counts_of, draft_of, facts_of, moved_words,
                                       summary_of)
@@ -78,3 +80,13 @@ def test_the_log_line_holds_ids_and_counts_and_no_word_of_a_ticket():
     assert (counts_of(moves).created, counts_of(moves).existed, counts_of(moves).left) == (1, 1, 1)
     assert summary_of(moves) == "created=1 existed=1 left=1 t-3=no_owner"
     assert moved_words("personal", 5) == "Deck #personal#5 へ移した"
+
+
+def test_a_book_with_no_standing_rows_gets_tasks_with_no_parent_and_no_row_for_a_question():
+    task = draft_of(facts_of({"id": "home-261213-01", "status": "open", "due": None}, [_opened()]), tier_id=TIER, owner_tab="ses_client",
+                    project_id=None, waiting_task_id=None)
+    assert (task.fields["level"], task.fields["parent_id"]) == ("task", None)
+    with pytest.raises(ValueError):
+        draft_of(facts_of({"id": "home-261213-01", "status": "waiting-operator", "due": None},
+                          [_opened(), _asked(recommend="one line", due="2099-12-31")]), tier_id=TIER, owner_tab="ses_client",
+                 project_id=None, waiting_task_id=None)

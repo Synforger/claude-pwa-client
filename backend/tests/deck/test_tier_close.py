@@ -12,7 +12,8 @@ from fastapi import HTTPException
 from backend._common import config as _config
 from backend._common import paths
 from backend.deck.doors import open_books, tier_close
-from backend.deck.service import item_service, permanent_service, read_service
+from backend.deck.service import item_service, read_service
+from backend.deck.sample import legacy_standing
 from backend.deck.store import item_rows, stray_standing_rows, tier_close_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.store.migration_list import MIGRATIONS
@@ -30,9 +31,9 @@ def fill(database: DeckDatabase) -> dict[str, int]:
     """The rows of one book: the tier's own (a goal, a project, tasks, a subtask, the standing rows and a decision), a tier below it,
     the tier next door, and a task of the tier next door that is assigned to the tier."""
     ids: dict[str, int] = {}
-    standing = permanent_service.ensure_standing_rows(database, tab(DECK), tab_name="deck", tier_id=DECK)
+    standing = legacy_standing.ensure_standing_rows(database, tab(DECK), tab_name="deck", tier_id=DECK)
     ids.update(daily_goal=standing.goal_id, standing_project=standing.project_id, waiting=standing.waiting_task_id)
-    ids["decision"] = permanent_service.add_decision_without_parent(
+    ids["decision"] = legacy_standing.add_decision_without_parent(
         database, tab(DECK), tab_name="deck", tier_id=DECK, item=operator_subtask()).id or 0
     ids["goal"] = item_service.create_item(database, HUMAN, goal(owner=DECK)).id or 0
     ids["project"] = item_service.create_item(database, HUMAN, project(parent_id=ids["goal"], owner=DECK)).id or 0
