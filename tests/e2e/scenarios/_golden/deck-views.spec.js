@@ -115,7 +115,8 @@ test.describe('Deck screens', () => {
     await openDeck(page, request, 'calendar')
     const grid = page.locator('[data-testid=deck-week-grid]')
     await expect(grid.locator('.fc-col-header-cell')).toHaveCount(7)
-    await expectInsideTheScreen(grid.locator('.fc-col-header-cell'))
+    // the days of the week are as wide as the titles need, so the seven slide sideways inside the week's frame (deck-week-titles.spec.js); the frame stands inside the screen
+    await expectInsideTheScreen(grid.locator('.fc-view-harness'))
     await expectGridOverTasks(page, grid)
     await expect(page.locator('.fc-list')).toHaveCount(0)
 
@@ -156,7 +157,7 @@ test.describe('Deck screens', () => {
 const PHONE_WIDTH = 390
 const PHONE_HEIGHT = 844
 
-// Every box of `cells` stands inside the width of the screen (a calendar that needs a sideways move is not the calendar of a phone).
+// Every box of `cells` stands inside the width of the screen (the month is not a calendar that needs a sideways move; the week's frame is).
 async function expectInsideTheScreen(cells) {
   const edges = await cells.evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect()).map(({ left, right }) => [left, right, window.innerWidth]))
   for (const [left, right, width] of edges) {

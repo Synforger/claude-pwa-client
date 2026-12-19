@@ -55,6 +55,23 @@ export function dropLongDeckBook() {
   rmSync(LONG_DECLARATION, { force: true })
 }
 
+// The notebook of the events of one week with long titles (helpers/load_week_titles_deck_sample.py), for the scenario that reads every title of the week's grid. Declared for it
+// and let go of after.
+export const WEEK_TITLES_BOOK = 'e2e-week-titles'
+const WEEK_TITLES_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${WEEK_TITLES_BOOK}.txt`)
+const WEEK_TITLES_BOOK_FILE = resolve(RUNTIME, 'deck', `${WEEK_TITLES_BOOK}.sqlite3`)
+
+/** Declare the week-titles notebook to the backend and fill it when it has no events yet. */
+export function declareWeekTitlesDeckBook() {
+  execFileSync(PYTHON, [resolve(__dirname, 'load_week_titles_deck_sample.py'), WEEK_TITLES_BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
+  writeFileSync(WEEK_TITLES_DECLARATION, `${WEEK_TITLES_BOOK} ${WEEK_TITLES_BOOK_FILE} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
+}
+
+/** Let the backend forget the week-titles notebook: only its declaration goes, the file with its events stays. */
+export function dropWeekTitlesDeckBook() {
+  rmSync(WEEK_TITLES_DECLARATION, { force: true })
+}
+
 // The third notebooks, of the proposals a tab hands over (helpers/load_proposals_deck_sample.py): a bundle of a tab that is open, of one that is gone, one made before
 // the bundles kept their sentence, rows of no bundle, and a question whose tab is gone. Declared for the scenario that draws them and let go of after. Each scenario
 // has a book (and a file) of its own: a file that has rows is left as it is, so one that took a bundle away, or named another tab as the open one, would change
