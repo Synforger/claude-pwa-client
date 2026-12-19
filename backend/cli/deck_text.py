@@ -14,7 +14,7 @@ MARK_WORDS = {
 }
 HOLDING_WORDS = {"assignee": "担当", "owner": "持ち主"}
 STATE_WORDS = {"provisional": "仮", "todo": "未着手", "doing": "進行中", "waiting": "待ち", "someday": "いつか", "done": "済", "cancelled": "取りやめ"}
-LEVEL_WORDS = {"goal": "目標", "project": "プロジェクト", "task": "タスク", "subtask": "サブタスク"}
+LEVEL_WORDS = {"goal": "目標", "project": "プロジェクト", "task": "タスク", "subtask": "依頼"}
 
 
 def row_line(row: dict[str, Any]) -> str:

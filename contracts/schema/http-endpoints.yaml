@@ -2086,7 +2086,6 @@ endpoints:
       - "only a program on this machine may ask (403 deck_local_only); an id that is no tab is 400 deck_unknown_tab"
       - "a book that declares a boundary is listed only when the guard says the tab may read the place of the book (peers.py --covers-place); a book the tab may not read is not told apart from one that is not declared"
       - "the book of the tab's own boundary is listed without the guard's answer: the folder the tab works in counts as read"
-      - "the first call of a tab in a process makes the tab's standing rows in its default book (ensure_standing_rows)"
     implementation: backend/routes/deck.py
 
   - method: GET
@@ -2396,7 +2395,9 @@ endpoints:
       - "the approval line, in three boxes: a tab writes by itself and is not asked what is progress, a due day inside every deadline above it (`due_after_deadline`, `due_after_parent_deadline` otherwise), tasks and subtasks added to a project, the order of tasks, the title and condition of a subtask, and a new assignee (box 1); it writes and the operator is told when it changes the title, the done condition or the deliverable of a task or a project it was not asked for, cancels a task or a project, or puts the projects of a goal in a new order: the line of the record is marked `review` and shows in `GET /deck/operator/changes` (box 2); and a write that answers to neither is refused as 403 deck_refused `needs_approval:<field or move>` unless it carries the operator's words (`operator_said` or `operator_quote`): making a goal or a project (`needs_approval:make_goal`, `needs_approval:make_project`; made `provisional` it is a proposal and goes), the title or the done condition of a goal, the title and the done condition of a row the operator asked for or made, putting, moving or taking off a deadline (`needs_approval:deadline`), cancelling a row the operator asked for or made (`needs_approval:cancel`), and the order of the goals (`needs_approval:reorder`) (box 3). The refusal's words name `--operator-said` and `tabs deck ask`"
       - "a row of the operator's that is made (a subtask) while the writing tab has something else on hand is held by a fork of the tab's conversation (up to its latest finished turn): the fork becomes the row's counterpart_tab, is told in one message (`<deck-notice kind=\"forked\">`) and `forked_to` names it; a fork that cannot be made leaves the row with the writing tab. With nothing else on hand no fork is made and the tab waits"
       - "an owner or an assignee written as a tier without its agent (`normal`, `tiers/...`) gets the agent of the writing tab; a name no tab answers to (an owner, an assignee or a counterpart_tab that is none of `me`, `operator`, a tier id, a tab's id or name) is 400 deck_refused `unknown_assignee:<field>` and nothing is written"
-      - "a task or subtask needs a due day (`missing_field:due`) when any row above it (its parent, that one's parent, up to the goal) holds a deadline or a due day, and none after the earliest deadline above it (400 deck_refused `due_after_parent_deadline`); a row that is there is asked only by a write that touches its due day or deadline, and a due day after the due day of the row above is only marked"
+      - "a project, task or request (level `subtask`) needs a start (`missing_field:start_planned`) and a due day (`missing_field:due`) when any row above it (its parent, that one's parent, up to the goal) holds a start, a due day or a deadline, and must sit inside the span above it: its start not before the latest start above (400 deck_refused `start_before_parent_start`) nor after the earliest deadline above (`start_after_parent_deadline`), its due day not before the latest start above (`due_before_parent_start`) nor after the earliest deadline above (`due_after_parent_deadline`); a request held by the operator (a question) needs no start; a row that is there is asked only by a write that touches its start, due day or deadline, and a due day after the due day of the row above is only marked"
+      - "a task sits under a project or a goal, or under none (no `parent_id`: it stands right under its tier); a request sits under a task; a project sits under a goal (`parent_must_be:project_or_goal`, `parent_must_be:task`, `parent_must_be:goal` otherwise)"
+      - "the estimate of a row (`estimate_head_pct`, `estimate_children_pct`, `estimate_hours`) is the sum of the estimates under it while a row under it holds one: when an estimate under a row is put or changed (or a row moves under another), each row above it, up to the project or the task, is written with the sum, with a line of the record that keeps the value that went and says `auto: children_sum`; a write that changes an estimate of a row while a row under it holds one is refused as 400 deck_refused `estimate_from_children` (the same at the command and at the screen's door)"
       - "the tab to tell after the write (an answer that was waited for, or the tier a row was made for: an assignee that is a tier other than the writer's own and not the operator) is told in one message and, when it cannot be told now, kept (a mark kept in the book, sent again at the start and by a patrol)"
       - "`request_text` is written only here, when the row is made (from a row of an outside list that is mended it is left as it was when it is the same words, and refused as `request_text_fixed` when it differs)"
     implementation: backend/routes/deck.py
@@ -2831,33 +2832,6 @@ endpoints:
     caller: agent
     invariants:
       - "a line of the record is added only when a label really went"
-    implementation: backend/routes/deck.py
-
-  - method: POST
-    path: /deck/decisions
-    description: "a tab asks the operator for a decision that has no task of its own: the row goes under the tab's standing task `判断待ち` (`tabs deck ask` does not use it: it names the task with `--under`, and refuses without it as `ask_under_missing`)"
-    request_body:
-      type: object
-      properties:
-        tab:    { type: string }
-        book:   { type: string, nullable: true }
-        fields: { type: object, description: "title, due, recommendation and candidates are needed; conclusion and description may follow. The row is a subtask held by the operator, and the writing tab is its counterpart_tab (the tab that talks with the operator and writes the answer)" }
-        at:     { type: string, nullable: true }
-      required: [tab, fields]
-    response:
-      type: object
-      properties:
-        ok:   { type: boolean }
-        book: { type: string }
-        forked_to: { type: string, nullable: true, description: "the fork that holds the decision, as on POST /deck/items; null when no fork was made" }
-        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
-      required: [ok, book, item]
-    response_kind: json
-    auth: localhost
-    caller: agent
-    invariants:
-      - "the standing rows of the tab are made when they are missing; judged by the guard as the make door is"
-      - "the row appears on the operator's `your-turn` screen; the operator answers it there, and the counterpart_tab is told once"
     implementation: backend/routes/deck.py
 
   - method: GET

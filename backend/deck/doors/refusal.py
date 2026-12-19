@@ -43,7 +43,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_assignee_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}",
                 codes=codes)
     raise AssertionError("raise_error always raises")
 
@@ -105,7 +105,7 @@ def _proposal_words(codes: list[str]) -> str:
 _CLOSERS = {
     "project": "プロジェクトを済にできるのは、 持ち主 (owner) の段のタブだけです",
     "task": "タスクを済にできるのは、 担当 (assignee) の段のタブだけです",
-    "subtask": "サブタスクを済にできるのは、 担当の段のタブか、 操作者の問いを持っているタブだけです",
+    "subtask": "依頼を済にできるのは、 担当の段のタブか、 操作者の問いを持っているタブだけです",
 }
 
 
@@ -131,6 +131,31 @@ def _move_words(codes: list[str]) -> str:
             words.append(f"{_CLOSERS.get(level, '済にできるのは、 持ち主か担当のタブだけです')}。 `show <番号>` で持ち主と担当が見えます。 そのタブに頼んでください")
     if "not_found:parent" in codes:
         words.append("親に書いた行 (--parent・--under) がこの帳面にありません。 `list` で番号を確かめ、 別の帳面の行なら --book を付けてください")
+    return f" ({'。 '.join(words)})" if words else ""
+
+
+def _estimate_words(codes: list[str]) -> str:
+    """` (…)` that says an estimate is written under the row, not on it, while rows under it hold one."""
+    if "estimate_from_children" not in codes:
+        return ""
+    return (" (下の行に見積もりがある間、 この行の見積もりは下の合計で、 手では直せません。 直すのは下の行の見積もりです。 "
+            "下の行を直すと、 この行の見積もりが自動で書き換わります。 前の値は `record <番号>` に残ります)")
+
+
+# What each code that keeps a row inside the span above it asks for.
+_SPAN_WORDS = {
+    "missing_field:start_planned": "上の行に開始か期日か締切があるので、 この行も開始 (--start-planned) を持ちます",
+    "missing_field:due": "上の行に開始か期日か締切があるので、 この行も期日 (--due) を持ちます",
+    "start_before_parent_start": "開始が上の行の開始より前です。 上の期間の中に収めてください",
+    "start_after_parent_deadline": "開始が上の行の締切より後です。 上の期間の中に収めてください",
+    "due_before_parent_start": "期日が上の行の開始より前です。 上の期間の中に収めてください",
+    "due_after_parent_deadline": "期日が上の行の締切より後です。 上の期間の中に収めてください",
+}
+
+
+def _span_words(codes: list[str]) -> str:
+    """` (…)` that says what the row must hold to sit inside the span of the rows above it, for the codes that ask for it."""
+    words = [_SPAN_WORDS[code] for code in dict.fromkeys(codes) if code in _SPAN_WORDS]
     return f" ({'。 '.join(words)})" if words else ""
 
 

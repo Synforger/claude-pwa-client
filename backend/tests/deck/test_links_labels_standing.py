@@ -5,7 +5,8 @@ import pytest
 
 from backend.deck.item import Item
 from backend.deck.refused import Refused
-from backend.deck.service import item_service, label_service, link_service, permanent_service, read_service
+from backend.deck.service import item_service, label_service, link_service, read_service
+from backend.deck.sample import legacy_standing
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, EventKind, Level, LinkKind, NoticeKind, State
 from backend.tests.deck.builders import HUMAN, build_tree, tab, task
@@ -119,7 +120,7 @@ def test_a_label_needs_a_name_and_a_row(database: DeckDatabase) -> None:
 
 
 def test_a_tab_gets_its_standing_project_and_waiting_task_under_the_one_standing_goal(database: DeckDatabase) -> None:
-    rows = permanent_service.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
+    rows = legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
     goal, project, waiting = (read_service.get_item(database, i) for i in (rows.goal_id, rows.project_id, rows.waiting_task_id))
     assert (goal.title, goal.level, goal.deadline) == ("単発の用事", Level.GOAL, None)
     assert (project.title, project.parent_id, project.owner) == ("単発の用事と判断待ち", goal.id, "alpha")
@@ -127,30 +128,30 @@ def test_a_tab_gets_its_standing_project_and_waiting_task_under_the_one_standing
 
 
 def test_standing_rows_are_made_once_and_found_again(database: DeckDatabase) -> None:
-    first = permanent_service.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
+    first = legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
     count = len(read_service.list_items(database))
-    assert permanent_service.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha") == first
+    assert legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha") == first
     assert len(read_service.list_items(database)) == count
 
 
 def test_a_second_tab_shares_the_standing_goal_and_has_its_own_project_and_task(database: DeckDatabase) -> None:
-    one = permanent_service.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
-    two = permanent_service.ensure_standing_rows(database, tab("beta"), tab_name="client", tier_id="beta")
+    one = legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
+    two = legacy_standing.ensure_standing_rows(database, tab("beta"), tab_name="client", tier_id="beta")
     assert one.goal_id == two.goal_id and one.project_id != two.project_id and one.waiting_task_id != two.waiting_task_id
 
 
 def test_a_decision_with_no_parent_goes_under_the_waiting_task_of_the_tab_and_the_rows_are_made_if_missing(database: DeckDatabase) -> None:
     decision = Item(title="Spend?", counterpart_tab="tab-alpha", needs_human=True, due="2026-12-15", recommendation="yes",
                     candidates=("yes", "no"), done_condition="decided")
-    made = permanent_service.add_decision_without_parent(database, ALPHA, tab_name="deck", tier_id="alpha", item=decision)
-    waiting = permanent_service.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha").waiting_task_id
+    made = legacy_standing.add_decision_without_parent(database, ALPHA, tab_name="deck", tier_id="alpha", item=decision)
+    waiting = legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha").waiting_task_id
     assert (made.level, made.parent_id, made.assignee) == (Level.SUBTASK, waiting, OPERATOR)
     assert [row.id for row in read_service.list_assigned(database, OPERATOR)] == [made.id]
 
 
 def test_a_decision_without_a_due_a_recommendation_or_candidates_is_refused_and_the_standing_rows_are_not_left_half_made(database: DeckDatabase) -> None:
     bare = Item(title="Spend?", counterpart_tab="tab-alpha", done_condition="decided")
-    assert codes(lambda: permanent_service.add_decision_without_parent(
+    assert codes(lambda: legacy_standing.add_decision_without_parent(
         database, ALPHA, tab_name="deck", tier_id="alpha", item=bare)) == [
         "missing_field:recommendation", "missing_field:candidates", "missing_field:due"]
     assert read_service.list_items(database) == []
@@ -158,7 +159,7 @@ def test_a_decision_without_a_due_a_recommendation_or_candidates_is_refused_and_
 
 @pytest.mark.parametrize("to", [State.DONE, State.CANCELLED])
 def test_a_standing_row_cannot_be_closed_by_anyone(database: DeckDatabase, to: State) -> None:
-    rows = permanent_service.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
+    rows = legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
     item_service.move_state(database, HUMAN, rows.goal_id, State.TODO)
     for item_id in (rows.goal_id, rows.project_id, rows.waiting_task_id):
         assert codes(lambda: item_service.move_state(database, HUMAN, item_id, to, reason="r", evidence="e")) == ["permanent_cannot_close"]

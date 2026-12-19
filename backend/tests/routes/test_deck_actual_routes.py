@@ -43,7 +43,7 @@ def _counting(deck_env, tmp_path, monkeypatch) -> None:
 def _taken_up(deck_env, at: str | None = None) -> int:
     ids = make_tree(deck_env)
     row = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Work", "assignee": "me", "done_condition": "x", "due": "2099-12-19", **ESTIMATES}}).json()["item"]["id"]
+        "level": "task", "parent_id": ids["project"], "title": "Work", "assignee": "me", "done_condition": "x", "start_planned": "2099-12-01", "due": "2099-12-19", **ESTIMATES}}).json()["item"]["id"]
     started = deck_env.client.post(f"/deck/items/personal/{row}/start", json={"tab": "ses_deck", "session_id": "sess-a", "at": at or iso(0)})
     assert started.status_code == 200
     return row

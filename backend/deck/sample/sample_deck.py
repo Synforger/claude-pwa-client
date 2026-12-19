@@ -12,7 +12,8 @@ from pathlib import Path
 
 from backend.deck.item import Item
 from backend.deck.sample.ticking_clock import TickingClock
-from backend.deck.service import item_service, label_service, link_service, permanent_service
+from backend.deck.service import item_service, label_service, link_service
+from backend.deck.sample import legacy_standing
 from backend.deck.store.deck_database import MEMORY_PATH, DeckDatabase
 from backend.deck.vocabulary import OPERATOR, Level, LinkKind, State, WriterKind
 from backend.deck.writer import Writer
@@ -67,53 +68,53 @@ def build_sample(database: DeckDatabase) -> SampleRows:
                         deliverable="backend/deck/ in the client repo", done_condition="The core is merged",
                         purpose="One place for the work of every tab", start_planned="2026-12-10", due="2026-12-20")
     project_client = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Deploy", owner=TIER_CLIENT,
-                          deliverable="the signed app", done_condition="The app runs on the phone", purpose="Put Deck in a hand")
+                          deliverable="the signed app", done_condition="The app runs on the phone", purpose="Put Deck in a hand", start_planned="2026-12-12", due="2026-12-24")
     task_done = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Write the plan", assignee=TIER_DECK,
-                     done_condition="The plan is in the repo", due="2026-12-15", estimate_hours=4.0, estimate_head_pct=0.04,
+                     done_condition="The plan is in the repo", start_planned="2026-12-10", due="2026-12-15", estimate_hours=4.0, estimate_head_pct=0.04,
                      estimate_children_pct=0.07)
     item_service.start_item(database, DECK_TAB, task_done, "session-plan")
     item_service.record_actual(database, DECK_TAB, task_done, head_pct=0.05, children_pct=0.1, hours=3.5)
     item_service.move_state(database, DECK_TAB, task_done, State.DONE, evidence="commit abc123")
     task_blocking = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Tables and rules", assignee=TIER_DECK,
                          done_condition="The tests pass", estimate_hours=8.0, estimate_head_pct=0.14, estimate_children_pct=0.35,
-                         due="2026-12-13")
+                         start_planned="2026-12-12", due="2026-12-13")
     task_blocked = make(CLIENT_TAB.with_operator_said("put the deadline on this task"), level=Level.TASK, parent_id=project_deck, title="Doors for the tabs", assignee=TIER_CLIENT,
                         done_condition="`tabs deck mine` answers", deadline="2026-12-14", deadline_with="the operator",
-                        due="2026-12-14")
+                        start_planned="2026-12-12", due="2026-12-14")
     link_service.add_link(database, DECK_TAB, task_blocked, LinkKind.DEPENDS, task_blocking)
     link_service.add_link(database, DECK_TAB, task_blocked, LinkKind.DEPENDS, external_db="shared")
     task_provisional = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Maybe a map screen",
                             state=State.PROVISIONAL)
     task_cancelled = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Own calendar widget",
-                          assignee=TIER_DECK, done_condition="A widget exists", due="2026-12-18")
+                          assignee=TIER_DECK, done_condition="A widget exists", start_planned="2026-12-12", due="2026-12-18")
     item_service.move_state(database, OPERATOR_WRITER, task_cancelled, State.CANCELLED, reason="FullCalendar is used instead")
     task_waiting = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Phone signing", assignee=TIER_CLIENT,
-                        done_condition="The app is installed", due="2026-12-22", waiting_on="the operator's unlock")
+                        done_condition="The app is installed", start_planned="2026-12-12", due="2026-12-22", waiting_on="the operator's unlock")
     item_service.move_state(database, CLIENT_TAB, task_waiting, State.WAITING)
     item_service.update_item(database, CLIENT_TAB, task_waiting, {"wait_condition": "the phone is on the desk"})
     task_someday = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Widget on the lock screen",
                         assignee=TIER_CLIENT, done_condition="A widget shows the next task", state=State.PROVISIONAL)
     item_service.move_state(database, OPERATOR_WRITER, task_someday, State.SOMEDAY)
     task_plain = make(CLIENT_TAB, level=Level.TASK, parent_id=project_client, title="Release notes", assignee=TIER_CLIENT,
-                      done_condition="Notes are written", due="2026-12-20", estimate_hours=2.0)
+                      done_condition="Notes are written", start_planned="2026-12-12", due="2026-12-20", estimate_hours=2.0)
     subtask_own = make(DECK_TAB, level=Level.SUBTASK, parent_id=task_blocking, title="Write the migration", assignee=TIER_DECK,
-                       done_condition="The file opens at version 1", due="2026-12-12")
+                       done_condition="The file opens at version 1", start_planned="2026-12-12", due="2026-12-12")
     subtask_question = make(DECK_TAB, level=Level.SUBTASK, parent_id=task_blocking, title="Where do the books live?",
                             assignee=OPERATOR, counterpart_tab="tab-deck", needs_human=True, due="2026-12-13",
                             conclusion="One file for each boundary", recommendation="Under the boundary",
                             candidates=("Under the boundary", "In the state folder"), done_condition="The place is decided")
     subtask_answered = make(DECK_TAB, level=Level.SUBTASK, parent_id=task_blocking, title="Name of the table",
-                            assignee=OPERATOR, counterpart_tab="tab-deck", due="2026-12-11", recommendation="items",
+                            assignee=OPERATOR, counterpart_tab="tab-deck", due="2026-12-12", recommendation="items",
                             candidates=("items", "rows"), done_condition="The name is chosen")
     item_service.answer_item(database, OPERATOR_WRITER, subtask_answered, "items")
     task_from_source = item_service.upsert_by_source(
         database, CLIENT_TAB, "outside-list", "42",
         {"level": "task", "parent_id": project_client, "title": "Mirror of an outside row", "assignee": TIER_CLIENT,
-         "done_condition": "Done in the outside list", "due": "2026-12-24"}).item.id or 0
+         "done_condition": "Done in the outside list", "start_planned": "2026-12-12", "due": "2026-12-24"}).item.id or 0
     label_service.add_label(database, DECK_TAB, task_blocking, "backend")
     label_service.add_label(database, DECK_TAB, task_blocked, "backend")
-    standing = permanent_service.ensure_standing_rows(database, DECK_TAB, tab_name="deck", tier_id=TIER_DECK)
-    decision = permanent_service.add_decision_without_parent(
+    standing = legacy_standing.ensure_standing_rows(database, DECK_TAB, tab_name="deck", tier_id=TIER_DECK)
+    decision = legacy_standing.add_decision_without_parent(
         database, DECK_TAB, tab_name="deck", tier_id=TIER_DECK,
         item=Item(title="Spend on the extra seat?", counterpart_tab="tab-deck", needs_human=True, due="2026-12-15",
                   recommendation="Yes", candidates=("Yes", "No"), done_condition="A decision is written"))

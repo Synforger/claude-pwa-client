@@ -19,7 +19,7 @@ tabs ticket new | add | ask | pass | withdraw | close ...   # 断る (= `ticket_
 
 | 断る口 | 断りの文が名指す Deck の命令 |
 |---|---|
-| `new` (`POST /tickets`) | `tabs deck add` (頼みは、 担当を付けたサブタスク) |
+| `new` (`POST /tickets`) | `tabs deck add` (頼みは、 担当を付けた依頼) |
 | `add` (`POST /tickets/{id}/entries`、 別の機械からの `/agent-messages/tickets/{id}/entries`) | `tabs deck set` (進みと決めは、 持っている行へ) |
 | `pass` (`POST /tickets/{id}/pass`、 別の機械からの `/agent-messages/tickets/{id}/pass`・`/notify`) | `tabs deck add` のサブタスクと、 知らせの `tabs send` |
 | `ask` (`POST /tickets/{id}/asks`) | `tabs deck ask` |

@@ -97,7 +97,7 @@ async def _title_of(database: DeckDatabase, question) -> str:
 
 
 def _task_title_of(database: DeckDatabase, question) -> str | None:
-    """The title of the row the question is under, None for a question under a standing row (the tab's `判断待ち` takes a decision
+    """The title of the row the question is under, None for a question under a standing row of an older book (the tab's `判断待ち` takes a decision
     that has no task of its own, and says nothing of what the question is about)."""
     above = read_service.get_item(database, question.parent_id) if question.parent_id is not None else None
     return None if above is None or above.permanent_key is not None else above.title

@@ -61,8 +61,16 @@ def test_a_subtask_of_the_operator_needs_a_due_a_recommendation_and_candidates(n
 
 def test_levels_must_sit_under_their_own_parent_level() -> None:
     assert "parent_not_allowed" in item_problems(goal(), goal(id=9))
-    assert "parent_must_be:project" in item_problems(task(), goal(id=1))
+    assert "parent_must_be:project_or_goal" in item_problems(task(), task(id=3))
     assert "parent_must_be:task" in item_problems(subtask(), project(id=2))
+    assert "parent_must_be:task" in item_problems(subtask(parent_id=None), None)
+
+
+def test_a_task_sits_under_a_project_or_a_goal_or_under_nothing() -> None:
+    assert item_problems(task(), project(id=2)) == []
+    assert item_problems(task(), goal(id=1)) == []
+    assert item_problems(task(parent_id=None), None) == []
+    assert item_problems(task(parent_id=7), None) == ["not_found:parent"]
 
 
 def test_a_provisional_row_may_leave_the_required_fields_empty() -> None:
@@ -74,7 +82,7 @@ def test_a_provisional_row_may_leave_the_required_fields_empty() -> None:
 def test_a_provisional_row_is_still_kept_to_its_place_and_dates() -> None:
     bare = task(state=State.PROVISIONAL, due="12/13")
     assert item_problems(bare, project(id=2)) == ["invalid_date:due"]
-    assert "parent_must_be:project" in item_problems(task(state=State.PROVISIONAL, parent_id=None), None)
+    assert "parent_must_be:task" in item_problems(subtask(state=State.PROVISIONAL, parent_id=None), None)
 
 
 def test_a_done_task_needs_its_proof_and_a_done_subtask_does_not() -> None:

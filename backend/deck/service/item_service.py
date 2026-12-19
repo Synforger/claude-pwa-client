@@ -8,7 +8,7 @@ from __future__ import annotations
 import sqlite3
 from typing import Any, Mapping, Sequence
 
-from backend.deck.item import ACTUAL_FIELDS, FIELD_NAMES, Item
+from backend.deck.item import ACTUAL_FIELDS, ESTIMATE_FIELDS, FIELD_NAMES, Item
 from backend.deck.notice import Notice
 from backend.deck.proposal import ProposalWords
 from backend.deck.refused import Refused
@@ -25,6 +25,7 @@ from backend.deck.rules.required_fields import item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
 from backend.deck.rules.state_moves import move_problems
 from backend.deck.service.change_result import ChangeResult
+from backend.deck.service.estimate_rollup_service import roll_up_from
 from backend.deck.service.item_insert import checked_insert
 from backend.deck.service.proposal_attach import attach_row
 from backend.deck.store import event_log, item_rows, link_rows
@@ -36,7 +37,7 @@ from backend.deck.writer import Writer
 # What the line of the record says of a value the client counted itself (`fill_actuals`), in the `auto` key of its details.
 AUTO_FILLED = "cost_record"
 # What a mouth may not set when it makes a row from the fields it received: the row's own bookkeeping and the keys the service
-# fills in (a standing row is made by `permanent_service`, an outside list's key through `upsert_by_source`).
+# fills in (a standing row of an older book is not made here, an outside list's key through `upsert_by_source`).
 NOT_FROM_FIELDS = frozenset({"id", "position", "created_at", "updated_at", "permanent_key", "source_name", "source_id"})
 
 
@@ -53,7 +54,7 @@ def item_from_fields(fields: Mapping[str, Any]) -> Item:
 def create_item(database: DeckDatabase, writer: Writer, item: Item, *, at: str | None = None) -> Item:
     """Add a row at the end of its siblings. `item` carries the level, the parent and the fields; the id, the position and
     the times are set here (`at` names the time the record keeps, the time now when left out). A tab may make a row in any
-    open state; a standing row is made by `permanent_service` only."""
+    open state; a standing row is not made here."""
     return make_item(database, writer, item, at=at).item
 
 
@@ -211,6 +212,8 @@ def reparent_within(connection: sqlite3.Connection, now: str, writer: Writer, it
     _refuse(item_problems(after, parent) or parent_date_problems(before, after, above))
     item_rows.replace(connection, after)
     event_log.append(connection, item_id, now, writer, EventKind.FIELDS_CHANGED, {"parent_id": {"from": before.parent_id, "to": parent_id}})
+    roll_up_from(connection, now, writer, before.parent_id)
+    roll_up_from(connection, now, writer, parent_id)
     return ChangeResult(after)
 
 
@@ -272,7 +275,8 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
     if after == before:
         return ChangeResult(before)
     requester = _requester_for_words(connection, before, after, writer)
-    _refuse(edit_problems(before, after, above, writer, requester, from_outside_list=from_outside_list))
+    _refuse(edit_problems(before, after, above, writer, requester, item_rows.list_children(connection, item_id),
+                          from_outside_list=from_outside_list))
     told = frozenset() if from_outside_list else reviewed_fields(before, after, requester, writer)
     after = after.with_changes(updated_at=now)
     item_rows.replace(connection, after)
@@ -280,6 +284,8 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
         details = {**details, "auto": auto} if auto else details
         details = {**details, **writer_words(writer)} if kind is EventKind.ASSIGNEE_CHANGED else details
         event_log.append(connection, item_id, now, writer, kind, {**details, REVIEW_KEY: True} if told & details.keys() else details)
+    if any(getattr(before, name) != getattr(after, name) for name in ESTIMATE_FIELDS):
+        roll_up_from(connection, now, writer, after.parent_id)
     notices = [notice for notice in (answer_notice(before, after, parent), assigned_notice(before, after, writer)) if notice]
     return ChangeResult(after, tuple(notices))
 

@@ -18,6 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from backend.deck.item import Item  # noqa: E402
 from backend.deck.proposal import EntryKind, ProposalWords  # noqa: E402
+from backend.deck.sample.row_maker import row_maker  # noqa: E402
 from backend.deck.sample.ticking_clock import TickingClock  # noqa: E402
 from backend.deck.service import item_service, proposal_service, read_service  # noqa: E402
 from backend.deck.store import proposal_rows  # noqa: E402
@@ -40,9 +41,9 @@ def build_proposals_sample(database: DeckDatabase, open_tab: str) -> None:
     """Fill an empty file (see the module docstring); `open_tab` is the id of a tab the screen lists."""
     deck = Writer(WriterKind.TAB, open_tab, tier=DECK_TIER)
     client = Writer(WriterKind.TAB, GONE_TAB, tier=CLIENT_TIER)
-    make = lambda writer, **fields: item_service.create_item(database, writer, Item(**fields)).id or 0  # noqa: E731
+    make = row_maker(database)
     goal = make(OPERATOR_WRITER, level=Level.GOAL, title="Deck を 1 つの画面で回せるようにする", deadline=_day(20), deadline_with="自分", due=_day(18),
-                done_condition="目標からサブまでを Deck だけで進められる")
+                done_condition="目標から依頼までを Deck だけで進められる")
     core = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Deck を作る", owner=DECK_TIER, deliverable="Deck の画面と口",
                 done_condition="全部の画面が本番で動く", purpose="票と Vikunja をやめる", due=_day(14))
     views = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Deck の見え方", owner=DECK_TIER, deliverable="各画面の見本",

@@ -15,7 +15,7 @@ from backend.deck.doors import fork_door, fork_hands, fork_patrol, tab_opener
 from backend.deck.rules.fork_keeping import FORK_KEEP_DAYS
 from backend.deck.rules.fork_title import PART_CHARS
 from backend.routes import tab_waking
-from backend.tests.deck.deck_env import AGENT, DECK_TIER, add_child_tab, deck_env, make_tree, wait_for  # noqa: F401
+from backend.tests.deck.deck_env import AGENT, DECK_TIER, add_child_tab, ask_decision, deck_env, make_tree, wait_for  # noqa: F401
 
 ASK = {"title": "Which database should hold the rows of the calendar?", "due": "2099-12-01", "recommendation": "sqlite",
        "candidates": ["sqlite", "postgres"], "done_condition": "decided"}
@@ -50,7 +50,7 @@ def _forks(deck_env, monkeypatch) -> Forks:
 
 
 def _ask(deck_env, **changes) -> dict:
-    return deck_env.client.post("/deck/decisions", json={"tab": "ses_deck", "book": "personal", "fields": {**ASK, **changes}}).json()
+    return ask_decision(deck_env, {**ASK, **changes}).json()
 
 
 def test_a_tab_with_nothing_else_on_hand_keeps_its_question_and_waits(deck_env, monkeypatch):
@@ -69,7 +69,7 @@ def test_a_tab_with_a_child_at_work_gets_a_fork_that_holds_the_row_and_is_told(d
     asked = _ask(deck_env)
     fork_id = asked["forked_to"]
     assert fork_id == "ses_fork1" and asked["item"]["counterpart_tab"] == fork_id
-    assert forks.calls == [("ses_deck", None, ASK["title"][:PART_CHARS])]
+    assert forks.calls == [("ses_deck", None, f"Decisions › {ASK['title'][:PART_CHARS]}")]
     assert deck_env.tabs[fork_id].deck_fork == f"personal:{asked['item']['id']}"
     assert wait_for(lambda: deck_env.typed) and deck_env.typed[0][0] == fork_id
     assert 'kind="forked"' in deck_env.typed[0][1] and f'item="{asked["item"]["id"]}"' in deck_env.typed[0][1]
@@ -119,7 +119,7 @@ def test_a_row_given_to_the_operator_by_a_change_is_forked_the_same_way(deck_env
     _ask(deck_env, title="First question?")
     made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "subtask", "parent_id": ids["task"], "title": "Later a question", "assignee": "me", "done_condition": "decided",
-        "due": "2099-12-01"}}).json()
+        "start_planned": "2099-12-01", "due": "2099-12-01"}}).json()
     assert made["forked_to"] is None and forks.calls == []
     changed = deck_env.client.patch(f"/deck/items/personal/{made['item']['id']}", json={"tab": "ses_deck", "changes": {
         "assignee": "operator", "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"]}}).json()
@@ -134,7 +134,7 @@ def test_the_operators_answer_goes_to_the_fork_and_the_list_shows_the_fork_of_th
     row = held["item"]["id"]
     listed = deck_env.screen.get("/deck/operator/items").json()["books"]
     forks = next(book["forks"] for book in listed if book["name"] == "personal")
-    assert forks == {str(row): {"tab": "ses_fork1", "title": "Second question?"}}
+    assert forks == {str(row): {"tab": "ses_fork1", "title": "Decisions › Second question?"}}
     wait_for(lambda: deck_env.typed)
     deck_env.typed.clear()
     answered = deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": row, "recommend": True})
@@ -265,7 +265,7 @@ def test_a_question_under_a_task_names_its_fork_after_that_task_and_the_question
     monkeypatch.setattr(fork_hands, "is_busy", lambda tab_id: tab_id == child)
     made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "subtask", "parent_id": ids["task"], "title": "Later a question", "assignee": "me", "done_condition": "decided",
-        "due": "2099-12-01"}}).json()
+        "start_planned": "2099-12-01", "due": "2099-12-01"}}).json()
     deck_env.client.patch(f"/deck/items/personal/{made['item']['id']}", json={"tab": "ses_deck", "changes": {
         "assignee": "operator", "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"]}})
     assert forks.calls[-1][2] == "Task › Later a question"
