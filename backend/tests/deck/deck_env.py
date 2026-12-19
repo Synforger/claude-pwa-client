@@ -21,6 +21,7 @@ from backend.deck.doors import deck_wake, notice_sender, open_books
 from backend.routes import deck as deck_routes
 from backend.routes import tab_waking
 from backend.routes import deck_operator as deck_operator_routes
+from backend.routes import deck_peer as deck_peer_routes
 from backend.tests.deck.builders import ACTUALS, ESTIMATES
 
 FAKE_GUARD = Path(__file__).with_name("fake_deck_guard.py")
@@ -50,6 +51,11 @@ class Guard:
     def answer(self, **answers: dict) -> None:
         self.rules.update(answers)
         self.rules_file.write_text(json.dumps(self.rules))
+
+    def configure(self, **base) -> None:
+        """Write the client's configuration again with `base` added (a machine's name and the other machines it knows)."""
+        self._base = {**self._base, **base}
+        self._write_config()
 
     def calls(self, mode: str | None = None) -> list[dict]:
         if not self.log_file.exists():
@@ -111,6 +117,7 @@ def deck_env(isolated_state, tmp_path, monkeypatch):
     app = FastAPI()
     app.include_router(deck_routes.router)
     app.include_router(deck_operator_routes.router)
+    app.include_router(deck_peer_routes.router)
     # `with`: the loop of a client lives as long as the test, so the sends the doors start in the background can finish
     with TestClient(app) as client, TestClient(app, client=TAILNET_CLIENT) as screen, TestClient(app, client=PUBLIC_CLIENT) as public:
         yield SimpleNamespace(root=tmp_path, guard=guard, client=client, screen=screen, public=public, typed=typed, fail=fail,

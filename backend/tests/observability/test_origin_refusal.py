@@ -94,6 +94,8 @@ main /tickets
 main /tickets/held
 main /tickets/{ticket}
 main /tickets/{ticket}/answer
+main /agent-messages/deck/items
+main /agent-messages/deck/your-turn
 main /agent-messages/tickets
 main /agent-messages/tickets/held
 main /agent-messages/tickets/{ticket}

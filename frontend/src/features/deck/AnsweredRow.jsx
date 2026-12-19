@@ -14,10 +14,11 @@ import { counterpartOf, rowOf } from './yourTurnRow.js'
 export default function AnsweredRow({ entry, tab, today, t }) {
   const row = rowOf(entry, today)
   const counterpart = counterpartOf(row.counterpart, tab)
-  const { go, opening, error } = useGoToConversation(counterpart, { book: row.book, id: row.id }, null, answeredPrefill(row, t))
+  const here = !row.machine
+  const { go, opening, error } = useGoToConversation(here ? counterpart : null, here ? { book: row.book, id: row.id } : null, null, answeredPrefill(row, t))
   const [open, setOpen] = useState(false)
   return (
-    <article className="deck-turn-row" data-testid="deck-answered-row" data-book={row.book} data-item={row.id}>
+    <article className="deck-turn-row" data-testid="deck-answered-row" data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
       <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
       <RowHead row={row} onGo={go}>
         {row.answer && (

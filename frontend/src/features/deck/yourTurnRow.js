@@ -72,7 +72,10 @@ export function rowOf(entry, today = null) {
   const { item, path } = entry
   const tier = ownTierOf(item)
   return {
-    key: `${item.book}:${item.id}`,
+    key: `${item.machine || ''}:${item.book}:${item.id}`,
+    // The machine a row of another machine's Deck is kept on, and the page of the row in that machine's client; both null for a row of this machine.
+    machine: item.machine || null,
+    openUrl: item.machine && typeof item.open_url === 'string' ? item.open_url : null,
     book: item.book,
     id: item.id,
     state: item.state,
@@ -92,7 +95,8 @@ export function rowOf(entry, today = null) {
     dueMark: dueMarkOf(item.marks),
     deadline: item.deadline ? dayText(item.deadline, today) : '',
     answeredAt: stampText(item.updated_at),
-    counterpart: item.counterpart_tab || null,
+    // A tab of another machine is not a tab of this one (its id could be any), so the row of another machine talks with none here.
+    counterpart: item.machine ? null : item.counterpart_tab || null,
     isOperator: item.assignee === OPERATOR,
     tier,
     needsHuman: !!item.needs_human,

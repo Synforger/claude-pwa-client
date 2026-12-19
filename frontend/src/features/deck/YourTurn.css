@@ -93,3 +93,4 @@
   .deck-turn-go:empty { display: none; }
   .deck-turn-field { grid-template-columns: 70px minmax(0, 1fr); }
 }
+a.deck-turn-link { text-decoration: none; }

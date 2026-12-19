@@ -4,7 +4,7 @@
 
 import { createStore } from '../../state/_store.js'
 import { takeBundle, takeEntry } from './proposalData.js'
-import { EMPTY_TURN, mergeRead, moveToAnswered } from './yourTurnData.js'
+import { EMPTY_TURN, mergeRead, moveToAnswered, peersOf } from './yourTurnData.js'
 
 const INITIAL = {
   count: null,          // how many rows wait for the operator (from the channel; null until its first picture)
@@ -12,6 +12,7 @@ const INITIAL = {
   loaded: false,        // the first read of "your turn" has come back
   readRevisions: {},    // the revisions the picture was read at
   turn: EMPTY_TURN,
+  peers: { machines: [], down: {} }, // the other machines the last read named, and why one gave no picture
   changes: [],          // the lines of the record the operator has not looked at (changes a tab already wrote), as `GET /deck/operator/changes` gives them
   readFailure: null,    // the code of the failure of the last read, null after one that went through
 }
@@ -39,6 +40,7 @@ export function applyRead(books, revisions, response) {
     readFailure: null,
     readRevisions: books === null ? revisions : { ...prev.readRevisions, ...Object.fromEntries(books.map((book) => [book, revisions[book]])) },
     turn: mergeRead(prev.turn, books, response),
+    peers: peersOf(response),
   }))
 }
 

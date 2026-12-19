@@ -1412,15 +1412,36 @@ class GetDeckOperatorBooksResponse(BaseModel):
     problems: list[str]
 
 
+class GetAgentMessagesDeckYourTurnResponse(BaseModel):
+    """GET /agent-messages/deck/your-turn response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    machine: str  # this machine's name
+    open: list[dict[str, Any]]  # as `GET /deck/operator/your-turn` gives `open`, for those books only
+    answered: list[dict[str, Any]]  # as `GET /deck/operator/your-turn` gives `answered`, for those books only
+
+
+class GetAgentMessagesDeckItemsResponse(BaseModel):
+    """GET /agent-messages/deck/items response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    machine: str  # this machine's name
+    today: str  # the day on this machine, YYYY-MM-DD
+    books: list[dict[str, Any]]
+
+
 class GetDeckOperatorYourTurnResponse(BaseModel):
     """GET /deck/operator/your-turn response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    open: list[dict[str, Any]]  # not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last
-    answered: list[dict[str, Any]]  # answered within the last 7 days, newest first, with the answer in the row (the screen shows them under `answered`): a request done (counted from its last move to done) and a task whose question was answered (counted from the line of the record that wrote the answer)
+    open: list[dict[str, Any]]  # not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last. The open rows of the other machines' books that have no boundary are in it too, each with `item.machine` and an `order_key` that ends with the machine
+    answered: list[dict[str, Any]]  # answered within the last 7 days, newest first, with the answer in the row (the screen shows them under `answered`): a request done (counted from its last move to done) and a task whose question was answered (counted from the line of the record that wrote the answer). The answered rows of the other machines' books that have no boundary are in it too, each with `item.machine`
     proposals: list[dict[str, Any]]  # what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here
     changed_count: int  # how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`)
-    count: int  # how many things wait: the rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band)
+    count: int  # how many things wait on this machine: its rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band; the other machines' rows are not counted)
+    peer_machines: list[str]  # every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none
+    peer_unreachable: list[str]  # the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them
+    peer_down: dict[str, Any]  # by machine in `peer_unreachable`: why it gave no picture
 
 
 class GetDeckOperatorChangesResponse(BaseModel):
@@ -1450,6 +1471,10 @@ class GetDeckOperatorItemsResponse(BaseModel):
     ok: bool
     today: str  # the day on this machine, YYYY-MM-DD
     books: list[dict[str, Any]]
+    machines: list[dict[str, Any]]  # a block for each other machine that gave its picture this time, read each time the screen asks and kept nowhere; read only (the screen offers no write for these rows)
+    peer_machines: list[str]  # every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none
+    peer_unreachable: list[str]  # the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them
+    peer_down: dict[str, Any]  # by machine in `peer_unreachable`: why it gave no picture
 
 
 class GetDeckOperatorItemsBookItemRecordResponse(BaseModel):
@@ -2065,6 +2090,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/calendar"): "agent",
     ("main", "POST", "/deck/calendar"): "agent",
     ("main", "GET", "/deck/operator/books"): "operator",
+    ("main", "GET", "/agent-messages/deck/your-turn"): "operator",
+    ("main", "GET", "/agent-messages/deck/items"): "operator",
     ("main", "GET", "/deck/operator/your-turn"): "operator",
     ("main", "GET", "/deck/operator/changes"): "operator",
     ("main", "POST", "/deck/operator/changes/seen"): "operator",
