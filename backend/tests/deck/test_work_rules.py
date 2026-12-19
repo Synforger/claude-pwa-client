@@ -36,9 +36,9 @@ def test_a_title_with_a_japanese_word_gives_no_name_and_a_bad_name_is_refused() 
 
 
 def test_a_folder_is_under_the_project_s_or_in_the_work_of_the_tier() -> None:
-    assert work_path_of(tier="tiers/AP/tiers/Deck", parent_path=None, item_id=245, name="c1-c2") == "tiers/AP/tiers/Deck/work/245-c1-c2/"
-    assert work_path_of(tier="normal", parent_path=None, item_id=7, name="x") == "work/7-x/"
-    assert work_path_of(tier="tiers/AP", parent_path="tiers/AP/work/12-p/", item_id=13, name="t") == "tiers/AP/work/12-p/13-t/"
+    assert work_path_of(tier_folder="tiers/AP/tiers/Deck", parent_path=None, item_id=245, name="c1-c2") == "tiers/AP/tiers/Deck/work/245-c1-c2/"
+    assert work_path_of(tier_folder="", parent_path=None, item_id=7, name="x") == "work/7-x/"
+    assert work_path_of(tier_folder="tiers/AP", parent_path="tiers/AP/work/12-p/", item_id=13, name="t") == "tiers/AP/work/12-p/13-t/"
 
 
 def test_only_a_project_a_task_and_the_subtask_of_a_task_have_a_folder() -> None:

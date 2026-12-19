@@ -9,7 +9,6 @@ import re
 from backend.deck.item import Item
 from backend.deck.refused import Refused
 from backend.deck.vocabulary import Level
-from backend.terminal.tier import DEFAULT_TIER
 
 WORK_FOLDER = "work"
 LOG_FILE = "log.md"
@@ -47,8 +46,8 @@ def short_name(given: str | None, title: str) -> str:
     return name
 
 
-def work_path_of(*, tier: str, parent_path: str | None, item_id: int, name: str) -> str:
+def work_path_of(*, tier_folder: str, parent_path: str | None, item_id: int, name: str) -> str:
     """The path of the folder of row `item_id` from the agent's folder: `<id>-<name>/` under the project's folder (`parent_path`) when the project
-    has one, else under the `work/` of `tier` (`normal` is the agent's own folder)."""
-    base = parent_path if parent_path else f"{'' if tier == DEFAULT_TIER else tier + '/'}{WORK_FOLDER}/"
+    has one, else under the `work/` of the tier whose folder is `tier_folder` (from the agent's folder; empty for the agent's own folder)."""
+    base = parent_path if parent_path else f"{tier_folder + '/' if tier_folder else ''}{WORK_FOLDER}/"
     return f"{base}{item_id}-{name}/"

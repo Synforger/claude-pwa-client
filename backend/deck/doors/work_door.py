@@ -22,6 +22,7 @@ from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import Level
 from backend.deck.writer import Writer
+from backend.terminal.tier import DEFAULT_TIER
 
 logger = logging.getLogger(__name__)
 
@@ -91,7 +92,7 @@ def _ensure_folder(database: DeckDatabase, declaration: BookDeclaration, writer:
     if tier_id is None or folders is None:
         raise Refused(["work_holder_not_here"])
     _agent, tier = split_tier_id(tier_id) or ("", "")
-    path = work_path_of(tier=tier, parent_path=_projects_path(item, rows, tier_id), item_id=item.id or 0, name=short_name(name, item.title))
+    path = work_path_of(tier_folder="" if tier == DEFAULT_TIER else tier, parent_path=_projects_path(item, rows, tier_id), item_id=item.id or 0, name=short_name(name, item.title))
     _place(declaration, folders).make(path)
     return OpenedWork(item_service.set_work_path(database, writer, item.id or 0, path).item, True)
 
