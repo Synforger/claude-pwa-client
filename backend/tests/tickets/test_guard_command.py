@@ -57,3 +57,9 @@ def test_the_indented_lines_before_the_last_one_say_where_the_text_was_hit(ticke
 
 def test_a_run_that_cannot_start_names_no_hit(ticket_env):
     assert run(guard_command.run_command([str(ticket_env.root / "missing-program")], {})).hits == []
+
+
+def test_a_text_that_has_no_utf8_form_is_answered_as_a_check_that_did_not_run_and_leaves_no_file(ticket_env):
+    result = run(guard_command.run_command([sys.executable, "-c", "pass", "{text_file}"], {}, "broken \udcc2\udca7"))
+    assert result.status is None and "cannot be written" in result.reason
+    assert not list(Path(guard_command._config.UPLOADS_TMP).glob("ticket-text-*"))
