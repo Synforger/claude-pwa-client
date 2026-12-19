@@ -310,6 +310,7 @@ backend/page_url/page_url.py | backend/tests/page_url/test_page_url.py | A page'
 backend/page_url/tailnet.py | backend/tests/page_url/test_tailnet.py | A failing or missing tailscale command is refused with its reason.
 backend/push/push.py | backend/tests/push/test_broadcast_push_real.py | A push is sent and counted unread unless the tab is being viewed, on a call or muted, dead subscriptions are dropped, and a push service out of reach is a warning while the other devices are still sent to.
 backend/push/push.py | backend/tests/push/test_push.py | Notification text is plain one-line text without Markdown.
+backend/push/push.py | backend/tests/push/test_broadcast_push_url.py | A push carries the address to open when a same-origin path is given, carries none when none is given, and drops an outside address (`https://`, `//host`) with one warning.
 
 # --- web doors ---
 GET /page-url | backend/tests/routes/test_page_url.py | A URL is given only for a page the page origin really serves.

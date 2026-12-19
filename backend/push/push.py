@@ -201,18 +201,34 @@ def _notify_mode_of(session_id: str | None) -> str:
     return mode if mode in NOTIFY_MODES else NotifyMode.BOTH.value
 
 
+def same_origin_path(url: str | None) -> str | None:
+    """通知の開き先として載せてよい path (`/` で始まり `//` で始まらない同じ origin の相対 path) だけを返す。
+
+    外の住所 (`https://...`・`//host`) や相対でない物は載せず `None` を返す (= 外の住所を開かせないため)。
+    """
+    if not url:
+        return None
+    if not url.startswith("/") or url.startswith("//") or "\\" in url:
+        logger.warning("push url dropped: not a same-origin path (%.80r)", url)
+        return None
+    return url
+
+
 async def broadcast_push(
     message: str,
     title: str | None = None,
     session_id: str | None = None,
+    *,
+    url: str | None = None,
 ) -> None:
     """登録済みの全 Web Push サブスクリプションに通知を送る + 未読カウンタ +1。
 
     可視タブでの抑制は SW 側で行う (= W3C Push API 標準パターン)。 backend は
     無条件に push を送る。
 
-    session_id を渡すと payload に sid + URL を含める。 通知タップ時に SW が
-    chat の該当セッションを開く。
+    session_id を渡すと payload に sid を含める。 通知タップ時に SW が chat の該当セッションを開く。
+    url (= 同じ origin の相対 path) を渡すと payload の `url` に載せ、 通知タップ時に SW がその path を開く
+    (= Deck の「あなたの番」など)。 外の住所は載せない。
     """
     metrics.inc("push.broadcast")
     global unread_count
@@ -252,6 +268,9 @@ async def broadcast_push(
         "body": body_clean,
     }
     payload_dict["unread_count"] = snapshot_count
+    open_path = same_origin_path(url)
+    if open_path:
+        payload_dict["url"] = open_path
     if session_id:
         payload_dict["sid"] = session_id
         # url は SW 側で `/?ses=<sid>` を組み立てる (= 2 経路統一、 payload 軽量化)
