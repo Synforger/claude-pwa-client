@@ -369,6 +369,9 @@ $ tabs send home:notes message.md
 |---|---|
 | `peer_offline` | 相手が tailnet に出ていない。 `message` に最後に見えた時刻が入る |
 | `peer_unreachable` | 相手は tailnet に出ているのに backend が答えない、 または tailnet の様子が読めない |
+
+相手の手前の Tailscale serve が、 後ろの backend が居ないと答えた時 (code の付かない 502・503・504) も、 `peer_unreachable` で預かります。
+backend 自身の断り (code の付いた答え) は預からず、 その code で返します。
 | `earlier_waiting` | 相手は答えているが、 同じ相手宛てに先に預かった連絡がまだ届いていない。 順を保つため、 この連絡もその後ろに預かる |
 
 - **預かるのは、 相手に繋がらなかった時と、 繋がった後に答えが来なかった時だけです。** 相手が答えて断った連絡
