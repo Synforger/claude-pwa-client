@@ -17,7 +17,7 @@ const ROW_FIELDS = [
   'path', 'description', 'purpose', 'done_condition', 'deliverable', 'done_evidence', 'wait', 'next_step', 'conclusion', 'recommendation', 'candidates', 'answer',
   'estimate', 'actual', 'start_planned', 'start_actual', 'due', 'deadline', 'dependency', 'labels', 'owner', 'assignee',
 ]
-const EVENT_FIELDS = ['event_title', 'event_when', 'event_all_day', 'event_book', 'event_color', 'event_id']
+const EVENT_FIELDS = ['event_title', 'event_when', 'event_all_day', 'event_location', 'event_description', 'event_guests', 'event_calendar_name', 'event_book', 'event_color', 'event_id', 'event_link']
 // From this width of the screen the sheet is a plate at the right with the screen beside it; below it the sheet fills the screen.
 const WIDE_FROM_PX = 720
 // What is written differs at each run: the notebook is kept between the runs of the two browsers, and a field written with the value it has is no change.
@@ -113,6 +113,14 @@ test.describe('the sheet', () => {
     await expect(sheet(page).locator('[data-testid=deck-sheet-title]')).toHaveText(EVENT)
     for (const name of EVENT_FIELDS) await expect(fieldOf(page, name)).toHaveCount(1)
     await expect(fieldOf(page, 'event_title')).toContainText(EVENT)
+    await expect(fieldOf(page, 'event_location')).toContainText('Clinic, 2nd floor')
+    await expect(fieldOf(page, 'event_description')).toContainText('Bring the insurance card')
+    await expect(fieldOf(page, 'event_description').locator('p')).toHaveCount(14)
+    await expect(fieldOf(page, 'event_guests')).toContainText('Aki Tanaka')
+    await expect(fieldOf(page, 'event_guests')).toContainText('clinic@example.com')
+    await expect(fieldOf(page, 'event_calendar_name')).toContainText('Family')
+    await expect(fieldOf(page, 'event_link').locator('a')).toHaveAttribute('href', 'https://www.google.com/calendar/event?eid=dentist')
+    await expect(page.locator('[data-testid=deck-sheet-event-note]')).toHaveCount(0)
     await expect(page.locator('[data-testid=deck-sheet-edit-open]')).toHaveCount(0)
     await expectFitted(page)
     await page.screenshot({ path: testInfo.outputPath('sheet-event.png') })

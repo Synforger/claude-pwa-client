@@ -30,7 +30,8 @@ from backend.google_calendar.calendar_failure import CalendarFailure
 async def read_calendar(response: Response, book: str, database: DeckDatabase, time_from: str, time_to: str, *,
                         reader: ChangeSource | None = None, now: datetime | None = None) -> dict:
     """The events of the book `book` between `time_from` and `time_to` (ISO 8601 times with their offsets, 62 days apart at
-    most). → `{"events": [{"id", "color", "title", "start", "end", "all_day"}], "unread_calendars": 0}`"""
+    most). → `{"events": [{"id", "color", "title", "start", "end", "all_day", "location", "description", "guests", "calendar_name",
+    "html_link"}], "unread_calendars": 0}`"""
     window = _window_of(time_from, time_to)
     entries, unread = await _read_book(book, database, window, reader, now)
     response.headers["Cache-Control"] = "no-store"
@@ -101,4 +102,6 @@ async def _read_again_when_old(database: DeckDatabase, key_file: Path, reader: C
 
 def _event_of(entry: CalendarEntry) -> dict:
     return {"id": entry.entry_id, "color": entry.color, "title": entry.title, "start": entry.starts_at, "end": entry.ends_at,
-            "all_day": entry.all_day}
+            "all_day": entry.all_day, "location": entry.location, "description": entry.description,
+            "guests": [{"name": guest.name, "email": guest.email, "response": guest.response} for guest in entry.guests],
+            "calendar_name": entry.calendar_name, "html_link": entry.html_link}

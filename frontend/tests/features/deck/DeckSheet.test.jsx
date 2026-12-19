@@ -163,11 +163,22 @@ describe('what presses the sheet open', () => {
     await show()
     act(() => pressEvent({ event: { extendedProps: { row: { book: 'personal', id: 3 } } } }))
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
-    const event = { id: 'e1', book: 'personal', color: '#112233', title: 'Dentist', start: '2026-12-21T10:00:00+09:00', end: '2026-12-21T11:00:00+09:00', all_day: false }
+    const event = {
+      id: 'e1', book: 'personal', color: '#112233', title: 'Dentist', start: '2026-12-21T10:00:00+09:00', end: '2026-12-21T11:00:00+09:00', all_day: false,
+      location: 'Clinic', description: 'Bring the card\nand the x-rays', calendar_name: 'Family', html_link: 'https://www.google.com/calendar/event?eid=x',
+      guests: [{ name: 'Aki', email: 'aki@example.com', response: 'accepted' }, { name: null, email: 'bo@example.com', response: 'needsAction' }],
+    }
     act(() => pressEvent({ event: { extendedProps: { calendarEvent: event, tag: null } } }))
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Dentist')
     expect(within(sheet()).getByTestId('deck-sheet-fields').querySelector('[data-field="event_when"]').textContent).toMatch(/12\/21 \d\d:\d\d – \d\d:\d\d/)
     expect(screen.queryByTestId('deck-sheet-edit-open')).toBeNull()
-    expect(screen.getByTestId('deck-sheet-event-note')).toBeTruthy()
+    const field = (name) => within(sheet()).getByTestId('deck-sheet-fields').querySelector(`[data-field="${name}"]`)
+    expect(field('event_location').textContent).toContain('Clinic')
+    expect([...field('event_description').querySelectorAll('p')].map((line) => line.textContent)).toEqual(['Bring the card', 'and the x-rays'])
+    expect([...field('event_guests').querySelectorAll('p')].map((line) => line.textContent)).toEqual(['Aki (going)', 'bo@example.com'])
+    expect(field('event_calendar_name').textContent).toContain('Family')
+    const link = field('event_link').querySelector('a')
+    expect([link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]).toEqual(['https://www.google.com/calendar/event?eid=x', '_blank', 'noopener noreferrer'])
+    expect(screen.queryByTestId('deck-sheet-event-note')).toBeNull()
   })
 })

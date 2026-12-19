@@ -88,9 +88,26 @@ def test_an_event_is_taken_with_its_id_status_updated_title_start_end_whole_day_
     assert change_of({"id": "no-title", "start": {"date": "2026-12-17"}, "end": {"date": "2026-12-18"}}).title == ""
 
 
-def test_the_events_are_asked_for_by_the_few_fields_the_screen_shows() -> None:
-    assert "description" not in EVENT_FIELDS and "location" not in EVENT_FIELDS and "attendees" not in EVENT_FIELDS
-    assert "nextSyncToken" in EVENT_FIELDS and "recurringEventId" in EVENT_FIELDS
+def test_the_events_are_asked_for_the_fields_the_sheet_shows_and_the_guests_only_by_name_address_and_answer() -> None:
+    for field in ("location", "description", "htmlLink", "attendees(displayName,email,responseStatus)", "nextSyncToken", "recurringEventId"):
+        assert field in EVENT_FIELDS
+    assert "organizer" not in EVENT_FIELDS and "conferenceData" not in EVENT_FIELDS
+
+
+def test_an_event_keeps_its_place_its_description_as_text_its_guests_and_the_address_of_its_page() -> None:
+    change = change_of({**TIMED, "location": "Room 4", "description": "Agenda<br>1. budget &amp; plan<br><br><br>2. next", "htmlLink": "https://www.google.com/calendar/event?eid=x",
+                        "attendees": [{"displayName": "Aki", "email": "aki@example.com", "responseStatus": "accepted", "self": True},
+                                      {"email": "bo@example.com"}, {"responseStatus": "declined"}, "stray"]})
+    assert (change.location, change.description) == ("Room 4", "Agenda\n1. budget & plan\n\n2. next")
+    assert [tuple(guest) for guest in change.guests] == [("Aki", "aki@example.com", "accepted"), (None, "bo@example.com", None)]
+    assert change.html_link == "https://www.google.com/calendar/event?eid=x"
+
+
+def test_an_event_with_none_of_them_has_nothing_and_an_address_that_is_no_web_address_is_not_kept() -> None:
+    bare = change_of(TIMED)
+    assert (bare.location, bare.description, bare.guests, bare.html_link) == (None, None, (), None)
+    odd = change_of({**TIMED, "location": "", "description": "   ", "attendees": "none", "htmlLink": "javascript:alert(1)"})
+    assert (odd.location, odd.description, odd.guests, odd.html_link) == (None, None, (), None)
 
 
 def test_a_read_by_token_sends_the_token_with_no_window_and_gets_deleted_events_too(api) -> None:
@@ -130,8 +147,10 @@ def test_a_list_that_ends_with_no_token_is_a_failure_and_one_that_never_ends_is_
 
 
 def test_the_calendars_of_a_key_come_with_their_colors_over_every_page(api) -> None:
-    google = api({"items": [{"id": "a@example.com", "backgroundColor": "#9fe1e7"}], "nextPageToken": "p2"},
-                 {"items": [{"id": "b@example.com"}, {"backgroundColor": "#000000"}]})
-    assert [(calendar.id, calendar.color) for calendar in reader().list_calendars(KEY)] == [
-        ("a@example.com", "#9fe1e7"), ("b@example.com", None)]
+    google = api({"items": [{"id": "a@example.com", "backgroundColor": "#9fe1e7", "summary": "Work", "summaryOverride": "My work"}],
+                  "nextPageToken": "p2"},
+                 {"items": [{"id": "b@example.com", "summary": "Home"}, {"backgroundColor": "#000000"}, {"id": "c@example.com"}]})
+    assert [(calendar.id, calendar.color, calendar.name) for calendar in reader().list_calendars(KEY)] == [
+        ("a@example.com", "#9fe1e7", "My work"), ("b@example.com", None, "Home"), ("c@example.com", None, None)]
     assert google.asked[0][0] == "/users/me/calendarList"
+    assert "summary" in google.asked[0][1]["fields"] and "summaryOverride" in google.asked[0][1]["fields"]

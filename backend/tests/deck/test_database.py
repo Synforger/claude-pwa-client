@@ -53,6 +53,27 @@ def test_a_later_piece_adds_its_step_and_a_file_made_before_takes_only_that_step
             assert connection.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 1
 
 
+def test_the_step_that_adds_what_a_calendar_holds_of_an_event_keeps_the_entries_of_a_file_made_before_it(tmp_path) -> None:
+    path = tmp_path / "deck.sqlite"
+    before_step = [step for step in MIGRATIONS if step.name != "calendar_body"]
+    assert len(before_step) == len(MIGRATIONS) - 1
+    with DeckDatabase.open(path, migrations_to_take=tuple(before_step)) as old:
+        with old.transaction() as connection:
+            connection.execute("INSERT INTO calendar_entries (calendar_id, entry_id, title, starts_at, ends_at, all_day, deck_only, span_start, "
+                               "span_end, created_at, updated_at) VALUES ('work', 'e1', 'review', '2026-12-15T10:00:00+09:00', "
+                               "'2026-12-15T11:00:00+09:00', 0, 0, 1, 2, 'then', 'then')")
+            connection.execute("INSERT INTO calendar_syncs (calendar_id, color) VALUES ('work', '#9fe1e7')")
+        with old.reading() as connection:
+            assert "location" not in [row[1] for row in connection.execute("PRAGMA table_info(calendar_entries)")]
+    with DeckDatabase.open(path) as new, new.reading() as connection:
+        assert [row[1] for row in connection.execute("PRAGMA table_info(calendar_entries)")][-4:] == ["location", "description", "guests", "html_link"]
+        assert [row[1] for row in connection.execute("PRAGMA table_info(calendar_syncs)")][-1] == "name"
+        assert [tuple(row) for row in connection.execute("SELECT entry_id, title, location, description, guests, html_link FROM calendar_entries")] == [
+            ("e1", "review", None, None, None, None)]
+        assert connection.execute("SELECT color, name FROM calendar_syncs").fetchone()[:] == ("#9fe1e7", None)
+        assert connection.execute("SELECT name FROM schema_version WHERE version = 11").fetchone()[0] == "calendar_body"
+
+
 def test_a_file_made_by_a_newer_deck_is_refused_and_left_alone(tmp_path) -> None:
     path = tmp_path / "deck.sqlite"
     DeckDatabase.open(path, migrations_to_take=(*MIGRATIONS, EXTRA)).close()

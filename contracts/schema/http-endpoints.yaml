@@ -2929,7 +2929,7 @@ endpoints:
     response:
       type: object
       properties:
-        events:          { type: array, items: { type: object }, description: "id, color, title, start, end, all_day" }
+        events:          { type: array, items: { type: object }, description: "id, color, title, start, end, all_day and what the calendar holds of the event: location (text or null), description (plain text or null), guests ([{name, email, response}], empty for none), calendar_name and html_link (the address of the event in the calendar's own page; null for none). An event only Deck has holds none of them" }
         unread_calendars: { type: integer }
       required: [events, unread_calendars]
     response_kind: json
@@ -3204,7 +3204,7 @@ endpoints:
     response:
       type: object
       properties:
-        events:           { type: array, items: { type: object }, description: "id, color, title, start, end, all_day and the book each is of" }
+        events:           { type: array, items: { type: object }, description: "id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link (as in GET /deck/calendar)" }
         unread_calendars: { type: integer, description: "the calendars that could not be read, over the books" }
         books:
           type: array

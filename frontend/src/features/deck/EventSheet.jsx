@@ -1,4 +1,4 @@
-// The sheet of an event of a calendar: what the calendar read gave of it, as text. An event is read only (a calendar is read, never written from here). Used by `DeckSheet.jsx`.
+// The sheet of an event of a calendar: what the calendar gave of it, as text. An event is read only (a calendar is read, never written from here). Used by `DeckSheet.jsx`.
 
 import { useT } from '../../i18n/t.js'
 import { eventFields } from './eventFields.js'
@@ -21,7 +21,6 @@ export default function EventSheet({ event }) {
   return (
     <SheetFrame title={title} head={head} t={t}>
       <SheetFields fields={fields} t={t} />
-      <p className="deck-note" data-testid="deck-sheet-event-note">{t('deck.sheet_event_note')}</p>
     </SheetFrame>
   )
 }

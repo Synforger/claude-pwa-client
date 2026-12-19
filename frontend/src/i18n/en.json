@@ -856,7 +856,10 @@
   "deck.sheet_deadline_with": "{date} (promised to {who})",
   "deck.sheet_writer_human": "You",
   "deck.sheet_event": "Event",
-  "deck.sheet_event_note": "This machine reads only the title and the time of an event from the calendar, not its place, description or guests. An event cannot be changed here.",
+  "deck.sheet_event_open": "Open in the calendar",
+  "deck.sheet_guest_accepted": "going",
+  "deck.sheet_guest_declined": "declined",
+  "deck.sheet_guest_tentative": "maybe",
   "deck.refusal_invalid_number": "A field that must be a number is not one",
   "deck.sheet_record_title": "History",
   "deck.sheet_record_failed": "The history could not be read",
@@ -920,7 +923,12 @@
   "deck.sheet_f_event_title": "Title",
   "deck.sheet_f_event_when": "When",
   "deck.sheet_f_event_all_day": "All day",
+  "deck.sheet_f_event_location": "Place",
+  "deck.sheet_f_event_description": "Description",
+  "deck.sheet_f_event_guests": "Guests",
+  "deck.sheet_f_event_calendar_name": "Calendar",
   "deck.sheet_f_event_book": "Book (whose calendar)",
   "deck.sheet_f_event_color": "Calendar colour",
-  "deck.sheet_f_event_id": "Id in the calendar"
+  "deck.sheet_f_event_id": "Id in the calendar",
+  "deck.sheet_f_event_link": "Page in the calendar"
 }

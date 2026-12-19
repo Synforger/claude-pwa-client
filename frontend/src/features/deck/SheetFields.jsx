@@ -4,11 +4,13 @@
 export default function SheetFields({ fields, t }) {
   return (
     <dl className="deck-sheet-fields" data-testid="deck-sheet-fields">
-      {fields.map(({ key, lines }) => (
+      {fields.map(({ key, lines, href, scroll }) => (
         <div key={key} className="deck-sheet-field" data-testid="deck-sheet-field" data-field={key} data-empty={lines.length === 0 ? '1' : undefined}>
           <dt>{t(`deck.sheet_f_${key}`)}</dt>
-          <dd>
-            {lines.length === 0 ? <span className="deck-sheet-none">{t('deck.proposal_none')}</span> : lines.map((line, at) => <p key={at}>{line}</p>)}
+          <dd data-scroll={scroll && lines.length > 0 ? '1' : undefined}>
+            {lines.length === 0 ? <span className="deck-sheet-none">{t('deck.proposal_none')}</span> : lines.map((line, at) => (
+              <p key={at}>{href ? <a href={href} target="_blank" rel="noopener noreferrer" data-testid="deck-sheet-link">{line}</a> : line}</p>
+            ))}
           </dd>
         </div>
       ))}

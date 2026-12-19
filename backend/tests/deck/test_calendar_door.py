@@ -1,4 +1,4 @@
-"""What the calendar doors answer from a book: the six fields of an event, the errors of `/calendar/events`, the read on
+"""What the calendar doors answer from a book: the fields of an event, the errors of `/calendar/events`, the read on
 opening the screen when the last try is old, and what is shown when that read fails."""
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from backend.deck.store.deck_database import MEMORY_PATH, DeckDatabase
 from backend.google_calendar.calendar_failure import CalendarFailure
 from backend.tests.async_run import run
 from backend.tests.deck.calendar_builders import (KEY_FILE, MARK, WORK, MovingClock, StandInSource, read,
-                                                  timed, whole_day)
+                                                  timed, whole_day, with_body)
 from backend.tests.deck.test_book_backup_loops import fake_config
 
 FROM, TO = "2026-12-14T00:00:00+09:00", "2026-12-28T00:00:00+09:00"
@@ -53,15 +53,19 @@ def refused(book: DeckDatabase, clock: MovingClock, name: str = "personal", **ti
     return raised.value.status_code, raised.value.detail["code"]
 
 
-def test_the_first_open_reads_the_calendars_and_answers_six_fields_an_event_and_marks_the_answer_no_store(
+def test_the_first_open_reads_the_calendars_and_answers_the_fields_of_an_event_and_marks_the_answer_no_store(
         book: DeckDatabase, clock: MovingClock, keyed: None) -> None:
-    source = StandInSource([WORK], {WORK.id: [read(timed("w1", "review"), whole_day("w2", "trip", "2026-12-17", "2026-12-19"),
+    source = StandInSource([WORK], {WORK.id: [read(with_body(timed("w1", "review")), whole_day("w2", "trip", "2026-12-17", "2026-12-19"),
                                                   token="a", full=True)]})
     answer, response = ask(book, source, clock)
     assert answer == {"unread_calendars": 0, "events": [
         {"id": "w1", "color": "#9fe1e7", "title": f"{MARK} review", "start": "2026-12-15T10:00:00+09:00",
-         "end": "2026-12-15T11:00:00+09:00", "all_day": False},
-        {"id": "w2", "color": "#9fe1e7", "title": f"{MARK} trip", "start": "2026-12-17", "end": "2026-12-19", "all_day": True}]}
+         "end": "2026-12-15T11:00:00+09:00", "all_day": False, "location": f"{MARK} room 4", "description": f"{MARK} agenda\nsecond line",
+         "guests": [{"name": f"{MARK} Aki", "email": "aki@example.com", "response": "accepted"},
+                    {"name": None, "email": "bo@example.com", "response": None}],
+         "calendar_name": "Work", "html_link": "https://www.google.com/calendar/event?eid=abc"},
+        {"id": "w2", "color": "#9fe1e7", "title": f"{MARK} trip", "start": "2026-12-17", "end": "2026-12-19", "all_day": True,
+         "location": None, "description": None, "guests": [], "calendar_name": "Work", "html_link": None}]}
     assert response.headers["cache-control"] == "no-store"
 
 

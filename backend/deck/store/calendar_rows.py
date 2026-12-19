@@ -4,14 +4,18 @@ that takes an entry from a calendar never touches an entry that only Deck has. U
 """
 from __future__ import annotations
 
+import json
 import sqlite3
 from typing import Iterable
 
 from backend.deck.calendar_entry import DECK_CALENDAR_ID, CalendarBookState, CalendarEntry, CalendarSyncState
+from backend.google_calendar.calendar_guest import CalendarGuest
 
 _ENTRY_COLUMNS = ("calendar_entries.entry_id, calendar_entries.calendar_id, calendar_syncs.color, calendar_entries.title, "
                   "calendar_entries.starts_at, calendar_entries.ends_at, calendar_entries.all_day, "
-                  "calendar_entries.recurring_event_id, calendar_entries.external_updated_at, calendar_entries.deck_only")
+                  "calendar_entries.recurring_event_id, calendar_entries.external_updated_at, calendar_entries.deck_only, "
+                  "calendar_entries.location, calendar_entries.description, calendar_entries.guests, "
+                  "calendar_entries.html_link, calendar_syncs.name")
 
 
 def entries_within(connection: sqlite3.Connection, span_after: int, span_before: int) -> list[CalendarEntry]:
@@ -23,8 +27,16 @@ def entries_within(connection: sqlite3.Connection, span_after: int, span_before:
         "ORDER BY calendar_entries.span_start, calendar_entries.span_end, calendar_entries.entry_id",
         (span_after, span_before),
     )
-    return [CalendarEntry(row[0], row[1], row[2], row[3], row[4], row[5], bool(row[6]), row[7], row[8], bool(row[9]))
+    return [CalendarEntry(*row[:6], bool(row[6]), row[7], row[8], bool(row[9]), row[10], row[11], _guests_of(row[12]), row[13], row[14])
             for row in rows]
+
+
+def _guests_of(text: str | None) -> tuple[CalendarGuest, ...]:
+    """The guests kept as JSON in a row; none for a row that has none or whose text is not a list of guests."""
+    try:
+        return tuple(CalendarGuest(*guest) for guest in json.loads(text)) if text else ()
+    except (ValueError, TypeError):
+        return ()
 
 
 def has_entries(connection: sqlite3.Connection) -> bool:
@@ -35,14 +47,17 @@ def put_synced_entry(connection: sqlite3.Connection, entry: CalendarEntry, span:
     """Keep an entry a calendar gives, over the one kept before under the same id. An entry only Deck has is left as it is."""
     connection.execute(
         "INSERT INTO calendar_entries (calendar_id, entry_id, title, starts_at, ends_at, all_day, recurring_event_id, "
-        "external_updated_at, deck_only, span_start, span_end, created_at, updated_at) "
-        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?) "
+        "external_updated_at, deck_only, span_start, span_end, created_at, updated_at, location, description, guests, html_link) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?) "
         "ON CONFLICT(calendar_id, entry_id) DO UPDATE SET title = excluded.title, starts_at = excluded.starts_at, "
         "ends_at = excluded.ends_at, all_day = excluded.all_day, recurring_event_id = excluded.recurring_event_id, "
         "external_updated_at = excluded.external_updated_at, span_start = excluded.span_start, "
-        "span_end = excluded.span_end, updated_at = excluded.updated_at WHERE calendar_entries.deck_only = 0",
+        "span_end = excluded.span_end, updated_at = excluded.updated_at, location = excluded.location, "
+        "description = excluded.description, guests = excluded.guests, html_link = excluded.html_link "
+        "WHERE calendar_entries.deck_only = 0",
         (entry.calendar_id, entry.entry_id, entry.title, entry.starts_at, entry.ends_at, int(entry.all_day),
-         entry.recurring_event_id, entry.external_updated_at, span[0], span[1], at, at),
+         entry.recurring_event_id, entry.external_updated_at, span[0], span[1], at, at, entry.location, entry.description,
+         json.dumps([list(guest) for guest in entry.guests], ensure_ascii=False) if entry.guests else None, entry.html_link),
     )
 
 
@@ -76,17 +91,17 @@ def remove_calendars_except(connection: sqlite3.Connection, calendar_ids: Iterab
 
 def sync_state_of(connection: sqlite3.Connection, calendar_id: str) -> CalendarSyncState | None:
     row = connection.execute(
-        "SELECT calendar_id, color, sync_token, full_synced_at, synced_at, failed_reason FROM calendar_syncs "
+        "SELECT calendar_id, color, sync_token, full_synced_at, synced_at, failed_reason, name FROM calendar_syncs "
         "WHERE calendar_id = ?", (calendar_id,)).fetchone()
     return None if row is None else CalendarSyncState(*row)
 
 
 def save_sync_state(connection: sqlite3.Connection, state: CalendarSyncState) -> None:
     connection.execute(
-        "INSERT INTO calendar_syncs (calendar_id, color, sync_token, full_synced_at, synced_at, failed_reason) "
-        "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT(calendar_id) DO UPDATE SET color = excluded.color, "
+        "INSERT INTO calendar_syncs (calendar_id, color, sync_token, full_synced_at, synced_at, failed_reason, name) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT(calendar_id) DO UPDATE SET color = excluded.color, "
         "sync_token = excluded.sync_token, full_synced_at = excluded.full_synced_at, synced_at = excluded.synced_at, "
-        "failed_reason = excluded.failed_reason", tuple(state))
+        "failed_reason = excluded.failed_reason, name = excluded.name", tuple(state))
 
 
 def failed_calendar_count(connection: sqlite3.Connection) -> int:
