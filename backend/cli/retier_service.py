@@ -29,8 +29,6 @@ START_ATTEMPTS = 10
 START_PAUSE_SEC = 1.0
 #: How long to wait for something to answer on a port before taking it as free
 PROBE_TIMEOUT_SEC = 1.0
-#: The backend's port when nothing names one
-DEFAULT_PORT = 8765
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -66,18 +64,6 @@ def backend_agents(label: str | None = None) -> list[LaunchAgent]:
         root = environment.get("AGENT_PLATFORM_ROOT") if isinstance(environment, dict) else None
         found.append(LaunchAgent(content["Label"], plist, _port_of(arguments), root if isinstance(root, str) else None))
     return found
-
-
-def configured_port() -> int:
-    """The port when no LaunchAgent says one: `PWA_PORT`, the `PORT` of the checkout's `.env`, else the default."""
-    if os.environ.get("PWA_PORT", "").isdigit():
-        return int(os.environ["PWA_PORT"])
-    env_file = REPO_ROOT / ".env"
-    for line in env_file.read_text(encoding="utf-8").splitlines() if env_file.is_file() else []:
-        name, _, value = line.partition("=")
-        if name.strip() == "PORT" and value.strip().isdigit():
-            return int(value.strip())
-    return DEFAULT_PORT
 
 
 def stop(agent: LaunchAgent) -> bool:
