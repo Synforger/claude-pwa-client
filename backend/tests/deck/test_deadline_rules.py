@@ -74,7 +74,7 @@ def test_the_rule_is_part_of_the_judgement_of_a_field_change() -> None:
 GOAL_DEADLINE = goal(id=1, deadline="2026-12-20", deadline_with="the client")
 DEADLINE_PARENT = project(id=2, deadline="2026-12-18", deadline_with="the client")
 DUE_PARENT = project(id=2, due="2026-12-18")
-BARE_PARENT = project(id=2)
+BARE_PARENT = project(id=2, start_planned=None, due=None)
 
 
 @pytest.mark.parametrize("parent", [DEADLINE_PARENT, DUE_PARENT], ids=["deadline", "due"])
@@ -112,9 +112,10 @@ def test_a_due_day_after_a_due_day_above_is_not_refused() -> None:
     assert parent_date_problems(None, task(due="2026-12-19"), [DUE_PARENT]) == []
 
 
-def test_only_a_task_or_a_subtask_that_asks_for_fields_is_asked_for_a_due_day() -> None:
+def test_only_a_row_that_asks_for_fields_is_asked_for_a_due_day_and_a_goal_is_not_asked() -> None:
     above = [DEADLINE_PARENT]
-    assert parent_date_problems(None, project(deadline="2026-12-30"), above) == []
+    assert parent_date_problems(None, goal(deadline="2026-12-30"), above) == []
+    assert parent_date_problems(None, project(start_planned=None, due=None), above) == ["missing_field:due", "missing_field:start_planned"]
     assert parent_date_problems(None, task(state=State.PROVISIONAL, due=None), above) == []
     assert parent_date_problems(None, task(state=State.SOMEDAY, due=None), above) == []
     assert parent_date_problems(None, task(permanent_key="errands", due=None), above) == []
@@ -135,3 +136,43 @@ def test_the_rule_of_the_rows_above_is_part_of_the_judgement_of_a_field_change()
     assert edit_problems(dated, dated.with_changes(due="2026-12-25"), [DEADLINE_PARENT], TAB) == ["due_after_parent_deadline"]
     assert edit_problems(dated, dated.with_changes(due="2026-12-25"), [BARE_PARENT, GOAL_DEADLINE], TAB) == ["due_after_parent_deadline"]
     assert edit_problems(dated, dated.with_changes(next_step="x"), [DEADLINE_PARENT], TAB) == []
+
+
+SPAN_PARENT = project(id=2, start_planned="2026-12-10", due="2026-12-20", deadline="2026-12-22", deadline_with="the client")
+
+
+def test_a_row_under_a_row_with_a_start_needs_a_start_and_a_due_day_and_a_request_of_the_operator_needs_no_start() -> None:
+    started = project(id=2, start_planned="2026-12-10", due=None)
+    assert parent_date_problems(None, task(start_planned=None, due=None), [started]) == ["missing_field:due", "missing_field:start_planned"]
+    assert parent_date_problems(None, task(start_planned="2026-12-11", due="2026-12-12"), [started]) == []
+    asked = subtask(assignee="operator", start_planned=None, due="2026-12-12")
+    assert parent_date_problems(None, asked, [task(id=3, start_planned="2026-12-11"), started]) == []
+
+
+def test_a_project_under_a_goal_with_a_date_is_asked_for_a_start_and_a_due_day_too() -> None:
+    above = [goal(id=1, deadline="2026-12-31", due="2026-12-28")]
+    assert parent_date_problems(None, project(start_planned=None, due=None), above) == ["missing_field:due", "missing_field:start_planned"]
+    assert parent_date_problems(None, project(start_planned="2026-12-01", due="2026-12-25"), above) == []
+    assert parent_date_problems(None, project(start_planned=None, due=None, state=State.PROVISIONAL), above) == []
+
+
+def test_a_start_and_a_due_day_stay_inside_the_span_above() -> None:
+    above = [SPAN_PARENT]
+    assert parent_date_problems(None, task(start_planned="2026-12-09", due="2026-12-15"), above) == ["start_before_parent_start"]
+    assert parent_date_problems(None, task(start_planned="2026-12-23", due="2026-12-23"), above) == [
+        "start_after_parent_deadline", "due_after_parent_deadline"]
+    assert parent_date_problems(None, task(start_planned="2026-12-11", due="2026-12-09"), above) == ["due_before_parent_start"]
+    assert parent_date_problems(None, task(start_planned="2026-12-10", due="2026-12-22"), above) == []
+
+
+def test_the_latest_start_and_the_earliest_deadline_above_decide() -> None:
+    above = [SPAN_PARENT, goal(id=1, start_planned="2026-12-12", deadline="2026-12-21")]
+    assert parent_date_problems(None, task(start_planned="2026-12-11", due="2026-12-15"), above) == ["start_before_parent_start"]
+    assert parent_date_problems(None, task(start_planned="2026-12-12", due="2026-12-21"), above) == []
+
+
+def test_a_write_that_touches_the_start_is_asked_and_one_that_touches_nothing_of_the_span_is_not() -> None:
+    above = [SPAN_PARENT]
+    old = task(start_planned="2026-12-01", due="2026-12-15")
+    assert parent_date_problems(old, old.with_changes(title="new title"), above) == []
+    assert parent_date_problems(old, old.with_changes(start_planned="2026-12-02"), above) == ["start_before_parent_start"]

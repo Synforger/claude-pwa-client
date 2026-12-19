@@ -164,8 +164,6 @@ backend/tests/deck/test_review_lines.py 0.1
 backend/tests/deck/test_row_conversation.py 9.4
 backend/tests/deck/test_sample_deck.py 0.1
 backend/tests/deck/test_source_key.py 0.1
-backend/tests/deck/test_standing_on_open.py 0.6
-backend/tests/deck/test_standing_words.py 0.4
 backend/tests/deck/test_state_moves.py 0.1
 backend/tests/deck/test_state_writes.py 0.3
 backend/tests/deck/test_stray_standing.py 0.2

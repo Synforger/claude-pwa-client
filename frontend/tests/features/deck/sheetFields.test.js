@@ -122,3 +122,20 @@ describe('the fields of the sheet of an event', () => {
     expect(whenText({ start: '2026-12-21', end: '2026-12-24', all_day: true }, NOW)).toBe('12/21 – 12/23')
   })
 })
+
+describe('the estimate of a row that has an estimate below it', () => {
+  const book = [row(2, 'project', 1, 1, 'Project', { estimate_hours: 4 }), row(3, 'task', 2, 1, 'Below', { estimate_hours: 4 }), row(4, 'task', 2, 2, 'Bare')]
+  const estimateOf = (item) => sheetFields(item, { t, today: TODAY, byId: new Map(book.map((entry) => [entry.id, entry])), links: [], advice: {}, withAgent: false })
+    .find((field) => field.key === 'estimate').lines
+
+  it('says that it is the sum of the rows below it, beside the number', () => {
+    const lines = estimateOf(book[0])
+    expect(lines).toHaveLength(2)
+    expect(lines[1]).toBe('deck.sheet_estimate_summed')
+  })
+
+  it('says nothing of the kind for a row with no estimate below it', () => {
+    expect(estimateOf(book[1])).toHaveLength(1)
+    expect(estimateOf(book[2])).toEqual([])
+  })
+})

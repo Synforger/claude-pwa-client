@@ -1,8 +1,8 @@
 """Who may put, change or take off the deadline of a row, and what a deadline must carry: a deadline is a promise, so a tab
 puts, moves or removes one only on the operator's word (`rules/approval_line.py`: `needs_approval:deadline`); every write that puts a
 deadline names who it was promised to (`deadline_with`). A row that already holds a deadline with no `deadline_with` is left
-alone until a write touches its deadline. A task or subtask under a row that holds a deadline or a due day must hold a due day
-(`parent_date_problems`), and not one after the earliest deadline above it. Pure. Used by `rules/edit_rules.py` and `service/item_insert.py`.
+alone until a write touches its deadline. A project, task or subtask under a row that holds a start, a due day or a deadline must hold a start and a due day, inside
+the span above it (`parent_date_problems`). Pure. Used by `rules/edit_rules.py` and `service/item_insert.py`.
 """
 from __future__ import annotations
 
@@ -12,7 +12,7 @@ from backend.deck.item import Item
 from backend.deck.rules.approval_line import NEEDS_APPROVAL, has_grounds, is_own_proposal
 from backend.deck.rules.dates import is_valid_date
 from backend.deck.rules.required_fields import CHECKED_STATES, is_blank
-from backend.deck.vocabulary import Level, State
+from backend.deck.vocabulary import OPERATOR, Level, State
 from backend.deck.writer import Writer
 
 # The states in which a task or subtask under a dated row must hold a due day (a someday row holds no date).
@@ -37,19 +37,38 @@ def deadline_problems(before: Item | None, after: Item, writer: Writer) -> list[
 
 
 def parent_date_problems(before: Item | None, after: Item, ancestors: Sequence[Item]) -> list[str]:
-    """`missing_field:due` for a task or subtask with no due day when any row above it (its parent, that one's parent, up to the
-    goal) holds a deadline or a due day, and `due_after_parent_deadline` for a due day after the earliest deadline above it.
-    `ancestors` are the rows above `after`, nearest first. Asked of a row being made (`before` is `None`) and of a write that
-    touches the due day or the deadline; a row that is there and is written in some other way is left alone. A row in a state that
-    holds no dates (`someday`) or asks for no fields, and a standing row, are not asked for a due day."""
-    if after.level not in (Level.TASK, Level.SUBTASK) or after.permanent_key is not None:
+    """What keeps a project, task or subtask inside the span of the rows above it (its parent, that one's parent, up to the goal;
+    `ancestors` are the rows above `after`, nearest first). When any row above holds a start, a due day or a deadline, the row must hold
+    a start (`missing_field:start_planned`) and a due day (`missing_field:due`), and it stays inside the span: its start not before the
+    latest start above (`start_before_parent_start`) nor after the earliest deadline above (`start_after_parent_deadline`), its due day
+    not before the latest start above (`due_before_parent_start`) nor after the earliest deadline above (`due_after_parent_deadline`).
+    Asked of a row being made (`before` is `None`) and of a write that touches a start, the due day or the deadline; a row that is there and
+    is written in some other way is left alone. A row in a state that holds no dates (`someday`) or asks for no fields, a question of the
+    operator's (it has a due day but no start) and a standing row are not asked for what they lack."""
+    if after.level is Level.GOAL or after.permanent_key is not None:
         return []
-    if before is not None and (before.due or None) == (after.due or None) and (before.deadline or None) == (after.deadline or None):
+    if before is not None and _span_of(before) == _span_of(after):
         return []
     problems: list[str] = []
-    if is_blank(after.due) and any(above.deadline or above.due for above in ancestors) and after.state in ASKED_FOR_DUE_STATES:
+    dated = any(above.start_planned or above.due or above.deadline for above in ancestors)
+    asked = dated and after.state in ASKED_FOR_DUE_STATES
+    if asked and is_blank(after.due):
         problems.append("missing_field:due")
+    if asked and is_blank(after.start_planned) and after.assignee != OPERATOR:
+        problems.append("missing_field:start_planned")
+    starts = [above.start_planned for above in ancestors if above.start_planned and is_valid_date(above.start_planned)]
     deadlines = [above.deadline for above in ancestors if above.deadline]
-    if after.due and is_valid_date(after.due) and deadlines and after.due > min(deadlines):
-        problems.append("due_after_parent_deadline")
+    latest_start, earliest_deadline = max(starts, default=None), min(deadlines, default=None)
+    for name, day in (("start", after.start_planned), ("due", after.due)):
+        if not day or not is_valid_date(day):
+            continue
+        if latest_start and day < latest_start:
+            problems.append(f"{name}_before_parent_start")
+        if earliest_deadline and day > earliest_deadline:
+            problems.append("due_after_parent_deadline" if name == "due" else "start_after_parent_deadline")
     return problems
+
+
+def _span_of(item: Item) -> tuple[str | None, str | None, str | None]:
+    """The three days a row's place in its parent's span depends on."""
+    return (item.start_planned or None, item.due or None, item.deadline or None)

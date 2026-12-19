@@ -60,13 +60,31 @@ export async function readDeckRows(request) {
   return { today: body.today, items: body.books.find((book) => book.name === DECK_BOOK).items }
 }
 
-/** Set the due day of the row titled `title` (the operator's own change, as the screen's door takes it). */
+/** One change of the row `id`, as the screen's door takes the operator's own change. */
+async function patchRow(request, id, title, changes) {
+  const response = await request.patch(`/deck/operator/items/${DECK_BOOK}/${id}`, { data: { changes } })
+  if (!response.ok()) throw new Error(`PATCH of ${title} failed: ${response.status()} ${await response.text()}`)
+}
+
+/**
+ * Set the due day of the row titled `title` (the operator's own change, as the screen's door takes it). A row stays inside the span of the rows above it,
+ * and the sample's dates are fixed ones, so the rows above are first widened (from the top) to hold the day, and the row's own start is moved back when it
+ * would stand after the day.
+ */
 export async function setDue(request, title, due) {
   const { items } = await readDeckRows(request)
   const row = items.find((item) => item.title === title)
   if (!row) throw new Error(`no row titled ${title} in the sample`)
-  const response = await request.patch(`/deck/operator/items/${DECK_BOOK}/${row.id}`, { data: { changes: { due } } })
-  if (!response.ok()) throw new Error(`PATCH of ${title} failed: ${response.status()} ${await response.text()}`)
+  const above = []
+  for (let up = items.find((item) => item.id === row.parent_id); up; up = items.find((item) => item.id === up.parent_id)) above.unshift(up)
+  for (const parent of above) {
+    const widened = {}
+    if (parent.start_planned && parent.start_planned > due) widened.start_planned = due
+    if (parent.deadline && parent.deadline < due) widened.deadline = due
+    if (parent.due && parent.due < due) widened.due = due
+    if (Object.keys(widened).length) await patchRow(request, parent.id, parent.title, widened)
+  }
+  await patchRow(request, row.id, title, { due, ...(row.start_planned && row.start_planned > due ? { start_planned: due } : {}) })
 }
 
 // The second notebook, of rows as long as the screens ever meet them (helpers/load_long_deck_sample.py). It is declared for the scenario that wants it and

@@ -11,7 +11,12 @@
     tabs deck list [--book a,b] [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
     tabs deck show|record|totals <id> [--book B]    one row in full / its record / its totals
     tabs deck add <goal|project|task|subtask> <title> [--parent N] [--book B] [--source <name>:<id>] [--at <time>] [--<field> <value>]...
-                                             make a row (or mend the row of an outside list with --source). A field is its name with `-`:
+                                             make a row (or mend the row of an outside list with --source). A `subtask` is a request: a step of a task that
+                                             another tab takes (the word is kept in the command; the screens and the answers say 依頼). A task sits under a
+                                             project or a goal, or under none (no --parent). A project, task or request under a row that holds a start,
+                                             a due day or a deadline holds a start (--start-planned) and a due day inside the span above it. An
+                                             estimate on a row that has rows with estimates under it is their sum, written by itself, and is not set by
+                                             hand (`estimate_from_children`). A field is its name with `-`:
                                              --assignee me|operator|<tier>|<tab>, --owner, --due, --deadline, --done-condition,
                                              --candidates a,b, --needs-human ... A value `@file` is the file's text.
                                              --request <text|@file> keeps the first words of a request as they were said (written
@@ -40,8 +45,8 @@
     tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state
     tabs deck ask <title> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
                                              put a decision in front of the operator (it shows on their `your turn`) under the task it is a
-                                             decision of; --under is required (`ask_under_missing`), and a decision of no task names the standing
-                                             task `判断待ち` (its number is in `mine`). --box3 stands a
+                                             decision of; --under is required (`ask_under_missing`), and a decision of no task is put under a task
+                                             made for it (`add task`, with no parent when no goal or project holds it). --box3 stands a
                                              question about what reaches people or outside, cannot be undone, money, keys or sudo:
                                              only a human's answer closes it
     tabs deck answer <id> <text|@file> [--operator-said]

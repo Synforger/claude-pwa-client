@@ -15,6 +15,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from backend.deck.item import Item  # noqa: E402
+from backend.deck.sample.row_maker import row_maker  # noqa: E402
 from backend.deck.sample.ticking_clock import TickingClock  # noqa: E402
 from backend.deck.service import item_service, read_service  # noqa: E402
 from backend.deck.store.deck_database import DeckDatabase  # noqa: E402
@@ -31,7 +32,7 @@ def _day(offset: int) -> str:
 
 def build_talk_sample(database: DeckDatabase, tabs: list[str]) -> None:
     """Fill an empty file: one question for each of `tabs`, in this order."""
-    make = lambda writer, **fields: item_service.create_item(database, writer, Item(**fields)).id or 0  # noqa: E731
+    make = row_maker(database)
     goal = make(OPERATOR_WRITER, level=Level.GOAL, title="会話へ行ける", deadline=_day(20), deadline_with="自分", due=_day(18), done_condition="押せば会話に移る")
     project = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="会話の口", owner=TIER, deliverable="口", done_condition="動く",
                    purpose="話せる", due=_day(14))

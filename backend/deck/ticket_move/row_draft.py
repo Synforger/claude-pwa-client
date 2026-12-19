@@ -1,6 +1,6 @@
 """The Deck row a ticket becomes: its kind, state and fields. A ticket waiting for the operator becomes a question under the
-standing task `判断待ち` of its holder's tier, in the operator's hands; any other open ticket becomes a task of that tier under
-its standing project. Pure: the ids of the parents are given. Used by `doors/ticket_mover.py` and the tests.
+standing task `判断待ち` of its holder's tier (a book that holds none leaves the ticket open), in the operator's hands; any
+other open ticket becomes a task of that tier under its standing project (when the book still holds one; else under none). Pure: the ids of the parents are given. Used by `doors/ticket_mover.py` and the tests.
 """
 from __future__ import annotations
 
@@ -35,10 +35,13 @@ class RowDraft:
     fields: dict[str, Any]
 
 
-def draft_of(facts: TicketFacts, *, tier_id: str, owner_tab: str, project_id: int, waiting_task_id: int) -> RowDraft:
+def draft_of(facts: TicketFacts, *, tier_id: str, owner_tab: str, project_id: int | None, waiting_task_id: int | None) -> RowDraft:
     """The draft for `facts`, held by the tier `tier_id` of the tab `owner_tab`, whose standing project and standing task for
-    decisions are the rows `project_id` and `waiting_task_id`."""
+    decisions are the rows `project_id` and `waiting_task_id`. A task has no parent when `project_id` is `None` (the book holds no standing
+    project); a question needs `waiting_task_id` (the door leaves such a ticket open when the book has none)."""
     if facts.status == WAITING_OPERATOR:
+        if waiting_task_id is None:
+            raise ValueError("a question needs the task it is put under")
         return _ask_draft(facts, owner_tab, waiting_task_id)
     waiting = facts.status == WAITING
     fields: dict[str, Any] = {

@@ -20,7 +20,7 @@ TEXTS = {"summary": "puts the map screen forward", "context": "the operator: \"w
 
 
 def _row(deck_env, ids, title: str, **more) -> dict:
-    fields = {"level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "due": "2026-12-10", "done_condition": "it works", **more}
+    fields = {"level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "due": "2099-12-10", "done_condition": "it works", **more}
     return deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "asked for a map", **TEXTS, "fields": fields})
 
 
@@ -43,7 +43,7 @@ def test_a_tab_puts_rows_forward_as_provisional_and_the_screen_reads_them_in_one
 
 def test_a_new_bundle_without_its_three_texts_is_refused_with_their_codes_and_nothing_is_kept(deck_env):
     ids = make_tree(deck_env)
-    fields = {"level": "task", "parent_id": ids["project"], "title": "Map screen", "assignee": "me", "due": "2026-12-10", "done_condition": "it works"}
+    fields = {"level": "task", "parent_id": ids["project"], "title": "Map screen", "assignee": "me", "due": "2099-12-10", "done_condition": "it works"}
     bare = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "asked for a map", "fields": fields})
     assert bare.status_code == 400 and _codes(bare) == ["proposal_summary_missing", "proposal_context_missing"]
     assert "--summary" in bare.json()["detail"]["message"] and "--context" in bare.json()["detail"]["message"]
@@ -60,7 +60,7 @@ def test_a_child_tab_of_the_tier_puts_a_row_into_the_bundle_of_its_parent_and_bo
     ids = make_tree(deck_env)
     child = add_child_tab(deck_env)
     first = _row(deck_env, ids, "Map screen")
-    fields = {"level": "task", "parent_id": ids["project"], "title": "Legend", "assignee": "me", "due": "2026-12-10", "done_condition": "it works"}
+    fields = {"level": "task", "parent_id": ids["project"], "title": "Legend", "assignee": "me", "due": "2099-12-10", "done_condition": "it works"}
     second = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": child, "proposal": "map", "fields": fields})
     assert second.status_code == 200 and second.json()["proposal"] == first.json()["proposal"]
     (bundle,) = _proposals(deck_env)
@@ -199,7 +199,7 @@ def test_a_tab_decides_on_the_operators_last_words_and_one_entry_at_a_time(deck_
 def test_a_decision_on_the_operators_words_writes_the_recorded_changes_and_the_new_parent(deck_env, monkeypatch):
     ids = make_tree(deck_env)
     other = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
-        "level": "project", "parent_id": ids["goal"], "title": "Other", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z"}}).json()["item"]
+        "level": "project", "parent_id": ids["goal"], "title": "Other", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z", "start_planned": "2099-12-01", "due": "2099-12-25"}}).json()["item"]
     put = deck_env.client.post("/deck/proposals/personal/changes", json={
         "tab": "ses_deck", "item_id": ids["task"], "changes": {"title": "Renamed", "parent_id": other["id"]}, "proposal": "move", "reason": "belongs there", **TEXTS})
     assert put.status_code == 200, put.text
@@ -225,7 +225,7 @@ def test_a_decision_the_rules_refuse_writes_nothing_even_on_the_operators_words(
 def _bundle_as(deck_env, ids, tab: str, name: str, titles: list[str]) -> int:
     for title in titles:
         put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": tab, "proposal": name, "reason": "needs one", "summary": f"adds {name}", "context": "asked", "fields": {
-            "level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "owner": "me", "due": "2099-12-10", "done_condition": "it works"}})
+            "level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "owner": "me", "start_planned": "2099-12-01", "due": "2099-12-10", "done_condition": "it works"}})
         assert put.status_code == 200, put.text
     return put.json()["proposal"]
 

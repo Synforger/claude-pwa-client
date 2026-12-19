@@ -6,7 +6,7 @@ import { patchItem, postState } from './deckApi.js'
 import { labelOr } from './labelOr.js'
 import { readBoard } from './boardReader.js'
 import { failureCodes } from './rowWrite.js'
-import { DAY, EDIT_FIELDS, HEALTH, HEALTH_CHOICES, LINE, LIST, MOVE_STATES, NUMBER, TEXT, editRequest, typedFrom } from './sheetEdit.js'
+import { DAY, HEALTH, HEALTH_CHOICES, LINE, LIST, MOVE_STATES, NUMBER, TEXT, editFieldsOf, editRequest, hasEstimateBelow, typedFrom } from './sheetEdit.js'
 
 const INPUT_TYPES = { [DAY]: 'date', [NUMBER]: 'number' }
 
@@ -29,17 +29,18 @@ function Control({ field, typed, set, t }) {
   return <Field name={key}>{label}<input type={INPUT_TYPES[kind] ?? 'text'} step={kind === NUMBER ? 'any' : undefined} {...bind} /></Field>
 }
 
-/** @param {{ item: object, t: Function, onDone: () => void }} props `onDone` leaves the form (after a save, or on "Back") */
-export default function SheetEdit({ item, t, onDone }) {
+/** @param {{ item: object, rows: object[], t: Function, onDone: () => void }} props `rows` are the rows of the book of `item`; `onDone` leaves the form (after a save, or on "Back") */
+export default function SheetEdit({ item, rows, t, onDone }) {
   const [typed, setTyped] = useState(() => typedFrom(item))
   const [codes, setCodes] = useState([])
   const [isWriting, setIsWriting] = useState(false)
   const set = (key, value) => setTyped((was) => ({ ...was, [key]: value }))
-  const fields = EDIT_FIELDS.filter(({ levels }) => !levels || levels.includes(item.level))
+  const fields = editFieldsOf(item, rows)
+  const isSummed = hasEstimateBelow(item, rows)
 
   async function save(event) {
     event.preventDefault()
-    const { changes, move, problems } = editRequest(item, typed)
+    const { changes, move, problems } = editRequest(item, typed, rows)
     if (problems.length > 0) return setCodes(problems)
     setIsWriting(true)
     try {
@@ -73,6 +74,7 @@ export default function SheetEdit({ item, t, onDone }) {
       <Field name="deadline"><span>{t('deck.sheet_f_deadline')}</span><input type="date" value={typed.deadline} onChange={(event) => set('deadline', event.target.value)} data-testid="deck-sheet-edit-deadline" /></Field>
       <Field name="deadline_with"><span>{t('deck.deadline_who')}</span><input type="text" value={typed.deadline_with} placeholder={t('deck.deadline_who_hint')} onChange={(event) => set('deadline_with', event.target.value)} data-testid="deck-sheet-edit-deadline-with" /></Field>
       {fields.filter(({ key }) => key !== 'title').map((field) => <Control key={field.key} field={field} typed={typed} set={set} t={t} />)}
+      {isSummed && <p className="dim" data-testid="deck-sheet-edit-summed">{t('deck.sheet_edit_estimate_summed')}</p>}
       {codes.length > 0 && (
         <ul className="deck-row-refused" role="alert" data-testid="deck-sheet-refused">
           {codes.map((code) => <li key={code}>{labelOr(t, `deck.refusal_${code}`, t('deck.refusal_other', { code }))}</li>)}
