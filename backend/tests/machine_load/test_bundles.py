@@ -126,3 +126,27 @@ def test_a_folder_two_tabs_work_in_names_no_owner():
     asked = shown(found, LineConfig(), 1)
     cwds = {10: "/agents/main", 11: "/agents/main", 40: "/agents/main/work"}
     assert [bundle.tab for bundle in with_cwd_owners(found, asked, cwds, sample)] == [None]
+
+
+_EDITOR = "/Applications/Visual Studio Code.app/Contents/Frameworks/Code Helper (Renderer).app/Contents/MacOS/Code Helper (Renderer)"
+
+
+def test_the_operators_editor_is_outside_the_tabs_though_a_tab_started_it():
+    rows = [process(10, 10, 1, 1.0, "claude", "claude", tab="ses_a"),
+            process(50, 50, 20, 160.0, "Code Helper (Renderer)", _EDITOR, tab="ses_a"),
+            process(51, 50, 50, 40.0, "node", "node /opt/x/.vscode/extensions/ms-python/server.js")]
+    editor = _by_group(_sample(rows))[50]
+    assert (editor.is_editor, editor.tab, is_orphaned(editor)) == (True, None, False)
+    sample = _sample(rows)
+    summed = totals(bundles_of(sample), sample, LineConfig())
+    assert (summed.tab_heavy_bundles, summed.outside_load) == (0, 2.0)
+
+
+def test_the_operators_editor_working_in_a_tabs_folder_has_no_tab_either():
+    rows = [process(10, 10, 1, 1.0, "claude", "claude", tab="ses_a"),
+            process(50, 50, 1, 90.0, "Code Helper (Renderer)", _EDITOR)]
+    sample = _sample(rows)
+    found = bundles_of(sample)
+    asked = shown(found, LineConfig(), 1)
+    owned = with_cwd_owners(found, asked, {10: "/agents/main", 50: "/agents/main/work"}, sample)
+    assert [(bundle.tab, bundle.cwd) for bundle in owned] == [(None, "/agents/main/work")]

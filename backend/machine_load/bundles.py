@@ -11,7 +11,9 @@ is gone. Its owner is the tab that started it, found in this order:
 4. the working folder: only for the bundles the caller asks about (`with_cwd_owners`, one `lsof` run, so a few), the
    tab whose claude or other bundle works in that folder or the nearest folder above it, when that is one tab only
 
-A bundle no step finds an owner for is outside the tabs (`outside`), named by its program. A tab's bundle whose first
+A bundle no step finds an owner for is outside the tabs (`outside`), named by its program. So is a bundle of the operator's
+VS Code, whichever step would find an owner: an editor a tab's shell started (`code .`, which keeps the shell's
+`PWA_SID`) or one that works in a tab's folder is the operator's, not the tab's. A tab's bundle whose first
 processes have lost their parent (it is 1) is orphaned; for a bundle outside the tabs that says nothing (every
 application's parent is 1), so it is never orphaned.
 
@@ -36,6 +38,9 @@ ADOPTER_PID = 1
 TOP_COUNT = 10
 #: How far up an ancestor is looked for (a guard against a broken table)
 ANCESTOR_DEPTH = 64
+#: What a command line of VS Code holds: its application folder on macOS (the main process and every helper run from
+#: inside it) and the folder its extensions' own programs (language servers) run from
+EDITOR_MARKS = ("Visual Studio Code.app/", "/.vscode/extensions/")
 
 
 @dataclass(frozen=True)
@@ -49,6 +54,7 @@ class Bundle:
     rss_kb:          the sum of its processes' resident memory
     age_seconds:     how long its oldest process has run, None when no process's time could be read
     has_lost_parent: whether a process of it whose parent is not in it has lost that parent (the parent is 1)
+    is_editor:       whether a process of it is the operator's VS Code or one of its extensions' programs
     tab:             the owning tab's id, None when it is outside the tabs
     parent_tab:      the owner's parent tab, as the environment that named the owner says (None when it says nothing)
     cwd:             the first process's working folder, None until `with_cwd_owners` read it
@@ -60,6 +66,7 @@ class Bundle:
     rss_kb: int
     age_seconds: float | None
     has_lost_parent: bool
+    is_editor: bool = False
     tab: str | None = None
     parent_tab: str | None = None
     cwd: str | None = None
@@ -93,6 +100,11 @@ def is_claude(row: ProcessFacts) -> bool:
     return row.name == CLAUDE_NAME
 
 
+def is_editor(row: ProcessFacts) -> bool:
+    """Whether a process is the operator's VS Code or a program one of its extensions runs."""
+    return any(mark in row.command for mark in EDITOR_MARKS)
+
+
 def bundles_of(sample: MachineSample) -> list[Bundle]:
     """The bundles of `sample`'s processes, each with the owner the steps 1 to 3 find."""
     by_pid = {row.pid: row for row in sample.processes}
@@ -104,7 +116,7 @@ def bundles_of(sample: MachineSample) -> list[Bundle]:
     bundles = []
     for group_id, rows in groups.items():
         bundle = _bundle_of(group_id, rows)
-        owner = _owner(bundle.first, rows, by_pid)
+        owner = None if bundle.is_editor else _owner(bundle.first, rows, by_pid)
         bundles.append(bundle if owner is None else replace(bundle, tab=owner.tab, parent_tab=owner.parent_tab))
     return bundles
 
@@ -142,7 +154,7 @@ def with_cwd_owners(bundles: list[Bundle], asked: tuple[Bundle, ...], cwds: dict
         if cwd is None:
             result.append(bundle)
             continue
-        tab = bundle.tab or _tab_working_in(cwd, places)
+        tab = bundle.tab or (None if bundle.is_editor else _tab_working_in(cwd, places))
         result.append(replace(bundle, cwd=cwd, tab=tab))
     return result
 
@@ -167,7 +179,8 @@ def _bundle_of(group_id: int, rows: list[ProcessFacts]) -> Bundle:
         group_id=group_id, first=leader or max(rows, key=lambda row: row.elapsed_seconds or 0.0),
         process_count=len(rows), cpu_percent=sum(row.cpu_percent for row in rows),
         rss_kb=sum(row.rss_kb for row in rows), age_seconds=max(ages) if ages else None,
-        has_lost_parent=any(row.parent_pid == ADOPTER_PID for row in rows if row.parent_pid not in pids))
+        has_lost_parent=any(row.parent_pid == ADOPTER_PID for row in rows if row.parent_pid not in pids),
+        is_editor=any(is_editor(row) for row in rows))
 
 
 def _owner(first: ProcessFacts, rows: list[ProcessFacts], by_pid: dict[int, ProcessFacts]) -> ProcessFacts | None:
