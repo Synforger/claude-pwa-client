@@ -17,7 +17,7 @@ from backend._common.errors import raise_error
 from backend._common.local_door import require_this_machine
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, book_reader, deck_wake, fork_door, notice_sender
+from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender
 from backend.deck.doors.assignee_book import refuse_assignee_who_cannot_read
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
 from backend.deck.doors.caller import Caller, caller_of
@@ -321,8 +321,7 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
 
     result = await _write(declaration, judged_text(fields, said), work)
     _tell(caller, declaration, database, result)
-    forked_to = await fork_door.fork_for_question(caller, declaration, database, result.item.id or 0) if result.created else None
-    return {"ok": True, "book": declaration.name, "created": result.created, "forked_to": forked_to,
+    return {"ok": True, "book": declaration.name, "created": result.created,
             "item": await _in_thread(_row, declaration, database, result.item.id or 0)}
 
 
@@ -336,9 +335,7 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckItem
     result = await _write(declaration, judged_text(changes, said),
                           lambda: item_service.update_item(database, writer, item, changes, at=body.at))
     _tell(caller, declaration, database, result)
-    forked_to = (await fork_door.fork_for_question(caller, declaration, database, item)
-                 if changes.get("assignee") == OPERATOR else None)
-    return {"ok": True, "forked_to": forked_to, "item": await _in_thread(_row, declaration, database, item)}
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
 
 
 @router.post("/deck/items/{book}/{item}/state")

@@ -1,5 +1,5 @@
 """Fills the notebook of the test backend with the questions of the operator whose "Talk ›" has to reach a conversation, for the scenario that
-presses it (`scenarios/_regression/deck-talk-fork.spec.js`, through `helpers/deck-sample.js`).
+presses it (`scenarios/_regression/deck-talk.spec.js`, through `helpers/deck-sample.js`).
 
     python load_talk_deck_sample.py <notebook file> <tab of the first question> <tab of the second question> ...
 

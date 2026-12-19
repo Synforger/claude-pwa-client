@@ -1,10 +1,10 @@
 // The sentence "Talk ›" writes in the input field of the conversation it sends the operator to, for each of the four doors: a proposal (its sentence, the
 // heading of the card for an old bundle that has none), a change (the first row it holds and what was done to it), an answered row (its title) and a
-// question (none: its fork opens with the question).
+// question (its title).
 import { describe, it, expect } from 'vitest'
 import ja from '../../../src/i18n/ja.json'
 import en from '../../../src/i18n/en.json'
-import { answeredPrefill, changedPrefill, proposalPrefill, whatChanged } from '../../../src/features/deck/talkPrefill.js'
+import { answeredPrefill, changedPrefill, proposalPrefill, questionPrefill, whatChanged } from '../../../src/features/deck/talkPrefill.js'
 
 const tOf = (words) => (key, params = {}) => String(words[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? ''))
 const tJa = tOf(ja)
@@ -40,5 +40,12 @@ describe('what is written for the conversation of an answered row', () => {
   it('names the question', () => {
     expect(answeredPrefill({ title: '幅は何本にするか' }, tJa)).toBe('『幅は何本にするか』の答えについて: ')
     expect(answeredPrefill({ title: 'How many?' }, tEn)).toBe("About the answer to 'How many?': ")
+  })
+})
+
+describe('what is written for the conversation of a question', () => {
+  it('names the question by its title', () => {
+    expect(questionPrefill({ title: '色はいくつ' }, tJa)).toBe('問い『色はいくつ』について: ')
+    expect(questionPrefill({ title: 'How many colours?' }, tEn)).toBe("About the question 'How many colours?': ")
   })
 })

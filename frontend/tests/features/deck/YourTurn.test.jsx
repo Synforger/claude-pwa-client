@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 //
 // "Your turn": what waits for the operator, in rows that are shut at first, with the way from the goal one step inside the other; the ▸ opens the
-// drawer of a row (its conclusion, recommendation, candidates, days, who asked and why) with the one button that decides by the recommendation;
-// every row of every group has a "Talk ›" that goes to the conversation of its tab, opening the tab first when it sleeps or is gone.
+// drawer of a row (first what it asks and why in sentences, then its conclusion, recommendation, candidates, days, who asked and why) with the one button
+// that decides by the recommendation; every row of every group has a "Talk ›" that goes to the conversation of its tab, opening the tab first when it sleeps or is gone,
+// writes the question's sentence in its input field and keeps which question the talk is about.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
 
@@ -15,7 +16,9 @@ vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ..
 import YourTurn from '../../../src/features/deck/YourTurn.jsx'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, getSnapshot as getDeckSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
+import { getSnapshot as getPrefills } from '../../../src/state/inputPrefill.js'
 import { getSnapshot as getSessionsSnapshot, setActiveId, setSessions } from '../../../src/state/sessions.js'
+import { clearQuestionTalk, getSnapshot as getQuestionTalk } from '../../../src/features/deck/questionTalk.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
 import { WAITING, realYourTurn } from './sampleRealBoard.js'
 import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
@@ -32,7 +35,7 @@ beforeEach(() => {
   api.postOpenTab.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false })
   // The one door of "to the conversation" of a row: it answers with the tab of the row (its own, unless the backend moved the row on).
   api.postOpenRowConversation.mockImplementation(async () => ({
-    ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false, taken_over: false, forked: false }))
+    ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false, taken_over: false, }))
   setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1 }, { id: 'tab-other', title: 'Other', created_at: 2 }])
   setActiveId('tab-other')
   act(() => applyDeckFrame({ revisions: { personal: 1 }, your_turn: 2 }))
@@ -137,6 +140,31 @@ describe('the drawer', () => {
     expect(part(rowOf('Where do the books live?'), 'deck-row-drawer')).toBeNull()
   })
 
+  it('opens with what the row asks and why in sentences above the fields, made from what the row holds', async () => {
+    const asked = { ...QUESTION, item: { ...QUESTION.item, owner: 'agent_a:tiers/AP/tiers/Deck', request_text: 'Decide where the books live' } }
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [asked] })
+    await show()
+    open('Where do the books live?')
+    const row = rowOf('Where do the books live?')
+    const drawer = part(row, 'deck-row-drawer')
+    expect(drawer.firstElementChild.dataset.testid).toBe('deck-drawer-summary')
+    expect(textOf(row, 'deck-drawer-summary-ask')).toBe("AP / Deck asks 'Where do the books live?' within Ship Deck › Deck core › Tables and rules.")
+    expect(textOf(row, 'deck-drawer-summary-conclusion')).toBe('Conclusion so far: One file for each boundary')
+    expect(textOf(row, 'deck-drawer-summary-offer')).toBe("Recommended: 'Under the boundary'. Candidates: Under the boundary / In the state folder. Due: 12/13 ⚑ 12/15.")
+    expect(textOf(row, 'deck-drawer-summary-why')).toBe('Why it is asked: The books must live where the guard can read them')
+    expect(textOf(row, 'deck-drawer-summary-request')).toBe('Asked in these words: Decide where the books live')
+  })
+
+  it('leaves out the sentence of a part the row has no value for, and keeps the one that says what it asks', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
+    await show()
+    open('How should the week look on a phone?')
+    const row = rowOf('How should the week look on a phone?')
+    expect(textOf(row, 'deck-drawer-summary-ask')).toContain("'How should the week look on a phone?'")
+    for (const name of ['conclusion', 'why', 'request']) expect(part(row, `deck-drawer-summary-${name}`)).toBeNull()
+    expect(textOf(row, 'deck-drawer-summary-offer')).toBe('Due: 12/9.')
+  })
+
   it('leaves out a field the row does not have, and has no button for a row with no recommendation', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [OPEN_TALK] })
     await show()
@@ -214,15 +242,15 @@ describe('going to the conversation', () => {
     expect(getUiSnapshot().overlays.deck).toBe(false)
   })
 
-  it('moves to the fork the backend made for the press (the tab was at work), putting the fork in the list first', async () => {
-    api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-new-fork', title: 'Fork', was: 'running', opened: false, fork: true, taken_over: false,
-      forked: true, forked_session: { id: 'tab-new-fork', title: 'Fork', created_at: 3, parent_id: 'tab-deck', deck_fork: 'personal:23' } })
+  it('writes the question\'s sentence in the input field of the tab it moves to and keeps which question the talk is about, and makes no fork', async () => {
     act(() => setOverlay('deck', true))
     await show()
     fireEvent.click(part(rowOf('Where do the books live?'), 'deck-row-go'))
-    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-new-fork'))
-    expect(getSessionsSnapshot().sessions.map(s => s.id)).toContain('tab-new-fork')
-    expect(getUiSnapshot().overlays.deck).toBe(false)
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
+    expect(getPrefills()['tab-deck']).toBe("About the question 'Where do the books live?': ")
+    expect(getQuestionTalk()).toEqual({ tab: 'tab-deck', mark: 'personal:13' })
+    expect(getSessionsSnapshot().sessions.map((session) => session.id)).toEqual(['tab-deck', 'tab-other'])
+    act(() => clearQuestionTalk())
   })
 
   it('goes through the row to the tab that holds it when the row\'s own tab is gone from the list, and moves to that tab', async () => {

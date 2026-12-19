@@ -60,17 +60,14 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   shows on the operator's "your turn" screen. This tab is the row's *counterpart*: the operator answers there, or in this
   tab's chat. When the operator tells you the answer in the chat, `tabs deck answer <id> ...` records it. When they answer on
   the screen, you are told in one line (`<deck-notice kind="answered" ...>`) and read it with `tabs deck show <id>`.
-  If this tab has something else on hand when it asks (child tabs at work, another row it took up and has not finished, another
-  question of the operator's it holds), the backend forks this tab's conversation and the fork becomes the row's counterpart:
-  the answer of `tabs deck ask` names it (`forked_to`), this tab goes on with its work and does not wait for the row, and the
-  fork talks with the operator, records the answer and marks the row done (`<deck-notice kind="forked" ...>` tells the fork it
-  holds the row). The fork is named after the task the question is under and the question (`<task> › <question>`). The fork sleeps while
-  it waits for the operator, and wakes on their message or the notice of the answer. With nothing else on hand, or when this tab has been
-  quiet for an hour or more (its prompt cache has run out, and a fork would write the whole conversation again), no fork is made and this
-  tab waits as before. When the operator presses "to the conversation" on a question whose tab is at work, the same fork is made then
-  (the tab goes on, the fork holds the row). Words the operator types straight into a tab's chat always go to that tab. When the tab
-  that asked a question is closed and the operator comes to talk about it, the tab of your tier is told (`<deck-notice kind="asking" ...>`): read the row with
-  `tabs deck show <id>`, talk with the operator and record the answer.
+  Asking never forks this tab's conversation and never stops its work: the row stays with this tab (its counterpart), and the answer of
+  `tabs deck ask` is the row. Go on with the work; the operator's answer reaches you as `<deck-notice kind="answered" ...>`.
+  **When the operator comes to the conversation of a question** ("to the conversation" on their screen moves them to the tab that asked it, with
+  `問い『<title>』について: ` written in their input field; the band at the top of the conversation names the question), read the row and what
+  happened to it first, then answer: `tabs deck show <id>` for the row (conclusion, recommendation, candidates, why, the words it was asked in) and
+  `tabs deck record <id>` for its history. Do not rely on what you remember of the conversation. When the answer is decided, write it with
+  `tabs deck answer <id> ...`. When the tab that asked a question is closed and the operator comes to talk about it, the tab of your tier is told
+  (`<deck-notice kind="asking" ...>`): read the row the same way. Words the operator types straight into a tab's chat always go to that tab.
 - **Money, what reaches other people, the guard's yes, the operator's keys: a row whose answer only a human may write** is made
   with `--needs-human`. The operator answers it on the screen (the "decide by the recommendation" button) or in your chat. When they
   say in the chat an answer that is not your recommendation, write it with `tabs deck answer <id> <answer> --operator-said`: Deck
@@ -111,7 +108,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   `add <level> <title> --parent N --proposal <name> --summary "..." --reason "why" --context "..."` puts a row forward (it is `provisional`: do not take it up until
   the operator confirms it), `set <id> --title ... --done-condition ... --deadline D --deadline-with W --parent N --proposal <name>` a change (only
   those fields; nothing is written to the row), `cancel <id> --reason "..." --proposal <name>` a cancel. The name picks the bundle: one bundle for each tier
-  and name, so rows put forward under the same name (a short name for the job, or the day), by this tab or by another tab of the same tier (a child, a fork, the conversation after a rollover), stand on one card on the operator's "your turn" ▸ "Proposals" screen.
+  and name, so rows put forward under the same name (a short name for the job, or the day), by this tab or by another tab of the same tier (a child, the conversation after a rollover), stand on one card on the operator's "your turn" ▸ "Proposals" screen.
   **The card is read like a pull request, so a bundle that is not there yet is made only with three texts, and Deck refuses it without one**
   (`proposal_summary_missing`, `proposal_reason_missing`, `proposal_context_missing`): `--summary` is one sentence that says what the proposal does, in
   Japanese (it is the heading the operator reads, e.g. "Deck の行 12 本を『Deck を作る』へ移す"; the bundle's name is never shown); `--reason` is one line
