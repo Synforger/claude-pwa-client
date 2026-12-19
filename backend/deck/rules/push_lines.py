@@ -7,6 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from enum import Enum
 from typing import Any, Iterable, Mapping, Sequence
+from urllib.parse import quote
 
 from backend.deck.item import Item
 from backend.deck.vocabulary import OPERATOR, State
@@ -30,6 +31,13 @@ class PushLine:
     key: str
     kind: LineKind
     title: str
+    # The same-origin path that opens this one row's card (a done row has one; a line of "your turn" opens the whole screen instead).
+    row_url: str | None = None
+
+
+def row_open_url(book: str, item_id: int) -> str:
+    """The path that opens one row's card in the client (`/?deck=item&book=<the book's name>&id=<the row's number>`)."""
+    return f"/?deck=item&book={quote(book, safe='')}&id={item_id}"
 
 
 def turn_lines(book: str, your_turn: Mapping[str, Any], sittings: Mapping[tuple[str, str], str]) -> list[PushLine]:
@@ -46,7 +54,8 @@ def turn_lines(book: str, your_turn: Mapping[str, Any], sittings: Mapping[tuple[
 def done_lines(book: str, items: Iterable[Item]) -> list[PushLine]:
     """The rows the operator asked for (they keep the words of the request) that are done and not the operator's own: the operator's own
     answers are known to them already."""
-    return [PushLine(f"done:{book}:{item.id}", LineKind.DONE, item.title)
+    return [PushLine(f"done:{book}:{item.id}", LineKind.DONE, item.title,
+                     row_open_url(book, item.id) if item.id is not None else None)
             for item in items if item.state is State.DONE and item.request_text and item.assignee != OPERATOR]
 
 

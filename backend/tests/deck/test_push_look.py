@@ -110,6 +110,34 @@ def test_a_row_the_operator_asked_for_is_told_when_it_is_done_and_one_that_was_n
     assert look(database, sent) == 0
 
 
+def test_the_message_opens_the_card_of_one_done_row_and_the_your_turn_screen_in_every_other_case(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    first, second = (item_service.create_item(database, ALPHA, subtask(parent_id=ids["task"], title=title, request_text="please", **ESTIMATES)).id or 0
+                     for title in ("first", "second"))
+    sent = Sent()
+    look(database, sent)
+    finish(database, first)
+    look(database, sent)
+    ask(database, ids, "a question")
+    look(database, sent)
+    finish(database, second)
+    ask(database, ids, "another question")
+    look(database, sent)
+    assert [message.url for message in sent.messages] == [f"/?deck=item&book=personal&id={first}", "/?deck=your-turn", "/?deck=your-turn"]
+
+
+def test_two_done_rows_in_one_look_open_the_your_turn_screen(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    rows = [item_service.create_item(database, ALPHA, subtask(parent_id=ids["task"], title=title, request_text="please", **ESTIMATES)).id or 0
+            for title in ("first", "second")]
+    sent = Sent()
+    look(database, sent)
+    for row in rows:
+        finish(database, row)
+    look(database, sent)
+    assert sent.bodies == ["済 2 件: firstほか"] and [message.url for message in sent.messages] == ["/?deck=your-turn"]
+
+
 def test_the_operators_own_answer_closing_a_question_is_not_told_to_them(database: DeckDatabase) -> None:
     ids = build_tree(database)
     question = ask(database, ids, "Which colour?", request_text="decide the colour")

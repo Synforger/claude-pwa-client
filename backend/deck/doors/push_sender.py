@@ -18,4 +18,4 @@ async def send_deck_push(message: PushMessage) -> None:
     """Send the message to every subscribed device (loaded here, when first needed, since it reads the keys at its import)."""
     from backend.push.push import broadcast_push  # noqa: PLC0415
 
-    await broadcast_push(message.body, title=message.title)
+    await broadcast_push(message.body, title=message.title, url=message.url)
