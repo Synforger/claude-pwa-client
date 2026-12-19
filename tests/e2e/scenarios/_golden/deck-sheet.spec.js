@@ -108,6 +108,51 @@ test.describe('the sheet', () => {
     expect(items.find((item) => item.title === TASK).description).toBe(WRITTEN)
   })
 
+  // The service worker of the app answers the requests of the screen itself in some browsers, and a route of the page does not see those: block it for the made answer
+  test.describe('with a made answer of the record', () => {
+    test.use({ serviceWorkers: 'block' })
+
+    test('the entries of the log.md of a row stand among the lines of its record, marked as the log\'s, at 1280 and 390 px', async ({ page, request }, testInfo) => {
+      // A made answer: the record the backend gives, with entries of a log.md put before the first line of it, between two lines of it and after the last.
+      let events = []
+      await page.route('**/deck/operator/items/*/*/record', async (route) => {
+        const response = await route.fetch()
+        const body = await response.json()
+        events = body.events
+        const first = Date.parse(events[0].at)
+        const last = Date.parse(events.at(-1).at)
+        const entry = (at, fields) => ({ at: new Date(at).toISOString(), what: null, decided: null, next: null, body: null, ...fields })
+        await route.fulfill({
+          response,
+          json: { ...body, work_log: [
+            entry(first - 86_400_000, { what: 'Made the folder of the row and its log.md', decided: 'One log.md for each row, written when something ends', next: 'Write the first entry' }),
+            entry(first + 1, { what: 'Read the record of the row on the sheet', decided: 'The entries and the record come in one run', next: 'Look at it at 390 px' }),
+            entry(last + 60_000, { what: 'Closed the row', next: 'Hand it to the parent' }),
+          ] },
+        })
+      })
+      await openDeck(page, request, 'tasks')
+      await pressRow(page, GOAL)
+      const lines = sheet(page).locator('[data-testid=deck-sheet-record-line]')
+      await expect(lines.first()).toBeVisible()
+      const sources = await lines.evaluateAll((nodes) => nodes.map((node) => node.dataset.source))
+      expect(sources.filter((source) => source === 'log')).toHaveLength(3)
+      expect(sources[0]).toBe('log')
+      expect(sources.at(-1)).toBe('log')
+      expect(sources.slice(1, -1)).toContain('log')
+      expect(sources.slice(1, -1)).toContain('event')
+      await expect(lines.first()).toContainText('Made the folder of the row')
+      await expect(lines.last()).toContainText('Hand it to the parent')
+      for (const [name, size] of [['1280', { width: 1280, height: 900 }], ['390', { width: 390, height: 844 }]]) {
+        await page.setViewportSize(size)
+        // The screen behind the sheet lays itself out again after a change of the width: wait until nothing leaves its frame, then check the rest
+        await expect.poll(() => findOverflows(page)).toEqual([])
+        await expectFitted(page)
+        await pictureOfFoot(page, testInfo.outputPath(`sheet-record-with-log-${name}.png`))
+      }
+    })
+  })
+
   test('an event of the week opens a sheet of what the calendar gave, with no Edit', async ({ page, request }, testInfo) => {
     await openDeck(page, request, 'calendar')
     await page.locator('[data-testid=deck-week-grid] .fc-event', { hasText: EVENT }).first().click()

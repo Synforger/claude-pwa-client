@@ -343,7 +343,7 @@ def _reset_jsonl_session_metadata(sid: str) -> None:
             sessions_overview.notify()
 
 
-def _initialize_sid_tail(sid: str, tstate: SessionTailState, path: Path) -> None:
+async def _initialize_sid_tail(sid: str, tstate: SessionTailState, path: Path) -> None:
     """初回 or path 切替時の path 取付。 旧版は `offset = path.stat().st_size` で path
     切替前に書かれていた全行を skip する設計だったが、 path 切替検知が monitor の次 tick
     待ちのため、 その窓に claude が boot banner + user 初発 + tool_use/tool_result +
@@ -376,7 +376,8 @@ def _initialize_sid_tail(sid: str, tstate: SessionTailState, path: Path) -> None
         # path 切替 (= restart / fork) は別 claude session。 旧 path の queue は無効なのでクリア
         # してから新 path の末尾で busy を再計算する (= 古い queue を新 session に持ち込まない)。
         st.queued_sends = 0
-        new_busy = _compute_busy_from_tail(path)
+        # 末尾の読みは thread で行う (= memory が足りない時の page-in で event loop を止めない)。
+        new_busy = await asyncio.to_thread(_compute_busy_from_tail, path)
         if st.user_stopped:
             new_busy = False
         if new_busy != st.busy:
@@ -464,7 +465,7 @@ def _process_new_lines(sid: str, lines_with_pos: list[tuple[str, int]]) -> None:
             jsonl_event_broadcaster.publish(sid, event, line_pos)
 
 
-def _tick_sid(sid: str, tstate: SessionTailState, now_mono: float) -> None:
+async def _tick_sid(sid: str, tstate: SessionTailState, now_mono: float) -> None:
     """1 sid 分の per-tick 処理 (= 旧 inner loop body)。 F-65 quarantine 経路では本関数を
     例外で抜け、 caller の monitor_all_sessions_loop で counter を increment する。"""
     metrics.inc("monitor.ticks")
@@ -475,9 +476,10 @@ def _tick_sid(sid: str, tstate: SessionTailState, now_mono: float) -> None:
         return
     if tstate.path is None or tstate.path != path:
         metrics.inc("monitor.init_bind")
-        _initialize_sid_tail(sid, tstate, path)
+        await _initialize_sid_tail(sid, tstate, path)
         return
-    lines, new_pos, status = _read_tail_with_pos(path, tstate.offset)
+    # file の読みは thread で行う (= memory が足りない時の page-in は 15〜34 秒 event loop を止めた)。 状態の更新と publish は loop 側。
+    lines, new_pos, status = await asyncio.to_thread(_read_tail_with_pos, path, tstate.offset)
     if status == "error":
         metrics.inc("monitor.read_error")
         return
@@ -500,12 +502,14 @@ def _tick_sid(sid: str, tstate: SessionTailState, now_mono: float) -> None:
     if (
         st_w is not None and st_w.busy and not st_w.user_stopped
         and time.monotonic() - tstate.last_line_at >= WATCHDOG_IDLE_SEC
-        and not _busy_after_idle(path)
     ):
-        st_w.busy = False
-        st_w.queued_sends = 0  # 長時間静か = queue も含めて全消化 or 取りこぼし、 張り付き防止
-        tstate.last_line_at = time.monotonic()  # 再発火を抑える
-        sessions_overview.notify()
+        is_still_busy = await asyncio.to_thread(_busy_after_idle, path)
+        # 読んでいる間に loop 側で busy が変わった (= hook / 中断) なら、 その結果を上書きしない。
+        if not is_still_busy and st_w.busy and not st_w.user_stopped:
+            st_w.busy = False
+            st_w.queued_sends = 0  # 長時間静か = queue も含めて全消化 or 取りこぼし、 張り付き防止
+            tstate.last_line_at = time.monotonic()  # 再発火を抑える
+            sessions_overview.notify()
     # back-off 更新: next_interval helper (= backend-F-42) に集約。 busy=true 中の sid
     # は back-off せず即時 poll (= end_turn 到着時の busy=false 遷移を 2s 遅延させない)。
     is_busy = st_w is not None and st_w.busy and not st_w.user_stopped
@@ -649,7 +653,7 @@ async def monitor_all_sessions_loop():
                     if tstate.next_poll_at > now_mono:
                         continue
                     try:
-                        _tick_sid(sid, tstate, now_mono)
+                        await _tick_sid(sid, tstate, now_mono)
                         # 成功 (= 例外無し) → failure counter を 0 へ
                         if tstate.consecutive_failures:
                             tstate.consecutive_failures = 0

@@ -2,7 +2,7 @@
 //
 // The line "Starting this tab" under the title band of a conversation the operator was sent to from Deck while the claude of that tab is still being
 // started (the overview says `wake`), the line for a start that failed, and nothing for any other tab; and the press of "Talk ›" that moves the screen to
-// the tab the door answered with, with the fork the press made added to the list, without waiting for anything else.
+// the tab the door answered with, without waiting for anything else.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, act, renderHook, waitFor } from '@testing-library/react'
 
@@ -16,6 +16,7 @@ vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ..
 import TabWakingNote from '../../../src/features/deck/TabWakingNote.jsx'
 import { useGoToConversation } from '../../../src/features/deck/useGoToConversation.js'
 import { wakeOf } from '../../../src/features/deck/useTabWake.js'
+import { clearQuestionTalk, getSnapshot as getQuestionTalk } from '../../../src/features/deck/questionTalk.js'
 import { getSnapshot as getPrefills } from '../../../src/state/inputPrefill.js'
 import { getSnapshot, setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { setOverlay } from '../../../src/state/ui.js'
@@ -61,15 +62,15 @@ describe('the line of a tab being started', () => {
 })
 
 describe('the press of "Talk ›"', () => {
-  it('moves the screen to the tab the door of the row answered with and adds the fork it made to the list', async () => {
-    const fork = { id: 'tab-fork', title: 'task › question', created_at: 3, parent_id: 'tab-a', deck_fork: 'personal:7' }
-    api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-fork', title: fork.title, was: 'asleep', opened: true, fork: true, taken_over: false, forked: true, forked_session: fork })
+  it('moves the screen to the tab the door of the row answered with and keeps the row the talk is about', async () => {
+    api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-a', title: 'a', was: 'asleep', opened: true, fork: false, taken_over: false })
     act(() => setOverlay('deck', true))
     const { result } = renderHook(() => useGoToConversation({ id: 'tab-a', name: 'a', kind: 'tab', asleep: true }, { book: 'personal', id: 7 }))
     await act(async () => { await result.current.go() })
-    expect(getSnapshot().activeId).toBe('tab-fork')
-    expect(getSnapshot().sessions.map((session) => session.id)).toContain('tab-fork')
+    expect(getSnapshot().activeId).toBe('tab-a')
+    expect(getQuestionTalk()).toEqual({ tab: 'tab-a', mark: 'personal:7' })
     expect(result.current.error).toBeNull()
+    act(() => clearQuestionTalk())
   })
 
   it('moves to the tab that put a proposal forward, whose door answers with that tab and no fork', async () => {
@@ -80,15 +81,16 @@ describe('the press of "Talk ›"', () => {
     expect(api.postOpenProposalConversation).toHaveBeenCalledWith({ book: 'personal', proposal: 3 })
   })
 
-  it('writes the sentence it was given for the conversation it moves to, and none for a question', async () => {
+  it('writes the sentence it was given for the conversation it moves to, and the sentence of a question for a question', async () => {
     api.postOpenProposalConversation.mockResolvedValue({ ok: true, tab: 'tab-b', title: 'b', was: 'running', opened: false, fork: false })
     const { result } = renderHook(() => useGoToConversation({ id: 'tab-b', name: 'b', kind: 'tab', asleep: false }, null, { book: 'personal', id: 3 }, '提案『地図』について: '))
     await act(async () => { await result.current.go() })
     expect(getPrefills()['tab-b']).toBe('提案『地図』について: ')
-    api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-a', title: 'a', was: 'running', opened: false, fork: false, taken_over: false, forked: false })
-    const question = renderHook(() => useGoToConversation({ id: 'tab-a', name: 'a', kind: 'tab', asleep: false }, { book: 'personal', id: 7 }))
+    api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-a', title: 'a', was: 'running', opened: false, fork: false, taken_over: false })
+    const question = renderHook(() => useGoToConversation({ id: 'tab-a', name: 'a', kind: 'tab', asleep: false }, { book: 'personal', id: 7 }, null, '問い『色』について: '))
     await act(async () => { await question.result.current.go() })
-    expect(getPrefills()['tab-a']).toBeUndefined()
+    expect(getPrefills()['tab-a']).toBe('問い『色』について: ')
+    act(() => clearQuestionTalk())
   })
 
   it('keeps the screen where it is and gives the reason when the door refuses', async () => {

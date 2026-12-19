@@ -75,8 +75,8 @@ def test_the_sleep_patrol_puts_the_quiet_claude_tab_to_sleep_and_never_asks_abou
         slept.append(sid)
         return True
 
-    async def not_short_of_memory():
-        return False
+    async def no_swap():
+        return None
 
     slept: list[str] = []
     monkeypatch.setattr(sleep, "sleep_minutes", lambda _sid: 60)
@@ -84,7 +84,7 @@ def test_the_sleep_patrol_puts_the_quiet_claude_tab_to_sleep_and_never_asks_abou
     monkeypatch.setattr(sleep, "_has_reported", lambda _meta: False)
     monkeypatch.setattr(sleep, "gather", facts_of)
     monkeypatch.setattr(sleep, "put_to_sleep", put_to_sleep)
-    monkeypatch.setattr(sleep, "_short_of_memory", not_short_of_memory)
+    monkeypatch.setattr(sleep, "_record_swap", no_swap)
     assert run(sleep.tick()) == [claude.id] and slept == [claude.id] and asked == [claude.id]
 
 

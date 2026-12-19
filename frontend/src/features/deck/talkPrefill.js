@@ -1,5 +1,5 @@
 // The sentence written in the input field of the conversation the operator is sent to by "Talk ›", so that the talk starts with what it is about. The
-// operator sends it themselves (it is only written, `state/inputPrefill.js`). A question has none: its fork opens with the question itself. A bundle of the
+// operator sends it themselves (it is only written, `state/inputPrefill.js`). A question is named by its title, as an answered row is. A bundle of the
 // proposals is named by its sentence (an old bundle that has none, by the heading the card shows), a card of the changes by the first row it holds and what
 // was done to it, an answered row by its title. Pure over the cards and the words. Used by `ProposalCard.jsx`, `ChangedCard.jsx` and `AnsweredRow.jsx`.
 
@@ -29,4 +29,9 @@ export function changedPrefill(card, t) {
 /** `About the answer to '<title of the question>': `. */
 export function answeredPrefill(row, t) {
   return t('deck.talk_prefill_answered', { title: row.title })
+}
+
+/** `About the question '<title of the question>': `. */
+export function questionPrefill(row, t) {
+  return t('deck.talk_prefill_question', { title: row.title })
 }

@@ -1,13 +1,13 @@
-// What the band at the top of the conversation of a question's fork says of the question: the fork is marked with the row it holds (`deck_fork`,
-// `<book>:<row id>`), and the row's title, conclusion, recommendation, candidates and due are read from the rows the Deck screen already holds, else from the
-// book. Pure over the mark and the row, so the band can be drawn before the claude of the fork has said anything. Used by `useQuestionBrief.js` and `QuestionBand.jsx`.
+// What the band at the top of the conversation of a question says of the question: the conversation is marked with the row it is about (a fork's `deck_fork`,
+// or the row the operator came about, `questionTalk.js`; `<book>:<row id>` both), and the row's title, conclusion, recommendation, candidates and due are read from the rows the Deck screen already holds, else from the
+// book. Pure over the mark and the row, so the band can be drawn before the claude of the tab has said anything. Used by `useQuestionBrief.js` and `QuestionBand.jsx`.
 
 const MARK = /^(.+):(\d+)$/
 
 const clean = (text) => (typeof text === 'string' ? text.trim() : '')
 
-/** The book and the row a `deck_fork` mark names, null for none. */
-export function parseForkMark(mark) {
+/** The book and the row a mark (`<book>:<row id>`) names, null for none. */
+export function parseRowMark(mark) {
   const found = typeof mark === 'string' ? MARK.exec(mark) : null
   return found ? { book: found[1], id: Number(found[2]) } : null
 }

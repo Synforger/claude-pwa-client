@@ -87,6 +87,24 @@ describe('the sheet of a row', () => {
     expect(lines[2].textContent).toContain('2026-12-20')
   })
 
+  it('puts the entries of the log.md of the row among the lines of the record, marked as the log\'s, oldest first', async () => {
+    api.fetchRecord.mockResolvedValue({
+      ok: true, events: RECORD,
+      work_log: [{ at: '2026-12-19T09:00:00+09:00', what: 'made the door', decided: 'one file', next: 'test it', body: null }],
+    })
+    await show()
+    act(() => openRowSheet('personal', 3))
+    const lines = await screen.findAllByTestId('deck-sheet-record-line')
+    const sources = lines.map((node) => node.dataset.source)
+    expect(sources.filter((source) => source === 'log')).toHaveLength(1)
+    const entry = lines.find((node) => node.dataset.source === 'log')
+    expect(entry.textContent).toContain('made the door')
+    expect(entry.textContent).toContain('one file')
+    expect(entry.textContent).toContain('test it')
+    expect(entry.querySelectorAll('[data-part]')).toHaveLength(3)
+    expect(lines.at(-1)).toBe(entry)
+  })
+
   it('says so when the record cannot be read, and when the row is not in the board', async () => {
     api.fetchRecord.mockRejectedValue(new DeckApiError('network', '', 0))
     await show()

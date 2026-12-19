@@ -13,6 +13,7 @@ import json
 import backend.jsonl.routes as jr
 import backend.routes.unified_stream as us
 import backend._common.state as state_mod
+from backend.tests.async_run import run
 from backend.jsonl import chain, history, message_window
 
 SID = "ses_chain"
@@ -178,10 +179,10 @@ def test_live_lines_carry_the_position_across_the_sessions(isolated_state, tmp_p
                         lambda sid, event, pos=None: published.append(pos))
     tstate = jr.SessionTailState()
     monkeypatch.setattr(jr, "_latest_jsonl", lambda sid: prev)
-    jr._tick_sid(SID, tstate, now_mono=0.0)
+    run(jr._tick_sid(SID, tstate, now_mono=0.0))
     monkeypatch.setattr(jr, "_latest_jsonl", lambda sid: cur)
-    jr._tick_sid(SID, tstate, now_mono=1.0)  # 切り替えを見つける
-    jr._tick_sid(SID, tstate, now_mono=2.0)  # 今の会話の行を流す
+    run(jr._tick_sid(SID, tstate, now_mono=1.0))  # 切り替えを見つける
+    run(jr._tick_sid(SID, tstate, now_mono=2.0))  # 今の会話の行を流す
     assert history.ended(SID) == [(prev, 0)]
     assert published[-1] == prev.stat().st_size + cur.stat().st_size
 

@@ -32,7 +32,7 @@ export interface GetSessionsResponseItem {
   pin?: number | null
   /** the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder */
   pin_folder?: string | null
-  /** for a fork that Deck made to hold a question of the operator's: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included */
+  /** for a fork that Deck made to hold a question of the operator's, before it stopped making them: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included */
   deck_fork?: string | null
   /** true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to) */
   asleep?: boolean
@@ -1190,6 +1190,8 @@ export interface GetDeckItemsResponse {
       request_text?: string | null
       /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
       next_step?: string | null
+      /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+      work_path?: string | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -1258,6 +1260,8 @@ export interface GetDeckItemsBookItemResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1303,6 +1307,19 @@ export interface GetDeckItemsBookItemRecordResponse {
       writer_id: string
       kind: string
       payload: Record<string, unknown>
+    })[]
+  /** the entries of the `log.md` of the row's folder (`work_path`), in the order of the file; none for a row with no folder, or when the folder is not inside the agent's folder and the boundary of the book (a path with `..` or a link to the outside is not read). Text that does not fit the form of an entry is not dropped: what comes before the first heading is one entry with no `at`, and a line inside an entry that is none of the three is in its `body` */
+  work_log: ({
+      /** the heading of the entry (`## YYYY-MM-DD HH:MM`, Japan time) as an ISO 8601 time with its offset; null for the text before the first heading */
+      at?: string | null
+      /** the line `- 起きた事:` */
+      what?: string | null
+      /** the line `- 決め:` */
+      decided?: string | null
+      /** the line `- 次の 1 手:` */
+      next?: string | null
+      /** what in the entry is none of the three lines, as it was written */
+      body?: string | null
     })[]
 }
 
@@ -1374,6 +1391,8 @@ export interface GetDeckMineResponse {
       request_text?: string | null
       /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
       next_step?: string | null
+      /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+      work_path?: string | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by: ("assignee" | "owner")[]
       labels: string[]
@@ -1453,6 +1472,8 @@ export interface GetDeckOrderResponse {
       request_text?: string | null
       /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
       next_step?: string | null
+      /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+      work_path?: string | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -1525,6 +1546,8 @@ export interface GetDeckReviewResponse {
         request_text?: string | null
         /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
         next_step?: string | null
+        /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+        work_path?: string | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -1574,8 +1597,6 @@ export interface PostDeckItemsResponse {
   book: string
   /** false when `source` named a row that was there and it was mended */
   created: boolean
-  /** the id of the fork that now holds the row, when it is a question of the operator's and the writing tab had something else on hand (child tabs at work, another row it took up, another question it holds); null when no fork was made */
-  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -1629,6 +1650,8 @@ export interface PostDeckItemsResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1657,8 +1680,6 @@ export interface PatchDeckItemsBookItemRequest {
 /** PATCH /deck/items/{book}/{item} response */
 export interface PatchDeckItemsBookItemResponse {
   ok: boolean
-  /** the fork that now holds the row when this change gave it to the operator and the tab had something else on hand (as on POST /deck/items); otherwise null */
-  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -1712,6 +1733,8 @@ export interface PatchDeckItemsBookItemResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1797,6 +1820,8 @@ export interface PostDeckItemsBookItemStateResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1809,6 +1834,8 @@ export interface PostDeckItemsBookItemStateResponse {
   }
   /** the tabs (their ids) the backend has to tell of this write: a row whose wait ended */
   told: string[]
+  /** for a move to done: whether the entry `済: ...` was added to the `log.md` of the row's folder (the row's, or its task's for a subtask), which is done only for a row that has one */
+  log_written?: boolean
 }
 
 /** POST /deck/items/{book}/{item}/start request body */
@@ -1875,6 +1902,8 @@ export interface PostDeckItemsBookItemStartResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1952,6 +1981,175 @@ export interface PostDeckItemsBookItemActualResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
+  }
+}
+
+/** POST /deck/items/{book}/{item}/work request body */
+export interface PostDeckItemsBookItemWorkRequest {
+  tab: string
+  /** the short name of the folder: lower case letters and digits joined with `-`, 40 characters at most; left out, it is made from the title when the title is plain ASCII */
+  name?: string | null
+  at?: string | null
+}
+
+/** POST /deck/items/{book}/{item}/work response */
+export interface PostDeckItemsBookItemWorkResponse {
+  ok: boolean
+  /** whether this call made the folder (false for a row that had one) */
+  made: boolean
+  work_path: string
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
+    estimate_hours?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
+    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+    held_by?: ("assignee" | "owner")[]
+    labels: string[]
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    marks: string[]
+    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+    rank?: number | null
+    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+    done_at?: string | null
+  }
+}
+
+/** POST /deck/items/{book}/{item}/log request body */
+export interface PostDeckItemsBookItemLogRequest {
+  tab: string
+  /** what happened (the line `- 起きた事:`) */
+  what: string
+  /** what was decided (the line `- 決め:`) */
+  decided?: string | null
+  /** the next step (the line `- 次の 1 手:`) */
+  next?: string | null
+  /** the short name of the folder, used only when the row has none yet (as in /work) */
+  name?: string | null
+  at?: string | null
+}
+
+/** POST /deck/items/{book}/{item}/log response */
+export interface PostDeckItemsBookItemLogResponse {
+  ok: boolean
+  /** the folder of the `log.md` the entry went to */
+  work_path: string
+  item: {
+    id: number
+    book: string
+    level: "goal" | "project" | "task" | "subtask"
+    parent_id?: number | null
+    title: string
+    description?: string | null
+    purpose?: string | null
+    /** the tier id of the tab that owns a project */
+    owner?: string | null
+    /** `operator`, a tier id or a person's name */
+    assignee?: string | null
+    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
+    counterpart_tab?: string | null
+    waiting_on?: string | null
+    wait_condition?: string | null
+    deliverable?: string | null
+    done_condition?: string | null
+    done_evidence?: string | null
+    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+    cancel_reason?: string | null
+    /** YYYY-MM-DD */
+    start_planned?: string | null
+    /** YYYY-MM-DD */
+    start_actual?: string | null
+    /** YYYY-MM-DD */
+    due?: string | null
+    /** YYYY-MM-DD */
+    deadline?: string | null
+    deadline_with?: string | null
+    health?: "on_track" | "at_risk" | "late" | null
+    /** the place among the rows of the same parent */
+    position: number
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
+    estimate_hours?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
+    actual_hours?: number | null
+    needs_human?: boolean
+    conclusion?: string | null
+    recommendation?: string | null
+    candidates?: string[]
+    answer?: string | null
+    permanent_key?: string | null
+    source_name?: string | null
+    source_id?: string | null
+    created_at?: string
+    updated_at?: string
+    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+    request_text?: string | null
+    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+    next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2029,6 +2227,8 @@ export interface PostDeckItemsBookItemAnswerResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2111,6 +2311,8 @@ export interface PostDeckItemsBookReorderResponse {
       request_text?: string | null
       /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
       next_step?: string | null
+      /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+      work_path?: string | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -2197,6 +2399,8 @@ export interface PostDeckProposalsBookRowsResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2484,6 +2688,8 @@ export interface GetDeckOperatorYourTurnResponse {
         request_text?: string | null
         /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
         next_step?: string | null
+        /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+        work_path?: string | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -2560,6 +2766,8 @@ export interface GetDeckOperatorYourTurnResponse {
         request_text?: string | null
         /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
         next_step?: string | null
+        /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+        work_path?: string | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -2656,6 +2864,8 @@ export interface GetDeckOperatorYourTurnResponse {
             request_text?: string | null
             /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
             next_step?: string | null
+            /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+            work_path?: string | null
             /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
             held_by?: ("assignee" | "owner")[]
             labels: string[]
@@ -2759,6 +2969,8 @@ export interface GetDeckOperatorChangesResponse {
         request_text?: string | null
         /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
         next_step?: string | null
+        /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+        work_path?: string | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -2846,6 +3058,8 @@ export interface GetDeckOperatorItemsResponse {
           request_text?: string | null
           /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
           next_step?: string | null
+          /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+          work_path?: string | null
           /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
           held_by?: ("assignee" | "owner")[]
           labels: string[]
@@ -2867,7 +3081,7 @@ export interface GetDeckOperatorItemsResponse {
       health_advice: Record<string, string>
       /** by row id of a goal or project that has late tasks (open, past their due) under it: their titles, by the ids of the tasks */
       obstacles: Record<string, string[]>
-      /** by row id of a question of the operator's that a fork Deck made holds: the fork's tab and its title (whether the tab sleeps is read from the list's row of the tab) */
+      /** by row id of a question of the operator's that a fork Deck made (before it stopped making them) holds: the fork's tab and its title (whether the tab sleeps is read from the list's row of the tab) */
       forks: Record<string, {
           tab: string
           title: string
@@ -2887,6 +3101,19 @@ export interface GetDeckOperatorItemsBookItemRecordResponse {
       writer_id: string
       kind: string
       payload: Record<string, unknown>
+    })[]
+  /** the entries of the `log.md` of the row's folder (`work_path`), in the order of the file; none for a row with no folder, or when the folder is not inside the agent's folder and the boundary of the book (a path with `..` or a link to the outside is not read). Text that does not fit the form of an entry is not dropped: what comes before the first heading is one entry with no `at`, and a line inside an entry that is none of the three is in its `body` */
+  work_log: ({
+      /** the heading of the entry (`## YYYY-MM-DD HH:MM`, Japan time) as an ISO 8601 time with its offset; null for the text before the first heading */
+      at?: string | null
+      /** the line `- 起きた事:` */
+      what?: string | null
+      /** the line `- 決め:` */
+      decided?: string | null
+      /** the line `- 次の 1 手:` */
+      next?: string | null
+      /** what in the entry is none of the three lines, as it was written */
+      body?: string | null
     })[]
 }
 
@@ -2999,6 +3226,8 @@ export interface PostDeckOperatorAnswerResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -3022,7 +3251,7 @@ export interface PostDeckOperatorTabsTabOpenResponse {
   was: "asleep" | "running"
   /** true when a claude was started for the tab by this call */
   opened: boolean
-  /** true for a fork Deck made to hold a question of the operator's */
+  /** true for a fork Deck made before it stopped making them */
   fork: boolean
 }
 
@@ -3036,14 +3265,10 @@ export interface PostDeckOperatorItemsBookItemConversationResponse {
   was: "asleep" | "running"
   /** true when a claude was started for the tab by this call */
   opened: boolean
-  /** true for a fork Deck made to hold a question of the operator's */
+  /** true for a fork Deck made before it stopped making them (it is the row's tab while it is kept) */
   fork: boolean
-  /** true when the row's own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on) */
+  /** true when the row is open, its own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on); false for an answered or cancelled row, which is handed to no one */
   taken_over: boolean
-  /** true when this call made the fork because the row's tab was at work (the fork is the row's counterpart tab from now on) */
-  forked: boolean
-  /** only with forked: the fork as `GET /sessions` lists it (the screen puts it in its list before it moves to it) */
-  forked_session?: Record<string, unknown>
 }
 
 /** POST /deck/operator/proposals/{book}/{proposal}/conversation response */
@@ -3126,6 +3351,8 @@ export interface PostDeckOperatorConfirmResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -3223,6 +3450,8 @@ export interface PostDeckOperatorItemsResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -3297,6 +3526,8 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -3375,6 +3606,8 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     request_text?: string | null
     /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
     next_step?: string | null
+    /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+    work_path?: string | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -3450,6 +3683,8 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       request_text?: string | null
       /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
       next_step?: string | null
+      /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+      work_path?: string | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]

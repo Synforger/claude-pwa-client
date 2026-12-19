@@ -275,7 +275,7 @@ def test_the_name_of_a_calendar_that_cannot_be_read_is_kept_for_the_next_read(bo
 
 def test_the_first_read_after_the_step_that_adds_the_content_is_a_full_one_and_fills_the_entries_already_kept(tmp_path, clock: MovingClock) -> None:
     path = tmp_path / "deck.sqlite"
-    with DeckDatabase.open(path, clock=clock, migrations_to_take=tuple(step for step in MIGRATIONS if step.name != "calendar_body")) as old:
+    with DeckDatabase.open(path, clock=clock, migrations_to_take=tuple(step for step in MIGRATIONS if step.version < 11)) as old:
         with old.transaction() as connection:
             connection.execute("INSERT INTO calendar_entries (calendar_id, entry_id, title, starts_at, ends_at, all_day, deck_only, span_start, "
                                "span_end, created_at, updated_at) VALUES (?, 'w1', 'review', '2026-12-15T10:00:00+09:00', "

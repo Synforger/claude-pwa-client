@@ -757,7 +757,7 @@ def report(kind: str, file: Path) -> int:
 
 
 def split_fork_mark(mark: str) -> tuple[str, int] | None:
-    """Deck が作った fork の印 `deck_fork` (= `<帳面>:<行の番号>`) の分け方。 backend の `fork_door.split_fork_mark` と同じ
+    """Deck が作った fork の印 `deck_fork` (= `<帳面>:<行の番号>`) の分け方。 backend の `fork_patrol.split_fork_mark` と同じ
     (= 試験が同じ答えを返すことを確かめる。 CLI は backend の口の module を import しない)。 印でなければ None。"""
     book, _, number = mark.rpartition(":")
     return (book, int(number)) if book and number.isdigit() else None
