@@ -1,5 +1,6 @@
-// A line of the record of a row (`events`) as one Japanese line for the sheet: when, who wrote it, and what happened (a move of the state, a field from its
-// old value to its new one, an answer, the proof a row was done with). No screen, no request. Used by `SheetRecord.jsx`.
+// The history of a row as the lines of its sheet: a line of the record (`events`) is when, who wrote it, and what happened (a move of the state, a field from its
+// old value to its new one, an answer, the proof a row was done with), an entry of its `log.md` (`work_log`) is when and what happened, what was decided and the next step,
+// and the two are told apart by `source`. No screen, no request. Used by `SheetRecord.jsx`.
 
 import { labelOr } from './labelOr.js'
 import { tierLabel, parseTierId } from './tierId.js'
@@ -62,17 +63,45 @@ function whatText(event, t, titleOf) {
   return changeText(payload, t) || labelOr(t, `deck.sheet_record_kind_${kind}`, kind)
 }
 
+// The lines an entry of `log.md` is told in, with the word of each (the text that is none of the three has no word).
+const LOG_PARTS = [['what', 'deck.sheet_record_log_what'], ['decided', 'deck.sheet_record_log_decided'], ['next', 'deck.sheet_record_log_next'], ['body', null]]
+const BEFORE_ALL = Number.NEGATIVE_INFINITY
+
+function eventLine(event, { t, titleOf, now }) {
+  return { id: event.id, source: 'event', at: event.at, time: timeText(event.at, now), who: writerText(event, t), what: whatText(event, t, titleOf), parts: [] }
+}
+
+function logLine(entry, index, { t, now }) {
+  const parts = LOG_PARTS.filter(([name]) => entry[name]).map(([name, key]) => ({ name, label: key ? t(key) : '', text: entry[name] }))
+  return { id: `log-${index}`, source: 'log', at: entry.at, time: entry.at ? timeText(entry.at, now) : '', who: t('deck.sheet_record_log_who'), what: '', parts }
+}
+
+const momentOf = (at) => {
+  const moment = at ? Date.parse(at) : Number.NaN
+  return Number.isNaN(moment) ? BEFORE_ALL : moment
+}
+
 /**
- * The record as the lines the sheet writes, oldest first.
+ * The history as the lines the sheet writes, oldest first: the lines of the record and the entries of the row's `log.md` in one run by their time (an entry with no
+ * time, the text that came before the first heading of the file, goes first; lines of the same time stay in the order they came, the record's before the log's; the record's own
+ * order is kept as the backend gave it).
  * @param {Array<{ id: number, at: string, writer_kind: string, writer_id: string, kind: string, payload: object }>} events
- * @param {{ t: Function, titleOf: (id: number | null) => string | null, now?: Date }} words `titleOf` gives the title of a row of the book (for a dependency line), `now` the day the year of a time is
- *   compared with (a time of another year has its year written)
- * @returns {Array<{ id: number, time: string, who: string, what: string }>}
+ * @param {{ t: Function, titleOf: (id: number | null) => string | null, now?: Date, log?: Array<{ at: string | null, what: string | null, decided: string | null, next: string | null, body: string | null }> }} words
+ *   `titleOf` gives the title of a row of the book (for a dependency line), `now` the day the year of a time is compared with (a time of another year has its year
+ *   written), `log` the entries of `log.md` in the order of the file
+ * @returns {Array<{ id: number | string, source: 'event' | 'log', time: string, who: string, what: string, parts: Array<{ name: string, label: string, text: string }> }>}
  */
-export function recordLines(events, { t, titleOf, now = new Date() }) {
-  return events
-    .filter((event) => !SKIPPED_KINDS.has(event.kind))
-    .map((event) => ({
-      id: event.id, time: timeText(event.at, now), who: writerText(event, t), what: whatText(event, t, titleOf),
-    }))
+export function recordLines(events, { t, titleOf, now = new Date(), log = [] }) {
+  const recorded = events.filter((event) => !SKIPPED_KINDS.has(event.kind)).map((event) => eventLine(event, { t, titleOf, now }))
+  const logged = log
+    .map((entry, index) => logLine(entry, index, { t, now }))
+    .sort((left, right) => momentOf(left.at) - momentOf(right.at))
+  // Two runs that are each oldest first (the record comes so from the backend): take from the log only what is older than the next line of the record.
+  const merged = []
+  let next = 0
+  for (const line of recorded) {
+    while (next < logged.length && momentOf(logged[next].at) < momentOf(line.at)) merged.push(logged[next++])
+    merged.push(line)
+  }
+  return [...merged, ...logged.slice(next)].map((line) => ({ id: line.id, source: line.source, time: line.time, who: line.who, what: line.what, parts: line.parts }))
 }

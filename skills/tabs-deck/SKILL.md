@@ -32,6 +32,10 @@ tabs deck done <id> --evidence <text|@file> [--actual-head-pct %] [--actual-chil
                                        a task is done only with its proof (a commit, a PR, a URL, a file) and its three actuals
                                        (an actual left out is counted from the records of the tab, see below)
 tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
+tabs deck work <id> [--name <short name>]
+                                       make the folder of a project or a task (`work/<number>-<short name>/`, with its `log.md`) and keep its path in the row (`work_path`)
+tabs deck log <id> --what "..." [--decided "..."] [--next "..."]
+                                       add one entry (the time, what happened, what was decided, the next step) to the row's `log.md`; a `done` adds its own
 tabs deck ask <title> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
 tabs deck answer <id> <text|@file> [--operator-said]
                                        write the answer the operator gave you in this conversation, and close the row. A row that only a

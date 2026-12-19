@@ -52,4 +52,41 @@ describe('the lines of a record', () => {
       'deck.sheet_record_link_added{"title":"Nine"}', 'deck.sheet_record_reordered{"from":1,"to":3}', 'deck.sheet_record_dependency_resolved{"title":"Nine"}',
     ])
   })
+
+  it('put the entries of log.md among the lines of the record by their time, told apart by their source, with what happened, what was decided and the next step as parts', () => {
+    const entry = (at, fields) => ({ at, what: null, decided: null, next: null, body: null, ...fields })
+    const lines = recordLines([
+      line(1, 'created', { level: 'task', title: 'Task' }),
+      line(3, 'started', {}),
+    ], {
+      t, titleOf, now: NOW,
+      log: [entry('2026-12-12T10:00:00+09:00', { what: 'made it', decided: 'one file', next: 'test it' }), entry('2026-12-13T10:00:00+09:00', { what: 'later' })],
+    })
+    expect(lines.map(({ source, time }) => [source, time])).toEqual([
+      ['event', '12/11 09:05'], ['log', '12/12 10:00'], ['event', '12/13 09:05'], ['log', '12/13 10:00'],
+    ])
+    expect(lines[1].who).toBe('«deck.sheet_record_log_who»')
+    expect(lines[1].parts).toEqual([
+      { name: 'what', label: '«deck.sheet_record_log_what»', text: 'made it' },
+      { name: 'decided', label: '«deck.sheet_record_log_decided»', text: 'one file' },
+      { name: 'next', label: '«deck.sheet_record_log_next»', text: 'test it' },
+    ])
+    expect(lines[0].parts).toEqual([])
+  })
+
+  it('keep the text of log.md that has no time, put it first, and keep every entry of one time in the order of the file', () => {
+    const lines = recordLines([line(1, 'created', { level: 'task', title: 'Task' })], {
+      t, titleOf, now: NOW,
+      log: [
+        { at: '2026-12-11T09:05:00+09:00', what: 'b', decided: null, next: null, body: null },
+        { at: null, what: null, decided: null, next: null, body: 'written by hand' },
+        { at: '2026-12-11T09:05:00+09:00', what: 'c', decided: null, next: null, body: 'extra' },
+      ],
+    })
+    expect(lines.map(({ source }) => source)).toEqual(['log', 'event', 'log', 'log'])
+    expect(lines[0]).toMatchObject({ time: '', parts: [{ name: 'body', label: '', text: 'written by hand' }] })
+    expect(lines.slice(2).map(({ parts }) => parts[0].text)).toEqual(['b', 'c'])
+    expect(lines[3].parts.map(({ name }) => name)).toEqual(['what', 'body'])
+  })
+
 })

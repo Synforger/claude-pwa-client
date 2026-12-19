@@ -333,6 +333,23 @@ def _ask(rest: list[str], tab: str, session: str | None) -> Plan:
     return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", at="--at"), "fields": fields})
 
 
+def _work(rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, given, _ = _options(rest, {"--book", "--name"})
+    if len(plain) != 1:
+        raise BadWords("使い方: tabs deck work <プロジェクトかタスクの番号> [--name <英小文字と数字を - でつないだ短い名前>] [--book <名>]")
+    given, (item,) = _rows(given, plain[0])
+    return Plan("POST", _item_path(item, given, "/work"), {"tab": tab, **_given(given, name="--name")})
+
+
+def _log(rest: list[str], tab: str, session: str | None) -> Plan:
+    plain, given, _ = _options(rest, {"--book", "--what", "--decided", "--next", "--name"})
+    if len(plain) != 1 or not given.get("--what", "").strip():
+        raise BadWords("使い方: tabs deck log <番号> --what <何が起きたか> [--decided <決め>] [--next <次の 1 手>] [--name <置き場の短い名前>] [--book <名>] "
+                       "(値は @file でも渡せます)")
+    given, (item,) = _rows(given, plain[0])
+    return Plan("POST", _item_path(item, given, "/log"), {"tab": tab, **_given(given, what="--what", decided="--decided", next="--next", name="--name")})
+
+
 def _link(rest: list[str], tab: str, session: str | None) -> Plan:
     plain, given, _ = _options(rest, {"--book", "--at", "--external"})
     kinds = {kind.value for kind in LinkKind}
@@ -484,6 +501,8 @@ _HANDLERS = {
     "actual": _actual,
     "answer": _answer,
     "ask": _ask,
+    "work": _work,
+    "log": _log,
     "link": _link,
     "unlink": _unlink,
     "label": lambda rest, tab, session: _label("label", rest, tab, session),
