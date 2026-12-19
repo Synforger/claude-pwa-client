@@ -1,7 +1,7 @@
 """The `log.md` of a row: how one entry is written (`## YYYY-MM-DD HH:MM` in Japan time, then the lines `- 起きた事:`, `- 決め:` and `- 次の 1 手:`;
 a line with nothing to say is not written) and how the file is cut into entries again. What does not fit the form is kept, not dropped: the text
 before the first heading is one entry with no time, and a line inside an entry that is none of the three is added to the body of that entry.
-Pure. Used by `doors/work_files.py` and `doors/work_door.py`.
+Pure. Used by `doors/work_place.py` and `doors/work_door.py`.
 """
 from __future__ import annotations
 
