@@ -20,7 +20,7 @@ import psutil
 
 from backend._common import config, state
 from backend.account_hold.hold_tabs import account_of
-from backend.sleep.memory_sensor import read_level
+from backend.machine_load.memory_level import read_level
 from backend.terminal.pty_discover import claude_pid_in_pane
 from backend.usage.usage import latest_from_tail, read_all_rate_limits_tail
 
@@ -104,7 +104,7 @@ def read_memory_now() -> MemoryNow:
     """The machine's memory now."""
     memory = psutil.virtual_memory()
     return MemoryNow(total_mb=memory.total / MB, available_mb=memory.available / MB,
-                     level=read_level() if sys.platform == "darwin" else None,
+                     level=read_level(),
                      swap_used_mb=psutil.swap_memory().used / MB)
 
 

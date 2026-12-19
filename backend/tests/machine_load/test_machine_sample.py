@@ -8,7 +8,9 @@ import time
 
 import pytest
 
-from backend.machine_load import machine_sample
+from backend.machine_load import machine_now, machine_sample
+from backend.machine_load.line_config import LineConfig
+from backend.machine_load.line_judge import STOP, next_state, reading_of
 from backend.machine_load.machine_sample import SampleError, cwds_of, lsof_name, processes_of, read_cwds, read_sample
 from backend.tests.machine_load.load_samples import OVERLOAD, write_sample
 
@@ -83,6 +85,75 @@ def test_the_real_machine_is_measured(monkeypatch):
     assert sample.cores >= 1 and sample.load1 >= 0 and sample.pressure in (1, 2, 4)
     assert me.parent_pid == os.getppid() and me.name.lower().startswith("python")
     assert read_cwds([os.getpid()]) == {os.getpid(): os.getcwd()}
+
+
+# --- the memory pressure level is read by a system call, and `ps` that runs out of time ---
+
+@pytest.fixture
+def mac(monkeypatch):
+    """A macOS whose level is `levels.raw` and whose `ps` is `levels.ps` (a text, or an exception to raise)."""
+    class Machine:
+        raw: int | None = 1
+        ps: object = ""
+        ran: list[list[str]] = []
+    machine = Machine()
+    machine.ran = []
+    monkeypatch.delenv("CPC_LOAD_SAMPLE_FILE", raising=False)
+    monkeypatch.setattr(machine_sample.sys, "platform", "darwin")
+    monkeypatch.setattr(machine_sample, "read_raw", lambda: machine.raw)
+    monkeypatch.setattr(machine_sample, "read_level", lambda: machine.raw if machine.raw in (1, 2, 4) else None)
+
+    def fake_run(command, **kwargs):
+        machine.ran.append(command)
+        if isinstance(machine.ps, Exception):
+            raise machine.ps
+        return subprocess.CompletedProcess(command, 0, stdout=machine.ps, stderr="")
+    monkeypatch.setattr(machine_sample.subprocess, "run", fake_run)
+    return machine
+
+
+@pytest.mark.parametrize("raw, pressure", [(1, 1), (2, 2), (4, 4), (3, None), (0, None)])
+def test_the_pressure_is_the_level_the_system_call_reads_and_unknown_when_it_is_not_1_2_or_4(mac, raw, pressure):
+    mac.raw = raw
+    assert read_sample().pressure == pressure
+    assert not any(command[0] == "sysctl" for command in mac.ran)          # no `sysctl` is forked any more
+
+
+def test_a_level_macos_cannot_read_is_a_sample_error_as_a_sysctl_that_could_not_run_was(mac):
+    mac.raw = None
+    with pytest.raises(SampleError, match="memory pressure level"):
+        read_sample()
+
+
+def test_another_system_has_an_unknown_pressure_and_is_still_measured(mac, monkeypatch):
+    monkeypatch.setattr(machine_sample.sys, "platform", "linux")
+    mac.raw = None
+    assert read_sample().pressure is None
+
+
+def test_ps_that_runs_out_of_time_at_the_line_that_stops_heavy_runs_leaves_a_sample_without_processes(mac):
+    mac.raw, mac.ps = 4, subprocess.TimeoutExpired("ps", 5.0)
+    sample = read_sample()
+    assert (sample.pressure, sample.processes) == (4, ())
+
+
+def test_ps_that_runs_out_of_time_under_the_line_is_still_a_sample_error(mac):
+    mac.raw, mac.ps = 2, subprocess.TimeoutExpired("ps", 5.0)
+    with pytest.raises(SampleError, match="ps could not be run"):
+        read_sample()
+    mac.raw = 3                                                           # an unknown level is not a stop either
+    with pytest.raises(SampleError):
+        read_sample()
+
+
+def test_the_load_watch_reads_stop_from_a_sample_that_ps_left_without_processes(mac, monkeypatch):
+    mac.raw, mac.ps = 4, subprocess.TimeoutExpired("ps", 5.0)
+    monkeypatch.setattr(machine_now, "read_saved_tabs", lambda: {})
+    monkeypatch.setattr(machine_now, "read_cwds", lambda _pids: {})
+    config = LineConfig()
+    machine, bundles = machine_now.read_machine_with_bundles(config)
+    assert bundles == () and machine["pressure"] == 4
+    assert next_state("under", reading_of(machine), config, is_config_found=True) == STOP
 
 
 def _no_command(*args, **kwargs):

@@ -1,11 +1,13 @@
 """The sleep patrol (`sleep/sleep_patrol.py`): a tab seen awake again starts its quiet time over, and each look puts to
-sleep the quiet tabs, the children that reported their work done and, while the machine is short of memory, the
-quietest tab of those past the shorter minutes."""
+sleep the quiet tabs and the children that reported their work done, hands the tabs past the shorter minutes to the
+memory loop, and writes how long it took. It reads no memory level (that is `sleep/memory_watch.py`)."""
 from __future__ import annotations
 
+import asyncio
 import dataclasses
 import time
 
+import backend.sleep.memory_watch as memory_watch
 import backend.sleep.sleep_mark as sleep_mark
 import backend.sleep.sleep_patrol as patrol
 import backend.sleep.sleep_sensors as sensors
@@ -76,10 +78,10 @@ AWAKE = j.SleepFacts(
 
 class Patrol:
     """The patrol with every read replaced: the quiet minutes of each tab, whether it is a reported child, the agent's
-    sleep settings and the machine's memory. The tabs put to sleep are recorded."""
+    sleep settings and the swap. The tabs put to sleep and the tabs handed to the memory loop are recorded."""
 
-    def __init__(self, monkeypatch, quiet: dict[str, float], *, reported=(), pressure=10, levels=(1,)):
-        self.quiet, self.slept, self.levels = quiet, [], list(levels)
+    def __init__(self, monkeypatch, quiet: dict[str, float], *, reported=(), pressure=10, swap=MemoryFacts()):
+        self.quiet, self.slept, self.handed = quiet, [], ()
         self.reported = set(reported)
         monkeypatch.setattr(patrol, "sessions_meta", {sid: _Meta(sid) for sid in quiet})
         monkeypatch.setattr(patrol, "sleep_minutes", lambda _sid: 60)
@@ -87,8 +89,9 @@ class Patrol:
         monkeypatch.setattr(patrol, "_has_reported", lambda meta: meta.id in self.reported)
         monkeypatch.setattr(patrol, "_record_of", lambda _sid: RecordFacts())
         monkeypatch.setattr(patrol, "gather", lambda sid, *_args: dataclasses.replace(AWAKE, quiet_minutes=quiet[sid]))
-        monkeypatch.setattr(patrol, "read_memory", lambda: MemoryFacts(level=self.levels.pop(0) if self.levels else 1))
-        monkeypatch.setattr(patrol, "_last_memory", MemoryFacts())
+        monkeypatch.setattr(patrol, "read_memory", lambda: swap)
+        monkeypatch.setattr(memory_watch, "set_candidates", lambda candidates: setattr(self, "handed", candidates))
+        monkeypatch.setattr(memory_watch, "note_swap", lambda _facts: None)
 
         async def put_to_sleep(sid, minutes, **flags):
             self.slept.append((sid, minutes, tuple(sorted(name for name, on in flags.items() if on))))
@@ -117,32 +120,58 @@ def test_a_reported_child_sleeps_after_a_few_quiet_minutes(monkeypatch):
     assert look.look() == [("child", j.REPORTED_QUIET_MINUTES, ("reported",))]
 
 
-def test_short_of_memory_on_two_looks_puts_only_the_quietest_tab_to_sleep(monkeypatch):
-    look = Patrol(monkeypatch, {"a": 12.0, "b": 45.0, "c": 5.0}, levels=(2, 2))
-    assert look.look() == []                                  # one high reading is not enough
-    assert look.look() == [("b", 10, ("pressure",))]          # the quietest of those past the shorter minutes
-
-
-def test_without_pressure_minutes_no_tab_sleeps_sooner(monkeypatch):
-    look = Patrol(monkeypatch, {"a": 45.0}, pressure=None, levels=(4, 4))
-    look.look()
+def test_the_tabs_past_the_shorter_minutes_are_handed_to_the_memory_loop_and_the_look_sleeps_none_of_them(monkeypatch):
+    look = Patrol(monkeypatch, {"a": 12.0, "b": 45.0, "c": 5.0})
     assert look.look() == []
+    assert look.handed == (j.PressureCandidate("a", 12.0, 10), j.PressureCandidate("b", 45.0, 10))
 
 
-def test_a_change_of_the_memory_level_is_written_to_the_log(monkeypatch, caplog):
-    look = Patrol(monkeypatch, {"a": 1.0}, levels=(1, 1, 2))
+def test_without_pressure_minutes_no_tab_is_handed_over_and_none_sleeps_sooner(monkeypatch):
+    look = Patrol(monkeypatch, {"a": 45.0}, pressure=None)
+    assert look.look() == [] and look.handed == ()
+
+
+def test_a_tab_that_sleeps_in_the_look_is_not_handed_over(monkeypatch):
+    look = Patrol(monkeypatch, {"a": 61.0, "b": 30.0})
+    assert look.look() == [("a", 60, ())] and [c.session_id for c in look.handed] == ["b"]
+
+
+def test_the_look_writes_no_level_line_and_the_swap_read_back_when_there_was_some(monkeypatch, caplog):
     caplog.set_level("INFO", logger="backend.sleep.sleep_patrol")
-    for _ in range(3):
-        look.look()
+    Patrol(monkeypatch, {"a": 1.0}, swap=MemoryFacts(swapins_mb=0.2, swap_used_mb=9000.0)).look()
+    assert not [r for r in caplog.records if r.getMessage().startswith("sleep: memory")]
+    Patrol(monkeypatch, {"a": 1.0}, swap=MemoryFacts(swapins_mb=340.4, swap_used_mb=9866.6)).look()
     lines = [r.getMessage() for r in caplog.records if r.getMessage().startswith("sleep: memory")]
-    assert [line.split()[2] for line in lines] == ["level=1", "level=2"]
+    assert lines == ["sleep: memory swapins_mb=340 swap_used_mb=9867"]
 
 
-def test_the_warm_reads_whether_the_last_look_was_short_of_memory(monkeypatch):
-    look = Patrol(monkeypatch, {"a": 1.0}, levels=(2, 2, 1))
-    look.look()
+def test_the_warm_reads_the_mark_the_memory_loop_set(monkeypatch):
+    monkeypatch.setattr(memory_watch, "_short", False)
     assert not patrol.machine_is_short_of_memory()
-    look.look()
+    monkeypatch.setattr(memory_watch, "_short", True)
     assert patrol.machine_is_short_of_memory()
-    look.look()
-    assert not patrol.machine_is_short_of_memory()
+
+
+def test_every_look_writes_how_long_it_took_and_a_look_over_the_interval_is_a_warning(caplog):
+    caplog.set_level("INFO", logger="backend.sleep.sleep_patrol")
+    patrol._write_look_seconds(2.0, 60.0)
+    patrol._write_look_seconds(61.0, 60.0)
+    assert [(r.levelname, r.getMessage().split(",")[0]) for r in caplog.records] == [
+        ("INFO", "sleep: look took 2.0s"), ("WARNING", "sleep: look took 61.0s")]
+
+
+def test_the_first_look_is_made_at_once_and_the_next_after_the_interval(monkeypatch):
+    looks: list[str] = []
+
+    async def tick():
+        looks.append("look")
+        return []
+    monkeypatch.setattr(patrol, "tick", tick)
+
+    async def drive():
+        task = asyncio.create_task(patrol.sleep_loop(interval_sec=3600))
+        await asyncio.sleep(0.05)
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+    run(drive())
+    assert looks == ["look"]
