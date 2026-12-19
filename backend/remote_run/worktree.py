@@ -46,10 +46,19 @@ def add(clone: Path, path: Path, sha: str) -> None:
     _git(clone, ["worktree", "add", "--detach", str(path), sha], WORKTREE_TIMEOUT_SEC)
 
 
+def is_folder_in(path: Path, cwd: str) -> bool:
+    """Whether `cwd` (a relative folder) is a folder inside the worktree at `path`, once links are followed: a link in the commit
+    must not lead the command out of the worktree."""
+    folder = (path / cwd).resolve()
+    return folder.is_dir() and folder.is_relative_to(path.resolve())
+
+
 def remove(clone: Path, path: Path) -> None:
-    """Take the worktree at `path` away, whatever state it is in, and forget what git kept of it."""
-    _git(clone, ["worktree", "remove", "--force", str(path)], WORKTREE_TIMEOUT_SEC, check=path.exists())
-    _git(clone, ["worktree", "prune"], WORKTREE_TIMEOUT_SEC)
+    """Take the worktree at `path` away, whatever state it is in. A worktree whose folder is already gone is forgotten by pruning."""
+    there = path.exists()
+    _git(clone, ["worktree", "remove", "--force", str(path)], WORKTREE_TIMEOUT_SEC, check=there)
+    if not there:
+        _git(clone, ["worktree", "prune"], WORKTREE_TIMEOUT_SEC)
 
 
 def _git(clone: Path, words: list[str], timeout_sec: int, *, check: bool = True) -> str:

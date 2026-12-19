@@ -37,6 +37,7 @@ class RunState:
     state: str
     exit_code: int | None
     log_path: str
+    cwd: str | None = None
 
 
 def runs_dir() -> Path:

@@ -913,6 +913,7 @@ class PostAgentMessagesRemoteRunsRequest(BaseModel):
     ref: str  # a commit: 7 to 40 hexadecimal digits
     label: str  # [a-z0-9][a-z0-9:_-]{0,39}
     command: list[str]  # the command and its arguments, run with no shell
+    cwd: Optional[str] = None  # a folder of the repository, relative to its root, to run the command in (optional; the root when it is left out)
 
 
 class PostAgentMessagesRemoteRunsResponse(BaseModel):
@@ -937,6 +938,7 @@ class PostRemoteRunsMachineRequest(BaseModel):
     ref: str
     label: str
     command: list[str]
+    cwd: Optional[str] = None
 
 
 class PostRemoteRunsMachineResponse(BaseModel):

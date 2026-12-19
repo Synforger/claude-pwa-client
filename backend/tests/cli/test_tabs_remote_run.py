@@ -44,6 +44,27 @@ def test_it_sends_the_request_to_its_own_backend_and_reads_the_run_every_10_seco
     assert backend.slept == [10, 10]
 
 
+def test_a_folder_asked_for_goes_in_the_request_and_none_asked_leaves_the_field_out(capsys):
+    backend = _Backend(reads=[_done(0)])
+    assert backend.run([*ARGV[:ARGV.index("--")], "--cwd", "frontend", *ARGV[ARGV.index("--"):]]) == 0
+    assert backend.made[0][2] == {**REQUEST, "cwd": "frontend"}
+    plain = _Backend(reads=[_done(0)])
+    plain.run()
+    assert plain.made[0][2] == REQUEST and "cwd" not in plain.made[0][2]
+
+
+@pytest.mark.parametrize("cwd", ["/etc", "..", "a/../..", ""])
+def test_a_folder_that_leaves_the_root_is_refused_with_77_before_any_call(cwd, capsys):
+    backend = _Backend()
+    assert backend.run([*ARGV[:ARGV.index("--")], "--cwd", cwd, *ARGV[ARGV.index("--"):]]) == 77 and backend.made == []
+    assert "remote_run_bad_cwd" in capsys.readouterr().err
+
+
+def test_a_folder_the_commit_lacks_comes_back_as_400_and_ends_with_77(capsys):
+    body = {"detail": {"code": "remote_run_bad_cwd", "message": "no such folder"}}
+    assert _Backend(start=(400, body)).run() == 77
+
+
 @pytest.mark.parametrize("code", [0, 3, 1, 124])
 def test_it_ends_with_the_exit_code_of_the_command_that_ran_there(code, capsys):
     assert _Backend(reads=[_done(code)]).run() == code
@@ -124,6 +145,7 @@ def test_the_wait_is_120_minutes_unless_it_is_asked_otherwise():
     ["home", "--repo", "proj", "--label", "u", "--", "x"],                                                   # no --ref
     ["home", "--repo", "proj", "--repo", "proj", "--ref", "abcdef1", "--label", "u", "--", "x"],
     ["home", "--repo", "proj", "--ref", "abcdef1", "--label", "u", "--bogus", "1", "--", "x"],
+    ["home", "--repo", "proj", "--ref", "abcdef1", "--label", "u", "--cwd", "a", "--cwd", "b", "--", "x"],
     ["home", "--repo", "proj", "--ref", "abcdef1", "--label", "u", "--timeout-minutes", "0", "--", "x"],
     ["home", "--repo", "proj", "--ref", "abcdef1", "--label", "u", "--timeout-minutes", "x", "--", "x"],
     ["home", "--repo", "proj", "--ref", "abcdef1", "--label", "u", "--timeout-minutes", "--", "x"],

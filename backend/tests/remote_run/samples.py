@@ -2,9 +2,15 @@
 the pushed side, a deployed clone of it, and the folder the runs keep their states in, all under the test's own folder. Git is the
 real one; nothing leaves the machine. A test file takes the fixture with
 `from backend.tests.remote_run.samples import platform  # noqa: F401`.
+
+The bare repository with its first commit is made once for the whole run and copied for each test, so that a test starts with two
+`git clone`s and not a dozen git commands. A test that runs git for real carries `GIT_TEST_TIMEOUT_SEC`: the limit of the other
+tests is three times their slowest, and a run is several git commands on a machine that other work shares.
 """
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
 from dataclasses import dataclass
 from pathlib import Path
@@ -16,21 +22,33 @@ from backend._common import paths
 REPO_NAME = "proj"
 #: The clone's place under the platform root, as the list of repositories gives it
 CLONE_PATH = "tools/proj"
+#: The limit of a test that runs git for real (the limit of the other tests is in `pytest.ini`)
+GIT_TEST_TIMEOUT_SEC = 30
+#: Who makes the commits of the tests, and no configuration of the person who runs them
+GIT_ENVIRONMENT = {"GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@example.test", "GIT_COMMITTER_NAME": "t",
+                   "GIT_COMMITTER_EMAIL": "t@example.test", "GIT_CONFIG_GLOBAL": "/dev/null", "GIT_CONFIG_SYSTEM": "/dev/null"}
 
 
 def git(folder: Path, *words: str) -> str:
-    done = subprocess.run(["git", "-C", str(folder), *words], capture_output=True, text=True, check=True)
+    done = subprocess.run(["git", "-C", str(folder), *words], capture_output=True, text=True, check=True,
+                          env={**os.environ, **GIT_ENVIRONMENT})
     return done.stdout.strip()
+
+
+def _clone(origin: Path, folder: Path) -> None:
+    subprocess.run(["git", "clone", "-q", str(origin), str(folder)], check=True, env={**os.environ, **GIT_ENVIRONMENT})
 
 
 @dataclass
 class Platform:
-    """The folders of one test: `clone` is the deployed copy a run fetches into, `pusher` is where commits are made and pushed."""
+    """The folders of one test: `clone` is the deployed copy a run fetches into, `pusher` is where commits are made and pushed, and
+    `head` is the commit that was pushed last."""
 
     root: Path
     origin: Path
     clone: Path
     pusher: Path
+    head: str
 
     def push(self, files: dict[str, str]) -> str:
         """Commit `files` (name → text) in the pusher and push them to the origin. → the full name of the commit."""
@@ -40,26 +58,38 @@ class Platform:
         git(self.pusher, "add", "-A")
         git(self.pusher, "commit", "-q", "-m", "test commit")
         git(self.pusher, "push", "-q", "origin", "HEAD:refs/heads/main")
-        return git(self.pusher, "rev-parse", "HEAD")
+        self.head = git(self.pusher, "rev-parse", "HEAD")
+        return self.head
 
 
-@pytest.fixture
-def platform(monkeypatch, tmp_path) -> Platform:
-    """A platform root whose list names `proj`, with one commit pushed and cloned."""
-    for name, value in (("GIT_AUTHOR_NAME", "t"), ("GIT_AUTHOR_EMAIL", "t@example.test"), ("GIT_COMMITTER_NAME", "t"),
-                        ("GIT_COMMITTER_EMAIL", "t@example.test"), ("GIT_CONFIG_GLOBAL", "/dev/null"), ("GIT_CONFIG_SYSTEM", "/dev/null")):
-        monkeypatch.setenv(name, value)
-    root = tmp_path / "root"
-    origin, pusher, clone = tmp_path / "origin.git", tmp_path / "pusher", root / CLONE_PATH
+@pytest.fixture(scope="session")
+def _seed(tmp_path_factory) -> tuple[Path, str]:
+    """A bare repository with one commit on `main`, and that commit's name."""
+    folder = tmp_path_factory.mktemp("remote-run-seed")
+    origin, pusher = folder / "origin.git", folder / "pusher"
     subprocess.run(["git", "init", "-q", "--bare", "-b", "main", str(origin)], check=True)
     subprocess.run(["git", "init", "-q", "-b", "main", str(pusher)], check=True)
     git(pusher, "remote", "add", "origin", str(origin))
-    stage = Platform(root, origin, clone, pusher)
-    stage.push({"README.md": "first\n"})
+    (pusher / "README.md").write_text("first\n", encoding="utf-8")
+    git(pusher, "add", "-A")
+    git(pusher, "commit", "-q", "-m", "first")
+    git(pusher, "push", "-q", "origin", "HEAD:refs/heads/main")
+    return origin, git(pusher, "rev-parse", "HEAD")
+
+
+@pytest.fixture
+def platform(monkeypatch, tmp_path, _seed) -> Platform:
+    """A platform root whose list names `proj`, with one commit pushed and cloned."""
+    for name, value in GIT_ENVIRONMENT.items():
+        monkeypatch.setenv(name, value)
+    root = tmp_path / "root"
+    origin, pusher, clone = tmp_path / "origin.git", tmp_path / "pusher", root / CLONE_PATH
+    shutil.copytree(_seed[0], origin)
     clone.parent.mkdir(parents=True)
-    subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True)
+    _clone(origin, clone)
+    _clone(origin, pusher)
     (root / "manifest").mkdir()
     (root / "manifest" / "repos.toml").write_text(f'[[repo]]\nname = "{REPO_NAME}"\npath = "{CLONE_PATH}"\n', encoding="utf-8")
     monkeypatch.setattr(paths, "PLATFORM_ROOT", root)
     monkeypatch.setattr(paths, "DATA_DIR", tmp_path / "data")
-    return stage
+    return Platform(root, origin, clone, pusher, _seed[1])

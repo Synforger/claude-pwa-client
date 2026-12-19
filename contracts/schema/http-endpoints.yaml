@@ -2084,6 +2084,7 @@ endpoints:
         ref:     { type: string, description: "a commit: 7 to 40 hexadecimal digits" }
         label:   { type: string, description: "[a-z0-9][a-z0-9:_-]{0,39}" }
         command: { type: array, items: { type: string }, description: "the command and its arguments, run with no shell" }
+        cwd:     { type: string, nullable: true, description: "a folder of the repository, relative to its root, to run the command in (optional; the root when it is left out)" }
     response:
       type: object
       properties:
@@ -2093,10 +2094,10 @@ endpoints:
     auth: peer
     caller: agent
     invariants:
-      - "answered only to the configured other machine's address (403 agent_message_unknown_peer), before the body is read"
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer); a body that is not a JSON object is 422 before that"
       - "answers 202 once the commit is checked out and the command is going; the command's output, both streams, goes to one log under the client's state folder"
-      - "a repository that is not in the platform's shared list is 400 remote_run_unknown_repo (the list a person keeps on one machine is not read), a ref that is not a 7 to 40 digit hexadecimal 400 remote_run_bad_ref, a label not of the form 400 remote_run_bad_label, a command that is empty or not a list of words 400 remote_run_bad_command; nothing is fetched or run for these"
-      - "the same label at the same commit while it runs is 409 remote_run_duplicate, and a fetch or a worktree that failed (or a repository with no clone here) is 502 remote_run_not_started; no command was run for these"
+      - "a repository that is not in the platform's shared list is 400 remote_run_unknown_repo (the list a person keeps on one machine is not read), a ref that is not a 7 to 40 digit hexadecimal 400 remote_run_bad_ref, a label not of the form 400 remote_run_bad_label, a command that is empty or not a list of words 400 remote_run_bad_command, a cwd that is empty, absolute or leaves the root once plain (`a/../..`) 400 remote_run_bad_cwd; nothing is fetched or run for these"
+      - "a cwd that is not a folder of the commit (or a link out of the worktree) is 400 remote_run_bad_cwd too, after the worktree was cut and taken away again; the same label at the same commit while it runs is 409 remote_run_duplicate, and a fetch or a worktree that failed (or a repository with no clone here) is 502 remote_run_not_started; no command was run for these"
       - "the deployed clone's checkout and branches are not moved: only `git fetch` and `git worktree` are run in it; a worktree a gone run left behind is taken away before the same label and commit begins again"
       - "the worktree is taken away when the command ends, whatever its exit code"
     implementation: backend/routes/remote_run.py
@@ -2132,6 +2133,7 @@ endpoints:
         ref:     { type: string }
         label:   { type: string }
         command: { type: array, items: { type: string } }
+        cwd:     { type: string, nullable: true }
     response:
       type: object
       properties:
@@ -2142,7 +2144,7 @@ endpoints:
     caller: agent
     invariants:
       - "only a program on this machine reaches it (403 remote_run_local_only for any other, and for a request `tailscale serve` handed on)"
-      - "only repo, ref, label and command go to the other machine; any other field is dropped"
+      - "only repo, ref, label, command and cwd (when given) go to the other machine; any other field is dropped"
       - "a machine that is not a peer is 400 remote_run_unknown_machine; the other machine's refusals come back with its status, code and message; a machine that does not answer is 503 remote_run_peer_down, and a start whose answer never came 504 remote_run_unconfirmed (the run may have begun there)"
     implementation: backend/routes/remote_run.py
 

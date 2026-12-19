@@ -1,8 +1,9 @@
 """`tabs remote-run`: run a command on the other machine at a commit that is pushed, and wait for it (`docs/reference/remote-run.md`).
 
-    tabs remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeout-minutes N] -- <command...>
+    tabs remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeout-minutes N] [--cwd <folder>] -- <command...>
 
-`<machine>` is a key of the client's `agent_message_peers`. This machine's backend hands the request to that machine's, which
+`<machine>` is a key of the client's `agent_message_peers`. `--cwd` is a folder of the repository, relative to its root, that the
+command runs in (the root when it is left out). This machine's backend hands the request to that machine's, which
 fetches the commit, runs the command in a worktree of its own and takes the worktree away. The command reads this machine's
 backend every `POLL_INTERVAL_SEC` seconds (never the other machine's) until the run is over.
 
@@ -13,7 +14,7 @@ there, it prints one line on stderr, `remote-run: <exit code>: <reason>`, and en
     NOT_STARTED (75)   nothing was run: the machine does not answer, the same label at the same commit is running, or fetching
                        or the worktree failed there. The caller may run the command here
     REFUSED (77)       refused: the repository is not listed, the commit or the label is not of the form, the command is empty,
-                       or the machine is not one of the peers
+                       the folder is absolute, leaves the root or is not in the commit, or the machine is not one of the peers
     LOST (70)          the run went missing: the other backend restarted, the machine stopped answering, or the wait ran out.
                        The caller may run the command again here
 
@@ -29,7 +30,8 @@ from dataclasses import dataclass
 from backend.remote_run import request_judgement
 from backend.remote_run.request_judgement import Refusal
 
-USAGE = "tabs remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeout-minutes N] -- <command...>"
+USAGE = ("tabs remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeout-minutes N] [--cwd <folder>] "
+         "-- <command...>")
 NOT_STARTED = 75
 REFUSED = 77
 LOST = 70
@@ -45,7 +47,7 @@ READ_TIMEOUT_SEC = 40
 #: The statuses of a start that are a refusal (= the request is wrong); every other failure to start is `NOT_STARTED`
 REFUSED_STATUSES = (400, 403, 422)
 UNKNOWN_RUN = "remote_run_unknown"
-OPTIONS = {"--repo": "repo", "--ref": "ref", "--label": "label", "--timeout-minutes": "timeout_minutes"}
+OPTIONS = {"--repo": "repo", "--ref": "ref", "--label": "label", "--timeout-minutes": "timeout_minutes", "--cwd": "cwd"}
 
 #: The backend's call: (path, form, method, timeout, body) → (HTTP status, JSON body); status 0 when nothing answered
 Call = Callable[..., tuple[int, object]]

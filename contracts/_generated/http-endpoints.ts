@@ -1129,6 +1129,8 @@ export interface PostAgentMessagesRemoteRunsRequest {
   label: string
   /** the command and its arguments, run with no shell */
   command: string[]
+  /** a folder of the repository, relative to its root, to run the command in (optional; the root when it is left out) */
+  cwd?: string | null
 }
 
 /** POST /agent-messages/remote-runs response */
@@ -1155,6 +1157,7 @@ export interface PostRemoteRunsMachineRequest {
   ref: string
   label: string
   command: string[]
+  cwd?: string | null
 }
 
 /** POST /remote-runs/{machine} response */

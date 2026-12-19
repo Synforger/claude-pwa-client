@@ -15,7 +15,7 @@ from backend.remote_run import run_state
 START_TIMEOUT_SEC = 150.0
 #: How long reading a run may take
 READ_TIMEOUT_SEC = 30.0
-#: The words of a request that cross to the other machine
+#: The words of a request that always cross to the other machine (`cwd` crosses when it is given)
 REQUEST_KEYS = ("repo", "ref", "label", "command")
 
 UNKNOWN_MACHINE = "remote_run_unknown_machine"
@@ -28,7 +28,10 @@ PEER_FAILED = "remote_run_peer_failed"
 async def start(machine: str, body: dict) -> dict:
     """Ask `machine` to run the request in `body`. → its answer (`{run_id}`)."""
     peer = _peer(machine)
-    reply = await call_peer(machine, peer, REMOTE_RUNS_PATH, {key: body.get(key) for key in REQUEST_KEYS}, START_TIMEOUT_SEC)
+    request = {key: body.get(key) for key in REQUEST_KEYS}
+    if body.get("cwd") is not None:
+        request["cwd"] = body["cwd"]
+    reply = await call_peer(machine, peer, REMOTE_RUNS_PATH, request, START_TIMEOUT_SEC)
     if reply.status is not None and reply.connected and reply.status < 300:
         return reply.body
     if reply.status is None and reply.connected:

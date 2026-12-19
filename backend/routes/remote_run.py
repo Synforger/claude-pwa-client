@@ -21,6 +21,8 @@ router = APIRouter()
 
 LOCAL_ONLY = "remote_run_local_only"
 UNKNOWN_RUN = "remote_run_unknown"
+#: The status of a run that could not begin, by its code; any other is 502
+_STATUS_OF = {runner.DUPLICATE: 409, request_judgement.BAD_CWD: 400}
 
 
 # --- the doors of this machine's programs ---
@@ -47,8 +49,8 @@ async def get_remote_run(request: Request, machine: str, run_id: str) -> dict:
 @router.post("/agent-messages/remote-runs", status_code=202)
 async def post_relayed_remote_run(request: Request, body: dict = Body(...)) -> dict:
     """Run a command at a commit for the other machine. Refused (400) when the repository is not in the platform's list, the commit
-    or the label is not of the form, or the command is empty; refused (409 `remote_run_duplicate`, 502 `remote_run_not_started`)
-    when it could not begin. → `{run_id}` once the commit is checked out and the command is going."""
+    or the label is not of the form, the command is empty, or `cwd` is not a folder of the commit inside its root (400);
+    refused (409 `remote_run_duplicate`, 502 `remote_run_not_started`) when it could not begin. → `{run_id}` once the commit is checked out and the command is going."""
     require_peer(request)
     repos = repo_list.known_repos()
     judged = request_judgement.judge(body, repos)
@@ -57,7 +59,7 @@ async def post_relayed_remote_run(request: Request, body: dict = Body(...)) -> d
     try:
         run_id = await runner.start(judged, repos[judged.repo])
     except runner.NotStarted as error:
-        raise_error(409 if error.code == runner.DUPLICATE else 502, error.code, str(error))
+        raise_error(_STATUS_OF.get(error.code, 502), error.code, str(error))
     return {"run_id": run_id}
 
 

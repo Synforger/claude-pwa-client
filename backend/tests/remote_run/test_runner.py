@@ -10,8 +10,10 @@ import pytest
 from backend.remote_run import request_judgement, run_state, runner, worktree
 from backend.remote_run.request_judgement import RunRequest
 from backend.tests.async_run import run
-from backend.tests.remote_run.samples import REPO_NAME, Platform, git
-from backend.tests.remote_run.samples import platform  # noqa: F401  (= a fixture, shared)
+from backend.tests.remote_run.samples import GIT_TEST_TIMEOUT_SEC, REPO_NAME, Platform, git
+from backend.tests.remote_run.samples import _seed, platform  # noqa: F401  (= fixtures, shared)
+
+pytestmark = pytest.mark.timeout(GIT_TEST_TIMEOUT_SEC)
 
 
 @pytest.fixture(autouse=True)
@@ -23,8 +25,8 @@ def _no_run_held():
     runner._tasks.clear()
 
 
-def _request(sha: str, command: list[str], label: str = "unit:one") -> RunRequest:
-    return RunRequest(REPO_NAME, sha, label, tuple(command))
+def _request(sha: str, command: list[str], label: str = "unit:one", cwd: str | None = None) -> RunRequest:
+    return RunRequest(REPO_NAME, sha, label, tuple(command), cwd)
 
 
 async def _finished(stage: Platform, request: RunRequest) -> run_state.RunState:
@@ -50,7 +52,7 @@ def test_a_command_that_ends_with_0_leaves_its_output_in_the_log_and_no_worktree
 
 
 def test_a_command_that_ends_with_3_gives_3_and_both_its_outputs_are_in_one_log(platform):
-    sha = git(platform.pusher, "rev-parse", "HEAD")
+    sha = platform.head
     state = run(_finished(platform, _request(sha, ["sh", "-c", "echo out; echo err >&2; exit 3"])))
     assert (state.state, state.exit_code) == (run_state.DONE, 3)
     assert sorted(Path(state.log_path).read_text().split()) == ["err", "out"]
@@ -58,7 +60,7 @@ def test_a_command_that_ends_with_3_gives_3_and_both_its_outputs_are_in_one_log(
 
 
 def test_a_command_that_cannot_be_found_is_127_and_says_so_in_the_log(platform):
-    sha = git(platform.pusher, "rev-parse", "HEAD")
+    sha = platform.head
     state = run(_finished(platform, _request(sha, ["no-such-command-here"])))
     assert state.exit_code == runner.CANNOT_START_EXIT_CODE
     assert "no-such-command-here" in Path(state.log_path).read_text()
@@ -91,8 +93,47 @@ def test_the_command_goes_behind_the_commits_heavy_run_door_when_it_has_one(plat
     assert Path(state.log_path).read_text().strip() == "['--where', 'local', '--label', 'unit:two', '--', 'task', 'test']"
 
 
+def test_the_command_runs_in_the_folder_asked_and_the_heavy_run_door_is_still_the_root_s(platform):
+    sha = platform.push({"frontend/marker.txt": "x", ".tooling/runners/heavy_run.py": "import os, sys\nprint(os.getcwd(), sys.argv[0])\n"})
+    state = run(_finished(platform, _request(sha, ["true"], cwd="frontend")))
+    folder, door = Path(state.log_path).read_text().split()
+    assert Path(folder).name == "frontend" and Path(folder, "marker.txt").name == "marker.txt"
+    assert door.endswith("/.tooling/runners/heavy_run.py") and "frontend" not in door
+    assert state.cwd == "frontend" and run_state.load(state.run_id).cwd == "frontend"
+
+
+def test_without_the_door_the_command_itself_runs_in_the_folder(platform):
+    sha = platform.push({"frontend/marker.txt": "x"})
+    state = run(_finished(platform, _request(sha, ["ls"], cwd="frontend")))
+    assert Path(state.log_path).read_text().split() == ["marker.txt"]
+
+
+@pytest.mark.parametrize("cwd", ["missing", "README.md", "frontend/missing"])
+def test_a_folder_the_commit_does_not_have_is_refused_and_its_worktree_is_taken_away(platform, cwd):
+    sha = platform.push({"frontend/marker.txt": "x"})
+    with pytest.raises(runner.NotStarted) as refused:
+        run(runner.start(_request(sha, ["true"], cwd=cwd), platform.clone))
+    assert refused.value.code == request_judgement.BAD_CWD
+    assert _worktrees(platform) == [] and runner._held == {} and "unit-one" not in git(platform.clone, "worktree", "list")
+
+
+def test_a_link_in_the_commit_that_leads_out_of_the_worktree_is_not_a_folder_of_it(platform, tmp_path):
+    (platform.pusher / "out").symlink_to(tmp_path)
+    sha = platform.push({"x": "x"})
+    with pytest.raises(runner.NotStarted) as refused:
+        run(runner.start(_request(sha, ["true"], cwd="out"), platform.clone))
+    assert refused.value.code == request_judgement.BAD_CWD and _worktrees(platform) == []
+
+
+def test_after_a_folder_was_refused_the_same_label_and_commit_can_begin(platform):
+    sha = platform.push({"frontend/marker.txt": "x"})
+    with pytest.raises(runner.NotStarted):
+        run(runner.start(_request(sha, ["true"], cwd="nope"), platform.clone))
+    assert run(_finished(platform, _request(sha, ["true"], cwd="frontend"))).exit_code == 0
+
+
 def test_a_run_of_the_same_label_and_commit_that_is_going_is_refused_and_the_first_goes_on(platform):
-    sha = git(platform.pusher, "rev-parse", "HEAD")
+    sha = platform.head
     release = platform.root / "release"
 
     async def scenario() -> tuple[str, str]:
@@ -110,7 +151,7 @@ def test_a_run_of_the_same_label_and_commit_that_is_going_is_refused_and_the_fir
 
 
 def test_another_label_at_the_same_commit_runs_beside_it(platform):
-    sha = git(platform.pusher, "rev-parse", "HEAD")
+    sha = platform.head
     release = platform.root / "release"
     waiting = ["sh", "-c", f"while [ ! -f {release} ]; do sleep 0.05; done"]
 
@@ -126,7 +167,7 @@ def test_another_label_at_the_same_commit_runs_beside_it(platform):
 
 
 def test_a_worktree_a_gone_run_left_behind_is_taken_away_and_the_run_begins(platform):
-    sha = git(platform.pusher, "rev-parse", "HEAD")
+    sha = platform.head
     git(platform.clone, "fetch", "-q", "origin")
     leftover = worktree.worktree_path(platform.clone, "unit:one", sha)
     worktree.add(platform.clone, leftover, sha)

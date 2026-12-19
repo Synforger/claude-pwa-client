@@ -18,6 +18,17 @@ def test_a_commit_of_7_to_40_digits_is_accepted(ref):
     assert isinstance(judgement.judge({**GOOD, "ref": ref}, ["proj"]), RunRequest)
 
 
+@pytest.mark.parametrize("cwd, plain", [(None, None), (".", None), ("./", None), ("frontend", "frontend"), ("frontend/", "frontend"),
+                                         ("a/../b", "b"), ("./a//b", "a/b"), ("..x", "..x"), ("a/..b", "a/..b")])
+def test_a_folder_inside_the_root_is_accepted_in_its_plainest_form(cwd, plain):
+    accepted = judgement.judge({**GOOD, "cwd": cwd}, ["proj"])
+    assert isinstance(accepted, RunRequest) and accepted.cwd == plain
+
+
+def test_a_request_with_no_folder_runs_in_the_root():
+    assert judgement.judge(GOOD, ["proj"]).cwd is None
+
+
 @pytest.mark.parametrize("changes, code", [
     ({"repo": "other"}, judgement.UNKNOWN_REPO),
     ({"repo": None}, judgement.UNKNOWN_REPO),
@@ -38,6 +49,14 @@ def test_a_commit_of_7_to_40_digits_is_accepted(ref):
     ({"command": ["task", 3]}, judgement.BAD_COMMAND),
     ({"command": ["task\0"]}, judgement.BAD_COMMAND),
     ({"command": None}, judgement.BAD_COMMAND),
+    ({"cwd": "/etc"}, judgement.BAD_CWD),
+    ({"cwd": ".."}, judgement.BAD_CWD),
+    ({"cwd": "../x"}, judgement.BAD_CWD),
+    ({"cwd": "frontend/../.."}, judgement.BAD_CWD),
+    ({"cwd": "a/../../b"}, judgement.BAD_CWD),
+    ({"cwd": ""}, judgement.BAD_CWD),
+    ({"cwd": 3}, judgement.BAD_CWD),
+    ({"cwd": "a\0b"}, judgement.BAD_CWD),
 ])
 def test_what_is_not_of_the_form_is_refused_with_its_code(changes, code):
     refused = judgement.judge({**GOOD, **changes}, ["proj"])
@@ -57,7 +76,7 @@ def test_the_worktree_is_named_by_the_label_with_colons_as_dashes_and_the_head_o
     assert judgement.worktree_name("unit:backend", "0123456789abcdef") == "unit-backend-0123456"
 
 
-def test_the_command_goes_behind_the_heavy_run_door_when_the_commit_has_one_and_alone_when_it_has_not():
-    assert judgement.command_line("unit", ("task", "test"), has_heavy_run=True) == [
-        "nice", "-n", "10", "python3", ".tooling/runners/heavy_run.py", "--where", "local", "--label", "unit", "--", "task", "test"]
-    assert judgement.command_line("unit", ("task", "test"), has_heavy_run=False) == ["nice", "-n", "10", "task", "test"]
+def test_the_command_goes_behind_the_heavy_run_door_by_its_absolute_path_when_the_commit_has_one_and_alone_when_it_has_not():
+    assert judgement.command_line("unit", ("task", "test"), heavy_run="/w/.tooling/runners/heavy_run.py") == [
+        "nice", "-n", "10", "python3", "/w/.tooling/runners/heavy_run.py", "--where", "local", "--label", "unit", "--", "task", "test"]
+    assert judgement.command_line("unit", ("task", "test"), heavy_run=None) == ["nice", "-n", "10", "task", "test"]

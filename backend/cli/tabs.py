@@ -43,7 +43,7 @@
                                  the load line is the settings file `load-line.toml`'s, and its state is the one the
                                  client's load watch decided and wrote; this command only reads it.
                                  --machine は機械の負荷だけを backend に訊かずに出す。 使い方: `backend/cli/capacity.py`)
-    tabs    remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeout-minutes N] -- <command...>
+    tabs    remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeout-minutes N] [--cwd <folder>] -- <command...>
                                  run a command on the other machine at a commit that is pushed, and wait; ends with its exit code, or 75 (not started), 77 (refused) or 70 (lost) (usage: `backend/cli/remote_run.py`)
     tabs    ticket <show|mine> ...
                                  read the tickets kept before Deck took the requests over (usage: `backend/cli/ticket.py`); the words that wrote (new, add, ask, pass, withdraw, close) are refused

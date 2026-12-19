@@ -41,7 +41,8 @@ class NotStarted(Exception):
 
 async def start(request: RunRequest, clone: Path) -> str:
     """Fetch the commit and open the worktree, then begin the command in the background. → the run id.
-    `NotStarted` when this run is already going (the same label at the same commit) or git failed."""
+    `NotStarted` when this run is already going (the same label at the same commit), git failed, or the commit has no folder `cwd`
+    (the worktree is taken away again)."""
     if not (clone / ".git").exists():
         raise NotStarted(NOT_STARTED, f"この機械に {clone.name} の clone がありません")
     try:
@@ -58,8 +59,11 @@ async def start(request: RunRequest, clone: Path) -> str:
     except worktree.GitFailed as error:
         del _held[path]
         raise NotStarted(NOT_STARTED, str(error)) from None
+    if request.cwd is not None and not worktree.is_folder_in(path, request.cwd):
+        await _give_up(clone, path)
+        raise NotStarted(request_judgement.BAD_CWD, f"その commit に folder がありません: {request.cwd}")
     state = RunState(run_id, request.repo, sha, request.label, list(request.command), run_state.RUNNING, None,
-                     str(run_state.log_path_of(run_id)))
+                     str(run_state.log_path_of(run_id)), request.cwd)
     run_state.save(state)
     _tasks[run_id] = asyncio.create_task(_run(state, request, clone, path))
     return run_id
@@ -73,6 +77,15 @@ def current(run_id: str) -> RunState | None:
         state = replace(state, state=run_state.LOST)
         run_state.save(state)
     return state
+
+
+async def _give_up(clone: Path, path: Path) -> None:
+    """Take away the worktree of a run that did not begin, and let the same label and commit begin again."""
+    try:
+        await asyncio.to_thread(worktree.remove, clone, path)
+    except worktree.GitFailed as error:
+        logger.warning("remote run: the worktree could not be taken away: %s", error)
+    del _held[path]
 
 
 async def _run(state: RunState, request: RunRequest, clone: Path, path: Path) -> None:
@@ -91,11 +104,12 @@ async def _run(state: RunState, request: RunRequest, clone: Path, path: Path) ->
 
 
 async def _command_exit_code(state: RunState, request: RunRequest, path: Path) -> int:
-    argv = request_judgement.command_line(request.label, request.command,
-                                          has_heavy_run=(path / request_judgement.HEAVY_RUN_PATH).is_file())
+    heavy_run = path / request_judgement.HEAVY_RUN_PATH
+    argv = request_judgement.command_line(request.label, request.command, heavy_run=str(heavy_run) if heavy_run.is_file() else None)
+    folder = path / request.cwd if request.cwd else path
     with open(state.log_path, "wb") as log:
         try:
-            process = await asyncio.create_subprocess_exec(*argv, cwd=path, stdin=asyncio.subprocess.DEVNULL, stdout=log,
+            process = await asyncio.create_subprocess_exec(*argv, cwd=folder, stdin=asyncio.subprocess.DEVNULL, stdout=log,
                                                            stderr=asyncio.subprocess.STDOUT)
         except OSError as error:
             log.write(f"remote-run: the command could not be started: {error}\n".encode())

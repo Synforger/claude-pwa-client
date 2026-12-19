@@ -15,8 +15,10 @@ import backend._common.config as config_mod
 from backend.peers import peer_call
 from backend.remote_run import run_state, runner
 from backend.routes import remote_run as routes
-from backend.tests.remote_run.samples import REPO_NAME, Platform, git
-from backend.tests.remote_run.samples import platform  # noqa: F401  (= a fixture, shared)
+from backend.tests.remote_run.samples import GIT_TEST_TIMEOUT_SEC, REPO_NAME, Platform
+from backend.tests.remote_run.samples import _seed, platform  # noqa: F401  (= fixtures, shared)
+
+pytestmark = pytest.mark.timeout(GIT_TEST_TIMEOUT_SEC)
 
 PEER_ADDRESS = "100.64.0.2"
 RECEIVING = "/agent-messages/remote-runs"
@@ -47,7 +49,7 @@ def _from(address: str, **headers) -> TestClient:
 
 
 def _request(stage: Platform, **changes) -> dict:
-    return {**REQUEST, "ref": git(stage.pusher, "rev-parse", "HEAD"), **changes}
+    return {**REQUEST, "ref": stage.head, **changes}
 
 
 def _until_over(client: TestClient, run_id: str) -> dict:
@@ -86,12 +88,25 @@ def test_a_caller_that_is_not_the_configured_machine_is_refused(platform, method
     ({"ref": "main"}, "remote_run_bad_ref"),
     ({"label": "Bad Label"}, "remote_run_bad_label"),
     ({"command": []}, "remote_run_bad_command"),
+    ({"cwd": "/etc"}, "remote_run_bad_cwd"),
+    ({"cwd": "frontend/../.."}, "remote_run_bad_cwd"),
 ])
 def test_a_request_that_is_not_accepted_is_refused_with_400_and_runs_nothing(platform, changes, code):
     with _from(PEER_ADDRESS) as client:
         refused = client.post(RECEIVING, json=_request(platform, **changes))
     assert refused.status_code == 400 and refused.json()["detail"]["code"] == code
     assert not run_state.runs_dir().exists()
+
+
+def test_a_folder_asked_for_runs_the_command_there_and_one_the_commit_lacks_is_400(platform):
+    sha = platform.push({"sub/marker.txt": "x"})
+    with _from(PEER_ADDRESS) as client:
+        started = client.post(RECEIVING, json={**REQUEST, "ref": sha, "command": ["ls"], "cwd": "sub"})
+        answer = _until_over(client, started.json()["run_id"])
+        missing = client.post(RECEIVING, json={**REQUEST, "ref": sha, "cwd": "nothing"})
+    assert (answer["exit_code"], answer["tail"]) == (0, "marker.txt")
+    assert missing.status_code == 400 and missing.json()["detail"]["code"] == "remote_run_bad_cwd"
+    assert runner._held == {}
 
 
 def test_a_commit_that_cannot_be_fetched_is_502_not_started(platform):
@@ -159,6 +174,13 @@ def test_a_start_goes_to_the_other_machine_with_the_four_fields_alone_and_its_an
         answer = client.post("/remote-runs/home", json={**REQUEST, "from": "ses_x", "extra": 1})
     assert (answer.status_code, answer.json()) == (202, {"run_id": "a" * 32})
     assert calls == [("http://peer.test/agent-messages/remote-runs", {key: REQUEST[key] for key in REQUEST})]
+
+
+def test_a_folder_goes_to_the_other_machine_with_the_request(monkeypatch):
+    calls = _fake_peer(monkeypatch)
+    with _from("127.0.0.1") as client:
+        client.post("/remote-runs/home", json={**REQUEST, "cwd": "frontend"})
+    assert calls[0][1] == {**REQUEST, "cwd": "frontend"}
 
 
 def test_a_read_goes_to_the_other_machine_s_run(monkeypatch):
