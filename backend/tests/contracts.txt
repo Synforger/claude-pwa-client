@@ -530,6 +530,7 @@ backend/routes/hooks.py | backend/tests/routes/test_hooks_permission_window.py |
 backend/routes/window_hold_wiring.py | backend/tests/routes/test_window_hold_wiring.py | A kept message is typed as a message again, and a sender that cannot be reached is told by the client's own notice, kept for it while it sleeps with no account clear to run on.
 backend/terminal/routes.py | backend/tests/terminal/test_send_window.py | Text sent while a window is open is kept and nothing is typed, the client's commands are refused, and after a restart the screen and the record decide.
 scripts/ci/run_tests.py | backend/tests/tooling/test_push_base.py | After a push the tests are those of what came after TEST_BASE, which ci.yml passes to every job; a new branch and a commit the clone does not hold run every test, TEST_SELECT=all wins, and a run by hand or by the night runs every test.
+scripts/ci/run_tests.py | backend/tests/tooling/test_heavy_gate_wiring.py | The tests run behind the machine's heavy-run gate when it is there, with their label and whole command, and as they are without it or in CI.
 
 # --- closing a tier ---
 backend/tier_close/close_sequence.py | backend/tests/tier_close/test_close_sequence.py | Closing a tier looks first with Deck and the guard (a refusal changes nothing), then hides Deck's rows, stops and unlists the tabs of the tier and below, moves the folder, and tells the summary tier once when lines name the old path; a move that fails brings the rows and the tabs back.
