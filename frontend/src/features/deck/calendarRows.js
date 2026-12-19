@@ -1,9 +1,10 @@
 // The tasks the calendar seat shows beside its grid, the same set for today, the week and the month: the rows that have a due day or a
 // deadline inside the days shown, and the rows being done (and, on today, the rows that are late). A standing row (one with a `permanent_key`), a cancelled row
 // and a question of the operator (it is "your turn"'s, not a task of the days; only how many there are is counted) are left out. The
-// rows come as the tree the list draws, each kept row with the rows above it. No screen, no request.
+// rows come as one line for each book, in the list's order of what to do first, each with the titles of the rows above it. No screen, no request.
 
 import { childrenByParent, isClosed, isHiddenProvisional } from './boardData.js'
+import { byRankThenHand } from './rowOrder.js'
 import { isYours, rowMatcher } from './rowScope.js'
 import { MONTH, TODAY } from './seatState.js'
 import { addDays } from './todayData.js'
@@ -16,8 +17,8 @@ const WEEK_DAYS = 7
 // With no room beside the grid the tasks stand under it, and only this many of them are written at first.
 export const FIRST_ROWS = 5
 
-/** @typedef {{ item: import('./boardData.js').Item, tier: import('./tierId.js').Tier | null, isMember: boolean, children: CalendarNode[] }} CalendarNode
- *  `isMember` says the row is itself in the set (not only a row above one that is) */
+/** @typedef {{ item: import('./boardData.js').Item, tier: import('./tierId.js').Tier | null, path: import('./boardData.js').Item[] }} CalendarRow
+ *  `path` is the rows above it, the outermost first (none for a goal) */
 
 const weekdayOf = (day) => {
   const [year, month, date] = day.split('-').map(Number)
@@ -70,14 +71,29 @@ const reachesDays = (item, range, lateOn) => hasDayIn(item, range)
  */
 export const isListed = (item, range, lateOn = null) => isOnCalendar(item) && reachesDays(item, range, lateOn)
 
+/** The places of the rows of a book in the order of the hand: the goals, and under each row its own, one after the other. */
+function handPlaces(items) {
+  const groups = childrenByParent(items)
+  const places = new Map()
+  const walk = (parentId) => {
+    for (const item of groups.get(parentId) || []) {
+      places.set(item.id, places.size)
+      walk(item.id)
+    }
+  }
+  walk(null)
+  return places
+}
+
 /**
- * The kept rows of every book as trees, goals down to subtasks, in the order the books and their rows come in.
+ * The rows of every book that are tasks of the days, one line for each book in the order of what to do first (the list's `byRankThenHand`; the rows with no
+ * rank, as a goal or a project, after those that have one, in the order of the hand), each with the rows above it as its `path`.
  * @param {import('./boardData.js').Book[]} books
  * @param {{ range: { from: string, to: string }, tier: import('./tierId.js').Tier | null, lateOn?: string | null, showProvisional?: boolean }} view `tier`
  *   cuts the rows as the bar's choice of the tiers does; `lateOn` is the day the late rows are listed on (null for none); provisional rows
  *   are left out unless `showProvisional`
- * @returns {{ sections: { book: string, nodes: CalendarNode[] }[], count: number, questionCount: number }} `count` is the rows that are themselves in
- *   the set, not the rows above them that only hold them; `questionCount` is the open questions of the operator that the days reach and are left out
+ * @returns {{ sections: { book: string, rows: CalendarRow[] }[], count: number, questionCount: number }} `count` is the rows listed; `questionCount` is
+ *   the open questions of the operator that the days reach and are left out
  */
 export function calendarRows(books, { range, tier, lateOn = null, showProvisional = false }) {
   let count = 0
@@ -86,38 +102,38 @@ export function calendarRows(books, { range, tier, lateOn = null, showProvisiona
     const tierOf = tierResolver(book.items)
     const cut = rowMatcher(tier, tierOf)
     const byId = new Map(book.items.map((item) => [item.id, item]))
-    const kept = new Set()
-    const members = new Set()
+    const places = handPlaces(book.items)
+    const pathOf = (item) => {
+      const path = []
+      for (let above = byId.get(item.parent_id); above && !path.includes(above); above = byId.get(above.parent_id)) path.unshift(above)
+      return path
+    }
+    const listed = []
     for (const item of book.items) {
       if (isHiddenProvisional(item, showProvisional) || (cut && !cut(item))) continue
       if (isWorkRow(item) && isQuestion(item) && !isClosed(item) && reachesDays(item, range, lateOn)) questionCount += 1
       if (!isListed(item, range, lateOn)) continue
-      count += 1
-      members.add(item.id)
-      for (let row = item; row && !kept.has(row.id); row = byId.get(row.parent_id)) kept.add(row.id)
+      listed.push(item)
     }
-    const groups = childrenByParent(book.items)
-    const grow = (parentId) => (groups.get(parentId) || []).filter((item) => kept.has(item.id)).map((item) => ({ item, tier: tierOf(item), isMember: members.has(item.id), children: grow(item.id) }))
-    return { book: book.name, nodes: grow(null) }
+    listed.sort((a, b) => byRankThenHand(a, b) || places.get(a.id) - places.get(b.id))
+    count += listed.length
+    return { book: book.name, rows: listed.map((item) => ({ item, tier: tierOf(item), path: pathOf(item) })) }
   })
-  return { sections: sections.filter(({ nodes }) => nodes.length > 0), count, questionCount }
+  return { sections: sections.filter(({ rows }) => rows.length > 0), count, questionCount }
 }
 
 /**
- * The first `limit` rows of the set, each with the rows above it, in the order they stand in.
- * @param {{ book: string, nodes: CalendarNode[] }[]} sections the sections `calendarRows` gives
- * @param {number} limit how many rows of the set to keep
- * @returns {{ book: string, nodes: CalendarNode[] }[]} the sections with the rows past `limit` (and the rows above only those) cut away
+ * The first `limit` rows of the set, book after book.
+ * @param {{ book: string, rows: CalendarRow[] }[]} sections the sections `calendarRows` gives
+ * @param {number} limit how many rows to keep
+ * @returns {{ book: string, rows: CalendarRow[] }[]} the sections with the rows past `limit` cut away (a book with no row left is left out)
  */
 export function firstRows(sections, limit) {
-  let seen = 0
-  const cut = (node) => {
-    if (node.isMember) {
-      if (seen >= limit) return null
-      seen += 1
-    }
-    const children = node.children.map(cut).filter(Boolean)
-    return node.isMember || children.length > 0 ? { ...node, children } : null
-  }
-  return sections.map(({ book, nodes }) => ({ book, nodes: nodes.map(cut).filter(Boolean) })).filter(({ nodes }) => nodes.length > 0)
+  let left = limit
+  const kept = sections.map(({ book, rows }) => {
+    const taken = rows.slice(0, Math.max(left, 0))
+    left -= taken.length
+    return { book, rows: taken }
+  })
+  return kept.filter(({ rows }) => rows.length > 0)
 }

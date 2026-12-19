@@ -110,7 +110,7 @@ describe('the tiers of the bar', () => {
   it('narrow the tasks beside the grid and keep the choice for the seat, a change of the view leaving it as it is', async () => {
     render(<CalendarSeat />)
     const select = await screen.findByTestId('deck-calendar-scope')
-    await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(3))
+    await waitFor(() => expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(2))
     fireEvent.change(select, { target: { value: TIER_CLIENT } })
     await waitFor(() => expect(screen.queryAllByTestId('deck-cal-row')).toHaveLength(0))
     fireEvent.click(screen.getByTestId('deck-calendar-view-today'))

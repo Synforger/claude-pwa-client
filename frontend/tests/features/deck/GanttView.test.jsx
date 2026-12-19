@@ -180,6 +180,21 @@ describe('the bars', () => {
     expect(within(rowOf('came before')).getByTestId('deck-gantt-edge').getAttribute('data-edge')).toBe('before')
     expect(within(rowOf('came before')).queryByTestId('deck-gantt-bar')).toBeNull()
   })
+
+  it('puts ◀ before a bar that crosses the left edge and ▶ after one that crosses the right edge, and no arrow by a bar that lies inside', async () => {
+    respondWith([
+      row(1, 'task', null, 1, 'runs on', { start_actual: '2026-12-10', due: '2027-09-01' }),
+      row(2, 'task', null, 2, 'from before', { start_actual: '2026-11-01', due: '2026-12-08' }),
+      row(3, 'task', null, 3, 'both ways', { start_actual: '2026-11-01', due: '2027-09-01' }),
+      row(4, 'task', null, 4, 'inside', { start_actual: '2026-12-10', due: '2026-12-12' }),
+    ], [])
+    await show()
+    const cuts = (title) => within(rowOf(title)).queryAllByTestId('deck-gantt-cut').map((arrow) => [arrow.getAttribute('data-cut'), arrow.textContent])
+    expect(cuts('runs on')).toEqual([['after', '▶']])
+    expect(cuts('from before')).toEqual([['before', '◀']])
+    expect(cuts('both ways')).toEqual([['before', '◀'], ['after', '▶']])
+    expect(cuts('inside')).toEqual([])
+  })
 })
 
 describe('a row that has one end only, one day or none', () => {

@@ -24,7 +24,7 @@ import WeekView from '../../../src/features/deck/WeekView.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
-import { resetFolds, toggleFold } from '../../../src/features/deck/foldState.js'
+import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
 import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT, TIER_DECK } from './sampleBoard.js'
 
@@ -33,7 +33,6 @@ const EVENTS = 'Review / (no title)'
 const TASK_DAYS = 'Ship Deck / ⚑ Ship Deck / Deck core / Tables and rules / Doors for the tabs / Release notes'
 const BOTH = `${EVENTS} / ${TASK_DAYS}`
 const titles = () => screen.queryAllByTestId('deck-cal-title').map((node) => node.textContent)
-const openSubs = () => screen.queryAllByTestId('deck-list-fold').forEach((button) => fireEvent.click(button))
 
 beforeEach(() => {
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
@@ -69,7 +68,7 @@ describe('the grid', () => {
     await gridText(BOTH)
     expect(container.querySelector('.deck-week-body-side')).toBeTruthy()
     expect(container.querySelector('.deck-week-body').lastElementChild).toBe(screen.getByTestId('deck-week-today'))
-    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(3)
+    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(2)
   })
 
   it.each([[700, 'a middle screen'], [358, 'an iPhone']])('puts the tasks under the grid, the calendar first, on %s px (%s)', async (px) => {
@@ -81,45 +80,33 @@ describe('the grid', () => {
     const body = container.querySelector('.deck-week-body')
     expect(body.firstElementChild.className).toBe('deck-week-calendar')
     expect(body.lastElementChild).toBe(screen.getByTestId('deck-week-today'))
-    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(3)
+    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(2)
   })
 })
 
 describe('the tasks of the week', () => {
-  it('are the rows due or with a deadline in the week and the rows being done, as goal → project → task → subtasks, with the count and what it counts', async () => {
+  it('are the rows due or with a deadline in the week and the rows being done, as one line in the order of what to do first, with the count and what it counts', async () => {
     widthOfTheView(1280)
     render(<WeekView />)
     await gridText(BOTH)
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules'])
-    expect(screen.getAllByTestId('deck-cal-row').map((node) => node.getAttribute('data-level'))).toEqual(['goal', 'project', 'task'])
+    expect(titles()).toEqual(['Tables and rules', 'Write the migration'])
+    expect(screen.getAllByTestId('deck-cal-row').map((node) => node.getAttribute('data-level'))).toEqual(['task', 'subtask'])
     expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (2)')
     expect(screen.getByTestId('deck-cal-tasks-note').textContent).toBe('Rows due or with a deadline this week, and rows being done')
   })
 
-  it('fold the subtasks of a task into one line with their count, leave out the questions to the operator, and open them one level inside the task when it is pressed', async () => {
+  it('leave out the questions to the operator, draw no fold, and name the rows above a row under its title', async () => {
     widthOfTheView(1280)
     render(<WeekView />)
     await gridText(BOTH)
-    expect(screen.getByTestId('deck-list-count').textContent).toBe('1 sub')
     expect(screen.queryByTestId('deck-list-your-turn')).toBeNull()
-    expect(screen.queryByText('Write the migration')).toBeNull()
-    fireEvent.click(screen.getByTestId('deck-list-fold'))
+    expect(screen.queryByText('Where do the books live?')).toBeNull()
+    expect(screen.queryAllByTestId('deck-list-fold')).toHaveLength(0)
+    expect(screen.queryAllByTestId('deck-list-count')).toHaveLength(0)
     const rowOf = (title) => screen.getAllByTestId('deck-cal-title').find((node) => node.textContent === title).closest('[data-testid="deck-cal-row"]')
-    expect(rowOf('Write the migration').parentElement.className).toBe('deck-subs')
-    expect(rowOf('Tables and rules').parentElement.className).toBe('deck-project-body')
-    expect(rowOf('Deck core').parentElement.className).toBe('deck-goal-body')
-    fireEvent.click(screen.getByTestId('deck-list-fold'))
-    expect(screen.queryByText('Write the migration')).toBeNull()
-  })
-
-  it('share the folds with the list and the gantt: a task pressed open there stands open here', async () => {
-    widthOfTheView(1280)
-    render(<WeekView />)
-    await gridText(BOTH)
-    const task = ITEMS_RESPONSE.books[0].items.find((item) => item.title === 'Tables and rules')
-    act(() => toggleFold(task))
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
-    expect(screen.getByTestId('deck-list-fold').getAttribute('aria-expanded')).toBe('true')
+    expect(within(rowOf('Tables and rules')).getByTestId('deck-cal-path').textContent).toBe('Ship Deck › Deck core')
+    expect(within(rowOf('Write the migration')).getByTestId('deck-cal-path').textContent).toBe('Ship Deck › Deck core › Tables and rules')
+    expect(rowOf('Write the migration').parentElement.className).toBe('deck-cal-book')
   })
 
   it('follow the days the grid shows: the week it moves to has its own rows, and the rows being done', async () => {
@@ -128,8 +115,7 @@ describe('the tasks of the week', () => {
     await gridText(BOTH)
     fireEvent.click(screen.getByTestId('deck-week-next'))
     await waitFor(() => expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (4)'))
-    openSubs()
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Doors for the tabs', 'Deploy', 'Release notes'])
+    expect(titles()).toEqual(['Write the migration', 'Doors for the tabs', 'Release notes', 'Deck core'])
     expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (4)')
   })
 
@@ -159,8 +145,7 @@ describe('the tiers the bar picks', () => {
     act(() => choose({ calendarScope: TIER_DECK }))
     render(<WeekView />)
     await gridText(`${EVENTS} / Deck core / Tables and rules`)
-    openSubs()
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
+    expect(titles()).toEqual(['Tables and rules', 'Write the migration'])
   })
 })
 
@@ -169,6 +154,9 @@ describe('the deadlines beside the grid', () => {
     widthOfTheView(1280)
     render(<WeekView />)
     await gridText(BOTH)
+    // the next week holds the row with a deadline (the 14th)
+    fireEvent.click(screen.getByTestId('deck-week-next'))
+    await waitFor(() => expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (4)'))
     const deadlines = within(screen.getByTestId('deck-week-today')).getAllByTestId('deck-list-deadline')
     expect(deadlines.length).toBeGreaterThan(0)
     expect(deadlines.map((node) => node.tagName)).toEqual(deadlines.map(() => 'SPAN'))
@@ -234,7 +222,7 @@ describe('what the calendar says', () => {
     expect(note.textContent).toBe('No calendar is connected to any book yet')
     expect(note.className).not.toContain('deck-note-error')
     await gridText(TASK_DAYS)
-    expect(within(screen.getByTestId('deck-week-today')).getAllByTestId('deck-cal-row')).toHaveLength(3)
+    expect(within(screen.getByTestId('deck-week-today')).getAllByTestId('deck-cal-row')).toHaveLength(2)
   })
 
   it('counts the calendars it could not read over the others\' events', async () => {

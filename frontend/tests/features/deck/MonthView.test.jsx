@@ -31,7 +31,6 @@ const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get')
 const TASK_DAYS = 'Ship Deck / ⚑ Ship Deck / Deck core / Tables and rules / Doors for the tabs / Release notes'
 const BOTH = `Review / (no title) / ${TASK_DAYS}`
 const titles = () => screen.queryAllByTestId('deck-cal-title').map((node) => node.textContent)
-const openSubs = () => screen.queryAllByTestId('deck-list-fold').forEach((button) => fireEvent.click(button))
 
 beforeEach(() => {
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
@@ -91,8 +90,7 @@ describe('the tasks of the month', () => {
     const { container } = render(<MonthView />)
     await gridText(BOTH)
     expect(container.querySelector('.deck-week-body-side')).toBeTruthy()
-    openSubs()
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Doors for the tabs', 'Deploy', 'Release notes'])
+    expect(titles()).toEqual(['Tables and rules', 'Write the migration', 'Doors for the tabs', 'Release notes', 'Ship Deck', 'Deck core'])
     expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (6)')
     expect(screen.getByTestId('deck-cal-tasks-note').textContent).toBe('Rows due or with a deadline this month, and rows being done')
     cleanup()
@@ -104,7 +102,7 @@ describe('the tasks of the month', () => {
     expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(5)
     expect(screen.getByTestId('deck-cal-tasks-more').textContent).toBe('Show the other 1')
     fireEvent.click(screen.getByTestId('deck-cal-tasks-more'))
-    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(7)
+    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(6)
     expect(screen.getByTestId('deck-cal-tasks-more').textContent).toBe('Fold')
     fireEvent.click(screen.getByTestId('deck-cal-tasks-more'))
     expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(5)
@@ -116,8 +114,7 @@ describe('the tasks of the month', () => {
     await gridText(BOTH)
     fireEvent.click(screen.getByTestId('deck-month-next'))
     await waitFor(() => expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (1)'))
-    openSubs()
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
+    expect(titles()).toEqual(['Write the migration'])
   })
 })
 
@@ -127,7 +124,7 @@ describe('the tiers the bar picks', () => {
     act(() => choose({ calendarScope: TIER_CLIENT }))
     render(<MonthView />)
     await gridText('Review / (no title) / Doors for the tabs / Release notes')
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Doors for the tabs', 'Deploy', 'Release notes'])
+    expect(titles()).toEqual(['Doors for the tabs', 'Release notes'])
   })
 })
 

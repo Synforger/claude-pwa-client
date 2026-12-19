@@ -202,3 +202,20 @@ export function declareGanttEndsDeckBook() {
 export function dropGanttEndsDeckBook() {
   rmSync(GANTT_ENDS_DECLARATION, { force: true })
 }
+
+// The seventh notebook, of the rows the pictures of the gantt, the list and the calendar's tasks are taken over (helpers/load_picture_deck_sample.py): bars across the edges
+// of the days, rows that wait for another, a due day in next year, and the rows of the week. Declared for the scenario that reads them and let go of after.
+export const PICTURE_BOOK = 'e2e-picture'
+const PICTURE_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${PICTURE_BOOK}.txt`)
+const PICTURE_BOOK_FILE = resolve(RUNTIME, 'deck', `${PICTURE_BOOK}.sqlite3`)
+
+/** Declare the picture notebook to the backend and fill it when it has no rows yet. */
+export function declarePictureDeckBook() {
+  execFileSync(PYTHON, [resolve(__dirname, 'load_picture_deck_sample.py'), PICTURE_BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
+  writeFileSync(PICTURE_DECLARATION, `${PICTURE_BOOK} ${PICTURE_BOOK_FILE} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
+}
+
+/** Let the backend forget the picture notebook: only its declaration goes, the file with its rows stays. */
+export function dropPictureDeckBook() {
+  rmSync(PICTURE_DECLARATION, { force: true })
+}

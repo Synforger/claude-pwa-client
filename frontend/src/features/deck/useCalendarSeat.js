@@ -6,9 +6,8 @@ import { useCallback, useMemo, useState } from 'react'
 import { useT } from '../../i18n/t.js'
 import { calendarRows, shownRange } from './calendarRows.js'
 import { labelOr } from './labelOr.js'
-import { orderedBooks } from './rowOrder.js'
 import { resolveScope } from './rowScope.js'
-import { PRIORITY, useDisplay } from './displayState.js'
+import { useDisplay } from './displayState.js'
 import { TODAY, useSeats } from './seatState.js'
 import { hasSeveralAgents } from './tierId.js'
 import { useBoard } from './useBoard.js'
@@ -48,7 +47,7 @@ export function useCalendarSeat(seat, range) {
   // Today lists what is late too, on the day it is today and not on another day the screen has moved to.
   const lateOn = seat === TODAY && shown?.from === today ? today : null
   const rows = useMemo(
-    () => (shown ? calendarRows(orderedBooks(books, PRIORITY), { range: shown, tier, lateOn, showProvisional }) : NO_ROWS),
+    () => (shown ? calendarRows(books, { range: shown, tier, lateOn, showProvisional }) : NO_ROWS),
     [books, shown, tier, lateOn, showProvisional],
   )
   const severalBooks = calendar.books.length > 1

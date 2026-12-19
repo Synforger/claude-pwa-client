@@ -51,14 +51,21 @@ describe('what holds a task back', () => {
   const linked = bookFacts({ items: ITEMS, links })
 
   it('names the rows it depends on that are not closed, and the book it waits for', () => {
-    expect(blockersOf(at(6), linked)).toEqual([{ kind: 'row', title: 'With subtasks', tier: null }])
+    expect(blockersOf(at(6), linked)).toEqual([{ kind: 'row', title: 'With subtasks', holder: null }])
     expect(blockersOf(at(7), linked)).toEqual([{ kind: 'book', book: 'company' }])
     expect(blockersOf(at(3), linked)).toEqual([])
   })
 
+  it('says who holds each row it waits for: the operator, a person or the tier, none for a row nobody holds', () => {
+    const held = (assignee) => bookFacts({ items: ITEMS.map((item) => (item.id === 3 ? { ...item, assignee } : item)), links })
+    expect(blockersOf(at(6), held('operator'))[0].holder).toEqual({ kind: 'operator' })
+    expect(blockersOf(at(6), held('Sato'))[0].holder).toEqual({ kind: 'person', name: 'Sato' })
+    expect(blockersOf(at(6), held('agent_a:tiers/AP'))[0].holder).toEqual({ kind: 'tier', tier: { id: 'agent_a:tiers/AP', agent: 'agent_a', names: ['AP'] } })
+  })
+
   it('says what a waiting task waits for, after the lines it depends on', () => {
     const waiting = { ...at(6), state: 'waiting', wait_condition: 'the review', waiting_on: 'Apple' }
-    expect(blockersOf(waiting, linked)).toEqual([{ kind: 'row', title: 'With subtasks', tier: null }, { kind: 'wait', text: 'the review / Apple' }])
+    expect(blockersOf(waiting, linked)).toEqual([{ kind: 'row', title: 'With subtasks', holder: null }, { kind: 'wait', text: 'the review / Apple' }])
     expect(blockersOf({ ...at(7), state: 'waiting' }, linked)).toEqual([{ kind: 'book', book: 'company' }])
   })
 })
