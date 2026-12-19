@@ -10,7 +10,8 @@ from typing import Callable
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.sample.ticking_clock import TickingClock
 from backend.deck.item import Item
-from backend.deck.service import item_service, link_service, permanent_service
+from backend.deck.service import item_service, link_service
+from backend.deck.sample import legacy_standing
 from backend.deck.store.deck_database import MEMORY_PATH, DeckDatabase
 from backend.deck.vocabulary import LinkKind, State
 from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, operator_subtask, tab, task
@@ -167,7 +168,7 @@ def test_the_way_of_a_question_names_the_standing_rows_by_their_key_and_no_other
     ask(database, ids["task"], "under real rows", "2026-12-20")
     decision = Item(title="Spend?", counterpart_tab="tab-alpha", needs_human=True, due="2026-12-15", recommendation="yes",
                     candidates=("yes", "no"), done_condition="decided")
-    permanent_service.add_decision_without_parent(database, ALPHA, tab_name="deck", tier_id="alpha", item=decision)
+    legacy_standing.add_decision_without_parent(database, ALPHA, tab_name="deck", tier_id="alpha", item=decision)
     ways = {entry["item"]["title"]: [step["permanent_key"] for step in entry["path"]] for entry in read_your_turn([("personal", database)])["open"]}
     assert ways["under real rows"] == [None, None, None]
     assert ways["Spend?"] == ["goal:daily", "project:daily:deck", "task:waiting:deck"]

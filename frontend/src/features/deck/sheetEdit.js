@@ -37,6 +37,17 @@ export const EDIT_FIELDS = [
   { key: 'health', kind: HEALTH, levels: ['goal', 'project'] },
 ]
 
+const ESTIMATE_KEYS = ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']
+const isSet = (value) => value !== null && value !== undefined
+
+/**
+ * Whether a row under `item` holds an estimate: then the estimate of `item` is the sum of theirs (the backend writes it by itself and refuses a hand-written one as
+ * `estimate_from_children`), so the form does not offer it. The same test as the backend's: a row that has `item` as its parent and any of the three estimates.
+ * @param {import('./boardData.js').Item} item
+ * @param {import('./boardData.js').Item[]} rows the rows of the book of `item`
+ */
+export const hasEstimateBelow = (item, rows) => rows.some((row) => row.parent_id === item.id && ESTIMATE_KEYS.some((key) => isSet(row[key])))
+
 /** The states the operator moves a row to (a provisional row is confirmed in "your turn", and a row is not moved back to provisional). */
 export const MOVE_STATES = ['todo', 'doing', 'waiting', 'someday', 'done', 'cancelled']
 export const HEALTH_CHOICES = ['on_track', 'at_risk', 'late']
@@ -50,7 +61,11 @@ export function typedFrom(item) {
   return typed
 }
 
-const fieldsOf = (item) => EDIT_FIELDS.filter(({ levels }) => !levels || levels.includes(item.level))
+/** The fields of the form for `item`: those of its level, without the three estimates while a row under it holds one (`rows` are the rows of its book). */
+export function editFieldsOf(item, rows = []) {
+  const summed = hasEstimateBelow(item, rows)
+  return EDIT_FIELDS.filter(({ key, levels }) => (!levels || levels.includes(item.level)) && !(summed && ESTIMATE_KEYS.includes(key)))
+}
 
 /** The number a typed text is: null for none, NaN for a text that is not a number. */
 const numberOf = (typed) => (typed.trim() === '' ? null : Number(typed))
@@ -68,14 +83,15 @@ const sameValue = (kind, before, after) => (kind === LIST ? JSON.stringify(befor
  * What the typed form changes of a row.
  * @param {import('./boardData.js').Item} item
  * @param {ReturnType<typeof typedFrom>} typed
+ * @param {import('./boardData.js').Item[]} [rows] the rows of the book of `item`: the estimate of a row with an estimate below it is not sent
  * @returns {{ changes: Record<string, unknown>, move: { to: string, reason?: string, evidence?: string } | null, problems: string[] }}
  *   `problems` are codes for what cannot be sent as typed (a text that is not a number, a deadline with nobody it was promised to, a cancel without its reason);
  *   the backend's own refusals come back from the doors
  */
-export function editRequest(item, typed) {
+export function editRequest(item, typed, rows = []) {
   const changes = {}
   const problems = []
-  for (const { key, kind } of fieldsOf(item)) {
+  for (const { key, kind } of editFieldsOf(item, rows)) {
     const value = valueOf(kind, typed[key])
     if (Number.isNaN(value)) problems.push('invalid_number')
     else if (!sameValue(kind, item[key], value)) changes[key] = value

@@ -6,11 +6,21 @@ from datetime import date, datetime, timedelta, timezone
 from backend.deck.rules.health_advice import advised_health
 from backend.deck.rules.marks import REVIEW_MARKS, all_marks, marks_of
 from backend.deck.vocabulary import Health, Mark, State
-from backend.tests.deck.builders import goal, project, subtask, task
+from backend.tests.deck import builders
+from backend.tests.deck.builders import goal, subtask
 
 TODAY = date(2026, 12, 12)
 NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
 RECENT = (NOW - timedelta(hours=1)).isoformat()
+
+
+def project(**changes):
+    """A project with no planned start: a start would mark it (late start, its size) and these tests name the dates they are about."""
+    return builders.project(**{"start_planned": None, **changes})
+
+
+def task(**changes):
+    return builders.task(**{"start_planned": None, **changes})
 
 
 def marks(item, parents=(), last_changed=None):

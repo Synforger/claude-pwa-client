@@ -15,6 +15,12 @@ from fastapi import HTTPException
 import backend._common.config as config_mod
 from backend._common import paths
 from backend.deck.doors import ticket_mover
+from backend.deck.doors.book_access import default_book_name
+from backend.deck.doors.caller import caller_of
+from backend.deck.doors.open_books import database_of
+from backend.deck.doors.tier_id import standing_name
+from backend.deck.sample import legacy_standing
+from backend.deck.store.book_declarations import read_declarations
 from backend.tests.async_run import run
 from backend.tests.deck.deck_env import CLIENT_TIER_ID, DECK_TIER_ID, deck_env  # noqa: F401
 from backend.tests.tickets.samples import add_line, ask_line, close_line, make_ticket
@@ -32,7 +38,7 @@ def _set_key(env, value: object) -> None:
 
 
 @pytest.fixture
-def moving(deck_env, monkeypatch):  # noqa: F811
+def bare_moving(deck_env, monkeypatch):  # noqa: F811
     """The tickets kept under the test's folder, the data folder (for the marker) too, the setting on, and one ticket of each kind:
     open (held by `ses_client`), waiting (`ses_deck`), a question with a recommendation and choices, a question with neither, a
     closed one, and an open one held by the tab of the company's boundary (whose book is the company's)."""
@@ -58,6 +64,16 @@ def moving(deck_env, monkeypatch):  # noqa: F811
     open_ticket("company", "ses_company", "A company matter", "Kept in the company's book.")
     deck_env.ids = ids
     return deck_env
+
+
+@pytest.fixture
+def moving(bare_moving):
+    """`bare_moving` in a book that still holds the standing rows of the two tabs' tiers, as a book made before Deck stopped making them does."""
+    for tab in ("ses_client", "ses_deck"):
+        caller = caller_of(tab)
+        database = database_of(read_declarations().find(default_book_name(caller)))
+        legacy_standing.ensure_standing_rows(database, caller.writer, tab_name=standing_name(caller.tier_id), tier_id=caller.tier_id)
+    return bare_moving
 
 
 def _rows(env, book: str = "personal") -> dict[str, dict]:
@@ -194,3 +210,11 @@ def test_the_move_waits_for_the_task_it_is_given_before_it_reads_the_tickets(mov
 
     run(start())
     assert order == ["relocated", "moved"]
+
+
+def test_a_book_with_no_standing_rows_gets_its_tickets_as_tasks_with_no_parent_and_leaves_the_question_open(bare_moving):
+    _start()
+    ids, rows = bare_moving.ids, _rows(bare_moving)
+    assert (rows[ids["open"]]["level"], rows[ids["open"]]["parent_id"]) == ("task", None)
+    assert ids["asked"] not in rows and ids["bare"] not in rows
+    assert _status(ids["asked"]) != "closed" and _status(ids["open"]) == "closed"

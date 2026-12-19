@@ -1264,24 +1264,6 @@ class DeleteDeckItemsBookItemLabelsNameResponse(BaseModel):
     changed: bool  # false when the label was not tied
 
 
-class PostDeckDecisionsRequest(BaseModel):
-    """POST /deck/decisions request body"""
-    model_config = ConfigDict(extra="forbid")
-    tab: str
-    book: Optional[str] = None
-    fields: dict[str, Any]  # title, due, recommendation and candidates are needed; conclusion and description may follow. The row is a subtask held by the operator, and the writing tab is its counterpart_tab (the tab that talks with the operator and writes the answer)
-    at: Optional[str] = None
-
-
-class PostDeckDecisionsResponse(BaseModel):
-    """POST /deck/decisions response"""
-    model_config = ConfigDict(extra="forbid")
-    ok: bool
-    book: str
-    forked_to: Optional[str] = None  # the fork that holds the decision, as on POST /deck/items; null when no fork was made
-    item: dict[str, Any]
-
-
 class GetDeckOutlookResponse(BaseModel):
     """GET /deck/outlook response"""
     model_config = ConfigDict(extra="forbid")
@@ -1967,7 +1949,6 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "DELETE", "/deck/links/{book}/{link}"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/labels"): "agent",
     ("main", "DELETE", "/deck/items/{book}/{item}/labels/{name}"): "agent",
-    ("main", "POST", "/deck/decisions"): "agent",
     ("main", "GET", "/deck/outlook"): "agent",
     ("main", "GET", "/deck/calendar"): "agent",
     ("main", "POST", "/deck/calendar"): "agent",

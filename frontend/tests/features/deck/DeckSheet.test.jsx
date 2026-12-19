@@ -19,6 +19,7 @@ import { pressEvent } from '../../../src/features/deck/eventPress.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { closeSheet, openRowSheet } from '../../../src/features/deck/sheetState.js'
+import en from '../../../src/i18n/en.json'
 import { setSessions } from '../../../src/state/sessions.js'
 import { OUTLOOK_RESPONSE, TIER_DECK, TODAY, row } from './sampleBoard.js'
 
@@ -142,6 +143,23 @@ describe('editing in the sheet', () => {
     await waitFor(() => expect(api.postState).toHaveBeenCalledWith({ book: 'personal', id: 3, to: 'cancelled', reason: 'no longer needed' }))
     expect(await screen.findByTestId('deck-sheet-edit')).toBeTruthy()
     expect(api.patchItem).not.toHaveBeenCalled()
+  })
+})
+
+describe('the estimate of a row that has an estimate below it', () => {
+  it('is read with "the sum of the rows below" beside it and is not offered in the form, while the row below is written as before', async () => {
+    api.patchItem.mockResolvedValue({ ok: true })
+    await show()
+    act(() => openRowSheet('personal', 2))
+    expect(fieldOf('estimate').textContent).toContain(en['deck.sheet_estimate_summed'])
+    fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
+    expect(screen.getByTestId('deck-sheet-edit-summed')).toBeTruthy()
+    for (const key of ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']) expect(screen.queryByTestId(`deck-sheet-edit-${key}`)).toBeNull()
+    expect(screen.getByTestId('deck-sheet-edit-actual_hours')).toBeTruthy()
+    act(() => openRowSheet('personal', 3))
+    if (screen.queryByTestId('deck-sheet-edit-open')) fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
+    expect(screen.getByTestId('deck-sheet-edit-estimate_hours')).toBeTruthy()
+    expect(screen.queryByTestId('deck-sheet-edit-summed')).toBeNull()
   })
 })
 

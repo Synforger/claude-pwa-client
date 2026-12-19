@@ -1,7 +1,7 @@
 """A backend that is not the platform's own cannot reach the real books: the default folder of the declarations is for a backend
 that runs at the platform root with its own configuration and data folder, and no folder is guessed from the home folder. A
 test that placed tabs under a configuration of its own once wrote the standing rows of its tiers into the operator's book
-through `~/agent-platform` (12 projects, 2026-12-12).
+through `~/agent-platform`; placing a tab writes no row now, and the check stays so that none is ever written there again.
 """
 from __future__ import annotations
 
@@ -14,8 +14,23 @@ from backend._common import paths
 from backend.deck.store.book_declarations import (
     declaration_folder, default_declaration_folder, read_declarations, runs_at_platform_root)
 from backend.deck.store.default_declaration import place_default_declaration
-from backend.tests.deck.deck_env import deck_env  # noqa: F401
-from backend.tests.deck.test_standing_on_open import NEW_TIER, placing  # noqa: F401
+from backend.tests.deck.deck_env import AGENT, deck_env  # noqa: F401
+from backend.tier_tabs import record, tier_tabs
+
+NEW_TIER = "tiers/AP/tiers/New"
+
+
+@pytest.fixture
+def placing(deck_env, monkeypatch, tmp_path):  # noqa: F811
+    """`place_tab` of the agent that runs the tabs of the test (`place`)."""
+    configuration = json.loads(_config.CONFIG_PATH.read_text())
+    configuration["agents"] = {AGENT: {"cwd": str(tmp_path / "agents" / "agent_a"), "display_name": "A", "launch_alias": "a",
+                                       "launcher": True, "tier_tabs": True}}
+    _config.CONFIG_PATH.write_text(json.dumps(configuration))
+    _config.get_config.cache_clear()
+    monkeypatch.setattr(record, "TIER_TABS_PATH", tmp_path / "tier_tabs.json")
+    deck_env.place = lambda tier=NEW_TIER: tier_tabs.place_tab(AGENT, tier).id
+    return deck_env
 
 
 def fake_config(values: dict):
