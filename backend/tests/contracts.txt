@@ -277,6 +277,7 @@ backend/peers/outbox_judgement.py | backend/tests/peers/test_outbox_judgement.py
 backend/peers/outbox_notify.py | backend/tests/peers/test_outbox_notify_stop.py | A notice about a kept message cut by a stop is not an error.
 backend/peers/peer_call.py | backend/tests/peers/test_peer_call.py | A call to another machine tells a request that was never sent from one that got no answer.
 backend/peers/peer_health.py | backend/tests/peers/test_peer_health.py | Why and since when another machine does not answer is recorded and told to the sender.
+backend/peers/peer_health_judgement.py | backend/tests/peers/test_peer_down_notice.py | The operator gets one push when another machine has not answered for ten minutes and one when it answers again, and a restart sends no second one.
 backend/peers/peer_patrol.py | backend/tests/peers/test_peer_patrol.py | Each watch round records every configured machine and sends the kept messages to those that answer.
 backend/peers/peer_send.py | backend/tests/peers/test_peer_send.py | A message another machine cannot take is kept, without overtaking earlier ones.
 backend/peers/seen_message_ids.py | backend/tests/peers/test_seen_message_ids.py | A message delivered once is not typed a second time, and a failed one can be sent again.
