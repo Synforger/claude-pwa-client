@@ -54,7 +54,8 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 
 タブが書く文 (題・本文・理由・証拠・答え・ラベルの名) は、 書く前に、 帳面の照らす置き場への連絡として番人に通します
 (`peers.py --to-place <置き場> --text <file>`)。 0 で通り、 1 は断り (`403 deck_refused`、 理由と当たった行を返す)、 それ以外は
-判定できず `503 deck_check_failed` で、 何も書きません。 操作者の書く文は判定しません。 設定 `deck_write_check`・
+判定できず `503 deck_check_failed` で、 何も書きません。 UTF-8 にできない文字 (対になっていない surrogate。 シェルや貼り付けが文字を壊した時に残ります) を含む文は、 番人に尋ねる前に
+`400 deck_text_unwritable` で断ります (`params.position` は何文字目か、 `params.around` はその近くの文字を `\udcc2` の形で見せます)。 操作者の書く文は判定しません。 設定 `deck_write_check`・
 `deck_covers_check` (言葉の並び。 `{place}` `{text_file}` `{session}` `{folder}` が入る) で番人の命令を差し替えられ、 書かなければ番人の
 `peers.py` を使います。 番人が連絡を判定する機械でどちらも使えない時は `503 deck_check_missing` で Deck を使えません (票と同じ)。
 
@@ -328,6 +329,8 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 | `deck_not_found` | その帳面にその番号の行が無い |
 | `deck_refused` | 規則か番人が断った。 規則は `codes` (`missing_field:<欄>`・`not_the_closer:task`・`human_answer_required`・`request_text_fixed`・`operator_only:*`・`move_not_allowed:*`…)、 番人は理由と当たった行 |
 | `deck_check_failed` / `deck_check_missing` | 番人の判定を実行できなかった / 番人が判定する機械に命令が無い |
+| `deck_text_unwritable` | 書く文に UTF-8 にできない文字がある。 `params.position` 文字目の近くを消して書き直す |
+| `internal_error` | backend の中の想定外の失敗 (500)。 `params.type` が例外の名前で、 traceback は `backend.error.log` にある |
 | `deck_not_sent` | backend に繋がらなかった (書いたかもしれない時は `show` で確かめる) |
 
 ### 着手で見積もり、 済で実績
