@@ -43,7 +43,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}",
                 codes=codes)
     raise AssertionError("raise_error always raises")
 
@@ -163,3 +163,18 @@ def _assignee_words(codes: list[str]) -> str:
     """` (…)` that says a tier named as the assignee cannot read the book, and to ask it with a message instead of a row."""
     tiers = [code.partition(":")[2] for code in codes if code.partition(":")[0] == "assignee_cannot_read_book"]
     return "".join(f" (担当の段 {tier} はこの帳面を読めません。 行を作らずに `tabs send <段> <本文の file>` の伝言で頼んでください)" for tier in tiers)
+
+
+# What to do for each refusal of the folder a row writes in (`work_door.py`).
+_WORK_WORDS = {
+    "work_not_for_level": "置き場を持つのはプロジェクトとタスクだけです (サブタスクは親のタスクの log.md に書き、 目標は持ちません)",
+    "work_name_required": "題に日本語があるので短い名前を作れません。 --name <英小文字と数字を - でつないだ名前> で渡してください",
+    "work_name_invalid": "--name は英小文字と数字を - でつないだ 40 字までの名前にしてください (例 c1-c2)",
+    "work_holder_not_here": "この行を持つ段 (タスクは担当、 プロジェクトは持ち主) がこの機械の段ではありません。 担当か持ち主を、 この機械にある段にしてから打ってください",
+    "work_folder_outside": "置き場の path が、 エージェントの folder か帳面の境界の外です",
+}
+
+
+def _work_words(codes: list[str]) -> str:
+    """` (…)` that says what to do for a refusal of the folder a row writes in, else nothing."""
+    return "".join(f" ({_WORK_WORDS[code]})" for code in codes if code in _WORK_WORDS)

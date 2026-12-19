@@ -2267,6 +2267,7 @@ endpoints:
               updated_at:            { type: string }
               request_text:          { type: string, nullable: true, description: "the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it" }
               next_step:             { type: string, nullable: true, description: "the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none" }
+              work_path:             { type: string, nullable: true, description: "where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none" }
               held_by:               { type: array, items: { type: string, enum: [assignee, owner] }, description: "only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold" }
               labels:                { type: array, items: { type: string } }
               marks:                 { type: array, items: { type: string }, description: "the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale" }
@@ -2349,7 +2350,19 @@ endpoints:
               kind:        { type: string }
               payload:     { type: object }
             required: [id, at, writer_kind, writer_id, kind, payload]
-      required: [ok, events]
+        work_log:
+          type: array
+          description: "the entries of the `log.md` of the row's folder (`work_path`), in the order of the file; none for a row with no folder, or when the folder is not inside the agent's folder and the boundary of the book (a path with `..` or a link to the outside is not read). Text that does not fit the form of an entry is not dropped: what comes before the first heading is one entry with no `at`, and a line inside an entry that is none of the three is in its `body`"
+          items:
+            type: object
+            properties:
+              at:      { type: string, nullable: true, description: "the heading of the entry (`## YYYY-MM-DD HH:MM`, Japan time) as an ISO 8601 time with its offset; null for the text before the first heading" }
+              what:    { type: string, nullable: true, description: "the line `- 起きた事:`" }
+              decided: { type: string, nullable: true, description: "the line `- 決め:`" }
+              next:    { type: string, nullable: true, description: "the line `- 次の 1 手:`" }
+              body:    { type: string, nullable: true, description: "what in the entry is none of the three lines, as it was written" }
+            required: [at, what, decided, next, body]
+      required: [ok, events, work_log]
     response_kind: json
     auth: localhost
     caller: agent
@@ -2568,6 +2581,7 @@ endpoints:
         ok:   { type: boolean }
         item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
         told: { type: array, items: { type: string }, description: "the tabs (their ids) the backend has to tell of this write: a row whose wait ended" }
+        log_written: { type: boolean, description: "for a move to done: whether the entry `済: ...` was added to the `log.md` of the row's folder (the row's, or its task's for a subtask), which is done only for a row that has one" }
       required: [ok, item, told]
     response_kind: json
     auth: localhost
@@ -2629,6 +2643,61 @@ endpoints:
     invariants:
       - "the values are written as given; Deck counts nothing (the cost comes from the agent's side)"
       - "none given is 400 deck_refused nothing_to_record; a negative one is refused"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/items/{book}/{item}/work
+    description: "a tab makes the folder of a project or a task, with its `log.md`, and the row keeps its path (`work_path`): `work/<number>-<short name>/` in the folder of the tier that holds the row, or inside the folder of its project when the project has one of the same agent (= `tabs deck work`). A row that has one is left as it is"
+    request_body:
+      type: object
+      properties:
+        tab:  { type: string }
+        name: { type: string, nullable: true, description: "the short name of the folder: lower case letters and digits joined with `-`, 40 characters at most; left out, it is made from the title when the title is plain ASCII" }
+        at:   { type: string, nullable: true }
+      required: [tab]
+    response:
+      type: object
+      properties:
+        ok:        { type: boolean }
+        made:      { type: boolean, description: "whether this call made the folder (false for a row that had one)" }
+        work_path: { type: string }
+        item:      { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, made, work_path, item]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only a project and a task have a folder: a goal or a subtask is refused as 400 deck_refused `work_not_for_level` (a subtask writes in its task's)"
+      - "the tier whose folder it is is the assignee of a task and the owner of a project; one that names no tier of this machine is refused as `work_holder_not_here`; a title with a word that is not ASCII gives no name (`work_name_required`) and a name that is not of the form is refused (`work_name_invalid`)"
+      - "the folder is made only inside the folder of the agent and, for a book with a boundary, inside its boundary (`work_folder_outside`)"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/items/{book}/{item}/log
+    description: "a tab adds one entry to the `log.md` of a row: a heading with the time (Japan time) and the lines of what happened, what was decided and the next step; a subtask's goes to its task's `log.md`, headed with `<book>#<number>`; the folder is made first when the row has none (= `tabs deck log`)"
+    request_body:
+      type: object
+      properties:
+        tab:     { type: string }
+        what:    { type: string, description: "what happened (the line `- 起きた事:`)" }
+        decided: { type: string, nullable: true, description: "what was decided (the line `- 決め:`)" }
+        next:    { type: string, nullable: true, description: "the next step (the line `- 次の 1 手:`)" }
+        name:    { type: string, nullable: true, description: "the short name of the folder, used only when the row has none yet (as in /work)" }
+        at:      { type: string, nullable: true }
+      required: [tab, what]
+    response:
+      type: object
+      properties:
+        ok:        { type: boolean }
+        work_path: { type: string, description: "the folder of the `log.md` the entry went to" }
+        item:      { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, work_path, item]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "the entry is added at the end of the file and nothing before it is changed; the time is the time of the write"
+      - "a goal, or a subtask whose parent is not a task, has no `log.md`: refused as `work_not_for_level`; the other refusals are those of /work"
     implementation: backend/routes/deck.py
 
   - method: POST

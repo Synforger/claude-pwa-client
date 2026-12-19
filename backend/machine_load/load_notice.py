@@ -5,12 +5,15 @@ operator did not type it, followed by one block:
 
     <heavy-bundle …>         a bundle of a tab has run for `age_minutes` or more while the machine is above its load
                              line: the bundle, the machine's load and line, and the three answers to choose from
-    <load-line-under>        the machine is back under its line, so the calls a hook stopped in this tab may go on
+    <load-line-under>        the machine is back under its line, so the calls a hook stopped in this tab may go on, and
+                             what the tab asked to be woken for (`tabs wait-load`) may be done
     <child-bundles-left …>   a child tab was closed or put to sleep and bundles it started still run
 """
 from __future__ import annotations
 
 from backend.jsonl.jsonl_predicates import CLIENT_NOTICE_OPENING as OPENING
+from backend.jsonl.jsonl_predicates import plain_text
+from backend.machine_load.blocked_rows import WAIT_KIND
 from backend.machine_load.bundles import Bundle
 from backend.machine_load.line_config import LineConfig
 from backend.machine_load.machine_view import bundle_line, pressure_name
@@ -70,23 +73,28 @@ def heavy_bundle_notice(entry: dict, bundle: Bundle, machine: dict, state: str, 
         machine_summary(machine, state, config),
         "Choose one: stop it, run it again with fewer processes in parallel, or answer with the reason it has to go "
         f"on. While it runs above the line it is told about again every {config.notify_minutes:g} minutes.",
+        'To wait for the load to fall instead, run `tabs wait-load "<what to do then>"` and end your turn: you are woken '
+        "when the machine is back under the line.",
         f"</{HEAVY_TAG}>",
     ]
     return "\n".join(lines)
 
 
 def wake_notice(rows: tuple[dict, ...]) -> str:
-    """The wake of a tab whose calls (`rows` of the record C) a hook stopped while the machine was above its line."""
-    heads = [_command_head(row) for row in rows[:WAKE_COMMAND_COUNT]]
-    lines = [
-        f"{OPENING}",
-        f"<{UNDER_TAG}>",
-        "The machine is back under its load line, so the commands a hook stopped in this tab above the line may go "
-        "on now:",
-        *(f"  - {head}" for head in heads),
-    ]
-    if len(rows) > WAKE_COMMAND_COUNT:
-        lines.append(f"  - and {len(rows) - WAKE_COMMAND_COUNT} more")
+    """The wake of a tab whose calls a hook stopped while the machine was above its line, and whose own asks to be woken
+    (`WAIT_KIND`) were made, both `rows` of the record C. The asks come first, each in full; the stopped commands are
+    cut to `WAKE_COMMAND_COUNT`."""
+    asked = [row for row in rows if row.get("kind") == WAIT_KIND]
+    stopped = [row for row in rows if row.get("kind") != WAIT_KIND]
+    lines = [f"{OPENING}", f"<{UNDER_TAG}>"]
+    if asked:
+        lines += ["The machine is back under its load line, and you asked to be woken when it was. What you said you "
+                  "would do then:", *(f"  - {_asked_sentence(row)}" for row in asked)]
+    if stopped:
+        lines += ["The machine is back under its load line, so the commands a hook stopped in this tab above the line "
+                  "may go on now:", *(f"  - {_command_head(row)}" for row in stopped[:WAKE_COMMAND_COUNT])]
+        if len(stopped) > WAKE_COMMAND_COUNT:
+            lines.append(f"  - and {len(stopped) - WAKE_COMMAND_COUNT} more")
     lines += ["Run again what still has to run, one heavy run at a time.", f"</{UNDER_TAG}>"]
     return "\n".join(lines)
 
@@ -106,6 +114,12 @@ def left_bundles_notice(child_id: str, title: str, event: str, entries: list[dic
         f"</{LEFT_TAG}>",
     ]
     return "\n".join(lines)
+
+
+def _asked_sentence(row: dict) -> str:
+    """What a tab asked to be woken for, as it wrote it, made harmless inside the client's own tag (a tab that wrote
+    the sentence of another tab's envelope cannot have it read as one)."""
+    return plain_text(str(row.get("command") or "?"))
 
 
 def _command_head(row: dict) -> str:

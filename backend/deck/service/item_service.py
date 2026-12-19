@@ -38,7 +38,8 @@ from backend.deck.writer import Writer
 AUTO_FILLED = "cost_record"
 # What a mouth may not set when it makes a row from the fields it received: the row's own bookkeeping and the keys the service
 # fills in (a standing row of an older book is not made here, an outside list's key through `upsert_by_source`).
-NOT_FROM_FIELDS = frozenset({"id", "position", "created_at", "updated_at", "permanent_key", "source_name", "source_id"})
+NOT_FROM_FIELDS = frozenset({"id", "position", "created_at", "updated_at", "permanent_key", "source_name", "source_id",
+                             "work_path"})
 
 
 def item_from_fields(fields: Mapping[str, Any]) -> Item:
@@ -112,6 +113,20 @@ def start_item(database: DeckDatabase, writer: Writer, item_id: int, session_id:
             return _move(connection, now, writer, item_id, State.DOING, None, None, session_id)
         event_log.append(connection, item_id, now, writer, EventKind.STARTED, {"session_id": session_id})
         return ChangeResult(before)
+
+
+def set_work_path(database: DeckDatabase, writer: Writer, item_id: int, work_path: str, *, at: str | None = None) -> ChangeResult:
+    """Write where a row keeps its writing (`work_path`, from the agent's folder). It is not a field `update_item` changes: only the mouth that
+    makes the folder (`doors/work_door.py`) writes it, and the record says it as a change of that field."""
+    now = database.stamp(at)
+    with database.transaction() as connection:
+        before, _ = _load(connection, item_id)
+        if before.work_path == work_path:
+            return ChangeResult(before)
+        after = before.with_changes(work_path=work_path, updated_at=now)
+        item_rows.replace(connection, after)
+        event_log.append(connection, item_id, now, writer, EventKind.FIELDS_CHANGED, {"work_path": {"from": before.work_path, "to": work_path}})
+        return ChangeResult(after)
 
 
 def record_actual(database: DeckDatabase, writer: Writer, item_id: int, *, head_pct: float | None = None,

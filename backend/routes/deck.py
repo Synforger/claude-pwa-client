@@ -17,7 +17,7 @@ from backend._common.errors import raise_error
 from backend._common.local_door import require_this_machine
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender
+from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender, work_door
 from backend.deck.doors.assignee_book import refuse_assignee_who_cannot_read
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
 from backend.deck.doors.caller import Caller, caller_of
@@ -27,7 +27,7 @@ from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.party import parties_of_a_write, with_parties_resolved
 from backend.deck.doors.proposal_view import proposals_json, proposals_of_caller
 from backend.deck.doors.refusal import raise_refused
-from backend.deck.doors.row_view import event_json, link_json, row_json, totals_json
+from backend.deck.doors.row_view import event_json, link_json, log_entry_json, row_json, totals_json
 from backend.deck.doors.write_check import check_write
 from backend.deck.item import Item
 from backend.deck.proposal import ProposalWords
@@ -47,7 +47,8 @@ from backend._generated.http_endpoints import (
     PostDeckProposalsBookProposalEntriesEntryConfirmRequest, PostDeckProposalsBookProposalWithdrawRequest,
     PostDeckProposalsBookRowsRequest, PostDeckItemsBookItemActualRequest,
     PostDeckItemsBookItemAnswerRequest, PostDeckItemsBookItemLabelsRequest, PostDeckItemsBookItemStartRequest,
-    PostDeckItemsBookItemStateRequest, PostDeckItemsBookReorderRequest, PostDeckItemsRequest, PostDeckLinksRequest)
+    PostDeckItemsBookItemLogRequest, PostDeckItemsBookItemStateRequest, PostDeckItemsBookItemWorkRequest, PostDeckItemsBookReorderRequest,
+    PostDeckItemsRequest, PostDeckLinksRequest)
 
 router = APIRouter()
 Result = TypeVar("Result")
@@ -167,11 +168,13 @@ async def get_item(request: Request, book: str, item: int, tab: str) -> dict:
 
 @router.get("/deck/items/{book}/{item}/record")
 async def get_record(request: Request, book: str, item: int, tab: str) -> dict:
-    """The lines of the record of a row, oldest first."""
+    """The lines of the record of a row, oldest first, and the entries of its `log.md`."""
     caller = await _serve(request, tab)
-    _declaration, database = await _book(caller, book)
+    declaration, database = await _book(caller, book)
     await _in_thread(_known, database, item)
-    return {"ok": True, "events": [event_json(event) for event in await _in_thread(read_service.events_of, database, item)]}
+    row = await _in_thread(read_service.get_item, database, item)
+    return {"ok": True, "events": [event_json(event) for event in await _in_thread(read_service.events_of, database, item)],
+            "work_log": [log_entry_json(entry) for entry in await asyncio.to_thread(work_door.read_log, declaration, row)]}
 
 
 @router.get("/deck/items/{book}/{item}/totals")
@@ -357,8 +360,9 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckItems
         return actual_fill.done_with_fill(database, writer, item, evidence=body.evidence, at=body.at)
 
     result = await _write(declaration, judged_text({}, body.reason, body.evidence, said), work)
+    logged = State(body.to) is State.DONE and await asyncio.to_thread(work_door.note_done, database, declaration, item, body.evidence)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item),
-            "told": _tell(caller, declaration, database, result)}
+            "told": _tell(caller, declaration, database, result), "log_written": logged}
 
 
 @router.post("/deck/items/{book}/{item}/start")
@@ -380,6 +384,26 @@ async def post_actual(request: Request, book: str, item: int, body: PostDeckItem
     await _write(declaration, "", lambda: item_service.record_actual(
         database, caller.writer, item, head_pct=body.head_pct, children_pct=body.children_pct, hours=body.hours, at=body.at))
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
+
+
+@router.post("/deck/items/{book}/{item}/work")
+async def post_work(request: Request, book: str, item: int, body: PostDeckItemsBookItemWorkRequest) -> dict:
+    """Make the folder of a project or a task, with its `log.md`; a row that has one is answered with it."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    opened = await _write(declaration, body.name or "", lambda: work_door.open_work(database, declaration, caller.writer, item, body.name))
+    return {"ok": True, "made": opened.made, "work_path": opened.item.work_path, "item": await _in_thread(_row, declaration, database, item)}
+
+
+@router.post("/deck/items/{book}/{item}/log")
+async def post_log(request: Request, book: str, item: int, body: PostDeckItemsBookItemLogRequest) -> dict:
+    """Add an entry (what happened, what was decided, the next step) to the `log.md` of a row; the folder is made first when it is not there."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    kept = await _write(declaration, judged_text({}, body.what, body.decided, body.next),
+                        lambda: work_door.add_log(database, declaration, caller.writer, item, what=body.what, decided=body.decided,
+                                                  next_step=body.next, name=body.name))
+    return {"ok": True, "work_path": kept.work_path, "item": await _in_thread(_row, declaration, database, kept.id or item)}
 
 
 @router.post("/deck/items/{book}/{item}/answer")

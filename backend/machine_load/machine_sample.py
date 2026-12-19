@@ -12,9 +12,12 @@ last column of a run. Programs of the system (`/bin/sleep`, say) show no environ
 ASCII escaped (`ps` as `M-fM^W…`, `lsof` as `\xe6\x97…`), and under the operator's locale `ps` may write `99,2` for
 99.2. `lsof` still escapes a backslash and the control characters (`\\`, `\n`, `\x01`), which `lsof_name` reads back.
 
-The memory pressure level is `sysctl -n kern.memorystatus_vm_pressure_level` (1 normal, 2 warning, 4 critical, the
-level Activity Monitor shows); any other answer, or none, is None. The backend's own reader of it
-(`sleep/memory_sensor.py`) needs psutil, which the Python that runs `tabs` may not have.
+The memory pressure level is read with one system call (`memory_level.read_level`: 1 normal, 2 warning, 4 critical,
+the level Activity Monitor shows), not a `sysctl` run, which forks and under a heavy load takes longer than any wait;
+any other answer is None. On macOS a level the system call cannot read is a `SampleError`, as a `sysctl` that could not
+run was. `ps` that runs out of time leaves no process table; if the level could still be read and is at the line
+that stops heavy runs (`pressure_stop`), the sample has no processes instead of none being read, so the load watch
+can still write its stop.
 
 With `CPC_LOAD_SAMPLE_FILE` naming a JSON file, nothing is measured and the file's values are used instead (for tests,
 and for trying the load line without loading a real machine):
@@ -36,19 +39,19 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from backend.machine_load.line_config import read_line_config
+from backend.machine_load.memory_level import LEVELS, read_level, read_raw
 from backend.rollover.tool_shells import seconds_of_elapsed
 
 #: The environment variable that names a sample file to use instead of measuring
 SAMPLE_FILE_ENV = "CPC_LOAD_SAMPLE_FILE"
-#: The memory pressure levels the system answers
-PRESSURE_LEVELS = (1, 2, 4)
 PS_TIMEOUT_SEC = 5.0
 LSOF_TIMEOUT_SEC = 5.0
-SYSCTL_TIMEOUT_SEC = 2.0
 #: The locale `ps` and `lsof` run with (see the module docstring); `LC_ALL` is taken out, as it overrides both
 LOCALE = {"LC_CTYPE": "UTF-8", "LC_NUMERIC": "C"}
 #: The escapes `lsof` writes in a name: a byte in hexadecimal, a backslash and the control characters it names
@@ -57,7 +60,6 @@ _LSOF_CONTROLS = {"\\": b"\\", "b": b"\b", "f": b"\f", "n": b"\n", "r": b"\r", "
 _TABLE = ["ps", "-axww", "-o", "pid=,ppid=,pgid=,%cpu=,rss=,etime=,comm="]
 _COMMANDS = ["ps", "-axww", "-o", "pid=,command="]
 _ENVIRONMENTS = ["ps", "-axEww", "-o", "pid=,command="]
-_PRESSURE = ["sysctl", "-n", "kern.memorystatus_vm_pressure_level"]
 _TAB = re.compile(r"(?:^|\s)PWA_SID=(\S+)")
 _PARENT_TAB = re.compile(r"(?:^|\s)PWA_PARENT_SID=(\S+)")
 
@@ -109,10 +111,16 @@ def read_sample() -> MachineSample:
     if sample_file:
         return _sample_of(_sample_file(sample_file))
     load1, load5, load15 = os.getloadavg()
+    pressure = _pressure()
+    try:
+        processes = processes_of(_output(_TABLE, PS_TIMEOUT_SEC), _output(_COMMANDS, PS_TIMEOUT_SEC),
+                                 _output(_ENVIRONMENTS, PS_TIMEOUT_SEC))
+    except SampleError:
+        if pressure is None or pressure < read_line_config()[0].pressure_stop:
+            raise
+        processes = ()
     return MachineSample(at=time.time(), load1=load1, load5=load5, load15=load15, cores=os.cpu_count() or 1,
-                         pressure=_pressure_of(_output(_PRESSURE, SYSCTL_TIMEOUT_SEC, check=False)),
-                         processes=processes_of(_output(_TABLE, PS_TIMEOUT_SEC), _output(_COMMANDS, PS_TIMEOUT_SEC),
-                                                _output(_ENVIRONMENTS, PS_TIMEOUT_SEC)))
+                         pressure=pressure, processes=processes)
 
 
 def read_cwds(pids: list[int]) -> dict[int, str]:
@@ -195,10 +203,12 @@ def _pid_and_rest(line: str) -> tuple[int, str] | None:
     return int(fields[0]), fields[1] if len(fields) == 2 else ""
 
 
-def _pressure_of(text: str) -> int | None:
-    """The level `sysctl` printed, None when it is not one of `PRESSURE_LEVELS`."""
-    value = text.strip()
-    return int(value) if value.isdigit() and int(value) in PRESSURE_LEVELS else None
+def _pressure() -> int | None:
+    """The memory pressure level now; None when the system answers anything but 1, 2 or 4 (and on a system that is not
+    macOS). Raises `SampleError` when macOS's answer cannot be read."""
+    if sys.platform == "darwin" and read_raw() is None:
+        raise SampleError("the memory pressure level could not be read")
+    return read_level()
 
 
 def _output(command: list[str], timeout_sec: float, *, check: bool = True) -> str:
@@ -239,7 +249,7 @@ def _sample_of(sample: dict) -> MachineSample:
             name=str(row["name"]), command=str(row["command"]), tab=row.get("tab"), parent_tab=row.get("parent_tab"))
             for row in sample["processes"])
         return MachineSample(at=time.time(), load1=load1, load5=load5, load15=load15, cores=int(sample["cores"]),
-                             pressure=pressure if pressure in PRESSURE_LEVELS and not isinstance(pressure, bool)
+                             pressure=pressure if pressure in LEVELS and not isinstance(pressure, bool)
                              else None, processes=processes)
     except (KeyError, TypeError, ValueError) as error:
         raise SampleError(f"the sample file does not have the shape of a sample: {error!r}") from error

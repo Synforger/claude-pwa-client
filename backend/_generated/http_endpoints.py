@@ -988,6 +988,7 @@ class GetDeckItemsBookItemRecordResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ok: bool
     events: list[dict[str, Any]]
+    work_log: list[dict[str, Any]]  # the entries of the `log.md` of the row's folder (`work_path`), in the order of the file; none for a row with no folder, or when the folder is not inside the agent's folder and the boundary of the book (a path with `..` or a link to the outside is not read). Text that does not fit the form of an entry is not dropped: what comes before the first heading is one entry with no `at`, and a line inside an entry that is none of the three is in its `body`
 
 
 class GetDeckItemsBookItemTotalsResponse(BaseModel):
@@ -1090,6 +1091,7 @@ class PostDeckItemsBookItemStateResponse(BaseModel):
     ok: bool
     item: dict[str, Any]
     told: list[str]  # the tabs (their ids) the backend has to tell of this write: a row whose wait ended
+    log_written: Optional[bool] = None  # for a move to done: whether the entry `済: ...` was added to the `log.md` of the row's folder (the row's, or its task's for a subtask), which is done only for a row that has one
 
 
 class PostDeckItemsBookItemStartRequest(BaseModel):
@@ -1121,6 +1123,42 @@ class PostDeckItemsBookItemActualResponse(BaseModel):
     """POST /deck/items/{book}/{item}/actual response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
+    item: dict[str, Any]
+
+
+class PostDeckItemsBookItemWorkRequest(BaseModel):
+    """POST /deck/items/{book}/{item}/work request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    name: Optional[str] = None  # the short name of the folder: lower case letters and digits joined with `-`, 40 characters at most; left out, it is made from the title when the title is plain ASCII
+    at: Optional[str] = None
+
+
+class PostDeckItemsBookItemWorkResponse(BaseModel):
+    """POST /deck/items/{book}/{item}/work response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    made: bool  # whether this call made the folder (false for a row that had one)
+    work_path: str
+    item: dict[str, Any]
+
+
+class PostDeckItemsBookItemLogRequest(BaseModel):
+    """POST /deck/items/{book}/{item}/log request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    what: str  # what happened (the line `- 起きた事:`)
+    decided: Optional[str] = None  # what was decided (the line `- 決め:`)
+    next: Optional[str] = None  # the next step (the line `- 次の 1 手:`)
+    name: Optional[str] = None  # the short name of the folder, used only when the row has none yet (as in /work)
+    at: Optional[str] = None
+
+
+class PostDeckItemsBookItemLogResponse(BaseModel):
+    """POST /deck/items/{book}/{item}/log response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    work_path: str  # the folder of the `log.md` the entry went to
     item: dict[str, Any]
 
 
@@ -1399,6 +1437,7 @@ class GetDeckOperatorItemsBookItemRecordResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ok: bool
     events: list[dict[str, Any]]
+    work_log: list[dict[str, Any]]  # the entries of the `log.md` of the row's folder (`work_path`), in the order of the file; none for a row with no folder, or when the folder is not inside the agent's folder and the boundary of the book (a path with `..` or a link to the outside is not read). Text that does not fit the form of an entry is not dropped: what comes before the first heading is one entry with no `at`, and a line inside an entry that is none of the three is in its `body`
 
 
 class GetDeckOperatorOutlookResponse(BaseModel):
@@ -1986,6 +2025,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/items/{book}/{item}/state"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/start"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/actual"): "agent",
+    ("main", "POST", "/deck/items/{book}/{item}/work"): "agent",
+    ("main", "POST", "/deck/items/{book}/{item}/log"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/answer"): "agent",
     ("main", "POST", "/deck/items/{book}/reorder"): "agent",
     ("main", "POST", "/deck/proposals/{book}/rows"): "agent",

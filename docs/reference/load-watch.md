@@ -15,7 +15,7 @@
 |---|---|---|
 | 設定 A: `$AGENT_PLATFORM_ROOT/manifest/load-line.toml` (機械ごとの上書きは `$AGENT_PLATFORM_ROOT/config/platform/load-line.toml`) | 操作者 | 見張り・`tabs capacity`・hook |
 | 状態 B: `$AGENT_PLATFORM_ROOT/state/platform/load-line.json` | 見張りだけ | `tabs capacity`・hook・入口・起動の検査 |
-| 止めた記録 C: `$AGENT_PLATFORM_ROOT/state/platform/load-blocked.jsonl` | hook が 1 行足す | 見張りが読んで消す |
+| 止めた記録 C: `$AGENT_PLATFORM_ROOT/state/platform/load-blocked.jsonl` | hook と `tabs wait-load` が 1 行足す | 見張りが読んで消す |
 
 ### 設定 A
 
@@ -84,7 +84,18 @@ CPU で数えると線の下に収まり、`under` のままです。
 {"at": "2026-12-07T19:00:00+09:00", "session_id": "<claude の会話>", "tab": "<PWA_SID か null>", "cwd": "…", "command": "<命令の頭>"}
 ```
 
-hook は file そのものに `flock` を取ってから足し、見張りも同じ lock を取ったまま読み、同じ file を書き直します (別の file を
+タブが自分で「線の下に戻ってから流す」と決めた時は、`tabs wait-load "<戻ったら何をするか>"` が `"kind": "wait"` の行を 1 つ足します
+(`session_id` は null、`command` はその文の 300 字まで)。hook の行には `kind` がありません。この命令は backend を通らず、
+B と C を直に読み書きするので、backend が止まっている間にも打てます。足した行は、backend が戻った後の線の下で起こしになります。
+
+| 状態 | 命令の答え |
+|---|---|
+| 器の根 (`AGENT_PLATFORM_ROOT`) が無い | 誤り (見張りが記録を読まないので起こせない) |
+| B が `under` | 足さない。「今は線の下です。流してください」 |
+| 同じタブの同じ文の行が在る | 足さない。「既に頼んであります」 |
+| それ以外 (`narrow`・`stop`・`unknown`・backend が止まっている) | 1 行足す。「線の下に戻ったら起こします」 |
+
+hook と命令は、どちらも file そのものに `flock` を取ってから足し、見張りも同じ lock を取ったまま読み、同じ file を書き直します (別の file を
 置き換えない)。書き直しの途中で hook が足そうとした行は lock を待ち、書き直しの後に入るので消えません。
 
 ## 線の上: 重い束の持ち主へ知らせる
@@ -128,8 +139,13 @@ Choose one: stop it, run it again with fewer processes in parallel, or answer wi
 ## 線の下: 止めたタブを起こす
 
 状態が `under` の間、見張りは測るたびに C から 1 つのタブを選んで起こします。一番古い行のタブを先にし、そのタブの行は
-全部を 1 通にまとめます。起こした行は C から消し、届かなかった時は行を C に戻して次の回に起こします。`tab` が null の行と、
+全部を 1 通にまとめます (止めた手と `kind: "wait"` の行が混ざっていても 1 通です)。起こした行は C から消し、届かなかった時は行を C に戻して次の回に起こします。`tab` が null の行と、
 もう無いタブの行は、起こさずに消します。起こしている途中でまた線を超えたら、線の下に戻るまで起こしません。
+待つタブが N 本なら、全員が起きるまで N 回の見回り (N 分) が掛かります。眠ったタブと claude の居ないタブも、今の起こしの道
+(`send_to_tab`) で会話を開き直して起こします。
+
+`kind: "wait"` の行の文は、並べる前に封筒のタグの形を潰し (`<agent-message` は `&lt;agent-message` になる)、畳まずに全部並べます。
+止めた手は今まで通り 5 件までで、残りは「and N more」です。
 
 ```text
 Sent by the client (the operator did not type this):
@@ -138,6 +154,13 @@ The machine is back under its load line, so the commands a hook stopped in this 
   - pytest -n 8 backend/tests (in /work/repo)
 Run again what still has to run, one heavy run at a time.
 </load-line-under>
+```
+
+`tabs wait-load` で頼んだ行は、止めた手の前に「頼まれていた事」として並びます。
+
+```text
+The machine is back under its load line, and you asked to be woken when it was. What you said you would do then:
+  - run the e2e suite
 ```
 
 ## 閉じた子と眠った子が残した束

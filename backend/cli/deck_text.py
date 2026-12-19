@@ -82,9 +82,11 @@ def totals_text(body: dict[str, Any]) -> str:
 
 
 def record_text(body: dict[str, Any]) -> str:
-    events = body.get("events") or []
-    return "\n".join(f"{event['at']}  {event['writer_kind']}:{event['writer_id']}  {event['kind']}  {event['payload']}"
-                     for event in events) or "記録はありません"
+    lines = [f"{event['at']}  {event['writer_kind']}:{event['writer_id']}  {event['kind']}  {event['payload']}" for event in body.get("events") or []]
+    for entry in body.get("work_log") or []:
+        said = [f"{label}: {entry[name]}" for name, label in (("what", "起きた事"), ("decided", "決め"), ("next", "次の 1 手"), ("body", "本文")) if entry.get(name)]
+        lines.append(f"{entry['at'] or '(時刻なし)'}  log.md  {' / '.join(said)}")
+    return "\n".join(lines) or "記録はありません"
 
 
 def review_text(body: dict[str, Any]) -> str:
@@ -176,8 +178,11 @@ def wrote_text(body: dict[str, Any], verb: str) -> str:
         return f"{verb}  (書いた項目: {body['settled']}、 まだ決まっていない項目: {body['left']}){told}"
     if "taken" in body:
         return f"{verb}  (取り下げた項目: {body['taken']})"
+    if "work_path" in body:
+        return f"{verb}: {body['work_path']}  ({row_line(body['item'])})"
     if "item" in body:
-        return f"{verb}: {row_line(body['item'])}{told}"
+        logged = "  (置き場の log.md に「済」の 1 件を足しました)" if body.get("log_written") else ""
+        return f"{verb}: {row_line(body['item'])}{told}{logged}"
     if "event" in body:
         event = body["event"]
         return f"{verb}: {event['start']} → {event['end']}  {event['title']}  ({event['id']})"
