@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import {
-  LS_ACTIVE_SESSION,
   LS_LEGACY_ACTIVE_AGENT,
   LS_SESSIONS_META,
 } from '../../_common/constants.js'
 import { apiFetch } from '../../_common/api.js'
+import { loadActiveId, saveActiveId } from './activeTab.js'
 import { lsGet, lsSet } from '../../_common/storage.js'
 import { tRaw } from '../../i18n/t.js'
 import { translateHttpErrorDetail } from '../../_common/httpError.js'
@@ -44,7 +44,7 @@ function hydrateFromLocalStorage() {
   if (Array.isArray(parsed) && parsed.length > 0) setSessions(parsed)
   // activeId 先読み (+ 旧 legacy key 掃除)
   try {
-    const id = localStorage.getItem(LS_ACTIVE_SESSION)
+    const id = loadActiveId()
     if (id) storeSetActiveId(id)
     if (localStorage.getItem(LS_LEGACY_ACTIVE_AGENT)) {
       localStorage.removeItem(LS_LEGACY_ACTIVE_AGENT)
@@ -377,7 +377,7 @@ export function useSessions() {
     // 注: activeId が null になっても removeItem しない (= 次回起動で復元できるよう保持)。
     // 起動直後に sessions 取得前で一瞬 null になる経路があり、 そこで消すと次回 top fallback に落ちる。
     if (!activeId) return
-    try { localStorage.setItem(LS_ACTIVE_SESSION, activeId) } catch { /* ignore */ }
+    saveActiveId(activeId)
   }, [activeId])
 
   // 起動時に backend の真値を取得して同期 (= module-level guard で 1 回限定)

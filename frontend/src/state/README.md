@@ -32,7 +32,7 @@ state/
 | status[sid] | 真値 | なし | sessions.js | features/status-bar (= SSE /sessions/status/stream) |
 | sessionActivity | 真値 | localStorage | sessions.js | messages 変化に追従 |
 | unreadDone | 真値 | localStorage | sessions.js | turn 完了 + 未閲覧で flip |
-| activeId | 真値 | localStorage | sessions.js | features/session-drawer / URL deep link |
+| activeId | 真値 | 窓ごと (sessionStorage + 端末の最後の値の localStorage) | sessions.js | features/session-drawer / URL deep link |
 | agents / accounts | 真値 | なし | sessions.js | 起動時 1 回 GET |
 | streamBuffer[sid] | ephemeral | なし | ephemeral.js | SSE handler (rAF coalesce) |
 | attachments[sid] | ephemeral | IndexedDB (画像) | ephemeral.js + features/attachments | ChatInput 添付選択 |
@@ -44,7 +44,7 @@ state/
 | overlays.* (drawer/menu/favs/...) | UI ephemeral | なし | ui.js | features/* の open/close |
 | scroll.* | UI ephemeral | なし | ui.js | features/chat scroll listener |
 | keyboard.* | UI ephemeral | なし | ui.js | features/ios-native + features/terminal |
-| viewModes[sid] | UI 真値 | localStorage | ui.js | layout/Layout (= chat ↔ terminal toggle) |
+| viewModes[sid] | UI 真値 | 窓ごと (sessionStorage + 端末の最後の値の localStorage) | ui.js | layout/Layout (= chat ↔ terminal toggle) |
 | voice.available[sid] / voice.marks[sid] | ephemeral (backend 真値の写し) | なし | voice.js | features/voice (= タブを開いた時に GET /sessions/{sid}/voice) |
 | voice.on[sid] / voice.error[sid] | UI ephemeral | なし | voice.js | features/voice (= 上部の 🔊 / 鳴らせなかった時) |
 | push.hasRealSub / pushBusy / localFlag | ephemeral (backend 真値の写し) | なし | push.js | features/push-notify (= J-2、 AppEffects mount + SessionDrawer remount の両経路で singleton 共有) |

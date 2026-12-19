@@ -26,7 +26,7 @@ W2 architecture overhaul (= 2026-06-29 着地) で frontend `state/` は **7 領
 |---|---|---|
 | `frontend/src/features/chat/` | messages / ephemeral / sessions (activeId) | chat 本文の組み立て + 送信 + 停止、 SSE event を messages に流す |
 | `frontend/src/features/chat/useChatStream.js` | sessions (activeId) + 自前 useRef (= optimisticRef) | `/jsonl/stream/{sid}` SSE 接続 + `endSession` (= restart) 経路 |
-| `frontend/src/features/session-drawer/` | sessions + ui (overlays.drawer) | タブ一覧 / 切替 / 削除 / fork、 ☰ ボタンで開閉。 PC の広い画面 (= 幅 1024px 以上でマウスがある) では左に置いたままにし、 帯より下の本文をその幅だけ右へ寄せる。 開け閉めは `localStorage` の `cpc_drawer_docked` に機械ごとに覚える (= 無ければ開く) |
+| `frontend/src/features/session-drawer/` | sessions + ui (overlays.drawer) | タブ一覧 / 切替 / 削除 / fork、 ☰ ボタンで開閉。 PC の広い画面 (= 幅 1024px 以上でマウスがある) では左に置いたままにし、 帯より下の本文をその幅だけ右へ寄せる。 開け閉めは `cpc_drawer_docked` に窓ごとに覚える (= `sessionStorage` が窓の値、 `localStorage` は新しい窓の始まりの値。 無ければ開く)。 開いているタブ (`cpc_active_session`)・タブごとの chat / terminal (`cpc_view_modes`)・ファイルの欄の ★ の開け閉め・最後に開いた拡張も同じで、 新しい build で全部の窓が読み直されても、 各窓は自分の物に戻る。 開いている Deck の画面・開いている拡張 (`cpc.window.page`)・Deck の座席の選び (`cpc.deck.seats`) は `sessionStorage` だけに覚え (`windowOnlyGet` / `windowOnlySet`)、 同じ窓の読み直しでは戻り、 新しい窓はチャットと最初の座席から始まる |
 | `frontend/src/features/status-bar/useStatus.js` | sessions (status[sid]) | StatusBar (モデル / 残予算 / 5h/7d/ctx) の描画、 `/sessions/status/stream` SSE 由来 |
 | `frontend/src/features/topbar/` | sessions (activeSession) + ui (viewModes[sid] / overlays) | header の各種アイコン (= ⭐ / 📋 / 💬 toggle 等) |
 | `frontend/src/features/chat/MessageList.jsx` | voice (marks[activeId]) | 声を持つ agent のタブで、 吹き出しの表示から言い方の印を外す |
