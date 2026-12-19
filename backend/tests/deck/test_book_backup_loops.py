@@ -166,7 +166,10 @@ def test_the_copy_is_taken_while_the_file_is_open_and_a_second_copy_that_day_rep
         assert connection.execute("SELECT COUNT(*) FROM items").fetchone()[0] == 2
 
 
-def test_thirty_days_of_copies_are_kept_and_older_ones_are_removed(tmp_path) -> None:
+def test_thirty_days_of_copies_are_kept_and_older_ones_are_removed(tmp_path, monkeypatch) -> None:
+    # Only how many copies are kept is asked here. The git of the folder costs a process for each of the 40 copies, and it has its own
+    # tests in test_backup_git.py.
+    monkeypatch.setattr(daily_backup, "commit_daily_copy", lambda _copy, _day: False)
     assert daily_backup.BACKUP_KEEP_DAYS == 30
     path = made_file(tmp_path)
     today = date(2026, 12, 12)
