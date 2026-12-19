@@ -128,7 +128,7 @@ def test_s0_a_launch_that_failed_with_no_stop_is_still_not_taken(launcher, monke
     async def never_typeable(_sid, _timeout):
         return False
     monkeypatch.setattr(fm, "wait_until_typeable", never_typeable)
-    assert _run(deliver_to_woken(SID, "hello", sender="ses_b")) is receipt.NOTHING_TYPED
+    assert _run(deliver_to_woken(SID, "hello", sender="ses_b")).stage is receipt.Stage.NOT_TYPED
 
 
 # --- S0': the stop comes as the launch has just been typed ---------------------------------------------------------------
@@ -281,7 +281,7 @@ def test_s3_prime_a_launch_that_carries_the_text_in_its_file_tells_the_other_tab
 
 def test_a_message_kept_for_the_launch_that_a_window_then_kept_is_answered_held_to_its_sender(launcher, monkeypatch):
     async def kept_by_a_window(_sid, _text, **_):
-        return receipt.HELD
+        return receipt.Taken(receipt.Stage.DELIVERED, {"ok": True, "held": "window"})
     monkeypatch.setattr(receipt, "deliver_to_woken", kept_by_a_window)
 
     async def scenario():
@@ -294,7 +294,7 @@ def test_a_message_kept_for_the_launch_that_a_window_then_kept_is_answered_held_
 
 def test_a_message_the_typing_did_not_take_is_still_not_taken_to_its_sender(launcher, monkeypatch):
     async def not_taken(_sid, _text, **_):
-        return False
+        return receipt.Taken(receipt.Stage.MAYBE_TYPED, {"ok": True})
     monkeypatch.setattr(receipt, "deliver_to_woken", not_taken)
 
     async def scenario():
@@ -302,7 +302,7 @@ def test_a_message_the_typing_did_not_take_is_still_not_taken_to_its_sender(laun
         await _until(lambda: fm._held.get(SID))
         input_ready.mark_ready(SID)
         return await sending
-    assert _run(scenario()) is False
+    assert _run(scenario()).stage is receipt.Stage.MAYBE_TYPED
 
 
 def test_the_typer_gives_the_sender_to_the_typing_so_that_a_window_can_tell_it(launcher, monkeypatch):
@@ -310,7 +310,7 @@ def test_the_typer_gives_the_sender_to_the_typing_so_that_a_window_can_tell_it(l
 
     async def deliver(_sid, text, **kwargs):
         seen.append({"text": text, **kwargs})
-        return True
+        return receipt.Taken(receipt.Stage.DELIVERED, {"ok": True})
     monkeypatch.setattr(receipt, "deliver_to_woken", deliver)
 
     async def scenario():
@@ -329,7 +329,7 @@ def test_the_typer_types_nothing_once_the_backend_stops(launcher, monkeypatch):
 
     async def deliver(_sid, text, **_):
         delivered.append(text)
-        return True
+        return receipt.Taken(receipt.Stage.DELIVERED, {"ok": True})
     monkeypatch.setattr(receipt, "deliver_to_woken", deliver)
 
     async def scenario():

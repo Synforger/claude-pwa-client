@@ -163,10 +163,13 @@ Sent by the client (the operator did not type this):
   動ける口座がありすぐ届く時は `queued: true` (`預かりました ... その後ろに付けました`) です。列を打ち終えるのを送り手は待ちません
 - 列の先頭が打てない時 (起動できない・受け取らない) は、次の見回りでまた打ちます。**続けて 3 回、何も打てないまま、預けてから 30 分を越えた**先頭は、列から外し、
   送り手へ届かなかったと client が 1 行で知らせます (`reason="kept_not_taken"`。log: `account hold: gave up on the first kept message`)。
-  後ろの連絡はそのまま続けて届きます。承認の窓が開いたタブへの先頭は、窓の預かりへ移ります ([permission-window.md](permission-window.md#窓の間に打った本文は預かる))
+  同じ先頭を打って記録に行が出なかった回 (打ったかもしれない) も、別に数えます。**続けて 3 回** (`HEAD_UNCONFIRMED_MAX`) なら、列から外し、送り手へ「届いているかもしれない。
+宛先の会話を確かめてから送り直してください」と知らせます (`reason="kept_unconfirmed"`。log: `account hold: the first kept message was typed 3 times and never showed in the record`)。
+毎回キーを落とす先頭を、見回りのたびに打ち直し続けないためです。
+後ろの連絡はそのまま続けて届きます。承認の窓が開いたタブへの先頭は、窓の預かりへ移ります ([permission-window.md](permission-window.md#窓の間に打った本文は預かる))
 
 - **先頭を打つ前に、打った印 (`kept_head_typed`: 文の sha・会話の記録の path と長さ・打ち始めた時刻) を書いて保存します。** 打っていないと決まった時
-  (動ける口座が無い・起動できなかった・何も打たずに断られた) だけ印を消します。打ち終えても記録に行が出なかった時 (約 6 秒・入力欄に無い・120 秒)、
+  (動ける口座が無い・起動できなかった・何も打たずに断られた) だけ印を消します。打ち終えても記録に行が出なかった時 (約 60 秒の確かめ。[agent-messages.md](agent-messages.md#受け取りの確かめ))、
   打ち込みが途中で止まった時、backend が止まった時は、打ったかもしれないので印を残し、先頭を列に置いたままにします。
   配備のたびに backend は再起動するので、この形が一番起きやすい穴でした。次の見回りは、印のある先頭を打つ前に、印の長さより後で時刻が印以後の
   記録の行に、**封筒 (開き文とタグの行) を除いた本文**が同じ行 (またはその queue の行) が在るかを見ます。在れば打たずに列から消します (log: `account hold: the first kept message is in the record already`)。

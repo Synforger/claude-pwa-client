@@ -38,7 +38,7 @@ def _stop_soon() -> None:
     asyncio.get_running_loop().call_later(0.02, turn_waiters.end_waits)
 
 
-async def _hang(*_args) -> None:
+async def _hang(*_args, **_options) -> None:
     _stop_soon()
     await asyncio.Event().wait()
 

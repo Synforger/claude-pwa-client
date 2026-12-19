@@ -113,6 +113,15 @@ def test_a_body_is_confirmed_by_its_own_line_not_by_the_one_before_it(pane, monk
     assert start2 == end1 > 0, "the second body starts counting after the first one's line"
 
 
+def test_the_answer_carries_the_position_taken_in_the_lock_and_the_record_it_belongs_to(pane):
+    """連絡の確かめ (`receipt.confirm_taken`) は lock の外で待つので、 数え始めの位置は打つ直前に lock の中で取った物を返す。
+    後の 1 通の位置は、 先の 1 通の行より後ろ。"""
+    first, second = together(send("ses_a", "first"), send("ses_a", "second"))
+    record = routes.jsonl_path_for_session("ses_a")
+    assert first["pos"] == 0 and second["pos"] == len(record.read_text().splitlines()[0].encode()) + 1
+    assert first["record"] == second["record"] == str(record)
+
+
 def test_while_a_turn_runs_the_next_body_does_not_wait_for_the_line(pane, monkeypatch):
     """turn の実行中は、 送った発話は queue に積まれて行が書かれない。 確かめを持ったまま次を待たせない。"""
     order: list[str] = []

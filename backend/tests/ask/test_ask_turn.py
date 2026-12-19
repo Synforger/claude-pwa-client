@@ -25,6 +25,18 @@ def test_the_answer_is_the_last_answer_of_the_turn_the_text_started(head):
     assert turn_waiters._waiters == {}                                   # the wait ends with the ask
 
 
+def test_the_record_is_not_checked_for_the_text_since_the_answer_of_the_turn_tells_it_arrived(head):
+    run(ask_turn.ask(NAME, "Describe the tavern."))
+    assert head.checked == [False]
+
+
+def test_a_text_that_may_have_been_typed_is_not_said_to_be_unasked(head):
+    # `agent_message_unconfirmed` is the one code of the delivery for a text that may be in the tab: asking again would
+    # put the question into the tab twice, so it is `ask_unconfirmed` and not `ask_not_ready` (which says nothing was asked).
+    head.delivery_error = (500, "agent_message_unconfirmed", "may have arrived")
+    assert _refusal(ask_turn.ask(TAB, "hello")) == (500, "ask_unconfirmed")
+
+
 def test_a_tab_whose_agent_does_not_take_asks_is_not_typed_into(head):
     head.config = {"launch_alias": "worker"}
     assert _refusal(ask_turn.ask(TAB, "hello")) == (403, "ask_not_allowed")
@@ -85,7 +97,6 @@ def test_a_turn_that_does_not_end_in_time_is_stopped(head):
 
 @pytest.mark.parametrize(("code", "expected"), [
     ("agent_message_receiver_not_ready", (409, "ask_not_ready")),
-    ("agent_message_not_taken", (409, "ask_not_ready")),
     ("agent_message_unconfirmed", (500, "ask_unconfirmed")),
 ])
 def test_a_failed_delivery_has_the_askers_code(head, code, expected):

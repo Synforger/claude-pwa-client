@@ -89,7 +89,7 @@ def pane(monkeypatch):
 
     async def fake_deliver(_sid, text, **_):
         delivered.append(text)
-        return True
+        return receipt.Taken(receipt.Stage.DELIVERED, {"ok": True})
 
     async def screen_up(_sid):
         return True
@@ -201,7 +201,7 @@ def test_a_held_message_from_the_screen_that_is_not_taken_is_told_back(pane, pub
     # Intent: the send answered "held" at once, so the screen showed the bubble as sent. When the message does not get
     # in, the screen is told by the send's id, and its bubble says it was not delivered.
     async def not_taken(_sid, _text, **_):
-        return False
+        return receipt.Taken(receipt.Stage.MAYBE_TYPED, {"ok": True})
     monkeypatch.setattr(receipt, "deliver_to_woken", not_taken)
     input_ready.mark_starting(SID)
 
@@ -279,7 +279,7 @@ def test_g15_a_held_message_keeps_the_id_of_its_send_to_the_window_that_may_keep
 
     async def deliver(_sid, text, **kwargs):
         seen.append({"text": text, **kwargs})
-        return True
+        return receipt.Taken(receipt.Stage.DELIVERED, {"ok": True})
     monkeypatch.setattr(receipt, "deliver_to_woken", deliver)
     input_ready.mark_starting(SID)
 

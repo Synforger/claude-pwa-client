@@ -17,9 +17,10 @@ def typed(monkeypatch) -> list[tuple[str, dict]]:
     """What the message path typed into a terminal (= it must stay empty)."""
     calls: list[tuple[str, dict]] = []
 
-    async def fake_send(session_id, payload, idempotency_key=None, **_):
-        calls.append((session_id, payload))
-    monkeypatch.setattr(am, "pty_send", fake_send)
+    async def fake_send(session_id, text, **_):
+        calls.append((session_id, text))
+    monkeypatch.setattr(am, "type_and_confirm", fake_send)
+    monkeypatch.setattr(am, "deliver_to_woken", fake_send)
     return calls
 
 

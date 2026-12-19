@@ -25,6 +25,7 @@ import logging
 import os
 import time
 import uuid as _uuid_mod
+from pathlib import Path
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, Coroutine
@@ -459,6 +460,8 @@ async def _send_body(session_id: str, text: str, key: str | None = None, *, call
     声の発話 (= 頭に `[voice]` の印) は、 turn の実行中なら先に止めてから、 入力欄を消さずに後ろへ打つ
     (= `_escape_for_voice`。 claude が入力欄へ戻した前の発話と 1 つになって届く)。
 
+    返り値には打つ前の記録の位置 (`pos`) とその記録 (`record`) を載せる (= 記録の無いタブ・打てなかった時は載せない)。
+
     ⚠ **窓が画面に出ている間は、 1 文字も打たない。** 打つ順の鍵の中で画面を 2 回見る: 入力欄を消す前と、 Enter の直前
     (= `window_answer.check_before_typing`)。 窓なら `caller` が決まりに従う: 預かる呼び手 (人の発話・別のタブの連絡) は
     `{"ok": True, "held": "window"}` (= 預かりは呼び手の `_keep_or_refuse`)、 そのほかは `{"ok": False, "reason":
@@ -506,9 +509,19 @@ async def _send_body(session_id: str, text: str, key: str | None = None, *, call
             return {"ok": ok}
         if not was_busy:
             result = await _confirm_after_send(session_id, text, jsonl_path, initial_pos, is_slash)
-            return _note_queue_on_unconfirmed(session_id, was_busy, is_slash, result)
+            return _with_typing_position(_note_queue_on_unconfirmed(session_id, was_busy, is_slash, result),
+                                         jsonl_path, initial_pos)
     result = await _confirm_after_send(session_id, text, jsonl_path, initial_pos, is_slash)
-    return _note_queue_on_unconfirmed(session_id, was_busy, is_slash, result)
+    return _with_typing_position(_note_queue_on_unconfirmed(session_id, was_busy, is_slash, result), jsonl_path,
+                                 initial_pos)
+
+
+def _with_typing_position(result: dict, record: Path, pos: int) -> dict:
+    """`result` with where the typing began: `record` (the tab's record then) and `pos` (its length, taken inside the
+    lock before the typing). A caller that checks the record afterwards (`receipt.confirm_taken`) reads only what is
+    written after it, so that the row of a message sent after this one, or of a person's words, is not taken for this
+    one's."""
+    return {**result, "record": str(record), "pos": pos}
 
 
 async def _type_to_the_enter(typing: Coroutine[Any, Any, bool]) -> bool:

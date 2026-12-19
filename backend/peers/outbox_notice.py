@@ -14,6 +14,7 @@ TAG = "peer-outbox"
 DELIVERED = "delivered"
 REFUSED = "refused"
 EXPIRED = "expired"
+UNCONFIRMED = "unconfirmed"
 
 _HOUR_SEC = 3600
 
@@ -28,6 +29,9 @@ def _sentence(event: str, entry: dict, detail: str) -> str:
     head = f"The message you sent to {target} at {kept_at} was kept because that machine did not answer."
     if event == DELIVERED:
         return f"{head} The machine is back and the message has arrived."
+    if event == UNCONFIRMED:
+        return (f"{head} The machine is back and typed the message into that tab, but could not confirm that it arrived. "
+                "It may have arrived and was not sent again: check that tab's conversation before sending it again.")
     if event == EXPIRED:
         return (f"{head} The machine did not come back within {EXPIRY_SEC // _HOUR_SEC} hours, so the message was "
                 "dropped. Send it again when the machine is back.")
@@ -36,7 +40,7 @@ def _sentence(event: str, entry: dict, detail: str) -> str:
 
 def notice_envelope(event: str, entry: dict, detail: str = "", code: str = "") -> str:
     """The notice about the kept message `entry` (= `DELIVERED`, `REFUSED` with the other machine's code and words in
-    `code` and `detail`, or `EXPIRED`)."""
+    `code` and `detail`, `UNCONFIRMED`, or `EXPIRED`)."""
     if code == UNKNOWN_RECEIVER:
         detail = "there is no such tab on that machine (it was renamed or closed)"
     target = _attr(f"{entry['peer']}:{entry['to']}")

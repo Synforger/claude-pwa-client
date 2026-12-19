@@ -70,9 +70,10 @@ def real_receipt(monkeypatch, typed, started, no_tmux):
         typed.append((session_id, payload))
         return {"ok": True, "launched": log["launched"], "confirmed": log["confirmed"]}
     monkeypatch.setattr(am, "deliver_to_woken", receipt.deliver_to_woken)
+    monkeypatch.setattr(am, "type_and_confirm", receipt.type_and_confirm)
     monkeypatch.setattr(receipt, "pty_send", pty_send)
-    monkeypatch.setattr(receipt, "RESCUE_SEC", 0.2)
     monkeypatch.setattr(receipt, "pane_text", lambda session_id: "")
+    monkeypatch.setattr(receipt, "read_input_box", lambda session_id: "")
     monkeypatch.setattr(receipt, "tmux_send_keys", lambda *args, **options: True)
     monkeypatch.setattr(receipt, "wait_for_claude_screen", _at_once)
     monkeypatch.setattr(am, "wait_for_claude_screen", _at_once)
@@ -187,7 +188,7 @@ def _after_the_typing(typed):
 
 def test_a_stop_while_the_record_is_waited_for_says_it_may_have_arrived(client, tabs, typed, started, real_receipt,
                                                                        monkeypatch):
-    monkeypatch.setattr(receipt, "_taken", _runs_on_false)
+    monkeypatch.setattr(receipt, "wait_body_row", _runs_on_false)
     r, began = _send_timed(client, to="ses_idle")
     assert _ended_by_the_stop(r, began)[0] == MAY_HAVE_ARRIVED
     assert len(typed) == 1                                       # nothing was typed again
@@ -199,16 +200,16 @@ async def _runs_on_false(*_args, **_options) -> bool:
     return False
 
 
-def test_a_stop_during_the_rescue_says_it_may_have_arrived(client, tabs, typed, started, real_receipt, monkeypatch):
-    monkeypatch.setattr(receipt, "RESCUE_SEC", 60.0)
+def test_a_stop_during_the_check_after_the_first_wait_says_it_may_have_arrived(client, tabs, typed, started, real_receipt,
+                                                                              monkeypatch):
     taken = {"asked": 0}
 
     async def row_comes_late(*_args, **_options) -> bool:
         taken["asked"] += 1
         if taken["asked"] == 1:
-            return False                                    # the first look finds nothing: the rescue begins
+            return False                                    # the first wait finds nothing: the look at the input begins
         return await _runs_on_false()
-    monkeypatch.setattr(receipt, "_taken", row_comes_late)
+    monkeypatch.setattr(receipt, "wait_body_row", row_comes_late)
     r, began = _send_timed(client, to="ses_idle")
     assert _ended_by_the_stop(r, began)[0] == MAY_HAVE_ARRIVED
 
@@ -217,7 +218,7 @@ def test_the_id_of_a_message_that_may_have_arrived_is_kept_so_that_a_second_send
                                                                                             started, real_receipt,
                                                                                             monkeypatch):
     ident = "cd" * 16
-    monkeypatch.setattr(receipt, "_taken", _runs_on_false)
+    monkeypatch.setattr(receipt, "wait_body_row", _runs_on_false)
     assert _ended_by_the_stop(*_send_timed(client, to="ses_idle", message_id=ident))[0] == MAY_HAVE_ARRIVED
     assert claim(ident) == ALREADY_DONE
 

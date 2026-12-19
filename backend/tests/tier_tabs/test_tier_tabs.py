@@ -31,6 +31,7 @@ from backend.jsonl.jsonl_predicates import (
 from backend.routes import agent_messages
 from backend.routes import tier_tabs as routes
 from backend.terminal import first_message, input_ready, session_resolver, tab_tier
+from backend.terminal.receipt import Stage, Taken
 from backend.tier_tabs import record, tier_tabs
 from backend.tier_tabs.envelope import envelope, tab_name
 from backend.voice_call.rules import shown_user_text
@@ -283,7 +284,7 @@ def launched(configured, monkeypatch, tmp_path) -> list[tuple[str, str]]:
 
     async def fake_deliver(session_id, text, **_):
         events.append(("send", text))
-        return True
+        return Taken(Stage.DELIVERED, {"ok": True})
 
     async def screen_up(session_id):
         return True
