@@ -2095,6 +2095,7 @@ endpoints:
     caller: agent
     invariants:
       - "answered only to the configured other machine's address (403 agent_message_unknown_peer); a body that is not a JSON object is 422 before that"
+      - "a machine whose client configuration does not say `remote_run_accept: true` (the JSON true itself) refuses every run with 403 remote_run_not_accepted and runs nothing: this machine's guard never sees the command"
       - "answers 202 once the commit is checked out and the command is going; the command's output, both streams, goes to one log under the client's state folder"
       - "a repository that is not in the platform's shared list is 400 remote_run_unknown_repo (the list a person keeps on one machine is not read), a ref that is not a 7 to 40 digit hexadecimal 400 remote_run_bad_ref, a label not of the form 400 remote_run_bad_label, a command that is empty or not a list of words 400 remote_run_bad_command, a cwd that is empty, absolute or leaves the root once plain (`a/../..`) 400 remote_run_bad_cwd; nothing is fetched or run for these"
       - "a cwd that is not a folder of the commit (or a link out of the worktree) is 400 remote_run_bad_cwd too, after the worktree was cut and taken away again; the same label at the same commit while it runs is 409 remote_run_duplicate, and a fetch or a worktree that failed (or a repository with no clone here) is 502 remote_run_not_started; no command was run for these"

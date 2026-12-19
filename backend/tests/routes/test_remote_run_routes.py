@@ -28,14 +28,19 @@ WAIT_SEC = 20
 
 @pytest.fixture(autouse=True)
 def _peers(monkeypatch, tmp_path):
-    """The other machine `home`, which calls from `PEER_ADDRESS`; no run is held by this process."""
-    path = tmp_path / "config.json"
-    path.write_text(json.dumps({"uploads_tmp": str(tmp_path / "uploads"),
-                                "agent_message_peers": {"home": {"url": "http://peer.test/", "address": PEER_ADDRESS}}}))
-    monkeypatch.setattr(config_mod, "CONFIG_PATH", path)
-    config_mod.get_config.cache_clear()
+    """The other machine `home`, which calls from `PEER_ADDRESS`, and this machine accepts its runs; no run is held by this process."""
+    _write_config(monkeypatch, tmp_path, remote_run_accept=True)
     runner._held.clear()
     runner._tasks.clear()
+
+
+def _write_config(monkeypatch, tmp_path, **settings) -> None:
+    path = tmp_path / "config.json"
+    path.write_text(json.dumps({"uploads_tmp": str(tmp_path / "uploads"),
+                                "agent_message_peers": {"home": {"url": "http://peer.test/", "address": PEER_ADDRESS}},
+                                **settings}))
+    monkeypatch.setattr(config_mod, "CONFIG_PATH", path)
+    config_mod.get_config.cache_clear()
 
 
 def _app() -> FastAPI:
@@ -80,6 +85,15 @@ def test_a_caller_that_is_not_the_configured_machine_is_refused(platform, method
     with _from(address) as client:
         refused = getattr(client, method)(path, **({"json": _request(platform)} if method == "post" else {}))
     assert refused.status_code == 403 and refused.json()["detail"]["code"] == "agent_message_unknown_peer"
+    assert runner._held == {} and not run_state.runs_dir().exists()
+
+
+@pytest.mark.parametrize("settings", [{}, {"remote_run_accept": False}, {"remote_run_accept": "true"}])
+def test_a_machine_that_does_not_say_it_accepts_runs_refuses_with_403_and_runs_nothing(platform, monkeypatch, tmp_path, settings):
+    _write_config(monkeypatch, tmp_path, **settings)
+    with _from(PEER_ADDRESS) as client:
+        refused = client.post(RECEIVING, json=_request(platform))
+    assert refused.status_code == 403 and refused.json()["detail"]["code"] == "remote_run_not_accepted"
     assert runner._held == {} and not run_state.runs_dir().exists()
 
 

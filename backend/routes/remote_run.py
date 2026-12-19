@@ -11,6 +11,7 @@ import asyncio
 
 from fastapi import APIRouter, Body, Request
 
+from backend._common import config as _config
 from backend._common.errors import raise_error
 from backend._common.local_door import require_this_machine
 from backend.remote_run import relay, repo_list, request_judgement, run_state, runner
@@ -20,6 +21,7 @@ from backend.routes.agent_messages import require_peer
 router = APIRouter()
 
 LOCAL_ONLY = "remote_run_local_only"
+NOT_ACCEPTED = "remote_run_not_accepted"
 UNKNOWN_RUN = "remote_run_unknown"
 #: The status of a run that could not begin, by its code; any other is 502
 _STATUS_OF = {runner.DUPLICATE: 409, request_judgement.BAD_CWD: 400}
@@ -50,8 +52,11 @@ async def get_remote_run(request: Request, machine: str, run_id: str) -> dict:
 async def post_relayed_remote_run(request: Request, body: dict = Body(...)) -> dict:
     """Run a command at a commit for the other machine. Refused (400) when the repository is not in the platform's list, the commit
     or the label is not of the form, the command is empty, or `cwd` is not a folder of the commit inside its root (400);
-    refused (409 `remote_run_duplicate`, 502 `remote_run_not_started`) when it could not begin. → `{run_id}` once the commit is checked out and the command is going."""
+    refused (409 `remote_run_duplicate`, 502 `remote_run_not_started`) when it could not begin; refused (403 `remote_run_not_accepted`)
+    on a machine whose configuration does not say `remote_run_accept: true`. → `{run_id}` once the commit is checked out and the command is going."""
     require_peer(request)
+    if not _config.REMOTE_RUN_ACCEPT:
+        raise_error(403, NOT_ACCEPTED, "この機械は別の機械からの流しを受けない設定です (remote_run_accept)")
     repos = repo_list.known_repos()
     judged = request_judgement.judge(body, repos)
     if isinstance(judged, Refusal):

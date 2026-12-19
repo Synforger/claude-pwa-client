@@ -3,6 +3,14 @@
 設定した別の機械 (= `agent_message_peers` の相手) の backend に、 origin へ push 済みの commit で命令を流させ、 終了コードと log の
 最後の 200 行を受け取ります。 重い試験を 2 台に分けたい時に使います。 呼ぶ側は、 repo の型の受付の命令を通して使うのが普通です。
 
+## 受ける機械の設定
+
+命令を流す側 (= 受ける機械) の client の設定に `"remote_run_accept": true` を書いた機械だけが受けます。 書かない機械は、 どの頼みも
+403 `remote_run_not_accepted` (= 呼ぶ側は 77) で断ります。
+
+向こうで流れる命令は、 受ける機械の番人を通りません。 呼ぶ側の番人は呼ぶ機械の境界しか知らないので、 境界の folder を持つ機械で受けると、
+命令がその folder を読み、 最後の 200 行として呼ぶ側へ戻せます。 受けるのは、 境界の folder を持たない機械だけにします。
+
 ## 使う
 
 ```sh
@@ -29,7 +37,7 @@ tabs remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeou
 | 終了コード | 意味 | 呼ぶ側 |
 |---|---|---|
 | 75 | 始められなかった。 相手の機械が落ちている・届かない・向こうに口が無い、 同じ label と commit が走っている、 向こうで fetch か worktree が失敗した、 clone が無い | 手元で流してよい |
-| 77 | 断られた。 repo が一覧に無い、 ref が 7〜40 桁の 16 進でない、 label が形に合わない、 命令が空、 `--cwd` が絶対 path か根の外へ出る形 (`..` を整えた後に外になる物を全部) か commit に無い folder、 `<machine>` が設定の相手でない、 向こうがこの機械を相手と認めない | 引数か設定を直す |
+| 77 | 断られた。 受ける機械が `remote_run_accept` を書いていない、 repo が一覧に無い、 ref が 7〜40 桁の 16 進でない、 label が形に合わない、 命令が空、 `--cwd` が絶対 path か根の外へ出る形 (`..` を整えた後に外になる物を全部) か commit に無い folder、 `<machine>` が設定の相手でない、 向こうがこの機械を相手と認めない | 引数か設定を直す |
 | 70 | 途中で失われた。 向こうの backend が再起動して流しが消えた、 向こうの機械が 2 分答えない、 待つ上限を超えた | 手元で流し直してよい |
 
 向こうの命令が自分で 70・75・77 を返した時は、 流せなかった時と同じ数になります。 見分けるのは標準エラーの `remote-run:` の行の有無です。
@@ -50,6 +58,7 @@ tabs remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeou
 | code | status | 意味 |
 |---|---|---|
 | `remote_run_unknown_repo` / `remote_run_bad_ref` / `remote_run_bad_label` / `remote_run_bad_command` / `remote_run_bad_cwd` | 400 | 上の 77 の理由。 形の誤りは何も取りに行かず、 何も流さない。 commit に無い folder だけは、 worktree を切ってから見て、 消して断る |
+| `remote_run_not_accepted` | 403 | 受ける機械が `remote_run_accept: true` を書いていない |
 | `remote_run_duplicate` | 409 | 同じ label と commit が走っている |
 | `remote_run_not_started` | 502 | fetch か worktree が失敗した、 clone が無い |
 | `remote_run_unknown` | 404 | その id の流しが無い |
@@ -69,6 +78,6 @@ tabs remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeou
 
 ## 置き場
 
-状態と log は、 client の運用 state の下の `remote-runs/` にあります (`<run_id>.json` と `<run_id>.log`、 器の根が在れば `<器の根>/state/claude-pwa-client/data/remote-runs/`)。 `lost` は、 状態の file が `running` のままで、 この backend の process が持っていない流しを読んだ時の答えです (= backend の再起動の後)。 一度 `lost` と読んだ流しは `lost` のままです。 worktree は流しが終わると消えますが、 `lost` になった流しの worktree は、 同じ label と commit でもう一度流す時に消えます。
+状態と log は、 client の運用 state の下の `remote-runs/` にあります (`<run_id>.json` と `<run_id>.log`、 器の根が在れば `<器の根>/state/claude-pwa-client/data/remote-runs/`)。 `lost` は、 状態の file が `running` のままで、 この backend の process が持っていない流しを読んだ時の答えです (= backend の再起動の後)。 一度 `lost` と読んだ流しは `lost` のままです。 状態と log は、 最後に書いてから 7 日たつと、 次の流しが始まる時に消えます (`running` のままの状態は残します)。 worktree は流しが終わると消えますが、 `lost` になった流しの worktree は、 同じ label と commit でもう一度流す時に消えます。
 
 コードは `backend/remote_run/` (判定・一覧・状態・git・流す人・呼ぶ側の中継)、 口は `backend/routes/remote_run.py`、 命令は `backend/cli/remote_run.py` です。

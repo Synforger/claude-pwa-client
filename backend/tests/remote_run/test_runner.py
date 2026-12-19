@@ -3,6 +3,7 @@ log and the state kept, and the refusals to begin."""
 from __future__ import annotations
 
 import asyncio
+import os
 from pathlib import Path
 
 import pytest
@@ -12,6 +13,9 @@ from backend.remote_run.request_judgement import RunRequest
 from backend.tests.async_run import run
 from backend.tests.remote_run.samples import GIT_TEST_TIMEOUT_SEC, REPO_NAME, Platform, git
 from backend.tests.remote_run.samples import _seed, platform  # noqa: F401  (= fixtures, shared)
+
+#: The time the files of the old runs were last written (1970, far before any run of a test)
+OLD_MTIME = 1.0
 
 pytestmark = pytest.mark.timeout(GIT_TEST_TIMEOUT_SEC)
 
@@ -206,3 +210,17 @@ def test_the_tail_is_the_last_200_lines(platform):
     lines = run_state.tail(str(log)).splitlines()
     assert len(lines) == run_state.TAIL_LINES and lines[0] == "line 800" and lines[-1] == "line 999"
     assert run_state.tail(str(platform.root / "none.log")) == ""
+
+
+
+def test_runs_last_written_7_days_ago_are_taken_away_but_a_running_one_and_newer_ones_stay(platform):
+    old, newer, going = (run_state.new_run_id() for _ in range(3))
+    for run_id, state in ((old, run_state.DONE), (newer, run_state.DONE), (going, run_state.RUNNING)):
+        run_state.save(run_state.RunState(run_id, REPO_NAME, "a" * 40, "unit", ["true"], state, 0, str(run_state.log_path_of(run_id))))
+        run_state.log_path_of(run_id).write_text("out\n")
+    for run_id in (old, going):
+        for path in (run_state.runs_dir() / f"{run_id}.json", run_state.log_path_of(run_id)):
+            os.utime(path, (OLD_MTIME, OLD_MTIME))
+    run_state.prune(now=OLD_MTIME + run_state.KEEP_SEC + 1)
+    left = sorted(path.name for path in run_state.runs_dir().iterdir())
+    assert left == sorted(f"{run_id}{suffix}" for run_id in (newer, going) for suffix in (".json", ".log"))

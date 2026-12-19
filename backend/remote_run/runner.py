@@ -52,6 +52,7 @@ async def start(request: RunRequest, clone: Path) -> str:
     path = worktree.worktree_path(clone, request.label, sha)
     if path in _held:
         raise NotStarted(DUPLICATE, f"同じ label と commit の流しが走っています: {request.label} {sha[:request_judgement.SHORT_SHA_LENGTH]}")
+    await asyncio.to_thread(run_state.prune)
     run_id = run_state.new_run_id()
     _held[path] = run_id  # nothing awaits between the check above and this line, so two requests never both pass
     try:

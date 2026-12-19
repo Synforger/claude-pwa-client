@@ -209,6 +209,8 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
   そのままにして次の回にもう一度試す)。 書かなければ何も走らない。 詳細: [`account-fallback.md`](account-fallback.md)
 - `agent_message_peers` (任意): 連絡を運び合う別の機械の backend (= 名前 → `url` / `address` / `accounts`)。
   書いた時だけ、 宛先 `相手の名前:タブ` で別の機械のタブへ送れる。 詳細: [`agent-messages.md`](agent-messages.md)
+- `remote_run_accept` (任意): `true` の時だけ、 別の機械の `tabs remote-run` の命令をこの機械で流す。 書かない時は断る。
+  流れる命令はこの機械の番人を通らないので、 境界の folder を持つ機械では書かない。 詳細: [`remote-run.md`](remote-run.md)
 - `agent_message_operator_check` (任意): 連絡に人の発話を付けてよいかを決めるコマンド (= 語のリスト)。
   同じ節を参照
 - `agent_message_sender_check` (任意): 連絡の封筒に送り主のタブ名を出してよいかを決めるコマンド

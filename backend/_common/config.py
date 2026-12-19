@@ -678,6 +678,10 @@ def __getattr__(name: str) -> Any:  # noqa: PLR0911
         return named.strip() if isinstance(named, str) and named.strip() else socket.gethostname().split(".")[0]
     if name == "AGENT_MESSAGE_PEERS":
         return _agent_message_peers(cfg.get("agent_message_peers"))
+    if name == "REMOTE_RUN_ACCEPT":
+        # Whether this machine runs commands the other machine asks for (`tabs remote-run`). Only `true` written by a person
+        # opens it: a command run here is not seen by this machine's guard (`docs/reference/remote-run.md`).
+        return cfg.get("remote_run_accept") is True
     if name == "AGENT_MESSAGE_RECEIVERS":
         return _scan_message_receivers(cfg.get("agent_message_receivers"))[0]
     if name == "CHILD_SESSIONS_MAX":

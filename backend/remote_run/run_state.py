@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 import uuid
 from dataclasses import asdict, dataclass
 from pathlib import Path
@@ -23,6 +24,8 @@ TAIL_LINES = 200
 #: endless line is cut to what fits
 TAIL_READ_BYTES = 256 * 1024
 RUN_ID_PATTERN = re.compile(r"^[0-9a-f]{32}$")
+#: How long the state and the log of a run are kept after they were last written (= the caller reads them within its wait)
+KEEP_SEC = 7 * 24 * 60 * 60
 
 
 @dataclass(frozen=True)
@@ -83,3 +86,22 @@ def tail(log_path: str) -> str:
     except OSError:
         return ""
     return "\n".join(text.splitlines()[-TAIL_LINES:])
+
+
+def prune(now: float | None = None) -> None:
+    """Take away the states and logs of the runs last written `KEEP_SEC` ago or more, except a state that still says `running`
+    (= read as `lost` first). A file that cannot be read or removed is left."""
+    folder = runs_dir()
+    if not folder.is_dir():
+        return
+    limit = (time.time() if now is None else now) - KEEP_SEC
+    for path in folder.iterdir():
+        run_id = path.name.split(".", 1)[0]
+        if not RUN_ID_PATTERN.match(run_id) or path.suffix not in (".json", ".log"):
+            continue
+        state = load(run_id)
+        try:
+            if path.stat().st_mtime < limit and (state is None or state.state != RUNNING):
+                path.unlink()
+        except OSError:
+            continue
