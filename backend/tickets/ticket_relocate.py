@@ -17,7 +17,7 @@ from pathlib import Path
 from fastapi import HTTPException
 
 from backend._common import config as _config
-from backend._common import paths
+from backend._common import paths, state
 from backend._internal.stop_signal import BackendStopping
 from backend.tickets import guard_command, ticket_checks, ticket_entry, ticket_file, ticket_index, ticket_places
 
@@ -72,6 +72,8 @@ async def _relocate_one(ticket: str, opener: str) -> str:
         return "stays: the write judgement could not run"
     if fits_outside:
         return "fits"
+    if opener not in state.sessions_meta:
+        return "stays: its opener is not in the tab list (= the tab was removed)"
     typed_in = _typed_in(ticket_entry.parse_lines(raw))
     try:
         folder = await ticket_checks.decide_place(opener, typed_in)
@@ -95,7 +97,14 @@ async def relocate_outside_tickets() -> dict[str, str]:
     for ticket, row in ticket_index.rows().items():
         if row.place_key != ticket_places.outside_key():
             continue
-        outcomes[ticket] = await _relocate_one(ticket, row.opener)
+        try:
+            outcomes[ticket] = await _relocate_one(ticket, row.opener)
+        except BackendStopping:
+            raise
+        except Exception as error:
+            logger.exception("ticket relocate: %s could not be judged; the next ticket is judged", ticket)
+            outcomes[ticket] = f"stays: failed ({type(error).__name__})"
+            continue
         if outcomes[ticket].startswith("stays"):
             logger.warning("ticket relocate: %s %s", ticket, outcomes[ticket])
         elif outcomes[ticket].startswith("moved"):

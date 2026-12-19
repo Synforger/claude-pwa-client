@@ -50,12 +50,12 @@ def argv_for(command: list[str], names: dict[str, str]) -> list[str]:
     return argv
 
 
-def _write_private(text: str) -> Path:
+def _write_private(data: bytes) -> Path:
     uploads = Path(_config.UPLOADS_TMP)
     uploads.mkdir(parents=True, exist_ok=True)
     descriptor, name = tempfile.mkstemp(prefix="ticket-text-", suffix=".txt", dir=uploads)   # mode 0600
-    with os.fdopen(descriptor, "w", encoding="utf-8") as file:
-        file.write(text)
+    with os.fdopen(descriptor, "wb") as file:
+        file.write(data)
     return Path(name)
 
 
@@ -63,7 +63,12 @@ async def run_command(command: list[str], names: dict[str, str], text: str | Non
     """Run `command` once. `text`, when given, is written to a private file named by `{text_file}` for the run. When the
     backend stops meanwhile the command is killed and `BackendStopping` is raised: nothing is changed on the strength of
     a check that did not finish."""
-    scratch = _write_private(text) if text is not None else None
+    try:
+        data = text.encode("utf-8") if text is not None else None
+    except UnicodeEncodeError:
+        # A lone surrogate has no UTF-8 form: no file can hold the text, so no check can judge it.
+        return CommandResult(None, "", "the text holds a character that cannot be written down")
+    scratch = _write_private(data) if data is not None else None
     try:
         argv = argv_for(command, {**names, **({"text_file": str(scratch)} if scratch else {})})
         done = await until_stop(run_check_process(argv, CHECK_TIMEOUT_SEC))
