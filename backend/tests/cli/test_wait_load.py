@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from backend.cli import wait_load
+from backend.cli import tabs, wait_load
 from backend.machine_load.blocked_store import BLOCKED_FILE
 from backend.machine_load.line_state import STATE_FILE
 
@@ -142,3 +142,10 @@ def test_a_sentence_of_several_lines_is_kept_as_written(tmp_path):
     _state(tmp_path, "stop")
     wait_load.run(["  first\n  second  "], _env(tmp_path), now=NOW)
     assert [row["command"] for row in _rows(tmp_path)] == ["first\n  second"]
+
+
+def test_tabs_hands_the_words_to_it(monkeypatch):
+    got = []
+    monkeypatch.setattr(wait_load, "run", lambda words: got.append(words) or 0)
+    assert tabs.main(["wait-load", "流し直す"]) == 0
+    assert got == [["流し直す"]]
