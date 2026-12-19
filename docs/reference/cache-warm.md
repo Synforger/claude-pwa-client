@@ -85,8 +85,9 @@ Call no tool, start no work and act on nothing earlier in the conversation; it w
 
 ## 眠りと入れ替えとの順
 
-- 温めの行も会話の行なので、眠り ([sleep.md](sleep.md)) の静かな時間は温めるたびに 0 に戻ります。眠るのは
-  温めが尽きてから `sleep.minutes` の後です (`minutes` 55・`times` 4・眠り 60 なら、最後に話した時から最大 280 分)
+- 温めは眠り ([sleep.md](sleep.md)) を延ばしません。眠りの静かな時間は温めの行を数えず、温めでない最後の行から
+  `sleep.minutes` で眠ります。眠りの在るエージェントでは、温めは静かな区間ごとに 1 回です (`times` が 2 以上でも、
+  2 回目の前に眠ります。話しかけて起こすと、また 1 回温められます)
 - 入れ替え ([rollover.md](rollover.md)) は作業中の線だけで決まります。線を越えたタブは温めず、温めの封筒と返事が
   積もって線を越えたタブは、次に入れ替えが頼みます
 

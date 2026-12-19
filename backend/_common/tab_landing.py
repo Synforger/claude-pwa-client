@@ -3,7 +3,8 @@
 A tab lands when its turn ends (the `Stop` hook; the turn a message from another tab opened counts, the turn of a
 warm does not) and when the operator sends to it. The time is kept with the tab (`SessionDef.landed_at`), so a restart
 keeps it, and the overview tells the open screens at once. This is not the record's last row
-(`sleep/sleep_sensors.last_activity`), which moves with every row of the conversation, a warm's and a sub-agent's too.
+(`sleep/sleep_sensors.last_activity`), which moves with every row of the conversation and of its sub-agents except those
+of a warm's turn that went as asked.
 Called by `routes/hooks.py` and `terminal/routes.py`.
 """
 from __future__ import annotations

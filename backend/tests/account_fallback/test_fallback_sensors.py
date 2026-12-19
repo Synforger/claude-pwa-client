@@ -7,6 +7,7 @@ import json
 import pytest
 
 import backend.account_fallback.fallback_sensors as sensors
+from backend.account_fallback.fallback_judgement import cold_reasons
 from backend.sleep.record_facts import RecordFacts
 from backend.sleep.sleep_judgement import SleepFacts
 from backend.tests.limit_samples import lines_of, stopped_mid_turn
@@ -28,14 +29,22 @@ def reads(monkeypatch, tmp_path):
 
 
 def test_the_break_is_the_sleep_judgement_asked_by_hand_so_the_quiet_minutes_are_not_waited(reads):
-    reads["facts"] = SleepFacts(claude_running=True, quiet_minutes=0.2, record_found=True)
+    reads["facts"] = SleepFacts(claude_running=True, last_row_quiet_minutes=0.2, record_found=True)
     assert sensors.read_tab_break("ses_x") == sensors.TabBreak(None, (), quiet_minutes=0.2)
     assert reads["asked"] == [(0, True, False)]
 
 
 def test_what_the_cache_is_judged_cold_from_is_read_with_the_break(reads):
-    reads["facts"] = SleepFacts(claude_running=True, quiet_minutes=75, record_found=True, context_pct=42.5)
+    reads["facts"] = SleepFacts(claude_running=True, last_row_quiet_minutes=75, record_found=True, context_pct=42.5)
     assert sensors.read_tab_break("ses_x").quiet_minutes == 75
+
+
+def test_a_tab_a_warm_kept_warm_is_not_read_as_cold_though_it_is_quiet_for_the_sleep(reads):
+    # the sleep's quiet time leaves the warm out (65 minutes since the last real row); the cache was renewed 5 minutes ago
+    reads["facts"] = SleepFacts(claude_running=True, quiet_minutes=65, last_row_quiet_minutes=5, record_found=True)
+    tab_break = sensors.read_tab_break("ses_x")
+    assert tab_break.quiet_minutes == 5
+    assert cold_reasons(quiet_minutes=tab_break.quiet_minutes) == ()
 
 
 def test_a_tab_whose_facts_were_not_all_read_leaves_the_cold_facts_unknown(reads):
