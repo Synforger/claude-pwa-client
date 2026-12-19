@@ -108,7 +108,7 @@ reason names the `tailscale serve` command that would).
   fewer processes in parallel, or answer with the reason it has to go on. `<load-line-under>` says that the machine is
   back under the line and lists the commands a hook stopped in this tab and what the tab asked to be woken for: run
   again what still has to run, one heavy run at a time
-- `tabs load-wait "<what to do when the load is back>"`: to run a heavy thing once the machine is under its load line,
+- `tabs wait-load "<what to do when the load is back>"`: to run a heavy thing once the machine is under its load line,
   run this and end the turn; the load watch wakes the tab then (it answers at once, without the backend, `docs/reference/load-watch.md`)
 - `tabs new`, `children`, `close`, `rename`, `sleep`, `capacity`, `report`, and working as a child: skill `tabs-children`
 - `tabs rollover`: skill `tabs-rollover`

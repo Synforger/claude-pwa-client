@@ -15,7 +15,7 @@
 |---|---|---|
 | 設定 A: `$AGENT_PLATFORM_ROOT/manifest/load-line.toml` (機械ごとの上書きは `$AGENT_PLATFORM_ROOT/config/platform/load-line.toml`) | 操作者 | 見張り・`tabs capacity`・hook |
 | 状態 B: `$AGENT_PLATFORM_ROOT/state/platform/load-line.json` | 見張りだけ | `tabs capacity`・hook・入口・起動の検査 |
-| 止めた記録 C: `$AGENT_PLATFORM_ROOT/state/platform/load-blocked.jsonl` | hook と `tabs load-wait` が 1 行足す | 見張りが読んで消す |
+| 止めた記録 C: `$AGENT_PLATFORM_ROOT/state/platform/load-blocked.jsonl` | hook と `tabs wait-load` が 1 行足す | 見張りが読んで消す |
 
 ### 設定 A
 
@@ -84,7 +84,7 @@ CPU で数えると線の下に収まり、`under` のままです。
 {"at": "2026-12-07T19:00:00+09:00", "session_id": "<claude の会話>", "tab": "<PWA_SID か null>", "cwd": "…", "command": "<命令の頭>"}
 ```
 
-タブが自分で「線の下に戻ってから流す」と決めた時は、`tabs load-wait "<戻ったら何をするか>"` が `"kind": "wait"` の行を 1 つ足します
+タブが自分で「線の下に戻ってから流す」と決めた時は、`tabs wait-load "<戻ったら何をするか>"` が `"kind": "wait"` の行を 1 つ足します
 (`session_id` は null、`command` はその文の 300 字まで)。hook の行には `kind` がありません。この命令は backend を通らず、
 B と C を直に読み書きするので、backend が止まっている間にも打てます。足した行は、backend が戻った後の線の下で起こしになります。
 
@@ -156,7 +156,7 @@ Run again what still has to run, one heavy run at a time.
 </load-line-under>
 ```
 
-`tabs load-wait` で頼んだ行は、止めた手の前に「頼まれていた事」として並びます。
+`tabs wait-load` で頼んだ行は、止めた手の前に「頼まれていた事」として並びます。
 
 ```text
 The machine is back under its load line, and you asked to be woken when it was. What you said you would do then:

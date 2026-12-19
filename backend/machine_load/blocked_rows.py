@@ -2,7 +2,7 @@
 drops, for `blocked_store.take_blocked`. Touches no file.
 
 A row is one call a hook stopped while the machine was above the load line:
-`{"at", "session_id", "tab", "cwd", "command"}`; a row a tab added to be woken (`tabs load-wait`) has the same fields
+`{"at", "session_id", "tab", "cwd", "command"}`; a row a tab added to be woken (`tabs wait-load`) has the same fields
 with `"kind": "wait"` and its sentence in `command`. Once the machine is back under the line the watch wakes one tab at a
 time, the tab of the oldest row first, with all its rows at once (a tab stopped three times is woken once). A row
 whose `tab` is null, names a tab that no longer exists or cannot be read is dropped without a wake: there is nobody to
@@ -14,7 +14,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
-#: The `kind` of a row a tab added to be woken (`backend/cli/load_wait.py`); a row a hook adds has none
+#: The `kind` of a row a tab added to be woken (`backend/cli/wait_load.py`); a row a hook adds has none
 WAIT_KIND = "wait"
 
 

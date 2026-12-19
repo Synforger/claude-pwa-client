@@ -6,7 +6,7 @@ operator did not type it, followed by one block:
     <heavy-bundle …>         a bundle of a tab has run for `age_minutes` or more while the machine is above its load
                              line: the bundle, the machine's load and line, and the three answers to choose from
     <load-line-under>        the machine is back under its line, so the calls a hook stopped in this tab may go on, and
-                             what the tab asked to be woken for (`tabs load-wait`) may be done
+                             what the tab asked to be woken for (`tabs wait-load`) may be done
     <child-bundles-left …>   a child tab was closed or put to sleep and bundles it started still run
 """
 from __future__ import annotations
@@ -73,7 +73,7 @@ def heavy_bundle_notice(entry: dict, bundle: Bundle, machine: dict, state: str, 
         machine_summary(machine, state, config),
         "Choose one: stop it, run it again with fewer processes in parallel, or answer with the reason it has to go "
         f"on. While it runs above the line it is told about again every {config.notify_minutes:g} minutes.",
-        'To wait for the load to fall instead, run `tabs load-wait "<what to do then>"` and end your turn: you are woken '
+        'To wait for the load to fall instead, run `tabs wait-load "<what to do then>"` and end your turn: you are woken '
         "when the machine is back under the line.",
         f"</{HEAVY_TAG}>",
     ]

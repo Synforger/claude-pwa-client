@@ -4,7 +4,7 @@
 // A backend of its own runs with a platform root of the run and a settings file whose times are seconds; the machine's
 // load is only written in a sample file. The machine is first over the line (`stop`: the memory pressure is at the level
 // that stops new heavy runs, with no process loading the CPU). Then:
-//   - the backend is stopped, and `tabs load-wait` (its module, which is run the way the command runs it) is run with the
+//   - the backend is stopped, and `tabs wait-load` (its module, which is run the way the command runs it) is run with the
 //     backend down: it adds one row of kind `wait` to the record of stopped calls, and says so a second time for the
 //     same sentence instead of adding it again
 //   - the backend is started again over the same runtime folder: while the machine is over the line the tab is not woken
@@ -55,7 +55,7 @@ async function until(read, { timeout = 30_000, step = 500 } = {}) {
   }
 }
 
-test.describe('golden: load-wait across a stop of the backend', () => {
+test.describe('golden: wait-load across a stop of the backend', () => {
   test.describe.configure({ timeout: 150_000 })
   let backend
   let root
@@ -74,17 +74,17 @@ test.describe('golden: load-wait across a stop of the backend', () => {
   // What the command sees in the tab's shell: the platform root of the run and the tab's id, nothing of the real tab's.
   const loadWait = () => {
     const { PWA_SID: _own, PWA_PARENT_SID: _parent, AGENT_CHILD: _child, ...ambient } = process.env
-    return execFileSync(PYTHON, ['-m', 'backend.cli.load_wait', SENTENCE], {
+    return execFileSync(PYTHON, ['-m', 'backend.cli.wait_load', SENTENCE], {
       cwd: REPO, encoding: 'utf-8',
       env: { ...ambient, AGENT_PLATFORM_ROOT: root, CPC_DATA_DIR: backend.dataDir, PWA_SID: TAB } })
   }
 
   test.beforeAll(() => {
-    root = mkdtempSync(resolve(tmpdir(), 'cpc-load-wait-'))
+    root = mkdtempSync(resolve(tmpdir(), 'cpc-wait-load-'))
     mkdirSync(resolve(root, 'manifest'), { recursive: true })
     writeFileSync(resolve(root, 'manifest', 'load-line.toml'), SETTINGS)
     sample = resolve(root, 'sample.json')
-    backend = new PeerBackend({ name: 'load-wait', port: PORT,
+    backend = new PeerBackend({ name: 'wait-load', port: PORT,
       extraEnv: { AGENT_PLATFORM_ROOT: root, CPC_LOAD_SAMPLE_FILE: sample } })
   })
 

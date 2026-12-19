@@ -1,7 +1,7 @@
-"""`tabs load-wait "<what to do when the load is back>"`: a tab that decided to run a heavy thing once the machine is back
+"""`tabs wait-load "<what to do when the load is back>"`: a tab that decided to run a heavy thing once the machine is back
 under its load line asks to be woken then, and ends its turn.
 
-    tabs load-wait "<sentence>"
+    tabs wait-load "<sentence>"
                                 adds one row of kind `wait` to the record of stopped calls (C, `load-blocked.jsonl`);
                                 the load watch wakes the tab with the sentence once the machine is under the line
                                 (`backend/machine_load/load_watch.py`). Does nothing, and says so, when the line is
@@ -31,7 +31,7 @@ from backend.machine_load.line_config import read_line_config
 from backend.machine_load.line_judge import UNDER
 from backend.machine_load.line_state import read_line_state
 
-USAGE = 'tabs load-wait "<what to do when the load is back under the line>"'
+USAGE = 'tabs wait-load "<what to do when the load is back under the line>"'
 #: How much of the sentence is kept
 SENTENCE_CHARS = 300
 
@@ -43,7 +43,7 @@ ASKED = "線の下に戻ったら起こします"
 
 
 def run(argv: Sequence[str], env: Mapping[str, str] | None = None, *, now: float | None = None) -> int:
-    """Run `tabs load-wait` with `argv` (= the words after `load-wait`), in the environment `env` (the process's own when
+    """Run `tabs wait-load` with `argv` (= the words after `wait-load`), in the environment `env` (the process's own when
     not given) → the exit code."""
     env = os.environ if env is None else env
     sentence = argv[0].strip() if len(argv) == 1 else ""
