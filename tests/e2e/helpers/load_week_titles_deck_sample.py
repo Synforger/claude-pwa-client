@@ -3,7 +3,7 @@
 
     python load_week_titles_deck_sample.py <notebook file>
 
-Every title is made up and runs to about 30 full-width characters. Today holds a long event of two hours, a long event of 30 minutes (a box
+Every title is made up and runs to 30 full-width characters, ending with the mark `【終】`, so that a title that is cut shows no mark. Today holds a long event of two hours, a long event of 30 minutes (a box
 one line high), two long events at the same time, an event with a short title and a long one over the whole day; the days beside today (inside the same Monday-to-Sunday week) hold a long one each.
 A notebook that already has events is left as it is.
 """
@@ -22,6 +22,8 @@ from backend.deck.store.deck_database import DeckDatabase  # noqa: E402
 TITLE_LENGTH = 30
 LONG_SEEDS = ("読めるはずの長い予定の題名", "二つが同じ時刻に重なる題名", "三十分だけの短い枠の長い題名", "前の日にある長い予定の題名", "次の日にある長い予定の題名", "一日中ある長い予定の題名")
 SHORT_TITLE = "短い題"
+# The last characters of a long title: a title that is whole shows them.
+END_MARK = "【終】"
 
 # What each event is: the title, the hour it starts at (on the local day), its length in minutes and its day (0 today; BEFORE and AFTER are days of the same week beside it).
 BEFORE = "before"
@@ -38,7 +40,7 @@ LONG_TIMES = (
 
 
 def _long(seed: str) -> str:
-    return seed if seed == SHORT_TITLE else (seed * 3)[:TITLE_LENGTH]
+    return seed if seed == SHORT_TITLE else (seed * 3)[:TITLE_LENGTH - len(END_MARK)] + END_MARK
 
 
 def _day_offset(day: int | str, weekday: int) -> int:
