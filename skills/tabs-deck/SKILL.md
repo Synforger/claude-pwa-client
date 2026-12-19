@@ -151,7 +151,8 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **"Put it in the calendar"** is `tabs deck calendar add <title> <start> <end>`: times carry their offset
   (`2026-12-15T15:00:00+09:00`); a whole-day event is `--all-day` with dates (`2026-12-20 2026-12-23`, the end is the day after the
   last one). It is kept in the book's own calendar, shows on the operator's calendar screen and in `tabs deck calendar`, and is
-  not written to Google or any calendar outside. The title is judged by the guard as a row's words are. Read it back with
+  never written to Google; in a book that has a CalDAV key file (Apple's calendar and the like) it is written to that book's CalDAV
+  calendar `Deck` too, at once and by the patrol every ten minutes. The title is judged by the guard as a row's words are. Read it back with
   `tabs deck calendar <from> <to>` (with the same `--book`) before saying it is in.
 - The operator's own screens (list, today, week, "your turn") read the same rows; there is nothing to sync.
 

@@ -454,7 +454,7 @@ async def delete_label(request: Request, book: str, item: int, name: str, tab: s
 
 @router.post("/deck/calendar")
 async def post_calendar_entry(request: Request, body: PostDeckCalendarRequest) -> dict:
-    """Keep an event only Deck has in the book (nothing is written to a calendar outside). The title is judged as a row's words are."""
+    """Keep an event only Deck has in the book (never written to Google; a book with a CalDAV key file has the CalDAV patrol woken to write it to its CalDAV calendar too). The title is judged as a row's words are."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, body.book or default_book_name(caller))
     entry = await _write(declaration, body.title, lambda: calendar_service.add_deck_entry(

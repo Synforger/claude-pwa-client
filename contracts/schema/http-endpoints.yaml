@@ -2917,7 +2917,7 @@ endpoints:
 
   - method: POST
     path: /deck/calendar
-    description: "a tab adds an event only Deck has to the calendar of its book (a meeting no calendar holds; = `tabs deck calendar add`). Nothing is written to a calendar outside"
+    description: "a tab adds an event only Deck has to the calendar of its book (a meeting no calendar holds; = `tabs deck calendar add`). Nothing is written to Google; a book with a CalDAV key file has it written to its CalDAV calendar too (the patrol is woken, and a failure leaves the event in Deck)"
     request_body:
       type: object
       properties:
