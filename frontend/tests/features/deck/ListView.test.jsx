@@ -193,13 +193,13 @@ describe('what each row shows', () => {
   it('shows what a project\'s leaves estimate and have spent, the leaves only', async () => {
     const withMoney = (id, extra) => PERSONAL_ITEMS.map((item) => (item.id === id ? { ...item, ...extra } : item))
     respondWith([
-      ...withMoney(5, { estimate_head_usd: 50, estimate_children_usd: 50, estimate_hours: 50 }),
-      sampleRow(30, 'subtask', 5, 4, 'Leaf one', { estimate_head_usd: 1, estimate_children_usd: 2, estimate_hours: 1, actual_head_usd: 0.5, actual_children_usd: 0.25 }),
-      sampleRow(31, 'subtask', 5, 5, 'Leaf two', { estimate_head_usd: 3, estimate_children_usd: 6, estimate_hours: 2.5 }),
-    ].map((item) => (item.id === 6 ? { ...item, estimate_head_usd: 2, estimate_hours: 1.5 } : item)))
+      ...withMoney(5, { estimate_head_pct: 50, estimate_children_pct: 50, estimate_hours: 50 }),
+      sampleRow(30, 'subtask', 5, 4, 'Leaf one', { estimate_head_pct: 1, estimate_children_pct: 2, estimate_hours: 1, actual_head_pct: 0.5, actual_children_pct: 0.25 }),
+      sampleRow(31, 'subtask', 5, 5, 'Leaf two', { estimate_head_pct: 3, estimate_children_pct: 6, estimate_hours: 2.5 }),
+    ].map((item) => (item.id === 6 ? { ...item, estimate_head_pct: 2, estimate_hours: 1.5 } : item)))
     await show()
-    expect(textOf('Deck core', 'deck-list-estimate')).toBe('Plan $14 · 5h')
-    expect(textOf('Deck core', 'deck-list-actual')).toBe('Actual $0.75')
+    expect(textOf('Deck core', 'deck-list-estimate')).toBe('Plan 14.00% · 5h')
+    expect(textOf('Deck core', 'deck-list-actual')).toBe('Actual 0.75%')
     expect(within(rowOf('Deploy')).queryByTestId('deck-list-totals')).toBeNull()
   })
 

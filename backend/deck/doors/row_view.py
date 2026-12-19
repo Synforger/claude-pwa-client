@@ -26,7 +26,7 @@ def row_json(book: str, item: Item, labels: Sequence[str] = (), marks: Sequence[
 
 
 def amounts_json(amounts: Amounts | None) -> dict[str, float] | None:
-    return None if amounts is None else {"head_usd": amounts.head_usd, "children_usd": amounts.children_usd, "hours": amounts.hours}
+    return None if amounts is None else {"head_pct": amounts.head_pct, "children_pct": amounts.children_pct, "hours": amounts.hours}
 
 
 def totals_json(totals: Totals) -> dict[str, Any]:

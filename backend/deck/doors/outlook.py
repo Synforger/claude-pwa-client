@@ -1,7 +1,6 @@
 """The outlook for each account: its 7-day window now (when it resets and what is left of it, from the usage the statusline
-records), and what the rows due in that window are estimated at and have cost (`rules/outlook_window.py`). A window is
-the seven days that end at the account's `seven_day_resets_at`. The % are dollars over the account's yardstick (dollars
-that make 1% of the window, `usage_yardstick`), and none is given when the yardstick is not known. Reads only. Used by
+records), and what the rows due in that window are estimated at and have cost (`rules/outlook_window.py`), in % of the window. A window is
+the seven days that end at the account's `seven_day_resets_at`. Reads only. Used by
 `routes/deck.py` and `routes/deck_operator.py`.
 """
 from __future__ import annotations
@@ -9,14 +8,12 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Sequence
 
-from backend._common import config as _config
 from backend.accounts.tier_account_settings import TierTable, read_table
 from backend.deck.doors.tier_id import split_tier_id
 from backend.deck.rules.outlook_window import AccountFigures, Window, figures_by_account
 from backend.deck.rules.totals import Amounts
 from backend.deck.service import read_service
 from backend.deck.store.deck_database import DeckDatabase
-from backend.usage.record_cost import load_usd_per_percent
 from backend.usage.usage import latest_from_tail, read_all_rate_limits_tail
 
 WINDOW_DAYS = 7
@@ -61,22 +58,20 @@ def _end_of(seconds: object) -> datetime | None:
 def _entry(account: str, end: datetime | None, usage: dict[str, Any], figures: AccountFigures) -> dict[str, Any]:
     used = usage.get("seven_day_pct")
     used_pct = float(used) if isinstance(used, (int, float)) and not isinstance(used, bool) else None
-    per_pct = load_usd_per_percent(_config.USAGE_YARDSTICK_PATH, account)
     remaining = None if used_pct is None else max(0.0, 100.0 - used_pct)
-    open_pct = _pct(figures.planned_open, per_pct)
+    open_pct = _pct(figures.planned_open)
     return {"account": account,
             "window_start": (end - timedelta(days=WINDOW_DAYS)).isoformat() if end is not None else None,
             "window_end": end.isoformat() if end is not None else None,
-            "used_pct": used_pct, "remaining_pct": remaining, "usd_per_pct": per_pct,
-            "planned": _amounts(figures.planned, per_pct), "planned_open": _amounts(figures.planned_open, per_pct),
-            "actual": _amounts(figures.actual, per_pct), "rows": figures.rows,
-            "over": None if open_pct is None or remaining is None else open_pct > remaining}
+            "used_pct": used_pct, "remaining_pct": remaining,
+            "planned": _amounts(figures.planned), "planned_open": _amounts(figures.planned_open),
+            "actual": _amounts(figures.actual), "rows": figures.rows,
+            "over": None if remaining is None else open_pct > remaining}
 
 
-def _pct(amounts: Amounts, per_pct: float | None) -> float | None:
-    return None if per_pct is None else (amounts.head_usd + amounts.children_usd) / per_pct
+def _pct(amounts: Amounts) -> float:
+    return amounts.head_pct + amounts.children_pct
 
 
-def _amounts(amounts: Amounts, per_pct: float | None) -> dict[str, float | None]:
-    return {"head_usd": amounts.head_usd, "children_usd": amounts.children_usd, "hours": amounts.hours,
-            "pct": _pct(amounts, per_pct)}
+def _amounts(amounts: Amounts) -> dict[str, float]:
+    return {"head_pct": amounts.head_pct, "children_pct": amounts.children_pct, "hours": amounts.hours, "pct": _pct(amounts)}

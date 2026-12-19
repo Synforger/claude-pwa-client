@@ -1,8 +1,8 @@
 // Moving a card of the kanban: where a drop lands, what the backend's refusal asks for, and the values typed to meet it. No screen,
 // no request.
 
-export const ESTIMATE_FIELDS = ['estimate_head_usd', 'estimate_children_usd', 'estimate_hours']
-export const ACTUAL_FIELDS = ['actual_head_usd', 'actual_children_usd', 'actual_hours']
+export const ESTIMATE_FIELDS = ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']
+export const ACTUAL_FIELDS = ['actual_head_pct', 'actual_children_pct', 'actual_hours']
 export const EVIDENCE_FIELD = 'done_evidence'
 
 const MISSING = 'missing_field:'
@@ -43,7 +43,7 @@ export function readRefusal(codes) {
   }
 }
 
-/** A typed amount (dollars or hours) as a number, null when it is not a number of 0 or more (0 is a value). */
+/** A typed amount (% of the window, or hours) as a number, null when it is not a number of 0 or more (0 is a value). */
 export const amountOf = (text) => (AMOUNT.test(String(text ?? '').trim()) ? Number(String(text).trim()) : null)
 
 /**

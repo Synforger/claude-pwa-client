@@ -6,8 +6,8 @@ import { childrenByParent, isClosed } from './boardData.js'
 import { tierResolver } from './tierId.js'
 
 const OPERATOR = 'operator'
-const ESTIMATE_FIELDS = ['estimate_head_usd', 'estimate_children_usd', 'estimate_hours']
-const ACTUAL_FIELDS = ['actual_head_usd', 'actual_children_usd', 'actual_hours']
+const ESTIMATE_FIELDS = ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']
+const ACTUAL_FIELDS = ['actual_head_pct', 'actual_children_pct', 'actual_hours']
 
 /** @typedef {{ groups: Map<number | null, import('./boardData.js').Item[]>, byId: Map<number, import('./boardData.js').Item>, links: object[], tierOf: (item: object) => import('./tierId.js').Tier | null }} BookFacts */
 
@@ -24,9 +24,9 @@ function leafSum(item, groups, names) {
   return values.every((value) => value === null || value === undefined) ? null : values.map((value) => value || 0)
 }
 
-const toFigures = (sum) => (sum ? { usd: sum[0] + sum[1], hours: sum[2] } : null)
+const toFigures = (sum) => (sum ? { pct: sum[0] + sum[1], hours: sum[2] } : null)
 
-/** @returns {{ estimate: { usd: number, hours: number } | null, actual: { usd: number, hours: number } | null }} */
+/** @returns {{ estimate: { pct: number, hours: number } | null, actual: { pct: number, hours: number } | null }} */
 export function totalsOf(item, { groups }) {
   return { estimate: toFigures(leafSum(item, groups, ESTIMATE_FIELDS)), actual: toFigures(leafSum(item, groups, ACTUAL_FIELDS)) }
 }

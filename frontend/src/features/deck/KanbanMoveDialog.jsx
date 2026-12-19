@@ -7,7 +7,7 @@ import { useState } from 'react'
 import { ACTUAL_FIELDS, ESTIMATE_FIELDS, EVIDENCE_FIELD, canEnter, entryRequest, readRefusal } from './kanbanMove.js'
 import { useDialogEscape } from './useDialogEscape.js'
 
-const AMOUNT_LABEL = { head_usd: 'deck.kanban_field_head', children_usd: 'deck.kanban_field_children', hours: 'deck.kanban_field_hours' }
+const AMOUNT_LABEL = { head_pct: 'deck.kanban_field_head', children_pct: 'deck.kanban_field_children', hours: 'deck.kanban_field_hours' }
 
 function AmountGroup({ title, note, names, values, onChange, disabled, t }) {
   return (

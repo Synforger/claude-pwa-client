@@ -51,7 +51,7 @@ def build_proposals_sample(database: DeckDatabase, open_tab: str) -> None:
                   done_condition="本番で動く", purpose="操作者が使えるようにする", due=_day(16))
     for title, offset in (("帳面の表と規則", 1), ("タブの口", 2), ("あなたの番の列", 3), ("一覧と週と月", 4), ("票からの移し", 6)):
         make(deck, level=Level.TASK, parent_id=core if title != "票からの移し" else views, title=title, assignee=DECK_TIER,
-             done_condition=f"{title}が入って試験が通る", due=_day(offset), estimate_hours=3.0, estimate_head_usd=1.0, estimate_children_usd=2.0)
+             done_condition=f"{title}が入って試験が通る", due=_day(offset), estimate_hours=3.0, estimate_head_pct=1.0, estimate_children_pct=2.0)
     week = make(deck, level=Level.TASK, parent_id=views, title="週の画面", assignee=DECK_TIER, done_condition="週の画面が見本と同じになる", due=_day(5))
     moved = [i.id for i in read_service.list_items(database) if i.title == "票からの移し"][0]
     old_idea = make(deck, level=Level.TASK, parent_id=views, title="古い試作の画面", assignee=DECK_TIER, done_condition="試作を残す", due=_day(7))

@@ -69,13 +69,13 @@ def build_sample(database: DeckDatabase) -> SampleRows:
     project_client = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Deploy", owner=TIER_CLIENT,
                           deliverable="the signed app", done_condition="The app runs on the phone", purpose="Put Deck in a hand")
     task_done = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Write the plan", assignee=TIER_DECK,
-                     done_condition="The plan is in the repo", due="2026-12-15", estimate_hours=4.0, estimate_head_usd=1.0,
-                     estimate_children_usd=2.0)
+                     done_condition="The plan is in the repo", due="2026-12-15", estimate_hours=4.0, estimate_head_pct=0.04,
+                     estimate_children_pct=0.07)
     item_service.start_item(database, DECK_TAB, task_done, "session-plan")
-    item_service.record_actual(database, DECK_TAB, task_done, head_usd=1.5, children_usd=3.0, hours=3.5)
+    item_service.record_actual(database, DECK_TAB, task_done, head_pct=0.05, children_pct=0.1, hours=3.5)
     item_service.move_state(database, DECK_TAB, task_done, State.DONE, evidence="commit abc123")
     task_blocking = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Tables and rules", assignee=TIER_DECK,
-                         done_condition="The tests pass", estimate_hours=8.0, estimate_head_usd=4.0, estimate_children_usd=10.0,
+                         done_condition="The tests pass", estimate_hours=8.0, estimate_head_pct=0.14, estimate_children_pct=0.35,
                          due="2026-12-13")
     task_blocked = make(CLIENT_TAB.with_operator_said("put the deadline on this task"), level=Level.TASK, parent_id=project_deck, title="Doors for the tabs", assignee=TIER_CLIENT,
                         done_condition="`tabs deck mine` answers", deadline="2026-12-14", deadline_with="the operator",

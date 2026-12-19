@@ -1,8 +1,9 @@
-"""Filling the actuals of a row that is being done from the cost records of the conversations it was worked in: the head's dollars
-are what the conversations of the tab that took the row up cost in the stretch (`rules/actual_span.py`), the children's dollars what the child
-tabs it opened in the stretch (and theirs) cost, the hours the time that tab answered in it. Only the values the done
+"""Filling the actuals of a row that is being done from the cost records of the conversations it was worked in: the head's %
+is what the conversations of the tab that took the row up cost in the stretch (`rules/actual_span.py`), the children's % what the child
+tabs it opened in the stretch (and theirs) cost, the hours the time that tab answered in it. The cost in dollars is divided by the dollars that
+make 1% of the window of the account that pays it (`doors/yardstick.py`, the tier that holds the row), so what is written is a % and never dollars. Only the values the done
 was given none for are filled, so a value that was given wins, and each is a line of the record that says it was filled in by
-itself. When a value cannot be counted (no record, no price table, an answer with no price, a record in the stretch whose parent is
+itself. When a value cannot be counted (no record, no price table, no yardstick for the account, an answer with no price, a record in the stretch whose parent is
 not known) nothing is written for it and the reason is a code (`actuals_not_filled:<reason>`) that is added to the refusal that
 follows. Reads the conversation records and the price table; called by `routes/deck.py` and `routes/deck_operator.py`.
 """
@@ -16,15 +17,18 @@ from pathlib import Path
 from typing import Iterable, NamedTuple
 
 from backend._common import config as _config
+from backend.deck.doors.yardstick import Yardstick
 from backend.deck.item import ACTUAL_FIELDS
 from backend.deck.refused import Refused
 from backend.deck.rules import actual_span
 from backend.deck.rules.actual_span import WorkSpan
 from backend.deck.rules.dates import parse_time
+from backend.deck.rules.outlook_window import holder_of
 from backend.deck.rules.required_fields import entry_value_problems
 from backend.deck.service import item_service, read_service
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.store.scale import Scale
 from backend.deck.vocabulary import State
 from backend.deck.writer import Writer
 from backend.jsonl import history, jsonl_watcher, tab_records
@@ -33,7 +37,7 @@ from backend.usage import record_cost
 logger = logging.getLogger(__name__)
 
 CODE = "actuals_not_filled"
-USD_DECIMALS = 4
+PCT_DECIMALS = 4
 HOURS_DECIMALS = 4
 
 
@@ -41,8 +45,8 @@ HOURS_DECIMALS = 4
 class _Counted:
     """What the stretches of one done add up to. A value is None when it could not be counted, and `why` says why (by field)."""
 
-    head_usd: float | None = 0.0
-    children_usd: float | None = 0.0
+    head_cost: float | None = 0.0
+    children_cost: float | None = 0.0
     hours: float | None = 0.0
     why: dict[str, str] = field(default_factory=dict)
 
@@ -88,10 +92,25 @@ def fill_values(database: DeckDatabase, item_id: int, *, at: str | None = None) 
     if prices is None:
         return Fill({}, [f"{CODE}:no_price_table"])
     counted = _count(spans, prices)
-    values = {"actual_head_usd": counted.head_usd, "actual_children_usd": counted.children_usd, "actual_hours": counted.hours}
-    found = {name: round(value, USD_DECIMALS if name.endswith("_usd") else HOURS_DECIMALS)
+    items = read_service.list_items(database)
+    scales = Yardstick.read().scales_of(holder_of(item, {row.id: row for row in items}))
+    head_pct = _pct_of(counted, "actual_head_pct", counted.head_cost, scales.head)
+    children_pct = _pct_of(counted, "actual_children_pct", counted.children_cost, scales.children)
+    values = {"actual_head_pct": head_pct, "actual_children_pct": children_pct, "actual_hours": counted.hours}
+    found = {name: round(value, PCT_DECIMALS if name.endswith("_pct") else HOURS_DECIMALS)
              for name, value in values.items() if name in missing and value is not None}
     return Fill(found, [f"{CODE}:{counted.why[name]}" for name in ACTUAL_FIELDS if name in missing and name not in found and name in counted.why])
+
+
+def _pct_of(counted: _Counted, name: str, cost: float | None, scale: Scale) -> float | None:
+    """`cost` as a % of the window of `scale`; `None` when it was not counted (its reason is in `counted.why` already) or when the
+    yardstick does not give the scale, which is then the reason of the field `name`."""
+    if cost is None:
+        return None
+    pct = scale.pct_of(cost)
+    if pct is None:
+        counted.why[name] = "no_yardstick"
+    return pct
 
 
 def _count(spans: list[WorkSpan], prices: dict) -> _Counted:
@@ -99,15 +118,15 @@ def _count(spans: list[WorkSpan], prices: dict) -> _Counted:
     for span in spans:
         head = _head_records(span.tab)
         if not head:
-            counted.head_usd = counted.hours = None
-            counted.why.update(actual_head_usd="no_record", actual_hours="no_record")
+            counted.head_cost = counted.hours = None
+            counted.why.update(actual_head_pct="no_record", actual_hours="no_record")
         else:
-            usd, unpriced = record_cost.spent(head, [(span.start, span.end)], prices)
+            cost, unpriced = record_cost.spent(head, [(span.start, span.end)], prices)
             if unpriced:
-                counted.head_usd = None
-                counted.why["actual_head_usd"] = f"unpriced_answers:{unpriced}"
-            elif counted.head_usd is not None:
-                counted.head_usd += usd
+                counted.head_cost = None
+                counted.why["actual_head_pct"] = f"unpriced_answers:{unpriced}"
+            elif counted.head_cost is not None:
+                counted.head_cost += cost
             if counted.hours is not None:
                 counted.hours += actual_span.worked_hours(_answer_times(head), span)
         _count_children(counted, span, prices)
@@ -120,19 +139,19 @@ def _count_children(counted: _Counted, span: WorkSpan, prices: dict) -> None:
     unplaced = {row.path for row in tab_records.unplaced()
                 if row.tab != span.tab and row.tab not in known and _created_in(row.path, span)}
     if unplaced:
-        counted.children_usd = None
-        counted.why["actual_children_usd"] = f"unplaced_records:{len(unplaced)}"
+        counted.children_cost = None
+        counted.why["actual_children_pct"] = f"unplaced_records:{len(unplaced)}"
         return
     by_tab: dict[str, list[Path]] = {}
     for row in family:
         by_tab.setdefault(row.tab, []).append(row.path)
     included = [path for paths in by_tab.values() if any(_created_in(path, span) for path in paths) for path in paths]
-    usd, unpriced = record_cost.spent([path for path in included if path.is_file()], [(span.start, span.end)], prices)
+    cost, unpriced = record_cost.spent([path for path in included if path.is_file()], [(span.start, span.end)], prices)
     if unpriced:
-        counted.children_usd = None
-        counted.why["actual_children_usd"] = f"unpriced_answers:{unpriced}"
-    elif counted.children_usd is not None:
-        counted.children_usd += usd
+        counted.children_cost = None
+        counted.why["actual_children_pct"] = f"unpriced_answers:{unpriced}"
+    elif counted.children_cost is not None:
+        counted.children_cost += cost
 
 
 def _head_records(tab: str) -> list[Path]:

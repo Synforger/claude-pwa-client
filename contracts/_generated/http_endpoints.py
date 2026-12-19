@@ -938,8 +938,8 @@ class GetDeckItemsBookItemTotalsResponse(BaseModel):
     """GET /deck/items/{book}/{item}/totals response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    estimate: Optional[dict[str, Any]] = None  # {head_usd, children_usd, hours}; null when nothing is estimated
-    actual: Optional[dict[str, Any]] = None  # {head_usd, children_usd, hours}; null when nothing is done
+    estimate: Optional[dict[str, Any]] = None  # {head_pct, children_pct, hours}; null when nothing is estimated
+    actual: Optional[dict[str, Any]] = None  # {head_pct, children_pct, hours}; null when nothing is done
 
 
 class GetDeckMineResponse(BaseModel):
@@ -982,7 +982,7 @@ class PostDeckItemsRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tab: str  # the id of the tab that writes
     book: Optional[str] = None  # the book to write; left out, the tab's default book
-    fields: dict[str, Any]  # the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab
+    fields: dict[str, Any]  # the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_pct, estimate_children_pct, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab
     source: Optional[str] = None  # `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional`
     at: Optional[str] = None  # an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there
     operator_said: Optional[bool] = None  # write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words
@@ -1057,8 +1057,8 @@ class PostDeckItemsBookItemActualRequest(BaseModel):
     """POST /deck/items/{book}/{item}/actual request body"""
     model_config = ConfigDict(extra="forbid")
     tab: str
-    head_usd: Optional[float] = None
-    children_usd: Optional[float] = None
+    head_pct: Optional[float] = None
+    children_pct: Optional[float] = None
     hours: Optional[float] = None
     at: Optional[str] = None
 

@@ -11,8 +11,8 @@ export const TIER_CLIENT = 'agent_a:tiers/AP/tiers/Client'
 const fields = {
   description: null, purpose: null, owner: null, assignee: null, counterpart_tab: null, waiting_on: null, wait_condition: null,
   deliverable: null, done_condition: null, done_evidence: null, cancel_reason: null, next_step: null, start_planned: null, start_actual: null,
-  due: null, deadline: null, deadline_with: null, health: null, estimate_head_usd: null, estimate_children_usd: null, estimate_hours: null,
-  actual_head_usd: null, actual_children_usd: null, actual_hours: null, needs_human: false, conclusion: null, recommendation: null,
+  due: null, deadline: null, deadline_with: null, health: null, estimate_head_pct: null, estimate_children_pct: null, estimate_hours: null,
+  actual_head_pct: null, actual_children_pct: null, actual_hours: null, needs_human: false, conclusion: null, recommendation: null,
   candidates: [], answer: null, permanent_key: null, source_name: null, source_id: null, labels: [], marks: [], rank: null,
   created_at: '2026-12-10T09:00:00+09:00', updated_at: '2026-12-10T09:00:00+09:00', state: 'todo', book: 'personal',
 }
@@ -47,27 +47,27 @@ export const ITEMS_RESPONSE = {
   books: [{ name: 'personal', items: PERSONAL_ITEMS, links: [], health_advice: { 3: 'at_risk' } }],
 }
 
-const block = (head, children, hours, pct) => ({ head_usd: head, children_usd: children, hours, ...(pct === undefined ? {} : { pct }) })
+const block = (head, children, hours) => ({ head_pct: head, children_pct: children, hours, pct: head + children })
 
 export const OUTLOOK_RESPONSE = {
   ok: true,
   today: TODAY,
   accounts: [
     {
-      account: 'personal', window_start: null, window_end: new Date(2026, 11, 16, 18, 0).toISOString(), used_pct: 38, remaining_pct: 62, usd_per_pct: 18,
-      planned: block(5.5, 13, 12, 1), planned_open: block(4, 10, 8, 0.8), actual: block(1.5, 3, 3.5, 0.25), over: false, rows: 3,
+      account: 'personal', window_start: null, window_end: new Date(2026, 11, 16, 18, 0).toISOString(), used_pct: 38, remaining_pct: 62,
+      planned: block(0.5, 0.75, 12), planned_open: block(0.25, 0.5, 8), actual: block(0.1, 0.15, 3.5), over: false, rows: 3,
     },
     {
-      // No yardstick: only the dollars and the hours, no figure in %, and nothing to say whether the plan is over.
-      account: 'company', window_start: null, window_end: new Date(2026, 11, 17, 19, 0).toISOString(), used_pct: null, remaining_pct: null, usd_per_pct: null,
-      planned: block(2, 6, 5), planned_open: block(2, 6, 5), actual: block(0, 0, 0), over: null, rows: 1,
+      // An account whose usage is not known: no remaining, and nothing to say whether the plan is over.
+      account: 'company', window_start: null, window_end: new Date(2026, 11, 17, 19, 0).toISOString(), used_pct: null, remaining_pct: null,
+      planned: block(0.2, 0.6, 5), planned_open: block(0.2, 0.6, 5), actual: block(0, 0, 0), over: null, rows: 1,
     },
   ],
 }
 
 export const OVER_OUTLOOK = {
   ...OUTLOOK_RESPONSE,
-  accounts: [{ ...OUTLOOK_RESPONSE.accounts[0], remaining_pct: 0.5, planned_open: block(40, 80, 30, 6.7), over: true }],
+  accounts: [{ ...OUTLOOK_RESPONSE.accounts[0], remaining_pct: 0.5, planned_open: block(4, 8, 30), over: true }],
 }
 
 export const CALENDAR_RESPONSE = {

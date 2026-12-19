@@ -389,7 +389,7 @@ async def post_actual(request: Request, book: str, item: int, body: PostDeckItem
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     await _write(declaration, "", lambda: item_service.record_actual(
-        database, caller.writer, item, head_usd=body.head_usd, children_usd=body.children_usd, hours=body.hours, at=body.at))
+        database, caller.writer, item, head_pct=body.head_pct, children_pct=body.children_pct, hours=body.hours, at=body.at))
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
 
 

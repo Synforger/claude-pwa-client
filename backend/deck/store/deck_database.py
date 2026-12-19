@@ -15,6 +15,7 @@ from backend.deck.refused import Refused
 from backend.deck.rules.dates import format_time, parse_time
 from backend.deck.store import migrations
 from backend.deck.store.migration_list import MIGRATIONS
+from backend.deck.store.scale import ScaleSourceReader
 
 Clock = Callable[[], datetime]
 # How long a connection waits for a lock held by another process (the day's copy reads the file too).
@@ -37,10 +38,10 @@ class DeckDatabase:
 
     @classmethod
     def open(cls, path: Path | str, *, clock: Clock = utc_now,
-             migrations_to_take: Sequence[migrations.Migration] = MIGRATIONS) -> DeckDatabase:
+             migrations_to_take: Sequence[migrations.Migration] = MIGRATIONS, scale_source: ScaleSourceReader | None = None) -> DeckDatabase:
         """Open (and make, with its folder) the file at `path`, and take the steps of the tables it has not taken.
         `":memory:"` opens a file that lives only as long as the connection. `migrations_to_take` is for a test that
-        brings a file up in steps."""
+        brings a file up in steps. `scale_source` gives the yardstick to the step that turns dollars into % (see `store/scale.py`)."""
         text = str(path)
         if text != MEMORY_PATH:
             Path(text).parent.mkdir(parents=True, exist_ok=True)
@@ -50,7 +51,7 @@ class DeckDatabase:
             connection.execute("PRAGMA foreign_keys = ON")
             if text != MEMORY_PATH:
                 connection.execute("PRAGMA journal_mode = WAL")
-            migrations.apply_migrations(connection, migrations_to_take, format_time(clock()))
+            migrations.apply_migrations(connection, migrations_to_take, format_time(clock()), migrations.MigrationInputs(scale_source))
         except BaseException:
             connection.close()
             raise

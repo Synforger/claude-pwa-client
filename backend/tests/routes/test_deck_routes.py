@@ -482,9 +482,9 @@ def test_a_tab_starts_a_row_writes_its_actuals_orders_the_rows_and_ties_labels(d
     started = deck_env.client.post(f"/deck/items/personal/{ids['task']}/start", json={"tab": "ses_deck", "session_id": "conv-1"})
     assert started.json()["item"]["state"] == "doing"
     deck_env.client.post(f"/deck/items/personal/{ids['task']}/actual", json={
-        "tab": "ses_deck", "head_usd": 1.5, "children_usd": 0, "hours": 2})
+        "tab": "ses_deck", "head_pct": 1.5, "children_pct": 0, "hours": 2})
     totals = deck_env.client.get(f"/deck/items/personal/{ids['task']}/totals", params={"tab": "ses_deck"}).json()
-    assert totals["actual"] == {"head_usd": 1.5, "children_usd": 0.0, "hours": 2.0}
+    assert totals["actual"] == {"head_pct": 1.5, "children_pct": 0.0, "hours": 2.0}
     kinds = [event["kind"] for event in deck_env.client.get(f"/deck/items/personal/{ids['task']}/record", params={"tab": "ses_deck"}).json()["events"]]
     assert "started" in kinds and "actual_changed" in kinds
     second = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {

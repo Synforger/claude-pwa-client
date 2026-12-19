@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 
 from backend.deck.book_declaration import BookDeclaration
+from backend.deck.doors.yardstick import Yardstick
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.store.open_book import open_declared
 
@@ -20,7 +21,7 @@ def database_of(declaration: BookDeclaration) -> DeckDatabase:
     with _lock:
         found = _opened.get(declaration.database_file)
         if found is None:
-            found = _opened[declaration.database_file] = open_declared(declaration)
+            found = _opened[declaration.database_file] = open_declared(declaration, scale_source=Yardstick.read)
         return found
 
 

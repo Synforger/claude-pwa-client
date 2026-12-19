@@ -2,8 +2,8 @@ import { describe, it, expect } from 'vitest'
 import { blockersOf, bookFacts, progressOf, questionsOf, totalsOf } from '../../../src/features/deck/listStats.js'
 import { row } from './sampleBoard.js'
 
-const estimate = (head, children, hours) => ({ estimate_head_usd: head, estimate_children_usd: children, estimate_hours: hours })
-const actual = (head, children, hours) => ({ actual_head_usd: head, actual_children_usd: children, actual_hours: hours })
+const estimate = (head, children, hours) => ({ estimate_head_pct: head, estimate_children_pct: children, estimate_hours: hours })
+const actual = (head, children, hours) => ({ actual_head_pct: head, actual_children_pct: children, actual_hours: hours })
 
 const ITEMS = [
   row(1, 'goal', null, 1, 'Goal'),
@@ -22,8 +22,8 @@ const at = (id) => ITEMS.find((item) => item.id === id)
 
 describe('the totals of a row', () => {
   it('adds the leaves only: the lowest rows that hold a value, a task with estimated subtasks counting as them', () => {
-    expect(totalsOf(at(2), facts)).toEqual({ estimate: { usd: 12, hours: 4.5 }, actual: { usd: 1.75, hours: 0.5 } })
-    expect(totalsOf(at(3), facts).estimate).toEqual({ usd: 8, hours: 3 })
+    expect(totalsOf(at(2), facts)).toEqual({ estimate: { pct: 12, hours: 4.5 }, actual: { pct: 1.75, hours: 0.5 } })
+    expect(totalsOf(at(3), facts).estimate).toEqual({ pct: 8, hours: 3 })
   })
 
   it('has null where nothing is estimated or done under the row', () => {

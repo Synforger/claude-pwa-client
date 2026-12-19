@@ -1164,11 +1164,11 @@ export interface GetDeckItemsResponse {
       health?: "on_track" | "at_risk" | "late" | null
       /** the place among the rows of the same parent */
       position: number
-      estimate_head_usd?: number | null
-      estimate_children_usd?: number | null
+      estimate_head_pct?: number | null
+      estimate_children_pct?: number | null
       estimate_hours?: number | null
-      actual_head_usd?: number | null
-      actual_children_usd?: number | null
+      actual_head_pct?: number | null
+      actual_children_pct?: number | null
       actual_hours?: number | null
       needs_human?: boolean
       conclusion?: string | null
@@ -1232,11 +1232,11 @@ export interface GetDeckItemsBookItemResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -1280,7 +1280,7 @@ export interface GetDeckItemsBookItemResponse {
       external_db?: string | null
     })[]
   totals: {
-    /** {head_usd, children_usd, hours} added up from the leaves in and under the row; null when nothing is estimated */
+    /** {head_pct, children_pct, hours}, the % being shares of the 7-day window of the account that pays, added up from the leaves in and under the row; null when nothing is estimated */
     estimate?: Record<string, unknown> | null
     /** the same for the actuals */
     actual?: Record<string, unknown> | null
@@ -1303,9 +1303,9 @@ export interface GetDeckItemsBookItemRecordResponse {
 /** GET /deck/items/{book}/{item}/totals response */
 export interface GetDeckItemsBookItemTotalsResponse {
   ok: boolean
-  /** {head_usd, children_usd, hours}; null when nothing is estimated */
+  /** {head_pct, children_pct, hours}; null when nothing is estimated */
   estimate?: Record<string, unknown> | null
-  /** {head_usd, children_usd, hours}; null when nothing is done */
+  /** {head_pct, children_pct, hours}; null when nothing is done */
   actual?: Record<string, unknown> | null
 }
 
@@ -1348,11 +1348,11 @@ export interface GetDeckMineResponse {
       health?: "on_track" | "at_risk" | "late" | null
       /** the place among the rows of the same parent */
       position: number
-      estimate_head_usd?: number | null
-      estimate_children_usd?: number | null
+      estimate_head_pct?: number | null
+      estimate_children_pct?: number | null
       estimate_hours?: number | null
-      actual_head_usd?: number | null
-      actual_children_usd?: number | null
+      actual_head_pct?: number | null
+      actual_children_pct?: number | null
       actual_hours?: number | null
       needs_human?: boolean
       conclusion?: string | null
@@ -1427,11 +1427,11 @@ export interface GetDeckOrderResponse {
       health?: "on_track" | "at_risk" | "late" | null
       /** the place among the rows of the same parent */
       position: number
-      estimate_head_usd?: number | null
-      estimate_children_usd?: number | null
+      estimate_head_pct?: number | null
+      estimate_children_pct?: number | null
       estimate_hours?: number | null
-      actual_head_usd?: number | null
-      actual_children_usd?: number | null
+      actual_head_pct?: number | null
+      actual_children_pct?: number | null
       actual_hours?: number | null
       needs_human?: boolean
       conclusion?: string | null
@@ -1499,11 +1499,11 @@ export interface GetDeckReviewResponse {
         health?: "on_track" | "at_risk" | "late" | null
         /** the place among the rows of the same parent */
         position: number
-        estimate_head_usd?: number | null
-        estimate_children_usd?: number | null
+        estimate_head_pct?: number | null
+        estimate_children_pct?: number | null
         estimate_hours?: number | null
-        actual_head_usd?: number | null
-        actual_children_usd?: number | null
+        actual_head_pct?: number | null
+        actual_children_pct?: number | null
         actual_hours?: number | null
         needs_human?: boolean
         conclusion?: string | null
@@ -1550,7 +1550,7 @@ export interface PostDeckItemsRequest {
   tab: string
   /** the book to write; left out, the tab's default book */
   book?: string | null
-  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
+  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_pct, estimate_children_pct, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
   fields: Record<string, unknown>
   /** `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional` */
   source?: string | null
@@ -1603,11 +1603,11 @@ export interface PostDeckItemsResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -1686,11 +1686,11 @@ export interface PatchDeckItemsBookItemResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -1771,11 +1771,11 @@ export interface PostDeckItemsBookItemStateResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -1849,11 +1849,11 @@ export interface PostDeckItemsBookItemStartResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -1884,8 +1884,8 @@ export interface PostDeckItemsBookItemStartResponse {
 /** POST /deck/items/{book}/{item}/actual request body */
 export interface PostDeckItemsBookItemActualRequest {
   tab: string
-  head_usd?: number | null
-  children_usd?: number | null
+  head_pct?: number | null
+  children_pct?: number | null
   hours?: number | null
   at?: string | null
 }
@@ -1926,11 +1926,11 @@ export interface PostDeckItemsBookItemActualResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -2003,11 +2003,11 @@ export interface PostDeckItemsBookItemAnswerResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -2085,11 +2085,11 @@ export interface PostDeckItemsBookReorderResponse {
       health?: "on_track" | "at_risk" | "late" | null
       /** the place among the rows of the same parent */
       position: number
-      estimate_head_usd?: number | null
-      estimate_children_usd?: number | null
+      estimate_head_pct?: number | null
+      estimate_children_pct?: number | null
       estimate_hours?: number | null
-      actual_head_usd?: number | null
-      actual_children_usd?: number | null
+      actual_head_pct?: number | null
+      actual_children_pct?: number | null
       actual_hours?: number | null
       needs_human?: boolean
       conclusion?: string | null
@@ -2171,11 +2171,11 @@ export interface PostDeckProposalsBookRowsResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -2396,11 +2396,11 @@ export interface PostDeckDecisionsResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -2441,13 +2441,11 @@ export interface GetDeckOutlookResponse {
       used_pct?: number | null
       /** 100 less used_pct */
       remaining_pct?: number | null
-      /** dollars that make 1% of the account's window (the usage yardstick file); null when it is not known, and then no figure in % is given */
-      usd_per_pct?: number | null
-      /** {head_usd, children_usd, hours, pct}: the estimates of the rows with a due in the window, cancelled ones left out */
+      /** {head_pct, children_pct, hours, pct}: in % of the account's window, the estimates of the rows with a due in the window, cancelled ones left out */
       planned: Record<string, unknown>
       /** the same for the rows not done yet: what is still to be spent */
       planned_open: Record<string, unknown>
-      /** {head_usd, children_usd, hours, pct}: what the same rows have cost so far */
+      /** {head_pct, children_pct, hours, pct}: in % of the account's window, what the same rows have cost so far */
       actual: Record<string, unknown>
       /** true when planned_open is more than remaining_pct; null when that cannot be said */
       over?: boolean | null
@@ -2540,11 +2538,11 @@ export interface GetDeckOperatorYourTurnResponse {
         health?: "on_track" | "at_risk" | "late" | null
         /** the place among the rows of the same parent */
         position: number
-        estimate_head_usd?: number | null
-        estimate_children_usd?: number | null
+        estimate_head_pct?: number | null
+        estimate_children_pct?: number | null
         estimate_hours?: number | null
-        actual_head_usd?: number | null
-        actual_children_usd?: number | null
+        actual_head_pct?: number | null
+        actual_children_pct?: number | null
         actual_hours?: number | null
         needs_human?: boolean
         conclusion?: string | null
@@ -2616,11 +2614,11 @@ export interface GetDeckOperatorYourTurnResponse {
         health?: "on_track" | "at_risk" | "late" | null
         /** the place among the rows of the same parent */
         position: number
-        estimate_head_usd?: number | null
-        estimate_children_usd?: number | null
+        estimate_head_pct?: number | null
+        estimate_children_pct?: number | null
         estimate_hours?: number | null
-        actual_head_usd?: number | null
-        actual_children_usd?: number | null
+        actual_head_pct?: number | null
+        actual_children_pct?: number | null
         actual_hours?: number | null
         needs_human?: boolean
         conclusion?: string | null
@@ -2712,11 +2710,11 @@ export interface GetDeckOperatorYourTurnResponse {
             health?: "on_track" | "at_risk" | "late" | null
             /** the place among the rows of the same parent */
             position: number
-            estimate_head_usd?: number | null
-            estimate_children_usd?: number | null
+            estimate_head_pct?: number | null
+            estimate_children_pct?: number | null
             estimate_hours?: number | null
-            actual_head_usd?: number | null
-            actual_children_usd?: number | null
+            actual_head_pct?: number | null
+            actual_children_pct?: number | null
             actual_hours?: number | null
             needs_human?: boolean
             conclusion?: string | null
@@ -2815,11 +2813,11 @@ export interface GetDeckOperatorChangesResponse {
         health?: "on_track" | "at_risk" | "late" | null
         /** the place among the rows of the same parent */
         position: number
-        estimate_head_usd?: number | null
-        estimate_children_usd?: number | null
+        estimate_head_pct?: number | null
+        estimate_children_pct?: number | null
         estimate_hours?: number | null
-        actual_head_usd?: number | null
-        actual_children_usd?: number | null
+        actual_head_pct?: number | null
+        actual_children_pct?: number | null
         actual_hours?: number | null
         needs_human?: boolean
         conclusion?: string | null
@@ -2902,11 +2900,11 @@ export interface GetDeckOperatorItemsResponse {
           health?: "on_track" | "at_risk" | "late" | null
           /** the place among the rows of the same parent */
           position: number
-          estimate_head_usd?: number | null
-          estimate_children_usd?: number | null
+          estimate_head_pct?: number | null
+          estimate_children_pct?: number | null
           estimate_hours?: number | null
-          actual_head_usd?: number | null
-          actual_children_usd?: number | null
+          actual_head_pct?: number | null
+          actual_children_pct?: number | null
           actual_hours?: number | null
           needs_human?: boolean
           conclusion?: string | null
@@ -2966,13 +2964,11 @@ export interface GetDeckOperatorOutlookResponse {
       used_pct?: number | null
       /** 100 less used_pct */
       remaining_pct?: number | null
-      /** dollars that make 1% of the account's window (the usage yardstick file); null when it is not known, and then no figure in % is given */
-      usd_per_pct?: number | null
-      /** {head_usd, children_usd, hours, pct}: the estimates of the rows with a due in the window, cancelled ones left out */
+      /** {head_pct, children_pct, hours, pct}: in % of the account's window, the estimates of the rows with a due in the window, cancelled ones left out */
       planned: Record<string, unknown>
       /** the same for the rows not done yet: what is still to be spent */
       planned_open: Record<string, unknown>
-      /** {head_usd, children_usd, hours, pct}: what the same rows have cost so far */
+      /** {head_pct, children_pct, hours, pct}: in % of the account's window, what the same rows have cost so far */
       actual: Record<string, unknown>
       /** true when planned_open is more than remaining_pct; null when that cannot be said */
       over?: boolean | null
@@ -3044,11 +3040,11 @@ export interface PostDeckOperatorAnswerResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -3171,11 +3167,11 @@ export interface PostDeckOperatorConfirmResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -3268,11 +3264,11 @@ export interface PostDeckOperatorItemsResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -3342,11 +3338,11 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -3420,11 +3416,11 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     health?: "on_track" | "at_risk" | "late" | null
     /** the place among the rows of the same parent */
     position: number
-    estimate_head_usd?: number | null
-    estimate_children_usd?: number | null
+    estimate_head_pct?: number | null
+    estimate_children_pct?: number | null
     estimate_hours?: number | null
-    actual_head_usd?: number | null
-    actual_children_usd?: number | null
+    actual_head_pct?: number | null
+    actual_children_pct?: number | null
     actual_hours?: number | null
     needs_human?: boolean
     conclusion?: string | null
@@ -3495,11 +3491,11 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       health?: "on_track" | "at_risk" | "late" | null
       /** the place among the rows of the same parent */
       position: number
-      estimate_head_usd?: number | null
-      estimate_children_usd?: number | null
+      estimate_head_pct?: number | null
+      estimate_children_pct?: number | null
       estimate_hours?: number | null
-      actual_head_usd?: number | null
-      actual_children_usd?: number | null
+      actual_head_pct?: number | null
+      actual_children_pct?: number | null
       actual_hours?: number | null
       needs_human?: boolean
       conclusion?: string | null

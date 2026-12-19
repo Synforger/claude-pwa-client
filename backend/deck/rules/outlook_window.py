@@ -1,7 +1,7 @@
 """What is planned and what has been spent in the 7-day window of each account: the leaves of the rows (the lowest rows that
 hold an estimate or an actual) are counted in the window their due day falls in (the leaf's own due, else that of the nearest
-row above it that has one), for the account of the tab that holds them: dollars of the head and hours to the `head`
-account of the holder's tier, dollars of the children to its `child` account. A window is a half-open run of days
+row above it that has one), for the account of the tab that holds them: the head's % and the hours to the `head`
+account of the holder's tier, the children's % to its `child` account (a % is a share of that account's 7-day window). A window is a half-open run of days
 `[start, end)`. A cancelled row, and what lies under it, is left out. Pure. Used by `doors/outlook.py`.
 """
 from __future__ import annotations
@@ -55,7 +55,7 @@ def figures_by_account(items: Sequence[Item], windows: Mapping[str, Window], acc
     found: dict[str, AccountFigures] = {account: AccountFigures() for account in windows}
     for leaf in _leaves(None, children):
         day = parse_date(_inherited(leaf, by_id, "due"))
-        tier = _holder(leaf, by_id)
+        tier = holder_of(leaf, by_id)
         if day is None or tier is None:
             continue
         head_account, child_account = accounts_of(tier)
@@ -66,13 +66,13 @@ def figures_by_account(items: Sequence[Item], windows: Mapping[str, Window], acc
 
 
 def _split(leaf: Item, head_account: str | None, child_account: str | None) -> list[tuple[str, AccountFigures]]:
-    """The part of the leaf each of its accounts takes: the head's dollars and the hours go to the head account, the children's
-    dollars to the child account."""
-    estimate = Amounts(leaf.estimate_head_usd or 0.0, leaf.estimate_children_usd or 0.0, leaf.estimate_hours or 0.0)
-    actual = Amounts(leaf.actual_head_usd or 0.0, leaf.actual_children_usd or 0.0, leaf.actual_hours or 0.0)
+    """The part of the leaf each of its accounts takes: the head's % and the hours go to the head account, the children's
+    % to the child account."""
+    estimate = Amounts(leaf.estimate_head_pct or 0.0, leaf.estimate_children_pct or 0.0, leaf.estimate_hours or 0.0)
+    actual = Amounts(leaf.actual_head_pct or 0.0, leaf.actual_children_pct or 0.0, leaf.actual_hours or 0.0)
     done = leaf.state is State.DONE
-    head = Amounts(estimate.head_usd, 0.0, estimate.hours), Amounts(actual.head_usd, 0.0, actual.hours)
-    child = Amounts(0.0, estimate.children_usd, 0.0), Amounts(0.0, actual.children_usd, 0.0)
+    head = Amounts(estimate.head_pct, 0.0, estimate.hours), Amounts(actual.head_pct, 0.0, actual.hours)
+    child = Amounts(0.0, estimate.children_pct, 0.0), Amounts(0.0, actual.children_pct, 0.0)
     parts = []
     for account, (planned, spent) in ((head_account, head), (child_account, child)):
         if account is not None:
@@ -108,7 +108,7 @@ def _inherited(item: Item, by_id: Mapping[int | None, Item], name: str) -> str |
     return None
 
 
-def _holder(item: Item, by_id: Mapping[int | None, Item]) -> str | None:
+def holder_of(item: Item, by_id: Mapping[int | None, Item]) -> str | None:
     """The tier that holds the leaf: its assignee, else the assignee, else the owner, of the nearest row above. A leaf the
     operator holds is the operator's time, spent from no account."""
     current: Item | None = item

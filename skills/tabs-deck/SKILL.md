@@ -26,9 +26,9 @@ tabs deck show <id> | record <id> | totals <id>     one row in full / what happe
 tabs deck list [--assignee me|operator|<tier>] [--level L] [--state open|all|<state>] [--parent N] [--label X]
 tabs deck add <goal|project|task|subtask> <title> --parent N --assignee me --done-condition "..." [--due D] [--estimate-hours H] [--request <text|@file>] [--next-step "..."] ...
 tabs deck set <id> --<field> <value> ...
-tabs deck start <id> [--estimate-head-usd $] [--estimate-children-usd $] [--estimate-hours H]
+tabs deck start <id> [--estimate-head-pct %] [--estimate-children-pct %] [--estimate-hours H]
                                        take it up: it becomes `doing` and this conversation is written down (the actuals are counted from here)
-tabs deck done <id> --evidence <text|@file> [--actual-head-usd $] [--actual-children-usd $] [--actual-hours H]
+tabs deck done <id> --evidence <text|@file> [--actual-head-pct %] [--actual-children-pct %] [--actual-hours H]
                                        a task is done only with its proof (a commit, a PR, a URL, a file) and its three actuals
                                        (an actual left out is counted from the records of the tab, see below)
 tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
@@ -36,7 +36,7 @@ tabs deck ask <title> --under <task id> --due D --recommendation R --candidates 
 tabs deck answer <id> <text|@file> [--operator-said]
                                        write the answer the operator gave you in this conversation, and close the row. A row that only a
                                        human may answer (--box3) takes it only with --operator-said (see below)
-tabs deck actual <id> --head $ --children $ --hours H
+tabs deck actual <id> --head-pct % --children-pct % --hours H
 tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / unlabel / reorder
 tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each with  --proposal <name> --summary "what it does" --reason "why" --context <text|@file>
                                        put it forward as a proposal for the operator to decide instead of writing it (below). A bundle that
@@ -82,8 +82,8 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **Every text you write is judged by the guard** as a message to the place of the book: a refusal names the
   reason and the lines that hit, and nothing is written. Say it in words that fit the boundary the book belongs to.
 - **Estimates at the start, actuals at the end.** A task or subtask is taken up (`start`: when it enters `doing`) only with its three estimates
-  (`--estimate-head-usd`, `--estimate-children-usd`, `--estimate-hours`; the dollars the head and the children are expected to cost, and the hours) and
-  done (when it enters `done`) only with its three actuals (`--actual-head-usd`, `--actual-children-usd`, `--actual-hours`). Only the
+  (`--estimate-head-pct`, `--estimate-children-pct`, `--estimate-hours`; the share of the 7-day window of its account, in %, that the head and the children are expected to use, and the hours; `0.30` is 0.30%, never dollars) and
+  done (when it enters `done`) only with its three actuals (`--actual-head-pct`, `--actual-children-pct`, `--actual-hours`). Only the
   move is asked, not a row that is already there: other fields of a row in `doing` may be mended. Give them in the same command
   (written first; if they are refused the state does not move) or write them before with `set` / `actual`. A missing one is refused as
   `missing_field:<name>`; 0 is a value. A provisional row, a question of the operator's and a standing row are not asked.

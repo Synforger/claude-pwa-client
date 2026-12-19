@@ -24,6 +24,14 @@ NUMBER_FIELDS = {*ESTIMATE_FIELDS, *ACTUAL_FIELDS}
 # key is the one the call writes them under (an actual goes to the door of the actuals, which names it without `actual_`).
 ESTIMATE_OPTIONS = {f"--{name.replace('_', '-')}": name for name in ESTIMATE_FIELDS}
 ACTUAL_OPTIONS = {f"--{name.replace('_', '-')}": name.removeprefix("actual_") for name in ACTUAL_FIELDS}
+# `actual` takes its two amounts in % of the 7-day window under these names.
+ACTUAL_NOW_OPTIONS = ("--head-pct", "--children-pct")
+# What an option that counted dollars (before the amounts became %) is told to write instead: the option that takes its place.
+RENAMED_DOLLAR_OPTIONS = {
+    "--estimate-head-usd": "--estimate-head-pct", "--estimate-children-usd": "--estimate-children-pct",
+    "--actual-head-usd": "--actual-head-pct", "--actual-children-usd": "--actual-children-pct",
+    "--head": "--head-pct", "--children": "--children-pct",
+}
 SWITCH_FIELDS = {"needs_human"}
 # `add` takes the first words of a request (the field `request_text`, which no later write changes); `ask` takes `--box3`, which
 # stands the question as one only a human answers (`needs_human`).
@@ -82,6 +90,8 @@ def _options(words: list[str], valued: set[str], switches: set[str] = frozenset(
             if index >= len(words):
                 raise BadWords(f"{word} の値がありません")
             given[word], index = _text(words[index]), index + 1
+        elif word in RENAMED_DOLLAR_OPTIONS and RENAMED_DOLLAR_OPTIONS[word] in valued:
+            raise BadWords(f"{word} は使えません (量はその口座の 7 日枠の % で書きます)。 % の引数 {RENAMED_DOLLAR_OPTIONS[word]} で書いてください")
         elif word.startswith("--"):
             raise BadWords(f"使えない・重複した・値の足りない指定です: {word}")
         else:
@@ -248,7 +258,7 @@ def _state(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
     if len(plain) != 1:
         raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>] [--due <日>]"
                        + (" [--reason <取りやめの理由> --proposal <束の名> --summary <何をする提案か> --context <会話の要点>]" if word == "cancel" else "")
-                       + (" --evidence <文か @file> [--actual-head-usd <$>] [--actual-children-usd <$>] [--actual-hours <時間>]"
+                       + (" --evidence <文か @file> [--actual-head-pct <%>] [--actual-children-pct <%>] [--actual-hours <時間>]"
                           if word == "done" else ""))
     given, (item,) = _rows(given, plain[0])
     _proposal_only(given, "--summary", "--context")
@@ -273,7 +283,7 @@ def _start(rest: list[str], tab: str, session: str | None) -> Plan:
     plain, given, _ = _options(rest, {"--book", "--at", "--session", *ESTIMATE_OPTIONS})
     if len(plain) != 1:
         raise BadWords("使い方: tabs deck start <番号> [--book <名>] [--session <会話の id>] "
-                       "[--estimate-head-usd <$>] [--estimate-children-usd <$>] [--estimate-hours <時間>]")
+                       "[--estimate-head-pct <%>] [--estimate-children-pct <%>] [--estimate-hours <時間>]")
     conversation = given.get("--session") or session
     if not conversation:
         raise BadWords("この会話の id (CLAUDE_CODE_SESSION_ID) が分かりません。 --session で渡してください")
@@ -285,12 +295,12 @@ def _start(rest: list[str], tab: str, session: str | None) -> Plan:
 
 
 def _actual(rest: list[str], tab: str, session: str | None) -> Plan:
-    plain, given, _ = _options(rest, {"--book", "--at", "--head", "--children", "--hours"})
-    if len(plain) != 1 or not {"--head", "--children", "--hours"} & given.keys():
-        raise BadWords("使い方: tabs deck actual <番号> [--book <名>] [--head <$>] [--children <$>] [--hours <時間>]")
+    plain, given, _ = _options(rest, {"--book", "--at", *ACTUAL_NOW_OPTIONS, "--hours"})
+    if len(plain) != 1 or not {*ACTUAL_NOW_OPTIONS, "--hours"} & given.keys():
+        raise BadWords("使い方: tabs deck actual <番号> [--book <名>] [--head-pct <%>] [--children-pct <%>] [--hours <時間>]")
     given, (item,) = _rows(given, plain[0])
     body = {"tab": tab, **{key: _real(given[name], name) for key, name in
-                           (("head_usd", "--head"), ("children_usd", "--children"), ("hours", "--hours")) if name in given},
+                           (("head_pct", "--head-pct"), ("children_pct", "--children-pct"), ("hours", "--hours")) if name in given},
             **_given(given, at="--at")}
     return Plan("POST", _item_path(item, given, "/actual"), body)
 

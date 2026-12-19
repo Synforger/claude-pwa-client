@@ -12,14 +12,14 @@ from backend.deck.item import ACTUAL_FIELDS, ESTIMATE_FIELDS, Item
 
 @dataclass(frozen=True, slots=True)
 class Amounts:
-    """The three numbers kept for a row: dollars of the head, dollars of the children, hours."""
+    """The three numbers kept for a row: the head's share and the children's share of the 7-day window of their account (in %), and hours."""
 
-    head_usd: float = 0.0
-    children_usd: float = 0.0
+    head_pct: float = 0.0
+    children_pct: float = 0.0
     hours: float = 0.0
 
     def plus(self, other: Amounts) -> Amounts:
-        return Amounts(self.head_usd + other.head_usd, self.children_usd + other.children_usd, self.hours + other.hours)
+        return Amounts(self.head_pct + other.head_pct, self.children_pct + other.children_pct, self.hours + other.hours)
 
 
 @dataclass(frozen=True, slots=True)

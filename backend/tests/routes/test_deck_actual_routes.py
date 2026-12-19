@@ -8,11 +8,12 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from backend.deck.doors import actual_fill
+from backend.deck.store.scale import RowScales, Scale
 from backend.jsonl import tab_records
 from backend.tests.deck.deck_env import deck_env, make_tree  # noqa: F401
 
 T0 = datetime(2026, 12, 13, 9, 0, tzinfo=timezone.utc)
-ESTIMATES = {"estimate_head_usd": 1.0, "estimate_children_usd": 1.0, "estimate_hours": 1.0}
+ESTIMATES = {"estimate_head_pct": 1.0, "estimate_children_pct": 1.0, "estimate_hours": 1.0}
 
 
 def iso(minutes: int) -> str:
@@ -34,6 +35,8 @@ def _counting(deck_env, tmp_path, monkeypatch) -> None:
     monkeypatch.setattr(actual_fill, "history", SimpleNamespace(ended=lambda tab: []))
     monkeypatch.setattr(actual_fill, "jsonl_watcher", SimpleNamespace(get_jsonl_for=lambda tab: None))
     monkeypatch.setattr(tab_records, "TAB_RECORDS_PATH", tmp_path / "tab_records.jsonl")
+    one_dollar = Scale("personal", 1.0)  # one dollar makes 1% of the window, so the records' cost in dollars is the same number in %
+    monkeypatch.setattr(actual_fill, "Yardstick", SimpleNamespace(read=lambda: SimpleNamespace(scales_of=lambda holder: RowScales(one_dollar, one_dollar))))
     tab_records.add("ses_deck", _record(tmp_path, "sess-a", [(5, 100_000), (15, 100_000)]))
 
 
@@ -52,7 +55,7 @@ def test_a_done_with_no_actuals_is_filled_from_the_records_by_the_tabs_door(deck
     done = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "done", "evidence": "commit", "at": iso(50)})
     assert done.status_code == 200 and done.json()["item"]["state"] == "done"
     item = done.json()["item"]
-    assert (item["actual_head_usd"], item["actual_children_usd"], item["actual_hours"]) == (2.0, 0.0, 0.25)
+    assert (item["actual_head_pct"], item["actual_children_pct"], item["actual_hours"]) == (2.0, 0.0, 0.25)
     record = deck_env.client.get(f"/deck/items/personal/{row}/record", params={"tab": "ses_deck"}).json()
     assert [line["payload"].get("auto") for line in record["events"] if line["kind"] == "actual_changed"] == ["cost_record"] * 3
 
@@ -63,14 +66,14 @@ def test_a_value_given_to_the_done_stays_and_the_others_are_filled(deck_env, tmp
     assert deck_env.client.post(f"/deck/items/personal/{row}/actual", json={"tab": "ses_deck", "hours": 7.0}).status_code == 200
     done = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "done", "evidence": "commit", "at": iso(50)})
     item = done.json()["item"]
-    assert (item["actual_head_usd"], item["actual_hours"]) == (2.0, 7.0)
+    assert (item["actual_head_pct"], item["actual_hours"]) == (2.0, 7.0)
 
 
 def test_the_operators_done_is_filled_the_same_way(deck_env, tmp_path, monkeypatch):
     _counting(deck_env, tmp_path, monkeypatch)
     row = _taken_up(deck_env)
     done = deck_env.screen.post(f"/deck/operator/items/personal/{row}/state", json={"to": "done", "evidence": "seen", "at": iso(50)})
-    assert done.status_code == 200 and done.json()["item"]["actual_head_usd"] == 2.0
+    assert done.status_code == 200 and done.json()["item"]["actual_head_pct"] == 2.0
 
 
 def test_a_refused_done_says_why_the_actuals_could_not_be_counted(deck_env):
@@ -78,6 +81,6 @@ def test_a_refused_done_says_why_the_actuals_could_not_be_counted(deck_env):
     done = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "done", "evidence": "commit", "at": iso(50)})
     detail = done.json()["detail"]
     assert done.status_code == 400 and detail["code"] == "deck_refused"
-    assert detail["params"]["codes"] == ["missing_field:actual_head_usd", "missing_field:actual_children_usd", "missing_field:actual_hours",
+    assert detail["params"]["codes"] == ["missing_field:actual_head_pct", "missing_field:actual_children_pct", "missing_field:actual_hours",
                                          "actuals_not_filled:no_price_table"]
     assert "実績を記録から入れられませんでした: cost の単価の表が読めなかった" in detail["message"]
