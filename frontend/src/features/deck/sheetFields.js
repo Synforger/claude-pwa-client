@@ -83,6 +83,7 @@ export function sheetFields(item, { t, today, byId, links, advice, withAgent }) 
     { key: 'cancel_reason', lines: lines(item.cancel_reason) },
     { key: 'request_text', lines: lines(item.request_text) },
     { key: 'work_path', lines: lines(item.work_path) },
+    { key: 'question_due', lines: lines(dayText(item.question_due, today)) },
     { key: 'marks', lines: (item.marks ?? []).map((mark) => t(`deck.mark_${mark}`)) },
     { key: 'done_at', lines: lines(item.done_at && timeText(item.done_at)) },
     { key: 'created_at', lines: lines(item.created_at && timeText(item.created_at)) },

@@ -5,7 +5,7 @@ import ja from '../../../src/i18n/ja.json'
 import en from '../../../src/i18n/en.json'
 import { summaryLines } from '../../../src/features/deck/rowSummary.js'
 import { rowOf } from '../../../src/features/deck/yourTurnRow.js'
-import { OPEN_TALK, QUESTION } from './sampleYourTurn.js'
+import { OPEN_TALK, QUESTION, TASK_QUESTION } from './sampleYourTurn.js'
 
 const tOf = (words) => (key, params = {}) => String(words[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? ''))
 const tJa = tOf(ja)
@@ -41,5 +41,20 @@ describe('the sentences of a row', () => {
     const lines = summaryLines(bare, tEn)
     expect(lines.map((line) => line.name)).toEqual(['ask'])
     expect(lines[0].text).toBe("agent_a asks 'How should the week look on a phone?' within Ship Deck › Deck core › Tables and rules.")
+  })
+})
+
+describe('the sentences of a task that asks', () => {
+  it('names the question, the task and the way, in both languages, and the days are the question\'s', () => {
+    const row = rowOf(TASK_QUESTION, TODAY)
+    expect(summaryLines(row, tEn)[0].text).toBe("AP / Deck asks 'Which seat to buy?' on the task 'Build the seat' within Ship Deck › Deck core.")
+    expect(summaryLines(row, tJa)[0].text).toBe('AP / Deckが、Ship Deck › Deck core の中のタスク『Build the seat』で『Which seat to buy?』を訊いています。')
+    expect(summaryLines(row, tEn).map((line) => line.name)).toEqual(['ask', 'conclusion', 'offer'])
+    expect(summaryLines(row, tEn)[2].text).toContain('Due: 12/14')
+  })
+
+  it('drops the tier and the way when the row has none', () => {
+    const row = rowOf({ item: { ...TASK_QUESTION.item, assignee: null }, path: [] }, TODAY)
+    expect(summaryLines(row, tEn)[0].text).toBe("Asks 'Which seat to buy?' on the task 'Build the seat'.")
   })
 })

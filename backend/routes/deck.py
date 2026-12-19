@@ -17,7 +17,7 @@ from backend._common.errors import raise_error
 from backend._common.local_door import require_this_machine
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender, work_door
+from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, notice_sender, work_door
 from backend.deck.doors.assignee_book import refuse_assignee_who_cannot_read
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
 from backend.deck.doors.caller import Caller, caller_of
@@ -37,7 +37,7 @@ from backend.deck.rules.judged_text import judged_text
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.source_key import split_source_key
 from backend.deck.service import (calendar_service, item_service, label_service, link_service, proposal_service,
-                                  read_service)
+                                  question_service, read_service)
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
@@ -46,7 +46,7 @@ from backend._generated.http_endpoints import (
     PatchDeckItemsBookItemRequest, PostDeckCalendarRequest, PostDeckProposalsBookChangesRequest, PostDeckProposalsBookProposalDecideRequest,
     PostDeckProposalsBookProposalEntriesEntryConfirmRequest, PostDeckProposalsBookProposalWithdrawRequest,
     PostDeckProposalsBookRowsRequest, PostDeckItemsBookItemActualRequest,
-    PostDeckItemsBookItemAnswerRequest, PostDeckItemsBookItemLabelsRequest, PostDeckItemsBookItemStartRequest,
+    PostDeckItemsBookItemAnswerRequest, PostDeckItemsBookItemAskRequest, PostDeckItemsBookItemLabelsRequest, PostDeckItemsBookItemStartRequest,
     PostDeckItemsBookItemLogRequest, PostDeckItemsBookItemStateRequest, PostDeckItemsBookItemWorkRequest, PostDeckItemsBookReorderRequest,
     PostDeckItemsRequest, PostDeckLinksRequest)
 
@@ -406,6 +406,20 @@ async def post_log(request: Request, book: str, item: int, body: PostDeckItemsBo
     return {"ok": True, "work_path": kept.work_path, "item": await _in_thread(_row, declaration, database, kept.id or item)}
 
 
+@router.post("/deck/items/{book}/{item}/ask")
+async def post_ask(request: Request, book: str, item: int, body: PostDeckItemsBookItemAskRequest) -> dict:
+    """Put a question to the operator on a task: the task waits on them, with the recommendation and the candidates, and the asking tab as the
+    one that holds the question (`needs_human` makes it one only a human answers)."""
+    caller = await _serve(request, body.tab)
+    declaration, database = await _book(caller, book)
+    words = {"wait_condition": body.question, "recommendation": body.recommendation, "candidates": body.candidates, "conclusion": body.conclusion}
+    result = await _write(declaration, judged_text(words), lambda: question_service.ask_item(
+        database, caller.writer, item, question=body.question, recommendation=body.recommendation, candidates=body.candidates, due=body.due,
+        conclusion=body.conclusion, needs_human=bool(body.needs_human), at=body.at))
+    _tell(caller, declaration, database, result)
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
+
+
 @router.post("/deck/items/{book}/{item}/answer")
 async def post_answer(request: Request, book: str, item: int, body: PostDeckItemsBookItemAnswerRequest) -> dict:
     """The tab that holds a question of the operator's writes the answer the operator gave it, and the row is done. With
@@ -417,10 +431,10 @@ async def post_answer(request: Request, book: str, item: int, body: PostDeckItem
     if body.operator_said and said is None:
         raise_refused(Refused(["no_operator_words"]))
     writer = caller.writer.with_operator_said(said) if said else caller.writer
-    result = await _write(declaration, judged_text({}, body.answer, said), lambda: item_service.answer_item(
-        database, writer, item, body.answer, at=body.at))
-    _tell(caller, declaration, database, result)
-    return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
+    answered = await _write(declaration, judged_text({}, body.answer, said), lambda: answer_door.answer(
+        database, declaration, writer, item, body.answer, at=body.at))
+    _tell(caller, declaration, database, answered.change)
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item), "log_written": answered.log_written}
 
 
 @router.post("/deck/items/{book}/reorder")

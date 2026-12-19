@@ -52,6 +52,8 @@ describe('the fields of the sheet of a row', () => {
     expect(fields.marks).toEqual(['deck.mark_date_soon'])
     expect(fields.work_path).toEqual([])
     expect(fieldsOf({ ...rows[2], work_path: 'tiers/AP/work/3-task/' }).work_path).toEqual(['tiers/AP/work/3-task/'])
+    expect(fields.question_due).toEqual([])
+    expect(fieldsOf({ ...rows[2], question_due: '2026-12-22' }).question_due).toHaveLength(1)
   })
 
   it('writes the time of the row in the time of this machine as the record does (a UTC value as Japan\'s, the year only for another year), and a day as the list does', () => {

@@ -1162,6 +1162,26 @@ class PostDeckItemsBookItemLogResponse(BaseModel):
     item: dict[str, Any]
 
 
+class PostDeckItemsBookItemAskRequest(BaseModel):
+    """POST /deck/items/{book}/{item}/ask request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    question: str  # the question, in words the operator reads
+    recommendation: str
+    candidates: list[str]
+    due: str  # YYYY-MM-DD, the day the answer is due; written to `question_due`, the task's own due does not move
+    conclusion: Optional[str] = None
+    needs_human: Optional[bool] = None  # true makes it a question only a human answers (= `--box3`: money, what reaches others, the guard's yes, the operator's keys)
+    at: Optional[str] = None
+
+
+class PostDeckItemsBookItemAskResponse(BaseModel):
+    """POST /deck/items/{book}/{item}/ask response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    item: dict[str, Any]
+
+
 class PostDeckItemsBookItemAnswerRequest(BaseModel):
     """POST /deck/items/{book}/{item}/answer request body"""
     model_config = ConfigDict(extra="forbid")
@@ -1397,7 +1417,7 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ok: bool
     open: list[dict[str, Any]]  # not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last
-    answered: list[dict[str, Any]]  # done within the last 7 days (counted from the last move to done, as a fork of Deck is kept after its row is closed), newest first, with the answer in the row (the screen shows them under `answered`)
+    answered: list[dict[str, Any]]  # answered within the last 7 days, newest first, with the answer in the row (the screen shows them under `answered`): a request done (counted from its last move to done) and a task whose question was answered (counted from the line of the record that wrote the answer)
     proposals: list[dict[str, Any]]  # what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here
     changed_count: int  # how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`)
     count: int  # how many things wait: the rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band)
@@ -2027,6 +2047,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/items/{book}/{item}/actual"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/work"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/log"): "agent",
+    ("main", "POST", "/deck/items/{book}/{item}/ask"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/answer"): "agent",
     ("main", "POST", "/deck/items/{book}/reorder"): "agent",
     ("main", "POST", "/deck/proposals/{book}/rows"): "agent",

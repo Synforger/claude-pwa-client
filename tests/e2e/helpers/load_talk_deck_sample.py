@@ -3,8 +3,9 @@ presses it (`scenarios/_regression/deck-talk.spec.js`, through `helpers/deck-sam
 
     python load_talk_deck_sample.py <notebook file> <tab of the first question> <tab of the second question> ...
 
-A goal, a project and a task, and under the task one question of the operator's for each tab named: the row's `counterpart_tab` is that tab.
-A notebook that already has rows is left as it is.
+A goal, a project and a task, and under the task one question of the operator's for each tab named: the row's `counterpart_tab` is that tab (the form a
+question had before it moved to the task, which stays until it is answered). A second task of the project asks the operator one question itself (the form
+a question has now: the task waits on them), as the third tab named asks it. A notebook that already has rows is left as it is.
 """
 from __future__ import annotations
 
@@ -17,13 +18,15 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from backend.deck.item import Item  # noqa: E402
 from backend.deck.sample.row_maker import row_maker  # noqa: E402
 from backend.deck.sample.ticking_clock import TickingClock  # noqa: E402
-from backend.deck.service import item_service, read_service  # noqa: E402
+from backend.deck.service import question_service, read_service  # noqa: E402
 from backend.deck.store.deck_database import DeckDatabase  # noqa: E402
 from backend.deck.vocabulary import OPERATOR, Level, WriterKind  # noqa: E402
 from backend.deck.writer import Writer  # noqa: E402
 
 TIER = "agent_e2e:tiers/AP/tiers/Deck"  # the tier the tasks are held by (the head tab of the scenario works in it)
 OPERATOR_WRITER = Writer(WriterKind.HUMAN, "operator")
+# The tab (by its place in the list) that asks its question on the task itself.
+ASKING_TAB_NUMBER = 3
 
 
 def _day(offset: int) -> str:
@@ -41,6 +44,10 @@ def build_talk_sample(database: DeckDatabase, tabs: list[str]) -> None:
         writer = Writer(WriterKind.TAB, tab, tier=TIER)
         make(writer, level=Level.SUBTASK, parent_id=task, title=f"問い {number}", assignee=OPERATOR, counterpart_tab=tab, needs_human=False,
              due=_day(1), conclusion=f"問い {number} の結論", recommendation="はい", candidates=("はい", "いいえ"), done_condition="決まる")
+    if len(tabs) >= ASKING_TAB_NUMBER:
+        asking = make(OPERATOR_WRITER, level=Level.TASK, parent_id=project, title="席を買う", assignee=TIER, done_condition="買う", due=_day(6))
+        question_service.ask_item(database, Writer(WriterKind.TAB, tabs[ASKING_TAB_NUMBER - 1], tier=TIER), asking, question="どの席を買いますか", recommendation="小さい方",
+                                  candidates=("小さい方", "大きい方"), due=_day(2), conclusion="2 つとも入る", needs_human=True)
 
 
 def main(argv: list[str]) -> int:

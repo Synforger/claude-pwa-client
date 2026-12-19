@@ -163,6 +163,27 @@ test.describe('regression: Talk › reaches the tab that asked the question at o
     expect((await sessionRows(request)).length).toBe(tabsBefore)
   })
 
+  test('a question a task asks stands beside the old ones with the question under the task\'s title, and its Talk › reaches the tab that asked it', async ({ page, request }) => {
+    await openYourTurn(page, request)
+    const row = page.locator(`[data-testid=deck-row][data-book=${talkBook}]`).filter({ has: page.locator('[data-testid=deck-row-title]', { hasText: /^席を買う$/ }) })
+    await expect(row).toBeVisible()
+    await expect(row.locator('[data-testid=deck-row-question]')).toHaveText('訊いていること: どの席を買いますか')
+    await expect(row.locator('[data-testid=deck-row-state]')).toHaveText('待ち')
+    await expect(row.locator('[data-testid=deck-row-lock]'), 'the one mark: needs you at the PC').toHaveAttribute('aria-label', 'PC の前が要る')
+    await expect(questionRow(page, 1), 'the old form stays').toBeVisible()
+    await row.locator('[data-testid=deck-row-toggle]').click()
+    await expect(row.locator('[data-testid=deck-drawer-summary-ask]')).toContainText('タスク『席を買う』で『どの席を買いますか』を訊いています')
+    const tabsBefore = (await sessionRows(request)).length
+    const { sid, row: arrived, took } = await pressAndArrive(page, request, () => row.locator('[data-testid=deck-row-go]').click())
+    expect(took).toBeLessThan(REACH_MS)
+    expect(sid, 'the tab that asked').toBe(TABS.resting.id)
+    expect(arrived.deck_fork ?? null).toBeNull()
+    await expect(inputOf(page)).toHaveValue('問い『席を買う』について: ')
+    await expect(byId(page, 'deck-question-band-question')).toHaveText('問い: どの席を買いますか')
+    await expect(byId(page, 'deck-question-band-recommendation')).toHaveText('推奨: 小さい方')
+    expect((await sessionRows(request)).length, 'no tab was made').toBe(tabsBefore)
+  })
+
   test('the drawer of a question opens with what it asks and why above its fields', async ({ page, request }) => {
     await openYourTurn(page, request)
     const row = questionRow(page, 1)

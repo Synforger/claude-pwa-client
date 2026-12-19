@@ -114,8 +114,9 @@ def test_a_malformed_date_is_refused_and_a_real_one_passes() -> None:
 def test_fields_that_belong_to_other_levels_are_refused() -> None:
     assert "health_only_goal_or_project" in item_problems(task(health="late"), project(id=2))
     assert "goal_has_no_estimate" in item_problems(goal(estimate_hours=3.0), None)
-    assert "counterpart_only_operator_subtask" in item_problems(subtask(counterpart_tab="tab-x"), task(id=3))
-    assert "counterpart_only_operator_subtask" in item_problems(task(counterpart_tab="tab-x"), project(id=2))
+    assert "counterpart_only_operator_subtask_or_task" in item_problems(subtask(counterpart_tab="tab-x"), task(id=3))
+    assert "counterpart_only_operator_subtask_or_task" in item_problems(project(counterpart_tab="tab-x"), goal(id=1))
+    assert "counterpart_only_operator_subtask_or_task" not in item_problems(task(counterpart_tab="tab-x"), project(id=2))
 
 
 def test_a_negative_amount_is_refused() -> None:

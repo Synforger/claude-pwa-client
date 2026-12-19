@@ -1,5 +1,5 @@
 // The head cell of a row of "your turn": the way from the goal, one step inside the other, each under the line of its level's colour,
-// and the subtask's own title innermost with the lines that explain it. The whole cell is one button that goes to the counterpart tab's
+// and the row's own title innermost (a task that asks, or a request made for the operator) with the lines that explain it. The whole cell is one button that goes to the counterpart tab's
 // conversation when there is a tab to go to (`onGo`).
 
 /** The steps of the way, each inside the one before; `children` stand inside the last. */
@@ -19,7 +19,7 @@ function Way({ steps, children }) {
 export default function RowHead({ row, onGo, lock, children }) {
   const body = (
     <Way steps={row.way}>
-      <span className="deck-turn-level deck-turn-level-subtask">
+      <span className={`deck-turn-level deck-turn-level-${row.level ?? 'subtask'}`}>
         <span className="deck-turn-titleline">
           {lock && <span className="deck-turn-lock" role="img" aria-label={lock} title={lock} data-testid="deck-row-lock">🔒</span>}
           <span className="deck-turn-title" data-testid="deck-row-title">{row.title}</span>

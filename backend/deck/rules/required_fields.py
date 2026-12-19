@@ -81,8 +81,8 @@ def _level_only_problems(item: Item) -> list[str]:
         problems.append("health_only_goal_or_project")
     if item.level is Level.GOAL and any(getattr(item, name) is not None for name in (*ESTIMATE_FIELDS, *ACTUAL_FIELDS)):
         problems.append("goal_has_no_estimate")
-    if item.counterpart_tab is not None and not _is_operator_subtask(item):
-        problems.append("counterpart_only_operator_subtask")
+    if item.counterpart_tab is not None and not (_is_operator_subtask(item) or item.level is Level.TASK):
+        problems.append("counterpart_only_operator_subtask_or_task")
     return problems
 
 

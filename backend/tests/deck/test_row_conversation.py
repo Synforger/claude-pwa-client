@@ -225,3 +225,28 @@ def test_a_question_of_a_book_whose_place_is_in_no_tier_goes_to_the_normal_tab_a
     placed = record_placing(deck_env, monkeypatch)
     answer = _open(deck_env, row)
     assert answer.status_code == 200 and answer.json()["tab"] == "ses_placed" and placed == [(AGENT, "normal")]
+
+
+def _task_question(deck_env, *, counterpart: str = "ses_gone") -> int:
+    """A question the task of the Deck tier asks the operator, whose asking tab is `counterpart`."""
+    task = make_tree(deck_env)["task"]
+    asked = deck_env.client.post(f"/deck/items/personal/{task}/ask", json={
+        "tab": "ses_deck", "question": "Which one?", "recommendation": "a", "candidates": ["a", "b"], "due": "2099-12-01"})
+    assert asked.status_code == 200, asked.text
+    moved = deck_env.screen.patch(f"/deck/operator/items/personal/{task}", json={"changes": {"counterpart_tab": counterpart}})
+    assert moved.status_code == 200, moved.text
+    return task
+
+
+def test_a_question_a_task_asks_goes_to_the_tab_of_the_tier_that_holds_the_task_and_that_tab_takes_it_over(deck_env, woken):
+    task = _task_question(deck_env)
+    answer = _open(deck_env, task)
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_deck" and answer.json()["taken_over"] is True
+    assert wait_for(lambda: deck_env.typed) and 'kind="asking"' in deck_env.typed[0][1] and f'item="{task}"' in deck_env.typed[0][1]
+
+
+def test_a_task_whose_question_is_answered_is_opened_but_not_handed_over(deck_env, woken):
+    task = _task_question(deck_env)
+    deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": task, "text": "a"})
+    answer = _open(deck_env, task)
+    assert answer.status_code == 200 and answer.json()["taken_over"] is False

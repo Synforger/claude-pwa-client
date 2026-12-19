@@ -30,7 +30,7 @@ function heldRow({ book, id }) {
   return [...turn.open, ...turn.answered].map((entry) => entry.item).find((item) => item.book === book && item.id === id) ?? null
 }
 
-/** @returns {{ title: string, conclusion: string, recommendation: string, candidates: string, due: string } | null} */
+/** @returns {{ title: string, question: string, conclusion: string, recommendation: string, candidates: string, due: string } | null} */
 export function useQuestionBrief() {
   const mark = useSyncExternalStore(subscribe, markOf)
   const activeId = useSyncExternalStore(subscribeSessions, activeIdOf)

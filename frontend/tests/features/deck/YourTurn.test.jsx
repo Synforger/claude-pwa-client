@@ -24,7 +24,7 @@ import { WAITING, realYourTurn } from './sampleRealBoard.js'
 import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
 import { getSnapshot as getBoardSnapshot, resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
+import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, TASK_QUESTION, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => {
   // Only the date is fake: the days of the rows are written against it, and the timers the screen waits on stay real.
@@ -197,6 +197,45 @@ describe('the drawer', () => {
     expect(row.querySelector('input')).toBeNull()
     fireEvent.click(part(row, 'deck-decide'))
     await waitFor(() => expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 13, recommend: true }))
+  })
+
+  it('lists a task that asks beside a request made for the operator: the task\'s title with the question under it, the question\'s own day, and the one 🔒 mark', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [TASK_QUESTION, OPEN_TALK] })
+    await show()
+    expect(screen.getAllByTestId('deck-row')).toHaveLength(2)
+    const row = rowOf('Build the seat')
+    expect(textOf(row, 'deck-row-title')).toBe('Build the seat')
+    expect(textOf(row, 'deck-row-question')).toBe('Asks: Which seat to buy?')
+    expect(textOf(row, 'deck-row-state')).toBe('Waiting')
+    expect(textOf(row, 'deck-row-due')).toBe('due 12/14')
+    expect(part(row, 'deck-row-lock').getAttribute('aria-label')).toBe('Needs you at the PC')
+    expect(part(rowOf('How should the week look on a phone?'), 'deck-row-lock')).toBeNull()
+    expect(part(rowOf('How should the week look on a phone?'), 'deck-row-question')).toBeNull()
+  })
+
+  it('opens the drawer of a task that asks with the sentence of its question and the fields it was asked with, and the 🔒 note names the PC', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [TASK_QUESTION] })
+    await show()
+    open('Build the seat')
+    const row = rowOf('Build the seat')
+    expect(textOf(row, 'deck-drawer-summary-ask')).toBe("AP / Deck asks 'Which seat to buy?' on the task 'Build the seat' within Ship Deck › Deck core.")
+    expect(textOf(row, 'deck-drawer-conclusion')).toContain('Two seats fit')
+    expect(textOf(row, 'deck-drawer-recommendation')).toContain('The small one')
+    expect(part(row, 'deck-drawer-days').querySelector('dd').textContent).toBe('due 12/14')
+    expect(textOf(row, 'deck-row-human')).toContain('needs you at the PC')
+  })
+
+  it('decides a task that asks by the recommendation and it moves to "answered" with its answer', async () => {
+    api.postAnswer.mockResolvedValue({ ok: true, item: { ...TASK_QUESTION.item, state: 'doing', answer: 'The small one', waiting_on: null, wait_condition: null, question_due: null, needs_human: false }, told: [] })
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [TASK_QUESTION] })
+    await show()
+    open('Build the seat')
+    fireEvent.click(part(rowOf('Build the seat'), 'deck-decide'))
+    const answered = () => screen.queryAllByTestId('deck-answered-row').find((row) => row.textContent.includes('Build the seat'))
+    await waitFor(() => expect(answered()).toBeTruthy())
+    expect(api.postAnswer).toHaveBeenCalledWith({ book: 'personal', id: 31, recommend: true })
+    expect(textOf(answered(), 'deck-row-answer')).toBe('Answer: The small one')
+    expect(screen.queryAllByTestId('deck-row')).toHaveLength(0)
   })
 
   it('keeps the row and shows the reason when the backend refuses', async () => {

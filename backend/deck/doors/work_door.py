@@ -17,7 +17,7 @@ from backend.deck.item import Item
 from backend.deck.refused import Refused
 from backend.deck.rules.dates import parse_time
 from backend.deck.rules.work_folder import WORK_LEVELS, row_with_folder, short_name, work_path_of
-from backend.deck.rules.work_log import LogEntry, done_what, entry_text
+from backend.deck.rules.work_log import LogEntry, done_what, entry_text, question_what
 from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import Level
@@ -74,6 +74,19 @@ def note_done(database: DeckDatabase, declaration: BookDeclaration, item_id: int
         return True
     except (Refused, OSError) as error:
         logger.warning("deck work: the entry of a closing was not written book=%s item=%s reason=%s", declaration.name, item_id, error)
+        return False
+
+
+def note_answer(database: DeckDatabase, declaration: BookDeclaration, task: Item, question: str, answer: str) -> bool:
+    """When the question of a task is answered: add the entry `問い: <question> / 答え: <answer>` to the `log.md` of its folder, only when the task
+    has one. → whether an entry was written. An entry that could not be written is logged and does not undo the answer."""
+    try:
+        if not task.work_path:
+            return False
+        _append(database, declaration, task, question_what(question, answer), None, None)
+        return True
+    except (Refused, OSError) as error:
+        logger.warning("deck work: the entry of an answer was not written book=%s item=%s reason=%s", declaration.name, task.id, error)
         return False
 
 

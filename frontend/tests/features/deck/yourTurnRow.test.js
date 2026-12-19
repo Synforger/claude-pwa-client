@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { counterpartOf, dueMarkOf, needsOpening, rowOf, stampText, todayText } from '../../../src/features/deck/yourTurnRow.js'
-import { ANSWERED, DECISION, FORK_TALK, OPEN_TALK, PROVISIONAL, QUESTION } from './sampleYourTurn.js'
+import { ANSWERED, DECISION, FORK_TALK, OPEN_TALK, PROVISIONAL, QUESTION, TASK_QUESTION } from './sampleYourTurn.js'
 import { WAITING, realYourTurn } from './sampleRealBoard.js'
 
 const TODAY = '2026-12-13'
@@ -47,6 +47,26 @@ describe('rowOf', () => {
     expect(rowOf(owned, TODAY).tier.names).toEqual(['AP', 'Deck'])
     expect(rowOf(PROVISIONAL, TODAY).tier).toBeNull()
     expect(rowOf(PROVISIONAL, TODAY).isOperator).toBe(false)
+  })
+})
+
+describe('rowOf of a task that asks', () => {
+  it('keeps the task\'s title and the question apart, and dates the row by the question\'s own day', () => {
+    const row = rowOf(TASK_QUESTION, TODAY)
+    expect(row.level).toBe('task')
+    expect(row.title).toBe('Build the seat')
+    expect(row.question).toBe('Which seat to buy?')
+    expect(row.waiting).toBe('')
+    expect(row.due).toBe('12/14')
+    expect(row.needsHuman).toBe(true)
+    expect(row.counterpart).toBe('tab-deck')
+    expect(row.tier.names).toEqual(['AP', 'Deck'])
+    expect(row.way).toEqual([{ level: 'goal', title: 'Ship Deck' }, { level: 'project', title: 'Deck core' }])
+  })
+
+  it('falls back to the task\'s own day once no question is asked, and a request made for the operator has no question apart', () => {
+    expect(rowOf({ ...TASK_QUESTION, item: { ...TASK_QUESTION.item, question_due: null } }, TODAY).due).toBe('12/20')
+    expect(rowOf(QUESTION, TODAY).question).toBe('')
   })
 })
 

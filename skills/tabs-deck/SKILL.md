@@ -15,7 +15,7 @@ number `12` (its book is `--book`, else this tab's own). A `personal#12` whose b
 Put in Deck what does not end in this turn, or involves someone else (another tab, the operator, a person). What ends in the
 turn stays in the journal. A request that another tab is to act on is a request row (level `subtask`) with that tab as its assignee (`tabs deck add subtask
 ... --assignee <tab>`) and a one-line `tabs send` that names its number (the assignee is not told by the row); a question for the
-operator is a Deck row too (below).
+operator is kept on the task it is a decision of (below).
 
 ```
 tabs deck mine [--book a,b]            the rows this tab's tier holds that are not done, in the one order of what to do: start here
@@ -36,10 +36,11 @@ tabs deck work <id> [--name <short name>]
                                        make the folder of a project or a task (`work/<number>-<short name>/`, with its `log.md`) and keep its path in the row (`work_path`)
 tabs deck log <id> --what "..." [--decided "..."] [--next "..."]
                                        add one entry (the time, what happened, what was decided, the next step) to the row's `log.md`; a `done` adds its own
-tabs deck ask <title> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
+tabs deck ask <question> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
+                                       put a question to the operator on the task: the task waits on them (below)
 tabs deck answer <id> <text|@file> [--operator-said]
-                                       write the answer the operator gave you in this conversation, and close the row. A row that only a
-                                       human may answer (--box3) takes it only with --operator-said (see below)
+                                       write the answer the operator gave you in this conversation: the task goes back to work. A question that
+                                       only a human may answer (--box3) takes it only with --operator-said (see below)
 tabs deck actual <id> --head-pct % --children-pct % --hours H
 tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / unlabel / reorder
 tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each with  --proposal <name> --summary "what it does" --reason "why" --context <text|@file>
@@ -59,21 +60,30 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **Who holds a row.** A project has an `--owner` (a tab's tier, one), a task or request an `--assignee`. Write `me` for this
   tab's tier, `operator` for the operator, a tab's name or id for that tab's tier, or a person's name. Only the owner closes a
   project and only the assignee a task; a goal is the operator's.
-- **A decision that is the operator's.** `tabs deck ask` makes a request held by the operator, with a due day, a recommendation
-  and candidates, under the task it is a decision of (`--under` is required: `ask_under_missing` refuses without it; a decision of no task goes under a task you make for it first, `tabs deck add task <title>`, with no parent when no goal or project holds it. Deck makes no standing task `判断待ち` now; the ones that were made earlier stay and still work). It
-  shows on the operator's "your turn" screen. This tab is the row's *counterpart*: the operator answers there, or in this
-  tab's chat. When the operator tells you the answer in the chat, `tabs deck answer <id> ...` records it. When they answer on
-  the screen, you are told in one line (`<deck-notice kind="answered" ...>`) and read it with `tabs deck show <id>`.
-  Asking never forks this tab's conversation and never stops its work: the row stays with this tab (its counterpart), and the answer of
-  `tabs deck ask` is the row. Go on with the work; the operator's answer reaches you as `<deck-notice kind="answered" ...>`.
+- **A decision that is the operator's.** `tabs deck ask` puts the question on **the task it is a decision of** (`--under` is required and must be a
+  task: a goal, a project or a request is refused `ask_under_not_task`, and `ask_under_missing` refuses the command without it; a decision of no task goes
+  under a task you make for it first, `tabs deck add task <title>`, with no parent when no goal or project holds it). No row is made for the question:
+  the task becomes **waiting on the operator**: its state is `waiting`, `waiting_on` is `operator`, `wait_condition` is the question, and the recommendation,
+  the candidates and the conclusion go into the task's own fields. This tab is the task's *counterpart* (`counterpart_tab`), and `--box3` sets
+  `needs_human`. `--due` is the day the answer is due (`question_due`); the task's own `due` does not move. A task holds **one question at a time**: a
+  second one while it waits on the operator is refused `already_asking` (a task that waits on someone else is `already_waiting:<whom>`; a task that is
+  not todo, doing or waiting is `not_askable:<state>`). It shows on the operator's "your turn" screen, with the old requests held by the operator that were
+  asked before questions moved to the task; those stay as they are until their answer is in.
+  The operator answers on the screen, or in this tab's chat; when they tell you the answer in the chat, write it with `tabs deck answer <task id> ...`.
+  The answer is kept in the task's `answer`; `waiting_on`, `wait_condition`, `question_due` and `needs_human` are emptied, and the task goes back to
+  `doing`. When they answer on the screen you are told in one line (`<deck-notice kind="answered" ...>`) and read it with `tabs deck show <id>`.
+  The question and the answer stay in the record (`tabs deck record <id>`), and a task that has a folder (`work_path`) gets the entry
+  `問い: ... / 答え: ...` in its `log.md`.
+  Asking never forks this tab's conversation and never stops its work on the task's other steps. Go on with the work; the answer reaches you as
+  `<deck-notice kind="answered" ...>`.
   **When the operator comes to the conversation of a question** ("to the conversation" on their screen moves them to the tab that asked it, with
-  `問い『<title>』について: ` written in their input field; the band at the top of the conversation names the question), read the row and what
-  happened to it first, then answer: `tabs deck show <id>` for the row (conclusion, recommendation, candidates, why, the words it was asked in) and
-  `tabs deck record <id>` for its history. Do not rely on what you remember of the conversation. When the answer is decided, write it with
-  `tabs deck answer <id> ...`. When the tab that asked a question is closed and the operator comes to talk about it, the tab of your tier is told
-  (`<deck-notice kind="asking" ...>`): read the row the same way. Words the operator types straight into a tab's chat always go to that tab.
-- **Money, what reaches other people, the guard's yes, the operator's keys: a row whose answer only a human may write** is made
-  with `--needs-human`. The operator answers it on the screen (the "decide by the recommendation" button) or in your chat. When they
+  `問い『<title>』について: ` written in their input field; the band at the top of the conversation names the question), read the task and what
+  happened to it first, then answer: `tabs deck show <id>` for the task (the question in `wait_condition`, the conclusion, recommendation, candidates, why,
+  the words it was asked in) and `tabs deck record <id>` for its history. Do not rely on what you remember of the conversation. When the answer is decided,
+  write it with `tabs deck answer <id> ...`. When the tab that asked a question is closed and the operator comes to talk about it, the tab of your tier is told
+  (`<deck-notice kind="asking" ...>`): read the task the same way. Words the operator types straight into a tab's chat always go to that tab.
+- **Money, what reaches other people, the guard's yes, the operator's keys: a question whose answer only a human may write** is asked
+  with `--box3` (a row made another way takes `--needs-human`). The operator answers it on the screen (the "decide by the recommendation" button) or in your chat. When they
   say in the chat an answer that is not your recommendation, write it with `tabs deck answer <id> <answer> --operator-said`: Deck
   reads what the operator last typed in this conversation (you cannot write it) and keeps it in the row as the proof. Without
   `--operator-said`, `answer` is refused for such a row. If the conversation holds no words of the operator (the work was begun by
@@ -87,15 +97,15 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   done (when it enters `done`) only with its three actuals (`--actual-head-pct`, `--actual-children-pct`, `--actual-hours`). Only the
   move is asked, not a row that is already there: other fields of a row in `doing` may be mended. Give them in the same command
   (written first; if they are refused the state does not move) or write them before with `set` / `actual`. A missing one is refused as
-  `missing_field:<name>`; 0 is a value. A provisional row, a question of the operator's and a standing row are not asked.
+  `missing_field:<name>`; 0 is a value. A provisional row, a request made for the operator and a standing row are not asked.
 - **An estimate above is the sum of the estimates below.** When a row under a project or a task holds an estimate, Deck writes the sum of them into the three estimate fields of the rows above it (the value that went stays in the record, marked `auto: children_sum`), and while one holds one, writing an estimate on the row above is refused as `estimate_from_children` (`set`, `start --estimate-*`). Put the estimate on the lowest row; the rows above follow. Where nothing below holds an estimate, the row's own estimate is yours to write.
 - **Leave an actual out and it is counted from the records.** At the done the backend fills each of the three actuals you gave no
   value for, from the cost of the conversations of the tab that took the row up (and of the child tabs opened in between) from the `start` to the
   done; a value you give stays. A filled value says so in the record and you may write over it. When it cannot be counted the done is
   refused as `missing_field:actual_*` with `actuals_not_filled:<why>`: then give the value by hand.
 - **A row needs what its level must hold**: a goal a deadline or due and the state it is achieved in; a project an owner, a
-  deliverable and a condition; a task an assignee and a condition; a question of the operator's a due day, a recommendation
-  and candidates. A refusal names the missing field (`missing_field:<name>`).
+  deliverable and a condition; a task an assignee and a condition; a question of the operator's (on a task) a due day, a recommendation
+  and candidates, and a request made for them the same. A refusal names the missing field (`missing_field:<name>`).
 - **The approval line.** (1) What the operator asked for you write directly, of any kind, with their words: `--operator-said` (the last thing they
   typed in this conversation) or `--operator-quote "<what they said|@file>"` (a part of what they said here, or of the words `tabs send
   --operator-said` or a rollover's `<operator-last>` carried to you, 3 characters or more). Deck reads or finds the words in the record of your conversation: you cannot write
@@ -145,7 +155,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   when you take the task up and rewrite it as the work moves (`set <id> --next-step "..."`); the operator's list shows it under the task.
 - **A row you give to another tier tells that tier's tab** in one line (`<deck-notice kind="assigned" ...>`: read it with `tabs deck show`);
   you are not told of a row you give yourself, and the operator is not told by this.
-- **A question about what reaches people or outside, cannot be undone, money, keys or sudo (box 3) is always put with `--box3`.** The row
+- **A question about what reaches people or outside, cannot be undone, money, keys or sudo (box 3) is always put with `--box3`.** The question
   then needs a human answer: the operator's screen closes it, or you with `answer --operator-said`; `answer` without it is refused.
 - **Moving rows from another list** (`--source <list>:<id>`, `--at <time written there>`): a row with that key is mended, one
   that is not there is made, and the record keeps the day it was first written.

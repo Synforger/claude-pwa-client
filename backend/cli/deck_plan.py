@@ -14,7 +14,6 @@ from typing import Any
 from backend.cli.body_file import BodyFileUnreadable, read_body_file
 from backend.deck.item import ACTUAL_FIELDS, EDITABLE_FIELDS, ESTIMATE_FIELDS
 from backend.deck.rules.dates import parse_date
-from backend.deck.rules.judged_text import ASK_DONE_CONDITION
 from backend.deck.vocabulary import LinkKind
 
 # What an option may be given: the fields of a row (their names with `-`), written as `--due 2026-12-24`; `--needs-human` takes none.
@@ -318,19 +317,19 @@ ASK_UNDER_MISSING = "ask_under_missing"
 
 
 def _ask(rest: list[str], tab: str, session: str | None) -> Plan:
-    valued, switches = _field_flags(creating=True)
-    plain, given, on = _options(rest, {"--book", "--at", "--under", *valued}, {*switches, BOX3_SWITCH})
+    plain, given, on = _options(rest, {"--book", "--at", "--under", "--due", "--recommendation", "--candidates", "--conclusion"}, {BOX3_SWITCH})
     if len(plain) != 1:
-        raise BadWords("使い方: tabs deck ask <題> --under <タスクの番号> --due <日> --recommendation <文> --candidates <a,b> "
+        raise BadWords("使い方: tabs deck ask <問い> --under <タスクの番号> --due <日> --recommendation <文> --candidates <a,b> "
                        "[--conclusion <文>] [--box3] [--book <名>]")
     if "--under" not in given:
-        raise BadWords(f"{ASK_UNDER_MISSING}: この問いがどのタスクの判断かを --under <タスクの番号> で指してください。どのタスクにも"
-                       "属さない問いは、先にそのタスクを `tabs deck add task <題>` で作り (目標か PJ が無ければ親なしで置けます)、その番号を --under で名指します")
-    box3 = {"needs_human": True} if BOX3_SWITCH in on else {}
-    fields = {"title": plain[0], "done_condition": ASK_DONE_CONDITION, **_field_values(given, on), **box3}
-    given, (parent_id,) = _rows(given, given["--under"], name="--under")
-    fields = {"level": "subtask", "parent_id": parent_id, "assignee": "operator", **fields}
-    return Plan("POST", "/deck/items", {"tab": tab, **_given(given, book="--book", at="--at"), "fields": fields})
+        raise BadWords(f"{ASK_UNDER_MISSING}: この問いがどのタスクの判断かを --under <タスクの番号> で指してください。 問いはそのタスクの「操作者待ち」"
+                       "になります。 どのタスクにも属さない問いは、先にそのタスクを `tabs deck add task <題>` で作り (目標か PJ が無ければ親なしで置けます)、その番号を --under で名指します")
+    given, (task,) = _rows(given, given["--under"], name="--under")
+    # What the question lacks is refused by the backend (`missing_field:<name>`), as for every other write.
+    body = {"tab": tab, "question": plain[0], "recommendation": given.get("--recommendation", ""), "due": given.get("--due", ""),
+            "candidates": _field_values(given, on).get("candidates", []), "needs_human": BOX3_SWITCH in on,
+            **({"conclusion": given["--conclusion"]} if "--conclusion" in given else {}), **_given(given, at="--at")}
+    return Plan("POST", _item_path(task, given, "/ask"), body)
 
 
 def _work(rest: list[str], tab: str, session: str | None) -> Plan:
