@@ -91,7 +91,7 @@
                                  backend が戻ったら親へ届く
     tabs    close <子の id | fork の id> [--force]
                                  このタブが立てた子を閉じ、 そのメモを消す。 作業中の子は --force の時だけ閉じる。
-                                 このタブの問いのために Deck が作った fork (= `tabs deck ask` の後に立つ) も閉じる:
+                                 前に Deck がこのタブの問いのために作った fork (= 今の `tabs deck ask` は作らない) も閉じる:
                                  持つ行が閉じている (済・取りやめ・消えた) fork はそのまま、 開いている行の fork は
                                  --force の時だけ (= 会話の記録は残る)
     tabs    rename <子の id> <題>
@@ -851,13 +851,13 @@ def decide_fork_close(fork: str, mark: str, force: bool) -> tuple[str | None, st
 
 
 def close_child(child: str, force: bool) -> int:
-    """このタブが立てた子か、 このタブの問いのために Deck が作った fork を閉じる (= `DELETE /sessions/<id>`。 会話の記録は残る)。"""
+    """このタブが立てた子か、 前に Deck がこのタブの問いのために作った fork を閉じる (= `DELETE /sessions/<id>`。 会話の記録は残る)。"""
     tabs, why = my_tabs()
     if tabs is None:
         return fail(f"子の一覧を取れません: {why}")
     tab = next((t for t in tabs if t["id"] == child), None)
     if tab is None or not (tab.get("child") or tab.get("deck_fork")):
-        return fail(f"{child} はこのタブが立てた子ではありません (= 閉じられるのは自分の子と、 自分の問いのために Deck が作った fork だけ)")
+        return fail(f"{child} はこのタブが立てた子ではありません (= 閉じられるのは自分の子と、 前に Deck が自分の問いのために作った fork だけ)")
     if tab.get("child"):
         tier = my_tier()
         closed_as = memo_state(child_note(tier, child) if tier else None)
