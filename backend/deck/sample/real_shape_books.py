@@ -124,7 +124,7 @@ def _make_tasks(database: DeckDatabase, writer: Writer, project: int, short: str
         due = _day(OVERDUE_FIRST_DAY + number * DAYS_BETWEEN_DUES)
         task = _make(database, writer, level=Level.TASK, parent_id=project, assignee=tier, due=due,
                      title=f"{name}の用事 {number}: 長い題の例として画面の幅を試す作業 {task_count}",
-                     done_condition="確認の記録が残っている", estimate_hours=2.0, estimate_head_usd=1.0, estimate_children_usd=3.0)
+                     done_condition="確認の記録が残っている", estimate_hours=2.0, estimate_head_pct=0.04, estimate_children_pct=0.1)
         if number == TASK_TAKEN_UP:
             item_service.start_item(database, writer, task, f"session-{task_count}")
         if number == TASK_WAITING:
@@ -170,7 +170,7 @@ def _make_stock_taking(database: DeckDatabase, agent: str, tiers: tuple[tuple[st
     project = _make(database, OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="計画と配備", owner=first, deliverable="計画書",
                     done_condition="配備済", purpose="公開", due=_day(30))
     _make(database, _tab(first), level=Level.TASK, parent_id=project, title="器の README を書く", assignee=first,
-          done_condition="README が在る", due=_day(5), estimate_hours=3.0, estimate_head_usd=1.0, estimate_children_usd=2.0)
+          done_condition="README が在る", due=_day(5), estimate_hours=3.0, estimate_head_pct=0.04, estimate_children_pct=0.07)
     proposer = _tab(second)
     provisional_goal = _make(database, proposer, level=Level.GOAL, title="Deck で目標からサブまで 1 か所で回す", state=State.PROVISIONAL)
     provisional_project = _make(database, proposer, level=Level.PROJECT, parent_id=provisional_goal, title="Deck を作る", owner=second,

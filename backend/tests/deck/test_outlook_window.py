@@ -24,14 +24,14 @@ def tree(*leaves: Item) -> list[Item]:
 
 
 def test_a_leaf_is_counted_in_the_window_its_due_falls_in_for_the_account_of_its_holder() -> None:
-    items = tree(task(due="2026-12-08", estimate_head_usd=2.0, estimate_children_usd=5.0, estimate_hours=3.0))
+    items = tree(task(due="2026-12-08", estimate_head_pct=2.0, estimate_children_pct=5.0, estimate_hours=3.0))
     found = figures_by_account(items, WINDOWS, accounts_of)
     assert found["personal"].planned == Amounts(2.0, 5.0, 3.0) and found["personal"].rows == 1
     assert found["work"].rows == 0
 
 
 def test_the_head_goes_to_the_head_account_and_the_children_to_the_child_account() -> None:
-    items = tree(task(assignee="beta", due="2026-12-08", estimate_head_usd=2.0, estimate_children_usd=5.0, estimate_hours=3.0))
+    items = tree(task(assignee="beta", due="2026-12-08", estimate_head_pct=2.0, estimate_children_pct=5.0, estimate_hours=3.0))
     found = figures_by_account(items, WINDOWS, accounts_of)
     assert found["work"].planned == Amounts(2.0, 0.0, 3.0)
     assert found["personal"].planned == Amounts(0.0, 5.0, 0.0)
@@ -73,7 +73,6 @@ def test_the_outlook_gives_each_accounts_window_what_is_left_and_whether_the_pla
     end = 1_797_000_000
     monkeypatch.setattr(outlook, "read_all_rate_limits_tail", lambda: [
         {"account_id": "personal", "seven_day_pct": 60, "seven_day_resets_at": end}])
-    monkeypatch.setattr(outlook, "load_usd_per_percent", lambda path, account: 10.0)
     database, rows = open_sample()
     database.close()
     # an empty book still answers: the account, its window and what is left
@@ -82,8 +81,8 @@ def test_the_outlook_gives_each_accounts_window_what_is_left_and_whether_the_pla
         answer = read_outlook([("personal", empty)], date(2026, 12, 12))
     (entry,) = answer["accounts"]
     assert entry["account"] == "personal" and entry["used_pct"] == 60 and entry["remaining_pct"] == 40
-    assert entry["usd_per_pct"] == 10.0 and entry["window_end"].startswith("2026-")
-    assert entry["planned"] == {"head_usd": 0.0, "children_usd": 0.0, "hours": 0.0, "pct": 0.0} and entry["over"] is False
+    assert "usd_per_pct" not in entry and entry["window_end"].startswith("2026-")
+    assert entry["planned"] == {"head_pct": 0.0, "children_pct": 0.0, "hours": 0.0, "pct": 0.0} and entry["over"] is False
     assert rows.goal
 
 

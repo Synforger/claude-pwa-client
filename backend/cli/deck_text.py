@@ -72,7 +72,7 @@ def _totals_lines(totals: dict[str, Any]) -> list[str]:
     for name, label in (("estimate", "見積もり"), ("actual", "実績")):
         found = totals.get(name)
         if found:
-            lines.append(f"  {label}: 頭 ${found['head_usd']:.2f} / 子 ${found['children_usd']:.2f} / {found['hours']:.1f} 時間")
+            lines.append(f"  {label}: 頭 {found['head_pct']:.2f}% / 子 {found['children_pct']:.2f}% / {found['hours']:.1f} 時間")
     return lines
 
 
@@ -148,13 +148,12 @@ def outlook_text(body: dict[str, Any]) -> str:
     lines: list[str] = []
     for account in body.get("accounts") or []:
         window = f"{account['window_start'][:10]} → {account['window_end'][:10]}" if account.get("window_end") else "窓の終わりが分かりません"
-        left = f"残り {account['remaining_pct']:.0f}%" if account.get("remaining_pct") is not None else "残り不明"
+        left = f"残り {account['remaining_pct']:.2f}%" if account.get("remaining_pct") is not None else "残り不明"
         over = "  ⚠ 予定が残りを超えています" if account.get("over") else ""
         lines.append(f"{account['account']}  {window}  {left}{over}")
         for name, label in (("planned", "予定"), ("planned_open", "これから"), ("actual", "実績")):
             found = account[name]
-            pct = f" ({found['pct']:.1f}%)" if found.get("pct") is not None else ""
-            lines.append(f"    {label}: 頭 ${found['head_usd']:.2f} / 子 ${found['children_usd']:.2f} / {found['hours']:.1f} 時間{pct}")
+            lines.append(f"    {label}: 合計 {found['pct']:.2f}% (頭 {found['head_pct']:.2f}% / 子 {found['children_pct']:.2f}%) / {found['hours']:.1f} 時間")
         lines.append(f"    数えた行: {account['rows']}")
     return "\n".join(lines) if lines else "口座の窓がありません"
 

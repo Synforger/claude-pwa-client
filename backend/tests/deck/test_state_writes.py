@@ -31,7 +31,7 @@ def another_task(database: DeckDatabase, ids: dict, tier: str = "alpha", **more)
 
 def finish(database: DeckDatabase, writer, item_id: int, **more):
     """Write the actuals a task is done with, then move it to done."""
-    item_service.record_actual(database, writer, item_id, head_usd=1.5, children_usd=2.5, hours=3.5)
+    item_service.record_actual(database, writer, item_id, head_pct=1.5, children_pct=2.5, hours=3.5)
     return item_service.move_state(database, writer, item_id, State.DONE, **more)
 
 
@@ -64,7 +64,7 @@ def test_a_task_is_done_with_its_proof_and_the_proof_is_a_line_of_its_own(databa
 
 def test_a_task_is_not_done_without_proof_by_a_stranger_or_twice_and_nothing_is_written(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    item_service.record_actual(database, ALPHA, ids["task"], head_usd=1.5, children_usd=2.5, hours=3.5)
+    item_service.record_actual(database, ALPHA, ids["task"], head_pct=1.5, children_pct=2.5, hours=3.5)
     count = len(read_service.events_of(database))
     assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.DONE)) == ["evidence_required"]
     assert codes(lambda: item_service.move_state(database, BETA, ids["task"], State.DONE, evidence="x")) == ["not_the_closer:task"]
@@ -139,12 +139,12 @@ def test_a_session_is_needed_to_take_a_row_up_and_goes_with_no_other_move(databa
 
 def test_actuals_are_written_as_given_and_each_change_is_a_line(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    result = item_service.record_actual(database, ALPHA, ids["task"], head_usd=1.5, hours=2.0)
-    assert (result.item.actual_head_usd, result.item.actual_children_usd, result.item.actual_hours) == (1.5, None, 2.0)
+    result = item_service.record_actual(database, ALPHA, ids["task"], head_pct=1.5, hours=2.0)
+    assert (result.item.actual_head_pct, result.item.actual_children_pct, result.item.actual_hours) == (1.5, None, 2.0)
     assert sorted(next(iter(e.payload)) for e in lines(database, ids["task"], EventKind.ACTUAL_CHANGED)) == [
-        "actual_head_usd", "actual_hours"]
+        "actual_head_pct", "actual_hours"]
     item_service.record_actual(database, ALPHA, ids["task"], hours=3.0)
-    assert read_service.get_item(database, ids["task"]).actual_head_usd == 1.5
+    assert read_service.get_item(database, ids["task"]).actual_head_pct == 1.5
 
 
 def test_actuals_need_a_number_and_a_goal_holds_none(database: DeckDatabase) -> None:
@@ -269,7 +269,7 @@ def test_every_write_that_adds_a_line_takes_a_time_for_it(database: DeckDatabase
     held = question(database, ids)
     when = iter(f"2026-10-{day:02d}T00:00:00+00:00" for day in range(1, 20))
     item_service.start_item(database, ALPHA, ids["task"], "s1", at=next(when))
-    item_service.record_actual(database, ALPHA, ids["task"], head_usd=1.0, children_usd=1.0, hours=1.0, at=next(when))
+    item_service.record_actual(database, ALPHA, ids["task"], head_pct=1.0, children_pct=1.0, hours=1.0, at=next(when))
     item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x", at=next(when))
     item_service.answer_item(database, HUMAN, held, "a", at=next(when))
     link_service.add_link(database, BETA, other, LinkKind.DEPENDS, external_db="shared", at=next(when))
@@ -301,7 +301,7 @@ def test_a_row_in_doing_without_estimates_may_have_its_other_fields_mended_but_i
     ids = build_tree(database)
     bare_doing = another_task(database, ids)
     item_service.start_item(database, ALPHA, bare_doing, "s1")
-    item_service.update_item(database, ALPHA, bare_doing, {"estimate_head_usd": None, "estimate_children_usd": None, "estimate_hours": None})
+    item_service.update_item(database, ALPHA, bare_doing, {"estimate_head_pct": None, "estimate_children_pct": None, "estimate_hours": None})
     assert item_service.update_item(database, ALPHA, bare_doing, {"description": "mended"}).item.description == "mended"
     assert item_service.start_item(database, ALPHA, bare_doing, "s2").item.state is State.DOING
     assert codes(lambda: item_service.create_item(database, ALPHA, task(
@@ -345,7 +345,7 @@ def test_a_row_that_was_taken_up_before_its_dependency_was_added_is_stopped_only
     item_service.start_item(database, ALPHA, second, "session-a")
     link_service.add_link(database, ALPHA, second, LinkKind.DEPENDS, ids["task"])
     item_service.update_item(database, ALPHA, second, {"next_step": "still doing"})
-    item_service.record_actual(database, ALPHA, second, head_usd=1.0, children_usd=1.0, hours=1.0)
+    item_service.record_actual(database, ALPHA, second, head_pct=1.0, children_pct=1.0, hours=1.0)
     assert codes(lambda: item_service.move_state(database, ALPHA, second, State.DONE, evidence="x")) == [f"dependency_open:{ids['task']}"]
 
 

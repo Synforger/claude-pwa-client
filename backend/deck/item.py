@@ -42,11 +42,11 @@ class Item:
     deadline_with: str | None = None
     health: Health | None = None
     position: int = 0
-    estimate_head_usd: float | None = None
-    estimate_children_usd: float | None = None
+    estimate_head_pct: float | None = None
+    estimate_children_pct: float | None = None
     estimate_hours: float | None = None
-    actual_head_usd: float | None = None
-    actual_children_usd: float | None = None
+    actual_head_pct: float | None = None
+    actual_children_pct: float | None = None
     actual_hours: float | None = None
     needs_human: bool = False
     conclusion: str | None = None
@@ -74,6 +74,6 @@ EDITABLE_FIELDS: frozenset[str] = frozenset(FIELD_NAMES) - {
     "id", "level", "parent_id", "state", "cancel_reason", "position", "permanent_key", "source_name", "source_id",
     "created_at", "updated_at", "request_text",
 }
-ESTIMATE_FIELDS = ("estimate_head_usd", "estimate_children_usd", "estimate_hours")
-ACTUAL_FIELDS = ("actual_head_usd", "actual_children_usd", "actual_hours")
+ESTIMATE_FIELDS = ("estimate_head_pct", "estimate_children_pct", "estimate_hours")
+ACTUAL_FIELDS = ("actual_head_pct", "actual_children_pct", "actual_hours")
 DATE_FIELDS = ("start_planned", "start_actual", "due", "deadline")

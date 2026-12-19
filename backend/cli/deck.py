@@ -31,10 +31,10 @@
                                              to this tab). Without them a tab is refused what waits for the operator (a deadline, the title, condition
                                              or cancel of a row the operator asked for or made, a goal or a project made, a goal's words, the order of goals); the
                                              other words and cancels it writes and the operator is told: put the first kind forward with `ask`
-    tabs deck start <id> [--session S] [--estimate-head-usd $] [--estimate-children-usd $] [--estimate-hours H]
+    tabs deck start <id> [--session S] [--estimate-head-pct %] [--estimate-children-pct %] [--estimate-hours H]
                                              take a row up (this conversation is written in the record). A task or subtask is taken
                                              up only with its three estimates: written before with `set`, or given here
-    tabs deck done <id> --evidence <text|@file> [--actual-head-usd $] [--actual-children-usd $] [--actual-hours H]
+    tabs deck done <id> --evidence <text|@file> [--actual-head-pct %] [--actual-children-pct %] [--actual-hours H]
                                              close a task or subtask, only with its three actuals: written before with `actual`, given here, or left out, when
                                              they are counted from the cost records of the tab that took the row up
     tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state
@@ -53,7 +53,7 @@
                                              decide a proposal by what it recommends (one entry of it with --entry), when the operator said in this
                                              conversation to go with the recommendation: its rows are confirmed and its changes written (a re-parent
                                              included), in one transaction. Without the operator's words it is refused, here and at the door
-    tabs deck actual <id> [--head $] [--children $] [--hours H]
+    tabs deck actual <id> [--head-pct %] [--children-pct %] [--hours H]
     tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>
     tabs deck proposals [--book a,b]         the proposals of this tab's tier that are still to decide, with their rows

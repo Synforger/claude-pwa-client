@@ -250,7 +250,7 @@ describe('dragging a card to another column', () => {
   })
 
   it('says a dependency that is not done holds it back and names that task, with no field to type and "Back" only', async () => {
-    api.postState.mockRejectedValue(new DeckApiError('deck_refused', '', 409, ['dependency_open:6', 'missing_field:estimate_head_usd', 'missing_field:estimate_children_usd', 'missing_field:estimate_hours']))
+    api.postState.mockRejectedValue(new DeckApiError('deck_refused', '', 409, ['dependency_open:6', 'missing_field:estimate_head_pct', 'missing_field:estimate_children_pct', 'missing_field:estimate_hours']))
     await show()
     dragTo('Mine', cellOf('personal:2', 'doing'))
     const window = await screen.findByTestId('deck-kanban-refused')
@@ -264,7 +264,7 @@ describe('dragging a card to another column', () => {
   })
 
   it('asks for the three estimates when taking a task up without them, writes them, and moves again', async () => {
-    api.postState.mockRejectedValueOnce(new DeckApiError('deck_refused', '', 400, ['missing_field:estimate_head_usd', 'missing_field:estimate_children_usd', 'missing_field:estimate_hours']))
+    api.postState.mockRejectedValueOnce(new DeckApiError('deck_refused', '', 400, ['missing_field:estimate_head_pct', 'missing_field:estimate_children_pct', 'missing_field:estimate_hours']))
     await show()
     dragTo('Mine', cellOf('personal:2', 'doing'))
     const window = await screen.findByTestId('deck-kanban-refused')
@@ -272,36 +272,36 @@ describe('dragging a card to another column', () => {
     expect(within(window).getAllByTestId('deck-kanban-group').map((group) => group.disabled)).toEqual([false, true, true])
     const submit = within(window).getByTestId('deck-kanban-submit')
     expect(submit.disabled).toBe(true)
-    for (const [name, value] of [['estimate_head_usd', '1'], ['estimate_children_usd', '2.5'], ['estimate_hours', '0']]) fireEvent.change(within(window).getByTestId(`deck-kanban-input-${name}`), { target: { value } })
+    for (const [name, value] of [['estimate_head_pct', '1'], ['estimate_children_pct', '2.5'], ['estimate_hours', '0']]) fireEvent.change(within(window).getByTestId(`deck-kanban-input-${name}`), { target: { value } })
     expect(submit.disabled).toBe(false)
     fireEvent.click(submit)
     await waitFor(() => expect(api.postState).toHaveBeenCalledTimes(2))
-    expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 30, changes: { estimate_head_usd: 1, estimate_children_usd: 2.5, estimate_hours: 0 } })
+    expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 30, changes: { estimate_head_pct: 1, estimate_children_pct: 2.5, estimate_hours: 0 } })
     expect(api.patchItem.mock.invocationCallOrder[0]).toBeLessThan(api.postState.mock.invocationCallOrder[1])
     await waitFor(() => expect(screen.queryByTestId('deck-kanban-overlay')).toBeNull())
   })
 
   it('asks for the three actuals and the proof of done when finishing a task without them, and sends the proof with the move', async () => {
-    api.postState.mockRejectedValueOnce(new DeckApiError('deck_refused', '', 400, ['missing_field:actual_head_usd', 'missing_field:actual_children_usd', 'missing_field:actual_hours', 'evidence_required']))
+    api.postState.mockRejectedValueOnce(new DeckApiError('deck_refused', '', 400, ['missing_field:actual_head_pct', 'missing_field:actual_children_pct', 'missing_field:actual_hours', 'evidence_required']))
     await show()
     dragTo('Mine in deploy', cellOf('personal:3', 'done'))
     const window = await screen.findByTestId('deck-kanban-refused')
     expect(within(window).getByTestId('deck-kanban-submit').textContent).toBe('Enter and mark done')
-    for (const name of ['actual_head_usd', 'actual_children_usd', 'actual_hours']) fireEvent.change(within(window).getByTestId(`deck-kanban-input-${name}`), { target: { value: '1' } })
+    for (const name of ['actual_head_pct', 'actual_children_pct', 'actual_hours']) fireEvent.change(within(window).getByTestId(`deck-kanban-input-${name}`), { target: { value: '1' } })
     fireEvent.change(within(window).getByTestId('deck-kanban-input-evidence'), { target: { value: 'PR 540' } })
     fireEvent.click(within(window).getByTestId('deck-kanban-submit'))
     await waitFor(() => expect(api.postState).toHaveBeenLastCalledWith({ book: 'personal', id: 31, to: 'done', evidence: 'PR 540' }))
-    expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 31, changes: { actual_head_usd: 1, actual_children_usd: 1, actual_hours: 1 } })
+    expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 31, changes: { actual_head_pct: 1, actual_children_pct: 1, actual_hours: 1 } })
   })
 
   it('keeps the window open with the new reason when the move is refused again', async () => {
     api.postState
-      .mockRejectedValueOnce(new DeckApiError('deck_refused', '', 400, ['missing_field:estimate_head_usd', 'missing_field:estimate_children_usd', 'missing_field:estimate_hours']))
+      .mockRejectedValueOnce(new DeckApiError('deck_refused', '', 400, ['missing_field:estimate_head_pct', 'missing_field:estimate_children_pct', 'missing_field:estimate_hours']))
       .mockRejectedValueOnce(new DeckApiError('deck_refused', '', 409, ['dependency_open:6']))
     await show()
     dragTo('Mine', cellOf('personal:2', 'doing'))
     const window = await screen.findByTestId('deck-kanban-refused')
-    for (const name of ['estimate_head_usd', 'estimate_children_usd', 'estimate_hours']) fireEvent.change(within(window).getByTestId(`deck-kanban-input-${name}`), { target: { value: '1' } })
+    for (const name of ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']) fireEvent.change(within(window).getByTestId(`deck-kanban-input-${name}`), { target: { value: '1' } })
     fireEvent.click(within(window).getByTestId('deck-kanban-submit'))
     expect(await screen.findByTestId('deck-kanban-reason-dependency')).toBeTruthy()
   })

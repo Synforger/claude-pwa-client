@@ -1,4 +1,4 @@
-"""Filling the actuals of a done from the cost records: the head's dollars, the children's dollars and the hours counted from the
+"""Filling the actuals of a done from the cost records: the head's %, the children's % and the hours counted from the
 conversation that took the row up, a value that was given winning, two rows of one conversation sharing it, and the reasons when
 a value cannot be counted (nothing is made up)."""
 from __future__ import annotations
@@ -15,6 +15,7 @@ from backend.deck.doors import actual_fill
 from backend.deck.refused import Refused
 from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.store.scale import RowScales, Scale
 from backend.deck.vocabulary import EventKind, State
 from backend.jsonl import tab_records
 from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, build_tree, operator_subtask, subtask, tab, task
@@ -27,6 +28,20 @@ ALPHA = tab("alpha", "tab-alpha")
 
 def iso(minutes: int) -> str:
     return (T0 + timedelta(minutes=minutes)).isoformat()
+
+
+class FixedYardstick:
+    """A yardstick that gives every holder the same scale: `dollars_per_pct` dollars make 1% of the window (`None`: no yardstick)."""
+
+    def __init__(self, dollars_per_pct: float | None) -> None:
+        self.scale = Scale("personal", dollars_per_pct)
+
+    def scales_of(self, holder: str | None) -> RowScales:
+        return RowScales(self.scale, self.scale)
+
+
+def use_yardstick(monkeypatch, dollars_per_pct: float | None) -> None:
+    monkeypatch.setattr(actual_fill, "Yardstick", SimpleNamespace(read=lambda: FixedYardstick(dollars_per_pct)))
 
 
 class Records:
@@ -56,6 +71,7 @@ def records(tmp_path, monkeypatch) -> Records:
     monkeypatch.setattr(actual_fill, "history", SimpleNamespace(ended=lambda tab_id: []))
     monkeypatch.setattr(actual_fill, "jsonl_watcher", SimpleNamespace(get_jsonl_for=lambda tab_id: None))
     monkeypatch.setattr(tab_records, "TAB_RECORDS_PATH", tmp_path / "tab_records.jsonl")
+    use_yardstick(monkeypatch, 1.0)  # one dollar makes 1%, so what the records cost in dollars is the same number in %
     folder = tmp_path / "records"
     folder.mkdir()
     return Records(folder)
@@ -79,7 +95,7 @@ def done(database: DeckDatabase, row: int, minute: int = 50, writer=ALPHA):
 
 def actuals(database: DeckDatabase, row: int) -> tuple:
     item = read_service.get_item(database, row)
-    return item.actual_head_usd, item.actual_children_usd, item.actual_hours
+    return item.actual_head_pct, item.actual_children_pct, item.actual_hours
 
 
 def work_in_one_tree(database: DeckDatabase, records: Records) -> int:
@@ -107,17 +123,17 @@ def test_each_value_filled_in_is_a_line_of_the_record_that_says_the_client_count
     row = work_in_one_tree(database, records)
     done(database, row)
     lines = [event for event in read_service.events_of(database, row) if event.kind is EventKind.ACTUAL_CHANGED]
-    assert sorted(next(iter(set(event.payload) - {"auto"})) for event in lines) == ["actual_children_usd", "actual_head_usd", "actual_hours"]
+    assert sorted(next(iter(set(event.payload) - {"auto"})) for event in lines) == ["actual_children_pct", "actual_head_pct", "actual_hours"]
     assert all(event.payload["auto"] == "cost_record" and event.writer_id == "tab-alpha" for event in lines)
-    changed = item_service.update_item(database, HUMAN, row, {"actual_head_usd": 3.5})
-    assert changed.item.actual_head_usd == 3.5
+    changed = item_service.update_item(database, HUMAN, row, {"actual_head_pct": 3.5})
+    assert changed.item.actual_head_pct == 3.5
     assert "auto" not in read_service.events_of(database, row)[-1].payload
 
 
 def test_a_value_that_was_given_stays_as_it_was_and_the_others_are_filled(database: DeckDatabase, records: Records) -> None:
     row = work_in_one_tree(database, records)
-    item_service.record_actual(database, ALPHA, row, head_usd=9.0)
-    assert counted(database, row).reasons == [] and set(counted(database, row).values) == {"actual_children_usd", "actual_hours"}
+    item_service.record_actual(database, ALPHA, row, head_pct=9.0)
+    assert counted(database, row).reasons == [] and set(counted(database, row).values) == {"actual_children_pct", "actual_hours"}
     done(database, row)
     assert actuals(database, row) == (9.0, 0.75, 0.25)
     assert len([event for event in read_service.events_of(database, row) if event.kind is EventKind.ACTUAL_CHANGED]) == 3
@@ -125,7 +141,7 @@ def test_a_value_that_was_given_stays_as_it_was_and_the_others_are_filled(databa
 
 def test_a_zero_that_was_given_is_a_value_and_stays(database: DeckDatabase, records: Records) -> None:
     row = work_in_one_tree(database, records)
-    item_service.record_actual(database, ALPHA, row, head_usd=0.0, children_usd=0.0, hours=0.0)
+    item_service.record_actual(database, ALPHA, row, head_pct=0.0, children_pct=0.0, hours=0.0)
     assert counted(database, row) == actual_fill.Fill({}, [])
     done(database, row)
     assert actuals(database, row) == (0.0, 0.0, 0.0)
@@ -193,7 +209,7 @@ def test_when_the_tab_has_no_record_at_all_the_head_and_the_hours_are_not_made_u
     ids = build_tree(database)
     row = started(database, ids["project"])
     tab_records.add("ses_child", records.write("child", [(12, DOLLAR // 2)], first=10), "tab-alpha")
-    assert counted(database, row) == actual_fill.Fill({"actual_children_usd": 0.5}, [
+    assert counted(database, row) == actual_fill.Fill({"actual_children_pct": 0.5}, [
         "actuals_not_filled:no_record", "actuals_not_filled:no_record"])
     assert actuals(database, row) == (None, None, None)
 
@@ -205,7 +221,7 @@ def test_an_answer_with_no_price_leaves_the_dollars_it_would_be_part_of_unfilled
     tab_records.add("tab-alpha", records.write("sess-a", [(5, DOLLAR), (10, DOLLAR)], model="model-unknown"))
     fill = counted(database, row)
     assert fill.reasons == ["actuals_not_filled:unpriced_answers:2"]
-    assert fill.values == {"actual_children_usd": 0.0, "actual_hours": pytest.approx(10 / 60, abs=1e-4)}
+    assert fill.values == {"actual_children_pct": 0.0, "actual_hours": pytest.approx(10 / 60, abs=1e-4)}
 
 
 def test_a_record_of_unknown_parent_opened_in_the_stretch_stops_the_children_but_not_the_head_and_the_hours(
@@ -214,7 +230,7 @@ def test_a_record_of_unknown_parent_opened_in_the_stretch_stops_the_children_but
     old = records.write("old", [(20, DOLLAR)], first=18)
     (tab_records.TAB_RECORDS_PATH).write_text((tab_records.TAB_RECORDS_PATH).read_text()
                                               + json.dumps({"tab": "ses_old", "path": str(old)}) + "\n")
-    assert counted(database, row) == actual_fill.Fill({"actual_head_usd": 2.0, "actual_hours": 0.25}, ["actuals_not_filled:unplaced_records:1"])
+    assert counted(database, row) == actual_fill.Fill({"actual_head_pct": 2.0, "actual_hours": 0.25}, ["actuals_not_filled:unplaced_records:1"])
 
 
 def test_a_record_of_unknown_parent_opened_before_the_stretch_or_a_known_childs_older_line_does_not_stop_the_children(
@@ -246,12 +262,12 @@ def test_a_done_refused_for_a_missing_actual_names_why_it_could_not_be_filled_an
     monkeypatch.setattr(actual_fill, "_config", SimpleNamespace(MODEL_PRICES_PATH=""))
     with pytest.raises(Refused) as refused:
         done(database, row)
-    assert refused.value.codes == ["missing_field:actual_head_usd", "missing_field:actual_children_usd", "missing_field:actual_hours",
+    assert refused.value.codes == ["missing_field:actual_head_pct", "missing_field:actual_children_pct", "missing_field:actual_hours",
                                    "actuals_not_filled:no_price_table"]
     assert read_service.get_item(database, row).state is State.DOING
     monkeypatch.setattr(actual_fill, "_config", good)
     moved = done(database, row)
-    assert moved.state is State.DONE and (moved.actual_head_usd, moved.actual_children_usd, moved.actual_hours) == (2.0, 0.75, 0.25)
+    assert moved.state is State.DONE and (moved.actual_head_pct, moved.actual_children_pct, moved.actual_hours) == (2.0, 0.75, 0.25)
 
 
 def test_a_done_that_is_refused_for_another_reason_leaves_no_value_and_no_line_of_the_record_behind(
@@ -269,13 +285,13 @@ def test_a_done_that_is_refused_for_another_reason_leaves_no_value_and_no_line_o
 def test_a_done_tried_again_later_counts_up_to_the_later_time_because_the_refused_one_fixed_nothing(
         database: DeckDatabase, records: Records) -> None:
     row = work_in_one_tree(database, records)
-    assert counted(database, row, 50).values["actual_head_usd"] == 2.0  # the answers at 5 and 15
+    assert counted(database, row, 50).values["actual_head_pct"] == 2.0  # the answers at 5 and 15
     with pytest.raises(Refused):
         actual_fill.done_with_fill(database, ALPHA, row, evidence=None, at=iso(50))
     tab_records.add("tab-alpha", records.write("sess-b", [(70, DOLLAR), (75, DOLLAR)]))
     moved = done(database, row, 80)
     # the answers at 5, 15 and 55 of the first record and at 70 and 75 of the second, to the done at 80: not fixed at the first try's 2.0
-    assert moved.actual_head_usd == 5.0
+    assert moved.actual_head_pct == 5.0
     assert moved.actual_hours == pytest.approx((5 + 10 + 10 + 10 + 5) / 60, abs=1e-4)
 
 
@@ -285,3 +301,19 @@ def test_a_done_that_was_given_every_value_asks_nothing_of_the_records(database:
     monkeypatch.setattr(actual_fill, "_config", SimpleNamespace(MODEL_PRICES_PATH=""))
     moved = done(database, row)
     assert moved.state is State.DONE and actuals(database, row) == (1.5, 2.5, 3.5)
+
+
+def test_the_cost_is_divided_by_the_yardstick_of_the_account_so_that_a_percent_is_written(database: DeckDatabase, records: Records, monkeypatch) -> None:
+    use_yardstick(monkeypatch, 4.0)
+    row = work_in_one_tree(database, records)
+    done(database, row)
+    # the head's 2 dollars and the children's 0.75 dollars over 4 dollars for 1%
+    assert actuals(database, row) == (0.5, 0.1875, 0.25)
+
+
+def test_a_cost_with_no_yardstick_for_its_account_is_not_filled_and_says_so(database: DeckDatabase, records: Records, monkeypatch) -> None:
+    use_yardstick(monkeypatch, None)
+    row = work_in_one_tree(database, records)
+    fill = counted(database, row)
+    assert fill.values == {"actual_hours": 0.25}
+    assert fill.reasons == ["actuals_not_filled:no_yardstick", "actuals_not_filled:no_yardstick"]

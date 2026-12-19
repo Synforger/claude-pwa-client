@@ -2134,11 +2134,11 @@ endpoints:
               deadline_with:         { type: string, nullable: true }
               health:                { type: string, nullable: true, enum: [on_track, at_risk, late] }
               position:              { type: integer, description: "the place among the rows of the same parent" }
-              estimate_head_usd:     { type: number, nullable: true }
-              estimate_children_usd: { type: number, nullable: true }
+              estimate_head_pct:     { type: number, nullable: true }
+              estimate_children_pct: { type: number, nullable: true }
               estimate_hours:        { type: number, nullable: true }
-              actual_head_usd:       { type: number, nullable: true }
-              actual_children_usd:   { type: number, nullable: true }
+              actual_head_pct:       { type: number, nullable: true }
+              actual_children_pct:   { type: number, nullable: true }
               actual_hours:          { type: number, nullable: true }
               needs_human:           { type: boolean }
               conclusion:            { type: string, nullable: true }
@@ -2203,7 +2203,7 @@ endpoints:
         totals:
           type: object
           properties:
-            estimate: { type: object, nullable: true, description: "{head_usd, children_usd, hours} added up from the leaves in and under the row; null when nothing is estimated" }
+            estimate: { type: object, nullable: true, description: "{head_pct, children_pct, hours}, the % being shares of the 7-day window of the account that pays, added up from the leaves in and under the row; null when nothing is estimated" }
             actual:   { type: object, nullable: true, description: "the same for the actuals" }
       required: [ok, item, path, links, totals]
     response_kind: json
@@ -2251,8 +2251,8 @@ endpoints:
       type: object
       properties:
         ok:       { type: boolean }
-        estimate: { type: object, nullable: true, description: "{head_usd, children_usd, hours}; null when nothing is estimated" }
-        actual:   { type: object, nullable: true, description: "{head_usd, children_usd, hours}; null when nothing is done" }
+        estimate: { type: object, nullable: true, description: "{head_pct, children_pct, hours}; null when nothing is estimated" }
+        actual:   { type: object, nullable: true, description: "{head_pct, children_pct, hours}; null when nothing is done" }
       required: [ok, estimate, actual]
     response_kind: json
     auth: localhost
@@ -2370,7 +2370,7 @@ endpoints:
       properties:
         tab:    { type: string, description: "the id of the tab that writes" }
         book:   { type: string, nullable: true, description: "the book to write; left out, the tab's default book" }
-        fields: { type: object, description: "the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_usd, estimate_children_usd, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab" }
+        fields: { type: object, description: "the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_pct, estimate_children_pct, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab" }
         source: { type: string, nullable: true, description: "`<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional`" }
         at:     { type: string, nullable: true, description: "an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there" }
         operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words" }
@@ -2459,7 +2459,7 @@ endpoints:
     caller: agent
     invariants:
       - "a state moves only along the table of moves: a provisional row leaves by the operator's hand alone (a tab may cancel it); a task is done only with its proof by its assignee's tier; a row that needs a human answer only by a human write; a project by its owner's tier; a goal by the operator; a cancel needs its reason; a standing row is never closed"
-      - "a task or subtask moves to doing only with its three estimates (estimate_head_usd, estimate_children_usd, estimate_hours) and to done only with its three actuals (actual_head_usd, actual_children_usd, actual_hours), each written before this call (a number, 0 included); a lacking one is refused as `missing_field:<name>`. At a move to done the backend first fills each actual that is lacking from the cost of the conversations of the tab that took the row up (and of the child tabs it opened) between the `started` line and the done, writing a line of the record with `auto: cost_record` in the same transaction as the move, so that a done refused for any reason leaves neither the values nor the lines; a value that was given is never changed, and when a value cannot be counted nothing is written for it and the refusal adds `actuals_not_filled:<reason>` (`no_stretch`, `no_price_table`, `no_record`, `unpriced_answers:<n>`, `unplaced_records:<n>`). Only the move is asked: a row already in doing or done is not asked again when its other fields are changed. A provisional row, a question of the operator's (a subtask held by the operator) and a standing row are not asked, and the operator's own door asks the same"
+      - "a task or subtask moves to doing only with its three estimates (estimate_head_pct, estimate_children_pct, estimate_hours) and to done only with its three actuals (actual_head_pct, actual_children_pct, actual_hours), each written before this call (a number, 0 included); a lacking one is refused as `missing_field:<name>`. At a move to done the backend first fills each actual that is lacking from the cost of the conversations of the tab that took the row up (and of the child tabs it opened) between the `started` line and the done, writing a line of the record with `auto: cost_record` in the same transaction as the move, so that a done refused for any reason leaves neither the values nor the lines; a value that was given is never changed, and when a value cannot be counted nothing is written for it and the refusal adds `actuals_not_filled:<reason>` (`no_stretch`, `no_price_table`, `no_yardstick`, `no_record`, `unpriced_answers:<n>`, `unplaced_records:<n>`). Only the move is asked: a row already in doing or done is not asked again when its other fields are changed. A provisional row, a question of the operator's (a subtask held by the operator) and a standing row are not asked, and the operator's own door asks the same"
       - "a done that ends the last wait of another row tells the tab that holds it, once"
       - "a move to someday drops the due day the row holds (the record keeps the line of the value that went); a row that holds a deadline is refused as `someday_has_no_dates`. A move from someday to todo or doing is asked for a due day as a made row is asked (`missing_field:due` when any row above it holds a deadline or a due day, `due_after_parent_deadline` after the earliest deadline above it), and takes the day in `due`"
       - "a subtask is cancelled by the assignee of its task (and by the operator); a task or a project is cancelled by a tab on its own and told to the operator (`review`), but a row the operator asked for or made only with `operator_said` (`needs_approval:cancel`), and a tab it was given to returns it to the one who asked instead (403 deck_refused `not_the_requester`); a row still `provisional` is cancelled by any tab as before"
@@ -2486,7 +2486,7 @@ endpoints:
     auth: localhost
     caller: agent
     invariants:
-      - "a task or subtask that is not doing is taken up only with its three estimates (estimate_head_usd, estimate_children_usd, estimate_hours) written before this call; a lacking one is refused as `missing_field:<name>` and nothing is written (`tabs deck start` writes the ones its options give first). A row that is already doing is not asked"
+      - "a task or subtask that is not doing is taken up only with its three estimates (estimate_head_pct, estimate_children_pct, estimate_hours) written before this call; a lacking one is refused as `missing_field:<name>` and nothing is written (`tabs deck start` writes the ones its options give first). A row that is already doing is not asked"
       - "a row that is already doing is not moved but the `started` line is added all the same, so that a conversation taking over leaves a point to cut the actuals at"
     implementation: backend/routes/deck.py
 
@@ -2497,8 +2497,8 @@ endpoints:
       type: object
       properties:
         tab:          { type: string }
-        head_usd:     { type: number, nullable: true }
-        children_usd: { type: number, nullable: true }
+        head_pct:     { type: number, nullable: true }
+        children_pct: { type: number, nullable: true }
         hours:        { type: number, nullable: true }
         at:           { type: string, nullable: true }
       required: [tab]
@@ -2880,10 +2880,9 @@ endpoints:
               window_end:    { type: string, nullable: true, description: "ISO 8601: when the account's 7-day window resets (its seven_day_resets_at)" }
               used_pct:      { type: number, nullable: true, description: "how much of the window is used now" }
               remaining_pct: { type: number, nullable: true, description: "100 less used_pct" }
-              usd_per_pct:   { type: number, nullable: true, description: "dollars that make 1% of the account's window (the usage yardstick file); null when it is not known, and then no figure in % is given" }
-              planned:       { type: object, description: "{head_usd, children_usd, hours, pct}: the estimates of the rows with a due in the window, cancelled ones left out" }
+              planned:       { type: object, description: "{head_pct, children_pct, hours, pct}: in % of the account's window, the estimates of the rows with a due in the window, cancelled ones left out" }
               planned_open:  { type: object, description: "the same for the rows not done yet: what is still to be spent" }
-              actual:        { type: object, description: "{head_usd, children_usd, hours, pct}: what the same rows have cost so far" }
+              actual:        { type: object, description: "{head_pct, children_pct, hours, pct}: in % of the account's window, what the same rows have cost so far" }
               over:          { type: boolean, nullable: true, description: "true when planned_open is more than remaining_pct; null when that cannot be said" }
               rows:          { type: integer, description: "how many rows count in the window" }
             required: [account, planned, planned_open, actual, rows]

@@ -66,7 +66,7 @@ def build_long_sample(database: DeckDatabase) -> None:
     other = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title=LONG_TITLE, owner=TIER, deliverable=LONG_TEXT, done_condition=LONG_TEXT,
                  purpose=LONG_TEXT, due=_day(12))
     todo = make(TAB_WITH_DEADLINE, level=Level.TASK, parent_id=project, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(0),
-                deadline=_day(3), deadline_with=LONG_TEXT, estimate_hours=6.0, estimate_head_usd=3.0, estimate_children_usd=8.0)
+                deadline=_day(3), deadline_with=LONG_TEXT, estimate_hours=6.0, estimate_head_pct=3.0, estimate_children_pct=8.0)
     unbroken = make(TAB, level=Level.TASK, parent_id=project, title=UNBROKEN_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(1))
     blocked = make(TAB_WITH_DEADLINE, level=Level.TASK, parent_id=project, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(2),
                    deadline=_day(4), deadline_with="the operator")
@@ -76,12 +76,12 @@ def build_long_sample(database: DeckDatabase) -> None:
     item_service.move_state(database, TAB, waiting, State.WAITING)
     item_service.update_item(database, TAB, waiting, {"wait_condition": LONG_TEXT})
     doing = make(TAB, level=Level.TASK, parent_id=other, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(4),
-                 estimate_hours=2.0, estimate_head_usd=1.0, estimate_children_usd=1.0)
+                 estimate_hours=2.0, estimate_head_pct=1.0, estimate_children_pct=1.0)
     item_service.start_item(database, TAB, doing, "session-long")
     done = make(TAB, level=Level.TASK, parent_id=other, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(-1),
-                estimate_hours=2.0, estimate_head_usd=1.0, estimate_children_usd=1.0)
+                estimate_hours=2.0, estimate_head_pct=1.0, estimate_children_pct=1.0)
     item_service.start_item(database, TAB, done, "session-done")
-    item_service.record_actual(database, TAB, done, head_usd=1.0, children_usd=1.0, hours=2.0)
+    item_service.record_actual(database, TAB, done, head_pct=1.0, children_pct=1.0, hours=2.0)
     item_service.move_state(database, TAB, done, State.DONE, evidence=LONG_TEXT)
     cancelled = make(TAB, level=Level.TASK, parent_id=other, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(5))
     item_service.move_state(database, OPERATOR_WRITER, cancelled, State.CANCELLED, reason=LONG_TEXT)

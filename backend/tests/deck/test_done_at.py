@@ -17,7 +17,7 @@ def done_at_of(database: DeckDatabase, item_id: int) -> str | None:
 
 def finish(database: DeckDatabase, item_id: int) -> None:
     item_service.move_state(database, ALPHA, item_id, State.DOING)
-    item_service.record_actual(database, ALPHA, item_id, head_usd=1.0, children_usd=2.0, hours=3.0)
+    item_service.record_actual(database, ALPHA, item_id, head_pct=1.0, children_pct=2.0, hours=3.0)
     item_service.move_state(database, ALPHA, item_id, State.DONE, evidence="merged")
 
 
@@ -50,6 +50,6 @@ def test_a_row_taken_up_again_has_none_and_done_again_has_the_new_time(database:
     first = done_at_of(database, ids["task"])
     item_service.move_state(database, ALPHA, ids["task"], State.DOING)
     assert done_at_of(database, ids["task"]) is None
-    item_service.record_actual(database, ALPHA, ids["task"], head_usd=1.0, children_usd=2.0, hours=3.0)
+    item_service.record_actual(database, ALPHA, ids["task"], head_pct=1.0, children_pct=2.0, hours=3.0)
     item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="merged again")
     assert done_at_of(database, ids["task"]) > first

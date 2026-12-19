@@ -12,8 +12,8 @@ from backend.deck.writer import Writer
 HUMAN = Writer(WriterKind.HUMAN, "operator")
 # The estimates a task or subtask is taken up with and the actuals it is done with: a test of a move spreads them into the row
 # (`task(**ESTIMATES, **ACTUALS)`), so that it names only what it is about.
-ESTIMATES: dict[str, Any] = dict(estimate_head_usd=1.0, estimate_children_usd=2.0, estimate_hours=3.0)
-ACTUALS: dict[str, Any] = dict(actual_head_usd=1.5, actual_children_usd=2.5, actual_hours=3.5)
+ESTIMATES: dict[str, Any] = dict(estimate_head_pct=1.0, estimate_children_pct=2.0, estimate_hours=3.0)
+ACTUALS: dict[str, Any] = dict(actual_head_pct=1.5, actual_children_pct=2.5, actual_hours=3.5)
 
 
 # The due day a task and a subtask are made with: inside the deadline of the goal, which holds one, so that a row made under it

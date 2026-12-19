@@ -4,7 +4,7 @@
 const fields = {
   description: null, purpose: null, owner: null, waiting_on: null, wait_condition: null, deliverable: null, done_evidence: null,
   cancel_reason: null, start_planned: null, start_actual: null, deadline: null, deadline_with: null, health: null,
-  estimate_head_usd: null, estimate_children_usd: null, estimate_hours: null, actual_head_usd: null, actual_children_usd: null,
+  estimate_head_pct: null, estimate_children_pct: null, estimate_hours: null, actual_head_pct: null, actual_children_pct: null,
   actual_hours: null, permanent_key: null, source_name: null, source_id: null, labels: [], rank: null,
   created_at: '2026-12-10T09:00:00+09:00', updated_at: '2026-12-10T09:00:00+09:00',
 }

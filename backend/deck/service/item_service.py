@@ -113,11 +113,11 @@ def start_item(database: DeckDatabase, writer: Writer, item_id: int, session_id:
         return ChangeResult(before)
 
 
-def record_actual(database: DeckDatabase, writer: Writer, item_id: int, *, head_usd: float | None = None,
-                  children_usd: float | None = None, hours: float | None = None, at: str | None = None) -> ChangeResult:
-    """Write the actuals of a row: dollars of the head, dollars of the children, hours (the value is given, never counted
+def record_actual(database: DeckDatabase, writer: Writer, item_id: int, *, head_pct: float | None = None,
+                  children_pct: float | None = None, hours: float | None = None, at: str | None = None) -> ChangeResult:
+    """Write the actuals of a row: the head's % and the children's % of the 7-day window, and hours (the value is given, never counted
     here). Only the numbers given are written; each change is a line of the record."""
-    given = dict(zip(ACTUAL_FIELDS, (head_usd, children_usd, hours)))
+    given = dict(zip(ACTUAL_FIELDS, (head_pct, children_pct, hours)))
     changes = {name: value for name, value in given.items() if value is not None}
     if not changes:
         raise Refused(["nothing_to_record"])

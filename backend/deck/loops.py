@@ -14,8 +14,12 @@ from pathlib import Path
 from typing import Awaitable, Callable
 
 from backend.deck import calendar_loop
+from backend.deck.book_declaration import BookDeclaration
+from backend.deck.doors.yardstick import Yardstick
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.daily_backup import ensure_daily_copy
+from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.store.open_book import open_declared
 
 logger = logging.getLogger(__name__)
 
@@ -28,6 +32,11 @@ NOTICE_PATROL_INTERVAL_SEC = 300.0
 BookFiles = Callable[[], list[Path]]
 # What the patrol does at each look: send again what is owed. → how many notices were delivered.
 ResendNotices = Callable[[], Awaitable[int]]
+
+
+def _open_with_yardstick(declaration: BookDeclaration) -> DeckDatabase:
+    """A book file opened for a look of the calendar loop: the step that turns dollars into % finds the yardstick if the file still needs it."""
+    return open_declared(declaration, scale_source=Yardstick.read)
 
 
 def declared_book_files() -> list[Path]:
@@ -103,4 +112,4 @@ def start_loops(book_files: BookFiles = declared_book_files, resend: ResendNotic
     the files to copy (every declared book's by default); `resend` sends the owed notices again; `calendar_books` lists the
     books whose calendars are read."""
     return [asyncio.create_task(backup_loop(book_files)), asyncio.create_task(notice_loop(resend)),
-            asyncio.create_task(calendar_loop.calendar_loop(calendar_books))]
+            asyncio.create_task(calendar_loop.calendar_loop(calendar_books, open_book=_open_with_yardstick))]

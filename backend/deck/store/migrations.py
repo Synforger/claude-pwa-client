@@ -7,7 +7,9 @@ from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from typing import Sequence
+from typing import Callable, Sequence
+
+from backend.deck.store.scale import ScaleSourceReader
 
 _VERSION_TABLE = """
 CREATE TABLE IF NOT EXISTS schema_version (
@@ -19,12 +21,25 @@ CREATE TABLE IF NOT EXISTS schema_version (
 
 
 @dataclass(frozen=True, slots=True)
+class MigrationInputs:
+    """What a step may need from outside the file, given by whoever opens it: the reader of the yardstick (`None` where the opener has none)."""
+
+    scale_source: ScaleSourceReader | None = None
+
+
+@dataclass(frozen=True, slots=True)
 class Migration:
-    """A step: the number it is taken at (1, 2, ...), a name for the record, and the SQL script it runs."""
+    """A step: the number it is taken at (1, 2, ...), a name for the record, and either the SQL script it runs or, for a step that
+    has to read something outside the file (`run`), the function that does the whole step on the connection inside its transaction."""
 
     version: int
     name: str
-    script: str
+    script: str = ""
+    run: Callable[[sqlite3.Connection, MigrationInputs], None] | None = None
+
+
+class MigrationStopped(Exception):
+    """A step that cannot be taken without a guess: the file is left at the version before it, and the message says why."""
 
 
 class UnsupportedVersion(Exception):
@@ -37,7 +52,7 @@ def current_version(connection: sqlite3.Connection) -> int:
     return connection.execute("SELECT COALESCE(MAX(version), 0) FROM schema_version").fetchone()[0]
 
 
-def apply_migrations(connection: sqlite3.Connection, migrations: Sequence[Migration], now: str) -> int:
+def apply_migrations(connection: sqlite3.Connection, migrations: Sequence[Migration], now: str, inputs: MigrationInputs = MigrationInputs()) -> int:
     """Take the steps the file has not taken, stamping each with `now`. → the version the file is at. Raises
     `UnsupportedVersion` for a file past the last step, `ValueError` for steps that are not numbered 1, 2, 3, ... A step
     that fails leaves the file at the version before it."""
@@ -47,16 +62,31 @@ def apply_migrations(connection: sqlite3.Connection, migrations: Sequence[Migrat
     if current > len(migrations):
         raise UnsupportedVersion(f"the file is at version {current}, this Deck knows up to {len(migrations)}")
     for step in migrations[current:]:
-        _take_step(connection, step, now)
+        _take_step(connection, step, now, inputs)
     return len(migrations)
 
 
-def _take_step(connection: sqlite3.Connection, step: Migration, now: str) -> None:
+def _take_step(connection: sqlite3.Connection, step: Migration, now: str, inputs: MigrationInputs) -> None:
+    if step.run is not None:
+        _take_function_step(connection, step, now, inputs)
+        return
     note = "INSERT INTO schema_version (version, name, applied_at) VALUES ({}, '{}', '{}');".format(
         int(step.version), step.name.replace("'", "''"), now.replace("'", "''")
     )
     try:
         connection.executescript(f"BEGIN;\n{step.script}\n{note}\nCOMMIT;")
+    except BaseException:
+        if connection.in_transaction:
+            connection.execute("ROLLBACK")
+        raise
+
+
+def _take_function_step(connection: sqlite3.Connection, step: Migration, now: str, inputs: MigrationInputs) -> None:
+    connection.execute("BEGIN")
+    try:
+        step.run(connection, inputs)
+        connection.execute("INSERT INTO schema_version (version, name, applied_at) VALUES (?, ?, ?)", (step.version, step.name, now))
+        connection.execute("COMMIT")
     except BaseException:
         if connection.in_transaction:
             connection.execute("ROLLBACK")

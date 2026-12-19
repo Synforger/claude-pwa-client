@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dayText, figuresText, hoursText, usdText } from '../../../src/features/deck/listFormat.js'
+import { dayText, figuresText, hoursText, pctText } from '../../../src/features/deck/listFormat.js'
 
 describe('how the list writes a day and a sum', () => {
   it('drops the year of a day in the year of today and keeps it for another year', () => {
@@ -9,8 +9,8 @@ describe('how the list writes a day and a sum', () => {
     expect(dayText(null, '2026-12-13')).toBe('')
   })
 
-  it('writes dollars and hours with the cents that are there, the hours after the dollars only when there are any', () => {
-    expect([usdText(12), usdText(12.5), usdText(0.1 + 0.2), hoursText(6), hoursText(1.5)]).toEqual(['$12', '$12.5', '$0.3', '6h', '1.5h'])
-    expect([figuresText({ usd: 12, hours: 6 }), figuresText({ usd: 9, hours: 0 })]).toEqual(['$12 · 6h', '$9'])
+  it('writes a % with two decimals and hours as they are, the hours after the % only when there are any', () => {
+    expect([pctText(12), pctText(0.3), pctText(0.1 + 0.2), hoursText(6), hoursText(1.5)]).toEqual(['12.00%', '0.30%', '0.30%', '6h', '1.5h'])
+    expect([figuresText({ pct: 12, hours: 6 }), figuresText({ pct: 0.09, hours: 0 })]).toEqual(['12.00% · 6h', '0.09%'])
   })
 })
