@@ -8,12 +8,16 @@ import { tierLabel, parseTierId } from './tierId.js'
 const SKIPPED_KINDS = new Set(['reviewed'])
 const EMPTY_KEY = 'deck.proposal_none'
 
-/** `12/19 18:05` for a time the record keeps (an ISO time), `2026/12/19 18:05` with `withYear`; the text as it is when it cannot be read. */
-export function timeText(at, { withYear = false } = {}) {
+/**
+ * `12/19 18:05` for a time (an ISO time, in any offset) in the time of this machine, with the year in front (`2025/12/19 18:05`) for a day of another year than `now`'s;
+ * the text as it is when it cannot be read. The one way the sheet writes a time: the record's lines and the fields that hold a time.
+ */
+export function timeText(at, now = new Date()) {
   const time = new Date(at)
   if (Number.isNaN(time.getTime())) return at
   const pad = (value) => String(value).padStart(2, '0')
-  return `${withYear ? `${time.getFullYear()}/` : ''}${time.getMonth() + 1}/${time.getDate()} ${pad(time.getHours())}:${pad(time.getMinutes())}`
+  const year = time.getFullYear() === now.getFullYear() ? '' : `${time.getFullYear()}/`
+  return `${year}${time.getMonth() + 1}/${time.getDate()} ${pad(time.getHours())}:${pad(time.getMinutes())}`
 }
 
 function writerText(event, t) {
@@ -61,13 +65,14 @@ function whatText(event, t, titleOf) {
 /**
  * The record as the lines the sheet writes, oldest first.
  * @param {Array<{ id: number, at: string, writer_kind: string, writer_id: string, kind: string, payload: object }>} events
- * @param {{ t: Function, titleOf: (id: number | null) => string | null }} words `titleOf` gives the title of a row of the book (for a dependency line)
+ * @param {{ t: Function, titleOf: (id: number | null) => string | null, now?: Date }} words `titleOf` gives the title of a row of the book (for a dependency line), `now` the day the year of a time is
+ *   compared with (a time of another year has its year written)
  * @returns {Array<{ id: number, time: string, who: string, what: string }>}
  */
-export function recordLines(events, { t, titleOf }) {
+export function recordLines(events, { t, titleOf, now = new Date() }) {
   return events
     .filter((event) => !SKIPPED_KINDS.has(event.kind))
     .map((event) => ({
-      id: event.id, time: timeText(event.at), who: writerText(event, t), what: whatText(event, t, titleOf),
+      id: event.id, time: timeText(event.at, now), who: writerText(event, t), what: whatText(event, t, titleOf),
     }))
 }

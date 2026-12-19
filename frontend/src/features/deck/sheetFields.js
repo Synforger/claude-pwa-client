@@ -1,7 +1,7 @@
 // The fields of the sheet of a row, in the order they are read: every field the row has, an empty one too (the sheet says "none" for it, so that a
 // field that is not written is told from one that is not shown). Words come from the caller's `t`. No screen, no request.
 
-import { hoursText, pctText } from './listFormat.js'
+import { dayText, hoursText, pctText } from './listFormat.js'
 import { timeText } from './recordLines.js'
 import { parseTierId, tierLabel } from './tierId.js'
 
@@ -46,11 +46,11 @@ function dependencyLines(item, links, byId, t) {
 /**
  * Every field of a row, as the sheet writes them.
  * @param {import('./boardData.js').Item} item
- * @param {{ t: Function, byId: Map<number, import('./boardData.js').Item>, links: object[], advice: Record<string, string>, withAgent: boolean }} context
- *   `byId` are the rows of the row's book (for the path and the titles of what it depends on), `links` the lines between them
+ * @param {{ t: Function, today: string | null, byId: Map<number, import('./boardData.js').Item>, links: object[], advice: Record<string, string>, withAgent: boolean }} context
+ *   `today` is the day on the backend's machine (the list's way of writing a day), `byId` are the rows of the row's book (for the path and the titles of what it depends on), `links` the lines between them
  * @returns {SheetField[]}
  */
-export function sheetFields(item, { t, byId, links, advice, withAgent }) {
+export function sheetFields(item, { t, today, byId, links, advice, withAgent }) {
   const words = { t, withAgent }
   const health = item.health ? t(`deck.health_${item.health}`) : ''
   const advised = advice[String(item.id)] ? t('deck.health_advice', { health: t(`deck.health_${advice[String(item.id)]}`) }) : ''
@@ -69,10 +69,10 @@ export function sheetFields(item, { t, byId, links, advice, withAgent }) {
     { key: 'answer', lines: lines(item.answer) },
     { key: 'estimate', lines: lines(amountText(item.estimate_head_pct, item.estimate_children_pct, item.estimate_hours, t)) },
     { key: 'actual', lines: lines(amountText(item.actual_head_pct, item.actual_children_pct, item.actual_hours, t)) },
-    { key: 'start_planned', lines: lines(item.start_planned) },
-    { key: 'start_actual', lines: lines(item.start_actual) },
-    { key: 'due', lines: lines(item.due) },
-    { key: 'deadline', lines: item.deadline ? [item.deadline_with ? t('deck.sheet_deadline_with', { date: item.deadline, who: item.deadline_with }) : item.deadline] : [] },
+    { key: 'start_planned', lines: lines(dayText(item.start_planned, today)) },
+    { key: 'start_actual', lines: lines(dayText(item.start_actual, today)) },
+    { key: 'due', lines: lines(dayText(item.due, today)) },
+    { key: 'deadline', lines: item.deadline ? [item.deadline_with ? t('deck.sheet_deadline_with', { date: dayText(item.deadline, today), who: item.deadline_with }) : dayText(item.deadline, today)] : [] },
     { key: 'dependency', lines: dependencyLines(item, links, byId, t) },
     { key: 'labels', lines: (item.labels ?? []).map((label) => `#${label}`) },
     { key: 'owner', lines: lines(whoText(item.owner, words)) },
@@ -82,9 +82,9 @@ export function sheetFields(item, { t, byId, links, advice, withAgent }) {
     { key: 'cancel_reason', lines: lines(item.cancel_reason) },
     { key: 'request_text', lines: lines(item.request_text) },
     { key: 'marks', lines: (item.marks ?? []).map((mark) => t(`deck.mark_${mark}`)) },
-    { key: 'done_at', lines: lines(item.done_at && timeText(item.done_at, { withYear: true })) },
-    { key: 'created_at', lines: lines(item.created_at && timeText(item.created_at, { withYear: true })) },
-    { key: 'updated_at', lines: lines(item.updated_at && timeText(item.updated_at, { withYear: true })) },
+    { key: 'done_at', lines: lines(item.done_at && timeText(item.done_at)) },
+    { key: 'created_at', lines: lines(item.created_at && timeText(item.created_at)) },
+    { key: 'updated_at', lines: lines(item.updated_at && timeText(item.updated_at)) },
     { key: 'where', lines: lines(`${item.book} #${item.id}`) },
   ]
 }

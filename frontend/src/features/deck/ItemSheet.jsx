@@ -15,7 +15,7 @@ import { hasSeveralAgents } from './tierId.js'
 /** @param {{ book: string, id: number }} props the row to open */
 export default function ItemSheet({ book, id }) {
   const t = useT()
-  const { loaded, books } = useSyncExternalStore(subscribe, getSnapshot)
+  const { loaded, books, today } = useSyncExternalStore(subscribe, getSnapshot)
   const [isEditing, setIsEditing] = useState(false)
   const shown = books.find((entry) => entry.name === book)
   const byId = new Map((shown?.items ?? []).map((row) => [row.id, row]))
@@ -29,7 +29,7 @@ export default function ItemSheet({ book, id }) {
       </SheetFrame>
     )
   }
-  const context = { t, byId, links: shown.links, advice: shown.health_advice, withAgent }
+  const context = { t, today, byId, links: shown.links, advice: shown.health_advice, withAgent }
   const titleOf = (otherId) => byId.get(otherId)?.title ?? null
   const head = (
     <>

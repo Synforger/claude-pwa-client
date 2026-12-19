@@ -1,7 +1,16 @@
-import { describe, it, expect } from 'vitest'
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest'
 import { eventFields, whenText } from '../../../src/features/deck/eventFields.js'
 import { pathText, sheetFields } from '../../../src/features/deck/sheetFields.js'
 import { TIER_DECK, row } from './sampleBoard.js'
+
+// The time of this machine is Japan's, so that a time the backend gives in UTC is read as it would be on the operator's.
+beforeAll(() => vi.stubEnv('TZ', 'Asia/Tokyo'))
+afterAll(() => vi.unstubAllEnvs())
+// The year of a time is compared with the day it is read on.
+beforeAll(() => vi.useFakeTimers({ toFake: ['Date'], now: NOW }))
+afterAll(() => vi.useRealTimers())
+const TODAY = '2026-12-19'
+const NOW = new Date('2026-12-19T03:00:00Z')
 
 // A word is its key, with the values after it, so that what is asked of the dictionary can be read.
 const t = (key, values) => (values ? `${key}${JSON.stringify(values)}` : key)
@@ -16,11 +25,11 @@ const rows = [
   row(4, 'task', 2, 2, 'Other'),
 ]
 const byId = new Map(rows.map((entry) => [entry.id, entry]))
-const fieldsOf = (item, links = []) => Object.fromEntries(sheetFields(item, { t, byId, links, advice: {}, withAgent: false }).map(({ key, lines }) => [key, lines]))
+const fieldsOf = (item, links = []) => Object.fromEntries(sheetFields(item, { t, today: TODAY, byId, links, advice: {}, withAgent: false }).map(({ key, lines }) => [key, lines]))
 
 describe('the fields of the sheet of a row', () => {
   it('has a place for every field A16 names, in the order they are read, whether or not the row has a value', () => {
-    const keys = sheetFields(rows[3], { t, byId, links: [], advice: {}, withAgent: false }).map(({ key }) => key)
+    const keys = sheetFields(rows[3], { t, today: TODAY, byId, links: [], advice: {}, withAgent: false }).map(({ key }) => key)
     expect(keys.slice(0, 22)).toEqual([
       'path', 'description', 'purpose', 'done_condition', 'deliverable', 'done_evidence', 'wait', 'next_step', 'conclusion', 'recommendation', 'candidates', 'answer',
       'estimate', 'actual', 'start_planned', 'start_actual', 'due', 'deadline', 'dependency', 'labels', 'owner', 'assignee',
@@ -35,11 +44,21 @@ describe('the fields of the sheet of a row', () => {
     expect(fields.wait).toEqual(['Sato', 'the reply'])
     expect(fields.candidates).toEqual(['go', 'stop'])
     expect(fields.estimate).toEqual(['deck.sheet_amount_head{"value":"0.30%"} · 2h'])
-    expect(fields.deadline).toEqual(['deck.sheet_deadline_with{"date":"2026-12-25","who":"the customer"}'])
+    expect(fields.due).toEqual(['12/20'])
+    expect(fields.deadline).toEqual(['deck.sheet_deadline_with{"date":"12/25","who":"the customer"}'])
     expect(fields.labels).toEqual(['#backend'])
     expect(fields.assignee).toEqual(['deck.assignee_operator'])
     expect(fields.owner).toEqual(['AP / Deck'])
     expect(fields.marks).toEqual(['deck.mark_date_soon'])
+  })
+
+  it('writes the time of the row in the time of this machine as the record does (a UTC value as Japan\'s, the year only for another year), and a day as the list does', () => {
+    const made = row(5, 'task', 2, 3, 'Made', { created_at: '2026-12-01T09:09:00+00:00', updated_at: '2026-12-19T10:21:11+00:00', done_at: '2025-12-30T20:00:00+00:00', start_planned: '2025-12-30' })
+    const fields = fieldsOf(made)
+    expect(fields.created_at).toEqual(['12/1 18:09'])
+    expect(fields.updated_at).toEqual(['12/19 19:21'])
+    expect(fields.done_at).toEqual(['2025/12/31 05:00'])
+    expect(fields.start_planned).toEqual(['2025/12/30'])
   })
 
   it('names what a row needs first and what waits for it, from the lines between the rows', () => {
@@ -64,9 +83,10 @@ describe('the fields of the sheet of an event', () => {
   })
 
   it('writes the time of one day, of two days, and the days of a whole-day event (whose end is the day after the last)', () => {
-    expect(whenText(event)).toMatch(/^2026\/12\/21 \d\d:\d\d – \d\d:\d\d$/)
-    expect(whenText({ ...event, end: '2026-12-22T01:00:00+09:00', start: '2026-12-21T20:00:00+09:00' })).toMatch(/^2026\/12\/\d+ \d\d:\d\d – 2026\/12\/\d+ \d\d:\d\d$/)
-    expect(whenText({ start: '2026-12-21', end: '2026-12-22', all_day: true })).toBe('2026/12/21')
-    expect(whenText({ start: '2026-12-21', end: '2026-12-24', all_day: true })).toBe('2026/12/21 – 2026/12/23')
+    expect(whenText(event, NOW)).toBe('12/21 10:00 – 11:30')
+    expect(whenText(event, new Date('2027-01-05T00:00:00Z'))).toBe('2026/12/21 10:00 – 11:30')
+    expect(whenText({ ...event, end: '2026-12-22T01:00:00+09:00', start: '2026-12-21T20:00:00+09:00' }, NOW)).toBe('12/21 20:00 – 12/22 01:00')
+    expect(whenText({ start: '2026-12-21', end: '2026-12-22', all_day: true }, NOW)).toBe('12/21')
+    expect(whenText({ start: '2026-12-21', end: '2026-12-24', all_day: true }, NOW)).toBe('12/21 – 12/23')
   })
 })

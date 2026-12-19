@@ -4,7 +4,8 @@
 
 const DAY_MS = 86_400_000
 const pad = (value) => String(value).padStart(2, '0')
-const dayOf = (time) => `${time.getFullYear()}/${time.getMonth() + 1}/${time.getDate()}`
+// A day is written without its year for this year, as the sheet of a row writes a time (`recordLines.js`).
+const dayOf = (time, now) => `${time.getFullYear() === now.getFullYear() ? '' : `${time.getFullYear()}/`}${time.getMonth() + 1}/${time.getDate()}`
 const clockOf = (time) => `${pad(time.getHours())}:${pad(time.getMinutes())}`
 
 /** A date `YYYY-MM-DD` as a day of the device's time (midnight). */
@@ -18,16 +19,17 @@ const dateOnly = (text) => {
  * start, and the end (with its day when it is another day).
  * @param {{ start: string, end: string, all_day: boolean }} event
  */
-export function whenText({ start, end, all_day: isAllDay }) {
+export function whenText({ start, end, all_day: isAllDay }, now = new Date()) {
   if (isAllDay) {
     const first = dateOnly(start)
     const last = new Date(dateOnly(end).getTime() - DAY_MS)
-    return last > first ? `${dayOf(first)} – ${dayOf(last)}` : dayOf(first)
+    return last > first ? `${dayOf(first, now)} – ${dayOf(last, now)}` : dayOf(first, now)
   }
   const from = new Date(start)
   const to = new Date(end)
   if (Number.isNaN(from.getTime()) || Number.isNaN(to.getTime())) return `${start} – ${end}`
-  return dayOf(from) === dayOf(to) ? `${dayOf(from)} ${clockOf(from)} – ${clockOf(to)}` : `${dayOf(from)} ${clockOf(from)} – ${dayOf(to)} ${clockOf(to)}`
+  const [first, last] = [dayOf(from, now), dayOf(to, now)]
+  return first === last ? `${first} ${clockOf(from)} – ${clockOf(to)}` : `${first} ${clockOf(from)} – ${last} ${clockOf(to)}`
 }
 
 /**

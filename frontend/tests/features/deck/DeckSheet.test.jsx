@@ -69,7 +69,7 @@ describe('the sheet of a row', () => {
     expect(fieldOf('candidates').textContent).toContain('ship it')
     expect(fieldOf('wait').textContent).toContain('Sato')
     expect(fieldOf('labels').textContent).toContain('#backend')
-    expect(fieldOf('due').textContent).toContain('2026-12-20')
+    expect(fieldOf('due').textContent).toContain('12/20')
     expect(fieldOf('deliverable').dataset.empty).toBe('1')
     expect(fieldOf('purpose').dataset.empty).toBe('1')
   })
@@ -166,7 +166,7 @@ describe('what presses the sheet open', () => {
     const event = { id: 'e1', book: 'personal', color: '#112233', title: 'Dentist', start: '2026-12-21T10:00:00+09:00', end: '2026-12-21T11:00:00+09:00', all_day: false }
     act(() => pressEvent({ event: { extendedProps: { calendarEvent: event, tag: null } } }))
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Dentist')
-    expect(within(sheet()).getByTestId('deck-sheet-fields').querySelector('[data-field="event_when"]').textContent).toMatch(/2026\/12\/21 \d\d:\d\d – \d\d:\d\d/)
+    expect(within(sheet()).getByTestId('deck-sheet-fields').querySelector('[data-field="event_when"]').textContent).toMatch(/12\/21 \d\d:\d\d – \d\d:\d\d/)
     expect(screen.queryByTestId('deck-sheet-edit-open')).toBeNull()
     expect(screen.getByTestId('deck-sheet-event-note')).toBeTruthy()
   })

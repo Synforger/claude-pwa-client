@@ -1,5 +1,10 @@
-import { describe, it, expect } from 'vitest'
+import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest'
 import { recordLines } from '../../../src/features/deck/recordLines.js'
+
+// The time of this machine is Japan's, so that a time the backend gives in UTC is read as it would be on the operator's.
+beforeAll(() => vi.stubEnv('TZ', 'Asia/Tokyo'))
+afterAll(() => vi.unstubAllEnvs())
+const NOW = new Date('2026-12-19T03:00:00Z')
 
 // A word is its key with the values after it; a word with no values is the key in guillemets (so that a key the dictionary lacks is told from one it has).
 const t = (key, values) => (values ? `${key}${JSON.stringify(values)}` : `«${key}»`)
@@ -11,11 +16,20 @@ describe('the lines of a record', () => {
     const lines = recordLines([
       line(1, 'created', { level: 'task', title: 'Task' }),
       line(2, 'state_changed', { from: 'todo', to: 'cancelled', reason: 'not needed' }, ['human', 'operator']),
-    ], { t, titleOf })
+    ], { t, titleOf, now: NOW })
     expect(lines.map(({ who }) => who)).toEqual(['AP / Deck', '«deck.sheet_writer_human»'])
     expect(lines[0].what).toBe('deck.sheet_record_created{"level":"«deck.list_level_task»","title":"Task"}')
     expect(lines[1].what).toBe('deck.sheet_record_state{"from":"«deck.state_todo»","to":"«deck.state_cancelled»"} (deck.sheet_record_reason{"reason":"not needed"})')
-    expect(lines[0].time).toMatch(/^12\/\d+ \d\d:05$/)
+    expect(lines[0].time).toBe('12/11 09:05')
+  })
+
+  it('write the time in the time of this machine, whatever offset the record keeps, with the year only for another year', () => {
+    const [utc, last] = recordLines([
+      { ...line(1, 'started', {}), at: '2026-12-01T09:09:00+00:00' },
+      { ...line(2, 'started', {}), at: '2025-12-30T16:00:00+00:00' },
+    ], { t, titleOf, now: NOW })
+    expect(utc.time).toBe('12/1 18:09')
+    expect(last.time).toBe('2025/12/31 01:00')
   })
 
   it('write a changed field from its old value to its new one, and "none" for a value that was empty', () => {
