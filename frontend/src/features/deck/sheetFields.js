@@ -8,7 +8,7 @@ import { parseTierId, tierLabel } from './tierId.js'
 const OPERATOR = 'operator'
 const SEPARATOR = ' › '
 
-/** @typedef {{ key: string, lines: string[] }} SheetField `lines` are the lines of the value, none for a field with nothing in it */
+/** @typedef {{ key: string, lines: (string | { text: string, href: string })[], scroll?: boolean }} SheetField `lines` are the lines of the value, none for a field with nothing in it; a line given as `{ text, href }` is a link to a web address; `scroll` keeps a long value inside the field */
 
 const lines = (value) => (value === null || value === undefined || value === '' ? [] : [String(value)])
 

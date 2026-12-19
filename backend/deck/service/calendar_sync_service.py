@@ -130,7 +130,7 @@ def _read_calendar(database: DeckDatabase, credentials_file: Path, reader: Chang
             _keep(connection, calendar, change, at)
         calendar_rows.save_sync_state(connection, CalendarSyncState(
             calendar.id, calendar.color, read.next_sync_token,
-            at if read.full else (state.full_synced_at if state is not None else None), at, None))
+            at if read.full else (state.full_synced_at if state is not None else None), at, None, calendar.name))
     return read
 
 
@@ -143,7 +143,8 @@ def _keep(connection: sqlite3.Connection, calendar: CalendarSource, change: Cale
         calendar_rows.remove_synced_entry(connection, calendar.id, change.id)
         return
     entry = CalendarEntry(change.id, calendar.id, calendar.color, change.title, change.start, change.end, change.all_day,
-                          change.recurring_event_id, change.updated, False)
+                          change.recurring_event_id, change.updated, False, change.location, change.description, change.guests,
+                          change.html_link, calendar.name, change.organizer, change.meeting_url, change.attachments)
     calendar_rows.put_synced_entry(connection, entry, span, at)
 
 
@@ -152,7 +153,7 @@ def _note_failure(database: DeckDatabase, calendar: CalendarSource, reason: str)
     with database.transaction() as connection:
         state = calendar_rows.sync_state_of(connection, calendar.id) or CalendarSyncState(calendar.id, calendar.color, None, None,
                                                                                          None, None)
-        calendar_rows.save_sync_state(connection, state._replace(color=calendar.color, failed_reason=reason))
+        calendar_rows.save_sync_state(connection, state._replace(color=calendar.color, name=calendar.name, failed_reason=reason))
 
 
 def _now_of(database: DeckDatabase) -> datetime:

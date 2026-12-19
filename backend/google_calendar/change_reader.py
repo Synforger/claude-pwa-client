@@ -30,15 +30,20 @@ EVENTS_PER_PAGE = 2500
 MAX_PAGES = 20
 #: The HTTP status Google answers a sync token it no longer knows with.
 SYNC_TOKEN_GONE_STATUS = 410
-#: What is asked of each event: no description, place or guest of an event reaches this machine.
-EVENT_FIELDS = "nextPageToken,nextSyncToken,items(id,status,updated,summary,start,end,recurringEventId)"
+#: What is asked of each event: its times and title, its place, description, guests (name, address, answer) and the address of its page, its
+#: organizer (name, address), the address that joins its video meeting and its attachments (title, address). A repeating event is read as single
+#: events (`singleEvents`), so its rule (`recurrence`) is not asked for: an event is kept with the id of the series it belongs to.
+EVENT_FIELDS = ("nextPageToken,nextSyncToken,items(id,status,updated,summary,start,end,recurringEventId,location,description,htmlLink,"
+                "attendees(displayName,email,responseStatus),organizer(displayName,email),hangoutLink,"
+                "conferenceData(entryPoints(entryPointType,uri)),attachments(title,fileUrl))")
 
 
 class CalendarSource(NamedTuple):
-    """One calendar of the key's owner and its color."""
+    """One calendar of the key's owner, its color and the name its owner sees it by (None when Google gives none)."""
 
     id: str
     color: str | None
+    name: str | None = None
 
 
 class ChangeRead(NamedTuple):
@@ -60,9 +65,9 @@ class ChangeReader:
         """Every calendar of the key in `credentials_file`."""
         items = self._load_items(credentials_file, "/users/me/calendarList", {
             "maxResults": str(CALENDARS_PER_PAGE),
-            "fields": "nextPageToken,items(id,backgroundColor)",
+            "fields": "nextPageToken,items(id,backgroundColor,summary,summaryOverride)",
         })[0]
-        return [CalendarSource(item["id"], item.get("backgroundColor"))
+        return [CalendarSource(item["id"], item.get("backgroundColor"), _name_of(item))
                 for item in items if isinstance(item, dict) and isinstance(item.get("id"), str)]
 
     def read_changes(self, credentials_file: Path, calendar_id: str, sync_token: str | None, time_min: str,
@@ -111,3 +116,11 @@ class ChangeReader:
         # a token Google took back before its end: one new token, one more try
         self._tokens.remove(credentials_file)
         return google_transport.get_json(path, query, self._tokens.load(credentials_file))
+
+
+def _name_of(calendar: dict) -> str | None:
+    """The name the owner gave the calendar in their own list, else the one the calendar has."""
+    for key in ("summaryOverride", "summary"):
+        if isinstance(calendar.get(key), str) and calendar[key]:
+            return calendar[key]
+    return None

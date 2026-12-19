@@ -2464,7 +2464,7 @@ export interface GetDeckOutlookResponse {
 
 /** GET /deck/calendar response */
 export interface GetDeckCalendarResponse {
-  /** id, color, title, start, end, all_day */
+  /** id, color, title, start, end, all_day and what the calendar holds of the event: location (text or null), description (plain text or null), guests ([{name, email, response}], empty for none), calendar_name, html_link (the address of the event in the calendar's own page; null for none), organizer ({name, email} or null), meeting_url (the address that joins its video meeting; null for none) and attachments ([{title, url}], empty for none). Every address begins with https://. An event only Deck has holds none of them */
   events: (Record<string, unknown>)[]
   unread_calendars: number
 }
@@ -3000,7 +3000,7 @@ export interface GetDeckOperatorOutlookResponse {
 
 /** GET /deck/operator/calendar response */
 export interface GetDeckOperatorCalendarResponse {
-  /** id, color, title, start, end, all_day and the book each is of */
+  /** id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link, organizer, meeting_url, attachments (as in GET /deck/calendar) */
   events: (Record<string, unknown>)[]
   /** the calendars that could not be read, over the books */
   unread_calendars: number
