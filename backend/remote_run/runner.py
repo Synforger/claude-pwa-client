@@ -12,7 +12,7 @@ import signal
 from dataclasses import replace
 from pathlib import Path
 
-from backend.remote_run import request_judgement, run_state, worktree
+from backend.remote_run import guard_check, request_judgement, run_state, worktree
 from backend.remote_run.request_judgement import RunRequest
 from backend.remote_run.run_state import RunState
 
@@ -39,10 +39,11 @@ class NotStarted(Exception):
         self.code = code
 
 
-async def start(request: RunRequest, clone: Path) -> str:
-    """Fetch the commit and open the worktree, then begin the command in the background. → the run id.
-    `NotStarted` when this run is already going (the same label at the same commit), git failed, or the commit has no folder `cwd`
-    (the worktree is taken away again)."""
+async def start(request: RunRequest, clone: Path, check: list[str]) -> str:
+    """Fetch the commit and open the worktree, ask this machine's guard (`check` = the words of `remote_run_check`) about the
+    command, then begin it in the background. → the run id.
+    `NotStarted` when this run is already going (the same label at the same commit), git failed, the commit has no folder `cwd`,
+    or the guard refused the command or gave no answer that can be read (the worktree is taken away again; nothing was run)."""
     if not (clone / ".git").exists():
         raise NotStarted(NOT_STARTED, f"この機械に {clone.name} の clone がありません")
     try:
@@ -63,6 +64,14 @@ async def start(request: RunRequest, clone: Path) -> str:
     if request.cwd is not None and not worktree.is_folder_in(path, request.cwd):
         await _give_up(clone, path)
         raise NotStarted(request_judgement.BAD_CWD, f"その commit に folder がありません: {request.cwd}")
+    try:
+        refusal = await guard_check.judge(check, request, path / request.cwd if request.cwd else path, run_id)
+    except asyncio.CancelledError:
+        await _give_up(clone, path)
+        raise
+    if refusal is not None:
+        await _give_up(clone, path)
+        raise NotStarted(refusal.code, refusal.message)
     state = RunState(run_id, request.repo, sha, request.label, list(request.command), run_state.RUNNING, None,
                      str(run_state.log_path_of(run_id)), request.cwd)
     run_state.save(state)
