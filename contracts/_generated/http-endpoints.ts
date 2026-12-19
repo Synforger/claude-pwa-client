@@ -3873,8 +3873,12 @@ export interface PostTiersCloseResponse {
   closed_below: number
   /** how many lines name the old folder path */
   lines_naming_old_path: number
-  /** where the folder goes (from the platform root) */
+  /** where the folder goes (from the platform root); null when the move is skipped */
   destination?: string | null
+  /** where the tier's folder is: present (the guard moves it), archived (in the parent's _archive already) or missing (nowhere) */
+  folder_state: string
+  /** true when the folder is archived or missing: the guard is not asked and the tab and rows close without a move */
+  move_skipped: boolean
   /** the mark the closed tier is reopened by; null for dry_run */
   mark?: string | null
   /** how the summary tier was told: none_needed, sent, kept, no_receiver or failed */
@@ -3898,6 +3902,8 @@ export interface PostTiersReopenResponse {
   tabs: number
   /** how many rows of the books were shown again */
   rows: number
+  /** false for a tier closed with no folder to move: only its rows and tabs came back */
+  folder_put_back: boolean
   /** how many tiers below it, closed earlier, stay closed (each is reopened by its own mark) */
   still_closed_below: number
 }
