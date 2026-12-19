@@ -69,6 +69,59 @@ loop stall: the event loop stood still 42s; the stacks are in <log folder>/loop-
 書かれた thread があれば、 それは GIL を握ったまま他の thread を全部止めていた呼び出し。 その stack を添えて issue
 を出す。 機械そのものが重いだけなら、 macOS の log (`log show`) は同じ時刻にも出続けている。
 
+## backend: 固まったまま戻らない時の見張り (watchdog)
+
+backend の process は生きているのに何も答えなくなった時、 launchd の `KeepAlive` は process が死なない限り起こしません。
+`python -m backend.watchdog` は、 backend とは別の process で `/healthz` を見て、 答えなくなったままなら launchd の job を起こす
+見張りです。 常駐せず、 launchd が 60 秒ごとに起こして、 1 回見て終わります。
+
+**見るもの**: `http://127.0.0.1:<port>/healthz` に 10 秒の時間切れで 1 回 GET します。 200 が返れば「答えた」、 それ以外
+(繋がらない・10 秒答えない・200 以外) は「答えない」です。
+
+**起こす時**: 「答えない」が 180 秒以上続いた時だけです (60 秒ごとの見張りなら 4 回目)。
+
+- job が launchd に居る (`launchctl print gui/<uid>/<label>` が通る): `launchctl kickstart -k gui/<uid>/<label>`
+- job が launchd に居ない: `launchctl bootstrap gui/<uid> ~/Library/LaunchAgents/<label>.plist`
+
+起こした後の 180 秒は、 答えなくても数えず、 次の起こしも打ちません (起動の途中を固まりと見ないため)。 その後も答えなければ、
+そこから 180 秒を数え直します。
+
+**残すもの**: 状態の file `<data folder>/watchdog/<label>.json` に、 答えなくなった最初の時刻 (`stalled_since`) と、
+起こした時刻 (`kicked_at`) を持ちます。 答えたら消え、 どちらも無ければ file 自体がありません。 data folder は backend と同じ置き場
+(`backend/_common/paths.py`) なので、 backend の job と同じ環境変数 (`AGENT_PLATFORM_ROOT` など) で起こしてください。
+`--state-file` で置き場を直に指すこともできます。
+
+**出すもの**: 標準出力に、 時刻つきの英語 1 行を、 答えなくなり始めた時・起こした時 (載せ直した時を含む)・答えが戻った時にだけ出します。
+答え続けている間は何も出さないので、 launchd の log は増えません。
+
+```
+2026-12-19T22:50:01+09:00 watchdog com.claudepwa.client: no answer from http://127.0.0.1:8765/healthz within 10s, counting from now
+2026-12-19T22:53:01+09:00 watchdog com.claudepwa.client: no answer for 180s; woke with `/bin/launchctl kickstart -k gui/501/com.claudepwa.client`
+2026-12-19T22:54:01+09:00 watchdog com.claudepwa.client: answering again 60s after the wake
+```
+
+**宣言の例** (backend の plist と並べて置く、 見張りの LaunchAgent。 `/path/to/claude-pwa-client` は自分の置き場に書き換える):
+
+```xml
+<key>Label</key>
+<string>com.claudepwa.client.watchdog</string>
+<key>ProgramArguments</key>
+<array>
+  <string>/bin/bash</string>
+  <string>-lc</string>
+  <string>cd /path/to/claude-pwa-client && exec python3 -m backend.watchdog --port 8765 --label com.claudepwa.client</string>
+</array>
+<key>StartInterval</key>
+<integer>60</integer>
+<key>RunAtLoad</key>
+<true/>
+<key>KeepAlive</key>
+<false/>
+```
+
+標準ライブラリだけで動くので、 `python3` は uv の環境でなくても構いません。 引数は `--port` と `--label` が必須で、
+`--stall-sec` (既定 180)・`--timeout-sec` (既定 10)・`--url`・`--state-file`・`--launchctl` (試験用) で変えられます。
+
 ## 送った発話に「⚠ Not delivered to claude」 が付く
 
 画面がその発話を「届かなかった」 と決めた印で、 文は入力欄に戻る。 画面は印を付けるたびに、 なぜそう決めたかを

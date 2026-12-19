@@ -536,3 +536,7 @@ backend/tier_close/reopen_sequence.py | backend/tests/tier_close/test_reopen_seq
 backend/tier_close/guard_door.py | backend/tests/tier_close/test_guard_door.py | The guard's script runs without the conversation id of a Claude Code tool in its environment, and with the rest of the backend's.
 backend/tier_close/tier_scope.py | backend/tests/tier_close/test_tier_scope.py | A closing takes the tabs of the tier and the tiers below it by whole folders, and the forks and children that grew out of them, and no lookalike.
 backend/cli/tier_close.py | backend/tests/cli/test_tabs_tier_close.py | `tabs tier-close`, `tier-reopen` and `tier-closed` send the evidence of the operator's words, print no path, and refuse before calling the backend without `--operator-said`, from a child tab, or with other words.
+
+# --- watching the backend from outside ---
+backend/watchdog/watch_run.py | backend/tests/watchdog/test_watch_run.py | A look at `/healthz` says and keeps nothing while the backend answers; a silence shorter than the stall is only counted; one of the stall wakes the launchd job once (`kickstart -k`, or `bootstrap` when launchd does not know it); a woken job is not counted against for as long as the stall; an answer forgets the silence and the wake.
+backend/watchdog/__main__.py | backend/tests/watchdog/test_watch_entry.py | `python -m backend.watchdog` makes one run and ends, prints nothing while the backend answers, and keeps its state in the client's data folder unless a state file is named.
