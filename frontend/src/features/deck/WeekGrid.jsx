@@ -72,14 +72,15 @@ export default function WeekGrid({ events, range, oneDay = false, onDay, onReloa
     })
     let hostWidth = host.clientWidth
     let hostHeight = host.clientHeight
-    const sizeWatch = new ResizeObserver(() => {
+    // a place without ResizeObserver (the unit tests' DOM) sizes the week once, when its events are drawn
+    const sizeWatch = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(() => {
       if (host.clientWidth === hostWidth && host.clientHeight === hostHeight) return
       hostWidth = host.clientWidth
       hostHeight = host.clientHeight
       refit()
     })
     if (!oneDay) {
-      sizeWatch.observe(host)
+      sizeWatch?.observe(host)
       boxesWatch.observe(host, { childList: true, subtree: true, attributes: true, attributeFilter: ['style'] })
     }
     const calendar = new Calendar(host, {
@@ -108,7 +109,7 @@ export default function WeekGrid({ events, range, oneDay = false, onDay, onReloa
     return () => {
       fitCount += 1
       cancelAnimationFrame(frame)
-      sizeWatch.disconnect()
+      sizeWatch?.disconnect()
       boxesWatch.disconnect()
       calendar.destroy()
     }
