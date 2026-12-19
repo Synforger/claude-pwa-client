@@ -146,6 +146,7 @@ def test_a_push_that_fails_does_not_stop_the_record(pushes, monkeypatch, caplog)
     (down_record(11, tailnet=ON, error="unreachable"), "接続が開きません (backend が止まっているか、ログインが切れています)"),
     (down_record(11, tailnet=UNKNOWN, error="unreachable"), "接続が開きません (backend が止まっているか、ログインが切れています)"),
     (down_record(11, tailnet=ON, error="no_answer"), "接続は開きますが答えません (backend が固まっています)"),
+    (down_record(11, tailnet=ON, error="http_502"), "backend に繋がりません (http_502。backend が止まっているか、ログインが切れています)"),
     (down_record(11, tailnet=ON, error="http_403"), "誤りを返します (http_403)"),
 ])
 def test_the_body_of_the_down_notice_says_why_the_machine_does_not_answer(record, body):

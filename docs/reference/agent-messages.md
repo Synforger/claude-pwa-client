@@ -450,6 +450,7 @@ backend は、 設定した相手ごとに様子を、 運用 state の置き場
 | `tailnet.online` が `false` | 機械が tailnet に居ません (眠り・電源・網) |
 | `unreachable` | 接続が開きません (backend が止まっているか、 ログインが切れています) |
 | `no_answer` | 接続は開きますが答えません (backend が固まっています) |
+| `http_502` | backend に繋がりません (http_502。 backend が止まっているか、 ログインが切れています)。 相手の Tailscale serve が答え、 その後ろの backend が接続を受けない時 |
 | `http_<状態>` | 誤りを返します (`http_<状態>`) |
 
 試験のために、 環境変数 `CPC_PEER_DOWN_NOTICE_SEC` で 10 分 (600 秒) を短くできます (見張りの間隔の `CPC_PEER_CHECK_INTERVAL_SEC` と同じ形)。

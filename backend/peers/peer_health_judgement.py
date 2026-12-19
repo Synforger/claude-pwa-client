@@ -23,6 +23,9 @@ DOWN_NOTICE_SEC = 600.0
 NOTICE_DOWN = "down"
 NOTICE_BACK = "back"
 DOWN_NOTICE_FIELD = "down_notice_since"
+# What the other machine's Tailscale serve answers when the backend behind it does not take the connection (= it is not
+# running): the serve is reached, so the error is not `unreachable`.
+_BAD_GATEWAY = "http_502"
 
 
 def next_record(previous: dict | None, *, ok: bool, error: str | None, tailnet: dict, now: datetime) -> dict:
@@ -70,6 +73,8 @@ def _down_reason_words(record: dict) -> str:
         return "接続が開きません (backend が止まっているか、ログインが切れています)"
     if error == "no_answer":
         return "接続は開きますが答えません (backend が固まっています)"
+    if error == _BAD_GATEWAY:
+        return "backend に繋がりません (http_502。backend が止まっているか、ログインが切れています)"
     if isinstance(error, str) and error.startswith("http_"):
         return f"誤りを返します ({error})"
     return "答えません"
