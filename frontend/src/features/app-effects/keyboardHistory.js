@@ -60,6 +60,16 @@ export function createKeyboardHistory({ now = () => Date.now() } = {}) {
   let hiddenWhileComposing = 0
   let closedOnHide = 0
   let screenEvents = []
+  let lastPointer = null
+  let lastInput = null
+  let lastViewportResize = null
+
+  // `{ ...fields, agoMs }` for the last note `entry` of a kind, or null when there is none.
+  const withAgo = (entry) => {
+    if (!entry) return null
+    const { at, ...fields } = entry
+    return { ...fields, agoMs: Math.round(now() - at) }
+  }
 
   return {
     // The page went to the background. `visibilitychange` and `pagehide` both report it; it counts once.
@@ -106,8 +116,9 @@ export function createKeyboardHistory({ now = () => Date.now() } = {}) {
     },
 
     // Something happened on the screen that may take the focus off a field. `kind` names it ('tab-changed',
-    // 'tab-emptied', 'input-disabled', 'input-enabled', 'input-detached', 'script-blur', 'script-focus-elsewhere')
-    // and `by` is where it came from, when that is known (a short place in the code, never text of the user).
+    // 'tab-emptied', 'input-disabled', 'input-enabled', 'input-detached', 'script-blur', 'script-focus-elsewhere',
+    // 'script-focus-same-field', 'focus-regained', and the window and page events of leaveClues.js) and `by` is where
+    // it came from, when that is known (a short place in the code, never text of the user).
     noteScreenEvent(kind, by = null) {
       const event = { kind, at: now(), by }
       screenEvents = [...screenEvents, event].slice(-RECENT_SCREEN_MAX_COUNT)
@@ -119,6 +130,30 @@ export function createKeyboardHistory({ now = () => Date.now() } = {}) {
       return screenEvents
         .filter(({ at }) => current - at <= RECENT_SCREEN_WINDOW_MS)
         .map(({ kind, at, by }) => ({ kind, agoSec: tenthsOfSeconds(current - at), by }))
+    },
+
+    // The last finger or pointer event of the page: its `type` and a short description of the element it came on.
+    noteLastPointer(type, target) {
+      lastPointer = { type, target, at: now() }
+    },
+
+    // The last `beforeinput` of the page: its `inputType` (a fixed word of the browser, never the text).
+    noteLastInput(inputType) {
+      lastInput = { inputType: inputType || null, at: now() }
+    },
+
+    // The visual viewport changed in height (the keyboard going up or down) from `fromHeight` to `toHeight`.
+    noteViewportResize(fromHeight, toHeight) {
+      lastViewportResize = { fromHeight, toHeight, at: now() }
+    },
+
+    // The last of each kind that is kept as one, with how long ago it was (null for one that never happened).
+    leaveClues() {
+      return {
+        lastPointer: withAgo(lastPointer),
+        lastInput: withAgo(lastInput),
+        lastViewportResize: withAgo(lastViewportResize),
+      }
     },
 
     noteTerminalFocus() {

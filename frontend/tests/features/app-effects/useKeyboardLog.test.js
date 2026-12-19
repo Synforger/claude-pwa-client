@@ -4,9 +4,11 @@
 // `keyboard:composition` line when it leaves, so the record shows which field held the keyboard and whether a
 // Japanese conversion started in it. It never keeps what is typed, and a field tapped again and again is thinned out.
 // The line of a leave also names how the focus left, where it went, the state of the field and the screen events of the
-// two seconds before; a conversion left open is looked at again a little later.
+// two seconds before, and what came just before it (the last finger event, the last input, the last change of the
+// viewport's height, the window and page events); a conversion left open is looked at again a little later.
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { watchKeyboard, watchRollovers, describeField } from '../../../src/features/app-effects/useKeyboardLog.js'
+import { osVersionOf } from '../../../src/features/app-effects/leaveClues.js'
 import { createKeyboardHistory } from '../../../src/features/app-effects/keyboardHistory.js'
 import { ROLLOVER_OPENING } from '../../../src/features/chat/agentMessage.js'
 
@@ -466,6 +468,189 @@ describe('watchKeyboard', () => {
       runScheduled()
 
       expect(lines('keyboard:left-settled')).toHaveLength(0)
+    })
+  })
+
+  describe('what came before the leave', () => {
+    const IPHONE_AGENT = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
+    const leave = () => lines('keyboard:composition').at(-1).leave
+    const kinds = (events) => events.map(({ kind }) => kind)
+
+    function leftComposing(field) {
+      field.focus()
+      compose(field)
+    }
+
+    function fakeVisualViewport(height) {
+      const target = Object.assign(new EventTarget(), { height })
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: target })
+      return (nextHeight) => { target.height = nextHeight; target.dispatchEvent(new Event('resize')) }
+    }
+
+    afterEach(() => {
+      delete window.visualViewport
+    })
+
+    it('names the last finger event and the part that was touched, and how long before it was', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      document.querySelector('#area').dispatchEvent(new Event('touchstart', { bubbles: true }))
+      clock += 100
+      document.querySelector('#button').dispatchEvent(new Event('touchend', { bubbles: true }))
+      clock += 300
+      leaveTo(field, null)
+
+      expect(leave().lastPointer).toEqual({ type: 'touchend', target: { tag: 'button', name: 'button' }, agoMs: 300 })
+    })
+
+    it('says no finger event when there was none', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      leaveTo(field, null)
+
+      expect(leave()).toMatchObject({ lastPointer: null, lastInput: null, lastViewportResize: null })
+    })
+
+    it('names the kind of the last input and how long before it was, and never the text of it', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      const input = (inputType, data) => field.dispatchEvent(
+        new InputEvent('beforeinput', { bubbles: true, inputType, data }),
+      )
+      input('insertText', 'a')
+      clock += 40
+      input('insertCompositionText', 'かな')
+      clock += 250
+      leaveTo(field, null)
+
+      expect(leave().lastInput).toEqual({ inputType: 'insertCompositionText', agoMs: 250 })
+      expect(JSON.stringify(send.mock.calls)).not.toContain('かな')
+    })
+
+    it('names the last change of the height of the visual viewport, from and to, and how long before it was', () => {
+      stop()
+      const resizeTo = fakeVisualViewport(812)
+      start()
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      resizeTo(408)
+      clock += 600
+      resizeTo(812)
+      clock += 200
+      leaveTo(field, null)
+
+      expect(leave().lastViewportResize).toEqual({ fromHeight: 408, toHeight: 812, agoMs: 200 })
+    })
+
+    it('puts the window and the page leaving and coming back among the recent events, and not the blur of a field', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      window.dispatchEvent(new Event('blur'))
+      window.dispatchEvent(new Event('focus'))
+      setVisibility('hidden')
+      setVisibility('visible')
+      pageShow(false)
+      document.dispatchEvent(new Event('freeze'))
+      document.dispatchEvent(new Event('resume'))
+      // The page hiding is itself a leave, so it comes last.
+      window.dispatchEvent(new Event('pagehide'))
+
+      expect(lines('keyboard:composition').at(-1).leave.via).toBe('pagehide')
+      expect(kinds(lines('keyboard:composition').at(-1).recentScreenEvents)).toEqual([
+        'window-blur', 'window-focus', 'page-hidden', 'page-shown', 'pageshow', 'page-frozen', 'page-resumed',
+        'pagehide',
+      ])
+    })
+
+    it('does not take the blur of the field itself for the window losing the focus', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      field.blur()
+
+      expect(kinds(lines('keyboard:composition').at(-1).recentScreenEvents)).toEqual(['script-blur'])
+    })
+
+    it('tells a field disabled by a fieldset or under an inert part from one that is disabled itself', () => {
+      document.body.insertAdjacentHTML('beforeend', `
+        <fieldset id="set"><textarea data-testid="in-set"></textarea></fieldset>
+        <div id="shell"><textarea data-testid="in-shell"></textarea></div>`)
+      const inSet = document.querySelector('[data-testid=in-set]')
+      leftComposing(inSet)
+      document.querySelector('#set').disabled = true
+      leaveTo(inSet, null)
+      expect(leave()).toMatchObject({ disabled: false, matchesDisabled: true, inertAncestor: false })
+
+      const inShell = document.querySelector('[data-testid=in-shell]')
+      leftComposing(inShell)
+      document.querySelector('#shell').setAttribute('inert', '')
+      leaveTo(inShell, null)
+      expect(leave()).toMatchObject({ disabled: false, matchesDisabled: false, inertAncestor: true })
+    })
+
+    it('gives the time stamp of the event that left the field, and whether the user made it', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      leaveTo(field, null)
+
+      expect(leave()).toMatchObject({ eventStampMs: expect.any(Number), eventIsTrusted: false })
+    })
+
+    it('gives the version of the OS and nothing else of the user agent', () => {
+      vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(IPHONE_AGENT)
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      leaveTo(field, null)
+
+      expect(leave().osVersion).toBe('18.5')
+      expect(JSON.stringify(send.mock.calls)).not.toContain('Mobile/15E148')
+    })
+
+    it('reads the version of the OS from a user agent, and gives null when it names none', () => {
+      expect(osVersionOf(IPHONE_AGENT)).toBe('18.5')
+      expect(osVersionOf('Mozilla/5.0 (iPhone; CPU iPhone OS 26_0 like Mac OS X)')).toBe('26.0')
+      expect(osVersionOf('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15')).toBeNull()
+      expect(osVersionOf(undefined)).toBeNull()
+    })
+
+    it('tells a script that gave the focus back from the focus coming back by itself, in the settled line', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      clock += 10
+      field.blur()
+      field.focus()
+      runScheduled()
+
+      expect(kinds(lines('keyboard:left-settled')[0].recentScreenEvents)).toEqual([
+        'script-blur', 'script-focus-same-field', 'focus-regained',
+      ])
+      const regained = lines('keyboard:left-settled')[0].recentScreenEvents.at(-1)
+      expect(regained.by).toMatch(/^afterMs=\d/)
+    })
+
+    it('puts the focus coming back with no script call in the settled line, only when it comes back soon', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      leaveTo(field, null)
+      field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      runScheduled()
+      expect(kinds(lines('keyboard:left-settled')[0].recentScreenEvents)).toEqual(['focus-regained'])
+
+      clock += 3_000
+      compose(field)
+      leaveTo(field, null)
+      clock += 300
+      field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      runScheduled()
+      expect(kinds(lines('keyboard:left-settled')[1].recentScreenEvents)).not.toContain('focus-regained')
+    })
+
+    it('does not call a focusin with no focusout before it the focus coming back', () => {
+      const field = document.querySelector('[data-testid=chat-input]')
+      leftComposing(field)
+      field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }))
+      runScheduled()
+
+      expect(kinds(lines('keyboard:left-settled')[0].recentScreenEvents)).toEqual([])
     })
   })
 
