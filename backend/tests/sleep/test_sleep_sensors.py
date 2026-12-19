@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 
 import pytest
 
+from backend.cache_warm.warm_envelope import warm_envelope
 from backend.sleep import sleep_judgement as j
 from backend.sleep import sleep_sensors as sensors
 from backend.sleep.record_facts import RecordFacts
@@ -130,6 +131,62 @@ def test_a_record_without_row_times_counts_by_its_modification_time(tmp_path):
     record.write_bytes(_line(PROMPT))
     os.utime(record, (1234, 1234))
     assert _activity(record) == 1234
+
+
+def _warmed_record(path: Path, now: float, *, real: float = 3600, warm: float = 300) -> None:
+    """A record whose last real row is `real` seconds old and whose warm (envelope, `warm-ok`, a system row) is
+    `warm` seconds old."""
+    envelope = {"type": "user", "origin": {"kind": "human"}, "message": {"content": warm_envelope(1, 4)}}
+    ok = {"type": "assistant", "message": {"content": [{"type": "text", "text": "warm-ok"}], "usage": {"input_tokens": 1}}}
+    path.write_bytes(_line(_stamped(PROMPT, now - real - 60)) + _line(_stamped(DONE, now - real))
+                     + _line(_stamped(envelope, now - warm - 2)) + _line(_stamped(ok, now - warm - 1))
+                     + _line(_stamped({"type": "system", "subtype": "informational", "content": "x"}, now - warm)))
+
+
+def test_the_rows_of_a_warm_that_went_as_asked_do_not_move_the_activity(tmp_path):
+    record = tmp_path / "c.jsonl"
+    now = time.time()
+    _warmed_record(record, now)
+    assert _activity(record) == pytest.approx(now - 3600, abs=1)
+    assert sensors.last_activities(record, sensors.record_facts_of(record)) == (
+        pytest.approx(now - 3600, abs=1), pytest.approx(now - 300, abs=1))
+
+
+def test_a_sub_agent_s_rows_count_in_both_times_as_they_are(tmp_path):
+    record = tmp_path / "c.jsonl"
+    now = time.time()
+    _warmed_record(record, now)
+    sub = tmp_path / "c" / "subagents"
+    sub.mkdir(parents=True)
+    (sub / "agent-1.jsonl").write_bytes(_line({**_stamped(DONE, now - 1200), "isSidechain": True}))
+    assert sensors.last_activities(record, sensors.record_facts_of(record)) == (
+        pytest.approx(now - 1200, abs=1), pytest.approx(now - 300, abs=1))
+
+
+def test_a_record_of_a_warm_only_has_no_activity_that_keeps_a_tab_awake(tmp_path):
+    # no real row to count from: not the file's modification time, which the warm's own write moved
+    record = tmp_path / "c.jsonl"
+    now = time.time()
+    envelope = {"type": "user", "origin": {"kind": "human"}, "message": {"content": warm_envelope(1, 4)}}
+    record.write_bytes(_line(_stamped(envelope, now - 100)))
+    assert sensors.last_activity(record, sensors.record_facts_of(record)) is None
+    assert sensors.last_activities(record, sensors.record_facts_of(record))[1] == pytest.approx(now - 100, abs=1)
+
+
+def test_a_record_read_in_pieces_gives_the_same_activity_as_one_read_whole(tmp_path, monkeypatch):
+    record = tmp_path / "c.jsonl"
+    now = time.time()
+    _warmed_record(record, now)
+    whole = sensors.last_activities(record, sensors.record_facts_of(record))
+    sensors._scans.clear()
+    monkeypatch.setattr(sensors, "READ_CHUNK_BYTES", 50)
+    assert sensors.last_activities(record, sensors.record_facts_of(record)) == whole
+    sensors._scans.clear()
+    raw = record.read_bytes()
+    record.write_bytes(raw[:len(raw) // 2])                    # a first look at part of the record, then the rest
+    sensors.record_facts_of(record)
+    record.write_bytes(raw)
+    assert sensors.last_activities(record, sensors.record_facts_of(record)) == whole
 
 
 def test_a_tab_whose_record_was_only_rewritten_is_quiet(monkeypatch, tmp_path):
@@ -313,6 +370,44 @@ def test_a_tab_a_limit_stopped_is_read_past_its_open_turn_to_the_processes_under
     calls.clear()
     assert j.judge(sensors.gather("ses_x", 0, by_hand=True), 0, by_hand=True) == (j.STARTING, j.TURN_OPEN)
     assert "tree" not in calls
+
+
+def test_a_warmed_tab_is_quiet_from_its_last_real_row_and_may_sleep_after_the_minutes(monkeypatch, tmp_path):
+    _stand_in(monkeypatch, tmp_path)
+    _warmed_record(tmp_path / "c.jsonl", time.time(), real=61 * 60)          # a warm five minutes ago, a row 61 ago
+    sensors._woken_at.pop("ses_x", None)
+    facts = sensors.gather("ses_x", 60)
+    assert 60 < facts.quiet_minutes < 62 and j.judge(facts, 60) == ()
+    assert 4 < facts.last_row_quiet_minutes < 6                              # the cache is five minutes old
+
+
+def test_a_warmed_tab_whose_last_real_row_is_newer_than_the_minutes_stays_awake(monkeypatch, tmp_path):
+    _stand_in(monkeypatch, tmp_path)
+    _warmed_record(tmp_path / "c.jsonl", time.time(), real=56 * 60)
+    facts = sensors.gather("ses_x", 60)
+    assert j.judge(facts, 60) == (j.NOT_QUIET,)
+
+
+def test_the_quiet_time_after_a_request_to_close_counts_from_the_request_s_row_not_the_warm(monkeypatch, tmp_path):
+    # the rollover's request is a prompt: it ends the warm's turn, so a stalled close is timed from it
+    _stand_in(monkeypatch, tmp_path)
+    now = time.time()
+    _warmed_record(tmp_path / "c.jsonl", now)
+    with (tmp_path / "c.jsonl").open("ab") as fh:
+        fh.write(_line(_stamped(PROMPT, now - 600)))
+    assert 9 < sensors.gather("ses_x", 60).quiet_minutes < 11
+
+
+def test_the_rows_of_a_warm_do_not_count_as_the_tab_having_answered_since_it_started(monkeypatch, tmp_path):
+    started = time.time() - 1800                       # started 30 minutes ago; the real rows are an hour old
+    _stand_in(monkeypatch, tmp_path, started=started)
+    _warmed_record(tmp_path / "c.jsonl", time.time())
+    assert sensors.gather("ses_x", 0, by_hand=True).answered_since_start is False
+    _stand_in(monkeypatch, tmp_path, started=started)
+    with (tmp_path / "c.jsonl").open("ab") as fh:
+        fh.write(_line(_stamped(PROMPT, time.time() - 60)))
+    sensors._scans.clear()
+    assert sensors.gather("ses_x", 0, by_hand=True).answered_since_start is True
 
 
 def test_a_tab_that_just_woke_is_quiet_from_zero_though_its_rows_are_old(monkeypatch, tmp_path):

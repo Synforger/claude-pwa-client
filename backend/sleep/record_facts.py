@@ -5,7 +5,8 @@ rows of a record one by one and touches no file; `sleep_sensors.py` reads the re
 It also keeps what the warm of a quiet tab reads (`backend/cache_warm/`): when the conversation last called the API,
 whether its last turn ended cleanly, and the warms since the last row that was not one. A usage limit or an API error
 that ends a warm's turn books nothing to carry on (no `continuation_owed`, no `error_stop`): the turn was the client's,
-and carrying it on would start the work it waits on.
+and carrying it on would start the work it waits on. Such a turn does not keep the tab awake either: the rows of a warm
+that went as asked leave `last_real_row_at` alone, which is what the sleep's quiet time counts from.
 
 Used by the sleep judgement (`sleep_judgement.py`) and the warm (`cache_warm/warm_sensors.py`).
 """
@@ -86,8 +87,13 @@ class RecordFacts:
                           cutting replies would otherwise never be counted
     error_turn_open:      the turn going on was started by that message and has not ended in an error yet
     last_row_at:          the time (unix seconds) of the newest row that carries one, None when no row does. This is
-                          when the conversation last did anything: a running claude also rewrites its record without
-                          adding a row, so the file's modification time says nothing about the conversation
+                          when the conversation last did anything, a warm's rows included: a running claude also
+                          rewrites its record without adding a row, so the file's modification time says nothing
+                          about the conversation
+    last_real_row_at:     the same, without the rows of a warm's turn that went as asked (= the warm's envelope, its
+                          `warm-ok` and what Claude Code writes between them). Only the sleep's quiet time reads it, so
+                          a warm does not keep a tab awake; a row of a sub-agent, and a row of a warm's turn once the
+                          warm broke, count. `last_row_at` stays as it is for the readers that want a warm's rows
     last_answer_at:       the time (unix seconds) of the newest answer that carries usage (= the conversation last
                           called the API then, which is when its prompt cache was last written or read), None when none
     last_turn_clean:      the last turn ended in an answer that stopped at its end (`end_turn`): not cut by an
@@ -105,6 +111,7 @@ class RecordFacts:
     wakeup_pending: bool = False
     awaiting_tool_result: bool = False
     last_row_at: float | None = None
+    last_real_row_at: float | None = None
     limit_stop: LimitStop | None = None
     continuation_owed: LimitStop | None = None
     error_stop: ErrorStop | None = None
@@ -257,16 +264,29 @@ def _prompt_text(row: dict) -> str | None:
 
 
 def fold_row(facts: RecordFacts, row: object) -> None:
-    """Take one row of the record into `facts`. Every row with a time moves `last_row_at`; past that, rows of a
-    sub-agent and rows that are not messages change nothing.
+    """Take one row of the record into `facts`. Every row with a time moves `last_row_at`, and every one that is not
+    part of a warm's turn that went as asked moves `last_real_row_at`; past that, rows of a sub-agent and rows that
+    are not messages change nothing. The warm's turn is read once the row is folded, since it is the row itself that
+    opens it (the envelope) or breaks it (a tool call, other words), and a row that ends it (a prompt) is not part of
+    it.
 
     A user prompt of any origin ends a pending wake-up (= it is what the wake-up delivers). A prompt that claude
     queued while it worked counts only when a person typed it: a background notification is not the wake-up."""
     if not isinstance(row, dict):
         return
     stamp = row_time(row)
-    if stamp is not None and (facts.last_row_at is None or stamp > facts.last_row_at):
+    _fold_message(facts, row, stamp)
+    if stamp is None:
+        return
+    if facts.last_row_at is None or stamp > facts.last_row_at:
         facts.last_row_at = stamp
+    in_a_warm = facts.warm_turn_open and not facts.warm_broken and not is_sidechain(row)
+    if not in_a_warm and (facts.last_real_row_at is None or stamp > facts.last_real_row_at):
+        facts.last_real_row_at = stamp
+
+
+def _fold_message(facts: RecordFacts, row: dict, stamp: float | None) -> None:
+    """What `fold_row` does with a row beyond its time."""
     if is_sidechain(row):
         return
     kind = row.get("type")
