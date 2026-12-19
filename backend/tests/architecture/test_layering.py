@@ -89,6 +89,7 @@ LEVELS: dict[str, int] = {
     "voice_call": 3,
     "ask": 3,
     "tickets": 3,
+    "remote_run": 3,
     "device": 3,
     "capacity": 3,
     "machine_load": 3,

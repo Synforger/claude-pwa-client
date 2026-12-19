@@ -43,6 +43,8 @@
                                  the load line is the settings file `load-line.toml`'s, and its state is the one the
                                  client's load watch decided and wrote; this command only reads it.
                                  --machine は機械の負荷だけを backend に訊かずに出す。 使い方: `backend/cli/capacity.py`)
+    tabs    remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeout-minutes N] -- <command...>
+                                 run a command on the other machine at a commit that is pushed, and wait; ends with its exit code, or 75 (not started), 77 (refused) or 70 (lost) (usage: `backend/cli/remote_run.py`)
     tabs    ticket <show|mine> ...
                                  read the tickets kept before Deck took the requests over (usage: `backend/cli/ticket.py`); the words that wrote (new, add, ask, pass, withdraw, close) are refused
     tabs    status             one line on this tab's child tabs, counted now (usage: `backend/cli/tab_status.py`)
@@ -142,6 +144,7 @@ from backend.cli import ask as ask_command  # noqa: E402
 from backend.cli.body_file import BodyFileUnreadable, read_body_file  # noqa: E402
 from backend.cli import capacity as capacity_command  # noqa: E402
 from backend.cli import child_account as child_account_command  # noqa: E402
+from backend.cli import remote_run as remote_run_command  # noqa: E402
 from backend.cli import rename as rename_command  # noqa: E402
 from backend.cli import tab_status as tab_status_command  # noqa: E402
 from backend.cli import child_start  # noqa: E402
@@ -1097,6 +1100,8 @@ def main(argv: list[str]) -> int:
         return ask_command.run(argv[1:], call, BASE)
     if argv[:1] == ["capacity"]:
         return capacity_command.run(argv[1:], call, hidden_tab_names, viewer_session)
+    if argv[:1] == ["remote-run"]:
+        return remote_run_command.run(argv[1:], call)
     if argv[:1] == ["rename"]:
         return rename_command.run(argv[1:], call)
     if argv[:1] == ["ide"]:
