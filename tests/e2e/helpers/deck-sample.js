@@ -1,7 +1,7 @@
 // Puts the sample notebook of Deck (backend/deck/sample/sample_deck.py) into the notebook the test backend declared
 // (helpers/run-backend.mjs), and gives the scenarios the doors they read it through. Used by scenarios/_golden/deck-views.spec.js.
 import { execFileSync } from 'node:child_process'
-import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -15,6 +15,20 @@ const RUNTIME = process.env.CPC_E2E_RUNTIME_DIR ? resolve(process.env.CPC_E2E_RU
 export const DECK_BOOK = 'e2e'
 const BOOK_FILE = resolve(RUNTIME, 'deck', 'e2e.sqlite3')
 const PYTHON = [process.env.CPC_E2E_PYTHON, resolve(REPO_ROOT, '.venv', 'bin', 'python3')].filter(Boolean).find((path) => existsSync(path)) || 'python3'
+
+// The sample notebook's declaration (helpers/run-backend.mjs writes it) and where it is kept while a scenario holds the notebook back.
+const SAMPLE_DECLARATION = resolve(RUNTIME, 'deck', 'books', 'e2e.txt')
+const SAMPLE_DECLARATION_HELD = `${SAMPLE_DECLARATION}.held`
+
+/** Let the backend forget the sample notebook for a scenario that counts what it reads from the notebooks of its own (a notebook the other scenarios filled stays in the run and would be counted too); its file and rows stay. */
+export function holdBackSampleDeckBook() {
+  if (existsSync(SAMPLE_DECLARATION)) renameSync(SAMPLE_DECLARATION, SAMPLE_DECLARATION_HELD)
+}
+
+/** Declare the sample notebook again after `holdBackSampleDeckBook`. */
+export function bringBackSampleDeckBook() {
+  if (existsSync(SAMPLE_DECLARATION_HELD)) renameSync(SAMPLE_DECLARATION_HELD, SAMPLE_DECLARATION)
+}
 
 /** Fill the notebook with the sample when it has no rows yet; the backend reads the file at its next look. */
 export function loadDeckSample() {
