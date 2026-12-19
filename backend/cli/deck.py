@@ -41,8 +41,17 @@
                                              up only with its three estimates: written before with `set`, or given here
     tabs deck done <id> --evidence <text|@file> [--actual-head-pct %] [--actual-children-pct %] [--actual-hours H]
                                              close a task or subtask, only with its three actuals: written before with `actual`, given here, or left out, when
-                                             they are counted from the cost records of the tab that took the row up
+                                             they are counted from the cost records of the tab that took the row up; a row (a subtask: its task) that has a
+                                             folder gets the entry `済: <the first line of the proof>` in its `log.md`
     tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason <text>   move the state
+    tabs deck work <id> [--name <short name>]
+                                             make the folder of a project or a task (`work/<number>-<short name>/` in the folder of the tier that
+                                             holds it, or inside its project's folder) with its `log.md`, and keep the path in the row (`work_path`);
+                                             a row that has one is answered with it and nothing is made. The short name (lower case letters and digits
+                                             joined with `-`) is made from a title that is plain ASCII; a title with Japanese words asks for --name
+    tabs deck log <id> --what <what happened> [--decided <decision>] [--next <next step>] [--name <short name>]
+                                             add one entry (the time, then the lines of what happened, decided and the next step) at the end of the row's
+                                             `log.md`; a subtask's goes to its task's, headed with its number; the folder is made first when there is none
     tabs deck ask <title> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
                                              put a decision in front of the operator (it shows on their `your turn`) under the task it is a
                                              decision of; --under is required (`ask_under_missing`), and a decision of no task is put under a task
@@ -95,7 +104,7 @@ JSON_SWITCH = "--json"
 #: What a write says it did, by word
 WROTE = {"add": "書きました", "set": "直しました", "start": "着手しました", "done": "済にしました", "wait": "待ちにしました",
          "todo": "未着手にしました", "someday": "いつかにしました", "cancel": "取りやめにしました", "withdraw": "提案を取り下げました", "decide": "提案を決めました", "answer": "答えを書きました",
-         "ask": "操作者に訊きました", "actual": "実績を書きました", "label": "ラベルを付けました", "unlabel": "ラベルを外しました",
+         "ask": "操作者に訊きました", "actual": "実績を書きました", "label": "ラベルを付けました", "work": "置き場を用意しました", "log": "経緯に 1 件足しました", "unlabel": "ラベルを外しました",
          "link": "線を引きました", "unlink": "線を切りました", "reorder": "並べ替えました", "calendar": "予定を足しました"}
 READERS: dict[str, Callable[[dict[str, Any]], str]] = {
     "books": deck_text.books_text,
@@ -106,7 +115,7 @@ READERS: dict[str, Callable[[dict[str, Any]], str]] = {
     "record": deck_text.record_text, "totals": deck_text.totals_text, "outlook": deck_text.outlook_text,
     "calendar": deck_text.calendar_text,
 }
-USAGE = "tabs deck <books|mine|order|review|proposals|marks|list|show|record|totals|add|set|start|done|wait|todo|someday|cancel|withdraw|decide|ask|answer|actual|link|unlink|label|unlabel|reorder|outlook|calendar> ... (使い方の全部: backend/cli/deck.py)"
+USAGE = "tabs deck <books|mine|order|review|proposals|marks|list|show|record|totals|add|set|start|done|wait|todo|someday|cancel|withdraw|decide|ask|answer|actual|link|unlink|label|unlabel|reorder|work|log|outlook|calendar> ... (使い方の全部: backend/cli/deck.py)"
 
 #: The backend's call: (path, form, method, timeout, body) → (HTTP status, JSON body); status 0 when nothing answered
 Call = Callable[..., tuple[int, object]]

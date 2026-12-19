@@ -7,7 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from backend.deck.doors import assignee_book, tier_holder
+from backend.deck.doors import assignee_book, tier_folders, tier_holder
+from backend.deck.doors.tier_folders import folders_of_tier
 from backend.deck.store.book_declarations import read_declarations
 from backend.tests.deck.deck_env import AGENT, COMPANY_TIER_ID, DECK_TIER, deck_env  # noqa: F401
 
@@ -26,7 +27,7 @@ def agents(deck_env, monkeypatch) -> None:
     (outside / DECK_TIER).mkdir(parents=True)
     inside = deck_env.root / "firm" / FIRM_AGENT
     inside.mkdir(parents=True)
-    monkeypatch.setattr(assignee_book, "tier_agents", lambda: {AGENT: {"cwd": str(outside)}, FIRM_AGENT: {"cwd": str(inside)}})
+    monkeypatch.setattr(tier_folders, "tier_agents", lambda: {AGENT: {"cwd": str(outside)}, FIRM_AGENT: {"cwd": str(inside)}})
 
 
 def _company_task(deck_env, assignee: str = "me") -> int:
@@ -108,10 +109,10 @@ def test_a_write_that_names_no_assignee_is_not_judged(deck_env, agents):
 
 
 def test_a_tier_whose_folder_is_not_on_this_machine_is_not_judged(deck_env, agents):
-    assert assignee_book._folder_of_tier(f"{AGENT}:tiers/Nowhere") is None
-    assert assignee_book._folder_of_tier("operator") is None
-    assert assignee_book._folder_of_tier(GONE) is None
-    assert assignee_book._folder_of_tier(OUTSIDE) == Path(deck_env.root / "agents" / AGENT)
+    assert folders_of_tier(f"{AGENT}:tiers/Nowhere") is None
+    assert folders_of_tier("operator") is None
+    assert folders_of_tier(GONE) is None
+    assert folders_of_tier(OUTSIDE).tier_folder == Path(deck_env.root / "agents" / AGENT)
 
 
 def test_a_tier_that_cannot_read_a_book_is_not_the_tier_that_holds_it(deck_env, agents):
@@ -121,7 +122,7 @@ def test_a_tier_that_cannot_read_a_book_is_not_the_tier_that_holds_it(deck_env, 
 
 
 def test_the_tab_a_question_moves_to_is_never_one_of_a_tier_that_cannot_read_its_book(deck_env, agents, monkeypatch):
-    monkeypatch.setattr(tier_holder, "tier_agents", assignee_book.tier_agents)
+    monkeypatch.setattr(tier_holder, "tier_agents", tier_folders.tier_agents)
     placed: list[tuple[str, str]] = []
     monkeypatch.setattr(tier_holder, "place_tab", lambda agent_id, tier: placed.append((agent_id, tier)) or SimpleNamespace(id="ses_placed"))
     company = read_declarations().find("company")

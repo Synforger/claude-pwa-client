@@ -24,7 +24,8 @@ from backend.deck.doors.fork_view import forks_of
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.refusal import raise_refused
-from backend.deck.doors.row_view import event_json, link_json
+from backend.deck.doors import work_door
+from backend.deck.doors.row_view import event_json, link_json, log_entry_json
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.refused import Refused
 from backend.deck.rules.source_key import split_source_key
@@ -150,12 +151,14 @@ def _is_working_child(session_id: str) -> bool:
 
 @router.get("/deck/operator/items/{book}/{item}/record")
 async def get_record(request: Request, book: str, item: int) -> dict:
-    """The lines of the record of a row, oldest first (what a tab reads at `/deck/items/{book}/{item}/record`, for the sheet of a row)."""
+    """The lines of the record of a row, oldest first, and the entries of its `log.md` (what a tab reads at `/deck/items/{book}/{item}/record`, for the sheet of a row)."""
     _from_the_operators_screen(request)
-    _, database = await asyncio.to_thread(_written_book, book)
-    if await _in_thread(read_service.get_item, database, item) is None:
+    declaration, database = await asyncio.to_thread(_written_book, book)
+    row = await _in_thread(read_service.get_item, database, item)
+    if row is None:
         raise_error(404, "deck_not_found", "その行はありません", item=item)
-    return {"ok": True, "events": [event_json(event) for event in await _in_thread(read_service.events_of, database, item)]}
+    return {"ok": True, "events": [event_json(event) for event in await _in_thread(read_service.events_of, database, item)],
+            "work_log": [log_entry_json(entry) for entry in await asyncio.to_thread(work_door.read_log, declaration, row)]}
 
 
 @router.post("/deck/operator/tabs/{tab}/open")

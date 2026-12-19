@@ -55,8 +55,8 @@ def test_a_later_piece_adds_its_step_and_a_file_made_before_takes_only_that_step
 
 def test_the_step_that_adds_what_a_calendar_holds_of_an_event_keeps_the_entries_of_a_file_made_before_it_and_clears_the_sync_tokens(tmp_path) -> None:
     path = tmp_path / "deck.sqlite"
-    before_step = [step for step in MIGRATIONS if step.name != "calendar_body"]
-    assert len(before_step) == len(MIGRATIONS) - 1
+    before_step = [step for step in MIGRATIONS if step.version < 11]
+    assert [step.name for step in MIGRATIONS][10] == "calendar_body"
     with DeckDatabase.open(path, migrations_to_take=tuple(before_step)) as old:
         with old.transaction() as connection:
             connection.execute("INSERT INTO calendar_entries (calendar_id, entry_id, title, starts_at, ends_at, all_day, deck_only, span_start, "
@@ -73,6 +73,20 @@ def test_the_step_that_adds_what_a_calendar_holds_of_an_event_keeps_the_entries_
             ("e1", "review", None, None, None, None)]
         assert connection.execute("SELECT color, name, sync_token FROM calendar_syncs").fetchone()[:] == ("#9fe1e7", None, None)
         assert connection.execute("SELECT name FROM schema_version WHERE version = 11").fetchone()[0] == "calendar_body"
+
+
+def test_the_step_that_adds_the_path_of_a_row_s_folder_keeps_the_rows_of_a_file_made_before_it_with_none(tmp_path) -> None:
+    path = tmp_path / "deck.sqlite"
+    before_step = [step for step in MIGRATIONS if step.version < 12]
+    assert [step.name for step in MIGRATIONS][11] == "work_path"
+    with DeckDatabase.open(path, migrations_to_take=tuple(before_step)) as old:
+        with old.transaction() as connection:
+            connection.execute("INSERT INTO items (level, title, state, position, created_at, updated_at) VALUES ('task', 'kept', 'todo', 0, 'then', 'then')")
+        with old.reading() as connection:
+            assert "work_path" not in [row[1] for row in connection.execute("PRAGMA table_info(items)")]
+    with DeckDatabase.open(path) as new, new.reading() as connection:
+        assert [tuple(row) for row in connection.execute("SELECT title, work_path FROM items")] == [("kept", None)]
+        assert connection.execute("SELECT name FROM schema_version WHERE version = 12").fetchone()[0] == "work_path"
 
 
 def test_a_file_made_by_a_newer_deck_is_refused_and_left_alone(tmp_path) -> None:
