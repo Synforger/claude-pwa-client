@@ -1,9 +1,10 @@
 // @vitest-environment jsdom
 //
-// The machine's load band: shown only while the machine is over the load line (narrow / stop), with the machine's CPU
-// against the line and at most three bundles; read once at the front and then once a minute while the screen is shown.
+// The machine's load band: shown only while the machine is over the load line (narrow / stop), as one line with the
+// load against the line; the bundles (at most three) start folded and open under the line on a tap; read once at the
+// front and then once a minute while the screen is shown.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, act, cleanup } from '@testing-library/react'
+import { render, act, cleanup, fireEvent } from '@testing-library/react'
 import { setLang } from '../../../src/state/locale.js'
 
 const apiFetch = vi.fn()
@@ -23,18 +24,34 @@ function answer(state, top = [bundle('load band')]) {
 
 const band = (container) => container.querySelector('[data-testid="machine-load-band"]')
 const bundles = (container) => container.querySelector('[data-testid="machine-load-bundles"]')
+const toggle = (container) => container.querySelector('button')
+const open = (container) => fireEvent.click(toggle(container))
 
 beforeEach(() => setLang('ja'))
 afterEach(() => cleanup())
 
 describe('MachineLoadBandView', () => {
-  it.each(['narrow', 'stop'])('shows the state, the load against the line and the bundles in %s', (state) => {
+  it.each([['narrow', '制限'], ['stop', '停止']])('shows the state and the load against the line in one line in %s', (state, word) => {
     const { container } = render(<MachineLoadBandView answer={answer(state)} />)
     expect(band(container).dataset.state).toBe(state)
     expect(band(container).className).toContain(`machine-load-${state}`)
-    expect(container.textContent).toContain(state)
-    expect(container.textContent).toContain('CPU 6.5 / 線 6.0')
+    expect(container.textContent).toContain(word)
+    expect(container.textContent).toContain('負荷 6.5 / 線 6.0')
+    expect(container.querySelectorAll('.machine-load-row')).toHaveLength(1)
+  })
+
+  it('starts folded, opens the bundles under the line on a tap and folds them on the next', () => {
+    const { container } = render(<MachineLoadBandView answer={answer('stop')} />)
+    expect(toggle(container).getAttribute('aria-expanded')).toBe('false')
+    expect(toggle(container).textContent).toContain('▸')
+    expect(bundles(container)).toBeNull()
+    open(container)
+    expect(toggle(container).getAttribute('aria-expanded')).toBe('true')
+    expect(toggle(container).textContent).toContain('▾')
     expect(bundles(container).textContent).toBe('load band 180% 15 分')
+    expect(toggle(container).getAttribute('aria-controls')).toBe(bundles(container).id)
+    open(container)
+    expect(bundles(container)).toBeNull()
   })
 
   it.each([['under'], ['unknown'], [null]])('shows nothing in %s', (state) => {
@@ -42,12 +59,14 @@ describe('MachineLoadBandView', () => {
     expect(band(container)).toBeNull()
   })
 
-  it('shows no bundle line without bundles, and the first three of more', () => {
+  it('has nothing to open without bundles, and opens the first three of more', () => {
     const { container, rerender } = render(<MachineLoadBandView answer={answer('stop', [])} />)
     expect(band(container)).toBeTruthy()
-    expect(bundles(container)).toBeNull()
+    expect(toggle(container)).toBeNull()
+    expect(container.textContent).not.toContain('▸')
     const many = ['a', 'b', 'c', 'd', 'e'].map((name) => bundle(name))
     rerender(<MachineLoadBandView answer={answer('stop', many)} />)
+    open(container)
     expect(bundles(container).textContent.split(' ・ ').map((text) => text.split(' ')[0])).toEqual(['a', 'b', 'c'])
   })
 
@@ -55,8 +74,9 @@ describe('MachineLoadBandView', () => {
     const top = [bundle('Microsoft Word', { outside: true, age_seconds: 4800 }),
       bundle('x', { cpu_percent: null, age_seconds: null })]
     const { container } = render(<MachineLoadBandView answer={{ ...answer('narrow', top), line: null }} />)
-    expect(container.textContent).toContain('CPU 6.5')
+    expect(container.textContent).toContain('負荷 6.5')
     expect(container.textContent).not.toContain('線')
+    open(container)
     expect(bundles(container).textContent).toBe('タブの外: Microsoft Word 180% 1 時間 20 分 ・ x')
   })
 })
