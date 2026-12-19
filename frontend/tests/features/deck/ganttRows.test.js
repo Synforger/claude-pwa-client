@@ -122,3 +122,30 @@ describe('the rows of a tier', () => {
     expect(rows.map((entry) => entry.node.isWay)).toEqual([true, true, false])
   })
 })
+
+describe('the rows that have one end only or none', () => {
+  const by = (items, title) => rowsOf(items).find((entry) => entry.item.title === title)
+
+  it('of a task with a due day only is a diamond, and one with a start only is open', () => {
+    const items = [row(1, 'task', null, 1, 'due', { due: '2026-12-20' }), row(2, 'task', null, 2, 'start', { start_planned: '2026-12-08' })]
+    expect(by(items, 'due').span.shape).toBe('diamond')
+    expect(by(items, 'start').span.shape).toBe('open')
+    expect(by(items, 'due').noDate).toBe(false)
+  })
+
+  it('of a task or a subtask with no day has no bar and is marked, and a goal, a project, a standing row and a row put away are not', () => {
+    const items = [row(1, 'goal', null, 1, 'G'), row(2, 'project', 1, 1, 'P'), row(3, 'task', 2, 1, 'bare'), row(4, 'task', 2, 2, 'away', { state: 'someday' }),
+      row(5, 'task', 2, 3, 'standing', { permanent_key: 'errands' }), row(6, 'subtask', 3, 1, 'sub')]
+    const rows = rowsOf(items, { pressed: new Map([[foldKey(items[2]), true]]) })
+    // the line of a task's subtasks holds the task itself and has no bar of its own, so it is left out
+    const noDate = Object.fromEntries(rows.filter((entry) => entry.kind !== 'subs').map((entry) => [entry.item.title, entry.noDate]))
+    expect(noDate).toMatchObject({ G: false, P: false, bare: true, away: false, standing: false, sub: true })
+    expect(rows.find((entry) => entry.item.title === 'bare' && entry.kind === 'task')).toMatchObject({ span: null, bar: null })
+  })
+
+  it('under a goal count in its summary by the days they name, the day they were made left out', () => {
+    const goal = rowsOf([row(1, 'goal', null, 1, 'G'), row(2, 'task', 1, 1, 'due', { due: '2026-12-20' }), row(3, 'task', 1, 2, 'start', { start_planned: '2026-12-08' }),
+      row(4, 'task', 1, 3, 'bare')])[0]
+    expect(goal.span).toMatchObject({ start: '2026-12-08', end: '2026-12-20' })
+  })
+})

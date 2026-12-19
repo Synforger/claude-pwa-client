@@ -1,6 +1,9 @@
-// The bar of a row of the gantt: always filled, in the colour of its level, from its start to its due day (the state is told by the mark at
-// the head of its title); a row of one day is a dot; a goal's or a project's bar is a thin one with caps, sum of the rows under it. A row
-// open and past its day has a red ring, and a cancelled one (shown when asked for) is pale. A bar that goes past the edge of the days ends in an arrow, and one wholly outside is an arrow.
+// The shape of a row of the gantt, in the colour of its level (the state is told by the mark at the head of its title):
+//   - a bar from its start to its due day, always filled; a row of one day is a dot; a goal's or a project's bar is a thin one with caps, sum of the rows under it;
+//   - a diamond on its due day, for a row with a due day and no start;
+//   - a bar that fades away to the right, for a row with a start and no due day (its end is not decided): from its start up to today.
+// A row open and past its day has a red ring, and a cancelled one (shown when asked for) is pale. A bar that goes past the edge of the days ends in an arrow, and
+// one wholly outside is an arrow.
 
 const ARROW = { before: '◀', after: '▶' }
 
@@ -12,6 +15,8 @@ export default function GanttBar({ row, label }) {
   const classes = ['deck-gantt-bar', `deck-gantt-level-${kind}`]
   if (row.isSummary) classes.push('deck-gantt-bar-sum')
   else if (row.item.state === 'cancelled') classes.push('deck-gantt-bar-cancelled')
+  if (span.shape === 'diamond') classes.push('deck-gantt-bar-diamond')
+  if (span.shape === 'open') classes.push('deck-gantt-bar-open')
   if (span.isPoint && !row.isSummary) classes.push('deck-gantt-bar-point')
   if (row.isLate) classes.push('deck-gantt-bar-late')
   if (bar.cutBefore) classes.push('deck-gantt-bar-cut-before')
@@ -22,6 +27,7 @@ export default function GanttBar({ row, label }) {
       style={{ '--from': bar.from, '--span': bar.to - bar.from + 1 }}
       title={label}
       data-testid="deck-gantt-bar"
+      data-shape={row.isSummary ? 'sum' : span.shape}
       data-from={bar.from}
       data-to={bar.to}
       data-summary={row.isSummary ? 'true' : undefined}

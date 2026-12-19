@@ -20,6 +20,8 @@ export const WIDTHS = {
 
 // The height of a row of the chart in pixels (the CSS's `--gantt-row` is this).
 export const GANTT_ROW_PX = 28
+// The least a bar that fades away (a row with a start day and no end) is drawn long in pixels: a day is as narrow as 2 px on the year, and it is still seen.
+export const OPEN_BAR_MIN_PX = 28
 
 export const WIDTH_NAMES = Object.keys(WIDTHS)
 export const DEFAULT_WIDTH = 'quarter'

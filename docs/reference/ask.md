@@ -28,8 +28,8 @@ tabs ask <タブの id か名前> <文の file> [--fresh | --resume <会話の i
   そのターンを止めます (= 下の「呼び手が切れた時」)
 - 眠っているタブと、 まだ Claude の居ないタブは、 [タブどうしの連絡](agent-messages.md) と同じに起こしてから
   打ちます。 起こす時間は待つ秒数に入りません
-- `tabs` はタブの中でなくても動きます (= `PWA_SID` は要りません)。 backend の port は既定が 8765 で、
-  別の port の時は `PWA_PORT` で渡します
+- `tabs` はタブの中でなくても動きます (= `PWA_SID` は要りません)。 backend の port は `PWA_PORT`、 無ければ常駐の LaunchAgent の port、
+  checkout の `.env` の `PORT`、 既定の 8765 の順で決まります
 
 失敗した時は、 標準エラーに `tabs: 答えを受け取れませんでした [<code>]: <理由>` を出して 1 で終わります。
 
