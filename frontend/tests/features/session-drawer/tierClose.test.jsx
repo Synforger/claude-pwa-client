@@ -54,6 +54,15 @@ describe('the card', () => {
     for (const line of ['止めるタブ', '4', '帳面で隠す行', '12', 'うち常設の行', '2', '残す行', '2', '先に閉じた下の段', 'いま動いている claude']) expect(text).toContain(line)
   })
 
+  it.each([['archived', 'folder は片付け済みなので移しません'], ['missing', 'folder が無いので移しません']])(
+    'says in one line that a %s folder is not moved, and shows no destination', async (folderState, line) => {
+      apiFetch.mockReturnValue(answer({ ...CARD, destination: null, folder_state: folderState, move_skipped: true }))
+      const { getByTestId, findByTestId, queryByText } = render(<><TierCloseMenuItem session={tab()} /><TierCloseCard /></>)
+      fireEvent.click(getByTestId('session-tier-close'))
+      expect((await findByTestId('tier-close-move-skipped')).textContent).toBe(line)
+      expect(queryByText('folder の行き先')).toBeNull()
+    })
+
   it('asks for real only when "close" is pressed, then goes away', async () => {
     apiFetch.mockReturnValue(answer(CARD))
     const { getByTestId, findByTestId, queryByTestId } = render(<><TierCloseMenuItem session={tab()} /><TierCloseCard /></>)

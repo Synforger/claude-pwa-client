@@ -1,6 +1,8 @@
 """Reopens a closed tier, in the order the closing reversed: the guard moves the folder back, Deck shows the rows again, and the
 tabs are listed again with no claude (a tab starts when the next message reaches it). Called by `routes/tier_close.py`.
 
+A tier closed with no folder to move (`move_skipped`) has no folder to put back: only the rows and the tabs come back.
+
 Each step that was done is written down before the next one, so a reopening that stopped can be run again and goes on from
 there. The closed tier is forgotten only when all three are done. A refusal of the guard changes nothing.
 """
@@ -25,8 +27,8 @@ def list_closed() -> list[dict]:
 
 
 async def reopen_tier(mark: str, *, evidence: str, caller: str | None) -> dict:
-    """Bring the closed tier `mark` back. → `{"mark", "tabs", "rows", "still_closed_below"}`: how many tabs were listed again, how many
-    rows came back, and how many tiers below it, closed earlier, stay closed (each is reopened by its own mark)."""
+    """Bring the closed tier `mark` back. → `{"mark", "tabs", "rows", "folder_put_back", "still_closed_below"}`: how many tabs were listed again, how many
+    rows came back, whether the folder was put back (`folder_put_back`: false for a tier closed with no folder to move, as no folder was moved), and how many tiers below it, closed earlier, stay closed (each is reopened by its own mark)."""
     refusals.require_evidence(evidence)
     refusals.refuse_a_child(caller)
     tier = closed_store.find(mark)
@@ -39,11 +41,11 @@ async def reopen_tier(mark: str, *, evidence: str, caller: str | None) -> dict:
         closed_store.remove(tier.mark)
     below = closed_below([known.tier_id for known in closed_store.load()], tier.tier_id)
     logger.info("tier reopened mark=%s tabs=%d rows=%d still_closed_below=%d", mark, tabs, rows, below)
-    return {"mark": mark, "tabs": tabs, "rows": rows, "still_closed_below": below}
+    return {"mark": mark, "tabs": tabs, "rows": rows, "folder_put_back": tier.destination is not None and not tier.move_skipped, "still_closed_below": below}
 
 
 async def _put_folder_back(tier: ClosedTier, evidence: str) -> None:
-    if tier.folder_restored or tier.destination is None:
+    if tier.move_skipped or tier.folder_restored or tier.destination is None:
         return
     if not guard_door.is_available():
         refusals.unavailable(["guard"])

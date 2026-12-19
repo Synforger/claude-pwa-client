@@ -34,6 +34,17 @@ def test_close_sends_the_tab_the_evidence_and_who_asks_and_prints_the_card_witho
     assert "agents/" not in out and "_archive" not in out
 
 
+@pytest.mark.parametrize("state, said", [("archived", "already set aside"), ("missing", "no such folder")])
+def test_a_close_that_moves_no_folder_says_why_and_a_reopening_of_it_says_no_folder_was_put_back(state, said, capsys):
+    card = {**CARD, "dry_run": False, "mark": "abc123def456", "destination": None, "folder_state": state, "move_skipped": True}
+    assert tier_close.run("tier-close", ["Deck", "--operator-said"], _Calls(body=card)) == 0
+    out = capsys.readouterr().out
+    assert f"the folder is not moved: " in out and said in out and "agents/" not in out
+    reopened = _Calls(body={"mark": "m", "tabs": 4, "rows": 3, "folder_put_back": False})
+    assert tier_close.run("tier-reopen", ["m", "--operator-said"], reopened) == 0
+    assert "no folder was put back" in capsys.readouterr().out
+
+
 def test_dry_run_sends_the_flag_and_says_nothing_was_changed(capsys):
     calls = _Calls(body=CARD)
     assert tier_close.run("tier-close", ["--dry-run", "ses_a", "--operator-said"], calls) == 0

@@ -28,6 +28,8 @@ USAGE = ("tabs tier-close <tab id or name> --operator-said [--dry-run]\n"
          "       tabs tier-closed")
 EVIDENCE = "operator-said"
 Call = Callable[..., tuple[int, object]]
+#: Why a closing moves no folder, by the `folder_state` the answer carries
+_SKIP_WORDS = {"archived": "it is already set aside in the parent's archive", "missing": "there is no such folder"}
 
 
 def run(command: str, argv: list[str], call: Call) -> int:
@@ -54,6 +56,8 @@ def _close(tab: str, dry_run: bool, call: Call) -> int:
     if status != 200 or not isinstance(body, dict):
         return _fail(f"the tier was not closed {_refusal(status, body)}")
     print(_card_line(body))
+    if body.get("move_skipped"):
+        print(f"the folder is not moved: {_SKIP_WORDS.get(body.get('folder_state'), 'it has nothing to move')}")
     if body.get("stops_first"):
         print(f"claudes running now (stopped when the tier closes): {body['stops_first']}")
     if body.get("closed_below"):
@@ -73,6 +77,8 @@ def _reopen(mark: str, call: Call) -> int:
     if status != 200 or not isinstance(body, dict):
         return _fail(f"the tier was not reopened {_refusal(status, body)}")
     print(f"reopened: {body.get('tabs', 0)} tabs are in the list again (no claude yet), {body.get('rows', 0)} rows shown")
+    if body.get("folder_put_back") is False:
+        print("no folder was put back: this tier was closed with no folder to move")
     if body.get("still_closed_below"):
         print(f"{body['still_closed_below']} tiers below it, closed earlier, stay closed (reopen each with its own `tabs tier-reopen`)")
     return 0

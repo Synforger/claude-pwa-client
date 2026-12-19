@@ -20,7 +20,7 @@ def test_the_steps_run_in_the_reverse_order_and_the_tabs_come_back_with_no_claud
     mark = close(world)
     world.calls.clear()
     answer = reopen(world, mark)
-    assert answer.status_code == 200 and answer.json() == {"mark": mark, "tabs": 4, "rows": 3, "still_closed_below": 0}
+    assert answer.status_code == 200 and answer.json() == {"mark": mark, "tabs": 4, "rows": 3, "folder_put_back": True, "still_closed_below": 0}
     assert world.calls == ["deck.reopen"] and guard_words(world)[-1] == "--restore agents/a/tiers/AP/_archive/Deck --evidence operator-said"
     assert IN_THE_TIER <= set(world.sessions) and world.stopped == ["ses_t", "ses_c", "ses_f", "ses_b"]
     assert world.sessions["ses_t"].tier_tab == "tiers/AP/tiers/Deck" and world.sessions["ses_c"].child is True

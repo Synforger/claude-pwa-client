@@ -1822,7 +1822,9 @@ class PostTiersCloseResponse(BaseModel):
     stops_first: int  # how many claudes run under the folder now; the close stops them first (counted by the guard's look, which does not refuse for them)
     closed_below: int  # how many tiers below this one were closed earlier; their folders go along, and they stay closed when this one is reopened
     lines_naming_old_path: int  # how many lines name the old folder path
-    destination: Optional[str] = None  # where the folder goes (from the platform root)
+    destination: Optional[str] = None  # where the folder goes (from the platform root); null when the move is skipped
+    folder_state: str  # where the tier's folder is: present (the guard moves it), archived (in the parent's _archive already) or missing (nowhere)
+    move_skipped: bool  # true when the folder is archived or missing: the guard is not asked and the tab and rows close without a move
     mark: Optional[str] = None  # the mark the closed tier is reopened by; null for dry_run
     notice: str  # how the summary tier was told: none_needed, sent, kept, no_receiver or failed
 
@@ -1841,6 +1843,7 @@ class PostTiersReopenResponse(BaseModel):
     mark: str
     tabs: int  # how many tabs were listed again
     rows: int  # how many rows of the books were shown again
+    folder_put_back: bool  # false for a tier closed with no folder to move: only its rows and tabs came back
     still_closed_below: int  # how many tiers below it, closed earlier, stay closed (each is reopened by its own mark)
 
 
