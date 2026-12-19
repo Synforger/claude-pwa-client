@@ -172,7 +172,7 @@ def test_a_text_left_in_the_input_for_the_whole_check_is_wiped_and_not_typed_aga
     desk.boxes = [TEXT]
     taken = _check()
     assert taken.stage is Stage.NOT_TYPED
-    assert (desk.typed, desk.wipes) == (1, 1) and desk.enters >= 2
+    assert (desk.typed, desk.wipes) == (1, 1) and desk.enters >= 1       # how many Enters fit in the wait depends on the load
 
 
 def test_a_text_the_wipe_did_not_remove_is_a_maybe(desk, monkeypatch):

@@ -33,6 +33,7 @@ from __future__ import annotations
 import asyncio
 import enum
 import logging
+from collections.abc import Callable
 from pathlib import Path
 from typing import NamedTuple
 
@@ -252,7 +253,7 @@ async def _input_waits(session_id: str, text: str) -> bool:
     return input_waits_text(await asyncio.to_thread(read_input_box, session_id), text)
 
 
-async def _stage_without_row(session_id: str, text: str, check) -> Stage:
+async def _stage_without_row(session_id: str, text: str, check: Callable[[], None]) -> Stage:
     """The stage of a text whose row did not come in `CONFIRM_TOTAL_SEC`. A text that still waits in the input is wiped,
     so that it does not go in with the next Enter on top of the sender's second send: `NOT_TYPED` when the box is then
     seen empty. Any other state of the box (the text is not there, it could not be wiped, it could not be read) is

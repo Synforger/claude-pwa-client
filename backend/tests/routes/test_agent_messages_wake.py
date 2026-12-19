@@ -106,8 +106,8 @@ def test_a_message_the_woken_tab_did_not_take_is_refused_not_said_to_have_arrive
     monkeypatch.setattr(am, "deliver_to_woken", not_taken)
     monkeypatch.setattr(am.input_ready, "wait_ready", _ready)
     r = _send(client, to="ses_idle")
-    assert _code(r) == (409, "agent_message_not_taken")
-    assert "もう一度送ってください" in r.json()["detail"]["message"]
+    assert _code(r) == (500, "agent_message_unconfirmed")
+    assert "届いているかもしれません" in r.json()["detail"]["message"]
 
 
 def test_a_tab_that_was_running_is_checked_for_receipt_like_a_started_one(client, tabs, typed, monkeypatch):
@@ -162,8 +162,8 @@ def _staged(woke: bool, monkeypatch, *, pty=None, woken=None):
 @pytest.mark.parametrize("answer, stage, code", [
     (_taken(), am.Stage.DELIVERED, None),
     (_taken(am.Stage.DELIVERED, {"ok": True, "held": "window"}), am.Stage.DELIVERED, None),
-    (_taken(am.Stage.MAYBE_TYPED, {"ok": True, "confirmed": False}), am.Stage.MAYBE_TYPED, "agent_message_not_taken"),
-    (_taken(am.Stage.NOT_TYPED, {"ok": True, "confirmed": False}), am.Stage.NOT_TYPED, "agent_message_not_taken"),
+    (_taken(am.Stage.MAYBE_TYPED, {"ok": True, "confirmed": False}), am.Stage.MAYBE_TYPED, am.UNCONFIRMED_CODE),
+    (_taken(am.Stage.NOT_TYPED, {"ok": True, "confirmed": False}), am.Stage.NOT_TYPED, "agent_message_receiver_not_ready"),
     (_taken(am.Stage.NOT_TYPED, {"ok": False, "reason": "not_ready"}), am.Stage.NOT_TYPED,
      "agent_message_receiver_not_ready"),
     (_taken(am.Stage.NOT_TYPED, {"ok": False, "reason": "window_open"}), am.Stage.NOT_TYPED,
@@ -194,4 +194,4 @@ def test_the_door_still_refuses_with_the_codes_it_always_had(monkeypatch):
     _staged(True, monkeypatch, woken=_taken(am.Stage.MAYBE_TYPED, {"ok": True, "confirmed": False}))
     with pytest.raises(HTTPException) as error:
         run(am.deliver_message("ses_idle", "hello", True))
-    assert error.value.detail["code"] == "agent_message_not_taken"
+    assert error.value.detail["code"] == "agent_message_unconfirmed"
