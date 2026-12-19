@@ -9,6 +9,7 @@ import pytest
 from backend._common.state import SessionDef
 from backend.cli_spool import spool_refusal, spool_store
 from backend.routes import agent_messages as am
+from backend.terminal.receipt import Stage, Taken
 
 CHILD = "ses_child"
 PARENT = "ses_parent"
@@ -45,11 +46,12 @@ def typed(monkeypatch) -> list[tuple[str, str]]:
     monkeypatch.setattr(am, "ensure_pty_session_for", _reached_tmux)
     monkeypatch.setattr(am, "tmux_send_keys", _reached_tmux)
 
-    async def fake_send(session_id, payload, idempotency_key=None, **_):
-        calls.append((session_id, payload["text"]))
-        return {"ok": True, "delivered": True}
+    async def fake_send(session_id, text, **_):
+        calls.append((session_id, text))
+        return Taken(Stage.DELIVERED, {"ok": True, "delivered": True})
 
-    monkeypatch.setattr(am, "pty_send", fake_send)
+    monkeypatch.setattr(am, "type_and_confirm", fake_send)
+    monkeypatch.setattr(am, "deliver_to_woken", fake_send)
     monkeypatch.setattr(am, "claude_in_pane", lambda sid: True)
     monkeypatch.setattr(am, "scan_panes", lambda sids: {
         sid: am.PaneState(has_session=am.has_tmux_session(sid), runs_claude=am.claude_in_pane(sid)) for sid in sids})

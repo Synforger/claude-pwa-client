@@ -97,7 +97,7 @@ def test_a_message_the_first_run_delivered_is_not_typed_again_by_the_next_run(fa
 
 @pytest.mark.parametrize("status, code", [
     (503, "agent_message_check_failed"), (409, "agent_message_receiver_not_running"),
-    (409, "agent_message_receiver_not_ready"), (409, "agent_message_not_taken"), (500, am.NOT_SENT_CODE),
+    (409, "agent_message_receiver_not_ready"), (500, am.NOT_SENT_CODE),
     (409, "agent_message_in_flight"),
 ])
 def test_a_message_that_could_not_be_typed_for_now_stays_for_the_next_look(family, delivery, status, code):

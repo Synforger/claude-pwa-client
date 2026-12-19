@@ -24,7 +24,6 @@ TEMPORARY_CODES = frozenset({
     "agent_message_check_failed",          # the guard's judgement did not run
     "agent_message_receiver_not_running",
     "agent_message_receiver_not_ready",
-    "agent_message_not_taken",
     "agent_message_in_flight",             # the same id is being delivered now
 })
 _FIELDS = {"message_id": str, "kind": str, "from": str, "to": str, "text": str, "hands_work": bool,
