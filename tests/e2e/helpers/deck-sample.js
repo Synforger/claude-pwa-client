@@ -21,9 +21,21 @@ export function loadDeckSample() {
   execFileSync(PYTHON, [resolve(__dirname, 'load_deck_sample.py'), BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
 }
 
-/** Add the one event of a calendar the sheet of an event is tried on (it stands at the hour that is now, for an hour); a notebook that has it is left as it is. */
-export function loadDeckEvent() {
-  execFileSync(PYTHON, [resolve(__dirname, 'load_sheet_event.py'), BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
+// The notebook of the one event of a calendar the sheet of an event is tried on (helpers/load_sheet_event.py: it stands at the hour that is now, for an hour). It is declared for the scenario
+// and let go of after, so that the event is not in the week the other scenarios read.
+export const SHEET_EVENT_BOOK = 'e2e-sheet-event'
+const SHEET_EVENT_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${SHEET_EVENT_BOOK}.txt`)
+const SHEET_EVENT_BOOK_FILE = resolve(RUNTIME, 'deck', `${SHEET_EVENT_BOOK}.sqlite3`)
+
+/** Declare the sheet-event notebook to the backend and put the event in it when it has none. */
+export function declareSheetEventDeckBook() {
+  execFileSync(PYTHON, [resolve(__dirname, 'load_sheet_event.py'), SHEET_EVENT_BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
+  writeFileSync(SHEET_EVENT_DECLARATION, `${SHEET_EVENT_BOOK} ${SHEET_EVENT_BOOK_FILE} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
+}
+
+/** Let the backend forget the sheet-event notebook: only its declaration goes, the file with its event stays. */
+export function dropSheetEventDeckBook() {
+  rmSync(SHEET_EVENT_DECLARATION, { force: true })
 }
 
 /** The rows of the notebook, as the screen reads them: `{ today, items }` (today = the day on the backend's machine). */

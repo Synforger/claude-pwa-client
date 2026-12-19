@@ -3,7 +3,7 @@
 // of a calendar shows what the calendar gave and has no "Edit", and at 390 and 1280 px nothing of the sheet leaves its frame. The pictures of the three sheets are kept in the test's output folder.
 
 import { test, expect } from '@playwright/test'
-import { loadDeckEvent, loadDeckSample, readDeckRows } from '../../helpers/deck-sample.js'
+import { declareSheetEventDeckBook, dropSheetEventDeckBook, loadDeckSample, readDeckRows } from '../../helpers/deck-sample.js'
 import { seedSession } from '../../helpers/fixture.js'
 import { findOverflows } from '../../helpers/overflow.js'
 import { openClient } from '../../helpers/pwa.js'
@@ -20,7 +20,8 @@ const ROW_FIELDS = [
 const EVENT_FIELDS = ['event_title', 'event_when', 'event_all_day', 'event_book', 'event_color', 'event_id']
 // From this width of the screen the sheet is a plate at the right with the screen beside it; below it the sheet fills the screen.
 const WIDE_FROM_PX = 720
-const WRITTEN = 'Written in the sheet, then read again'
+// What is written differs at each run: the notebook is kept between the runs of the two browsers, and a field written with the value it has is no change.
+const WRITTEN = `Written in the sheet, then read again ${Date.now()}`
 
 const sheet = (page) => page.locator('[data-testid=deck-sheet]')
 const fieldOf = (page, name) => sheet(page).locator(`[data-testid=deck-sheet-field][data-field=${name}]`)
@@ -54,9 +55,11 @@ async function expectFitted(page) {
 test.describe('the sheet', () => {
   test.beforeEach(async ({ request }) => {
     loadDeckSample()
-    loadDeckEvent()
+    declareSheetEventDeckBook()
     await readDeckRows(request)
   })
+
+  test.afterEach(() => dropSheetEventDeckBook())
 
   test('a goal pressed in the list opens a sheet with every field and the record, and the cross, a press outside (on a wide screen) and Escape shut it', async ({ page, request }, testInfo) => {
     await openDeck(page, request, 'tasks')

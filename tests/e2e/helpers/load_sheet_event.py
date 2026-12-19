@@ -1,10 +1,10 @@
-"""Adds one event of a calendar to the notebook of the test backend, for the scenario that opens the sheet of an event
+"""Fills a notebook of the test backend with one event of a calendar, for the scenario that opens the sheet of an event
 (`scenarios/_golden/deck-sheet.spec.js`, through `helpers/deck-sample.js`).
 
     python load_sheet_event.py <notebook file>
 
 The event starts at the hour that is now on the backend's machine and lasts one hour, so that the grid of the week (which opens at the hour before now) shows it.
-A notebook that already has this event is left as it is.
+A notebook that already has this event is left as it is (the scenario declares the notebook and lets it go after).
 """
 from __future__ import annotations
 
