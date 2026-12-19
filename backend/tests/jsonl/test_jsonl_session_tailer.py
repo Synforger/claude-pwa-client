@@ -5,11 +5,13 @@ monitor_all_sessions_loop 全体は async lifespan task なので直接動かす
 SessionTailState dataclass / _tick_sid / _drain_watch_signals_to_state は分割済の単機能
 関数なので個別に検査できる。 既存挙動 (= 旧 397 行 inner loop) との回帰防止を担保する。
 """
+import threading
 import time
 from pathlib import Path
 
 import backend.jsonl.routes as jr
 import backend._common.state as state_mod
+from backend.tests.async_run import run
 
 
 def _make_state_for(sid: str):
@@ -52,7 +54,7 @@ def test_tick_sid_increments_failure_on_exception(isolated_state, tmp_path, monk
     tstate = jr.SessionTailState()
     # 1 回失敗で counter は 1
     try:
-        jr._tick_sid(sid, tstate, now_mono=100.0)
+        run(jr._tick_sid(sid, tstate, now_mono=100.0))
     except RuntimeError:
         tstate.consecutive_failures += 1
     assert tstate.consecutive_failures == 1
@@ -122,7 +124,7 @@ def test_initialize_sid_tail_starts_from_zero(isolated_state, tmp_path):
     p = tmp_path / "x.jsonl"
     p.write_bytes(b'{"type":"user","message":{"content":"hi"}}\n' * 5)
     ts = jr.SessionTailState()
-    jr._initialize_sid_tail(sid, ts, p)
+    run(jr._initialize_sid_tail(sid, ts, p))
     assert ts.path == p
     assert ts.offset == 0  # path 内全行を後段の _tick_sid で読む
 
@@ -136,7 +138,7 @@ def test_initialize_sid_tail_resets_metadata_on_path_switch(isolated_state, tmp_
     p_old.write_bytes(b"")
     p_new.write_bytes(b"")
     ts = jr.SessionTailState(path=p_old, offset=0)
-    jr._initialize_sid_tail(sid, ts, p_new)
+    run(jr._initialize_sid_tail(sid, ts, p_new))
     # path 切替で tasks が空に reset される (= /clear 後の持ち越し防止)
     assert state_mod.agent_status[sid]["tasks"] == []
     assert ts.path == p_new
@@ -150,14 +152,46 @@ def test_tick_sid_processes_new_lines(isolated_state, tmp_path, monkeypatch):
     monkeypatch.setattr(jr, "_latest_jsonl", lambda s: p if s == sid else None)
     ts = jr.SessionTailState()
     # 初回 = initialize で末尾 = 0
-    jr._tick_sid(sid, ts, now_mono=100.0)
+    run(jr._tick_sid(sid, ts, now_mono=100.0))
     assert ts.path == p
     # 追記 → 次 tick で取り込まれ busy=True に
     import json as _json
     with open(p, "a") as f:
         f.write(_json.dumps({"type": "user", "message": {"content": "go"}}) + "\n")
-    jr._tick_sid(sid, ts, now_mono=200.0)
+    run(jr._tick_sid(sid, ts, now_mono=200.0))
     assert state_mod.stream_states[sid].busy is True
+
+
+def test_the_record_is_read_in_a_thread_so_a_slow_read_does_not_stop_the_event_loop(isolated_state, tmp_path,
+                                                                                        monkeypatch):
+    """Every read of the conversation record in a tick (the tail after the offset, the end of a new record, the check of a
+    long busy) runs in a worker thread: a page-in on a machine short of memory stopped the loop for 15 to 34 seconds."""
+    sid = "ses_threads"
+    _make_state_for(sid)
+    p = tmp_path / "x.jsonl"
+    p.write_text('{"type": "user", "message": {"content": "go"}}\n')
+    monkeypatch.setattr(jr, "_latest_jsonl", lambda s: p)
+    read_in: dict[str, bool] = {}
+
+    def reading(name, inner):
+        def read(*args):
+            read_in[name] = threading.current_thread() is not threading.main_thread()
+            return inner(*args)
+        return read
+    for name in ("_read_tail_with_pos", "_compute_busy_from_tail", "_busy_after_idle"):
+        monkeypatch.setattr(jr, name, reading(name, getattr(jr, name)))
+    monkeypatch.setattr(jr, "WATCHDOG_IDLE_SEC", 0.0)
+    ts = jr.SessionTailState()
+
+    async def ticks():
+        state_mod.stream_states[sid].busy = True
+        for now in (100.0, 200.0):
+            await jr._tick_sid(sid, ts, now_mono=now)
+        state_mod.stream_states[sid].busy = True
+        ts.last_line_at = 0.0
+        await jr._tick_sid(sid, ts, now_mono=300.0)
+    run(ticks())
+    assert read_in == {"_compute_busy_from_tail": True, "_read_tail_with_pos": True, "_busy_after_idle": True}
 
 
 def test_path_switch_streams_existing_lines(isolated_state, tmp_path, monkeypatch):
@@ -184,11 +218,11 @@ def test_path_switch_streams_existing_lines(isolated_state, tmp_path, monkeypatc
     ts = jr.SessionTailState(path=p_old, offset=0)
     # 1 tick 目: _initialize_sid_tail で path=p_new / offset=0、 _process_new_lines は
     # 同 tick 内では呼ばれない (= initialize は path 切替 detect で return する設計)
-    jr._tick_sid(sid, ts, now_mono=100.0)
+    run(jr._tick_sid(sid, ts, now_mono=100.0))
     assert ts.path == p_new
     assert ts.offset == 0
     # 2 tick 目: 通常 tail 経路で offset=0 から全 3 行 publish
-    jr._tick_sid(sid, ts, now_mono=200.0)
+    run(jr._tick_sid(sid, ts, now_mono=200.0))
     assert len(captured) == 3
     assert ts.offset == p_new.stat().st_size
 
@@ -213,5 +247,5 @@ def test_tick_sid_unresolved_path_backs_off(isolated_state, monkeypatch):
     _make_state_for(sid)
     monkeypatch.setattr(jr, "_latest_jsonl", lambda s: None)
     ts = jr.SessionTailState()
-    jr._tick_sid(sid, ts, now_mono=500.0)
+    run(jr._tick_sid(sid, ts, now_mono=500.0))
     assert ts.next_poll_at == 500.0 + jr.POLL_INTERVAL

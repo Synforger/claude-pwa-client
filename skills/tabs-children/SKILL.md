@@ -21,8 +21,9 @@ tabs tier-account <tab> --label <name> --parent <account> --child <account> | <t
 tabs children [--summary]         list the children this tab opened (id, memo state, what its Claude is doing, title)
 tabs close <child id|fork id> [--force]
                                   close a child and clear its memo and untouched top page; a child still working needs --force.
-                                  It also closes a fork Deck made for this tab's question (`tabs deck ask`): at once when its
-                                  row is done, cancelled or gone, only with --force while the row is open (the conversation record stays)
+                                  It also closes a fork Deck made earlier for a question of this tab (`tabs deck ask` makes none
+                                  now): at once when its row is done, cancelled or gone, only with --force while the row is open
+                                  (the conversation record stays)
 tabs rename <child id> <title>    give a child the title of the work it holds now
 tabs sleep <child id>             put a child's Claude to sleep now; a message wakes it in the same conversation
 tabs capacity [--machine] [--json]
@@ -104,7 +105,10 @@ Recognise a child by `AGENT_CHILD=1`, whatever its first message is. The first m
    ```
 
    The report reaches the parent's current conversation even if the parent restarted, and the memo's state line
-   becomes done or stuck. After reporting, wait for the parent's reply; the parent closes the tab.
+   becomes done or stuck. While the backend gives no answer (it is stopped or restarting), the report is kept and
+   `tabs report` ends with 0 (`backend に繋がりません。預けました。…`): the backend delivers it to the parent once it is
+   back, and a refusal or 72 hours is told to you and to the parent as a `<cli-spool event=…>` notice (the memo's state
+   goes back to what it was). Do not report again. After reporting, wait for the parent's reply; the parent closes the tab.
    A done report says what was done, what was not, what the parent must check, and the branch, commits and test
    state. A stuck report says the symptom, the cause (file and line) and anything else relevant.
 4. A decision that needs design judgement goes back as `stuck`, not as a guess.

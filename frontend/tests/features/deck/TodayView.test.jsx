@@ -3,7 +3,7 @@
 // Today: one day's grid with the events of the calendars and the days of the tasks of that day, and the tasks of the day beside it (the same set the week and
 // the month show, for one day): the rows due or with a deadline that day and the rows being done, as goal → project → task → subtask.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent, screen, act, waitFor } from '@testing-library/react'
+import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
 
 const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetchCalendar: vi.fn() }))
 vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
@@ -26,7 +26,6 @@ import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, ro
 
 const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(px)
 const titles = () => screen.queryAllByTestId('deck-cal-title').map((node) => node.textContent)
-const openSubs = () => screen.queryAllByTestId('deck-list-fold').forEach((button) => fireEvent.click(button))
 
 beforeEach(() => {
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
@@ -62,16 +61,13 @@ describe('today', () => {
     await waitFor(() => expect(screen.getByTestId('deck-today-events').textContent).toContain('Review / (no title) / Ship Deck'))
   })
 
-  it('lists the rows due or with a deadline today and the rows being done: with none due today, only what is being done and the rows above it, the subtasks folded', async () => {
+  it('lists the rows due or with a deadline today and the rows being done as one line: with none due today, only what is being done, and not the rows above it', async () => {
     widthOfTheView(1280)
     render(<TodayView />)
-    await waitFor(() => expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules']))
+    await waitFor(() => expect(titles()).toEqual(['Write the migration']))
     expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (1)')
     expect(screen.getByTestId('deck-cal-tasks-note').textContent).toBe('Rows due or with a deadline today, late rows, and rows being done')
-    // the line counts the subtasks of the set that stand under the task: the question is due tomorrow, so it is not among them
-    expect(screen.getByTestId('deck-list-count').textContent).toBe('1 sub')
-    openSubs()
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
+    expect(screen.queryAllByTestId('deck-list-fold')).toHaveLength(0)
   })
 
   it('lists the rows that are late too: not done, with a due day or a deadline before today, whatever the other day, and not a done or cancelled one', async () => {
@@ -85,7 +81,7 @@ describe('today', () => {
     ]
     api.fetchItems.mockResolvedValue({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: [...PERSONAL_ITEMS, ...late] }] })
     render(<TodayView />)
-    await waitFor(() => expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Late by its due day', 'Late by its deadline']))
+    await waitFor(() => expect(titles()).toEqual(['Write the migration', 'Late by its due day', 'Late by its deadline']))
     expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (3)')
   })
 
@@ -102,21 +98,21 @@ describe('today', () => {
   it('follows the day the grid moves to', async () => {
     widthOfTheView(1280)
     render(<TodayView />)
-    await waitFor(() => expect(titles()).toHaveLength(3))
+    await waitFor(() => expect(titles()).toHaveLength(1))
     fireEvent.click(screen.getByTestId('deck-today-next'))
     await waitFor(() => expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (2)'))
-    openSubs()
-    expect(titles()).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
+    expect(titles()).toEqual(['Tables and rules', 'Write the migration'])
   })
 
-  it('shows a task as a row with its level, state, days and tier, and a subtask without a name tag inside the region of its task once it is pressed open', async () => {
+  it('shows a row as the list shows a task: its level tag, state, days and tier, and under its title the titles of the rows above it', async () => {
     widthOfTheView(1280)
     render(<TodayView />)
-    await waitFor(() => expect(titles()).toHaveLength(3))
-    openSubs()
-    const task = screen.getAllByTestId('deck-cal-row').find((node) => node.getAttribute('data-level') === 'task')
-    expect(task.textContent).toContain('Tables and rules')
-    expect(task.querySelector('.deck-subs [data-level="subtask"]')).toBeTruthy()
-    expect(task.querySelectorAll('.deck-subs .deck-level')).toHaveLength(1)
+    await waitFor(() => expect(titles()).toHaveLength(1))
+    const [only] = screen.getAllByTestId('deck-cal-row')
+    expect(only.getAttribute('data-level')).toBe('subtask')
+    expect(within(only).getByTestId('deck-list-level').textContent).toBe('Request')
+    expect(within(only).getByTestId('deck-cal-path').textContent).toBe('Ship Deck › Deck core › Tables and rules')
+    expect(within(only).getByTestId('deck-list-columns')).toBeTruthy()
+    expect(within(only).queryByTestId('deck-list-tier-tag') || within(only).queryByTestId('deck-list-assignee')).toBeTruthy()
   })
 })

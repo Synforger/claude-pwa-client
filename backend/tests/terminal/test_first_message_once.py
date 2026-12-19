@@ -131,21 +131,21 @@ def pane(monkeypatch, tmp_path):
     fm._typers.pop(SID, None)
 
 
-async def _deliver_then_let_the_rest_happen(text: str) -> bool:
+async def _deliver_then_let_the_rest_happen(text: str) -> receipt.Stage:
     taken = await receipt.deliver_to_woken(SID, text)
     await asyncio.sleep(0.5)  # a second copy, if there is one, is typed once the claude is up
-    return taken
+    return taken.stage
 
 
 def test_a_question_to_a_tab_with_no_claude_is_the_first_message_and_is_not_typed_again(pane):
-    assert asyncio.run(_deliver_then_let_the_rest_happen(ASK)) is True
+    assert asyncio.run(_deliver_then_let_the_rest_happen(ASK)) is receipt.Stage.DELIVERED
     assert pane.first_given == ASK
     assert pane.typed == []
     assert pane.rows_of(ASK) == 1
 
 
 def test_a_message_from_a_tab_starts_the_envelope_and_is_typed_once(pane):
-    assert asyncio.run(_deliver_then_let_the_rest_happen(FROM_TAB)) is True
+    assert asyncio.run(_deliver_then_let_the_rest_happen(FROM_TAB)) is receipt.Stage.DELIVERED
     assert pane.first_given.startswith("Tab opened by the client for its tier")
     assert pane.typed == [FROM_TAB]
     assert pane.rows_of(FROM_TAB) == 1
@@ -154,9 +154,9 @@ def test_a_message_from_a_tab_starts_the_envelope_and_is_typed_once(pane):
 def test_a_message_whose_launch_never_showed_it_is_not_said_to_be_taken(pane, monkeypatch):
     # The launch announces itself but the record never shows the text: the sender is told, and nothing is typed again.
     monkeypatch.setattr(receipt, "SCREEN_WAIT_SEC", 0.05)
-    monkeypatch.setattr(receipt, "RESCUE_SEC", 0.1)
+    monkeypatch.setattr(receipt, "CONFIRM_TOTAL_SEC", 0.1)
     monkeypatch.setattr(pane, "add_row", lambda _text: None)
-    assert asyncio.run(_deliver_then_let_the_rest_happen(ASK)) is False
+    assert asyncio.run(_deliver_then_let_the_rest_happen(ASK)) is receipt.Stage.MAYBE_TYPED
     assert pane.typed == []
 
 

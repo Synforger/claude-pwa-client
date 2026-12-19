@@ -5,7 +5,7 @@
   "type": "module",
   "description": "v2 e2e scenarios (playwright, regression + golden path coverage of feature-inventory)",
   "scripts": {
-    "test": "playwright test",
+    "test": "sh ./scripts/heavy-run.sh playwright test",
     "test:headed": "playwright test --headed",
     "test:debug": "playwright test --debug",
     "report": "playwright show-report"

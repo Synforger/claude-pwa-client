@@ -1,14 +1,12 @@
 import { describe, it, expect } from 'vitest'
 import { FIRST_ROWS, calendarRows, dayKey, firstRows, hasDayIn, isLateOn, isListed, isOnCalendar, isQuestion, shownRange } from '../../../src/features/deck/calendarRows.js'
-import { orderedBooks } from '../../../src/features/deck/rowOrder.js'
 import { parseTierId } from '../../../src/features/deck/tierId.js'
-import { PRIORITY } from '../../../src/features/deck/displayState.js'
 import { ITEMS_RESPONSE, TIER_CLIENT, TIER_DECK, TODAY, row } from './sampleBoard.js'
 
 const books = ITEMS_RESPONSE.books
 const NO_CUT = { tier: null }
-const titles = (nodes) => nodes.flatMap((node) => [node.item.title, ...titles(node.children)])
-const listed = (view) => calendarRows(orderedBooks(books, PRIORITY), view)
+const titles = (rows) => rows.map((found) => found.item.title)
+const listed = (view) => calendarRows(books, view)
 
 describe('the days a view shows the tasks of', () => {
   it('is the day for today, its Monday-to-Sunday week for the week, and its month for the month', () => {
@@ -69,17 +67,17 @@ describe('the rows that are late', () => {
   })
 })
 
-describe('the tasks as a tree', () => {
-  it('shows the week as goal → project → task → subtasks, the rows in the order of what to do first, and counts the rows themselves, not the rows above them', () => {
+describe('the tasks as one line', () => {
+  it('shows the week as one line in the order of what to do first, with no row for the levels above, and counts the rows themselves', () => {
     const { sections, count } = listed({ range: shownRange('week', TODAY), ...NO_CUT })
     expect(sections.map(({ book }) => book)).toEqual(['personal'])
-    expect(titles(sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
+    expect(titles(sections[0].rows)).toEqual(['Tables and rules', 'Write the migration'])
     expect(count).toBe(2)
   })
 
   it('makes today the same set for one day: the rows due or with a deadline that day and the rows being done', () => {
     const today = listed({ range: shownRange('today', TODAY), ...NO_CUT })
-    expect(titles(today.sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
+    expect(titles(today.sections[0].rows)).toEqual(['Write the migration'])
     expect(today.count).toBe(1)
     const thirteenth = listed({ range: shownRange('today', '2026-12-13'), ...NO_CUT })
     expect(thirteenth.count).toBe(2)
@@ -87,16 +85,15 @@ describe('the tasks as a tree', () => {
 
   it('makes the month the same set for the month, the goals and projects that have a day in it too', () => {
     const { sections, count } = listed({ range: shownRange('month', TODAY), ...NO_CUT })
-    expect(titles(sections[0].nodes)).toEqual([
-      'Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Doors for the tabs', 'Deploy', 'Release notes',
-    ])
+    // the rows with a rank first (by rank), then the goal and the project that have a day in the month, which have none
+    expect(titles(sections[0].rows)).toEqual(['Tables and rules', 'Write the migration', 'Doors for the tabs', 'Release notes', 'Ship Deck', 'Deck core'])
     expect(count).toBe(6)
   })
 
   it('leaves the open questions of the operator out of the days and counts them apart, the answered ones and the ones the days do not reach not counted', () => {
     const month = calendarRows(books, { range: shownRange('month', TODAY), ...NO_CUT })
-    expect(titles(month.sections[0].nodes)).not.toContain('Where do the books live?')
-    expect(titles(month.sections[0].nodes)).not.toContain('Spend on the extra seat?')
+    expect(titles(month.sections[0].rows)).not.toContain('Where do the books live?')
+    expect(titles(month.sections[0].rows)).not.toContain('Spend on the extra seat?')
     expect(month.questionCount).toBe(2)
     expect(calendarRows(books, { range: { from: '2026-12-15', to: '2026-12-15' }, ...NO_CUT }).questionCount).toBe(1)
     expect(calendarRows(books, { range: { from: '2027-03-01', to: '2027-03-07' }, ...NO_CUT }).questionCount).toBe(0)
@@ -112,7 +109,7 @@ describe('the tasks as a tree', () => {
 
   it('shows only the rows being done for days that hold no day of any row, and no section for a book with no row', () => {
     const far = listed({ range: shownRange('week', '2027-03-01'), ...NO_CUT })
-    expect(titles(far.sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
+    expect(titles(far.sections[0].rows)).toEqual(['Write the migration'])
     expect(far.count).toBe(1)
     expect(calendarRows([{ name: 'empty', items: [] }], { range: shownRange('week', TODAY), ...NO_CUT })).toEqual({ sections: [], count: 0, questionCount: 0 })
   })
@@ -120,35 +117,50 @@ describe('the tasks as a tree', () => {
   it('leaves a provisional row out of the tasks of the days unless it is asked for', () => {
     const month = shownRange('month', TODAY)
     const withDay = [{ ...books[0], items: books[0].items.map((item) => (item.title === 'Maybe a map screen' ? { ...item, due: '2026-12-20' } : item)) }]
-    expect(titles(calendarRows(withDay, { range: month, ...NO_CUT }).sections[0].nodes)).not.toContain('Maybe a map screen')
-    expect(titles(calendarRows(withDay, { range: month, ...NO_CUT, showProvisional: true }).sections[0].nodes)).toContain('Maybe a map screen')
+    expect(titles(calendarRows(withDay, { range: month, ...NO_CUT }).sections[0].rows)).not.toContain('Maybe a map screen')
+    expect(titles(calendarRows(withDay, { range: month, ...NO_CUT, showProvisional: true }).sections[0].rows)).toContain('Maybe a map screen')
   })
 
-  it('keeps the rows of the tier given and the tiers below it, each with the rows above it', () => {
+  it('keeps the rows of the tier given and the tiers below it', () => {
     const month = shownRange('month', TODAY)
     const client = listed({ range: month, tier: parseTierId(TIER_CLIENT) })
-    expect(titles(client.sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Doors for the tabs', 'Deploy', 'Release notes'])
+    expect(titles(client.sections[0].rows)).toEqual(['Doors for the tabs', 'Release notes'])
     expect(client.count).toBe(2)
     const deck = listed({ range: month, tier: parseTierId(TIER_DECK) })
-    expect(titles(deck.sections[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration'])
+    expect(titles(deck.sections[0].rows)).toEqual(['Tables and rules', 'Write the migration', 'Deck core'])
+  })
+})
+
+describe('the way above a row', () => {
+  it('is the titles of the rows above it, the outermost first, and none for a goal', () => {
+    const month = calendarRows(books, { range: shownRange('month', TODAY), ...NO_CUT }).sections[0].rows
+    const pathOf = (title) => month.find((found) => found.item.title === title).path.map((above) => above.title)
+    expect(pathOf('Tables and rules')).toEqual(['Ship Deck', 'Deck core'])
+    expect(pathOf('Deck core')).toEqual(['Ship Deck'])
+    expect(pathOf('Ship Deck')).toEqual([])
+  })
+
+  it('keeps the tier of each row, as the list gives it', () => {
+    const month = calendarRows(books, { range: shownRange('month', TODAY), ...NO_CUT }).sections[0].rows
+    expect(month.find((found) => found.item.title === 'Doors for the tabs').tier.names).toEqual(['AP', 'Client'])
   })
 })
 
 describe('the first rows of the tasks', () => {
   const month = () => calendarRows(books, { range: shownRange('month', TODAY), ...NO_CUT })
 
-  it('keeps the first five rows of the set with the rows above them and cuts the rest, the rows above only the cut ones too', () => {
+  it('keeps the first five rows of the line and cuts the rest', () => {
     const { sections, count } = month()
     expect(FIRST_ROWS).toBe(5)
     expect(count).toBe(6)
-    // the set is Ship Deck, Deck core, Tables and rules, Write the migration, Doors for the tabs, Release notes: "Deploy" only holds the last
-    expect(titles(firstRows(sections, FIRST_ROWS)[0].nodes)).toEqual(['Ship Deck', 'Deck core', 'Tables and rules', 'Write the migration', 'Doors for the tabs'])
-    expect(titles(firstRows(sections, 6)[0].nodes)).toEqual(titles(sections[0].nodes))
-    expect(titles(firstRows(sections, 1)[0].nodes)).toEqual(['Ship Deck'])
+    expect(titles(firstRows(sections, FIRST_ROWS)[0].rows)).toEqual(['Tables and rules', 'Write the migration', 'Doors for the tabs', 'Release notes', 'Ship Deck'])
+    expect(titles(firstRows(sections, 6)[0].rows)).toEqual(titles(sections[0].rows))
+    expect(titles(firstRows(sections, 1)[0].rows)).toEqual(['Tables and rules'])
   })
 
-  it('leaves no section for a book whose rows are all past the limit', () => {
-    expect(firstRows([{ book: 'a', nodes: month().sections[0].nodes }, { book: 'b', nodes: month().sections[0].nodes }], 2).map(({ book }) => book)).toEqual(['a'])
+  it('counts the limit across the books and leaves no section for a book whose rows are all past it', () => {
+    const rows = month().sections[0].rows
+    expect(firstRows([{ book: 'a', rows }, { book: 'b', rows }], 2).map(({ book }) => book)).toEqual(['a'])
+    expect(firstRows([{ book: 'a', rows: rows.slice(0, 2) }, { book: 'b', rows }], 3).map(({ book, rows: kept }) => [book, kept.length])).toEqual([['a', 2], ['b', 1]])
   })
 })
-

@@ -87,6 +87,7 @@ main /deck/operator/books
 main /deck/operator/your-turn
 main /deck/operator/changes
 main /deck/operator/items
+main /deck/operator/items/{book}/{item}/record
 main /deck/operator/outlook
 main /deck/operator/calendar
 main /tickets
@@ -96,6 +97,8 @@ main /tickets/{ticket}/answer
 main /agent-messages/tickets
 main /agent-messages/tickets/held
 main /agent-messages/tickets/{ticket}
+main /agent-messages/remote-runs/{run_id}
+main /remote-runs/{machine}/{run_id}
 main /sessions/{session_id}/voice
 main /sessions/{session_id}/voice/engine
 main /sessions/{session_id}/voice/turn-model

@@ -1,9 +1,10 @@
 // The title cell of a row of the gantt, as the list draws the same row: a line at the left for each level down to its own, the fold of its
 // children (a goal, a project; a task's are folded on the line of its subtasks), the name tag, the mark of its state and its title.
 // The line of a task's subtasks holds their fold, their number and how many wait for the operator. The title is a button: pressing it has the
-// gantt write the whole title and the days over the chart (the column is too narrow for a long one, and a phone has no tooltip).
+// gantt write the whole title and the days over the chart (the column is too narrow for a long one, and a phone has no tooltip), and opens the sheet of the row.
 
 import LevelTag from './LevelTag.jsx'
+import { openRowSheet } from './sheetState.js'
 
 const STATE_MARKS = { doing: '▶', waiting: '\u23F8\uFE0E', done: '✓', cancelled: '✕', provisional: '仮' }
 const FOLDING_KINDS = new Set(['goal', 'project'])
@@ -38,7 +39,7 @@ export default function GanttTitle({ row, label, toggle, picked, onPick, t }) {
             : <span className="deck-list-fold deck-list-fold-none" aria-hidden="true" />}
           {kind !== 'subtask' && <LevelTag level={kind} />}
           {STATE_KINDS.has(kind) && mark && <span className="deck-gantt-state" title={t(`deck.state_${item.state}`)} data-testid="deck-gantt-state" data-state={item.state}>{mark}</span>}
-          <button type="button" className="deck-gantt-title-text" aria-pressed={picked} aria-label={t('deck.gantt_pick', { title: item.title })} onClick={() => onPick(row.key)} data-testid="deck-gantt-pick">{item.title}</button>
+          <button type="button" className="deck-gantt-title-text" aria-pressed={picked} aria-label={t('deck.gantt_pick', { title: item.title })} onClick={() => { onPick(row.key); openRowSheet(item.book, item.id) }} data-testid="deck-gantt-pick">{item.title}</button>
         </>
       )}
     </span>

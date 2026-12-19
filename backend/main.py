@@ -126,6 +126,7 @@ import backend.child_watch.watch_patrol as child_watch  # noqa: E402
 import backend.machine_load.load_watch as load_watch  # noqa: E402
 import backend.engine_wake.wake_patrol as engine_wake  # noqa: E402
 import backend.peers as peers  # noqa: E402
+from backend.cli_spool import spool_patrol  # noqa: E402
 from backend.peers.seen_message_ids import forget_in_flight  # noqa: E402
 from backend._internal.stop_signal import accept_work, end_work, on_stop_signal  # noqa: E402
 from backend.ask import turn_waiters  # noqa: E402
@@ -137,12 +138,12 @@ import backend.routes.subagents as subagents_routes  # noqa: E402
 import backend.routes.deck as deck_routes  # noqa: E402
 import backend.routes.deck_operator as deck_operator_routes  # noqa: E402
 import backend.routes.tickets as tickets_routes  # noqa: E402
+import backend.routes.remote_run as remote_run_routes  # noqa: E402
 import backend.routes.tier_tabs as tier_tabs_routes  # noqa: E402
 import backend.routes.tier_close as tier_close_routes  # noqa: E402
 import backend.routes.usage_cost as usage_cost_routes  # noqa: E402
 import backend.tier_tabs.tier_tabs as tier_tabs  # noqa: E402
 import backend.deck.doors.open_books as deck_open_books  # noqa: E402
-import backend.deck.doors.standing_words as deck_standing_words  # noqa: E402
 import backend.deck.doors.child_agent_tiers as deck_child_agent_tiers  # noqa: E402
 import backend.deck.doors.stray_standing as deck_stray_standing  # noqa: E402
 import backend.deck.doors.ticket_mover as deck_ticket_mover  # noqa: E402
@@ -326,6 +327,9 @@ async def lifespan(app: FastAPI):
     # 眠り: 設定に `sleep` を書いた agent の静かなタブの claude を終わらせ、 同じ会話で起こせる形にする
     # (= `backend/sleep/`。 設定の無い agent のタブには何もしない)。
     sleep_task = asyncio.create_task(sleep.sleep_loop())
+    # 眠りの逼迫: メモリの判定を 15 秒おきに読み、 機械が逼迫している間は静かなタブを 1 本ずつ眠らせる (= `backend/sleep/memory_watch.py`)。
+    # 眠りの見回りの周が長くなっても止まらないよう、 周の外に置く。
+    memory_task = asyncio.create_task(sleep.memory_loop())
 
     # 温め: 設定に `warm` を書いた agent の黙ったタブに、 cache が切れる前に短い 1 通を打つ (= `backend/cache_warm/`)。
     warm_task = asyncio.create_task(cache_warm.warm_loop())
@@ -365,12 +369,9 @@ async def lifespan(app: FastAPI):
     # The standing rows of a tier whose agent this machine does not have and that nobody touched (the tests of an earlier client made
     # them in a real book) are hidden once; the day's copy is made first (= `backend/deck/doors/stray_standing.py`).
     stray_standing_task = asyncio.create_task(deck_stray_standing.hide_on_start())
-    # The standing goal and the tab projects of the books already made take the new words once, and the goal becomes provisional
-    # (= `backend/deck/doors/standing_words.py`).
-    standing_words_task = asyncio.create_task(deck_standing_words.rename_on_start(after=stray_standing_task))
-    # The tier ids a child tab wrote with the child agent's id (`agent_sub:tiers/X`) take the id of the parent agent, after the standing
-    # rows took their words, since both write the same books (= `backend/deck/doors/child_agent_tiers.py`).
-    child_agent_tiers_task = asyncio.create_task(deck_child_agent_tiers.rewrite_on_start(after=standing_words_task))
+    # The tier ids a child tab wrote with the child agent's id (`agent_sub:tiers/X`) take the id of the parent agent, after the strays
+    # are hidden, since both write the same books (= `backend/deck/doors/child_agent_tiers.py`).
+    child_agent_tiers_task = asyncio.create_task(deck_child_agent_tiers.rewrite_on_start(after=stray_standing_task))
     deck_tasks = deck_loops.start_loops()
 
     # The load line: measure the machine every interval of its settings, decide its state and write the state file;
@@ -402,6 +403,9 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.exception("forgetting the message ids in flight failed")
     peer_task = asyncio.create_task(peers.peer_loop())
+    # What `tabs report` and `tabs send` kept while this backend did not answer: delivered 30 s after the start (= after
+    # `forget_in_flight`, so that no id of a dead delivery blocks one) and every 30 s (`backend/cli_spool/`).
+    cli_spool_task = asyncio.create_task(spool_patrol.spool_loop())
 
     # ページの origin: 設定した folder の HTML を、 sandbox を外して別の port から配る (= 設定が無ければ立てない)。
     page_server = _start_page_server()
@@ -451,6 +455,7 @@ async def lifespan(app: FastAPI):
     if launch_check_task is not None:
         launch_check_task.cancel()
     sleep_task.cancel()
+    memory_task.cancel()
     warm_task.cancel()
     fallback_task.cancel()
     hold_task.cancel()
@@ -466,11 +471,12 @@ async def lifespan(app: FastAPI):
     tier_tabs_task.cancel()
     api_tabs_task.cancel()
     peer_task.cancel()
+    cli_spool_task.cancel()
     prompt_detector_task.cancel()
     loop_stall_task.cancel()
     served_names_task.cancel()
-    for _t in (blocker_monitor_task, uploads_gc_task, maintenance_task, rollover_task, sleep_task, warm_task, fallback_task,
-               hold_task, resume_task, error_resume_task, child_watch_task, ticket_relocate_task, ticket_move_task, stray_standing_task, standing_words_task, child_agent_tiers_task, *deck_tasks, load_watch_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, prompt_detector_task,
+    for _t in (blocker_monitor_task, uploads_gc_task, maintenance_task, rollover_task, sleep_task, memory_task, warm_task, fallback_task,
+               hold_task, resume_task, error_resume_task, child_watch_task, ticket_relocate_task, ticket_move_task, stray_standing_task, child_agent_tiers_task, *deck_tasks, load_watch_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, cli_spool_task, prompt_detector_task,
                loop_stall_task, served_names_task):
         try:
             await _t
@@ -570,6 +576,7 @@ app.include_router(subagents_routes.router)
 app.include_router(deck_routes.router)
 app.include_router(deck_operator_routes.router)
 app.include_router(tickets_routes.router)
+app.include_router(remote_run_routes.router)
 app.include_router(tier_tabs_routes.router)
 app.include_router(tier_close_routes.router)
 app.include_router(unified_stream_routes.router)

@@ -10,10 +10,11 @@ A child that has reported its work done is put to sleep by the patrol without wa
 (`reported`): once it has answered something since it last started, and has then been quiet for
 `REPORTED_QUIET_MINUTES` (= the end of its answer and the rows of a sub-agent it left running in the background).
 
-While the machine is short of memory, the patrol puts to sleep the tab that has been quiet the longest of those that
-may sleep after the shorter `pressure_minutes` (`pick_under_pressure`), one per look. Short of memory means the
-operating system's pressure level was at warning or above on two looks in a row (`is_short_of_memory`): it stays up
-for a while after a tab was put to sleep, and one high reading would put one more to sleep than needed.
+While the machine is short of memory, the memory loop (`memory_watch.py`) puts to sleep the tab that has been quiet the
+longest of those that may sleep after the shorter `pressure_minutes` (`quietest_first`), one per choice. Short of
+memory means the operating system's pressure level was at warning or above on two readings `MEMORY_TICK_SEC` or more
+apart (`is_short_of_memory`): it stays up for a while after a tab was put to sleep, and one high reading would put one
+more to sleep than needed.
 
 A tab the account fallback or hold asked for a break, or owes a "carry on", is theirs, and the patrol leaves it awake
 (`ACCOUNT_PENDING`): those features do not look at a sleeping tab, and the tab would be left with the request.
@@ -61,6 +62,9 @@ REPORTED_QUIET_MINUTES = 5
 # The operating system's memory pressure level from which the machine is short of memory (macOS: 1 normal, 2 warning,
 # 4 critical).
 PRESSURE_WARNING_LEVEL = 2
+# How often the memory loop reads the pressure level, and so how far apart two readings must be to count as two. A
+# reading older than twice this is not counted with the next (= the event loop was stopped in between).
+MEMORY_TICK_SEC = 15.0
 
 # How long a tab asked to close may be quiet, with nothing else keeping it from a break, before its close counts as
 # stalled (= about 4 times the longest close measured, 8 minutes; under the sleep's 60).
@@ -128,7 +132,10 @@ class SleepFacts:
 
     turn_open:         claude is answering, or a message of the operator waits in its queue (= the last hook is not
                        a `Stop`, or a `UserPromptSubmit` came after it)
-    quiet_minutes:     minutes since the newest row time of the conversation record or of a record of its sub-agents
+    quiet_minutes:     minutes since the newest row time of the conversation record or of a record of its sub-agents,
+                       leaving out the rows of a warm's turn that went as asked (= a warm does not keep a tab awake)
+    last_row_quiet_minutes: the same counted from the newest row of any kind, a warm's included (= when the prompt cache
+                       was last written or read; the account fallback judges a cold cache from it)
     answered_since_start: the conversation (or a sub-agent's) has a row newer than both the start of the claude now
                        running and the tab's last waking (= it took something in since it was started)
     account_pending:   the account fallback or hold asked the tab for a break, or owes it a "carry on"
@@ -142,6 +149,7 @@ class SleepFacts:
     turn_open: bool | None = None
     record_found: bool | None = None
     quiet_minutes: float | None = None
+    last_row_quiet_minutes: float | None = None
     context_pct: float | None = None
     foreign_processes: tuple[str, ...] | None = None
     record: RecordFacts | None = None
@@ -151,6 +159,23 @@ class SleepFacts:
     answered_since_start: bool | None = None
     account_pending: bool | None = None
     permission_open: bool | None = None
+
+
+@dataclass(frozen=True)
+class LevelReading:
+    """One reading of the memory pressure level: the level (None = it could not be read) and when it was read, in
+    seconds of a clock that does not go back (`time.monotonic`)."""
+    level: int | None
+    at: float
+
+
+@dataclass(frozen=True)
+class PressureCandidate:
+    """A tab the look found may sleep now: how long it has been quiet, and the `pressure_minutes` of its agent it was
+    judged with."""
+    session_id: str
+    quiet_minutes: float
+    pressure_minutes: int
 
 
 def close_lapsed(facts: SleepFacts) -> bool:
@@ -182,16 +207,22 @@ def judge(facts: SleepFacts, minutes: float, by_hand: bool = False, stopped_by_l
     return tuple(reasons)
 
 
-def is_short_of_memory(previous_level: int | None, level: int | None) -> bool:
-    """Whether the machine is short of memory: the pressure level read on this look and on the one before are both at
-    warning or above. A level that could not be read is not short."""
-    return all(value is not None and value >= PRESSURE_WARNING_LEVEL for value in (previous_level, level))
+def is_short_of_memory(previous: LevelReading | None, reading: LevelReading) -> bool:
+    """Whether the machine is short of memory: the pressure level read now and the one read before are both at warning
+    or above, the two `MEMORY_TICK_SEC` or more apart and not more than twice that. A level that could not be read, no
+    reading before, and a reading before that is older than that are not short."""
+    if previous is None or previous.level is None or reading.level is None:
+        return False
+    return (MEMORY_TICK_SEC <= reading.at - previous.at <= 2 * MEMORY_TICK_SEC
+            and previous.level >= PRESSURE_WARNING_LEVEL and reading.level >= PRESSURE_WARNING_LEVEL)
 
 
-def pick_under_pressure(candidates: list[tuple[str, float]]) -> str | None:
-    """Of the tabs that may sleep while the machine is short of memory (`(tab, quiet minutes)`), the one quiet the
-    longest; None when there is none."""
-    return max(candidates, key=lambda candidate: candidate[1])[0] if candidates else None
+def quietest_first(candidates: tuple[PressureCandidate, ...], excluding: frozenset[str] = frozenset()
+                   ) -> list[PressureCandidate]:
+    """The tabs that may sleep while the machine is short of memory, the one quiet the longest first, without those in
+    `excluding`."""
+    return sorted((candidate for candidate in candidates if candidate.session_id not in excluding),
+                  key=lambda candidate: candidate.quiet_minutes, reverse=True)
 
 
 def _unmet(facts: SleepFacts, minutes: float) -> tuple[str, ...]:

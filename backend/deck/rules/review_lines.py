@@ -1,6 +1,6 @@
 """The changes a tab made on its own that the operator has not seen: the lines of the record marked `review` (`rules/approval_line.py`)
 that no line of kind `reviewed` points at, newest first, and how many sittings they make (one for each tab and day, which is how the
-screen puts them together). Pure. Used by `service/review_service.py`.
+screen puts them together). Pure. Used by `service/review_service.py`, `doors/your_turn.py` and `doors/push_look.py`.
 """
 from __future__ import annotations
 
@@ -19,6 +19,15 @@ def unseen_lines(lines: Sequence[Event]) -> list[Event]:
     return sorted(marked, key=lambda line: (line.at, line.id), reverse=True)
 
 
+def sitting_heads(unseen: Sequence[Event]) -> dict[tuple[str, str], Event]:
+    """The sittings the lines make, each by its pair of the tab that wrote and the day (on this machine, `rules/dates.py` `local_day`) they were written,
+    with the newest line of the sitting (`unseen` is newest first, so the first line of a pair is its newest)."""
+    heads: dict[tuple[str, str], Event] = {}
+    for line in unseen:
+        heads.setdefault((line.writer_id, local_day(line.at) or line.at[:10]), line)
+    return heads
+
+
 def sitting_count(unseen: Sequence[Event]) -> int:
-    """How many sittings the lines make: the pairs of the tab that wrote and the day (on this machine, `rules/dates.py` `local_day`) they were written."""
-    return len({(line.writer_id, local_day(line.at) or line.at[:10]) for line in unseen})
+    """How many sittings the lines make."""
+    return len(sitting_heads(unseen))

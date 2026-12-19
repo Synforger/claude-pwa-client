@@ -40,7 +40,9 @@ def test_the_words_make_the_call_the_doors_expect() -> None:
     assert plan("link", "3", "depends", "--external", "shared")[2]["external_db"] == "shared"
     assert plan("reorder", "root", "2", "1")[2] == {"tab": "ses_a", "parent_id": None, "ids": [2, 1]}
     assert plan("unlabel", "3", "a b")[:2] == ("DELETE", "/deck/items/{book}/3/labels/a%20b?tab=ses_a")
-    assert plan("ask", "Pick?", "--under", "9", "--due", "2026-12-20")[2]["fields"]["assignee"] == "operator"
+    assert plan("ask", "Pick?", "--under", "9", "--due", "2026-12-20", "--recommendation", "a", "--candidates", "a,b") == (
+        "POST", "/deck/items/{book}/9/ask", {"tab": "ses_a", "question": "Pick?", "recommendation": "a", "due": "2026-12-20",
+                                             "candidates": ["a", "b"], "needs_human": False})
 
 
 def test_the_words_of_a_proposal_make_the_calls_of_the_proposal_doors() -> None:
@@ -101,7 +103,7 @@ def test_a_tab_decides_its_proposal_on_the_operators_words_against_the_real_door
     call = _through(deck_env, "ses_deck", monkeypatch)
     ids = make_tree(deck_env)
     code, out, err = _run(call, capsys, "add", "task", "Map screen", "--parent", str(ids["project"]), "--proposal", "map", "--assignee", "me",
-                          "--due", "2026-12-10", "--done-condition", "it works", "--reason", "r", "--summary", "s", "--context", "c")
+                          "--start-planned", "2099-12-01", "--due", "2099-12-10", "--done-condition", "it works", "--reason", "r", "--summary", "s", "--context", "c")
     assert (code, err) == (0, ""), err
     bundle = out.split("束 ")[1].split("。")[0]
     code, out, err = _run(call, capsys, "decide", bundle)
@@ -289,9 +291,10 @@ def test_ask_names_the_row_it_is_a_decision_of_and_is_refused_without_one_with_o
         with pytest.raises(BadWords, match="^ask_under_missing: .*--under"):
             plan_of("ask", words, "t", None)
     plain = plan_of("ask", ["Spend?", "--under", "5", "--due", "2099-12-01"], "t", None)
-    assert "needs_human" not in plain.body["fields"] and plain.body["fields"]["parent_id"] == 5
-    under = plan_of("ask", ["Spend?", "--box3", "--under", "5", "--due", "2099-12-01"], "t", None)
-    assert (under.path, under.body["fields"]["needs_human"]) == ("/deck/items", True)
+    assert plain.body["needs_human"] is False and plain.path == "/deck/items/{book}/5/ask"
+    assert (plain.body["recommendation"], plain.body["candidates"]) == ("", [])
+    under = plan_of("ask", ["Spend?", "--box3", "--under", "5", "--due", "2099-12-01", "--conclusion", "Yes"], "t", None)
+    assert (under.path, under.body["needs_human"], under.body["conclusion"]) == ("/deck/items/{book}/5/ask", True, "Yes")
     with pytest.raises(BadWords):
         plan_of("add", ["task", "T", "--box3"], "t", None)
 
@@ -318,11 +321,10 @@ def _through(env, tab: str, monkeypatch):
 
 
 def _waiting_task(env, call, capsys) -> str:
-    """The number of the standing task `判断待ち` of the tab, which the first call of the tab to the book makes."""
-    _run(call, capsys, "mine")
-    rows = env.client.get("/deck/items", params={"tab": "ses_deck", "book": "personal", "state": "all", "level": "task"}).json()["items"]
-    (waiting,) = [row for row in rows if (row["permanent_key"] or "").startswith("task:waiting:")]
-    return str(waiting["id"])
+    """The number of a task of no parent that the tab makes for the questions it asks (Deck makes no standing task `判断待ち` now)."""
+    made = env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
+        "level": "task", "title": "Questions for the operator", "assignee": "me", "done_condition": "answered"}})
+    return str(made.json()["item"]["id"])
 
 
 def _run(call, capsys, *words: str) -> tuple[int, str, str]:
@@ -336,11 +338,11 @@ def test_a_tab_makes_works_and_closes_a_row_with_the_words_against_the_real_door
     goal = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}}).json()["item"]["id"]
     code, out, err = _run(call, capsys, "add", "project", "Project", "--parent", str(goal), "--owner", "me", "--deliverable", "a repo",
-                          "--done-condition", "merged", "--purpose", "to ship",
+                          "--done-condition", "merged", "--purpose", "to ship", "--start-planned", "1999-12-01", "--due", "2099-12-25",
                           "--operator-said")
     assert (code, err) == (0, "") and out.startswith("書きました: personal#") and "プロジェクト" in out
     project = int(out.split("#")[1].split()[0])
-    code, out, err = _run(call, capsys, "add", "task", "Write it", "--parent", str(project), "--assignee", "me", "--due", "2000-01-01",
+    code, out, err = _run(call, capsys, "add", "task", "Write it", "--parent", str(project), "--assignee", "me", "--start-planned", "1999-12-15", "--due", "2000-01-01",
                           "--deadline", "2000-01-02", "--deadline-with", "the client", "--done-condition", "it works", "--estimate-hours", "2",
                           "--operator-said")
     task = int(out.split("#")[1].split()[0])
@@ -372,11 +374,12 @@ def test_a_decision_asked_with_the_words_shows_on_the_operators_screen_and_its_a
     assert (code, err) == (0, "") and "操作者に訊きました" in out
     turn = deck_env.screen.get("/deck/operator/your-turn").json()
     (waiting,) = [entry["item"] for entry in turn["open"]]
-    assert waiting["title"] == "Which one?" and waiting["counterpart_tab"] == "ses_deck"
+    assert waiting["title"] == "Questions for the operator" and waiting["wait_condition"] == "Which one?" and waiting["counterpart_tab"] == "ses_deck"
+    assert (waiting["state"], waiting["waiting_on"], waiting["question_due"], waiting["due"]) == ("waiting", "operator", "2099-12-01", None)
     deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": waiting["id"], "recommend": True})
     assert wait_for(lambda: deck_env.typed)
     code, out, _ = _run(call, capsys, "show", str(waiting["id"]))
-    assert "answer: A" in out
+    assert "answer: A" in out and "state: doing" in out and "waiting_on" not in out
     assert _run(call, capsys, "books")[1].strip() == "personal  (既定)"
 
 
@@ -425,7 +428,7 @@ def test_a_request_kept_with_add_is_not_changed_and_a_box3_question_is_not_answe
     ids = make_tree(deck_env)
     call = _through(deck_env, "ses_deck", monkeypatch)
     code, out, err = _run(call, capsys, "add", "task", "Asked for", "--parent", str(ids["project"]), "--assignee", "me",
-                          "--due", "2099-12-19", "--done-condition", "done", "--request", "Do this by Friday")
+                          "--start-planned", "2099-12-01", "--due", "2099-12-19", "--done-condition", "done", "--request", "Do this by Friday")
     assert (code, err) == (0, "")
     row = int(out.split("#")[1].split()[0])
     assert "request_text: Do this by Friday" in _run(call, capsys, "show", str(row))[1]
@@ -456,14 +459,16 @@ def test_answer_with_operator_said_asks_the_backend_to_read_the_operators_words(
     code, _, err = _run(call, capsys, "answer", str(waiting["id"]), "no", "--operator-said")
     assert (code, err) == (0, "")
     (answered,) = deck_env.screen.get("/deck/operator/your-turn").json()["answered"]
-    assert (answered["item"]["answer"], answered["item"]["done_evidence"]) == ("no", "operator said: no, keep it")
+    assert (answered["item"]["answer"], answered["item"]["state"], answered["item"]["needs_human"]) == ("no", "doing", False)
+    record = _run(call, capsys, "record", str(waiting["id"]))[1]
+    assert "operator_said" in record and "no, keep it" in record
 
 
 def test_mine_says_which_rows_are_assigned_and_which_are_under_an_owned_project(deck_env, monkeypatch, capsys) -> None:
     ids = make_tree(deck_env)
     call = _through(deck_env, "ses_deck", monkeypatch)
     other = deck_env.client.post("/deck/items", json={"tab": "ses_client", "book": "personal", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Client task", "assignee": "me", "due": "2099-12-19",
+        "level": "task", "parent_id": ids["project"], "title": "Client task", "assignee": "me", "start_planned": "2099-12-01", "due": "2099-12-19",
         "done_condition": "x"}}).json()["item"]["id"]
     code, out, err = _run(call, capsys, "mine")
     assert (code, err) == (0, "")
@@ -471,11 +476,10 @@ def test_mine_says_which_rows_are_assigned_and_which_are_under_an_owned_project(
     assert lines[ids["task"]].endswith("[担当・持ち主]") and lines[other].endswith("[持ち主]") and CLIENT_TIER_ID in lines[other]
 
 
-def test_a_write_that_gave_the_question_to_a_fork_says_so_to_the_tab() -> None:
+def test_a_write_that_asked_the_operator_says_nothing_of_a_fork() -> None:
     from backend.cli.deck_text import wrote_text  # noqa: PLC0415
-    line = wrote_text({"ok": True, "forked_to": "ses_fork1"}, "操作者に訊きました")
-    assert "ses_fork1" in line and "フォーク" in line
-    assert "フォーク" not in wrote_text({"ok": True, "forked_to": None}, "操作者に訊きました")
+    assert "フォーク" not in wrote_text({"ok": True}, "操作者に訊きました")
+    assert "フォーク" not in wrote_text({"ok": True, "forked_to": "ses_fork1"}, "操作者に訊きました")
 
 
 def test_a_bundle_is_named_as_proposals_prints_it_or_by_its_number_alone() -> None:
@@ -528,14 +532,16 @@ def test_mine_and_order_leave_the_provisional_rows_out_and_say_how_many_in_a_las
         assert out.splitlines()[-1].startswith("仮 2 件") and f"personal#{ids['task']}" in out
 
 
-def test_a_tab_that_calls_a_fresh_book_leaves_one_provisional_standing_goal_that_is_no_proposal_and_mine_does_not_count_it(deck_env, monkeypatch, capsys) -> None:
+def test_a_tab_that_calls_a_fresh_book_leaves_no_row_in_it_and_the_ask_without_a_task_says_to_make_one(deck_env, monkeypatch, capsys) -> None:
     call = _through(deck_env, "ses_deck", monkeypatch)
     code, out, err = _run(call, capsys, "mine")
     assert (code, err) == (0, "") and "仮" not in out
-    code, out, _ = _run(call, capsys, "list", "--state", "all", "--level", "goal")
-    assert code == 0 and "目標  仮" in out and "単発の用事" in out
+    code, out, _ = _run(call, capsys, "list", "--state", "all")
+    assert code == 0 and "単発の用事" not in out and "判断待ち" not in out
     turn = deck_env.screen.get("/deck/operator/your-turn").json()
     assert (turn["proposals"], turn["count"]) == ([], 0)
+    code, _, err = _run(call, capsys, "ask", "Which one?", "--due", "2099-12-01", "--recommendation", "A", "--candidates", "A,B")
+    assert code == 2 and "ask_under_missing" in err and "add task" in err and "判断待ち" not in err
 
 
 def test_the_count_of_proposals_with_no_summary_is_one_number_over_all_tiers_and_takes_no_other_word(deck_env, monkeypatch, capsys) -> None:
@@ -544,7 +550,7 @@ def test_the_count_of_proposals_with_no_summary_is_one_number_over_all_tiers_and
     for tab, name in (("ses_deck", "map"), ("ses_client", "legend"), ("ses_client", "scale")):
         put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": tab, "proposal": name, "reason": "needs one", "summary": f"adds {name}",
                                                                          "context": "asked", "fields": {"level": "task", "parent_id": ids["project"], "title": name.title(), "assignee": "me",
-                                                                                                           "owner": "me", "due": "2099-12-10", "done_condition": "it works"}})
+                                                                                                           "owner": "me", "start_planned": "2099-12-01", "due": "2099-12-10", "done_condition": "it works"}})
         assert put.status_code == 200, put.text
     assert _run(call, capsys, "proposals", "--count-missing-summary") == (0, "要約の無い束: 0\n", "")
     with sqlite3.connect(deck_env.root / "state" / "personal.sqlite") as connection:
@@ -561,7 +567,7 @@ def test_the_count_of_proposals_with_no_summary_is_one_number_over_all_tiers_and
 def _bundle_of(deck_env, ids, tab: str, name: str, titles: list[str]) -> int:
     for title in titles:
         put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": tab, "proposal": name, "reason": "needs one", "summary": f"adds {name}", "context": "asked", "fields": {
-            "level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "owner": "me", "due": "2099-12-10", "done_condition": "it works"}})
+            "level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "owner": "me", "start_planned": "2099-12-01", "due": "2099-12-10", "done_condition": "it works"}})
         assert put.status_code == 200, put.text
     return put.json()["proposal"]
 

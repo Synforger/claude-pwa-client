@@ -222,13 +222,14 @@ def test_close_closes_only_my_finished_children_unless_forced(family):
 
 
 def test_a_deck_fork_mark_is_split_as_the_backend_splits_it():
-    from backend.deck.doors import fork_door, refusal
+    from backend.deck.doors import fork_patrol, refusal
+    from backend.deck.vocabulary import CLOSED_STATES
     spec = importlib.util.spec_from_file_location("tabs_cli", TABS)
     tabs_cli = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(tabs_cli)
-    for mark in ("personal:116", "a:b:7", "personal:", ":7", "personal", "personal:x", fork_door.fork_mark("book", 3)):
-        assert tabs_cli.split_fork_mark(mark) == fork_door.split_fork_mark(mark), mark
-    assert set(tabs_cli.CLOSED_ROW_STATES) == {state.value for state in fork_door.CLOSED_STATES}
+    for mark in ("personal:116", "a:b:7", "personal:", ":7", "personal", "personal:x", "book:3"):
+        assert tabs_cli.split_fork_mark(mark) == fork_patrol.split_fork_mark(mark), mark
+    assert set(tabs_cli.CLOSED_ROW_STATES) == {state.value for state in CLOSED_STATES}
     assert tabs_cli.ROW_GONE_CODE == refusal._NOT_FOUND["not_found"]
 
 

@@ -12,13 +12,16 @@ from backend.deck.item import ACTUAL_FIELDS, DATE_FIELDS, ESTIMATE_FIELDS, Item
 from backend.deck.rules.dates import is_valid_date
 from backend.deck.vocabulary import OPERATOR, Level, State
 
-# The level a row of each level sits under (a goal sits under nothing).
-PARENT_LEVEL: dict[Level, Level | None] = {
-    Level.GOAL: None,
-    Level.PROJECT: Level.GOAL,
-    Level.TASK: Level.PROJECT,
-    Level.SUBTASK: Level.TASK,
+# The levels a row of each level may sit under (a goal sits under nothing). A task sits under a project or a goal, or under nothing
+# (right under its tier, when no goal or project holds it).
+PARENT_LEVELS: dict[Level, tuple[Level, ...]] = {
+    Level.GOAL: (),
+    Level.PROJECT: (Level.GOAL,),
+    Level.TASK: (Level.PROJECT, Level.GOAL),
+    Level.SUBTASK: (Level.TASK,),
 }
+# The levels that may have no parent at all.
+PARENTLESS_LEVELS = frozenset({Level.GOAL, Level.TASK})
 # The states in which the required fields are asked for.
 CHECKED_STATES = frozenset({State.TODO, State.DOING, State.WAITING, State.SOMEDAY, State.DONE})
 
@@ -59,13 +62,15 @@ def item_problems(item: Item, parent: Item | None) -> list[str]:
 
 
 def _placement_problems(item: Item, parent: Item | None) -> list[str]:
-    wanted = PARENT_LEVEL[item.level]
-    if wanted is None:
+    wanted = PARENT_LEVELS[item.level]
+    if not wanted:
         return ["parent_not_allowed"] if parent is not None else []
     if parent is None and item.parent_id is not None:
         return ["not_found:parent"]
-    if parent is None or parent.level is not wanted:
-        return [f"parent_must_be:{wanted.value}"]
+    if parent is None and item.level in PARENTLESS_LEVELS:
+        return []
+    if parent is None or parent.level not in wanted:
+        return [f"parent_must_be:{'_or_'.join(level.value for level in wanted)}"]
     return []
 
 
@@ -76,8 +81,8 @@ def _level_only_problems(item: Item) -> list[str]:
         problems.append("health_only_goal_or_project")
     if item.level is Level.GOAL and any(getattr(item, name) is not None for name in (*ESTIMATE_FIELDS, *ACTUAL_FIELDS)):
         problems.append("goal_has_no_estimate")
-    if item.counterpart_tab is not None and not _is_operator_subtask(item):
-        problems.append("counterpart_only_operator_subtask")
+    if item.counterpart_tab is not None and not (_is_operator_subtask(item) or item.level is Level.TASK):
+        problems.append("counterpart_only_operator_subtask_or_task")
     return problems
 
 

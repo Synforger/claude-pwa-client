@@ -91,9 +91,9 @@ def test_a_conversation_rolls_over_once_its_journal_is_written_and_committed(tab
     git(tabs.agent, "commit", "-qm", "init")
     tabs.record.write_text("", encoding="utf-8")
 
-    assert run() == 1 and "まだ起動し直せません" in tabs.err and "journal をまだ書いていない" in tabs.err
+    assert run() == 1 and "まだ起動し直せません" in tabs.err and "journal も段の log.md もまだ書いていない" in tabs.err
     tabs.used("Read", old)
-    assert run() == 1 and "journal をまだ書いていない" in tabs.err
+    assert run() == 1 and "journal も段の log.md もまだ書いていない" in tabs.err
 
     new.write_text("# この会話\n\n## やったこと\n", encoding="utf-8")
     tabs.used("Write", new)
@@ -128,3 +128,39 @@ def test_a_journal_in_a_repo_without_a_remote_needs_only_the_commit(tabs):
     assert run() == 1 and "まだ起動し直せません" not in tabs.err and "起動し直せません" in tabs.err
     git(local, "remote", "add", "origin", str(tabs.work / "remote.git"))
     assert run() == 1 and "まだ起動し直せません" not in tabs.err and "起動し直せません" in tabs.err
+
+
+def test_a_conversation_rolls_over_once_its_tier_log_has_todays_entry_committed(tabs):
+    """段の log.md の今日の 1 件 (`- 回:` と `- 次の 1 手:`) も、 journal と同じく引き継ぎに数える。"""
+    from datetime import date
+    tier = tabs.agent / "tiers/some-tier"
+    (tier / "journal").mkdir(parents=True)
+    git(tier, "init", "-q", "-b", "master")
+    log = tier / "log.md"
+    today = date.today().isoformat()
+    log.write_text("# log\n\n## 2000-01-01 09:00\n\n- 回: 01\n- 次の 1 手: 古い日\n", encoding="utf-8")
+    git(tier, "add", "-A")
+    git(tier, "commit", "-qm", "init")
+    tabs.record.write_text("", encoding="utf-8")
+    tabs.used("Edit", log)
+    run = lambda: tabs.run("rollover", "continue", "--tier", "normal", PWA_PORT="1")  # noqa: E731
+    assert run() == 1 and "段の log.md に今日の" in tabs.err
+
+    log.write_text(log.read_text(encoding="utf-8") + f"\n## {today} 05:10\n\n- 回: 02\n- 次の 1 手: 子の報告を受ける\n",
+                   encoding="utf-8")
+    assert run() == 1 and "commit していません" in tabs.err and "log.md" in tabs.err
+    git(tier, "add", "-A")
+    git(tier, "commit", "-qm", "log")
+    assert run() == 1 and "まだ起動し直せません" not in tabs.err and "起動し直せません" in tabs.err
+
+
+def test_a_task_log_is_not_a_tiers_log(tabs):
+    """タスクの work/<id>/log.md (= 隣に journal/ が無い) は引き継ぎに数えない。"""
+    from datetime import date
+    work = tabs.agent / "work/12"
+    work.mkdir(parents=True)
+    log = work / "log.md"
+    log.write_text(f"## {date.today().isoformat()} 05:10\n\n- 回: 02\n- 次の 1 手: x\n", encoding="utf-8")
+    tabs.record.write_text("", encoding="utf-8")
+    tabs.used("Write", log)
+    assert tabs.run("rollover", "continue", "--tier", "normal", PWA_PORT="1") == 1 and "まだ起動し直せません" in tabs.err

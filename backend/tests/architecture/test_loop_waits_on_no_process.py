@@ -20,10 +20,16 @@ WAITS = frozenset({
     "backend.terminal.pty_discover._find_claude_descendant_info",
     "backend.terminal.pty_discover.runs_inside_another_claude",
     "backend.sleep.sleep_sensors.process_tree",
+    # the reads of a conversation record that stopped the event loop for 15 to 34 seconds when memory ran short (a page-in)
+    "backend.jsonl.jsonl_tail.read_complete_lines_with_pos",
+    "backend.jsonl.session_status._read_tail_lines",
 })
 # The coroutines that may wait, and why.
 MAY_WAIT = {
     "backend.main.lifespan": "runs before the backend takes its first request",
+    # Reads the record's new lines once every `ESCAPE_POLL_SEC` for a few seconds after a voice interrupt, a few lines at
+    # the end of the file. Take it out when `_count_interrupts` is handed to a thread there (`terminal/routes.py`).
+    "backend.terminal.routes._escape_settled": "reads a few new lines of the record per poll for a few seconds",
 }
 
 _Function = ast.FunctionDef | ast.AsyncFunctionDef

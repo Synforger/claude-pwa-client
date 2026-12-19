@@ -7,7 +7,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from backend.deck.doors import assignee_book, tier_holder
+from backend.deck.doors import assignee_book, tier_folders, tier_holder
+from backend.deck.doors.tier_folders import folders_of_tier
 from backend.deck.store.book_declarations import read_declarations
 from backend.tests.deck.deck_env import AGENT, COMPANY_TIER_ID, DECK_TIER, deck_env  # noqa: F401
 
@@ -26,7 +27,7 @@ def agents(deck_env, monkeypatch) -> None:
     (outside / DECK_TIER).mkdir(parents=True)
     inside = deck_env.root / "firm" / FIRM_AGENT
     inside.mkdir(parents=True)
-    monkeypatch.setattr(assignee_book, "tier_agents", lambda: {AGENT: {"cwd": str(outside)}, FIRM_AGENT: {"cwd": str(inside)}})
+    monkeypatch.setattr(tier_folders, "tier_agents", lambda: {AGENT: {"cwd": str(outside)}, FIRM_AGENT: {"cwd": str(inside)}})
 
 
 def _company_task(deck_env, assignee: str = "me") -> int:
@@ -35,12 +36,12 @@ def _company_task(deck_env, assignee: str = "me") -> int:
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}})
     project = deck_env.client.post("/deck/items", json={**WRITER, "operator_said": True, "fields": {
         "level": "project", "parent_id": goal.json()["item"]["id"], "title": "Project", "owner": "me", "deliverable": "a repo",
-        "done_condition": "merged", "purpose": "to ship"}})
+        "done_condition": "merged", "purpose": "to ship", "start_planned": "2099-12-01", "due": "2099-12-25"}})
     return _add(deck_env, assignee, parent=project.json()["item"]["id"]).json()["item"]["id"]
 
 
 def _add(deck_env, assignee: str, parent: int | None = None, title: str = "Task"):
-    fields = {"level": "task", "parent_id": parent, "title": title, "assignee": assignee, "done_condition": "it works", "due": "2099-12-20"}
+    fields = {"level": "task", "parent_id": parent, "title": title, "assignee": assignee, "done_condition": "it works", "start_planned": "2099-12-01", "due": "2099-12-20"}
     return deck_env.client.post("/deck/items", json={**WRITER, "fields": fields})
 
 
@@ -74,7 +75,7 @@ def test_the_assignee_of_a_row_is_not_set_to_a_tier_that_cannot_read_its_book(de
 def test_a_tier_that_reads_the_book_and_what_cannot_be_judged_are_let_through(deck_env, agents, assignee):
     task = _company_task(deck_env)
     parent = _parent_of(deck_env, task)
-    fields = {"level": "task", "parent_id": parent, "title": "Fine", "assignee": assignee, "done_condition": "it works", "due": "2099-12-20"}
+    fields = {"level": "task", "parent_id": parent, "title": "Fine", "assignee": assignee, "done_condition": "it works", "start_planned": "2099-12-01", "due": "2099-12-20"}
     if assignee == "operator":
         fields = {**fields, "level": "subtask", "parent_id": task, "recommendation": "yes", "candidates": ["yes", "no"]}
     made = deck_env.client.post("/deck/items", json={**WRITER, "fields": fields})
@@ -86,9 +87,9 @@ def test_a_book_with_no_boundary_takes_any_tier_as_the_assignee(deck_env, agents
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}})
     project = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": {
         "level": "project", "parent_id": goal.json()["item"]["id"], "title": "Project", "owner": "me", "deliverable": "a repo",
-        "done_condition": "merged", "purpose": "to ship"}})
+        "done_condition": "merged", "purpose": "to ship", "start_planned": "2099-12-01", "due": "2099-12-25"}})
     made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "task", "parent_id": project.json()["item"]["id"], "title": "Anywhere", "assignee": INSIDE, "done_condition": "x", "due": "2099-12-20"}})
+        "level": "task", "parent_id": project.json()["item"]["id"], "title": "Anywhere", "assignee": INSIDE, "done_condition": "x", "start_planned": "2099-12-01", "due": "2099-12-20"}})
     assert made.status_code == 200
 
 
@@ -97,7 +98,7 @@ def test_a_row_put_forward_as_a_proposal_is_refused_the_same_way(deck_env, agent
     parent = _parent_of(deck_env, task)
     texts = {"reason": "r", "summary": "s", "context": "c", "proposal": "give"}
     added = deck_env.client.post("/deck/proposals/company/rows", json={"tab": "ses_company", **texts, "fields": {
-        "level": "task", "parent_id": parent, "title": "Put forward", "assignee": OUTSIDE, "done_condition": "x", "due": "2099-12-20"}})
+        "level": "task", "parent_id": parent, "title": "Put forward", "assignee": OUTSIDE, "done_condition": "x", "start_planned": "2099-12-01", "due": "2099-12-20"}})
     assert added.status_code == 409 and _codes(added) == [f"assignee_cannot_read_book:{OUTSIDE}"]
 
 
@@ -108,10 +109,10 @@ def test_a_write_that_names_no_assignee_is_not_judged(deck_env, agents):
 
 
 def test_a_tier_whose_folder_is_not_on_this_machine_is_not_judged(deck_env, agents):
-    assert assignee_book._folder_of_tier(f"{AGENT}:tiers/Nowhere") is None
-    assert assignee_book._folder_of_tier("operator") is None
-    assert assignee_book._folder_of_tier(GONE) is None
-    assert assignee_book._folder_of_tier(OUTSIDE) == Path(deck_env.root / "agents" / AGENT)
+    assert folders_of_tier(f"{AGENT}:tiers/Nowhere") is None
+    assert folders_of_tier("operator") is None
+    assert folders_of_tier(GONE) is None
+    assert folders_of_tier(OUTSIDE).tier_folder == Path(deck_env.root / "agents" / AGENT)
 
 
 def test_a_tier_that_cannot_read_a_book_is_not_the_tier_that_holds_it(deck_env, agents):
@@ -121,7 +122,7 @@ def test_a_tier_that_cannot_read_a_book_is_not_the_tier_that_holds_it(deck_env, 
 
 
 def test_the_tab_a_question_moves_to_is_never_one_of_a_tier_that_cannot_read_its_book(deck_env, agents, monkeypatch):
-    monkeypatch.setattr(tier_holder, "tier_agents", assignee_book.tier_agents)
+    monkeypatch.setattr(tier_holder, "tier_agents", tier_folders.tier_agents)
     placed: list[tuple[str, str]] = []
     monkeypatch.setattr(tier_holder, "place_tab", lambda agent_id, tier: placed.append((agent_id, tier)) or SimpleNamespace(id="ses_placed"))
     company = read_declarations().find("company")

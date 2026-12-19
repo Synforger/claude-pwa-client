@@ -73,7 +73,13 @@
 .deck-week .fc .deck-week-task-provisional { border-style: dashed; }
 .deck-week .fc .deck-week-task-deadline { border-style: solid; }
 .deck-week-notes { display: flex; flex-wrap: wrap; gap: 2px 12px; }
-/* The tasks beside the grid: the list's own rows (goal band, project card, task row), read only. */
+/* The tasks beside the grid: one line of the list's task rows in the order of what to do first, read only. A row stands in its own level's colour and has the
+   titles of the rows above it under its title. */
 .deck-cal-tasks, .deck-cal-book { display: flex; flex-direction: column; gap: 8px; }
-.deck-cal-days { display: inline-flex; flex-wrap: wrap; gap: 2px 8px; margin-left: auto; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-cal-row { padding: 6px 8px 6px 6px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-task); border-radius: 6px; }
+.deck-cal-row:first-child { border-top: 1px solid var(--border, #333); }
+.deck-cal-row[data-level="goal"] { border-left-color: var(--deck-level-goal); }
+.deck-cal-row[data-level="project"] { border-left-color: var(--deck-level-project); }
+.deck-cal-row[data-level="subtask"] { border-left-color: var(--deck-level-subtask); }
+.deck-cal-path { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .deck-cal-done { opacity: .6; }

@@ -398,10 +398,10 @@ async def _type_held(session_id: str) -> None:
         except Exception:
             # The tab may have been closed meanwhile; the next held message is still tried.
             logger.exception("a held message could not be typed session=%s", session_id)
-            taken = False
-        if taken == receipt.HELD:
+            taken = None
+        if taken is not None and taken.held:
             _moved_to_window.append(item.hold_id)
-        elif not taken:
+        elif taken is None or not taken.stage:
             logger.error("a held message was not taken session=%s", session_id)
             _tell_not_taken(session_id, item)
     if not is_stopping():

@@ -1,0 +1,60 @@
+/* The sheet over the Deck screen (`DeckSheet.jsx`): a plate at the right on a wide screen, the whole screen coming up from the foot on a narrow one (an iPhone). It slides
+   up and down inside, and what is pressed to open it (a title, a card, an event) is a plain button that reads as the text it stands in. */
+.deck-sheet-overlay { position: fixed; inset: 0; z-index: 120; display: flex; justify-content: flex-end; background: rgba(0, 0, 0, .5); }
+.deck-sheet {
+  display: flex; flex-direction: column; width: min(520px, 100%); max-width: 100%; height: 100%; box-sizing: border-box;
+  background: var(--surface, #202024); border-left: 1px solid var(--border, #333); font-size: 13px;
+}
+.deck-sheet-head { display: flex; align-items: flex-start; gap: 8px; padding: 12px 14px; border-bottom: 1px solid var(--border, #333); }
+.deck-sheet-headline { flex: 1; min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.deck-sheet-title { font-size: 16px; min-width: 0; overflow-wrap: anywhere; }
+.deck-sheet-state { padding: 1px 8px; font-size: 11px; color: var(--dim, #8a8f98); border: 1px solid var(--border, #333); border-radius: 10px; }
+.deck-sheet-event-dot { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #3a4254; }
+.deck-sheet-close { flex: none; min-width: 36px; min-height: 36px; font-size: 16px; color: var(--text); background: none; border: none; cursor: pointer; }
+.deck-sheet-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 14px; padding: 12px 14px 24px; overflow-x: hidden; overflow-y: auto; }
+
+.deck-sheet-edit-open { align-self: flex-start; }
+.deck-sheet-fields { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+.deck-sheet-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.deck-sheet-field dt { font-size: 11px; color: var(--dim, #8a8f98); }
+/* A field with nothing in it is one line (its name, then "none"), so that the fields that hold something are not far apart. */
+.deck-sheet-field[data-empty] { flex-direction: row; align-items: baseline; gap: 8px; }
+.deck-sheet-field[data-empty] dt { flex: none; }
+.deck-sheet-field dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.deck-sheet-field dd p { margin: 0; }
+/* An empty line of a description stays a line, so its paragraphs are still told apart. */
+.deck-sheet-field dd p:empty { min-height: 1.4em; }
+/* A long description or a long list of guests goes on inside its own field, so the fields under it stay in reach. */
+.deck-sheet-field dd[data-scroll] { max-height: 40vh; overflow-y: auto; overscroll-behavior: contain; }
+.deck-sheet-field dd a { color: var(--accent); }
+.deck-sheet-none { color: var(--dim, #8a8f98); }
+
+.deck-sheet-edit { display: flex; flex-direction: column; gap: 10px; }
+.deck-sheet-edit-field { display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: var(--dim, #8a8f98); }
+.deck-sheet-edit-field input, .deck-sheet-edit-field textarea, .deck-sheet-edit-field select {
+  width: 100%; box-sizing: border-box; padding: 8px 10px; font: inherit; font-size: 14px; color: var(--text); background: var(--bg, #17181b); border: 1px solid var(--border, #333); border-radius: 6px;
+}
+.deck-sheet-edit-field input:focus, .deck-sheet-edit-field textarea:focus, .deck-sheet-edit-field select:focus { border-color: var(--accent); outline: none; }
+.deck-sheet-edit-foot { display: flex; justify-content: flex-end; gap: 8px; }
+
+.deck-sheet-record { display: flex; flex-direction: column; gap: 6px; padding-top: 10px; border-top: 1px solid var(--border, #333); }
+.deck-sheet-record h3 { margin: 0; font-size: 13px; }
+.deck-sheet-record-lines { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.deck-sheet-record-lines li { display: grid; grid-template-columns: auto 1fr; gap: 0 8px; }
+.deck-sheet-record-lines time { grid-row: span 2; font-size: 11px; color: var(--dim, #8a8f98); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.deck-sheet-record-who { font-size: 11px; color: var(--dim, #8a8f98); }
+.deck-sheet-record-what { min-width: 0; overflow-wrap: anywhere; }
+.deck-sheet-record-lines li[data-source='log'] { padding-left: 8px; border-left: 3px solid var(--accent, #6aa9ff); }
+.deck-sheet-record-log { display: flex; flex-direction: column; gap: 2px; white-space: pre-wrap; }
+.deck-sheet-record-part b { margin-right: 6px; font-size: 11px; font-weight: 600; color: var(--dim, #8a8f98); }
+.deck-sheet-failed { margin: 0; color: var(--red, #e5534b); }
+
+/* What presses the sheet open: the title of a row, a card of the kanban. */
+.deck-sheet-open { min-width: 0; padding: 0; font: inherit; color: inherit; text-align: left; background: none; border: none; cursor: pointer; overflow-wrap: anywhere; }
+.deck-sheet-open:hover, .deck-sheet-open:focus-visible { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (max-width: 719px) {
+  .deck-sheet-overlay { align-items: flex-end; }
+  .deck-sheet { width: 100%; border-left: none; animation: deck-sheet-rise .18s ease-out; }
+}
+@keyframes deck-sheet-rise { from { transform: translateY(24px); opacity: .4; } to { transform: none; opacity: 1; } }

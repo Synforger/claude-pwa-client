@@ -19,10 +19,11 @@ _NOT_FILLED = {
     "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件)",
     "unplaced_records": "区間の中に親の分からない会話の記録がある ({n} 本)",
 }
-_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer")
+_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
                       "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words",
-                      "operator_quote_not_found", "assignee_cannot_read_book")
+                      "operator_quote_not_found", "assignee_cannot_read_book", "ask_under_not_task", "already_asking", "already_waiting", "not_askable",
+                      "not_asking")
 
 
 def status_of(codes: list[str]) -> int:
@@ -43,7 +44,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_assignee_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}",
                 codes=codes)
     raise AssertionError("raise_error always raises")
 
@@ -105,7 +106,7 @@ def _proposal_words(codes: list[str]) -> str:
 _CLOSERS = {
     "project": "プロジェクトを済にできるのは、 持ち主 (owner) の段のタブだけです",
     "task": "タスクを済にできるのは、 担当 (assignee) の段のタブだけです",
-    "subtask": "サブタスクを済にできるのは、 担当の段のタブか、 操作者の問いを持っているタブだけです",
+    "subtask": "依頼を済にできるのは、 担当の段のタブか、 操作者の問いを持っているタブだけです",
 }
 
 
@@ -134,7 +135,47 @@ def _move_words(codes: list[str]) -> str:
     return f" ({'。 '.join(words)})" if words else ""
 
 
+def _estimate_words(codes: list[str]) -> str:
+    """` (…)` that says an estimate is written under the row, not on it, while rows under it hold one."""
+    if "estimate_from_children" not in codes:
+        return ""
+    return (" (下の行に見積もりがある間、 この行の見積もりは下の合計で、 手では直せません。 直すのは下の行の見積もりです。 "
+            "下の行を直すと、 この行の見積もりが自動で書き換わります。 前の値は `record <番号>` に残ります)")
+
+
+# What each code that keeps a row inside the span above it asks for.
+_SPAN_WORDS = {
+    "missing_field:start_planned": "上の行に開始か期日か締切があるので、 この行も開始 (--start-planned) を持ちます",
+    "missing_field:due": "上の行に開始か期日か締切があるので、 この行も期日 (--due) を持ちます",
+    "start_before_parent_start": "開始が上の行の開始より前です。 上の期間の中に収めてください",
+    "start_after_parent_deadline": "開始が上の行の締切より後です。 上の期間の中に収めてください",
+    "due_before_parent_start": "期日が上の行の開始より前です。 上の期間の中に収めてください",
+    "due_after_parent_deadline": "期日が上の行の締切より後です。 上の期間の中に収めてください",
+}
+
+
+def _span_words(codes: list[str]) -> str:
+    """` (…)` that says what the row must hold to sit inside the span of the rows above it, for the codes that ask for it."""
+    words = [_SPAN_WORDS[code] for code in dict.fromkeys(codes) if code in _SPAN_WORDS]
+    return f" ({'。 '.join(words)})" if words else ""
+
+
 def _assignee_words(codes: list[str]) -> str:
     """` (…)` that says a tier named as the assignee cannot read the book, and to ask it with a message instead of a row."""
     tiers = [code.partition(":")[2] for code in codes if code.partition(":")[0] == "assignee_cannot_read_book"]
     return "".join(f" (担当の段 {tier} はこの帳面を読めません。 行を作らずに `tabs send <段> <本文の file>` の伝言で頼んでください)" for tier in tiers)
+
+
+# What to do for each refusal of the folder a row writes in (`work_door.py`).
+_WORK_WORDS = {
+    "work_not_for_level": "置き場を持つのはプロジェクトとタスクだけです (サブタスクは親のタスクの log.md に書き、 目標は持ちません)",
+    "work_name_required": "題に日本語があるので短い名前を作れません。 --name <英小文字と数字を - でつないだ名前> で渡してください",
+    "work_name_invalid": "--name は英小文字と数字を - でつないだ 40 字までの名前にしてください (例 c1-c2)",
+    "work_holder_not_here": "この行を持つ段 (タスクは担当、 プロジェクトは持ち主) がこの機械の段ではありません。 担当か持ち主を、 この機械にある段にしてから打ってください",
+    "work_folder_outside": "置き場の path が、 エージェントの folder か帳面の境界の外です",
+}
+
+
+def _work_words(codes: list[str]) -> str:
+    """` (…)` that says what to do for a refusal of the folder a row writes in, else nothing."""
+    return "".join(f" ({_WORK_WORDS[code]})" for code in codes if code in _WORK_WORDS)

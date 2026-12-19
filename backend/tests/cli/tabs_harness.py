@@ -194,12 +194,15 @@ class Tabs:
         (self.agent / "pages").mkdir()
         (self.agent / ".tooling/lib/claude-launch.py").write_text(LAUNCHER, encoding="utf-8")
         self.record = self.home / f".claude/projects/-agent/{SESSION}.jsonl"
+        # where the command keeps what the backend did not answer (`cli_spool/`), and the other places `paths` makes at import
+        self.data = work / "data"
         self.out = self.err = ""
 
     def env(self, **extra: str) -> dict[str, str]:
         base = {"PATH": os.environ["PATH"], "HOME": str(self.home), "AGENT_ROOT": str(self.agent), "PWA_SID": "ses_parent",
                 "PWA_PORT": str(self.backend.port), "AGENT_TIER": "normal", "CLAUDE_CODE_SESSION_ID": SESSION,
-                "PYTHONDONTWRITEBYTECODE": "1"}
+                "PYTHONDONTWRITEBYTECODE": "1", "CPC_DATA_DIR": str(self.data), "CPC_LOGS_DIR": str(self.work / "logs"),
+                "CPC_SECRETS_DIR": str(self.work / "secrets")}
         return {**base, **extra}
 
     def run(self, *args: str, **extra: str) -> int:

@@ -65,7 +65,7 @@ describe('the lines under the title of a task', () => {
   it('says how many of the subtasks of a task are done out of all of them, cancelled ones left out', async () => {
     respondWith({ items: [...PERSONAL_ITEMS, row(30, 'subtask', TASK, 4, 'Dropped idea', { state: 'cancelled', assignee: 'operator' })] })
     await show()
-    expect(textsOf('Tables and rules', 'deck-list-subtask-progress')).toEqual(['Subs 1 / 3 done'])
+    expect(textsOf('Tables and rules', 'deck-list-subtask-progress')).toEqual(['Requests 1 / 3 done'])
     expect(within(rowOf('Doors for the tabs')).queryByTestId('deck-list-subtask-progress')).toBeNull()
   })
 
@@ -75,6 +75,12 @@ describe('the lines under the title of a task', () => {
     fireEvent.click(foldOf('Tables and rules'))
     expect(textsOf('Doors for the tabs', 'deck-list-blocker')[0]).toBe('Waiting for: Tables and rules (AP / Deck)')
     expect(textsOf('Write the migration', 'deck-list-blocker')).toEqual(['Waiting for: Doors for the tabs (AP / Client)'])
+  })
+
+  it.each([['operator', 'You'], ['Sato', 'Sato']])('writes the holder of the row it waits for in the word of the tag at the right of that row: %s is %s', async (assignee, word) => {
+    respondWith({ items: withChanges({ 5: { assignee } }), links: [{ id: 1, kind: 'depends', item_id: 6, other_id: TASK }] })
+    await show()
+    expect(textsOf('Doors for the tabs', 'deck-list-blocker')).toEqual([`Waiting for: Tables and rules (${word})`])
   })
 })
 

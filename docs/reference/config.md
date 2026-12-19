@@ -209,6 +209,9 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
   そのままにして次の回にもう一度試す)。 書かなければ何も走らない。 詳細: [`account-fallback.md`](account-fallback.md)
 - `agent_message_peers` (任意): 連絡を運び合う別の機械の backend (= 名前 → `url` / `address` / `accounts`)。
   書いた時だけ、 宛先 `相手の名前:タブ` で別の機械のタブへ送れる。 詳細: [`agent-messages.md`](agent-messages.md)
+- `remote_run_check` (任意): 別の機械の `tabs remote-run` の命令をこの機械で流す前に、 その命令を判定させる番人のコマンド
+  (= 語のリスト。 先頭の `~` は home に置き換わる)。 書かない時は、 どの頼みも断る。 番人が断った時と答えない時 (30 秒)
+  も流さない。 詳細: [`remote-run.md`](remote-run.md)
 - `agent_message_operator_check` (任意): 連絡に人の発話を付けてよいかを決めるコマンド (= 語のリスト)。
   同じ節を参照
 - `agent_message_sender_check` (任意): 連絡の封筒に送り主のタブ名を出してよいかを決めるコマンド
@@ -246,6 +249,9 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
 - `tmux_session_map_dir`: tmux session 名と PWA session id の対応を保存するディレクトリ
 - `vapid_sub`: Web Push の `sub` クレーム (連絡先 mailto:)
 - `notification_title`: Web Push 通知のタイトル文字列
+- `deck_push` (任意): Deck が操作者の端末へ送る通知 (「あなたの番」に新しく入った行と、 頼んだ行が済になった知らせ) の切り口。
+  `false` と書いた時だけ送りません (書かない・`true`・ほかの値は送る)。 切っている間に入った物は、 戻した時にまとめて送りません。
+  詳細: [deck.md](deck.md#端末への通知)
 - `device_screen` (任意): iPhone の app の画面の配信の仕方。 `interval_s` (= 1 枚を送る間隔の秒、 既定 1)・
   `max_side` (= 長辺の上限の px、 既定 1280)・`quality` (= JPEG の質、 0 より大きく 1 以下、 既定 0.6)。 書いた値だけが
   既定に重なる。 詳細: [device-ops.md](device-ops.md) の「画面の配信」

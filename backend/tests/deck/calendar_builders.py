@@ -9,12 +9,14 @@ from pathlib import Path
 from typing import NamedTuple
 
 from backend.google_calendar.calendar_change import CalendarChange
+from backend.google_calendar.calendar_attachment import CalendarAttachment
+from backend.google_calendar.calendar_guest import CalendarGuest
 from backend.google_calendar.calendar_failure import CalendarFailure
 from backend.google_calendar.change_reader import CalendarSource, ChangeRead
 
 MARK = "zzprivate"
 KEY_FILE = Path("/keys/calendar.json")
-WORK = CalendarSource("work@example.com", "#9fe1e7")
+WORK = CalendarSource("work@example.com", "#9fe1e7", "Work")
 HOME = CalendarSource("home@example.com", None)
 MONDAY_MORNING = datetime(2026, 12, 14, 9, 0, tzinfo=timezone.utc)
 
@@ -62,6 +64,15 @@ class StandInSource:
 def timed(event_id: str, title: str, day: str = "2026-12-15", recurring: str | None = None) -> CalendarChange:
     return CalendarChange(event_id, False, f"{day}T00:00:00.000Z", f"{MARK} {title}", f"{day}T10:00:00+09:00",
                           f"{day}T11:00:00+09:00", False, recurring)
+
+
+def with_body(change: CalendarChange) -> CalendarChange:
+    """`change` with a place, a description, two guests, the address of its page, an organizer, a meeting address and an attachment (each word holds `MARK`)."""
+    return change._replace(location=f"{MARK} room 4", description=f"{MARK} agenda\nsecond line",
+                           guests=(CalendarGuest(f"{MARK} Aki", "aki@example.com", "accepted"), CalendarGuest(None, "bo@example.com", None)),
+                           html_link="https://www.google.com/calendar/event?eid=abc", organizer=CalendarGuest(f"{MARK} Cy", "cy@example.com", None),
+                           meeting_url="https://meet.google.com/abc-defg-hij",
+                           attachments=(CalendarAttachment(f"{MARK} slides", "https://drive.google.com/file/d/1/view"),))
 
 
 def whole_day(event_id: str, title: str, day: str, day_after: str) -> CalendarChange:

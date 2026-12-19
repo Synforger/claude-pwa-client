@@ -18,7 +18,7 @@ def head(monkeypatch):
     """A tab of an agent that takes asks; what was typed into it, and how it answers. `record` is the path of its
     conversation record (None = no record); `after_typing` and `after_escape` run when the text goes in and when
     Escape is pressed (= what Claude Code writes to the record then)."""
-    tab = SimpleNamespace(typed=[], keys=[], config={"ask": True}, running=True, busy=False, held=False, woke=False,
+    tab = SimpleNamespace(typed=[], keys=[], checked=[], config={"ask": True}, running=True, busy=False, held=False, woke=False,
                           answer="the answer", answers=True, opens=True, stray_stop_on_clear=True, delivery_error=None,
                           record=None, after_typing=None, after_escape=None, claude_session=None, opened_as=None,
                           branch_id="branch-uuid")
@@ -32,7 +32,8 @@ def head(monkeypatch):
     async def wake(session_id: str) -> bool:
         return tab.woke
 
-    async def deliver(session_id: str, text: str, woke: bool) -> dict:
+    async def deliver(session_id: str, text: str, woke: bool, *, confirm: bool = True) -> dict:
+        tab.checked.append(confirm)
         if tab.delivery_error is not None:
             raise_error(*tab.delivery_error)
         tab.typed.append((text, woke))

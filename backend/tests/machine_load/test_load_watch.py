@@ -5,6 +5,7 @@ files are real files under a platform root of the test, and the messages sent ar
 a fake one (`guard_world.py`) with no boundary until a test makes one, and every tab has a conversation."""
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from pathlib import Path
@@ -121,6 +122,15 @@ def _block(env, *rows: tuple[str | None, str]) -> None:
             handle.write(json.dumps({"at": "t", "session_id": "c", "tab": tab, "cwd": "/w", "command": command}) + "\n")
 
 
+def _wait(env, tab: str, sentence: str) -> None:
+    """A row `tabs wait-load` adds."""
+    path = env.root / BLOCKED_FILE
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as handle:
+        handle.write(json.dumps({"at": "t", "session_id": None, "tab": tab, "cwd": "/w", "command": sentence,
+                                 "kind": "wait"}) + "\n")
+
+
 # --- the state file ---
 
 def test_each_look_writes_the_machine_and_its_state(env):
@@ -222,6 +232,7 @@ def test_a_long_heavy_bundle_is_told_to_its_tab_alone_first(env):
     assert "process group 299" in text and "python3 -c while True: pass" in text and "orphaned (no parent)" in text
     assert "CPU 7.93 of 8 cores" in text and "line 6.0 (8 cores x 0.75)" in text
     assert "Choose one: stop it, run it again with fewer processes in parallel, or answer with the reason" in text
+    assert 'run `tabs wait-load "<what to do then>"` and end your turn' in text
 
 
 def test_no_second_notice_within_notify_minutes_then_the_parent_too(env):
@@ -327,6 +338,41 @@ def test_under_the_line_one_tab_is_woken_a_look_with_its_calls_at_once(env):
     assert (env.root / BLOCKED_FILE).read_text(encoding="utf-8") == ""
 
 
+def test_a_tab_that_asked_to_be_woken_is_woken_under_the_line_with_its_sentence(env):
+    _wait(env, env.child.id, "run the e2e suite")
+    env.machine(loops=1)
+    assert run(watch.look_once()).woken == env.child.id
+    assert "you asked to be woken" in env.sent[0][1] and "  - run the e2e suite" in env.sent[0][1]
+    assert (env.root / BLOCKED_FILE).read_text(encoding="utf-8") == ""
+
+
+def test_a_tab_with_an_ask_and_a_stopped_call_is_woken_once_with_both(env):
+    _block(env, (env.child.id, "pytest -n 8"))
+    _wait(env, env.child.id, "then run the build")
+    _wait(env, env.parent.id, "parent's ask")
+    env.machine(loops=1)
+    assert run(watch.look_once()).woken == env.child.id
+    assert _to(env) == [env.child.id]
+    text = env.sent[0][1]
+    assert "then run the build" in text and "pytest -n 8 (in /w)" in text and "parent's ask" not in text
+    assert run(watch.look_once()).woken == env.parent.id
+    assert (env.root / BLOCKED_FILE).read_text(encoding="utf-8") == ""
+
+
+def test_an_ask_of_a_tab_that_is_gone_is_dropped_without_a_wake(env):
+    _wait(env, "ses_gone", "never")
+    env.machine(loops=1)
+    assert run(watch.look_once()).woken is None and env.sent == []
+    assert (env.root / BLOCKED_FILE).read_text(encoding="utf-8") == ""
+
+
+def test_above_the_line_an_ask_stays_and_nobody_is_woken(env):
+    env.settings(age=30)
+    _wait(env, env.child.id, "later")
+    assert run(watch.look_once()).woken is None and env.sent == []
+    assert len((env.root / BLOCKED_FILE).read_text(encoding="utf-8").splitlines()) == 1
+
+
 def test_above_the_line_nobody_is_woken_and_the_rows_stay(env):
     env.settings(age=30)                                              # no heavy notice either
     _block(env, (env.child.id, "pytest"))
@@ -352,6 +398,24 @@ def test_a_notice_the_gate_refused_is_not_counted_and_is_told_again_at_the_next_
     env.deliver = True
     assert run(watch.look_once(now + 60)).told == [env.child.id]
     assert 'notice="1"' in env.sent[-1][1]
+
+
+def test_the_recipients_of_a_look_are_sent_at_once_so_that_a_slow_check_does_not_add_up(env, monkeypatch):
+    # A send checks for its arrival for up to a minute (`receipt.CONFIRM_TOTAL_SEC`): one after the other would hold the
+    # look, which wrote the state file first, for twice that.
+    now = time.time()
+    run(watch.look_once(now))
+    in_flight = {"now": 0, "most": 0}
+
+    async def _slow(session_id, text):
+        in_flight["now"] += 1
+        in_flight["most"] = max(in_flight["most"], in_flight["now"])
+        await asyncio.sleep(0.05)
+        in_flight["now"] -= 1
+        return Stage.DELIVERED
+    monkeypatch.setattr(watch, "send_to_tab", _slow)
+    look = run(watch.look_once(now + 15 * 60))                       # the owner and the parent are due
+    assert sorted(look.told) == sorted([env.child.id, env.parent.id]) and in_flight["most"] == 2
 
 
 def test_of_two_recipients_only_the_one_the_gate_refused_is_told_again(env, monkeypatch):

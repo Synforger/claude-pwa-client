@@ -14,7 +14,9 @@ MARK_WORDS = {
 }
 HOLDING_WORDS = {"assignee": "担当", "owner": "持ち主"}
 STATE_WORDS = {"provisional": "仮", "todo": "未着手", "doing": "進行中", "waiting": "待ち", "someday": "いつか", "done": "済", "cancelled": "取りやめ"}
-LEVEL_WORDS = {"goal": "目標", "project": "プロジェクト", "task": "タスク", "subtask": "サブタスク"}
+# What `tabs deck answer` says it did (`cli/deck.py` `WROTE`): the one write whose `log.md` entry is the question and its answer.
+ANSWER_VERB = "答えを書きました"
+LEVEL_WORDS = {"goal": "目標", "project": "プロジェクト", "task": "タスク", "subtask": "依頼"}
 
 
 def row_line(row: dict[str, Any]) -> str:
@@ -82,9 +84,11 @@ def totals_text(body: dict[str, Any]) -> str:
 
 
 def record_text(body: dict[str, Any]) -> str:
-    events = body.get("events") or []
-    return "\n".join(f"{event['at']}  {event['writer_kind']}:{event['writer_id']}  {event['kind']}  {event['payload']}"
-                     for event in events) or "記録はありません"
+    lines = [f"{event['at']}  {event['writer_kind']}:{event['writer_id']}  {event['kind']}  {event['payload']}" for event in body.get("events") or []]
+    for entry in body.get("work_log") or []:
+        said = [f"{label}: {entry[name]}" for name, label in (("what", "起きた事"), ("decided", "決め"), ("next", "次の 1 手"), ("body", "本文")) if entry.get(name)]
+        lines.append(f"{entry['at'] or '(時刻なし)'}  log.md  {' / '.join(said)}")
+    return "\n".join(lines) or "記録はありません"
 
 
 def review_text(body: dict[str, Any]) -> str:
@@ -168,8 +172,6 @@ def calendar_text(body: dict[str, Any]) -> str:
 def wrote_text(body: dict[str, Any], verb: str) -> str:
     """The line a write prints: what was done, to which row, and whom the backend tells."""
     told = f"  (知らせる相手: {', '.join(body['told'])})" if body.get("told") else ""
-    if body.get("forked_to"):
-        told += f"  (操作者との会話はフォーク {body['forked_to']} が持ちます。 待たずに続けてください)"
     if "proposal" in body and "item" in body:
         return f"提案しました: {row_line(body['item'])}  (束 {body['proposal']}。 操作者が決めるまで着手しません)"
     if "proposal" in body:
@@ -178,8 +180,11 @@ def wrote_text(body: dict[str, Any], verb: str) -> str:
         return f"{verb}  (書いた項目: {body['settled']}、 まだ決まっていない項目: {body['left']}){told}"
     if "taken" in body:
         return f"{verb}  (取り下げた項目: {body['taken']})"
+    if "work_path" in body:
+        return f"{verb}: {body['work_path']}  ({row_line(body['item'])})"
     if "item" in body:
-        return f"{verb}: {row_line(body['item'])}{told}"
+        logged = f"  (置き場の log.md に「{'問いと答え' if verb == ANSWER_VERB else '済'}」の 1 件を足しました)" if body.get("log_written") else ""
+        return f"{verb}: {row_line(body['item'])}{told}{logged}"
     if "event" in body:
         event = body["event"]
         return f"{verb}: {event['start']} → {event['end']}  {event['title']}  ({event['id']})"

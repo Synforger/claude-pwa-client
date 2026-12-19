@@ -60,6 +60,12 @@
   grid-column: 2 / -1; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin-top: 4px; padding-top: 8px;
   border-top: 1px dashed var(--border, #333);
 }
+.deck-turn-summary {
+  display: flex; flex-direction: column; gap: 4px; width: 100%; padding: 8px 10px; box-sizing: border-box;
+  border-left: 3px solid var(--accent); border-radius: 6px; background: var(--surface-2, rgba(255, 255, 255, 0.04));
+}
+.deck-turn-summary-title { margin: 0; font-size: 12px; font-weight: 600; color: var(--dim, #8a8f98); }
+.deck-turn-summary-line { margin: 0; line-height: 1.5; color: var(--text); overflow-wrap: anywhere; white-space: pre-line; }
 .deck-turn-fields { display: flex; flex-direction: column; gap: 4px; width: 100%; margin: 0; }
 .deck-turn-field { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; }
 .deck-turn-field dt { color: var(--dim, #8a8f98); overflow-wrap: anywhere; }

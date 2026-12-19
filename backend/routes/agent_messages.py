@@ -87,7 +87,6 @@ from backend._common.state import sessions_meta
 from backend.message_guards.sender_gate import refuse_unlisted_sender
 from backend.message_guards.wake_watch import count_wake
 from backend.peers import peer_send
-from backend.permission_window import window_hold
 from backend.peers.peer_call import (  # noqa: F401 (= re-exported: the tests and the other routes read them here)
     PEER_LIST_TIMEOUT_SEC,
     PEER_TABS_PATH,
@@ -102,10 +101,9 @@ from backend.terminal.first_message import LAUNCH_DISCOVER_SEC
 from backend.terminal.pane_order import deciding_launch, in_typing_order
 from backend.terminal.pty_discover import PaneState, claude_in_pane, register_claude_when_ready, scan_panes
 from backend.terminal.receipt import (
-    HELD, NOTHING_TYPED, NOTHING_TYPED_REASONS, SCREEN_WAIT_SEC, Stage, StoppedBeforeTyping, deliver_to_woken,
+    NOTHING_TYPED_REASONS, SCREEN_WAIT_SEC, Stage, StoppedBeforeTyping, deliver_to_woken, type_and_confirm,
     wait_for_claude_screen,
 )
-from backend.terminal.routes import pty_send
 from backend.terminal.runner import has_tmux_session, jsonl_path_for_session, tmux_send_keys
 from backend.terminal.session_resolver import (
     ensure_pty_session_for,
@@ -150,6 +148,8 @@ NOT_SENT_CODE = "agent_message_not_sent"
 NOT_SENT_MESSAGE = ("連絡を打つ前に、 backend で想定外のエラーが起きました。 宛先には何も届いていません。 もう一度送ってください。 "
                     "繰り返す時は、 この code と時刻を client のタブへ不具合として送ってください")
 UNCONFIRMED_CODE = "agent_message_unconfirmed"
+# What `pty_send` adds to its answer for the check of the record (`receipt.confirm_taken`), left out of the sender's.
+TYPING_POSITION = ("pos", "record")
 UNCONFIRMED_MESSAGE = ("宛先の端末へ打った後で、 届いたかを確かめられませんでした。 届いているかもしれません。 もう一度送る前に、 "
                        "宛先の会話に届いているかを確かめてください (= 2 通届くのを避けるため)。 繰り返す時は、 この code と時刻を "
                        "client のタブへ不具合として送ってください")
@@ -650,38 +650,39 @@ class Delivery:
     stop: BackendStopping | None = None
 
 
-async def deliver_staged(tab_id: str, text: str, woke: bool, *, hold: bool = False, sender: str | None = None) -> Delivery:
+async def deliver_staged(tab_id: str, text: str, woke: bool, *, hold: bool = False, sender: str | None = None,
+                         confirm: bool = True) -> Delivery:
     """Type `text` as `deliver_message` does, and answer how far it got instead of raising for it: the stage (`Stage`) is
     what a sender that keeps the message and tries again needs, since an error code does not tell whether the text may
-    be in the tab. `NOT_TYPED` when nothing was typed (a typing refused for a reason that typed nothing, a launch given
-    up, a stop of the backend before the typing); `MAYBE_TYPED` when the text may have arrived (a typing that stopped
-    part way, a row that did not show, a stop of the backend after the typing). What `pty_send` raises is not caught."""
-    if not woke:
-        result = await pty_send(tab_id, {"text": text, "enter": True}, None, hold=hold, sender=sender)
-        if result.get("ok"):
-            return Delivery(Stage.DELIVERED, result)
-        stage = Stage.NOT_TYPED if result.get("reason") in NOTHING_TYPED_REASONS else Stage.MAYBE_TYPED
-        return Delivery(stage, error=untyped_refusal(result))
+    be in the tab. A tab that was running and a tab that `wake_tab` started take the same check (`terminal/receipt.py`),
+    the second after its launch. `NOT_TYPED` when nothing was typed (a typing refused for a reason that typed nothing, a
+    launch given up, a stop of the backend before the typing, a text wiped from the input); `MAYBE_TYPED` when the text
+    may have arrived (a typing that stopped part way, a row that did not show, a stop of the backend after the typing).
+    `confirm` false answers `DELIVERED` once the text is typed (`tabs ask`, whose answer tells it arrived). What
+    `pty_send` raises is not caught."""
     try:
-        taken = await deliver_to_woken(tab_id, text, hold=hold, sender=sender)
+        if woke:
+            taken = await deliver_to_woken(tab_id, text, hold=hold, sender=sender, confirm=confirm)
+        else:
+            taken = await type_and_confirm(tab_id, text, hold=hold, sender=sender, confirm=confirm)
     except StoppedBeforeTyping as stop:
         return Delivery(Stage.NOT_TYPED, stop=stop)
     except BackendStopping as stop:
         return Delivery(Stage.MAYBE_TYPED, stop=stop)
-    if taken == HELD:
-        return Delivery(Stage.DELIVERED, {"ok": True, "held": window_hold.HELD})
-    if taken:
-        return Delivery(Stage.DELIVERED, {"ok": True, "confirmed": True})
-    stage = Stage.NOT_TYPED if taken is NOTHING_TYPED else Stage.MAYBE_TYPED
-    return Delivery(stage, error=(409, "agent_message_not_taken", "宛先が受け取りませんでした。 もう一度送ってください"))
+    if taken.stage:
+        return Delivery(Stage.DELIVERED, {key: value for key, value in taken.result.items() if key not in TYPING_POSITION})
+    if not taken.result.get("ok"):
+        return Delivery(taken.stage, error=untyped_refusal(taken.result))
+    return Delivery(taken.stage, error=not_confirmed_refusal(taken.stage))
 
 
-async def deliver_message(tab_id: str, text: str, woke: bool, *, hold: bool = False, sender: str | None = None) -> dict:
-    """Type `text` (= a message already in its envelope) into the tab and press Enter. A tab that `wake_tab` started
-    (`woke`) is only said to have taken it when its record shows the message (after one rescue, see
-    `terminal/receipt.py`); otherwise 409 `agent_message_not_taken`. A tab that was running already gets the plain
-    `pty_send`, whose answer is that of the typing: an answer that says it did not type is refused with the code that
-    tells the sender whether the message may have arrived (`untyped_refusal`).
+async def deliver_message(tab_id: str, text: str, woke: bool, *, hold: bool = False, sender: str | None = None,
+                          confirm: bool = True) -> dict:
+    """Type `text` (= a message already in its envelope) into the tab and press Enter. A tab that was running and a tab
+    that `wake_tab` started (`woke`) take the same check (`terminal/receipt.py`): it is only said to have taken the message
+    when its record shows it. Otherwise the refusal says whether the message may have arrived: 500
+    `agent_message_unconfirmed` (it may be in the tab), 409 `agent_message_receiver_not_ready` (nothing is in the tab: it
+    was not typed, or the text left in the input was wiped). `confirm` false (an ask) does not check.
 
     A tab with a window open (a permission, a question, a plan approval) answers `held: "window"` for a message of
     another tab (`hold`): it is kept and typed when the window closes (`permission_window/window_hold.py`), also for a tab
@@ -690,12 +691,22 @@ async def deliver_message(tab_id: str, text: str, woke: bool, *, hold: bool = Fa
 
     A stop of the backend ends the waits for the record (`terminal/receipt.py`): `BackendStopping` when the text may have
     been typed, `StoppedBeforeTyping` when it was not. The same delivery that answers a stage is `deliver_staged`."""
-    delivery = await deliver_staged(tab_id, text, woke, hold=hold, sender=sender)
+    delivery = await deliver_staged(tab_id, text, woke, hold=hold, sender=sender, confirm=confirm)
     if delivery.stop is not None:
         raise delivery.stop
     if delivery.error is not None:
         raise_error(*delivery.error)
     return delivery.result
+
+
+def not_confirmed_refusal(stage: Stage) -> tuple[int, str, str]:
+    """The refusal of a typing whose row was not seen (`receipt.confirm_taken`): `NOT_TYPED` (the text was wiped from the
+    input, which was seen empty) is `agent_message_receiver_not_ready`, so that the sender may send again; any other stage
+    is `agent_message_unconfirmed`, the one code of every door for a text that may be in the tab."""
+    if stage is Stage.NOT_TYPED:
+        return (409, "agent_message_receiver_not_ready",
+                "宛先の入力欄に連絡が残っていたので消して空けました。 何も届いていません。 もう一度送ってください")
+    return (500, UNCONFIRMED_CODE, UNCONFIRMED_MESSAGE)
 
 
 def untyped_refusal(result: dict) -> tuple[int, str, str]:
@@ -790,35 +801,92 @@ async def post_agent_message(
         raise_error(400, "agent_message_empty", "本文が空です")
     if message_id is not None and not MESSAGE_ID_RE.match(message_id):
         raise_error(400, "agent_message_bad_id", "連絡の id は uuid4 の 32 桁 (小文字の 16 進) で書いてください")
-    peer_name, tab = split_peer(to)
-    if peer_name is not None:
-        result = await send_to_peer(peer_name, tab, sender, text)
-        return {**result, "operator_said_left_out": OPERATOR_SAID_OTHER_MACHINE} if operator_said else result
-    with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
-        receiver_id = resolve_receiver(to)
+    return await deliver_agent_message(
+        to, text, message_id=message_id, sender=sender, operator_said=operator_said,
+        hands_work=(hands_work or "").strip().lower() != "false")
+
+
+@dataclass(frozen=True)
+class RelaySource:
+    """The tab of another machine that a relayed message comes from: the peer (its name and its entry of
+    `agent_message_peers`) and the sender's name and id on that machine."""
+    peer_name: str
+    peer: dict
+    title: str
+    session: str
+
+
+def _guard_receiver(to: str, sender: str | None, relay: RelaySource | None) -> str:
+    """The id of the tab `to` names, once the tab may be written to by this sender: a tab of this machine that is not the
+    receiver itself and has not shut the sender out, or, for a relayed message, a tab the peer may talk to."""
+    receiver_id = resolve_receiver(to)
+    if relay is None:
         if receiver_id == sender:
             raise_error(400, "agent_message_to_self", "自分のタブへは送れません")
         refuse_unlisted_sender(receiver_id, sender)
+        return receiver_id
+    if not allowed_for_peer(relay.peer, receiver_id):
+        raise_error(403, "agent_message_peer_not_allowed",
+                    f"宛先のタブは {relay.peer_name} の機械と連絡できません", peer=relay.peer_name)
+    refuse_unlisted_sender(receiver_id, relay.session, machine=relay.peer_name)
+    return receiver_id
+
+
+async def deliver_agent_message(to: str, text: str, *, message_id: str | None, sender: str | None = None,
+                                relay: RelaySource | None = None, operator_said: bool = False,
+                                hands_work: bool = True) -> dict:
+    """Deliver one message of a tab to the tab `to` names: resolve the receiver, ask the guard, put the message in its
+    envelope, and type it or keep it (`deliver_or_keep`), once for each `message_id` (`peers/seen_message_ids.py`). A
+    receiver on another machine (`<peer>:<tab>`) is handed to that machine (`send_to_peer`). The door `POST
+    /agent-messages` and the door of another machine's backend (`relay`) call this, and so does the redelivery of what
+    `tabs` kept while the backend was down (`backend/cli_spool/`). Errors are the HTTP errors the doors answer.
+
+    `sender` is the sending tab of this machine (None for a relayed message, whose sender is `relay`). `operator_said`
+    asks for the sender's last words from the operator, and `hands_work` for the receiver's memo to say working when the
+    receiver is the sender's child; neither is for a relayed message."""
+    if relay is None:
+        peer_name, tab = split_peer(to)
+        if peer_name is not None:
+            result = await send_to_peer(peer_name, tab, sender, text)
+            return {**result, "operator_said_left_out": OPERATOR_SAID_OTHER_MACHINE} if operator_said else result
+    with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
+        receiver_id = _guard_receiver(to, sender, relay)
+    said, left_out = None, None
     with delivering(message_id) as first:
         if not first:
+            if relay is not None:
+                logger.info("agent message peer=%s message_id=%s was delivered already", relay.peer_name, message_id)
             return {"ok": True, "duplicate": True, "to": receiver_id, "operator_said": False}
         with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
             if not await tab_reachable(receiver_id):
                 raise_error(409, "agent_message_receiver_not_running", "宛先のタブで claude が動いておらず、 起動できません")
             await check(receiver_id, text, sender)
-            said, left_out = await operator_said_for(sender, receiver_id) if operator_said else (None, None)
-            title = await sender_title(sender, receiver_id)
-            message = envelope(sender, text, said, title)
-        result = await deliver_or_keep(receiver_id, message, sender=sender)
+            if relay is None:
+                said, left_out = await operator_said_for(sender, receiver_id) if operator_said else (None, None)
+                message = envelope(sender, text, said, await sender_title(sender, receiver_id))
+            else:
+                message = relayed_envelope(relay.peer_name, relay.title, relay.session, text)
+        # A relayed message has no sender of this machine to tell when it never arrives (its sender is told by its own machine).
+        result = await (deliver_or_keep(receiver_id, message) if relay is not None
+                        else deliver_or_keep(receiver_id, message, sender=sender))
     _forget_if_not_delivered(message_id, result)
-    logger.info("agent message sender=%s receiver=%s chars=%d operator_said=%s ok=%s kept=%s queued=%s",
-                sender, receiver_id, len(text), said is not None, result.get("ok"), result.get("kept", False),
-                result.get("queued", False))
-    count_wake(sender, receiver_id, result)
-    if (hands_work or "").strip().lower() != "false":
+    _log_delivered(sender, relay, receiver_id, text, said, result)
+    count_wake(sender if relay is None else f"{relay.peer_name}:{relay.session}", receiver_id, result)
+    if relay is None and hands_work:
         await hand_over_work(sender, receiver_id)
     answer = {**result, "to": receiver_id, "operator_said": said is not None}
     return {**answer, "operator_said_left_out": left_out} if left_out is not None else answer
+
+
+def _log_delivered(sender: str | None, relay: RelaySource | None, receiver_id: str, text: str, said: str | None,
+                   result: dict) -> None:
+    kept, queued = result.get("kept", False), result.get("queued", False)
+    if relay is None:
+        logger.info("agent message sender=%s receiver=%s chars=%d operator_said=%s ok=%s kept=%s queued=%s",
+                    sender, receiver_id, len(text), said is not None, result.get("ok"), kept, queued)
+        return
+    logger.info("agent message peer=%s sender=%s receiver=%s chars=%d operator_said=False ok=%s kept=%s queued=%s",
+                relay.peer_name, relay.session, receiver_id, len(text), result.get("ok"), kept, queued)
 
 
 async def hand_over_work(sender: str, receiver_id: str) -> None:
@@ -862,28 +930,8 @@ async def post_relayed_agent_message(request: Request, body: dict = Body(...)) -
     if not all(isinstance(v, str) and v.strip() for v in (to, title, session, text)) or not (
             message_id is None or (isinstance(message_id, str) and MESSAGE_ID_RE.match(message_id))):
         raise_error(400, "agent_message_bad_relay", "相手の機械から届いた連絡の形が正しくありません")
-    with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
-        receiver_id = resolve_receiver(to)
-        if not allowed_for_peer(peer, receiver_id):
-            raise_error(403, "agent_message_peer_not_allowed",
-                        f"宛先のタブは {peer_name} の機械と連絡できません", peer=peer_name)
-        refuse_unlisted_sender(receiver_id, session, machine=peer_name)
-    with delivering(message_id) as first:
-        if not first:
-            logger.info("agent message peer=%s message_id=%s was delivered already", peer_name, message_id)
-            return {"ok": True, "duplicate": True, "to": receiver_id, "operator_said": False}
-        with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
-            if not await tab_reachable(receiver_id):
-                raise_error(409, "agent_message_receiver_not_running", "宛先のタブで claude が動いておらず、 起動できません")
-            await check(receiver_id, text)
-            message = relayed_envelope(peer_name, title, session, text)
-        result = await deliver_or_keep(receiver_id, message)
-    _forget_if_not_delivered(message_id, result)
-    logger.info("agent message peer=%s sender=%s receiver=%s chars=%d operator_said=False ok=%s kept=%s queued=%s",
-                peer_name, session, receiver_id, len(text), result.get("ok"), result.get("kept", False),
-                result.get("queued", False))
-    count_wake(f"{peer_name}:{session}", receiver_id, result)
-    return {**result, "to": receiver_id, "operator_said": False}
+    return await deliver_agent_message(to, text, message_id=message_id,
+                                       relay=RelaySource(peer_name, peer, title, session))
 
 
 @router.get(PEER_TABS_PATH)

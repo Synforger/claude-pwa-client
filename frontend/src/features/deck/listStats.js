@@ -3,6 +3,7 @@
 // operator. The sums are the ones of `backend/deck/rules/totals.py`, so the screen and `tabs deck totals` say the same. No screen, no request.
 
 import { childrenByParent, isClosed } from './boardData.js'
+import { holderOf } from './holderLabel.js'
 import { tierResolver } from './tierId.js'
 
 const OPERATOR = 'operator'
@@ -49,16 +50,16 @@ export function progressOf(item, { groups }, level) {
 }
 
 /**
- * What holds a row back: the rows it depends on that are not closed (with the tier that holds each), the books it waits for (named,
+ * What holds a row back: the rows it depends on that are not closed (with who holds each: the operator, a person or a tier), the books it waits for (named,
  * nothing of what they hold) and, while it is waiting, what it waits for.
- * @returns {({ kind: 'row', title: string, tier: import('./tierId.js').Tier | null } | { kind: 'book', book: string } | { kind: 'wait', text: string })[]}
+ * @returns {({ kind: 'row', title: string, holder: ReturnType<typeof holderOf> } | { kind: 'book', book: string } | { kind: 'wait', text: string })[]}
  */
 export function blockersOf(item, { byId, links, tierOf }) {
   const held = []
   for (const link of links) {
     if (link.kind !== 'depends' || link.item_id !== item.id) continue
     const other = byId.get(link.other_id)
-    if (other && !isClosed(other)) held.push({ kind: 'row', title: other.title, tier: tierOf(other) })
+    if (other && !isClosed(other)) held.push({ kind: 'row', title: other.title, holder: holderOf(other, tierOf(other)) })
     else if (!other && link.external_db) held.push({ kind: 'book', book: link.external_db })
   }
   const waiting = item.state === 'waiting' ? [item.wait_condition, item.waiting_on].filter(Boolean).join(' / ') : ''

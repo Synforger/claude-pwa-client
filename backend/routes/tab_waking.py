@@ -1,8 +1,8 @@
 """Which tabs are being woken now, so that the screen can say so in the conversation it was sent to. The operator's "to the conversation" of
-Deck answers with the tab it moves to as soon as that tab is decided; starting its claude (a sleeping tab, a tab with no claude, a fork just made)
+Deck answers with the tab it moves to as soon as that tab is decided; starting its claude (a sleeping tab, a tab with no claude)
 takes a minute or two and goes on here, in the background. While it does, the tab is `waking`; when it fails, `failed` (the reason is in the
 log, and the next press tries again); when it ends well the tab has no state. The state is read by the overview (`routes/overview.py`, key `wake`),
-which is woken at each change. Used by `deck/doors/tab_opener.py`, `deck/doors/fork_door.py` and `routes/overview.py`.
+which is woken at each change. Used by `deck/doors/tab_opener.py` and `routes/overview.py`.
 """
 from __future__ import annotations
 

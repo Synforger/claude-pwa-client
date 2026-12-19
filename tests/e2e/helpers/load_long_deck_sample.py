@@ -19,6 +19,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from backend.deck.item import Item  # noqa: E402
 from backend.deck.proposal import ProposalWords  # noqa: E402
+from backend.deck.sample.row_maker import row_maker  # noqa: E402
 from backend.deck.sample.ticking_clock import TickingClock  # noqa: E402
 from backend.deck.service import calendar_service, item_service, label_service, link_service, proposal_service, read_service  # noqa: E402
 from backend.deck.store.deck_database import DeckDatabase  # noqa: E402
@@ -58,7 +59,7 @@ def _day(offset: int) -> str:
 
 def build_long_sample(database: DeckDatabase) -> None:
     """Fill an empty file with the long rows (see the module docstring)."""
-    make = lambda writer, **fields: item_service.create_item(database, writer, Item(**fields)).id or 0  # noqa: E731
+    make = row_maker(database)
     goal = make(OPERATOR_WRITER, level=Level.GOAL, title=LONG_TITLE, deadline=_day(20), deadline_with=LONG_TEXT, due=_day(18),
                 done_condition=LONG_TEXT)
     project = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title=UNBROKEN_TITLE, owner=TIER, deliverable=LONG_TEXT,

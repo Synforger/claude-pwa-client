@@ -256,9 +256,9 @@ describe('sw.js moves the screens that cannot move themselves, when a new worker
 })
 
 // A notification pressed while windows of the client are open: one window opens the tab, the others are left as they are
-async function pressNotification(sw, sid = 'ses_n') {
+async function pressNotification(sw, sid = 'ses_n', url = undefined) {
   let waited = null
-  sw.listeners.notificationclick({ notification: { data: { sid }, close: () => {} }, waitUntil: (p) => { waited = p } })
+  sw.listeners.notificationclick({ notification: { data: { sid, url }, close: () => {} }, waitUntil: (p) => { waited = p } })
   await waited
 }
 
@@ -305,5 +305,43 @@ describe('sw.js opens the tab of a pressed notification in one window only', () 
     await pressNotification(sw)
     expect(tool.posted).toEqual([])
     expect(opened).toEqual(['/?ses=ses_n'])
+  })
+})
+
+describe('sw.js opens the open address (url) of a pressed notification', () => {
+  it('sends open-link to the one window and focuses it, instead of the tab of the sid', async () => {
+    const behind = screenAt('c1', '/', { visibilityState: 'visible' })
+    const front = screenAt('c2', '/', { visibilityState: 'visible', focused: true })
+    const sw = loadSw({ screens: [behind, front] })
+    await pressNotification(sw, null, '/?deck=your-turn')
+    expect(front.posted).toEqual([{ type: 'open-link', url: '/?deck=your-turn' }])
+    expect(front.focusedBy).toEqual(['notification'])
+    expect([...behind.posted, ...behind.focusedBy]).toEqual([])
+    await pressNotification(sw, 'ses_n', '/?deck=item&book=personal&id=3')
+    expect(front.posted.at(-1)).toEqual({ type: 'open-link', url: '/?deck=item&book=personal&id=3' })
+  })
+
+  it('opens a new window at the address when no window of the client is open', async () => {
+    const opened = []
+    const sw = loadSw({ screens: [] })
+    sw.context.self.clients.openWindow = (url) => { opened.push(url); return Promise.resolve() }
+    await pressNotification(sw, null, '/?deck=your-turn')
+    expect(opened).toEqual(['/?deck=your-turn'])
+  })
+
+  it('does what it did before for no address or "/", and falls back to "/" for an address outside', async () => {
+    const front = screenAt('c1', '/', { visibilityState: 'visible', focused: true })
+    const sw = loadSw({ screens: [front] })
+    await pressNotification(sw, 'ses_n', undefined)
+    await pressNotification(sw, 'ses_n', '/')
+    await pressNotification(sw, 'ses_n', 'https://evil.example/')
+    await pressNotification(sw, 'ses_n', '//evil.example/')
+    expect(front.posted).toEqual(Array(4).fill({ type: 'open-session', sid: 'ses_n' }))
+
+    const opened = []
+    const bare = loadSw({ screens: [] })
+    bare.context.self.clients.openWindow = (url) => { opened.push(url); return Promise.resolve() }
+    await pressNotification(bare, null, '//evil.example/')
+    expect(opened).toEqual(['/'])
   })
 })

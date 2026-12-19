@@ -86,10 +86,11 @@ reason names the `tailscale serve` command that would).
 
 ## The other tab skills
 
-- `tabs list`, `tabs send`: skill `tabs-send`
+- `tabs list`, `tabs send`: skill `tabs-send`. While the backend does not answer, `tabs send` to an id and a child's `tabs report` keep the message and exit 0 (it is delivered once the backend is back); `tabs send` to a name, or with `--operator-said`, fails with `agent_message_not_sent`
 - A message that arrived, and tabs on other machines: skill `tabs-receive`
 - `tabs ticket` (the tickets kept before Deck; read with `show` and `mine`, every word that wrote is refused): the end of skill `tabs-deck`
 - `tabs deck`: skill `tabs-deck`
+- `tabs remote-run <machine> --repo <name> --ref <commit> --label <label> [--cwd <folder>] -- <command...>`: run a command on the other machine at a commit that is pushed, in a folder of it if `--cwd` says, and wait (exit 75 = not started, 77 = refused, 70 = lost): `docs/reference/remote-run.md`
 - `tabs usage-cost [--peer <machine>] --account <account> --since <epoch seconds> [--until <epoch seconds>]`: what the
   account's conversations cost in USD on this machine, or on `<machine>`, as one line of JSON; exit 3 when that machine
   does not answer, 1 for any other failure (`docs/reference/agent-messages.md`)
@@ -106,8 +107,10 @@ reason names the `tailscale serve` command that would).
   `<heavy-bundle tab="…" state="…" notice="N">` says that a bundle of processes this tab (or, when named so, a child or
   a tab that cannot be woken) started has run long while the machine is above its load line: stop it, run it again with
   fewer processes in parallel, or answer with the reason it has to go on. `<load-line-under>` says that the machine is
-  back under the line and lists the commands a hook stopped in this tab: run again what still has to run, one heavy run
-  at a time
+  back under the line and lists the commands a hook stopped in this tab and what the tab asked to be woken for: run
+  again what still has to run, one heavy run at a time
+- `tabs wait-load "<what to do when the load is back>"`: to run a heavy thing once the machine is under its load line,
+  run this and end the turn; the load watch wakes the tab then (it answers at once, without the backend, `docs/reference/load-watch.md`)
 - `tabs new`, `children`, `close`, `rename`, `sleep`, `capacity`, `report`, and working as a child: skill `tabs-children`
 - `tabs rollover`: skill `tabs-rollover`
 - A tab's conversation record: skill `tabs-records`

@@ -21,6 +21,8 @@ HOUR = 3600
     (PeerReply(500, {}, True), judgement.TRY_LATER),
     (PeerReply(503, {}, True), judgement.TRY_LATER),
     (PeerReply(422, {}, True), judgement.TRY_LATER),      # only 400, 403 and 404 are final
+    (PeerReply(500, {"detail": {"code": "agent_message_unconfirmed", "message": "x"}}, True), judgement.UNCONFIRMED),
+    (PeerReply(500, {"detail": {"code": "agent_message_not_sent", "message": "x"}}, True), judgement.TRY_LATER),
     (PeerReply(None, connected=False), judgement.NOT_REACHED),
     (PeerReply(None, connected=True), judgement.NOT_REACHED),
 ])
@@ -50,6 +52,12 @@ def test_the_notices_are_the_client_s_own_and_name_the_message():
     assert "72 hours" in expired and "dropped" in expired
     refused = notice.notice_envelope(notice.REFUSED, entry, "the text was refused", "agent_message_refused")
     assert 'code="agent_message_refused"' in refused and "the text was refused" in refused
+
+
+def test_the_notice_of_a_message_that_may_have_arrived_says_to_check_before_sending_again():
+    unconfirmed = notice.notice_envelope(notice.UNCONFIRMED, kept_entry("a" * 32, to="notes"))
+    assert 'event="unconfirmed" to="home:notes"' in unconfirmed
+    assert "may have arrived" in unconfirmed and "check that tab's conversation" in unconfirmed
 
 
 def test_a_message_to_a_tab_that_is_gone_says_so():

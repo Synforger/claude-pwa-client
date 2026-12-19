@@ -15,7 +15,7 @@ TEXT_FIELDS = (
 # The fields that hold a list of texts.
 LIST_FIELDS = ("candidates",)
 SEPARATOR = "\n\n"
-# The done condition `tabs deck ask` writes for a question when the tab gives none (`cli/deck_plan.py`).
+# The done condition of the request a moved ticket's question is made into (`deck/ticket_move/row_draft.py`): the client's own words.
 ASK_DONE_CONDITION = "Deck のこの行に操作者が答えを書いた"
 # The fixed words the client writes into a field by itself.
 CLIENT_WORDS = frozenset({ASK_DONE_CONDITION})

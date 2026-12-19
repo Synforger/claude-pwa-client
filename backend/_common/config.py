@@ -670,7 +670,7 @@ def __getattr__(name: str) -> Any:  # noqa: PLR0911
     if name == "CLAUDE_PATH":
         return cfg.get("claude_path")
     if name in ("AGENT_MESSAGE_CHECK", "AGENT_MESSAGE_OPERATOR_CHECK", "AGENT_MESSAGE_SENDER_CHECK", "LINEAGE_HOOK",
-                *TICKET_CHECK_KEYS):
+                "REMOTE_RUN_CHECK", *TICKET_CHECK_KEYS):
         return _words(cfg.get(name.lower()))
     if name == "MACHINE_NAME":
         # The name the ids of the tickets this machine opens begin with (`backend/tickets/`).

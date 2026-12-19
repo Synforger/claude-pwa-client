@@ -17,7 +17,7 @@ def _send(env, method: str, path: str, body: dict):
 
 def _task(env, parent: int, description: str) -> dict:
     return {"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "task", "parent_id": parent, "title": "Task", "assignee": "me", "due": "2099-12-20", "done_condition": "it works",
+        "level": "task", "parent_id": parent, "title": "Task", "assignee": "me", "start_planned": "2099-12-02", "due": "2099-12-20", "done_condition": "it works",
         "description": description, "estimate_head_pct": 1.0, "estimate_children_pct": 1.0, "estimate_hours": 1.0}}
 
 

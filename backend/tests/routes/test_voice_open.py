@@ -16,6 +16,7 @@ import backend.routes.agent_messages as agent_messages
 import backend.routes.rollover as rollover_routes
 import backend.rollover.rollover as rollover
 import backend.routes.unified_stream as us
+import backend.terminal.receipt as receipt
 import backend.terminal.routes as routes
 from backend._common import state
 from backend.speech.speech import VOICE_OPEN_CONTEXT
@@ -110,7 +111,7 @@ def test_marked_special_and_unsent_text_is_left_alone(sent):
 
 
 def test_messages_from_other_tabs_and_the_rollover_use_the_unmarked_door():
-    assert agent_messages.pty_send is routes.pty_send
+    assert receipt.pty_send is routes.pty_send
     assert rollover.pty_send is routes.pty_send
     assert rollover_routes.pty_send is routes.pty_send
 

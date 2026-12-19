@@ -14,7 +14,8 @@ from pathlib import Path
 from backend.deck.item import Item
 from backend.deck.sample.sample_deck import OPERATOR_WRITER, SAMPLE_TODAY
 from backend.deck.sample.ticking_clock import TickingClock
-from backend.deck.service import item_service, label_service, link_service, permanent_service, read_service
+from backend.deck.service import item_service, label_service, link_service, read_service
+from backend.deck.sample import legacy_standing
 from backend.deck.store.deck_database import MEMORY_PATH, DeckDatabase
 from backend.deck.vocabulary import Level, LinkKind, State, WriterKind
 from backend.deck.writer import Writer
@@ -105,7 +106,7 @@ def _build(database: DeckDatabase, agent: str, tiers: tuple[tuple[str, str], ...
     for path, short in tiers:
         tier = f"{agent}:{path}"
         writer = _tab(tier)
-        standing = permanent_service.ensure_standing_rows(database, writer, tab_name=f"{agent} {short}", tier_id=tier)
+        standing = legacy_standing.ensure_standing_rows(database, writer, tab_name=f"{agent} {short}", tier_id=tier)
         standing_goal = standing.goal_id
         projects[short], waiting_tasks[short] = standing.project_id, standing.waiting_task_id
         task_count = _make_tasks(database, writer, standing.project_id, short, task_count)
@@ -132,8 +133,8 @@ def _make_tasks(database: DeckDatabase, writer: Writer, project: int, short: str
             item_service.update_item(database, writer, task, {"wait_condition": "相手の返事が来たら"})
         if number in TASKS_WITH_SUBTASKS:
             for step in range(1, SUBTASKS_PER_TASK + 1):
-                _make(database, writer, level=Level.SUBTASK, parent_id=task, assignee=tier, due=due,
-                      title=f"サブ {step}: 手順の細かい 1 つ ({name})", done_condition="手順が済んでいる")
+                _make(database, writer, level=Level.SUBTASK, parent_id=task, assignee=tier, start_planned=due, due=due,
+                      title=f"依頼 {step}: 手順の細かい 1 つ ({name})", done_condition="手順が済んでいる")
         if number == TASK_LABELLED:
             label_service.add_label(database, writer, task, "backend")
     return task_count
@@ -147,7 +148,7 @@ def _make_questions(database: DeckDatabase, writer: Writer, agent: str, short: s
         question = Item(title=f"{name}: 方針の選択 {number} をどうしますか", counterpart_tab=writer.id, needs_human=number == QUESTIONS_PER_TAB,
                         due=_day(number), conclusion=f"案 {number} で進めてよいか", recommendation="案 A",
                         candidates=("案 A", "案 B", "どちらでもない"), done_condition="答えが書かれている")
-        row = permanent_service.add_decision_without_parent(database, writer, tab_name=f"{agent} {short}", tier_id=writer.tier or "", item=question)
+        row = legacy_standing.add_decision_without_parent(database, writer, tab_name=f"{agent} {short}", tier_id=writer.tier or "", item=question)
         if number == 1:
             item_service.answer_item(database, OPERATOR_WRITER, row.id or 0, "案 A")
         made.append(row.id or 0)
@@ -168,11 +169,11 @@ def _make_stock_taking(database: DeckDatabase, agent: str, tiers: tuple[tuple[st
     goal = _make(database, OPERATOR_WRITER, level=Level.GOAL, title="器を公開の製品にする", deadline=_day(60), deadline_with="自分",
                  due=_day(45), done_condition="器が公開され使われている")
     project = _make(database, OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="計画と配備", owner=first, deliverable="計画書",
-                    done_condition="配備済", purpose="公開", due=_day(30))
+                    done_condition="配備済", purpose="公開", start_planned=_day(0), due=_day(30))
     _make(database, _tab(first), level=Level.TASK, parent_id=project, title="器の README を書く", assignee=first,
-          done_condition="README が在る", due=_day(5), estimate_hours=3.0, estimate_head_pct=0.04, estimate_children_pct=0.07)
+          done_condition="README が在る", start_planned=_day(1), due=_day(5), estimate_hours=3.0, estimate_head_pct=0.04, estimate_children_pct=0.07)
     proposer = _tab(second)
-    provisional_goal = _make(database, proposer, level=Level.GOAL, title="Deck で目標からサブまで 1 か所で回す", state=State.PROVISIONAL)
+    provisional_goal = _make(database, proposer, level=Level.GOAL, title="Deck で目標から依頼まで 1 か所で回す", state=State.PROVISIONAL)
     provisional_project = _make(database, proposer, level=Level.PROJECT, parent_id=provisional_goal, title="Deck を作る", owner=second,
                                 state=State.PROVISIONAL)
     for number in range(PROVISIONAL_TASKS):

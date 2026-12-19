@@ -14,9 +14,10 @@ from backend.deck.rules.calendar_schedule import FULL_SYNC_MAX_AGE
 from backend.deck.service import calendar_service, calendar_sync_service
 from backend.deck.store import calendar_rows
 from backend.deck.store.deck_database import MEMORY_PATH, DeckDatabase
+from backend.deck.store.migration_list import MIGRATIONS
 from backend.google_calendar.calendar_failure import CalendarFailure
 from backend.tests.deck.calendar_builders import (HOME, KEY_FILE, MARK, WORK, MovingClock, StandInSource, gone, read, timed,
-                                                  whole_day)
+                                                  whole_day, with_body)
 
 WINDOW = (datetime(2026, 12, 14, tzinfo=timezone.utc), datetime(2026, 12, 28, tzinfo=timezone.utc))
 
@@ -233,3 +234,57 @@ def test_entries_come_by_their_start_and_only_those_that_reach_into_the_window(b
         whole_day("in", "in", "2026-12-13", "2026-12-15"), token="a", full=True)]})
     sync(book, source)
     assert titles(book) == ["in", "early", "late"]
+
+
+def test_what_the_calendar_holds_of_an_event_is_kept_with_the_name_of_its_calendar_and_a_later_read_replaces_it(book: DeckDatabase) -> None:
+    source = StandInSource([WORK], {WORK.id: [
+        read(with_body(timed("w1", "review")), timed("w2", "lunch", "2026-12-16"), token="a", full=True),
+        read(timed("w1", "review"), token="b")]})
+    sync(book, source)
+    review, lunch = calendar_service.list_entries(book, *WINDOW)
+    assert (review.location, review.description, review.calendar_name) == (f"{MARK} room 4", f"{MARK} agenda\nsecond line", "Work")
+    assert [tuple(guest) for guest in review.guests] == [(f"{MARK} Aki", "aki@example.com", "accepted"), (None, "bo@example.com", None)]
+    assert review.html_link == "https://www.google.com/calendar/event?eid=abc"
+    assert tuple(review.organizer) == (f"{MARK} Cy", "cy@example.com", None) and review.meeting_url == "https://meet.google.com/abc-defg-hij"
+    assert [tuple(item) for item in review.attachments] == [(f"{MARK} slides", "https://drive.google.com/file/d/1/view")]
+    assert (lunch.location, lunch.description, lunch.guests, lunch.html_link, lunch.calendar_name) == (None, None, (), None, "Work")
+    assert (lunch.organizer, lunch.meeting_url, lunch.attachments) == (None, None, ())
+    sync(book, source)
+    assert calendar_service.list_entries(book, *WINDOW)[0].description is None
+    replaced = calendar_service.list_entries(book, *WINDOW)[0]
+    assert (replaced.guests, replaced.organizer, replaced.meeting_url, replaced.attachments) == ((), None, None, ())
+
+
+def test_an_entry_only_deck_has_holds_none_of_it(book: DeckDatabase) -> None:
+    entry = calendar_service.add_deck_entry(book, title="planning", starts_at="2026-12-15T15:00:00+09:00", ends_at="2026-12-15T16:00:00+09:00")
+    empty = (None, None, (), None, None, None, None, ())
+    assert (entry.location, entry.description, entry.guests, entry.html_link, entry.calendar_name, entry.organizer, entry.meeting_url,
+            entry.attachments) == empty
+    kept, = calendar_service.list_entries(book, *WINDOW)
+    assert (kept.location, kept.description, kept.guests, kept.html_link, kept.calendar_name, kept.organizer, kept.meeting_url,
+            kept.attachments) == empty
+
+
+def test_the_name_of_a_calendar_that_cannot_be_read_is_kept_for_the_next_read(book: DeckDatabase) -> None:
+    source = StandInSource([WORK], {WORK.id: [CalendarFailure("api_http_500", 500)]})
+    with pytest.raises(CalendarFailure):
+        sync(book, source)
+    with book.reading() as connection:
+        assert calendar_rows.sync_state_of(connection, WORK.id).name == "Work"
+
+
+def test_the_first_read_after_the_step_that_adds_the_content_is_a_full_one_and_fills_the_entries_already_kept(tmp_path, clock: MovingClock) -> None:
+    path = tmp_path / "deck.sqlite"
+    with DeckDatabase.open(path, clock=clock, migrations_to_take=tuple(step for step in MIGRATIONS if step.version < 11)) as old:
+        with old.transaction() as connection:
+            connection.execute("INSERT INTO calendar_entries (calendar_id, entry_id, title, starts_at, ends_at, all_day, deck_only, span_start, "
+                               "span_end, created_at, updated_at) VALUES (?, 'w1', 'review', '2026-12-15T10:00:00+09:00', "
+                               "'2026-12-15T11:00:00+09:00', 0, 0, 1771117200, 1771120800, 'then', 'then')", (WORK.id,))
+            connection.execute("INSERT INTO calendar_syncs (calendar_id, color, sync_token, full_synced_at, synced_at) VALUES (?, '#9fe1e7', "
+                               "'token-before', ?, ?)", (WORK.id, clock.now.isoformat(), clock.now.isoformat()))
+    source = StandInSource([WORK], {WORK.id: [read(with_body(timed("w1", "review")), token="token-after", full=True)]})
+    with DeckDatabase.open(path, clock=clock) as book:
+        sync(book, source)
+        review, = calendar_service.list_entries(book, *WINDOW)
+        assert (review.location, review.calendar_name, review.meeting_url) == (f"{MARK} room 4", "Work", "https://meet.google.com/abc-defg-hij")
+    assert [asked.sync_token for asked in source.asked] == [None]

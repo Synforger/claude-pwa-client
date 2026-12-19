@@ -54,6 +54,18 @@ def test_a_message_the_other_machine_already_has_is_taken_as_arrived(home, far, 
     assert kept_ids() == [] and len(sender) == 1 and "has arrived" in sender[0][1]
 
 
+def test_a_message_the_machine_typed_and_could_not_confirm_is_dropped_and_not_sent_again(home, far, sender):
+    # `agent_message_unconfirmed`: it may be in the tab, and the other machine remembers its id as delivered, so a second
+    # send would answer "duplicate" and tell the sender it arrived. The sender is told to check instead.
+    far.script = [(500, {"detail": {"code": "agent_message_unconfirmed", "message": "may have arrived"}})]
+    keep(kept_entry(A, kept_at=1), kept_entry(B, kept_at=2))
+    run(flush_peer("home"))
+    assert kept_ids() == [] and len(far.relayed) == 2
+    (_, notice), (_, arrived) = sender
+    assert 'event="unconfirmed" to="home:notes"' in notice and "may have arrived" in notice
+    assert 'event="delivered"' in arrived
+
+
 def test_a_machine_that_does_not_answer_stops_the_flush_and_keeps_the_rest(home, far, sender):
     far.script = [(200, {"ok": True}), DOWN]
     keep(kept_entry(A, kept_at=1), kept_entry(B, kept_at=2), kept_entry(C, kept_at=3))

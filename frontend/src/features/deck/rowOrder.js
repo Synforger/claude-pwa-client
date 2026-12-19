@@ -5,7 +5,8 @@
 import { childrenByParent } from './boardData.js'
 import { PRIORITY } from './displayState.js'
 
-const byRankThenHand = (a, b) => (a.rank === null || a.rank === undefined) - (b.rank === null || b.rank === undefined) || (a.rank ?? 0) - (b.rank ?? 0)
+/** The order of what to do first: by `rank`, a row with none after the rows that have one. Ties keep the order they come in (`sort` is stable). */
+export const byRankThenHand = (a, b) => (a.rank === null || a.rank === undefined) - (b.rank === null || b.rank === undefined) || (a.rank ?? 0) - (b.rank ?? 0)
 
 /** The rows with new `position`s that put the brothers of each parent in the order of what to do first. */
 function priorityItems(items) {

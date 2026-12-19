@@ -74,9 +74,10 @@ def home_is_near(rows: Iterable[dict], rule: FallbackRule, now: float) -> bool |
 
 def cold_reasons(*, quiet_minutes: float | None) -> tuple[str, ...]:
     """Why the cache of a running tab is cold, empty when it is not (= or it is not known): the tab has been quiet for
-    `PROMPT_CACHE_LIFETIME_MIN`. A tab that sleeps is cold by itself. A tab whose context is at the rollover's line is
-    not: moving it would read its long conversation again on the other account, while the rollover starts its next
-    conversation on the right account for nothing (`account_hold/new_conversation_account.py`)."""
+    `PROMPT_CACHE_LIFETIME_MIN`, counted from its newest row of any kind (a warm's too, which renews the cache; not the
+    sleep's quiet time, which leaves a warm out). A tab that sleeps is cold by itself. A tab whose context is at the
+    rollover's line is not: moving it would read its long conversation again on the other account, while the rollover
+    starts its next conversation on the right account for nothing (`account_hold/new_conversation_account.py`)."""
     return (QUIET,) if quiet_minutes is not None and quiet_minutes >= PROMPT_CACHE_LIFETIME_MIN else ()
 
 

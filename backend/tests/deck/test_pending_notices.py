@@ -60,3 +60,11 @@ def test_a_file_made_before_the_table_existed_takes_the_step_and_keeps_its_rows(
         assert connection.execute("SELECT request_text FROM items").fetchone()[0] is None
         assert connection.execute("SELECT COUNT(*) FROM pending_notices").fetchone()[0] == 0
         assert [row[0] for row in connection.execute("SELECT version FROM schema_version ORDER BY version")] == list(range(1, len(MIGRATIONS) + 1))
+
+
+def test_a_notice_of_a_kind_deck_no_longer_sends_is_not_owed(database) -> None:
+    row = made_row(database)
+    with database.transaction() as connection:
+        connection.execute("INSERT INTO pending_notices (kind, to_party, item_id, detail, created_at) VALUES ('forked', 'ses_fork', ?, '', '2026-12-19T00:00:00+09:00')", (row,))
+    (kept,) = pending_notice_service.keep_notices(database, [Notice(NoticeKind.ANSWERED, "ses_a", row)])
+    assert [pending.id for pending in pending_notice_service.owed_notices(database)] == [kept.id]

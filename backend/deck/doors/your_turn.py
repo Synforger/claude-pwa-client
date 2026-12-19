@@ -1,22 +1,28 @@
-"""The picture of "your turn" for the operator: the subtasks that wait for the operator in every book, each with its way from the goal
-and in the one order of what to do (`rules/priority_order.py`, put together over the books by `order_key`); the answered ones of the last week, which stay with their answer; and the rows that
+"""The picture of "your turn" for the operator: the questions that wait for the operator in every book (a task that waits on them, and a request
+made for them, the form a question had before it moved to the task), each with its way from the goal and in the one order of what to do
+(`rules/priority_order.py`, put together over the books by `order_key`); the answered ones of the last week, which stay with their answer; and the rows that
 are put forward by the tabs for the operator to decide (`proposals`, see `doors/proposal_view.py`). The count on the band also holds the sittings of the changes a tab
 made on its own that the operator has not seen (`changed_count`, `rules/review_lines.py`). Reads only. Used by `routes/deck_operator.py` and by the `deck` channel (the count on the band).
 """
 from __future__ import annotations
 
+from datetime import datetime
 from typing import Any, Sequence
 
 from backend.deck.doors.book_reader import path_of
 from backend.deck.doors.proposal_view import proposals_json
 from backend.deck.doors.row_view import row_json
+from backend.deck.event import Event
+from backend.deck.item import Item
 from backend.deck.rules.answered_window import is_shown
 from backend.deck.rules.dates import parse_time
 from backend.deck.rules.priority_order import order_heads, priority_order
+from backend.deck.rules.question_rules import answer_is_shown, is_open_question
+from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.review_lines import sitting_count
 from backend.deck.service import read_service, review_service
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, EventKind, Level, State, WriterKind
+from backend.deck.vocabulary import OPERATOR, Level, State
 
 FAR_DAY = "9999-12-31"
 # A row with no place in its book's order (put away for someday) goes after every row that has one: it is judged as blocked
@@ -28,8 +34,9 @@ NO_PLACE_RANK = 2**31 - 1
 def order_key(head: tuple[int, int], rank: int | None, item: dict[str, Any]) -> list[Any]:
     """The key that puts the open rows of every book in the one order of what to do, to be compared part by part:
     `[blocked (0/1), no deadline within 3 days (0/1), rank in its own book, due day (`FAR_DAY` when none), book, id]`.
-    The first two parts are `rules/priority_order.py`'s, so a blocked row of one book is below an unblocked row of another."""
-    return [*head, NO_PLACE_RANK if rank is None else rank, item["due"] or FAR_DAY, item["book"], item["id"]]
+    The first two parts are `rules/priority_order.py`'s, so a blocked row of one book is below an unblocked row of another. The due day of a
+    task that asks is the day its question is due (`question_due`), not the task's own."""
+    return [*head, NO_PLACE_RANK if rank is None else rank, item.get("question_due") or item["due"] or FAR_DAY, item["book"], item["id"]]
 
 
 def _events_by_row(database: DeckDatabase) -> dict[int, list]:
@@ -38,6 +45,26 @@ def _events_by_row(database: DeckDatabase) -> dict[int, list]:
     for event in read_service.events_of(database):
         found.setdefault(event.item_id, []).append(event)
     return found
+
+
+def _entry(book: str, item: Item, labels: dict[int, Any], by_id: dict[int | None, Item], ranks: dict[int | None, int]) -> dict[str, Any]:
+    """The row as the screen reads it, with its way from the goal."""
+    return {"item": row_json(book, item, labels.get(item.id or 0, ()), rank=ranks.get(item.id)), "path": path_of(item, by_id)}
+
+
+def _is_answered_candidate(item: Item) -> bool:
+    """Whether the row may stand in the answered group: a request made for the operator that is done, or a task that holds an answer
+    (the time of the answer decides, `_answer_is_shown`); a row that still waits for them is not."""
+    if item.state is State.PROVISIONAL or is_open_question(item):
+        return False
+    if item.level is Level.SUBTASK:
+        return item.assignee == OPERATOR and item.state is State.DONE
+    return item.level is Level.TASK and not is_blank(item.answer)
+
+
+def _answer_is_shown(item: Item, events: Sequence[Event], now: datetime) -> bool:
+    """Whether the answered row `item` (a request done, or a task whose question was answered) is still in its group at `now`."""
+    return is_shown(item, events, now) if item.level is Level.SUBTASK else answer_is_shown(item, events, now)
 
 
 def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
@@ -58,18 +85,17 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
         ranks = {item.id: place for place, item in enumerate(priority_order(items, links, today))}
         heads = order_heads(items, links, today)
         now = parse_time(database.now())
-        records = _events_by_row(database) if now is not None and any(item.state is State.DONE for item in items) else {}
+        answered_ids = {item.id for item in items if _is_answered_candidate(item)}
+        records = _events_by_row(database) if now is not None and answered_ids else {}
         for item in items:
-            asked = {"item": row_json(name, item, labels.get(item.id or 0, ()), rank=ranks.get(item.id)), "path": path_of(item, by_id)}
             if item.state is State.PROVISIONAL:
                 continue
-            if item.assignee == OPERATOR and item.level is Level.SUBTASK:
-                if item.state is State.DONE:
-                    if now is None or is_shown(item, records.get(item.id or 0, ()), now):
-                        answered.append(asked)
-                elif item.state not in CLOSED_STATES:
-                    asked["order_key"] = order_key(heads.get(item.id, NO_PLACE_HEAD), ranks.get(item.id), asked["item"])
-                    open_rows.append(asked)
+            if is_open_question(item):
+                asked = _entry(name, item, labels, by_id, ranks)
+                asked["order_key"] = order_key(heads.get(item.id, NO_PLACE_HEAD), ranks.get(item.id), asked["item"])
+                open_rows.append(asked)
+            elif item.id in answered_ids and (now is None or _answer_is_shown(item, records.get(item.id or 0, ()), now)):
+                answered.append(_entry(name, item, labels, by_id, ranks))
         proposals.extend(proposals_json(name, database, items, labels))
     open_rows.sort(key=lambda row: row["order_key"])
     answered.sort(key=lambda row: row["item"]["updated_at"], reverse=True)

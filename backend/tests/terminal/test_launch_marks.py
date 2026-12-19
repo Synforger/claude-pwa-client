@@ -14,6 +14,7 @@ import pytest
 
 import backend.routes.agent_messages as am
 import backend.terminal.first_message as fm
+import backend.terminal.receipt as receipt
 import backend.terminal.runner as runner
 from backend.terminal import input_ready
 from backend.terminal.pty_discover import PaneState
@@ -82,10 +83,13 @@ def test_l2_a_send_while_the_restored_launch_is_in_flight_is_held_and_not_typed(
         assert fm.holds_messages(SID)
         input_ready.mark_ready(SID)
 
-        async def nothing(*_a, **_k):
+        async def screen_up(*_a, **_k):
             return True
-        monkeypatch.setattr("backend.terminal.receipt.deliver_to_woken", nothing)
-        monkeypatch.setattr("backend.terminal.receipt.wait_for_claude_screen", nothing)
+
+        async def delivered(*_a, **_k):
+            return receipt.Taken(receipt.Stage.DELIVERED, {"ok": True})
+        monkeypatch.setattr("backend.terminal.receipt.deliver_to_woken", delivered)
+        monkeypatch.setattr("backend.terminal.receipt.wait_for_claude_screen", screen_up)
         await asyncio.gather(*fm._typers.values())
     _run(scenario())
     assert answer["launched"] is True and answer["hold_id"]

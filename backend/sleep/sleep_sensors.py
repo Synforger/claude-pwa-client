@@ -98,21 +98,35 @@ def _fold_line(facts: RecordFacts, raw: bytes) -> None:
         logger.debug("sleep: a line of a record could not be parsed")
 
 
-def last_activity(record: Path, scanned: RecordFacts) -> float:
-    """When the conversation last did anything (unix seconds): the newest row time of the record (`scanned`, its
-    facts) and of the records of its sub-agents (= the `subagents/` folder named like the record, next to it). A
-    record with no row time counts by its modification time."""
-    newest = _activity_of(record, scanned)
+def last_activity(record: Path, scanned: RecordFacts) -> float | None:
+    """When the conversation last did anything that keeps a tab awake (unix seconds): the newest row time of the
+    record (`scanned`, its facts) and of the records of its sub-agents, without the rows of a warm's turn that went as
+    asked (`RecordFacts.last_real_row_at`). None when the record has rows with a time but no other than a warm's;
+    one with no row time at all counts by its modification time."""
+    return last_activities(record, scanned)[0]
+
+
+def last_activities(record: Path, scanned: RecordFacts) -> tuple[float | None, float]:
+    """`last_activity`, and with it when the conversation last wrote any row, a warm's too (= what the account
+    fallback reads as the age of the prompt cache). The sub-agents' records are read once for both."""
+    real, anything = _activities_of(record, scanned)
     for path in record.with_suffix("").joinpath("subagents").rglob("*.jsonl"):
         try:
-            newest = max(newest, _activity_of(path, record_facts_of(path)))
+            sub_real, sub_any = _activities_of(path, record_facts_of(path))
         except OSError:
             continue
-    return newest
+        real = sub_real if real is None else real if sub_real is None else max(real, sub_real)
+        anything = max(anything, sub_any)
+    return real, anything
 
 
-def _activity_of(record: Path, scanned: RecordFacts) -> float:
-    return scanned.last_row_at if scanned.last_row_at is not None else record.stat().st_mtime
+def _activities_of(record: Path, scanned: RecordFacts) -> tuple[float | None, float]:
+    """The two times of one record: the newest row that is not a warm's (None when the rows it has are a warm's only)
+    and the newest row of any kind. A record with no row time counts by its modification time for both."""
+    if scanned.last_row_at is None:
+        modified = record.stat().st_mtime
+        return modified, modified
+    return scanned.last_real_row_at, scanned.last_row_at
 
 
 def _names_of(process: psutil.Process) -> tuple[str, ...]:
@@ -152,6 +166,12 @@ def process_tree(pid: int) -> tuple[ProcessNode, ...]:
         return ()
 
 
+def _quiet_since(activity: float | None, started: float) -> float | None:
+    """Minutes since `activity`, or since `started` (the claude's start or the tab's last waking) when that is later;
+    None when there is no activity to count from."""
+    return (time.time() - max(activity, started)) / 60 if activity is not None else None
+
+
 def _turn_open(session_id: str) -> bool:
     """Whether claude is answering or a message waits in its queue. This is what the hooks tell (= the last one is not
     a `Stop`, or a `UserPromptSubmit` came after it), read from the state they and the record leave: the busy flag
@@ -186,13 +206,14 @@ def gather(session_id: str, minutes: int, by_hand: bool = False, stopped_by_limi
     record = jsonl_watcher.get_jsonl_for(session_id)
     try:
         scanned = record_facts_of(record) if record is not None else None
-        activity = last_activity(record, scanned) if record is not None and scanned else None
+        activity, row_activity = last_activities(record, scanned) if record is not None and scanned else (None, None)
         started = max(_woken_at.get(session_id, 0.0), claude_started_at(pid))
-        since = max(activity, started) if activity is not None else None
-        quiet = (time.time() - since) / 60 if since is not None else None
+        quiet = _quiet_since(activity, started)
+        row_quiet = _quiet_since(row_activity, started)
     except OSError:
-        scanned, activity, started, quiet = None, None, 0.0, None
+        scanned, activity, started, quiet, row_quiet = None, None, 0.0, None, None
     facts = dataclasses.replace(facts, record_found=quiet is not None, quiet_minutes=quiet,
+                                last_row_quiet_minutes=row_quiet,
                                 answered_since_start=activity > started if activity is not None else None)
     if record is None or (not read_all and judge(facts, minutes, by_hand, stopped_by_limit, reported, ignoring)):
         return facts

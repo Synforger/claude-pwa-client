@@ -1,6 +1,7 @@
-// The band at the top of a conversation that is the fork of one question of "your turn": which question the conversation is for, and what the question says
-// (conclusion, recommendation, candidates, due). It is there from the moment the screen moves to the fork, before the claude of the fork has said a word, so
-// the old talk of the tab it was made from is never taken for the topic. Nothing is drawn for any other conversation.
+// The band at the top of a conversation the operator came to about one question of "your turn": which question the talk is about, and what the question says
+// (conclusion, recommendation, candidates, due). It is there from the moment the screen moves to the tab, before its claude has said a word, so the old talk of
+// the tab is never taken for the topic. It is drawn for the tab "to the conversation" moved to, until the screen leaves it, and for a fork Deck made before it stopped
+// making them. Nothing is drawn for any other conversation.
 
 import { useT } from '../../i18n/t.js'
 import { useQuestionBrief } from './useQuestionBrief.js'
@@ -11,6 +12,7 @@ export default function QuestionBand() {
   const brief = useQuestionBrief()
   if (!brief || !brief.title) return null
   const lines = [
+    ['question', brief.question, 'deck.question_band_question'],
     ['conclusion', brief.conclusion, 'deck.question_band_conclusion'],
     ['recommendation', brief.recommendation, 'deck.question_band_recommendation'],
     ['candidates', brief.candidates, 'deck.question_band_candidates'],

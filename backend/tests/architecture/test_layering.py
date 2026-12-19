@@ -2,7 +2,7 @@
 
 依存方向の真値 (= この test が法律):
 
-    L0: _common / _internal / observability / _generated / documents / push / speech / usage / fork / page_url / message_guards / link_preview / google_calendar / ide
+    L0: _common / _internal / observability / _generated / documents / push / speech / usage / fork / page_url / message_guards / link_preview / google_calendar / caldav / ide
         + jsonl の共有部品 (jsonl_tail / jsonl_predicates / jsonl_watcher / tab_records)
         + api_tabs の表・額・文脈の量・program が並べるタブの一覧 (api_tab_table / api_spend / context_tokens / log_throttle /
           api_tab_sources / api_tab_source_file)
@@ -12,7 +12,7 @@
         + permission_window.window_answer (= 画面から選びを読んで打つ。 terminal を読む)
     L2: jsonl      (= JSONL tail → SSE の出力口。 L0 / L1 を import 可)
         + api_tabs の記録・流れ・行 (= Claude Code の居ないタブの記録を jsonl と同じ形で流す。 jsonl を読む)
-    L3: routes / maintenance / rollover / sleep / cache_warm / accounts / account_fallback / account_hold / settings / limit_resume / error_resume / peers / child_watch / fork.lineage / main / cli / voice_call / device / ask / tickets / capacity / machine_load / tab_status / watchdog  (= orchestrator。 全層 import 可)
+    L3: routes / maintenance / rollover / sleep / cache_warm / accounts / account_fallback / account_hold / settings / limit_resume / error_resume / peers / child_watch / fork.lineage / main / cli / cli_spool / voice_call / device / ask / tickets / capacity / machine_load / tab_status / watchdog  (= orchestrator。 全層 import 可)
 
 歴史: jsonl ↔ terminal が相互 import で双方向結合し、 同じ状態を両側から書く構造が
 busy 誤表示 / 二重 spawn TOCTOU 系 bug の温床だった (= 2026-07-05 audit の層もつれ)。
@@ -49,6 +49,7 @@ LEVELS: dict[str, int] = {
     "deck.doors": 3,
     "deck.loops": 3,
     "google_calendar": 0,
+    "caldav": 0,
     "ide": 0,
     "api_tabs.api_tab_table": 0,
     "api_tabs.api_spend": 0,
@@ -85,9 +86,11 @@ LEVELS: dict[str, int] = {
     "tier_tabs": 3,
     "main": 3,
     "cli": 3,
+    "cli_spool": 3,
     "voice_call": 3,
     "ask": 3,
     "tickets": 3,
+    "remote_run": 3,
     "device": 3,
     "capacity": 3,
     "machine_load": 3,

@@ -13,7 +13,9 @@
     tabs    send <to> <file>     <file> の中身を <to> へ送る。 <to> は、 タブの id > 外向きの名前 > タブの名前 の順に解く
                                  (= 外向きの名前は、 その名前の階層で働くタブへ。 複数ならその階層に置かれたタブ、 無ければ子でない
                                  ただ 1 つのタブ、 決まらなければ id を並べて断る)。
-                                 別の機械のタブは `<相手の名前>:<タブの id か名前>`
+                                 別の機械のタブは `<相手の名前>:<タブの id か名前>`。 backend が答えない間は、 宛先が id なら
+                                 預けて (= `backend/cli_spool/`) 終了コード 0 で返り、 backend が戻ったら届く。 タブの名前の宛先と
+                                 `--operator-said` つきは預けずに誤りで返す
     tabs    send <to> <file> --operator-said
                                  同じ送信に、 このタブで操作者が最後に打った発話を付ける
     tabs    send <to> <file> --no-work
@@ -43,6 +45,11 @@
                                  the load line is the settings file `load-line.toml`'s, and its state is the one the
                                  client's load watch decided and wrote; this command only reads it.
                                  --machine は機械の負荷だけを backend に訊かずに出す。 使い方: `backend/cli/capacity.py`)
+    tabs    remote-run <machine> --repo <name> --ref <commit> --label <label> [--timeout-minutes N] [--cwd <folder>] -- <command...>
+                                 run a command on the other machine at a commit that is pushed, and wait; ends with its exit code, or 75 (not started), 77 (refused) or 70 (lost) (usage: `backend/cli/remote_run.py`)
+    tabs    wait-load "<線の下に戻ったら何をするか>"
+                                 負荷が線の下に戻ったら、 その文でこのタブを起こしてもらう (= backend が止まっていても頼める。
+                                 使い方: `backend/cli/wait_load.py`)
     tabs    ticket <show|mine> ...
                                  read the tickets kept before Deck took the requests over (usage: `backend/cli/ticket.py`); the words that wrote (new, add, ask, pass, withdraw, close) are refused
     tabs    status             one line on this tab's child tabs, counted now (usage: `backend/cli/tab_status.py`)
@@ -79,10 +86,12 @@
                                  メモが作業中のまま入力待ちの子には `← 報告なしで止まっている` が付く。 --summary は 1 行
                                  (= その子の数を `静か` と数える)
     tabs    report <done|stuck> <本文の file>
-                                 子のタブから親のタブへ結果を返し、 メモの状態を「完了」 か「詰まり」 にする
+                                 子のタブから親のタブへ結果を返し、 メモの状態を「完了」 か「詰まり」 にする。 backend が答えない
+                                 間は報告を預けて (= 親の id は `PWA_PARENT_SID`、 無ければメモの `- 親のタブ:` の行) 終了コード 0 で返り、
+                                 backend が戻ったら親へ届く
     tabs    close <子の id | fork の id> [--force]
                                  このタブが立てた子を閉じ、 そのメモを消す。 作業中の子は --force の時だけ閉じる。
-                                 このタブの問いのために Deck が作った fork (= `tabs deck ask` の後に立つ) も閉じる:
+                                 前に Deck がこのタブの問いのために作った fork (= 今の `tabs deck ask` は作らない) も閉じる:
                                  持つ行が閉じている (済・取りやめ・消えた) fork はそのまま、 開いている行の fork は
                                  --force の時だけ (= 会話の記録は残る)
     tabs    rename <子の id> <題>
@@ -127,6 +136,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from datetime import date
 from pathlib import Path
 from typing import NamedTuple
 
@@ -138,9 +148,13 @@ from backend.child_watch.child_memo import (  # noqa: E402
 from backend.rollover.tool_shells import (  # noqa: E402
     ProcessRow, ToolShell, elapsed_text, own_tool_shell, seconds_of_elapsed, tool_shells)
 from backend.cli import ask as ask_command  # noqa: E402
+from backend.cli_spool.spool_judgement import REPORT, SEND  # noqa: E402
+from backend.cli_spool.spool_keep import keep_unanswered, names_a_tab_by_id  # noqa: E402
 from backend.cli.body_file import BodyFileUnreadable, read_body_file  # noqa: E402
 from backend.cli import capacity as capacity_command  # noqa: E402
+from backend.cli import wait_load as wait_load_command  # noqa: E402
 from backend.cli import child_account as child_account_command  # noqa: E402
+from backend.cli import remote_run as remote_run_command  # noqa: E402
 from backend.cli import rename as rename_command  # noqa: E402
 from backend.cli import tab_status as tab_status_command  # noqa: E402
 from backend.cli import child_start  # noqa: E402
@@ -396,8 +410,16 @@ def not_delivered_headline(code: str) -> str:
     return "届いたか確かめられていません" if code == UNCONFIRMED_CODE else "届いていません"
 
 
+#: The line that follows a send whose arrival could not be checked: the backend checks for at most 60 seconds, and a send
+#: the shell's own time limit cut off before it heard the answer is the same case.
+UNCONFIRMED_NOTE = ("Bash の時間切れなどで答えを受け取れなかった時も同じです。 宛先の会話に届いているかを確かめてから、 "
+                    "届いていなければ送り直してください")
+
+
 def not_delivered(code: str, message: str) -> int:
     print(f"tabs: {not_delivered_headline(code)} [{code}]: {message}", file=sys.stderr)
+    if code == UNCONFIRMED_CODE:
+        print(f"tabs: {UNCONFIRMED_NOTE}", file=sys.stderr)
     return 1
 
 
@@ -513,6 +535,8 @@ def send(to: str, file: Path, operator_said: bool = False, hands_work: bool = Tr
     if not hands_work:
         form["hands_work"] = "false"
     status, body = call("/agent-messages", form)
+    if status == 0:
+        return keep_send(form, body, hands_work)
     if status == 200 and isinstance(body, dict) and body.get("ok"):
         said = "操作者の発話つき" if body.get("operator_said") else "操作者の発話なし"
         if body.get("outbox"):
@@ -532,6 +556,22 @@ def send(to: str, file: Path, operator_said: bool = False, hands_work: bool = Tr
             print(f"操作者の発話は付きませんでした: {reason}。 要るなら、 操作者の言葉を本文に「」で写して送り直してください")
         return 0
     return not_delivered(*send_failure(status, body))
+
+
+def keep_send(form: dict, body: object, hands_work: bool) -> int:
+    """`send` when the backend gave no answer: the message is kept for the backend to deliver once it is back. Not kept: one
+    with the operator's words (they are the words of the moment), and one to a tab named by its name (the backend resolves
+    names, and does not answer)."""
+    code, message = send_failure(0, body)
+    if "operator_said" in form:
+        return not_delivered(code, f"操作者の発話はその時の物なので預けません。 {message}")
+    if not names_a_tab_by_id(form["to"]):
+        return not_delivered(code, f"backend が止まっている間は id で送ってください。 {message}")
+    kept = keep_unanswered(SEND, form["from"], form["to"], form["text"], message_id=form["message_id"], hands_work=hands_work)
+    if kept is None:
+        return not_delivered(code, message)
+    print(kept)
+    return 0
 
 
 def own_record() -> Path | None:
@@ -711,6 +751,22 @@ def children(summary: bool) -> int:
     return 0
 
 
+#: The line of a child's memo that names its parent (`new_child` writes it)
+PARENT_LINE = re.compile(r"^- 親のタブ: (\S+)", re.M)
+
+
+def offline_parent() -> str | None:
+    """The id of this child's parent when the backend cannot say: `PWA_PARENT_SID`, else the memo's `- 親のタブ:` line."""
+    if os.environ.get("PWA_PARENT_SID"):
+        return os.environ["PWA_PARENT_SID"]
+    try:
+        note = own_note()
+        found = PARENT_LINE.search(note.read_text(encoding="utf-8")) if note is not None else None
+    except (SystemExit, OSError, UnicodeDecodeError):
+        return None
+    return found.group(1) if found else None
+
+
 def report(kind: str, file: Path) -> int:
     """子のタブから親へ結果を返し、 メモの状態を書き換える (= 先に書き、 届かなければ元へ戻す)。"""
     me = os.environ.get("PWA_SID")
@@ -718,7 +774,8 @@ def report(kind: str, file: Path) -> int:
         return fail("report は子のタブ (= AGENT_CHILD=1) の中から打ちます")
     status, tabs = call("/sessions")
     mine = next((t for t in tabs if t.get("id") == me), None) if status == 200 and isinstance(tabs, list) else None
-    if mine is None or not mine.get("parent_id"):
+    parent_id = mine.get("parent_id") if mine is not None else offline_parent() if status == 0 else None
+    if not parent_id:
         return fail(f"親のタブが分かりません ({status})")
     try:
         text = read_body_file(file).strip()
@@ -731,20 +788,25 @@ def report(kind: str, file: Path) -> int:
     before = memo_state(note)
     if note is not None:
         save_memo_state(note, STATES[kind])
-    status, answer = call("/agent-messages", {"to": mine["parent_id"], "from": me, "text": body})
+    message_id = uuid.uuid4().hex
+    status, answer = call("/agent-messages", {"to": parent_id, "from": me, "text": body, "message_id": message_id})
     if not (status == 200 and isinstance(answer, dict) and answer.get("ok")):
+        if status == 0 and (kept := keep_unanswered(REPORT, me, parent_id, body, message_id=message_id, parent_state_before=before,
+                                                    reported_state=STATES[kind])) is not None:
+            print(kept)         # the memo keeps the state of the report: the backend puts it back if the parent never gets it
+            return 0
         # Put the state back, unless something else set it meanwhile: a report that did not arrive must not leave the
         # child marked as done, and a state the backend or the agent wrote since is not ours to undo.
         if note is not None and before != UNKNOWN and memo_state(note) == STATES[kind]:
             save_memo_state(note, before)
         code, message = send_failure(status, answer)
         return fail(f"親へ{not_delivered_headline(code)} [{code}]: {message}")
-    print(f"届きました: 親のタブ {mine['parent_id']} ({STATES[kind]})")
+    print(f"届きました: 親のタブ {parent_id} ({STATES[kind]})")
     return 0
 
 
 def split_fork_mark(mark: str) -> tuple[str, int] | None:
-    """Deck が作った fork の印 `deck_fork` (= `<帳面>:<行の番号>`) の分け方。 backend の `fork_door.split_fork_mark` と同じ
+    """Deck が作った fork の印 `deck_fork` (= `<帳面>:<行の番号>`) の分け方。 backend の `fork_patrol.split_fork_mark` と同じ
     (= 試験が同じ答えを返すことを確かめる。 CLI は backend の口の module を import しない)。 印でなければ None。"""
     book, _, number = mark.rpartition(":")
     return (book, int(number)) if book and number.isdigit() else None
@@ -789,13 +851,13 @@ def decide_fork_close(fork: str, mark: str, force: bool) -> tuple[str | None, st
 
 
 def close_child(child: str, force: bool) -> int:
-    """このタブが立てた子か、 このタブの問いのために Deck が作った fork を閉じる (= `DELETE /sessions/<id>`。 会話の記録は残る)。"""
+    """このタブが立てた子か、 前に Deck がこのタブの問いのために作った fork を閉じる (= `DELETE /sessions/<id>`。 会話の記録は残る)。"""
     tabs, why = my_tabs()
     if tabs is None:
         return fail(f"子の一覧を取れません: {why}")
     tab = next((t for t in tabs if t["id"] == child), None)
     if tab is None or not (tab.get("child") or tab.get("deck_fork")):
-        return fail(f"{child} はこのタブが立てた子ではありません (= 閉じられるのは自分の子と、 自分の問いのために Deck が作った fork だけ)")
+        return fail(f"{child} はこのタブが立てた子ではありません (= 閉じられるのは自分の子と、 前に Deck が自分の問いのために作った fork だけ)")
     if tab.get("child"):
         tier = my_tier()
         closed_as = memo_state(child_note(tier, child) if tier else None)
@@ -867,6 +929,33 @@ def hands_over(text: str) -> bool:
     return any(line.startswith(heading) for line in text.splitlines() for heading in HANDOVERS)
 
 
+#: 段の log.md の名前 (= 段の folder の直下で、 隣に journal/ が在る。 タスクの work/<id>/log.md は隣に journal/ を持たない)
+TIER_LOG = "log.md"
+#: 段の log.md の 1 件の見出し (= `## YYYY-MM-DD HH:MM`)
+LOG_ENTRY = re.compile(r"^## (\d{4}-\d{2}-\d{2}) \d{2}:\d{2}")
+#: 段の log.md の 1 件が引き継ぎになる行 (= 締めの回の番号と、 次の会話が読み上げる次の 1 手)
+LOG_TURN = "- 回:"
+LOG_NEXT = "- 次の 1 手:"
+
+
+def is_tier_log(path: Path) -> bool:
+    """Whether `path` is a tier's log.md (= the folder beside it holds `journal/`)."""
+    return path.name == TIER_LOG and (path.parent / "journal").is_dir()
+
+
+def log_hands_over(text: str, today: str) -> bool:
+    """Whether a tier's log.md holds an entry headed with `today` (`YYYY-MM-DD`) that has both `- 回:` and `- 次の 1 手:`."""
+    entries: list[list[str]] = []
+    for line in text.splitlines():
+        heading = LOG_ENTRY.match(line)
+        if heading:
+            entries.append([heading.group(1)])
+        elif entries:
+            entries[-1].append(line.strip())
+    return any(entry[0] == today and any(line.startswith(LOG_TURN) for line in entry[1:])
+               and any(line.startswith(LOG_NEXT) for line in entry[1:]) for entry in entries)
+
+
 def written_paths(record: Path) -> list[Path]:
     """この会話が file を書く道具で書いた path (= 書いた順、 重なりなし)。"""
     found: list[Path] = []
@@ -906,9 +995,9 @@ def git(folder: Path, *args: str) -> tuple[int, str]:
 def not_handed_over() -> str | None:
     """この会話の締めが済んでいない理由 (= 済んでいれば None)。
 
-    見るのは 2 つ ― この会話が書いた journal に `## 今の状態と次の 1 手` (旧い形は `## 入れ替えの時点`) が在る /
-    その file に commit していない
-    変更が無い。 作業木全体の汚れは見ない (= 同じ clone を使う別のタブの書きかけで、 このタブの締めが止まらないように)。
+    見るのは 2 つ ― この会話が書いた journal に `## 今の状態と次の 1 手` (旧い形は `## 入れ替えの時点`) が在るか、
+    この会話が書いた段の log.md に今日の見出しで `- 回:` と `- 次の 1 手:` を持つ 1 件が在る (= 締めを log.md へ移す間は
+    両方を数える) / その file に commit していない変更が無い。 作業木全体の汚れは見ない (= 同じ clone を使う別のタブの書きかけで、 このタブの締めが止まらないように)。
     push は見ない: 起動し直すのは同じ機械の同じ clone なので、 commit した journal は次の会話がそのまま読み、
     push は次の会話の締めが運ぶ。 push の失敗や push 先の無い repo で起動し直しを止めると、 60% を超えた会話が
     人の手を待って動かなくなる。
@@ -918,18 +1007,24 @@ def not_handed_over() -> str | None:
         return "この会話の記録が見つかりません (= CLAUDE_CODE_SESSION_ID)。 締めが済んだかを確かめられません"
     if os.environ.get("AGENT_CHILD"):
         return child_not_handed_over(record)
-    journals = [path for path in written_journals(record) if path.is_file()]
-    handed = [path for path in journals if hands_over(path.read_text(encoding="utf-8", errors="replace"))]
+    today = date.today().isoformat()
+    written = [path for path in written_paths(record) if path.is_file()]
+    journals = [path for path in written if JOURNAL.search(str(path))]
+    logs = [path for path in written if is_tier_log(path)]
+    handed = [path for path in written
+              if (path in journals and hands_over(path.read_text(encoding="utf-8", errors="replace")))
+              or (path in logs and log_hands_over(path.read_text(encoding="utf-8", errors="replace"), today))]
     if not handed:
-        return (f"この会話が書いた journal に `{HANDOVER}` がありません"
-                + (f" (= 書いた journal: {', '.join(str(p) for p in journals)})" if journals else " (= journal をまだ書いていない)")
-                + "。 締めの Step 2 で journal を書いてから打ってください")
+        shown = journals + logs
+        return (f"この会話が書いた journal に `{HANDOVER}` が無く、 段の log.md に今日の `{LOG_TURN}` と `{LOG_NEXT}` を持つ 1 件もありません"
+                + (f" (= 書いた物: {', '.join(str(p) for p in shown)})" if shown else " (= journal も段の log.md もまだ書いていない)")
+                + "。 締めの Step 2 で書いてから打ってください")
     journal = handed[-1]
     code, dirty = git(journal.parent, "status", "--porcelain", "--", journal.name)
     if code != 0:
-        return f"journal の repo を読めません: {journal}"
+        return f"引き継ぎの file の repo を読めません: {journal}"
     if dirty:
-        return f"journal を commit していません: {journal} (= 締めの Step 3)"
+        return f"引き継ぎの file を commit していません: {journal} (= 締めの Step 3)"
     return None
 
 
@@ -1055,6 +1150,10 @@ def main(argv: list[str]) -> int:
         return ask_command.run(argv[1:], call, BASE)
     if argv[:1] == ["capacity"]:
         return capacity_command.run(argv[1:], call, hidden_tab_names, viewer_session)
+    if argv[:1] == ["remote-run"]:
+        return remote_run_command.run(argv[1:], call)
+    if argv[:1] == ["wait-load"]:
+        return wait_load_command.run(argv[1:])
     if argv[:1] == ["rename"]:
         return rename_command.run(argv[1:], call)
     if argv[:1] == ["ide"]:
