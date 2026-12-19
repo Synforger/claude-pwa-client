@@ -276,6 +276,7 @@ backend/message_guards/wake_watch.py | backend/tests/message_guards/test_wake_wa
 backend/peers/outbox_flush.py | backend/tests/peers/test_outbox_flush.py | Kept messages are sent oldest first when the machine answers, and the sender is told what became of each one.
 backend/peers/outbox_judgement.py | backend/tests/peers/test_outbox_judgement.py | A kept message is dropped only on a lasting refusal or after 72 hours, and the notice says why.
 backend/peers/outbox_notify.py | backend/tests/peers/test_outbox_notify_stop.py | A notice about a kept message cut by a stop is not an error.
+backend/peers/outbox_notify.py | backend/tests/peers/test_outbox_notify.py | A sender whose claude runs is told of every outcome of its kept message; a sleeping sender or one with no claude is told by the messages kept for it only when the message was refused or expired, and not when it arrived.
 backend/peers/peer_call.py | backend/tests/peers/test_peer_call.py | A call to another machine tells a request that was never sent from one that got no answer.
 backend/peers/peer_health.py | backend/tests/peers/test_peer_health.py | Why and since when another machine does not answer is recorded and told to the sender.
 backend/peers/peer_health_judgement.py | backend/tests/peers/test_peer_down_notice.py | The operator gets one push when another machine has not answered for ten minutes and one when it answers again, and a restart sends no second one.
