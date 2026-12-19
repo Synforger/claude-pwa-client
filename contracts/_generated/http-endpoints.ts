@@ -1119,6 +1119,64 @@ export interface GetAgentMessagesTicketsResponse {
   tickets: (Record<string, unknown>)[]
 }
 
+/** POST /agent-messages/remote-runs request body */
+export interface PostAgentMessagesRemoteRunsRequest {
+  /** a name in <platform root>/manifest/repos.toml */
+  repo: string
+  /** a commit: 7 to 40 hexadecimal digits */
+  ref: string
+  /** [a-z0-9][a-z0-9:_-]{0,39} */
+  label: string
+  /** the command and its arguments, run with no shell */
+  command: string[]
+  /** a folder of the repository, relative to its root, to run the command in (optional; the root when it is left out) */
+  cwd?: string | null
+}
+
+/** POST /agent-messages/remote-runs response */
+export interface PostAgentMessagesRemoteRunsResponse {
+  /** 32 hexadecimal digits */
+  run_id: string
+}
+
+/** GET /agent-messages/remote-runs/{run_id} response */
+export interface GetAgentMessagesRemoteRunsRunIdResponse {
+  /** lost = this backend stopped while the run went, or no run of this process holds it */
+  state: "running" | "done" | "lost"
+  /** the command's exit code (a signal as 128 + the signal; 127 for a command that could not be started); null until done */
+  exit_code?: number | null
+  /** the last 200 lines of the log; empty while the run goes */
+  tail: string
+  /** the log's absolute path on the machine that runs the command */
+  log_path: string
+}
+
+/** POST /remote-runs/{machine} request body */
+export interface PostRemoteRunsMachineRequest {
+  repo: string
+  ref: string
+  label: string
+  command: string[]
+  cwd?: string | null
+}
+
+/** POST /remote-runs/{machine} response */
+export interface PostRemoteRunsMachineResponse {
+  run_id: string
+}
+
+/** GET /remote-runs/{machine}/{run_id} response */
+export interface GetRemoteRunsMachineRunIdResponse {
+  /** lost = this backend stopped while the run went, or no run of this process holds it */
+  state: "running" | "done" | "lost"
+  /** the command's exit code (a signal as 128 + the signal; 127 for a command that could not be started); null until done */
+  exit_code?: number | null
+  /** the last 200 lines of the log; empty while the run goes */
+  tail: string
+  /** the log's absolute path on the machine that runs the command */
+  log_path: string
+}
+
 /** GET /deck/books response */
 export interface GetDeckBooksResponse {
   ok: boolean

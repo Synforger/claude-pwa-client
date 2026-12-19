@@ -1,7 +1,8 @@
 """One call to another machine's backend (`agent_message_peers`), and what came back.
 
 Used by `routes/agent_messages.py` (the tab list and a message handed over directly), `peer_patrol.py` (the watch),
-`outbox_flush.py` (a kept message sent again) and `backend/tickets/ticket_relay.py` (a ticket's commands).
+`outbox_flush.py` (a kept message sent again), `backend/tickets/ticket_relay.py` (a ticket's commands) and
+`backend/remote_run/relay.py` (a command run on the other machine).
 """
 from __future__ import annotations
 
@@ -35,6 +36,8 @@ PEER_TABS_PATH = "/agent-messages/tabs"
 TICKETS_PATH = "/agent-messages/tickets"
 # The door that lists the tickets a tab of the calling machine holds, each as one line of its list.
 TICKETS_HELD_PATH = f"{TICKETS_PATH}/held"
+# The doors a command run for another machine crosses by (`tabs remote-run`: `POST` the request here, `GET <path>/<run id>`).
+REMOTE_RUNS_PATH = "/agent-messages/remote-runs"
 
 
 @dataclass(frozen=True)

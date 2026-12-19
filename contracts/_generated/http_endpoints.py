@@ -906,6 +906,56 @@ class GetAgentMessagesTicketsResponse(BaseModel):
     tickets: list[dict[str, Any]]
 
 
+class PostAgentMessagesRemoteRunsRequest(BaseModel):
+    """POST /agent-messages/remote-runs request body"""
+    model_config = ConfigDict(extra="forbid")
+    repo: str  # a name in <platform root>/manifest/repos.toml
+    ref: str  # a commit: 7 to 40 hexadecimal digits
+    label: str  # [a-z0-9][a-z0-9:_-]{0,39}
+    command: list[str]  # the command and its arguments, run with no shell
+    cwd: Optional[str] = None  # a folder of the repository, relative to its root, to run the command in (optional; the root when it is left out)
+
+
+class PostAgentMessagesRemoteRunsResponse(BaseModel):
+    """POST /agent-messages/remote-runs response"""
+    model_config = ConfigDict(extra="forbid")
+    run_id: str  # 32 hexadecimal digits
+
+
+class GetAgentMessagesRemoteRunsRunIdResponse(BaseModel):
+    """GET /agent-messages/remote-runs/{run_id} response"""
+    model_config = ConfigDict(extra="forbid")
+    state: Literal["running", "done", "lost"]  # lost = this backend stopped while the run went, or no run of this process holds it
+    exit_code: Optional[int] = None  # the command's exit code (a signal as 128 + the signal; 127 for a command that could not be started); null until done
+    tail: str  # the last 200 lines of the log; empty while the run goes
+    log_path: str  # the log's absolute path on the machine that runs the command
+
+
+class PostRemoteRunsMachineRequest(BaseModel):
+    """POST /remote-runs/{machine} request body"""
+    model_config = ConfigDict(extra="forbid")
+    repo: str
+    ref: str
+    label: str
+    command: list[str]
+    cwd: Optional[str] = None
+
+
+class PostRemoteRunsMachineResponse(BaseModel):
+    """POST /remote-runs/{machine} response"""
+    model_config = ConfigDict(extra="forbid")
+    run_id: str
+
+
+class GetRemoteRunsMachineRunIdResponse(BaseModel):
+    """GET /remote-runs/{machine}/{run_id} response"""
+    model_config = ConfigDict(extra="forbid")
+    state: Literal["running", "done", "lost"]  # lost = this backend stopped while the run went, or no run of this process holds it
+    exit_code: Optional[int] = None  # the command's exit code (a signal as 128 + the signal; 127 for a command that could not be started); null until done
+    tail: str  # the last 200 lines of the log; empty while the run goes
+    log_path: str  # the log's absolute path on the machine that runs the command
+
+
 class GetDeckBooksResponse(BaseModel):
     """GET /deck/books response"""
     model_config = ConfigDict(extra="forbid")
@@ -1957,6 +2007,10 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/agent-messages/tickets/held"): "agent",
     ("main", "GET", "/agent-messages/tickets/{ticket}"): "agent",
     ("main", "GET", "/agent-messages/tickets"): "agent",
+    ("main", "POST", "/agent-messages/remote-runs"): "agent",
+    ("main", "GET", "/agent-messages/remote-runs/{run_id}"): "agent",
+    ("main", "POST", "/remote-runs/{machine}"): "agent",
+    ("main", "GET", "/remote-runs/{machine}/{run_id}"): "agent",
     ("main", "GET", "/deck/books"): "agent",
     ("main", "GET", "/deck/items"): "agent",
     ("main", "GET", "/deck/items/{book}/{item}"): "agent",

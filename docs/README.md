@@ -28,6 +28,7 @@ claude-pwa-client を **インストールして使うため**の文書です。
 | pdf・Office・tif・md を、 path のタップで頁として開きたい | [reference/documents.md](reference/documents.md) |
 | Claude の返事に、 グラフや図をその場で出させたい | [reference/figures.md](reference/figures.md) |
 | タブの中の Claude どうしで連絡させたい | [reference/agent-messages.md](reference/agent-messages.md) |
+| 試験や build を、 もう 1 台の機械で push 済みの commit のまま流したい | [reference/remote-run.md](reference/remote-run.md) |
 | VS Code からタブに話して、 コードの行を開かせたり色を付けさせたりしたい | [reference/ide.md](reference/ide.md) |
 | 別のタブへの頼みと操作者への問いを、 行として残して回したい | [reference/deck.md](reference/deck.md) (票は畳みました。 閉じた票の記録の読み方は [reference/tickets.md](reference/tickets.md)) |
 | Deck の週に、 帳面ごとの Google カレンダーの予定を出したい | [reference/deck.md](reference/deck.md#予定) |

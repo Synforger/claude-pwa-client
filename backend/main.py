@@ -138,6 +138,7 @@ import backend.routes.subagents as subagents_routes  # noqa: E402
 import backend.routes.deck as deck_routes  # noqa: E402
 import backend.routes.deck_operator as deck_operator_routes  # noqa: E402
 import backend.routes.tickets as tickets_routes  # noqa: E402
+import backend.routes.remote_run as remote_run_routes  # noqa: E402
 import backend.routes.tier_tabs as tier_tabs_routes  # noqa: E402
 import backend.routes.tier_close as tier_close_routes  # noqa: E402
 import backend.routes.usage_cost as usage_cost_routes  # noqa: E402
@@ -575,6 +576,7 @@ app.include_router(subagents_routes.router)
 app.include_router(deck_routes.router)
 app.include_router(deck_operator_routes.router)
 app.include_router(tickets_routes.router)
+app.include_router(remote_run_routes.router)
 app.include_router(tier_tabs_routes.router)
 app.include_router(tier_close_routes.router)
 app.include_router(unified_stream_routes.router)
