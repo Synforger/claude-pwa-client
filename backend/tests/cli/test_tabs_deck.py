@@ -40,7 +40,9 @@ def test_the_words_make_the_call_the_doors_expect() -> None:
     assert plan("link", "3", "depends", "--external", "shared")[2]["external_db"] == "shared"
     assert plan("reorder", "root", "2", "1")[2] == {"tab": "ses_a", "parent_id": None, "ids": [2, 1]}
     assert plan("unlabel", "3", "a b")[:2] == ("DELETE", "/deck/items/{book}/3/labels/a%20b?tab=ses_a")
-    assert plan("ask", "Pick?", "--under", "9", "--due", "2026-12-20")[2]["fields"]["assignee"] == "operator"
+    assert plan("ask", "Pick?", "--under", "9", "--due", "2026-12-20", "--recommendation", "a", "--candidates", "a,b") == (
+        "POST", "/deck/items/{book}/9/ask", {"tab": "ses_a", "question": "Pick?", "recommendation": "a", "due": "2026-12-20",
+                                             "candidates": ["a", "b"], "needs_human": False})
 
 
 def test_the_words_of_a_proposal_make_the_calls_of_the_proposal_doors() -> None:
@@ -289,9 +291,10 @@ def test_ask_names_the_row_it_is_a_decision_of_and_is_refused_without_one_with_o
         with pytest.raises(BadWords, match="^ask_under_missing: .*--under"):
             plan_of("ask", words, "t", None)
     plain = plan_of("ask", ["Spend?", "--under", "5", "--due", "2099-12-01"], "t", None)
-    assert "needs_human" not in plain.body["fields"] and plain.body["fields"]["parent_id"] == 5
-    under = plan_of("ask", ["Spend?", "--box3", "--under", "5", "--due", "2099-12-01"], "t", None)
-    assert (under.path, under.body["fields"]["needs_human"]) == ("/deck/items", True)
+    assert plain.body["needs_human"] is False and plain.path == "/deck/items/{book}/5/ask"
+    assert (plain.body["recommendation"], plain.body["candidates"]) == ("", [])
+    under = plan_of("ask", ["Spend?", "--box3", "--under", "5", "--due", "2099-12-01", "--conclusion", "Yes"], "t", None)
+    assert (under.path, under.body["needs_human"], under.body["conclusion"]) == ("/deck/items/{book}/5/ask", True, "Yes")
     with pytest.raises(BadWords):
         plan_of("add", ["task", "T", "--box3"], "t", None)
 
@@ -371,11 +374,12 @@ def test_a_decision_asked_with_the_words_shows_on_the_operators_screen_and_its_a
     assert (code, err) == (0, "") and "操作者に訊きました" in out
     turn = deck_env.screen.get("/deck/operator/your-turn").json()
     (waiting,) = [entry["item"] for entry in turn["open"]]
-    assert waiting["title"] == "Which one?" and waiting["counterpart_tab"] == "ses_deck"
+    assert waiting["title"] == "Questions for the operator" and waiting["wait_condition"] == "Which one?" and waiting["counterpart_tab"] == "ses_deck"
+    assert (waiting["state"], waiting["waiting_on"], waiting["question_due"], waiting["due"]) == ("waiting", "operator", "2099-12-01", None)
     deck_env.screen.post("/deck/operator/answer", json={"book": "personal", "item_id": waiting["id"], "recommend": True})
     assert wait_for(lambda: deck_env.typed)
     code, out, _ = _run(call, capsys, "show", str(waiting["id"]))
-    assert "answer: A" in out
+    assert "answer: A" in out and "state: doing" in out and "waiting_on" not in out
     assert _run(call, capsys, "books")[1].strip() == "personal  (既定)"
 
 
@@ -455,7 +459,9 @@ def test_answer_with_operator_said_asks_the_backend_to_read_the_operators_words(
     code, _, err = _run(call, capsys, "answer", str(waiting["id"]), "no", "--operator-said")
     assert (code, err) == (0, "")
     (answered,) = deck_env.screen.get("/deck/operator/your-turn").json()["answered"]
-    assert (answered["item"]["answer"], answered["item"]["done_evidence"]) == ("no", "operator said: no, keep it")
+    assert (answered["item"]["answer"], answered["item"]["state"], answered["item"]["needs_human"]) == ("no", "doing", False)
+    record = _run(call, capsys, "record", str(waiting["id"]))[1]
+    assert "operator_said" in record and "no, keep it" in record
 
 
 def test_mine_says_which_rows_are_assigned_and_which_are_under_an_owned_project(deck_env, monkeypatch, capsys) -> None:

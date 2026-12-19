@@ -12,6 +12,7 @@ export default function QuestionBand() {
   const brief = useQuestionBrief()
   if (!brief || !brief.title) return null
   const lines = [
+    ['question', brief.question, 'deck.question_band_question'],
     ['conclusion', brief.conclusion, 'deck.question_band_conclusion'],
     ['recommendation', brief.recommendation, 'deck.question_band_recommendation'],
     ['candidates', brief.candidates, 'deck.question_band_candidates'],

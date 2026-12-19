@@ -6,12 +6,13 @@
 import { PATH_SEPARATOR } from './yourTurnRow.js'
 import { tierLabel } from './tierId.js'
 
-/** The sentence that says who asks what, and from where in the work (the goal down to the task the question is under). */
+/** The sentence that says who asks what, and from where in the work (the goal down to the task the question is under; a task that asks is named itself). */
 function askLine(row, t) {
   const who = row.tier ? tierLabel(row.tier, { withAgent: false }) : ''
   const where = row.way.map((step) => step.title).filter(Boolean).join(PATH_SEPARATOR)
-  const key = `deck.turn_sum_ask${who ? '_who' : ''}${where ? '_where' : ''}`
-  return t(key, { who, where, title: row.title })
+  const onTask = row.level === 'task' && row.question
+  const key = `deck.turn_sum_${onTask ? 'task_ask' : 'ask'}${who ? '_who' : ''}${where ? '_where' : ''}`
+  return t(key, { who, where, title: row.title, question: row.question })
 }
 
 /** The recommendation, the candidates and the days as sentences of one line, none for what the row does not hold. */

@@ -46,6 +46,7 @@ export default function YourTurnRow({ entry, tab, today, t }) {
     <article className={`deck-turn-row${row.state === 'waiting' ? ' deck-turn-row-waiting' : ''}`} data-testid="deck-row" data-book={row.book} data-item={row.id}>
       <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
       <RowHead row={row} onGo={go} lock={row.needsHuman ? t('deck.turn_human_mark') : undefined}>
+        {row.question && <span className="deck-turn-line deck-turn-question" data-testid="deck-row-question">{t('deck.turn_asks', { text: row.question })}</span>}
         {row.waiting && <span className="deck-turn-line" data-testid="deck-row-waiting">{t('deck.turn_waiting', { text: row.waiting })}</span>}
       </RowHead>
       <RowCells row={row} counterpart={counterpart} t={t} onGo={go} busy={opening} />

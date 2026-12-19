@@ -19,6 +19,8 @@ _FIELD_LINE = re.compile(rf"^- ({'|'.join(map(re.escape, LABELS))}): ?(.*)$")
 _CONTINUATION = "  "
 # The first line of the proof a row was closed with is what the entry of its closing says.
 DONE_WORD = "済"
+ASK_WORD = "問い"
+ANSWER_WORD = "答え"
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,6 +55,15 @@ def done_what(evidence: str | None) -> str:
     """The `起きた事` of the entry a row's closing adds: `済: <the first line of the proof>`."""
     first = next((line.strip() for line in (evidence or "").splitlines() if line.strip()), "")
     return f"{DONE_WORD}: {first}" if first else DONE_WORD
+
+
+def question_what(question: str, answer: str) -> str:
+    """The `起きた事` of the entry an answered question adds: `問い: <the question> / 答え: <the answer>`, each cut to its first line."""
+    return f"{ASK_WORD}: {_first_line(question)} / {ANSWER_WORD}: {_first_line(answer)}"
+
+
+def _first_line(text: str) -> str:
+    return next((line.strip() for line in text.splitlines() if line.strip()), "")
 
 
 def entries_of(text: str) -> list[LogEntry]:

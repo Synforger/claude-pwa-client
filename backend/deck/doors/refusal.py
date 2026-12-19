@@ -19,10 +19,11 @@ _NOT_FILLED = {
     "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件)",
     "unplaced_records": "区間の中に親の分からない会話の記録がある ({n} 本)",
 }
-_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer")
+_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
                       "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words",
-                      "operator_quote_not_found", "assignee_cannot_read_book")
+                      "operator_quote_not_found", "assignee_cannot_read_book", "ask_under_not_task", "already_asking", "already_waiting", "not_askable",
+                      "not_asking")
 
 
 def status_of(codes: list[str]) -> int:

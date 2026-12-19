@@ -2236,7 +2236,7 @@ endpoints:
               purpose:               { type: string, nullable: true }
               owner:                 { type: string, nullable: true, description: "the tier id of the tab that owns a project" }
               assignee:              { type: string, nullable: true, description: "`operator`, a tier id or a person's name" }
-              counterpart_tab:       { type: string, nullable: true, description: "of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer" }
+              counterpart_tab:       { type: string, nullable: true, description: "of a row of the operator's, or of a task that waits on the operator: the tab that holds the question, talks with the operator and writes the answer" }
               waiting_on:            { type: string, nullable: true }
               wait_condition:        { type: string, nullable: true }
               deliverable:           { type: string, nullable: true }
@@ -2270,6 +2270,7 @@ endpoints:
               request_text:          { type: string, nullable: true, description: "the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it" }
               next_step:             { type: string, nullable: true, description: "the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none" }
               work_path:             { type: string, nullable: true, description: "where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none" }
+              question_due:          { type: string, nullable: true, description: "YYYY-MM-DD: the day the question a task waits on (`waiting_on` operator) is to be answered by; written by `tabs deck ask --due` and emptied by the answer (no other write sets it); the task's own `due` is not moved by it; null for a row that asks nothing" }
               held_by:               { type: array, items: { type: string, enum: [assignee, owner] }, description: "only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold" }
               labels:                { type: array, items: { type: string } }
               marks:                 { type: array, items: { type: string }, description: "the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale" }
@@ -2703,8 +2704,38 @@ endpoints:
     implementation: backend/routes/deck.py
 
   - method: POST
+    path: /deck/items/{book}/{item}/ask
+    description: "a tab puts a question to the operator on a task it works on: the task waits on the operator (state waiting, waiting_on `operator`, wait_condition the question), with the recommendation, the candidates and the conclusion it is asked with, and the asking tab as its counterpart (= `tabs deck ask`)"
+    request_body:
+      type: object
+      properties:
+        tab:            { type: string }
+        question:       { type: string, description: "the question, in words the operator reads" }
+        recommendation: { type: string }
+        candidates:     { type: array, items: { type: string } }
+        due:            { type: string, description: "YYYY-MM-DD, the day the answer is due; written to `question_due`, the task's own due does not move" }
+        conclusion:     { type: string, nullable: true }
+        needs_human:    { type: boolean, nullable: true, description: "true makes it a question only a human answers (= `--box3`: money, what reaches others, the guard's yes, the operator's keys)" }
+        at:             { type: string, nullable: true }
+      required: [tab, question, recommendation, candidates, due]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
+      required: [ok, item]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "no row is made: the question is kept on the task. A row that is not a task is 409 deck_refused ask_under_not_task; a task that already waits on the operator is 409 deck_refused already_asking (one question at a time); a task that waits on someone else is already_waiting:<whom>; a task that is not todo, doing or waiting is not_askable:<state>; a question with no recommendation, candidates or due is missing_field:<name>"
+      - "the record keeps the question as the lines of the fields it wrote (waiting_on, wait_condition, recommendation, candidates, conclusion, counterpart_tab, needs_human, question_due, answer emptied) and of the state"
+      - "judged by the guard as the make door is"
+    implementation: backend/routes/deck.py
+
+  - method: POST
     path: /deck/items/{book}/{item}/answer
-    description: "the tab that holds a question of the operator's writes the answer the operator gave it in the conversation, and the row is done (= `tabs deck answer`)"
+    description: "the tab that holds a question of the operator's writes the answer the operator gave it in the conversation (= `tabs deck answer`): the task that waits on the operator goes back to doing with the answer in its `answer` and its wait emptied; a request made for the operator (the form questions had before) is done"
     request_body:
       type: object
       properties:
@@ -2724,7 +2755,7 @@ endpoints:
     caller: agent
     invariants:
       - "a row that needs a human answer (a box-3 row: money, what reaches others, the guard's yes) is refused 403 deck_refused human_answer_required: only the operator's screen writes its answer, or a tab that writes it with `operator_said`"
-      - "with operator_said the backend reads what a person last typed in the tab's conversation (the reader `tabs send --operator-said` uses) and keeps it in the row's done_evidence as `operator said: ...`; the conversation holding none (the work was begun by a message of another tab, or the record cannot be read) is 409 deck_refused no_operator_words and nothing is written; the words are judged by the guard with the answer; only the tab that holds the question (counterpart_tab) may close the row"
+      - "with operator_said the backend reads what a person last typed in the tab's conversation (the reader `tabs send --operator-said` uses) and keeps it in the row's done_evidence as `operator said: ...` (for a task, in the line of the record that wrote the answer); the conversation holding none (the work was begun by a message of another tab, or the record cannot be read) is 409 deck_refused no_operator_words and nothing is written; the words are judged by the guard with the answer; only the tab that holds the question (counterpart_tab), or the tier that holds the task, may answer it (403 deck_refused not_the_asker); a task that asks nothing is not_asking; a task with a folder gets the entry `問い: … / 答え: …` in its `log.md`"
       - "judged by the guard as the make door is"
     implementation: backend/routes/deck.py
 
@@ -3145,7 +3176,7 @@ endpoints:
 
   - method: GET
     path: /deck/operator/your-turn
-    description: "the rows of every book that wait for the operator (assignee operator, a subtask), each with its way from the goal and in the one order of what to do; and the answered ones, which stay with their answer"
+    description: "the rows of every book that wait for the operator (a task that waits on the operator, or a request whose assignee is `operator`, the form a question had before), each with its way from the goal and in the one order of what to do; and the answered ones, which stay with their answer"
     request_query:
       book: { type: string, nullable: true, description: "book names separated by commas; left out, every book" }
     response:
@@ -3170,7 +3201,7 @@ endpoints:
               item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
               path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string }, permanent_key: { type: string, nullable: true, description: "the key of a standing row, null for any other row" } }, required: [id, level, title] } }
             required: [item, path]
-          description: "done within the last 7 days (counted from the last move to done, as a fork of Deck is kept after its row is closed), newest first, with the answer in the row (the screen shows them under `answered`)"
+          description: "answered within the last 7 days, newest first, with the answer in the row (the screen shows them under `answered`): a request done (counted from its last move to done) and a task whose question was answered (counted from the line of the record that wrote the answer)"
         proposals:
           type: array
           items:
@@ -3207,7 +3238,7 @@ endpoints:
     auth: tailnet
     caller: operator
     invariants:
-      - "a row is the operator's when its assignee is `operator`; the rows of another assignee are not here"
+      - "a row is the operator's when it is a task whose waiting_on is `operator` (the question is in its wait_condition, the day in question_due, which is the day of the row's order), or a request whose assignee is `operator`; the other rows are not here"
       - "a book that cannot be opened is left out and named in the log; the others are read"
     implementation: backend/routes/deck_operator.py
 
@@ -3364,7 +3395,7 @@ endpoints:
 
   - method: POST
     path: /deck/operator/answer
-    description: "the operator answers a row that waits for them: their words, or the row's recommendation; the row is done and its counterpart tab is told once"
+    description: "the operator answers a row that waits for them: their words, or the row's recommendation; a task that waits on them goes back to doing with the answer, a request is done, and the counterpart tab is told once"
     request_body:
       type: object
       properties:
@@ -3385,7 +3416,7 @@ endpoints:
     caller: operator
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard; the record says a human wrote the answer (writer kind human, id operator)"
-      - "an empty text with no recommend is 400 deck_empty; recommend with no recommendation in the row is 409 deck_refused no_recommendation; a row that is not the operator's is 409 deck_refused not_the_operators"
+      - "an empty text with no recommend is 400 deck_empty; recommend with no recommendation in the row is 409 deck_refused no_recommendation; a row that waits for no one is 409 deck_refused not_the_operators"
       - "the answer is not judged by the guard (the operator's own words)"
     implementation: backend/routes/deck_operator.py
 

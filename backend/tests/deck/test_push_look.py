@@ -14,7 +14,7 @@ from backend.deck import loops, push_loop
 from backend.deck.doors import push_look, push_sender
 from backend.deck.proposal import ProposalWords
 from backend.deck.rules.push_message import PushMessage
-from backend.deck.service import item_service
+from backend.deck.service import item_service, question_service
 from backend.deck.sample.ticking_clock import TickingClock
 from backend.deck.store.deck_database import MEMORY_PATH, DeckDatabase
 from backend.deck.store.migration_list import MIGRATIONS
@@ -264,3 +264,17 @@ def test_a_file_made_before_the_marks_existed_takes_the_step_and_its_first_look_
         assert look(now, sent) == 0
         with now.reading() as connection:
             assert connection.execute("SELECT COUNT(*) FROM push_marks WHERE key = 'baseline'").fetchone()[0] == 1
+
+
+def test_a_second_question_on_the_same_task_is_told_again_after_the_first_is_answered(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    sent = Sent()
+    look(database, sent)
+    asked = {"recommendation": "A", "candidates": ["A", "B"], "due": "2026-12-31"}
+    question_service.ask_item(database, ALPHA, ids["task"], question="Which colour?", **asked)
+    look(database, sent)
+    question_service.answer_question(database, HUMAN, ids["task"], "A")
+    look(database, sent)
+    question_service.ask_item(database, ALPHA, ids["task"], question="Which size?", **asked)
+    look(database, sent)
+    assert sent.bodies == ["あなたの番 1 件: Which colour?", "あなたの番 1 件: Which size?"]

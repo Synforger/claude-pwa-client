@@ -16,6 +16,7 @@ const OPERATOR = 'operator'
 const STAMP = /^\d{4}-(\d{2})-(\d{2})T(\d{2}:\d{2})/
 
 const clean = (text) => (typeof text === 'string' ? text.trim() : '')
+const dayOf = (day, today) => (day ? dayText(day, today) : '')
 
 /** `late` when the day is past, `soon` when it is within the days the backend counts as soon, else null. */
 export function dueMarkOf(marks) {
@@ -75,14 +76,19 @@ export function rowOf(entry, today = null) {
     book: item.book,
     id: item.id,
     state: item.state,
+    level: item.level,
     // The way from the goal down to (not including) the subtask, one step for each level, and the subtask's own title apart: the screen
     // nests the steps under their level's line and draws the title innermost.
     way: wayOf(path),
     title: item.title,
     conclusion: clean(item.conclusion),
-    waiting: clean(item.wait_condition) || clean(item.waiting_on),
+    // What a task asks: its `wait_condition` is the question, and `title` stays the task's own. A request made for the operator (the form a question had before) is
+    // titled with its question, so it has none apart.
+    question: item.level === 'task' ? clean(item.wait_condition) : '',
+    waiting: item.level === 'task' ? '' : clean(item.wait_condition) || clean(item.waiting_on),
     answer: clean(item.answer),
-    due: item.due ? dayText(item.due, today) : '',
+    // The day the answer is due: the question's own day of a task that asks (the task's own due stays what it was), else the row's.
+    due: dayOf(item.question_due || item.due, today),
     dueMark: dueMarkOf(item.marks),
     deadline: item.deadline ? dayText(item.deadline, today) : '',
     answeredAt: stampText(item.updated_at),

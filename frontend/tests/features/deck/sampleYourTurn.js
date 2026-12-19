@@ -36,6 +36,22 @@ export const QUESTION = {
   order_key: [0, 1, 1, '2026-12-13', 'personal', 13],
 }
 
+// The form a question has now: a task that waits on the operator (the question is its `wait_condition`, its own day `question_due`; its `due` is the task's).
+const task = (id, extra) => ({
+  ...fields, id, book: 'personal', level: 'task', parent_id: 2, assignee: 'agent_a:tiers/AP/tiers/Deck', counterpart_tab: 'tab-deck',
+  state: 'waiting', position: id, needs_human: false, conclusion: null, recommendation: null, candidates: [], answer: null, marks: [], due: '2026-12-20',
+  question_due: null, ...extra,
+})
+
+export const TASK_QUESTION = {
+  item: task(31, {
+    title: 'Build the seat', waiting_on: 'operator', wait_condition: 'Which seat to buy?', question_due: '2026-12-14', conclusion: 'Two seats fit',
+    recommendation: 'The small one', candidates: ['The small one', 'The large one'], needs_human: true,
+  }),
+  path: WAY_BLOCKING.slice(0, 2),
+  order_key: [0, 1, 3, '2026-12-14', 'personal', 31],
+}
+
 export const DECISION = {
   item: subtask(19, {
     parent_id: 21, title: 'Spend on the extra seat?', needs_human: true, due: '2026-12-15',

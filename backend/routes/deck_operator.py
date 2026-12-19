@@ -17,7 +17,7 @@ from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_
 from backend._common.state import sessions_meta
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender, proposal_conversation, row_conversation, tab_opener
+from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, notice_sender, proposal_conversation, row_conversation, tab_opener
 from backend.deck.doors.changes_view import read_changes
 from backend.deck.doors.caller import OPERATOR_WRITER
 from backend.deck.doors.fork_view import forks_of
@@ -28,6 +28,7 @@ from backend.deck.doors import work_door
 from backend.deck.doors.row_view import event_json, link_json, log_entry_json
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.refused import Refused
+from backend.deck.rules.question_rules import waits_on_operator
 from backend.deck.rules.source_key import split_source_key
 from backend.deck.service import item_service, proposal_service, read_service, review_service
 from backend.deck.service.change_result import ChangeResult
@@ -247,7 +248,7 @@ async def post_answer(request: Request, body: PostDeckOperatorAnswerRequest) -> 
         found = read_service.get_item(database, body.item_id)
         if found is None:
             raise Refused(["not_found"])
-        if found.assignee != OPERATOR:
+        if found.assignee != OPERATOR and not waits_on_operator(found):
             raise Refused(["not_the_operators"])
         if body.recommend:
             if not (found.recommendation or "").strip():
@@ -257,7 +258,7 @@ async def post_answer(request: Request, body: PostDeckOperatorAnswerRequest) -> 
             answer = (body.text or "").strip()
             if not answer:
                 raise_error(400, "deck_empty", "答えが空です")
-        return item_service.answer_item(database, OPERATOR_WRITER, body.item_id, answer)
+        return answer_door.answer(database, declaration, OPERATOR_WRITER, body.item_id, answer).change
 
     result = await _write(declaration, work)
     told = notice_sender.tell(declaration.name, database, result.notices)

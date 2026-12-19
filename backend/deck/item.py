@@ -18,7 +18,8 @@ class Item:
     row in a file. `request_text` is the first words of a request as they were said: written when the row is made, never
     changed after. `next_step` is the one sentence that says what is done next on a task: the owner of the row rewrites it
     as the work moves. `work_path` is the folder of the row's writing (its `log.md`), a path from the folder of the agent that holds
-    the row: `tabs deck work` writes it, and no other write does."""
+    the row: `tabs deck work` writes it, and no other write does. `question_due` is the day the question a task waits on (`waiting_on`
+    the operator) is to be answered by: `tabs deck ask` writes it and the answer empties it, and no other write does."""
 
     id: int | None = None
     level: Level = Level.TASK
@@ -62,6 +63,7 @@ class Item:
     request_text: str | None = None
     next_step: str | None = None
     work_path: str | None = None
+    question_due: str | None = None
 
     def with_changes(self, **changes: Any) -> Item:
         """A copy with the named fields replaced."""
@@ -74,8 +76,8 @@ FIELD_NAMES: tuple[str, ...] = tuple(field.name for field in fields(Item))
 # a request (`request_text`) are written once and kept; the place of the row's writing (`work_path`) moves with `set_work_path`.
 EDITABLE_FIELDS: frozenset[str] = frozenset(FIELD_NAMES) - {
     "id", "level", "parent_id", "state", "cancel_reason", "position", "permanent_key", "source_name", "source_id",
-    "created_at", "updated_at", "request_text", "work_path",
+    "created_at", "updated_at", "request_text", "work_path", "question_due",
 }
 ESTIMATE_FIELDS = ("estimate_head_pct", "estimate_children_pct", "estimate_hours")
 ACTUAL_FIELDS = ("actual_head_pct", "actual_children_pct", "actual_hours")
-DATE_FIELDS = ("start_planned", "start_actual", "due", "deadline")
+DATE_FIELDS = ("start_planned", "start_actual", "due", "deadline", "question_due")

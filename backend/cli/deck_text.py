@@ -14,6 +14,8 @@ MARK_WORDS = {
 }
 HOLDING_WORDS = {"assignee": "担当", "owner": "持ち主"}
 STATE_WORDS = {"provisional": "仮", "todo": "未着手", "doing": "進行中", "waiting": "待ち", "someday": "いつか", "done": "済", "cancelled": "取りやめ"}
+# What `tabs deck answer` says it did (`cli/deck.py` `WROTE`): the one write whose `log.md` entry is the question and its answer.
+ANSWER_VERB = "答えを書きました"
 LEVEL_WORDS = {"goal": "目標", "project": "プロジェクト", "task": "タスク", "subtask": "依頼"}
 
 
@@ -181,7 +183,7 @@ def wrote_text(body: dict[str, Any], verb: str) -> str:
     if "work_path" in body:
         return f"{verb}: {body['work_path']}  ({row_line(body['item'])})"
     if "item" in body:
-        logged = "  (置き場の log.md に「済」の 1 件を足しました)" if body.get("log_written") else ""
+        logged = f"  (置き場の log.md に「{'問いと答え' if verb == ANSWER_VERB else '済'}」の 1 件を足しました)" if body.get("log_written") else ""
         return f"{verb}: {row_line(body['item'])}{told}{logged}"
     if "event" in body:
         event = body["event"]

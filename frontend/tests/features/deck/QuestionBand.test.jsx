@@ -92,7 +92,13 @@ describe('the mark of a fork and the lines of its row', () => {
   })
 
   it('leaves out the lines a row has no value for', () => {
-    expect(briefOf({ title: ' Q ', candidates: [], due: null })).toEqual({ title: 'Q', conclusion: '', recommendation: '', candidates: '', due: '' })
+    expect(briefOf({ title: ' Q ', candidates: [], due: null })).toEqual({ title: 'Q', question: '', conclusion: '', recommendation: '', candidates: '', due: '' })
     expect(briefOf({ title: 'Q', deadline: '2026-12-20', candidates: ['a', ' ', 'b'] })).toMatchObject({ candidates: 'a / b', due: '⚑ 2026-12-20' })
+  })
+
+  it('names the question a task asks apart from the task, and takes the question\'s own day', () => {
+    const asking = { level: 'task', title: 'Build it', wait_condition: ' Which one? ', due: '2026-12-20', question_due: '2026-12-22', candidates: [] }
+    expect(briefOf(asking)).toMatchObject({ title: 'Build it', question: 'Which one?', due: 'due 2026-12-22' })
+    expect(briefOf({ ...asking, level: 'subtask' }).question).toBe('')
   })
 })
