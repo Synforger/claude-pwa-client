@@ -1261,6 +1261,10 @@ export interface GetDeckItemsResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
+      /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+      machine?: string
+      /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+      open_url?: string
     })[]
 }
 
@@ -1333,6 +1337,10 @@ export interface GetDeckItemsBookItemResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
   /** the rows above this one, the goal first */
   path: ({
@@ -1466,6 +1474,10 @@ export interface GetDeckMineResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
+      /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+      machine?: string
+      /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+      open_url?: string
     })[]
   /** how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items` */
   provisional_count: number
@@ -1549,6 +1561,10 @@ export interface GetDeckOrderResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
+      /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+      machine?: string
+      /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+      open_url?: string
     })[]
   /** how many provisional tasks and subtasks the books hold; they wait for the operator's confirmation and are not in `items` */
   provisional_count: number
@@ -1625,6 +1641,10 @@ export interface GetDeckReviewResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
+        /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+        machine?: string
+        /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+        open_url?: string
       }
       /** only the marks of the review */
       marks: string[]
@@ -1731,6 +1751,10 @@ export interface PostDeckItemsResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -1816,6 +1840,10 @@ export interface PatchDeckItemsBookItemResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -1905,6 +1933,10 @@ export interface PostDeckItemsBookItemStateResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
   /** the tabs (their ids) the backend has to tell of this write: a row whose wait ended */
   told: string[]
@@ -1989,6 +2021,10 @@ export interface PostDeckItemsBookItemStartResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -2070,6 +2106,10 @@ export interface PostDeckItemsBookItemActualResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -2153,6 +2193,10 @@ export interface PostDeckItemsBookItemWorkResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -2241,6 +2285,10 @@ export interface PostDeckItemsBookItemLogResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -2328,6 +2376,10 @@ export interface PostDeckItemsBookItemAskResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -2409,6 +2461,10 @@ export interface PostDeckItemsBookItemAnswerResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -2495,6 +2551,10 @@ export interface PostDeckItemsBookReorderResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
+      /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+      machine?: string
+      /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+      open_url?: string
     })[]
 }
 
@@ -2585,6 +2645,10 @@ export interface PostDeckProposalsBookRowsResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -2805,10 +2869,12 @@ export interface GetDeckOperatorBooksResponse {
   problems: string[]
 }
 
-/** GET /deck/operator/your-turn response */
-export interface GetDeckOperatorYourTurnResponse {
+/** GET /agent-messages/deck/your-turn response */
+export interface GetAgentMessagesDeckYourTurnResponse {
   ok: boolean
-  /** not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last */
+  /** this machine's name */
+  machine: string
+  /** as `GET /deck/operator/your-turn` gives `open`, for those books only */
   open: ({
       item: {
         id: number
@@ -2876,19 +2942,15 @@ export interface GetDeckOperatorYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
+        /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+        machine?: string
+        /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+        open_url?: string
       }
-      /** goal, project, task above the subtask, the goal first */
-      path: ({
-          id: number
-          level: string
-          title: string
-          /** the key of a standing row, null for any other row */
-          permanent_key?: string | null
-        })[]
-      /** [blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it */
+      path: (Record<string, unknown>)[]
       order_key: (number | string)[]
     })[]
-  /** answered within the last 7 days, newest first, with the answer in the row (the screen shows them under `answered`): a request done (counted from its last move to done) and a task whose question was answered (counted from the line of the record that wrote the answer) */
+  /** as `GET /deck/operator/your-turn` gives `answered`, for those books only */
   answered: ({
       item: {
         id: number
@@ -2956,6 +3018,262 @@ export interface GetDeckOperatorYourTurnResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
+        /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+        machine?: string
+        /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+        open_url?: string
+      }
+      path: (Record<string, unknown>)[]
+    })[]
+}
+
+/** GET /agent-messages/deck/items response */
+export interface GetAgentMessagesDeckItemsResponse {
+  ok: boolean
+  /** this machine's name */
+  machine: string
+  /** the day on this machine, YYYY-MM-DD */
+  today: string
+  books: ({
+      name: string
+      items: ({
+          id: number
+          book: string
+          level: "goal" | "project" | "task" | "subtask"
+          parent_id?: number | null
+          title: string
+          description?: string | null
+          purpose?: string | null
+          /** the tier id of the tab that owns a project */
+          owner?: string | null
+          /** `operator`, a tier id or a person's name */
+          assignee?: string | null
+          /** of a row of the operator's, or of a task that waits on the operator: the tab that holds the question, talks with the operator and writes the answer */
+          counterpart_tab?: string | null
+          waiting_on?: string | null
+          wait_condition?: string | null
+          deliverable?: string | null
+          done_condition?: string | null
+          done_evidence?: string | null
+          state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+          cancel_reason?: string | null
+          /** YYYY-MM-DD */
+          start_planned?: string | null
+          /** YYYY-MM-DD */
+          start_actual?: string | null
+          /** YYYY-MM-DD */
+          due?: string | null
+          /** YYYY-MM-DD */
+          deadline?: string | null
+          deadline_with?: string | null
+          health?: "on_track" | "at_risk" | "late" | null
+          /** the place among the rows of the same parent */
+          position: number
+          estimate_head_pct?: number | null
+          estimate_children_pct?: number | null
+          estimate_hours?: number | null
+          actual_head_pct?: number | null
+          actual_children_pct?: number | null
+          actual_hours?: number | null
+          needs_human?: boolean
+          conclusion?: string | null
+          recommendation?: string | null
+          candidates?: string[]
+          answer?: string | null
+          permanent_key?: string | null
+          source_name?: string | null
+          source_id?: string | null
+          created_at?: string
+          updated_at?: string
+          /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+          request_text?: string | null
+          /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+          next_step?: string | null
+          /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+          work_path?: string | null
+          /** YYYY-MM-DD: the day the question a task waits on (`waiting_on` operator) is to be answered by; written by `tabs deck ask --due` and emptied by the answer (no other write sets it); the task's own `due` is not moved by it; null for a row that asks nothing */
+          question_due?: string | null
+          /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+          held_by?: ("assignee" | "owner")[]
+          labels: string[]
+          /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+          marks: string[]
+          /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+          rank?: number | null
+          /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+          done_at?: string | null
+          /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+          machine?: string
+          /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+          open_url?: string
+        })[]
+      forks: Record<string, unknown>
+      links: (Record<string, unknown>)[]
+      health_advice: Record<string, string>
+      obstacles: Record<string, string[]>
+      working_children: Record<string, number>
+    })[]
+}
+
+/** GET /deck/operator/your-turn response */
+export interface GetDeckOperatorYourTurnResponse {
+  ok: boolean
+  /** not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last. The open rows of the other machines' books that have no boundary are in it too, each with `item.machine` and an `order_key` that ends with the machine */
+  open: ({
+      item: {
+        id: number
+        book: string
+        level: "goal" | "project" | "task" | "subtask"
+        parent_id?: number | null
+        title: string
+        description?: string | null
+        purpose?: string | null
+        /** the tier id of the tab that owns a project */
+        owner?: string | null
+        /** `operator`, a tier id or a person's name */
+        assignee?: string | null
+        /** of a row of the operator's, or of a task that waits on the operator: the tab that holds the question, talks with the operator and writes the answer */
+        counterpart_tab?: string | null
+        waiting_on?: string | null
+        wait_condition?: string | null
+        deliverable?: string | null
+        done_condition?: string | null
+        done_evidence?: string | null
+        state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+        cancel_reason?: string | null
+        /** YYYY-MM-DD */
+        start_planned?: string | null
+        /** YYYY-MM-DD */
+        start_actual?: string | null
+        /** YYYY-MM-DD */
+        due?: string | null
+        /** YYYY-MM-DD */
+        deadline?: string | null
+        deadline_with?: string | null
+        health?: "on_track" | "at_risk" | "late" | null
+        /** the place among the rows of the same parent */
+        position: number
+        estimate_head_pct?: number | null
+        estimate_children_pct?: number | null
+        estimate_hours?: number | null
+        actual_head_pct?: number | null
+        actual_children_pct?: number | null
+        actual_hours?: number | null
+        needs_human?: boolean
+        conclusion?: string | null
+        recommendation?: string | null
+        candidates?: string[]
+        answer?: string | null
+        permanent_key?: string | null
+        source_name?: string | null
+        source_id?: string | null
+        created_at?: string
+        updated_at?: string
+        /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+        request_text?: string | null
+        /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+        next_step?: string | null
+        /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+        work_path?: string | null
+        /** YYYY-MM-DD: the day the question a task waits on (`waiting_on` operator) is to be answered by; written by `tabs deck ask --due` and emptied by the answer (no other write sets it); the task's own `due` is not moved by it; null for a row that asks nothing */
+        question_due?: string | null
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+        held_by?: ("assignee" | "owner")[]
+        labels: string[]
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        marks: string[]
+        /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+        rank?: number | null
+        /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+        done_at?: string | null
+        /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+        machine?: string
+        /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+        open_url?: string
+      }
+      /** goal, project, task above the subtask, the goal first */
+      path: ({
+          id: number
+          level: string
+          title: string
+          /** the key of a standing row, null for any other row */
+          permanent_key?: string | null
+        })[]
+      /** [blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it */
+      order_key: (number | string)[]
+    })[]
+  /** answered within the last 7 days, newest first, with the answer in the row (the screen shows them under `answered`): a request done (counted from its last move to done) and a task whose question was answered (counted from the line of the record that wrote the answer). The answered rows of the other machines' books that have no boundary are in it too, each with `item.machine` */
+  answered: ({
+      item: {
+        id: number
+        book: string
+        level: "goal" | "project" | "task" | "subtask"
+        parent_id?: number | null
+        title: string
+        description?: string | null
+        purpose?: string | null
+        /** the tier id of the tab that owns a project */
+        owner?: string | null
+        /** `operator`, a tier id or a person's name */
+        assignee?: string | null
+        /** of a row of the operator's, or of a task that waits on the operator: the tab that holds the question, talks with the operator and writes the answer */
+        counterpart_tab?: string | null
+        waiting_on?: string | null
+        wait_condition?: string | null
+        deliverable?: string | null
+        done_condition?: string | null
+        done_evidence?: string | null
+        state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+        cancel_reason?: string | null
+        /** YYYY-MM-DD */
+        start_planned?: string | null
+        /** YYYY-MM-DD */
+        start_actual?: string | null
+        /** YYYY-MM-DD */
+        due?: string | null
+        /** YYYY-MM-DD */
+        deadline?: string | null
+        deadline_with?: string | null
+        health?: "on_track" | "at_risk" | "late" | null
+        /** the place among the rows of the same parent */
+        position: number
+        estimate_head_pct?: number | null
+        estimate_children_pct?: number | null
+        estimate_hours?: number | null
+        actual_head_pct?: number | null
+        actual_children_pct?: number | null
+        actual_hours?: number | null
+        needs_human?: boolean
+        conclusion?: string | null
+        recommendation?: string | null
+        candidates?: string[]
+        answer?: string | null
+        permanent_key?: string | null
+        source_name?: string | null
+        source_id?: string | null
+        created_at?: string
+        updated_at?: string
+        /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+        request_text?: string | null
+        /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+        next_step?: string | null
+        /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+        work_path?: string | null
+        /** YYYY-MM-DD: the day the question a task waits on (`waiting_on` operator) is to be answered by; written by `tabs deck ask --due` and emptied by the answer (no other write sets it); the task's own `due` is not moved by it; null for a row that asks nothing */
+        question_due?: string | null
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+        held_by?: ("assignee" | "owner")[]
+        labels: string[]
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        marks: string[]
+        /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+        rank?: number | null
+        /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+        done_at?: string | null
+        /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+        machine?: string
+        /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+        open_url?: string
       }
       path: ({
           id: number
@@ -3056,6 +3374,10 @@ export interface GetDeckOperatorYourTurnResponse {
             rank?: number | null
             /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
             done_at?: string | null
+            /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+            machine?: string
+            /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+            open_url?: string
           }
           /** the rows above the row, the goal first */
           path: ({
@@ -3073,8 +3395,19 @@ export interface GetDeckOperatorYourTurnResponse {
     })[]
   /** how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`) */
   changed_count: number
-  /** how many things wait: the rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band) */
+  /** how many things wait on this machine: its rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band; the other machines' rows are not counted) */
   count: number
+  /** every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none */
+  peer_machines: string[]
+  /** the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them */
+  peer_unreachable: string[]
+  /** by machine in `peer_unreachable`: why it gave no picture */
+  peer_down: Record<string, {
+      /** asleep = off the tailnet (asleep, no power or no network); backend_stopped = on the tailnet and its backend does not answer; not_given = it answers but not with this picture (a version without the doors, or one that does not list this machine) */
+      reason: "asleep" | "backend_stopped" | "not_given"
+      /** an ISO time: when the tailnet last saw the machine (only for `asleep`, and only when it says) */
+      last_seen?: string | null
+    }>
 }
 
 /** GET /deck/operator/changes response */
@@ -3163,6 +3496,10 @@ export interface GetDeckOperatorChangesResponse {
         rank?: number | null
         /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
         done_at?: string | null
+        /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+        machine?: string
+        /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+        open_url?: string
       }
     })[]
 }
@@ -3254,6 +3591,10 @@ export interface GetDeckOperatorItemsResponse {
           rank?: number | null
           /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
           done_at?: string | null
+          /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+          machine?: string
+          /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+          open_url?: string
         })[]
       links: ({
           id: number
@@ -3274,6 +3615,102 @@ export interface GetDeckOperatorItemsResponse {
       /** by row id of an open subtask: how many child tabs that took it up (a `started` line of its record) are working now; a subtask with none is left out */
       working_children: Record<string, number>
     })[]
+  /** a block for each other machine that gave its picture this time, read each time the screen asks and kept nowhere; read only (the screen offers no write for these rows) */
+  machines: ({
+      /** the other machine, as this machine's configuration names it */
+      machine: string
+      books: ({
+          name: string
+          machine: string
+          items: ({
+              id: number
+              book: string
+              level: "goal" | "project" | "task" | "subtask"
+              parent_id?: number | null
+              title: string
+              description?: string | null
+              purpose?: string | null
+              /** the tier id of the tab that owns a project */
+              owner?: string | null
+              /** `operator`, a tier id or a person's name */
+              assignee?: string | null
+              /** of a row of the operator's, or of a task that waits on the operator: the tab that holds the question, talks with the operator and writes the answer */
+              counterpart_tab?: string | null
+              waiting_on?: string | null
+              wait_condition?: string | null
+              deliverable?: string | null
+              done_condition?: string | null
+              done_evidence?: string | null
+              state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+              cancel_reason?: string | null
+              /** YYYY-MM-DD */
+              start_planned?: string | null
+              /** YYYY-MM-DD */
+              start_actual?: string | null
+              /** YYYY-MM-DD */
+              due?: string | null
+              /** YYYY-MM-DD */
+              deadline?: string | null
+              deadline_with?: string | null
+              health?: "on_track" | "at_risk" | "late" | null
+              /** the place among the rows of the same parent */
+              position: number
+              estimate_head_pct?: number | null
+              estimate_children_pct?: number | null
+              estimate_hours?: number | null
+              actual_head_pct?: number | null
+              actual_children_pct?: number | null
+              actual_hours?: number | null
+              needs_human?: boolean
+              conclusion?: string | null
+              recommendation?: string | null
+              candidates?: string[]
+              answer?: string | null
+              permanent_key?: string | null
+              source_name?: string | null
+              source_id?: string | null
+              created_at?: string
+              updated_at?: string
+              /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+              request_text?: string | null
+              /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+              next_step?: string | null
+              /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+              work_path?: string | null
+              /** YYYY-MM-DD: the day the question a task waits on (`waiting_on` operator) is to be answered by; written by `tabs deck ask --due` and emptied by the answer (no other write sets it); the task's own `due` is not moved by it; null for a row that asks nothing */
+              question_due?: string | null
+              /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+              held_by?: ("assignee" | "owner")[]
+              labels: string[]
+              /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+              marks: string[]
+              /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+              rank?: number | null
+              /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+              done_at?: string | null
+              /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+              machine: string
+              /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+              open_url: string
+            })[]
+          forks?: Record<string, unknown>
+          links?: (Record<string, unknown>)[]
+          health_advice?: Record<string, string>
+          obstacles?: Record<string, string[]>
+          working_children?: Record<string, number>
+        })[]
+    })[]
+  /** every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none */
+  peer_machines: string[]
+  /** the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them */
+  peer_unreachable: string[]
+  /** by machine in `peer_unreachable`: why it gave no picture */
+  peer_down: Record<string, {
+      /** asleep = off the tailnet (asleep, no power or no network); backend_stopped = on the tailnet and its backend does not answer; not_given = it answers but not with this picture (a version without the doors, or one that does not list this machine) */
+      reason: "asleep" | "backend_stopped" | "not_given"
+      /** an ISO time: when the tailnet last saw the machine (only for `asleep`, and only when it says) */
+      last_seen?: string | null
+    }>
 }
 
 /** GET /deck/operator/items/{book}/{item}/record response */
@@ -3424,6 +3861,10 @@ export interface PostDeckOperatorAnswerResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
   /** the tabs (their ids) the backend has to tell of the answer */
   told: string[]
@@ -3551,6 +3992,10 @@ export interface PostDeckOperatorConfirmResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -3652,6 +4097,10 @@ export interface PostDeckOperatorItemsResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -3730,6 +4179,10 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
 }
 
@@ -3812,6 +4265,10 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     rank?: number | null
     /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
     done_at?: string | null
+    /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+    machine?: string
+    /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+    open_url?: string
   }
   told: string[]
 }
@@ -3891,6 +4348,10 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       rank?: number | null
       /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
       done_at?: string | null
+      /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+      machine?: string
+      /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+      open_url?: string
     })[]
 }
 

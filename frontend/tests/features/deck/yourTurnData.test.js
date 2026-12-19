@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest'
-import { EMPTY_TURN, booksToRead, mergeRead, moveToAnswered } from '../../../src/features/deck/yourTurnData.js'
+import { EMPTY_TURN, booksToRead, entryKey, mergeRead, moveToAnswered, peersOf } from '../../../src/features/deck/yourTurnData.js'
+import { PEER_DECISION, PEER_QUESTION } from './samplePeers.js'
 import { ANSWERED, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
 const inBook = (entry, book) => ({ ...entry, item: { ...entry.item, book } })
@@ -111,5 +112,43 @@ describe('booksToRead', () => {
   it('names the books whose number differs from the one read, and the ones not read yet', () => {
     expect(booksToRead({ personal: 3, company: 7, new: 1 }, { personal: 3, company: 6 })).toEqual(['company', 'new'])
     expect(booksToRead({ personal: 3 }, { personal: 3 })).toEqual([])
+  })
+})
+
+describe('the other machine\'s rows', () => {
+  const withPeer = { ...SAMPLE_RESPONSE, open: [QUESTION, PEER_QUESTION, DECISION, PEER_DECISION] }
+
+  it('stand in the one order by their key, where the machine at the end of the key only settles a tie', () => {
+    const turn = mergeRead(EMPTY_TURN, null, withPeer)
+    expect(turn.open.map((entry) => `${entry.item.machine ?? '-'}:${entry.item.id}`)).toEqual(['-:13', 'home:77', '-:19', 'home:78'])
+  })
+
+  it('are told apart from this machine\'s rows of the same book and number by the machine', () => {
+    const same = { ...PEER_QUESTION, item: { ...PEER_QUESTION.item, id: QUESTION.item.id } }
+    expect(entryKey(same)).not.toBe(entryKey(QUESTION))
+    expect(mergeRead(EMPTY_TURN, null, { ...SAMPLE_RESPONSE, open: [QUESTION, same] }).open).toHaveLength(2)
+  })
+
+  it('are all replaced by the next read, even one of a book of this machine only, and not kept when the machine no longer gives them', () => {
+    const first = mergeRead(EMPTY_TURN, null, withPeer)
+    const next = mergeRead(first, ['personal'], { ...SAMPLE_RESPONSE, open: [QUESTION] })
+    expect(next.open.map((entry) => entry.item.machine ?? null)).toEqual([null])
+  })
+
+  it('are not moved to the answered ones by the operator\'s answer to a row of this machine with the same number', () => {
+    const same = { ...PEER_QUESTION, item: { ...PEER_QUESTION.item, id: QUESTION.item.id } }
+    const turn = mergeRead(EMPTY_TURN, null, { ...SAMPLE_RESPONSE, open: [QUESTION, same] })
+    const moved = moveToAnswered(turn, answeredVersionOf(QUESTION, 'yes'))
+    expect(moved.open.map((entry) => entry.item.machine)).toEqual(['home'])
+  })
+})
+
+describe('peersOf', () => {
+  it('reads the machines named and why one gave no picture, and nothing from an answer that does not say', () => {
+    expect(peersOf({ peer_machines: ['home'], peer_down: { home: { reason: 'asleep', last_seen: null } } }))
+      .toEqual({ machines: ['home'], down: { home: { reason: 'asleep', last_seen: null } } })
+    expect(peersOf({})).toEqual({ machines: [], down: {} })
+    expect(peersOf({ peer_machines: 'home', peer_down: [1] })).toEqual({ machines: [], down: {} })
+    expect(peersOf({ peer_machines: ['home'], peer_down: { home: 3 } })).toEqual({ machines: ['home'], down: {} })
   })
 })

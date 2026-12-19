@@ -14,18 +14,17 @@ from fastapi import APIRouter, Query, Request, Response
 
 from backend._common.errors import raise_error
 from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_its_screen
-from backend._common.state import sessions_meta
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, notice_sender, proposal_conversation, row_conversation, tab_opener
+from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, notice_sender, peer_books, proposal_conversation, row_conversation, tab_opener
 from backend.deck.doors.changes_view import read_changes
 from backend.deck.doors.caller import OPERATOR_WRITER
-from backend.deck.doors.fork_view import forks_of
+from backend.deck.doors.book_picture import book_picture
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors import work_door
-from backend.deck.doors.row_view import event_json, link_json, log_entry_json
+from backend.deck.doors.row_view import event_json, log_entry_json
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.refused import Refused
 from backend.deck.rules.question_rules import waits_on_operator
@@ -35,7 +34,6 @@ from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, State
-from backend.routes.overview import is_busy
 from backend._generated.http_endpoints import (
     PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorChangesSeenRequest, PostDeckOperatorConfirmRequest,
     PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest)
@@ -115,7 +113,9 @@ async def get_your_turn(request: Request, book: str | None = None) -> dict:
     """What waits for the operator in the books, what they answered, and the rows to confirm."""
     _from_the_operators_screen(request)
     books = await asyncio.to_thread(_read_books, book)
-    return await asyncio.to_thread(read_your_turn, [(declaration.name, database) for declaration, database in books])
+    own, found = await asyncio.gather(asyncio.to_thread(read_your_turn, [(declaration.name, database) for declaration, database in books]),
+                                      peer_books.read(peer_books.PEER_YOUR_TURN_PATH))
+    return peer_books.merge_your_turn(own, found)
 
 
 @router.get("/deck/operator/changes")
@@ -135,19 +135,18 @@ async def post_changes_seen(request: Request, body: PostDeckOperatorChangesSeenR
     return {"ok": True, "seen": seen}
 
 
+def _book_pictures(books: list[tuple[BookDeclaration, DeckDatabase]]) -> list[dict[str, Any]]:
+    """The picture of each book, read in one go (the list of the screen)."""
+    return [book_picture(declaration, database) for declaration, database in books]
+
+
 @router.get("/deck/operator/items")
 async def get_items(request: Request, book: str | None = None) -> dict:
     """Every row of the books with its labels, marks and place in the order, the lines between rows, and the advised health."""
     _from_the_operators_screen(request)
     books = await asyncio.to_thread(_read_books, book)
-    return {"ok": True, "today": date.today().isoformat(),
-            "books": [await asyncio.to_thread(_book_picture, declaration, database) for declaration, database in books]}
-
-
-def _is_working_child(session_id: str) -> bool:
-    """Whether the conversation is a child tab (one a tab opened to hand work to) whose claude is working now."""
-    tab = sessions_meta.get(session_id)
-    return tab is not None and tab.child and is_busy(session_id)
+    pictures, found = await asyncio.gather(asyncio.to_thread(_book_pictures, books), peer_books.read(peer_books.PEER_ITEMS_PATH))
+    return peer_books.merge_items({"ok": True, "today": date.today().isoformat(), "books": pictures}, found)
 
 
 @router.get("/deck/operator/items/{book}/{item}/record")
@@ -204,16 +203,6 @@ async def post_withdraw_proposal(request: Request, book: str, proposal: int) -> 
         raise_error(404, "deck_not_found", "その提案はありません", proposal=proposal)
     taken = await _write(declaration, lambda: proposal_service.withdraw(database, OPERATOR_WRITER, proposal))
     return {"ok": True, "taken": taken}
-
-
-def _book_picture(book: BookDeclaration, database: DeckDatabase) -> dict[str, Any]:
-    rows = book_reader.read_rows(database, book.name)
-    return {"name": book.name, "items": rows, "forks": forks_of(rows),
-            "links": [link_json(link) for link in read_service.list_links(database)],
-            "health_advice": {str(item_id): health.value for item_id, health in read_service.health_advice(database).items()},
-            "obstacles": {str(item_id): titles for item_id, titles in read_service.late_task_titles(database).items()},
-            "working_children": {str(item_id): count for item_id, count
-                                 in read_service.working_children_of_subtasks(database, _is_working_child).items()}}
 
 
 @router.get("/deck/operator/outlook")

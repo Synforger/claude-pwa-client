@@ -22,10 +22,17 @@ function TabCell({ counterpart, t }) {
 }
 
 function TierCell({ row, t }) {
-  if (row.isOperator) return <span className="deck-tag deck-tag-operator" data-testid="deck-row-tier">{t('deck.assignee_operator')}</span>
-  if (!row.tier) return null
+  const machine = row.machine && <span className="deck-tag deck-tag-machine" title={row.machine} data-testid="deck-row-machine">{row.machine}</span>
+  if (row.isOperator) return <>{machine}<span className="deck-tag deck-tag-operator" data-testid="deck-row-tier">{t('deck.assignee_operator')}</span></>
+  if (!row.tier) return machine || null
   const label = tierLabel(row.tier, { withAgent: false })
-  return <span className="deck-tag" title={label} data-testid="deck-row-tier">{label}</span>
+  return <>{machine}<span className="deck-tag" title={label} data-testid="deck-row-tier">{label}</span></>
+}
+
+/** The way to a row of another machine: its page in that machine's client, in a new window (the talk there is with that machine's tabs). */
+function OpenThere({ row, t }) {
+  if (!row.openUrl) return null
+  return <a className="deck-turn-link" href={row.openUrl} target="_blank" rel="noopener noreferrer" data-testid="deck-row-open-there">{t('deck.turn_open_there')}</a>
 }
 
 /** @param {{ row: object, counterpart: object | null, t: Function, onGo: (() => void) | null, busy?: boolean, stateKey?: string, whenText?: string, extra?: import('react').ReactNode }} props
@@ -47,7 +54,7 @@ export default function RowCells({ row, counterpart, t, onGo, busy = false, stat
       <span className="deck-turn-cell deck-turn-tab" data-col="tab"><TabCell counterpart={counterpart} t={t} /></span>
       <span className="deck-turn-cell deck-turn-tier" data-col="tier"><TierCell row={row} t={t} /></span>
       <span className="deck-turn-cell deck-turn-go" data-col="go">
-        {onGo && <button type="button" className="deck-turn-link" disabled={busy} onClick={onGo} data-testid="deck-row-go">{t('deck.turn_go')}</button>}
+        {row.machine ? <OpenThere row={row} t={t} /> : onGo && <button type="button" className="deck-turn-link" disabled={busy} onClick={onGo} data-testid="deck-row-go">{t('deck.turn_go')}</button>}
         {extra}
       </span>
     </>

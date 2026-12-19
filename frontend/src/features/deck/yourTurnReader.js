@@ -6,12 +6,12 @@ import { applyRead, applyReadFailure, getSnapshot } from './deckState.js'
 import { booksToRead } from './yourTurnData.js'
 
 /**
- * @param {{ signal?: AbortSignal, fetcher?: typeof fetchYourTurn }} [options]
+ * @param {{ signal?: AbortSignal, fetcher?: typeof fetchYourTurn, all?: boolean }} [options] `all` reads every book (and the other machines' rows) whatever the revisions say
  * @returns whether a read was made
  */
-export async function readYourTurn({ signal, fetcher = fetchYourTurn } = {}) {
+export async function readYourTurn({ signal, fetcher = fetchYourTurn, all = false } = {}) {
   const { loaded, revisions, readRevisions } = getSnapshot()
-  const books = loaded ? booksToRead(revisions, readRevisions) : null
+  const books = loaded && !all ? booksToRead(revisions, readRevisions) : null
   if (books !== null && books.length === 0) return false
   try {
     const response = await fetcher(books, signal)

@@ -18,6 +18,7 @@ import './Proposals.css'
 import YourTurnSwitch from './YourTurnSwitch.jsx'
 import { useYourTurn } from './useYourTurn.js'
 import { cardCount } from './changesTree.js'
+import PeerDownNote from './PeerDownNote.jsx'
 import { entryKey } from './yourTurnData.js'
 import { todayText } from './yourTurnRow.js'
 
@@ -46,11 +47,11 @@ function ColumnHeads({ t }) {
 export default function YourTurn() {
   const t = useT()
   const [helpOpen, setHelpOpen] = useState(false)
-  const { loaded, turn, changes, readFailure, reload } = useYourTurn()
+  const { loaded, turn, changes, peers, readFailure, reload } = useYourTurn()
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
   const { turnView: view, choose } = useSeats()
-  const tabOf = (entry) => tabs[entry.item.counterpart_tab] || null
+  const tabOf = (entry) => (entry.item.machine ? null : tabs[entry.item.counterpart_tab] || null)
   const today = todayText()
   const { open, proposals, answered } = turn
 
@@ -68,6 +69,7 @@ export default function YourTurn() {
           <button type="button" className="deck-choice" onClick={reload} data-testid="deck-retry">{t('deck.retry')}</button>
         </div>
       )}
+      <PeerDownNote down={peers.down} t={t} />
       {!loaded && !readFailure && <span className="dim" data-testid="deck-loading">{t('deck.loading')}</span>}
       {view === TURN_PROPOSALS && <Inbox bundles={proposals} changes={changes} tabOf={(id) => tabs[id] || null} loaded={loaded} t={t} />}
       {view === TURN_QUESTIONS && loaded && open.length === 0 && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}

@@ -962,5 +962,10 @@
   "deck.sheet_f_event_book": "Book (whose calendar)",
   "deck.sheet_f_event_color": "Calendar colour",
   "deck.sheet_f_event_id": "Id in the calendar",
-  "deck.sheet_f_event_link": "Page in the calendar"
+  "deck.sheet_f_event_link": "Page in the calendar",
+  "deck.turn_open_there": "Open there ›",
+  "deck.peer_asleep": "{machine} is asleep (last seen {time})",
+  "deck.peer_asleep_unknown": "{machine} is asleep",
+  "deck.peer_backend_stopped": "The backend of {machine} is stopped",
+  "deck.peer_not_given": "{machine} does not give its books (an older version, or it does not allow this machine)"
 }

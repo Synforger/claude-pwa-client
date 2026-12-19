@@ -184,3 +184,8 @@
 .deck-today-tier { display: flex; flex-direction: column; gap: 4px; }
 .deck-today-rows { display: flex; flex-direction: column; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .deck-today-row { gap: 4px; }
+/* The machine a book or a row of another machine's Deck is kept on: the same small tag as a tier's, in front of the book's name. */
+.deck-group-title .deck-tag-machine { margin-right: 8px; vertical-align: middle; }
+/* One line for each machine that gave no picture: it says why its rows are not shown. */
+.deck-peer-down { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
+.deck-peer-down-line { margin: 0; font-size: 13px; color: #cdbb85; }

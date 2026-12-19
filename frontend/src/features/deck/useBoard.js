@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { getSnapshot as getBoardSnapshot, subscribe as subscribeBoard } from './boardState.js'
 import { getSnapshot as getDeckSnapshot, subscribe as subscribeDeck } from './deckState.js'
 import { readBoard } from './boardReader.js'
+import { usePeerPoll } from './usePeerPoll.js'
 
 export function useBoard() {
   const board = useSyncExternalStore(subscribeBoard, getBoardSnapshot)
@@ -17,5 +18,7 @@ export function useBoard() {
     return () => controller.abort()
   }, [revisionKey, retry])
   const reload = useCallback(() => setRetry((count) => count + 1), [])
+  const read = useCallback(() => { readBoard({}) }, [])
+  usePeerPoll(board.peers.machines.length > 0, read)
   return { ...board, reload }
 }

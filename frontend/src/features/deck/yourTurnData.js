@@ -11,12 +11,14 @@
 /** @typedef {YourTurnResponse['open'][number]} Entry */
 /** @typedef {YourTurnResponse['proposals'][number]} Bundle */
 /** @typedef {{ open: Entry[], answered: Entry[], proposals: Bundle[] }} YourTurn */
+/** @typedef {{ machines: string[], down: Record<string, { reason: string, last_seen: string | null }> }} Peers what the answer says of the other machines */
 
 /** @type {YourTurn} */
 export const EMPTY_TURN = Object.freeze({ open: [], answered: [], proposals: [] })
 
-const entryKey = (entry) => `${entry.item.book}:${entry.item.id}`
-const sameRow = (entry, book, id) => entry.item.book === book && entry.item.id === id
+const entryKey = (entry) => `${entry.item.machine || ''}:${entry.item.book}:${entry.item.id}`
+// The rows the operator answers are this machine's: a row of another machine is read here and never answered here.
+const sameRow = (entry, book, id) => !entry.item.machine && entry.item.book === book && entry.item.id === id
 
 /** Two keys part by part: numbers as numbers, texts by their characters (as the backend compares them). */
 const compareKeys = (a, b) => {
@@ -34,6 +36,14 @@ const readableOpen = (list) => readable(list).filter((entry) => Array.isArray(en
 const readableProposals = (list) => (Array.isArray(list) ? list.filter((bundle) => bundle && typeof bundle.book === 'string' && Array.isArray(bundle.entries)) : [])
 const oldestFirst = (a, b) => (a.created_at || '').localeCompare(b.created_at || '') || a.book.localeCompare(b.book)
 
+/** The other machines an answer names (`peer_machines`) and the ones that gave no picture (`peer_down`, by machine). A malformed answer has none. */
+export function peersOf(response) {
+  const machines = Array.isArray(response.peer_machines) ? response.peer_machines.filter((name) => typeof name === 'string') : []
+  const reported = response.peer_down && typeof response.peer_down === 'object' && !Array.isArray(response.peer_down) ? response.peer_down : {}
+  const down = Object.fromEntries(Object.entries(reported).filter(([, why]) => why && typeof why.reason === 'string'))
+  return { machines, down }
+}
+
 /** The books whose revision differs from the one last read (all books of `revisions` when nothing was read yet). */
 export function booksToRead(revisions, readRevisions) {
   return Object.keys(revisions).filter((book) => revisions[book] !== readRevisions[book])
@@ -48,7 +58,8 @@ export function booksToRead(revisions, readRevisions) {
  * @returns {YourTurn}
  */
 export function mergeRead(turn, books, response) {
-  const keep = (list) => (books === null ? [] : list.filter((entry) => !books.includes(entry.item.book)))
+  // The rows of other machines are read again with every answer, so none of them is kept.
+  const keep = (list) => (books === null ? [] : list.filter((entry) => !entry.item.machine && !books.includes(entry.item.book)))
   const keepBundles = (list) => (books === null ? [] : list.filter((bundle) => !books.includes(bundle.book)))
   const open = [...keep(turn.open), ...readableOpen(response.open)].sort(byOrderKey)
   const answered = [...keep(turn.answered), ...readable(response.answered)].sort(newestFirst)

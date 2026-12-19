@@ -4,6 +4,7 @@
 
 import { createStore } from '../../state/_store.js'
 import { applyOrder } from './boardData.js'
+import { peersOf } from './yourTurnData.js'
 
 const INITIAL = {
   loaded: false,        // the first read of the rows has come back
@@ -12,6 +13,8 @@ const INITIAL = {
   outlook: null,        // { accounts, today } or null before the read (and when only the outlook could not be read)
   readFailure: null,    // the code of the failure of the last read of the rows, null after one that went through
   outlookFailed: false, // the outlook could not be read though the rows could
+  machines: [],         // [{ machine, books }]: the books of the other machines that gave their picture, read only
+  peers: { machines: [], down: {} }, // the other machines the last read named, and why one gave no picture
 }
 
 const store = createStore(INITIAL, { name: 'deck-board' })
@@ -20,6 +23,14 @@ export const getSnapshot = () => store.getSnapshot()
 export const subscribe = (listener) => store.subscribe(listener)
 
 const isBook = (book) => !!book && typeof book.name === 'string' && Array.isArray(book.items)
+
+/** The blocks of the other machines an answer carries: each with the books it gave, in the shape of a book of this machine. */
+const machinesOf = (items) => (Array.isArray(items.machines) ? items.machines : [])
+  .filter((block) => !!block && typeof block.machine === 'string' && Array.isArray(block.books))
+  .map((block) => ({
+    machine: block.machine,
+    books: block.books.filter(isBook).map((book) => ({ ...book, links: book.links || [], health_advice: book.health_advice || {} })),
+  }))
 
 /** A read came back: the rows (the `items` answer) and the outlook, which is undefined when it could not be read. */
 export function applyBoardRead({ items, outlook }) {
@@ -32,6 +43,8 @@ export function applyBoardRead({ items, outlook }) {
     })),
     outlook: outlook ?? null,
     outlookFailed: outlook === undefined,
+    machines: machinesOf(items),
+    peers: peersOf(items),
     readFailure: null,
   }))
 }

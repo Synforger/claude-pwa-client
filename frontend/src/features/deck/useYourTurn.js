@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import { getSnapshot, subscribe } from './deckState.js'
 import { readChanges } from './changesReader.js'
+import { usePeerPoll } from './usePeerPoll.js'
 import { readYourTurn } from './yourTurnReader.js'
 
 export function useYourTurn() {
@@ -17,5 +18,7 @@ export function useYourTurn() {
     return () => controller.abort()
   }, [revisionKey, retry])
   const reload = useCallback(() => setRetry((count) => count + 1), [])
+  const readAll = useCallback(() => { readYourTurn({ all: true }) }, [])
+  usePeerPoll(snapshot.peers.machines.length > 0, readAll)
   return { ...snapshot, reload }
 }

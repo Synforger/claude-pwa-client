@@ -962,5 +962,10 @@
   "deck.sheet_f_event_book": "帳面 (暦の持ち主)",
   "deck.sheet_f_event_color": "暦の色",
   "deck.sheet_f_event_id": "暦の中の id",
-  "deck.sheet_f_event_link": "暦のページ"
+  "deck.sheet_f_event_link": "暦のページ",
+  "deck.turn_open_there": "向こうで開く ›",
+  "deck.peer_asleep": "{machine} は眠り (最後に見た {time})",
+  "deck.peer_asleep_unknown": "{machine} は眠り",
+  "deck.peer_backend_stopped": "{machine} の backend が止まっています",
+  "deck.peer_not_given": "{machine} は帳面を渡していません (版が古いか、この機械を許していません)"
 }

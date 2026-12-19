@@ -25,7 +25,8 @@ function landingOf(nodes, drag) {
   return brothers.length > 0 ? { id: brothers[brothers.length - 1].item.id, side: 'after' } : null
 }
 
-export default function BookSection({ book, facts, nodes, today, withAgent, canDrag, toggle, onProblem, onRefused, t }) {
+/** @param {{ book: object, readOnly?: boolean }} props `readOnly`: the book is another machine's (`book.machine`), read here and never written: no handle, no write window */
+export default function BookSection({ book, facts, nodes, today, withAgent, canDrag, toggle, onProblem, onRefused, t, readOnly = false }) {
   const onDrop = useCallback(async ({ parent, id, index, visibleIds }) => {
     const parentId = parent === ROOT ? null : Number(parent)
     const ids = orderAfterDrag(siblingIds(book.items, parentId), visibleIds, id, index)
@@ -43,19 +44,23 @@ export default function BookSection({ book, facts, nodes, today, withAgent, canD
   const shared = useMemo(
     () => ({
       t, today, withAgent, facts, advice: book.health_advice, obstacles: book.obstacles || NONE,
-      workingChildren: book.working_children || NONE, forks: book.forks || NONE, handlers, canDrag, drag, dropAt, toggle, ask: write.ask,
+      workingChildren: book.working_children || NONE, forks: book.forks || NONE, handlers, canDrag: canDrag && !readOnly, readOnly, drag, dropAt, toggle,
+      ask: readOnly ? undefined : write.ask,
     }),
-    [t, today, withAgent, facts, book.health_advice, book.obstacles, book.working_children, book.forks, handlers, canDrag, drag, dropAt, toggle, write.ask],
+    [t, today, withAgent, facts, book.health_advice, book.obstacles, book.working_children, book.forks, handlers, canDrag, readOnly, drag, dropAt, toggle, write.ask],
   )
 
   if (nodes.length === 0) return null
   return (
-    <section className="deck-group deck-list-book" data-drag-container data-testid="deck-list-book" data-book={book.name}>
-      <div className="deck-group-title" data-testid="deck-list-book-name">{labelOr(t, `deck.book_${book.name}`, book.name)}</div>
+    <section className="deck-group deck-list-book" data-drag-container data-testid="deck-list-book" data-book={book.name} data-machine={readOnly ? book.machine : undefined}>
+      <div className="deck-group-title" data-testid="deck-list-book-name">
+        {readOnly && <span className="deck-tag deck-tag-machine" data-testid="deck-list-machine">{book.machine}</span>}
+        {labelOr(t, `deck.book_${book.name}`, book.name)}
+      </div>
       <ListContext.Provider value={shared}>
         {nodes.map((node) => <ListNode key={node.item.id} node={node} />)}
       </ListContext.Provider>
-      <RowWriteDialog write={write} t={t} />
+      {!readOnly && <RowWriteDialog write={write} t={t} />}
     </section>
   )
 }

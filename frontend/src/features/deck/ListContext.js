@@ -15,6 +15,7 @@ import { createContext, useContext } from 'react'
  * @property {Record<string, { tab: string, title: string }>} forks by the id of a question of the operator's: the fork that holds it
  * @property {object} handlers the handlers of a drag handle
  * @property {boolean} canDrag a row can be dragged (only while the list is in the hand's order)
+ * @property {boolean} readOnly the book is another machine's: it is read here, so its rows have no handle and no write
  * @property {{ id: number } | null} drag the row being dragged
  * @property {{ id: number, side: 'before' | 'after' } | null} dropAt where it would land
  * @property {(item: import('./boardData.js').Item) => void} toggle press or release the fold of a row
