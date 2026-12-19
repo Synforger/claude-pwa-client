@@ -25,6 +25,7 @@ Deck は、 全部のタブと操作者の仕事を 1 か所に持つ道具で�
 - 複数の帳面は `--book a,b` で並べて読めます。 書く時は 1 つに決めます。 行は (帳面, 番号) で名指します。 依存・並び・目標は帳面の中で
   閉じていて、 帳面をまたぐ待ちは相手の帳面の名だけを持ちます (`link <id> depends --external <帳面>`)。
 - DB の folder と日ごとの控えの folder は backend が初めて開く時に作ります。 控えは 1 日 1 つ、 30 日分です。
+- **Git history of the copies.** When the day's copy (`backups/<date>.sqlite`) is made, `backend/deck/store/backup_git.py` also writes `deck.sql` beside it (SQLite's `iterdump` of that copy, so the same data gives the same lines in the same order) and commits it to a git in `backups/` as `daily copy <date>`; nothing is committed when the text did not change. The git is local only: its identity is `deck-backup` (set in the repository's own config), it has no remote and nothing is ever pushed. If `backups/` is not a git yet, it is made one; if it already lies inside another git's working tree, no git is made. A missing `git` or a failed commit never stops the copy: the day's `.sqlite` is kept as before and one warning line is logged. The 30-day removal touches only the dated `.sqlite` files, so the git history is kept.
 
 ## 誰が書いたか
 
