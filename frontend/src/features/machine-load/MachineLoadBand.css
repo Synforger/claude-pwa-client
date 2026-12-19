@@ -1,11 +1,9 @@
-/* The machine's load band: the storage warning's shape (features/status-bar/StorageWarning.css), one colour per state */
+/* The machine's load band: one compact line in the storage warning's colours (features/status-bar/StorageWarning.css),
+   one colour per state; the heavy bundles open under the line */
 .machine-load {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  font-size: 12px;
   flex-shrink: 0;
+  font-size: 11px;
+  line-height: 14px;
 }
 .machine-load-narrow {
   background: #4a2c10;
@@ -17,19 +15,36 @@
   color: #ff8a8a;
   border-bottom: 1px solid #6b2020;
 }
-.machine-load-icon {
-  font-size: 14px;
+.machine-load-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 3px 10px;
+}
+.machine-load-toggle {
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.machine-load-icon,
+.machine-load-chevron {
+  flex-shrink: 0;
 }
 .machine-load-text {
   flex: 1;
   min-width: 0;
-  display: flex;
-  flex-direction: column;
-  line-height: 1.3;
+  /* One line: what does not fit is cut with an ellipsis, never wrapped */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .machine-load-bundles {
-  font-size: 11px;
+  padding: 0 10px 3px 26px;
   opacity: 0.8;
-  /* Wraps rather than cuts: on a phone a cut line hides the owners after the first */
+  /* The opened list wraps rather than cuts: on a phone a cut line hides the owners after the first */
   overflow-wrap: anywhere;
 }
