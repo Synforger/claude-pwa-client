@@ -21,6 +21,11 @@ export function loadDeckSample() {
   execFileSync(PYTHON, [resolve(__dirname, 'load_deck_sample.py'), BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
 }
 
+/** Add the one event of a calendar the sheet of an event is tried on (it stands at the hour that is now, for an hour); a notebook that has it is left as it is. */
+export function loadDeckEvent() {
+  execFileSync(PYTHON, [resolve(__dirname, 'load_sheet_event.py'), BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
+}
+
 /** The rows of the notebook, as the screen reads them: `{ today, items }` (today = the day on the backend's machine). */
 export async function readDeckRows(request) {
   const response = await request.get('/deck/operator/items')

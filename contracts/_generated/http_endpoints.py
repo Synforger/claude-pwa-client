@@ -1358,6 +1358,13 @@ class GetDeckOperatorItemsResponse(BaseModel):
     books: list[dict[str, Any]]
 
 
+class GetDeckOperatorItemsBookItemRecordResponse(BaseModel):
+    """GET /deck/operator/items/{book}/{item}/record response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    events: list[dict[str, Any]]
+
+
 class GetDeckOperatorOutlookResponse(BaseModel):
     """GET /deck/operator/outlook response"""
     model_config = ConfigDict(extra="forbid")
@@ -1959,6 +1966,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/operator/changes"): "operator",
     ("main", "POST", "/deck/operator/changes/seen"): "operator",
     ("main", "GET", "/deck/operator/items"): "operator",
+    ("main", "GET", "/deck/operator/items/{book}/{item}/record"): "operator",
     ("main", "GET", "/deck/operator/outlook"): "operator",
     ("main", "GET", "/deck/operator/calendar"): "operator",
     ("main", "POST", "/deck/operator/answer"): "operator",

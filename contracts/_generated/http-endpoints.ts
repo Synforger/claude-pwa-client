@@ -2951,6 +2951,19 @@ export interface GetDeckOperatorItemsResponse {
     })[]
 }
 
+/** GET /deck/operator/items/{book}/{item}/record response */
+export interface GetDeckOperatorItemsBookItemRecordResponse {
+  ok: boolean
+  events: ({
+      id: number
+      at: string
+      writer_kind: "human" | "tab"
+      writer_id: string
+      kind: string
+      payload: Record<string, unknown>
+    })[]
+}
+
 /** GET /deck/operator/outlook response */
 export interface GetDeckOperatorOutlookResponse {
   ok: boolean

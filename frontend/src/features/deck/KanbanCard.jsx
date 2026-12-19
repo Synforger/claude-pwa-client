@@ -3,6 +3,7 @@
 // for the operator. A subtask's card has the tag of a subtask and, small at its head, the title of the task it belongs to. A card given to the operator has a handle at its left, the one place that drags it to another column.
 
 import LevelTag from './LevelTag.jsx'
+import OpenSheet from './OpenSheet.jsx'
 import { describeRow } from './boardRow.js'
 import { labelOr } from './labelOr.js'
 import { Deadline, Due } from './RowFacts.jsx'
@@ -39,7 +40,7 @@ export default function KanbanCard({ card, t, busy, dragging, handlers }) {
         {info.labels.map((label) => <span key={label} className="deck-kanban-label" data-testid="deck-kanban-label">#{label}</span>)}
         <TierTag node={{ item, tier }} />
       </div>
-      <div className="deck-kanban-title" data-testid="deck-kanban-title">{item.title}</div>
+      <div className="deck-kanban-title" data-testid="deck-kanban-title"><OpenSheet item={item}>{item.title}</OpenSheet></div>
       <Blockers item={item} />
       {(info.due || info.deadline) && (
         <div className="deck-kanban-facts">

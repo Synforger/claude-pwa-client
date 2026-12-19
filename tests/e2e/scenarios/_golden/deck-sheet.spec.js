@@ -1,0 +1,117 @@
+// Golden path: a row or an event pressed on a Deck screen opens a sheet in front of it, over the sample notebook of Deck (backend/deck/sample/sample_deck.py): the sheet of a goal and of a task
+// show every field the row has (an empty one as "none") and the record of the row, a field written in "Edit" is there when the sheet is shut and opened again, the sheet of an event
+// of a calendar shows what the calendar gave and has no "Edit", and at 390 and 1280 px nothing of the sheet leaves its frame. The pictures of the three sheets are kept in the test's output folder.
+
+import { test, expect } from '@playwright/test'
+import { loadDeckEvent, loadDeckSample, readDeckRows } from '../../helpers/deck-sample.js'
+import { seedSession } from '../../helpers/fixture.js'
+import { findOverflows } from '../../helpers/overflow.js'
+import { openClient } from '../../helpers/pwa.js'
+
+const SID = 'ses_e2echatgld'
+const GOAL = 'Ship Deck'
+const TASK = 'Tables and rules'
+const EVENT = 'Dentist visit'
+// What every sheet of a row has a place for, whether or not the row holds a value (the fields of the sheet of a row, in the order they are read).
+const ROW_FIELDS = [
+  'path', 'description', 'purpose', 'done_condition', 'deliverable', 'done_evidence', 'wait', 'next_step', 'conclusion', 'recommendation', 'candidates', 'answer',
+  'estimate', 'actual', 'start_planned', 'start_actual', 'due', 'deadline', 'dependency', 'labels', 'owner', 'assignee',
+]
+const EVENT_FIELDS = ['event_title', 'event_when', 'event_all_day', 'event_book', 'event_color', 'event_id']
+// From this width of the screen the sheet is a plate at the right with the screen beside it; below it the sheet fills the screen.
+const WIDE_FROM_PX = 720
+const WRITTEN = 'Written in the sheet, then read again'
+
+const sheet = (page) => page.locator('[data-testid=deck-sheet]')
+const fieldOf = (page, name) => sheet(page).locator(`[data-testid=deck-sheet-field][data-field=${name}]`)
+
+async function openDeck(page, request, seat) {
+  await seedSession(request, 'e2e-chat-golden')
+  await openClient(page, { sid: SID })
+  await page.locator('[data-testid=deck-open-button]').click()
+  await page.locator(`[data-testid=deck-nav-${seat}]`).click()
+}
+
+// Press the title of the row of the list whose own title is `title`.
+const pressRow = (page, title) => page.locator('[data-testid=deck-sheet-open]', { has: page.locator('[data-testid=deck-list-title]', { hasText: new RegExp(`^${title}$`) }) }).first().click()
+
+// A picture of the foot of the sheet (what slides under the first screen of it: the rest of the fields and the record).
+async function pictureOfFoot(page, path) {
+  await sheet(page).locator('[data-testid=deck-sheet-body]').evaluate((node) => { node.scrollTop = node.scrollHeight })
+  await page.screenshot({ path })
+}
+
+async function expectFitted(page) {
+  expect(await findOverflows(page)).toEqual([])
+  const body = sheet(page).locator('[data-testid=deck-sheet-body]')
+  expect(await body.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1)
+  const box = await sheet(page).boundingBox()
+  const viewport = page.viewportSize()
+  expect(box.x).toBeGreaterThanOrEqual(-1)
+  expect(box.x + box.width).toBeLessThanOrEqual(viewport.width + 1)
+}
+
+test.describe('the sheet', () => {
+  test.beforeEach(async ({ request }) => {
+    loadDeckSample()
+    loadDeckEvent()
+    await readDeckRows(request)
+  })
+
+  test('a goal pressed in the list opens a sheet with every field and the record, and the cross, a press outside (on a wide screen) and Escape shut it', async ({ page, request }, testInfo) => {
+    await openDeck(page, request, 'tasks')
+    await pressRow(page, GOAL)
+    await expect(sheet(page)).toBeVisible()
+    await expect(sheet(page).locator('[data-testid=deck-sheet-title]')).toHaveText(GOAL)
+    for (const name of ROW_FIELDS) await expect(fieldOf(page, name)).toHaveCount(1)
+    await expect(sheet(page).locator('[data-testid=deck-sheet-record-line]').first()).toBeVisible()
+    await expectFitted(page)
+    await page.screenshot({ path: testInfo.outputPath('sheet-goal.png') })
+    await pictureOfFoot(page, testInfo.outputPath('sheet-goal-foot.png'))
+    await page.locator('[data-testid=deck-sheet-close]').click()
+    await expect(sheet(page)).toHaveCount(0)
+    await pressRow(page, GOAL)
+    await page.keyboard.press('Escape')
+    await expect(sheet(page)).toHaveCount(0)
+    await expect(page.locator('[data-testid=deck-screen]')).toBeVisible()
+    // on a phone the sheet fills the screen, so there is no outside to press
+    if (page.viewportSize().width >= WIDE_FROM_PX) {
+      await pressRow(page, GOAL)
+      await page.locator('[data-testid=deck-sheet-overlay]').click({ position: { x: 4, y: 4 } })
+      await expect(sheet(page)).toHaveCount(0)
+    }
+  })
+
+  test('a field written in Edit is there when the sheet is shut and opened again', async ({ page, request }, testInfo) => {
+    await openDeck(page, request, 'tasks')
+    await pressRow(page, TASK)
+    await expect(sheet(page).locator('[data-testid=deck-sheet-title]')).toHaveText(TASK)
+    for (const name of ROW_FIELDS) await expect(fieldOf(page, name)).toHaveCount(1)
+    await expectFitted(page)
+    await page.screenshot({ path: testInfo.outputPath('sheet-task.png') })
+    await page.locator('[data-testid=deck-sheet-edit-open]').click()
+    await page.locator('[data-testid=deck-sheet-edit-description]').fill(WRITTEN)
+    await expectFitted(page)
+    await page.locator('[data-testid=deck-sheet-edit-save]').click()
+    await expect(page.locator('[data-testid=deck-sheet-edit]')).toHaveCount(0)
+    await expect(fieldOf(page, 'description')).toContainText(WRITTEN)
+    await expect(sheet(page).locator('[data-testid=deck-sheet-record-line]').last()).toContainText(WRITTEN.slice(0, 10))
+    await pictureOfFoot(page, testInfo.outputPath('sheet-task-foot.png'))
+    await page.locator('[data-testid=deck-sheet-close]').click()
+    await pressRow(page, TASK)
+    await expect(fieldOf(page, 'description')).toContainText(WRITTEN)
+    const { items } = await readDeckRows(request)
+    expect(items.find((item) => item.title === TASK).description).toBe(WRITTEN)
+  })
+
+  test('an event of the week opens a sheet of what the calendar gave, with no Edit', async ({ page, request }, testInfo) => {
+    await openDeck(page, request, 'calendar')
+    await page.locator('[data-testid=deck-week-grid] .fc-event', { hasText: EVENT }).first().click()
+    await expect(sheet(page).locator('[data-testid=deck-sheet-title]')).toHaveText(EVENT)
+    for (const name of EVENT_FIELDS) await expect(fieldOf(page, name)).toHaveCount(1)
+    await expect(fieldOf(page, 'event_title')).toContainText(EVENT)
+    await expect(page.locator('[data-testid=deck-sheet-edit-open]')).toHaveCount(0)
+    await expectFitted(page)
+    await page.screenshot({ path: testInfo.outputPath('sheet-event.png') })
+  })
+})

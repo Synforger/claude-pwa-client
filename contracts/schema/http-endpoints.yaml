@@ -2218,7 +2218,7 @@ endpoints:
     description: "the lines of the record of a row, oldest first, each with when, who wrote it (a human or a tab, and its id) and what happened (= `tabs deck record`)"
     request_query:
       tab: { type: string }
-    response:
+    response: &deck_record
       type: object
       properties:
         ok: { type: boolean }
@@ -3146,6 +3146,18 @@ endpoints:
     caller: operator
     invariants:
       - "rows of a book are by id; `rank` and the marks are of that book's own order, which the screen puts together (a dependency, a wait or a goal never crosses a book)"
+    implementation: backend/routes/deck_operator.py
+
+  - method: GET
+    path: /deck/operator/items/{book}/{item}/record
+    description: "the lines of the record of a row, oldest first, each with when, who wrote it and what happened, for the sheet the screen opens over a row (the same lines `GET /deck/items/{book}/{item}/record` gives a tab)"
+    response: *deck_record
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "a row that is not in the book is 404 deck_not_found; a book that is not declared is 404 deck_unknown_book"
+      - "lines are only ever added, so a line read once does not change"
     implementation: backend/routes/deck_operator.py
 
   - method: GET
