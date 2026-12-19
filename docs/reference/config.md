@@ -248,6 +248,9 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
 - `tmux_session_map_dir`: tmux session 名と PWA session id の対応を保存するディレクトリ
 - `vapid_sub`: Web Push の `sub` クレーム (連絡先 mailto:)
 - `notification_title`: Web Push 通知のタイトル文字列
+- `deck_push` (任意): Deck が操作者の端末へ送る通知 (「あなたの番」に新しく入った行と、 頼んだ行が済になった知らせ) の切り口。
+  `false` と書いた時だけ送りません (書かない・`true`・ほかの値は送る)。 切っている間に入った物は、 戻した時にまとめて送りません。
+  詳細: [deck.md](deck.md#端末への通知)
 - `device_screen` (任意): iPhone の app の画面の配信の仕方。 `interval_s` (= 1 枚を送る間隔の秒、 既定 1)・
   `max_side` (= 長辺の上限の px、 既定 1280)・`quality` (= JPEG の質、 0 より大きく 1 以下、 既定 0.6)。 書いた値だけが
   既定に重なる。 詳細: [device-ops.md](device-ops.md) の「画面の配信」
