@@ -1,10 +1,12 @@
 """What the rows of a record say to the warm of a quiet tab (`sleep/record_facts.py`): when the conversation last
-called the API, how its last turn ended, the warms of the quiet spell, a broken warm, and a warm's turn that a limit
-or an API error ended without booking a carry-on."""
+called the API, how its last turn ended, the warms of the quiet spell, a broken warm, a warm's turn that a limit
+or an API error ended without booking a carry-on, and which rows of a warm's turn the sleep's quiet time leaves out."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta
+
 from backend.cache_warm.warm_envelope import warm_envelope
-from backend.sleep.record_facts import RecordFacts, fold_row
+from backend.sleep.record_facts import RecordFacts, fold_row, row_time
 
 T0 = "2026-11-30T05:00:00+00:00"
 T1 = "2026-11-30T05:55:00+00:00"
@@ -117,3 +119,72 @@ def test_an_api_error_inside_a_warm_s_turn_leaves_nothing_to_carry_on():
 def test_a_stopped_warm_is_forgotten_by_the_next_prompt():
     facts = _fold(_prompt(warm_envelope(1, 4)), _error_row(), _prompt("hello"))
     assert (facts.warm_stopped, facts.warm_count) == (False, 0)
+
+
+# --- the rows the sleep's quiet time leaves out: a warm's turn that went as asked ---
+
+BASE = datetime.fromisoformat(T0)
+
+
+def _at(row: dict, minutes: int) -> dict:
+    """`row` as Claude Code wrote it `minutes` after `T0`."""
+    return {**row, "timestamp": (BASE + timedelta(minutes=minutes)).isoformat()}
+
+
+def _minute(minutes: int) -> float:
+    return row_time(_at({}, minutes))
+
+
+def _system(minutes: int) -> dict:
+    return _at({"type": "system", "subtype": "informational", "content": "x"}, minutes)
+
+
+def test_a_warm_that_went_as_asked_moves_the_last_row_but_not_the_last_real_row():
+    facts = _fold(_at(_prompt(), 0), _at(_answer(), 1),
+                  _at(_prompt(warm_envelope(1, 4)), 55), _at(_answer("warm-ok"), 56), _system(57))
+    assert facts.last_real_row_at == _minute(1)
+    assert facts.last_row_at == _minute(57)
+
+
+def test_the_envelope_alone_does_not_move_the_last_real_row():
+    facts = _fold(_at(_prompt(), 0), _at(_answer(), 1), _at(_prompt(warm_envelope(1, 4)), 55))
+    assert (facts.last_real_row_at, facts.last_row_at) == (_minute(1), _minute(55))
+
+
+def test_a_row_that_is_not_a_warm_s_ends_its_turn_and_moves_the_last_real_row():
+    warm = _at(_prompt(warm_envelope(1, 4)), 55)
+    for later in (_at(_prompt("hello"), 70),
+                  _at({**_queued(), "attachment": {**_queued()["attachment"], "origin": {"kind": "human"}}}, 70),
+                  _at(_prompt("<task-notification>done</task-notification>", origin="task-notification"), 70)):
+        facts = _fold(_at(_prompt(), 0), _at(_answer(), 1), warm, _at(_answer("warm-ok"), 56), later)
+        assert facts.last_real_row_at == _minute(70), later
+
+
+def test_the_answer_after_a_row_that_ended_a_warm_s_turn_is_a_real_row_too():
+    facts = _fold(_at(_prompt(warm_envelope(1, 4)), 55), _at(_answer("warm-ok"), 56), _at(_prompt("hello"), 70),
+                  _at(_answer("hi"), 71))
+    assert facts.last_real_row_at == _minute(71)
+
+
+def test_a_warm_that_broke_is_counted_from_the_row_that_broke_it():
+    warm = _at(_prompt(warm_envelope(1, 4)), 55)
+    by_tool = _fold(_at(_prompt(), 0), warm, _at(_answer(tool="Bash", stop="tool_use"), 56),
+                    _at({"type": "user", "message": {"content": [{"type": "tool_result", "tool_use_id": "t",
+                                                                   "content": "ok"}]}}, 57))
+    assert by_tool.last_real_row_at == _minute(57)
+    by_words = _fold(_at(_prompt(), 0), warm, _at(_answer("了解です。続きをやります"), 56))
+    assert by_words.last_real_row_at == _minute(56)
+    assert _fold(_at(_prompt(), 0), warm).last_real_row_at == _minute(0)               # not broken yet: the envelope
+
+
+def test_a_row_of_a_sub_agent_in_a_warm_s_turn_is_a_real_row():
+    facts = _fold(_at(_prompt(), 0), _at(_prompt(warm_envelope(1, 4)), 55),
+                  _at({**_answer("working"), "isSidechain": True}, 57))
+    assert facts.last_real_row_at == _minute(57)
+
+
+def test_a_row_without_a_time_moves_neither_time():
+    facts = _fold(_at(_prompt(), 0), {"type": "assistant", "message": {"content": [{"type": "text", "text": "x"}]}})
+    assert (facts.last_real_row_at, facts.last_row_at) == (_minute(0), _minute(0))
+    bare = _fold({"type": "user", "message": {"content": "x"}})
+    assert (bare.last_real_row_at, bare.last_row_at) == (None, None)

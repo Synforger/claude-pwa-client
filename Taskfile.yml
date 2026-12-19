@@ -138,7 +138,13 @@ tasks:
     desc: Frontend production build (= dist/、 backend が配信)
     deps: [install:frontend]
     cmds:
-      - cd frontend && pnpm run build
+      # Behind the machine's heavy-run gate when the template has brought it (it waits until the memory has room)
+      - |
+        if [ -z "${CI:-}" ] && [ -f .tooling/runners/heavy_run.py ]; then
+          python3 .tooling/runners/heavy_run.py --label build -- sh -c 'cd frontend && pnpm run build'
+        else
+          cd frontend && pnpm run build
+        fi
 
   dev:frontend:
     desc: Frontend Vite dev server (= backend は LaunchAgent or task run 前提)

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { editRequest, typedFrom } from '../../../src/features/deck/sheetEdit.js'
+import { editFieldsOf, editRequest, hasEstimateBelow, typedFrom } from '../../../src/features/deck/sheetEdit.js'
 import { row } from './sampleBoard.js'
 
 const task = row(3, 'task', 2, 1, 'Task', { description: 'was', estimate_hours: 2, deadline: '2026-12-25', deadline_with: 'the customer', candidates: ['a'], state: 'doing' })
@@ -36,5 +36,34 @@ describe('what the typed form of the sheet changes', () => {
   it('has the health only for a goal and a project', () => {
     expect(editRequest(goal, { ...typedFrom(goal), health: 'late' }).changes).toEqual({ health: 'late' })
     expect(editRequest(task, { ...typedFrom(task), health: 'late' }).changes).toEqual({})
+  })
+})
+
+describe('the estimate of a row that has an estimate below it', () => {
+  const project = row(2, 'project', 1, 1, 'Project', { estimate_hours: 5 })
+  const below = row(3, 'task', 2, 1, 'Below', { estimate_hours: 5 })
+  const bare = row(4, 'task', 2, 2, 'Bare')
+  const ESTIMATES = ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']
+  const keys = (item, rows) => editFieldsOf(item, rows).map((field) => field.key)
+
+  it('is the sum of theirs (the backend refuses a hand-written one), so the form does not offer the three estimates', () => {
+    expect(hasEstimateBelow(project, [project, below, bare])).toBe(true)
+    expect(keys(project, [project, below, bare]).filter((key) => ESTIMATES.includes(key))).toEqual([])
+    expect(keys(project, [project, below, bare])).toContain('actual_hours')
+  })
+
+  it('is written by hand while no row below holds one, whatever else is below, and a row of another parent does not count', () => {
+    expect(hasEstimateBelow(project, [project, bare])).toBe(false)
+    expect(keys(project, [project, bare]).filter((key) => ESTIMATES.includes(key))).toEqual(ESTIMATES)
+    expect(hasEstimateBelow(project, [project, row(9, 'task', 8, 1, 'Elsewhere', { estimate_hours: 1 })])).toBe(false)
+    expect(hasEstimateBelow(project, [row(5, 'subtask', 3, 1, 'Deeper', { estimate_head_pct: 0 })])).toBe(false)
+  })
+
+  it('counts a row below with an estimate of 0 (a value) and sends no estimate of the row, even one typed', () => {
+    const zero = row(6, 'task', 2, 3, 'Zero', { estimate_hours: 0 })
+    expect(hasEstimateBelow(project, [project, zero])).toBe(true)
+    const typed = { ...typedFrom(project), estimate_hours: '9', description: 'now' }
+    expect(editRequest(project, typed, [project, below]).changes).toEqual({ description: 'now' })
+    expect(editRequest(project, typed, [project, bare]).changes).toEqual({ estimate_hours: 9, description: 'now' })
   })
 })

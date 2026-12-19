@@ -114,9 +114,9 @@ def test_a_stop_while_a_launch_is_waited_for_before_the_typing_says_nothing_was_
     assert pane.first_given is None and pane.typed == []
 
 
-def test_a_stop_while_the_rescue_waits_leaves_the_input_as_it_is(monkeypatch):
-    # A text typed into a claude that is up, whose row does not come: the rescue presses Enter and waits again. At the
-    # stop it ends where it is: no key is pressed for the text, and nothing is typed again.
+def test_a_stop_while_the_check_waits_leaves_the_input_as_it_is(monkeypatch):
+    # A text typed into a claude that is up, whose row does not come: the check waits for it. At the stop it ends where
+    # it is: no key is pressed for the text, and nothing is typed again.
     keys: list[tuple] = []
     typed: list[str] = []
 
@@ -129,10 +129,10 @@ def test_a_stop_while_the_rescue_waits_leaves_the_input_as_it_is(monkeypatch):
         await asyncio.sleep(30)
         return False
     monkeypatch.setattr(receipt, "pty_send", pty_send)
-    monkeypatch.setattr(receipt, "_taken", never_taken)
+    monkeypatch.setattr(receipt, "wait_body_row", never_taken)
     monkeypatch.setattr(receipt, "tmux_send_keys", lambda *args, **options: keys.append((args, options)) or True)
     monkeypatch.setattr(receipt.input_ready, "launching", lambda session_id: False)
-    monkeypatch.setattr(receipt, "pane_text", lambda session_id: "")
+    monkeypatch.setattr(receipt, "read_input_box", lambda session_id: "")
     outcome = _timed(receipt.deliver_to_woken(SID, ASK))
     assert type(outcome) is stop_signal.BackendStopping
     assert typed == [ASK] and keys == []

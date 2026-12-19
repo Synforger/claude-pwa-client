@@ -17,7 +17,7 @@ from backend._common.errors import raise_error
 from backend._common.local_door import require_this_machine
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, book_reader, deck_wake, fork_door, notice_sender
+from backend.deck.doors import actual_fill, book_reader, deck_wake, notice_sender
 from backend.deck.doors.assignee_book import refuse_assignee_who_cannot_read
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
 from backend.deck.doors.caller import Caller, caller_of
@@ -28,8 +28,6 @@ from backend.deck.doors.party import parties_of_a_write, with_parties_resolved
 from backend.deck.doors.proposal_view import proposals_json, proposals_of_caller
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors.row_view import event_json, link_json, row_json, totals_json
-from backend.deck.doors.standing import ensure_once
-from backend.deck.doors.tier_id import standing_name
 from backend.deck.doors.write_check import check_write
 from backend.deck.item import Item
 from backend.deck.proposal import ProposalWords
@@ -38,7 +36,7 @@ from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.source_key import split_source_key
-from backend.deck.service import (calendar_service, item_service, label_service, link_service, permanent_service, proposal_service,
+from backend.deck.service import (calendar_service, item_service, label_service, link_service, proposal_service,
                                   read_service)
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
@@ -47,7 +45,7 @@ from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, State
 from backend._generated.http_endpoints import (
     PatchDeckItemsBookItemRequest, PostDeckCalendarRequest, PostDeckProposalsBookChangesRequest, PostDeckProposalsBookProposalDecideRequest,
     PostDeckProposalsBookProposalEntriesEntryConfirmRequest, PostDeckProposalsBookProposalWithdrawRequest,
-    PostDeckProposalsBookRowsRequest, PostDeckDecisionsRequest, PostDeckItemsBookItemActualRequest,
+    PostDeckProposalsBookRowsRequest, PostDeckItemsBookItemActualRequest,
     PostDeckItemsBookItemAnswerRequest, PostDeckItemsBookItemLabelsRequest, PostDeckItemsBookItemStartRequest,
     PostDeckItemsBookItemStateRequest, PostDeckItemsBookReorderRequest, PostDeckItemsRequest, PostDeckLinksRequest)
 
@@ -70,15 +68,9 @@ async def _in_thread(work: Callable[..., Result], *args: Any) -> Result:
 
 
 async def _serve(request: Request, tab: str) -> Caller:
-    """Let a call in: from this machine, by a tab that is there. The tab's standing rows are made in its default book the first
-    time it calls in this run."""
+    """Let a call in: from this machine, by a tab that is there."""
     _from_this_machine(request)
-    caller = caller_of(tab)
-    declared = read_declarations()
-    own = declared.find(default_book_name(caller))
-    if own is not None:
-        await _in_thread(ensure_once, await asyncio.to_thread(database_of, own), caller)
-    return caller
+    return caller_of(tab)
 
 
 async def _books(caller: Caller, names: str | None) -> list[tuple[BookDeclaration, DeckDatabase]]:
@@ -329,8 +321,7 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
 
     result = await _write(declaration, judged_text(fields, said), work)
     _tell(caller, declaration, database, result)
-    forked_to = await fork_door.fork_for_question(caller, declaration, database, result.item.id or 0) if result.created else None
-    return {"ok": True, "book": declaration.name, "created": result.created, "forked_to": forked_to,
+    return {"ok": True, "book": declaration.name, "created": result.created,
             "item": await _in_thread(_row, declaration, database, result.item.id or 0)}
 
 
@@ -344,9 +335,7 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckItem
     result = await _write(declaration, judged_text(changes, said),
                           lambda: item_service.update_item(database, writer, item, changes, at=body.at))
     _tell(caller, declaration, database, result)
-    forked_to = (await fork_door.fork_for_question(caller, declaration, database, item)
-                 if changes.get("assignee") == OPERATOR else None)
-    return {"ok": True, "forked_to": forked_to, "item": await _in_thread(_row, declaration, database, item)}
+    return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
 
 
 @router.post("/deck/items/{book}/{item}/state")
@@ -458,25 +447,6 @@ async def delete_label(request: Request, book: str, item: int, name: str, tab: s
     declaration, database = await _book(caller, book)
     changed = await _write(declaration, "", lambda: label_service.remove_label(database, caller.writer, item, name, at=at))
     return {"ok": True, "changed": changed}
-
-
-@router.post("/deck/decisions")
-async def post_decision(request: Request, body: PostDeckDecisionsRequest) -> dict:
-    """A decision the operator is asked for that has no task of its own: it goes under the tab's standing task `判断待ち`."""
-    caller = await _serve(request, body.tab)
-    declaration, database = await _book(caller, body.book or default_book_name(caller))
-    fields = _fields_of(body.fields, caller, declaration)
-
-    def work() -> Item:
-        return permanent_service.add_decision_without_parent(
-            database, caller.writer, tab_name=standing_name(caller.tier_id), tier_id=caller.tier_id,
-            item=item_service.item_from_fields(fields).with_changes(counterpart_tab=fields.get("counterpart_tab") or caller.tab_id),
-            at=body.at)
-
-    made = await _write(declaration, judged_text(fields), work)
-    forked_to = await fork_door.fork_for_question(caller, declaration, database, made.id or 0)
-    return {"ok": True, "book": declaration.name, "forked_to": forked_to,
-            "item": await _in_thread(_row, declaration, database, made.id or 0)}
 
 
 @router.post("/deck/calendar")

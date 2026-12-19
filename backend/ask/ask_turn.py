@@ -75,11 +75,11 @@ CALLER_LEFT_STATUS = 499
 CallerGone = Callable[[], Awaitable[bool]]
 
 #: The failures of the delivery shared with the messages between tabs (`routes/agent_messages.py`), as the asker's
-#: codes. Any other code of that door means the text may have been typed: `ask_unconfirmed`.
+#: codes. Any other code of that door (`agent_message_unconfirmed` included) means the text may have been typed:
+#: `ask_unconfirmed`.
 _DELIVERY_CODES: dict[str, tuple[int, str]] = {
     "agent_message_receiver_not_running": (409, "ask_not_ready"),
     "agent_message_receiver_not_ready": (409, "ask_not_ready"),
-    "agent_message_not_taken": (409, "ask_not_ready"),
     "agent_message_not_sent": (409, "ask_not_ready"),
     "agent_message_unknown_receiver": (404, "ask_unknown_tab"),
     "agent_message_ambiguous_receiver": (409, "ask_ambiguous_tab"),
@@ -193,8 +193,9 @@ async def _type_text(session_id: str, text: str, waiter: turn_waiters.TurnWaiter
     waiter.typed_at = time.time()
     try:
         with _as_ask_error(session_id):
-            # from here the text goes in to its Enter, whether the caller leaves or not (= `_wait` stops the turn)
-            await waiter.until_stop(deliver_message(session_id, text, ready.woke and not ready.cleared))
+            # from here the text goes in to its Enter, whether the caller leaves or not (= `_wait` stops the turn). The
+            # record is not checked for it: the answer of the turn tells that it arrived, or the wait runs out.
+            await waiter.until_stop(deliver_message(session_id, text, ready.woke and not ready.cleared, confirm=False))
     except turn_waiters.BackendStopping:
         _unconfirmed_by_stop(session_id)
     logger.info("ask: typed %d chars into session=%s fresh=%s resume=%s fork=%s", len(text), session_id, ready.cleared,

@@ -30,7 +30,7 @@ class GetSessionsResponseItem(BaseModel):
     landed_at: Optional[float] = None  # when (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count) or the operator sent to it. The list orders the tabs of a folder by it, newest first; null for a tab that has not landed since this was first kept (the list uses created_at)
     pin: Optional[int] = None  # the tab's place among the tabs the operator pinned to the top of their folder in the list (0 = the top); null when it is not pinned. Kept in a file of this machine's state folder, so each machine has its own
     pin_folder: Optional[str] = None  # the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder
-    deck_fork: Optional[str] = None  # for a fork that Deck made to hold a question of the operator's: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included
+    deck_fork: Optional[str] = None  # for a fork that Deck made to hold a question of the operator's, before it stopped making them: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included
     asleep: Optional[bool] = None  # true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to)
     account_on_wake: Optional[str] = None  # for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake
     kind: Optional[Literal["api"]] = None  # api = a tab with no Claude Code whose conversation a program outside the client writes to a record file and the client only shows (id api_<name>, account_id = its wallet, tier null, never asleep). A Claude tab's row has no kind
@@ -1001,7 +1001,6 @@ class PostDeckItemsResponse(BaseModel):
     ok: bool
     book: str
     created: bool  # false when `source` named a row that was there and it was mended
-    forked_to: Optional[str] = None  # the id of the fork that now holds the row, when it is a question of the operator's and the writing tab had something else on hand (child tabs at work, another row it took up, another question it holds); null when no fork was made
     item: dict[str, Any]
 
 
@@ -1019,7 +1018,6 @@ class PatchDeckItemsBookItemResponse(BaseModel):
     """PATCH /deck/items/{book}/{item} response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    forked_to: Optional[str] = None  # the fork that now holds the row when this change gave it to the operator and the tab had something else on hand (as on POST /deck/items); otherwise null
     item: dict[str, Any]
 
 
@@ -1264,24 +1262,6 @@ class DeleteDeckItemsBookItemLabelsNameResponse(BaseModel):
     changed: bool  # false when the label was not tied
 
 
-class PostDeckDecisionsRequest(BaseModel):
-    """POST /deck/decisions request body"""
-    model_config = ConfigDict(extra="forbid")
-    tab: str
-    book: Optional[str] = None
-    fields: dict[str, Any]  # title, due, recommendation and candidates are needed; conclusion and description may follow. The row is a subtask held by the operator, and the writing tab is its counterpart_tab (the tab that talks with the operator and writes the answer)
-    at: Optional[str] = None
-
-
-class PostDeckDecisionsResponse(BaseModel):
-    """POST /deck/decisions response"""
-    model_config = ConfigDict(extra="forbid")
-    ok: bool
-    book: str
-    forked_to: Optional[str] = None  # the fork that holds the decision, as on POST /deck/items; null when no fork was made
-    item: dict[str, Any]
-
-
 class GetDeckOutlookResponse(BaseModel):
     """GET /deck/outlook response"""
     model_config = ConfigDict(extra="forbid")
@@ -1293,7 +1273,7 @@ class GetDeckOutlookResponse(BaseModel):
 class GetDeckCalendarResponse(BaseModel):
     """GET /deck/calendar response"""
     model_config = ConfigDict(extra="forbid")
-    events: list[dict[str, Any]]  # id, color, title, start, end, all_day
+    events: list[dict[str, Any]]  # id, color, title, start, end, all_day and what the calendar holds of the event: location (text or null), description (plain text or null), guests ([{name, email, response}], empty for none), calendar_name, html_link (the address of the event in the calendar's own page; null for none), organizer ({name, email} or null), meeting_url (the address that joins its video meeting; null for none) and attachments ([{title, url}], empty for none). Every address begins with https://. An event only Deck has holds none of them
     unread_calendars: int
 
 
@@ -1382,7 +1362,7 @@ class GetDeckOperatorOutlookResponse(BaseModel):
 class GetDeckOperatorCalendarResponse(BaseModel):
     """GET /deck/operator/calendar response"""
     model_config = ConfigDict(extra="forbid")
-    events: list[dict[str, Any]]  # id, color, title, start, end, all_day and the book each is of
+    events: list[dict[str, Any]]  # id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link, organizer, meeting_url, attachments (as in GET /deck/calendar)
     unread_calendars: int  # the calendars that could not be read, over the books
     books: list[dict[str, Any]]  # one line for each book read: how many of its calendars could not be read, and the code its read failed with (null when it was read)
 
@@ -1412,7 +1392,7 @@ class PostDeckOperatorTabsTabOpenResponse(BaseModel):
     title: str
     was: Literal["asleep", "running"]  # asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already
     opened: bool  # true when a claude was started for the tab by this call
-    fork: bool  # true for a fork Deck made to hold a question of the operator's
+    fork: bool  # true for a fork Deck made before it stopped making them
 
 
 class PostDeckOperatorItemsBookItemConversationResponse(BaseModel):
@@ -1423,10 +1403,8 @@ class PostDeckOperatorItemsBookItemConversationResponse(BaseModel):
     title: str
     was: Literal["asleep", "running"]  # asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already
     opened: bool  # true when a claude was started for the tab by this call
-    fork: bool  # true for a fork Deck made to hold a question of the operator's
-    taken_over: bool  # true when the row's own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on)
-    forked: bool  # true when this call made the fork because the row's tab was at work (the fork is the row's counterpart tab from now on)
-    forked_session: Optional[dict[str, Any]] = None  # only with forked: the fork as `GET /sessions` lists it (the screen puts it in its list before it moves to it)
+    fork: bool  # true for a fork Deck made before it stopped making them (it is the row's tab while it is kept)
+    taken_over: bool  # true when the row is open, its own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on); false for an answered or cancelled row, which is handed to no one
 
 
 class PostDeckOperatorProposalsBookProposalConversationResponse(BaseModel):
@@ -1822,7 +1800,9 @@ class PostTiersCloseResponse(BaseModel):
     stops_first: int  # how many claudes run under the folder now; the close stops them first (counted by the guard's look, which does not refuse for them)
     closed_below: int  # how many tiers below this one were closed earlier; their folders go along, and they stay closed when this one is reopened
     lines_naming_old_path: int  # how many lines name the old folder path
-    destination: Optional[str] = None  # where the folder goes (from the platform root)
+    destination: Optional[str] = None  # where the folder goes (from the platform root); null when the move is skipped
+    folder_state: str  # where the tier's folder is: present (the guard moves it), archived (in the parent's _archive already) or missing (nowhere)
+    move_skipped: bool  # true when the folder is archived or missing: the guard is not asked and the tab and rows close without a move
     mark: Optional[str] = None  # the mark the closed tier is reopened by; null for dry_run
     notice: str  # how the summary tier was told: none_needed, sent, kept, no_receiver or failed
 
@@ -1841,6 +1821,7 @@ class PostTiersReopenResponse(BaseModel):
     mark: str
     tabs: int  # how many tabs were listed again
     rows: int  # how many rows of the books were shown again
+    folder_put_back: bool  # false for a tier closed with no folder to move: only its rows and tabs came back
     still_closed_below: int  # how many tiers below it, closed earlier, stay closed (each is reopened by its own mark)
 
 
@@ -1964,7 +1945,6 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "DELETE", "/deck/links/{book}/{link}"): "agent",
     ("main", "POST", "/deck/items/{book}/{item}/labels"): "agent",
     ("main", "DELETE", "/deck/items/{book}/{item}/labels/{name}"): "agent",
-    ("main", "POST", "/deck/decisions"): "agent",
     ("main", "GET", "/deck/outlook"): "agent",
     ("main", "GET", "/deck/calendar"): "agent",
     ("main", "POST", "/deck/calendar"): "agent",

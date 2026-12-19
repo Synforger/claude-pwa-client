@@ -45,11 +45,18 @@ logger = logging.getLogger(__name__)
 HEAD_FAILURES_MAX = 3
 HEAD_KEPT_MAX_SEC = 30 * 60.0
 
+# A first kept message that was typed and whose row did not show this many times in a row is taken off the queue too:
+# a head the claude drops the keys of every time would otherwise be typed again at every look, for ever. Counted apart
+# from `HEAD_FAILURES_MAX`, which counts the tries that typed nothing.
+HEAD_UNCONFIRMED_MAX = 3
+
 # The tab's lock of its queue, the hand-overs under way (a task nobody holds may be dropped before it ends) and how
-# many times in a row the first kept message of a tab typed nothing: memory only, a restart starts counting again.
+# many times in a row the first kept message of a tab typed nothing, or was typed with no row to show for it: memory
+# only, a restart starts counting again.
 _locks: dict[str, asyncio.Lock] = {}
 _tasks: set[asyncio.Task] = set()
 _failures: dict[str, tuple[str, int]] = {}
+_unconfirmed: dict[str, tuple[str, int]] = {}
 
 
 async def _resume(session_id: str, rows: list[dict], hold_rules: dict[str, HoldRule], now: float) -> bool:
@@ -176,6 +183,7 @@ async def _hand_head(session_id: str, meta: SessionDef) -> int:
             kept_queue.pop_head(meta, now)
             save_sessions_meta()
             _failures.pop(session_id, None)
+            _unconfirmed.pop(session_id, None)
             return 1
     path = await asyncio.to_thread(jsonl_path_for_session, session_id)
     meta.kept_head_typed = KeptHeadMark(text_sha=text_sha(head), path=str(path) if path is not None else None,
@@ -186,9 +194,11 @@ async def _hand_head(session_id: str, meta: SessionDef) -> int:
         kept_queue.pop_head(meta, now)
         save_sessions_meta()
         _failures.pop(session_id, None)
+        _unconfirmed.pop(session_id, None)
         return 1
     if stage is Stage.MAYBE_TYPED:
         logger.info("account hold: the first kept message may have been typed, the mark stays session=%s", session_id)
+        await _gives_up_on_unconfirmed_head(session_id, meta, head, now)
         return 0
     meta.kept_head_typed = None                                  # nothing was typed: no trace to read
     save_sessions_meta()
@@ -231,6 +241,28 @@ async def _gives_up_on_head(session_id: str, meta: SessionDef, head: str, now: f
         await tell_sender(sender, session_id, head, KEPT_NOT_TAKEN)
 
 
+async def _gives_up_on_unconfirmed_head(session_id: str, meta: SessionDef, head: str, now: float) -> None:
+    """Count one more try of the first kept message that was typed and did not show in the record. Once that has happened
+    `HEAD_UNCONFIRMED_MAX` times in a row for the same message, take it off the queue (typing it again could put it in the tab
+    twice, and the messages behind it would wait for it for ever) and tell its sender to check the tab's conversation."""
+    kept_head, count = _unconfirmed.get(session_id, (head, 0))
+    count = count + 1 if kept_head == head else 1
+    _unconfirmed[session_id] = (head, count)
+    if count < HEAD_UNCONFIRMED_MAX:
+        return
+    sender = kept_queue.head_sender(meta)
+    kept_queue.pop_head(meta, now)
+    meta.kept_head_typed = None
+    save_sessions_meta()
+    _unconfirmed.pop(session_id, None)
+    logger.warning("account hold: the first kept message was typed %d times and never showed in the record, taken off "
+                   "the queue session=%s sender=%s left=%d", count, session_id, sender, len(meta.kept_messages))
+    if sender is not None:
+        # Imported here: the wiring of the window hold imports the message route, which imports this package.
+        from backend.routes.window_hold_wiring import KEPT_UNCONFIRMED, tell_sender  # noqa: PLC0415
+        await tell_sender(sender, session_id, head, KEPT_UNCONFIRMED)
+
+
 async def hand_over_kept() -> list[str]:
     """Look at every tab with kept messages once. A tab whose queue is being handed over (its lock is taken: a hand-over
     that waits for the tab to start) is left to it, so that one slow tab does not hold the look. The locks and the
@@ -239,5 +271,7 @@ async def hand_over_kept() -> list[str]:
         del _locks[session_id]
     for session_id in [gone for gone in _failures if gone not in sessions_meta]:
         del _failures[session_id]
+    for session_id in [gone for gone in _unconfirmed if gone not in sessions_meta]:
+        del _unconfirmed[session_id]
     kept = [session_id for session_id, meta in list(sessions_meta.items()) if meta.kept_messages]
     return [session_id for session_id in kept if not lock_of(session_id).locked() and await deliver_kept(session_id)]

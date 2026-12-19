@@ -1,6 +1,7 @@
-"""What counts as a typed text being taken (`terminal/confirm.py` `wait_taken_row`): a row of a person's prompt, or the
-row of that text being queued while Claude answers; and what counts as the text itself (`wait_text_row`). The rows are
-shaped as Claude Code writes them."""
+"""What counts as a typed message being taken (`terminal/confirm.py` `wait_body_row`): the row of a prompt, or the row of
+its queueing while Claude answers, that carries the message's own tag line and words (not the row of another message,
+nor of a person's words); and what counts as the text itself (`wait_text_row`). The rows are shaped as Claude Code
+writes them."""
 from __future__ import annotations
 
 import json
@@ -27,7 +28,7 @@ def _enqueue(content: str) -> str:
 
 
 def _taken(record, initial_pos: int, text: str = MESSAGE) -> bool:
-    return run(confirm.wait_taken_row(record, initial_pos, WAIT_SEC, text))
+    return run(confirm.wait_body_row(record, initial_pos, WAIT_SEC, text))
 
 
 def test_a_prompt_row_after_the_typing_is_taken(tmp_path):
@@ -38,7 +39,7 @@ def test_a_prompt_row_after_the_typing_is_taken(tmp_path):
 
 def test_a_text_queued_while_claude_answers_is_taken(tmp_path):
     record = tmp_path / "r.jsonl"
-    record.write_text(_enqueue(f"<pasted_content id=\"cc3c\">\n{MESSAGE}\n</pasted_content>"))
+    record.write_text(_enqueue(f"<pasted_content id=\"cc3c\">\n{MESSAGE}\n</pasted_content id=\"cc3c\">"))
     assert _taken(record, 0) is True
 
 
@@ -55,6 +56,25 @@ def test_rows_written_before_the_typing_do_not_count(tmp_path):
     assert _taken(record, len(before.encode())) is False
 
 
+def test_the_words_of_a_person_typed_at_the_same_time_are_not_the_message(tmp_path):
+    record = tmp_path / "r.jsonl"
+    record.write_text(_prompt("please look at the build too"))
+    assert _taken(record, 0) is False
+
+
+def test_a_message_of_the_same_kind_with_other_words_is_not_taken(tmp_path):
+    record = tmp_path / "r.jsonl"
+    record.write_text(_prompt(MESSAGE.replace("Please look.", "Cancel it.")))
+    assert _taken(record, 0) is False
+
+
+def test_the_same_words_from_another_sender_are_not_taken(tmp_path):
+    # Two senders can send the same words; the tag line (the sender) tells them apart.
+    record = tmp_path / "r.jsonl"
+    record.write_text(_prompt(MESSAGE.replace('from="x"', 'from="other"')) + _enqueue(MESSAGE.replace('from="x"', 'from="other"')))
+    assert _taken(record, 0) is False
+
+
 def test_nothing_written_is_not_taken(tmp_path):
     record = tmp_path / "r.jsonl"
     record.write_text("")
@@ -66,11 +86,11 @@ def test_a_record_that_is_bound_later_is_read_from_its_start(tmp_path):
     record = tmp_path / "r.jsonl"
     record.write_text(_prompt(MESSAGE))
     bound = iter([None, None, record])
-    assert run(confirm.wait_taken_row(None, 0, WAIT_SEC, MESSAGE, follow=lambda: next(bound, record))) is True
+    assert run(confirm.wait_body_row(None, 0, WAIT_SEC, MESSAGE, follow=lambda: next(bound, record))) is True
 
 
 def test_nothing_is_read_while_no_record_is_bound(tmp_path):
-    assert run(confirm.wait_taken_row(None, 0, 0.05, MESSAGE, follow=lambda: None)) is False
+    assert run(confirm.wait_body_row(None, 0, 0.05, MESSAGE, follow=lambda: None)) is False
 
 
 def _text_row_seen(record, text: str = MESSAGE) -> bool:
@@ -84,11 +104,11 @@ def test_the_row_of_the_text_itself_is_seen(tmp_path):
 
 
 def test_the_row_of_a_tier_tabs_envelope_is_not_the_text(tmp_path):
-    # A tier tab's conversation starts with the envelope's row, which `wait_taken_row` would count as a prompt.
+    # A tier tab's conversation starts with the envelope's row, which is a prompt but not the message.
     record = tmp_path / "r.jsonl"
     record.write_text(_prompt(ENVELOPE))
     assert _text_row_seen(record) is False
-    assert _taken(record, 0) is True
+    assert _taken(record, 0) is False
 
 
 def test_the_text_queued_while_claude_answers_is_seen(tmp_path):

@@ -5,6 +5,7 @@ files are real files under a platform root of the test, and the messages sent ar
 a fake one (`guard_world.py`) with no boundary until a test makes one, and every tab has a conversation."""
 from __future__ import annotations
 
+import asyncio
 import json
 import time
 from pathlib import Path
@@ -352,6 +353,24 @@ def test_a_notice_the_gate_refused_is_not_counted_and_is_told_again_at_the_next_
     env.deliver = True
     assert run(watch.look_once(now + 60)).told == [env.child.id]
     assert 'notice="1"' in env.sent[-1][1]
+
+
+def test_the_recipients_of_a_look_are_sent_at_once_so_that_a_slow_check_does_not_add_up(env, monkeypatch):
+    # A send checks for its arrival for up to a minute (`receipt.CONFIRM_TOTAL_SEC`): one after the other would hold the
+    # look, which wrote the state file first, for twice that.
+    now = time.time()
+    run(watch.look_once(now))
+    in_flight = {"now": 0, "most": 0}
+
+    async def _slow(session_id, text):
+        in_flight["now"] += 1
+        in_flight["most"] = max(in_flight["most"], in_flight["now"])
+        await asyncio.sleep(0.05)
+        in_flight["now"] -= 1
+        return Stage.DELIVERED
+    monkeypatch.setattr(watch, "send_to_tab", _slow)
+    look = run(watch.look_once(now + 15 * 60))                       # the owner and the parent are due
+    assert sorted(look.told) == sorted([env.child.id, env.parent.id]) and in_flight["most"] == 2
 
 
 def test_of_two_recipients_only_the_one_the_gate_refused_is_told_again(env, monkeypatch):

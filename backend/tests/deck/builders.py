@@ -16,9 +16,14 @@ ESTIMATES: dict[str, Any] = dict(estimate_head_pct=1.0, estimate_children_pct=2.
 ACTUALS: dict[str, Any] = dict(actual_head_pct=1.5, actual_children_pct=2.5, actual_hours=3.5)
 
 
-# The due day a task and a subtask are made with: inside the deadline of the goal, which holds one, so that a row made under it
-# holds a due day as the rule of the rows above asks. A test of a row with no due day names `due=None`.
+# The start and the due day a project, a task and a subtask are made with: inside the deadline of the goal, which holds one, so that a row
+# made under it holds a start and a due day as the rule of the rows above asks. A test of a row with none names `start_planned=None` or
+# `due=None`.
+PROJECT_START = "2026-12-01"
+PROJECT_DUE = "2026-12-25"
+TASK_START = "2026-12-01"
 TASK_DUE = "2026-12-20"
+SUBTASK_START = "2026-12-01"
 SUBTASK_DUE = "2026-12-10"
 
 
@@ -33,19 +38,19 @@ def goal(**changes: Any) -> Item:
 
 def project(**changes: Any) -> Item:
     values: dict[str, Any] = dict(level=Level.PROJECT, parent_id=1, title="project", owner="alpha", deliverable="a repo",
-                                  done_condition="merged", purpose="to ship")
+                                  done_condition="merged", purpose="to ship", start_planned=PROJECT_START, due=PROJECT_DUE)
     return Item(**{**values, **changes})
 
 
 def task(**changes: Any) -> Item:
     values: dict[str, Any] = dict(level=Level.TASK, parent_id=2, title="task", assignee="alpha", done_condition="it works",
-                                  due=TASK_DUE)
+                                  start_planned=TASK_START, due=TASK_DUE)
     return Item(**{**values, **changes})
 
 
 def subtask(**changes: Any) -> Item:
     values: dict[str, Any] = dict(level=Level.SUBTASK, parent_id=3, title="subtask", assignee="alpha", done_condition="one line",
-                                  due=SUBTASK_DUE)
+                                  start_planned=SUBTASK_START, due=SUBTASK_DUE)
     return Item(**{**values, **changes})
 
 

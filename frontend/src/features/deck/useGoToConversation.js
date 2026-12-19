@@ -1,7 +1,8 @@
-// The way of a row of "your turn" to its conversation. A row of the operator's has one door, `POST /deck/operator/items/{book}/{item}/conversation`: the fork
-// that holds the question alone, made now of the row's own tab (the tab of the tier that holds the row when its own is gone or there is none); an answered row
-// goes to the same fork. A proposal has one door too, `POST /deck/operator/proposals/{book}/{proposal}/conversation`, and a card of a change has none of its
-// own: they make no fork and go to the tab that put it forward, a tab that sleeps being opened first (`POST /deck/operator/tabs/{tab}/open`). The cards
+// The way of a row of "your turn" to its conversation. A row of the operator's has one door, `POST /deck/operator/items/{book}/{item}/conversation`: no fork is made,
+// the door answers with the tab that asked the question (the tab of the tier that holds the row when that tab is gone), which is started in the background when it sleeps.
+// The screen keeps which row the operator came about (`questionTalk.js`), so that the band at the top of the conversation says what the talk is about from the moment the
+// screen moves. A proposal has one door too, `POST /deck/operator/proposals/{book}/{proposal}/conversation`, and a card of a change has none of its
+// own: they go to the tab that put it forward, a tab that sleeps being opened first (`POST /deck/operator/tabs/{tab}/open`). The cards
 // show the button only while that tab is alive (the backend's `tab_alive` and `writer_alive`), so a gone tab is never gone to. Each door answers with the tab at once, and the screen moves to it without waiting for its claude, which starts in
 // the background (the tab says `waking` in the overview, and `TabWakingNote` says so in the conversation). The sentence for the field of the conversation
 // (`talkPrefill.js`) is written before the screen moves. A failure (no tab holds the row, or it cannot be reached) keeps the screen where it is and gives the
@@ -10,10 +11,11 @@
 
 import { useCallback, useState } from 'react'
 import { setPrefill } from '../../state/inputPrefill.js'
-import { appendSession, getSnapshot as getSessionsSnapshot, selectTab } from '../../state/sessions.js'
+import { getSnapshot as getSessionsSnapshot, selectTab } from '../../state/sessions.js'
 import { refetchFromBackend } from '../session-drawer/useSessions.js'
 import { setOverlay } from '../../state/ui.js'
 import { DeckApiError, postOpenProposalConversation, postOpenRowConversation, postOpenTab } from './deckApi.js'
+import { setQuestionTalk } from './questionTalk.js'
 import { needsOpening } from './yourTurnRow.js'
 
 /** Whether the screen's list has the tab (a conversation the screen has no row for cannot be shown). */
@@ -30,7 +32,7 @@ export function moveToConversation(sid) {
  * @param {{ book: string, id: number } | null} [row] the row, for a row of the operator's: its way to a conversation is the row's door
  * @param {{ book: string, id: number } | null} [proposal] the proposal, for a card of one: its way to a conversation is the proposal's door
  * @param {string} [prefill] the sentence written in the input field of the conversation the screen moves to (`talkPrefill.js`), which the operator sends;
- *   none for a question, whose fork opens with the question itself
+ *   `About the question '<title>': ` for a question, as for an answered row
  * @returns {{ go: (() => Promise<void>) | null, opening: boolean, error: Error | null }} `go` is null for a card with no tab to go to
  */
 export function useGoToConversation(counterpart, row = null, proposal = null, prefill = '') {
@@ -56,8 +58,6 @@ export function useGoToConversation(counterpart, row = null, proposal = null, pr
             ? await postOpenProposalConversation({ book: proposalBook, proposal: proposalId })
             : await postOpenRowConversation({ book, id: rowId })
           target = opened.tab
-          // a fork made by this press is not in the screen's list yet
-          if (opened.forked_session && !listHas(target)) appendSession(opened.forked_session)
         } else {
           await postOpenTab(id)
         }
@@ -73,6 +73,8 @@ export function useGoToConversation(counterpart, row = null, proposal = null, pr
     // written before the screen moves, so that the field of the conversation has it when it appears
     setPrefill(target, prefill)
     moveToConversation(target)
+    // after the move: the band forgets the row when the screen leaves the tab, and the screen is in the tab now
+    if (viaRow) setQuestionTalk(target, book, rowId)
   }, [id, opens, viaRow, book, rowId, viaProposal, proposalBook, proposalId, prefill])
 
   return { go: id || viaRow || viaProposal ? go : null, opening, error }

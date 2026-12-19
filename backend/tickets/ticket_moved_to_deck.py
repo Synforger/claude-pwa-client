@@ -16,10 +16,10 @@ STATUS = 410
 
 #: The door's word as `tabs ticket` names it -> what to use in Deck instead
 SENTENCES: dict[str, str] = {
-    "new": "票を新しく開く口は畳みました。 頼みは、 担当を付けたサブタスクにして `tabs deck add` で書いてください",
+    "new": "票を新しく開く口は畳みました。 頼みは、 担当を付けた依頼にして `tabs deck add subtask` で書いてください",
     "add": "票へ書き足す口は畳みました。 進みと決めは、 持っている行へ `tabs deck set` で書いてください",
-    "pass": ("票を渡す口は畳みました。 渡す頼みは、 担当を付けたサブタスクにして `tabs deck add` で書き、 知らせは `tabs send` で送ってください"),
-    "notify": "票を渡した知らせの口は畳みました。 渡す頼みは、 担当を付けたサブタスクにして `tabs deck add` で書き、 知らせは `tabs send` で送ってください",
+    "pass": ("票を渡す口は畳みました。 渡す頼みは、 担当を付けた依頼にして `tabs deck add subtask` で書き、 知らせは `tabs send` で送ってください"),
+    "notify": "票を渡した知らせの口は畳みました。 渡す頼みは、 担当を付けた依頼にして `tabs deck add subtask` で書き、 知らせは `tabs send` で送ってください",
     "ask": "操作者への問いは Deck に移りました。 `tabs deck ask` で出してください",
     "withdraw": "操作者への問いを下ろす口は畳みました。 操作者が別の所で答えた問いは、 Deck の行に `tabs deck answer` で答えを書いてください",
     "answer": "操作者の答えは Deck の行に移りました。 操作者は「あなたの番」の画面で答え、 タブは `tabs deck answer` で答えを写します",

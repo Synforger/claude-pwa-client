@@ -73,7 +73,7 @@ def test_a_row_under_a_parent_that_is_not_there_is_refused_as_not_found(database
 
 def test_a_row_under_a_parent_of_the_wrong_level_is_still_refused_by_the_level(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    assert codes(lambda: item_service.create_item(database, ALPHA, task(parent_id=ids["task"]))) == ["parent_must_be:project"]
+    assert codes(lambda: item_service.create_item(database, ALPHA, task(parent_id=ids["task"]))) == ["parent_must_be:project_or_goal"]
 
 
 def test_changing_a_field_writes_it_and_adds_one_line_for_it_with_the_old_and_the_new(database: DeckDatabase) -> None:
@@ -183,7 +183,7 @@ def test_an_order_that_misses_or_adds_a_row_is_refused(database: DeckDatabase) -
 
 def source_fields(parent: int, **more) -> dict:
     return {"level": "task", "parent_id": parent, "title": "from the list", "assignee": "alpha", "done_condition": "listed done",
-            "due": "2026-12-15", "state": "todo", **more}
+            "start_planned": "2026-12-08", "due": "2026-12-15", "state": "todo", **more}
 
 
 def test_a_row_of_an_outside_list_is_made_when_there_is_none_with_that_key(database: DeckDatabase) -> None:
@@ -270,7 +270,7 @@ def test_a_new_row_of_a_source_that_is_not_sound_is_refused_and_not_kept(databas
     ids = build_tree(database)
     assert codes(lambda: item_service.upsert_by_source(
         database, ALPHA, "vikunja", "9", {"level": "task", "parent_id": ids["project"], "title": "t", "state": "todo"})) == [
-        "missing_field:assignee", "missing_field:done_condition", "missing_field:due"]
+        "missing_field:assignee", "missing_field:done_condition", "missing_field:due", "missing_field:start_planned"]
     assert len(read_service.list_items(database)) == 3
 
 
@@ -360,9 +360,9 @@ def test_a_row_that_waits_on_someone_is_done_only_after_the_wait_is_emptied(data
     assert item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x").item.state is State.DONE
 
 
-def test_a_task_under_an_undated_project_is_held_to_the_deadline_of_the_goal_above_it(database: DeckDatabase) -> None:
+def test_a_task_under_a_project_of_a_goal_with_a_deadline_is_held_to_the_deadline_of_the_goal_above_it(database: DeckDatabase) -> None:
     goal_id = item_service.create_item(database, HUMAN, goal(deadline="2026-12-20", due="2026-12-18")).id
-    project_id = item_service.create_item(database, HUMAN, project(parent_id=goal_id)).id
+    project_id = item_service.create_item(database, HUMAN, project(parent_id=goal_id, start_planned="2026-12-01", due="2026-12-18")).id
     fields = dict(parent_id=project_id, **ESTIMATES)
     assert codes(lambda: item_service.create_item(database, ALPHA, task(due=None, **fields))) == ["missing_field:due"]
     assert codes(lambda: item_service.create_item(database, ALPHA, task(due="2026-12-21", **fields))) == ["due_after_parent_deadline"]

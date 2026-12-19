@@ -31,6 +31,11 @@ describe('rowOf', () => {
     expect(row.answer).toBe('')
   })
 
+  it('keeps the words a row was asked in, and none for a row that has none', () => {
+    expect(rowOf({ ...QUESTION, item: { ...QUESTION.item, request_text: ' Decide the place ' } }, TODAY).requestText).toBe('Decide the place')
+    expect(rowOf(QUESTION, TODAY).requestText).toBe('')
+  })
+
   it('reads the time an answered row was written, and its answer', () => {
     const row = rowOf(ANSWERED, TODAY)
     expect(row.answeredAt).toBe('12/11 10:00')

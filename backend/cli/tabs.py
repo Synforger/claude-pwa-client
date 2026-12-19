@@ -127,6 +127,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 import uuid
+from datetime import date
 from pathlib import Path
 from typing import NamedTuple
 
@@ -396,8 +397,16 @@ def not_delivered_headline(code: str) -> str:
     return "届いたか確かめられていません" if code == UNCONFIRMED_CODE else "届いていません"
 
 
+#: The line that follows a send whose arrival could not be checked: the backend checks for at most 60 seconds, and a send
+#: the shell's own time limit cut off before it heard the answer is the same case.
+UNCONFIRMED_NOTE = ("Bash の時間切れなどで答えを受け取れなかった時も同じです。 宛先の会話に届いているかを確かめてから、 "
+                    "届いていなければ送り直してください")
+
+
 def not_delivered(code: str, message: str) -> int:
     print(f"tabs: {not_delivered_headline(code)} [{code}]: {message}", file=sys.stderr)
+    if code == UNCONFIRMED_CODE:
+        print(f"tabs: {UNCONFIRMED_NOTE}", file=sys.stderr)
     return 1
 
 
@@ -744,7 +753,7 @@ def report(kind: str, file: Path) -> int:
 
 
 def split_fork_mark(mark: str) -> tuple[str, int] | None:
-    """Deck が作った fork の印 `deck_fork` (= `<帳面>:<行の番号>`) の分け方。 backend の `fork_door.split_fork_mark` と同じ
+    """Deck が作った fork の印 `deck_fork` (= `<帳面>:<行の番号>`) の分け方。 backend の `fork_patrol.split_fork_mark` と同じ
     (= 試験が同じ答えを返すことを確かめる。 CLI は backend の口の module を import しない)。 印でなければ None。"""
     book, _, number = mark.rpartition(":")
     return (book, int(number)) if book and number.isdigit() else None
@@ -867,6 +876,33 @@ def hands_over(text: str) -> bool:
     return any(line.startswith(heading) for line in text.splitlines() for heading in HANDOVERS)
 
 
+#: 段の log.md の名前 (= 段の folder の直下で、 隣に journal/ が在る。 タスクの work/<id>/log.md は隣に journal/ を持たない)
+TIER_LOG = "log.md"
+#: 段の log.md の 1 件の見出し (= `## YYYY-MM-DD HH:MM`)
+LOG_ENTRY = re.compile(r"^## (\d{4}-\d{2}-\d{2}) \d{2}:\d{2}")
+#: 段の log.md の 1 件が引き継ぎになる行 (= 締めの回の番号と、 次の会話が読み上げる次の 1 手)
+LOG_TURN = "- 回:"
+LOG_NEXT = "- 次の 1 手:"
+
+
+def is_tier_log(path: Path) -> bool:
+    """Whether `path` is a tier's log.md (= the folder beside it holds `journal/`)."""
+    return path.name == TIER_LOG and (path.parent / "journal").is_dir()
+
+
+def log_hands_over(text: str, today: str) -> bool:
+    """Whether a tier's log.md holds an entry headed with `today` (`YYYY-MM-DD`) that has both `- 回:` and `- 次の 1 手:`."""
+    entries: list[list[str]] = []
+    for line in text.splitlines():
+        heading = LOG_ENTRY.match(line)
+        if heading:
+            entries.append([heading.group(1)])
+        elif entries:
+            entries[-1].append(line.strip())
+    return any(entry[0] == today and any(line.startswith(LOG_TURN) for line in entry[1:])
+               and any(line.startswith(LOG_NEXT) for line in entry[1:]) for entry in entries)
+
+
 def written_paths(record: Path) -> list[Path]:
     """この会話が file を書く道具で書いた path (= 書いた順、 重なりなし)。"""
     found: list[Path] = []
@@ -906,9 +942,9 @@ def git(folder: Path, *args: str) -> tuple[int, str]:
 def not_handed_over() -> str | None:
     """この会話の締めが済んでいない理由 (= 済んでいれば None)。
 
-    見るのは 2 つ ― この会話が書いた journal に `## 今の状態と次の 1 手` (旧い形は `## 入れ替えの時点`) が在る /
-    その file に commit していない
-    変更が無い。 作業木全体の汚れは見ない (= 同じ clone を使う別のタブの書きかけで、 このタブの締めが止まらないように)。
+    見るのは 2 つ ― この会話が書いた journal に `## 今の状態と次の 1 手` (旧い形は `## 入れ替えの時点`) が在るか、
+    この会話が書いた段の log.md に今日の見出しで `- 回:` と `- 次の 1 手:` を持つ 1 件が在る (= 締めを log.md へ移す間は
+    両方を数える) / その file に commit していない変更が無い。 作業木全体の汚れは見ない (= 同じ clone を使う別のタブの書きかけで、 このタブの締めが止まらないように)。
     push は見ない: 起動し直すのは同じ機械の同じ clone なので、 commit した journal は次の会話がそのまま読み、
     push は次の会話の締めが運ぶ。 push の失敗や push 先の無い repo で起動し直しを止めると、 60% を超えた会話が
     人の手を待って動かなくなる。
@@ -918,18 +954,24 @@ def not_handed_over() -> str | None:
         return "この会話の記録が見つかりません (= CLAUDE_CODE_SESSION_ID)。 締めが済んだかを確かめられません"
     if os.environ.get("AGENT_CHILD"):
         return child_not_handed_over(record)
-    journals = [path for path in written_journals(record) if path.is_file()]
-    handed = [path for path in journals if hands_over(path.read_text(encoding="utf-8", errors="replace"))]
+    today = date.today().isoformat()
+    written = [path for path in written_paths(record) if path.is_file()]
+    journals = [path for path in written if JOURNAL.search(str(path))]
+    logs = [path for path in written if is_tier_log(path)]
+    handed = [path for path in written
+              if (path in journals and hands_over(path.read_text(encoding="utf-8", errors="replace")))
+              or (path in logs and log_hands_over(path.read_text(encoding="utf-8", errors="replace"), today))]
     if not handed:
-        return (f"この会話が書いた journal に `{HANDOVER}` がありません"
-                + (f" (= 書いた journal: {', '.join(str(p) for p in journals)})" if journals else " (= journal をまだ書いていない)")
-                + "。 締めの Step 2 で journal を書いてから打ってください")
+        shown = journals + logs
+        return (f"この会話が書いた journal に `{HANDOVER}` が無く、 段の log.md に今日の `{LOG_TURN}` と `{LOG_NEXT}` を持つ 1 件もありません"
+                + (f" (= 書いた物: {', '.join(str(p) for p in shown)})" if shown else " (= journal も段の log.md もまだ書いていない)")
+                + "。 締めの Step 2 で書いてから打ってください")
     journal = handed[-1]
     code, dirty = git(journal.parent, "status", "--porcelain", "--", journal.name)
     if code != 0:
-        return f"journal の repo を読めません: {journal}"
+        return f"引き継ぎの file の repo を読めません: {journal}"
     if dirty:
-        return f"journal を commit していません: {journal} (= 締めの Step 3)"
+        return f"引き継ぎの file を commit していません: {journal} (= 締めの Step 3)"
     return None
 
 

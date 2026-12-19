@@ -132,7 +132,10 @@ class SleepFacts:
 
     turn_open:         claude is answering, or a message of the operator waits in its queue (= the last hook is not
                        a `Stop`, or a `UserPromptSubmit` came after it)
-    quiet_minutes:     minutes since the newest row time of the conversation record or of a record of its sub-agents
+    quiet_minutes:     minutes since the newest row time of the conversation record or of a record of its sub-agents,
+                       leaving out the rows of a warm's turn that went as asked (= a warm does not keep a tab awake)
+    last_row_quiet_minutes: the same counted from the newest row of any kind, a warm's included (= when the prompt cache
+                       was last written or read; the account fallback judges a cold cache from it)
     answered_since_start: the conversation (or a sub-agent's) has a row newer than both the start of the claude now
                        running and the tab's last waking (= it took something in since it was started)
     account_pending:   the account fallback or hold asked the tab for a break, or owes it a "carry on"
@@ -146,6 +149,7 @@ class SleepFacts:
     turn_open: bool | None = None
     record_found: bool | None = None
     quiet_minutes: float | None = None
+    last_row_quiet_minutes: float | None = None
     context_pct: float | None = None
     foreign_processes: tuple[str, ...] | None = None
     record: RecordFacts | None = None

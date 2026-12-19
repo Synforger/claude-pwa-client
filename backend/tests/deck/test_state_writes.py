@@ -313,7 +313,7 @@ def test_a_row_in_doing_without_estimates_may_have_its_other_fields_mended_but_i
 def test_a_row_of_an_outside_list_moved_to_doing_or_done_is_asked_for_the_values_of_the_move(database: DeckDatabase) -> None:
     ids = build_tree(database)
     fields = {"level": "task", "parent_id": ids["project"], "title": "listed", "assignee": "alpha", "done_condition": "x",
-              "due": "2026-12-15"}
+              "start_planned": "2026-12-08", "due": "2026-12-15"}
     item_service.upsert_by_source(database, ALPHA, "list", "1", {**fields, "state": "todo"})
     assert codes(lambda: item_service.upsert_by_source(database, ALPHA, "list", "1", {**fields, "state": "doing"})) == [
         f"missing_field:{name}" for name in ESTIMATES]

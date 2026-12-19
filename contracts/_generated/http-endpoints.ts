@@ -32,7 +32,7 @@ export interface GetSessionsResponseItem {
   pin?: number | null
   /** the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder */
   pin_folder?: string | null
-  /** for a fork that Deck made to hold a question of the operator's: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included */
+  /** for a fork that Deck made to hold a question of the operator's, before it stopped making them: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included */
   deck_fork?: string | null
   /** true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to) */
   asleep?: boolean
@@ -1574,8 +1574,6 @@ export interface PostDeckItemsResponse {
   book: string
   /** false when `source` named a row that was there and it was mended */
   created: boolean
-  /** the id of the fork that now holds the row, when it is a question of the operator's and the writing tab had something else on hand (child tabs at work, another row it took up, another question it holds); null when no fork was made */
-  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -1657,8 +1655,6 @@ export interface PatchDeckItemsBookItemRequest {
 /** PATCH /deck/items/{book}/{item} response */
 export interface PatchDeckItemsBookItemResponse {
   ok: boolean
-  /** the fork that now holds the row when this change gave it to the operator and the tab had something else on hand (as on POST /deck/items); otherwise null */
-  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -2354,86 +2350,6 @@ export interface DeleteDeckItemsBookItemLabelsNameResponse {
   changed: boolean
 }
 
-/** POST /deck/decisions request body */
-export interface PostDeckDecisionsRequest {
-  tab: string
-  book?: string | null
-  /** title, due, recommendation and candidates are needed; conclusion and description may follow. The row is a subtask held by the operator, and the writing tab is its counterpart_tab (the tab that talks with the operator and writes the answer) */
-  fields: Record<string, unknown>
-  at?: string | null
-}
-
-/** POST /deck/decisions response */
-export interface PostDeckDecisionsResponse {
-  ok: boolean
-  book: string
-  /** the fork that holds the decision, as on POST /deck/items; null when no fork was made */
-  forked_to?: string | null
-  item: {
-    id: number
-    book: string
-    level: "goal" | "project" | "task" | "subtask"
-    parent_id?: number | null
-    title: string
-    description?: string | null
-    purpose?: string | null
-    /** the tier id of the tab that owns a project */
-    owner?: string | null
-    /** `operator`, a tier id or a person's name */
-    assignee?: string | null
-    /** of a row of the operator's: the tab that holds the question, talks with the operator and writes the answer */
-    counterpart_tab?: string | null
-    waiting_on?: string | null
-    wait_condition?: string | null
-    deliverable?: string | null
-    done_condition?: string | null
-    done_evidence?: string | null
-    state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
-    cancel_reason?: string | null
-    /** YYYY-MM-DD */
-    start_planned?: string | null
-    /** YYYY-MM-DD */
-    start_actual?: string | null
-    /** YYYY-MM-DD */
-    due?: string | null
-    /** YYYY-MM-DD */
-    deadline?: string | null
-    deadline_with?: string | null
-    health?: "on_track" | "at_risk" | "late" | null
-    /** the place among the rows of the same parent */
-    position: number
-    estimate_head_pct?: number | null
-    estimate_children_pct?: number | null
-    estimate_hours?: number | null
-    actual_head_pct?: number | null
-    actual_children_pct?: number | null
-    actual_hours?: number | null
-    needs_human?: boolean
-    conclusion?: string | null
-    recommendation?: string | null
-    candidates?: string[]
-    answer?: string | null
-    permanent_key?: string | null
-    source_name?: string | null
-    source_id?: string | null
-    created_at?: string
-    updated_at?: string
-    /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
-    request_text?: string | null
-    /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
-    next_step?: string | null
-    /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
-    held_by?: ("assignee" | "owner")[]
-    labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
-    marks: string[]
-    /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
-    rank?: number | null
-    /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
-    done_at?: string | null
-  }
-}
-
 /** GET /deck/outlook response */
 export interface GetDeckOutlookResponse {
   ok: boolean
@@ -2464,7 +2380,7 @@ export interface GetDeckOutlookResponse {
 
 /** GET /deck/calendar response */
 export interface GetDeckCalendarResponse {
-  /** id, color, title, start, end, all_day */
+  /** id, color, title, start, end, all_day and what the calendar holds of the event: location (text or null), description (plain text or null), guests ([{name, email, response}], empty for none), calendar_name, html_link (the address of the event in the calendar's own page; null for none), organizer ({name, email} or null), meeting_url (the address that joins its video meeting; null for none) and attachments ([{title, url}], empty for none). Every address begins with https://. An event only Deck has holds none of them */
   events: (Record<string, unknown>)[]
   unread_calendars: number
 }
@@ -2947,7 +2863,7 @@ export interface GetDeckOperatorItemsResponse {
       health_advice: Record<string, string>
       /** by row id of a goal or project that has late tasks (open, past their due) under it: their titles, by the ids of the tasks */
       obstacles: Record<string, string[]>
-      /** by row id of a question of the operator's that a fork Deck made holds: the fork's tab and its title (whether the tab sleeps is read from the list's row of the tab) */
+      /** by row id of a question of the operator's that a fork Deck made (before it stopped making them) holds: the fork's tab and its title (whether the tab sleeps is read from the list's row of the tab) */
       forks: Record<string, {
           tab: string
           title: string
@@ -3000,7 +2916,7 @@ export interface GetDeckOperatorOutlookResponse {
 
 /** GET /deck/operator/calendar response */
 export interface GetDeckOperatorCalendarResponse {
-  /** id, color, title, start, end, all_day and the book each is of */
+  /** id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link, organizer, meeting_url, attachments (as in GET /deck/calendar) */
   events: (Record<string, unknown>)[]
   /** the calendars that could not be read, over the books */
   unread_calendars: number
@@ -3102,7 +3018,7 @@ export interface PostDeckOperatorTabsTabOpenResponse {
   was: "asleep" | "running"
   /** true when a claude was started for the tab by this call */
   opened: boolean
-  /** true for a fork Deck made to hold a question of the operator's */
+  /** true for a fork Deck made before it stopped making them */
   fork: boolean
 }
 
@@ -3116,14 +3032,10 @@ export interface PostDeckOperatorItemsBookItemConversationResponse {
   was: "asleep" | "running"
   /** true when a claude was started for the tab by this call */
   opened: boolean
-  /** true for a fork Deck made to hold a question of the operator's */
+  /** true for a fork Deck made before it stopped making them (it is the row's tab while it is kept) */
   fork: boolean
-  /** true when the row's own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on) */
+  /** true when the row is open, its own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on); false for an answered or cancelled row, which is handed to no one */
   taken_over: boolean
-  /** true when this call made the fork because the row's tab was at work (the fork is the row's counterpart tab from now on) */
-  forked: boolean
-  /** only with forked: the fork as `GET /sessions` lists it (the screen puts it in its list before it moves to it) */
-  forked_session?: Record<string, unknown>
 }
 
 /** POST /deck/operator/proposals/{book}/{proposal}/conversation response */
@@ -3873,8 +3785,12 @@ export interface PostTiersCloseResponse {
   closed_below: number
   /** how many lines name the old folder path */
   lines_naming_old_path: number
-  /** where the folder goes (from the platform root) */
+  /** where the folder goes (from the platform root); null when the move is skipped */
   destination?: string | null
+  /** where the tier's folder is: present (the guard moves it), archived (in the parent's _archive already) or missing (nowhere) */
+  folder_state: string
+  /** true when the folder is archived or missing: the guard is not asked and the tab and rows close without a move */
+  move_skipped: boolean
   /** the mark the closed tier is reopened by; null for dry_run */
   mark?: string | null
   /** how the summary tier was told: none_needed, sent, kept, no_receiver or failed */
@@ -3898,6 +3814,8 @@ export interface PostTiersReopenResponse {
   tabs: number
   /** how many rows of the books were shown again */
   rows: number
+  /** false for a tier closed with no folder to move: only its rows and tabs came back */
+  folder_put_back: boolean
   /** how many tiers below it, closed earlier, stay closed (each is reopened by its own mark) */
   still_closed_below: number
 }

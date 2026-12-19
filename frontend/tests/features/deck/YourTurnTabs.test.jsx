@@ -61,7 +61,7 @@ describe('the tab column', () => {
 
   it('asks the door of the row for a fork that sleeps, which opens it before the screen moves to its conversation', async () => {
     api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-fork', title: 'Colours', was: 'asleep', opened: true, fork: true,
-      taken_over: false, forked: false })
+      taken_over: false })
     await show([FORK_TALK])
     fireEvent.click(cell('How many colours?', 'deck-row-go'))
     await waitFor(() => expect(api.postOpenRowConversation).toHaveBeenCalledWith({ book: FORK_TALK.item.book, id: FORK_TALK.item.id }))
@@ -93,13 +93,13 @@ describe('the waiting line and the tier', () => {
 })
 
 describe('the "?"', () => {
-  it('opens the help of the screen with the four level tags, and shuts it again', async () => {
+  it('opens the help of the screen with the level tags (the colours, then the definitions), and shuts it again', async () => {
     await show([QUESTION])
     expect(screen.queryByTestId('deck-help-panel')).toBeNull()
     fireEvent.click(screen.getByTestId('deck-turn-help'))
     const body = screen.getByTestId('deck-help-panel')
     expect(body.getAttribute('data-screen')).toBe('turn')
-    expect(body.querySelectorAll('[data-testid="deck-list-level"]')).toHaveLength(4)
+    expect(body.querySelectorAll('[data-testid="deck-list-level"]')).toHaveLength(8)
     expect(body.textContent).toContain('Decide by the recommendation')
     expect(body.textContent).toContain('▸')
     fireEvent.click(screen.getByTestId('deck-turn-help'))

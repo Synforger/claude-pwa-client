@@ -13,7 +13,8 @@ from backend.deck.item import Item
 from backend.deck.proposal import ProposalWords
 from backend.deck.refused import Refused
 from backend.deck.rules.priority_order import priority_order
-from backend.deck.service import item_service, permanent_service, proposal_service, read_service
+from backend.deck.service import item_service, proposal_service, read_service
+from backend.deck.sample import legacy_standing
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, State
 from backend.tests.deck.builders import HUMAN, build_tree, goal, project, tab, task
@@ -25,8 +26,8 @@ BETA = tab("beta", "tab-beta")
 TODAY = date(2026, 12, 12)
 
 
-def standing(database: DeckDatabase, writer=ALPHA, tab_name: str = "deck", tier: str = "alpha") -> permanent_service.StandingRows:
-    return permanent_service.ensure_standing_rows(database, writer, tab_name=tab_name, tier_id=tier)
+def standing(database: DeckDatabase, writer=ALPHA, tab_name: str = "deck", tier: str = "alpha") -> legacy_standing.StandingRows:
+    return legacy_standing.ensure_standing_rows(database, writer, tab_name=tab_name, tier_id=tier)
 
 
 def titles(items) -> list[str]:
@@ -74,7 +75,7 @@ def test_under_a_provisional_goal_the_standing_rows_of_the_tab_work_as_before(da
     assert [item.id for item, _ in read_service.list_mine(database, "alpha")] == [rows.waiting_task_id]
     question = Item(title="Spend?", counterpart_tab="tab-alpha", needs_human=True, due="2026-12-15", recommendation="yes",
                     candidates=("yes", "no"), done_condition="decided")
-    made = permanent_service.add_decision_without_parent(database, ALPHA, tab_name="deck", tier_id="alpha", item=question)
+    made = legacy_standing.add_decision_without_parent(database, ALPHA, tab_name="deck", tier_id="alpha", item=question)
     assert (made.parent_id, made.assignee, made.state) == (rows.waiting_task_id, OPERATOR, State.TODO)
     assert [row["item"]["id"] for row in read_your_turn([("personal", database)])["open"]] == [made.id]
     task_made = item_service.create_item(database, ALPHA, task(parent_id=rows.project_id, title="daily", assignee="alpha"))

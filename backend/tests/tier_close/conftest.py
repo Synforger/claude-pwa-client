@@ -106,6 +106,7 @@ def world(monkeypatch, tmp_path, isolated_state) -> World:
     sessions["ses_n"] = SessionDef(id="ses_n", agent_id="agent_a", title="normal", created_at=6, tier_tab="normal", tier="normal")
     sessions["ses_s"] = SessionDef(id="ses_s", agent_id="agent_a", title="summary", created_at=7, tier_tab="tiers/Company",
                                    tier="tiers/Company")
+    (tmp_path / "agents" / "a" / TIER).mkdir(parents=True)
     app = FastAPI()
     app.include_router(tier_close_routes.router)
     return World(client=TestClient(app), calls=calls, stopped=stopped, delivered=delivered, deck=deck, log=log,
@@ -115,3 +116,14 @@ def world(monkeypatch, tmp_path, isolated_state) -> World:
 def guard_words(world: World) -> list[str]:
     """The lines the guard's script was called with, in order."""
     return world.log.read_text().splitlines() if world.log.exists() else []
+
+
+def put_folder(world: World, state: str) -> None:
+    """Make the folder of the tier `TIER` as it is in `state` (`present`, `archived` or `missing`) on the disk: the tier's folder, the
+    same tier in the `_archive/` beside it, or neither."""
+    folder = world.agents_folder / TIER
+    archived = folder.parent / "_archive" / folder.name
+    if state != "present":
+        folder.rmdir()
+    if state == "archived":
+        archived.mkdir(parents=True)

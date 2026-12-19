@@ -41,7 +41,7 @@ export default function ItemSheet({ book, id }) {
   return (
     <SheetFrame title={item.title} head={head} t={t}>
       {isEditing
-        ? <SheetEdit key={`${item.book}:${item.id}`} item={item} t={t} onDone={() => setIsEditing(false)} />
+        ? <SheetEdit key={`${item.book}:${item.id}`} item={item} rows={shown.items} t={t} onDone={() => setIsEditing(false)} />
         : (
           <>
             <button type="button" className="deck-choice deck-sheet-edit-open" onClick={() => setIsEditing(true)} data-testid="deck-sheet-edit-open">{t('deck.sheet_edit')}</button>

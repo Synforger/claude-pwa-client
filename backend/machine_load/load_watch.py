@@ -25,6 +25,7 @@ import asyncio
 import logging
 import time
 from dataclasses import dataclass, field
+from typing import NamedTuple
 
 from backend.accounts.client_message import send_to_tab
 from backend.machine_load.blocked_store import put_back_blocked, take_blocked
@@ -119,49 +120,75 @@ async def watch_loop() -> None:
         raise
 
 
+class _Due(NamedTuple):
+    """A bundle whose notice is due: the notice's count, the tabs still owed it (empty at the first notice), the recipients
+    and the message each is sent."""
+    key: str
+    count: int
+    owed: list[str]
+    recipients: tuple[Recipient, ...]
+    messages: list[tuple[Recipient, str]]
+    entry: dict
+    bundle: Bundle
+
+
 async def _tell_owners(machine: dict, bundles: tuple[Bundle, ...], state: str, config: LineConfig,
                        now: float) -> list[str]:
     """Tell the tabs about the heavy bundles that are due a notice. A notice the client's gate refused (no account is
     clear for a sleeping recipient: `Stage.GATED`) is not counted as told: the recipient stays in the bundle's `owed`
-    list and is told the same notice at the next look, while the recipients that were told are not told twice. →
-    the tabs the notices reached."""
+    list and is told the same notice at the next look, while the recipients that were told are not told twice. The
+    messages of all the bundles are sent at once (a send may check its arrival for a minute: one look must not wait for
+    each of them in turn, or the state file it wrote first would go stale). → the tabs the notices reached."""
     record = await asyncio.to_thread(load_notices, now)
+    dues = [due for entry, bundle in zip(machine["top"], bundles)
+            if (due := await _due_notice(entry, bundle, record, machine, state, config, now)) is not None]
+    stages = iter(await asyncio.gather(*(send_to_tab(recipient.tab, text) for due in dues for recipient, text in due.messages)))
     reached: list[str] = []
-    for entry, bundle in zip(machine["top"], bundles):
-        if not is_told_about(entry, config):
-            continue
-        key = bundle_key(bundle)
-        told = record.get(key)
-        owed = _owed_tabs(told)
-        count = told["count"] if owed else notice_due(told, now, config)
-        if count is None:
-            continue
-        owner, recipients = await asyncio.to_thread(_recipients_of, entry, count, config)
+    for due in dues:
         gated: list[str] = []
-        for recipient in (r for r in recipients if not owed or r.tab in owed):
-            why = None if recipient.role == OWNER else (
-                OWNER_GONE if owner is None else OWNER_ASLEEP if not owner.is_awake else STILL_RUNNING)
-            seen = entry if recipient.role == OWNER else (await asyncio.to_thread(top_for_tab, [entry], recipient.tab))[0]
-            text = heavy_bundle_notice(seen, bundle, machine, state, config, role=recipient.role, why=why, count=count)
-            stage = await send_to_tab(recipient.tab, text)
+        for recipient, _text in due.messages:
+            stage = next(stages)
             logger.info("load watch: heavy bundle group=%d pid=%d tab=%s notice=%d to=%s role=%s sent=%s",
-                        bundle.group_id, bundle.first.pid, entry["tab"], count, recipient.tab, recipient.role,
-                        stage.value)
+                        due.bundle.group_id, due.bundle.first.pid, due.entry["tab"], due.count, recipient.tab,
+                        recipient.role, stage.value)
             if stage is Stage.GATED:
                 gated.append(recipient.tab)
             elif stage:
                 reached.append(recipient.tab)
-        if not recipients:
+        if not due.recipients:
             logger.warning("load watch: nobody to tell about heavy bundle group=%d tab=%s (no tab of platform_tier=%s)",
-                           bundle.group_id, entry["tab"], config.platform_tier)
-        if gated and not owed and len(gated) == len(recipients):
+                           due.bundle.group_id, due.entry["tab"], config.platform_tier)
+        if gated and not due.owed and len(gated) == len(due.recipients):
             continue                                       # nobody was told: the next look tells the first notice
-        record[key] = {"count": count, "last_at": told["last_at"] if owed else now, **({"owed": gated} if gated else {})}
+        last_at = record[due.key]["last_at"] if due.owed else now
+        record[due.key] = {"count": due.count, "last_at": last_at, **({"owed": gated} if gated else {})}
     try:
         await asyncio.to_thread(save_notices, record)
     except OSError:
         logger.exception("load watch: the record of notices could not be written")
     return reached
+
+
+async def _due_notice(entry: dict, bundle: Bundle, record: dict, machine: dict, state: str, config: LineConfig,
+                      now: float) -> _Due | None:
+    """The notice a bundle is due, with its messages written; None when it is not due (or not told about at all)."""
+    if not is_told_about(entry, config):
+        return None
+    key = bundle_key(bundle)
+    told = record.get(key)
+    owed = _owed_tabs(told)
+    count = told["count"] if owed else notice_due(told, now, config)
+    if count is None:
+        return None
+    owner, recipients = await asyncio.to_thread(_recipients_of, entry, count, config)
+    messages: list[tuple[Recipient, str]] = []
+    for recipient in (r for r in recipients if not owed or r.tab in owed):
+        why = None if recipient.role == OWNER else (
+            OWNER_GONE if owner is None else OWNER_ASLEEP if not owner.is_awake else STILL_RUNNING)
+        seen = entry if recipient.role == OWNER else (await asyncio.to_thread(top_for_tab, [entry], recipient.tab))[0]
+        messages.append((recipient, heavy_bundle_notice(seen, bundle, machine, state, config, role=recipient.role,
+                                                            why=why, count=count)))
+    return _Due(key, count, owed, recipients, messages, entry, bundle)
 
 
 def _owed_tabs(told: dict | None) -> list[str]:

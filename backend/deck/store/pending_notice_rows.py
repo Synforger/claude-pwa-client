@@ -20,10 +20,12 @@ def add(connection: sqlite3.Connection, notice: Notice, created_at: str) -> int:
 
 
 def list_open(connection: sqlite3.Connection) -> list[PendingNotice]:
-    """The notices neither delivered nor given up, oldest first."""
+    """The notices neither delivered nor given up, oldest first. A line of a kind Deck no longer sends (`forked`, owed when Deck stopped making
+    forks) is left out: it was a message to a fork that is not made any more."""
+    kinds = [kind.value for kind in NoticeKind]
     rows = connection.execute(
         "SELECT id, kind, to_party, item_id, detail, created_at, attempts FROM pending_notices "
-        "WHERE delivered_at IS NULL AND gave_up_at IS NULL ORDER BY id"
+        f"WHERE delivered_at IS NULL AND gave_up_at IS NULL AND kind IN ({', '.join('?' * len(kinds))}) ORDER BY id", kinds
     )
     return [
         PendingNotice(row["id"], Notice(NoticeKind(row["kind"]), row["to_party"], row["item_id"], row["detail"]),

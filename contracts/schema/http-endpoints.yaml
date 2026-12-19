@@ -52,7 +52,7 @@ endpoints:
           landed_at:   { type: number, nullable: true, description: "when (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count) or the operator sent to it. The list orders the tabs of a folder by it, newest first; null for a tab that has not landed since this was first kept (the list uses created_at)" }
           pin:         { type: integer, nullable: true, description: "the tab's place among the tabs the operator pinned to the top of their folder in the list (0 = the top); null when it is not pinned. Kept in a file of this machine's state folder, so each machine has its own" }
           pin_folder:  { type: string, nullable: true, description: "the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder" }
-          deck_fork:   { type: string, nullable: true, description: "for a fork that Deck made to hold a question of the operator's: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included" }
+          deck_fork:   { type: string, nullable: true, description: "for a fork that Deck made to hold a question of the operator's, before it stopped making them: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included" }
           asleep:      { type: boolean, description: "true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to)" }
           account_on_wake: { type: string, nullable: true, description: "for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake" }
           kind:        { type: string, enum: [api], description: "api = a tab with no Claude Code whose conversation a program outside the client writes to a record file and the client only shows (id api_<name>, account_id = its wallet, tier null, never asleep). A Claude tab's row has no kind" }
@@ -2107,7 +2107,6 @@ endpoints:
       - "only a program on this machine may ask (403 deck_local_only); an id that is no tab is 400 deck_unknown_tab"
       - "a book that declares a boundary is listed only when the guard says the tab may read the place of the book (peers.py --covers-place); a book the tab may not read is not told apart from one that is not declared"
       - "the book of the tab's own boundary is listed without the guard's answer: the folder the tab works in counts as read"
-      - "the first call of a tab in a process makes the tab's standing rows in its default book (ensure_standing_rows)"
     implementation: backend/routes/deck.py
 
   - method: GET
@@ -2403,7 +2402,6 @@ endpoints:
         ok:      { type: boolean }
         book:    { type: string }
         created: { type: boolean, description: "false when `source` named a row that was there and it was mended" }
-        forked_to: { type: string, nullable: true, description: "the id of the fork that now holds the row, when it is a question of the operator's and the writing tab had something else on hand (child tabs at work, another row it took up, another question it holds); null when no fork was made" }
         item:    { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
       required: [ok, book, created, item]
     response_kind: json
@@ -2415,9 +2413,11 @@ endpoints:
       - "a row that the rules refuse (a field its level must hold, a loop, a parent of the wrong level) is 400 or 409 deck_refused with `codes`; nothing is written"
       - "a row of the operator's (assignee operator) with no counterpart_tab gets the writing tab as its counterpart_tab"
       - "the approval line, in three boxes: a tab writes by itself and is not asked what is progress, a due day inside every deadline above it (`due_after_deadline`, `due_after_parent_deadline` otherwise), tasks and subtasks added to a project, the order of tasks, the title and condition of a subtask, and a new assignee (box 1); it writes and the operator is told when it changes the title, the done condition or the deliverable of a task or a project it was not asked for, cancels a task or a project, or puts the projects of a goal in a new order: the line of the record is marked `review` and shows in `GET /deck/operator/changes` (box 2); and a write that answers to neither is refused as 403 deck_refused `needs_approval:<field or move>` unless it carries the operator's words (`operator_said` or `operator_quote`): making a goal or a project (`needs_approval:make_goal`, `needs_approval:make_project`; made `provisional` it is a proposal and goes), the title or the done condition of a goal, the title and the done condition of a row the operator asked for or made, putting, moving or taking off a deadline (`needs_approval:deadline`), cancelling a row the operator asked for or made (`needs_approval:cancel`), and the order of the goals (`needs_approval:reorder`) (box 3). The refusal's words name `--operator-said` and `tabs deck ask`"
-      - "a row of the operator's that is made (a subtask) while the writing tab has something else on hand is held by a fork of the tab's conversation (up to its latest finished turn): the fork becomes the row's counterpart_tab, is told in one message (`<deck-notice kind=\"forked\">`) and `forked_to` names it; a fork that cannot be made leaves the row with the writing tab. With nothing else on hand no fork is made and the tab waits"
+      - "a row of the operator's that is made or given to the operator keeps the writing tab as its counterpart_tab whatever else the tab has on hand: no fork of the tab's conversation is made, and the tab goes on with its work (the answer reaches it as `<deck-notice kind=\"answered\">`)"
       - "an owner or an assignee written as a tier without its agent (`normal`, `tiers/...`) gets the agent of the writing tab; a name no tab answers to (an owner, an assignee or a counterpart_tab that is none of `me`, `operator`, a tier id, a tab's id or name) is 400 deck_refused `unknown_assignee:<field>` and nothing is written"
-      - "a task or subtask needs a due day (`missing_field:due`) when any row above it (its parent, that one's parent, up to the goal) holds a deadline or a due day, and none after the earliest deadline above it (400 deck_refused `due_after_parent_deadline`); a row that is there is asked only by a write that touches its due day or deadline, and a due day after the due day of the row above is only marked"
+      - "a project, task or request (level `subtask`) needs a start (`missing_field:start_planned`) and a due day (`missing_field:due`) when any row above it (its parent, that one's parent, up to the goal) holds a start, a due day or a deadline, and must sit inside the span above it: its start not before the latest start above (400 deck_refused `start_before_parent_start`) nor after the earliest deadline above (`start_after_parent_deadline`), its due day not before the latest start above (`due_before_parent_start`) nor after the earliest deadline above (`due_after_parent_deadline`); a request held by the operator (a question) needs no start; a row that is there is asked only by a write that touches its start, due day or deadline, and a due day after the due day of the row above is only marked"
+      - "a task sits under a project or a goal, or under none (no `parent_id`: it stands right under its tier); a request sits under a task; a project sits under a goal (`parent_must_be:project_or_goal`, `parent_must_be:task`, `parent_must_be:goal` otherwise)"
+      - "the estimate of a row (`estimate_head_pct`, `estimate_children_pct`, `estimate_hours`) is the sum of the estimates under it while a row under it holds one: when an estimate under a row is put or changed (or a row moves under another), each row above it, up to the project or the task, is written with the sum, with a line of the record that keeps the value that went and says `auto: children_sum`; a write that changes an estimate of a row while a row under it holds one is refused as 400 deck_refused `estimate_from_children` (the same at the command and at the screen's door)"
       - "the tab to tell after the write (an answer that was waited for, or the tier a row was made for: an assignee that is a tier other than the writer's own and not the operator) is told in one message and, when it cannot be told now, kept (a mark kept in the book, sent again at the start and by a patrol)"
       - "`request_text` is written only here, when the row is made (from a row of an outside list that is mended it is left as it was when it is the same words, and refused as `request_text_fixed` when it differs)"
     implementation: backend/routes/deck.py
@@ -2438,7 +2438,6 @@ endpoints:
       type: object
       properties:
         ok:   { type: boolean }
-        forked_to: { type: string, nullable: true, description: "the fork that now holds the row when this change gave it to the operator and the tab had something else on hand (as on POST /deck/items); otherwise null" }
         item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
       required: [ok, item]
     response_kind: json
@@ -2854,33 +2853,6 @@ endpoints:
       - "a line of the record is added only when a label really went"
     implementation: backend/routes/deck.py
 
-  - method: POST
-    path: /deck/decisions
-    description: "a tab asks the operator for a decision that has no task of its own: the row goes under the tab's standing task `判断待ち` (`tabs deck ask` does not use it: it names the task with `--under`, and refuses without it as `ask_under_missing`)"
-    request_body:
-      type: object
-      properties:
-        tab:    { type: string }
-        book:   { type: string, nullable: true }
-        fields: { type: object, description: "title, due, recommendation and candidates are needed; conclusion and description may follow. The row is a subtask held by the operator, and the writing tab is its counterpart_tab (the tab that talks with the operator and writes the answer)" }
-        at:     { type: string, nullable: true }
-      required: [tab, fields]
-    response:
-      type: object
-      properties:
-        ok:   { type: boolean }
-        book: { type: string }
-        forked_to: { type: string, nullable: true, description: "the fork that holds the decision, as on POST /deck/items; null when no fork was made" }
-        item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
-      required: [ok, book, item]
-    response_kind: json
-    auth: localhost
-    caller: agent
-    invariants:
-      - "the standing rows of the tab are made when they are missing; judged by the guard as the make door is"
-      - "the row appears on the operator's `your-turn` screen; the operator answers it there, and the counterpart_tab is told once"
-    implementation: backend/routes/deck.py
-
   - method: GET
     path: /deck/outlook
     description: "for each account, the 7-day window now: when it resets, what the rows due in it are estimated at and have cost, and what is left of the account's window (= `tabs deck outlook`)"
@@ -2929,7 +2901,7 @@ endpoints:
     response:
       type: object
       properties:
-        events:          { type: array, items: { type: object }, description: "id, color, title, start, end, all_day" }
+        events:          { type: array, items: { type: object }, description: "id, color, title, start, end, all_day and what the calendar holds of the event: location (text or null), description (plain text or null), guests ([{name, email, response}], empty for none), calendar_name, html_link (the address of the event in the calendar's own page; null for none), organizer ({name, email} or null), meeting_url (the address that joins its video meeting; null for none) and attachments ([{title, url}], empty for none). Every address begins with https://. An event only Deck has holds none of them" }
         unread_calendars: { type: integer }
       required: [events, unread_calendars]
     response_kind: json
@@ -3158,7 +3130,7 @@ endpoints:
                   required: [id, kind, item_id]
               health_advice: { type: object, additionalProperties: { type: string }, description: "by row id: the health Deck advises for a goal or project where it differs from what the owner set" }
               obstacles: { type: object, additionalProperties: { type: array, items: { type: string } }, description: "by row id of a goal or project that has late tasks (open, past their due) under it: their titles, by the ids of the tasks" }
-              forks: { type: object, additionalProperties: { type: object, properties: { tab: { type: string }, title: { type: string } }, required: [tab, title] }, description: "by row id of a question of the operator's that a fork Deck made holds: the fork's tab and its title (whether the tab sleeps is read from the list's row of the tab)" }
+              forks: { type: object, additionalProperties: { type: object, properties: { tab: { type: string }, title: { type: string } }, required: [tab, title] }, description: "by row id of a question of the operator's that a fork Deck made (before it stopped making them) holds: the fork's tab and its title (whether the tab sleeps is read from the list's row of the tab)" }
               working_children: { type: object, additionalProperties: { type: integer }, description: "by row id of an open subtask: how many child tabs that took it up (a `started` line of its record) are working now; a subtask with none is left out" }
             required: [name, items, forks, links, health_advice, obstacles, working_children]
       required: [ok, today, books]
@@ -3204,7 +3176,7 @@ endpoints:
     response:
       type: object
       properties:
-        events:           { type: array, items: { type: object }, description: "id, color, title, start, end, all_day and the book each is of" }
+        events:           { type: array, items: { type: object }, description: "id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link, organizer, meeting_url, attachments (as in GET /deck/calendar)" }
         unread_calendars: { type: integer, description: "the calendars that could not be read, over the books" }
         books:
           type: array
@@ -3262,7 +3234,7 @@ endpoints:
         title:  { type: string }
         was:    { type: string, enum: [asleep, running], description: "asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already" }
         opened: { type: boolean, description: "true when a claude was started for the tab by this call" }
-        fork:   { type: boolean, description: "true for a fork Deck made to hold a question of the operator's" }
+        fork:   { type: boolean, description: "true for a fork Deck made before it stopped making them" }
       required: [ok, tab, title, was, opened, fork]
     response_kind: json
     auth: tailnet
@@ -3274,7 +3246,7 @@ endpoints:
 
   - method: POST
     path: /deck/operator/items/{book}/{item}/conversation
-    description: "the screen opens the conversation a row of the operator's is talked about in, before it moves there (the one door of \"to the conversation\"): a row whose tab is gone or that has none goes to the tab of the tier that holds the row (a tier tab is placed when it was closed), which takes the row over and is told which row the operator comes about; a row whose tab is at work (answering or running a job it started) and whose prompt cache is still there goes to a fork of that tab's conversation up to its latest finished turn, which becomes the row's counterpart; any other row goes to its own tab, opened as `/deck/operator/tabs/{tab}/open` opens it"
+    description: "the screen opens the conversation a row of the operator's is talked about in, before it moves there (the one door of \"to the conversation\"): the tab that asked the question when it is there, opened as `/deck/operator/tabs/{tab}/open` opens it; a row whose tab is gone or that has none goes to the tab of the tier that holds the row (a tier tab is placed when it was closed), which takes an open row over and is told which row the operator comes about. No fork is made"
     response:
       type: object
       properties:
@@ -3283,19 +3255,17 @@ endpoints:
         title:      { type: string }
         was:        { type: string, enum: [asleep, running], description: "asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already" }
         opened:     { type: boolean, description: "true when a claude was started for the tab by this call" }
-        fork:       { type: boolean, description: "true for a fork Deck made to hold a question of the operator's" }
-        taken_over: { type: boolean, description: "true when the row's own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on)" }
-        forked:     { type: boolean, description: "true when this call made the fork because the row's tab was at work (the fork is the row's counterpart tab from now on)" }
-        forked_session: { type: object, description: "only with forked: the fork as `GET /sessions` lists it (the screen puts it in its list before it moves to it)" }
-      required: [ok, tab, title, was, opened, fork, taken_over, forked]
+        fork:       { type: boolean, description: "true for a fork Deck made before it stopped making them (it is the row's tab while it is kept)" }
+        taken_over: { type: boolean, description: "true when the row is open, its own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on); false for an answered or cancelled row, which is handed to no one" }
+      required: [ok, tab, title, was, opened, fork, taken_over]
     response_kind: json
     auth: tailnet
     caller: operator
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard"
-      - "a row that is not in the book is 404 deck_row_gone; a row that is done or cancelled whose own tab is gone (or that has none) is 404 deck_tab_gone and is handed to no one; an open row whose own tab is gone or that has none goes to the tab of the tier that holds it, else of a tier above it, else of the `normal` of an agent of the book, and is 409 deck_no_conversation only when this machine has none of them"
-      - "the tab that takes a row over is told in one message (kind `asking`), and the row's counterpart tab is written as the operator; the fork is told in one message (kind `forked`), is marked with the row (`deck_fork`) and is looked after by the patrol of Deck"
-      - "a tab that is a fork or a child, a tab with no conversation yet, a tab at a break and a tab whose prompt cache has run out (its last answer is 60 minutes old or more) are not forked: the screen moves to the tab itself. Words the operator types in the chat of a tab are never forked: they go to the tab"
+      - "a row that is not in the book is 404 deck_row_gone; a row whose own tab is gone or that has none (open, done or cancelled) goes to the tab of the tier that holds it, else of a tier above it, else of the `normal` of an agent of the book, and is 409 deck_no_conversation only when this machine has none of them"
+      - "the tab that takes an open row over is told in one message (kind `asking`), and the row's counterpart tab is written as the operator; an answered or cancelled row is handed to no one and nobody is told"
+      - "no fork is made, whatever the tab is doing and however long it stood still; a fork Deck made earlier is the row's own tab and is opened as it is, and the patrol of Deck still looks after it until none is left. Words the operator types in the chat of a tab are never forked: they go to the tab"
     implementation: backend/routes/deck_operator.py
 
   - method: POST
@@ -4310,10 +4280,12 @@ endpoints:
         stops_first:           { type: integer, description: "how many claudes run under the folder now; the close stops them first (counted by the guard's look, which does not refuse for them)" }
         closed_below:          { type: integer, description: "how many tiers below this one were closed earlier; their folders go along, and they stay closed when this one is reopened" }
         lines_naming_old_path: { type: integer, description: "how many lines name the old folder path" }
-        destination:           { type: string, nullable: true, description: "where the folder goes (from the platform root)" }
+        destination:           { type: string, nullable: true, description: "where the folder goes (from the platform root); null when the move is skipped" }
+        folder_state:          { type: string, description: "where the tier's folder is: present (the guard moves it), archived (in the parent's _archive already) or missing (nowhere)" }
+        move_skipped:          { type: boolean, description: "true when the folder is archived or missing: the guard is not asked and the tab and rows close without a move" }
         mark:                  { type: string, nullable: true, description: "the mark the closed tier is reopened by; null for dry_run" }
         notice:                { type: string, description: "how the summary tier was told: none_needed, sent, kept, no_receiver or failed" }
-      required: [dry_run, tabs, hidden, permanent, assigned_elsewhere, closed_below, stops_first, lines_naming_old_path, destination, mark, notice]
+      required: [dry_run, tabs, hidden, permanent, assigned_elsewhere, closed_below, stops_first, lines_naming_old_path, destination, folder_state, move_skipped, mark, notice]
     response_kind: json
     auth: tailnet
     caller: both
@@ -4322,6 +4294,7 @@ endpoints:
       - "a tab inside the closing tier asking for its close is 409 tier_close_caller_inside (it would stop its own command)"
       - "a tab that is not placed for a tier is 409 tier_close_not_tier_tab; the agent's own folder is 409 tier_close_not_a_tier; an unknown tab is 404 agent_message_unknown_receiver"
       - "the look comes first: Deck's door and the guard's script are both asked with dry run, and a refusal of either (409 tier_close_refused, with its source and reason) changes nothing; a door this machine lacks is 409 tier_close_unavailable"
+      - "a folder that is in the parent's _archive already, or nowhere, has nothing to move: the guard is not asked, the card and the answer say move_skipped (folder_state archived or missing), and the tabs and rows close all the same"
       - "the order is Deck's rows, the tabs, the folder, the notice; when the folder does not move the rows come back and the tabs are listed again with no claude (409 tier_close_refused, source guard)"
       - "a closed tab is out of the list but its conversation record and its memo stay; one closing or reopening runs at a time (409 tier_close_busy)"
       - "the notice carries no path; no log line carries one"
@@ -4344,8 +4317,9 @@ endpoints:
         mark: { type: string }
         tabs: { type: integer, description: "how many tabs were listed again" }
         rows: { type: integer, description: "how many rows of the books were shown again" }
+        folder_put_back: { type: boolean, description: "false for a tier closed with no folder to move: only its rows and tabs came back" }
         still_closed_below: { type: integer, description: "how many tiers below it, closed earlier, stay closed (each is reopened by its own mark)" }
-      required: [mark, tabs, rows, still_closed_below]
+      required: [mark, tabs, rows, folder_put_back, still_closed_below]
     response_kind: json
     auth: tailnet
     caller: both

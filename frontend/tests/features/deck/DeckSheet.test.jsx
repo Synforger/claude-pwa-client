@@ -19,6 +19,7 @@ import { pressEvent } from '../../../src/features/deck/eventPress.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { closeSheet, openRowSheet } from '../../../src/features/deck/sheetState.js'
+import en from '../../../src/i18n/en.json'
 import { setSessions } from '../../../src/state/sessions.js'
 import { OUTLOOK_RESPONSE, TIER_DECK, TODAY, row } from './sampleBoard.js'
 
@@ -145,6 +146,23 @@ describe('editing in the sheet', () => {
   })
 })
 
+describe('the estimate of a row that has an estimate below it', () => {
+  it('is read with "the sum of the rows below" beside it and is not offered in the form, while the row below is written as before', async () => {
+    api.patchItem.mockResolvedValue({ ok: true })
+    await show()
+    act(() => openRowSheet('personal', 2))
+    expect(fieldOf('estimate').textContent).toContain(en['deck.sheet_estimate_summed'])
+    fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
+    expect(screen.getByTestId('deck-sheet-edit-summed')).toBeTruthy()
+    for (const key of ['estimate_head_pct', 'estimate_children_pct', 'estimate_hours']) expect(screen.queryByTestId(`deck-sheet-edit-${key}`)).toBeNull()
+    expect(screen.getByTestId('deck-sheet-edit-actual_hours')).toBeTruthy()
+    act(() => openRowSheet('personal', 3))
+    if (screen.queryByTestId('deck-sheet-edit-open')) fireEvent.click(screen.getByTestId('deck-sheet-edit-open'))
+    expect(screen.getByTestId('deck-sheet-edit-estimate_hours')).toBeTruthy()
+    expect(screen.queryByTestId('deck-sheet-edit-summed')).toBeNull()
+  })
+})
+
 describe('what presses the sheet open', () => {
   it('is the card of the kanban and the title of a row of the gantt', async () => {
     const view = render(<><KanbanView /><DeckSheet /></>)
@@ -163,11 +181,30 @@ describe('what presses the sheet open', () => {
     await show()
     act(() => pressEvent({ event: { extendedProps: { row: { book: 'personal', id: 3 } } } }))
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Doors for the tabs')
-    const event = { id: 'e1', book: 'personal', color: '#112233', title: 'Dentist', start: '2026-12-21T10:00:00+09:00', end: '2026-12-21T11:00:00+09:00', all_day: false }
+    const event = {
+      id: 'e1', book: 'personal', color: '#112233', title: 'Dentist', start: '2026-12-21T10:00:00+09:00', end: '2026-12-21T11:00:00+09:00', all_day: false,
+      location: 'Clinic', description: 'Bring the card\nand the x-rays', calendar_name: 'Family', html_link: 'https://www.google.com/calendar/event?eid=x',
+      organizer: { name: 'Cy', email: 'cy@example.com' }, meeting_url: 'https://meet.google.com/aaa',
+      attachments: [{ title: 'Slides', url: 'https://drive.google.com/file/d/1/view' }],
+      guests: [{ name: 'Aki', email: 'aki@example.com', response: 'accepted' }, { name: null, email: 'bo@example.com', response: 'needsAction' }],
+    }
     act(() => pressEvent({ event: { extendedProps: { calendarEvent: event, tag: null } } }))
     expect(within(sheet()).getByTestId('deck-sheet-title').textContent).toBe('Dentist')
     expect(within(sheet()).getByTestId('deck-sheet-fields').querySelector('[data-field="event_when"]').textContent).toMatch(/12\/21 \d\d:\d\d – \d\d:\d\d/)
     expect(screen.queryByTestId('deck-sheet-edit-open')).toBeNull()
-    expect(screen.getByTestId('deck-sheet-event-note')).toBeTruthy()
+    const field = (name) => within(sheet()).getByTestId('deck-sheet-fields').querySelector(`[data-field="${name}"]`)
+    expect(field('event_location').textContent).toContain('Clinic')
+    expect([...field('event_description').querySelectorAll('p')].map((line) => line.textContent)).toEqual(['Bring the card', 'and the x-rays'])
+    expect([...field('event_guests').querySelectorAll('p')].map((line) => line.textContent)).toEqual(['Aki (going)', 'bo@example.com'])
+    expect(field('event_calendar_name').textContent).toContain('Family')
+    expect(field('event_organizer').textContent).toContain('Cy')
+    const opened = (name) => {
+      const link = field(name).querySelector('a')
+      return [link.textContent, link.getAttribute('href'), link.getAttribute('target'), link.getAttribute('rel')]
+    }
+    expect(opened('event_link')).toEqual(['Open in the calendar', 'https://www.google.com/calendar/event?eid=x', '_blank', 'noopener noreferrer'])
+    expect(opened('event_meeting')).toEqual(['Join the meeting', 'https://meet.google.com/aaa', '_blank', 'noopener noreferrer'])
+    expect(opened('event_attachments')).toEqual(['Slides', 'https://drive.google.com/file/d/1/view', '_blank', 'noopener noreferrer'])
+    expect(screen.queryByTestId('deck-sheet-event-note')).toBeNull()
   })
 })

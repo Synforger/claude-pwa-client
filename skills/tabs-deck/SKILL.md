@@ -7,13 +7,13 @@ when_to_use: When a tab starts or ends its work / when it takes up, finishes or 
 ## Work that outlasts a turn: `tabs deck`
 
 Deck is where the work of every tab and the operator is kept: four levels of rows (a **goal** that holds **projects**, a project
-that holds **tasks**, a task that holds **subtasks**), each with who holds it, when it is due, what shows it is done. A row
+that holds **tasks**, a task that holds **requests**; the commands and the database still say `subtask` for a request), each with who holds it, when it is due, what shows it is done. A row
 belongs to a **book** (one Deck file per boundary; `tabs deck books` says which this tab may read and which it uses when it
 names none). A row is named by its book and its number, `personal#12`; every argument that takes a row number accepts that form and the bare
 number `12` (its book is `--book`, else this tab's own). A `personal#12` whose book differs from `--book`, or from another number of the same command, is refused naming both books.
 
 Put in Deck what does not end in this turn, or involves someone else (another tab, the operator, a person). What ends in the
-turn stays in the journal. A request that another tab is to act on is a subtask with that tab as its assignee (`tabs deck add subtask
+turn stays in the journal. A request that another tab is to act on is a request row (level `subtask`) with that tab as its assignee (`tabs deck add subtask
 ... --assignee <tab>`) and a one-line `tabs send` that names its number (the assignee is not told by the row); a question for the
 operator is a Deck row too (below).
 
@@ -52,25 +52,22 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 
 - **Start and end with `tabs deck mine`.** At the start it is the list of what this tab owes; at the end, anything you took up
   and left open is written back (`wait` with what it waits for, `set --waiting-on ... --wait-condition ...`, or `done`).
-- **Who holds a row.** A project has an `--owner` (a tab's tier, one), a task or subtask an `--assignee`. Write `me` for this
+- **Who holds a row.** A project has an `--owner` (a tab's tier, one), a task or request an `--assignee`. Write `me` for this
   tab's tier, `operator` for the operator, a tab's name or id for that tab's tier, or a person's name. Only the owner closes a
   project and only the assignee a task; a goal is the operator's.
-- **A decision that is the operator's.** `tabs deck ask` makes a subtask held by the operator, with a due day, a recommendation
-  and candidates, under the task it is a decision of (`--under` is required: `ask_under_missing` refuses without it; a decision of no task names the standing task `判断待ち`, whose number `mine` prints). It
+- **A decision that is the operator's.** `tabs deck ask` makes a request held by the operator, with a due day, a recommendation
+  and candidates, under the task it is a decision of (`--under` is required: `ask_under_missing` refuses without it; a decision of no task goes under a task you make for it first, `tabs deck add task <title>`, with no parent when no goal or project holds it. Deck makes no standing task `判断待ち` now; the ones that were made earlier stay and still work). It
   shows on the operator's "your turn" screen. This tab is the row's *counterpart*: the operator answers there, or in this
   tab's chat. When the operator tells you the answer in the chat, `tabs deck answer <id> ...` records it. When they answer on
   the screen, you are told in one line (`<deck-notice kind="answered" ...>`) and read it with `tabs deck show <id>`.
-  If this tab has something else on hand when it asks (child tabs at work, another row it took up and has not finished, another
-  question of the operator's it holds), the backend forks this tab's conversation and the fork becomes the row's counterpart:
-  the answer of `tabs deck ask` names it (`forked_to`), this tab goes on with its work and does not wait for the row, and the
-  fork talks with the operator, records the answer and marks the row done (`<deck-notice kind="forked" ...>` tells the fork it
-  holds the row). The fork is named after the task the question is under and the question (`<task> › <question>`). The fork sleeps while
-  it waits for the operator, and wakes on their message or the notice of the answer. With nothing else on hand, or when this tab has been
-  quiet for an hour or more (its prompt cache has run out, and a fork would write the whole conversation again), no fork is made and this
-  tab waits as before. When the operator presses "to the conversation" on a question whose tab is at work, the same fork is made then
-  (the tab goes on, the fork holds the row). Words the operator types straight into a tab's chat always go to that tab. When the tab
-  that asked a question is closed and the operator comes to talk about it, the tab of your tier is told (`<deck-notice kind="asking" ...>`): read the row with
-  `tabs deck show <id>`, talk with the operator and record the answer.
+  Asking never forks this tab's conversation and never stops its work: the row stays with this tab (its counterpart), and the answer of
+  `tabs deck ask` is the row. Go on with the work; the operator's answer reaches you as `<deck-notice kind="answered" ...>`.
+  **When the operator comes to the conversation of a question** ("to the conversation" on their screen moves them to the tab that asked it, with
+  `問い『<title>』について: ` written in their input field; the band at the top of the conversation names the question), read the row and what
+  happened to it first, then answer: `tabs deck show <id>` for the row (conclusion, recommendation, candidates, why, the words it was asked in) and
+  `tabs deck record <id>` for its history. Do not rely on what you remember of the conversation. When the answer is decided, write it with
+  `tabs deck answer <id> ...`. When the tab that asked a question is closed and the operator comes to talk about it, the tab of your tier is told
+  (`<deck-notice kind="asking" ...>`): read the row the same way. Words the operator types straight into a tab's chat always go to that tab.
 - **Money, what reaches other people, the guard's yes, the operator's keys: a row whose answer only a human may write** is made
   with `--needs-human`. The operator answers it on the screen (the "decide by the recommendation" button) or in your chat. When they
   say in the chat an answer that is not your recommendation, write it with `tabs deck answer <id> <answer> --operator-said`: Deck
@@ -81,12 +78,13 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   last thing it waited for is done. A tab that is asleep or restarting is told when it can be.
 - **Every text you write is judged by the guard** as a message to the place of the book: a refusal names the
   reason and the lines that hit, and nothing is written. Say it in words that fit the boundary the book belongs to.
-- **Estimates at the start, actuals at the end.** A task or subtask is taken up (`start`: when it enters `doing`) only with its three estimates
+- **Estimates at the start, actuals at the end.** A task or request is taken up (`start`: when it enters `doing`) only with its three estimates
   (`--estimate-head-pct`, `--estimate-children-pct`, `--estimate-hours`; the share of the 7-day window of its account, in %, that the head and the children are expected to use, and the hours; `0.30` is 0.30%, never dollars) and
   done (when it enters `done`) only with its three actuals (`--actual-head-pct`, `--actual-children-pct`, `--actual-hours`). Only the
   move is asked, not a row that is already there: other fields of a row in `doing` may be mended. Give them in the same command
   (written first; if they are refused the state does not move) or write them before with `set` / `actual`. A missing one is refused as
   `missing_field:<name>`; 0 is a value. A provisional row, a question of the operator's and a standing row are not asked.
+- **An estimate above is the sum of the estimates below.** When a row under a project or a task holds an estimate, Deck writes the sum of them into the three estimate fields of the rows above it (the value that went stays in the record, marked `auto: children_sum`), and while one holds one, writing an estimate on the row above is refused as `estimate_from_children` (`set`, `start --estimate-*`). Put the estimate on the lowest row; the rows above follow. Where nothing below holds an estimate, the row's own estimate is yours to write.
 - **Leave an actual out and it is counted from the records.** At the done the backend fills each of the three actuals you gave no
   value for, from the cost of the conversations of the tab that took the row up (and of the child tabs opened in between) from the `start` to the
   done; a value you give stays. A filled value says so in the record and you may write over it. When it cannot be counted the done is
@@ -98,8 +96,8 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   typed in this conversation) or `--operator-quote "<what they said|@file>"` (a part of what they said here, or of the words `tabs send
   --operator-said` or a rollover's `<operator-last>` carried to you, 3 characters or more). Deck reads or finds the words in the record of your conversation: you cannot write
   them; none found is refused (`no_operator_words`, `operator_quote_not_found`). (2) Three boxes cover what you start yourself. Box 1, written with no word: progress (state, next step, waiting
-  on, estimates, actuals, labels), a due day inside every deadline above it (beyond one it is refused), tasks and subtasks added to a
-  project, the order of tasks, the words of a subtask, handing a row to another tier, cancelling the subtask you asked for. Box 2, written and the operator
+  on, estimates, actuals, labels), a due day inside every deadline above it (beyond one it is refused), tasks and requests added to a
+  project, the order of tasks, the words of a request, handing a row to another tier, cancelling the request you asked for. Box 2, written and the operator
   is told (the line of the record is marked `review`; the operator sees it in `GET /deck/operator/changes` and takes it back with the doors they have): the title, done condition or deliverable of a task or a project, cancelling a task or a project, the order of a goal's projects. (3) Box 3 is
   refused as `needs_approval:<field or move>` without the operator's words: a deadline put, moved or taken off, the title, done condition and cancel of a row the
   operator asked for or made, making a goal or a project (`make_goal`, `make_project`), a goal's title and condition, the order of goals. Put those forward as a proposal (next item).
@@ -110,7 +108,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   `add <level> <title> --parent N --proposal <name> --summary "..." --reason "why" --context "..."` puts a row forward (it is `provisional`: do not take it up until
   the operator confirms it), `set <id> --title ... --done-condition ... --deadline D --deadline-with W --parent N --proposal <name>` a change (only
   those fields; nothing is written to the row), `cancel <id> --reason "..." --proposal <name>` a cancel. The name picks the bundle: one bundle for each tier
-  and name, so rows put forward under the same name (a short name for the job, or the day), by this tab or by another tab of the same tier (a child, a fork, the conversation after a rollover), stand on one card on the operator's "your turn" ▸ "Proposals" screen.
+  and name, so rows put forward under the same name (a short name for the job, or the day), by this tab or by another tab of the same tier (a child, the conversation after a rollover), stand on one card on the operator's "your turn" ▸ "Proposals" screen.
   **The card is read like a pull request, so a bundle that is not there yet is made only with three texts, and Deck refuses it without one**
   (`proposal_summary_missing`, `proposal_reason_missing`, `proposal_context_missing`): `--summary` is one sentence that says what the proposal does, in
   Japanese (it is the heading the operator reads, e.g. "Deck の行 12 本を『Deck を作る』へ移す"; the bundle's name is never shown); `--reason` is one line
@@ -124,9 +122,11 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   `deadline_with_required`), and putting, moving or removing one is on the operator's words (line 3 above). A due day you may move.
 - **Name a holder a tab answers to.** An `--assignee`, `--owner` or counterpart that is none of `me`, `operator`, a tier id, or a tab's id or
   name is refused (`unknown_assignee:<field>`); a tier written without its agent (`tiers/...`) gets your agent's name put in front of it.
-- **A task under a dated row holds a due day that fits.** When any row above it (its parent, up to the goal) has a deadline or a due day, a
-  task or subtask you make (or whose due day or deadline you write) needs `--due` (`missing_field:due`), and none after the earliest deadline
-  above it (`due_after_parent_deadline`); a due day after the due day above is only marked.
+- **A row under a dated row holds a start and a due day that fit.** When any row above it (its parent, up to the goal) has a start, a due day or a deadline, a
+  project, task or request you make (or whose start, due day or deadline you write) needs `--start-planned` and `--due` (`missing_field:start_planned`, `missing_field:due`; a request held by the operator needs no start),
+  and both stay inside the span above: not before the latest start above (`start_before_parent_start`, `due_before_parent_start`), not after the earliest
+  deadline above (`start_after_parent_deadline`, `due_after_parent_deadline`). A due day after the due day above is only marked.
+- **Where a row sits.** A project sits under a goal, a task under a project or a goal, or under none (`add task <title>` with no `--parent`, when no goal or project holds it), a request under a task. Give a task its real parent when there is one; never make a row only to hold others. Deck no longer makes standing rows ("単発の用事", "判断待ち"); the ones already in a book stay as they are.
 - **Putting a row away drops its due day; bringing it back asks for one.** `someday` drops the row's due day (a row that holds a deadline cannot go,
   `someday_has_no_dates`, since only the operator moves a deadline). Back from `someday` to `todo`, a row under a dated row needs the day
   with the move: `tabs deck todo <id> --due <day>` (then `start` it for `doing`).

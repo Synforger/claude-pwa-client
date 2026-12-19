@@ -5,13 +5,15 @@
 
 /** The rows that open with the four name tags: the tags are drawn, not written. */
 const TAGGED = new Set(['levels'])
+/** The rows whose body is one line for each level (goal, project, task, request): each line is drawn after its own name tag. */
+const LEVEL_LINES = new Set(['level_defs'])
 
 export const HELP_ROWS = {
-  turn: ['levels', 'turn_way', 'turn_drawer', 'turn_talk', 'turn_proposals', 'turn_changed', 'turn_human', 'turn_tab'],
-  list: ['levels', 'states', 'list_columns', 'list_marks', 'list_fold', 'list_write', 'task_bar'],
-  kanban: ['kanban_board', 'levels', 'states', 'kanban_handle', 'kanban_refused', 'kanban_marks', 'task_bar'],
-  gantt: ['levels', 'gantt_title', 'gantt_bar', 'gantt_ends', 'gantt_red', 'gantt_links', 'gantt_width', 'task_bar'],
-  calendar: ['levels', 'states', 'calendar_marks', 'calendar_grid', 'calendar_tasks', 'calendar_bar'],
+  turn: ['levels', 'level_defs', 'turn_way', 'turn_drawer', 'turn_talk', 'turn_proposals', 'turn_changed', 'turn_human', 'turn_tab'],
+  list: ['levels', 'level_defs', 'states', 'list_columns', 'list_marks', 'list_fold', 'list_write', 'task_bar'],
+  kanban: ['kanban_board', 'levels', 'level_defs', 'states', 'kanban_handle', 'kanban_refused', 'kanban_marks', 'task_bar'],
+  gantt: ['levels', 'level_defs', 'gantt_title', 'gantt_bar', 'gantt_ends', 'gantt_red', 'gantt_links', 'gantt_width', 'task_bar'],
+  calendar: ['levels', 'level_defs', 'states', 'calendar_marks', 'calendar_grid', 'calendar_tasks', 'calendar_bar'],
 }
 
 /**
@@ -20,6 +22,7 @@ export const HELP_ROWS = {
  * @property {string} title the thing the row is about
  * @property {string} body what it says
  * @property {boolean} tags whether the four name tags come before the body
+ * @property {string[] | null} lines the body split in lines, one for each level, for a row that defines the levels (else null)
  */
 
 /**
@@ -28,5 +31,6 @@ export const HELP_ROWS = {
  * @returns {HelpRow[]}
  */
 export function helpRows(t, screen) {
-  return HELP_ROWS[screen].map((id) => ({ id, title: t(`deck.help_${id}_title`), body: t(`deck.help_${id}_body`), tags: TAGGED.has(id) }))
+  return HELP_ROWS[screen].map((id) => ({ id, title: t(`deck.help_${id}_title`), body: t(`deck.help_${id}_body`), tags: TAGGED.has(id),
+    lines: LEVEL_LINES.has(id) ? t(`deck.help_${id}_body`).split('\n') : null }))
 }

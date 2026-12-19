@@ -3,12 +3,13 @@
 
 import { dayText, hoursText, pctText } from './listFormat.js'
 import { timeText } from './recordLines.js'
+import { hasEstimateBelow } from './sheetEdit.js'
 import { parseTierId, tierLabel } from './tierId.js'
 
 const OPERATOR = 'operator'
 const SEPARATOR = ' › '
 
-/** @typedef {{ key: string, lines: string[] }} SheetField `lines` are the lines of the value, none for a field with nothing in it */
+/** @typedef {{ key: string, lines: (string | { text: string, href: string })[], scroll?: boolean }} SheetField `lines` are the lines of the value, none for a field with nothing in it; a line given as `{ text, href }` is a link to a web address; `scroll` keeps a long value inside the field */
 
 const lines = (value) => (value === null || value === undefined || value === '' ? [] : [String(value)])
 
@@ -67,7 +68,7 @@ export function sheetFields(item, { t, today, byId, links, advice, withAgent }) 
     { key: 'recommendation', lines: lines(item.recommendation) },
     { key: 'candidates', lines: item.candidates ?? [] },
     { key: 'answer', lines: lines(item.answer) },
-    { key: 'estimate', lines: lines(amountText(item.estimate_head_pct, item.estimate_children_pct, item.estimate_hours, t)) },
+    { key: 'estimate', lines: [...lines(amountText(item.estimate_head_pct, item.estimate_children_pct, item.estimate_hours, t)), ...(hasEstimateBelow(item, [...byId.values()]) ? [t('deck.sheet_estimate_summed')] : [])] },
     { key: 'actual', lines: lines(amountText(item.actual_head_pct, item.actual_children_pct, item.actual_hours, t)) },
     { key: 'start_planned', lines: lines(dayText(item.start_planned, today)) },
     { key: 'start_actual', lines: lines(dayText(item.start_actual, today)) },

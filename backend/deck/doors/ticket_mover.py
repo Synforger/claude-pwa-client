@@ -29,10 +29,14 @@ from backend.deck.doors.tier_id import standing_name
 from backend.deck.doors.write_check import check_write
 from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
-from backend.deck.service import item_service, permanent_service, read_service
+from backend.deck.rules import permanent_names
+from backend.deck.service import item_service, read_service
+from backend.deck.store import item_rows
 from backend.deck.store.book_declarations import read_declarations
+from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.ticket_move import (CREATED, EXISTED, LEFT, SOURCE_NAME, TicketMove, counts_of, draft_of, facts_of, moved_words,
                                       summary_of)
+from backend.deck.ticket_move.ticket_facts import WAITING_OPERATOR
 from backend.deck.vocabulary import WriterKind
 from backend.deck.writer import Writer
 from backend.tickets import ticket_entry, ticket_file, ticket_index, ticket_places, ticket_service
@@ -133,16 +137,25 @@ async def _make_row(ticket: str, row: ticket_index.IndexRow, folder: Path) -> tu
     if book is None:
         raise _Left("no_book")
     database = await asyncio.to_thread(database_of, book)
-    standing = await asyncio.to_thread(permanent_service.ensure_standing_rows, database, caller.writer,
-                                       tab_name=standing_name(caller.tier_id), tier_id=caller.tier_id)
+    standing = await asyncio.to_thread(_standing_rows_of, database, standing_name(caller.tier_id))
+    if row.status == WAITING_OPERATOR and standing[1] is None:
+        raise _Left("no_waiting_task")
     entries = await asyncio.to_thread(ticket_file.read, folder, ticket)
     facts = facts_of({"id": ticket, "status": row.status, "due": row.due}, entries)
-    draft = draft_of(facts, tier_id=caller.tier_id, owner_tab=owner, project_id=standing.project_id,
-                     waiting_task_id=standing.waiting_task_id)
+    draft = draft_of(facts, tier_id=caller.tier_id, owner_tab=owner, project_id=standing[0], waiting_task_id=standing[1])
     await check_write(book.place, judged_text(draft.fields))
     made = await asyncio.to_thread(item_service.upsert_by_source, database, CLIENT_WRITER, SOURCE_NAME, ticket, draft.fields)
     deck_wake.changed(book.name)
     return book.name, made.item.id or 0
+
+
+def _standing_rows_of(database: DeckDatabase, tab_name: str) -> tuple[int | None, int | None]:
+    """The numbers of the standing project and waiting task of the tab that a book made before still holds (none for a tab that has
+    none: Deck makes no such row now, so its tickets become rows with no parent)."""
+    with database.reading() as connection:
+        project = item_rows.find_by_permanent_key(connection, permanent_names.tab_project_key(tab_name))
+        waiting = item_rows.find_by_permanent_key(connection, permanent_names.waiting_task_key(tab_name))
+    return (project.id if project else None, waiting.id if waiting else None)
 
 
 def _owner_of(row: ticket_index.IndexRow) -> str:

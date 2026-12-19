@@ -19,9 +19,36 @@ What a close does, in this order:
 4. **The folder.** The guard's script (`tier-archive.sh`) moves the folder. The script decides whether it may move: work not
    committed or pushed, a destination that exists, a folder that is no tier, a Claude still running under it. When it
    refuses or fails, the rows come back and the tabs are listed again with no Claude.
+   A folder that has nothing to move skips this step (see "Where the folder is").
 5. **The notice.** When lines elsewhere name the old path of the folder (`lines_naming_old_path`), the tab of the
    company's summary tier is told once, by the client's own notice. The notice carries how many lines, never a path. When no
    tab can receive it, the answer says `no_receiver` and the close stands.
+
+## Where the folder is
+
+Before the look, the close sees where the tier's folder is (`folder_state` in the answer):
+
+| `folder_state` | Meaning | The folder step |
+|---|---|---|
+| `present` | the folder is in its place (a link counts too) | the guard's script moves it, as above |
+| `archived` | there is no folder, but the same tier is in the parent's `_archive/` already | skipped |
+| `missing` | the folder is nowhere | skipped |
+
+For the last two the guard is not asked at all (it would refuse a folder it cannot find, or one whose destination is taken, and the
+tab and rows of the tier could never be closed). The tab's Claude is stopped and the tab leaves the list, and Deck's rows are
+hidden, as for any close, and the closed tier is kept so that it can be reopened. A machine without the guard's script can close
+such a tier; Deck's door is still needed. A folder that is in its place and also in the `_archive/` is `present`, and the guard
+refuses it as before.
+
+The look (`dry_run`) and the result carry two fields for it:
+
+| Field | Value |
+|---|---|
+| `folder_state` | `present`, `archived` or `missing` |
+| `move_skipped` | `true` for `archived` and `missing`; `destination` is then `null` and `stops_first` and `lines_naming_old_path` are 0 |
+
+The card shows one line instead of the folder's destination: "folder は片付け済みなので移しません" (`archived`) or "folder が無いので移しません" (`missing`).
+`tabs tier-close` prints `the folder is not moved: …` with the reason.
 
 A tier below that was closed earlier is not reopened with its parent: its folder goes along into the parent's `_archive/` and
 comes back with it, its rows stay hidden, and it is reopened by its own mark. The card and `tabs tier-reopen` say how
@@ -49,6 +76,9 @@ parent, which asks the operator. The request says where the order came from (`ev
 `tabs tier-reopen <mark> --operator-said` reverses the steps: the guard's script moves the folder back, Deck shows the rows,
 and the tabs are listed again with no Claude (a tab starts when the next message reaches it). Each step done is kept, so a
 reopening that stopped goes on from there when run again; a refusal of the guard changes nothing.
+
+A tier that was closed with its move skipped has no folder to put back: the guard is not asked, and only the rows and the tabs come
+back. The answer says `folder_put_back: false` and `tabs tier-reopen` prints that no folder was put back.
 
 ## Codes
 
