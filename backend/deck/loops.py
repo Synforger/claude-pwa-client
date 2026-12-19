@@ -2,7 +2,8 @@
 them. That is the day's copy of each book file (`store/daily_backup.py`), checked every hour and made when the day has none
 yet, and the patrol that sends again the notices still owed to tabs (`doors/notice_sender.py`), once soon after the start and
 then every few minutes, the reading of the calendars of each book that has a key file (`calendar_loop.py`) and the writing of Deck's own
-events to the CalDAV calendar of each book that has a CalDAV key file (`caldav_loop.py`). The backend
+events to the CalDAV calendar of each book that has a CalDAV key file (`caldav_loop.py`) and the push to the operator's device of what is new
+in "your turn" or done (`push_loop.py`). The backend
 calls `start_loops()` once at start (`main.py` holds that one line). No new resident is added: the tasks run in the backend's
 own loop.
 """
@@ -14,7 +15,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from backend.deck import caldav_loop, calendar_loop
+from backend.deck import caldav_loop, calendar_loop, push_loop
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors.yardstick import Yardstick
 from backend.deck.store.book_declarations import read_declarations
@@ -86,6 +87,14 @@ async def resend_owed_notices() -> int:
     return delivered
 
 
+async def look_in_declared_books() -> int:
+    """One look of the push to the operator's device in every declared book (the mouths are loaded here, when first needed).
+    → how many lines it told."""
+    from backend.deck.doors import push_look, push_sender  # noqa: PLC0415
+    books = await asyncio.to_thread(push_look.declared_open_books)
+    return await push_look.look_for_pushes(books, push_sender.send_deck_push, enabled=push_sender.is_enabled())
+
+
 async def notice_loop(resend: ResendNotices = resend_owed_notices, first_look_sec: float = NOTICE_FIRST_LOOK_SEC,
                       interval_sec: float = NOTICE_PATROL_INTERVAL_SEC) -> None:
     """Look after `first_look_sec`, then every `interval_sec` seconds, and send again what is owed to tabs."""
@@ -109,10 +118,12 @@ async def notice_loop(resend: ResendNotices = resend_owed_notices, first_look_se
 
 def start_loops(book_files: BookFiles = declared_book_files, resend: ResendNotices = resend_owed_notices,
                 calendar_books: calendar_loop.CalendarBooks = calendar_loop.declared_calendar_books,
-                caldav_books: caldav_loop.CaldavBooks = caldav_loop.declared_caldav_books) -> list[asyncio.Task]:
+                caldav_books: caldav_loop.CaldavBooks = caldav_loop.declared_caldav_books,
+                push_look: push_loop.Look = look_in_declared_books) -> list[asyncio.Task]:
     """Start Deck's timers in the running event loop. → their tasks, for the backend to cancel at stop. `book_files` lists
     the files to copy (every declared book's by default); `resend` sends the owed notices again; `calendar_books` lists the
-    books whose calendars are read; `caldav_books` lists the books whose CalDAV calendar is written."""
+    books whose calendars are read; `caldav_books` lists the books whose CalDAV calendar is written; `push_look` tells the operator's device what is new."""
     return [asyncio.create_task(backup_loop(book_files)), asyncio.create_task(notice_loop(resend)),
             asyncio.create_task(calendar_loop.calendar_loop(calendar_books, open_book=_open_with_yardstick)),
-            asyncio.create_task(caldav_loop.caldav_loop(caldav_books, open_book=_open_with_yardstick))]
+            asyncio.create_task(caldav_loop.caldav_loop(caldav_books, open_book=_open_with_yardstick)),
+            asyncio.create_task(push_loop.push_loop(push_look))]
