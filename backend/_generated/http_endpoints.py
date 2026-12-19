@@ -30,7 +30,7 @@ class GetSessionsResponseItem(BaseModel):
     landed_at: Optional[float] = None  # when (epoch seconds) the tab last landed: its turn ended (a warm's turn does not count) or the operator sent to it. The list orders the tabs of a folder by it, newest first; null for a tab that has not landed since this was first kept (the list uses created_at)
     pin: Optional[int] = None  # the tab's place among the tabs the operator pinned to the top of their folder in the list (0 = the top); null when it is not pinned. Kept in a file of this machine's state folder, so each machine has its own
     pin_folder: Optional[str] = None  # the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder
-    deck_fork: Optional[str] = None  # for a fork that Deck made to hold a question of the operator's: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included
+    deck_fork: Optional[str] = None  # for a fork that Deck made to hold a question of the operator's, before it stopped making them: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included
     asleep: Optional[bool] = None  # true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to)
     account_on_wake: Optional[str] = None  # for a sleeping tab, the account it runs on once it is woken (= what the account fallback decides when it wakes it, which can differ from account_id); null for a tab that is awake
     kind: Optional[Literal["api"]] = None  # api = a tab with no Claude Code whose conversation a program outside the client writes to a record file and the client only shows (id api_<name>, account_id = its wallet, tier null, never asleep). A Claude tab's row has no kind
@@ -1001,7 +1001,6 @@ class PostDeckItemsResponse(BaseModel):
     ok: bool
     book: str
     created: bool  # false when `source` named a row that was there and it was mended
-    forked_to: Optional[str] = None  # the id of the fork that now holds the row, when it is a question of the operator's and the writing tab had something else on hand (child tabs at work, another row it took up, another question it holds); null when no fork was made
     item: dict[str, Any]
 
 
@@ -1019,7 +1018,6 @@ class PatchDeckItemsBookItemResponse(BaseModel):
     """PATCH /deck/items/{book}/{item} response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    forked_to: Optional[str] = None  # the fork that now holds the row when this change gave it to the operator and the tab had something else on hand (as on POST /deck/items); otherwise null
     item: dict[str, Any]
 
 
@@ -1394,7 +1392,7 @@ class PostDeckOperatorTabsTabOpenResponse(BaseModel):
     title: str
     was: Literal["asleep", "running"]  # asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already
     opened: bool  # true when a claude was started for the tab by this call
-    fork: bool  # true for a fork Deck made to hold a question of the operator's
+    fork: bool  # true for a fork Deck made before it stopped making them
 
 
 class PostDeckOperatorItemsBookItemConversationResponse(BaseModel):
@@ -1405,10 +1403,8 @@ class PostDeckOperatorItemsBookItemConversationResponse(BaseModel):
     title: str
     was: Literal["asleep", "running"]  # asleep = the tab was asleep or had no claude running (it starts the same way), running = it was open already
     opened: bool  # true when a claude was started for the tab by this call
-    fork: bool  # true for a fork Deck made to hold a question of the operator's
-    taken_over: bool  # true when the row's own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on)
-    forked: bool  # true when this call made the fork because the row's tab was at work (the fork is the row's counterpart tab from now on)
-    forked_session: Optional[dict[str, Any]] = None  # only with forked: the fork as `GET /sessions` lists it (the screen puts it in its list before it moves to it)
+    fork: bool  # true for a fork Deck made before it stopped making them (it is the row's tab while it is kept)
+    taken_over: bool  # true when the row is open, its own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on); false for an answered or cancelled row, which is handed to no one
 
 
 class PostDeckOperatorProposalsBookProposalConversationResponse(BaseModel):

@@ -9,6 +9,7 @@ import { applyAnswered } from './deckState.js'
 import { DrawerToggle, RowDrawer } from './RowDrawer.jsx'
 import RowCells from './RowCells.jsx'
 import RowHead from './RowHead.jsx'
+import { questionPrefill } from './talkPrefill.js'
 import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf, rowOf } from './yourTurnRow.js'
 
@@ -23,7 +24,7 @@ export const errorText = (error, t) => {
 export default function YourTurnRow({ entry, tab, today, t }) {
   const row = rowOf(entry, today)
   const counterpart = counterpartOf(row.counterpart, tab)
-  const { go, opening, error: openError } = useGoToConversation(counterpart, { book: row.book, id: row.id })
+  const { go, opening, error: openError } = useGoToConversation(counterpart, { book: row.book, id: row.id }, null, questionPrefill(row, t))
   const [open, setOpen] = useState(false)
   const [deciding, setDeciding] = useState(false)
   const [error, setError] = useState(null)

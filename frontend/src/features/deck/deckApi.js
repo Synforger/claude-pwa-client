@@ -24,7 +24,7 @@ import { translateHttpErrorDetail } from '../../_common/httpError.js'
 
 // The backend asks Google for every calendar, so the calendar gets longer than the usual request.
 const CALENDAR_TIMEOUT_MS = 20_000
-// The doors of "to the conversation" answer as soon as the tab is decided (a fork's record is written first, which takes longer for a long conversation),
+// The doors of "to the conversation" answer as soon as the tab is decided (a tier tab may have to be placed first),
 // and the claude of the tab starts in the background. The usual 10 seconds cut a press off while the backend went on: the screen said it could not connect
 // and the press came to nothing, so these wait longer.
 const OPEN_TIMEOUT_MS = 30_000
@@ -95,9 +95,8 @@ export function postOpenTab(tab) {
 }
 
 /**
- * Open the conversation of a row: the fork that holds the question alone (made now of the row's tab, or of the tab of the tier that holds the row when the
- * row's tab is gone: `forked`, `forked_session`, `taken_over`), answered at once while its claude starts in the background. A row nobody holds is
- * `DeckApiError('deck_no_conversation')`.
+ * Open the conversation of a row: the tab that asked the question (the tab of the tier that holds the row when that tab is gone: `taken_over` for an open row that
+ * tab took over), answered at once while its claude starts in the background. No fork is made. A row nobody holds is `DeckApiError('deck_no_conversation')`.
  * @param {{ book: string, id: number }} row
  * @returns {Promise<RowConversationResponse>}
  */

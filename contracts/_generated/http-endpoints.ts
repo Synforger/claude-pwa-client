@@ -32,7 +32,7 @@ export interface GetSessionsResponseItem {
   pin?: number | null
   /** the key the screen gives the folder the tab is pinned in; null when it is not pinned. The pin counts only while the list shows the tab in that folder */
   pin_folder?: string | null
-  /** for a fork that Deck made to hold a question of the operator's: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included */
+  /** for a fork that Deck made to hold a question of the operator's, before it stopped making them: `<book>:<row id>` of the row it holds (the fork sleeps while it waits, and is closed a week after its row was done or cancelled, or when the row is gone from its book); null for every other tab, a fork the operator made included */
   deck_fork?: string | null
   /** true while the tab's claude is put to sleep (= it starts again in the same conversation when the tab is opened or written to) */
   asleep?: boolean
@@ -1574,8 +1574,6 @@ export interface PostDeckItemsResponse {
   book: string
   /** false when `source` named a row that was there and it was mended */
   created: boolean
-  /** the id of the fork that now holds the row, when it is a question of the operator's and the writing tab had something else on hand (child tabs at work, another row it took up, another question it holds); null when no fork was made */
-  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -1657,8 +1655,6 @@ export interface PatchDeckItemsBookItemRequest {
 /** PATCH /deck/items/{book}/{item} response */
 export interface PatchDeckItemsBookItemResponse {
   ok: boolean
-  /** the fork that now holds the row when this change gave it to the operator and the tab had something else on hand (as on POST /deck/items); otherwise null */
-  forked_to?: string | null
   item: {
     id: number
     book: string
@@ -2867,7 +2863,7 @@ export interface GetDeckOperatorItemsResponse {
       health_advice: Record<string, string>
       /** by row id of a goal or project that has late tasks (open, past their due) under it: their titles, by the ids of the tasks */
       obstacles: Record<string, string[]>
-      /** by row id of a question of the operator's that a fork Deck made holds: the fork's tab and its title (whether the tab sleeps is read from the list's row of the tab) */
+      /** by row id of a question of the operator's that a fork Deck made (before it stopped making them) holds: the fork's tab and its title (whether the tab sleeps is read from the list's row of the tab) */
       forks: Record<string, {
           tab: string
           title: string
@@ -3022,7 +3018,7 @@ export interface PostDeckOperatorTabsTabOpenResponse {
   was: "asleep" | "running"
   /** true when a claude was started for the tab by this call */
   opened: boolean
-  /** true for a fork Deck made to hold a question of the operator's */
+  /** true for a fork Deck made before it stopped making them */
   fork: boolean
 }
 
@@ -3036,14 +3032,10 @@ export interface PostDeckOperatorItemsBookItemConversationResponse {
   was: "asleep" | "running"
   /** true when a claude was started for the tab by this call */
   opened: boolean
-  /** true for a fork Deck made to hold a question of the operator's */
+  /** true for a fork Deck made before it stopped making them (it is the row's tab while it is kept) */
   fork: boolean
-  /** true when the row's own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on) */
+  /** true when the row is open, its own tab was gone or there was none, and the tab that holds the row took the row over (it is the row's counterpart tab from now on); false for an answered or cancelled row, which is handed to no one */
   taken_over: boolean
-  /** true when this call made the fork because the row's tab was at work (the fork is the row's counterpart tab from now on) */
-  forked: boolean
-  /** only with forked: the fork as `GET /sessions` lists it (the screen puts it in its list before it moves to it) */
-  forked_session?: Record<string, unknown>
 }
 
 /** POST /deck/operator/proposals/{book}/{proposal}/conversation response */
