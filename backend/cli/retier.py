@@ -25,6 +25,7 @@ import time
 from pathlib import Path
 
 from backend._common import paths
+from backend.cli.backend_port import backend_port
 from backend.cli.body_file import BodyFileUnreadable, read_body_file
 from backend.cli import retier_changes, retier_plan, retier_service
 from backend.cli.retier_map import RetierMap, RetierMapError
@@ -68,7 +69,7 @@ def main(argv: list[str]) -> int:
     if args.label and not services:
         return _refuse("--label の名前の LaunchAgent がありません")
     if args.stopped:
-        ports = [service.port for service in services if service.port] or [retier_service.configured_port()]
+        ports = [service.port for service in services if service.port] or [backend_port()]
         for port in ports:
             if retier_service.answers(port):
                 return _refuse(f"backend が port {port} で動いています。 止めてから打ってください")
