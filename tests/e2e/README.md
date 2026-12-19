@@ -39,10 +39,11 @@ Safe to run next to a live production backend: the test backend is isolated on i
 
 `npm test` runs Playwright behind the machine's heavy-run gate (heavy_run.py of the repository template's runners) when the repository has it, so the browsers start only when the memory has room; `scripts/heavy-run.sh` falls back to a plain run without the gate and in CI. `task test:backend`, `task test:frontend` and `task build` go through the same gate.
 
+`npm test` also installs the packages `package-lock.json` pins when `node_modules` is missing, and the backend's `.venv` with `uv sync` when it is missing (a worktree that was just cut), so a fresh checkout needs only the browsers once per machine.
+
 ```bash
 cd <path-to-this-repo>/tests/e2e
-npm ci
-npx playwright install --with-deps chromium webkit
+npx playwright install --with-deps chromium webkit   # once per machine
 npm test
 ```
 
