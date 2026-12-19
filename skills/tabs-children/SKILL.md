@@ -136,5 +136,4 @@ Do not delete the section with the task. The heading is the literal the command 
 `tabs rollover continue` (`wait` when there is nothing to carry on); it refuses until the conversation has written
 that section. If the operator talks to you while you are closing, stop closing, answer in this conversation and end
 your turn; `tabs rollover` refuses with `rollover_operator_waiting` until you have. A child's `wait` means only that
-there is nothing to carry on, so the refusal of a `wait` nobody asked for (`rollover_wait_not_asked`, skill
-`tabs-rollover`) is not made to a child, also when it closes on the notice ahead of the close.
+there is nothing to carry on, also when it closes on the notice ahead of the close.
