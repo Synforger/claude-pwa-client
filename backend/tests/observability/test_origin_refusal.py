@@ -54,6 +54,7 @@ main /extensions
 main /favorites
 main /file
 main /file/raw
+main /file/resolve
 main /file/open
 main /file/view/{path:path}
 main /task-output

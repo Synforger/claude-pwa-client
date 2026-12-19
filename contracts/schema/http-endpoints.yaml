@@ -735,6 +735,27 @@ endpoints:
       - "Markdown と HTML は OS に渡さない (= client が開く)"
     implementation: backend/routes/files.py
 
+  - method: GET
+    path: /file/resolve
+    description: "返事の中で始まりを省いて書かれた path (= tiers/AP/plans/x.md、 ./x.md) を、 そのタブの段の folder から HOME へ遡って探し、 実物の絶対 path にする"
+    request_query:
+      path: { type: string, description: "返事に書かれたままの相対 path" }
+      session_id: { type: string, description: "返事を書いたタブ" }
+    response:
+      type: object
+      properties:
+        path: { type: string, nullable: true, description: "実物の絶対 path。 どの folder にも無ければ null で、 画面は書かれた文字のままにする" }
+      required: [path]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "段の folder に近い方から探し、 最初に実物のある folder の物を返す"
+      - "絶対 path・~ で始まる path は探さず null"
+      - "HOME 配下外・deny list 該当は null (= /file が開く範囲を広げない)"
+      - "知らないタブは 404"
+    implementation: backend/routes/file_resolve.py
+
   - method: PUT
     path: /file
     description: "HOME 配下ファイル書き込み"

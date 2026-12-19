@@ -25,7 +25,7 @@ launch or `/clear` the tab's record may still be an older one, whose prompts thi
 
 The judgement on rows (`turn_prompts`, `unanswered_in`, `is_send_on_its_way`) and the reading of the record and the
 holds (`operator_waiting`) share this file: the reading is a short pass over them, and the judgement is tested by
-itself. Used by `routes/rollover.py`; `wait_asked.py` cuts the turn with `turn_prompts` too.
+itself. Used by `routes/rollover.py`.
 """
 from __future__ import annotations
 

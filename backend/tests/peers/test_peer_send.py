@@ -89,6 +89,19 @@ def test_a_machine_that_answers_and_refuses_gets_its_refusal_back_and_nothing_is
     assert outbox_store.pending() == []
 
 
+@pytest.mark.parametrize("status, maybe_delivered", [(502, False), (503, False), (504, True)])
+def test_a_message_the_proxy_could_not_hand_to_the_backend_is_kept(home, far, monkeypatch, status, maybe_delivered):
+    """The other machine's Tailscale serve answers for a backend that is not there, with no code of the backend's own:
+    the message is kept, not given back as a refusal."""
+    tailnet_says(monkeypatch, {"online": True, "last_seen": None})
+    far.script = [(status, {})]
+    answer = send(home, text="while you are stopped")
+    assert (answer["outbox"], answer["reason"]) == (True, "peer_unreachable")
+    [entry] = outbox_store.pending("home")
+    assert entry["text"] == "while you are stopped" and entry["maybe_delivered"] is maybe_delivered
+    assert peer_health_store.get("home")["last_error"] == f"http_{status}"
+
+
 def test_a_message_that_cannot_be_kept_fails_with_the_code_of_the_reason(home, far, monkeypatch):
     tailnet_says(monkeypatch, OFF)
     far.goes_down()
