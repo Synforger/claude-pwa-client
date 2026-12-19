@@ -78,13 +78,13 @@ backend の process は生きているのに何も答えなくなった時、 la
 **見るもの**: `http://127.0.0.1:<port>/healthz` に 10 秒の時間切れで 1 回 GET します。 200 が返れば「答えた」、 それ以外
 (繋がらない・10 秒答えない・200 以外) は「答えない」です。
 
-**起こす時**: 「答えない」が 180 秒以上続いた時だけです (60 秒ごとの見張りなら 4 回目)。
+**起こす時**: 「答えない」が 120 秒以上続いた時だけです (60 秒ごとの見張りなら 3 回目で、 固まってから 180 秒以内に起こします)。
 
 - job が launchd に居る (`launchctl print gui/<uid>/<label>` が通る): `launchctl kickstart -k gui/<uid>/<label>`
 - job が launchd に居ない: `launchctl bootstrap gui/<uid> ~/Library/LaunchAgents/<label>.plist`
 
-起こした後の 180 秒は、 答えなくても数えず、 次の起こしも打ちません (起動の途中を固まりと見ないため)。 その後も答えなければ、
-そこから 180 秒を数え直します。
+起こした後の 120 秒は、 答えなくても数えず、 次の起こしも打ちません (起動の途中を固まりと見ないため)。 その後も答えなければ、
+そこから 120 秒を数え直します。
 
 **残すもの**: 状態の file `<data folder>/watchdog/<label>.json` に、 答えなくなった最初の時刻 (`stalled_since`) と、
 起こした時刻 (`kicked_at`) を持ちます。 答えたら消え、 どちらも無ければ file 自体がありません。 data folder は backend と同じ置き場
@@ -96,8 +96,8 @@ backend の process は生きているのに何も答えなくなった時、 la
 
 ```
 2026-12-19T22:50:01+09:00 watchdog com.claudepwa.client: no answer from http://127.0.0.1:8765/healthz within 10s, counting from now
-2026-12-19T22:53:01+09:00 watchdog com.claudepwa.client: no answer for 180s; woke with `/bin/launchctl kickstart -k gui/501/com.claudepwa.client`
-2026-12-19T22:54:01+09:00 watchdog com.claudepwa.client: answering again 60s after the wake
+2026-12-19T22:52:01+09:00 watchdog com.claudepwa.client: no answer for 120s; woke with `/bin/launchctl kickstart -k gui/501/com.claudepwa.client`
+2026-12-19T22:53:01+09:00 watchdog com.claudepwa.client: answering again 60s after the wake
 ```
 
 **宣言の例** (backend の plist と並べて置く、 見張りの LaunchAgent。 `/path/to/claude-pwa-client` は自分の置き場に書き換える):
@@ -120,7 +120,7 @@ backend の process は生きているのに何も答えなくなった時、 la
 ```
 
 標準ライブラリだけで動くので、 `python3` は uv の環境でなくても構いません。 引数は `--port` と `--label` が必須で、
-`--stall-sec` (既定 180)・`--timeout-sec` (既定 10)・`--url`・`--state-file`・`--launchctl` (試験用) で変えられます。
+`--stall-sec` (既定 120)・`--timeout-sec` (既定 10)・`--url`・`--state-file`・`--launchctl` (試験用) で変えられます。
 
 ## 送った発話に「⚠ Not delivered to claude」 が付く
 
