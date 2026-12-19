@@ -16,12 +16,15 @@ TURN_WORD = "あなたの番"
 DONE_WORD = "済"
 MORE_WORD = "ほか"
 PARTS_JOINT = " / "
+YOUR_TURN_URL = "/?deck=your-turn"
 
 
 @dataclass(frozen=True, slots=True)
 class PushMessage:
     title: str
     body: str
+    # The same-origin path opened when the push is pressed.
+    url: str = YOUR_TURN_URL
 
 
 def _shown(title: str) -> str:
@@ -35,9 +38,17 @@ def _part(word: str, lines: Sequence[PushLine], *, counts_one: bool) -> str:
     return f"{word}{count}: {_shown(lines[0].title)}{more}"
 
 
+def _open_url(lines: Sequence[PushLine]) -> str:
+    """The card of the row when the one thing told is one done row; otherwise the "your turn" screen."""
+    if len(lines) == 1 and lines[0].kind is LineKind.DONE and lines[0].row_url:
+        return lines[0].row_url
+    return YOUR_TURN_URL
+
+
 def push_message(lines: Sequence[PushLine]) -> PushMessage | None:
-    """One message for all the lines (the your-turn part first, then the done part), or None for no line."""
+    """One message for all the lines (the your-turn part first, then the done part), or None for no line. It opens the card of a row
+    only when that one done row is all it tells."""
     parts = [_part(word, group, counts_one=counts_one)
              for word, kind, counts_one in ((TURN_WORD, LineKind.TURN, True), (DONE_WORD, LineKind.DONE, False))
              if (group := [line for line in lines if line.kind is kind])]
-    return PushMessage(PUSH_TITLE, PARTS_JOINT.join(parts)) if parts else None
+    return PushMessage(PUSH_TITLE, PARTS_JOINT.join(parts), _open_url(lines)) if parts else None
