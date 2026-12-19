@@ -18,7 +18,7 @@
 | 渡す物 | 中身 |
 |---|---|
 | 標準入力 | JSON 1 つ。 `{"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": <頼まれた命令の語を 1 行にした物>, "description": "remote-run <label>"}, "cwd": <worktree の根。 `--cwd` があればその folder の絶対 path>, "session_id": "remote-run-<run id>"}`。 `transcript_path` は入れない |
-| 環境変数 | backend の環境に `GUARD_WORK_FOLDER=<上の cwd と同じ絶対 path>` を足した物 |
+| 環境変数 | backend の環境に `GUARD_WORK_FOLDER=<上の cwd と同じ絶対 path。 link をたどった実の path>` を足した物 |
 | 上限 | 30 秒 |
 
 判定には頼まれた命令だけを渡します (= `nice` と `heavy_run.py` は命令に入れません)。 答えは番人の hook の答えと同じに読みます。

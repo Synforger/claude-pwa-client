@@ -65,7 +65,7 @@ async def start(request: RunRequest, clone: Path, check: list[str]) -> str:
         await _give_up(clone, path)
         raise NotStarted(request_judgement.BAD_CWD, f"その commit に folder がありません: {request.cwd}")
     try:
-        refusal = await guard_check.judge(check, request, path / request.cwd if request.cwd else path, run_id)
+        refusal = await guard_check.judge(check, request, (path / request.cwd if request.cwd else path).resolve(), run_id)
     except asyncio.CancelledError:
         await _give_up(clone, path)
         raise

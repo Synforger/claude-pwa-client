@@ -92,7 +92,7 @@ def test_the_guard_reads_the_run_on_standard_input_and_the_worktree_root_in_the_
     run_id = run(scenario())
     seen = json.loads(record.read_text())
     given = json.loads(seen["stdin"])
-    root = worktree.worktree_path(platform.clone, "unit:one", platform.head)
+    root = worktree.worktree_path(platform.clone, "unit:one", platform.head).resolve()   # the real path, links followed
     assert given["cwd"] == seen["work_folder"] == str(root)
     assert given == {"hook_event_name": "PreToolUse", "tool_name": "Bash",
                      "tool_input": {"command": f"sh -c 'echo ran > {marker}'", "description": "remote-run unit:one"},
@@ -110,7 +110,7 @@ def test_the_guard_reads_the_folder_asked_for_as_both_the_cwd_and_the_work_folde
 
     run(scenario())
     seen = json.loads(record.read_text())
-    expected = str(worktree.worktree_path(platform.clone, "unit:one", sha) / "frontend")
+    expected = str((worktree.worktree_path(platform.clone, "unit:one", sha) / "frontend").resolve())
     assert json.loads(seen["stdin"])["cwd"] == seen["work_folder"] == expected
 
 
