@@ -19,6 +19,8 @@ from starlette.testclient import TestClient
 import backend._common.config as config_mod
 from backend.peers import outbox_store, peer_call
 from backend.routes import agent_messages as am
+from backend.terminal import receipt
+from backend.terminal.receipt import Stage, Taken
 from backend._common.state import SessionDef, SleepMark
 
 
@@ -39,17 +41,15 @@ def typed(monkeypatch) -> list[tuple[str, dict]]:
         calls.append((session_id, payload))
         return {"ok": True, "delivered": True}
 
-    monkeypatch.setattr(am, "pty_send", fake_send)
-
-    # a tab that was started shows Claude's screen at once, and takes what is typed (= `terminal/receipt.py` has its own tests)
+    # a tab takes what is typed at once, whether it was running or just started (= `terminal/receipt.py` has its own tests)
     async def fake_screen(session_id):
         return True
 
     async def fake_deliver(session_id, text, **_):
-        await fake_send(session_id, {"text": text, "enter": True}, None)
-        return True
+        return Taken(Stage.DELIVERED, await fake_send(session_id, {"text": text, "enter": True}, None))
 
     monkeypatch.setattr(am, "wait_for_claude_screen", fake_screen)
+    monkeypatch.setattr(am, "type_and_confirm", fake_deliver)
     monkeypatch.setattr(am, "deliver_to_woken", fake_deliver)
     monkeypatch.setattr(am, "claude_in_pane", lambda sid: sid != "ses_idle")
     monkeypatch.setattr(am, "scan_panes", lambda sids: {
@@ -1163,7 +1163,8 @@ def test_a_message_that_was_not_delivered_hands_no_work(client, tabs, typed, mon
 
     async def refuse(session_id, payload, idempotency_key=None, **_):
         return {"ok": False, "delivered": False}
-    monkeypatch.setattr(am, "pty_send", refuse)
+    monkeypatch.setattr(am, "type_and_confirm", receipt.type_and_confirm)
+    monkeypatch.setattr(receipt, "pty_send", refuse)
     _send(client)
     assert noted == []
 
@@ -1199,7 +1200,8 @@ def window_open(tabs, typed, monkeypatch, tmp_path):
     monkeypatch.setattr(window_hold, "WINDOW_HOLD_PATH", tmp_path / "window_hold.json")
     monkeypatch.setattr(runner, "capture_pane_ansi_tail", lambda _sid, lines=70: screens.approval("ls"))
     monkeypatch.setattr(terminal_routes, "wait_ready", ready)
-    monkeypatch.setattr(am, "pty_send", terminal_routes.pty_send)
+    monkeypatch.setattr(am, "type_and_confirm", receipt.type_and_confirm)
+    monkeypatch.setattr(receipt, "pty_send", terminal_routes.pty_send)
     window_state.fold_row("ses_receiver", call_row("toolu_1", "Bash", {"command": "ls"}))
     window_state.open_window("ses_receiver", "Bash", {"command": "ls"}, "p1", now=1.0)
     window_state.note_screen("ses_receiver", read_screen(screens.approval("ls")))
@@ -1220,7 +1222,7 @@ def test_a_message_to_a_tab_with_a_window_open_is_kept_not_typed_and_the_sender_
 def test_the_message_of_a_tab_just_started_is_said_to_be_kept_too(client, tabs, typed, monkeypatch):
     """Not "delivered": a window can be open when the claude that was started is the one that took the message."""
     async def held(session_id, text, **_):
-        return am.HELD
+        return Taken(Stage.DELIVERED, {"ok": True, "held": "window"})
     monkeypatch.setattr(am, "deliver_to_woken", held)
     monkeypatch.setattr(am, "wake_tab", lambda sid: _true())
     r = _send(client, text="to a tab just started")

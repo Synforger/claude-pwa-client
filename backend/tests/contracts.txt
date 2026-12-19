@@ -448,7 +448,7 @@ backend/terminal/child_folder.py | backend/tests/terminal/test_child_folder.py |
 backend/terminal/routes.py | backend/tests/terminal/test_closed_tab_is_not_started.py | A tab closed while its terminal starts leaves no terminal behind.
 backend/terminal/confirm.py | backend/tests/terminal/test_confirm_follows_clear.py | A command that opens a new conversation is confirmed from the new record.
 backend/terminal/confirm.py | backend/tests/terminal/test_confirm_rescue.py | Confirming a send only watches and never presses a key.
-backend/terminal/confirm.py | backend/tests/terminal/test_confirm_taken.py | A typed text counts as taken only when its own row, or its queued row, appears after the typing.
+backend/terminal/confirm.py | backend/tests/terminal/test_confirm_taken.py | A typed message counts as taken only when a row, or a queued row, with its own tag line and words appears after the typing: another message's row, the same words from another sender and a person's words do not count.
 backend/terminal/connect_snapshot.py | backend/tests/terminal/test_connect_snapshot.py | A newly attached terminal gets the current screen at its own size first, then only later output.
 backend/terminal/connect_snapshot.py | backend/tests/terminal/test_connect_snapshot_control_mode.py | Behind a real tmux the first screen arrives at the size the terminal asked for.
 backend/terminal/control_mode.py | backend/tests/terminal/test_control_mode.py | Terminal output received from tmux control mode is decoded byte for byte, and a runaway line cannot grow without bound.
@@ -468,12 +468,12 @@ backend/terminal/routes.py | backend/tests/terminal/test_pty_routes.py | A send 
 backend/terminal/runner.py | backend/tests/terminal/test_child_environment.py | A child tab's terminal carries its parent's id in `PWA_PARENT_SID`, which no agent setting overrides, and other tabs carry none.
 backend/terminal/runner.py | backend/tests/terminal/test_pty_runner.py | Terminals are spawned, typed into, resized and ended through tmux, and unsafe environments are refused.
 backend/terminal/routes.py | backend/tests/terminal/test_pty_socket_snapshot.py | The terminal socket sends the current screen before live output.
-backend/terminal/receipt.py | backend/tests/terminal/test_receipt.py | A message to a started claude is checked in its record and rescued at most once, otherwise reported as not arrived.
+backend/terminal/receipt.py | backend/tests/terminal/test_receipt.py | A typed message is checked once, in 60 seconds, for its own row after the position of its typing: Enter is typed only while the input box holds the text, an input with other words gets no key, and the text is never typed again; at the end it is wiped (not typed if the box is seen empty) or reported as maybe typed.
 backend/terminal/screen_snapshot.py | backend/tests/terminal/test_screen_capture_real_tmux.py | The snapshot of a real tmux pane carries its cursor, colours and screen mode.
 backend/terminal/screen_snapshot.py | backend/tests/terminal/test_screen_snapshot.py | The bytes of a snapshot repaint the screen row by row, with the cursor where the program left it.
 backend/terminal/send_dedup.py | backend/tests/terminal/test_send_dedup.py | A send repeated with the same id is dropped, and each id is tied to its own row.
 backend/terminal/runner.py | backend/tests/terminal/test_send_keys_text.py | Chat text arrives in the terminal character for character, with control characters removed.
-backend/terminal/routes.py | backend/tests/terminal/test_send_one_at_a_time.py | Messages to one tab are typed one at a time and arrive whole.
+backend/terminal/routes.py | backend/tests/terminal/test_send_one_at_a_time.py | Messages to one tab are typed one at a time and arrive whole, and each answer carries the position of its own typing, taken in the lock.
 backend/terminal/session_resolver.py | backend/tests/terminal/test_spawn_hook.py | What the platform registers is asked under a tab's spawn lock before its terminal is created, and a hook that breaks does not stop the terminal from being made.
 backend/terminal/session_resolver.py | backend/tests/terminal/test_reopen_doors.py | The terminal's start, the screen's terminal and the first message put a tab with a conversation to reopen on the account it may run on before they open it, outside their locks and once; a shell left alone is asked about only by the first message, and a tab that could not be moved is opened where it is.
 backend/terminal/session_resolver.py | backend/tests/terminal/test_session_resolver.py | A restarted tab starts fresh, and two openings of one tab start one terminal.

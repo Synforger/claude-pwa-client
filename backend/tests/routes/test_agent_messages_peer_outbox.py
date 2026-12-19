@@ -14,6 +14,7 @@ import backend._common.config as config_mod
 from backend._common.state import SessionDef
 from backend.peers import outbox_store, peer_call, peer_health_store, peer_patrol, seen_message_ids
 from backend.routes import agent_messages as am
+from backend.terminal.receipt import Stage, Taken
 from backend.tests.async_run import run
 
 PEER_ADDRESS = "100.64.0.2"
@@ -32,11 +33,12 @@ def typed(monkeypatch) -> list[tuple[str, str]]:
     """What was typed into a tab, as (tab id, text); both tabs have a claude running."""
     calls: list[tuple[str, str]] = []
 
-    async def fake_send(session_id, payload, idempotency_key=None, **_):
-        calls.append((session_id, payload["text"]))
-        return {"ok": True, "delivered": True}
+    async def fake_send(session_id, text, **_):
+        calls.append((session_id, text))
+        return Taken(Stage.DELIVERED, {"ok": True, "delivered": True})
 
-    monkeypatch.setattr(am, "pty_send", fake_send)
+    monkeypatch.setattr(am, "type_and_confirm", fake_send)
+    monkeypatch.setattr(am, "deliver_to_woken", fake_send)
     monkeypatch.setattr(am, "claude_in_pane", lambda sid: True)
     monkeypatch.setattr(am, "scan_panes", lambda sids: {
         sid: am.PaneState(has_session=am.has_tmux_session(sid), runs_claude=am.claude_in_pane(sid)) for sid in sids})

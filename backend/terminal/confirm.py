@@ -165,28 +165,6 @@ def _is_queued_text(d: dict, head: str) -> bool:
             and isinstance(d.get("content"), str) and _flat(d["content"]).startswith(head))
 
 
-def _taken_counter(text: str):
-    """A counter of the rows that show `text` was taken: a row of a person's prompt, or the queueing of `text`."""
-    head = _flat(text)[:TAKEN_HEAD_CHARS]
-
-    def count(path, from_pos: int = 0) -> tuple[int, int]:
-        if path is None:
-            return (0, from_pos)
-        try:
-            lines, end_pos = read_complete_lines(path, from_pos)
-        except OSError:
-            return (0, from_pos)
-        found = _count_in_lines(lines, _is_plain_user_prompt)
-        for raw in lines:
-            try:
-                d = json.loads(raw)
-            except (json.JSONDecodeError, ValueError):
-                continue
-            found += bool(head) and isinstance(d, dict) and _is_queued_text(d, head)
-        return (found, end_pos)
-    return count
-
-
 def _is_text_row(d: dict, head: str) -> bool:
     """A row of a prompt, of any kind, that begins with `head`."""
     return (d.get("type") == "user" and not is_sidechain(d) and not is_meta(d)
@@ -234,6 +212,16 @@ def _body_head(text: str) -> str:
     return f"{_flat(message_tag(text))} {body}" if body else ""
 
 
+def _is_body_row(d: dict, head: str) -> bool:
+    """A row of the record that is the message whose `_body_head` is `head`: a prompt row (not a sidechain's, not a
+    harness's) or the queueing of one (`enqueue`, written when Claude was answering and reads it at the turn's next
+    break)."""
+    if d.get("type") == "user" and not is_sidechain(d) and not is_meta(d):
+        return _body_head(blocks_text((d.get("message") or {}).get("content"))) == head
+    return (d.get("type") == "queue-operation" and d.get("operation") == "enqueue"
+            and isinstance(d.get("content"), str) and _body_head(d["content"]) == head)
+
+
 def typed_body_row(path: Path, pos: int, at: float, text: str) -> bool:
     """Whether the record `path` holds, after `pos` and written at `at` or later, a row of a prompt (or the queueing of
     one) whose words, without the envelope, begin as those of `text`. The envelope is left out because its first line is
@@ -253,29 +241,49 @@ def typed_body_row(path: Path, pos: int, at: float, text: str) -> bool:
             continue
         if not isinstance(d, dict) or ((written := _row_time(d)) is not None and written < at):
             continue
-        if d.get("type") == "user" and not is_sidechain(d) and not is_meta(d):
-            if _body_head(blocks_text((d.get("message") or {}).get("content"))) == head:
-                return True
-        elif (d.get("type") == "queue-operation" and d.get("operation") == "enqueue"
-              and isinstance(d.get("content"), str) and _body_head(d["content"]) == head):
+        if _is_body_row(d, head):
             return True
     return False
 
 
-async def wait_taken_row(path, initial_pos: int, timeout: float, text: str, *,
-                         follow: Callable[[], Path | None] | None = None) -> bool:
-    """Wait until the record shows that `text`, typed when the record was `initial_pos` long, was taken: a row of a
-    person's prompt, or the row of `text` being queued because Claude was answering. True when one is written within
-    `timeout` seconds. `path` may be None while the tab's record is not bound yet: `follow` (= the tab's record now)
-    is then what is read, from its start."""
-    return await _wait_count_added(_taken_counter(text), path, initial_pos, timeout=timeout, follow=follow)
+def _body_row_counter(text: str):
+    """A counter of the rows that are the message `text` (`_is_body_row`): the rows of a person's prompt, or of other
+    messages, do not count. A text with no words has no key and counts nothing."""
+    head = _body_head(text)
+
+    def count(path, from_pos: int = 0) -> tuple[int, int]:
+        if path is None or not head:
+            return (0, from_pos)
+        try:
+            lines, end_pos = read_complete_lines(path, from_pos)
+        except OSError:
+            return (0, from_pos)
+        found = 0
+        for raw in lines:
+            try:
+                d = json.loads(raw)
+            except (json.JSONDecodeError, ValueError):
+                continue
+            found += isinstance(d, dict) and _is_body_row(d, head)
+        return (found, end_pos)
+    return count
+
+
+async def wait_body_row(path, initial_pos: int, timeout: float, text: str, *,
+                        follow: Callable[[], Path | None] | None = None) -> bool:
+    """Wait until the record shows the message `text` after `initial_pos`: a row of a prompt, or the row of its queueing,
+    whose words (without the envelope) and tag line are those of `text`. Another message or a person's words typed at
+    the same time do not count. True when one is written within `timeout` seconds. `path` may be None while the tab's
+    record is not bound yet: `follow` (= the tab's record now) is then what is read, from its start."""
+    return await _wait_count_added(_body_row_counter(text), path, initial_pos, timeout=timeout, follow=follow)
 
 
 async def wait_text_row(path, initial_pos: int, timeout: float, text: str, *,
                         follow: Callable[[], Path | None]) -> bool:
     """Wait until the record holds a row of `text` itself, written after `initial_pos` of `path` (= None while the
-    record is not bound; `follow` is then read from its start). Unlike `wait_taken_row`, another prompt does not count:
-    a conversation started by an envelope holds the envelope's row before the text's."""
+    record is not bound; `follow` is then read from its start). It keys on the beginning of the whole text, where
+    `wait_body_row` keys on the words without the envelope: a conversation started by an envelope holds the envelope's
+    row before the text's."""
     return await _wait_count_added(_text_row_counter(text), path, initial_pos, timeout=timeout, follow=follow)
 
 

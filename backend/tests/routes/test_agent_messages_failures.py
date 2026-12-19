@@ -7,6 +7,7 @@ import pytest
 from fastapi import HTTPException
 
 import backend.routes.agent_messages as am
+import backend.terminal.receipt as receipt
 from backend.peers import peer_call
 from backend.tests.routes.test_agent_messages import (  # noqa: F401  (= fixtures of the tests of the same door)
     _peers, _send, client, tabs, typed,
@@ -26,7 +27,8 @@ def _pty_send_answers(monkeypatch, answer) -> list[str]:
         if isinstance(answer, BaseException):
             raise answer
         return answer
-    monkeypatch.setattr(am, "pty_send", pty_send)
+    monkeypatch.setattr(am, "type_and_confirm", receipt.type_and_confirm)
+    monkeypatch.setattr(receipt, "pty_send", pty_send)
     return asked
 
 
@@ -53,7 +55,7 @@ def test_an_error_while_typing_says_the_message_may_have_arrived(client, tabs, t
 
 
 def test_an_error_before_anything_is_typed_says_nothing_was_sent(client, tabs, typed, monkeypatch):
-    asked = _pty_send_answers(monkeypatch, {"ok": True})
+    asked = _pty_send_answers(monkeypatch, {"ok": True, "confirmed": True})
 
     async def broken_wake(tab_id):
         raise OSError("no tmux server")
