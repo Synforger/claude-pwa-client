@@ -86,7 +86,7 @@ reason names the `tailscale serve` command that would).
 
 ## The other tab skills
 
-- `tabs list`, `tabs send`: skill `tabs-send`
+- `tabs list`, `tabs send`: skill `tabs-send`. While the backend does not answer, `tabs send` to an id and a child's `tabs report` keep the message and exit 0 (it is delivered once the backend is back); `tabs send` to a name, or with `--operator-said`, fails with `agent_message_not_sent`
 - A message that arrived, and tabs on other machines: skill `tabs-receive`
 - `tabs ticket` (the tickets kept before Deck; read with `show` and `mine`, every word that wrote is refused): the end of skill `tabs-deck`
 - `tabs deck`: skill `tabs-deck`

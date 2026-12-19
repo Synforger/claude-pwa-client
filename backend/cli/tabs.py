@@ -13,7 +13,9 @@
     tabs    send <to> <file>     <file> の中身を <to> へ送る。 <to> は、 タブの id > 外向きの名前 > タブの名前 の順に解く
                                  (= 外向きの名前は、 その名前の階層で働くタブへ。 複数ならその階層に置かれたタブ、 無ければ子でない
                                  ただ 1 つのタブ、 決まらなければ id を並べて断る)。
-                                 別の機械のタブは `<相手の名前>:<タブの id か名前>`
+                                 別の機械のタブは `<相手の名前>:<タブの id か名前>`。 backend が答えない間は、 宛先が id なら
+                                 預けて (= `backend/cli_spool/`) 終了コード 0 で返り、 backend が戻ったら届く。 タブの名前の宛先と
+                                 `--operator-said` つきは預けずに誤りで返す
     tabs    send <to> <file> --operator-said
                                  同じ送信に、 このタブで操作者が最後に打った発話を付ける
     tabs    send <to> <file> --no-work
@@ -79,7 +81,9 @@
                                  メモが作業中のまま入力待ちの子には `← 報告なしで止まっている` が付く。 --summary は 1 行
                                  (= その子の数を `静か` と数える)
     tabs    report <done|stuck> <本文の file>
-                                 子のタブから親のタブへ結果を返し、 メモの状態を「完了」 か「詰まり」 にする
+                                 子のタブから親のタブへ結果を返し、 メモの状態を「完了」 か「詰まり」 にする。 backend が答えない
+                                 間は報告を預けて (= 親の id は `PWA_PARENT_SID`、 無ければメモの `- 親のタブ:` の行) 終了コード 0 で返り、
+                                 backend が戻ったら親へ届く
     tabs    close <子の id | fork の id> [--force]
                                  このタブが立てた子を閉じ、 そのメモを消す。 作業中の子は --force の時だけ閉じる。
                                  このタブの問いのために Deck が作った fork (= `tabs deck ask` の後に立つ) も閉じる:
@@ -139,6 +143,8 @@ from backend.child_watch.child_memo import (  # noqa: E402
 from backend.rollover.tool_shells import (  # noqa: E402
     ProcessRow, ToolShell, elapsed_text, own_tool_shell, seconds_of_elapsed, tool_shells)
 from backend.cli import ask as ask_command  # noqa: E402
+from backend.cli_spool.spool_judgement import REPORT, SEND  # noqa: E402
+from backend.cli_spool.spool_keep import keep_unanswered, names_a_tab_by_id  # noqa: E402
 from backend.cli.body_file import BodyFileUnreadable, read_body_file  # noqa: E402
 from backend.cli import capacity as capacity_command  # noqa: E402
 from backend.cli import child_account as child_account_command  # noqa: E402
@@ -522,6 +528,8 @@ def send(to: str, file: Path, operator_said: bool = False, hands_work: bool = Tr
     if not hands_work:
         form["hands_work"] = "false"
     status, body = call("/agent-messages", form)
+    if status == 0:
+        return keep_send(form, body, hands_work)
     if status == 200 and isinstance(body, dict) and body.get("ok"):
         said = "操作者の発話つき" if body.get("operator_said") else "操作者の発話なし"
         if body.get("outbox"):
@@ -541,6 +549,22 @@ def send(to: str, file: Path, operator_said: bool = False, hands_work: bool = Tr
             print(f"操作者の発話は付きませんでした: {reason}。 要るなら、 操作者の言葉を本文に「」で写して送り直してください")
         return 0
     return not_delivered(*send_failure(status, body))
+
+
+def keep_send(form: dict, body: object, hands_work: bool) -> int:
+    """`send` when the backend gave no answer: the message is kept for the backend to deliver once it is back. Not kept: one
+    with the operator's words (they are the words of the moment), and one to a tab named by its name (the backend resolves
+    names, and does not answer)."""
+    code, message = send_failure(0, body)
+    if "operator_said" in form:
+        return not_delivered(code, f"操作者の発話はその時の物なので預けません。 {message}")
+    if not names_a_tab_by_id(form["to"]):
+        return not_delivered(code, f"backend が止まっている間は id で送ってください。 {message}")
+    kept = keep_unanswered(SEND, form["from"], form["to"], form["text"], message_id=form["message_id"], hands_work=hands_work)
+    if kept is None:
+        return not_delivered(code, message)
+    print(kept)
+    return 0
 
 
 def own_record() -> Path | None:
@@ -720,6 +744,22 @@ def children(summary: bool) -> int:
     return 0
 
 
+#: The line of a child's memo that names its parent (`new_child` writes it)
+PARENT_LINE = re.compile(r"^- 親のタブ: (\S+)", re.M)
+
+
+def offline_parent() -> str | None:
+    """The id of this child's parent when the backend cannot say: `PWA_PARENT_SID`, else the memo's `- 親のタブ:` line."""
+    if os.environ.get("PWA_PARENT_SID"):
+        return os.environ["PWA_PARENT_SID"]
+    try:
+        note = own_note()
+        found = PARENT_LINE.search(note.read_text(encoding="utf-8")) if note is not None else None
+    except (SystemExit, OSError, UnicodeDecodeError):
+        return None
+    return found.group(1) if found else None
+
+
 def report(kind: str, file: Path) -> int:
     """子のタブから親へ結果を返し、 メモの状態を書き換える (= 先に書き、 届かなければ元へ戻す)。"""
     me = os.environ.get("PWA_SID")
@@ -727,7 +767,8 @@ def report(kind: str, file: Path) -> int:
         return fail("report は子のタブ (= AGENT_CHILD=1) の中から打ちます")
     status, tabs = call("/sessions")
     mine = next((t for t in tabs if t.get("id") == me), None) if status == 200 and isinstance(tabs, list) else None
-    if mine is None or not mine.get("parent_id"):
+    parent_id = mine.get("parent_id") if mine is not None else offline_parent() if status == 0 else None
+    if not parent_id:
         return fail(f"親のタブが分かりません ({status})")
     try:
         text = read_body_file(file).strip()
@@ -740,15 +781,20 @@ def report(kind: str, file: Path) -> int:
     before = memo_state(note)
     if note is not None:
         save_memo_state(note, STATES[kind])
-    status, answer = call("/agent-messages", {"to": mine["parent_id"], "from": me, "text": body})
+    message_id = uuid.uuid4().hex
+    status, answer = call("/agent-messages", {"to": parent_id, "from": me, "text": body, "message_id": message_id})
     if not (status == 200 and isinstance(answer, dict) and answer.get("ok")):
+        if status == 0 and (kept := keep_unanswered(REPORT, me, parent_id, body, message_id=message_id, parent_state_before=before,
+                                                    reported_state=STATES[kind])) is not None:
+            print(kept)         # the memo keeps the state of the report: the backend puts it back if the parent never gets it
+            return 0
         # Put the state back, unless something else set it meanwhile: a report that did not arrive must not leave the
         # child marked as done, and a state the backend or the agent wrote since is not ours to undo.
         if note is not None and before != UNKNOWN and memo_state(note) == STATES[kind]:
             save_memo_state(note, before)
         code, message = send_failure(status, answer)
         return fail(f"親へ{not_delivered_headline(code)} [{code}]: {message}")
-    print(f"届きました: 親のタブ {mine['parent_id']} ({STATES[kind]})")
+    print(f"届きました: 親のタブ {parent_id} ({STATES[kind]})")
     return 0
 
 
