@@ -68,6 +68,10 @@ def make_docx(path: Path, text: str = "Hello document") -> Path:
 have_poppler = shutil.which("pdftoppm") is not None or Path("/opt/homebrew/bin/pdftoppm").exists()
 have_soffice = shutil.which("soffice") is not None or Path("/opt/homebrew/bin/soffice").exists() \
     or Path("/Applications/LibreOffice.app/Contents/MacOS/soffice").exists()
+# 本物の soffice を起こす試験の上限。 pytest.ini の 1 本の上限 (8 秒) では負荷の高い機械で落ちる。 実測 × 倍率:
+# 8 core の Mac で負荷 12 の時に変換が 5.2〜6.0 秒、 その機械は負荷 42 まで上がる (= 3.5 倍) ので、
+# 6 秒 × 3.5 = 21 秒に pytest.ini と同じ 3 倍の余裕を掛けて約 60 秒
+SOFFICE_TEST_TIMEOUT_SEC = 60
 
 
 # --- 拡張子 ---
@@ -240,6 +244,7 @@ def test_a_real_pdf_becomes_one_image_per_page_in_order(tmp_path):
 
 
 @pytest.mark.skipif(not (have_poppler and have_soffice), reason="LibreOffice or poppler is not installed")
+@pytest.mark.timeout(SOFFICE_TEST_TIMEOUT_SEC)
 def test_a_real_docx_becomes_page_images(tmp_path):
     source = make_docx(tmp_path / "memo.docx")
     sizes = convert.render_pages(source, tmp_path / "out")
