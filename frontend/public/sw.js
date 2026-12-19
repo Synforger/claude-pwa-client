@@ -328,18 +328,28 @@ function isClientScreen(screen) {
   }
 }
 
+// 通知の開き先 (= payload の url) として使ってよい物: `/` で始まり `//` で始まらない同じ origin の相対 path だけ。
+// ほかは `/` (= 開き先なし) に倒す。 backend でも同じ検査をしているが、 SW は外から来た payload をそのまま使わない。
+function openPathOf(url) {
+  if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//') || url.includes('\\')) return '/'
+  return url
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const data = event.notification.data || {}
   const sid = data.sid || null
+  const openPath = openPathOf(data.url)
   // 経路は 2 つだけ:
   //   (a) ホット = client の窓が開いている: client の窓を 1 つだけ選び (= 前にある窓、 無ければ見えている窓、
   //       無ければ最初の窓)、 その窓にだけ postMessage して focus で前へ出す。 ほかの窓は操作者が別の物を見ている
   //       窓なので、 開いているタブを動かさない。 ほかの道具のページと frame は選ばない。 SW と App は
-  //       controllerchange で version 整合済。
-  //   (b) コールド = PWA 完全終了: openWindow('/?ses=<sid>') で新規起動、 App.jsx は起動時に
-  //       URL param を読んで activeId を反映する。 cold start の唯一の経路なので汚さではなく仕様。
-  const targetUrl = sid ? `/?ses=${encodeURIComponent(sid)}` : '/'
+  //       controllerchange で version 整合済。 開き先 (url) が `/` 以外なら `open-link` を送り、 無ければ sid の
+  //       `open-session` を送る。
+  //   (b) コールド = PWA 完全終了: openWindow で新規起動する。 開き先があればその url、 無ければ `/?ses=<sid>`。
+  //       App.jsx は起動時に URL param を読んで画面へ反映する。 cold start の唯一の経路なので汚さではなく仕様。
+  const hasOpenPath = openPath !== '/'
+  const targetUrl = hasOpenPath ? openPath : (sid ? `/?ses=${encodeURIComponent(sid)}` : '/')
   event.waitUntil((async () => {
     const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
     const screens = allClients.filter(isClientScreen)
@@ -347,7 +357,9 @@ self.addEventListener('notificationclick', (event) => {
       const target = screens.find(c => c.focused)
         || screens.find(c => c.visibilityState === 'visible')
         || screens[0]
-      if (sid) {
+      if (hasOpenPath) {
+        try { target.postMessage({ type: 'open-link', url: openPath }) } catch { /* ignore */ }
+      } else if (sid) {
         try { target.postMessage({ type: 'open-session', sid }) } catch { /* ignore */ }
       }
       if ('focus' in target) {

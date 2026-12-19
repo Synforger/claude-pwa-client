@@ -88,6 +88,21 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
 タブには `deliver_or_keep` が起こすか預かります。 届かなかった知らせは backend の起動の 30 秒後と、 その後 5 分ごとの見回りで
 送り直し、 1 週間たった物は諦めて印を残します (消しません)。 段に働くタブが 1 つも無い時も、 タブが現れるまで印が残ります。
 
+## 通知を押した時の開き先
+
+Web Push の通知は、 押すと client の窓が前に出ます。 Deck の通知は、 押した時に Deck の「あなたの番」か行の 1 枚が開くように、 開き先 (`url`) を載せて送ります。
+
+- **開き先を渡す口**: `backend/push/push.py` の `broadcast_push(message, title, session_id, *, url=None)` です。 `url` は payload の `url` に載ります。 載せてよいのは `/` で始まり `//` で始まらない、 同じ origin の相対 path だけです。 ほかの値 (`https://...`・`//host`・`\` を含む物) は載せず、 warning を 1 行出します (外の住所を開かせないため)
+- **押した時の動き** (`frontend/public/sw.js` の `notificationclick`): 窓の選び方は今までどおり (前の窓 → 見えている窓 → 最初の窓。 動かす窓は 1 つだけ) です。 開き先が `/` 以外なら、 選んだ窓へ `postMessage({ type: 'open-link', url })` を送って前へ出し、 窓が無ければ `clients.openWindow(url)` で開きます。 開き先が無いか `/` の時は、 今までの `sid` のタブを開く動きのままです。 SW も `/` で始まり `//` で始まらない物だけを使い、 ほかは `/` に倒します
+- **深い link** (`frontend/src/features/session-drawer/useDeepLink.js`): 開き先の中身は 2 つです。 開いた後は URL から印を消します。 SW の `open-link` を受けた時も、 URL を読む時と同じ読み方で開きます (この時 URL は書き換えません)
+
+| 開き先 | 開く物 |
+|---|---|
+| `/?deck=your-turn` | Deck の画面の「あなたの番」の「問い」 |
+| `/?deck=item&book=<帳面>&id=<番号>` | 一覧の座席を開き、 その行の 1 枚 (番号が正の整数でない時は何も開きません) |
+
+iPhone の app (`shell/`) が `cpc device notify post` で出す通知は、 Web Push とは別の、 app が出す通知の経路で、 この開き先は使いません。
+
 ## 操作者への問いの会話
 
 操作者への問い (担当が操作者の依頼) を出したタブ (相手のタブ) は、 そのまま仕事を続けます。 Deck は問いのためにタブの会話を分けません
