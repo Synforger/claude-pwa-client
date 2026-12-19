@@ -35,9 +35,10 @@ async def post_tier_close(
     sender: str | None = Form(None),
 ) -> dict:
     """Close the tier the tab `tab` (an id or a title) is placed for: Deck's rows hidden, the tabs of the tier and below stopped and
-    taken out of the list, the folder moved into the parent's `_archive/`. `dry_run` only looks. `sender` is the tab that asks
+    taken out of the list, the folder moved into the parent's `_archive/` (not moved when it is there already or nowhere: `move_skipped`,
+    with `folder_state` saying which). `dry_run` only looks. `sender` is the tab that asks
     (its `PWA_SID`), refused when it is a child. → `{"dry_run", "tabs", "hidden", "permanent", "assigned_elsewhere",
-    "closed_below", "stops_first", "lines_naming_old_path", "destination", "mark", "notice"}`; `mark` (null for `dry_run`) reopens it."""
+    "closed_below", "stops_first", "lines_naming_old_path", "destination", "folder_state", "move_skipped", "mark", "notice"}`; `mark` (null for `dry_run`) reopens it."""
     _require_door(request)
     return await close_tier(tab, evidence=evidence, dry_run=dry_run, caller=sender)
 
@@ -50,7 +51,8 @@ async def post_tier_reopen(
     sender: str | None = Form(None),
 ) -> dict:
     """Reopen the closed tier `mark`: the folder back, the rows shown, the tabs listed again with no claude.
-    → `{"mark", "tabs", "rows", "still_closed_below"}` (the last: how many tiers below it, closed earlier, stay closed)."""
+    → `{"mark", "tabs", "rows", "folder_put_back", "still_closed_below"}` (`folder_put_back` is false for a tier closed with no folder
+    to move; the last: how many tiers below it, closed earlier, stay closed)."""
     _require_door(request)
     return await reopen_tier(mark, evidence=evidence, caller=sender)
 

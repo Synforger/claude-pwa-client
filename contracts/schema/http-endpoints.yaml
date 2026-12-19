@@ -2903,7 +2903,7 @@ endpoints:
     response:
       type: object
       properties:
-        events:          { type: array, items: { type: object }, description: "id, color, title, start, end, all_day" }
+        events:          { type: array, items: { type: object }, description: "id, color, title, start, end, all_day and what the calendar holds of the event: location (text or null), description (plain text or null), guests ([{name, email, response}], empty for none), calendar_name, html_link (the address of the event in the calendar's own page; null for none), organizer ({name, email} or null), meeting_url (the address that joins its video meeting; null for none) and attachments ([{title, url}], empty for none). Every address begins with https://. An event only Deck has holds none of them" }
         unread_calendars: { type: integer }
       required: [events, unread_calendars]
     response_kind: json
@@ -3178,7 +3178,7 @@ endpoints:
     response:
       type: object
       properties:
-        events:           { type: array, items: { type: object }, description: "id, color, title, start, end, all_day and the book each is of" }
+        events:           { type: array, items: { type: object }, description: "id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link, organizer, meeting_url, attachments (as in GET /deck/calendar)" }
         unread_calendars: { type: integer, description: "the calendars that could not be read, over the books" }
         books:
           type: array
@@ -4284,10 +4284,12 @@ endpoints:
         stops_first:           { type: integer, description: "how many claudes run under the folder now; the close stops them first (counted by the guard's look, which does not refuse for them)" }
         closed_below:          { type: integer, description: "how many tiers below this one were closed earlier; their folders go along, and they stay closed when this one is reopened" }
         lines_naming_old_path: { type: integer, description: "how many lines name the old folder path" }
-        destination:           { type: string, nullable: true, description: "where the folder goes (from the platform root)" }
+        destination:           { type: string, nullable: true, description: "where the folder goes (from the platform root); null when the move is skipped" }
+        folder_state:          { type: string, description: "where the tier's folder is: present (the guard moves it), archived (in the parent's _archive already) or missing (nowhere)" }
+        move_skipped:          { type: boolean, description: "true when the folder is archived or missing: the guard is not asked and the tab and rows close without a move" }
         mark:                  { type: string, nullable: true, description: "the mark the closed tier is reopened by; null for dry_run" }
         notice:                { type: string, description: "how the summary tier was told: none_needed, sent, kept, no_receiver or failed" }
-      required: [dry_run, tabs, hidden, permanent, assigned_elsewhere, closed_below, stops_first, lines_naming_old_path, destination, mark, notice]
+      required: [dry_run, tabs, hidden, permanent, assigned_elsewhere, closed_below, stops_first, lines_naming_old_path, destination, folder_state, move_skipped, mark, notice]
     response_kind: json
     auth: tailnet
     caller: both
@@ -4296,6 +4298,7 @@ endpoints:
       - "a tab inside the closing tier asking for its close is 409 tier_close_caller_inside (it would stop its own command)"
       - "a tab that is not placed for a tier is 409 tier_close_not_tier_tab; the agent's own folder is 409 tier_close_not_a_tier; an unknown tab is 404 agent_message_unknown_receiver"
       - "the look comes first: Deck's door and the guard's script are both asked with dry run, and a refusal of either (409 tier_close_refused, with its source and reason) changes nothing; a door this machine lacks is 409 tier_close_unavailable"
+      - "a folder that is in the parent's _archive already, or nowhere, has nothing to move: the guard is not asked, the card and the answer say move_skipped (folder_state archived or missing), and the tabs and rows close all the same"
       - "the order is Deck's rows, the tabs, the folder, the notice; when the folder does not move the rows come back and the tabs are listed again with no claude (409 tier_close_refused, source guard)"
       - "a closed tab is out of the list but its conversation record and its memo stay; one closing or reopening runs at a time (409 tier_close_busy)"
       - "the notice carries no path; no log line carries one"
@@ -4318,8 +4321,9 @@ endpoints:
         mark: { type: string }
         tabs: { type: integer, description: "how many tabs were listed again" }
         rows: { type: integer, description: "how many rows of the books were shown again" }
+        folder_put_back: { type: boolean, description: "false for a tier closed with no folder to move: only its rows and tabs came back" }
         still_closed_below: { type: integer, description: "how many tiers below it, closed earlier, stay closed (each is reopened by its own mark)" }
-      required: [mark, tabs, rows, still_closed_below]
+      required: [mark, tabs, rows, folder_put_back, still_closed_below]
     response_kind: json
     auth: tailnet
     caller: both

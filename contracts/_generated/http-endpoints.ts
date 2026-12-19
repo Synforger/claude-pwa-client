@@ -2384,7 +2384,7 @@ export interface GetDeckOutlookResponse {
 
 /** GET /deck/calendar response */
 export interface GetDeckCalendarResponse {
-  /** id, color, title, start, end, all_day */
+  /** id, color, title, start, end, all_day and what the calendar holds of the event: location (text or null), description (plain text or null), guests ([{name, email, response}], empty for none), calendar_name, html_link (the address of the event in the calendar's own page; null for none), organizer ({name, email} or null), meeting_url (the address that joins its video meeting; null for none) and attachments ([{title, url}], empty for none). Every address begins with https://. An event only Deck has holds none of them */
   events: (Record<string, unknown>)[]
   unread_calendars: number
 }
@@ -2920,7 +2920,7 @@ export interface GetDeckOperatorOutlookResponse {
 
 /** GET /deck/operator/calendar response */
 export interface GetDeckOperatorCalendarResponse {
-  /** id, color, title, start, end, all_day and the book each is of */
+  /** id, color, title, start, end, all_day, the book each is of and what the calendar holds of it: location, description, guests, calendar_name, html_link, organizer, meeting_url, attachments (as in GET /deck/calendar) */
   events: (Record<string, unknown>)[]
   /** the calendars that could not be read, over the books */
   unread_calendars: number
@@ -3793,8 +3793,12 @@ export interface PostTiersCloseResponse {
   closed_below: number
   /** how many lines name the old folder path */
   lines_naming_old_path: number
-  /** where the folder goes (from the platform root) */
+  /** where the folder goes (from the platform root); null when the move is skipped */
   destination?: string | null
+  /** where the tier's folder is: present (the guard moves it), archived (in the parent's _archive already) or missing (nowhere) */
+  folder_state: string
+  /** true when the folder is archived or missing: the guard is not asked and the tab and rows close without a move */
+  move_skipped: boolean
   /** the mark the closed tier is reopened by; null for dry_run */
   mark?: string | null
   /** how the summary tier was told: none_needed, sent, kept, no_receiver or failed */
@@ -3818,6 +3822,8 @@ export interface PostTiersReopenResponse {
   tabs: number
   /** how many rows of the books were shown again */
   rows: number
+  /** false for a tier closed with no folder to move: only its rows and tabs came back */
+  folder_put_back: boolean
   /** how many tiers below it, closed earlier, stay closed (each is reopened by its own mark) */
   still_closed_below: number
 }

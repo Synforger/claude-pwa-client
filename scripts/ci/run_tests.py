@@ -185,8 +185,22 @@ def share_of(root: Path, paths: list[str], shard: shards.Shard | None) -> list[s
     return shards.split(weigh(root, paths), shard.count)[shard.index - 1]
 
 
-def run(command: list[str], folder: Path) -> int:
-    """Run a command in a folder with its output going on; its exit code."""
+# The machine's gate for heavy runs (from the repository template): it waits until the memory has room, then runs the
+# command and returns its exit code. Missing before the template brings it, and not used in CI (a runner of its own).
+HEAVY_GATE = Path(__file__).resolve().parents[2] / ".tooling" / "runners" / "heavy_run.py"
+
+
+def through_gate(command: list[str], label: str) -> list[str]:
+    """`command` behind the heavy-run gate when this machine has it, else as it is."""
+    if os.environ.get("CI") or not HEAVY_GATE.is_file():
+        return command
+    return [sys.executable, str(HEAVY_GATE), "--label", label, "--", *command]
+
+
+def run(command: list[str], folder: Path, label: str | None = None) -> int:
+    """Run a command in a folder with its output going on; its exit code. A `label` sends it through the heavy-run gate."""
+    if label is not None:
+        command = through_gate(command, label)
     print(f"$ {' '.join(command)}", flush=True)
     return subprocess.run(command, cwd=folder, check=False).returncode
 
@@ -213,7 +227,7 @@ def run_backend(root: Path, plan: related_tests.Plan, shard: shards.Shard | None
         print("backend: no test for this job")
         return 0
     junit_file = Path(os.environ.get("TMPDIR", "/tmp")) / f"cpc-pytest-{os.getpid()}.xml"
-    code = run([sys.executable, "-m", "pytest", "-q", f"--junitxml={junit_file}", *extra, *mine], root)
+    code = run([sys.executable, "-m", "pytest", "-q", f"--junitxml={junit_file}", *extra, *mine], root, "test:backend")
     if junit_file.is_file():
         print_seconds(junit_file, root)
         junit_file.unlink()
@@ -225,11 +239,11 @@ def run_frontend(root: Path, plan: related_tests.Plan, shard: shards.Shard | Non
     folder = root / "frontend"
     split = [f"--shard={shard.label()}"] if shard else []
     if plan.frontend_all:
-        return run(["pnpm", "exec", "vitest", "run", *split, *extra], folder)
+        return run(["pnpm", "exec", "vitest", "run", *split, *extra], folder, "test:frontend")
     if not plan.frontend_related_to:
         print("frontend: no test selected")
         return 0
-    return run(["pnpm", "exec", "vitest", "related", "--run", *split, *extra, *plan.frontend_related_to], folder)
+    return run(["pnpm", "exec", "vitest", "related", "--run", *split, *extra, *plan.frontend_related_to], folder, "test:frontend")
 
 
 def run_vscode(root: Path, plan: related_tests.Plan, shard: shards.Shard | None) -> int:

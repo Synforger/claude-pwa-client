@@ -52,7 +52,7 @@ describe('the outlook band', () => {
     render(<OutlookBand outlook={OUTLOOK_RESPONSE} failed={false} t={t} />)
     const [personal, company] = screen.getAllByTestId('deck-outlook-account')
     expect(personal.textContent).toContain('Personal')
-    expect([cell(personal, 'reset'), cell(personal, 'planned'), cell(personal, 'actual'), cell(personal, 'remaining')]).toEqual(['12/16 18:00', '0.75% · 8h', '0.25% · 3.5h', '62.00%'])
+    expect([cell(personal, 'reset'), cell(personal, 'planned'), cell(personal, 'actual'), cell(personal, 'remaining')]).toEqual(['12/16 18:00', '0.75%', '0.25%', '62.00%'])
     expect(company.textContent).toContain('Company')
   })
 
@@ -64,7 +64,7 @@ describe('the outlook band', () => {
   it('shows "Unknown" for what is left when the usage of the account is not known', () => {
     render(<OutlookBand outlook={OUTLOOK_RESPONSE} failed={false} t={t} />)
     const company = screen.getAllByTestId('deck-outlook-account')[1]
-    expect([cell(company, 'planned'), cell(company, 'remaining')]).toEqual(['0.80% · 5h', 'Unknown'])
+    expect([cell(company, 'planned'), cell(company, 'remaining')]).toEqual(['0.80%', 'Unknown'])
   })
 
   it('marks an account whose plan is over what is left, and no other', () => {
@@ -89,8 +89,8 @@ describe('the outlook band on a narrow view', () => {
     widthOfTheView(358)
     render(<OutlookBand outlook={OUTLOOK_RESPONSE} failed={false} t={t} />)
     const [personal, company] = screen.getAllByTestId('deck-outlook-account')
-    expect(within(personal).getByTestId('deck-outlook-brief').textContent).toBe('Left 62.00% · Plan 0.75% · 8h')
-    expect(within(company).getByTestId('deck-outlook-brief').textContent).toBe('Left Unknown · Plan 0.80% · 5h')
+    expect(within(personal).getByTestId('deck-outlook-brief').textContent).toBe('Left 62.00% · Plan 0.75%')
+    expect(within(company).getByTestId('deck-outlook-brief').textContent).toBe('Left Unknown · Plan 0.80%')
     expect(personal.textContent).toContain('Personal')
     expect(screen.queryByTestId('deck-outlook-reset')).toBeNull()
     expect(screen.getByTestId('deck-outlook').className).toContain('deck-outlook-compact')
@@ -108,7 +108,7 @@ describe('the outlook band on a narrow view', () => {
     const [personal, company] = screen.getAllByTestId('deck-outlook-account')
     fireEvent.click(within(personal).getByTestId('deck-outlook-toggle'))
     expect(within(personal).getByTestId('deck-outlook-reset').textContent).toBe('12/16 18:00')
-    expect(within(personal).getByTestId('deck-outlook-actual').textContent).toBe('0.25% · 3.5h')
+    expect(within(personal).getByTestId('deck-outlook-actual').textContent).toBe('0.25%')
     expect(within(personal).queryByTestId('deck-outlook-brief')).toBeNull()
     expect(within(company).queryByTestId('deck-outlook-reset')).toBeNull()
     expect(within(personal).getByTestId('deck-outlook-toggle').getAttribute('aria-expanded')).toBe('true')
