@@ -10,6 +10,8 @@ import { onScreenHost } from '../../_common/localUrl.js'
 import WebLink from './WebLink.jsx'
 import CodeBlock from './code/CodeBlock.jsx'
 import ReplyImage from './images/ReplyImage.jsx'
+import RelativeFileLink from './RelativeFileLink.jsx'
+import { RELATIVE_PATH_SOURCE, RELATIVE_PATH_WHOLE } from './writtenPath.js'
 import MathTex from './math/MathTex.jsx'
 import { mathFences } from './math/mathFences.js'
 import remarkTexSyntax from './math/texSyntax.js'
@@ -23,12 +25,23 @@ const SCRATCHPAD_PREFIX = String.raw`\/(?:private\/)?tmp\/claude-\d+\/s\/[A-Za-z
 const IMAGE_EXTENSION = String.raw`\.(?:png|jpe?g|gif|webp)`
 // A path in a sentence becomes a link: from `~/` or the home folder up to a blank or a closing quote or bracket, and from the
 // scratchpad only a picture up to its extension (what else is there is not read, so a link to it would only fail).
+// A path written without its start (`tiers/AP/x.md`) is a third kind: it is a link once the backend finds the file
+// (writtenPath.js), and a plain word before that and when it does not.
 // (\x60 is the backtick, which a template string cannot hold.)
 const PATH_RE = new RegExp(
   String.raw`(?<![(\x60])(~\/[^\s\x60"')\]]+|\/Users\/[^\s\x60"')\]]+|`
-  + String.raw`${SCRATCHPAD_PREFIX}[^\s\x60"')\]]+?${IMAGE_EXTENSION}(?![\w/-]|\.\w))`,
+  + String.raw`${SCRATCHPAD_PREFIX}[^\s\x60"')\]]+?${IMAGE_EXTENSION}(?![\w/-]|\.\w))`
+  + `|${RELATIVE_PATH_SOURCE}`,
   'gi',
 )
+const HOST_PATH_START = /^(~\/|\/)/
+const RELATIVE_SCHEME = 'cpc-rel://'
+// The link a path becomes: one the screen opens as it is, or (for a path without its start) one that is asked about first.
+const pathLink = (written) => ({
+  type: 'link',
+  url: `${HOST_PATH_START.test(written) ? 'cpc-file://' : RELATIVE_SCHEME}${encodeURIComponent(written)}`,
+  children: [{ type: 'text', value: written }],
+})
 const SCRATCHPAD_IMAGE_PATH = new RegExp(String.raw`^${SCRATCHPAD_PREFIX}\S+?${IMAGE_EXTENSION}$`, 'i')
 
 // 長いメッセージの扱いは 2 段。 役割ごとに閾値を分ける (= 1 つの数字で兼ねると、 守りたい
@@ -231,6 +244,8 @@ function remarkFilePaths() {
   return (tree) => {
     visit(tree, 'text', (node, index, parent) => {
       if (!parent || index == null) return
+      // inside a link (= a web address written out) a path is a part of the address
+      if (parent.type === 'link' || parent.type === 'linkReference') return
       PATH_RE.lastIndex = 0
       if (!PATH_RE.test(node.value)) return
 
@@ -243,11 +258,7 @@ function remarkFilePaths() {
         if (match.index > last) {
           parts.push({ type: 'text', value: node.value.slice(last, match.index) })
         }
-        parts.push({
-          type: 'link',
-          url: `cpc-file://${encodeURIComponent(match[0])}`,
-          children: [{ type: 'text', value: match[0] }],
-        })
+        parts.push(pathLink(match[0]))
         last = match.index + match[0].length
       }
       if (last < node.value.length) {
@@ -263,12 +274,9 @@ function remarkFilePaths() {
     // インラインコード（`~/...`）もリンクに変換
     visit(tree, 'inlineCode', (node, index, parent) => {
       if (!parent || index == null) return
-      if (!/^(~\/|\/Users\/)/.test(node.value) && !SCRATCHPAD_IMAGE_PATH.test(node.value)) return
-      parent.children.splice(index, 1, {
-        type: 'link',
-        url: `cpc-file://${encodeURIComponent(node.value)}`,
-        children: [{ type: 'text', value: node.value }],
-      })
+      if (!/^(~\/|\/Users\/)/.test(node.value) && !SCRATCHPAD_IMAGE_PATH.test(node.value)
+        && !RELATIVE_PATH_WHOLE.test(node.value)) return
+      parent.children.splice(index, 1, pathLink(node.value))
     })
   }
 }
@@ -414,7 +422,7 @@ function urlTransform(url, key) {
   // それ以外は react-markdown 既定の sanitizer を使い、 javascript: / data:
   // 等の危険スキームをブロック。 過去ここで `(url) => url` にしてた結果、
   // 任意 URL スキームがそのまま <a href> に出ていた (XSS 経路)。
-  if (typeof url === 'string' && url.startsWith('cpc-file://')) return url
+  if (typeof url === 'string' && (url.startsWith('cpc-file://') || url.startsWith(RELATIVE_SCHEME))) return url
   // slack:// は Slack のアプリを開くだけのスキーム (= 押すと OS がアプリへ渡す)。
   if (typeof url === 'string' && /^slack:\/\//i.test(url)) return url
   return defaultUrlTransform(url)
@@ -490,6 +498,11 @@ function buildComponents(onOpenFile, { streaming, asWritten, math }) {
       const href = onScreenHost(written, typeof window === 'undefined' ? null : window.location)
       const children = href === written ? writtenChildren
         : (Array.isArray(writtenChildren) ? writtenChildren : [writtenChildren]).map((child) => (child === written ? href : child))
+      if (href?.startsWith(RELATIVE_SCHEME)) {
+        let pathAsWritten
+        try { pathAsWritten = decodeURIComponent(href.slice(RELATIVE_SCHEME.length)) } catch { pathAsWritten = href.slice(RELATIVE_SCHEME.length) }
+        return <RelativeFileLink written={pathAsWritten} onOpenFile={onOpenFile}>{children}</RelativeFileLink>
+      }
       if (href?.startsWith('cpc-file://')) {
         let path
         try { path = decodeURIComponent(href.slice('cpc-file://'.length)) } catch { path = href.slice('cpc-file://'.length) }

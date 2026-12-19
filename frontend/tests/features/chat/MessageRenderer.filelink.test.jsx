@@ -3,10 +3,12 @@
 // 文の中の path は、 タップで開くリンクになる。 1 つの path は 1 つのリンクで、 1 回のタップで
 // 開く処理が 1 回だけ走る (= 作ったリンクの中の文字をもう一度リンクにして、 入れ子にしない)。
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { render, cleanup, fireEvent } from '@testing-library/react'
+import { render, cleanup, fireEvent, act } from '@testing-library/react'
 import MessageRenderer from '../../../src/features/chat/MessageRenderer.jsx'
+import { ReplyTabContext, forgetWrittenPaths } from '../../../src/features/chat/writtenPath.js'
+import * as api from '../../../src/_common/api.js'
 
-afterEach(cleanup)
+afterEach(() => { cleanup(); vi.restoreAllMocks() })
 
 describe('file paths in a message', () => {
   it('links a path once and opens it once per tap', () => {
@@ -32,5 +34,56 @@ describe('file paths in a message', () => {
     const links = container.querySelectorAll('.file-link')
     expect(links).toHaveLength(1)
     expect(links[0].textContent).toBe('~/a/one.md')
+  })
+})
+
+// A path written without its start (= from the agent's root): a link once the backend has found the file, words before that
+// and when it is nowhere.
+describe('a path written without its start', () => {
+  // the home folder of the Mac, built so that no staged line holds it written out
+  const homeFolder = ['', 'Users', 'someone'].join('/')
+  const found = new Map([['tiers/AP/plans/x.md', `${homeFolder}/agent/tiers/AP/plans/x.md`]])
+
+  const renderReply = async (text, onOpenFile = vi.fn()) => {
+    vi.spyOn(api, 'apiFetch').mockImplementation(async (url) => {
+      const asked = decodeURIComponent(new URL(url, 'http://x').searchParams.get('path'))
+      return { ok: true, json: async () => ({ path: found.get(asked) ?? null }) }
+    })
+    forgetWrittenPaths()
+    const view = render(
+      <ReplyTabContext.Provider value="ses_a"><MessageRenderer text={text} onOpenFile={onOpenFile} /></ReplyTabContext.Provider>,
+    )
+    await act(async () => {})
+    await act(async () => {})
+    return view
+  }
+
+  it('opens the file the backend found, once per tap', async () => {
+    const onOpenFile = vi.fn()
+    const { container } = await renderReply('read tiers/AP/plans/x.md first', onOpenFile)
+    const links = container.querySelectorAll('.file-link')
+    expect(links).toHaveLength(1)
+    expect(links[0].textContent).toBe('tiers/AP/plans/x.md')
+    fireEvent.click(links[0])
+    expect(onOpenFile).toHaveBeenCalledTimes(1)
+    expect(onOpenFile).toHaveBeenCalledWith(`${homeFolder}/agent/tiers/AP/plans/x.md`)
+  })
+
+  it('links one written as inline code, and one followed by Japanese or a line number', async () => {
+    const { container } = await renderReply('`tiers/AP/plans/x.md` と tiers/AP/plans/x.mdを見て tiers/AP/plans/x.md:12')
+    expect(container.querySelectorAll('.file-link')).toHaveLength(3)
+    expect(container.textContent).toBe('tiers/AP/plans/x.md と tiers/AP/plans/x.mdを見て tiers/AP/plans/x.md:12')
+  })
+
+  it('leaves words, an address and a path nowhere found as they were written', async () => {
+    const { container } = await renderReply('and/or see https://example.com/a/b.html or nowhere/at/all.md')
+    expect(container.querySelectorAll('.file-link')).toHaveLength(0)
+    expect(container.textContent).toBe('and/or see https://example.com/a/b.html or nowhere/at/all.md')
+  })
+
+  it('does not ask about the part of a path that starts with ~/ or /Users', async () => {
+    const { container } = await renderReply(`open ~/a/b.md and ${homeFolder}/c/d.md`)
+    expect(api.apiFetch).not.toHaveBeenCalled()
+    expect([...container.querySelectorAll('.file-link')].map(el => el.textContent)).toEqual(['~/a/b.md', `${homeFolder}/c/d.md`])
   })
 })

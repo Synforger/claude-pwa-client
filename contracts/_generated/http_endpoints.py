@@ -313,6 +313,12 @@ class PostFileOsOpenResponse(BaseModel):
     opened: bool  # OS に渡したか。 Markdown・HTML・無い path・Mac でない時は false で、 画面は今までどおり開く
 
 
+class GetFileResolveResponse(BaseModel):
+    """GET /file/resolve response"""
+    model_config = ConfigDict(extra="forbid")
+    path: Optional[str] = None  # 実物の絶対 path。 どの folder にも無ければ null で、 画面は書かれた文字のままにする
+
+
 class PutFileRequest(BaseModel):
     """PUT /file request body"""
     model_config = ConfigDict(extra="forbid")
@@ -1864,6 +1870,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/file"): "operator",
     ("main", "GET", "/file/raw"): "operator",
     ("main", "POST", "/file/os-open"): "operator",
+    ("main", "GET", "/file/resolve"): "operator",
     ("main", "PUT", "/file"): "operator",
     ("main", "GET", "/task-output"): "operator",
     ("main", "GET", "/files/tree"): "operator",
