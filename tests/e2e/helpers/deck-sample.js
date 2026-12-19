@@ -1,7 +1,7 @@
 // Puts the sample notebook of Deck (backend/deck/sample/sample_deck.py) into the notebook the test backend declared
 // (helpers/run-backend.mjs), and gives the scenarios the doors they read it through. Used by scenarios/_golden/deck-views.spec.js.
 import { execFileSync } from 'node:child_process'
-import { existsSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -16,9 +16,40 @@ export const DECK_BOOK = 'e2e'
 const BOOK_FILE = resolve(RUNTIME, 'deck', 'e2e.sqlite3')
 const PYTHON = [process.env.CPC_E2E_PYTHON, resolve(REPO_ROOT, '.venv', 'bin', 'python3')].filter(Boolean).find((path) => existsSync(path)) || 'python3'
 
+// The sample notebook's declaration (helpers/run-backend.mjs writes it) and where it is kept while a scenario holds the notebook back.
+const SAMPLE_DECLARATION = resolve(RUNTIME, 'deck', 'books', 'e2e.txt')
+const SAMPLE_DECLARATION_HELD = `${SAMPLE_DECLARATION}.held`
+
+/** Let the backend forget the sample notebook for a scenario that counts what it reads from the notebooks of its own (a notebook the other scenarios filled stays in the run and would be counted too); its file and rows stay. */
+export function holdBackSampleDeckBook() {
+  if (existsSync(SAMPLE_DECLARATION)) renameSync(SAMPLE_DECLARATION, SAMPLE_DECLARATION_HELD)
+}
+
+/** Declare the sample notebook again after `holdBackSampleDeckBook`. */
+export function bringBackSampleDeckBook() {
+  if (existsSync(SAMPLE_DECLARATION_HELD)) renameSync(SAMPLE_DECLARATION_HELD, SAMPLE_DECLARATION)
+}
+
 /** Fill the notebook with the sample when it has no rows yet; the backend reads the file at its next look. */
 export function loadDeckSample() {
   execFileSync(PYTHON, [resolve(__dirname, 'load_deck_sample.py'), BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
+}
+
+// The notebook of the one event of a calendar the sheet of an event is tried on (helpers/load_sheet_event.py: it stands at noon today, for an hour). It is declared for the scenario
+// and let go of after, so that the event is not in the week the other scenarios read.
+export const SHEET_EVENT_BOOK = 'e2e-sheet-event'
+const SHEET_EVENT_DECLARATION = resolve(RUNTIME, 'deck', 'books', `${SHEET_EVENT_BOOK}.txt`)
+const SHEET_EVENT_BOOK_FILE = resolve(RUNTIME, 'deck', `${SHEET_EVENT_BOOK}.sqlite3`)
+
+/** Declare the sheet-event notebook to the backend and put the event in it when it has none. */
+export function declareSheetEventDeckBook() {
+  execFileSync(PYTHON, [resolve(__dirname, 'load_sheet_event.py'), SHEET_EVENT_BOOK_FILE], { cwd: REPO_ROOT, stdio: 'inherit' })
+  writeFileSync(SHEET_EVENT_DECLARATION, `${SHEET_EVENT_BOOK} ${SHEET_EVENT_BOOK_FILE} ${resolve(RUNTIME, 'deck', 'place')} -\n`)
+}
+
+/** Let the backend forget the sheet-event notebook: only its declaration goes, the file with its event stays. */
+export function dropSheetEventDeckBook() {
+  rmSync(SHEET_EVENT_DECLARATION, { force: true })
 }
 
 /** The rows of the notebook, as the screen reads them: `{ today, items }` (today = the day on the backend's machine). */

@@ -1,7 +1,7 @@
 // The tasks beside the grid of today, the week and the month: the rows of `calendarRows` as the tree the list draws, a goal as a band, a project as a
 // card, a task as a row with its subtasks under it folded into one line (pressed open, they stand one level inside it), each level's coloured line
 // running down the whole of what it holds. The folds are the list's and the gantt's (foldState.js). The rows are read only here; the list is where
-// they are changed.
+// they are changed. The title of a row opens its sheet (`DeckSheet.jsx`), where the row can be changed too.
 
 import { useState } from 'react'
 import { isOpen } from './boardData.js'
@@ -11,6 +11,7 @@ import { useFolds } from './foldState.js'
 import { Days } from './RowFacts.jsx'
 import { ListContext } from './ListContext.js'
 import LevelTag from './LevelTag.jsx'
+import OpenSheet from './OpenSheet.jsx'
 import RowColumns from './RowColumns.jsx'
 import SubtaskSummary from './SubtaskSummary.jsx'
 
@@ -23,7 +24,7 @@ function Head({ item, children }) {
   return (
     <>
       <LevelTag level={item.level} />
-      <span className="deck-list-title" data-testid="deck-cal-title">{item.title}</span>
+      <OpenSheet item={item}><span className="deck-list-title" data-testid="deck-cal-title">{item.title}</span></OpenSheet>
       {hasDay && <span className="deck-cal-days"><Days item={item} /></span>}
       {children}
     </>
@@ -52,7 +53,7 @@ function Row({ node, pressed, openLevels }) {
   if (item.level === 'subtask') {
     return (
       <div className={`deck-subtask${item.state === 'done' ? ' deck-cal-done' : ''}`} {...attributes(item)}>
-        <div className="deck-task-main"><span className="deck-list-title" data-testid="deck-cal-title">{item.title}</span></div>
+        <div className="deck-task-main"><OpenSheet item={item}><span className="deck-list-title" data-testid="deck-cal-title">{item.title}</span></OpenSheet></div>
         <RowColumns node={node} />
       </div>
     )
@@ -63,7 +64,7 @@ function Row({ node, pressed, openLevels }) {
       <div className="deck-task-main">
         <span className="deck-task-name">
           <LevelTag level="task" />
-          <span className="deck-list-title" data-testid="deck-cal-title">{item.title}</span>
+          <OpenSheet item={item}><span className="deck-list-title" data-testid="deck-cal-title">{item.title}</span></OpenSheet>
         </span>
       </div>
       <RowColumns node={node} />

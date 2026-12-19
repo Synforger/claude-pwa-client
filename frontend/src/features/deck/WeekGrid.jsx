@@ -10,6 +10,7 @@ import { useT } from '../../i18n/t.js'
 import { subscribe, getSnapshot } from '../../state/locale.js'
 import { dayKey } from './calendarRows.js'
 import { eventContent } from './eventContent.js'
+import { pressEvent } from './eventPress.js'
 import { fitWeekSize, showToday } from './weekDayWidth.js'
 
 const FIRST_HOUR = '07:00:00'
@@ -99,6 +100,7 @@ export default function WeekGrid({ events, range, oneDay = false, onDay, onReloa
       expandRows: true,
       dayMaxEvents: DAY_MAX_EVENTS,
       eventContent,
+      eventClick: pressEvent,
       // events at the same time stand side by side, so that none covers the title of another
       slotEventOverlap: false,
       nowIndicator: true,

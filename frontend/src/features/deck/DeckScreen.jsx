@@ -12,6 +12,7 @@ import './Deck.css'
 import { FIRST_PANE } from './deckPanes.js'
 import { getSnapshot, subscribe } from './deckState.js'
 import { TURN_QUESTIONS, useSeats } from './seatState.js'
+import DeckSheet from './DeckSheet.jsx'
 import PaneNav from './PaneNav.jsx'
 import { PANE_VIEWS } from './paneViews.js'
 
@@ -44,6 +45,7 @@ export default function DeckScreen() {
         <div className="deck-view">{View && <View />}</div>
       </div>
       {!isWide && nav}
+      <DeckSheet />
     </div>
   )
 }
