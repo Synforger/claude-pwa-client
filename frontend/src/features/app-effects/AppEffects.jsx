@@ -1,6 +1,6 @@
 // AppShell.jsx に残っていた app-wide effect 群を 1 経路に集約する不可視 component
 // (= W2 Phase F-5、 2026-06-29)。 旧 AppShell.jsx の以下責務を物理移送、 ロジック改変ゼロ:
-//   - viewModes localStorage write (= ui.viewModes 変化で lsSet)
+//   - viewModes write for the window (= ui.viewModes 変化で windowSet)
 //   - useReadOnSessionOpen(activeSid) (= active タブ切替で既読化)
 //   - useDeepLink(setActiveId) (= ?ses= URL から session 切替、 Phase J-5 で hook 一本化、
 //     旧 AppShell 由来の inline duplicate useEffect は削除済)
@@ -9,7 +9,7 @@
 //   - usePushSubscription() (= Web Push 購読状態管理)
 //   - open / shut of the tab list (starts from what the machine remembered, decided again when the window changes size)
 //
-// hydrate (= module load 時の lsGet → state/ui.hydrate({viewModes})) も本 file の module-level で行う
+// hydrate (= module load 時の windowGet → state/ui.hydrate({viewModes})) も本 file の module-level で行う
 // (= 旧 AppShell.jsx の module-level hydrate と同方針、 first render で ui.viewModes が即座に正しい値
 // になる)。 mount 1 経路前提、 layout/Layout.jsx で <AppEffects /> を 1 行配置するだけで全副作用が
 // 起動する (= Layout は配置 host、 副作用は本 sentinel)。
@@ -32,20 +32,20 @@ import {
   getSnapshot as getUiSnapshot,
   hydrate as hydrateUi,
 } from '../../state/ui.js'
-import { lsGet, lsSet } from '../../_common/storage.js'
+import { windowGet, windowSet } from '../../_common/storage.js'
 import { useSyncExternalStore } from 'react'
 
-// viewModes (= タブごとの chat/terminal 表示モード) の localStorage 永続化キー (= 旧 useViewMode 継承)。
-// state/ui.js は persistence 非対応、 ここで hydrate + write を担う。 module load 時に 1 回 hydrate
-// しておくことで Layout.jsx の first render で `ui.viewModes` が即座に正しい値になる
-// (= 旧 useViewMode の `useState(() => lsGet(LS_KEY) || {})` 同等の挙動を再現)。
+// viewModes (= タブごとの chat/terminal 表示モード) の永続化キー。 窓ごとに覚える (= 新しい窓は端末で最後の物から
+// 始まり、 開いている窓はほかの窓の変更を受けない。 `windowGet`)。 state/ui.js は persistence 非対応、
+// ここで hydrate + write を担う。 module load 時に 1 回 hydrate しておくことで Layout.jsx の first render で
+// `ui.viewModes` が即座に正しい値になる。
 const VIEW_MODES_LS_KEY = 'cpc_view_modes'
 try {
-  const persisted = lsGet(VIEW_MODES_LS_KEY)
+  const persisted = windowGet(VIEW_MODES_LS_KEY)
   if (persisted && typeof persisted === 'object') hydrateUi({ viewModes: persisted })
-} catch { /* hydrate 失敗は viewModes={} で起動して継続 (= 旧 hook の try/lsGet と同方針) */ }
+} catch { /* hydrate 失敗は viewModes={} で起動して継続 (= 旧 hook の try/windowGet と同方針) */ }
 
-// Start the tab list as the machine remembered it. Done at module load like viewModes, so the first paint already has
+// Start the tab list as the window remembered it. Done at module load like viewModes, so the first paint already has
 // the body pushed aside and nothing shifts after the list opens.
 restoreDrawerOpen()
 
@@ -54,9 +54,9 @@ export default function AppEffects() {
   const activeSid = sessions.find(s => s.id === activeId)?.id || null
   const ui = useSyncExternalStore(subscribeUi, getUiSnapshot)
 
-  // viewModes を localStorage に書き戻す (= 旧 useViewMode の `useEffect(() => lsSet(KEY, viewModes))`
-  // と同等)。 hydrate は module load 時に済ませているので、 ここは write 専任。
-  useEffect(() => { lsSet(VIEW_MODES_LS_KEY, ui.viewModes) }, [ui.viewModes])
+  // viewModes を窓の置き場に書き戻す (= 端末の最後の値も更新する。 `windowSet`)。
+  // hydrate は module load 時に済ませているので、 ここは write 専任。
+  useEffect(() => { windowSet(VIEW_MODES_LS_KEY, ui.viewModes) }, [ui.viewModes])
 
   // backend / 通知 / deep link 系の effect は feature ごとの hook に分散 (= W2 Phase C 移送済)
   useReadOnSessionOpen(activeSid)

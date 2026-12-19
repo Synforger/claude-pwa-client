@@ -6,7 +6,7 @@ import { describe, it, expect, beforeEach, afterEach } from 'vitest'
 import { loadDockedOpen, setDrawerOpen, restoreDrawerOpen } from '../../../src/features/session-drawer/dockedDrawerOpen.js'
 import { LS_DRAWER_DOCKED } from '../../../src/_common/constants.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
-import { installFakeScreen, installFakeStorage, removeFakeScreen } from './fakeDockedScreen.js'
+import { enterWindow, installFakeScreen, installFakeStorage, openWindow, removeFakeScreen } from './fakeDockedScreen.js'
 
 beforeEach(() => {
   installFakeStorage()
@@ -23,10 +23,30 @@ describe('what the machine remembers', () => {
 
   it('is what was written, and open again for a value that is not a boolean', () => {
     localStorage.setItem(LS_DRAWER_DOCKED, 'false')
+    openWindow()   // a window keeps what it first read, so each value is read by a new one
     expect(loadDockedOpen()).toBe(false)
     localStorage.setItem(LS_DRAWER_DOCKED, 'true')
+    openWindow()
     expect(loadDockedOpen()).toBe(true)
     localStorage.setItem(LS_DRAWER_DOCKED, '{broken')
+    openWindow()
+    expect(loadDockedOpen()).toBe(true)
+  })
+})
+
+describe('two windows of one machine', () => {
+  it('each keep what its own operation wrote, and a new window starts from the one written last', () => {
+    const first = openWindow()
+    setDrawerOpen(false, { docked: true })
+    const second = openWindow()
+    expect(loadDockedOpen()).toBe(false)   // a new window starts from what the machine wrote last
+    setDrawerOpen(true, { docked: true })
+
+    enterWindow(first)
+    expect(loadDockedOpen()).toBe(false)
+    enterWindow(second)
+    expect(loadDockedOpen()).toBe(true)
+    openWindow()
     expect(loadDockedOpen()).toBe(true)
   })
 })
