@@ -30,8 +30,8 @@ os.environ.setdefault("CPC_USER_DIR", tempfile.mkdtemp(prefix="cpc-test-user-"))
 # 根の振る舞いを確かめる test は、 自分で根を渡す。
 os.environ.pop("AGENT_PLATFORM_ROOT", None)
 # tmux の socket も使い捨てにする。 `CPC_TMUX_SOCKET` が無いと、 backend は `-L` を付けずに tmux を呼び、 タブの中で流せば `$TMUX` の
-# 指す本番の socket を掴む。 そこへタブを起こす経路に届いた試験が session を作る (= 2026-12-20 に `pwa-ses_child` が本番の
-# tmux にできた)。 これも backend を import する前に決める。 外から渡された名前は、 渡した人の物なので片付けない。
+# 指す本番の socket を掴む。 そこへタブを起こす経路に届いた試験が session を作る (= 本番の tmux に
+# `pwa-` の session が残る)。 これも backend を import する前に決める。 外から渡された名前は、 渡した人の物なので片付けない。
 _OWN_TMUX_SOCKET = None if "CPC_TMUX_SOCKET" in os.environ else f"cpc-test-{os.getpid()}"
 if _OWN_TMUX_SOCKET is not None:
     os.environ["CPC_TMUX_SOCKET"] = _OWN_TMUX_SOCKET

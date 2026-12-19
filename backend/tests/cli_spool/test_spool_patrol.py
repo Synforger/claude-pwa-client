@@ -2,7 +2,9 @@
 came to (one example for each row of the table of the design); tmux and claude are not started."""
 from __future__ import annotations
 
+import ast
 import asyncio
+from pathlib import Path
 
 import pytest
 from fastapi import HTTPException
@@ -107,9 +109,27 @@ def test_a_message_that_could_not_be_typed_for_now_stays_for_the_next_look(famil
     assert kept_ids() == [] and len(delivery.calls) == 2
 
 
-def test_the_codes_of_the_judgement_are_the_codes_of_the_routes():
-    assert spool_judgement.UNCONFIRMED_CODE == am.UNCONFIRMED_CODE
-    assert am.NOT_SENT_CODE in spool_judgement.TEMPORARY_CODES
+def backend_strings() -> set[str]:
+    """Every string constant of the backend's own code (not its tests, this package, or the generated tables): a code a
+    door answers with is written in one of them, as a constant or in the call that raises it."""
+    root = Path(am.__file__).resolve().parents[1]
+    found: set[str] = set()
+    for path in root.rglob("*.py"):
+        parts = path.relative_to(root).parts
+        if parts[0] in ("tests", "cli_spool", "_generated", "__pycache__"):
+            continue
+        found.update(node.value for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+                     if isinstance(node, ast.Constant) and isinstance(node.value, str))
+    return found
+
+
+def test_the_codes_of_the_judgement_are_the_codes_the_backend_answers_with():
+    # A code spelled one way here and another there would turn a cause that passes into a refusal that drops the message.
+    assert spool_judgement.UNCONFIRMED_CODE == am.UNCONFIRMED_CODE and am.NOT_SENT_CODE in spool_judgement.TEMPORARY_CODES
+    written = backend_strings()
+    assert sorted(code for code in {*spool_judgement.TEMPORARY_CODES, spool_judgement.UNCONFIRMED_CODE}
+                  if code not in written) == []
+    assert "agent_message_not_a_code_of_the_backend" not in written
 
 
 def test_the_messages_after_a_kept_one_for_the_same_tab_wait_for_it(family, delivery):

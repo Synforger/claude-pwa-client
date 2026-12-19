@@ -244,6 +244,15 @@ file が無い・読めない・知らない状態を持つ・設定の `stale_m
 渡した仕事が変わった子は、親のタブから `tabs rename <子のタブの id> <題>` で題を替えます。替えられるのは自分の子だけです。
 開いている画面の一覧にも、そのまま出ます。口は `POST /sessions/<親のタブの id>/children/<子のタブの id>/title` (form の `title`) です。
 
+## backend が答えない間の報告
+
+`tabs report done` と `tabs report stuck` は、 backend から答えが来なかった時 (= 止まっている・起動し直している) に、 報告を失敗にせず、
+data の folder の `cli_spool/` に預けて終了コード 0 で返ります。 親のタブの id は、 backend が答えない間は環境変数 `PWA_PARENT_SID`、
+無ければメモの `- 親のタブ:` の行から取ります。 メモの状態は報告の値に書き換わったままで、 backend が戻ると、 起動の 30 秒後と
+30 秒ごとの見回りが親へ届けます。 断られた時と 72 時間を越えた時は、 預けを消し、 子と親へ `<cli-spool event="refused">` か
+`<cli-spool event="expired">` の知らせを送り、 メモの状態 (= 報告の値のままの時だけ) を報告の前の値へ戻します。 預けの全体は
+[agent-messages.md](agent-messages.md#backend-が答えない間に打った時-預けと届け直し) にあります。
+
 ## 眠らせる
 
 `tabs report done` で報告した子は、エージェントに `sleep` の設定があれば、答えを書き終えて 5 分たつと見回りが

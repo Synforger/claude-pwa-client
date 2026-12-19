@@ -16,7 +16,8 @@ DELIVERED = "delivered"      # typed, kept for the tab, queued or handed to the 
 UNCONFIRMED = "unconfirmed"  # typed, but its arrival was not seen: delete the file (the id counts as delivered)
 TRY_LATER = "try_later"      # not delivered for a reason that passes: keep the file for the next look
 REFUSED = "refused"          # refused for good: delete the file and tell the sender
-# The codes of `routes/agent_messages.py` (the same strings; `test_spool_judgement.py` compares them).
+# The codes the backend answers with, written out again here because `tabs` imports this file without the backend's
+# dependencies (`test_the_codes_of_the_judgement_are_the_codes_the_backend_answers_with` finds each one in the backend).
 UNCONFIRMED_CODE = "agent_message_unconfirmed"
 TEMPORARY_CODES = frozenset({
     "agent_message_not_sent",              # an error before anything was typed (also the stop of the backend)

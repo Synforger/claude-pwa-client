@@ -282,6 +282,9 @@ session) を受け取り、 見せてよい名前ごとに `<外向きの名前>
 | `agent_message_peer_unreachable` | 相手の機械は tailnet に出ているのに、 または tailnet の様子が読めず、 backend に繋がらなかった。 預かれなかった時だけ返る |
 | `agent_message_peer_failed` | 相手の機械が、 code を付けずに失敗を返した。 届いたかもしれない (= 相手のタブで確かめてから送り直す) |
 | `agent_message_bad_relay` | (= 相手の機械へ返る) 預かった連絡の形が正しくない |
+| `agent_message_unknown_peer` | (= 相手の機械へ返る) 設定されていない接続元から連絡を預けようとした |
+| `agent_message_in_flight` | (= 相手の機械へ返る) 同じ id の連絡を、 まだ届けている途中。 預かった連絡の送り直しは、 次の回にもう一度送る |
+| `agent_message_bad_id` | `message_id` が小文字の 16 進 32 桁ではない |
 
 ### 待つ間に backend が止まった時
 
@@ -299,9 +302,6 @@ session) を受け取り、 見せてよい名前ごとに `<外向きの名前>
   残っていた文は、 次の送信が打つ前に消します (= 2 通重なりません)
 - 連絡に付けた id (= `tabs send` が 1 回の実行ごとに付ける) は、 `agent_message_not_sent` なら忘れ、 `agent_message_unconfirmed`
   なら届いた扱いで覚えます。 預かった連絡を相手の機械から送り直しても、 打つのは 1 回までです
-| `agent_message_unknown_peer` | (= 相手の機械へ返る) 設定されていない接続元から連絡を預けようとした |
-| `agent_message_in_flight` | (= 相手の機械へ返る) 同じ id の連絡を、 まだ届けている途中。 預かった連絡の送り直しは、 次の回にもう一度送る |
-| `agent_message_bad_id` | `message_id` が小文字の 16 進 32 桁ではない |
 
 ### backend が答えない間に打った時 (預けと届け直し)
 
