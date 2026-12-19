@@ -28,6 +28,7 @@ export default function GanttView() {
   )
   const pickRow = (key) => setPickedKey((was) => (was === key ? null : key))
   const picked = chart?.rows.find((row) => row.key === pickedKey) ?? null
+  const pickedDays = picked ? barDaysText(picked, today, t) : ''
   const hasRows = allBooks.some((book) => book.items.length > 0)
 
   return (
@@ -47,7 +48,7 @@ export default function GanttView() {
             {picked && (
               <div className="deck-gantt-picked" data-testid="deck-gantt-picked">
                 <span className="deck-gantt-picked-title">{picked.item.title}</span>
-                {picked.span && <span className="deck-gantt-picked-days">{barDaysText(picked.span, today)}</span>}
+                {pickedDays && <span className="deck-gantt-picked-days">{pickedDays}</span>}
               </div>
             )}
             <GanttWidth width={width} onWidth={setWidth} t={t} />

@@ -79,6 +79,14 @@
 .deck-gantt-bar-cancelled { opacity: .35; }
 .deck-gantt-bar-late { border-color: #e5534b; }
 .deck-gantt-bar-point { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: 12px; height: 12px; border-radius: 50%; }
+/* A row with a due day and no start is a diamond on that day, as high as a bar; a late one has the red ring a bar has. */
+.deck-gantt-bar-diamond { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: 11px; height: 11px; border-width: 2px; border-radius: 2px; transform: rotate(45deg); }
+/* A row with a start and no due day is a bar that fades away to the right (its end is not decided): the first 3 px are solid, where it starts. */
+.deck-gantt-bar-open {
+  height: 10px; border: 0; border-radius: 3px 0 0 3px;
+  -webkit-mask-image: linear-gradient(90deg, #000 0, #000 3px, rgba(0, 0, 0, .5) 3px, transparent 100%);
+  mask-image: linear-gradient(90deg, #000 0, #000 3px, rgba(0, 0, 0, .5) 3px, transparent 100%);
+}
 .deck-gantt-bar-cut-before { border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .deck-gantt-bar-cut-after { border-top-right-radius: 0; border-bottom-right-radius: 0; }
 /* A goal's or a project's bar: a thin one that sums up the rows under it, with a cap at each end where it really ends. */
@@ -90,6 +98,15 @@
 .deck-gantt-edge { grid-row: 1; font-size: 12px; line-height: 16px; color: var(--gantt-ink); }
 .deck-gantt-edge-before { grid-column: 1; justify-self: start; padding-left: 3px; }
 .deck-gantt-edge-after { grid-column: -2; justify-self: end; padding-right: 3px; }
+/* The small tag beside a shape that does not say its days by itself (a due day only, a start day only, one day): to its right, or to its left in the right half of the
+   days where there is no room. A row of no day has no shape: its tag stands at the head of the days and stays there as they scroll. */
+.deck-gantt-tag {
+  grid-row: 1; min-width: 0; overflow: hidden; padding: 1px 6px; border: 1px solid var(--border, #333); border-radius: 8px; box-sizing: border-box;
+  background: var(--surface, #202024); color: var(--dim, #8a8f98); font-size: 10px; line-height: 14px; white-space: nowrap; text-overflow: ellipsis;
+}
+.deck-gantt-tag-after { grid-column: calc(var(--at) + 2) / -1; justify-self: start; margin-left: 6px; }
+.deck-gantt-tag-before { grid-column: 1 / calc(var(--at) + 1); justify-self: end; margin-right: 6px; }
+.deck-gantt-tag-none { grid-column: 1 / -1; justify-self: start; position: sticky; left: calc(var(--gantt-title) + 6px); max-width: calc(100% - 12px); }
 /* The flag line of a deadline: a line as tall as the row at the middle of the day, the flag at its top. */
 .deck-gantt-deadline {
   grid-row: 1; grid-column: calc(var(--at) + 1) / span 1; justify-self: center; align-self: stretch; width: 0;

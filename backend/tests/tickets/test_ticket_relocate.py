@@ -5,12 +5,15 @@ from __future__ import annotations
 import logging
 from pathlib import Path
 
+import pytest
+
 from backend._internal.stop_signal import BackendStopping
 
 from backend.tests.async_run import run
 from backend._common import paths
+from backend._common.state import sessions_meta
 from backend.tests.tickets.samples import make_ticket, ticket_env, writer  # noqa: F401
-from backend.tickets import ticket_entry, ticket_file, ticket_index, ticket_places, ticket_relocate, ticket_service
+from backend.tickets import ticket_checks, ticket_entry, ticket_file, ticket_index, ticket_places, ticket_relocate, ticket_service
 
 SECRET = "a line copied from inside a boundary"
 
@@ -104,6 +107,52 @@ def test_a_ticket_already_inside_a_boundary_is_not_judged(ticket_env):
     ticket = make_ticket("ses_a", "Title", SECRET, folder=Path(place))
     _judge(ticket_env, place)
     assert ticket not in run(ticket_relocate.relocate_outside_tickets())
+
+
+def test_a_ticket_whose_opener_is_gone_from_the_tab_list_is_skipped_with_a_warning_and_the_next_is_judged(ticket_env, caplog):
+    gone = _unjudged_ticket()
+    sessions_meta.pop("ses_a")
+    later = make_ticket("ses_b", "Title", SECRET)
+    place = _boundary(ticket_env)
+    _judge(ticket_env, place)
+    with caplog.at_level(logging.WARNING, logger=ticket_relocate.logger.name):
+        outcomes = run(ticket_relocate.relocate_outside_tickets())
+    assert "tab list" in outcomes[gone]
+    assert outcomes[later].startswith("moved")
+    assert ticket_file.path_of(ticket_env.tickets, gone).exists()
+    assert [record.levelno for record in caplog.records if gone in record.getMessage()] == [logging.WARNING]
+    assert not any(record.exc_info for record in caplog.records)
+
+
+def test_one_ticket_failing_unexpectedly_is_logged_with_its_traceback_and_the_next_is_judged(ticket_env, monkeypatch, caplog):
+    broken = _unjudged_ticket()
+    later = make_ticket("ses_b", "Title", SECRET)
+    _judge(ticket_env, _boundary(ticket_env))
+    original = ticket_checks.decide_place
+
+    async def failing_for_the_first(opener, typed_in=None):
+        if opener == "ses_a":
+            raise RuntimeError("broken")
+        return await original(opener, typed_in)
+
+    monkeypatch.setattr(ticket_checks, "decide_place", failing_for_the_first)
+    with caplog.at_level(logging.WARNING, logger=ticket_relocate.logger.name):
+        outcomes = run(ticket_relocate.relocate_outside_tickets())
+    assert outcomes[broken].startswith("stays: failed")
+    assert outcomes[later].startswith("moved")
+    assert any(record.exc_info and broken in record.getMessage() for record in caplog.records)
+
+
+def test_a_stop_of_the_backend_while_judging_one_ticket_ends_the_judging(ticket_env, monkeypatch):
+    _unjudged_ticket()
+    _judge(ticket_env, _boundary(ticket_env))
+
+    async def stopping(opener, typed_in=None):
+        raise BackendStopping()
+
+    monkeypatch.setattr(ticket_checks, "decide_place", stopping)
+    with pytest.raises(BackendStopping):
+        run(ticket_relocate.relocate_outside_tickets())
 
 
 def _relocate_on_start_raising(monkeypatch, caplog, error: Exception) -> list[logging.LogRecord]:
