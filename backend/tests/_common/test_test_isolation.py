@@ -2,7 +2,7 @@
 
 test は backend.main を import するだけで log handler を付ける。 その先が repo の logs/ だと、
 test がわざと起こす例外が本番の backend.error.log に混ざる (= conftest.py が CPC_LOGS_DIR を
-使い捨ての folder に向けている)。
+使い捨ての folder に向けている)。 tmux も同じで、 本番の socket に session を作らない (= 試験の run ごとの socket)。
 """
 import logging
 import pathlib
@@ -15,6 +15,11 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent.parent.parent
 def test_logs_go_to_a_throwaway_folder_not_the_repository():
     assert paths.LOGS_DIR != REPO_ROOT / "logs"
     assert REPO_ROOT not in paths.LOGS_DIR.parents
+
+
+def test_tmux_is_called_on_a_socket_of_the_run_and_not_the_default_one():
+    from backend.terminal import runner
+    assert runner.TMUX_SOCKET_NAME and runner.tmux_base_argv()[-2:] == ["-L", runner.TMUX_SOCKET_NAME]
 
 
 def test_no_log_handler_writes_into_the_repository():

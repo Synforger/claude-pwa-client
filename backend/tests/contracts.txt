@@ -287,6 +287,9 @@ backend/peers/peer_patrol.py | backend/tests/peers/test_peer_patrol.py | Each wa
 backend/peers/peer_send.py | backend/tests/peers/test_peer_send.py | A message another machine cannot take is kept, without overtaking earlier ones.
 backend/peers/seen_message_ids.py | backend/tests/peers/test_seen_message_ids.py | A message delivered once is not typed a second time, and a failed one can be sent again.
 backend/peers/tailnet_peers.py | backend/tests/peers/test_tailnet_peers.py | Whether a machine is on the tailnet and when it was last seen is read from the tailscale status.
+backend/cli_spool/spool_patrol.py | backend/tests/cli_spool/test_spool_patrol.py | What `tabs report` and `tabs send` kept while the backend did not answer is delivered once, late and in order, stays while its cause passes, and a refusal or 72 hours drops it and tells the sender (and the parent of a report) with the child's memo put back.
+backend/cli_spool/spool_store.py | backend/tests/cli_spool/test_spool_store.py | A kept message is written whole or not at all, read oldest first, kept once for the same text, and a file that is not a message is set aside in `_broken`.
+backend/cli/tabs.py | backend/tests/cli/test_tabs_spool.py | `tabs report` and `tabs send` keep a message the backend gave no answer to (a report for the parent named by the environment or the memo) and say so, refuse a name or the operator's words, and keep nothing the backend answered.
 
 # --- observability ---
 backend/observability/correlation.py | backend/tests/observability/test_correlation.py | Every response carries a `traceparent` header, echoing a valid one from the caller.

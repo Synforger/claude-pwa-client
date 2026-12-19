@@ -9,7 +9,17 @@ import logging
 import subprocess
 import time
 
+import pytest
+
 import backend.maintenance.maintenance as m
+from backend.terminal import runner
+
+
+@pytest.fixture(autouse=True)
+def default_socket(monkeypatch):
+    """The stubs below read the argv of tmux on its default socket (no `-L`). `subprocess.run` is stubbed in every test of
+    this file, so nothing reaches a real tmux whatever socket the run gives the backend."""
+    monkeypatch.setattr(runner, "TMUX_SOCKET_NAME", None)
 
 
 def _patch_tmux(monkeypatch, *, list_stdout, kill_calls):

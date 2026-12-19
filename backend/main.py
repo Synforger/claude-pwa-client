@@ -126,6 +126,7 @@ import backend.child_watch.watch_patrol as child_watch  # noqa: E402
 import backend.machine_load.load_watch as load_watch  # noqa: E402
 import backend.engine_wake.wake_patrol as engine_wake  # noqa: E402
 import backend.peers as peers  # noqa: E402
+from backend.cli_spool import spool_patrol  # noqa: E402
 from backend.peers.seen_message_ids import forget_in_flight  # noqa: E402
 from backend._internal.stop_signal import accept_work, end_work, on_stop_signal  # noqa: E402
 from backend.ask import turn_waiters  # noqa: E402
@@ -401,6 +402,9 @@ async def lifespan(app: FastAPI):
     except Exception:
         logger.exception("forgetting the message ids in flight failed")
     peer_task = asyncio.create_task(peers.peer_loop())
+    # What `tabs report` and `tabs send` kept while this backend did not answer: delivered 30 s after the start (= after
+    # `forget_in_flight`, so that no id of a dead delivery blocks one) and every 30 s (`backend/cli_spool/`).
+    cli_spool_task = asyncio.create_task(spool_patrol.spool_loop())
 
     # ページの origin: 設定した folder の HTML を、 sandbox を外して別の port から配る (= 設定が無ければ立てない)。
     page_server = _start_page_server()
@@ -466,11 +470,12 @@ async def lifespan(app: FastAPI):
     tier_tabs_task.cancel()
     api_tabs_task.cancel()
     peer_task.cancel()
+    cli_spool_task.cancel()
     prompt_detector_task.cancel()
     loop_stall_task.cancel()
     served_names_task.cancel()
     for _t in (blocker_monitor_task, uploads_gc_task, maintenance_task, rollover_task, sleep_task, memory_task, warm_task, fallback_task,
-               hold_task, resume_task, error_resume_task, child_watch_task, ticket_relocate_task, ticket_move_task, stray_standing_task, child_agent_tiers_task, *deck_tasks, load_watch_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, prompt_detector_task,
+               hold_task, resume_task, error_resume_task, child_watch_task, ticket_relocate_task, ticket_move_task, stray_standing_task, child_agent_tiers_task, *deck_tasks, load_watch_task, engine_wake_task, tier_tabs_task, api_tabs_task, peer_task, cli_spool_task, prompt_detector_task,
                loop_stall_task, served_names_task):
         try:
             await _t
