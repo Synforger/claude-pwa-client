@@ -1,9 +1,8 @@
-// Regression: "Talk ›" of a question of "your turn" moves the screen at once, within a second, to a conversation of that question only (a fork made now of the
-// conversation of the question's tab, or of the head tab of its tier when its own is gone), whether that tab sleeps, is at work or at a break, and the screen
-// says in that conversation that the claude is still being started and stops saying it when it takes input. Before this the door waited for the claude of a
-// sleeping tab (a minute or two) and the screen gave up after ten seconds with "could not connect", so the press came to nothing. The fork's first message
-// says what the question is (that text is the backend's: backend/tests/deck/test_row_conversation.py reads it; the test backend has no claude, so a fork's conversation is not
-// drawn here). The "Talk ›" of a proposal is sent to the tab that put it forward with no fork, as quickly; a proposal whose tab is gone has no "Talk ›", and no tab or fork is made for it.
+// Regression: "Talk ›" of a question of "your turn" moves the screen at once, within a second, to the tab that asked the question (the head tab of its tier when
+// that tab is gone), whether that tab sleeps, is at work or at a break, with no fork made. The screen writes the question's sentence in the input field, names the question in
+// the band at the top of the conversation from the first moment, and says in that conversation that the claude is still being started and stops saying it when it
+// takes input. Before this the door waited for the claude of a sleeping tab (a minute or two) and the screen gave up after ten seconds with "could not connect", so the
+// press came to nothing. The "Talk ›" of a proposal is sent to the tab that put it forward, as quickly; a proposal whose tab is gone has no "Talk ›", and no tab is made for it.
 
 import { test, expect } from '@playwright/test'
 import { declareTalkDeckBook, declareTalkProposalsDeckBook, declareWithdrawProposalsDeckBook, dropTalkDeckBook, dropTalkProposalsDeckBook, dropWithdrawProposalsDeckBook } from '../../helpers/deck-sample.js'
@@ -84,7 +83,7 @@ async function pressAndArrive(page, request, press) {
   return { sid, row, took }
 }
 
-test.describe('regression: Talk › reaches a conversation of its question at once', () => {
+test.describe('regression: Talk › reaches the tab that asked the question at once, with no fork', () => {
   test.use({ locale: 'ja-JP' })
   let count = 0
   test.beforeEach(() => {
@@ -97,67 +96,83 @@ test.describe('regression: Talk › reaches a conversation of its question at on
     await setWakeSeconds(request, 0)
   })
 
-  test('a question of a sleeping tab: the screen is in a fork of it within a second though the wake takes longer than the screen waits, says it is waking, and the wake ends', async ({ page, request }) => {
+  test('a question of a sleeping tab: the screen is in that tab within a second though the wake takes longer than the screen waits, says it is waking, and the wake ends', async ({ page, request }) => {
     await openYourTurn(page, request)
     const sent = countSends(page)
+    const tabsBefore = (await sessionRows(request)).length
     await setWakeSeconds(request, SLOW_WAKE_SECONDS)
     const { sid, row, took } = await pressAndArrive(page, request, () => questionRow(page, 1).locator('[data-testid=deck-row-go]').click())
     expect(took, 'the press reaches the conversation').toBeLessThan(REACH_MS)
-    await expect(inputOf(page), 'a question writes nothing in the field: its fork opens with the question').toHaveValue('')
-    expect(sent.count, 'nothing was sent').toBe(0)
-    expect(row.parent_id, 'a fork of the sleeping tab').toBe(TABS.sleeping.id)
-    expect(row.deck_fork, 'the fork is the question\'s').toMatch(new RegExp(`^${talkBook}:\\d+$`))
-    expect(row.title).toBe('押したら移る › 問い 1')
+    expect(sid, 'the tab that asked, not a fork of it').toBe(TABS.sleeping.id)
+    expect(row.deck_fork ?? null).toBeNull()
+    await expect(inputOf(page), 'the question\'s sentence is written in the field').toHaveValue('問い『問い 1』について: ')
+    expect(sent.count, 'what is written in the field is not sent').toBe(0)
     await expect(byId(page, 'tab-waking-note')).toHaveAttribute('data-wake', 'waking')
-    // the fork says which question it is for while its claude has not said a word (the old talk of the tab it was made from is not the topic)
-    await expect(byId(page, 'deck-question-band-title')).toHaveText('問い『問い 1』のための会話')
+    // the band says which question the talk is about while the claude has not said a word (the old talk of the tab is not the topic)
+    await expect(byId(page, 'deck-question-band-title')).toHaveText('問い『問い 1』について話しに来ました')
     await expect(byId(page, 'deck-question-band-recommendation')).toHaveText('推奨: はい')
     await expect(byId(page, 'deck-question-band-candidates')).toHaveText('候補: はい / いいえ')
     expect(await byId(page, 'deck-row-error').count(), 'no error line').toBe(0)
     // when the claude has taken input the line goes
     await expect(byId(page, 'tab-waking-note')).toHaveCount(0, { timeout: (SLOW_WAKE_SECONDS + 10) * 1000 })
-    expect(sid).not.toBe(TABS.sleeping.id)
+    expect((await sessionRows(request)).length, 'no tab was made').toBe(tabsBefore)
   })
 
-  for (const [name, number, parent] of [['at work', 2, TABS.working.id], ['at a break', 3, TABS.resting.id], ['gone (the head tab of its tier is forked)', 4, TABS.head.id]]) {
-    test(`a question of a tab ${name}: the screen is in a fork of it within a second`, async ({ page, request }) => {
+  for (const [name, number, tab] of [['at work', 2, TABS.working.id], ['at a break', 3, TABS.resting.id], ['gone (the head tab of its tier takes it)', 4, TABS.head.id]]) {
+    test(`a question of a tab ${name}: the screen is in the tab that holds it within a second`, async ({ page, request }) => {
       await openYourTurn(page, request)
       await setWakeSeconds(request, 3)
-      const { row, took } = await pressAndArrive(page, request, () => questionRow(page, number).locator('[data-testid=deck-row-go]').click())
+      const tabsBefore = (await sessionRows(request)).length
+      const { sid, row, took } = await pressAndArrive(page, request, () => questionRow(page, number).locator('[data-testid=deck-row-go]').click())
       expect(took).toBeLessThan(REACH_MS)
-      expect(row.parent_id).toBe(parent)
-      expect(row.deck_fork).toMatch(new RegExp(`^${talkBook}:\\d+$`))
-      expect(row.title).toBe(`押したら移る › 問い ${number}`)
-      await expect(byId(page, 'deck-question-band-title')).toHaveText(`問い『問い ${number}』のための会話`)
+      expect(sid).toBe(tab)
+      expect(row.deck_fork ?? null).toBeNull()
+      await expect(byId(page, 'deck-question-band-title')).toHaveText(`問い『問い ${number}』について話しに来ました`)
+      expect((await sessionRows(request)).length, 'no tab was made').toBe(tabsBefore)
     })
   }
 
-  test('an answered row goes to the fork of its question and writes the answer in the field, and sends nothing', async ({ page, request }) => {
+  test('an answered row goes to the same tab and writes the answer in the field, and sends nothing', async ({ page, request }) => {
     await openYourTurn(page, request)
     const sent = countSends(page)
     const first = await pressAndArrive(page, request, () => questionRow(page, 3).locator('[data-testid=deck-row-go]').click())
-    const rowId = Number(first.row.deck_fork.split(':')[1])
-    const answered = await request.post('/deck/operator/answer', { data: { book: talkBook, item_id: rowId, recommend: true } })
+    // the question's sentence stays in the field, as a field that holds words keeps them: the operator clears it before the next press
+    await expect(inputOf(page)).toHaveValue('問い『問い 3』について: ')
+    await inputOf(page).fill('')
+    const rowRead = (await (await request.get('/deck/operator/items')).json()).books.find((book) => book.name === talkBook).items.find((item) => item.title === '問い 3')
+    const answered = await request.post('/deck/operator/answer', { data: { book: talkBook, item_id: rowRead.id, recommend: true } })
     expect(answered.ok()).toBe(true)
     await byId(page, 'deck-open-button').click()
     await byId(page, 'deck-nav-your_turn').click()
     const row = page.locator(`[data-testid=deck-answered-row][data-book=${talkBook}]`)
     await row.waitFor({ state: 'visible' })
     await row.locator('[data-testid=deck-row-go]').click()
-    await expect(page.locator('.cpc-chat-panel'), 'the same fork').toHaveAttribute('data-sid', first.sid)
+    await expect(page.locator('.cpc-chat-panel'), 'the same tab').toHaveAttribute('data-sid', first.sid)
     await expect(inputOf(page)).toHaveValue('『問い 3』の答えについて: ')
     expect(sent.count).toBe(0)
   })
 
-  test('pressing the same question again goes to the same fork and makes no second', async ({ page, request }) => {
+  test('pressing the same question again goes to the same tab and makes no tab', async ({ page, request }) => {
     await openYourTurn(page, request)
     const first = await pressAndArrive(page, request, () => questionRow(page, 3).locator('[data-testid=deck-row-go]').click())
+    const tabsBefore = (await sessionRows(request)).length
     await byId(page, 'deck-open-button').click()
     await byId(page, 'deck-nav-your_turn').click()
     await questionRow(page, 3).locator('[data-testid=deck-row-go]').click()
     await expect(page.locator('.cpc-chat-panel')).toHaveAttribute('data-sid', first.sid)
-    const forks = (await sessionRows(request)).filter((session) => session.deck_fork && session.deck_fork.startsWith(`${talkBook}:`) && session.parent_id === TABS.resting.id)
-    expect(forks.length).toBe(1)
+    expect((await sessionRows(request)).length).toBe(tabsBefore)
+  })
+
+  test('the drawer of a question opens with what it asks and why above its fields', async ({ page, request }) => {
+    await openYourTurn(page, request)
+    const row = questionRow(page, 1)
+    await row.locator('[data-testid=deck-row-toggle]').click()
+    const summary = row.locator('[data-testid=deck-drawer-summary]')
+    await expect(summary).toBeVisible()
+    await expect(summary.locator('[data-testid=deck-drawer-summary-ask]')).toContainText('『問い 1』を訊いています')
+    await expect(summary.locator('[data-testid=deck-drawer-summary-offer]')).toContainText('推奨は『はい』')
+    const order = await row.locator('[data-testid=deck-row-drawer] > *').evaluateAll((nodes) => nodes.map((node) => node.dataset.testid || node.tagName))
+    expect(order[0], 'the explanation stands first').toBe('deck-drawer-summary')
   })
 })
 

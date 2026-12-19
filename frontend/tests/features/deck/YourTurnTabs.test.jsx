@@ -61,7 +61,7 @@ describe('the tab column', () => {
 
   it('asks the door of the row for a fork that sleeps, which opens it before the screen moves to its conversation', async () => {
     api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-fork', title: 'Colours', was: 'asleep', opened: true, fork: true,
-      taken_over: false, forked: false })
+      taken_over: false })
     await show([FORK_TALK])
     fireEvent.click(cell('How many colours?', 'deck-row-go'))
     await waitFor(() => expect(api.postOpenRowConversation).toHaveBeenCalledWith({ book: FORK_TALK.item.book, id: FORK_TALK.item.id }))

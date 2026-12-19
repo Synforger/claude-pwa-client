@@ -45,6 +45,9 @@
                                  the load line is the settings file `load-line.toml`'s, and its state is the one the
                                  client's load watch decided and wrote; this command only reads it.
                                  --machine は機械の負荷だけを backend に訊かずに出す。 使い方: `backend/cli/capacity.py`)
+    tabs    wait-load "<線の下に戻ったら何をするか>"
+                                 負荷が線の下に戻ったら、 その文でこのタブを起こしてもらう (= backend が止まっていても頼める。
+                                 使い方: `backend/cli/wait_load.py`)
     tabs    ticket <show|mine> ...
                                  read the tickets kept before Deck took the requests over (usage: `backend/cli/ticket.py`); the words that wrote (new, add, ask, pass, withdraw, close) are refused
     tabs    status             one line on this tab's child tabs, counted now (usage: `backend/cli/tab_status.py`)
@@ -147,6 +150,7 @@ from backend.cli_spool.spool_judgement import REPORT, SEND  # noqa: E402
 from backend.cli_spool.spool_keep import keep_unanswered, names_a_tab_by_id  # noqa: E402
 from backend.cli.body_file import BodyFileUnreadable, read_body_file  # noqa: E402
 from backend.cli import capacity as capacity_command  # noqa: E402
+from backend.cli import wait_load as wait_load_command  # noqa: E402
 from backend.cli import child_account as child_account_command  # noqa: E402
 from backend.cli import rename as rename_command  # noqa: E402
 from backend.cli import tab_status as tab_status_command  # noqa: E402
@@ -799,7 +803,7 @@ def report(kind: str, file: Path) -> int:
 
 
 def split_fork_mark(mark: str) -> tuple[str, int] | None:
-    """Deck が作った fork の印 `deck_fork` (= `<帳面>:<行の番号>`) の分け方。 backend の `fork_door.split_fork_mark` と同じ
+    """Deck が作った fork の印 `deck_fork` (= `<帳面>:<行の番号>`) の分け方。 backend の `fork_patrol.split_fork_mark` と同じ
     (= 試験が同じ答えを返すことを確かめる。 CLI は backend の口の module を import しない)。 印でなければ None。"""
     book, _, number = mark.rpartition(":")
     return (book, int(number)) if book and number.isdigit() else None
@@ -1143,6 +1147,8 @@ def main(argv: list[str]) -> int:
         return ask_command.run(argv[1:], call, BASE)
     if argv[:1] == ["capacity"]:
         return capacity_command.run(argv[1:], call, hidden_tab_names, viewer_session)
+    if argv[:1] == ["wait-load"]:
+        return wait_load_command.run(argv[1:])
     if argv[:1] == ["rename"]:
         return rename_command.run(argv[1:], call)
     if argv[:1] == ["ide"]:

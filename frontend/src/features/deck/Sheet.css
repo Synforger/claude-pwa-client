@@ -44,6 +44,9 @@
 .deck-sheet-record-lines time { grid-row: span 2; font-size: 11px; color: var(--dim, #8a8f98); font-variant-numeric: tabular-nums; white-space: nowrap; }
 .deck-sheet-record-who { font-size: 11px; color: var(--dim, #8a8f98); }
 .deck-sheet-record-what { min-width: 0; overflow-wrap: anywhere; }
+.deck-sheet-record-lines li[data-source='log'] { padding-left: 8px; border-left: 3px solid var(--accent, #6aa9ff); }
+.deck-sheet-record-log { display: flex; flex-direction: column; gap: 2px; white-space: pre-wrap; }
+.deck-sheet-record-part b { margin-right: 6px; font-size: 11px; font-weight: 600; color: var(--dim, #8a8f98); }
 .deck-sheet-failed { margin: 0; color: var(--red, #e5534b); }
 
 /* What presses the sheet open: the title of a row, a card of the kanban. */

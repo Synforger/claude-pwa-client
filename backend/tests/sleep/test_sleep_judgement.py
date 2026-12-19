@@ -153,57 +153,27 @@ def test_a_tab_the_account_features_wait_on_is_left_to_them_by_the_patrol_but_no
     assert j.judge(facts, 0, by_hand=True) == ()
 
 
-@pytest.mark.parametrize("previous, level, short", [
-    (2, 2, True), (4, 2, True), (1, 2, False), (2, 1, False), (None, 4, False), (4, None, False), (1, 1, False),
+def _reading(level, at):
+    return j.LevelReading(level, at)
+
+
+@pytest.mark.parametrize("previous, level, gap, short", [
+    (2, 2, 15.0, True), (4, 2, 20.0, True), (2, 4, 30.0, True),
+    (1, 2, 15.0, False), (2, 1, 15.0, False), (None, 4, 15.0, False), (4, None, 15.0, False), (1, 1, 15.0, False),
+    (2, 2, 14.9, False),                                  # two readings must be `MEMORY_TICK_SEC` apart
+    (2, 2, 30.1, False), (4, 4, 600.0, False),             # an older one is not counted with this
 ])
-def test_the_machine_is_short_of_memory_only_on_two_high_readings_in_a_row(previous, level, short):
-    assert j.is_short_of_memory(previous, level) is short
+def test_the_machine_is_short_of_memory_only_on_two_high_readings_a_tick_or_more_and_two_ticks_or_less_apart(
+        previous, level, gap, short):
+    assert j.is_short_of_memory(_reading(previous, 100.0), _reading(level, 100.0 + gap)) is short
 
 
-def test_under_pressure_the_tab_quiet_the_longest_is_chosen():
-    assert j.pick_under_pressure([("a", 12.0), ("b", 40.0), ("c", 11.0)]) == "b"
-    assert j.pick_under_pressure([]) is None
+def test_without_a_reading_before_the_machine_is_not_short_of_memory():
+    assert j.is_short_of_memory(None, _reading(4, 100.0)) is False
 
 
-# --- a lapsed ask to close ---------------------------------------------------------
-
-
-@pytest.mark.parametrize("asks, quiet, limit, expected", [
-    (0, 99, True, False),
-    (1, 99, False, False),
-    (1, 0, True, True),                         # a usage-limit stop lapses whatever the quiet
-    (2, j.STALL_MINUTES - 1, False, False),
-    (2, j.STALL_MINUTES, False, True),
-])
-def test_when_an_ask_to_close_lapsed(asks, quiet, limit, expected):
-    facts = j.SleepFacts(rollover_asks=asks, quiet_minutes=quiet, ends_in_limit_stop=limit)
-    assert j.close_lapsed(facts) is expected
-
-
-def test_a_lapsed_ask_no_longer_keeps_the_tab_closing():
-    asked = dataclasses.replace(READY, context_pct=70, rollover_asks=1, quiet_minutes=90)
-    assert j.judge(asked, 60) == (j.ROLLING_OVER,)
-    lapsed = dataclasses.replace(asked, rollover_asks=2)
-    assert j.judge(lapsed, 60) == ()
-    stopped = dataclasses.replace(asked, ends_in_limit_stop=True)
-    assert j.judge(stopped, 60) == ()
-
-
-def test_the_conditions_asked_to_be_ignored_are_not_looked_at():
-    facts = dataclasses.replace(READY, context_pct=70, rollover_asks=1, quiet_minutes=40)
-    assert j.judge(facts, j.STALL_MINUTES, ignoring=j.LEFT_BY_A_STALLED_CLOSE) == ()
-    assert j.judge(dataclasses.replace(facts, foreign_processes=("sleep",)), j.STALL_MINUTES,
-                   ignoring=j.LEFT_BY_A_STALLED_CLOSE) == (j.PROCESSES_RUNNING,)
-
-
-@pytest.mark.parametrize("options", [
-    {"by_hand": True}, {"stopped_by_limit": True}, {"reported": True}, {"by_hand": True, "reported": True},
-])
-def test_a_tab_at_a_permission_window_is_left_awake_however_the_judgement_is_asked(options):
-    """A sleep by hand, a limit stop and a reported child skip other conditions, never the person's window."""
-    facts = dataclasses.replace(READY, permission_open=True, answered_since_start=True)
-    assert j.PERMISSION_OPEN in j.judge(facts, MINUTES, **options)
-
-
-def test_a_window_is_not_one_of_the_conditions_that_pass_by_themselves():
-    assert j.PERMISSION_OPEN not in j.PASSING
+def test_under_pressure_the_tab_quiet_the_longest_comes_first_and_the_ones_left_out_do_not():
+    tabs = (j.PressureCandidate("a", 12.0, 10), j.PressureCandidate("b", 40.0, 10), j.PressureCandidate("c", 11.0, 5))
+    assert [c.session_id for c in j.quietest_first(tabs)] == ["b", "a", "c"]
+    assert [c.session_id for c in j.quietest_first(tabs, frozenset({"b"}))] == ["a", "c"]
+    assert j.quietest_first(()) == []

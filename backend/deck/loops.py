@@ -1,7 +1,8 @@
 """What Deck does on a timer, in one place: `start_loops()` starts it and gives back the tasks so that the backend can stop
 them. That is the day's copy of each book file (`store/daily_backup.py`), checked every hour and made when the day has none
 yet, and the patrol that sends again the notices still owed to tabs (`doors/notice_sender.py`), once soon after the start and
-then every few minutes, and the reading of the calendars of each book that has a key file (`calendar_loop.py`). The backend
+then every few minutes, the reading of the calendars of each book that has a key file (`calendar_loop.py`) and the writing of Deck's own
+events to the CalDAV calendar of each book that has a CalDAV key file (`caldav_loop.py`). The backend
 calls `start_loops()` once at start (`main.py` holds that one line). No new resident is added: the tasks run in the backend's
 own loop.
 """
@@ -13,7 +14,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from backend.deck import calendar_loop
+from backend.deck import caldav_loop, calendar_loop
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors.yardstick import Yardstick
 from backend.deck.store.book_declarations import read_declarations
@@ -107,9 +108,11 @@ async def notice_loop(resend: ResendNotices = resend_owed_notices, first_look_se
 
 
 def start_loops(book_files: BookFiles = declared_book_files, resend: ResendNotices = resend_owed_notices,
-                calendar_books: calendar_loop.CalendarBooks = calendar_loop.declared_calendar_books) -> list[asyncio.Task]:
+                calendar_books: calendar_loop.CalendarBooks = calendar_loop.declared_calendar_books,
+                caldav_books: caldav_loop.CaldavBooks = caldav_loop.declared_caldav_books) -> list[asyncio.Task]:
     """Start Deck's timers in the running event loop. → their tasks, for the backend to cancel at stop. `book_files` lists
     the files to copy (every declared book's by default); `resend` sends the owed notices again; `calendar_books` lists the
-    books whose calendars are read."""
+    books whose calendars are read; `caldav_books` lists the books whose CalDAV calendar is written."""
     return [asyncio.create_task(backup_loop(book_files)), asyncio.create_task(notice_loop(resend)),
-            asyncio.create_task(calendar_loop.calendar_loop(calendar_books, open_book=_open_with_yardstick))]
+            asyncio.create_task(calendar_loop.calendar_loop(calendar_books, open_book=_open_with_yardstick)),
+            asyncio.create_task(caldav_loop.caldav_loop(caldav_books, open_book=_open_with_yardstick))]

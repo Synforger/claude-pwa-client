@@ -1,6 +1,8 @@
-// The drawer of a row of "your turn": a ▸ at the start of the row that opens what the row holds (the conclusion, the recommendation and the
-// candidates, the days, who asked and why) under it, and the one button that decides by the recommendation. A row is shut at first; the rest of
+// The drawer of a row of "your turn": a ▸ at the start of the row that opens what the row holds under it: first what it asks and why in sentences
+// (`RowSummary.jsx`), then the conclusion, the recommendation and the candidates, the days, who asked and why, and the one button that decides by the recommendation. A row is shut at first; the rest of
 // the screen stays quiet and the operator opens the rows to look into. Used by the three kinds of row.
+
+import RowSummary from './RowSummary.jsx'
 
 /** The ▸ / ▾ that opens and shuts the drawer of the row titled `title`. */
 export function DrawerToggle({ open, onToggle, title, t }) {
@@ -30,6 +32,7 @@ export function RowDrawer({ row, counterpart, t, children }) {
   const days = [row.due && t('deck.list_due', { date: row.due }), row.deadline && `${t('deck.list_deadline', { date: row.deadline })}${row.deadlineWith ? ` (${row.deadlineWith})` : ''}`].filter(Boolean)
   return (
     <div className="deck-turn-drawer" data-testid="deck-row-drawer">
+      <RowSummary row={row} t={t} />
       <dl className="deck-turn-fields">
         {row.conclusion && <Field name={t('deck.turn_d_conclusion')} testid="deck-drawer-conclusion">{row.conclusion}</Field>}
         {row.recommendation && <Field name={t('deck.turn_d_recommendation')} testid="deck-drawer-recommendation">{row.recommendation}</Field>}

@@ -10,6 +10,7 @@ from backend.deck.event import Event
 from backend.deck.item import FIELD_NAMES, Item
 from backend.deck.link import Link
 from backend.deck.rules.totals import Amounts, Totals
+from backend.deck.rules.work_log import LogEntry
 from backend.deck.vocabulary import Mark
 
 
@@ -41,3 +42,8 @@ def link_json(link: Link) -> dict[str, Any]:
 def event_json(event: Event) -> dict[str, Any]:
     return {"id": event.id, "at": event.at, "writer_kind": event.writer_kind.value, "writer_id": event.writer_id,
             "kind": event.kind.value, "payload": event.payload}
+
+
+def log_entry_json(entry: LogEntry) -> dict[str, Any]:
+    """An entry of a row's `log.md` as the record gives it (`work_log`)."""
+    return {"at": entry.at, "what": entry.what, "decided": entry.decided, "next": entry.next, "body": entry.body}

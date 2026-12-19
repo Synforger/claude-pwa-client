@@ -97,5 +97,7 @@ export function rowOf(entry, today = null) {
     why: clean(item.description) || clean(item.purpose),
     // What the row keeps of the operator's own words, when a tab wrote the answer with them.
     evidence: clean(item.done_evidence),
+    // The first words of the request the row was made from, as they were said.
+    requestText: clean(item.request_text),
   }
 }

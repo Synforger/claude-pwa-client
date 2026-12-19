@@ -7,16 +7,13 @@ and by `doors/tier_holder.py`, which does not move a question to a tier that can
 """
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any, Mapping
 
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors.tier_id import split_tier_id
+from backend.deck.doors.tier_folders import folders_of_tier
 from backend.deck.refused import Refused
 from backend.deck.rules.default_book import default_book
 from backend.deck.store.book_declarations import read_declarations
-from backend.terminal.tier import tier_path
-from backend.tier_tabs.tier_tabs import folder_tiers, tier_agents
 
 REFUSED_CODE = "assignee_cannot_read_book"
 
@@ -34,18 +31,5 @@ def tier_reads_book(tier_id: str, declaration: BookDeclaration) -> bool:
     of a book that has one. A name that cannot be judged (no boundary, not a tier id, an agent or folder not on this machine) is true."""
     if declaration.boundary is None:
         return True
-    folder = _folder_of_tier(tier_id)
-    return folder is None or default_book(read_declarations(), folder) == declaration.name
-
-
-def _folder_of_tier(tier_id: str) -> Path | None:
-    """The folder the tier `tier_id` works in, None when `tier_id` is not a tier id or its agent or folder is not on this machine."""
-    parts = split_tier_id(tier_id)
-    if parts is None:
-        return None
-    agent_id, tier = parts
-    config = tier_agents().get(agent_id)
-    if config is None:
-        return None
-    agent_folder = Path(config["cwd"]).expanduser()
-    return tier_path(agent_folder, tier) if tier in folder_tiers(agent_folder) else None
+    folders = folders_of_tier(tier_id)
+    return folders is None or default_book(read_declarations(), folders.tier_folder) == declaration.name
