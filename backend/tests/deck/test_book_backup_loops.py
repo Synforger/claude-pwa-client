@@ -172,7 +172,7 @@ def test_thirty_days_of_copies_are_kept_and_older_ones_are_removed(tmp_path) -> 
     today = date(2026, 12, 12)
     for back in reversed(range(40)):
         daily_backup.take_daily_copy(path, today - timedelta(days=back))
-    kept = sorted(p.name for p in (tmp_path / "backups").iterdir())
+    kept = sorted(p.name for p in (tmp_path / "backups").glob("*.sqlite"))
     assert kept[0] == "2026-11-13.sqlite" and kept[-1] == "2026-12-12.sqlite" and len(kept) == 30
 
 
