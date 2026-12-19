@@ -468,6 +468,12 @@ export interface PostFileOsOpenResponse {
   opened: boolean
 }
 
+/** GET /file/resolve response */
+export interface GetFileResolveResponse {
+  /** 実物の絶対 path。 どの folder にも無ければ null で、 画面は書かれた文字のままにする */
+  path?: string | null
+}
+
 /** PUT /file request body */
 export interface PutFileRequest {
   path: string

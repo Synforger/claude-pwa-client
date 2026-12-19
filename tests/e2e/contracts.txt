@@ -74,6 +74,7 @@ tests/e2e/helpers/overflow.js | tests/e2e/scenarios/_golden/deck-overflow-rule.s
 frontend/src/features/file-tree | tests/e2e/scenarios/_regression/file-tree-fetch-and-render.spec.js | The file tree menu entry fetches the folder and lists its entries without an error.
 backend/routes/favorites.py | tests/e2e/scenarios/_golden/file-tree.spec.js | Favorites are one file on the host that the screen and a line appended by hand both change. (4.5s)
 frontend/src/features/file-preview | tests/e2e/scenarios/_golden/file-preview.spec.js | A file path in the chat or in the favorites opens in the preview. (3.6s)
+frontend/src/features/chat/writtenPath.js | tests/e2e/scenarios/_golden/reply-paths.spec.js | A path in a reply is a link when written from the home folder, in full, or without its start with a file there; words with a slash stay as written.
 frontend/src/features/file-preview/ZoomableImage.jsx | tests/e2e/scenarios/_golden/file-preview.spec.js | An image in the preview zooms, moves and glides by touch, mouse and trackpad within its limits. (13.1s)
 frontend/src/features/file-preview/openPath.js | tests/e2e/scenarios/_regression/folder-link.spec.js | A computer opens a tapped folder or file on the host except Markdown, an iPhone keeps it in the client, and an unshowable file says so.
 frontend/src/_common/externalBrowser.js | tests/e2e/scenarios/_regression/html-home-screen.spec.js | In the home screen app a tapped HTML path leaves the app on the chat, with no preview and no new window.

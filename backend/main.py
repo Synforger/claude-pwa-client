@@ -101,6 +101,7 @@ import backend.routes.tab_status as tab_status_routes  # noqa: E402
 import backend.routes.device as device_routes  # noqa: E402
 import backend.routes.extensions as extensions_routes  # noqa: E402
 import backend.routes.favorites as favorites_routes  # noqa: E402
+import backend.routes.file_resolve as file_resolve_routes  # noqa: E402
 import backend.routes.files as files_routes  # noqa: E402
 import backend.routes.hooks as hooks_routes  # noqa: E402
 import backend.routes.ide as ide_routes  # noqa: E402
@@ -551,6 +552,7 @@ app.include_router(tab_status_routes.router)
 app.include_router(device_routes.router)
 app.include_router(extensions_routes.router)
 app.include_router(favorites_routes.router)
+app.include_router(file_resolve_routes.router)
 app.include_router(files_routes.router)
 app.include_router(hooks_routes.router)
 app.include_router(ide_routes.router)
