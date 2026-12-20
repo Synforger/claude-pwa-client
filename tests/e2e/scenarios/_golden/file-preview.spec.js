@@ -46,9 +46,10 @@ async function openChatWithImages(page, request, images) {
   return paths
 }
 
-// Opens one image from the chat and waits until it is laid out in the preview.
+// Opens one image from the chat and waits until it is laid out in the preview. A path that stands alone on its line is
+// drawn as the image itself (#398, #466), and pressing the image opens the preview, so the image is what is pressed.
 async function openImage(page, name) {
-  await page.locator('.file-link', { hasText: name }).last().click()
+  await page.locator(`.messages img.md-image[alt="${name}"]`).last().click()
   const modal = page.locator('[data-testid=file-preview-modal]')
   await expect(modal).toBeVisible({ timeout: 10_000 })
   const frame = modal.locator('[data-testid=file-preview-image-frame]')
