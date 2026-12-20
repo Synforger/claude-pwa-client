@@ -3307,6 +3307,8 @@ endpoints:
               item:      { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
               path:      { type: array, items: { type: object } }
               order_key: { type: array, items: { anyOf: [{ type: integer }, { type: string }] } }
+              waiting_since: { type: string, nullable: true }
+              milestones: { type: array, items: { type: object } }
             required: [item, path, order_key]
           description: "as `GET /deck/operator/your-turn` gives `open`, for those books only"
         answered:
@@ -3466,6 +3468,8 @@ endpoints:
               item: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
               path: { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string }, permanent_key: { type: string, nullable: true, description: "the key of a standing row, null for any other row" }, assignee: { type: string, nullable: true, description: "who the row is given to (a tier id, `operator`, a person); the screen finds the tier of a row from the rows above it" }, owner: { type: string, nullable: true, description: "the row's owner (a tier id for a project)" } }, required: [id, level, title] }, description: "goal, project, task above the subtask, the goal first" }
               order_key: { type: array, items: { anyOf: [{ type: integer }, { type: string }] }, description: "[blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it" }
+              waiting_since: { type: string, nullable: true, description: "when the row began to wait for the operator, read from its record (the last line that put `waiting_on` on the operator, gave the row to them, or made it for them; the row's own `created_at` when the record says none): the screen's order of who has waited longest" }
+              milestones: { type: array, items: { type: object, properties: { id: { type: integer }, title: { type: string }, due: { type: string, nullable: true } }, required: [id, title] }, description: "the milestones not yet closed that the project above the row works toward (the nearest project of its `path`), by their day: the screen groups the questions by them" }
             required: [item, path, order_key]
           description: "not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last. The open rows of the other machines' books that have no boundary are in it too, each with `item.machine` and an `order_key` that ends with the machine"
         answered:

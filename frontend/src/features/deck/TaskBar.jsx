@@ -1,6 +1,6 @@
 // The bar at the top of the task seat, one bar for the list, the kanban and the gantt: the switch of the view, the "Display ▾" button, the "?" that opens the help of the
 // view (the list, the kanban or the gantt), and under them the three choices every screen is split by (SplitBar.jsx: machine, company or personal, tier). The button opens
-// the face of the choices under the bar (DisplayFace.jsx: what rows show, what is open at first, the order), kept on the device in displayState.js and read by the
+// the face of the choices under the bar (DisplayFace.jsx: what rows show, what is open at first, and for the kanban and the gantt the order), and the list has "Order ▾", "Group ▾" and [tree | flat] beside it (SortMenu.jsx), kept on the device in displayState.js and read by the
 // three views. The view is kept in seatState.js, the split in splitState.js. A narrow bar (an iPhone) is two lines (the view; "Display ▾" and the "?"), then the split.
 
 import { useRef, useState } from 'react'
@@ -12,6 +12,8 @@ import HelpPanel from './HelpPanel.jsx'
 import { helpRows } from './helpRows.js'
 import { GANTT, KANBAN, LIST, useSeats } from './seatState.js'
 import SplitBar from './SplitBar.jsx'
+import SortMenu from './SortMenu.jsx'
+import { LIST as LIST_SCREEN } from './sortData.js'
 import { useDisplayMenu } from './useDisplayMenu.js'
 
 const VIEWS = [LIST, KANBAN, GANTT]
@@ -40,10 +42,11 @@ export default function TaskBar({ t }) {
       </div>
       <div className="deck-task-bar-line deck-task-bar-second">
         <DisplayButton t={t} open={menu.open} onToggle={menu.toggle} buttonRef={menu.buttonRef} testId="deck-task-display" />
+        {taskView === LIST && <SortMenu screen={LIST_SCREEN} narrow={!oneLine} t={t} testId="deck-task-sort" />}
         <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-task-help" />
       </div>
       <SplitBar t={t} testId="deck-task-split" />
-      {menu.open && <DisplayFace t={t} faceRef={menu.faceRef} parts={{ closed: true, subtasks: taskView === KANBAN, open: true, order: true }} />}
+      {menu.open && <DisplayFace t={t} faceRef={menu.faceRef} parts={{ closed: true, subtasks: taskView === KANBAN, open: true, order: taskView !== LIST }} />}
       {helpOpen && <HelpPanel t={t} screen={taskView} rows={helpRows(t, taskView)} />}
     </div>
   )

@@ -201,3 +201,8 @@
 .deck-milestone-projects { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 0 22px; }
 .deck-milestone-project { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; font-size: 12px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-project); border-radius: 4px; }
 .deck-tag-milestone { color: var(--deck-level-milestone); border: 1px solid var(--deck-level-milestone); background: transparent; }
+
+/* The flat list (FlatList.jsx): each task or request is one line with the way down to it (goal › PJ) in small letters over it; the headings are the groups' own (SortHeading.jsx). */
+.deck-flat-row { margin-top: 4px; }
+.deck-flat-way { padding-left: 6px; font-size: 11px; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
+.deck-sort-heading { margin-top: 10px; }

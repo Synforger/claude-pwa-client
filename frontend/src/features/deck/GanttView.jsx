@@ -26,7 +26,7 @@ const BORDER_PX = 2
 export default function GanttView() {
   const t = useT()
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
-  const { shown: books, scope, showClosed, showProvisional, openLevels } = useTaskRows(allBooks, machines, peers)
+  const { shown: books, scope, showClosed, showProvisional, openLevels } = useTaskRows(allBooks, machines, peers, today)
   const { pressed, toggle } = useFolds()
   const [width, setWidth] = useState(DEFAULT_WIDTH)
   const ref = useRef(null)

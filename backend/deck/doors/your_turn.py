@@ -1,5 +1,5 @@
 """The picture of "your turn" for the operator: the questions that wait for the operator in every book (a task that waits on them, and a request
-made for them, the form a question had before it moved to the task), each with its way from the goal and in the one order of what to do
+made for them, the form a question had before it moved to the task), each with its way from the goal, when it began to wait for the operator (`waiting_since`, from its record) and the milestones its project works toward (`milestones`), and in the one order of what to do
 (`rules/priority_order.py`, put together over the books by `order_key`); the answered ones of the last week, which stay with their answer; and the rows that
 are put forward by the tabs for the operator to decide (`proposals`, see `doors/proposal_view.py`). The count on the band also holds the sittings of the changes a tab
 made on its own that the operator has not seen (`changed_count`, `rules/review_lines.py`). Reads only. Used by `routes/deck_operator.py` and by the `deck` channel (the count on the band).
@@ -19,10 +19,11 @@ from backend.deck.rules.dates import parse_time
 from backend.deck.rules.priority_order import order_heads, priority_order
 from backend.deck.rules.question_rules import answer_is_shown, is_open_question
 from backend.deck.rules.required_fields import is_blank
+from backend.deck.rules.waiting_since import waiting_since
 from backend.deck.rules.review_lines import sitting_count
 from backend.deck.service import read_service, review_service
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import OPERATOR, Level, State
+from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, LinkKind, State
 
 FAR_DAY = "9999-12-31"
 # A row with no place in its book's order (put away for someday) goes after every row that has one: it is judged as blocked
@@ -50,6 +51,13 @@ def _events_by_row(database: DeckDatabase) -> dict[int, list]:
 def _entry(book: str, item: Item, labels: dict[int, Any], by_id: dict[int | None, Item], ranks: dict[int | None, int]) -> dict[str, Any]:
     """The row as the screen reads it, with its way from the goal."""
     return {"item": row_json(book, item, labels.get(item.id or 0, ()), rank=ranks.get(item.id)), "path": path_of(item, by_id)}
+
+
+def _milestones_of(path: Sequence[dict[str, Any]], by_id: dict[int | None, Item], toward: dict[int, list[int]]) -> list[dict[str, Any]]:
+    """The milestones not yet closed that the project above a row works toward (the nearest project in its `path`), by their day: `[{id, title, due}]`. The screen groups the questions by them."""
+    project = next((step for step in reversed(path) if step.get("level") == Level.PROJECT.value), None)
+    found = [by_id[milestone] for milestone in toward.get(project["id"], ()) if milestone in by_id and by_id[milestone].state not in CLOSED_STATES] if project else []
+    return [{"id": row.id, "title": row.title, "due": row.due} for row in sorted(found, key=lambda row: (row.due or FAR_DAY, row.id or 0))]
 
 
 def _is_answered_candidate(item: Item) -> bool:
@@ -86,13 +94,20 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
         heads = order_heads(items, links, today)
         now = parse_time(database.now())
         answered_ids = {item.id for item in items if _is_answered_candidate(item)}
-        records = _events_by_row(database) if now is not None and answered_ids else {}
+        opened_ids = {item.id for item in items if item.state is not State.PROVISIONAL and is_open_question(item)}
+        records = _events_by_row(database) if (now is not None and answered_ids) or opened_ids else {}
+        toward: dict[int, list[int]] = {}
+        for link in links:
+            if link.kind is LinkKind.MILESTONE and link.other_id is not None:
+                toward.setdefault(link.item_id, []).append(link.other_id)
         for item in items:
             if item.state is State.PROVISIONAL:
                 continue
             if is_open_question(item):
                 asked = _entry(name, item, labels, by_id, ranks)
                 asked["order_key"] = order_key(heads.get(item.id, NO_PLACE_HEAD), ranks.get(item.id), asked["item"])
+                asked["waiting_since"] = waiting_since(records.get(item.id or 0, ()), asked["item"]["created_at"])
+                asked["milestones"] = _milestones_of(asked["path"], by_id, toward)
                 open_rows.append(asked)
             elif item.id in answered_ids and (now is None or _answer_is_shown(item, records.get(item.id or 0, ()), now)):
                 answered.append(_entry(name, item, labels, by_id, ranks))
