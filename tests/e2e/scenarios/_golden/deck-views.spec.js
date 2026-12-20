@@ -33,7 +33,7 @@ const titlesUnder = (page, parentId) => page.locator(`[data-testid=deck-list-row
   .evaluateAll((rows) => rows.map((row) => row.querySelector('[data-testid=deck-list-title]').textContent))
 
 // The seats are the column or the band of the screen: "your turn", "tasks" and "calendar"; a seat opens on its first view (the list, the week).
-async function openDeck(page, request, seat) {
+async function openDeckAt(page, request, seat) {
   await seedSession(request, 'e2e-chat-golden')
   await openClient(page, { sid: SID })
   await openDeck(page)
@@ -51,7 +51,7 @@ test.describe('Deck screens', () => {
   })
 
   test('the list shows the goal, its projects and their tasks as a tree, every row at first', async ({ page, request }) => {
-    await openDeck(page, request, 'tasks')
+    await openDeckAt(page, request, 'tasks')
     await expect(page.locator('[data-testid=deck-task-view-list]')).toHaveAttribute('aria-pressed', 'true')
     // no tier of the open tab narrows the list: the rows of the sample are all there without a press
     await expect(page.locator('[data-testid=deck-task-split-tier]')).toHaveValue('all')
@@ -80,7 +80,7 @@ test.describe('Deck screens', () => {
   })
 
   test('the week draws its grid with the events and the days of the tasks, and the tasks of the week beside it, kept to the tier the bar picks', async ({ page, request }) => {
-    await openDeck(page, request, 'calendar')
+    await openDeckAt(page, request, 'calendar')
     await expect(page.locator('[data-testid=deck-calendar-view-week]')).toHaveAttribute('aria-pressed', 'true')
     const grid = page.locator('[data-testid=deck-week-grid]')
     await expect(grid.locator('.fc-timegrid')).toBeVisible()
@@ -111,7 +111,7 @@ test.describe('Deck screens', () => {
   // tasks of its days under it.
   test('on a phone the calendar comes first: the week has seven columns, the month is a seven-column calendar, and the grid stands over the tasks', async ({ page, request }) => {
     await page.setViewportSize({ width: PHONE_WIDTH, height: PHONE_HEIGHT })
-    await openDeck(page, request, 'calendar')
+    await openDeckAt(page, request, 'calendar')
     const grid = page.locator('[data-testid=deck-week-grid]')
     await expect(grid.locator('.fc-col-header-cell')).toHaveCount(7)
     // the days of the week are as wide as the titles need, so the seven slide sideways inside the week's frame (deck-week-titles.spec.js); the frame stands inside the screen
@@ -132,7 +132,7 @@ test.describe('Deck screens', () => {
   })
 
   test('a row moved among its brothers in the list keeps its place after a reload', async ({ page, request }) => {
-    await openDeck(page, request, 'tasks')
+    await openDeckAt(page, request, 'tasks')
     const goalId = await rowId(listRow(page, GOAL))
     await expect.poll(async () => [...(await titlesUnder(page, goalId))].sort()).toEqual([...PROJECTS].sort())
     const before = await titlesUnder(page, goalId)
