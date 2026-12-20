@@ -1,5 +1,6 @@
 """The measuring tool for writing to a company calendar (`scripts/calendar_write_check.py`), with a stand-in for Google
-and nothing sent outside. The pages Google answers to `check` are written-out samples, not captured ones."""
+and nothing sent outside. The refused page of `check` keeps the form of one fetched from Google on 2026-12-21 (a made-up
+client id: HTTP 200, the title "Sign in - Google Accounts" and the line `Error 401: invalid_client`)."""
 from __future__ import annotations
 
 import base64
@@ -22,9 +23,10 @@ from scripts import calendar_write_check as script
 ROOM = "room-b2@resource.calendar.example.com"
 START = "2026-12-24T10:00:00+09:00"
 
-#: A page Google refuses with, as far as its text goes (written out, not fetched), and the sign-in page it leads to.
+#: A page Google refuses with, and the sign-in page it leads to. Google answers a refusal with HTTP 200 and the sign-in
+#: page's title, so only the `Error NNN:` line tells the two apart (fetched on 2026-12-21 with a made-up client id).
 REFUSED_MISMATCH = '<h1 class="x">Error 400: redirect_uri_mismatch</h1><p>You can\'t sign in to this app</p>'
-REFUSED_CLIENT = '<h1 class="x">Error 401: invalid_client</h1><p>The OAuth client was not found.</p>'
+REFUSED_CLIENT = '<title>Sign in - Google Accounts</title><h1 class="x">Error 401: invalid_client</h1>'
 SIGN_IN = '<html><title>Sign in - Google Accounts</title><form><input type="email" name="identifier"></form></html>'
 
 
@@ -61,7 +63,7 @@ def landed(pending_file: Path, **fields: str) -> str:
 
 @pytest.mark.parametrize("status, body, verdict", [
     (400, REFUSED_MISMATCH, "refused redirect_uri_mismatch"),
-    (401, REFUSED_CLIENT, "refused invalid_client"),
+    (200, REFUSED_CLIENT, "refused invalid_client"),
     (403, "<p>nothing named</p>", "refused http_403"),
     (200, SIGN_IN, "opens"),
 ])

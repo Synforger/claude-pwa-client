@@ -19,9 +19,9 @@ nothing else. The verdict is `classify_consent_page`, and it goes by two things:
     the colon is the word that is printed; with no such text, an HTTP status of 400 or more is `refused http_<status>`;
   * a page that opens (the sign-in page) has no `Error NNN:` text and answers 2xx.
 
-These two are the form Google's error pages are known to take. They are NOT yet checked against a page fetched from
-Google: the one real request of this task was stopped by the guard (see the report), so the test holds a written-out
-sample, not a captured one. Fetch one page, compare, and fix `_ERROR_LINE` and the sample if they differ.
+Google answers a refused page with HTTP 200 and the same title as the sign-in page ("Sign in - Google Accounts"), so
+the `Error NNN:` line is what tells them apart. This was checked on 2026-12-21 against a page fetched from Google with a
+made-up client id (`Error 401: invalid_client`), and the company key's own client gave `opens` the same day.
 
 `url` writes `pending.json` (the PKCE verifier, the redirect address and the state) with only the owner able to read it
 and prints the consent address. The operator opens it, consents, and copies the address the browser stops at (it is a
