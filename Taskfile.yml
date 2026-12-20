@@ -156,8 +156,25 @@ tasks:
         if: '{{eq .NEEDED "true"}}'
 
   build:
-    desc: Frontend production build (= dist/、 backend が配信)
+    desc: Frontend production build (= dist/、 backend が配信)。 下の sources が前の build から変わっていなければ飛ばす (--force で必ず組む)
     deps: [install:frontend]
+    # The update runs this after every pull; a pull that changes no file the screen is built from (a backend change)
+    # leaves the build out. Everything vite reads is under frontend/ (the dependencies through the lockfile, the build's
+    # values through .env); public/manifest.json is left out because the build writes it.
+    sources:
+      - frontend/src/**/*
+      - frontend/public/**/*
+      - exclude: frontend/public/manifest.json
+      - frontend/build/**/*
+      - frontend/index.html
+      - frontend/vite.config.js
+      - frontend/package.json
+      - frontend/pnpm-lock.yaml
+      - frontend/pnpm-workspace.yaml
+      - frontend/.env*
+    generates:
+      - frontend/dist/index.html
+      - frontend/dist/sw.js
     cmds:
       # Behind the machine's heavy-run gate when the template has brought it (it waits until the memory has room)
       - |
