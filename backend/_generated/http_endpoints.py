@@ -196,7 +196,7 @@ class GetSettingsResponse(BaseModel):
     accounts: list[dict[str, Any]]
     agents: list[dict[str, Any]]
     child_sessions_max: Optional[int] = None  # 1 つのタブが同時に持てる子のタブの数。 null = 上限なし
-    child_usage_line_pct: float  # 子のタブの消費の線 (= 口座の 7 日枠の %)。 子がこの線とその倍々を越えるたびに親へ 1 通知らせる。 書かない時は 0.5、 0 は見ない
+    child_usage_line_pct: float  # 子のタブの消費の線 (= 口座の 7 日枠の %)。 子がこの線とその倍々を越えるたびに親へ 1 通知らせる。 書かない時は 1、 0 は見ない
     tier_accounts: dict[str, Any]  # the table of accounts by tier as the client uses it, in the shape PUT /settings takes. No path of a tier is in it
     notification_title: str
     machine: dict[str, Any]  # version / backend_started_at / loop_stall ({ stood_still_sec, back_at } か null)

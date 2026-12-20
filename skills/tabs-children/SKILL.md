@@ -81,9 +81,9 @@ stop. Its first line is the client's own opening line, its block is `<child-stop
 
 A child that uses a lot is told to its parent the same way: the client counts what every answer in a child's conversation
 records costs, as a % of one 7-day window of the child's account, and each time it passes the line
-(`child_usage_line_pct` of the client's configuration, 0.5 unless set, 0 = not looked at) or a doubling of it (0.5%, 1%,
-2%, 4% …) it sends the parent one message, with the block
-`<child-usage child="…" title="…" used_pct="0.52" line_pct="0.5" step="1">` (`step` counts the doublings; a child that
+(`child_usage_line_pct` of the client's configuration, 1 unless set, 0 = not looked at) or a doubling of it (1%, 2%,
+4%, 8% …) it sends the parent one message, with the block
+`<child-usage child="…" title="…" used_pct="1.04" line_pct="1" step="1">` (`step` counts the doublings; a child that
 passes two at once is told once). Read the end of its conversation, then let it go on, narrow its work with a message, or
 close it. A child whose account has no usage yardstick is not counted, and says nothing.
 

@@ -129,13 +129,13 @@ def test_the_child_limit_the_removal_of_it_and_the_notification_title_are_read_a
 
 
 def test_the_line_of_a_childs_consumption_the_removal_of_it_and_a_zero_are_read_again(config_file):
-    assert config.CHILD_USAGE_LINE_PCT == 0.5            # the file names none: the default
+    assert config.CHILD_USAGE_LINE_PCT == 1.0            # the file names none: the default
     update_settings({"child_usage_line_pct": 0.25})
     assert config.CHILD_USAGE_LINE_PCT == 0.25
     update_settings({"child_usage_line_pct": 0})
     assert config.CHILD_USAGE_LINE_PCT == 0              # 0 is a line of its own: the child watch does not look
     update_settings({"child_usage_line_pct": None})
-    assert config.CHILD_USAGE_LINE_PCT == 0.5
+    assert config.CHILD_USAGE_LINE_PCT == 1.0
 
 
 def test_reading_again_keeps_the_dict_of_the_agents_that_modules_hold_and_follows_a_file_edited_by_hand(config_file):

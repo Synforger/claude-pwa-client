@@ -598,7 +598,7 @@ def _scan_request_origin() -> tuple[bool, list[str]]:
 
 # The line of a child tab's consumption (`child_usage_line_pct`) when the configuration does not give one: % of one 7-day
 # window of the child's account (`backend/child_watch/usage_judgement.py`).
-CHILD_USAGE_LINE_PCT_DEFAULT = 0.5
+CHILD_USAGE_LINE_PCT_DEFAULT = 1.0
 
 
 def _scan_child_usage_line(raw: Any) -> tuple[float, list[str]]:

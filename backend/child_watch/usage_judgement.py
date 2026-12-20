@@ -1,7 +1,7 @@
 """Whether a child tab has used enough to tell its parent. Pure: it takes what was read and answers; it reads no file and no
 state.
 
-The steps double: step k is reached at the line times 2^(k-1) (the line 0.5 → 0.5%, 1%, 2%, 4% …), in % of one 7-day window
+The steps double: step k is reached at the line times 2^(k-1) (the line 1 → 1%, 2%, 4%, 8% …), in % of one 7-day window
 of the child's account. The parent is told once for the biggest step the child has passed, when that step is bigger than
 the one it was told about. A child that passes two steps at once is told for the second only.
 

@@ -213,14 +213,16 @@ def test_a_line_of_zero_looks_at_no_child_and_opens_no_record(usage):
 def test_a_line_that_is_not_a_number_is_the_default_line(usage, caplog):
     usage.configure(child_usage_line_pct="often")
     usage.answer(usage.env.record, 60 * THOUSAND)
-    assert run(patrol.tick()) == [usage.env.child.id]                          # the default 0.5 is past
+    assert run(patrol.tick()) == []                                            # 0.6% is under the default line, 1
+    usage.answer(usage.env.record, 50 * THOUSAND)
+    assert run(patrol.tick()) == [usage.env.child.id]                          # 1.1% is past it
     with caplog.at_level(logging.WARNING):
         config.validate_runtime_paths()
     assert any("child_usage_line_pct must be a number of 0 or more" in r.getMessage() for r in caplog.records)
 
 
-@pytest.mark.parametrize("value, line", [(0.25, 0.25), (0, 0), (3, 3.0), (-1, 0.5), (True, 0.5), ("1", 0.5), (None, 0.5),
-                                         (float("nan"), 0.5)])
+@pytest.mark.parametrize("value, line", [(0.25, 0.25), (0, 0), (3, 3.0), (-1, 1.0), (True, 1.0), ("1", 1.0), (None, 1.0),
+                                         (float("nan"), 1.0)])
 def test_the_line_is_the_one_the_settings_give_and_anything_else_is_the_default(usage, value, line):
     usage.configure(child_usage_line_pct=value)
     assert config.CHILD_USAGE_LINE_PCT == line
@@ -228,7 +230,7 @@ def test_the_line_is_the_one_the_settings_give_and_anything_else_is_the_default(
 
 def test_no_line_in_the_settings_is_the_default_line(usage):
     usage.configure(drop=("child_usage_line_pct",))
-    assert config.CHILD_USAGE_LINE_PCT == config.CHILD_USAGE_LINE_PCT_DEFAULT == 0.5
+    assert config.CHILD_USAGE_LINE_PCT == config.CHILD_USAGE_LINE_PCT_DEFAULT == 1.0
 
 
 def test_a_fork_is_not_counted(usage):
