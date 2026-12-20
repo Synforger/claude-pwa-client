@@ -1,7 +1,8 @@
 """What this machine gives the other machine's screen of its Deck: the pictures of "your turn" and of the list, read from the books that
 have no boundary and from no other (`boundary is None` in the declaration). A book inside a boundary is not opened here at all, so
-no row of it can be in an answer, whatever a read of the other books holds. Only the open and the answered rows of "your turn" leave:
-the proposals and the changes are what the operator decides on this machine, and the other machine's screen shows no door that writes.
+no row of it can be in an answer, whatever a read of the other books holds. Only the open and the answered rows of "your turn" and the proposals leave:
+the proposals are given to be read (the other machine's screen shows no door that decides them: they are decided on this machine, where the tab that put them forward is) and the
+changes are not given at all (a change is put back through a door that writes, which only this machine has).
 Reads only. Used by `routes/deck_peer.py`; the calling end is `peer_books.py`.
 """
 from __future__ import annotations
@@ -23,9 +24,9 @@ def given_books() -> list[tuple[BookDeclaration, DeckDatabase]]:
 
 
 def your_turn() -> dict[str, Any]:
-    """`{open, answered}` of the books given: the rows that wait for the operator and the answered ones, as `read_your_turn` reads them."""
+    """`{open, answered, proposals}` of the books given: the rows that wait for the operator, the answered ones and the proposals that wait for a decision, as `read_your_turn` reads them."""
     turn = read_your_turn([(book.name, database) for book, database in given_books()])
-    return {"open": turn["open"], "answered": turn["answered"]}
+    return {"open": turn["open"], "answered": turn["answered"], "proposals": turn["proposals"]}
 
 
 def items() -> dict[str, Any]:

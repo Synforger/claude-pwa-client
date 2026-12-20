@@ -10,6 +10,7 @@
 // Used by the rows of the screen.
 
 import { useCallback, useState } from 'react'
+import { tRaw } from '../../i18n/t.js'
 import { setPrefill } from '../../state/inputPrefill.js'
 import { getSnapshot as getSessionsSnapshot, selectTab } from '../../state/sessions.js'
 import { refetchFromBackend } from '../session-drawer/useSessions.js'
@@ -25,6 +26,43 @@ const listHas = (sid) => getSessionsSnapshot().sessions.some((session) => sessio
 export function moveToConversation(sid) {
   selectTab(sid)
   setOverlay('deck', false)
+}
+
+/**
+ * Go to the conversation of a row, as the "Talk ›" of the row does, without the row on this screen: the page `?deck=talk&book=&id=&title=` of a client is what another machine's
+ * screen opens for a row kept here. The door chooses the tab (the one that asked, woken when asleep, else the tab of the tier that holds the row), the screen moves to it, and the
+ * band of the question and the field of the conversation say what the talk is about (`title` is optional). A failure leaves the screen where it is and is returned.
+ * @param {{ book: string, id: number, title?: string }} row
+ * @returns {Promise<DeckApiError | null>} null when the screen moved
+ */
+export async function openRowTalk({ book, id, title = '' }) {
+  try {
+    const opened = await postOpenRowConversation({ book, id })
+    if (!listHas(opened.tab)) await refetchFromBackend()
+    setPrefill(opened.tab, title ? tRaw('deck.talk_prefill_question', { title }) : '')
+    moveToConversation(opened.tab)
+    setQuestionTalk(opened.tab, book, id)
+    return null
+  } catch (caught) {
+    return caught instanceof DeckApiError ? caught : new DeckApiError('network', '', 0)
+  }
+}
+
+/**
+ * The same for a proposal (`?deck=talk&book=&proposal=`): the tab that put it forward, else the tab of its tier; the field of the conversation says what the talk is about when the page carries `summary`.
+ * @param {{ book: string, proposal: number, summary?: string }} bundle
+ * @returns {Promise<DeckApiError | null>} null when the screen moved
+ */
+export async function openProposalTalk({ book, proposal, summary = '' }) {
+  try {
+    const opened = await postOpenProposalConversation({ book, proposal })
+    if (!listHas(opened.tab)) await refetchFromBackend()
+    setPrefill(opened.tab, summary ? tRaw('deck.talk_prefill_proposal', { text: summary }) : '')
+    moveToConversation(opened.tab)
+    return null
+  } catch (caught) {
+    return caught instanceof DeckApiError ? caught : new DeckApiError('network', '', 0)
+  }
 }
 
 /**

@@ -19,6 +19,9 @@ import YourTurnSwitch from './YourTurnSwitch.jsx'
 import { useYourTurn } from './useYourTurn.js'
 import { cardCount } from './changesTree.js'
 import PeerDownNote from './PeerDownNote.jsx'
+import SplitBar from './SplitBar.jsx'
+import { splitTurn } from './turnSplit.js'
+import { useSplitScope } from './useSplitScope.js'
 import { entryKey } from './yourTurnData.js'
 import { todayText } from './yourTurnRow.js'
 
@@ -51,18 +54,23 @@ export default function YourTurn() {
   const { sessions } = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const tabs = useMemo(() => Object.fromEntries(sessions.map((session) => [session.id, session])), [sessions])
   const { turnView: view, choose } = useSeats()
+  const cut = useSplitScope()
   const tabOf = (entry) => (entry.item.machine ? null : tabs[entry.item.counterpart_tab] || null)
   const today = todayText()
-  const { open, proposals, answered } = turn
+  // what the split every screen shares leaves of what waits (machine, company or personal, tier)
+  const shown = useMemo(() => splitTurn(turn, changes, { ...cut, tabs }), [turn, changes, cut, tabs])
+  const { open, proposals, answered } = shown
+  const cutAway = turn.open.length > 0 && open.length === 0
 
   return (
     <div className="deck-pane deck-pane-board deck-list deck-your-turn" data-testid="deck-your-turn">
       <div className="deck-turn-bar">
         <h2 className="deck-turn-heading">{t('deck.group_open')}</h2>
-        <YourTurnSwitch view={view} onChange={(name) => choose({ turnView: name })} counts={{ questions: open.length, proposals: proposals.length + cardCount(changes) }} t={t} />
+        <YourTurnSwitch view={view} onChange={(name) => choose({ turnView: name })} counts={{ questions: open.length, proposals: proposals.length + cardCount(shown.changes) }} t={t} />
         <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-turn-help" />
         {helpOpen && <HelpPanel t={t} screen="turn" rows={helpRows(t, 'turn')} />}
       </div>
+      <SplitBar t={t} testId="deck-turn-split" />
       {readFailure && (
         <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">
           <span>{t('deck.read_failed')}</span>
@@ -71,8 +79,9 @@ export default function YourTurn() {
       )}
       <PeerDownNote down={peers.down} t={t} />
       {!loaded && !readFailure && <span className="dim" data-testid="deck-loading">{t('deck.loading')}</span>}
-      {view === TURN_PROPOSALS && <Inbox bundles={proposals} changes={changes} tabOf={(id) => tabs[id] || null} loaded={loaded} t={t} />}
-      {view === TURN_QUESTIONS && loaded && open.length === 0 && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
+      {view === TURN_PROPOSALS && <Inbox bundles={proposals} changes={shown.changes} tabOf={(id) => tabs[id] || null} loaded={loaded} t={t} />}
+      {view === TURN_QUESTIONS && loaded && open.length === 0 && !cutAway && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
+      {view === TURN_QUESTIONS && loaded && cutAway && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
       {view === TURN_QUESTIONS && open.length > 0 && (
         <Group name="open" title={t('deck.group_open')} count={open.length} heads={<ColumnHeads t={t} />}>
           {open.map((entry) => <YourTurnRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}

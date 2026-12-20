@@ -40,13 +40,13 @@ test.describe('golden: the tiers of the bar and the goal that holds only proposa
       await byId(page, 'deck-nav-tasks').click()
       await byId(page, 'deck-list-book').first().waitFor({ state: 'visible' })
 
-      // the choices: all, then a tier's name with 以下, and nothing else
-      const scope = byId(page, 'deck-task-scope')
+      // the choices: all, then a tier's name with 以下 (and のみ for a tier with tiers below it), and nothing else
+      const scope = byId(page, 'deck-task-split-tier')
       await expect(scope).toHaveValue('all')
       const options = await scope.locator('option').allInnerTexts()
       expect(options[0]).toBe('全部')
       expect(options.length).toBeGreaterThan(1)
-      for (const text of options.slice(1)) expect(text).toMatch(/ 以下$/)
+      for (const text of options.slice(1)) expect(text).toMatch(/ (以下|のみ)$/)
       for (const word of ['とその下', 'あなた', 'サブエージェント', 'agent_sub']) expect(options.join('\n')).not.toContain(word)
       // opened as a list box, so that the picture shows the choices a native pop-up would
       await scope.evaluate((select) => { select.size = select.options.length })

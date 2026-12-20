@@ -13,7 +13,7 @@ import YourTurn from '../../../src/features/deck/YourTurn.jsx'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { PEER_URL, TURN_PEER_ASLEEP, TURN_PEER_STOPPED, TURN_WITH_PEER } from './samplePeers.js'
+import { TURN_PEER_ASLEEP, TURN_PEER_STOPPED, TURN_WITH_PEER, talkPageOf } from './samplePeers.js'
 import { SAMPLE_RESPONSE } from './sampleYourTurn.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { PEER_POLL_MS } from '../../../src/features/deck/usePeerPoll.js'
@@ -51,16 +51,16 @@ describe('the other machine\'s rows', () => {
     expect(part(rowOf('Where do the books live?'), 'deck-row-machine')).toBeNull()
   })
 
-  it('open the page of the row in that machine\'s client in a new window, where a row of this machine goes to its conversation', async () => {
+  it('go to the row\'s conversation in that machine\'s client (a new window on its `?deck=talk` page), where a row of this machine goes to its own conversation', async () => {
     await show()
-    const there = part(rowOf('Which seat does home buy?'), 'deck-row-open-there')
-    expect(there.getAttribute('href')).toBe(`${PEER_URL}/?deck=item&book=personal&id=77`)
+    const there = part(rowOf('Which seat does home buy?'), 'deck-row-talk-there')
+    expect(there.getAttribute('href')).toBe(talkPageOf(77, 'Which seat does home buy?'))
     expect(there.getAttribute('target')).toBe('_blank')
     expect(there.getAttribute('rel')).toContain('noopener')
-    expect(there.textContent).toBe('Open there ›')
+    expect(there.textContent).toBe('Talk ›')
     expect(part(rowOf('Which seat does home buy?'), 'deck-row-go')).toBeNull()
     expect(part(rowOf('Where do the books live?'), 'deck-row-go').textContent).toBe('Talk ›')
-    expect(part(rowOf('Where do the books live?'), 'deck-row-open-there')).toBeNull()
+    expect(part(rowOf('Where do the books live?'), 'deck-row-talk-there')).toBeNull()
   })
 
   it('are read only: the drawer has no button that decides by the recommendation, and a row of this machine keeps it', async () => {

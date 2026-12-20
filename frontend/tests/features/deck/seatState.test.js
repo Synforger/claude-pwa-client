@@ -30,22 +30,22 @@ beforeEach(() => {
 describe('the choices of the seats', () => {
   it('start from the first words in a window that chose nothing', async () => {
     const seats = await readAgain()
-    expect(seats.getSnapshot()).toMatchObject({ pane: 'your_turn', turnView: 'questions', taskView: 'list', scope: 'all', calendarView: 'week', calendarScope: 'all', outlookOpen: true })
+    expect(seats.getSnapshot()).toMatchObject({ pane: 'your_turn', turnView: 'questions', taskView: 'list', calendarView: 'week', outlookOpen: true })
   })
 
   it('stay as the window chose them when the window is read again, and a window opened new does not have them', async () => {
     const first = await readAgain()
-    first.choose({ pane: 'tasks', taskView: 'kanban', scope: 'tier-x' })
+    first.choose({ pane: 'tasks', taskView: 'kanban' })
     first.choose({ calendarView: 'month', outlookOpen: false })
     const chosen = first.getSnapshot()
 
     const again = await readAgain()
     expect(again.getSnapshot()).toEqual(chosen)
-    expect(again.getSnapshot()).toMatchObject({ pane: 'tasks', taskView: 'kanban', scope: 'tier-x', calendarView: 'month', outlookOpen: false })
+    expect(again.getSnapshot()).toMatchObject({ pane: 'tasks', taskView: 'kanban', calendarView: 'month', outlookOpen: false })
 
     windowStore.clear()   // a window opened new
     const fresh = await readAgain()
-    expect(fresh.getSnapshot()).toMatchObject({ pane: 'your_turn', taskView: 'list', scope: 'all', calendarView: 'week', outlookOpen: true })
+    expect(fresh.getSnapshot()).toMatchObject({ pane: 'your_turn', taskView: 'list', calendarView: 'week', outlookOpen: true })
   })
 
   it('are not written to the device, so another window does not start from them', async () => {
