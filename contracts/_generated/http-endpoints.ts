@@ -3234,6 +3234,53 @@ export interface GetAgentMessagesDeckItemsResponse {
     })[]
 }
 
+/** POST /agent-messages/deck/decide request body */
+export interface PostAgentMessagesDeckDecideRequest {
+  /** the id the sending machine wrote the decision down under (uuid4 hex), which this machine asks back */
+  decision_id: string
+  /** decide the whole proposal, decide one entry, take the proposal back, confirm a row of no proposal */
+  kind: "decide" | "entry" | "withdraw" | "confirm"
+  book: string
+  /** the proposal, for decide, entry and withdraw */
+  proposal?: number | null
+  /** the entry, for entry */
+  entry?: number | null
+  /** the row, for confirm */
+  item?: number | null
+  /** the sentence the operator wrote with the decision (empty: none) */
+  note?: string | null
+  /** the sending machine's own name for itself (not read: the record names the machine by this machine's own entry of agent_message_peers) */
+  from_machine?: string | null
+}
+
+/** POST /agent-messages/deck/decide response */
+export interface PostAgentMessagesDeckDecideResponse {
+  ok: boolean
+  /** this machine's name */
+  machine: string
+  /** decide and entry: how many entries were written */
+  settled?: number
+  /** decide and entry: how many entries of the proposal are still to be decided */
+  left?: number
+  /** withdraw: how many entries were taken back */
+  taken?: number
+  /** the tabs told */
+  told?: string[]
+  /** confirm: the row as it is now */
+  item?: Record<string, unknown>
+}
+
+/** GET /agent-messages/deck/decided/{decision_id} response */
+export interface GetAgentMessagesDeckDecidedDecisionIdResponse {
+  decision_id: string
+  kind: string
+  book: string
+  proposal?: number | null
+  entry?: number | null
+  item?: number | null
+  note: string
+}
+
 /** GET /deck/operator/your-turn response */
 export interface GetDeckOperatorYourTurnResponse {
   ok: boolean
@@ -4178,6 +4225,30 @@ export interface PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRespons
   settled: number
   left: number
   told: string[]
+}
+
+/** POST /deck/operator/peers/{machine}/decide request body */
+export interface PostDeckOperatorPeersMachineDecideRequest {
+  /** decide the whole proposal, decide one entry, take the proposal back, confirm a row of no proposal */
+  kind: "decide" | "entry" | "withdraw" | "confirm"
+  book: string
+  proposal?: number | null
+  entry?: number | null
+  item?: number | null
+  /** the sentence the operator wrote with the decision (empty or left out: none) */
+  note?: string | null
+}
+
+/** POST /deck/operator/peers/{machine}/decide response */
+export interface PostDeckOperatorPeersMachineDecideResponse {
+  ok: boolean
+  /** the machine that wrote it */
+  machine: string
+  settled?: number
+  left?: number
+  taken?: number
+  told?: string[]
+  item?: Record<string, unknown>
 }
 
 /** POST /deck/operator/items request body */

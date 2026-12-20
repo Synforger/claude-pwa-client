@@ -49,7 +49,8 @@ class PeerRead:
         return {"peer_machines": list(self.names), "peer_unreachable": list(self.down), "peer_down": dict(self.down)}
 
 
-def _down_of(record: dict | None) -> dict:
+def down_of(record: dict | None) -> dict:
+    """Why a machine does not answer, from the record of the watch: `{reason: asleep | backend_stopped, last_seen}` (`peer_carry.py` tells the screen the same)."""
     tailnet = (record or {}).get("tailnet") or {}
     if tailnet.get("online") is False:
         seen = tailnet.get("last_seen")
@@ -61,10 +62,10 @@ async def _ask(name: str, peer: dict, path: str) -> tuple[str, dict | None, dict
     """→ (machine, its picture or None, why it gave none or None)."""
     record = peer_health_store.get(name)
     if record is not None and record.get("ok") is False:
-        return name, None, _down_of(record)
+        return name, None, down_of(record)
     reply = await call_peer(name, peer, path, timeout=PEER_LIST_TIMEOUT_SEC)
     if reply.status is None:
-        return name, None, _down_of(await peer_health.record_reply(name, peer, reply))
+        return name, None, down_of(await peer_health.record_reply(name, peer, reply))
     if reply.status != 200 or reply.body.get("ok") is not True:
         return name, None, {"reason": NOT_GIVEN, "last_seen": None}
     return name, reply.body, None

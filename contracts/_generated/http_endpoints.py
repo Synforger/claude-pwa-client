@@ -1484,6 +1484,43 @@ class GetAgentMessagesDeckItemsResponse(BaseModel):
     books: list[dict[str, Any]]
 
 
+class PostAgentMessagesDeckDecideRequest(BaseModel):
+    """POST /agent-messages/deck/decide request body"""
+    model_config = ConfigDict(extra="forbid")
+    decision_id: str  # the id the sending machine wrote the decision down under (uuid4 hex), which this machine asks back
+    kind: Literal["decide", "entry", "withdraw", "confirm"]  # decide the whole proposal, decide one entry, take the proposal back, confirm a row of no proposal
+    book: str
+    proposal: Optional[int] = None  # the proposal, for decide, entry and withdraw
+    entry: Optional[int] = None  # the entry, for entry
+    item: Optional[int] = None  # the row, for confirm
+    note: Optional[str] = None  # the sentence the operator wrote with the decision (empty: none)
+    from_machine: Optional[str] = None  # the sending machine's own name for itself (not read: the record names the machine by this machine's own entry of agent_message_peers)
+
+
+class PostAgentMessagesDeckDecideResponse(BaseModel):
+    """POST /agent-messages/deck/decide response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    machine: str  # this machine's name
+    settled: Optional[int] = None  # decide and entry: how many entries were written
+    left: Optional[int] = None  # decide and entry: how many entries of the proposal are still to be decided
+    taken: Optional[int] = None  # withdraw: how many entries were taken back
+    told: Optional[list[str]] = None  # the tabs told
+    item: Optional[dict[str, Any]] = None  # confirm: the row as it is now
+
+
+class GetAgentMessagesDeckDecidedDecisionIdResponse(BaseModel):
+    """GET /agent-messages/deck/decided/{decision_id} response"""
+    model_config = ConfigDict(extra="forbid")
+    decision_id: str
+    kind: str
+    book: str
+    proposal: Optional[int] = None
+    entry: Optional[int] = None
+    item: Optional[int] = None
+    note: str
+
+
 class GetDeckOperatorYourTurnResponse(BaseModel):
     """GET /deck/operator/your-turn response"""
     model_config = ConfigDict(extra="forbid")
@@ -1654,6 +1691,29 @@ class PostDeckOperatorProposalsBookProposalEntriesEntryConfirmResponse(BaseModel
     settled: int
     left: int
     told: list[str]
+
+
+class PostDeckOperatorPeersMachineDecideRequest(BaseModel):
+    """POST /deck/operator/peers/{machine}/decide request body"""
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["decide", "entry", "withdraw", "confirm"]  # decide the whole proposal, decide one entry, take the proposal back, confirm a row of no proposal
+    book: str
+    proposal: Optional[int] = None
+    entry: Optional[int] = None
+    item: Optional[int] = None
+    note: Optional[str] = None  # the sentence the operator wrote with the decision (empty or left out: none)
+
+
+class PostDeckOperatorPeersMachineDecideResponse(BaseModel):
+    """POST /deck/operator/peers/{machine}/decide response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    machine: str  # the machine that wrote it
+    settled: Optional[int] = None
+    left: Optional[int] = None
+    taken: Optional[int] = None
+    told: Optional[list[str]] = None
+    item: Optional[dict[str, Any]] = None
 
 
 class PostDeckOperatorItemsRequest(BaseModel):
@@ -2173,6 +2233,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/operator/books"): "operator",
     ("main", "GET", "/agent-messages/deck/your-turn"): "operator",
     ("main", "GET", "/agent-messages/deck/items"): "operator",
+    ("main", "POST", "/agent-messages/deck/decide"): "operator",
+    ("main", "GET", "/agent-messages/deck/decided/{decision_id}"): "operator",
     ("main", "GET", "/deck/operator/your-turn"): "operator",
     ("main", "GET", "/deck/operator/changes"): "operator",
     ("main", "POST", "/deck/operator/changes/seen"): "operator",
@@ -2188,6 +2250,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/operator/confirm"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/decide"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm"): "operator",
+    ("main", "POST", "/deck/operator/peers/{machine}/decide"): "operator",
     ("main", "POST", "/deck/operator/items"): "operator",
     ("main", "PATCH", "/deck/operator/items/{book}/{item}"): "operator",
     ("main", "POST", "/deck/operator/items/{book}/{item}/state"): "operator",
