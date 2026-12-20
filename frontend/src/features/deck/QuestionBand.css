@@ -20,3 +20,31 @@
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+/* The title and, at its right end, the × that closes the band (as the × of the storage warning: no frame, the text colour, a light ground on hover). */
+.deck-question-band-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.deck-question-band-head .deck-question-band-title {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.deck-question-band-close {
+  flex: none;
+  margin: -4px -8px 0 0;
+  background: none;
+  border: none;
+  color: inherit;
+  font-size: 18px;
+  line-height: 1;
+  padding: 4px 8px;
+  cursor: pointer;
+  border-radius: 4px;
+  opacity: 0.7;
+}
+.deck-question-band-close:hover {
+  opacity: 1;
+  background: rgba(127, 127, 127, 0.15);
+}
