@@ -1297,10 +1297,24 @@ export interface GetDeckItemsResponse {
         from_above?: string[]
         for_whom_is_operator?: boolean
       }
+      /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+      next_check?: string | null
+      /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+      due_follows?: string | null
+      /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+      state_at?: string | null
+      /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+      due_kind?: "sure" | "estimate" | null
+      /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+      due_follow?: {
+        kind?: "deadline" | "event" | "after" | "operator"
+        target?: string | null
+        title?: string | null
+      } | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
-      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
       marks: string[]
       /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
       rank?: number | null
@@ -1395,10 +1409,24 @@ export interface GetDeckItemsBookItemResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -1565,10 +1593,24 @@ export interface GetDeckMineResponse {
         from_above?: string[]
         for_whom_is_operator?: boolean
       }
+      /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+      next_check?: string | null
+      /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+      due_follows?: string | null
+      /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+      state_at?: string | null
+      /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+      due_kind?: "sure" | "estimate" | null
+      /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+      due_follow?: {
+        kind?: "deadline" | "event" | "after" | "operator"
+        target?: string | null
+        title?: string | null
+      } | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by: ("assignee" | "owner")[]
       labels: string[]
-      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
       marks: string[]
       /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
       rank?: number | null
@@ -1697,10 +1739,24 @@ export interface GetDeckOrderResponse {
         from_above?: string[]
         for_whom_is_operator?: boolean
       }
+      /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+      next_check?: string | null
+      /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+      due_follows?: string | null
+      /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+      state_at?: string | null
+      /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+      due_kind?: "sure" | "estimate" | null
+      /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+      due_follow?: {
+        kind?: "deadline" | "event" | "after" | "operator"
+        target?: string | null
+        title?: string | null
+      } | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
-      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
       marks: string[]
       /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
       rank?: number | null
@@ -1799,10 +1855,24 @@ export interface GetDeckReviewResponse {
           from_above?: string[]
           for_whom_is_operator?: boolean
         }
+        /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+        next_check?: string | null
+        /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+        due_follows?: string | null
+        /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+        state_at?: string | null
+        /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+        due_kind?: "sure" | "estimate" | null
+        /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+        due_follow?: {
+          kind?: "deadline" | "event" | "after" | "operator"
+          target?: string | null
+          title?: string | null
+        } | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
-        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
         /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
         rank?: number | null
@@ -1836,7 +1906,7 @@ export interface PostDeckItemsRequest {
   tab: string
   /** the book to write; left out, the tab's default book */
   book?: string | null
-  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_pct, estimate_children_pct, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, origin, for_whom, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
+  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_pct, estimate_children_pct, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, origin, for_whom, next_check (the day a waiting row is looked at next; asked when the row is put into waiting), due_follows (what the due day is fitted to: `deadline:<row>`, `event:<id>`, `after:<row>` or `operator`), and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
   fields: Record<string, unknown>
   /** `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional` */
   source?: string | null
@@ -1931,10 +2001,24 @@ export interface PostDeckItemsResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -2042,10 +2126,24 @@ export interface PatchDeckItemsBookItemResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -2157,10 +2255,24 @@ export interface PostDeckItemsBookItemStateResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -2267,10 +2379,24 @@ export interface PostDeckItemsBookItemStartResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -2374,10 +2500,24 @@ export interface PostDeckItemsBookItemActualResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -2485,10 +2625,24 @@ export interface PostDeckItemsBookItemWorkResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -2599,10 +2753,24 @@ export interface PostDeckItemsBookItemLogResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -2721,10 +2889,24 @@ export interface PostDeckItemsBookItemAskResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -2838,10 +3020,24 @@ export interface PostDeckItemsBookItemAnswerResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -2950,10 +3146,24 @@ export interface PostDeckItemsBookReorderResponse {
         from_above?: string[]
         for_whom_is_operator?: boolean
       }
+      /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+      next_check?: string | null
+      /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+      due_follows?: string | null
+      /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+      state_at?: string | null
+      /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+      due_kind?: "sure" | "estimate" | null
+      /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+      due_follow?: {
+        kind?: "deadline" | "event" | "after" | "operator"
+        target?: string | null
+        title?: string | null
+      } | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
-      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
       marks: string[]
       /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
       rank?: number | null
@@ -3072,10 +3282,24 @@ export interface PostDeckProposalsBookRowsResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -3449,10 +3673,24 @@ export interface GetAgentMessagesDeckYourTurnResponse {
           from_above?: string[]
           for_whom_is_operator?: boolean
         }
+        /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+        next_check?: string | null
+        /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+        due_follows?: string | null
+        /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+        state_at?: string | null
+        /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+        due_kind?: "sure" | "estimate" | null
+        /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+        due_follow?: {
+          kind?: "deadline" | "event" | "after" | "operator"
+          target?: string | null
+          title?: string | null
+        } | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
-        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
         /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
         rank?: number | null
@@ -3555,10 +3793,24 @@ export interface GetAgentMessagesDeckYourTurnResponse {
           from_above?: string[]
           for_whom_is_operator?: boolean
         }
+        /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+        next_check?: string | null
+        /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+        due_follows?: string | null
+        /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+        state_at?: string | null
+        /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+        due_kind?: "sure" | "estimate" | null
+        /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+        due_follow?: {
+          kind?: "deadline" | "event" | "after" | "operator"
+          target?: string | null
+          title?: string | null
+        } | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
-        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
         /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
         rank?: number | null
@@ -3669,10 +3921,24 @@ export interface GetAgentMessagesDeckItemsResponse {
             from_above?: string[]
             for_whom_is_operator?: boolean
           }
+          /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+          next_check?: string | null
+          /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+          due_follows?: string | null
+          /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+          state_at?: string | null
+          /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+          due_kind?: "sure" | "estimate" | null
+          /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+          due_follow?: {
+            kind?: "deadline" | "event" | "after" | "operator"
+            target?: string | null
+            title?: string | null
+          } | null
           /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
           held_by?: ("assignee" | "owner")[]
           labels: string[]
-          /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+          /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
           marks: string[]
           /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
           rank?: number | null
@@ -3845,10 +4111,24 @@ export interface GetDeckOperatorYourTurnResponse {
           from_above?: string[]
           for_whom_is_operator?: boolean
         }
+        /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+        next_check?: string | null
+        /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+        due_follows?: string | null
+        /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+        state_at?: string | null
+        /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+        due_kind?: "sure" | "estimate" | null
+        /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+        due_follow?: {
+          kind?: "deadline" | "event" | "after" | "operator"
+          target?: string | null
+          title?: string | null
+        } | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
-        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
         /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
         rank?: number | null
@@ -3972,10 +4252,24 @@ export interface GetDeckOperatorYourTurnResponse {
           from_above?: string[]
           for_whom_is_operator?: boolean
         }
+        /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+        next_check?: string | null
+        /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+        due_follows?: string | null
+        /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+        state_at?: string | null
+        /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+        due_kind?: "sure" | "estimate" | null
+        /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+        due_follow?: {
+          kind?: "deadline" | "event" | "after" | "operator"
+          target?: string | null
+          title?: string | null
+        } | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
-        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
         /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
         rank?: number | null
@@ -4090,10 +4384,24 @@ export interface GetDeckOperatorYourTurnResponse {
           from_above?: string[]
           for_whom_is_operator?: boolean
         }
+        /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+        next_check?: string | null
+        /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+        due_follows?: string | null
+        /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+        state_at?: string | null
+        /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+        due_kind?: "sure" | "estimate" | null
+        /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+        due_follow?: {
+          kind?: "deadline" | "event" | "after" | "operator"
+          target?: string | null
+          title?: string | null
+        } | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
-        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
         /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
         rank?: number | null
@@ -4224,10 +4532,24 @@ export interface GetDeckOperatorYourTurnResponse {
               from_above?: string[]
               for_whom_is_operator?: boolean
             }
+            /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+            next_check?: string | null
+            /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+            due_follows?: string | null
+            /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+            state_at?: string | null
+            /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+            due_kind?: "sure" | "estimate" | null
+            /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+            due_follow?: {
+              kind?: "deadline" | "event" | "after" | "operator"
+              target?: string | null
+              title?: string | null
+            } | null
             /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
             held_by?: ("assignee" | "owner")[]
             labels: string[]
-            /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+            /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
             marks: string[]
             /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
             rank?: number | null
@@ -4390,10 +4712,24 @@ export interface GetDeckOperatorChangesResponse {
           from_above?: string[]
           for_whom_is_operator?: boolean
         }
+        /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+        next_check?: string | null
+        /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+        due_follows?: string | null
+        /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+        state_at?: string | null
+        /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+        due_kind?: "sure" | "estimate" | null
+        /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+        due_follow?: {
+          kind?: "deadline" | "event" | "after" | "operator"
+          target?: string | null
+          title?: string | null
+        } | null
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
-        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
         marks: string[]
         /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
         rank?: number | null
@@ -4517,10 +4853,24 @@ export interface GetDeckOperatorItemsResponse {
             from_above?: string[]
             for_whom_is_operator?: boolean
           }
+          /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+          next_check?: string | null
+          /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+          due_follows?: string | null
+          /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+          state_at?: string | null
+          /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+          due_kind?: "sure" | "estimate" | null
+          /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+          due_follow?: {
+            kind?: "deadline" | "event" | "after" | "operator"
+            target?: string | null
+            title?: string | null
+          } | null
           /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
           held_by?: ("assignee" | "owner")[]
           labels: string[]
-          /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+          /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
           marks: string[]
           /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
           rank?: number | null
@@ -4633,10 +4983,24 @@ export interface GetDeckOperatorItemsResponse {
                 from_above?: string[]
                 for_whom_is_operator?: boolean
               }
+              /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+              next_check?: string | null
+              /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+              due_follows?: string | null
+              /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+              state_at?: string | null
+              /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+              due_kind?: "sure" | "estimate" | null
+              /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+              due_follow?: {
+                kind?: "deadline" | "event" | "after" | "operator"
+                target?: string | null
+                title?: string | null
+              } | null
               /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
               held_by?: ("assignee" | "owner")[]
               labels: string[]
-              /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+              /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
               marks: string[]
               /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
               rank?: number | null
@@ -4848,10 +5212,24 @@ export interface PostDeckOperatorAnswerResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -5004,10 +5382,24 @@ export interface PostDeckOperatorConfirmResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -5167,10 +5559,24 @@ export interface PostDeckOperatorItemsResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -5271,10 +5677,24 @@ export interface PatchDeckOperatorItemsBookItemResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -5379,10 +5799,24 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
       from_above?: string[]
       for_whom_is_operator?: boolean
     }
+    /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+    next_check?: string | null
+    /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+    due_follows?: string | null
+    /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+    state_at?: string | null
+    /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+    due_kind?: "sure" | "estimate" | null
+    /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+    due_follow?: {
+      kind?: "deadline" | "event" | "after" | "operator"
+      target?: string | null
+      title?: string | null
+    } | null
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
-    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+    /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
     marks: string[]
     /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
     rank?: number | null
@@ -5514,10 +5948,24 @@ export interface PostDeckOperatorItemsBookReorderResponse {
         from_above?: string[]
         for_whom_is_operator?: boolean
       }
+      /** YYYY-MM-DD: the day a waiting row is looked at next (`--next-check`); asked when a tab puts a project, a task or a request into waiting (`missing_field:next_check`) and emptied when it leaves waiting; when the day is past the holder is told and the row carries the mark `next_check_passed`; null for a row that does not wait */
+      next_check?: string | null
+      /** what the due day was fitted to (`--due-follows`): `deadline:<row>`, `event:<event id>`, `after:<row>` or `operator` (a due day the operator's words gave, which Deck writes itself); null for a due day that is only an estimate */
+      due_follows?: string | null
+      /** when the last line of the record that moved the row into its state was written; only on the rows of a book read */
+      state_at?: string | null
+      /** `sure` for a due day that follows something (`due_follows` is set), `estimate` for the rest (every due day written before it was kept); null for a row with no due day; only on the rows of a book read */
+      due_kind?: "sure" | "estimate" | null
+      /** what the due day follows as the screens show it: `kind` (`deadline`, `event`, `after` or `operator`), `target` (the row number or the event id, null for `operator`) and `title` (the title of that row or event, null when it is the operator's word or the target is gone); null for an estimate; only on the rows of a book read */
+      due_follow?: {
+        kind?: "deadline" | "event" | "after" | "operator"
+        target?: string | null
+        title?: string | null
+      } | null
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
-      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+      /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale, next_check_passed */
       marks: string[]
       /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
       rank?: number | null
