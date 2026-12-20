@@ -1005,6 +1005,15 @@ export interface GetTicketsHeldResponse {
   peer_unreachable: string[]
 }
 
+/** GET /tickets/relocate-stays response */
+export interface GetTicketsRelocateStaysResponse {
+  ok: boolean
+  /** the codes outside_boundary / opener_removed / place_split / not_fit, each with the ids of the tickets left for it (sorted); a code with no ticket is not there */
+  stays: Record<string, string[]>
+  /** the time (epoch seconds) of the newest remembered judgement; null when none is remembered */
+  judged_at?: number | null
+}
+
 /** GET /tickets/{ticket} response */
 export interface GetTicketsTicketResponse {
   ok: boolean

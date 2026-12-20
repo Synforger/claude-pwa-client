@@ -106,6 +106,7 @@ def test_without_a_tab_id_nothing_is_called(monkeypatch, capsys):
 
 @pytest.mark.parametrize(("word", "heading"), [
     (["show", "id"], "票を読めませんでした"), (["mine"], "持っている票を読めませんでした"),
+    (["stays"], "移さずに残した票を読めませんでした"),
 ])
 def test_a_failure_goes_to_stderr_with_the_heading_and_the_code_and_ends_with_1(tab, tmp_path, capsys, word, heading):
     body = {"detail": {"code": "ticket_closed", "message": "その票は閉じています"}}
@@ -317,3 +318,28 @@ def test_show_since_mine_of_a_ticket_this_tab_never_wrote_to_is_all_of_it(tab, c
     assert ticket.run(["show", "home-261121-07", "--since-mine"], _Calls(body=_long_ticket())) == 0
     out = capsys.readouterr().out
     assert len([line for line in out.splitlines() if line.startswith("--- ")]) == 8 and "省いています" not in out
+
+
+def test_stays_reads_what_the_start_left_and_prints_one_line_for_each_ticket_by_code(capsys):
+    body = {"ok": True, "judged_at": 1.0, "stays": {"outside_boundary": ["home-1", "home-2"], "opener_removed": ["home-3"]}}
+    calls = _Calls(body=body)
+    assert ticket.run(["stays"], calls) == 0
+    assert calls.made == [("/tickets/relocate-stays", None, "GET", None)]
+    captured = capsys.readouterr()
+    assert captured.out == "opener_removed  home-3\noutside_boundary  home-1\noutside_boundary  home-2\n" and captured.err == ""
+
+
+def test_stays_prints_nothing_to_read_when_there_is_none_and_the_whole_answer_with_json(capsys):
+    empty = {"ok": True, "stays": {}, "judged_at": None}
+    assert ticket.run(["stays"], _Calls(body=empty)) == 0
+    captured = capsys.readouterr()
+    assert captured.out == "" and "ありません" in captured.err
+    assert ticket.run(["stays", "--json"], _Calls(body=empty)) == 0
+    assert json.loads(capsys.readouterr().out) == empty
+
+
+@pytest.mark.parametrize("words", [["stays", "extra"], ["stays", "--other"], ["stays", "--json", "--json"]])
+def test_stays_words_that_are_not_a_form_print_the_usage_and_call_nothing(capsys, words):
+    calls = _Calls()
+    assert ticket.run(words, calls) == 2
+    assert calls.made == [] and "tabs ticket stays" in capsys.readouterr().err

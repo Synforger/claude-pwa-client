@@ -832,6 +832,14 @@ class GetTicketsHeldResponse(BaseModel):
     peer_unreachable: list[str]  # the machines that did not answer; their tickets are left out
 
 
+class GetTicketsRelocateStaysResponse(BaseModel):
+    """GET /tickets/relocate-stays response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    stays: dict[str, Any]  # the codes outside_boundary / opener_removed / place_split / not_fit, each with the ids of the tickets left for it (sorted); a code with no ticket is not there
+    judged_at: Optional[float] = None  # the time (epoch seconds) of the newest remembered judgement; null when none is remembered
+
+
 class GetTicketsTicketResponse(BaseModel):
     """GET /tickets/{ticket} response"""
     model_config = ConfigDict(extra="forbid")
@@ -2040,6 +2048,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/tickets/{ticket}/close"): "agent",
     ("main", "POST", "/tickets/{ticket}/pass"): "agent",
     ("main", "GET", "/tickets/held"): "agent",
+    ("main", "GET", "/tickets/relocate-stays"): "agent",
     ("main", "GET", "/tickets/{ticket}"): "agent",
     ("main", "GET", "/tickets"): "operator",
     ("main", "POST", "/agent-messages/tickets/{ticket}/entries"): "agent",

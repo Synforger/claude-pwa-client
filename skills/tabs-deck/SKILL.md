@@ -182,6 +182,7 @@ for an answer, `tabs deck done` to close, with a `tabs send` for the news). A ti
 ```
 tabs ticket show <id> [--since-mine]      read all of it, by time (--since-mine: only what came after this tab's last line)
 tabs ticket mine [--json] [--unsettled]   the tickets this tab holds that are not closed
+tabs ticket stays [--json]                the tickets the backend's start left outside every boundary for a person to decide, by code
 ```
 
 A ticket passed to you before is read with `show`; do what it asks as a Deck row. The backend moves a ticket that is still open into a Deck

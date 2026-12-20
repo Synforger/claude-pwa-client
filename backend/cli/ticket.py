@@ -12,6 +12,12 @@
                                 not written to since its conversation began and that it may write to: it ends with 1 when there
                                 are any, 0 and nothing printed when there are none, 3 when it could not look
 
+    tabs ticket stays [--json]  the tickets the backend's start left where they are, for a person to decide (= the tickets it moves
+                                at start out of the place outside every boundary, and could not), one line each: the code of the
+                                judgement (`outside_boundary`, `opener_removed`, `place_split`, `not_fit`), two spaces, the id.
+                                Nothing is printed when there is none (= the words say so on stderr). --json prints what the
+                                backend answered
+
     tabs ticket new | add | ask | pass | withdraw | close ...
                                 refused: the backend answers `ticket_moved_to_deck` and names the Deck command that does it now
                                 (`tabs deck add`, `tabs deck set`, `tabs deck ask`, `tabs deck answer`, `tabs deck done`), and this
@@ -55,10 +61,11 @@ SOURCES = {"operator": "操作者", "tab": "別のタブ", "self": "自分"}
 NOT_READ_CODE = "ticket_not_read"
 USAGE = (
     "tabs ticket show <id> [--since-mine]\n"
-    "       tabs ticket mine [--json] [--unsettled]"
+    "       tabs ticket mine [--json] [--unsettled]\n"
+    "       tabs ticket stays [--json]"
 )
 #: The sentence at the head of a failure, per word
-HEADINGS = {"show": "票を読めませんでした", "mine": "持っている票を読めませんでした", "new": "票を開けませんでした",
+HEADINGS = {"show": "票を読めませんでした", "mine": "持っている票を読めませんでした", "stays": "移さずに残した票を読めませんでした", "new": "票を開けませんでした",
             "add": "票に書き足せませんでした", "ask": "票を操作者の前に出せませんでした",
             "withdraw": "操作者への問いを下ろせませんでした", "close": "票を閉じられませんでした", "pass": "票を渡せませんでした"}
 
@@ -73,6 +80,8 @@ def run(argv: list[str], call: Call, find_record: FindRecord | None = None) -> i
     word, rest = (argv[0], argv[1:]) if argv else ("", [])
     if word == "mine":
         return _mine(rest, call, find_record)
+    if word == "stays":
+        return _stays(rest, call)
     since_mine = word == "show" and SINCE_MINE in rest
     rest = [w for w in rest if w != SINCE_MINE] if since_mine else rest
     if word != "show" and word not in MOVED_WORDS or word == "show" and len(rest) != 1:
@@ -179,6 +188,29 @@ def _mine(rest: list[str], call: Call, find_record: FindRecord | None) -> int:
             print(unsettled_text(found))
         return UNSETTLED_FOUND if found else 0
     print(json.dumps(body, ensure_ascii=False, indent=1) if "--json" in on else _mine_text(body))
+    return 0
+
+
+def _stays(rest: list[str], call: Call) -> int:
+    """`tabs ticket stays [--json]` (see the head of this file)."""
+    split = _split(rest, ("--json",))
+    if split is None or split[0]:
+        print(f"使い方: {USAGE}", file=sys.stderr)
+        return 2
+    status, body = call("/tickets/relocate-stays", None, "GET")
+    if status != 200 or not isinstance(body, dict) or not body.get("ok"):
+        code, message = failure(status, body)
+        print(f"tabs: {HEADINGS['stays']} [{code}]: {message}", file=sys.stderr)
+        return 1
+    if "--json" in split[1]:
+        print(json.dumps(body, ensure_ascii=False, indent=1))
+        return 0
+    stays = body.get("stays") or {}
+    lines = [f"{code}  {ticket_id}" for code in sorted(stays) for ticket_id in stays[code]]
+    if lines:
+        print("\n".join(lines))
+    else:
+        print("移さずに残した票はありません", file=sys.stderr)
     return 0
 
 

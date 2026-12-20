@@ -14,6 +14,7 @@
 ```sh
 tabs ticket show <id> [--since-mine]                    # 票を全部、 時刻の順に読む (--since-mine: このタブが書いた件までを省く)
 tabs ticket mine [--json] [--unsettled]                 # このタブが持つ、 閉じていない票を読む
+tabs ticket stays [--json]                              # 起動の移しが動かさずに残した票を、 code ごとに読む ([票を移す](#検査の前に書かれた票を移す))
 tabs ticket new | add | ask | pass | withdraw | close ...   # 断る (= `ticket_moved_to_deck`。 backend の文をそのまま出す)
 ```
 
@@ -154,11 +155,38 @@ backend が起動した時に Deck の行へ移して閉じるので、 移し�
 
 ### 検査の前に書かれた票を移す
 
-検査コマンドを後から設定した時のために、 backend は起動のたびに 1 回、 境界の外の置き場にある票を確かめます (`ticket_place_check` と
-`ticket_write_check` がある時だけ)。 票の file の行をそのまま (= 書いたタブの名前と階層も含めて) 境界の外の置き場への書き足しとして
-`ticket_write_check` に掛け、 断られた票は、 開いたタブの置き場 (`ticket_place_check`、 票に操作者の発話があれば `{typed_in}` も) へ file ごと移し、
-索引の置き場の鍵を書き換えます。 置き場を決められない・開いたタブの置き場も境界の外・その置き場にも置けない票は動かさず、 log に
-`ticket relocate: <id> stays: <理由>` の WARNING を出します。 消すかどうかは人が決めます。
+検査コマンドを後から設定した時のために、 backend は起動のたびに、 境界の外の置き場にある票のうち、 答えを覚えていない票を確かめます
+(`ticket_place_check` と `ticket_write_check` がある時だけ)。 票の file の行をそのまま (= 書いたタブの名前と階層も含めて) 境界の外の
+置き場への書き足しとして `ticket_write_check` に掛け、 断られた票は、 開いたタブの置き場 (`ticket_place_check`、 票に操作者の発話があれば
+`{typed_in}` も) へ file ごと移し、 索引の置き場の鍵を書き換えます。 判定は同時に 8 枚までで、 1 枚終わるたびに結果を覚えます
+(= 途中で backend が止まっても、 判定した分は次の起動で飛ばします)。
+
+動かさずに残した票は、 人が決める票です。 同じ票は同じ答えを出し続けるので、 結果を code で、 状態の置き場の `data` の `ticket_relocate_judged.json` に覚え、
+次の起動では判定せずに飛ばします。 覚えた答えが今も当たるのは、 次の 5 つが全部、 覚えた時と同じな間です。
+
+- 票の file (SHA-256)
+- 番人の規則: `ticket_place_check` と `ticket_write_check` の命令と、 `ticket_places_check` が答える置ける folder の一覧 (= 命令が替わるか、
+  境界が増えて置ける folder が変わると、 全部の票を判定し直します)
+- 開いたタブが、 タブの一覧に居るか
+- 開いたタブの階層の folder
+- 覚えてから 7 日以内であること (= 過ぎると判定し直し、 同じ答えなら log は INFO です)
+
+覚えた file が無い・読めない・形が違う・欄が欠けている・時刻が未来の時は、 その票 (file が読めない時は全部) を覚えていない票として判定し直し、
+log に INFO を 1 行出します。 境界の外の一覧から出た票 (= 移した票・消えた票) の行は、 一覧が空でなく、 最後まで判定し切った起動で消します。
+
+| code | 意味 | 覚える | 人が決める事 |
+|---|---|---|---|
+| `fits` | 境界の外に置いてよい | いいえ (番人の決まりが厳しくなったのを、 次の起動で拾うため) | なし |
+| `moved` | 開いたタブの置き場へ移した | いいえ (一覧から出る) | なし |
+| `outside_boundary` | 開いたタブの置き場が境界の外 | はい | 票は読むだけの記録です。 置き場を番人の設定で決めるか、 外に置いたままにします |
+| `opener_removed` | 開いたタブが一覧に居ない | はい | 置き場を番人が決められません。 人が置き場を決めるか、 読むだけの記録として外に置いたままにします |
+| `place_split` | 開いたタブが読んだ境界が 1 つの置き場に収まらない (`ticket_place_split`) | はい | 境界をまたいだ票です。 人が置き場を決めるか、 外に置いたままにします |
+| `not_fit` | 開いたタブの置き場にも置けないと、 番人が答えた | はい | 票の中身が境界の外へも中へも置けません。 人が扱いを決めます |
+| `judge_failed` | 番人が答えなかった (判定が動かない・`ticket_place_unknown`・例外) | いいえ (次の起動で判定し直します) | 番人の設定と log を直します |
+| `no_file`・`changed_meanwhile` | 票の file が無い・判定の間に変わった | いいえ | なし |
+
+覚えた票の一覧は `tabs ticket stays [--json]` で読めます (`GET /tickets/relocate-stays`)。 1 行が `<code>  <票の id>` で、 無い時は
+何も出さず、 標準エラーにそう言います。 `--json` は backend の答え (`stays` は code ごとの票の id、 `judged_at` は覚えた最新の時刻 (epoch 秒)) をそのまま出します。
 
 ## 件を、 読むタブが読めるかの扱い
 
@@ -203,7 +231,11 @@ backend を 2 台で動かし、 [別の機械のタブへ送る](agent-messages
 
 - `ticket relay: op=show id=… to=<機械> result=ok|down|refused|stopped` (= この機械のタブの読みを、 票の家へ運んだ時)
 - `ticket relayed in: op=show|held|list id=… from=<機械>:<タブ>` (= 別の機械のタブの読みを、 家として受けた時)
-- `ticket relocate: <id> moved|stays …` (= 起動の時の移し)
+- `ticket relocate: <id> moved …` (= 起動の時の移し)
+- `ticket relocate: <id> stays: <理由>` (= WARNING は、 新しく残した票と、 覚えた code と変わった票だけ。 7 日が過ぎて判定し直して同じ code
+  だった票は INFO です。 番人が答えなかった票は毎回 WARNING です)
+- `ticket relocate: <N> kept from earlier judgements (<code> <数>, …); <M> judged` (= 起動の移しの終わりに 1 行。 飛ばした数と code ごとの数、
+  判定した数)
 - `ticket move: created=… existed=… left=…` (= 開いたままの票を Deck の行へ移した時。 [deck.md](deck.md#票から行への移し))
 
 ## 設定

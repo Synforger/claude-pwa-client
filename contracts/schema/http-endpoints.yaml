@@ -1869,6 +1869,28 @@ endpoints:
     implementation: backend/routes/tickets.py
 
   - method: GET
+    path: /tickets/relocate-stays
+    description: "the tickets the start's move left outside every boundary for a person to decide, by the code of the judgement, for `tabs ticket stays`"
+    response:
+      type: object
+      properties:
+        ok:    { type: boolean }
+        stays:
+          type: object
+          description: "the codes outside_boundary / opener_removed / place_split / not_fit, each with the ids of the tickets left for it (sorted); a code with no ticket is not there"
+          additionalProperties: { type: array, items: { type: string } }
+        judged_at: { type: number, nullable: true, description: "the time (epoch seconds) of the newest remembered judgement; null when none is remembered" }
+      required: [ok, stays, judged_at]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "reads what the start's move remembered (data/ticket_relocate_judged.json) and judges nothing; a file that is not there or cannot be read gives an empty stays and a null judged_at"
+      - "only a program on this machine reaches it (403 ticket_local_only for any other)"
+      - "declared before /tickets/{ticket}, which would take `relocate-stays` for an id"
+    implementation: backend/routes/tickets.py
+
+  - method: GET
     path: /tickets/{ticket}
     description: "the ticket as the tab reader may read it (= query: reader = the reading tab's id): every line by time"
     request_query:
