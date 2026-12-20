@@ -19,6 +19,9 @@ TRY_LATER = "try_later"          # it answered that it cannot take it now: keep 
 # message is in flight) and 5xx pass with time.
 _REFUSAL_STATUSES = (400, 403, 404)
 UNKNOWN_RECEIVER = "agent_message_unknown_receiver"
+# Why the operator's words did not go when the other machine's answer does not say (= it is a backend from before they
+# could travel, and took the message without them).
+OPERATOR_SAID_OTHER_MACHINE = "other_machine"
 
 
 def verdict(reply: PeerReply) -> str:
@@ -31,6 +34,17 @@ def verdict(reply: PeerReply) -> str:
     if isinstance(detail, dict) and detail.get("code") == MAY_HAVE_ARRIVED_CODE:
         return UNCONFIRMED
     return REFUSED if reply.status in _REFUSAL_STATUSES else TRY_LATER
+
+
+def words_taken(body: dict, sent: bool) -> dict:
+    """What the sender is told of the operator's words, from the other machine's answer `body`: its `operator_said` (a
+    bool) and, when it left them out, its `operator_said_left_out`. An answer with no bool is a backend that cannot take
+    them: False, and `other_machine` when words were `sent`."""
+    taken = body.get("operator_said")
+    if isinstance(taken, bool):
+        left_out = body.get("operator_said_left_out")
+        return {"operator_said": taken, **({"operator_said_left_out": left_out} if isinstance(left_out, str) else {})}
+    return {"operator_said": False, **({"operator_said_left_out": OPERATOR_SAID_OTHER_MACHINE} if sent else {})}
 
 
 def is_expired(entry: dict, now: float) -> bool:

@@ -29,6 +29,7 @@ main /docs/oauth2-redirect
 main /redoc
 main /healthz
 main /agent-messages/tabs
+main /agent-messages/peer-said/{message_id}
 main /agent-messages/local-tabs
 main /agent-messages/peers
 main /agent-messages/usage-cost

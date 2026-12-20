@@ -81,7 +81,8 @@ Message from another session, relayed by the client (the operator did not type t
   中の `<operator-said>`) も人の発話として入ります。 `!` で打った端末の命令とその出力は人の発話に数えません
 - 画面では、 連絡の吹き出しの上部に引用として出ます
 - 応答の `operator_said` が、 入れたかどうかです。 付けると書いたのに入らなかった時は、 応答の
-  `operator_said_left_out` が理由です。 `tabs send` はこの理由を 1 行で出します
+  `operator_said_left_out` が理由です。 `tabs send` はこの理由を 1 行で出します。 別の機械へ送った時の
+  `operator_said` と `operator_said_left_out` は、 相手の機械の答えをそのまま返した物です
 
   | `operator_said_left_out` | 理由 |
   |---|---|
@@ -90,7 +91,10 @@ Message from another session, relayed by the client (the operator did not type t
   | `refused` | そのコマンドが、 ほかの理由で通さなかった (= 宛先の境界の語や資料の写しに当たった) |
   | `check_failed` | そのコマンドが判定できなかった (= 時間切れ・起動できない・exit 2) |
   | `receiver_unknown` | 宛先の会話がまだ始まっていないので、 コマンドに渡す宛先が無い |
-  | `other_machine` | 別の機械への連絡 |
+  | `peer_not_trusted` | 別の機械へ送った発話を、 相手の機械が受け取らない設定 (= 相手の `agent_message_peers.<こちらの名前>.operator_said` が false)。 本文は届いています |
+  | `peer_unverified` | 別の機械へ送った発話を、 相手の機械が問い返しで確かめられなかった (= 「別の機械から届く連絡」 の節の「問い返して確かめます」)。 本文は届いています |
+  | `bad_operator_said` | 別の機械へ送った発話の項目が、 相手の機械で文字列として読めなかった (= 空白だけ・20000 字を超える)。 本文は届いています |
+  | `other_machine` | 別の機械へ送ったが、 相手の backend が発話を受けない版だった (= 答えに `operator_said` が無い)。 本文は届いています |
 
 人が画面から送った発話には、 この 1 行目は付きません。 Claude の端末への入力を読む外部の道具で
 「人が打った発話」 と「別のタブから届いた連絡」 を分けたい時は、 この 1 行目で見分けられます。
@@ -346,6 +350,7 @@ backend を 2 台の機械で動かしている時、 片方のタブからも�
 | 名前 (= 上の `home`) | 宛先に書く相手の呼び名。 英数字・ハイフン・下線で 32 文字まで。 [別の機械の票](tickets.md#2-台の機械の読み方) を読む時は、 相手の機械の `machine_name` と同じにする |
 | `url` | 相手の backend に、 この機械から届く URL |
 | `address` | 相手の backend からの呼び出しが、 この機械に届く時の接続元。 この接続元から来た連絡だけを、 その相手の物として受け取る |
+| `operator_said` | (任意) 相手が運んでくる人の発話を、 この機械の検査を通した上で封筒に入れてよいか (= bool。 既定は true)。 false の相手の発話は入れず、 送り主へ `peer_not_trusted` を返す。 bool でない値を書いた相手は、 設定の読みで外れる |
 | `accounts` | (任意) この相手と連絡してよいタブの account。 書くと、 送るのも受けるのもその account のタブだけになり、 相手に見せるタブの一覧にも他のタブは出ない。 書かなければ全部のタブ。 見るのはタブの本来の口座 ([口座の逃げ先](account-fallback.md) へ移っている間も変わらない) |
 
 送る時は、 宛先を `相手の名前:タブ` と書きます。
@@ -387,10 +392,38 @@ Message from a session on another machine, relayed by the client (the operator d
 </agent-message>
 ```
 
-- **人の発話は機械を跨ぎません。** `operator_said=true` を付けて送っても、 別の機械への連絡には入りません。
-  受け取った側も、 相手の backend が何を送ってきても `<operator-said>` を書きません。 人の発話を書けるのは
-  それが打たれた機械の backend だけで、 別の機械の backend が「人がこう打った」 と言ってきても、 受け取った側には
-  確かめる手段が無いからです (= 相手の機械に誰かが入っていれば、 その言葉も作れます)
+- **人の発話は、 問い返して確かめ、 両方の機械が判定して初めて機械を跨ぎます。** `operator_said=true` を付けて別の機械へ送ると、
+  - 送る側の backend が、 送り主の記録から発話を読み (= 同じ機械と同じ。 今の作業を始めたのが人の発話でなければ
+    `no_operator_words`)、 `agent_message_operator_check` を `{session}` = `相手の名前:タブ` (= 本文の検査と同じ書き方)、
+    送り主の名前つきで流します。 通った時だけ、 連絡の `operator_said_text` (str) に載せて運びます
+  - 受ける側の backend は、 **発話を書く前に、 相手に問い返します** (= この節の最後の項目)。 確かめられた時だけ、
+    届いた発話に `agent_message_operator_check` を、 宛先の会話の session id (= 会話がまだ無いタブは、 本文の検査と同じ
+    `tier-tab:<タブの id>`) を `{session}` にして、 送り主の名前なしで流し直します (= `{sender_session}` と、 その直前の
+    `--typed-in` などは外れます。 検査が設定に無い機械では、 同じ機械と同じに通します)。 通った時だけ `<operator-said>` を封筒に
+    書きます。 中身の封筒の形の文字列は、 本文と同じく潰します
+  - 受ける側は答えの `operator_said` (bool) で入れたかを、 入れなかった時は `operator_said_left_out` で理由を返し、
+    送る側はそれをそのまま送り主へ返します。 受ける側の理由は、 同じ機械と同じ語 (`boundary_not_read`・`refused`・
+    `check_failed`・`receiver_unknown`) と、 `bad_operator_said`・`peer_not_trusted`・`peer_unverified` です。 どの理由でも本文は届きます。
+    同じ `message_id` の連絡がもう一度届いた時 (`duplicate`) の答えにも、 最初の答えと同じ `operator_said` と
+    `operator_said_left_out` が入ります。 受け口の log の行にも `operator_said=` と理由が残ります
+  - 送る側の機械の判定は、 宛先の会話が何を読んだかを知りません (= 宛先は別の機械)。 だから**同じ機械より狭く**、
+    宛先がその境界を読んでいても、 境界の語や資料の写しを含む発話は送る側で落ちます (= `refused`)。 広くなることは
+    ありません。 受ける側が検査し直すので、 送る側が通した発話でも、 宛先の会話にとって通らなければ入りません
+  - 相手の backend の答えに `operator_said` が無い (= 発話を受けない古い版) 時は、 入らなかった物として
+    `other_machine` を返します。 相手が眠っていて連絡を預かった時は、 送る側の判定を預ける前に 1 回だけ行い、
+    通った発話は連絡と一緒に預かって (= 答えの `operator_said_kept: true`。 `operator_said` は届くまで false)、
+    送り直す時も同じ発話を送ります。 預かりで遅れて届いた発話にも期限は付けません (= 預かりの寿命は 72 時間で、 その間の発話も
+    人の言葉です)
+  - **相手を信じるかは、 受ける側の設定です。** `agent_message_peers.<相手の名前>.operator_said` が false の相手から
+    届いた発話は、 問い返しも検査もせずに `peer_not_trusted` で入れません (= 本文は届きます)。 既定は true です。 相手が設定に
+    載っている機械は、 下の前提の「信頼できる機械だけのネットワーク」 の中だからです。 相手の機械に誰かが入った疑いがあれば、
+    false にします
+  - **問い返して確かめます。** 接続元の住所だけでは、 相手の機械の別のタブが受け口へ直に打った連絡や、 この機械のタブが
+    `X-Forwarded-For` に相手の住所を書いて打った連絡と、 相手の backend が運んだ連絡を見分けられません。 だから送る側の backend は、
+    発話を載せた連絡ごとに `{message_id, to, from_session, text_sha256, operator_said_text}` を自分の state に書き、 受ける側は
+    相手の設定の `url` へ `GET /agent-messages/peer-said/<message_id>` を打って、 その答えの `to`・`from_session`・本文の
+    sha256 (= UTF-8 の 16 進)・発話が、 届いた連絡と全部一致した時だけ書きます。 一致しない・404・相手が答えない・連絡に
+    `message_id` が無い (= 古い backend) 時は、 書かずに `peer_unverified` です
 - 受け取った Claude も、 端末の入力を読む外部の道具も、 1 行目だけで「この機械の外から来た連絡」 と
   見分けられます。 別の機械から来た連絡を、 人が確かめるまで止めておきたい時は、 この 1 行目で判定してください
 
@@ -400,7 +433,7 @@ Message from a session on another machine, relayed by the client (the operator d
   無いので、 `{session}` には `相手の名前:タブ` (= 宛先に書いたまま) が入ります。 受け取る側では、 自分の機械の
   宛先の会話の session id が入ります
 - 相手の機械のタブで Claude が動いていて受けられるかは、 相手の機械が決めます。 受けられない時の `agent_message_receiver_not_running` などは、 そのまま送り主へ返ります (= 預かりません。 相手の機械は答えているので、 戻るのを待っても変わらないためです)
-- backend どうしの通信に、 この機能は鍵や合言葉を足しません。 **両方の backend が、 信頼できる機械だけの
+- backend どうしの通信に、 この機能は鍵や合言葉を足しません (= 人の発話だけは、 上のとおり問い返しで確かめます)。 **両方の backend が、 信頼できる機械だけの
   ネットワーク (= Tailscale の tailnet など) の中に在ること**が前提です
 
 ### 相手の機械の更新を起こす

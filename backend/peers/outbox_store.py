@@ -1,7 +1,8 @@
 """The messages kept for a machine that did not answer: one file each, `<id>.json` in the outbox folder.
 
 An entry is `{id, peer, to, from_session, from_title, text, kept_at, tries}` (`to` is the tab on that machine, `kept_at`
-is epoch seconds). One file per message means a keep, a delete and a count of tries never rewrite another message.
+is epoch seconds), and `operator_said_text` (the operator's words the sending backend judged, sent again with the message) when
+the sender asked for them and they passed. One file per message means a keep, a delete and a count of tries never rewrite another message.
 
 Used by `peer_send.py` (keeps) and `outbox_flush.py` (lists, counts tries, deletes).
 """

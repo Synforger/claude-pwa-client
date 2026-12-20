@@ -25,7 +25,8 @@ def test_send_says_whether_the_message_hands_work(family, flags, hands_work, ope
 
 @pytest.mark.parametrize("reason, says", [
     ("no_operator_words", "今の作業を始めたのが操作者の発話ではありません"),
-    ("other_machine", "別の機械への連絡には付けません"),
+    ("other_machine", "相手の機械の backend がまだ操作者の発話を受け取れません (本文は届きました)"),
+    ("peer_not_trusted", "相手の機械が、 こちらの機械の操作者の発話を受け取らない設定です (本文は届きました)"),
     ("boundary_not_read", "送ったタブが読んだ境界を宛先が読んでいないため (本文は届きました)"),
     ("refused", "宛先の境界の語か資料の写しに当たったため (本文は届きました)"),
     ("check_failed", "検査が判定できなかったため (本文は届きました)"),
@@ -39,6 +40,16 @@ def test_send_says_why_the_operator_s_words_did_not_go(family, reason, says):
     body.write_text("the title wraps", encoding="utf-8")
     assert family.run("send", "ses_a", str(body), "--operator-said") == 0
     assert "操作者の発話は付きませんでした" in family.out and says in family.out
+
+
+def test_send_says_the_words_go_with_a_message_kept_for_another_machine(family):
+    family.backend.answers["send-body"] = {"ok": True, "outbox": True, "to": "home:notes", "message": "home は眠っています",
+                                           "operator_said": False, "operator_said_kept": True}
+    body = family.work / "body.md"
+    body.write_text("the build is out", encoding="utf-8")
+    assert family.run("send", "ses_a", str(body), "--operator-said") == 0
+    assert "預かりました: home:notes (操作者の発話は相手が受けた時に判定します。 相手の機械が戻ったら届けます" in family.out
+    assert "操作者の発話は付きませんでした" not in family.out
 
 
 @pytest.mark.parametrize("flags", [["--no-work", "--no-work"], ["--quiet"]])

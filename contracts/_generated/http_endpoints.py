@@ -1708,6 +1708,7 @@ class PostAgentMessagesRelayedRequest(BaseModel):
     from_title: str  # 送り主のタブの名前
     from_session: str  # 送り主のタブの id (= 相手の機械での id)
     text: str  # 本文
+    operator_said_text: Optional[str] = None  # 送り主のタブで人が最後に打った発話 (= 送り手の backend が記録から読んだ物。 任意)。 文字列でない物・空白だけの物・20000 字を超える物は 400 にせず本文だけ届け、 理由 bad_operator_said を返す
 
 
 class PostAgentMessagesRelayedResponse(BaseModel):
@@ -1716,7 +1717,8 @@ class PostAgentMessagesRelayedResponse(BaseModel):
     ok: bool
     delivered: Optional[bool] = None
     to: str  # 届け先のタブの id
-    operator_said: bool  # 常に false (= 人の発話は機械を跨がない)
+    operator_said: bool  # 届いた発話を封筒に入れたか (= 発話が無い連絡は false)
+    operator_said_left_out: Optional[str] = None  # 発話が届いたのに入れなかった時の理由: bad_operator_said・peer_not_trusted (= 相手の設定 operator_said が false)・peer_unverified (= 相手が問い返しで認めなかった)・receiver_unknown・check_failed・boundary_not_read・refused
     kept: Optional[bool] = None  # 宛先が口座の止める線で止まっていて動ける口座が無いので、 起こさずに預かったか
 
 
@@ -1724,6 +1726,16 @@ class GetAgentMessagesTabsResponse(BaseModel):
     """GET /agent-messages/tabs response"""
     model_config = ConfigDict(extra="forbid")
     tabs: list[dict[str, Any]]
+
+
+class GetAgentMessagesPeerSaidMessageIdResponse(BaseModel):
+    """GET /agent-messages/peer-said/{message_id} response"""
+    model_config = ConfigDict(extra="forbid")
+    message_id: str  # 連絡の id (= relay の message_id)
+    to: str  # 宛先のタブ (= relay の to。 相手の名前を外した部分)
+    from_session: str  # 送り主のタブの id (= relay の from_session)
+    text_sha256: str  # 本文の UTF-8 の sha256 (= 小文字の hex)
+    operator_said_text: str  # 運んだ人の発話
 
 
 class GetUsageCostResponse(BaseModel):
@@ -2164,6 +2176,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/operator/items/{book}/reorder"): "operator",
     ("main", "POST", "/agent-messages/relayed"): "agent",
     ("main", "GET", "/agent-messages/tabs"): "agent",
+    ("main", "GET", "/agent-messages/peer-said/{message_id}"): "agent",
     ("main", "GET", "/usage-cost"): "agent",
     ("main", "GET", "/agent-messages/usage-cost"): "agent",
     ("main", "GET", "/agent-messages/local-tabs"): "agent",

@@ -30,8 +30,8 @@ export function parseAgentMessage(text) {
   const m = ENVELOPE.exec(trimmed.slice(opening.length).trimStart())
   if (!m) return null
   const remote = opening === AGENT_MESSAGE_REMOTE_OPENING
-  // 人の発話は機械を跨がない。 別の機械からの封筒に同じ形の物が在っても、 本文として出す。
-  const said = remote ? null : OPERATOR_SAID.exec(m[3])
+  // 別の機械からの封筒の先頭の発話は、 受けた機械の backend が検査して書いた物 (= 本文の中の同じ形の物は、 backend が潰して届ける)。
+  const said = OPERATOR_SAID.exec(m[3])
   const body = said ? m[3].slice(said[0].length) : m[3]
   return {
     from: m[1], session: m[2], text: restore(body), operatorSaid: said ? restore(said[1]) : null, remote,

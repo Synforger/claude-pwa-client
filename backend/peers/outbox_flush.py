@@ -27,9 +27,13 @@ logger = logging.getLogger(__name__)
 _locks: dict[str, asyncio.Lock] = {}
 
 
-def _payload(entry: dict) -> dict:
-    return {"to": entry["to"], "from_title": entry["from_title"], "from_session": entry["from_session"],
-            "text": entry["text"], "message_id": entry["id"]}
+def relay_payload(entry: dict) -> dict:
+    """The body of the call that hands a kept message to the other machine. `operator_said` is in it only when the entry
+    carries the operator's words (= an entry kept before they could travel has none). Used for the first hand-over too
+    (`peer_send.py`), so that the words go in the same form every time."""
+    payload = {"to": entry["to"], "from_title": entry["from_title"], "from_session": entry["from_session"],
+               "text": entry["text"], "message_id": entry["id"]}
+    return {**payload, "operator_said_text": entry["operator_said_text"]} if entry.get("operator_said_text") else payload
 
 
 async def flush_peer(name: str) -> None:
@@ -55,12 +59,13 @@ async def flush_peer(name: str) -> None:
 
 async def _send_again(name: str, peer: dict, entry: dict, waiting_tabs: set[str]) -> bool:
     """Send one kept message again. False when the machine did not answer (= stop the flush)."""
-    reply = await call_peer(name, peer, RELAYED_PATH, _payload(entry))
+    reply = await call_peer(name, peer, RELAYED_PATH, relay_payload(entry))
     verdict = outbox_judgement.verdict(reply)
     if verdict == outbox_judgement.DELIVERED:
         outbox_store.remove(entry["id"])
         await peer_health.record_reply(name, peer, reply)
-        await notify_sender(entry, outbox_notice.notice_envelope(outbox_notice.DELIVERED, entry), outbox_notice.DELIVERED)
+        await notify_sender(entry, outbox_notice.notice_envelope(outbox_notice.DELIVERED, entry, answer=reply.body),
+                            outbox_notice.DELIVERED)
         logger.info("kept message %s delivered to %s:%s duplicate=%s tries=%d", entry["id"], name, entry["to"],
                     bool(reply.body.get("duplicate")), entry.get("tries", 0) + 1)
     elif verdict == outbox_judgement.REFUSED:
