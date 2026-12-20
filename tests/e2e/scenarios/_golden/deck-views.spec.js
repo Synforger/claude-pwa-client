@@ -6,7 +6,7 @@
 import { test, expect } from '@playwright/test'
 import { loadDeckSample, readDeckRows, setDue } from '../../helpers/deck-sample.js'
 import { seedSession } from '../../helpers/fixture.js'
-import { openClient } from '../../helpers/pwa.js'
+import { openClient, openDeck } from '../../helpers/pwa.js'
 
 const SID = 'ses_e2echatgld'
 const GOAL = 'Ship Deck'
@@ -36,7 +36,7 @@ const titlesUnder = (page, parentId) => page.locator(`[data-testid=deck-list-row
 async function openDeck(page, request, seat) {
   await seedSession(request, 'e2e-chat-golden')
   await openClient(page, { sid: SID })
-  await page.locator('[data-testid=deck-open-button]').click()
+  await openDeck(page)
   await page.locator(`[data-testid=deck-nav-${seat}]`).click()
 }
 
@@ -147,7 +147,7 @@ test.describe('Deck screens', () => {
     }).toEqual(moved)
     await page.reload()
     await page.locator('[data-testid=chat-input]').waitFor({ state: 'visible' })
-    await page.locator('[data-testid=deck-open-button]').click()
+    await openDeck(page)
     await page.locator('[data-testid=deck-nav-tasks]').click()
     await expect.poll(() => titlesUnder(page, goalId)).toEqual(moved)
   })

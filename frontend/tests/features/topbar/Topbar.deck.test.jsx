@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// The Deck button of the top bar stands between ⭐ and 📋, shows how many rows wait for the operator, and opens the Deck screen.
+// The Deck button of the top bar stands between ⭐ and 📋, shows how many rows wait for the operator, opens the Deck screen, and shuts it when it is pressed again.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, act } from '@testing-library/react'
 
@@ -11,7 +11,7 @@ vi.mock('../../../src/features/deck/useDeckChannel.js', () => ({ useDeckChannel:
 
 import Topbar from '../../../src/features/topbar/Topbar.jsx'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
-import { setActiveId, setSessions } from '../../../src/state/sessions.js'
+import { selectTab, setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
 
 beforeEach(() => {
@@ -53,5 +53,33 @@ describe('the Deck button', () => {
     const { getByTestId } = render(<Topbar />)
     fireEvent.click(getByTestId('deck-open-button'))
     expect(getUiSnapshot().overlays.deck).toBe(true)
+  })
+
+  it('shuts the Deck screen when it is pressed while the screen is open, and looks pressed for as long as the screen is open', () => {
+    const { getByTestId } = render(<Topbar />)
+    const deck = getByTestId('deck-open-button')
+    expect(deck.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(deck)
+    expect(getUiSnapshot().overlays.deck).toBe(true)
+    expect(deck.getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(deck)
+    expect(getUiSnapshot().overlays.deck).toBe(false)
+    expect(deck.getAttribute('aria-pressed')).toBe('false')
+    // the screen opened by something else (an extension closes it, a window read again opens it) is what the button follows
+    act(() => setOverlay('deck', true))
+    expect(deck.getAttribute('aria-pressed')).toBe('true')
+    act(() => setOverlay('extensionOpen', 'board'))
+    expect(deck.getAttribute('aria-pressed')).toBe('false')
+    act(() => setOverlay('extensionOpen', null))
+  })
+
+  it('shuts when another tab is chosen', () => {
+    setSessions([{ id: 'ses_claude', agent_id: 'agent_a', title: 'Desk', created_at: 2 }, { id: 'ses_other', agent_id: 'agent_a', title: 'Other', created_at: 3 }])
+    const { getByTestId } = render(<Topbar />)
+    fireEvent.click(getByTestId('deck-open-button'))
+    expect(getUiSnapshot().overlays.deck).toBe(true)
+    act(() => selectTab('ses_other'))
+    expect(getUiSnapshot().overlays.deck).toBe(false)
+    expect(getByTestId('deck-open-button').getAttribute('aria-pressed')).toBe('false')
   })
 })

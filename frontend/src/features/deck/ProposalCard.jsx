@@ -2,10 +2,10 @@
 // gave it; a bundle made before there was one names the titles of its first rows and how many rows it adds, moves and cancels instead), under it those counts and the places the
 // rows land in, who put it forward (the tier and the tab's title, never the tab's id), why and out of what conversation, and the "Talk ›" to that
 // conversation, always: to the tab that put it forward, or to the tab of its tier when that tab is gone (the backend decides which, no fork is made; the sentence
-// of the proposal is only written in the input field). Beside it, always, the head has "Pass" (decide the whole bundle by what it recommends) and "Take back",
-// each opening a box for a sentence under the buttons (it may be empty): sending decides or takes back with the sentence, which is kept in the record of the rows and
-// told to the tab that put the proposal forward. The ▸ opens the tree of what it would do, drawn with the parts of the list (ProposalTree). The rows of no proposal stand in one card of their own,
-// whose heading says so, and have "Pass" only, which decides at once (there is no tab to say a sentence to). A proposal of the other machine has the same buttons: its decision is carried to
+// of the proposal is only written in the input field). Beside it, always, the head has "Pass" (decide the whole bundle by what it recommends) and "Take back", and one line
+// for a sentence (it may be empty; under the buttons when the card is narrow): a press decides or takes back at once, with the sentence in the line (trimmed) if there is one, which is kept
+// in the record of the rows and told to the tab that put the proposal forward. There is no second step and no undo; a bundle taken back stays as a row that says so. The ▸ opens the tree of what it would do, drawn with the parts of the list (ProposalTree). The rows of no proposal stand in one card of their own,
+// whose heading says so, and have "Pass" only, which decides at once with no line (there is no tab to say a sentence to). A proposal of the other machine has the same buttons: its decision is carried to
 // that machine, which writes it in its book and tells its tab (proposalDecide.js); a machine that does not answer is said in the card and nothing is written.
 
 import { useState } from 'react'
@@ -28,9 +28,6 @@ const FORK_MARK = '⑂'
 const COUNT_ORDER = ['add', 'move', 'cancel', 'edit']
 // how many row titles the heading of a bundle with no sentence names
 const UNTITLED_SHOWN = 2
-
-const DECIDE = 'decide'
-const WITHDRAW = 'withdraw'
 
 /** "足す 3・移す 1": what the bundle does, each kind it has. */
 function countsText(entries, t) {
@@ -60,9 +57,9 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
   const [deciding, setDeciding] = useState(false)
   const [withdrawing, setWithdrawing] = useState(false)
   const [error, setError] = useState(null)
-  // Which of the two buttons of the head is open with its box for a sentence (none when shut), and the sentence
-  const [composing, setComposing] = useState(null)
+  // The sentence in the line of the head: it stays when a decision is refused
   const [note, setNote] = useState('')
+  const busy = deciding || withdrawing
   const counts = countsText(bundle.entries, t)
   const heading = loose ? t('deck.proposal_loose_title', { count: bundle.entries.length }) : bundle.summary || untitledText(bundle.entries, counts, t)
   const { go, opening, error: openError } = useGoToConversation(counterpart, null, loose ? null : { book: bundle.book, id: bundle.id }, proposalPrefill(bundle, heading, t))
@@ -114,12 +111,6 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
     }
   }
 
-  // The rows of no proposal have no tab to say a sentence to: their "Pass" decides at once. A button of a proposal opens its box; the same button again shuts it.
-  const press = (kind) => {
-    if (loose) return decide()
-    setComposing(composing === kind ? null : kind)
-  }
-
   const shown = error || openError
   return (
     <article className="deck-proposal" data-testid="deck-proposal" data-book={bundle.book} data-proposal={bundle.id ?? ''} data-machine={bundle.machine || undefined}>
@@ -129,8 +120,9 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
         <span className="deck-proposal-actions" data-testid="deck-proposal-actions">
           {!bundle.machine && go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
           {bundle.machine && bundle.talk_url && <a className="deck-turn-link" href={bundle.talk_url} target="_blank" rel="noopener noreferrer" data-testid="deck-proposal-talk-there">{t('deck.turn_go')}</a>}
-          <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} aria-expanded={loose ? undefined : composing === DECIDE} onClick={() => press(DECIDE)} data-testid="deck-proposal-decide">{t('deck.proposal_decide')}</button>
-          {!loose && <button type="button" className="deck-turn-button" disabled={withdrawing} aria-expanded={composing === WITHDRAW} onClick={() => press(WITHDRAW)} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
+          <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={busy} onClick={decide} data-testid="deck-proposal-decide">{t('deck.proposal_decide')}</button>
+          {!loose && <button type="button" className="deck-turn-button" disabled={busy} onClick={withdraw} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
+          {!loose && <ProposalNote value={note} busy={busy} onChange={setNote} t={t} />}
         </span>
         <span className="deck-proposal-meta">
           {(bundle.summary || loose) && counts && <span data-testid="deck-proposal-counts">{counts}</span>}
@@ -141,9 +133,6 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
         {bundle.reason && <span className="deck-proposal-reason" data-testid="deck-proposal-reason">{t('deck.proposal_reason_line', { text: bundle.reason })}</span>}
         {bundle.context && <span className="deck-proposal-context" data-testid="deck-proposal-context">{t('deck.proposal_context_line', { text: bundle.context })}</span>}
       </div>
-      {composing && !loose && (
-        <ProposalNote kind={composing} value={note} busy={deciding || withdrawing} onChange={setNote} onSend={composing === DECIDE ? decide : withdraw} onCancel={() => setComposing(null)} t={t} />
-      )}
       {open && (
         <div className="deck-proposal-body" data-testid="deck-proposal-body">
           <ProposalTree bundle={bundle} t={t} />

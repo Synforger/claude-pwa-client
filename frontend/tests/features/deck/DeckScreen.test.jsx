@@ -94,11 +94,12 @@ describe('the count and the close', () => {
     expect(screen.getByTestId('deck-nav-count').textContent).toBe('3')
   })
 
-  it('closes with ✕ and with Escape', () => {
-    render(<DeckScreen />)
-    fireEvent.click(screen.getByTestId('deck-close'))
-    expect(getUiSnapshot().overlays.deck).toBe(false)
-    act(() => setOverlay('deck', true))
+  it('has no bar and no ✕ of its own, begins at its top edge, and closes with Escape (the Deck button of the top bar shuts it too)', () => {
+    const { container } = render(<DeckScreen />)
+    expect(screen.queryByTestId('deck-close')).toBeNull()
+    expect(screen.queryByTestId('deck-heading')).toBeNull()
+    expect(container.querySelector('.modal-header')).toBeNull()
+    expect(screen.getByTestId('deck-screen').firstElementChild.className).toContain('deck-columns')
     fireEvent.keyDown(window, { key: 'Escape' })
     expect(getUiSnapshot().overlays.deck).toBe(false)
   })

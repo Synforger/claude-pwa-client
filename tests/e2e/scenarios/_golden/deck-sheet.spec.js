@@ -6,7 +6,7 @@ import { test, expect } from '@playwright/test'
 import { declareSheetEventDeckBook, dropSheetEventDeckBook, loadDeckSample, readDeckRows } from '../../helpers/deck-sample.js'
 import { seedSession } from '../../helpers/fixture.js'
 import { findOverflows } from '../../helpers/overflow.js'
-import { openClient } from '../../helpers/pwa.js'
+import { openClient, openDeck } from '../../helpers/pwa.js'
 
 const SID = 'ses_e2echatgld'
 const GOAL = 'Ship Deck'
@@ -30,7 +30,7 @@ const fieldOf = (page, name) => sheet(page).locator(`[data-testid=deck-sheet-fie
 async function openDeck(page, request, seat) {
   await seedSession(request, 'e2e-chat-golden')
   await openClient(page, { sid: SID })
-  await page.locator('[data-testid=deck-open-button]').click()
+  await openDeck(page)
   await page.locator(`[data-testid=deck-nav-${seat}]`).click()
 }
 

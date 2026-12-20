@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test'
 import { bringBackSampleDeckBook, declareProposalsDeckBook, dropProposalsDeckBook, holdBackSampleDeckBook } from '../../helpers/deck-sample.js'
 import { seedSession } from '../../helpers/fixture.js'
 import { findOverflows } from '../../helpers/overflow.js'
-import { openClient } from '../../helpers/pwa.js'
+import { openClient, openDeck } from '../../helpers/pwa.js'
 
 const SID = 'ses_e2echatgld'
 const WIDTHS = [390, 1280]
@@ -25,7 +25,7 @@ async function openProposals(page, request, width) {
   await seedSession(request, 'e2e-chat-golden')
   await page.setViewportSize({ width, height: HEIGHT })
   await openClient(page, { sid: SID })
-  await byId(page, 'deck-open-button').click()
+  await openDeck(page)
   await byId(page, 'deck-screen').waitFor({ state: 'visible' })
   await byId(page, 'deck-nav-your_turn').click()
 }

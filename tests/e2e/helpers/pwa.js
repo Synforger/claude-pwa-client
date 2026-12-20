@@ -57,3 +57,11 @@ export async function openOtherFolder(page) {
 export function sessionUrl(sid) {
   return `/?ses=${encodeURIComponent(sid)}`
 }
+
+// Opens the Deck screen by the Deck button of the top bar and waits for the screen. The button shuts the screen when it is pressed while the screen is open, and a window that is read
+// again comes back to the screen it had open, so the button is pressed only when it does not look pressed (`aria-pressed`).
+export async function openDeck(page) {
+  const button = page.locator('[data-testid=deck-open-button]')
+  if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click()
+  await page.locator('[data-testid=deck-screen]').waitFor({ state: 'visible' })
+}
