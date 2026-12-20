@@ -49,7 +49,7 @@ tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / 
 tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each with  --proposal <name> --summary "what it does" --reason "why" --context <text|@file>
                                        put it forward as a proposal for the operator to decide instead of writing it (below). A bundle that
                                        is not there yet needs all three texts; the second row put into it needs none
-tabs deck proposals [--book B]         the proposals of this tab that are not decided yet
+tabs deck proposals [--book B]         the proposals of this tab that are not decided yet; each row shows its entry number (`+ 項目 43  personal#332 ...`), the N of `decide --entry N`
 tabs deck withdraw <proposal id>       take back a proposal this tier put forward (`2` or `personal/2`, as `proposals` prints it)
 tabs deck decide <proposal id> [--entry N] --operator-said | --operator-quote <words>   decide a proposal on the operator's own words
 tabs deck outlook                      each account's 7-day window: what is due in it, what it costs, what is left
@@ -134,7 +134,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   reason of the cancel and, in a new bundle, of the bundle too. A proposal rests on no word of the operator's (`--operator-said` is refused with it). The operator decides the whole bundle,
   or one row at a time; you are told once all of it is decided (`<deck-notice kind="decided" ...>`). If they disagree they say so in this conversation. `proposals`
   lists your tier's that are still open, and `withdraw <proposal id>` takes one back (a tab of the tier that put it forward can, no other; a bundle that holds a provisional goal too).
-  When the operator says in the chat to go with the recommendations, decide with their words: `decide <proposal id> --operator-said` (or `--operator-quote <words>`, one entry with `--entry N`); without their words it is refused.
+  When the operator says in the chat to go with the recommendations, decide with their words: `decide <proposal id> --operator-said` (or `--operator-quote <words>`, one entry with `--entry N`); without their words it is refused. `N` is the entry number `proposals` prints after `項目`, not the place of the row in the bundle. If a row cannot be written, `decide` tries every entry and refuses once with all of them: each refusal word is followed by the rows and entries it is about, `missing_field:purpose (personal#85 項目 43, personal#86 項目 44)`. Nothing is written until none is refused, so mend those rows and decide again, or decide only the entries that pass with `--entry`.
 - **A deadline is a promise.** Every write that puts one names whom it was promised to (`deadline_with`; without it
   `deadline_with_required`), and putting, moving or removing one is on the operator's words (line 3 above). A due day you may move.
 - **Name a holder a tab answers to.** An `--assignee`, `--owner` or counterpart that is none of `me`, `operator`, a tier id, or a tab's id or

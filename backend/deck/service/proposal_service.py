@@ -1,13 +1,14 @@
 """Proposals: a tab puts a change forward for the operator instead of writing it (`propose_change`), takes a proposal back (`withdraw`),
 and the operator decides it, all of it or one entry at a time (`decide`, `decide_entry`): a row put forward as provisional is
 confirmed, a change that was only recorded is written then. A decision is one transaction: if any entry of it is refused, none is
-written. Called by the HTTP and command mouths.
+written, and the refusal says every fault of the bundle at once (each code with the rows and entries it is about). Called by the HTTP and
+command mouths.
 """
 from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from typing import Any, Mapping
+from typing import Any, Callable, Mapping
 
 from backend.deck.item import Item
 from backend.deck.notice import Notice
@@ -68,18 +69,19 @@ def parent_not_found(connection: sqlite3.Connection, changes: Mapping[str, Any])
     return parent is not None and item_rows.get(connection, parent) is None
 
 
-def decide(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: str | None = None) -> Decision:
+def decide(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: str | None = None, book: str = "") -> Decision:
     """Decide the whole proposal by what it recommends: confirm every row put forward and write every change. The entries that are live
-    are all written in one transaction, or none is (the refusal of the first that cannot be written is raised)."""
-    return _decide(database, writer, proposal_id, None, at)
+    are all written in one transaction, or none is. Every entry that cannot be written is tried, and the refusal names all of them
+    (`book` is the name of the book, said in front of each row's number)."""
+    return _decide(database, writer, proposal_id, None, at, book)
 
 
-def decide_entry(database: DeckDatabase, writer: Writer, proposal_id: int, entry_id: int, *, at: str | None = None) -> Decision:
+def decide_entry(database: DeckDatabase, writer: Writer, proposal_id: int, entry_id: int, *, at: str | None = None, book: str = "") -> Decision:
     """Decide one entry of a proposal."""
-    return _decide(database, writer, proposal_id, entry_id, at)
+    return _decide(database, writer, proposal_id, entry_id, at, book)
 
 
-def _decide(database: DeckDatabase, writer: Writer, proposal_id: int, only: int | None, at: str | None) -> Decision:
+def _decide(database: DeckDatabase, writer: Writer, proposal_id: int, only: int | None, at: str | None, book: str) -> Decision:
     now = database.stamp(at)
     with database.transaction() as connection:
         bundle = proposal_rows.get_proposal(connection, proposal_id)
@@ -89,30 +91,61 @@ def _decide(database: DeckDatabase, writer: Writer, proposal_id: int, only: int 
         if only is not None and not entries:
             raise Refused(["not_found:proposal_entry"])
         settled = 0
+        faults: dict[str, list[str]] = {}
         for entry in entries:
             item = item_rows.get(connection, entry.item_id)
             if item is None or not entry_is_live(entry, item):
                 continue
-            _write_entry(connection, now, writer, entry, item)
+            try:
+                _write_entry(connection, now, writer, entry, item)
+            except Refused as error:
+                for code in error.codes:
+                    faults.setdefault(code, []).append(f"{book}#{item.id} 項目 {entry.id}")
+                continue
             settled += 1
+        if faults:
+            raise Refused(list(faults), faults)
         left = _live_count(connection, proposal_id)
         notices = (Notice(NoticeKind.DECIDED, bundle.tab, _first_item(connection, proposal_id), bundle.name),) if settled and not left else ()
         return Decision(bundle, settled, left, notices)
 
 
 def _write_entry(connection: sqlite3.Connection, now: str, writer: Writer, entry: ProposalEntry, item: Item) -> None:
+    """Write one entry. Its steps (the fields, the parent, the cancel) are each tried even when an earlier one is refused, so that the
+    refusal of the decision names everything the entry lacks; the refused entry is raised as one `Refused` with all its codes."""
     if entry.kind is EntryKind.ADD:
-        item_service.move_within(connection, now, writer, item.id or 0, State.TODO)
+        _undone_when_refused(connection, lambda: item_service.move_within(connection, now, writer, item.id or 0, State.TODO))
         return
     left = changes_left(entry, item)
     fields = {name: value for name, value in left.items() if name in CHANGE_FIELDS and name != "parent_id"}
+    steps = []
     if fields:
-        item_service.update_within(connection, now, writer, item.id or 0, fields)
+        steps.append(lambda: item_service.update_within(connection, now, writer, item.id or 0, fields))
     if "parent_id" in left:
-        item_service.reparent_within(connection, now, writer, item.id or 0, left["parent_id"])
+        steps.append(lambda: item_service.reparent_within(connection, now, writer, item.id or 0, left["parent_id"]))
     if CANCEL in left:
-        item_service.move_within(connection, now, writer, item.id or 0, State.CANCELLED, left[CANCEL])
+        steps.append(lambda: item_service.move_within(connection, now, writer, item.id or 0, State.CANCELLED, left[CANCEL]))
+    codes: list[str] = []
+    for step in steps:
+        try:
+            _undone_when_refused(connection, step)
+        except Refused as error:
+            codes += [code for code in error.codes if code not in codes]
+    if codes:
+        raise Refused(codes)
     proposal_rows.settle(connection, entry.id, now)
+
+
+def _undone_when_refused(connection: sqlite3.Connection, step: Callable[[], object]) -> None:
+    """Run `step`; if it is refused, what it had written is undone before the refusal goes on (a savepoint inside the decision's transaction)."""
+    connection.execute("SAVEPOINT entry_step")
+    try:
+        step()
+    except Refused:
+        connection.execute("ROLLBACK TO entry_step")
+        raise
+    finally:
+        connection.execute("RELEASE entry_step")
 
 
 def withdraw(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: str | None = None) -> int:

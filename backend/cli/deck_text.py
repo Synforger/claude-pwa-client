@@ -99,7 +99,8 @@ def review_text(body: dict[str, Any]) -> str:
 
 def proposals_text(body: dict[str, Any]) -> str:
     """The proposals of the tab, one bundle after another: its number, name and summary (a bundle made before it was kept: what it holds), its
-    reason and context, then each row put forward (`+`) or change (`~`). The answer of `--count-missing-summary` is the one number, said in a line."""
+    reason and context, then each row put forward (`+`) or change (`~`), each with the number of its entry (`項目 43`, the value
+    `decide --entry` takes; a provisional row in no bundle has none). The answer of `--count-missing-summary` is the one number, said in a line."""
     if "count" in body:
         return f"要約の無い束: {body['count']}"
     lines: list[str] = []
@@ -110,7 +111,8 @@ def proposals_text(body: dict[str, Any]) -> str:
         if bundle.get("context"):
             lines += [f"  会話: {line}" for line in bundle["context"].splitlines()]
         for entry in bundle["entries"]:
-            row = f"{entry['item']['book']}#{entry['item']['id']}  {LEVEL_WORDS.get(entry['item']['level'], entry['item']['level'])}  {entry['item']['title']}"
+            number = f"項目 {entry['id']}  " if entry.get("id") is not None else ""
+            row = f"{number}{entry['item']['book']}#{entry['item']['id']}  {LEVEL_WORDS.get(entry['item']['level'], entry['item']['level'])}  {entry['item']['title']}"
             if entry["kind"] == "add":
                 lines.append(f"  + {row}")
                 continue

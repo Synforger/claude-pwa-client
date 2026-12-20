@@ -91,7 +91,7 @@ def test_a_tab_puts_work_forward_and_takes_it_back_with_the_words_against_the_re
     code, out, err = _run(call, capsys, "set", str(ids["task"]), "--title", "Renamed", "--proposal", "map")
     assert (code, err) == (0, "") and out.startswith("提案しました  (束 ")
     code, out, err = _run(call, capsys, "proposals")
-    assert code == 0 and "map" in out and "asked for a map" in out and "  + personal#" in out and "title: Task → Renamed" in out
+    assert code == 0 and "map" in out and "asked for a map" in out and "  + 項目 " in out and "  ~ 項目 " in out and "title: Task → Renamed" in out
     bundle = int(out.split("/")[1].split()[0])
     assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["title"] == "Task"
     code, out, err = _run(call, capsys, "withdraw", str(bundle))
@@ -114,6 +114,24 @@ def test_a_tab_decides_its_proposal_on_the_operators_words_against_the_real_door
     code, out, err = _run(call, capsys, "decide", bundle, "--operator-quote", "put them all in")
     assert (code, err) == (0, "") and out.startswith("提案を決めました  (書いた項目: 1、 まだ決まっていない項目: 0)")
     assert _run(call, capsys, "proposals")[1] == "決まっていない提案はありません\n"
+
+
+def test_a_decision_refused_for_rows_says_them_with_their_entries_and_proposals_shows_the_entry_numbers(deck_env, monkeypatch, capsys) -> None:
+    call = _through(deck_env, "ses_deck", monkeypatch)
+    ids = make_tree(deck_env)
+    for title in ("Bare one", "Bare two"):
+        deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "s", "context": "c",
+                                                                    "fields": {"level": "task", "parent_id": ids["project"], "title": title}})
+    code, out, err = _run(call, capsys, "proposals")
+    numbers = [line.split()[2] for line in out.splitlines() if line.startswith("  + 項目 ")]
+    assert code == 0 and len(numbers) == 2
+    bundle = int(out.split("/")[1].split()[0])
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: True)
+    code, out, err = _run(call, capsys, "decide", str(bundle), "--operator-quote", "go")
+    assert code == 1 and out == ""
+    assert all(f"項目 {number}" in err for number in numbers) and err.count("personal#") >= 2 and "missing_field:" in err
+    code, out, err = _run(call, capsys, "decide", str(bundle), "--entry", "9999", "--operator-quote", "go")
+    assert code == 1 and "not_found:proposal_entry" in err and "項目 N" in err
 
 
 def test_a_row_is_named_by_its_number_or_by_its_book_and_number() -> None:

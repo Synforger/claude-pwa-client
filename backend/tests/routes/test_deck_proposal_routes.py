@@ -118,6 +118,24 @@ def test_a_decision_that_the_rules_refuse_writes_nothing_and_says_which_field_is
     assert [entry["item"]["state"] for entry in _proposals(deck_env)[0]["entries"]] == ["provisional", "provisional"]
 
 
+def test_a_refused_decision_says_every_refused_row_and_entry_in_one_answer_and_leaves_the_codes_plain(deck_env):
+    ids = make_tree(deck_env)
+    _row(deck_env, ids, "Fine")
+    for title in ("Bare one", "Bare two"):
+        made = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
+            "level": "task", "parent_id": ids["project"], "title": title}})
+        assert made.status_code == 200
+    (bundle,) = _proposals(deck_env)
+    bare = {entry["item"]["title"]: entry for entry in bundle["entries"] if entry["item"]["title"].startswith("Bare")}
+    refused = deck_env.screen.post(f"/deck/operator/proposals/personal/{bundle['id']}/decide")
+    detail = refused.json()["detail"]
+    code = next(code for code in detail["params"]["codes"] if code.startswith("missing_field"))
+    assert code in detail["params"]["codes"] and " (" not in code
+    where = [f"personal#{entry['item']['id']} 項目 {entry['id']}" for entry in bare.values()]
+    assert detail["params"]["rows"][code] == where
+    assert f"{code} ({', '.join(where)})" in detail["message"] and "--entry <項目の番号>" in detail["message"]
+
+
 def test_a_tab_takes_a_proposal_back_and_only_the_tab_that_put_it_forward(deck_env):
     ids = make_tree(deck_env)
     row = _row(deck_env, ids, "Map screen").json()
