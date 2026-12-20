@@ -42,9 +42,18 @@ def test_a_quote_of_what_the_operator_typed_is_found_whatever_the_white_space(tm
 
 
 @pytest.mark.parametrize("quote", ["", "  ", "ab", " a "])
-def test_a_quote_too_short_to_say_anything_is_not_found(tmp_path, monkeypatch, quote) -> None:
+def test_a_short_part_of_an_utterance_is_not_found(tmp_path, monkeypatch, quote) -> None:
     record(tmp_path, monkeypatch, [human("a b c all of it")])
     assert not operator_words.operator_quote_is_said("ses_a", quote)
+
+
+def test_a_short_answer_is_quoted_only_when_it_is_a_whole_utterance(tmp_path, monkeypatch) -> None:
+    record(tmp_path, monkeypatch, [human("はい、そこは後で考える"), assistant("はい")])
+    assert not operator_words.operator_quote_is_said("ses_a", "はい")
+    record(tmp_path, monkeypatch, [human("はい\n"), assistant("done"), carried("OK"), human("その先は後で")])
+    assert operator_words.operator_quote_is_said("ses_a", " はい ")
+    assert operator_words.operator_quote_is_said("ses_a", "OK")
+    assert not operator_words.operator_quote_is_said("ses_a", "後で")
 
 
 def test_what_the_tab_said_itself_is_not_the_operators_words(tmp_path, monkeypatch) -> None:

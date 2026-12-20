@@ -26,7 +26,8 @@ def ask_item(database: DeckDatabase, writer: Writer, task_id: int, *, question: 
              due: str | None, conclusion: str | None = None, needs_human: bool = False, at: str | None = None) -> ChangeResult:
     """Put `question` to the operator on the task `task_id`: the task waits on them with the question as its condition, the recommendation, the
     candidates and the conclusion it is asked with, the writer's tab as its counterpart, and `due` as the day the answer is due (the task's own
-    `due` stays). A question that only a human may answer (`needs_human`) is closed by the operator's words alone. Raises `Refused`
+    `due` stays). A question that only a human may answer (`needs_human`) is closed by the operator's own write or a quote of them alone,
+    and the flag stays on a task that is asked again before a human answered it. Raises `Refused`
     (`not_found`, `ask_under_not_task`, `already_asking`, `already_waiting:<whom>`, `not_askable:<state>`, `missing_field:<name>`)."""
     now = database.stamp(at)
     with database.transaction() as connection:
@@ -37,7 +38,7 @@ def ask_item(database: DeckDatabase, writer: Writer, task_id: int, *, question: 
         after = before.with_changes(
             state=State.WAITING, waiting_on=OPERATOR, wait_condition=question.strip(), recommendation=recommendation.strip(),
             candidates=tuple(part.strip() for part in candidates if part.strip()), conclusion=(conclusion or "").strip() or None,
-            counterpart_tab=writer.id, needs_human=needs_human, question_due=due, answer=None, updated_at=now)
+            counterpart_tab=writer.id, needs_human=needs_human or before.needs_human, question_due=due, answer=None, updated_at=now)
         _write(connection, now, writer, before, after, parent)
         return ChangeResult(after)
 
@@ -50,7 +51,7 @@ def answer_question(database: DeckDatabase, writer: Writer, task_id: int, answer
     now = database.stamp(at)
     with database.transaction() as connection:
         before, parent = _load(connection, task_id)
-        problems = answer_problems(before, answers_for_human=writer.answers_for_human) or _asker_problems(before, writer)
+        problems = answer_problems(before, answers_human_row=writer.answers_human_row) or _asker_problems(before, writer)
         if problems:
             raise Refused(problems)
         started = parse_time(now)

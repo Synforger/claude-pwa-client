@@ -59,12 +59,12 @@ def ask_problems(task: Item, *, question: str, recommendation: str, candidates: 
     return problems + (["invalid_date:question_due"] if not is_blank(due) and not is_valid_date(due) else [])
 
 
-def answer_problems(task: Item, *, answers_for_human: bool) -> list[str]:
+def answer_problems(task: Item, *, answers_human_row: bool) -> list[str]:
     """The codes of everything that stops the question of `task` from being answered: it asks nothing now (`not_asking`), or only a human may
-    answer it and the write carries no word of the operator's (`human_answer_required`)."""
+    answer it and the write is neither the operator's own nor one that quotes them (`human_answer_required`)."""
     if not waits_on_operator(task) or task.state in CLOSED_STATES:
         return ["not_asking"]
-    return [] if answers_for_human or not task.needs_human else ["human_answer_required"]
+    return [] if answers_human_row or not task.needs_human else ["human_answer_required"]
 
 
 def answered_at(events: Sequence[Event]) -> datetime | None:

@@ -2,11 +2,12 @@
 move, the parent and the writer, and answers with the codes of what is wrong, an empty list when the move may go.
 
 The moves: a provisional row leaves only by the operator's hand or on the operator's own words (a tab may still cancel its own mistake), a task is done
-only with its proof, a row that needs a human answer is done only by a human write, a project is closed by its owner, a
+only with its proof, a row that needs a human answer is done only by a human write or one that quotes the operator, a project is closed by its owner, a
 task by its assignee, a goal by the operator (a goal still provisional is only a proposal, so a tab may cancel it), a row that still names whom it waits on is not done, a row whose dependency is
 not closed is neither taken up nor done, a row is cancelled only with a reason, a task or subtask enters `doing` only with
 its estimates and `done` only with its actuals, and a standing row is closed only when no open row is left below it.
-Used by `service/item_service.py`.
+Going back to provisional has its own rule, `back_problems`: a row that is not closed goes back on the operator's words, by the tab that holds it, and
+nothing but its state changes. Used by `service/item_service.py`.
 """
 from __future__ import annotations
 
@@ -28,6 +29,10 @@ ALLOWED_MOVES: dict[State, frozenset[State]] = {
 }
 
 
+# The states a row may be put back to provisional from (a row that is done or cancelled is closed, and one that is provisional is there already).
+BACKABLE_STATES = frozenset({State.TODO, State.DOING, State.WAITING, State.SOMEDAY})
+
+
 def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer, prerequisites: Sequence[Item] = (),
                   open_below: Sequence[Item] = ()) -> list[str]:
     """The codes of everything wrong with moving `before` to `after` (the same row with the new state and what the move
@@ -47,7 +52,7 @@ def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer
 def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]:
     if before.state is State.PROVISIONAL and after.state is not State.CANCELLED and not writer.answers_for_human:
         return ["operator_only:confirm_provisional"]
-    if after.state is State.DONE and before.needs_human and not writer.answers_for_human:
+    if after.state is State.DONE and before.needs_human and not writer.answers_human_row:
         return ["human_answer_required"]
     if after.state is State.DONE and not writer.is_human and not _may_close(before, writer):
         return [f"not_the_closer:{before.level.value}"]
@@ -80,3 +85,18 @@ def _may_close(item: Item, writer: Writer) -> bool:
             return True
         return item.assignee == OPERATOR and item.counterpart_tab is not None and writer.id == item.counterpart_tab
     return False
+
+
+def back_problems(item: Item, writer: Writer) -> list[str]:
+    """The codes of what is wrong with putting `item` back to provisional by `writer`: a row that is closed, a standing row (which says nothing the
+    operator has to decide), a write that carries no word of the operator's, and a tab that does not hold the row (its assignee's or its owner's
+    tier; a goal is held by no tab and any may). Only the state moves, so no field is judged."""
+    if item.state in CLOSED_STATES:
+        return ["back_row_closed"]
+    if item.permanent_key is not None:
+        return ["permanent_cannot_go_back"]
+    if not writer.answers_for_human:
+        return ["needs_approval:back_to_provisional"]
+    if not writer.is_human and item.level is not Level.GOAL and (writer.tier is None or writer.tier not in (item.assignee, item.owner)):
+        return ["not_your_row:back_to_provisional"]
+    return []

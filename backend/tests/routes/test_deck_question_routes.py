@@ -116,14 +116,36 @@ def test_a_task_that_asks_nothing_is_not_answered_and_a_second_question_empties_
     assert [entry["item"]["id"] for entry in turn["open"]] == [ids["task"]] and turn["answered"] == []
 
 
+def test_a_question_asked_again_without_the_flag_still_wants_a_human_until_a_human_has_answered(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "no, keep it")
+    row = f"/deck/items/personal/{ids['task']}"
+    _ask(deck_env, ids["task"], needs_human=True)
+    assert deck_env.client.patch(row, json={"tab": "ses_deck", "changes": {"waiting_on": None}}).status_code == 200
+    _ask(deck_env, ids["task"])
+    assert _item(deck_env, ids["task"])["needs_human"] is True
+    refused = deck_env.client.post(f"{row}/answer", json={"tab": "ses_deck", "answer": "no"})
+    assert _error(refused) == (403, "deck_refused") and "human_answer_required" in _codes(refused)
+    assert deck_env.client.post(f"{row}/answer", json={"tab": "ses_deck", "answer": "no", "operator_quote": "no, keep it"}).status_code == 200
+    _ask(deck_env, ids["task"])
+    assert _item(deck_env, ids["task"])["needs_human"] is False
+
+
 def test_the_tab_that_asked_writes_the_answer_the_operator_gave_it_and_a_human_only_question_wants_their_words(deck_env, monkeypatch):
     ids = make_tree(deck_env)
-    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "no, keep it")
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "tidy the notes")
+    monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "no, keep it")
     _ask(deck_env, ids["task"], needs_human=True)
     answer = f"/deck/items/personal/{ids['task']}/answer"
     refused = deck_env.client.post(answer, json={"tab": "ses_deck", "answer": "no"})
     assert _error(refused) == (403, "deck_refused") and "human_answer_required" in _codes(refused)
-    done = deck_env.client.post(answer, json={"tab": "ses_deck", "answer": "no", "operator_said": True})
+    unrelated = deck_env.client.post(answer, json={"tab": "ses_deck", "answer": "no", "operator_said": True})
+    assert _error(unrelated) == (403, "deck_refused") and "human_answer_required" in _codes(unrelated)
+    row = _item(deck_env, ids["task"])
+    assert (row["state"], row["answer"], row["needs_human"]) == ("waiting", None, True)
+    unsaid = deck_env.client.post(answer, json={"tab": "ses_deck", "answer": "no", "operator_quote": "yes, drop it"})
+    assert _error(unsaid) == (409, "deck_refused") and _codes(unsaid) == ["operator_quote_not_found"]
+    done = deck_env.client.post(answer, json={"tab": "ses_deck", "answer": "no", "operator_quote": "no, keep it"})
     assert done.status_code == 200 and done.json()["item"]["state"] == "doing" and done.json()["item"]["needs_human"] is False
     record = deck_env.client.get(f"/deck/items/personal/{ids['task']}/record", params={"tab": "ses_deck"}).json()["events"]
     assert any(event["kind"] == "answered" and event["payload"].get("operator_said") == "no, keep it" for event in record)

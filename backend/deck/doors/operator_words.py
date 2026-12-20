@@ -18,7 +18,7 @@ from backend.routes.agent_messages import entered_text, last_operator_text, line
 from backend.routes.operator_last import TAG as OPERATOR_LAST_TAG
 from backend.terminal.runner import jsonl_path_for_session
 
-# A quote shorter than this says too little to be words of the operator's that a write rests on.
+# A quote shorter than this says too little as a part of an utterance: it is found only when it is a whole utterance (「はい」).
 MIN_QUOTE_CHARS = 3
 _CARRIED_RE = re.compile(rf"<{OPERATOR_SAID_TAG}>\n?(.*?)\n?</{OPERATOR_SAID_TAG}>", re.S)
 _LAST_RE = re.compile(rf"<{OPERATOR_LAST_TAG}\b[^>]*>(.*?)</{OPERATOR_LAST_TAG}>", re.S)
@@ -32,11 +32,15 @@ def operator_words_of(tab_id: str) -> str | None:
 
 def operator_quote_is_said(tab_id: str, quote: str) -> bool:
     """Whether `quote` is part of the operator's words in the conversation of the tab `tab_id`: of what a person typed there, or
-    of the words carried to it by another tab's message. White space is not compared (a line break in the record is a space in a quote)."""
+    of the words carried to it by another tab's message. White space is not compared (a line break in the record is a space in a quote).
+    A quote shorter than `MIN_QUOTE_CHARS` is found only when it is the whole of an utterance."""
     wanted = _squeezed(quote)
-    if len(wanted) < MIN_QUOTE_CHARS:
+    if not wanted:
         return False
-    return any(wanted in _squeezed(words) for words in operator_utterances(jsonl_path_for_session(tab_id)))
+    said = (_squeezed(words) for words in operator_utterances(jsonl_path_for_session(tab_id)))
+    if len(wanted) < MIN_QUOTE_CHARS:
+        return wanted in set(said)
+    return any(wanted in words for words in said)
 
 
 def operator_utterances(record: Path | None) -> list[str]:
