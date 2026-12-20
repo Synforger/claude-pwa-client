@@ -2,6 +2,7 @@
 // children (a goal, a project; a task's are folded on the line of its subtasks), the name tag, the mark of its state and its title.
 // The line of a task's subtasks holds their fold, their number and how many wait for the operator. The title is a button: pressing it has the
 // gantt write the whole title and the days over the chart (the column is too narrow for a long one, and a phone has no tooltip), and opens the sheet of the row.
+// With `inline` (a narrow view with no title column) the title stands beside the bar and has no lines of the levels at its left: the fold, the name tag and the colour say the level.
 
 import LevelTag from './LevelTag.jsx'
 import { openRowSheet } from './sheetState.js'
@@ -19,12 +20,12 @@ function Fold({ node, toggle, t, children }) {
   )
 }
 
-export default function GanttTitle({ row, label, toggle, picked, onPick, t }) {
+export default function GanttTitle({ row, label, toggle, picked, onPick, inline = false, t }) {
   const { kind, item, node } = row
   const mark = STATE_MARKS[item.state]
   return (
-    <span className={`deck-gantt-title deck-gantt-level-${kind}`} title={label} data-testid="deck-gantt-title" data-level={kind}>
-      {row.guides.map((level, at) => <i key={at} className={`deck-gantt-guide deck-gantt-guide-${level}`} aria-hidden="true" />)}
+    <span className={`deck-gantt-title deck-gantt-level-${kind}${inline ? ' deck-gantt-title-inline' : ''}`} title={label} data-testid="deck-gantt-title" data-level={kind}>
+      {!inline && row.guides.map((level, at) => <i key={at} className={`deck-gantt-guide deck-gantt-guide-${level}`} aria-hidden="true" />)}
       {kind === 'subs' ? (
         <>
           <span className="deck-list-fold deck-list-fold-none" aria-hidden="true" />

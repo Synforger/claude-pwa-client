@@ -470,3 +470,85 @@ describe('the bar of the task seat', () => {
     expect(within(rowOf('done long ago')).getByTestId('deck-gantt-edge').getAttribute('data-edge')).toBe('before')
   })
 })
+
+describe('a narrow view (the list 680 px wide or less)', () => {
+  const widthOfList = (px) => vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(px)
+  const inlineOf = (title) => within(rowOf(title)).getByTestId('deck-gantt-inline')
+
+  // The device's storage is this map (the choice of the table is kept in it).
+  beforeEach(() => {
+    const kept = new Map()
+    vi.stubGlobal('localStorage', { getItem: (key) => kept.get(key) ?? null, setItem: (key, value) => kept.set(key, String(value)), removeItem: (key) => kept.delete(key) })
+  })
+  afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals() })
+
+  it('keeps the title column in a wide view, with no switch for it', async () => {
+    widthOfList(900)
+    await show()
+    expect(screen.getByTestId('deck-gantt-chart').getAttribute('data-titles')).toBe('column')
+    expect(screen.queryByTestId('deck-gantt-table-toggle')).toBeNull()
+    expect(screen.queryByTestId('deck-gantt-inline')).toBeNull()
+  })
+
+  it('writes each title beside its bar, with no title column, and the fold of a goal and a project stays at its title', async () => {
+    widthOfList(400)
+    await show()
+    const chart = screen.getByTestId('deck-gantt-chart')
+    expect(chart.getAttribute('data-titles')).toBe('inline')
+    expect(chart.querySelector('.deck-gantt-axis > .deck-gantt-title')).toBeNull()
+    // every row's title stands in its track, after the bar of a row in the left half and before it in the right half
+    for (const each of screen.getAllByTestId('deck-gantt-row')) {
+      expect(each.querySelector('.deck-gantt-track [data-testid="deck-gantt-title"]')).not.toBeNull()
+      expect(each.querySelector(':scope > [data-testid="deck-gantt-title"]')).toBeNull()
+    }
+    expect(inlineOf('Write').getAttribute('data-side')).toBe('after')
+    // a goal and a project keep their fold, the level colour (class) and the name tag
+    const ship = rowOf('Ship')
+    expect(within(ship).getByTestId('deck-gantt-fold')).toBeTruthy()
+    expect(within(ship).getByTestId('deck-gantt-title').className).toContain('deck-gantt-level-goal')
+    fireEvent.click(within(ship).getByTestId('deck-gantt-fold'))
+    expect(screen.queryByText('Core')).toBeNull()
+  })
+
+  it('puts a row of no day at today\'s line with its title and the tag "No days"', async () => {
+    respondWith([row(1, 'goal', null, 1, 'G'), row(2, 'project', 1, 1, 'P'), row(3, 'task', 2, 1, 'Loose')], [])
+    widthOfList(400)
+    await show()
+    const inline = inlineOf('Loose')
+    expect(inline.getAttribute('data-side')).toBe('after')
+    expect(inline.style.getPropertyValue('--at')).toBe('7')
+    expect(within(inline).getByTestId('deck-gantt-title').textContent).toContain('Loose')
+    expect(within(inline).getByTestId('deck-gantt-tag').textContent).toBe('No days')
+  })
+
+  it('has the switch "Show table" in the head, which brings the fixed title column back and is kept on the device', async () => {
+    widthOfList(400)
+    await show()
+    const toggle = screen.getByTestId('deck-gantt-table-toggle')
+    expect(toggle.getAttribute('aria-pressed')).toBe('false')
+    fireEvent.click(toggle)
+    expect(screen.getByTestId('deck-gantt-chart').getAttribute('data-titles')).toBe('column')
+    expect(screen.queryByTestId('deck-gantt-inline')).toBeNull()
+    expect(rowOf('Write').querySelector(':scope > [data-testid="deck-gantt-title"]')).not.toBeNull()
+    expect(JSON.parse(localStorage.getItem('deck.gantt.table'))).toBe(true)
+    cleanup()
+    await show()
+    expect(screen.getByTestId('deck-gantt-chart').getAttribute('data-titles')).toBe('column')
+    expect(screen.getByTestId('deck-gantt-table-toggle').getAttribute('aria-pressed')).toBe('true')
+    fireEvent.click(screen.getByTestId('deck-gantt-table-toggle'))
+    expect(screen.getByTestId('deck-gantt-chart').getAttribute('data-titles')).toBe('inline')
+  })
+
+  it('opens the sheet of a row from its title beside the bar as it does from the column', async () => {
+    widthOfList(400)
+    await show()
+    fireEvent.click(within(inlineOf('Write')).getByTestId('deck-gantt-pick'))
+    expect(screen.getByTestId('deck-gantt-picked').textContent).toContain('Write')
+  })
+
+  it('has the words of the switch in Japanese and English', () => {
+    const read = (name) => JSON.parse(readFileSync(resolve(import.meta.dirname, `../../../src/i18n/${name}.json`), 'utf8'))
+    expect(read('ja')['deck.gantt_table']).toBe('表を出す')
+    expect(read('en')['deck.gantt_table']).toBe('Show table')
+  })
+})
