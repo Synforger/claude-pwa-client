@@ -2,8 +2,10 @@
 //   - a bar from its start to its due day, always filled; a row of one day is a dot; a goal's or a project's bar is a thin one with caps, sum of the rows under it;
 //   - a diamond on its due day, for a row with a due day and no start;
 //   - a bar that fades away to the right, for a row with a start and no due day (its end is not decided): from its start up to today.
-// A row open and past its day has a red ring, and a cancelled one (shown when asked for) is pale. A bar that goes past the edge of the days has an arrow
+// A row whose due day follows nothing (an estimate) is drawn dashed and pale. A row open and past its day has a red ring, and a cancelled one (shown when asked for) is pale. A bar that goes past the edge of the days has an arrow
 // beside its cut end (◀ before the first day, ▶ after the last), and one wholly outside is an arrow alone.
+
+import { isEstimateDue } from './dueKind.js'
 
 const ARROW = { before: '◀', after: '▶' }
 
@@ -23,6 +25,7 @@ export default function GanttBar({ row, label }) {
   if (span.shape === 'diamond') classes.push('deck-gantt-bar-diamond')
   if (span.shape === 'open') classes.push('deck-gantt-bar-open')
   if (span.isPoint && !row.isSummary) classes.push('deck-gantt-bar-point')
+  if (!row.isSummary && span.endIsDue && isEstimateDue(row.item)) classes.push('deck-gantt-bar-estimate')
   if (row.isLate) classes.push('deck-gantt-bar-late')
   if (bar.cutBefore) classes.push('deck-gantt-bar-cut-before')
   if (bar.cutAfter) classes.push('deck-gantt-bar-cut-after')

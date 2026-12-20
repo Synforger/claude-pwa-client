@@ -105,6 +105,21 @@ describe('the sheet of a row', () => {
     expect(lines.at(-1)).toBe(entry)
   })
 
+  it('writes the work done on a row with no folder under its own heading, newest first, and leaves it to the log.md for a row that has a folder', async () => {
+    const notes = [
+      { at: '2026-12-19T10:00:00+09:00', writer_id: 'agent_a:tiers/AP/tiers/Deck', what: 'wrote the test', decided: null, next: 'run it' },
+      { at: '2026-12-19T09:00:00+09:00', writer_id: 'agent_a:tiers/AP/tiers/Deck', what: 'read the code', decided: null, next: null },
+    ]
+    api.fetchRecord.mockResolvedValue({ ok: true, events: RECORD, work_log: [], notes })
+    await show()
+    act(() => openRowSheet('personal', 3))
+    const written = await screen.findAllByTestId('deck-sheet-note')
+    expect(written.map((node) => node.textContent)).toEqual([expect.stringContaining('wrote the test'), expect.stringContaining('read the code')])
+    expect(written[0].textContent).toContain('run it')
+    expect(screen.getByTestId('deck-sheet-notes').querySelectorAll('li')).toHaveLength(2)
+    expect(screen.getAllByTestId('deck-sheet-record-line').every((node) => !node.textContent.includes('wrote the test'))).toBe(true)
+  })
+
   it('says so when the record cannot be read, and when the row is not in the board', async () => {
     api.fetchRecord.mockRejectedValue(new DeckApiError('network', '', 0))
     await show()

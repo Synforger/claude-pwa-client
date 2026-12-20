@@ -40,6 +40,15 @@ describe('the days and the label of a row', () => {
     expect(barDaysText(entry({}), TODAY, t)).toBe('deck.gantt_tag_none')
   })
 
+  it('add how sure the due day is to a bar that ends on it, and only to that', () => {
+    const words = (key, vars) => (vars?.date ? `${key} ${vars.date}` : vars?.title !== undefined ? `${key} ${vars.title}` : key)
+    const estimate = { start_planned: '2026-12-08', due: '2026-12-14', due_kind: 'estimate', due_follow: null }
+    expect(rowLabel(entry(estimate), TODAY, words)).toBe('Title: 12/8 → 12/14 (deck.due_kind_estimate)')
+    expect(rowLabel(entry({ ...estimate, due_kind: 'sure', due_follow: { kind: 'deadline', target: '2', title: 'Launch' } }), TODAY, words)).toBe('Title: 12/8 → 12/14 (deck.due_follows_deadline Launch)')
+    expect(rowLabel(entry({ ...estimate }, { isSummary: true }), TODAY, words)).toBe('Title: 12/8 → 12/14')
+    expect(rowLabel(entry({ start_planned: '2026-12-08', due_kind: 'estimate' }), TODAY, words)).toBe('Title: deck.gantt_tag_start 12/8')
+  })
+
   it('put the title before them, and stand alone for a row put away', () => {
     expect(rowLabel(entry({ start_planned: '2026-12-08' }), TODAY, t)).toBe('Title: deck.gantt_tag_start 12/8')
     expect(rowLabel(entry({ state: 'someday' }), TODAY, t)).toBe('Title')

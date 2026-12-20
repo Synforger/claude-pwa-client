@@ -30,9 +30,9 @@ const fieldsOf = (item, links = []) => Object.fromEntries(sheetFields(item, { t,
 describe('the fields of the sheet of a row', () => {
   it('has a place for every field A16 names, in the order they are read, whether or not the row has a value', () => {
     const keys = sheetFields(rows[3], { t, today: TODAY, byId, links: [], advice: {}, withAgent: false }).map(({ key }) => key)
-    expect(keys.slice(0, 24)).toEqual([
-      'path', 'description', 'purpose', 'origin', 'for_whom', 'done_condition', 'deliverable', 'done_evidence', 'wait', 'next_step', 'conclusion', 'recommendation', 'candidates', 'answer',
-      'estimate', 'actual', 'start_planned', 'start_actual', 'due', 'deadline', 'dependency', 'labels', 'owner', 'assignee',
+    expect(keys.slice(0, 26)).toEqual([
+      'path', 'description', 'purpose', 'origin', 'for_whom', 'done_condition', 'deliverable', 'done_evidence', 'wait', 'next_check', 'next_step', 'conclusion', 'recommendation', 'candidates', 'answer',
+      'estimate', 'actual', 'start_planned', 'start_actual', 'due', 'due_kind', 'deadline', 'dependency', 'labels', 'owner', 'assignee',
     ])
     expect(fieldsOf(rows[3]).description).toEqual([])
   })
@@ -54,6 +54,21 @@ describe('the fields of the sheet of a row', () => {
     expect(fieldsOf({ ...rows[2], work_path: 'tiers/AP/work/3-task/' }).work_path).toEqual(['tiers/AP/work/3-task/'])
     expect(fields.question_due).toEqual([])
     expect(fieldsOf({ ...rows[2], question_due: '2026-12-22' }).question_due).toHaveLength(1)
+  })
+
+  it('says how sure the due day is, the day a waiting row is looked at next, and when the state was written', () => {
+    const waiting = { ...rows[2], state: 'waiting', next_check: '2026-12-23', state_at: '2026-12-19T10:21:11+00:00' }
+    expect(fieldsOf(waiting).next_check).toEqual(['12/23'])
+    expect(fieldsOf(waiting).state_at).toHaveLength(1)
+    expect(fieldsOf(rows[3]).next_check).toEqual([])
+    expect(fieldsOf(rows[3]).state_at).toEqual([])
+    expect(fieldsOf({ ...rows[2], due_kind: 'estimate' }).due_kind).toEqual(['deck.due_kind_estimate'])
+    const follows = (due_follow) => fieldsOf({ ...rows[2], due_kind: 'sure', due_follow }).due_kind
+    expect(follows({ kind: 'deadline', target: '2', title: 'Project' })).toEqual(['deck.due_follows_deadline{"title":"Project"}'])
+    expect(follows({ kind: 'operator', target: null, title: null })).toEqual(['deck.due_follows_operator{"title":""}'])
+    expect(follows({ kind: 'after', target: '9', title: null })).toEqual(['deck.due_follows_after{"title":"#9"}'])
+    expect(fieldsOf({ ...rows[2], due: null, due_kind: null }).due_kind).toEqual([])
+    expect(fieldsOf(rows[2]).due_kind).toEqual([])
   })
 
   it('writes the time of the row in the time of this machine as the record does (a UTC value as Japan\'s, the year only for another year), and a day as the list does', () => {

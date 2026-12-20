@@ -64,6 +64,20 @@ describe('the events of the grid', () => {
     expect(events.every((event) => event.allDay)).toBe(true)
   })
 
+  it('draws the day of a row that follows nothing as an estimate, and carries what a firm day follows for its tooltip', () => {
+    const books = [{ name: 'personal', items: [
+      row(1, 'task', null, 1, 'Guess', { due: '2026-12-20', due_kind: 'estimate' }),
+      row(2, 'task', null, 2, 'Firm', { due: '2026-12-21', due_kind: 'sure', deadline: '2026-12-21' }),
+      row(3, 'task', null, 3, 'Silent', { due: '2026-12-22' }),
+    ] }]
+    const events = toTaskEvents(books, TODAY, { deadlinePrefix: '⚑ ', dueNote: (item) => (item.due_kind ? `kind ${item.due_kind}` : '') })
+    const byTitle = Object.fromEntries(events.map((event) => [event.title, event]))
+    expect(byTitle.Guess.classNames).toContain('deck-week-task-estimate')
+    expect(byTitle.Firm.classNames).not.toContain('deck-week-task-estimate')
+    expect(byTitle.Silent.classNames).not.toContain('deck-week-task-estimate')
+    expect([byTitle.Guess, byTitle.Firm, byTitle.Silent].map((event) => event.extendedProps.dueNote)).toEqual(['kind estimate', 'kind sure', ''])
+  })
+
   it('puts no question of the operator on a day, whoever holds it', () => {
     const titles = toTaskEvents(ITEMS_RESPONSE.books, TODAY, { deadlinePrefix: '⚑ ' }).map((event) => event.title)
     expect(titles).not.toContain('Where do the books live?')

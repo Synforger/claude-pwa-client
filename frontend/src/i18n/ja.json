@@ -1081,5 +1081,17 @@
   "deck.peer_asleep": "{machine} は眠り (最後に見た {time})",
   "deck.peer_asleep_unknown": "{machine} は眠り",
   "deck.peer_backend_stopped": "{machine} の backend が止まっています",
-  "deck.peer_not_given": "{machine} は帳面を渡していません (版が古いか、この機械を許していません)"
+  "deck.peer_not_given": "{machine} は帳面を渡していません (版が古いか、この機械を許していません)",
+  "deck.mark_next_check_passed": "次に当てる日を過ぎた",
+  "deck.mark_next_check_passed_hint": "待ちの行で、次に当てると決めた日を過ぎています",
+  "deck.due_kind_estimate": "目安の期日 (何にも合わせていない日)",
+  "deck.due_kind_sure": "確かな期日",
+  "deck.due_follows_deadline": "{title} の締切に合わせた日",
+  "deck.due_follows_event": "予定 {title} に合わせた日",
+  "deck.due_follows_after": "{title} の期日の後に置いた日",
+  "deck.due_follows_operator": "操作者の言葉で決めた日",
+  "deck.sheet_f_state_at": "今の状態になった時",
+  "deck.sheet_f_next_check": "次に当てる日",
+  "deck.sheet_f_due_kind": "期日の確かさ",
+  "deck.sheet_notes_title": "作業の記録"
 }

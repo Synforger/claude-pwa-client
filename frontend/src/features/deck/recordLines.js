@@ -6,8 +6,9 @@ import { machineLabel } from './agentNames.js'
 import { labelOr } from './labelOr.js'
 import { tierLabel, parseTierId } from './tierId.js'
 
-// The lines the sheet does not write: the operator's mark that a change was seen is not something that happened to the row.
-const SKIPPED_KINDS = new Set(['reviewed'])
+// The lines the sheet does not write in its history: the operator's mark that a change was seen is not something that happened to the row, the work done on a row
+// has its own part of the sheet, and the look Deck made at a day it follows is Deck's own bookkeeping.
+const SKIPPED_KINDS = new Set(['reviewed', 'logged', 'patrolled'])
 const EMPTY_KEY = 'deck.proposal_none'
 
 /**
@@ -83,6 +84,19 @@ function eventLine(event, { t, titleOf, now }) {
 function logLine(entry, index, { t, now }) {
   const parts = LOG_PARTS.filter(([name]) => entry[name]).map(([name, key]) => ({ name, label: key ? t(key) : '', text: entry[name] }))
   return { id: `log-${index}`, source: 'log', at: entry.at, time: entry.at ? timeText(entry.at, now) : '', who: t('deck.sheet_record_log_who'), what: '', parts }
+}
+
+/**
+ * The work done on a row (the `notes` of its record, as the backend gives them: newest first) as lines of the sheet: when, who wrote it, and what happened, what was decided and the next step.
+ * @param {Array<{ at: string, writer_id: string, what: string | null, decided: string | null, next: string | null }>} notes
+ */
+export function noteLines(notes, { t, now = new Date() }) {
+  return notes.map((note, index) => ({
+    id: `note-${index}`,
+    time: timeText(note.at, now),
+    who: writerText({ writer_kind: note.writer_id.startsWith('operator') ? 'human' : 'tab', writer_id: note.writer_id }, t),
+    parts: LOG_PARTS.filter(([name]) => note[name]).map(([name, key]) => ({ name, label: key ? t(key) : '', text: note[name] })),
+  }))
 }
 
 const momentOf = (at) => {

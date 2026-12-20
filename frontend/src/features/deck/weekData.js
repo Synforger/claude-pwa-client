@@ -2,6 +2,7 @@
 
 import { isHiddenProvisional } from './boardData.js'
 import { isOnCalendar } from './calendarRows.js'
+import { isEstimateDue } from './dueKind.js'
 import { rowMatcher } from './rowScope.js'
 import { tierResolver } from './tierId.js'
 
@@ -68,6 +69,8 @@ export function toGridEvents(events, noTitle, tagOf = () => null) {
   }))
 }
 
+const NO_NOTE = () => ''
+
 const isLate = (item, today) => !!item.due && item.due < today && !DONE_STATES.has(item.state)
 
 /** The row an event stands for, as pressing it names it: its book and id, and for a row of another machine that machine and the page of the row there (`openRow`). */
@@ -82,10 +85,13 @@ const classesOf = (item, today) => [
   ...(isLate(item, today) ? ['deck-week-task-late'] : []),
 ]
 
+/** The classes of the event of a due day: the row's own, and `deck-week-task-estimate` when the day follows nothing, so that it is drawn pale and dashed. */
+const dueClassesOf = (item, today) => [...classesOf(item, today), ...(isEstimateDue(item) ? ['deck-week-task-estimate'] : [])]
+
 /** A day of a row in its level's colour (red when the day has passed, an outline when the row is awaiting confirmation). */
-function dueEvent(book, item, today) {
+function dueEvent(book, item, today, dueNote) {
   const color = LEVEL_COLORS[item.level]
-  const base = { id: `task:${book}:${item.id}`, extendedProps: { row: rowOf(book, item) }, title: `${STATE_SIGNS[item.state] || ''}${item.title}`, start: item.due, allDay: true, classNames: classesOf(item, today) }
+  const base = { id: `task:${book}:${item.id}`, extendedProps: { row: rowOf(book, item), dueNote: dueNote(item) }, title: `${STATE_SIGNS[item.state] || ''}${item.title}`, start: item.due, allDay: true, classNames: dueClassesOf(item, today) }
   if (isLate(item, today)) return { ...base, ...colored(COLOR_RED) }
   if (item.state === 'provisional') return { ...base, backgroundColor: 'transparent', borderColor: color, textColor: color }
   return { ...base, ...colored(color) }
@@ -109,17 +115,18 @@ const deadlineEvent = (book, item, today, prefix) => ({
  * the day is past) and on its deadline too when that is another day, a red outline with a flag. A standing row and a cancelled one are left out.
  * @param {import('./boardData.js').Book[]} books
  * @param {string} today YYYY-MM-DD
- * @param {{ deadlinePrefix: string, tier?: import('./tierId.js').Tier | null, showProvisional?: boolean }} options `tier` keeps the rows of that tier and the tiers
+ * @param {{ deadlinePrefix: string, tier?: import('./tierId.js').Tier | null, showProvisional?: boolean, dueNote?: (item: object) => string }} options `dueNote` gives the words of how sure a due day is (what a
+ *   sure day follows, that an estimate is one), which the event carries for its tooltip; `tier` keeps the rows of that tier and the tiers
  *   below it (all rows when null),
  *   `showProvisional` the provisional rows too
  */
-export function toTaskEvents(books, today, { deadlinePrefix, tier = null, showProvisional = false }) {
+export function toTaskEvents(books, today, { deadlinePrefix, tier = null, showProvisional = false, dueNote = NO_NOTE }) {
   const events = []
   for (const book of books) {
     const cut = rowMatcher(tier, tierResolver(book.items))
     for (const item of book.items) {
       if (!isOnCalendar(item) || isHiddenProvisional(item, showProvisional) || (cut && !cut(item))) continue
-      if (item.due) events.push(dueEvent(book.name, item, today))
+      if (item.due) events.push(dueEvent(book.name, item, today, dueNote))
       if (item.deadline && item.deadline !== item.due) events.push(deadlineEvent(book.name, item, today, deadlinePrefix))
     }
   }
