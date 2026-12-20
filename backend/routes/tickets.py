@@ -23,7 +23,7 @@ from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_
 from backend._common.errors import raise_error
 from backend._common.state import sessions_meta
 from backend.routes.agent_messages import require_peer
-from backend.tickets import relay_home, relocate_memory, ticket_held, ticket_id, ticket_moved_to_deck, ticket_relay, ticket_service, ticket_view
+from backend.tickets import relay_home, relocate_memory, ticket_held, ticket_index, ticket_id, ticket_moved_to_deck, ticket_relay, ticket_service, ticket_view
 from backend.tickets.ticket_stop import StopAnsweringRoute
 
 router = APIRouter(route_class=StopAnsweringRoute)
@@ -153,12 +153,19 @@ async def get_held(request: Request, tab: str, since: str | None = None) -> dict
 
 @router.get("/tickets/relocate-stays")
 async def get_relocate_stays(request: Request) -> dict:
-    """The tickets the start's move left outside every boundary for a person to decide, by the code of the judgement
-    (`tabs ticket stays`), and the time of the newest judgement. Read from what the move remembers; no judgement runs here.
+    """The tickets the start's move left outside every boundary for a person to decide, by the code of the judgement, each
+    with its status in the index (`tabs ticket stays`), and the time of the newest judgement. Read from what the move remembers; no judgement runs here.
     Declared before `/tickets/{ticket}`, which would take `relocate-stays` for an id."""
     _from_this_machine(request)
     rows, _problems = relocate_memory.load(time.time())
-    return {"ok": True, "stays": relocate_memory.stays_of(rows), "judged_at": relocate_memory.judged_at_of(rows)}
+    return {"ok": True, "stays": relocate_memory.stays_of(rows, _index_status),
+            "judged_at": relocate_memory.judged_at_of(rows)}
+
+
+def _index_status(ticket: str) -> str | None:
+    """The ticket's status in the index (`open`, `closed`), None when the index has no row of it."""
+    row = ticket_index.get(ticket)
+    return None if row is None else row.status
 
 
 @router.get("/tickets/{ticket}")

@@ -13,7 +13,7 @@ from __future__ import annotations
 import hashlib
 import json
 from pathlib import Path
-from typing import NamedTuple
+from typing import Callable, NamedTuple
 
 from backend._common import paths, state
 from backend.terminal.tab_memo import tier_folder
@@ -135,11 +135,13 @@ def save(rows: dict[str, dict]) -> None:
     state.atomic_write_text(memory_path(), json.dumps(rows, ensure_ascii=False, indent=1, sort_keys=True))
 
 
-def stays_of(rows: dict[str, dict]) -> dict[str, list[str]]:
-    """The tickets that were left where they are for a person to decide, by code (the ids sorted)."""
-    stays: dict[str, list[str]] = {}
+def stays_of(rows: dict[str, dict], status_of: Callable[[str], str | None]) -> dict[str, list[dict]]:
+    """The tickets that were left where they are for a person to decide, by code (sorted by id): `{"id", "status"}` each,
+    the status as `status_of` gives it (the index's, None for a ticket the index has no row of). A closed ticket is a record
+    that went to Deck, so only an open one leaves something to decide."""
+    stays: dict[str, list[dict]] = {}
     for ticket in sorted(rows):
-        stays.setdefault(rows[ticket]["code"], []).append(ticket)
+        stays.setdefault(rows[ticket]["code"], []).append({"id": ticket, "status": status_of(ticket)})
     return stays
 
 

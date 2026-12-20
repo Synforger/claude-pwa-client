@@ -1008,8 +1008,12 @@ export interface GetTicketsHeldResponse {
 /** GET /tickets/relocate-stays response */
 export interface GetTicketsRelocateStaysResponse {
   ok: boolean
-  /** the codes outside_boundary / opener_removed / place_split / not_fit, each with the ids of the tickets left for it (sorted); a code with no ticket is not there */
-  stays: Record<string, string[]>
+  /** the codes outside_boundary / opener_removed / place_split / not_fit, each with the tickets left for it (sorted by id); a code with no ticket is not there. A closed ticket is a record that went to Deck: only an open one leaves something for a person to decide */
+  stays: Record<string, ({
+        id: string
+        /** the ticket's status in the index (open, closed); null when the index has no row of it */
+        status?: string | null
+      })[]>
   /** the time (epoch seconds) of the newest remembered judgement; null when none is remembered */
   judged_at?: number | null
 }

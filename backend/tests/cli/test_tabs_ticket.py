@@ -320,13 +320,16 @@ def test_show_since_mine_of_a_ticket_this_tab_never_wrote_to_is_all_of_it(tab, c
     assert len([line for line in out.splitlines() if line.startswith("--- ")]) == 8 and "省いています" not in out
 
 
-def test_stays_reads_what_the_start_left_and_prints_one_line_for_each_ticket_by_code(capsys):
-    body = {"ok": True, "judged_at": 1.0, "stays": {"outside_boundary": ["home-1", "home-2"], "opener_removed": ["home-3"]}}
+def test_stays_reads_what_the_start_left_and_prints_one_line_for_each_ticket_by_code_with_its_status(capsys):
+    body = {"ok": True, "judged_at": 1.0,
+            "stays": {"outside_boundary": [{"id": "home-1", "status": "closed"}, {"id": "home-2", "status": None}],
+                      "opener_removed": [{"id": "home-3", "status": "open"}]}}
     calls = _Calls(body=body)
     assert ticket.run(["stays"], calls) == 0
     assert calls.made == [("/tickets/relocate-stays", None, "GET", None)]
     captured = capsys.readouterr()
-    assert captured.out == "opener_removed  home-3\noutside_boundary  home-1\noutside_boundary  home-2\n" and captured.err == ""
+    assert captured.out == "opener_removed  home-3  open\noutside_boundary  home-1  closed\noutside_boundary  home-2  -\n"
+    assert captured.err == ""
 
 
 def test_stays_prints_nothing_to_read_when_there_is_none_and_the_whole_answer_with_json(capsys):

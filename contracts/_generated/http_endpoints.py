@@ -836,7 +836,7 @@ class GetTicketsRelocateStaysResponse(BaseModel):
     """GET /tickets/relocate-stays response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    stays: dict[str, Any]  # the codes outside_boundary / opener_removed / place_split / not_fit, each with the ids of the tickets left for it (sorted); a code with no ticket is not there
+    stays: dict[str, Any]  # the codes outside_boundary / opener_removed / place_split / not_fit, each with the tickets left for it (sorted by id); a code with no ticket is not there. A closed ticket is a record that went to Deck: only an open one leaves something for a person to decide
     judged_at: Optional[float] = None  # the time (epoch seconds) of the newest remembered judgement; null when none is remembered
 
 
