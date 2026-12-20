@@ -27,7 +27,7 @@ const WRITTEN = `Written in the sheet, then read again ${Date.now()}`
 const sheet = (page) => page.locator('[data-testid=deck-sheet]')
 const fieldOf = (page, name) => sheet(page).locator(`[data-testid=deck-sheet-field][data-field=${name}]`)
 
-async function openDeck(page, request, seat) {
+async function openDeckAt(page, request, seat) {
   await seedSession(request, 'e2e-chat-golden')
   await openClient(page, { sid: SID })
   await openDeck(page)
@@ -63,7 +63,7 @@ test.describe('the sheet', () => {
   test.afterEach(() => dropSheetEventDeckBook())
 
   test('a goal pressed in the list opens a sheet with every field and the record, and the cross, a press outside (on a wide screen) and Escape shut it', async ({ page, request }, testInfo) => {
-    await openDeck(page, request, 'tasks')
+    await openDeckAt(page, request, 'tasks')
     await pressRow(page, GOAL)
     await expect(sheet(page)).toBeVisible()
     await expect(sheet(page).locator('[data-testid=deck-sheet-title]')).toHaveText(GOAL)
@@ -87,7 +87,7 @@ test.describe('the sheet', () => {
   })
 
   test('a field written in Edit is there when the sheet is shut and opened again', async ({ page, request }, testInfo) => {
-    await openDeck(page, request, 'tasks')
+    await openDeckAt(page, request, 'tasks')
     await pressRow(page, TASK)
     await expect(sheet(page).locator('[data-testid=deck-sheet-title]')).toHaveText(TASK)
     for (const name of ROW_FIELDS) await expect(fieldOf(page, name)).toHaveCount(1)
@@ -131,7 +131,7 @@ test.describe('the sheet', () => {
           ] },
         })
       })
-      await openDeck(page, request, 'tasks')
+      await openDeckAt(page, request, 'tasks')
       await pressRow(page, GOAL)
       const lines = sheet(page).locator('[data-testid=deck-sheet-record-line]')
       await expect(lines.first()).toBeVisible()
@@ -154,7 +154,7 @@ test.describe('the sheet', () => {
   })
 
   test('an event of the week opens a sheet of what the calendar gave, with no Edit', async ({ page, request }, testInfo) => {
-    await openDeck(page, request, 'calendar')
+    await openDeckAt(page, request, 'calendar')
     await page.locator('[data-testid=deck-week-grid] .fc-event', { hasText: EVENT }).first().click()
     await expect(sheet(page).locator('[data-testid=deck-sheet-title]')).toHaveText(EVENT)
     for (const name of EVENT_FIELDS) await expect(fieldOf(page, name)).toHaveCount(1)

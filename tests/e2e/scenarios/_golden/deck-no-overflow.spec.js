@@ -19,7 +19,7 @@ const HEIGHT = 844
 
 const byId = (page, testid) => page.locator(`[data-testid=${testid}]`)
 
-async function openDeck(page, request, width) {
+async function openDeckAt(page, request, width) {
   await seedSession(request, 'e2e-chat-golden')
   await page.setViewportSize({ width, height: HEIGHT })
   await openClient(page, { sid: SID })
@@ -64,7 +64,7 @@ test.describe('golden: Deck screens keep their content in their frames', () => {
 
   for (const width of WIDTHS) {
     test(`every screen of Deck holds its content at ${width} px`, async ({ page, request }, testInfo) => {
-      await openDeck(page, request, width)
+      await openDeckAt(page, request, width)
       const stuckOut = {}
       for (const screen of SCREENS) {
         await screen.open(page)
@@ -78,7 +78,7 @@ test.describe('golden: Deck screens keep their content in their frames', () => {
   }
 
   test('the kanban and the gantt move sideways inside their own region on a phone, and the screen, the bars and the page stay', async ({ page, request }, testInfo) => {
-    await openDeck(page, request, PHONE)
+    await openDeckAt(page, request, PHONE)
     await openSeat('tasks')(page)
     await allRows('deck-task-split-tier')(page)
     const scrollLeftOf = (selector) => page.evaluate((sel) => document.querySelector(sel).scrollLeft, selector)
