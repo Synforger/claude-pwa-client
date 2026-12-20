@@ -50,6 +50,8 @@ jobs:
           persist-credentials: false
       - name: Set up the repository's tools and dependencies
         uses: ./.github/actions/setup
+        with:
+          node: always      # the screen is built and a browser is driven whatever the change is
       # The test backend runs the tabs in a tmux server of its own socket (helpers/run-backend.mjs).
       - name: Install tmux
         run: sudo apt-get update && sudo apt-get install --yes --no-install-recommends tmux

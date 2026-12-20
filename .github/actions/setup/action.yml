@@ -4,6 +4,12 @@
 name: Set up
 description: Install uv, and pnpm and node when the change runs a node tool (frontend/, contracts/, vscode/)
 
+inputs:
+  node:
+    description: "`auto` sets up node and pnpm only when the change runs a node tool (the gates); `always` sets them up and picks no tests (the end-to-end run, which builds the screen and drives a browser)"
+    required: false
+    default: auto
+
 runs:
   using: composite
   steps:
@@ -15,6 +21,7 @@ runs:
     # variables are those ci.yml sets for its last step (TEST_SELECT, TEST_BASE): this step cannot read them from there, and
     # `task ci` stops when it reads other values than these, naming both (run_tests.py load_shared_plan).
     - id: plan
+      if: inputs.node == 'auto'
       shell: bash
       env:
         TEST_SELECT: ${{ ((github.event_name == 'push' && 'diff' == 'all') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 'all' || '' }}
@@ -23,11 +30,11 @@ runs:
         python3 -m scripts.ci.run_tests plan --share
         echo "TEST_PLAN_SHARED=true" >> "$GITHUB_ENV"
         echo "node=$(python3 -m scripts.ci.node_tools node)" >> "$GITHUB_OUTPUT"
-    - if: steps.plan.outputs.node == 'true'
+    - if: inputs.node == 'always' || steps.plan.outputs.node == 'true'
       uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       with:
         version: 11
-    - if: steps.plan.outputs.node == 'true'
+    - if: inputs.node == 'always' || steps.plan.outputs.node == 'true'
       uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
       with:
         node-version: '24'
