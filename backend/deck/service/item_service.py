@@ -30,7 +30,7 @@ from backend.deck.service.item_insert import checked_insert
 from backend.deck.service.proposal_attach import attach_row
 from backend.deck.store import event_log, item_rows, link_rows
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import EventKind, Health, Level, LinkKind, State
+from backend.deck.vocabulary import CLOSED_STATES, EventKind, Health, Level, LinkKind, State
 from backend.deck.writer import Writer
 
 
@@ -334,7 +334,7 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
         changes["start_actual"] = parse_time(now).astimezone().date().isoformat()
     after = before.with_changes(**changes)
     brought_back = before.state is State.SOMEDAY and to_state in BROUGHT_BACK_STATES
-    _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before))
+    _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before), _open_below_standing(connection, before, to_state))
             or parent_date_problems(None if brought_back else before, after, above)
             or _cancel_problems(connection, before, above, writer, to_state, from_outside_list))
     item_rows.replace(connection, after)
@@ -359,6 +359,13 @@ def _cancel_problems(connection: sqlite3.Connection, before: Item, above: Sequen
     if to_state is not State.CANCELLED or has_grounds(writer) or from_outside_list:
         return []
     return cancel_problems(before, above, writer, requester_of(event_log.read(connection, before.id)))
+
+
+def _open_below_standing(connection: sqlite3.Connection, item: Item, to_state: State) -> list[Item]:
+    """The open rows under a standing row that is being closed (read only then: no other move needs them)."""
+    if item.permanent_key is None or to_state not in CLOSED_STATES:
+        return []
+    return item_rows.open_rows_below(connection, item.id or 0)
 
 
 def _prerequisites_of(connection: sqlite3.Connection, item: Item) -> list[Item]:

@@ -92,7 +92,6 @@ def test_the_list_has_a_block_for_each_machine_that_answered_with_its_books_and_
     assert {"Goal", "Project", "Task"} <= {row["title"] for row in rows} and all(row["machine"] == "company" for row in rows)
     assert all(row["open_url"].startswith(f"{PEER_URL}/?deck=item&book=personal&id=") for row in rows)
     assert "machine" not in next(row for book in picture["books"] if book["name"] == "personal" for row in book["items"])
-    assert block["books"][0]["forks"] == {}
 
 
 def test_a_book_inside_a_boundary_does_not_leave_the_machine_by_any_door_it_gives(machines):

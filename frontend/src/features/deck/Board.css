@@ -107,9 +107,6 @@
 .deck-task-main { flex: 1 1 180px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .deck-task-name { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
 .deck-task-note { font-size: 12px; color: var(--dim, #8a8f98); }
-/* A fork is not a child: it hangs one step inside its row, under the mark ⑂. */
-.deck-fork-note { margin-left: 12px; }
-.deck-fork-asleep { font-style: italic; }
 /* The columns at the right: fixed widths in a fixed order, so a value sits at the same place in every row whether the cells before it are full or empty. */
 .deck-task-right {
   flex: none; display: grid; align-items: start; gap: 2px 10px; margin-left: auto; font-size: 12px; color: var(--dim, #8a8f98);

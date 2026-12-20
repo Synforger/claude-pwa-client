@@ -1,5 +1,5 @@
-// What the band at the top of the conversation of a question says of the question: the conversation is marked with the row it is about (a fork's `deck_fork`,
-// or the row the operator came about, `questionTalk.js`; `<book>:<row id>` both), and the row's title (and, for a task that asks, the question), conclusion, recommendation, candidates and due are read from the rows the Deck screen already holds, else from the
+// What the band at the top of the conversation of a question says of the question: the conversation is marked with the row the operator came about
+// (`questionTalk.js`; `<book>:<row id>`), and the row's title (and, for a task that asks, the question), conclusion, recommendation, candidates and due are read from the rows the Deck screen already holds, else from the
 // book. Pure over the mark and the row, so the band can be drawn before the claude of the tab has said anything. Used by `useQuestionBrief.js` and `QuestionBand.jsx`.
 
 const MARK = /^(.+):(\d+)$/

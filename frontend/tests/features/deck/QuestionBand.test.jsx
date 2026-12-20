@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 //
 // The band at the top of the conversation of a question: which question the talk is about and what the question says, drawn from the first moment the screen is
-// in the tab the operator was sent to about it (or in a fork Deck made before it stopped making them; the row comes from the book, once for each row), forgotten
+// in the tab the operator was sent to about it (the row comes from the book, once for each row), forgotten
 // when the screen leaves the tab, and nothing for any other conversation.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, act, waitFor } from '@testing-library/react'
@@ -18,8 +18,6 @@ const ROW = { id: 7, book: 'personal', title: 'How many colours?', conclusion: '
 const TABS = [
   { id: 'tab-a', title: 'a', created_at: 1 },
   { id: 'tab-b', title: 'b', created_at: 1 },
-  { id: 'tab-fork', title: 'task › question', created_at: 2, parent_id: 'tab-a', deck_fork: 'personal:7' },
-  { id: 'tab-fork-unread', title: 'task › other', created_at: 3, parent_id: 'tab-a', deck_fork: 'personal:8' },
 ]
 
 beforeEach(() => {
@@ -36,24 +34,16 @@ afterEach(() => {
 })
 
 describe('the band of a question\'s conversation', () => {
-  it('names the question and says its conclusion, recommendation, candidates and due, as soon as the screen is in the fork', async () => {
+  it('names the question and says its conclusion, recommendation, candidates and due, as soon as the screen is in the tab the operator was sent to', async () => {
     const { queryByTestId, findByTestId } = render(<QuestionBand />)
     expect(queryByTestId('deck-question-band')).toBeNull()
-    act(() => setActiveId('tab-fork'))
+    act(() => { setActiveId('tab-b'); setQuestionTalk('tab-b', 'personal', 7) })
     expect((await findByTestId('deck-question-band-title')).textContent).toBe("Talking about the question 'How many colours?'")
     expect(queryByTestId('deck-question-band-conclusion').textContent).toBe('Conclusion: Five or seven')
     expect(queryByTestId('deck-question-band-recommendation').textContent).toBe('Recommendation: Seven')
     expect(queryByTestId('deck-question-band-candidates').textContent).toBe('Candidates: Five / Seven')
     expect(queryByTestId('deck-question-band-due').textContent).toBe('Due: due 2026-12-15')
     expect(api.fetchItems).toHaveBeenCalledTimes(1)
-  })
-
-  it('goes with the fork, and a conversation that is no fork of Deck has none', async () => {
-    const { queryByTestId, findByTestId } = render(<QuestionBand />)
-    act(() => setActiveId('tab-fork'))
-    await findByTestId('deck-question-band')
-    act(() => setActiveId('tab-a'))
-    await waitFor(() => expect(queryByTestId('deck-question-band')).toBeNull())
   })
 
   it('is drawn for the tab the operator was sent to about the question, and forgets the question when the screen leaves that tab', async () => {
@@ -77,13 +67,13 @@ describe('the band of a question\'s conversation', () => {
   it('draws nothing when the row cannot be read', async () => {
     api.fetchItems.mockRejectedValue(new Error('offline'))
     const { queryByTestId } = render(<QuestionBand />)
-    act(() => setActiveId('tab-fork-unread'))
+    act(() => { setActiveId('tab-b'); setQuestionTalk('tab-b', 'personal', 8) })
     await waitFor(() => expect(api.fetchItems).toHaveBeenCalled())
     expect(queryByTestId('deck-question-band')).toBeNull()
   })
 })
 
-describe('the mark of a fork and the lines of its row', () => {
+describe('the mark of a row and the lines of its row', () => {
   it('reads the book and the row of a mark, and none from anything else', () => {
     expect(parseRowMark('personal:7')).toEqual({ book: 'personal', id: 7 })
     expect(parseRowMark('a:b:12')).toEqual({ book: 'a:b', id: 12 })

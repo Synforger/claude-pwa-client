@@ -39,7 +39,7 @@ export default function ProposalTree({ bundle, t }) {
   const withAgent = useMemo(() => hasSeveralAgents(books), [books])
   const shared = useMemo(
     () => ({
-      t, today, withAgent, facts, advice: book?.health_advice ?? NONE, obstacles: NONE, workingChildren: NONE, forks: NONE,
+      t, today, withAgent, facts, advice: book?.health_advice ?? NONE, obstacles: NONE, workingChildren: NONE,
       handlers: NONE, canDrag: false, drag: null, dropAt: null, toggle, ask: undefined,
       proposal: { bundle, entryOf: rows.entryOf, shown, toggleRow },
     }),

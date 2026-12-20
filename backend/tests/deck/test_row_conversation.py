@@ -1,6 +1,6 @@
 """The one door of "to the conversation" of a question of the operator's: no fork is made. The operator is sent to the tab that asked the question when it is
-there, else to the tab of the tier that holds the row (placed when it was closed), which takes an open row over and is told; an answered row is not handed over. A fork made
-before forks stopped is the row's tab and is opened as it is. The door answers as soon as the tab is decided, and the claude starts in the background.
+there, else to the tab of the tier that holds the row (placed when it was closed), which takes an open row over and is told; an answered row is not handed over.
+The door answers as soon as the tab is decided, and the claude starts in the background.
 A row nobody holds is refused with a code of its own, and a row that is not there is told so."""
 from __future__ import annotations
 
@@ -137,18 +137,10 @@ def test_a_tab_that_is_gone_is_not_what_the_screen_is_sent_to(deck_env, woken):
 def test_a_question_whose_tab_is_there_makes_no_fork_and_the_row_stays_with_the_tab(deck_env, woken):
     row = _question(deck_env, counterpart="ses_client")
     answer = _open(deck_env, row).json()
-    assert answer["tab"] == "ses_client" and answer["taken_over"] is False and answer["fork"] is False
+    assert answer["tab"] == "ses_client" and answer["taken_over"] is False
     assert "forked" not in answer and "forked_session" not in answer
     assert _counterpart(deck_env, row) == "ses_client"
-    assert not any(meta.deck_fork for meta in deck_env.tabs.values()) and deck_env.typed == []
-
-
-def test_a_fork_made_before_forks_stopped_is_the_tab_of_its_row_and_is_opened_as_it_is(deck_env, woken):
-    row = _question(deck_env, counterpart="ses_old_fork")
-    deck_env.tabs["ses_old_fork"] = SessionDef(id="ses_old_fork", agent_id=AGENT, title="old fork", created_at=0, parent_id="ses_client",
-                                               tier=DECK_TIER, deck_fork=f"personal:{row}")
-    answer = _open(deck_env, row).json()
-    assert answer["tab"] == "ses_old_fork" and answer["fork"] is True and answer["taken_over"] is False and woken == ["ses_old_fork"]
+    assert deck_env.typed == []
 
 
 def test_the_door_answers_before_the_claude_of_the_tab_is_started(deck_env, monkeypatch):

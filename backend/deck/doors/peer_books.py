@@ -129,12 +129,12 @@ def _book_of(machine: str, book: object) -> dict | None:
     if not isinstance(book, dict) or not isinstance(book.get("name"), str) or not isinstance(book.get("items"), list):
         return None
     rows = [row for row in (_row_of(machine, item) for item in book["items"]) if row is not None]
-    return {**book, "machine": machine, "items": rows, "forks": {}}
+    return {**book, "machine": machine, "items": rows}
 
 
 def merge_items(own: dict, found: PeerRead) -> dict:
     """This machine's list with a block for each machine that answered (`machines`: `{machine, books}`), its books as that machine's list
-    reads them with every row marked. A fork of the other machine is not given (its tab is not on this machine)."""
+    reads them with every row marked."""
     machines = []
     for machine, body in found.answers.items():
         books = [shown for shown in (_book_of(machine, book) for book in body.get("books") or []) if shown is not None]

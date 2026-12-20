@@ -226,10 +226,6 @@ class SessionDef:
     # tab, when the tab was woken by someone else, or when it was started again with a new conversation (= the
     # rollover's first message hands the work over); asking marks (`pause_asked_at`, `hold_asked_at`) leave it.
     owes_carry_on: bool = False
-    # For a fork that Deck made to hold a row of the operator's: `<book>:<row id>` of that row. The fork sleeps while it
-    # waits and is closed a week after the row was closed, or when the row is gone (`deck/doors/fork_patrol.py`). None for every
-    # other tab, also a fork the operator made.
-    deck_fork: str | None = None
     # The fingerprint (sha256, hex) of the top page an earlier version of the client wrote for a child tab (child tabs
     # get no page now, `terminal/tab_page.py`). Clearing that page compares it with this (`terminal/child_folder.py`).
     # None for every other tab.
@@ -303,7 +299,6 @@ class SessionDef:
             "kept_times": list(self.kept_times),
             "kept_head_typed": self.kept_head_typed.to_dict() if self.kept_head_typed is not None else None,
             "owes_carry_on": self.owes_carry_on,
-            "deck_fork": self.deck_fork,
             "top_page_sha": self.top_page_sha,
             "stop_told_at": self.stop_told_at,
             "list_folder": self.list_folder,
@@ -421,7 +416,6 @@ def _load_sessions_meta() -> dict[str, SessionDef]:
                 kept_times=_kept_times(entry),
                 kept_head_typed=KeptHeadMark.from_dict(entry.get("kept_head_typed")),
                 owes_carry_on=entry.get("owes_carry_on") is True,
-                deck_fork=_optional_str(entry.get("deck_fork")),
                 top_page_sha=_optional_str(entry.get("top_page_sha")),
                 stop_told_at=_optional_number(entry.get("stop_told_at")),
                 list_folder=parse_list_folder(entry.get("list_folder")),
