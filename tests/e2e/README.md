@@ -47,6 +47,16 @@ npx playwright install --with-deps chromium webkit   # once per machine
 npm test
 ```
 
+### Runs in CI
+
+The full set runs on GitHub every night, in both projects, as the job `e2e (nightly)` of `.github/workflows/nightly.yml`
+(03:17 in Japan, or by hand: `gh workflow run nightly.yml --ref <branch>`). The job builds the screen, installs the
+browsers and splits the specs over 8 shards, each on a runner of its own; a shard that fails keeps its Playwright report
+and test results as the artifact `playwright-report-<shard>` for 14 days. A pull request and a push do not run them
+(`task ci` leaves `tests/e2e/` out), so a red scenario shows the next morning, and a change that touches the screen or
+the send/receive path is tried by starting that job on its branch. `scenarios/live/` needs a real speech engine and
+model and skips itself in CI.
+
 For an iterated debug loop attach to a pre-launched backend:
 
 ```bash
