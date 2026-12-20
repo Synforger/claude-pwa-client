@@ -41,27 +41,29 @@ class Hidden:
     permanent_count: int = 0
 
 
-def _parameters(tier_id: str) -> dict[str, str]:
-    return {"id": tier_id, "prefix": tier_id + TIER_SEPARATOR}
+def _parameters(database: DeckDatabase, tier_id: str) -> dict[str, str]:
+    """The id and the prefix a row's tier is matched with: in the form the rows of this book are kept in."""
+    written = database.parties.written(tier_id) or tier_id
+    return {"id": written, "prefix": written + TIER_SEPARATOR}
 
 
 def rows_to_hide(database: DeckDatabase, tier_id: str) -> Hidden:
     """The rows of the tier that are not hidden yet."""
     with database.reading() as connection:
-        found = connection.execute(_TO_HIDE, _parameters(tier_id)).fetchall()
+        found = connection.execute(_TO_HIDE, _parameters(database, tier_id)).fetchall()
     return Hidden(tuple(row[0] for row in found), sum(bool(row[1]) for row in found))
 
 
 def assigned_elsewhere(database: DeckDatabase, tier_id: str) -> list[int]:
     """The numbers of the rows outside the tier that the tier (or one below it) is assigned, and that are shown."""
     with database.reading() as connection:
-        return [row[0] for row in connection.execute(_ASSIGNED_ELSEWHERE, _parameters(tier_id))]
+        return [row[0] for row in connection.execute(_ASSIGNED_ELSEWHERE, _parameters(database, tier_id))]
 
 
 def hide_tier_rows(database: DeckDatabase, tier_id: str) -> Hidden:
     """Mark the rows of the tier that are not hidden `hidden_at` now and `hidden_by_tier`, in one transaction. → what was marked."""
     with database.transaction() as connection:
-        found = connection.execute(_TO_HIDE, _parameters(tier_id)).fetchall()
+        found = connection.execute(_TO_HIDE, _parameters(database, tier_id)).fetchall()
         ids = [row[0] for row in found]
         if ids:
             marks = ",".join("?" * len(ids))

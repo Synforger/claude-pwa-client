@@ -1,5 +1,5 @@
 """The set-up the tests of the doors of Deck share: three tabs (two of the platform's own tiers, one that works in the company's
-boundary), two declared books (`personal` with no boundary, `company` with a boundary), the guard's two commands replaced by
+boundary), two declared books (`personal` with no boundary, `company` with a boundary), the guard's three commands replaced by
 `fake_deck_guard.py`, and the tabs' delivery replaced by a list. A test file takes the fixtures with
 `from backend.tests.deck.deck_env import deck_env  # noqa: F401`.
 """
@@ -69,6 +69,7 @@ class Guard:
                                  "--text", "{text_file}"],
             "deck_covers_check": [sys.executable, str(FAKE_GUARD), "covers", str(self.rules_file), "--to", "{session}",
                                   "--covers-place", "{place}", "--folder", "{folder}"],
+            "deck_roles_check": [sys.executable, str(FAKE_GUARD), "roles", str(self.rules_file), "--folder", "{folder}"],
         }
         path = self._tmp / "config.json"
         path.write_text(json.dumps({"uploads_tmp": str(self._tmp / "uploads"), "deck_books_dir": str(self._tmp / "books"),

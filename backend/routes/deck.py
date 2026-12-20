@@ -322,7 +322,7 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
             return item_service.upsert_by_source(database, writer, name, source_id, fields, at=body.at)
         return item_service.make_item(database, writer, item_service.item_from_fields(fields), at=body.at)
 
-    result = await _write(declaration, judged_text(fields, said), work)
+    result = await _write(declaration, judged_text(fields, said, parties=database.parties), work)
     _tell(caller, declaration, database, result)
     return {"ok": True, "book": declaration.name, "created": result.created,
             "item": await _in_thread(_row, declaration, database, result.item.id or 0)}
@@ -335,7 +335,7 @@ async def patch_item(request: Request, book: str, item: int, body: PatchDeckItem
     declaration, database = await _book(caller, book)
     changes = await _fields_of(body.changes, caller, declaration)
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
-    result = await _write(declaration, judged_text(changes, said),
+    result = await _write(declaration, judged_text(changes, said, parties=database.parties),
                           lambda: item_service.update_item(database, writer, item, changes, at=body.at))
     _tell(caller, declaration, database, result)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item)}
@@ -509,7 +509,7 @@ async def post_proposed_row(request: Request, book: str, body: PostDeckProposals
     declaration, database = await _book(caller, book)
     fields = {**await _fields_of(body.fields, caller, declaration), "state": State.PROVISIONAL.value}
     words = ProposalWords(body.reason, body.summary, body.context)
-    result = await _write(declaration, judged_text(fields, body.reason, body.summary, body.context), lambda: item_service.make_item(
+    result = await _write(declaration, judged_text(fields, body.reason, body.summary, body.context, parties=database.parties), lambda: item_service.make_item(
         database, caller.writer, item_service.item_from_fields(fields), at=body.at, proposal=body.proposal or "", words=words))
     _tell(caller, declaration, database, result)
     bundle = await _in_thread(_proposal_of_row, database, caller.tab_id, result.item.id or 0)

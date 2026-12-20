@@ -144,7 +144,7 @@ async def _make_row(ticket: str, row: ticket_index.IndexRow, folder: Path) -> tu
     entries = await asyncio.to_thread(ticket_file.read, folder, ticket)
     facts = facts_of({"id": ticket, "status": row.status, "due": row.due}, entries)
     draft = draft_of(facts, tier_id=caller.tier_id, owner_tab=owner, project_id=standing[0], waiting_task_id=standing[1])
-    await check_write(book.place, judged_text(draft.fields))
+    await check_write(book.place, judged_text(draft.fields, parties=database.parties))
     made = await asyncio.to_thread(item_service.upsert_by_source, database, CLIENT_WRITER, SOURCE_NAME, ticket, draft.fields)
     deck_wake.changed(book.name)
     return book.name, made.item.id or 0
