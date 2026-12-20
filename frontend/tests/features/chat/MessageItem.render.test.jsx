@@ -92,14 +92,33 @@ describe('MessageItem render smoke', () => {
     expect(container.querySelector('.message.user.relayed')).not.toBeNull()
   })
 
-  it('the first message of a session started by a rollover shows what it was handed', () => {
-    const text = `${ROLLOVER_OPENING}\n<session-rollover phase="start">\ncarry on with the build\n</session-rollover>`
-    const { container, getByTestId } = render(
-      <MessageItem {...baseProps} msg={{ id: 'u6', role: 'user', text }} />,
-    )
-    expect(getByTestId('rollover-body').textContent).toContain('carry on with the build')
-    expect(container.textContent).not.toContain('session-rollover')
-    expect(container.querySelector('.message.user.relayed')).not.toBeNull()
+  describe('the first message of a session started by a rollover', () => {
+    const said = (words) => `<said at="2026-12-21T03:41:00+09:00">\n${words}\n</said>`
+    const start = (...words) => `${ROLLOVER_OPENING}\n<session-rollover phase="start">\ntier=tiers/AP\nmode=continue\ncarry on with the build\n`
+      + `${words.length ? `<operator-last order="newest first">\n${words.map(said).join('\n')}\n</operator-last>\n` : ''}</session-rollover>`
+    const shown = (text) => render(<MessageItem {...baseProps} msg={{ id: 'u6', role: 'user', text }} />)
+
+    it('is one sentence that says how many prompts were carried over, not the envelope', () => {
+      const { container, getByTestId } = shown(start('一つ目の発話', '二つ目の発話'))
+      const body = getByTestId('rollover-body').textContent
+      expect(body).toContain('2')
+      for (const raw of ['<operator-last', 'tier=', 'mode=', '<said', 'session-rollover', 'carry on with the build', '一つ目の発話']) {
+        expect(container.textContent).not.toContain(raw)
+      }
+      expect(container.querySelector('.message.user.relayed')).not.toBeNull()
+      expect(container.querySelector('details, button')).toBeNull()
+    })
+
+    it('says one prompt as one', () => {
+      expect(shown(start('だけ')).getByTestId('rollover-body').textContent).toContain('1')
+    })
+
+    it('says none when no prompt was carried over, without the handover', () => {
+      const { container, getByTestId } = shown(start())
+      expect(getByTestId('rollover-body').textContent).not.toMatch(/\d/)
+      expect(container.textContent).not.toContain('tier=')
+      expect(container.textContent).not.toContain('carry on with the build')
+    })
   })
 
   it('a message the operator typed is not marked as relayed', () => {

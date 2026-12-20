@@ -46,14 +46,18 @@ export const ROLLOVER_OPENING =
 
 const ROLLOVER = /^<session-rollover phase="(close|start)"((?: [a-z_]+="[^"\n]*")*)>\n([\s\S]*)\n<\/session-rollover>\s*$/
 
+// 起動の封筒の `<operator-last>` の中の、 前の会話の人の発話 1 本ごとの開きの行 (= backend の `routes/operator_last.py`)。
+// 発話の本文の中の同じ形は backend が `&lt;` に替えて届けるので、 行頭のこの形だけが 1 本に数えられる。
+const SAID_OPENING = /^<said at="[^"\n]*">$/gm
+
 const attribute = (attributes, name) => {
   const m = new RegExp(` ${name}="([^"\n]*)"`).exec(attributes)
   return m ? m[1] : null
 }
 
-/** 自動の入れ替えの発話なら { phase, reason, contextPct, idleMinutes, text } (= 締めか起動か / 締めを頼んだ
- *  理由 `context` か `idle` / その時の context の割合 / 静かだった分数 / 本文)、 違えば null。
- *  起動の発話は reason と数字を持たない (= null)。 */
+/** 自動の入れ替えの発話なら { phase, reason, contextPct, idleMinutes, saidCount, text } (= 締めか起動か / 締めを頼んだ
+ *  理由 `context` か `idle` / その時の context の割合 / 静かだった分数 / 起動の封筒が前の会話から引き継いだ人の発話の本数 / 本文)、
+ *  違えば null。 起動の発話は reason と数字を持たず、 締めの発話は saidCount を持たない (= null)。 */
 export function parseRollover(text) {
   if (typeof text !== 'string') return null
   const trimmed = text.trimStart()
@@ -69,6 +73,7 @@ export function parseRollover(text) {
     reason: attribute(m[2], 'reason'),
     contextPct: number('context_pct'),
     idleMinutes: number('idle_minutes'),
+    saidCount: m[1] === 'start' ? (m[3].match(SAID_OPENING) ?? []).length : null,
     text: restore(m[3]),
   }
 }
@@ -164,6 +169,15 @@ export function noticeSentence(notice, t) {
   const listed = notice.text.match(HELD_COMMAND_LINE)?.length
   const count = notice.commandCount ?? (listed ? String(listed) : '?')
   return t('chat.notice_rollover_held_body', { pct: notice.contextPct ?? '?', count })
+}
+
+/** The one sentence the screen shows for the envelope that starts a conversation after a rollover: how many of the operator's
+ *  own prompts the closed conversation handed over (`rollover` is `parseRollover`'s answer for `phase="start"`). The handover
+ *  and the `<operator-last>` lines in the envelope are written for the agent and are not shown. */
+export function rolloverStartSentence(rollover, t) {
+  const count = rollover.saidCount ?? 0
+  if (count === 0) return t('chat.rollover_start_none')
+  return t(count === 1 ? 'chat.rollover_start_said_one' : 'chat.rollover_start_said', { count })
 }
 
 // The user row Claude Code writes when a turn is interrupted. The same pattern as `INTERRUPT_USER_RE` of the backend's
