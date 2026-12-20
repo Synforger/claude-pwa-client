@@ -147,7 +147,7 @@ def test_the_patrol_tells_the_tab_of_an_entry_that_stopped_fitting_the_rules_sin
 
     ids = make_tree(deck_env)
     other = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
-        "level": "project", "parent_id": ids["goal"], "title": "Other", "owner": "me", "deliverable": "d", "done_condition": "x", "purpose": "p", "start_planned": "2099-12-01", "due": "2099-12-20"}})
+        "level": "project", "for_whom": "the team", "origin": "https://example.test/talk", "parent_id": ids["goal"], "title": "Other", "owner": "me", "deliverable": "d", "done_condition": "x", "purpose": "p", "start_planned": "2099-12-01", "due": "2099-12-20"}})
     assert other.status_code == 200, other.text
     moved = deck_env.client.post(f"/deck/proposals/personal/changes", json={"tab": "ses_deck", "item_id": ids["task"], "changes": {"parent_id": other.json()["item"]["id"]},
                                                                            "proposal": "move", "reason": "r", "summary": "moves a task", "context": "c", "since_last": "last", "now_state": "now", "if_passed": "then"})

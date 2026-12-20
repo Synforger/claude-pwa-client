@@ -19,6 +19,10 @@ ANSWER_VERB = "答えを書きました"
 # What a row put back to provisional is told by in `mine`: it is shown in the state it was put back from, and only its shape waits for the operator.
 BACK_MARK_WORD = "仮へ戻した行"
 BACK_MARK = f"  [{BACK_MARK_WORD}: 形の確定待ち]"
+# Why a row is made, said in `show` (the names are those of the `why` of a row), and what is said of one that is the row above's and of the operator in a book of their own.
+WHY_LABELS = {"origin": "出どころ", "purpose": "目的", "for_whom": "誰のため"}
+FROM_ABOVE = " (上の行から)"
+OPERATOR_WORD = "操作者"
 LEVEL_WORDS = {"goal": "目標", "project": "プロジェクト", "task": "タスク", "subtask": "依頼"}
 
 
@@ -76,9 +80,10 @@ def one_text(body: dict[str, Any]) -> str:
     way = " › ".join(step["title"] for step in body.get("path") or [])
     lines = [row_line(row), *([f"道筋: {way}"] if way else [])]
     for name, value in row.items():
-        if name in ("id", "book", "level", "title", "marks", "labels", "rank", "created_at", "updated_at") or value in (None, "", [], False):
+        if name in ("id", "book", "level", "title", "marks", "labels", "rank", "created_at", "updated_at", "why", *WHY_LABELS) or value in (None, "", [], False):
             continue
         lines.append(f"  {name}: {', '.join(value) if isinstance(value, list) else value}")
+    lines += _why_lines(row.get("why") or {})
     if row.get("labels"):
         lines.append(f"  labels: {', '.join(row['labels'])}")
     for link in body.get("links") or []:
@@ -86,6 +91,16 @@ def one_text(body: dict[str, Any]) -> str:
         lines.append(f"  線 {link['id']}: #{link['item_id']} {link['kind']} {other}")
     lines += _totals_lines(body.get("totals") or {})
     return "\n".join(lines)
+
+
+def _why_lines(why: dict[str, Any]) -> list[str]:
+    """The lines that say why the row is made: its origin, its purpose and whom it is for, each marked `(上の行から)` when it is the row above's, and the operator for a book of their own that names no one."""
+    lines: list[str] = []
+    for name, label in WHY_LABELS.items():
+        value = why.get(name) or (OPERATOR_WORD if name == "for_whom" and why.get("for_whom_is_operator") else None)
+        if value:
+            lines.append(f"  {label}: {value}{FROM_ABOVE if name in (why.get('from_above') or []) else ''}")
+    return lines
 
 
 def _totals_lines(totals: dict[str, Any]) -> list[str]:

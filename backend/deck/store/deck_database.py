@@ -34,6 +34,12 @@ class BookConnection(sqlite3.Connection):
     (`store/item_rows.py`, `store/event_log.py`) turn tier ids with."""
 
     parties: PartyForm = IDENTITY
+    company: bool = False
+
+
+def company_of(connection: sqlite3.Connection) -> bool:
+    """Whether the book `connection` is of is a book of a company (it declares a boundary); false for the operator's own book and for a connection that is not a book's."""
+    return bool(getattr(connection, "company", False))
 
 
 def parties_of(connection: sqlite3.Connection) -> PartyForm:
@@ -87,6 +93,16 @@ class DeckDatabase:
         """Write and read tier ids in `form` from now on (`doors/book_parties.py` gives the form of a book with a boundary)."""
         with self._lock:
             self._connection.parties = form
+
+    @property
+    def is_company(self) -> bool:
+        """Whether this book is a company's (it declares a boundary): a project made there says whom it is for."""
+        return company_of(self._connection)
+
+    def use_company(self, company: bool) -> None:
+        """Say whether this book is a company's (`doors/open_books.py` gives it from the declaration of the book)."""
+        with self._lock:
+            self._connection.company = company
 
     def now(self) -> str:
         """The time a write is stamped with, as the text Deck stores."""

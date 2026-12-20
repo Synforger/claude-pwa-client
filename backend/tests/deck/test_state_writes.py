@@ -57,9 +57,9 @@ def test_a_state_given_as_text_is_read_and_a_wrong_word_is_refused(database: Dec
 
 def test_a_task_is_done_with_its_proof_and_the_proof_is_a_line_of_its_own(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    done = finish(database, ALPHA, ids["task"], evidence="commit 9")
-    assert (done.item.state, done.item.done_evidence) == (State.DONE, "commit 9")
-    assert lines(database, ids["task"], EventKind.EVIDENCE_CHANGED)[0].payload == {"done_evidence": {"from": None, "to": "commit 9"}}
+    done = finish(database, ALPHA, ids["task"], evidence="commit 9 https://example.test/proof")
+    assert (done.item.state, done.item.done_evidence) == (State.DONE, "commit 9 https://example.test/proof")
+    assert lines(database, ids["task"], EventKind.EVIDENCE_CHANGED)[0].payload == {"done_evidence": {"from": None, "to": "commit 9 https://example.test/proof"}}
 
 
 def test_a_task_is_not_done_without_proof_by_a_stranger_or_twice_and_nothing_is_written(database: DeckDatabase) -> None:
@@ -67,7 +67,7 @@ def test_a_task_is_not_done_without_proof_by_a_stranger_or_twice_and_nothing_is_
     item_service.record_actual(database, ALPHA, ids["task"], head_pct=1.5, children_pct=2.5, hours=3.5)
     count = len(read_service.events_of(database))
     assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.DONE)) == ["evidence_required"]
-    assert codes(lambda: item_service.move_state(database, BETA, ids["task"], State.DONE, evidence="x")) == ["not_the_closer:task"]
+    assert codes(lambda: item_service.move_state(database, BETA, ids["task"], State.DONE, evidence="x https://example.test/proof")) == ["not_the_closer:task"]
     assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.TODO)) == ["already_in_state"]
     assert len(read_service.events_of(database)) == count
     assert read_service.get_item(database, ids["task"]).state is State.TODO
@@ -159,7 +159,7 @@ def test_when_the_last_thing_a_row_waited_for_is_done_the_tab_that_holds_it_is_t
     ids = build_tree(database)
     waiting = another_task(database, ids, "beta")
     link_service.add_link(database, BETA, waiting, LinkKind.DEPENDS, ids["task"])
-    result = finish(database, ALPHA, ids["task"], evidence="x")
+    result = finish(database, ALPHA, ids["task"], evidence="x https://example.test/proof")
     assert [(n.kind, n.to, n.item_id, n.detail) for n in result.notices] == [(NoticeKind.UNBLOCKED, "beta", waiting, "task")]
     assert lines(database, waiting, EventKind.DEPENDENCY_RESOLVED)[0].payload == {"prerequisite_id": ids["task"], "prerequisite_title": "task"}
 
@@ -170,9 +170,9 @@ def test_no_notice_while_the_row_still_waits_for_another_thing_but_the_resolve_i
     waiting = another_task(database, ids, "beta")
     link_service.add_link(database, BETA, waiting, LinkKind.DEPENDS, ids["task"])
     link_service.add_link(database, BETA, waiting, LinkKind.DEPENDS, other)
-    result = finish(database, ALPHA, ids["task"], evidence="x")
+    result = finish(database, ALPHA, ids["task"], evidence="x https://example.test/proof")
     assert result.notices == () and len(lines(database, waiting, EventKind.DEPENDENCY_RESOLVED)) == 1
-    assert [n.item_id for n in finish(database, ALPHA, other, evidence="y").notices] == [waiting]
+    assert [n.item_id for n in finish(database, ALPHA, other, evidence="y https://example.test/proof").notices] == [waiting]
 
 
 def test_a_wait_on_another_file_keeps_the_row_waiting_and_no_notice_goes(database: DeckDatabase) -> None:
@@ -180,14 +180,14 @@ def test_a_wait_on_another_file_keeps_the_row_waiting_and_no_notice_goes(databas
     waiting = another_task(database, ids, "beta")
     link_service.add_link(database, BETA, waiting, LinkKind.DEPENDS, ids["task"])
     link_service.add_link(database, BETA, waiting, LinkKind.DEPENDS, external_db="shared")
-    assert finish(database, ALPHA, ids["task"], evidence="x").notices == ()
+    assert finish(database, ALPHA, ids["task"], evidence="x https://example.test/proof").notices == ()
 
 
 def test_a_row_held_by_the_operator_or_closed_is_not_told(database: DeckDatabase) -> None:
     ids = build_tree(database)
     held = question(database, {**ids, "task": another_task(database, ids, "beta")})
     link_service.add_link(database, ALPHA, held, LinkKind.DEPENDS, ids["task"])
-    assert finish(database, ALPHA, ids["task"], evidence="x").notices == ()
+    assert finish(database, ALPHA, ids["task"], evidence="x https://example.test/proof").notices == ()
 
 
 def test_a_cancelled_thing_does_not_free_the_rows_that_waited_for_it(database: DeckDatabase) -> None:
@@ -275,7 +275,7 @@ def test_every_write_that_adds_a_line_takes_a_time_for_it(database: DeckDatabase
     item_service.start_item(database, ALPHA, ids["task"], "s1", at=next(when))
     item_service.record_actual(database, ALPHA, ids["task"], head_pct=1.0, children_pct=1.0, hours=1.0, at=next(when))
     item_service.answer_item(database, HUMAN, held, "a", at=next(when))
-    item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x", at=next(when))
+    item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x https://example.test/proof", at=next(when))
     link_service.add_link(database, BETA, other, LinkKind.DEPENDS, external_db="shared", at=next(when))
     label_service.add_label(database, BETA, other, "x", at=next(when))
     label_service.remove_label(database, BETA, other, "x", at=next(when))
@@ -295,10 +295,10 @@ def test_a_row_is_not_taken_up_without_its_estimates_nor_done_without_its_actual
     item_service.update_item(database, ALPHA, bare, {"estimate_hours": 2.0})
     item_service.start_item(database, ALPHA, bare, "s1")
     count = len(read_service.events_of(database))
-    assert codes(lambda: item_service.move_state(database, ALPHA, bare, State.DONE, evidence="x")) == ["missing_field:actual_hours"]
+    assert codes(lambda: item_service.move_state(database, ALPHA, bare, State.DONE, evidence="x https://example.test/proof")) == ["missing_field:actual_hours"]
     assert read_service.get_item(database, bare).state is State.DOING and len(read_service.events_of(database)) == count
     item_service.record_actual(database, ALPHA, bare, hours=2.0)
-    assert item_service.move_state(database, ALPHA, bare, State.DONE, evidence="x").item.state is State.DONE
+    assert item_service.move_state(database, ALPHA, bare, State.DONE, evidence="x https://example.test/proof").item.state is State.DONE
 
 
 def test_a_row_in_doing_without_estimates_may_have_its_other_fields_mended_but_is_not_made_so(database: DeckDatabase) -> None:
@@ -338,9 +338,9 @@ def test_a_row_is_taken_up_and_done_only_after_what_it_depends_on_is_done(databa
     assert codes(lambda: item_service.move_state(database, ALPHA, second, State.DOING)) == [f"dependency_open:{first}"]
     assert read_service.get_item(database, second).state is State.TODO
     item_service.start_item(database, ALPHA, first, "session-a")
-    finish(database, ALPHA, first, evidence="x")
+    finish(database, ALPHA, first, evidence="x https://example.test/proof")
     assert item_service.start_item(database, ALPHA, second, "session-b").item.state is State.DOING
-    assert finish(database, ALPHA, second, evidence="x").item.state is State.DONE
+    assert finish(database, ALPHA, second, evidence="x https://example.test/proof").item.state is State.DONE
 
 
 def test_a_row_that_was_taken_up_before_its_dependency_was_added_is_stopped_only_when_it_moves_to_done(database: DeckDatabase) -> None:
@@ -350,7 +350,7 @@ def test_a_row_that_was_taken_up_before_its_dependency_was_added_is_stopped_only
     link_service.add_link(database, ALPHA, second, LinkKind.DEPENDS, ids["task"])
     item_service.update_item(database, ALPHA, second, {"next_step": "still doing"})
     item_service.record_actual(database, ALPHA, second, head_pct=1.0, children_pct=1.0, hours=1.0)
-    assert codes(lambda: item_service.move_state(database, ALPHA, second, State.DONE, evidence="x")) == [f"dependency_open:{ids['task']}"]
+    assert codes(lambda: item_service.move_state(database, ALPHA, second, State.DONE, evidence="x https://example.test/proof")) == [f"dependency_open:{ids['task']}"]
 
 
 def test_a_dependency_that_was_cancelled_lets_the_row_through(database: DeckDatabase) -> None:

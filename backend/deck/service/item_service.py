@@ -25,12 +25,13 @@ from backend.deck.rules.confirm_rules import CLOSED_WITH_ROWS_BELOW, confirm_pro
 from backend.deck.rules.required_fields import given_parent_problems, item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
 from backend.deck.rules.state_moves import back_problems, move_problems
+from backend.deck.rules.why_end_rules import done_problems, write_problems
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.estimate_rollup_service import roll_up_from
 from backend.deck.service.item_insert import checked_insert
 from backend.deck.service.proposal_attach import attach_row
 from backend.deck.store import event_log, item_rows, link_rows, proposal_rows
-from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.store.deck_database import DeckDatabase, company_of
 from backend.deck.vocabulary import CLOSED_STATES, EventKind, Health, Level, LinkKind, State
 from backend.deck.writer import Writer
 
@@ -317,8 +318,8 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
     if after == before:
         return ChangeResult(before)
     requester = _requester_for_words(connection, before, after, writer)
-    _refuse(edit_problems(before, after, above, writer, requester, item_rows.list_children(connection, item_id),
-                          from_outside_list=from_outside_list))
+    _refuse([*edit_problems(before, after, above, writer, requester, item_rows.list_children(connection, item_id), from_outside_list=from_outside_list),
+             *([] if from_outside_list else write_problems(before, after, company_book=company_of(connection)))])
     told = frozenset() if from_outside_list else reviewed_fields(before, after, requester, writer)
     if after.state is State.PROVISIONAL and not writer.is_human and not from_outside_list and _back_mark_of(connection, before) is None:
         _refuse(confirm_problems(after, parent))
@@ -370,6 +371,7 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
     confirming = back is None and before.state is State.PROVISIONAL and to_state not in CLOSED_STATES
     _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before), _open_below_standing(connection, before, to_state), back)
             or (confirm_problems(before, parent) if confirming else [])
+            or (done_problems(after, evidence) if to_state is State.DONE else [])
             or parent_date_problems(None if brought_back else judged, after, above)
             or _cancel_problems(connection, judged, above, writer, to_state, from_outside_list)
             or _open_below_closed(connection, before, to_state))

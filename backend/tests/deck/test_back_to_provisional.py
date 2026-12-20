@@ -93,7 +93,7 @@ def test_a_done_or_cancelled_row_cannot_go_back_and_the_whole_call_is_refused_na
     ids = build_tree(database)
     open_row = made(database, ids, State.TODO)
     done = made(database, ids, State.DOING)
-    item_service.move_state(database, ALPHA, done, State.DONE, evidence="proof", filled=dict(actual_head_pct=1.0, actual_children_pct=1.0, actual_hours=1.0))
+    item_service.move_state(database, ALPHA, done, State.DONE, evidence="proof https://example.test/proof", filled=dict(actual_head_pct=1.0, actual_children_pct=1.0, actual_hours=1.0))
     gone = made(database, ids, State.TODO)
     item_service.move_state(database, ALPHA, gone, State.CANCELLED, reason="no longer needed")
     with pytest.raises(Refused) as caught:

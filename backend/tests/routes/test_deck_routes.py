@@ -85,12 +85,12 @@ def test_a_row_is_written_under_the_tab_and_its_tier_which_decide_who_may_close_
     record = deck_env.client.get(f"/deck/items/personal/{ids['task']}/record", params={"tab": "ses_deck"}).json()["events"]
     assert (record[0]["writer_kind"], record[0]["writer_id"], record[0]["kind"]) == ("tab", "ses_deck", "created")
     path = f"/deck/items/personal/{ids['task']}/state"
-    other = deck_env.client.post(path, json={"tab": "ses_client", "to": "done", "evidence": "a commit"})
+    other = deck_env.client.post(path, json={"tab": "ses_client", "to": "done", "evidence": "a commit https://example.test/proof"})
     assert _error(other) == (403, "deck_refused") and "not_the_closer:task" in _codes(other)
     without_proof = deck_env.client.post(path, json={"tab": "ses_deck", "to": "done"})
     assert without_proof.status_code == 400
-    done = deck_env.client.post(path, json={"tab": "ses_deck", "to": "done", "evidence": "a commit"})
-    assert done.status_code == 200 and done.json()["item"]["state"] == "done" and done.json()["item"]["done_evidence"] == "a commit"
+    done = deck_env.client.post(path, json={"tab": "ses_deck", "to": "done", "evidence": "a commit https://example.test/proof"})
+    assert done.status_code == 200 and done.json()["item"]["state"] == "done" and done.json()["item"]["done_evidence"] == "a commit https://example.test/proof"
 
 
 def test_a_tab_names_a_party_as_me_a_tab_or_a_person_and_the_tab_that_asks_holds_the_question(deck_env):
@@ -159,7 +159,7 @@ def test_a_write_the_operator_has_to_agree_to_is_refused_with_the_way_out_and_go
     assert _error(made) == (403, "deck_refused") and _codes(made) == ["needs_approval:make_goal"]
     message = made.json()["detail"]["message"]
     assert "--operator-said" in message and "--operator-quote" in message and "--proposal" in message
-    project_fields = {"level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z", "start_planned": "2099-12-01", "due": "2099-12-25"}
+    project_fields = {"level": "project", "for_whom": "the team", "origin": "https://example.test/talk", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z", "start_planned": "2099-12-01", "due": "2099-12-25"}
     project_refused = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": project_fields})
     assert _error(project_refused) == (403, "deck_refused") and _codes(project_refused) == ["needs_approval:make_project"]
     assert deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": project_fields}).status_code == 200
@@ -313,7 +313,7 @@ def test_the_quote_is_asked_at_every_door_of_the_approval_line(deck_env, monkeyp
     ids = make_tree(deck_env)
     monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: quote == "the words")
     made = {"tab": "ses_deck", "book": "personal", "operator_quote": "other words", "fields": {
-        "level": "project", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z", "start_planned": "2099-12-01", "due": "2099-12-25"}}
+        "level": "project", "for_whom": "the team", "origin": "https://example.test/talk", "parent_id": ids["goal"], "title": "Second", "owner": "me", "deliverable": "x", "done_condition": "y", "purpose": "z", "start_planned": "2099-12-01", "due": "2099-12-25"}}
     assert _codes(deck_env.client.post("/deck/items", json=made)) == ["operator_quote_not_found"]
     assert deck_env.client.post("/deck/items", json={**made, "operator_quote": "the words"}).status_code == 200
     state = f"/deck/items/personal/{ids['task']}/state"
@@ -347,7 +347,7 @@ def test_a_child_tab_holds_rows_under_its_parents_tier_while_the_writer_stays_th
     assert named["assignee"] == DECK_TIER_ID
     record = deck_env.client.get(f"/deck/items/personal/{made['id']}/record", params={"tab": child}).json()["events"]
     assert (record[0]["writer_kind"], record[0]["writer_id"]) == ("tab", child)
-    done = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": child, "to": "done", "evidence": "a commit"})
+    done = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": child, "to": "done", "evidence": "a commit https://example.test/proof"})
     assert done.status_code == 200 and done.json()["item"]["state"] == "done"
 
 
@@ -356,7 +356,7 @@ def test_a_tab_with_no_parent_or_whose_parent_is_gone_holds_rows_under_its_own_a
     orphan = add_child_tab(deck_env, "ses_orphan", parent="ses_gone")
     own = f"{CHILD_AGENT}:tiers/AP/tiers/Deck"
     assert deck_env.client.get("/deck/mine", params={"tab": orphan}).json()["tier"] == own
-    refused = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": orphan, "to": "done", "evidence": "x"})
+    refused = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": orphan, "to": "done", "evidence": "x https://example.test/proof"})
     assert _error(refused) == (403, "deck_refused") and "not_the_closer:task" in _codes(refused)
 
 
@@ -370,7 +370,7 @@ def test_what_a_tab_writes_is_judged_for_the_place_of_the_book_and_a_refused_tex
     assert refused.json()["detail"]["params"]["reason"] == "names a boundary" and refused.json()["detail"]["params"]["hits"] == ["SECRET"]
     assert len(deck_env.client.get("/deck/items", params={"tab": "ses_deck", "state": "all"}).json()["items"]) == before
     assert deck_env.guard.calls("write")[-1]["flags"]["--to-place"] == str(deck_env.root / "state")
-    state = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "done", "evidence": "SECRET proof"})
+    state = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "done", "evidence": "SECRET proof https://example.test/proof"})
     assert _error(state) == (403, "deck_refused")
     assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["state"] == "todo"
 
@@ -527,7 +527,7 @@ def _two_tasks_with_a_wait(deck_env):
 
 def test_a_wait_that_ends_tells_the_tab_of_the_tier_that_holds_the_row_once(deck_env):
     first, waiting = _two_tasks_with_a_wait(deck_env)
-    done = deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x"})
+    done = deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x https://example.test/proof"})
     assert done.json()["told"] == [CLIENT_TIER_ID]
     assert wait_for(lambda: deck_env.typed)
     (tab, text), = deck_env.typed
@@ -539,7 +539,7 @@ def test_a_wait_that_ends_tells_the_tab_of_the_tier_that_holds_the_row_once(deck
 def test_a_notice_that_could_not_be_sent_stays_owed_and_is_sent_again_once(deck_env):
     first, waiting = _two_tasks_with_a_wait(deck_env)
     deck_env.fail["ses_client"] = RuntimeError("tab did not take it")
-    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x"})
+    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x https://example.test/proof"})
     assert wait_for(lambda: not notice_sender._tasks) and deck_env.typed == []
     assert asyncio.run(notice_sender.resend_owed()) == 0
     del deck_env.fail["ses_client"]
@@ -552,7 +552,7 @@ def test_a_notice_typed_but_not_confirmed_counts_as_delivered_and_is_not_sent_ag
     # `agent_message_unconfirmed`: the text may be in the tab, and a second one would be read twice.
     first, waiting = _two_tasks_with_a_wait(deck_env)
     deck_env.fail["ses_client"] = HTTPException(500, detail={"code": "agent_message_unconfirmed", "message": "may have arrived"})
-    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x"})
+    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x https://example.test/proof"})
     assert wait_for(lambda: not notice_sender._tasks)
     del deck_env.fail["ses_client"]
     assert asyncio.run(notice_sender.resend_owed()) == 0 and deck_env.typed == []
@@ -561,7 +561,7 @@ def test_a_notice_typed_but_not_confirmed_counts_as_delivered_and_is_not_sent_ag
 def test_a_notice_refused_with_another_code_stays_owed(deck_env):
     first, waiting = _two_tasks_with_a_wait(deck_env)
     deck_env.fail["ses_client"] = HTTPException(409, detail={"code": "agent_message_receiver_not_ready", "message": "nothing typed"})
-    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x"})
+    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x https://example.test/proof"})
     assert wait_for(lambda: not notice_sender._tasks)
     del deck_env.fail["ses_client"]
     assert asyncio.run(notice_sender.resend_owed()) == 1 and [tab for tab, _ in deck_env.typed] == ["ses_client"]
@@ -570,7 +570,7 @@ def test_a_notice_refused_with_another_code_stays_owed(deck_env):
 def test_a_notice_for_a_tier_with_no_tab_waits_until_a_tab_works_there(deck_env):
     first, waiting = _two_tasks_with_a_wait(deck_env)
     held = deck_env.tabs.pop("ses_client")
-    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x"})
+    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x https://example.test/proof"})
     assert asyncio.run(notice_sender.resend_owed()) == 0 and deck_env.typed == []
     deck_env.tabs["ses_client"] = held
     assert asyncio.run(notice_sender.resend_owed()) == 1 and deck_env.typed[0][0] == "ses_client"
@@ -796,7 +796,7 @@ def test_a_row_whose_dependency_is_open_is_not_taken_up_by_the_tab_and_is_a_conf
     assert _error(started) == (409, "deck_refused") and _codes(started) == [f"dependency_open:{first}"]
     moved = deck_env.client.post(f"/deck/items/personal/{waiting}/state", json={"tab": "ses_client", "to": "doing"})
     assert _error(moved) == (409, "deck_refused") and _codes(moved) == [f"dependency_open:{first}"]
-    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x"})
+    deck_env.client.post(f"/deck/items/personal/{first}/state", json={"tab": "ses_deck", "to": "done", "evidence": "x https://example.test/proof"})
     started = deck_env.client.post(f"/deck/items/personal/{waiting}/start", json={"tab": "ses_client", "session_id": "s1"})
     assert started.status_code == 200 and started.json()["item"]["state"] == "doing"
 

@@ -35,6 +35,7 @@ from backend.deck.writer import Writer
 from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
 from backend.deck.rules.operator_do import DoSpec, made_do_problems
+from backend.deck.rules.origin_link import with_conversation_origin
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.source_key import split_source_key
 from backend.deck.service import (calendar_service, follow_service, item_service, label_service, link_service, proposal_service,
@@ -340,6 +341,8 @@ async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
     if not body.source:
         _refuse_a_question_made_as_a_request(fields)
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
+    if not body.source:
+        fields = with_conversation_origin(fields, caller.tab_id, database.stamp(body.at), operator_words=said is not None)
 
     def work() -> ChangeResult:
         if body.source:
@@ -535,6 +538,7 @@ async def post_proposed_row(request: Request, book: str, body: PostDeckProposals
     declaration, database = await _book(caller, book)
     fields = {**await _fields_of(body.fields, caller, declaration), "state": State.PROVISIONAL.value}
     _refuse_a_question_made_as_a_request(fields)
+    fields = with_conversation_origin(fields, caller.tab_id, database.stamp(body.at), operator_words=False)
     words = ProposalWords(body.reason, body.summary, body.context, body.since_last, body.now_state, body.if_passed)
     result = await _write(declaration, judged_text(fields, body.reason, body.summary, body.context, body.since_last, body.now_state, body.if_passed, parties=database.parties), lambda: item_service.make_item(
         database, caller.writer, item_service.item_from_fields(fields), at=body.at, proposal=body.proposal or "", words=words))

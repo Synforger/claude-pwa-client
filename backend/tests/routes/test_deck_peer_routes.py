@@ -30,7 +30,7 @@ def _company_task(env) -> int:
     goal = env.screen.post("/deck/operator/items", json={"book": "company", "fields": {
         "level": "goal", "title": "Company goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "x"}})
     project = env.client.post("/deck/items", json={"tab": "ses_company", "book": "company", "operator_said": True, "fields": {
-        "level": "project", "parent_id": goal.json()["item"]["id"], "title": "Company project", "owner": "me", "deliverable": "a repo",
+        "level": "project", "for_whom": "the team", "origin": "https://example.test/talk", "parent_id": goal.json()["item"]["id"], "title": "Company project", "owner": "me", "deliverable": "a repo",
         "done_condition": "merged", "purpose": "to ship", "start_planned": "2099-12-01", "due": "2099-12-25"}}).json()["item"]["id"]
     return env.client.post("/deck/items", json={"tab": "ses_company", "book": "company", "fields": {
         "level": "task", "parent_id": project, "title": "Company task", "assignee": "me", "done_condition": "it works",

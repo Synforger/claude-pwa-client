@@ -13,8 +13,10 @@ from backend.deck.rules.approval_line import writer_words
 from backend.deck.rules.deadline_rules import deadline_problems, parent_date_problems
 from backend.deck.rules.confirm_rules import confirm_problems
 from backend.deck.rules.required_fields import entry_value_problems, given_parent_problems, item_problems
+from backend.deck.rules.why_end_rules import write_problems
 from backend.deck.service.estimate_rollup_service import roll_up_from
 from backend.deck.store import event_log, item_rows
+from backend.deck.store.deck_database import company_of
 from backend.deck.vocabulary import CLOSED_STATES, EventKind, State
 from backend.deck.writer import Writer
 
@@ -32,6 +34,8 @@ def checked_insert(connection: sqlite3.Connection, now: str, writer: Writer, ite
                 *approval_line.create_problems(item, writer, standing=standing)]
     if item.state is State.PROVISIONAL and not writer.is_human and not from_outside_list:
         problems += confirm_problems(item, parent)
+    if not from_outside_list:
+        problems += write_problems(None, item, company_book=company_of(connection))
     if item.state in CLOSED_STATES:
         problems.append("create_state_not_allowed")
     if item.permanent_key is not None and not standing:

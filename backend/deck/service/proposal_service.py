@@ -19,12 +19,16 @@ from backend.deck.rules.proposal_rules import (BACK_TO, CANCEL, CHANGE_FIELDS, b
 from backend.deck.rules.question_rules import holds_asked_question
 from backend.deck.rules.confirm_rules import confirm_problems, open_below_problems
 from backend.deck.rules.state_moves import back_holder, back_problems
+from backend.deck.rules.why_end_rules import write_problems
 from backend.deck.service import item_service
 from backend.deck.service.proposal_attach import proposal_of, words_of
 from backend.deck.store import event_log, item_rows, proposal_rows
-from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.store.deck_database import DeckDatabase, company_of
 from backend.deck.vocabulary import EventKind, NoticeKind, State, WriterKind
 from backend.deck.writer import Writer
+
+# The fields of a change entry that hold words the rules of why and end judge (a title, a done condition).
+WORDED_FIELDS = ("title", "done_condition")
 
 
 @dataclass(frozen=True, slots=True)
@@ -154,7 +158,9 @@ def written_problems(connection: sqlite3.Connection, item: Item, changes: Mappin
     parent_changed = "parent_id" in fields and fields["parent_id"] != item.parent_id
     parent_id = fields["parent_id"] if "parent_id" in fields else item.parent_id
     parent = item_rows.get(connection, parent_id) if parent_id is not None else None
-    return confirm_problems(item, parent, changes=fields, parent_changed=parent_changed)
+    after = item.with_changes(**{name: value for name, value in fields.items() if name in WORDED_FIELDS})
+    return list(dict.fromkeys([*confirm_problems(item, parent, changes=fields, parent_changed=parent_changed),
+                               *write_problems(item, after, company_book=company_of(connection))]))
 
 
 def entry_problems(connection: sqlite3.Connection, entry: ProposalEntry | None, item: Item) -> list[str]:

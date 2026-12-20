@@ -1285,6 +1285,18 @@ export interface GetDeckItemsResponse {
       now_state?: string | null
       /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
       outcomes?: string[]
+      /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+      origin?: string | null
+      /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+      for_whom?: string | null
+      /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+      why?: {
+        origin?: string | null
+        purpose?: string | null
+        for_whom?: string | null
+        from_above?: string[]
+        for_whom_is_operator?: boolean
+      }
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -1371,6 +1383,18 @@ export interface GetDeckItemsBookItemResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1518,6 +1542,18 @@ export interface GetDeckMineResponse {
       now_state?: string | null
       /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
       outcomes?: string[]
+      /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+      origin?: string | null
+      /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+      for_whom?: string | null
+      /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+      why?: {
+        origin?: string | null
+        purpose?: string | null
+        for_whom?: string | null
+        from_above?: string[]
+        for_whom_is_operator?: boolean
+      }
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by: ("assignee" | "owner")[]
       labels: string[]
@@ -1638,6 +1674,18 @@ export interface GetDeckOrderResponse {
       now_state?: string | null
       /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
       outcomes?: string[]
+      /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+      origin?: string | null
+      /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+      for_whom?: string | null
+      /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+      why?: {
+        origin?: string | null
+        purpose?: string | null
+        for_whom?: string | null
+        from_above?: string[]
+        for_whom_is_operator?: boolean
+      }
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -1728,6 +1776,18 @@ export interface GetDeckReviewResponse {
         now_state?: string | null
         /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
         outcomes?: string[]
+        /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+        origin?: string | null
+        /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+        for_whom?: string | null
+        /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+        why?: {
+          origin?: string | null
+          purpose?: string | null
+          for_whom?: string | null
+          from_above?: string[]
+          for_whom_is_operator?: boolean
+        }
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -1765,7 +1825,7 @@ export interface PostDeckItemsRequest {
   tab: string
   /** the book to write; left out, the tab's default book */
   book?: string | null
-  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_pct, estimate_children_pct, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
+  /** the fields of the row: level, parent_id, title, and any of description, purpose, owner, assignee, counterpart_tab, waiting_on, wait_condition, deliverable, done_condition, state, start_planned, due, deadline, deadline_with, estimate_head_pct, estimate_children_pct, estimate_hours, needs_human, conclusion, recommendation, candidates, next_step, origin, for_whom, and request_text (the first words of a request as they were said: only when the row is made). An owner, an assignee or a counterpart_tab may be written `me` (the asking tab's tier, its tab; a child tab's tier is its parent's), `operator`, a tier id, or the id or name of a tab */
   fields: Record<string, unknown>
   /** `<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional` */
   source?: string | null
@@ -1848,6 +1908,18 @@ export interface PostDeckItemsResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1947,6 +2019,18 @@ export interface PatchDeckItemsBookItemResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2050,6 +2134,18 @@ export interface PostDeckItemsBookItemStateResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2148,6 +2244,18 @@ export interface PostDeckItemsBookItemStartResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2243,6 +2351,18 @@ export interface PostDeckItemsBookItemActualResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2342,6 +2462,18 @@ export interface PostDeckItemsBookItemWorkResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2444,6 +2576,18 @@ export interface PostDeckItemsBookItemLogResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2554,6 +2698,18 @@ export interface PostDeckItemsBookItemAskResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2659,6 +2815,18 @@ export interface PostDeckItemsBookItemAnswerResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2759,6 +2927,18 @@ export interface PostDeckItemsBookReorderResponse {
       now_state?: string | null
       /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
       outcomes?: string[]
+      /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+      origin?: string | null
+      /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+      for_whom?: string | null
+      /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+      why?: {
+        origin?: string | null
+        purpose?: string | null
+        for_whom?: string | null
+        from_above?: string[]
+        for_whom_is_operator?: boolean
+      }
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -2869,6 +3049,18 @@ export interface PostDeckProposalsBookRowsResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -3234,6 +3426,18 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         now_state?: string | null
         /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
         outcomes?: string[]
+        /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+        origin?: string | null
+        /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+        for_whom?: string | null
+        /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+        why?: {
+          origin?: string | null
+          purpose?: string | null
+          for_whom?: string | null
+          from_above?: string[]
+          for_whom_is_operator?: boolean
+        }
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -3328,6 +3532,18 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         now_state?: string | null
         /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
         outcomes?: string[]
+        /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+        origin?: string | null
+        /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+        for_whom?: string | null
+        /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+        why?: {
+          origin?: string | null
+          purpose?: string | null
+          for_whom?: string | null
+          from_above?: string[]
+          for_whom_is_operator?: boolean
+        }
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -3430,6 +3646,18 @@ export interface GetAgentMessagesDeckItemsResponse {
           now_state?: string | null
           /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
           outcomes?: string[]
+          /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+          origin?: string | null
+          /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+          for_whom?: string | null
+          /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+          why?: {
+            origin?: string | null
+            purpose?: string | null
+            for_whom?: string | null
+            from_above?: string[]
+            for_whom_is_operator?: boolean
+          }
           /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
           held_by?: ("assignee" | "owner")[]
           labels: string[]
@@ -3594,6 +3822,18 @@ export interface GetDeckOperatorYourTurnResponse {
         now_state?: string | null
         /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
         outcomes?: string[]
+        /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+        origin?: string | null
+        /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+        for_whom?: string | null
+        /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+        why?: {
+          origin?: string | null
+          purpose?: string | null
+          for_whom?: string | null
+          from_above?: string[]
+          for_whom_is_operator?: boolean
+        }
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -3709,6 +3949,18 @@ export interface GetDeckOperatorYourTurnResponse {
         now_state?: string | null
         /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
         outcomes?: string[]
+        /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+        origin?: string | null
+        /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+        for_whom?: string | null
+        /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+        why?: {
+          origin?: string | null
+          purpose?: string | null
+          for_whom?: string | null
+          from_above?: string[]
+          for_whom_is_operator?: boolean
+        }
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -3815,6 +4067,18 @@ export interface GetDeckOperatorYourTurnResponse {
         now_state?: string | null
         /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
         outcomes?: string[]
+        /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+        origin?: string | null
+        /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+        for_whom?: string | null
+        /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+        why?: {
+          origin?: string | null
+          purpose?: string | null
+          for_whom?: string | null
+          from_above?: string[]
+          for_whom_is_operator?: boolean
+        }
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -3937,6 +4201,18 @@ export interface GetDeckOperatorYourTurnResponse {
             now_state?: string | null
             /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
             outcomes?: string[]
+            /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+            origin?: string | null
+            /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+            for_whom?: string | null
+            /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+            why?: {
+              origin?: string | null
+              purpose?: string | null
+              for_whom?: string | null
+              from_above?: string[]
+              for_whom_is_operator?: boolean
+            }
             /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
             held_by?: ("assignee" | "owner")[]
             labels: string[]
@@ -4091,6 +4367,18 @@ export interface GetDeckOperatorChangesResponse {
         now_state?: string | null
         /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
         outcomes?: string[]
+        /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+        origin?: string | null
+        /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+        for_whom?: string | null
+        /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+        why?: {
+          origin?: string | null
+          purpose?: string | null
+          for_whom?: string | null
+          from_above?: string[]
+          for_whom_is_operator?: boolean
+        }
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -4206,6 +4494,18 @@ export interface GetDeckOperatorItemsResponse {
           now_state?: string | null
           /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
           outcomes?: string[]
+          /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+          origin?: string | null
+          /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+          for_whom?: string | null
+          /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+          why?: {
+            origin?: string | null
+            purpose?: string | null
+            for_whom?: string | null
+            from_above?: string[]
+            for_whom_is_operator?: boolean
+          }
           /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
           held_by?: ("assignee" | "owner")[]
           labels: string[]
@@ -4310,6 +4610,18 @@ export interface GetDeckOperatorItemsResponse {
               now_state?: string | null
               /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
               outcomes?: string[]
+              /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+              origin?: string | null
+              /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+              for_whom?: string | null
+              /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+              why?: {
+                origin?: string | null
+                purpose?: string | null
+                for_whom?: string | null
+                from_above?: string[]
+                for_whom_is_operator?: boolean
+              }
               /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
               held_by?: ("assignee" | "owner")[]
               labels: string[]
@@ -4502,6 +4814,18 @@ export interface PostDeckOperatorAnswerResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -4646,6 +4970,18 @@ export interface PostDeckOperatorConfirmResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -4797,6 +5133,18 @@ export interface PostDeckOperatorItemsResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -4889,6 +5237,18 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -4985,6 +5345,18 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     now_state?: string | null
     /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
     outcomes?: string[]
+    /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+    origin?: string | null
+    /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+    for_whom?: string | null
+    /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+    why?: {
+      origin?: string | null
+      purpose?: string | null
+      for_whom?: string | null
+      from_above?: string[]
+      for_whom_is_operator?: boolean
+    }
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -5108,6 +5480,18 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       now_state?: string | null
       /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
       outcomes?: string[]
+      /** where the row came from, the proof of why it was made: `/?ses=<tab id>&at=<time>` (the link to the conversation the operator said it in, written by Deck for a row made with `--request` or on the operator's words) or the address of the meeting or thread the tab names (`--origin`); a project is refused without one (`missing_field:origin`); null for a row made before it was kept */
+      origin?: string | null
+      /** who receives what a project makes (`--for-whom`); asked of a project made in a book of a company (`missing_field:for_whom`); null for a row that names none */
+      for_whom?: string | null
+      /** the origin, the purpose and whom the row is for as the screens show them: a task and a request that hold none show the ones of the row above (`from_above` names them), and a book of the operator's own shows the operator for a project that names no one (`for_whom_is_operator`); only on the rows of a book read (`GET /deck/items`, `GET /deck/items/{book}/{item}`) */
+      why?: {
+        origin?: string | null
+        purpose?: string | null
+        for_whom?: string | null
+        from_above?: string[]
+        for_whom_is_operator?: boolean
+      }
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]

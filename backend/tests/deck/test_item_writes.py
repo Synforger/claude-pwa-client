@@ -354,10 +354,10 @@ def test_a_row_that_waits_on_someone_is_done_only_after_the_wait_is_emptied(data
     item_service.start_item(database, ALPHA, ids["task"], "session-a")
     item_service.update_item(database, ALPHA, ids["task"], {"waiting_on": "the operator's unlock", **ACTUALS})
     item_service.move_state(database, ALPHA, ids["task"], State.WAITING)
-    assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x")) == ["waiting_on_left"]
+    assert codes(lambda: item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x https://example.test/proof")) == ["waiting_on_left"]
     assert read_service.get_item(database, ids["task"]).state is State.WAITING
     item_service.update_item(database, ALPHA, ids["task"], {"waiting_on": ""})
-    assert item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x").item.state is State.DONE
+    assert item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x https://example.test/proof").item.state is State.DONE
 
 
 def test_a_task_under_a_project_of_a_goal_with_a_deadline_is_held_to_the_deadline_of_the_goal_above_it(database: DeckDatabase) -> None:

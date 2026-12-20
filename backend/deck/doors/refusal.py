@@ -45,7 +45,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_unreadable_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}{_task_parent_words(codes)}{_required_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_unreadable_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}{_task_parent_words(codes)}{_required_words(codes)}{_why_end_words(codes)}",
                 codes=codes, **({"rows": rows} if rows else {}))
     raise AssertionError("raise_error always raises")
 
@@ -256,6 +256,8 @@ _REQUIRED_MEANING = {
     "candidates": "候補を , でつないだ並び",
     "since_last": "操作者が前にこの件へ触れてから何が起きて、 なぜ今また訊くのかの 1〜3 行 (番号や hash で説明しない)",
     "conclusion": "推奨の理由の 1 文",
+    "origin": "この行の出どころ。 会議やスレッドの URL (操作者の言葉から作る行は Deck が会話のリンクを自分で入れるので、 --request <操作者の原文> を付ければ要りません)",
+    "for_whom": "この成果を受け取る人 (上長・客先・チームの名前)",
 }
 # The option of a field of a question that is not its name with `-`, with what goes in it.
 _QUESTION_OPTIONS = {
@@ -287,3 +289,20 @@ def _required_words(codes: list[str]) -> str:
 def _task_parent_words(codes: list[str]) -> str:
     """` (…)` that says a task goes under a real project, for a task with no parent or under a row that is not a project."""
     return f" ({_TASK_PARENT_WORDS})" if "missing_field:parent" in codes or "parent_must_be:project" in codes else ""
+
+
+def _why_end_words(codes: list[str]) -> str:
+    """` (…)` that says, for the codes of why and end, what to write instead: a purpose that only says again what the row says, a done condition that names no place and no
+    receiver, and a proof of a task that names no place the work can be found at."""
+    words = []
+    for code in dict.fromkeys(codes):
+        head, _, rest = code.partition(":")
+        if head == "purpose_restates":
+            words.append(f"目的が {rest} の言い直しです。 目的は「なぜ作るのか・誰が何に困っているのか」を書く欄で、 題・成果物・済の条件を言い換えても答えになりません。 "
+                         "この行が無いと誰がどう困るか、 を 1 文で書き直してください (--purpose)")
+        elif code == "done_condition_formal":
+            words.append("済の条件が「操作者が済と言う」「下が全部済」「完了する」の類の形だけの文です。 「何が・どこに置かれ・誰が受け取れば済か」を書いてください "
+                         "(例: 『PR が merge され、 本番に載り、 頼んだタブへ版を返してある』)。 置き場か受け取り手のどちらかが入れば通ります (--done-condition)")
+        elif code == "evidence_without_place":
+            words.append("済の証拠に置き場がありません。 URL・path・commit の hash・PR の番号のどれか 1 つを証拠の文に入れてください (--evidence)")
+    return f" ({'。 '.join(words)})" if words else ""

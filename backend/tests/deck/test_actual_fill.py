@@ -90,7 +90,7 @@ def counted(database: DeckDatabase, row: int, minute: int = 50) -> actual_fill.F
 
 def done(database: DeckDatabase, row: int, minute: int = 50, writer=ALPHA):
     """The row moved to done at `minute` the way the doors do it: the actuals left out counted and written with the move."""
-    return actual_fill.done_with_fill(database, writer, row, evidence="commit abc", at=iso(minute)).item
+    return actual_fill.done_with_fill(database, writer, row, evidence="commit abc https://example.test/proof", at=iso(minute)).item
 
 
 def actuals(database: DeckDatabase, row: int) -> tuple:

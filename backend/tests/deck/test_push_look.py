@@ -52,7 +52,7 @@ def ask(database: DeckDatabase, ids: dict, title: str, **changes) -> int:
 def finish(database: DeckDatabase, item_id: int) -> None:
     item_service.move_state(database, ALPHA, item_id, State.DOING)
     item_service.record_actual(database, ALPHA, item_id, head_pct=1.0, children_pct=2.0, hours=3.0)
-    item_service.move_state(database, ALPHA, item_id, State.DONE, evidence="merged")
+    item_service.move_state(database, ALPHA, item_id, State.DONE, evidence="merged https://example.test/proof")
 
 
 def test_the_first_look_marks_what_the_book_holds_and_tells_nothing_then_or_later(database: DeckDatabase) -> None:

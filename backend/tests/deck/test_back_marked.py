@@ -54,7 +54,7 @@ def test_the_holder_makes_it_wait_closes_it_and_cancels_it_as_the_row_it_was(dat
     ids = build_tree(database)
     waiting, done, cancelled = (marked_task(database, ids) for _ in range(3))
     assert item_service.move_state(database, ALPHA, waiting, State.WAITING).item.state is State.WAITING
-    assert item_service.move_state(database, ALPHA, done, State.DONE, evidence="commit abc").item.state is State.DONE
+    assert item_service.move_state(database, ALPHA, done, State.DONE, evidence="commit abc https://example.test/proof").item.state is State.DONE
     assert item_service.move_state(database, ALPHA, cancelled, State.CANCELLED, reason="not needed").item.state is State.CANCELLED
     assert [item.id for _, entries in proposal_service.live_proposals(database) for _, item in entries] == [waiting]
 
@@ -70,7 +70,7 @@ def test_the_holder_mends_its_fields_and_a_move_to_the_state_it_went_back_from_o
 def test_a_row_that_went_back_is_judged_as_the_row_it_was(database: DeckDatabase) -> None:
     ids = build_tree(database)
     number = marked_task(database, ids)
-    assert codes(lambda: item_service.move_state(database, BETA, number, State.DONE, evidence="x")) == ["not_the_closer:task"]
+    assert codes(lambda: item_service.move_state(database, BETA, number, State.DONE, evidence="x https://example.test/proof")) == ["not_the_closer:task"]
     assert codes(lambda: item_service.move_state(database, ALPHA, number, State.DONE)) == ["evidence_required"]
     assert row(database, number).state is State.PROVISIONAL
 

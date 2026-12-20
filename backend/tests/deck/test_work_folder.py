@@ -39,7 +39,7 @@ def _goal(env) -> int:
 
 def _project(env, title: str = "Ship the log") -> int:
     made = env.client.post("/deck/items", json={**WRITER, "operator_said": True, "fields": {
-        "level": "project", "parent_id": _goal(env), "title": title, "owner": "me", "deliverable": "a repo", "done_condition": "merged",
+        "level": "project", "for_whom": "the team", "origin": "https://example.test/talk", "parent_id": _goal(env), "title": title, "owner": "me", "deliverable": "a repo", "done_condition": "merged",
         "purpose": "to ship", "start_planned": "2099-12-01", "due": "2099-12-25"}})
     return made.json()["item"]["id"]
 
@@ -296,7 +296,7 @@ def test_an_entry_needs_what_happened(deck_env, agent_folder) -> None:
 def test_closing_a_row_with_a_folder_adds_one_entry_with_the_first_line_of_the_proof(deck_env, agent_folder) -> None:
     task = _task(deck_env, _project(deck_env))
     path = _work(deck_env, task).json()["work_path"]
-    done = deck_env.client.post(f"/deck/items/personal/{task}/state", json={**WRITER, "to": "done", "evidence": "commit abc123\nlong story"})
+    done = deck_env.client.post(f"/deck/items/personal/{task}/state", json={**WRITER, "to": "done", "evidence": "commit abc123\nlong story https://example.test/proof"})
     assert done.status_code == 200 and done.json()["log_written"] is True
     assert [entry["what"] for entry in _record(deck_env, task)["work_log"]] == ["済: commit abc123"]
     assert (agent_folder / path / "log.md").read_text().count("## ") == 1
@@ -304,7 +304,7 @@ def test_closing_a_row_with_a_folder_adds_one_entry_with_the_first_line_of_the_p
 
 def test_closing_a_row_with_no_folder_makes_none(deck_env, agent_folder) -> None:
     task = _task(deck_env, _project(deck_env))
-    done = deck_env.client.post(f"/deck/items/personal/{task}/state", json={**WRITER, "to": "done", "evidence": "commit abc123"})
+    done = deck_env.client.post(f"/deck/items/personal/{task}/state", json={**WRITER, "to": "done", "evidence": "commit abc123 https://example.test/proof"})
     assert done.status_code == 200 and done.json()["log_written"] is False
     assert not (agent_folder / DECK_TIER / "work").exists()
 

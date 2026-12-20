@@ -120,7 +120,7 @@ def test_a_request_the_operator_asked_for_that_someone_else_did_is_news_until_se
     ids = build_tree(database)
     asked = item_service.create_item(database, ALPHA, build_tree_task(database, ids, request_text="Please write the note")).id
     item_service.move_state(database, ALPHA, asked, State.DOING)
-    item_service.move_state(database, ALPHA, asked, State.DONE, evidence="Written")
+    item_service.move_state(database, ALPHA, asked, State.DONE, evidence="Written https://example.test/proof")
     (news,) = read_your_turn([("personal", database)])["news"]
     assert news["item"]["id"] == asked and read_your_turn([("personal", database)])["count"] == 1
     review_service.look_at_changes(database, HUMAN, [news["event_id"]], how="seen")
@@ -133,8 +133,8 @@ def test_a_row_without_the_operators_words_or_done_by_the_operator_is_no_news(da
     own = item_service.create_item(database, ALPHA, build_tree_task(database, ids, request_text="Please")).id
     for row in (plain, own):
         item_service.move_state(database, ALPHA, row, State.DOING)
-    item_service.move_state(database, ALPHA, plain, State.DONE, evidence="Written")
-    item_service.move_state(database, HUMAN, own, State.DONE, evidence="I did it")
+    item_service.move_state(database, ALPHA, plain, State.DONE, evidence="Written https://example.test/proof")
+    item_service.move_state(database, HUMAN, own, State.DONE, evidence="I did it https://example.test/proof")
     assert read_your_turn([("personal", database)])["news"] == []
 
 

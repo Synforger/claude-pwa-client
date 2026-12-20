@@ -155,7 +155,7 @@ def holding_project(env, tab: str = "ses_deck", book: str = "personal") -> int:
             "level": "goal", "title": "Holding goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28",
             "done_condition": "shipped"}}).json()["item"]["id"]
         held[book] = env.client.post("/deck/items", json={"tab": tab, "book": book, "operator_said": True, "fields": {
-            "level": "project", "parent_id": goal, "title": "Holding project", "owner": "me", "deliverable": "a repo",
+            "level": "project", "for_whom": "the team", "origin": "https://example.test/talk", "parent_id": goal, "title": "Holding project", "owner": "me", "deliverable": "a repo",
             "done_condition": "merged", "purpose": "to hold tasks", "start_planned": "2099-01-01", "due": "2099-12-27"}}).json()["item"]["id"]
     return held[book]
 
@@ -190,7 +190,7 @@ def make_tree(env) -> dict[str, int]:
         "level": "goal", "title": "Goal", "deadline": "2099-12-31", "deadline_with": "the operator", "due": "2099-12-28", "done_condition": "shipped"}})
     goal_id = goal.json()["item"]["id"]
     project = env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": {
-        "level": "project", "parent_id": goal_id, "title": "Project", "owner": "me", "deliverable": "a repo",
+        "level": "project", "for_whom": "the team", "origin": "https://example.test/talk", "parent_id": goal_id, "title": "Project", "owner": "me", "deliverable": "a repo",
         "done_condition": "merged", "purpose": "to ship", "start_planned": "2099-12-01", "due": "2099-12-25"}}).json()["item"]["id"]
     task = env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "task", "parent_id": project, "title": "Task", "assignee": "me", "done_condition": "it works",

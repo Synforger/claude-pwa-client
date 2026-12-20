@@ -41,7 +41,7 @@ def test_the_words_make_the_call_the_doors_expect() -> None:
     assert plan("add", "task", "T", "--source", "list:12:3", "--at", "2026-11-01T00:00:00+09:00", "--book", "personal")[2] == {
         "tab": "ses_a", "source": "list:12:3", "at": "2026-11-01T00:00:00+09:00", "book": "personal",
         "fields": {"level": "task", "title": "T"}}
-    assert plan("done", "5", "--evidence", "a commit")[1:] == ("/deck/items/{book}/5/state", {"tab": "ses_a", "to": "done", "evidence": "a commit"})
+    assert plan("done", "5", "--evidence", "a commit https://example.test/proof")[1:] == ("/deck/items/{book}/5/state", {"tab": "ses_a", "to": "done", "evidence": "a commit https://example.test/proof"})
     assert plan("cancel", "5", "--reason", "gone")[2] == {"tab": "ses_a", "to": "cancelled", "reason": "gone"}
     assert plan("start", "5")[2] == {"tab": "ses_a", "session_id": "conv-1"}
     assert plan("actual", "5", "--head-pct", "1.5", "--hours", "2")[2] == {"tab": "ses_a", "head_pct": 1.5, "hours": 2.0}
@@ -201,7 +201,7 @@ def test_a_row_is_named_by_its_number_or_by_its_book_and_number() -> None:
     assert plan("show", "personal#12")[0] == "/deck/items/personal/12?tab=ses_a"                # the book before the #
     assert plan("show", "personal#12", "--book", "personal")[0] == "/deck/items/personal/12?tab=ses_a"
     # every word that names a row reads the same way, a second row of one command included
-    assert plan("done", "personal#5", "--evidence", "x")[0] == "/deck/items/personal/5/state"
+    assert plan("done", "personal#5", "--evidence", "x https://example.test/proof")[0] == "/deck/items/personal/5/state"
     assert plan("link", "personal#3", "depends", "personal#4")[1] == {
         "tab": "ses_a", "item_id": 3, "kind": "depends", "other_id": 4, "book": "personal"}
     assert plan("unlink", "personal#8")[0] == "/deck/links/personal/8?tab=ses_a"
@@ -241,8 +241,8 @@ def test_an_option_that_counted_dollars_is_refused_by_naming_the_option_in_perce
     cases = (
         ("start", ["5", "--estimate-head-usd", "1"], "--estimate-head-usd", "--estimate-head-pct"),
         ("start", ["5", "--estimate-children-usd", "1"], "--estimate-children-usd", "--estimate-children-pct"),
-        ("done", ["5", "--evidence", "x", "--actual-head-usd", "1"], "--actual-head-usd", "--actual-head-pct"),
-        ("done", ["5", "--evidence", "x", "--actual-children-usd", "1"], "--actual-children-usd", "--actual-children-pct"),
+        ("done", ["5", "--evidence", "x https://example.test/proof", "--actual-head-usd", "1"], "--actual-head-usd", "--actual-head-pct"),
+        ("done", ["5", "--evidence", "x https://example.test/proof", "--actual-children-usd", "1"], "--actual-children-usd", "--actual-children-pct"),
         ("actual", ["5", "--head", "1"], "--head", "--head-pct"),
         ("actual", ["5", "--children", "1"], "--children", "--children-pct"),
     )
@@ -263,11 +263,11 @@ def test_start_takes_its_estimates_and_done_its_actuals_in_one_command_and_write
         "PATCH", "/deck/items/{book}/5", {"tab": "ses_a", "changes": {
             "estimate_head_pct": 1.0, "estimate_children_pct": 2.5, "estimate_hours": 3.0}})
     assert (started.path, started.body) == ("/deck/items/{book}/5/start", {"tab": "ses_a", "session_id": "conv-1"})
-    done = plan_of("done", ["5", "--evidence", "x", "--actual-head-pct", "1", "--actual-hours", "2", "--book", "b", "--at", "2026-12-01T00:00:00+09:00"],
+    done = plan_of("done", ["5", "--evidence", "x https://example.test/proof", "--actual-head-pct", "1", "--actual-hours", "2", "--book", "b", "--at", "2026-12-01T00:00:00+09:00"],
                    "ses_a", None)
     assert (done.first.method, done.first.path, done.first.body) == (
         "POST", "/deck/items/b/5/actual", {"tab": "ses_a", "head_pct": 1.0, "hours": 2.0, "at": "2026-12-01T00:00:00+09:00"})
-    assert done.body == {"tab": "ses_a", "to": "done", "evidence": "x", "at": "2026-12-01T00:00:00+09:00"}
+    assert done.body == {"tab": "ses_a", "to": "done", "evidence": "x https://example.test/proof", "at": "2026-12-01T00:00:00+09:00"}
 
 
 @pytest.mark.parametrize("words", [["start", "5", "--estimate-hours", "many"], ["done", "5", "--actual-hours", "many"],
@@ -300,7 +300,7 @@ def test_a_value_written_at_a_file_is_the_text_of_the_file(tmp_path) -> None:
     (tmp_path / "proof.txt").write_text("many lines\nof proof\n")
     assert plan_of("done", ["5", "--evidence", f"@{tmp_path / 'proof.txt'}"], "t", None).body["evidence"] == "many lines\nof proof"
     with pytest.raises(BadWords):
-        plan_of("done", ["5", "--evidence", "@/nowhere/proof.txt"], "t", None)
+        plan_of("done", ["5", "--evidence", "@/nowhere/proof.txt https://example.test/proof"], "t", None)
 
 
 def test_calendar_add_makes_one_call_with_its_times_and_an_all_day_one_with_dates() -> None:
@@ -443,9 +443,9 @@ def test_a_tab_makes_works_and_closes_a_row_with_the_words_against_the_real_door
     refused = _run(call, capsys, "done", str(task))
     assert refused[0] == 1 and "[deck_refused]" in refused[2] and "evidence_required" in refused[2]
     assert "missing_field:actual_head_pct" in refused[2] and "missing_field:actual_hours" in refused[2]
-    partly = _run(call, capsys, "done", str(task), "--evidence", "commit abc", "--actual-head-pct", "1", "--actual-hours", "2")
+    partly = _run(call, capsys, "done", str(task), "--evidence", "commit abc https://example.test/proof", "--actual-head-pct", "1", "--actual-hours", "2")
     assert partly[0] == 1 and "missing_field:actual_children_pct" in partly[2] and "missing_field:actual_hours" not in partly[2]
-    done = _run(call, capsys, "done", str(task), "--evidence", "commit abc", "--actual-children-pct", "3")
+    done = _run(call, capsys, "done", str(task), "--evidence", "commit abc https://example.test/proof", "--actual-children-pct", "3")
     assert done[0] == 0 and "済にしました" in done[1] and "済" in done[1]
     assert _run(call, capsys, "mine")[1].count(f"personal#{task}") == 0
 
@@ -596,7 +596,7 @@ def test_a_tab_takes_back_a_bundle_of_a_goal_and_a_project_by_the_name_proposals
     assert (code, err) == (0, ""), err
     goal = int(out.split("#")[1].split()[0])
     code, _, err = _run(call, capsys, "add", "project", "Maybe a project", "--parent", str(goal), "--proposal", "plan", "--owner", "me", "--deliverable", "a repo",
-                        "--done-condition", "merged", "--purpose", "to ship", "--start-planned", "2099-12-01", "--due", "2099-12-20")
+                        "--done-condition", "merged", "--purpose", "to ship", "--origin", "https://example.test/talk", "--start-planned", "2099-12-01", "--due", "2099-12-20")
     assert (code, err) == (0, ""), err
     code, out, err = _run(call, capsys, "proposals")
     bundle_name = next(line.split()[1] for line in out.splitlines() if line.startswith("束 ") and "plan" in line)
@@ -718,3 +718,16 @@ def test_a_tab_puts_a_row_in_progress_back_to_provisional_and_mine_marks_it_whil
     assert _run(call, capsys, "decide", bundle, "--operator-quote", "put them all back")[0] == 0
     assert "[仮へ戻した行" not in _run(call, capsys, "mine")[1]
     assert deck_env.client.get(f"/deck/items/personal/{ids['task']}", params={"tab": "ses_deck"}).json()["item"]["state"] == "doing"
+
+
+def test_origin_and_for_whom_are_options_of_a_row_and_show_says_why_with_the_rows_above_marked() -> None:
+    made = plan_of("add", ["project", "P", "--origin", "https://meet.example/notes/1", "--for-whom", "the lead"], "ses_a", "conv-1")
+    assert made.body["fields"] == {"level": "project", "title": "P", "origin": "https://meet.example/notes/1", "for_whom": "the lead"}
+    body = {"item": {"id": 5, "book": "personal", "level": "task", "title": "T", "state": "todo", "assignee": "me", "purpose": None, "origin": None, "for_whom": None,
+                     "why": {"origin": "https://meet.example/notes/1", "purpose": "so the team can look it up", "for_whom": None, "from_above": ["origin", "purpose"],
+                             "for_whom_is_operator": True}}, "path": [], "links": [], "totals": {}}
+    lines = one_text(body).splitlines()
+    assert "  出どころ: https://meet.example/notes/1 (上の行から)" in lines
+    assert "  目的: so the team can look it up (上の行から)" in lines
+    assert "  誰のため: 操作者" in lines
+    assert not any(line.startswith(("  origin", "  purpose", "  for_whom", "  why")) for line in lines)

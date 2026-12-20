@@ -65,7 +65,7 @@ def test_the_title_and_the_condition_of_a_task_and_a_project_a_tab_made_go_in_an
     ids = build_tree(database)
     mine = tabs_project(database, ids)
     for item_id in (ids["task"], mine):
-        item_service.update_item(database, ALPHA, item_id, {"title": "other", "done_condition": "other", "purpose": "other"})
+        item_service.update_item(database, ALPHA, item_id, {"title": "other", "done_condition": "other", "purpose": "so that the team can ship it"})
         lines = [(kind, payload) for kind, payload in told(database, item_id) if kind is EventKind.FIELDS_CHANGED]
         assert sorted(next(iter(payload.keys() - {"review"})) for _, payload in lines) == ["done_condition", "title"]
         assert item_service.update_item(database, ALPHA_SAID, item_id, {"title": "again"}).item.title == "again"

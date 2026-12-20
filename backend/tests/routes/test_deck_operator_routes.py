@@ -83,7 +83,7 @@ def test_the_operator_closes_a_goal_and_orders_rows_and_nothing_they_write_is_ju
     reversed_goals = list(reversed(goals))
     moved = deck_env.screen.post("/deck/operator/items/personal/reorder", json={"parent_id": None, "ids": reversed_goals})
     assert [row["id"] for row in moved.json()["items"]] == reversed_goals and made.json()["item"]["id"] in goals
-    closed = deck_env.screen.post(f"/deck/operator/items/personal/{made.json()['item']['id']}/state", json={"to": "done", "evidence": "x"})
+    closed = deck_env.screen.post(f"/deck/operator/items/personal/{made.json()['item']['id']}/state", json={"to": "done", "evidence": "x https://example.test/proof"})
     assert closed.status_code == 200 and closed.json()["item"]["state"] == "done"
     by_tab = deck_env.client.post(f"/deck/items/personal/{ids['goal']}/state", json={"tab": "ses_deck", "to": "done"})
     assert by_tab.status_code == 403
@@ -136,7 +136,7 @@ def test_the_operator_is_stopped_by_an_open_dependency_as_a_tab_is(deck_env):
     deck_env.client.post("/deck/links", json={"tab": "ses_deck", "book": "personal", "item_id": waiting, "kind": "depends", "other_id": ids["task"]})
     refused = deck_env.screen.post(f"/deck/operator/items/personal/{waiting}/state", json={"to": "doing"})
     assert refused.status_code == 409 and refused.json()["detail"]["params"]["codes"] == [f"dependency_open:{ids['task']}"]
-    deck_env.screen.post(f"/deck/operator/items/personal/{ids['task']}/state", json={"to": "done", "evidence": "x"})
+    deck_env.screen.post(f"/deck/operator/items/personal/{ids['task']}/state", json={"to": "done", "evidence": "x https://example.test/proof"})
     assert deck_env.screen.post(f"/deck/operator/items/personal/{waiting}/state", json={"to": "doing"}).status_code == 200
 
 

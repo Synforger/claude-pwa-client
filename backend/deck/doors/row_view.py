@@ -10,6 +10,7 @@ from backend.deck.event import Event
 from backend.deck.item import FIELD_NAMES, Item
 from backend.deck.link import Link
 from backend.deck.rules.totals import Amounts, Totals
+from backend.deck.rules.why_of import why_of
 from backend.deck.rules.work_log import LogEntry
 from backend.deck.vocabulary import Mark
 
@@ -25,6 +26,18 @@ def row_json(book: str, item: Item, labels: Sequence[str] = (), marks: Sequence[
     values["outcomes"] = list(item.outcomes)
     return {**values, "book": book, "labels": list(labels), "marks": [mark.value for mark in marks], "rank": rank,
             "done_at": done_at}
+
+
+def why_json(item: Item, by_id: dict[int | None, Item], *, company_book: bool) -> dict[str, Any]:
+    """The why of the row as shown (`rules/why_of.py`): its origin, purpose and whom it is for, taken from the row above for a task or a request that holds none (`from_above` names which)."""
+    above: list[Item] = []
+    parent_id = item.parent_id
+    while parent_id is not None and parent_id in by_id and len(above) < len(by_id):
+        above.append(by_id[parent_id])
+        parent_id = by_id[parent_id].parent_id
+    why = why_of(item, above, company_book=company_book)
+    return {"origin": why.origin, "purpose": why.purpose, "for_whom": why.for_whom, "from_above": list(why.from_above),
+            "for_whom_is_operator": why.for_whom_is_operator}
 
 
 def amounts_json(amounts: Amounts | None) -> dict[str, float] | None:

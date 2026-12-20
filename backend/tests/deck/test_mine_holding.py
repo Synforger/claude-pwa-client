@@ -48,7 +48,7 @@ def test_a_task_under_the_owned_project_that_is_done_or_cancelled_is_left_out_an
     ids = tree(database)
     item_service.start_item(database, BETA, ids["beta task in mine"], "s")
     item_service.update_item(database, BETA, ids["beta task in mine"], dict(ACTUALS))
-    item_service.move_state(database, BETA, ids["beta task in mine"], State.DONE, evidence="x")
+    item_service.move_state(database, BETA, ids["beta task in mine"], State.DONE, evidence="x https://example.test/proof")
     item_service.move_state(database, ALPHA.with_operator_said("drop it"), ids["alpha task in mine"], State.CANCELLED, reason="no")
     rows = read_service.list_mine(database, "alpha")
     assert [item.title for item, _ in rows] == ["alpha task in theirs"]

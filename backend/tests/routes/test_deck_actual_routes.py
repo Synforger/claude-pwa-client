@@ -52,7 +52,7 @@ def _taken_up(deck_env, at: str | None = None) -> int:
 def test_a_done_with_no_actuals_is_filled_from_the_records_by_the_tabs_door(deck_env, tmp_path, monkeypatch):
     _counting(deck_env, tmp_path, monkeypatch)
     row = _taken_up(deck_env)
-    done = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "done", "evidence": "commit", "at": iso(50)})
+    done = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "done", "evidence": "commit https://example.test/proof", "at": iso(50)})
     assert done.status_code == 200 and done.json()["item"]["state"] == "done"
     item = done.json()["item"]
     assert (item["actual_head_pct"], item["actual_children_pct"], item["actual_hours"]) == (2.0, 0.0, 0.25)
@@ -64,7 +64,7 @@ def test_a_value_given_to_the_done_stays_and_the_others_are_filled(deck_env, tmp
     _counting(deck_env, tmp_path, monkeypatch)
     row = _taken_up(deck_env)
     assert deck_env.client.post(f"/deck/items/personal/{row}/actual", json={"tab": "ses_deck", "hours": 7.0}).status_code == 200
-    done = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "done", "evidence": "commit", "at": iso(50)})
+    done = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "done", "evidence": "commit https://example.test/proof", "at": iso(50)})
     item = done.json()["item"]
     assert (item["actual_head_pct"], item["actual_hours"]) == (2.0, 7.0)
 
@@ -72,13 +72,13 @@ def test_a_value_given_to_the_done_stays_and_the_others_are_filled(deck_env, tmp
 def test_the_operators_done_is_filled_the_same_way(deck_env, tmp_path, monkeypatch):
     _counting(deck_env, tmp_path, monkeypatch)
     row = _taken_up(deck_env)
-    done = deck_env.screen.post(f"/deck/operator/items/personal/{row}/state", json={"to": "done", "evidence": "seen", "at": iso(50)})
+    done = deck_env.screen.post(f"/deck/operator/items/personal/{row}/state", json={"to": "done", "evidence": "seen https://example.test/proof", "at": iso(50)})
     assert done.status_code == 200 and done.json()["item"]["actual_head_pct"] == 2.0
 
 
 def test_a_refused_done_says_why_the_actuals_could_not_be_counted(deck_env):
     row = _taken_up(deck_env)
-    done = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "done", "evidence": "commit", "at": iso(50)})
+    done = deck_env.client.post(f"/deck/items/personal/{row}/state", json={"tab": "ses_deck", "to": "done", "evidence": "commit https://example.test/proof", "at": iso(50)})
     detail = done.json()["detail"]
     assert done.status_code == 400 and detail["code"] == "deck_refused"
     assert detail["params"]["codes"] == ["missing_field:actual_head_pct", "missing_field:actual_children_pct", "missing_field:actual_hours",
