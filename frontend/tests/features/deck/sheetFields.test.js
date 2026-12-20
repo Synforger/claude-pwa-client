@@ -30,8 +30,8 @@ const fieldsOf = (item, links = []) => Object.fromEntries(sheetFields(item, { t,
 describe('the fields of the sheet of a row', () => {
   it('has a place for every field A16 names, in the order they are read, whether or not the row has a value', () => {
     const keys = sheetFields(rows[3], { t, today: TODAY, byId, links: [], advice: {}, withAgent: false }).map(({ key }) => key)
-    expect(keys.slice(0, 22)).toEqual([
-      'path', 'description', 'purpose', 'done_condition', 'deliverable', 'done_evidence', 'wait', 'next_step', 'conclusion', 'recommendation', 'candidates', 'answer',
+    expect(keys.slice(0, 24)).toEqual([
+      'path', 'description', 'purpose', 'origin', 'for_whom', 'done_condition', 'deliverable', 'done_evidence', 'wait', 'next_step', 'conclusion', 'recommendation', 'candidates', 'answer',
       'estimate', 'actual', 'start_planned', 'start_actual', 'due', 'deadline', 'dependency', 'labels', 'owner', 'assignee',
     ])
     expect(fieldsOf(rows[3]).description).toEqual([])
@@ -141,5 +141,25 @@ describe('the estimate of a row that has an estimate below it', () => {
   it('says nothing of the kind for a row with no estimate below it', () => {
     expect(estimateOf(book[1])).toHaveLength(1)
     expect(estimateOf(book[2])).toEqual([])
+  })
+})
+
+describe('the why of a row on its sheet', () => {
+  const asked = (why, extra = {}) => fieldsOf(row(9, 'task', 2, 3, 'Asked', { ...extra, why: { origin: null, purpose: null, for_whom: null, from_above: [], for_whom_is_operator: false, ...why } }))
+
+  it('gives the origin as a link when it is an address, the conversation link with its time, and as a plain line when it is no address', () => {
+    expect(asked({ origin: 'https://meet.example/notes/1' }).origin).toEqual([{ text: 'https://meet.example/notes/1', href: 'https://meet.example/notes/1' }])
+    expect(asked({ origin: '/?ses=ses_a&at=2026-12-21T03%3A36%3A00%2B09%3A00' }).origin).toEqual([{ text: 'deck.origin_conversation_at{"time":"12/21 03:36"}', href: '/?ses=ses_a&at=2026-12-21T03%3A36%3A00%2B09%3A00' }])
+    expect(asked({ origin: 'the minutes of the Monday meeting' }).origin).toEqual(['the minutes of the Monday meeting'])
+    expect(asked({}).origin).toEqual([])
+  })
+
+  it('marks the purpose, the origin and whom it is for that are the row above\'s, and names the operator for a book of their own that names no one', () => {
+    const above = asked({ purpose: 'so the team can look it up', origin: 'https://meet.example/notes/1', for_whom: 'the lead', from_above: ['purpose', 'origin', 'for_whom'] })
+    expect(above.purpose).toEqual(['so the team can look it up deck.from_above'])
+    expect(above.for_whom).toEqual(['the lead deck.from_above'])
+    expect(above.origin).toEqual([{ text: 'https://meet.example/notes/1 deck.from_above', href: 'https://meet.example/notes/1' }])
+    expect(asked({ for_whom_is_operator: true }).for_whom).toEqual(['deck.assignee_operator'])
+    expect(asked({ purpose: 'its own', from_above: [] }).purpose).toEqual(['its own'])
   })
 })

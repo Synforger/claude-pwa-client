@@ -121,6 +121,13 @@ export function rowOf(entry, today = null) {
     deadlineWith: clean(item.deadline_with),
     // Why the row was asked: what the asking tab wrote about it.
     why: clean(item.description) || clean(item.purpose),
+    // Where the row came from, its purpose and whom it is for as the backend shows them (the row above's for a task or a request that holds none: `fromAbove` names which),
+    // and `forOperator` when no one is named in a book of the operator's own.
+    origin: clean(item.why?.origin),
+    shownPurpose: clean(item.why?.purpose),
+    forWhom: clean(item.why?.for_whom),
+    forOperator: item.why?.for_whom_is_operator === true,
+    fromAbove: Array.isArray(item.why?.from_above) ? item.why.from_above : [],
     // What the row keeps of the operator's own words, when a tab wrote the answer with them.
     evidence: clean(item.done_evidence),
     // What makes a thing the operator does done (a do shows it under its title).

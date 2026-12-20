@@ -81,6 +81,7 @@
 .deck-turn-field { display: grid; grid-template-columns: 84px minmax(0, 1fr); gap: 8px; }
 .deck-turn-field dt { color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
 .deck-turn-field dd { margin: 0; color: var(--text); overflow-wrap: anywhere; white-space: pre-line; }
+.deck-turn-field dd a { color: var(--accent); }
 .deck-turn-candidate { display: inline-block; margin: 0 6px 2px 0; padding: 0 8px; border: 1px solid var(--border, #333); border-radius: 10px; }
 .deck-turn-candidate-recommended { color: var(--text); border-color: var(--accent); }
 .deck-turn-candidate-recommended::before { content: '★ '; font-size: 10px; color: var(--accent); }

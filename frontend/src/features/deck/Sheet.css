@@ -21,6 +21,7 @@
 .deck-sheet-field[data-empty] { flex-direction: row; align-items: baseline; gap: 8px; }
 .deck-sheet-field[data-empty] dt { flex: none; }
 .deck-sheet-field dd { margin: 0; min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
+.deck-sheet-field dd a { color: var(--accent); }
 .deck-sheet-field dd p { margin: 0; }
 /* An empty line of a description stays a line, so its paragraphs are still told apart. */
 .deck-sheet-field dd p:empty { min-height: 1.4em; }

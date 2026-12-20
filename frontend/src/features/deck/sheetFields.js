@@ -3,6 +3,7 @@
 
 import { dayText, hoursText, pctText } from './listFormat.js'
 import { timeText } from './recordLines.js'
+import { originOf } from './originView.js'
 import { hasEstimateBelow } from './sheetEdit.js'
 import { parseTierId, tierLabel } from './tierId.js'
 
@@ -44,6 +45,20 @@ function dependencyLines(item, links, byId, t) {
   })
 }
 
+/** What the row says of why it is made, as the sheet writes it: `purpose`, `origin` (a link when it is an address) and `for_whom`, each marked when it is the row above's, the operator named for a book of their own. */
+function whyFields(item, t) {
+  const why = item.why ?? {}
+  const above = (name) => (why.from_above ?? []).includes(name)
+  const mark = (name, text) => (text && above(name) ? `${text} ${t('deck.from_above')}` : text)
+  const origin = originOf(why.origin ?? item.origin, t)
+  const forWhom = why.for_whom ?? item.for_whom ?? (why.for_whom_is_operator ? t('deck.assignee_operator') : '')
+  return {
+    purpose: lines(mark('purpose', why.purpose ?? item.purpose)),
+    origin: !origin ? [] : [origin.href ? { text: mark('origin', origin.text), href: origin.href } : mark('origin', origin.text)],
+    forWhom: lines(mark('for_whom', forWhom)),
+  }
+}
+
 /**
  * Every field of a row, as the sheet writes them.
  * @param {import('./boardData.js').Item} item
@@ -54,11 +69,14 @@ function dependencyLines(item, links, byId, t) {
 export function sheetFields(item, { t, today, byId, links, advice, withAgent }) {
   const words = { t, withAgent }
   const health = item.health ? t(`deck.health_${item.health}`) : ''
+  const why = whyFields(item, t)
   const advised = advice[String(item.id)] ? t('deck.health_advice', { health: t(`deck.health_${advice[String(item.id)]}`) }) : ''
   return [
     { key: 'path', lines: lines(pathText(item, byId)) },
     { key: 'description', lines: lines(item.description) },
-    { key: 'purpose', lines: lines(item.purpose) },
+    { key: 'purpose', lines: why.purpose },
+    { key: 'origin', lines: why.origin },
+    { key: 'for_whom', lines: why.forWhom },
     { key: 'done_condition', lines: lines(item.done_condition) },
     { key: 'deliverable', lines: lines(item.deliverable) },
     { key: 'done_evidence', lines: lines(item.done_evidence) },
