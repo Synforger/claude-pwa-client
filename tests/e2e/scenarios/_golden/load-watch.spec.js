@@ -13,7 +13,7 @@
 //   - with the load back under the line, the tabs a hook stopped are woken one a look, and the record is emptied
 // The loop is killed at the end, and by the teardown when a step failed.
 import { execFileSync, spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -53,12 +53,14 @@ const NOTIFY_MS = 30_000
 
 const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
 
-async function until(read, { timeout = 30_000, step = 500 } = {}) {
+// `explain` (when given) says what the machine looked like when the wait ran out, so a run that fails where it cannot
+// be watched (a CI runner) names its cause in its own error.
+async function until(read, { timeout = 30_000, step = 500, explain = null } = {}) {
   const deadline = Date.now() + timeout
   for (;;) {
     const value = read()
     if (value) return value
-    if (Date.now() > deadline) throw new Error(`not reached in ${timeout} ms: ${read}`)
+    if (Date.now() > deadline) throw new Error(`not reached in ${timeout} ms: ${read}${explain ? `\n${explain()}` : ''}`)
     await sleep(step)
   }
 }
@@ -77,6 +79,19 @@ test.describe('golden: load-watch', () => {
   }
   const told = (record, tag) => readFileSync(record, 'utf-8').split('\n').filter(Boolean).map((line) => JSON.parse(line))
     .filter((row) => row.type === 'user' && String(row.message?.content).includes(`<${tag}`))
+  // What a tab's terminal needs and what the backend said about it: the tmux server of the run's socket, the login shell
+  // the terminal starts (`PTY_INITIAL_ARGV` of `backend/terminal/runner.py`) and the tail of the backend's own log.
+  const whyNoTerminal = () => {
+    const sessions = tmux('list-sessions')
+    const shell = spawnSync('sh', ['-c', 'command -v zsh'], { encoding: 'utf-8' })
+    const logs = resolve(backend.runtimeDir, 'logs')
+    const tails = existsSync(logs) ? readdirSync(logs).map((name) => {
+      const lines = readFileSync(resolve(logs, name), 'utf-8').split('\n').filter(Boolean)
+      return `--- ${name}\n${lines.slice(-40).join('\n')}`
+    }) : []
+    return [`tmux -L ${SOCKET} list-sessions: ${sessions.stdout.trim() || sessions.stderr.trim() || '(nothing)'}`,
+      `zsh on PATH: ${shell.stdout.trim() || 'no'}`, ...tails].join('\n')
+  }
   const killLoop = () => {
     if (loopPid === null) return
     try { process.kill(loopPid, 'SIGKILL') } catch (_) { /* already gone */ }
@@ -114,7 +129,7 @@ test.describe('golden: load-watch', () => {
     await backend.api.post(`/sessions/${PARENT}/children`, { multipart: { text: 'run a busy loop', title: CHILD_TITLE } })
     const sessions = await (await backend.api.get('/sessions')).json()
     const child = sessions.find((row) => row.parent_id === PARENT && row.child).id
-    await until(() => tmux('has-session', '-t', `pwa-${child}`).status === 0)
+    await until(() => tmux('has-session', '-t', `pwa-${child}`).status === 0, { explain: whyNoTerminal })
     expect(tmux('show-environment', '-t', `pwa-${child}`, 'PWA_PARENT_SID').stdout.trim()).toBe(`PWA_PARENT_SID=${PARENT}`)
     const childRecord = (await seed({ sid: child, title: CHILD_TITLE, child: true, parent_id: PARENT,
       tier: 'tiers/Work' })).jsonl_path
