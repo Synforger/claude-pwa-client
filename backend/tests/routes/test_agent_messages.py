@@ -6,6 +6,7 @@ tmux と claude は立てない。 「宛先で claude が動いているか」 
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import json
 import re
 import sys
@@ -17,7 +18,7 @@ from fastapi import FastAPI
 from starlette.testclient import TestClient
 
 import backend._common.config as config_mod
-from backend.peers import outbox_store, peer_call
+from backend.peers import outbox_store, peer_call, said_store
 from backend.routes import agent_messages as am
 from backend.terminal import receipt
 from backend.terminal.receipt import Stage, Taken
@@ -634,13 +635,151 @@ def test_a_message_for_a_tab_on_another_machine_is_handed_to_that_machine(client
     assert typed == []  # この機械のタブには何も打たれない
 
 
-def test_a_message_for_another_machine_says_the_operator_s_words_stay_on_this_one(client, tabs, typed, carried, monkeypatch, tmp_path):
-    _peers(monkeypatch, tmp_path)
+PEER_WORDS = "ask the other machine to take the new build"
+#: The sending tab's record with the words the operator typed last, for the tests of the words going to another machine.
+PEER_SESSION = "5e5e5e5e-0000-4000-8000-00000000000a"
+
+
+def _peer_words(monkeypatch, tmp_path, rows=None, **values) -> None:
+    """The sender's record holds the operator's words; the other machine `home` is configured (with the settings in `values`)."""
+    record = _record(tmp_path, rows if rows is not None else [_human(PEER_WORDS)], PEER_SESSION)
+    monkeypatch.setattr(am, "jsonl_path_for_session", {"ses_sender": record}.get)
+    _peers(monkeypatch, tmp_path, **values)
+
+
+def _other_machine_answers(monkeypatch, answer: dict) -> list[tuple[str, dict | None]]:
+    """The other machine's backend takes the message and answers with `answer`; what it was handed is returned."""
+    calls: list[tuple[str, dict | None]] = []
+
+    def fake_call(url, payload, timeout):
+        calls.append((url, payload))
+        return 200, answer
+
+    monkeypatch.setattr(peer_call, "_call_peer", fake_call)
+    return calls
+
+
+def test_the_operator_s_words_go_in_the_body_handed_to_the_other_machine(client, tabs, typed, monkeypatch, tmp_path):
+    _peer_words(monkeypatch, tmp_path)
+    carried = _other_machine_answers(monkeypatch, {"ok": True, "delivered": True, "to": "ses_far", "operator_said": True})
     r = _send(client, to="home:notes", text="the build is out", operator_said="true")
     assert r.status_code == 200
-    assert r.json()["operator_said"] is False
+    assert r.json() == {"ok": True, "delivered": True, "to": "home:ses_far", "operator_said": True}
+    [(_url, payload)] = carried
+    assert payload["operator_said_text"] == PEER_WORDS and payload["text"] == "the build is out"
+    assert typed == []
+
+
+def test_the_operator_s_words_are_not_put_in_a_body_that_did_not_ask_for_them(client, tabs, typed, carried, monkeypatch, tmp_path):
+    ran = tmp_path / "ran"
+    script = tmp_path / "words.py"
+    script.write_text(f"open({str(ran)!r}, 'w').write('x')\n")
+    _peer_words(monkeypatch, tmp_path, agent_message_operator_check=[sys.executable, str(script), "{file}"])
+    r = _send(client, to="home:notes")
+    assert r.status_code == 200 and r.json()["operator_said"] is False and "operator_said_left_out" not in r.json()
+    assert "operator_said_text" not in carried[-1][1]
+    assert not ran.exists()  # words that were not asked for are not shown to the check
+
+
+def test_the_check_judges_the_words_for_another_machine_by_the_name_of_that_machine_s_tab(client, tabs, typed, carried, monkeypatch, tmp_path):
+    seen = tmp_path / "seen.txt"
+    script = tmp_path / "words.py"
+    script.write_text(f"import sys\nopen({str(seen)!r}, 'w').write('|'.join([open(sys.argv[1]).read(), *sys.argv[2:]]))\n")
+    _peer_words(monkeypatch, tmp_path, agent_message_operator_check=[sys.executable, str(script), "{file}", "{session}", "{sender_session}"])
+    assert _send(client, to="home:notes", operator_said="true").status_code == 200
+    assert seen.read_text() == f"{PEER_WORDS}|home:notes|{PEER_SESSION}"
+    assert carried[-1][1]["operator_said_text"] == PEER_WORDS
+
+
+@pytest.mark.parametrize("body, why", [
+    (_refusal("peers: not sent to session:x: what the operator typed in a session that has read inside alpha "
+              "goes only to a session that has read there too"), am.OPERATOR_SAID_BOUNDARY_NOT_READ),
+    ("sys.exit(1)\n", am.OPERATOR_SAID_REFUSED),
+    ("sys.exit(2)\n", am.OPERATOR_SAID_CHECK_FAILED),
+])
+def test_words_the_check_does_not_let_through_to_another_machine_are_left_out_and_the_message_still_goes(
+        client, tabs, typed, carried, monkeypatch, tmp_path, body, why):
+    script = tmp_path / "words.py"
+    script.write_text("import sys\n" + body)
+    _peer_words(monkeypatch, tmp_path, agent_message_operator_check=[sys.executable, str(script), "{file}"])
+    r = _send(client, to="home:notes", text="the build is out", operator_said="true")
+    assert r.status_code == 200
+    assert r.json()["operator_said"] is False and r.json()["operator_said_left_out"] == why
+    [(_url, payload)] = carried
+    assert "operator_said_text" not in payload and payload["text"] == "the build is out"
+
+
+def _asked_back(address=PEER_ADDRESS, message_id="a" * 32):
+    return _from_peer(address).get(f"{am.PEER_SAID_PATH}/{message_id}")
+
+
+def test_the_machine_the_words_went_to_can_ask_back_what_was_carried(client, tabs, typed, carried, monkeypatch, tmp_path):
+    """What the receiving machine compares with the body it got: the same receiver, sender, text and words."""
+    _peer_words(monkeypatch, tmp_path)
+    assert _send(client, to="home:notes", text="the build is out", operator_said="true").status_code == 200
+    [(_url, payload)] = carried
+    r = _asked_back(message_id=payload["message_id"])
+    assert r.status_code == 200
+    assert r.json() == {"message_id": payload["message_id"], "to": "notes", "from_session": "ses_sender",
+                        "text_sha256": hashlib.sha256(b"the build is out").hexdigest(), "operator_said_text": PEER_WORDS}
+
+
+def test_a_message_that_carried_no_words_has_nothing_to_ask_back(client, tabs, typed, carried, monkeypatch, tmp_path):
+    _peer_words(monkeypatch, tmp_path)
+    _send(client, to="home:notes")
+    r = _asked_back(message_id=carried[-1][1]["message_id"])
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "agent_message_said_unknown"
+
+
+def test_a_machine_is_answered_only_for_what_was_handed_to_it(client, tabs, typed, carried, monkeypatch, tmp_path):
+    _peer_words(monkeypatch, tmp_path)
+    _send(client, to="home:notes", operator_said="true")
+    said_store.keep("c" * 32, peer="lab", to="notes", from_session="ses_sender", text="x", said=PEER_WORDS)
+    assert _asked_back(message_id="c" * 32).status_code == 404       # written for `lab`; `home` asks
+    assert _asked_back(address="100.64.0.9", message_id=carried[-1][1]["message_id"]).status_code == 403
+
+
+@pytest.mark.parametrize("message_id", ["b" * 32, "B" * 32, "short"])
+def test_an_id_this_machine_wrote_nothing_for_is_unknown(client, tabs, monkeypatch, tmp_path, message_id):
+    _peers(monkeypatch, tmp_path)
+    r = _asked_back(message_id=message_id)
+    assert r.status_code == 404 and r.json()["detail"]["code"] == "agent_message_said_unknown"
+
+
+def test_a_message_for_another_machine_says_when_the_operator_said_nothing(client, tabs, typed, carried, monkeypatch, tmp_path):
+    _peer_words(monkeypatch, tmp_path, rows=[_human("fix it"), _human(_relayed())])
+    r = _send(client, to="home:notes", operator_said="true")
+    assert r.status_code == 200 and r.json()["operator_said"] is False
+    assert r.json()["operator_said_left_out"] == am.OPERATOR_SAID_NONE
+    assert "operator_said_text" not in carried[-1][1]
+
+
+def test_a_backend_that_cannot_take_the_words_is_told_to_the_sender_as_the_other_machine(client, tabs, typed, monkeypatch, tmp_path):
+    """An answer with no `operator_said` is a backend from before the words could travel: the message arrived without them."""
+    _peer_words(monkeypatch, tmp_path)
+    _other_machine_answers(monkeypatch, {"ok": True, "delivered": True, "to": "ses_far"})
+    r = _send(client, to="home:notes", operator_said="true")
+    assert r.status_code == 200 and r.json()["operator_said"] is False
     assert r.json()["operator_said_left_out"] == am.OPERATOR_SAID_OTHER_MACHINE
-    assert "operator-said" not in carried[0][1]["text"]
+
+
+def test_the_reason_the_other_machine_gives_for_leaving_the_words_out_comes_back_as_it_was(client, tabs, typed, monkeypatch, tmp_path):
+    _peer_words(monkeypatch, tmp_path)
+    _other_machine_answers(monkeypatch, {"ok": True, "delivered": True, "to": "ses_far", "operator_said": False,
+                                         "operator_said_left_out": "peer_not_trusted"})
+    r = _send(client, to="home:notes", operator_said="true")
+    assert r.json()["operator_said"] is False and r.json()["operator_said_left_out"] == "peer_not_trusted"
+
+
+def test_the_operator_s_words_are_kept_with_a_message_the_other_machine_could_not_take(client, tabs, typed, monkeypatch, tmp_path):
+    _peer_words(monkeypatch, tmp_path)
+    monkeypatch.setattr(peer_call, "_call_peer", lambda url, payload, timeout: (_ for _ in ()).throw(
+        urllib.error.URLError(ConnectionRefusedError("refused"))))
+    r = _send(client, to="home:notes", text="the build is out", operator_said="true")
+    assert r.status_code == 200 and r.json()["outbox"] is True
+    assert r.json()["operator_said"] is False and r.json()["operator_said_kept"] is True
+    [entry] = outbox_store.pending("home")
+    assert entry["operator_said_text"] == PEER_WORDS
 
 
 def test_a_name_before_the_colon_that_is_no_peer_is_just_a_tab_name(client, tabs, typed, carried, monkeypatch, tmp_path):
@@ -725,21 +864,6 @@ def test_the_other_machine_s_refusal_comes_back_as_it_was(client, tabs, typed, m
     assert r.status_code == 409
     assert r.json()["detail"]["code"] == "agent_message_receiver_not_running"
     assert r.json()["detail"]["params"] == {"peer": "home"}
-
-
-def test_the_operator_s_words_never_leave_the_machine(client, tabs, typed, carried, monkeypatch, tmp_path):
-    """人の発話を書けるのは、 それが打たれた機械の backend だけ。 頼まれても、 別の機械へは付けない
-    (= 受け取る側は、 それが本当に人の打った物かを確かめられない)。"""
-    record = _record(tmp_path, [_human("ask the other machine to take the new build")])
-    monkeypatch.setattr(am, "jsonl_path_for_session", {"ses_sender": record}.get)
-    ran = tmp_path / "ran"
-    script = tmp_path / "words.py"
-    script.write_text(f"open({str(ran)!r}, 'w').write('x')\n")
-    _peers(monkeypatch, tmp_path, agent_message_operator_check=[sys.executable, str(script), "{file}"])
-    r = _send(client, to="home:notes", operator_said="true")
-    assert r.status_code == 200 and r.json()["operator_said"] is False
-    assert "operator_said" not in carried[-1][1]
-    assert not ran.exists()  # 付けない物は、 検査にも見せない
 
 
 def test_a_message_another_machine_hands_over_reaches_the_tab_naming_that_machine(tabs, typed, monkeypatch, tmp_path):

@@ -15,10 +15,11 @@
 相手が同じ id を 2 回受けても 1 回しか打たない (= 送り直しが重なっても二重にならない)。
 
 別の機械から届いた連絡は、 1 行目が別の文になる (= `REMOTE_OPENING`)。 受け取った側の claude と、
-端末の入力を読む外の道具が、 「この機械の外から来た」 を 1 行目だけで見分けられる。 **人の発話は
-機械を跨がない**: `<operator-said>` を書けるのは、 その発話が打たれた機械の backend だけで、 別の機械の
-backend が「人がこう打った」 と言ってきても、 こちらには確かめる手段が無い (= 相手の機械に入られていれば、
-その言葉も作れる)。 送る側は付けず、 受ける側は届いても読まない。
+端末の入力を読む外の道具が、 「この機械の外から来た」 を 1 行目だけで見分けられる。 **人の発話が
+機械を跨ぐのは、 送り主が頼んだ時 (= `operator_said`) だけ**: 送る側の backend が、 送り主の記録から発話を読み、
+`agent_message_operator_check` を `<相手の名前>:<タブ>` の宛先で通して、 通った時だけ連絡の本体の `operator_said` に
+入れて渡す (= `send_to_peer`)。 受ける側の backend は、 届いた発話を自分で検査し直し、 設定で信じた相手のものだけを
+`<operator-said>` に書く。 相手の機械に入られていれば発話も作れるので、 信じるかは受ける側の設定が決める。
 
 人が打つ送信口 (= `/pty/{sid}/send`) とは別の口にしてある。 宛先の claude から見ると、 どちらも
 端末に打たれた文として届くので、 区別は本文の 1 行目 (= `OPENING`) でしか付かない。 この口を通った
@@ -86,7 +87,7 @@ from backend.child_watch.child_work import hand_work
 from backend._common.state import sessions_meta
 from backend.message_guards.sender_gate import refuse_unlisted_sender
 from backend.message_guards.wake_watch import count_wake
-from backend.peers import peer_send
+from backend.peers import peer_send, said_store
 from backend.peers.peer_call import (  # noqa: F401 (= re-exported: the tests and the other routes read them here)
     PEER_LIST_TIMEOUT_SEC,
     PEER_TABS_PATH,
@@ -133,6 +134,9 @@ OPERATOR_SAID_BOUNDARY_NOT_READ = "boundary_not_read"
 OPERATOR_SAID_CHECK_FAILED = "check_failed"
 OPERATOR_SAID_RECEIVER_UNKNOWN = "receiver_unknown"
 OPERATOR_SAID_OTHER_MACHINE = "other_machine"
+# The door of this machine that says what it carried for a message id: `GET <this>/<message id>` (= the other machine asks
+# back before it puts the words in a tab).
+PEER_SAID_PATH = "/agent-messages/peer-said"
 # A check refuses with an exit status alone, so only its line tells a refusal made whatever the words say (= the
 # receiver has not read what the sender has read) from one made because of what they say.
 BOUNDARY_NOT_READ_PHRASE = "what the operator typed in a session that has read inside"
@@ -431,21 +435,32 @@ async def operator_said_for(sender_id: str, receiver_id: str) -> tuple[str | Non
     まだ無い)、 `check_failed` (= `agent_message_operator_check` が判定できなかった。 走らない・時間切れ・exit 2)、 `boundary_not_read` (=
     検査の理由の行が `BOUNDARY_NOT_READ_PHRASE` を含む)、 `refused` (= それ以外で検査が通さなかった)。
     語の `{sender_session}` は送り主の claude の session id、 `{sender_folder}` は送り主の段の folder。"""
+    receiver_record = jsonl_path_for_session(receiver_id)
+    return await _judged_operator_said(sender_id, receiver_id, receiver_record.stem if receiver_record else None)
+
+
+async def operator_said_for_peer(sender_id: str, peer_name: str, tab: str) -> tuple[str | None, str | None]:
+    """別の機械のタブへ付ける人の発話と、 付けられない時の理由 (= `operator_said_for` と同じ語)。 宛先は
+    `<相手の名前>:<タブ>` の名前で検査する (= この機械のどの会話でもないので、 番人は何も読んでいない会話として判定する。
+    境界の語や資料の写しを含む発話はここで落ちる)。 受け取る側の機械も、 届いた発話を自分で検査し直す。"""
+    return await _judged_operator_said(sender_id, f"{peer_name}:{tab}", f"{peer_name}:{tab}")
+
+
+async def _judged_operator_said(sender_id: str, receiver: str, session: str | None) -> tuple[str | None, str | None]:
+    """`operator_said_for` の本体。 `session` は検査の語 `{session}` (= 宛先の会話。 まだ無ければ None)、 `receiver` は log の宛先。"""
     from backend._common.config import AGENT_MESSAGE_OPERATOR_CHECK  # noqa: PLC0415
-    sender_record = jsonl_path_for_session(sender_id)
-    said = last_operator_text(sender_record)
+    said = last_operator_text(jsonl_path_for_session(sender_id))
     if said is None:
         return None, OPERATOR_SAID_NONE
     if not AGENT_MESSAGE_OPERATOR_CHECK:
         return said, None
-    receiver_record = jsonl_path_for_session(receiver_id)
-    if receiver_record is None:
+    if session is None:
         return None, OPERATOR_SAID_RECEIVER_UNKNOWN
     status, reason, _hits = await _run_check(AGENT_MESSAGE_OPERATOR_CHECK, said,
-                                      {"session": receiver_record.stem, **_sender_names(sender_id)})
+                                             {"session": session, **_sender_names(sender_id)})
     if status == 0:
         return said, None
-    logger.info("agent message: operator's words left out sender=%s receiver=%s (%s)", sender_id, receiver_id, reason)
+    logger.info("agent message: operator's words left out sender=%s receiver=%s (%s)", sender_id, receiver, reason)
     if status is None or status == CHECK_UNJUDGED_STATUS:
         return None, OPERATOR_SAID_CHECK_FAILED
     if BOUNDARY_NOT_READ_PHRASE in reason:
@@ -746,12 +761,13 @@ async def deliver_or_keep(tab_id: str, text: str, *, sender: str | None = None) 
         return await deliver_message(tab_id, text, woke, hold=True, sender=sender)
 
 
-async def send_to_peer(peer_name: str, tab: str, sender: str, text: str) -> dict:
+async def send_to_peer(peer_name: str, tab: str, sender: str, text: str, operator_said: bool = False) -> dict:
     """別の機械のタブへの連絡。 こちらの検査を通してから相手の backend へ渡す (= `peers/peer_send.py`)。
     相手が答えない時は、 失敗にせず預かる (= 戻った時に届ける。 答えは `outbox: true`)。
 
     検査には、 宛先の session id の代わりに `<相手の名前>:<タブ>` を渡す (= この機械のどの会話でもない
-    名前)。 人の発話は付けない (= 頼まれても。 機械を跨ぐと、 受け取る側で本物か確かめられない)。
+    名前)。 `operator_said` の時は、 送り主の記録から人の発話を読んでこの名前で検査し (`operator_said_for_peer`)、
+    通った時だけ連絡に付ける。 落ちた時は発話なしで送り、 答えの `operator_said_left_out` に理由を書く。
     """
     from backend._common.config import AGENT_MESSAGE_CHECK, AGENT_MESSAGE_PEERS  # noqa: PLC0415
     peer = AGENT_MESSAGE_PEERS[peer_name]
@@ -760,14 +776,15 @@ async def send_to_peer(peer_name: str, tab: str, sender: str, text: str) -> dict
         raise_error(403, "agent_message_peer_not_allowed", peer_refusal_message(peer_name, sender), peer=peer_name)
     if AGENT_MESSAGE_CHECK:
         await judge(name, text, name)
+    said, left_out = await operator_said_for_peer(sender, peer_name, tab) if operator_said else (None, None)
     # From the call on, the other machine may have delivered the message whatever happens to the answer.
     with failing_as(UNCONFIRMED_CODE, UNCONFIRMED_MESSAGE):
         answer = await until_stop(peer_send.send(peer_name, peer, tab=tab, sender=sender,
-                                                 title=sessions_meta[sender].title, text=text))
-    logger.info("agent message sender=%s receiver=%s chars=%d operator_said=False ok=%s outbox=%s",
-                sender, name, len(text), answer.get("ok"), answer.get("outbox", False))
+                                                 title=sessions_meta[sender].title, text=text, operator_said_text=said))
+    logger.info("agent message sender=%s receiver=%s chars=%d operator_said=%s ok=%s outbox=%s",
+                sender, name, len(text), said is not None, answer.get("ok"), answer.get("outbox", False))
     count_wake(sender, str(answer.get("to") or name), answer)
-    return answer
+    return {**answer, "operator_said_left_out": left_out} if left_out is not None else answer
 
 
 @router.post("/agent-messages")
@@ -847,8 +864,7 @@ async def deliver_agent_message(to: str, text: str, *, message_id: str | None, s
     if relay is None:
         peer_name, tab = split_peer(to)
         if peer_name is not None:
-            result = await send_to_peer(peer_name, tab, sender, text)
-            return {**result, "operator_said_left_out": OPERATOR_SAID_OTHER_MACHINE} if operator_said else result
+            return await send_to_peer(peer_name, tab, sender, text, operator_said)
     with failing_as(NOT_SENT_CODE, NOT_SENT_MESSAGE):
         receiver_id = _guard_receiver(to, sender, relay)
     said, left_out = None, None
@@ -932,6 +948,20 @@ async def post_relayed_agent_message(request: Request, body: dict = Body(...)) -
         raise_error(400, "agent_message_bad_relay", "相手の機械から届いた連絡の形が正しくありません")
     return await deliver_agent_message(to, text, message_id=message_id,
                                        relay=RelaySource(peer_name, peer, title, session))
+
+
+@router.get(PEER_SAID_PATH + "/{message_id}")
+async def get_peer_said(request: Request, message_id: str) -> dict:
+    """What this machine carried for the message `message_id` to the calling machine: its receiver (`to`), sender
+    (`from_session`), text (`text_sha256`) and the operator's words (`operator_said_text`), as written down before the
+    message went out or was kept (`peers/said_store.py`). The machine that got the message asks this before it puts the words
+    in a tab, so that words nobody here sent are not taken for the operator's. Only a configured machine may ask, and only
+    for a message that was handed to it (404 `agent_message_said_unknown` otherwise, whatever the reason)."""
+    peer_name, _peer = require_peer(request)
+    row = said_store.read(message_id)
+    if row is None or row.get("peer") != peer_name:
+        raise_error(404, "agent_message_said_unknown", "その連絡で運んだ発話の記録はありません")
+    return {key: row[key] for key in said_store.ANSWER_FIELDS}
 
 
 @router.get(PEER_TABS_PATH)
