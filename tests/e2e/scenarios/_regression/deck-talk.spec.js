@@ -217,7 +217,7 @@ test.describe('regression: Talk › of a proposal reaches the tab that put it fo
     await expect(byId(page, 'tab-waking-note')).toHaveCount(0, { timeout: (SLOW_WAKE_SECONDS + 10) * 1000 })
   })
 
-  test('the card of a proposal of a tab that is gone has no "Talk ›" but "Take back", and the card of a tab that is there has "Talk ›" only', async ({ page, request }) => {
+  test('the card of a proposal of a tab that is gone has no "Talk ›" but "Pass" and "Take back", and the card of a tab that is there has "Talk ›" and the same two', async ({ page, request }) => {
     await openYourTurn(page, request)
     await byId(page, 'deck-switch-proposals').click()
     await byId(page, 'deck-proposal').first().waitFor({ state: 'visible' })
@@ -225,7 +225,7 @@ test.describe('regression: Talk › of a proposal reaches the tab that put it fo
     await expect(card(page, /「配備」の下に/).locator('[data-testid=deck-proposal-go]')).toHaveCount(0)
     await expect(card(page, /「配備」の下に/).locator('[data-testid=deck-proposal-withdraw]')).toHaveCount(1)
     await expect(card(page, /提案の画面を/).locator('[data-testid=deck-proposal-go]')).toHaveCount(1)
-    await expect(card(page, /提案の画面を/).locator('[data-testid=deck-proposal-withdraw]')).toHaveCount(0)
+    await expect(card(page, /提案の画面を/).locator('[data-testid=deck-proposal-withdraw]')).toHaveCount(1)
     expect((await sessionRows(request)).length, 'no tab was made').toBe(before)
   })
 })
@@ -242,6 +242,7 @@ test.describe('regression: Take back of a proposal whose tab is gone takes it aw
     const before = (await sessionRows(request)).length
     const gone = page.locator('[data-testid=deck-proposal]').filter({ has: page.locator('[data-testid=deck-proposal-title]', { hasText: /「配備」の下に/ }) })
     await gone.locator('[data-testid=deck-proposal-withdraw]').click()
+    await gone.locator('[data-testid=deck-proposal-note-send]').click()
     await expect(gone).toHaveCount(0)
     await page.reload()
     await openYourTurn(page, request)

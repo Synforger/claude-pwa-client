@@ -8,6 +8,10 @@ from dataclasses import dataclass
 from backend.deck.vocabulary import NoticeKind
 
 
+# A notice of a decision says which proposal and, after this line break, the operator's sentence written with the decision (none when the break is not there).
+NOTE_BREAK = "\n"
+
+
 @dataclass(frozen=True, slots=True)
 class Notice:
     kind: NoticeKind

@@ -18,7 +18,7 @@ from backend._common.state import sessions_meta
 from backend._internal.stop_signal import BackendStopping
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.tier_id import make_tier_id, split_tier_id
-from backend.deck.notice import Notice
+from backend.deck.notice import NOTE_BREAK, Notice
 from backend.deck.pending_notice import PendingNotice
 from backend.deck.service import pending_notice_service
 from backend.deck.store.book_declarations import read_declarations
@@ -36,6 +36,7 @@ SENTENCES = {
     NoticeKind.ANSWERED: "Deck の行 {item} (帳面 {book}) に操作者の答えが入りました",
     NoticeKind.ASSIGNED: "Deck の行 {item} (帳面 {book}) があなたの段の担当になりました",
     NoticeKind.DECIDED: "あなたが出した提案 {detail} (帳面 {book}) を操作者が決めました",
+    NoticeKind.WITHDRAWN: "あなたが出した提案 {detail} (帳面 {book}) を操作者が取り下げました",
     NoticeKind.ASKING: ("操作者が Deck の行 {item} (帳面 {book}) の問いについて話しに来ました。 その問いを出したタブはもう無いので、 "
                         "あなたの段の担当としてこの行を引き継ぎ、 操作者と話して、 答えが決まったら `tabs deck answer` で記録してください"),
     NoticeKind.PROPOSAL_ASKING: ("操作者が Deck の提案 {detail} (帳面 {book}) について話しに来ました。 その提案を出したタブはもう無いので、 "
@@ -46,10 +47,22 @@ _tasks: set[asyncio.Task] = set()
 _in_flight: set[tuple[str, int]] = set()
 
 
+# What the notice of a decision says when the operator wrote a sentence with it: the proposal, then the sentence.
+NOTED_SENTENCES = {
+    NoticeKind.DECIDED: "操作者が提案『{detail}』を通した: {note}",
+    NoticeKind.WITHDRAWN: "操作者が提案『{detail}』を取り下げた: {note}",
+}
+
+
 def notice_text(notice: Notice, book: str) -> str:
-    """The message a notice is sent as: the client's opening line, then a block that names the kind, the book and the row."""
-    sentence = SENTENCES[notice.kind].format(item=notice.item_id, book=book, detail=notice.detail)
-    if notice.kind in (NoticeKind.DECIDED, NoticeKind.PROPOSAL_ASKING):
+    """The message a notice is sent as: the client's opening line, then a block that names the kind, the book and the row. A decision of a proposal
+    that carries the operator's sentence (after `NOTE_BREAK` in the detail) says the proposal and the sentence."""
+    detail, has_note, note = notice.detail.partition(NOTE_BREAK)
+    if has_note and notice.kind in NOTED_SENTENCES:
+        sentence = NOTED_SENTENCES[notice.kind].format(detail=detail, note=note)
+    else:
+        sentence = SENTENCES[notice.kind].format(item=notice.item_id, book=book, detail=detail)
+    if notice.kind in (NoticeKind.DECIDED, NoticeKind.WITHDRAWN, NoticeKind.PROPOSAL_ASKING):
         return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
                 f"{sentence}。 中身は `tabs deck proposals --book {book}` で読めます\n</{TAG}>")
     return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'

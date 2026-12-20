@@ -2783,6 +2783,8 @@ export interface PostDeckProposalsBookProvisionalResponse {
 export interface PostDeckProposalsBookProposalWithdrawRequest {
   tab: string
   at?: string | null
+  /** a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of each row the proposal holds, and said to the tab that put the proposal forward in the notice that it was taken back */
+  note?: string | null
 }
 
 /** POST /deck/proposals/{book}/{proposal}/withdraw response */
@@ -2790,6 +2792,8 @@ export interface PostDeckProposalsBookProposalWithdrawResponse {
   ok: boolean
   /** how many entries were taken back */
   taken: number
+  /** the tabs told (the tab that put the proposal forward, when the tab that took it back is not that tab and wrote a sentence) */
+  told: string[]
 }
 
 /** POST /deck/proposals/{book}/{proposal}/decide request body */
@@ -2800,6 +2804,8 @@ export interface PostDeckProposalsBookProposalDecideRequest {
   /** decide on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there) */
   operator_quote?: string | null
   at?: string | null
+  /** a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of each row the decision settled, and said to the tab that put the proposal forward in the notice that the proposal was decided */
+  note?: string | null
 }
 
 /** POST /deck/proposals/{book}/{proposal}/decide response */
@@ -4050,11 +4056,19 @@ export interface PostDeckOperatorProposalsBookProposalConversationResponse {
   opened: boolean
 }
 
+/** POST /deck/operator/proposals/{book}/{proposal}/withdraw request body */
+export interface PostDeckOperatorProposalsBookProposalWithdrawRequest {
+  /** a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of each row the proposal holds, and said to the tab that put the proposal forward in the notice that it was taken back */
+  note?: string | null
+}
+
 /** POST /deck/operator/proposals/{book}/{proposal}/withdraw response */
 export interface PostDeckOperatorProposalsBookProposalWithdrawResponse {
   ok: boolean
   /** how many entries were taken back */
   taken: number
+  /** the tabs told (the tab that put the proposal forward, when it is still there) */
+  told: string[]
 }
 
 /** POST /deck/operator/confirm request body */
@@ -4139,6 +4153,12 @@ export interface PostDeckOperatorConfirmResponse {
     /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
     talk_url?: string
   }
+}
+
+/** POST /deck/operator/proposals/{book}/{proposal}/decide request body */
+export interface PostDeckOperatorProposalsBookProposalDecideRequest {
+  /** a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of each row the decision settled, and said to the tab that put the proposal forward in the notice that the proposal was decided */
+  note?: string | null
 }
 
 /** POST /deck/operator/proposals/{book}/{proposal}/decide response */

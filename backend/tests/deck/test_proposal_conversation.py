@@ -109,7 +109,7 @@ def test_the_provisional_rows_of_no_proposal_are_not_alive_either(deck_env):
 def test_the_operator_takes_a_proposal_whose_tab_is_gone_back_as_the_operator(deck_env):
     proposal = _gone_proposal(deck_env)
     taken = _withdraw(deck_env, proposal)
-    assert taken.status_code == 200 and taken.json() == {"ok": True, "taken": 1}
+    assert taken.status_code == 200 and taken.json() == {"ok": True, "taken": 1, "told": []}
     assert _shown(deck_env) == []
     rows = deck_env.screen.get("/deck/operator/items", params={"book": "personal"}).json()["books"][0]["items"]
     assert [row["state"] for row in rows if row["title"] == "gone screen"] == ["cancelled"]

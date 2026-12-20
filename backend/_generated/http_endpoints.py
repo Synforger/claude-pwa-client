@@ -1312,6 +1312,7 @@ class PostDeckProposalsBookProposalWithdrawRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     tab: str
     at: Optional[str] = None
+    note: Optional[str] = None  # a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of each row the proposal holds, and said to the tab that put the proposal forward in the notice that it was taken back
 
 
 class PostDeckProposalsBookProposalWithdrawResponse(BaseModel):
@@ -1319,6 +1320,7 @@ class PostDeckProposalsBookProposalWithdrawResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ok: bool
     taken: int  # how many entries were taken back
+    told: list[str]  # the tabs told (the tab that put the proposal forward, when the tab that took it back is not that tab and wrote a sentence)
 
 
 class PostDeckProposalsBookProposalDecideRequest(BaseModel):
@@ -1328,6 +1330,7 @@ class PostDeckProposalsBookProposalDecideRequest(BaseModel):
     operator_said: Optional[bool] = None  # decide on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none)
     operator_quote: Optional[str] = None  # decide on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there)
     at: Optional[str] = None
+    note: Optional[str] = None  # a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of each row the decision settled, and said to the tab that put the proposal forward in the notice that the proposal was decided
 
 
 class PostDeckProposalsBookProposalDecideResponse(BaseModel):
@@ -1601,11 +1604,18 @@ class PostDeckOperatorProposalsBookProposalConversationResponse(BaseModel):
     opened: bool
 
 
+class PostDeckOperatorProposalsBookProposalWithdrawRequest(BaseModel):
+    """POST /deck/operator/proposals/{book}/{proposal}/withdraw request body"""
+    model_config = ConfigDict(extra="forbid")
+    note: Optional[str] = None  # a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of each row the proposal holds, and said to the tab that put the proposal forward in the notice that it was taken back
+
+
 class PostDeckOperatorProposalsBookProposalWithdrawResponse(BaseModel):
     """POST /deck/operator/proposals/{book}/{proposal}/withdraw response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
     taken: int  # how many entries were taken back
+    told: list[str]  # the tabs told (the tab that put the proposal forward, when it is still there)
 
 
 class PostDeckOperatorConfirmRequest(BaseModel):
@@ -1620,6 +1630,12 @@ class PostDeckOperatorConfirmResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ok: bool
     item: dict[str, Any]
+
+
+class PostDeckOperatorProposalsBookProposalDecideRequest(BaseModel):
+    """POST /deck/operator/proposals/{book}/{proposal}/decide request body"""
+    model_config = ConfigDict(extra="forbid")
+    note: Optional[str] = None  # a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of each row the decision settled, and said to the tab that put the proposal forward in the notice that the proposal was decided
 
 
 class PostDeckOperatorProposalsBookProposalDecideResponse(BaseModel):
