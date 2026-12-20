@@ -7,6 +7,35 @@
 /* The five widths wrap inside the head when the words are wider than the screen (a font wider than the one the buttons were measured in), and never stand out of it. */
 .deck-gantt-width { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
 .deck-gantt-scroll { overflow-x: auto; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
+/* The controls (the switch of the width, the zoom, the full screen) are the bar's own items where it wraps; full screen puts them in one row that scrolls sideways. */
+.deck-gantt-controls { display: contents; }
+/* Full screen: the chart alone over the whole screen (over the client's bars, the Deck's own bar and the seats' band, which stay under it), in the room the screen's safe edges (the notch, the
+   home bar) leave. The row of controls is one small row; the chart's frame takes the rest and scrolls both ways inside. */
+.deck-gantt-full {
+  position: fixed; inset: 0; z-index: 90; box-sizing: border-box; max-width: none; gap: 6px; background: var(--bg2);
+  padding: calc(6px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) calc(8px + env(safe-area-inset-left));
+}
+.deck-gantt-full .deck-gantt-head { flex: none; justify-content: flex-start; gap: 4px 8px; }
+.deck-gantt-full .deck-gantt-controls { display: flex; align-items: center; gap: 6px; flex: 1 1 100%; min-width: 0; overflow-x: auto; }
+.deck-gantt-full .deck-gantt-controls > *, .deck-gantt-full .deck-gantt-width { flex: none; }
+/* The one row scrolls sideways instead: the widths do not wrap there as they do in the ordinary head. */
+.deck-gantt-full .deck-gantt-width { flex-wrap: nowrap; max-width: none; }
+.deck-gantt-full .deck-gantt-full-toggle { order: -1; min-width: 34px; text-align: center; }
+/* The small row: smaller buttons, so that the width, the zoom and the table fit one row on a phone (what is left over scrolls sideways). */
+.deck-gantt-full .deck-gantt-controls .deck-choice { padding: 3px 7px; font-size: 12px; white-space: nowrap; }
+.deck-gantt-full .deck-gantt-controls .deck-zoom-button { min-width: 28px; }
+.deck-gantt-full .deck-gantt-controls .deck-zoom-percent { min-width: 44px; }
+.deck-gantt-full .deck-gantt-controls .deck-gantt-width, .deck-gantt-full .deck-gantt-controls .deck-zoom { gap: 3px; }
+@media (max-width: 480px) {
+  .deck-gantt-full .deck-gantt-controls { gap: 2px; }
+  .deck-gantt-full .deck-gantt-controls .deck-choice { padding: 3px 4px; font-size: 11.5px; }
+  .deck-gantt-full .deck-gantt-controls .deck-zoom-button { min-width: 22px; }
+  .deck-gantt-full .deck-gantt-controls .deck-zoom-percent { min-width: 34px; }
+  .deck-gantt-full .deck-gantt-controls .deck-gantt-width, .deck-gantt-full .deck-gantt-controls .deck-zoom { gap: 2px; }
+  .deck-gantt-full .deck-gantt-full-toggle { min-width: 24px; }
+}
+.deck-gantt-full .deck-gantt-picked { order: 1; flex: 1 1 100%; }
+.deck-gantt-full .deck-gantt-scroll { flex: 1 1 0; min-height: 0; overflow: auto; }
 .deck-gantt-chart {
   --gantt-title: max(44px, calc(268px * var(--deck-zoom, 1)));
   min-width: calc(var(--gantt-title) + var(--gantt-days) * var(--gantt-day));
