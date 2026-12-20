@@ -92,6 +92,7 @@ main /deck/operator/outlook
 main /deck/operator/calendar
 main /tickets
 main /tickets/held
+main /tickets/relocate-stays
 main /tickets/{ticket}
 main /tickets/{ticket}/answer
 main /agent-messages/deck/items
