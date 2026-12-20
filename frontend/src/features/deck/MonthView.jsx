@@ -9,6 +9,7 @@ import CalendarFrame from './CalendarFrame.jsx'
 import { MONTH } from './seatState.js'
 import { useCalendarSeat } from './useCalendarSeat.js'
 import { monthRange } from './weekData.js'
+import { useZoom } from './useZoom.js'
 
 const MonthGrid = lazy(() => import('./MonthGrid.jsx'))
 
@@ -22,13 +23,15 @@ export default function MonthView() {
   const [range, setRange] = useState(() => monthRange(new Date()))
   const view = useCalendarSeat(MONTH, range)
   const { calendar, events, showDay } = view
+  const gridRef = useRef(null)
+  const zoom = useZoom(MONTH, gridRef)
   // The grid says which days it shows; the same days keep the same range, so that they are not read again.
   const onRange = useCallback((next) => setRange((was) => (was.start.getTime() === next.start.getTime() && was.end.getTime() === next.end.getTime() ? was : next)), [])
 
   return (
-    <CalendarFrame seat={MONTH} view={view} paneRef={paneRef} sideBySide={sideBySide}>
+    <CalendarFrame seat={MONTH} view={view} paneRef={paneRef} sideBySide={sideBySide} gridRef={gridRef} zoom={zoom} onFit={zoom.reset}>
       <Suspense fallback={<span className="dim">{t('deck.loading')}</span>}>
-        <MonthGrid events={events} onRange={onRange} onDay={showDay} onReload={calendar.reload} />
+        <MonthGrid events={events} zoom={zoom.zoom} onRange={onRange} onDay={showDay} onReload={calendar.reload} />
       </Suspense>
     </CalendarFrame>
   )

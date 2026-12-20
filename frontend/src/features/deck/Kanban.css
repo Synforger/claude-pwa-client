@@ -4,7 +4,8 @@
    those of `.deck-list` (Board.css), which the view takes as its own class; a state is told by a sign, never a colour. */
 .deck-kanban { position: relative; }
 .deck-kanban-scroll { min-width: 0; }
-.deck-kanban-board { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.deck-kanban-board { display: flex; flex-direction: column; gap: 8px; min-width: 0; zoom: var(--deck-zoom, 1); }
+.deck-kanban-bar { display: flex; justify-content: flex-end; }
 .deck-kanban-book { display: flex; flex-direction: column; gap: 8px; }
 
 /* The heads and the cells share one grid, and the heads are inset by what the bands round the cells take (a line and a padding for the
@@ -80,8 +81,27 @@
    held at the left edge of the board, as wide as the view, so its title is in view wherever the columns are. */
 @container (max-width: 680px) {
   .deck-kanban-scroll { overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; }
-  .deck-kanban-board { width: 328%; }
+  .deck-kanban-board { width: max(100%, calc(328% * var(--deck-zoom, 1))); }
   .deck-kanban-heads { position: static; }
   .deck-kanban-column-head { scroll-snap-align: start; }
-  .deck-kanban-goal .deck-goal-head, .deck-kanban-lane .deck-project-head { position: sticky; left: 0; z-index: 1; box-sizing: border-box; width: calc(100cqw - var(--deck-kanban-band-inset)); }
+  .deck-kanban-goal .deck-goal-head, .deck-kanban-lane .deck-project-head { position: sticky; left: 0; z-index: 1; box-sizing: border-box; width: calc(100cqw / var(--deck-zoom, 1) - var(--deck-kanban-band-inset)); }
 }
+
+/* The zoom (`useZoom.js` writes `--deck-zoom` and `data-zoom-detail` on the view): the board is drawn with CSS `zoom`, so what is seen is the board of zoom 1 as large as the number says, and its words run on over the width that
+   leaves them (as the text zoom of the notes does). In a narrow view the board is as wide as the zoom needs (three views and a quarter at 1, one view from about a third), so that the columns are the same
+   ones at every zoom. A card whose words are too small for the eye keeps its colour and its title (cut to one line where it does not fit); the small facts are left out, and a press on it opens its sheet as ever. */
+.deck-kanban[data-zoom-detail="compact"] .deck-kanban-parent,
+.deck-kanban[data-zoom-detail="compact"] .deck-kanban-label,
+.deck-kanban[data-zoom-detail="compact"] .deck-kanban-marks,
+.deck-kanban[data-zoom-detail="compact"] .deck-kanban-subs,
+.deck-kanban[data-zoom-detail="compact"] .deck-kanban-column-note,
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-parent,
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-label,
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-marks,
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-subs,
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-facts,
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-head > :not(.deck-kanban-handle),
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-column-note { display: none; }
+.deck-kanban[data-zoom-detail="compact"] .deck-kanban-title,
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.deck-kanban[data-zoom-detail="dots"] .deck-kanban-card { min-height: 10px; padding-top: 4px; padding-bottom: 4px; }
