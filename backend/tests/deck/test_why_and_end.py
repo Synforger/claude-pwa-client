@@ -18,6 +18,7 @@ from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, emptied, p
 from backend.tests.deck.deck_env import deck_env, make_tree  # noqa: F401
 
 ALPHA = tab("alpha", "tab-alpha")
+ALPHA_SAID = ALPHA.with_operator_said("make it, please")
 PLACE = "https://example.test/proof"
 
 
@@ -47,9 +48,9 @@ def test_a_purpose_that_gives_a_reason_is_not_a_restatement_of_what_the_row_says
 def test_a_project_is_refused_a_purpose_that_only_says_its_condition_and_a_changed_title_judges_the_purpose_again(database) -> None:
     goal = build_tree(database)["goal"]
     again = project(parent_id=goal, title="Ship the repo", purpose="Ship the repo", deliverable="a repo", done_condition="merged")
-    assert codes(lambda: item_service.create_item(database, HUMAN, again)) == ["purpose_restates:title"]
-    made = item_service.create_item(database, HUMAN, project(parent_id=goal, title="Ship the repo", purpose="the team cannot work without it"))
-    assert codes(lambda: item_service.update_item(database, HUMAN, made.id, {"title": "the team cannot work without it"})) == ["purpose_restates:title"]
+    assert codes(lambda: item_service.create_item(database, ALPHA_SAID, again)) == ["purpose_restates:title"]
+    made = item_service.create_item(database, ALPHA_SAID, project(parent_id=goal, title="Ship the repo", purpose="the team cannot work without it"))
+    assert codes(lambda: item_service.update_item(database, ALPHA_SAID, made.id, {"title": "the team cannot work without it"})) == ["purpose_restates:title"]
 
 
 # --- the done condition that is only a form ---
@@ -99,7 +100,7 @@ def test_a_task_is_done_only_with_a_proof_that_names_a_place_and_a_request_is_no
 
 def test_a_project_is_made_with_an_origin_and_in_a_book_of_a_company_with_whom_it_is_for(database) -> None:
     goal = build_tree(database)["goal"]
-    assert codes(lambda: item_service.create_item(database, HUMAN, project(parent_id=goal, origin=None))) == ["missing_field:origin"]
+    assert codes(lambda: item_service.create_item(database, ALPHA_SAID, project(parent_id=goal, origin=None))) == ["missing_field:origin"]
     assert write_problems(None, project(origin=PLACE, for_whom=None), company_book=True) == ["missing_field:for_whom"]
     assert write_problems(None, project(origin=PLACE, for_whom="the lead"), company_book=True) == []
     assert write_problems(None, project(origin=PLACE), company_book=False) == []
@@ -161,3 +162,22 @@ def test_the_door_gives_a_row_made_on_the_operators_words_the_link_and_asks_a_ta
     request = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "operator_said": True, "fields": {
         **fields, "title": "Third", "request_text": "make a third one", "origin": "https://example.test/thread/9"}})
     assert request.json()["item"]["origin"] == "https://example.test/thread/9"
+
+
+# --- the refusals are for a tab's writes, not for the operator's own ---
+
+
+def test_what_the_operator_writes_on_the_screen_is_never_refused_for_these_rules(deck_env) -> None:
+    ids = make_tree(deck_env)
+    done = deck_env.screen.post(f"/deck/operator/items/personal/{ids['task']}/state", json={"to": "done", "evidence": "やった"})
+    assert done.status_code == 200, done.text
+    assert done.json()["item"]["state"] == "done" and done.json()["item"]["done_evidence"] == "やった"
+    edited = deck_env.screen.patch(f"/deck/operator/items/personal/{ids['project']}", json={"changes": {"done_condition": "完了", "purpose": "to ship"}})
+    assert edited.status_code == 200, edited.text
+    assert edited.json()["item"]["done_condition"] == "完了"
+    made = deck_env.screen.post("/deck/operator/items", json={"book": "personal", "fields": {
+        "level": "project", "parent_id": ids["goal"], "title": "By hand", "owner": "me", "deliverable": "a repo", "done_condition": "終わる",
+        "purpose": "By hand", "start_planned": "2099-12-01", "due": "2099-12-25"}})
+    assert made.status_code == 200, made.text
+    tab_write = deck_env.client.patch(f"/deck/items/personal/{ids['project']}", json={"tab": "ses_deck", "operator_said": True, "changes": {"done_condition": "完了する"}})
+    assert tab_write.status_code == 400 and "done_condition_formal" in tab_write.json()["detail"]["params"]["codes"]

@@ -34,7 +34,7 @@ def checked_insert(connection: sqlite3.Connection, now: str, writer: Writer, ite
                 *approval_line.create_problems(item, writer, standing=standing)]
     if item.state is State.PROVISIONAL and not writer.is_human and not from_outside_list:
         problems += confirm_problems(item, parent)
-    if not from_outside_list:
+    if not from_outside_list and not writer.is_human:
         problems += write_problems(None, item, company_book=company_of(connection))
     if item.state in CLOSED_STATES:
         problems.append("create_state_not_allowed")

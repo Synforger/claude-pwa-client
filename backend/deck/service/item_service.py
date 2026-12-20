@@ -319,7 +319,7 @@ def _update(connection: sqlite3.Connection, now: str, writer: Writer, item_id: i
         return ChangeResult(before)
     requester = _requester_for_words(connection, before, after, writer)
     _refuse([*edit_problems(before, after, above, writer, requester, item_rows.list_children(connection, item_id), from_outside_list=from_outside_list),
-             *([] if from_outside_list else write_problems(before, after, company_book=company_of(connection)))])
+             *([] if from_outside_list or writer.is_human else write_problems(before, after, company_book=company_of(connection)))])
     told = frozenset() if from_outside_list else reviewed_fields(before, after, requester, writer)
     if after.state is State.PROVISIONAL and not writer.is_human and not from_outside_list and _back_mark_of(connection, before) is None:
         _refuse(confirm_problems(after, parent))
@@ -371,7 +371,7 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
     confirming = back is None and before.state is State.PROVISIONAL and to_state not in CLOSED_STATES
     _refuse(move_problems(before, after, parent, writer, _prerequisites_of(connection, before), _open_below_standing(connection, before, to_state), back)
             or (confirm_problems(before, parent) if confirming else [])
-            or (done_problems(after, evidence) if to_state is State.DONE else [])
+            or (done_problems(after, evidence) if to_state is State.DONE and not writer.is_human else [])
             or parent_date_problems(None if brought_back else judged, after, above)
             or _cancel_problems(connection, judged, above, writer, to_state, from_outside_list)
             or _open_below_closed(connection, before, to_state))

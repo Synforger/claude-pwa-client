@@ -27,7 +27,7 @@
                                              Deck: the link to this conversation and the time. A row made from a meeting or a thread takes --origin <URL>; a project is refused
                                              without an origin (`missing_field:origin`) and, in a book of a company, without --for-whom <who receives it> (`missing_field:for_whom`).
                                              A task and a request show the origin, purpose and for-whom of the row above, and write their own only when they differ. A project's
-                                             purpose that only says its title, deliverable or done condition again is refused (`purpose_restates:<fields>`), and so is a done
+                                             purpose that only says its title, deliverable or done condition again is refused (these refusals are for a tab's writes only: what the operator writes on the screen is not refused) (`purpose_restates:<fields>`), and so is a done
                                              condition that is only a form ("the operator says it is done", "everything below is done": `done_condition_formal`; say what is put where
                                              and who receives it). Rows made before these rules are never refused for them: `mine` lists them under 決まりに合わない行
                                              What the operator does with their own hands (a request made for them) is made with no --recommendation and no --candidates

@@ -2,7 +2,8 @@
 `write_problems` (a row made, or fields of it changed: the purpose says again what the row says, the done condition names no place and no receiver, a
 project has no origin or, in a book of a company, no one it is for), `done_problems` (a task done with a proof that names no place) and `standing_problems` (every one of those a row
 that was made before them still holds, listed to its holder as off the rules and never refused, since nothing of it was written now). A row is judged only for the
-fields it is writing: a row made before these rules is mended when its holder writes the field, not stopped when it writes another. Used by `service/item_insert.py`,
+fields it is writing: a row made before these rules is mended when its holder writes the field, not stopped when it writes another. The refusals are for the writes of a tab, which
+would fill what it does not know with words; the callers do not ask them of the operator's own writes (a person on the screen). Used by `service/item_insert.py`,
 `service/item_service.py` and `service/follow_service.py`.
 """
 from __future__ import annotations
