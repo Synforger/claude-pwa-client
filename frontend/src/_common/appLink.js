@@ -21,7 +21,9 @@ export function appLinkUrl(url) {
   if (page.protocol !== 'https:' || !page.searchParams.has('deck')) return null
   const params = new URLSearchParams(page.search)
   params.set('host', page.host)
-  return `${APP_SCHEME_URL}?${params}`
+  // 空白は `%20` で書く (= URLSearchParams の文字列は空白を `+` にするが、 app の受け口の URLComponents は `+` を空白に戻さない)
+  const query = [...params].map(([name, value]) => `${encodeURIComponent(name)}=${encodeURIComponent(value)}`).join('&')
+  return `${APP_SCHEME_URL}?${query}`
 }
 
 // iOS の Safari とホーム画面の PWA か (= iPadOS 13 以降は UA が Macintosh になるので、 タッチを持つ Mac 形も数える)

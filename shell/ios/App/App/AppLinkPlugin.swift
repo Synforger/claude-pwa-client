@@ -94,8 +94,15 @@ public class AppLinkPlugin: CAPPlugin, CAPBridgedPlugin {
         page.host = machine.host
         page.port = machine.port
         page.path = "/"
-        page.queryItems = rest
+        // `+` と区切りの記号も符号にする (= queryItems に任せると `+` が素のまま残り、 行き先の画面が空白と読む)
+        page.percentEncodedQuery = rest.map { "\(Self.encoded($0.name))=\(Self.encoded($0.value ?? ""))" }.joined(separator: "&")
         return page.url.map { .browser($0) }
+    }
+
+    private static let queryValueAllowed = CharacterSet.urlQueryAllowed.subtracting(CharacterSet(charactersIn: "+&=#"))
+
+    private static func encoded(_ text: String) -> String {
+        text.addingPercentEncoding(withAllowedCharacters: queryValueAllowed) ?? ""
     }
 
     /// 機械の見分け (= 小文字の host と、 その scheme の既定でない port。 `name.ts.net` と `name.ts.net:8443`)。

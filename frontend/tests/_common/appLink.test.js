@@ -2,7 +2,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { appLinkUrl, forgetAppLinkResult, openPreferringApp } from '../../src/_common/appLink.js'
 
 const DECK_URL = 'https://home.example.ts.net/?deck=talk&book=personal&id=5&title=Which+seat%3F'
-const APP_URL = 'claudepwa://open?deck=talk&book=personal&id=5&title=Which+seat%3F&host=home.example.ts.net'
+const APP_URL = 'claudepwa://open?deck=talk&book=personal&id=5&title=Which%20seat%3F&host=home.example.ts.net'
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148'
 const MAC = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15'
 
@@ -37,6 +37,8 @@ describe('appLinkUrl', () => {
   it('keeps the query of the page and adds the host the page is on', () => {
     expect(appLinkUrl(DECK_URL)).toBe(APP_URL)
     expect(appLinkUrl('https://work.example.ts.net:8443/?deck=item&book=personal&id=9')).toBe('claudepwa://open?deck=item&book=personal&id=9&host=work.example.ts.net%3A8443')
+    // 空白は %20、 題の中の + は %2B (= app の受け口は + を空白に戻さない)
+    expect(appLinkUrl('https://home.example.ts.net/?deck=talk&title=a+b%2Bc')).toBe('claudepwa://open?deck=talk&title=a%20b%2Bc&host=home.example.ts.net')
   })
 
   it('is null for a page with no ?deck= and for what is not a web address', () => {
