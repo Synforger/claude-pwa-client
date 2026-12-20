@@ -7,6 +7,10 @@
 //                  (what `npm run build` does: a screen still on the old build can
 //                  go on loading its parts)
 // keepOld: false — they are gone (a build two deploys old, or a wiped folder)
+//
+// workerSeesHidden: true — the new worker reads every screen as hidden. A headless browser has no hidden window (every
+//                  page stays visible, measured on Chromium and WebKit), so this is the only way to have the worker
+//                  face the one case its visible/hidden check exists for. Only that check is changed.
 import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, extname, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,6 +19,8 @@ const __dirname = dirname(fileURLToPath(import.meta.url))
 export const DIST = resolve(__dirname, '..', '..', '..', 'frontend', 'dist')
 const BACKUP = `${DIST}.e2e-original`
 const TEXT = new Set(['.js', '.css', '.html', '.json'])
+// The check in public/sw.js that leaves a screen alone while somebody is looking at it.
+const WORKER_SEEN_CHECK = "screen.visibilityState !== 'hidden'"
 
 function textFiles(dir) {
   const out = []
@@ -26,7 +32,13 @@ function textFiles(dir) {
   return out
 }
 
-export function redeploy(tag, { keepOld = true } = {}) {
+// sw.js with the check for a seen screen turned off. Fails when the check is gone, so a renamed check is not silently skipped.
+function hideScreensFromWorker(text) {
+  if (!text.includes(WORKER_SEEN_CHECK)) throw new Error(`sw.js no longer has the check ${WORKER_SEEN_CHECK}: update helpers/redeploy.js`)
+  return text.split(WORKER_SEEN_CHECK).join('false')
+}
+
+export function redeploy(tag, { keepOld = true, workerSeesHidden = false } = {}) {
   if (!existsSync(BACKUP)) cpSync(DIST, BACKUP, { recursive: true })
   const assets = join(DIST, 'assets')
   const oldNames = readdirSync(assets)
@@ -43,7 +55,10 @@ export function redeploy(tag, { keepOld = true } = {}) {
     if (inAssets && !fresh.has(relative(assets, path).split(sep)[0])) continue // an old file stays as it was
     let text = readFileSync(path, 'utf-8')
     for (const [from, to] of renames) text = text.split(from).join(to)
-    if (path === join(DIST, 'sw.js')) text = text.replace(/(claude-pwa-shell-[0-9a-zA-Z]+)/, `$1${tag}`)
+    if (path === join(DIST, 'sw.js')) {
+      text = text.replace(/(claude-pwa-shell-[0-9a-zA-Z]+)/, `$1${tag}`)
+      if (workerSeesHidden) text = hideScreensFromWorker(text)
+    }
     writeFileSync(path, text)
   }
   if (!keepOld) for (const name of oldNames) rmSync(join(assets, name), { recursive: true, force: true })

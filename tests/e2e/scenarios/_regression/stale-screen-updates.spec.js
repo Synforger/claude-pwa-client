@@ -1,10 +1,14 @@
 // Regression: a screen that was left open kept running the build it was opened with.
 // A new build only reached it on the next cold start, or when "Update app" was pressed.
+// A screen that notices a new build while it is in front waits, and moves when it goes to the background:
+// a reload is a black screen, so it is never done in front of the operator.
 
 import { test, expect } from '@playwright/test'
 import { seedSession } from '../../helpers/fixture.js'
 import { openClient } from '../../helpers/pwa.js'
 import { redeploy, restoreDeploy } from '../../helpers/redeploy.js'
+import { setVisibility } from '../../helpers/page-visibility.js'
+import { swRecords } from '../../helpers/sw-log.js'
 
 const SID = 'ses_e2echatgld'
 
@@ -21,16 +25,15 @@ function runningBuild(page) {
   }).catch(() => null)
 }
 
-// The app goes to the background and comes back (what switching apps on a phone does).
+// The app goes to the background and comes back.
 async function backgroundAndReturn(page) {
-  for (const state of ['hidden', 'visible']) {
-    await page.evaluate((v) => {
-      Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => v })
-      document.dispatchEvent(new Event('visibilitychange'))
-    }, state)
-    await page.waitForTimeout(300)
-  }
+  await setVisibility(page, 'hidden')
+  await setVisibility(page, 'visible')
 }
+
+// The screen has noticed a new build and waits to move (it tells the backend so).
+const waitForPending = (pendingBefore) =>
+  expect.poll(() => swRecords('update:pending').length, { timeout: 20_000 }).toBeGreaterThan(pendingBefore)
 
 async function waitForServiceWorker(page) {
   await page.evaluate(() => navigator.serviceWorker.ready.then(() => true))
@@ -48,11 +51,22 @@ test.describe('regression: an open screen moves to a newly deployed build', () =
     expect(before).toBeTruthy()
 
     await page.locator('[data-testid=chat-input]').fill('half-typed, not sent yet')
+    const pendingBefore = swRecords('update:pending').length
+    const reloadsBefore = swRecords('update:reload').length
     redeploy('r2')
     // Nothing navigates: the screen is simply left open, goes to the background, comes back.
     await backgroundAndReturn(page)
 
+    // In front, it notices the new build and waits: it does not reload while it is seen.
+    await waitForPending(pendingBefore)
+    await page.waitForTimeout(1000)
+    expect(await runningBuild(page)).toBe(before)
+    expect(swRecords('update:reload').length).toBe(reloadsBefore)
+
+    // Going to the background is what moves it.
+    await setVisibility(page, 'hidden')
     await expect.poll(() => runningBuild(page), { timeout: 20_000 }).toContain('_r2')
+    await expect.poll(() => swRecords('update:reload').at(-1) ?? '').toContain('"when": "hidden"')
     await page.locator('[data-testid=chat-input]').waitFor({ state: 'visible' })
     await expect(page.locator('[data-testid=chat-input]')).toHaveValue('half-typed, not sent yet')
   })
@@ -75,17 +89,28 @@ test.describe('regression: an open screen moves to a newly deployed build', () =
       window.__takeovers = 0
       navigator.serviceWorker.addEventListener('controllerchange', () => { window.__takeovers += 1 })
     })
+    const pendingBefore = swRecords('update:pending').length
     redeploy('r2')
     await backgroundAndReturn(page)
 
-    // The new build has taken over, and the screen is still the same page with the file on it.
+    // The new build has taken over and the screen waits for it.
     await expect.poll(() => page.evaluate(() => window.__takeovers).catch(() => null), { timeout: 20_000 }).toBe(1)
+    await waitForPending(pendingBefore)
+
+    // In the background it would move, but the file is not sent: it stays the same page with the file on it.
+    await setVisibility(page, 'hidden')
     await page.waitForTimeout(1000)
     expect(await runningBuild(page)).toBe(before)
     await expect(page.locator('[data-testid=attachments-bar]')).toBeVisible()
 
-    // Taking the file off lets the screen move to the new build.
+    // Taking the file off in front of the operator does not move it either: it is seen.
+    await setVisibility(page, 'visible')
     await page.locator('.attach-remove').click()
+    await page.waitForTimeout(1000)
+    expect(await runningBuild(page)).toBe(before)
+
+    // The next time it goes to the background it moves to the new build.
+    await setVisibility(page, 'hidden')
     await expect.poll(() => runningBuild(page), { timeout: 20_000 }).toContain('_r2')
   })
 
