@@ -42,16 +42,20 @@ SENTENCES = {
                         "あなたの段の担当としてこの行を引き継ぎ、 操作者と話して、 答えが決まったら `tabs deck answer` で記録してください"),
     NoticeKind.PROPOSAL_ASKING: ("操作者が Deck の提案 {detail} (帳面 {book}) について話しに来ました。 その提案を出したタブはもう無いので、 "
                                  "あなたの段の提案として引き継ぎます。 提案を読み、 操作者と話して、 決まらなければ取り下げるか出し直してください"),
+    NoticeKind.SEEN: "操作者があなたの変更『{detail}』(帳面 {book}) を見ました",
+    NoticeKind.REVERTED: "操作者があなたの変更『{detail}』(帳面 {book}) を元へ戻しました",
 }
 
 _tasks: set[asyncio.Task] = set()
 _in_flight: set[tuple[str, int]] = set()
 
 
-# What the notice of a decision says when the operator wrote a sentence with it: the proposal, then the sentence.
+# What the notice of a decision says when the operator wrote a sentence with it: the proposal (or, for the changes a tab wrote on its own, the day and how many), then the sentence.
 NOTED_SENTENCES = {
     NoticeKind.DECIDED: "操作者が提案『{detail}』を通した: {note}",
     NoticeKind.WITHDRAWN: "操作者が提案『{detail}』を取り下げた: {note}",
+    NoticeKind.SEEN: "操作者が変更『{detail}』を見た: {note}",
+    NoticeKind.REVERTED: "操作者が変更『{detail}』を戻した: {note}",
 }
 
 

@@ -63,11 +63,14 @@ function whatText(event, t, titleOf) {
   if (kind === 'link_added' || kind === 'link_removed') {
     return t(`deck.sheet_record_${kind}`, { title: titleOf(payload.other_id) || payload.external_db || '' })
   }
-  if (kind === 'noted') return t(`deck.sheet_record_noted_${payload.decision === 'withdrawn' ? 'withdrawn' : 'decided'}`, { proposal: payload.proposal ?? '', note: payload.note ?? '' })
+  if (kind === 'noted') return t(`deck.sheet_record_noted_${NOTED_WORDS.includes(payload.decision) ? payload.decision : 'decided'}`, { proposal: payload.proposal ?? '', note: payload.note ?? '' })
   if (kind === 'dependency_resolved') return t('deck.sheet_record_dependency_resolved', { title: payload.prerequisite_title ?? '' })
   if (kind === 'label_added' || kind === 'label_removed') return t(`deck.sheet_record_${kind}`, { label: payload.name ?? payload.label ?? '' })
   return changeText(payload, t) || labelOr(t, `deck.sheet_record_kind_${kind}`, kind)
 }
+
+// The decisions a sentence of the operator's is written with, besides passing a proposal (`decided`): taking one back, and looking at the changes of a tab (`seen`, or `reverted` when they put them back).
+const NOTED_WORDS = ['withdrawn', 'seen', 'reverted']
 
 // The lines an entry of `log.md` is told in, with the word of each (the text that is none of the three has no word).
 const LOG_PARTS = [['what', 'deck.sheet_record_log_what'], ['decided', 'deck.sheet_record_log_decided'], ['next', 'deck.sheet_record_log_next'], ['body', null]]

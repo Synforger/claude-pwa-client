@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, it, expect, vi } from 'vitest'
-import { brothersWithRowAt, canRevert, cardCount, cardsOf, dayOf, idsByBook, revertPlan } from '../../../src/features/deck/changesTree.js'
+import { brothersWithRowAt, canRevert, cardCount, cardsOf, dayOf, idsByBook, revertedEventIds, revertPlan } from '../../../src/features/deck/changesTree.js'
 import { CHANGES } from './sampleYourTurn.js'
 
 // The device is in Japan (UTC+9) whatever zone the run is in.
@@ -96,5 +96,18 @@ describe('brothersWithRowAt', () => {
 
   it('keeps the row at the end for a place past the end', () => {
     expect(brothersWithRowAt(items, { id: 1, parent_id: 2 }, 9)).toEqual([2, 3, 1])
+  })
+})
+
+describe('the lines a put back settles', () => {
+  it('are all the lines of a row but the ones that moved its state, which have no way back', () => {
+    const lines = [
+      { book: 'personal', event_id: 2, item_id: 5, at: '2026-12-13T09:12:00+09:00', writer_id: 'tab-a', kind: 'state_changed', payload: { from: 'todo', to: 'doing' }, item: { id: 5, level: 'task', title: 'T' } },
+      { book: 'personal', event_id: 1, item_id: 5, at: '2026-12-13T09:10:00+09:00', writer_id: 'tab-a', kind: 'fields_changed', payload: { title: { from: 'a', to: 'T' } }, item: { id: 5, level: 'task', title: 'T' } },
+    ]
+    const [card] = cardsOf(lines)
+    const [entry] = card.entries
+    expect(entry.eventIds).toEqual([1, 2])
+    expect(revertedEventIds(entry)).toEqual([1])
   })
 })

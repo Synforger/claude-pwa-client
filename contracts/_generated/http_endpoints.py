@@ -1578,6 +1578,9 @@ class PostDeckOperatorChangesSeenRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     book: str
     event_ids: list[int]  # the `event_id` of each change seen
+    decision: Optional[Literal["seen", "reverted"]] = None  # how the operator looked at them (left out: seen): `reverted` when they put the changes back first, which the tab that wrote them is always told
+    note: Optional[str] = None  # a sentence the operator wrote with it (empty or left out: none): kept as a line of the record of each row the lines are of, and said to the tab that wrote them
+    label: Optional[str] = None  # what the card of these changes is called, in the notice to the tab (left out: the day and how many rows)
 
 
 class PostDeckOperatorChangesSeenResponse(BaseModel):
@@ -1585,6 +1588,7 @@ class PostDeckOperatorChangesSeenResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ok: bool
     seen: int  # how many lines were marked (an id that is not a change not yet seen is left out)
+    told: list[str]  # the tabs told (the tab that wrote the changes, when it is still there and there was a sentence to say or the changes were put back)
 
 
 class GetDeckOperatorItemsResponse(BaseModel):

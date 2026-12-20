@@ -139,11 +139,13 @@ async def get_changes(request: Request, book: str | None = None) -> dict:
 
 @router.post("/deck/operator/changes/seen")
 async def post_changes_seen(request: Request, body: PostDeckOperatorChangesSeenRequest) -> dict:
-    """The operator saw the changes named: they are marked seen and leave the list and the count."""
+    """The operator saw the changes named (or put them back first): they are marked seen and leave the list and the count, and the tab that wrote them is told when the operator wrote a sentence or put them back."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, body.book)
-    seen = await _write(declaration, lambda: review_service.mark_seen(database, OPERATOR_WRITER, body.event_ids))
-    return {"ok": True, "seen": seen}
+    looked = await _write(declaration, lambda: review_service.look_at_changes(database, OPERATOR_WRITER, body.event_ids, how=body.decision or "seen", note=body.note, label=body.label))
+    # a tab that is gone is not told (as a proposal taken back is not)
+    alive = tuple(notice for notice in looked.notices if notice_sender.tab_for(notice.to) is not None)
+    return {"ok": True, "seen": looked.marked, "told": notice_sender.tell(declaration.name, database, alive)}
 
 
 def _book_pictures(books: list[tuple[BookDeclaration, DeckDatabase]]) -> list[dict[str, Any]]:

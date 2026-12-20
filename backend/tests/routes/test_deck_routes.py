@@ -209,12 +209,65 @@ def test_what_a_tab_does_on_its_own_goes_in_and_the_operator_sees_it_once(deck_e
     assert deck_env.screen.get("/deck/operator/your-turn").json()["changed_count"] == 1
     assert deck_env.screen.get("/deck/operator/your-turn").json()["count"] == 1
     seen = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": [changes[1]["event_id"], 424242]})
-    assert seen.json() == {"ok": True, "seen": 1}
+    assert seen.json() == {"ok": True, "seen": 1, "told": []}
     assert [change["kind"] for change in deck_env.screen.get("/deck/operator/changes").json()["changes"]] == ["fields_changed"]
     seen = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": [changes[0]["event_id"]]})
     assert deck_env.screen.get("/deck/operator/your-turn").json()["count"] == 0
     assert _error(deck_env.public.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": []})) == (403, "deck_local_only")
     assert _error(deck_env.public.get("/deck/operator/changes")) == (403, "deck_local_only")
+
+
+def _two_changes(deck_env) -> tuple[dict, list[int]]:
+    """Two changes `ses_deck` wrote on its own, on two rows. → the ids, and the `event_id` of each change."""
+    ids = make_tree(deck_env)
+    assert deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={"tab": "ses_deck", "changes": {"title": "Other"}}).status_code == 200
+    assert deck_env.client.patch(f"/deck/items/personal/{ids['project']}", json={"tab": "ses_deck", "changes": {"deliverable": "x"}}).status_code == 200
+    return ids, [change["event_id"] for change in deck_env.screen.get("/deck/operator/changes").json()["changes"]]
+
+
+def _noted_lines(deck_env, item: int) -> list[dict]:
+    record = deck_env.screen.get(f"/deck/operator/items/personal/{item}/record").json()["events"]
+    return [line["payload"] for line in record if line["kind"] == "noted"]
+
+
+def test_a_sentence_written_with_seeing_the_changes_is_kept_in_each_row_and_told_to_the_tab_that_wrote_them(deck_env):
+    ids, events = _two_changes(deck_env)
+    seen = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": events, "note": "  fine, go on  ", "label": "2026-12-20 の 2 件"})
+    assert seen.json() == {"ok": True, "seen": 2, "told": ["ses_deck"]}
+    assert deck_env.screen.get("/deck/operator/changes").json()["changes"] == []
+    assert [_noted_lines(deck_env, ids[row]) for row in ("task", "project")] == [[{"decision": "seen", "note": "fine, go on"}]] * 2
+    assert wait_for(lambda: len(deck_env.typed) == 1)
+    tab, text = deck_env.typed[0]
+    assert tab == "ses_deck" and 'kind="seen"' in text and "操作者が変更『2026-12-20 の 2 件』を見た: fine, go on" in text
+
+
+def test_seeing_the_changes_with_no_sentence_tells_nobody_and_keeps_no_line(deck_env):
+    ids, events = _two_changes(deck_env)
+    seen = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": events, "note": "   "})
+    assert seen.json() == {"ok": True, "seen": 2, "told": []}
+    assert _noted_lines(deck_env, ids["task"]) == [] and deck_env.typed == []
+
+
+def test_putting_the_changes_back_is_always_told_to_the_tab_that_wrote_them_with_the_sentence_when_there_is_one(deck_env):
+    ids, events = _two_changes(deck_env)
+    back = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": events[:1], "decision": "reverted"})
+    assert back.json() == {"ok": True, "seen": 1, "told": ["ses_deck"]}
+    assert wait_for(lambda: len(deck_env.typed) == 1) and "を元へ戻しました" in deck_env.typed[0][1] and 'kind="reverted"' in deck_env.typed[0][1]
+    again = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": events[1:], "decision": "reverted", "note": "not this way", "label": "x"})
+    assert again.json()["told"] == ["ses_deck"]
+    assert wait_for(lambda: len(deck_env.typed) == 2) and "操作者が変更『x』を戻した: not this way" in deck_env.typed[1][1]
+    assert [payload for row in ("task", "project") for payload in _noted_lines(deck_env, ids[row])] == [{"decision": "reverted", "note": "not this way"}]
+
+
+def test_a_sentence_with_the_changes_of_a_tab_that_is_gone_is_kept_and_told_to_nobody(deck_env):
+    child = add_child_tab(deck_env)
+    ids = make_tree(deck_env)
+    assert deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={"tab": child, "changes": {"title": "By the child"}}).status_code == 200
+    (change,) = deck_env.screen.get("/deck/operator/changes").json()["changes"]
+    del deck_env.tabs[child]
+    seen = deck_env.screen.post("/deck/operator/changes/seen", json={"book": "personal", "event_ids": [change["event_id"]], "decision": "reverted", "note": "no"})
+    assert seen.json() == {"ok": True, "seen": 1, "told": []}
+    assert _noted_lines(deck_env, ids["task"]) == [{"decision": "reverted", "note": "no"}] and deck_env.typed == []
 
 
 def _rename(deck_env, ids, **words):

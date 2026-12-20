@@ -3580,13 +3580,17 @@ endpoints:
       properties:
         book:      { type: string }
         event_ids: { type: array, items: { type: integer }, description: "the `event_id` of each change seen" }
+        decision:  { type: string, nullable: true, enum: [seen, reverted], description: "how the operator looked at them (left out: seen): `reverted` when they put the changes back first, which the tab that wrote them is always told" }
+        note:      { type: string, nullable: true, description: "a sentence the operator wrote with it (empty or left out: none): kept as a line of the record of each row the lines are of, and said to the tab that wrote them" }
+        label:     { type: string, nullable: true, description: "what the card of these changes is called, in the notice to the tab (left out: the day and how many rows)" }
       required: [book, event_ids]
     response:
       type: object
       properties:
         ok:   { type: boolean }
         seen: { type: integer, description: "how many lines were marked (an id that is not a change not yet seen is left out)" }
-      required: [ok, seen]
+        told: { type: array, items: { type: string }, description: "the tabs told (the tab that wrote the changes, when it is still there and there was a sentence to say or the changes were put back)" }
+      required: [ok, seen, told]
     response_kind: json
     auth: tailnet
     caller: operator
