@@ -101,9 +101,12 @@ export function useDeepLink(setActiveId) {
   }, [setActiveId])
 
   // app の中: app を開いた URL (= claudepwa://open?ses=xxx) のタブに切替。 Siri の「通話」 (= &call=1) なら、
-  // そのタブで声とマイクの会話も始める。
-  useEffect(() => listenAppLinks((sid, { call } = {}) => {
-    setActiveId(sid)
-    if (call) startCall(sid)
-  }), [setActiveId])
+  // そのタブで声とマイクの会話も始める。 Deck の URL (= claudepwa://open?deck=..) は、 URL を読む時と同じ読み方で開く。
+  useEffect(() => listenAppLinks(
+    (sid, { call } = {}) => {
+      setActiveId(sid)
+      if (call) startCall(sid)
+    },
+    (query) => openDeepLink(new URLSearchParams(query), setActiveId),
+  ), [setActiveId])
 }
