@@ -81,12 +81,13 @@ export default function YourTurn() {
   const recordOf = useMemo(() => new Map(records.map((record) => [record.ref, record])), [records])
   // with every machine chosen the rows stand under the name of the machine they are of
   const headings = useMachineHeadings(cut.names)
-  // the questions of one machine (or of all) under the headings chosen
-  const underHeadings = (entries, render) => groupRecords(entries.map((entry) => recordOf.get(entry)), turnSort.group, today).flatMap((group) => [
-    <SortHeading key={group.id} group={group} t={t} withAgent={false} />, ...group.records.map((record) => render(record.ref)),
+  // the questions of one machine (or of all) under the headings chosen; the key of a heading holds the machine, since every machine has a "within 3 days" and the
+  // headings of all the machines stand in one list (two headings with one key leave old headings on the screen and push the rows away)
+  const underHeadings = (entries, render, machine = null) => groupRecords(entries.map((entry) => recordOf.get(entry)), turnSort.group, today).flatMap((group) => [
+    <SortHeading key={`${machine ?? ''}:${group.id}`} group={group} t={t} withAgent={false} />, ...group.records.map((record) => render(record.ref)),
   ])
   const groupedOpen = (render) => (headings.show
-    ? groupByMachine(records.map((record) => record.ref), (entry) => entry.item.machine, headings.order).flatMap(({ machine, items }) => [<MachineHeading key={`heading-${machine ?? ''}`} machine={machine} t={t} />, ...underHeadings(items, render)])
+    ? groupByMachine(records.map((record) => record.ref), (entry) => entry.item.machine, headings.order).flatMap(({ machine, items }) => [<MachineHeading key={`heading-${machine ?? ''}`} machine={machine} t={t} />, ...underHeadings(items, render, machine)])
     : underHeadings(records.map((record) => record.ref), render))
   const grouped = (entries, render) => (headings.show
     ? groupByMachine(entries, (entry) => entry.item.machine, headings.order).flatMap(({ machine, items }) => [<MachineHeading key={`heading-${machine ?? ''}`} machine={machine} t={t} />, ...items.map(render)])
