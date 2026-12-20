@@ -8,7 +8,7 @@ import GanttChart from './GanttChart.jsx'
 import { ganttChart } from './ganttData.js'
 import { barDaysText } from './ganttLabel.js'
 import GanttWidth from './GanttWidth.jsx'
-import { useIsNarrow, useTableChoice } from './ganttNarrow.js'
+import { useNarrowView, useTableChoice } from './ganttNarrow.js'
 import { ganttFitRatios, TITLE_NARROW_PX, TITLE_PX } from './ganttZoom.js'
 import { DEFAULT_WIDTH } from './ganttRange.js'
 import { useFolds } from './foldState.js'
@@ -32,7 +32,7 @@ export default function GanttView() {
   const ref = useRef(null)
   const scrollRef = useRef(null)
   const zoom = useZoom('gantt', ref, { scrollerRef: scrollRef })
-  const narrow = useIsNarrow(ref)
+  const { narrow, viewPx } = useNarrowView(ref)
   const [tableChosen, setTableChosen] = useTableChoice()
   // A narrow view with no title column writes each title beside its bar; the operator's "show the table" brings the column back.
   const inline = narrow && !tableChosen
@@ -85,7 +85,7 @@ export default function GanttView() {
             <ZoomButtons screen="gantt" zoom={zoom} onFit={fit} t={t} />
           </div>
           <div className="deck-gantt-scroll" data-testid="deck-gantt-scroll" ref={scrollRef}>
-            <GanttChart chart={chart} zoom={zoom.zoom} inline={inline} today={today} toggle={toggle} pickedKey={pickedKey} onPick={pickRow} t={t} />
+            <GanttChart chart={chart} zoom={zoom.zoom} inline={inline} viewPx={viewPx} today={today} toggle={toggle} pickedKey={pickedKey} onPick={pickRow} t={t} />
           </div>
         </>
       )}
