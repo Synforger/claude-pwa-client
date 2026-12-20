@@ -1,6 +1,6 @@
 """What a proposal may hold and when an entry of it is still to be decided. A change names only the fields the operator's approval is asked
 for (`CHANGE_FIELDS`, and a cancel with its reason); an entry is live while there is still something to decide: an `add` while its row is
-provisional, a `change` while it is not settled, its row is open and the change is not already what the row is. Pure. Used by
+provisional and the entry is not settled, a `change` while it is not settled, its row is open and the change is not already what the row is. Pure. Used by
 `service/proposal_attach.py`, `service/proposal_service.py` and `doors/proposal_view.py`.
 """
 from __future__ import annotations
@@ -18,6 +18,8 @@ from backend.deck.writer import Writer
 # The fields of a row a tab may put forward a change of, for the operator to decide (the others it writes itself, or are the operator's).
 CHANGE_FIELDS = ("title", "done_condition", "parent_id", "deadline", "deadline_with")
 CANCEL = "cancel"
+# What an `add` entry of a row that was put back to provisional keeps in its changes: the state the row was in, which confirming it writes back.
+BACK_TO = "back_to"
 
 
 def change_problems(item: Item, changes: Mapping[str, Any]) -> list[str]:
@@ -47,8 +49,14 @@ def entry_is_live(entry: ProposalEntry, item: Item | None) -> bool:
     if item is None:
         return False
     if entry.kind is EntryKind.ADD:
-        return item.state is State.PROVISIONAL
+        return item.state is State.PROVISIONAL and entry.settled_at is None
     return entry.settled_at is None and item.state not in CLOSED_STATES and bool(changes_left(entry, item))
+
+
+def back_to_of(entry: ProposalEntry) -> State | None:
+    """The state a row that was put back to provisional returns to when `entry` is confirmed; None for a row that was made provisional."""
+    kept = entry.changes.get(BACK_TO) if entry.kind is EntryKind.ADD else None
+    return State(kept) if kept else None
 
 
 def changes_left(entry: ProposalEntry, item: Item) -> dict[str, Any]:

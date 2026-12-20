@@ -48,6 +48,8 @@ def waiting_rows_text(body: dict[str, Any], empty: str) -> str:
     count = body.get("provisional_count") or 0
     if count:
         lines.append(f"仮 {count} 件 (操作者の確定待ち。 着手しない)")
+    for row in body.get("back_in_progress") or []:
+        lines.append(f"仮へ戻した進行中の行: {row['book']}#{row['id']} {row['title']} (操作者の確定待ち。 確定すると進行中へ戻る。 それまで着手しない)")
     return "\n".join(lines)
 
 
@@ -171,9 +173,22 @@ def calendar_text(body: dict[str, Any]) -> str:
     return "\n".join(lines) if lines else "予定はありません"
 
 
+def _put_back_text(body: dict[str, Any]) -> str:
+    """What `provisional` did: how many rows went back into which bundle, and the rows it left as they were."""
+    lines = [f"仮へ戻しました: {len(body['moved'])} 件 (束 {body['proposal']}。 操作者が決めるまで着手しません。 確定すると元の状態へ戻ります)"
+             if body["moved"] else "仮へ戻した行はありません"]
+    if body.get("already"):
+        lines.append(f"すでに仮の行 (そのまま): {', '.join(f'#{number}' for number in body['already'])}")
+    if body.get("kept"):
+        lines.append(f"操作者の問い (あなたの番に出たまま。 戻していません): {', '.join(f'#{number}' for number in body['kept'])}")
+    return "\n".join(lines)
+
+
 def wrote_text(body: dict[str, Any], verb: str) -> str:
     """The line a write prints: what was done, to which row, and whom the backend tells."""
     told = f"  (知らせる相手: {', '.join(body['told'])})" if body.get("told") else ""
+    if "moved" in body:
+        return _put_back_text(body)
     if "proposal" in body and "item" in body:
         return f"提案しました: {row_line(body['item'])}  (束 {body['proposal']}。 操作者が決めるまで着手しません)"
     if "proposal" in body:

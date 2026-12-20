@@ -14,9 +14,10 @@ from backend.deck.rules.dates import parse_time
 from backend.deck.rules.due_slips import due_slips
 from backend.deck.rules.health_advice import advised_health, late_tasks
 from backend.deck.rules.priority_order import RANKED_LEVELS, priority_order
+from backend.deck.rules.proposal_rules import back_to_of, entry_is_live
 from backend.deck.rules.totals import Totals, totals_of
 from backend.deck.rules.working_children import working_children
-from backend.deck.store import event_log, item_rows, label_rows, link_rows
+from backend.deck.store import event_log, item_rows, label_rows, link_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import Health, Holding, Mark, State
 
@@ -62,6 +63,16 @@ def list_mine(database: DeckDatabase, tier_id: str, *, today: date | None = None
 def count_provisional_mine(database: DeckDatabase, tier_id: str) -> int:
     """How many provisional rows the tier holds, counted the way `list_mine` holds: the rows `list_mine` leaves out."""
     return sum(1 for item, _ in _held_by(database, tier_id)[0] if item.state is State.PROVISIONAL)
+
+
+def list_back_in_progress_mine(database: DeckDatabase, tier_id: str) -> list[Item]:
+    """The rows the tier holds that were put back to provisional from `doing` and are still to be confirmed: `list_mine` leaves them out, and the
+    tab that held them must not lose sight of them (`mine` says them last)."""
+    held = _held_by(database, tier_id)[0]
+    with database.reading() as connection:
+        going_back = {entry.item_id for entry in proposal_rows.all_entries(connection) if entry_is_live(entry, item_rows.get(connection, entry.item_id))
+                      and back_to_of(entry) is State.DOING}
+    return [item for item, _ in held if item.id in going_back]
 
 
 def count_provisional_open(database: DeckDatabase) -> int:

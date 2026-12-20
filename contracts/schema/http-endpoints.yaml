@@ -2199,6 +2199,41 @@ endpoints:
       - "a machine that is not a peer is 400 remote_run_unknown_machine and an id that is not 32 hexadecimal digits 404 remote_run_unknown, with no call made; a machine that does not answer is 503 remote_run_peer_down"
     implementation: backend/routes/remote_run.py
 
+  - method: POST
+    path: /agent-messages/peer-update
+    description: "start the platform's update service on this machine for the other machine (`tabs peer-update`): one fixed `launchctl kickstart gui/<uid>/com.synforger.platform-update`, without -k"
+    response:
+      type: object
+      properties:
+        ok:     { type: boolean }
+        kicked: { type: boolean }
+      required: [ok, kicked]
+    response_kind: json
+    auth: peer
+    caller: agent
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer); the request's body is not read, and nothing in it changes the command that is run"
+      - "the only command run is `/bin/launchctl kickstart gui/<the uid of this backend>/com.synforger.platform-update`; with no -k a service that already runs is left alone and is answered as started"
+      - "a machine whose launchd has no such service (launchctl exit 113) is 404 peer_update_no_label; any other failure of launchctl, a missing launchctl, or no end in 5 seconds is 502 peer_update_failed with the reason"
+    implementation: backend/routes/peer_update.py
+
+  - method: POST
+    path: /peer-update/{machine}
+    description: "ask the other machine (a key of agent_message_peers) to start its update service (= what `tabs peer-update` calls); the request goes on to /agent-messages/peer-update there, with no body of the caller's"
+    response:
+      type: object
+      properties:
+        ok:     { type: boolean }
+        kicked: { type: boolean }
+      required: [ok, kicked]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only a program on this machine reaches it (403 peer_update_local_only for any other, and for a request `tailscale serve` handed on)"
+      - "the other machine is called once, waiting 6 seconds to connect and 6 for the answer, and the whole call is given up at 7 (so that `tabs peer-update`, which waits 9, ends within 10 seconds when the machine does not answer); a machine that is not a peer is 400 peer_update_unknown_machine with no call made, the other machine's refusals come back with its status, code and message, a machine that does not connect is 503 peer_update_peer_down, and one that was reached but gave no answer in time 504 peer_update_unconfirmed (the update may have started)"
+    implementation: backend/routes/peer_update.py
+
   # --- Deck: the tasks and the calendar of the tabs and the operator (docs/reference/deck.md) ---
   # Why this shape: a tab reaches Deck through `tabs deck` only, which calls these doors with the tab's id (`tab`, a query word
   # or a body field; `from` is left to the calendar's time range). The backend finds the tab's tier and makes the writer, so a
@@ -2437,8 +2472,9 @@ endpoints:
         books: { type: array, items: { type: string } }
         items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks, held_by] } }
         provisional_count: { type: integer, description: "how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items`" }
+        back_in_progress: { type: array, items: { type: object, properties: { book: { type: string }, id: { type: integer }, title: { type: string } }, required: [book, id, title] }, description: "the provisional rows of the tier that were put back from `doing` and are not confirmed yet (`tabs deck provisional`): not in `items`, named so that the tab that held them does not lose sight of them; they are counted in `provisional_count` too" }
         missing_summary: { type: array, description: "the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary", items: { type: object, properties: { book: { type: string }, id: { type: integer }, name: { type: string }, entry_count: { type: integer, description: "how many rows still wait to be decided in the bundle" } }, required: [book, id, name, entry_count] } }
-      required: [ok, tier, books, items, provisional_count, missing_summary]
+      required: [ok, tier, books, items, provisional_count, back_in_progress, missing_summary]
     response_kind: json
     auth: localhost
     caller: agent
@@ -2536,7 +2572,7 @@ endpoints:
         source: { type: string, nullable: true, description: "`<name>:<id>`, cut at the first colon: the key of the row in an outside list. A row with that key is mended in the fields given (its state is kept unless `state` is given); there is none, it is made, and with no `state` given it is made `provisional`" }
         at:     { type: string, nullable: true, description: "an ISO 8601 time with its offset: the time the record keeps, for a row moved from another list that keeps the day it was written there" }
         operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words" }
-        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
+        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
       required: [tab, fields]
     response:
       type: object
@@ -2574,7 +2610,7 @@ endpoints:
         changes: { type: object, description: "only the fields that change; the level, the parent, the state, the position and the key of an outside list are not fields to change" }
         at:      { type: string, nullable: true, description: "the time the record keeps" }
         operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words" }
-        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
+        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
       required: [tab, changes]
     response:
       type: object
@@ -2586,7 +2622,7 @@ endpoints:
     auth: localhost
     caller: agent
     invariants:
-      - "judged by the guard as the make door is; a tab may not write the answer of a row that needs a human answer, nor take its flag off (403 deck_refused human_answer_required)"
+      - "judged by the guard as the make door is; a tab writes the answer of a row that needs a human answer, or moves it to done, only with `operator_quote`, and never takes its flag off (403 deck_refused human_answer_required, human_only:needs_human)"
       - "each field that changed is a line of the record with its old and new value"
       - "an assignee changed to a tier other than the writer's own (not the operator) tells that tier's tab in one message, as a made row does"
       - "`request_text` is not changed by any write: naming it is 400 or 409 deck_refused `request_text_fixed`"
@@ -2607,7 +2643,7 @@ endpoints:
         due:      { type: string, nullable: true, description: "the due day (YYYY-MM-DD) the move writes with it, for a row brought back from someday; not with a done (400 deck_refused `due_not_with_done`)" }
         at:       { type: string, nullable: true }
         operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words" }
-        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
+        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
       required: [tab, to]
     response:
       type: object
@@ -2776,7 +2812,8 @@ endpoints:
         tab:    { type: string }
         answer: { type: string }
         at:     { type: string, nullable: true }
-        operator_said: { type: boolean, nullable: true, description: "keep with the row what the operator last typed in the tab's conversation, which the backend reads from the record (= `tabs deck answer --operator-said`)" }
+        operator_said: { type: boolean, nullable: true, description: "keep with the row what the operator last typed in the tab's conversation, which the backend reads from the record (= `tabs deck answer --operator-said`); it does not answer a row that needs a human answer" }
+        operator_quote: { type: string, nullable: true, description: "the words the operator answered with, quoted by the tab and found by the backend in the record of the conversation as the make door does (= `tabs deck answer --operator-quote`; a quote shorter than 3 characters only when it is a whole utterance); not found is 409 deck_refused `operator_quote_not_found`" }
       required: [tab, answer]
     response:
       type: object
@@ -2788,8 +2825,8 @@ endpoints:
     auth: localhost
     caller: agent
     invariants:
-      - "a row that needs a human answer (a box-3 row: money, what reaches others, the guard's yes) is refused 403 deck_refused human_answer_required: only the operator's screen writes its answer, or a tab that writes it with `operator_said`"
-      - "with operator_said the backend reads what a person last typed in the tab's conversation (the reader `tabs send --operator-said` uses) and keeps it in the row's done_evidence as `operator said: ...` (for a task, in the line of the record that wrote the answer); the conversation holding none (the work was begun by a message of another tab, or the record cannot be read) is 409 deck_refused no_operator_words and nothing is written; the words are judged by the guard with the answer; only the tab that holds the question (counterpart_tab), or the tier that holds the task, may answer it (403 deck_refused not_the_asker); a task that asks nothing is not_asking; a task with a folder gets the entry `問い: … / 答え: …` in its `log.md`"
+      - "a row that needs a human answer (a box-3 row: money, what reaches others, the guard's yes) is refused 403 deck_refused human_answer_required: only the operator's screen writes its answer, or a tab that writes it with `operator_quote` (`operator_said` is refused: the last thing typed may be about anything)"
+      - "with operator_said the backend reads what a person last typed in the tab's conversation (the reader `tabs send --operator-said` uses), with operator_quote it finds the quote there, and keeps the words in the row's done_evidence as `operator said: ...` (for a task, in the line of the record that wrote the answer); the conversation holding none (the work was begun by a message of another tab, or the record cannot be read) is 409 deck_refused no_operator_words and nothing is written; the words are judged by the guard with the answer; only the tab that holds the question (counterpart_tab), or the tier that holds the task, may answer it (403 deck_refused not_the_asker); a task that asks nothing is not_asking; a task with a folder gets the entry `問い: … / 答え: …` in its `log.md`"
       - "judged by the guard as the make door is"
     implementation: backend/routes/deck.py
 
@@ -2804,7 +2841,7 @@ endpoints:
         ids:       { type: array, items: { type: integer }, description: "every row under the parent, once each, in the new order" }
         at:        { type: string, nullable: true }
         operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words" }
-        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
+        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write" }
       required: [tab, ids]
     response:
       type: object
@@ -2878,6 +2915,41 @@ endpoints:
       - "a change that is no change, a field a proposal does not carry, an empty title, a date that is not one, a cancel with no reason and a row that is closed are 400/409 deck_refused with the code"
       - "a bundle that is not there yet is made only with its summary, reason and context (the same three codes as the rows door)"
       - "judged by the guard as the make door is"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/proposals/{book}/provisional
+    description: "a tab puts open rows (todo, doing, waiting, someday) back to provisional on the operator's own words, many at once, into one proposal: only their state moves (= `tabs deck provisional <id>... --proposal <name> --summary ... --reason ... --context ... --operator-quote <words>|--operator-said`)"
+    request_body:
+      type: object
+      properties:
+        tab:      { type: string }
+        item_ids: { type: array, items: { type: integer }, description: "the rows to put back (hundreds in one call); one book, the one in the path" }
+        proposal: { type: string, nullable: true, description: "the name of the bundle they go into; the day when left out" }
+        reason:   { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
+        summary:  { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
+        context:  { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
+        operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none)" }
+        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there)" }
+        at:       { type: string, nullable: true }
+      required: [tab, item_ids]
+    response:
+      type: object
+      properties:
+        ok:       { type: boolean }
+        proposal: { type: integer, nullable: true, description: "the id of the proposal the rows went into; null when none moved" }
+        moved:    { type: array, items: { type: integer }, description: "the rows that were put back" }
+        already:  { type: array, items: { type: integer }, description: "the rows that were provisional already (left as they are)" }
+        kept:     { type: array, items: { type: integer }, description: "the open questions of the operator's (a task that waits on them, a request made for them): they stay on the operator's turn with their due days, not put back" }
+      required: [ok, proposal, moved, already, kept]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "a write with neither operator_said nor operator_quote is 403 deck_refused needs_approval:back_to_provisional and nothing is written"
+      - "one transaction: a row that is refused (closed or a standing row: `back_row_closed`, `permanent_cannot_go_back`; a row the tab's tier does not hold, by assignee or owner, a goal being any tab's: `not_your_row:back_to_provisional`; no such row: not_found) makes the whole call a refusal that names every row of every code, and nothing moves"
+      - "only the state moves: the number, the parent, the title, the condition, the dates, the assignee and the record stay, and the record gets a line that says it went back; the entry of the proposal keeps the state the row was in, which confirming (the operator's, or `tabs deck decide`) writes back, and withdrawing the proposal restores"
+      - "a row that was in an earlier proposal is in the new one only; a new bundle is made only with its summary, reason and context (the same three codes as the rows door)"
     implementation: backend/routes/deck.py
 
   - method: POST
@@ -3329,6 +3401,7 @@ endpoints:
                     path:    { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string }, permanent_key: { type: string, nullable: true, description: "the key of a standing row, null for any other row" } }, required: [id, level, title] }, description: "the rows above the row, the goal first" }
                     changes: { type: object, description: "for a change: `{field: {from, to}}` of title, done_condition, deadline and deadline_with (from and to as written), and of parent_id (from and to as `{id, level, title}` or null)" }
                     cancel:  { type: string, nullable: true, description: "for a change: the reason, when the row is to be cancelled" }
+                    back_to: { type: string, nullable: true, description: "for an add of a row that was put back to provisional (`tabs deck provisional`): the state it was in, which confirming writes back (todo, doing, waiting or someday); null for a row that was made provisional" }
                   required: [id, kind, item, path, changes, cancel]
             required: [id, book, name, tab, tab_alive, reason, summary, context, tier, created_at, entries]
           description: "what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here"

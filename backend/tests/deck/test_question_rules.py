@@ -51,12 +51,12 @@ def test_a_question_asks_only_a_task_that_waits_on_nobody_and_holds_all_it_must(
     assert ask_problems(task(), **{**ASKED, "due": "20991201"}) == ["invalid_date:question_due"]
 
 
-def test_a_question_that_only_a_human_answers_wants_the_operators_words() -> None:
+def test_a_question_that_only_a_human_answers_wants_the_operator_or_a_quote_of_them() -> None:
     asking = task(state=State.WAITING, waiting_on="operator", needs_human=True)
-    assert answer_problems(asking, answers_for_human=False) == ["human_answer_required"]
-    assert answer_problems(asking, answers_for_human=True) == []
-    assert answer_problems(task(state=State.WAITING, waiting_on="operator"), answers_for_human=False) == []
-    assert answer_problems(task(state=State.DOING), answers_for_human=True) == ["not_asking"]
+    assert answer_problems(asking, answers_human_row=False) == ["human_answer_required"]
+    assert answer_problems(asking, answers_human_row=True) == []
+    assert answer_problems(task(state=State.WAITING, waiting_on="operator"), answers_human_row=False) == []
+    assert answer_problems(task(state=State.DOING), answers_human_row=True) == ["not_asking"]
 
 
 @pytest.mark.parametrize(("age_days", "shown"), [(0, True), (6, True), (7, False), (30, False)])

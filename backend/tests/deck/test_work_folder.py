@@ -11,8 +11,13 @@ import pytest
 from backend.deck.doors import tier_folders
 from backend.deck.doors.work_place import WorkPlace
 from backend.deck.refused import Refused
-from backend.tests.deck.builders import ACTUALS, ESTIMATES
-from backend.tests.deck.deck_env import AGENT, DECK_TIER, deck_env  # noqa: F401
+from backend.deck.doors.open_books import database_of
+from backend.deck.item import Item
+from backend.deck.service.item_insert import insert_with_record
+from backend.deck.store.book_declarations import read_declarations
+from backend.deck.vocabulary import Level
+from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN
+from backend.tests.deck.deck_env import AGENT, DECK_TIER, DECK_TIER_ID, deck_env  # noqa: F401
 
 WRITER = {"tab": "ses_deck"}
 
@@ -44,6 +49,15 @@ def _task(env, parent: int, title: str = "Build the log") -> int:
         "level": "task", "parent_id": parent, "title": title, "assignee": "me", "done_condition": "it works", "start_planned": "2099-12-01",
         "due": "2099-12-20", **ESTIMATES, **ACTUALS}})
     return made.json()["item"]["id"]
+
+
+def _old_task(env, parent: int | None, title: str) -> int:
+    """A task made before a task needed a project above it (under a goal or under nothing), put into the book as it was then."""
+    database = database_of(read_declarations().find("personal"))
+    row = Item(level=Level.TASK, parent_id=parent, title=title, assignee=DECK_TIER_ID, done_condition="it works", start_planned="2099-12-01",
+               due="2099-12-20", **ESTIMATES, **ACTUALS)
+    with database.transaction() as connection:
+        return insert_with_record(connection, database.stamp(), HUMAN, row).id or 0
 
 
 def _subtask(env, parent: int) -> int:
@@ -108,12 +122,10 @@ def test_a_task_of_a_project_with_a_folder_is_made_inside_it(deck_env, agent_fol
     assert _work(deck_env, task).json()["work_path"] == f"{DECK_TIER}/work/{project}-ship-the-log/{task}-build-the-log/"
 
 
-def test_a_task_under_a_goal_or_with_no_parent_is_made_in_the_work_of_its_tier_and_not_inside_a_folder(deck_env, agent_folder) -> None:
+def test_an_old_task_under_a_goal_or_with_no_parent_is_made_in_the_work_of_its_tier_and_not_inside_a_folder(deck_env, agent_folder) -> None:
     goal = _goal(deck_env)
-    under_goal = _task(deck_env, goal, title="Under the goal")
-    parentless = deck_env.client.post("/deck/items", json={**WRITER, "fields": {
-        "level": "task", "title": "No parent", "assignee": "me", "done_condition": "it works", "start_planned": "2099-12-01",
-        "due": "2099-12-20", **ESTIMATES, **ACTUALS}}).json()["item"]["id"]
+    under_goal = _old_task(deck_env, goal, "Under the goal")
+    parentless = _old_task(deck_env, None, "No parent")
     assert _work(deck_env, under_goal).json()["work_path"] == f"{DECK_TIER}/work/{under_goal}-under-the-goal/"
     assert _work(deck_env, parentless).json()["work_path"] == f"{DECK_TIER}/work/{parentless}-no-parent/"
     assert sorted(path.name for path in (agent_folder / DECK_TIER / "work").iterdir()) == sorted([f"{under_goal}-under-the-goal", f"{parentless}-no-parent"])

@@ -305,12 +305,12 @@ def _actual(rest: list[str], tab: str, session: str | None) -> Plan:
 
 
 def _answer(rest: list[str], tab: str, session: str | None) -> Plan:
-    plain, given, on = _options(rest, {"--book", "--at"}, {"--operator-said"})
+    plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION}, {SAID_OPTION})
     if len(plain) != 2:
-        raise BadWords("使い方: tabs deck answer <番号> <答えの文か @file> [--operator-said] [--book <名>]")
+        raise BadWords("使い方: tabs deck answer <番号> <答えの文か @file> [--operator-said | --operator-quote <原文 か @file>] [--book <名>]")
     given, (item,) = _rows(given, plain[0])
     return Plan("POST", _item_path(item, given, "/answer"),
-                {"tab": tab, "answer": _text(plain[1]), **({"operator_said": True} if "--operator-said" in on else {}), **_given(given, at="--at")})
+                {"tab": tab, "answer": _text(plain[1]), **_words(given, on), **_given(given, at="--at")})
 
 
 ASK_UNDER_MISSING = "ask_under_missing"
@@ -435,6 +435,21 @@ def _decide(rest: list[str], tab: str, session: str | None) -> Plan:
     return Plan("POST", f"/deck/proposals/{book}/{number}/{door}", {"tab": tab, **_given(given, at="--at"), **_words(given, on)})
 
 
+def _provisional(rest: list[str], tab: str, session: str | None) -> Plan:
+    """`tabs deck provisional <id>... --proposal <name> --summary .. --reason .. --context .. (--operator-said | --operator-quote <words>)`: open rows
+    back to provisional, many at once, into one bundle."""
+    usage = ("使い方: tabs deck provisional <番号>... [--book <名>] --proposal <束の名> --summary <何をする提案かの 1 文> --reason <なぜ> --context <会話の要点> "
+             "(--operator-said | --operator-quote <原文>) (番号は帳面/番号の形でもよい。 数百本を 1 回で打てる)")
+    plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION, PROPOSAL_OPTION, *PROPOSAL_WORDS}, {SAID_OPTION})
+    if not plain:
+        raise BadWords(usage)
+    if SAID_OPTION not in on and QUOTE_OPTION not in given:
+        raise BadWords(f"確定した行を仮へ戻すには操作者の言葉が要ります。 {usage}")
+    given, numbers = _rows(given, *plain)
+    return Plan("POST", f"/deck/proposals/{_book_segment(given)}/provisional",
+                {"tab": tab, "item_ids": numbers, **_given(given, at="--at", proposal=PROPOSAL_OPTION, **PROPOSAL_FIELDS), **_words(given, on)})
+
+
 def _given(given: dict[str, str], **names: str) -> dict[str, str]:
     """The options named in `names` (`field=option`) that were given, as `field: value`."""
     return {field: given[option] for field, option in names.items() if option in given}
@@ -488,6 +503,7 @@ _HANDLERS = {
     "proposals": _proposals,
     "withdraw": _withdraw,
     "decide": _decide,
+    "provisional": _provisional,
     "marks": lambda rest, tab, session: _read("/deck/marks", rest, tab, set()),
     "outlook": lambda rest, tab, session: _read("/deck/outlook", rest, tab, set()),
     "list": _list,

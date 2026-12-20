@@ -1190,6 +1190,18 @@ export interface GetRemoteRunsMachineRunIdResponse {
   log_path: string
 }
 
+/** POST /agent-messages/peer-update response */
+export interface PostAgentMessagesPeerUpdateResponse {
+  ok: boolean
+  kicked: boolean
+}
+
+/** POST /peer-update/{machine} response */
+export interface PostPeerUpdateMachineResponse {
+  ok: boolean
+  kicked: boolean
+}
+
 /** GET /deck/books response */
 export interface GetDeckBooksResponse {
   ok: boolean
@@ -1494,6 +1506,12 @@ export interface GetDeckMineResponse {
     })[]
   /** how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items` */
   provisional_count: number
+  /** the provisional rows of the tier that were put back from `doing` and are not confirmed yet (`tabs deck provisional`): not in `items`, named so that the tab that held them does not lose sight of them; they are counted in `provisional_count` too */
+  back_in_progress: ({
+      book: string
+      id: number
+      title: string
+    })[]
   /** the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary */
   missing_summary: ({
       book: string
@@ -1688,7 +1706,7 @@ export interface PostDeckItemsRequest {
   at?: string | null
   /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
   operator_said?: boolean | null
-  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
   operator_quote?: string | null
 }
 
@@ -1780,7 +1798,7 @@ export interface PatchDeckItemsBookItemRequest {
   at?: string | null
   /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
   operator_said?: boolean | null
-  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
   operator_quote?: string | null
 }
 
@@ -1873,7 +1891,7 @@ export interface PostDeckItemsBookItemStateRequest {
   at?: string | null
   /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
   operator_said?: boolean | null
-  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
   operator_quote?: string | null
 }
 
@@ -2403,8 +2421,10 @@ export interface PostDeckItemsBookItemAnswerRequest {
   tab: string
   answer: string
   at?: string | null
-  /** keep with the row what the operator last typed in the tab's conversation, which the backend reads from the record (= `tabs deck answer --operator-said`) */
+  /** keep with the row what the operator last typed in the tab's conversation, which the backend reads from the record (= `tabs deck answer --operator-said`); it does not answer a row that needs a human answer */
   operator_said?: boolean | null
+  /** the words the operator answered with, quoted by the tab and found by the backend in the record of the conversation as the make door does (= `tabs deck answer --operator-quote`; a quote shorter than 3 characters only when it is a whole utterance); not found is 409 deck_refused `operator_quote_not_found` */
+  operator_quote?: string | null
 }
 
 /** POST /deck/items/{book}/{item}/answer response */
@@ -2493,7 +2513,7 @@ export interface PostDeckItemsBookReorderRequest {
   at?: string | null
   /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (the reader `tabs send --operator-said` uses; `no_operator_words` when it holds none) and the write carries it. What waits for the operator (box 3 of the approval line: a deadline, the goals, the words and the cancel of a row the operator asked for) is refused as 403 deck_refused `needs_approval:<field or move>` without words */
   operator_said?: boolean | null
-  /** write on the operator's own words that the tab quotes: the backend looks for the quote (3 characters or more, white space not compared) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote (white space not compared; shorter than 3 characters only when it is a whole utterance) in what a person typed in the tab's conversation in the words other tabs carried to it with `tabs send --operator-said`, and in the `<operator-last>` of the envelope the client wrote to start the conversation after a rollover; not found is 409 deck_refused `operator_quote_not_found`. The words, found or read, are judged by the guard with the other words of the write */
   operator_quote?: string | null
 }
 
@@ -2688,6 +2708,39 @@ export interface PostDeckProposalsBookChangesResponse {
   ok: boolean
   proposal: number
   entry: number
+}
+
+/** POST /deck/proposals/{book}/provisional request body */
+export interface PostDeckProposalsBookProvisionalRequest {
+  tab: string
+  /** the rows to put back (hundreds in one call); one book, the one in the path */
+  item_ids: number[]
+  /** the name of the bundle they go into; the day when left out */
+  proposal?: string | null
+  /** as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it */
+  reason?: string | null
+  /** as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it */
+  summary?: string | null
+  /** as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it */
+  context?: string | null
+  /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none) */
+  operator_said?: boolean | null
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there) */
+  operator_quote?: string | null
+  at?: string | null
+}
+
+/** POST /deck/proposals/{book}/provisional response */
+export interface PostDeckProposalsBookProvisionalResponse {
+  ok: boolean
+  /** the id of the proposal the rows went into; null when none moved */
+  proposal?: number | null
+  /** the rows that were put back */
+  moved: number[]
+  /** the rows that were provisional already (left as they are) */
+  already: number[]
+  /** the open questions of the operator's (a task that waits on them, a request made for them): they stay on the operator's turn with their due days, not put back */
+  kept: number[]
 }
 
 /** POST /deck/proposals/{book}/{proposal}/withdraw request body */
@@ -3405,6 +3458,8 @@ export interface GetDeckOperatorYourTurnResponse {
           changes: Record<string, unknown>
           /** for a change: the reason, when the row is to be cancelled */
           cancel?: string | null
+          /** for an add of a row that was put back to provisional (`tabs deck provisional`): the state it was in, which confirming writes back (todo, doing, waiting or someday); null for a row that was made provisional */
+          back_to?: string | null
         })[]
     })[]
   /** how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`) */

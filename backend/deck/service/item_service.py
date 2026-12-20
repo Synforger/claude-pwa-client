@@ -21,9 +21,9 @@ from backend.deck.rules.dates import parse_time
 from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_problems
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
 from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, unblocked_notices
-from backend.deck.rules.required_fields import item_problems
+from backend.deck.rules.required_fields import given_parent_problems, item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
-from backend.deck.rules.state_moves import move_problems
+from backend.deck.rules.state_moves import back_problems, move_problems
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.estimate_rollup_service import roll_up_from
 from backend.deck.service.item_insert import checked_insert
@@ -166,7 +166,7 @@ def upsert_by_source(database: DeckDatabase, writer: Writer, source_name: str, s
 def answer_item(database: DeckDatabase, writer: Writer, item_id: int, answer: str, *, at: str | None = None) -> ChangeResult:
     """Record the answer to a row and close it, in one write: the operator deciding on the screen, or the tab that holds the
     question writing what the operator said in its conversation. A row that needs a human answer is refused to a tab unless the
-    writer carries the operator's words (`Writer.operator_said`), which the row then keeps as its proof."""
+    writer quotes the operator (`Writer.answers_human_row`). The words a tab carries are kept in the row as its proof."""
     now = database.stamp(at)
     with database.transaction() as connection:
         changes = {"answer": answer}
@@ -210,6 +210,29 @@ def move_within(connection: sqlite3.Connection, now: str, writer: Writer, item_i
     return _move(connection, now, writer, item_id, to_state, reason, None, None)
 
 
+def back_to_provisional_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, bundle: str) -> State:
+    """Put an open row back to provisional inside a transaction the caller holds, on the operator's words the writer carries (`back_problems`).
+    Only the state moves: the number, the parent, the title, the condition, the dates, the assignee and the record stay as they were, and the
+    record gets a line that says it went back and in which bundle. → the state the row was in, which the bundle's entry keeps."""
+    before, _ = _load(connection, item_id)
+    _refuse(back_problems(before, writer))
+    item_rows.replace(connection, before.with_changes(state=State.PROVISIONAL, updated_at=now))
+    event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED,
+                     {"from": before.state.value, "to": State.PROVISIONAL.value, "back_to_provisional": True, "proposal": bundle, **writer_words(writer)})
+    return before.state
+
+
+def restore_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, to_state: State, bundle: str) -> None:
+    """Undo a `back_to_provisional_within` inside a transaction the caller holds: the bundle that put the row back is taken back, so the row is
+    in the state it was in. Not a confirmation (the operator's word is not asked); only the withdrawal of a bundle calls it."""
+    before, _ = _load(connection, item_id)
+    if before.state is not State.PROVISIONAL:
+        return
+    item_rows.replace(connection, before.with_changes(state=to_state, updated_at=now))
+    event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED,
+                     {"from": State.PROVISIONAL.value, "to": to_state.value, "withdrawn": True, "proposal": bundle})
+
+
 def reparent_within(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int, parent_id: int | None) -> ChangeResult:
     """Put a row under another parent, at the end of its siblings, inside a transaction the caller holds. The parent must be of the level
     above the row's, and the dates the row holds must still fit under it. A row has no other way to move: the parent is fixed when it
@@ -224,7 +247,7 @@ def reparent_within(connection: sqlite3.Connection, now: str, writer: Writer, it
     if parent is not None and (parent.id == item_id or any(row.id == item_id for row in above)):
         raise Refused(["parent_loop"])
     after = before.with_changes(parent_id=parent_id, position=item_rows.next_position(connection, parent_id), updated_at=now)
-    _refuse(item_problems(after, parent) or parent_date_problems(before, after, above))
+    _refuse(item_problems(after, parent) or given_parent_problems(after, parent) or parent_date_problems(before, after, above))
     item_rows.replace(connection, after)
     event_log.append(connection, item_id, now, writer, EventKind.FIELDS_CHANGED, {"parent_id": {"from": before.parent_id, "to": parent_id}})
     roll_up_from(connection, now, writer, before.parent_id)

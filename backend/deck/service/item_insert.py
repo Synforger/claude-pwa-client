@@ -11,7 +11,7 @@ from backend.deck.refused import Refused
 from backend.deck.rules import approval_line
 from backend.deck.rules.approval_line import writer_words
 from backend.deck.rules.deadline_rules import deadline_problems, parent_date_problems
-from backend.deck.rules.required_fields import entry_value_problems, item_problems
+from backend.deck.rules.required_fields import entry_value_problems, given_parent_problems, item_problems
 from backend.deck.service.estimate_rollup_service import roll_up_from
 from backend.deck.store import event_log, item_rows
 from backend.deck.vocabulary import CLOSED_STATES, EventKind
@@ -23,7 +23,7 @@ def checked_insert(connection: sqlite3.Connection, now: str, writer: Writer, ite
     rows the sample builder of older books makes do). Raises `Refused`. → the row as kept (with its id)."""
     above = item_rows.ancestors_of(connection, item.parent_id)
     parent = above[0] if above else None
-    problems = [*item_problems(item, parent), *entry_value_problems(item), *deadline_problems(None, item, writer),
+    problems = [*item_problems(item, parent), *given_parent_problems(item, parent), *entry_value_problems(item), *deadline_problems(None, item, writer),
                 *parent_date_problems(None, item, above), *approval_line.due_range_problems(None, item, above, writer),
                 *approval_line.create_problems(item, writer, standing=standing)]
     if item.state in CLOSED_STATES:

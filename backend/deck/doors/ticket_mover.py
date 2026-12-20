@@ -141,6 +141,8 @@ async def _make_row(ticket: str, row: ticket_index.IndexRow, folder: Path) -> tu
     standing = await asyncio.to_thread(_standing_rows_of, database, standing_name(caller.tier_id))
     if row.status == WAITING_OPERATOR and standing[1] is None:
         raise _Left("no_waiting_task")
+    if row.status != WAITING_OPERATOR and standing[0] is None:
+        raise _Left("no_project")
     entries = await asyncio.to_thread(ticket_file.read, folder, ticket)
     facts = facts_of({"id": ticket, "status": row.status, "due": row.due}, entries)
     draft = draft_of(facts, tier_id=caller.tier_id, owner_tab=owner, project_id=standing[0], waiting_task_id=standing[1])
@@ -152,8 +154,8 @@ async def _make_row(ticket: str, row: ticket_index.IndexRow, folder: Path) -> tu
 
 def _standing_rows_of(database: DeckDatabase, tab_name: str) -> tuple[int | None, int | None]:
     """The numbers of the standing project and waiting task of the tab that a book made before still holds and that are still open
-    (none for a tab that has none, or whose standing rows were closed: Deck makes no such row now, so its tickets become rows with no
-    parent, and a closed row is never a parent)."""
+    (none for a tab that has none, or whose standing rows were closed: Deck makes no such row now, so its tickets stay open: a task needs a
+    project above it, and a closed row is never a parent)."""
     with database.reading() as connection:
         project = item_rows.find_by_permanent_key(connection, permanent_names.tab_project_key(tab_name))
         waiting = item_rows.find_by_permanent_key(connection, permanent_names.waiting_task_key(tab_name))
