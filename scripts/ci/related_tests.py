@@ -16,8 +16,10 @@ tests that reach it. A changed path is decided in this order:
   6. a file of vscode/ runs the extension's checks;
   7. any other path runs the tests that spell its path or one of its folders, and nothing when no test does.
 
-The tests that look over the whole backend (the patrol folders) join whenever a backend test is selected. Every test
-runs after each merge (TEST_SELECT=all on a push to the base branch), so a test this misses is caught there.
+The tests that look over the whole backend (the patrol folders) join whenever a backend test is selected. A push to the
+base branch runs the same selection on what the push changed (`ci_push_select: diff`), so a test this misses is caught by the
+run of every test: the night's (nightly.yml, which runs once its file is on the default branch) or one started by
+hand (`gh workflow run ci.yml --ref develop`, or TEST_SELECT=all).
 """
 
 from __future__ import annotations
