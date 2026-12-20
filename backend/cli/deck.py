@@ -23,8 +23,9 @@
                                              --assignee me|operator|<tier>|<tab>, --owner, --due, --deadline, --done-condition,
                                              --candidates a,b, --needs-human ... A value `@file` is the file's text.
                                              --request <text|@file> keeps the first words of a request as they were said (written
-                                             once, with the row; no later write changes it). A row made with --request (or on the operator's words) is given its origin by
-                                             Deck: the link to this conversation and the time. A row made from a meeting or a thread takes --origin <URL>; a project is refused
+                                             once, with the row; no later write changes it). A row made (add) with --request (or on the operator's words) is given its origin by
+                                             Deck: the link to this conversation and the time. A row made from a meeting or a thread takes --origin <URL>, and so does a row that is
+                                             there already (set gives none, even on the operator's words); a project is refused
                                              without an origin (`missing_field:origin`) and, in a book of a company, without --for-whom <who receives it> (`missing_field:for_whom`).
                                              A task and a request show the origin, purpose and for-whom of the row above, and write their own only when they differ. A project's
                                              purpose that only says its title, deliverable or done condition again is refused (these refusals are for a tab's writes only: what the operator writes on the screen is not refused) (`purpose_restates:<fields>`), and so is a done
