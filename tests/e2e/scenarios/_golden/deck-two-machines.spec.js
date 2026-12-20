@@ -15,6 +15,8 @@ import { BOOK, fillBook, fillBoundaryBook } from '../../helpers/two-machines-dec
 const PORT_HOME = 18867
 const PORT_COMPANY = 18868
 const SID = 'ses_e2echatgld'
+// the name each machine's settings give it (`machine_display_name`): the other machine's screen writes it, in the place of the name of the host the backend runs on
+const COMPANY_SHOWN = '会社の Mac'
 const WIDTHS = [1280, 390]
 const HEIGHT = 844
 const PICTURES = process.env.CPC_DECK_PICTURES
@@ -27,8 +29,10 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
   let company
 
   test.beforeAll(async () => {
-    home = new PeerBackend({ name: 'deck-home', port: PORT_HOME, peers: [{ name: 'company', port: PORT_COMPANY }], checkIntervalSec: 300 })
-    company = new PeerBackend({ name: 'deck-company', port: PORT_COMPANY, peers: [{ name: 'home', port: PORT_HOME }], checkIntervalSec: 300 })
+    home = new PeerBackend({ name: 'deck-home', port: PORT_HOME, peers: [{ name: 'company', port: PORT_COMPANY }], checkIntervalSec: 300,
+      extraEnv: { CPC_E2E_MACHINE_DISPLAY_NAME: '自宅の Mac' } })
+    company = new PeerBackend({ name: 'deck-company', port: PORT_COMPANY, peers: [{ name: 'home', port: PORT_HOME }], checkIntervalSec: 300,
+      extraEnv: { CPC_E2E_MACHINE_DISPLAY_NAME: COMPANY_SHOWN } })
     await Promise.all([home.start(), company.start()])
     await seedSession(home.api, 'e2e-chat-golden')
     await seedSession(company.api, 'e2e-chat-golden')
@@ -70,7 +74,7 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
       expect(titles.filter(([machine]) => machine === 'home').map(([, title]) => title).every((title) => title.startsWith('自宅'))).toBe(true)
       expect(titles.filter(([machine]) => machine === 'company')).toHaveLength(titles.filter(([machine]) => machine === 'home').length)
       const theirs = page.locator('[data-testid=deck-row][data-machine=company]').first()
-      await expect(theirs.locator('[data-testid=deck-row-machine]')).toHaveText('company')
+      await expect(theirs.locator('[data-testid=deck-row-machine]')).toHaveText(COMPANY_SHOWN)
       await expect(theirs.locator('[data-testid=deck-row-go]')).toHaveCount(0)
       const there = theirs.locator('[data-testid=deck-row-talk-there]')
       await expect(there).toHaveText('会話へ ›')
@@ -91,7 +95,7 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
       const { page, context } = await open(browser, width, 'tasks')
       const theirs = page.locator('[data-testid=deck-list-book][data-machine=company]')
       await expect(theirs).toHaveCount(1)
-      await expect(theirs.locator('[data-testid=deck-list-machine]')).toHaveText('company')
+      await expect(theirs.locator('[data-testid=deck-list-machine]')).toHaveText(COMPANY_SHOWN)
       await expect(theirs.locator('[data-testid=deck-list-title]', { hasText: '会社のタスク' })).toHaveCount(1)
       await expect(theirs.locator('[data-testid=deck-list-handle]')).toHaveCount(0)
       await expect(theirs.locator('[data-testid=deck-goal-close-open]')).toHaveCount(0)
@@ -114,7 +118,7 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
     await page.reload()
     await openDeck(page)
     await byId(page, 'deck-nav-your_turn').click()
-    await expect(byId(page, 'deck-peer-down-line')).toHaveText('company は眠り (最後に見た 03:12)')
+    await expect(byId(page, 'deck-peer-down-line')).toHaveText(`${COMPANY_SHOWN} は眠り (最後に見た 03:12)`)
     await expect(page.locator('[data-testid=deck-row][data-machine]')).toHaveCount(0)
     await picture(page, testInfo, 'your-turn-peer-asleep', 1280)
     await context.close()

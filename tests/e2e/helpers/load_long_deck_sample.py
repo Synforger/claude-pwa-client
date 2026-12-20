@@ -86,7 +86,7 @@ def build_long_sample(database: DeckDatabase) -> None:
     item_service.move_state(database, TAB, done, State.DONE, evidence=LONG_TEXT)
     cancelled = make(TAB, level=Level.TASK, parent_id=other, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(5))
     item_service.move_state(database, OPERATOR_WRITER, cancelled, State.CANCELLED, reason=LONG_TEXT)
-    make(TAB, level=Level.TASK, parent_id=other, title=UNBROKEN_TITLE, assignee=TIER, state=State.PROVISIONAL)
+    make(TAB, level=Level.TASK, parent_id=other, title=UNBROKEN_TITLE, assignee=TIER, done_condition=LONG_TEXT, state=State.PROVISIONAL)  # a tab puts forward only a row that could be confirmed
     someday = make(TAB, level=Level.TASK, parent_id=other, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, state=State.PROVISIONAL)
     item_service.move_state(database, OPERATOR_WRITER, someday, State.SOMEDAY)
     for name in (LONG_LABEL, UNBROKEN_LABEL, "ラベル"):

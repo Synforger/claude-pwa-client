@@ -44,7 +44,9 @@ def build_tier_scope_sample(database: DeckDatabase) -> None:
 
     empty_looking = make(OPERATOR_WRITER, level=Level.GOAL, title="Company goal that holds only proposals", deadline=_day(30), deadline_with="自分",
                          due=_day(28), done_condition="the rows are decided")
-    words = ProposalWords(reason="nothing is under the goal yet", summary="Put two projects under the goal", context="The tab saw an empty goal")
+    words = ProposalWords(reason="nothing is under the goal yet", summary="Put two projects under the goal", context="The tab saw an empty goal",
+                          since_last="The goal was made and nobody has put a project under it", now_state="The goal holds no row",
+                          if_passed="Two projects stand under the goal and the tab starts on them")
     for title in ("Proposed project one", "Proposed project two"):
         item_service.make_item(database, TAB_WRITER, Item(level=Level.PROJECT, parent_id=empty_looking, title=title, owner=GUARD_TIER,
                                                            deliverable=title, done_condition=f"{title} is done", purpose="fill the goal", due=_day(10),

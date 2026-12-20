@@ -32,14 +32,20 @@ async function openSeat(page, request, size, seat, view) {
   if (view) await byId(page, view).click()
 }
 
-// Two fingers on `selector` that stand `from` pixels apart and go to `to` pixels apart.
+// Two fingers on `selector` that stand `from` pixels apart and go to `to` pixels apart. WebKit has no `Touch` or `TouchEvent` to make, so the event is a plain one that carries the touches the
+// screen reads (where each finger is).
 async function pinch(page, selector, from, to) {
   await page.evaluate(({ selector: css, from: start, to: end }) => {
     const element = document.querySelector(css)
     const box = element.getBoundingClientRect()
     const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 }
-    const touches = (gap) => [1, 2].map((id) => new Touch({ identifier: id, target: element, clientX: centre.x + (id === 1 ? -gap : gap) / 2, clientY: centre.y }))
-    const fire = (type, gap) => element.dispatchEvent(new TouchEvent(type, { bubbles: true, cancelable: true, touches: gap ? touches(gap) : [], targetTouches: gap ? touches(gap) : [] }))
+    const touches = (gap) => [1, 2].map((id) => ({ identifier: id, target: element, clientX: centre.x + (id === 1 ? -gap : gap) / 2, clientY: centre.y }))
+    const fire = (type, gap) => {
+      const event = new Event(type, { bubbles: true, cancelable: true })
+      Object.defineProperty(event, 'touches', { value: gap ? touches(gap) : [] })
+      Object.defineProperty(event, 'targetTouches', { value: gap ? touches(gap) : [] })
+      element.dispatchEvent(event)
+    }
     fire('touchstart', start)
     fire('touchmove', (start + end) / 2)
     fire('touchmove', end)
@@ -99,10 +105,12 @@ test.describe('golden: zoom', () => {
     await page.waitForTimeout(SETTLE_MS)
     await page.screenshot({ path: testInfo.outputPath('week-wide-125.png') })
     // Ctrl with the wheel (a pinch of a trackpad is that): out
-    await page.locator('.deck-week-calendar').hover()
-    await page.keyboard.down('Control')
-    await page.mouse.wheel(0, 120)
-    await page.keyboard.up('Control')
+    // (the wheel is an event made in the page: the mobile WebKit under test has no mouse wheel to turn)
+    await page.evaluate(() => {
+      const frame = document.querySelector('.deck-week-calendar')
+      const box = frame.getBoundingClientRect()
+      frame.dispatchEvent(new WheelEvent('wheel', { bubbles: true, cancelable: true, ctrlKey: true, deltaY: 120, deltaMode: 0, clientX: box.left + box.width / 2, clientY: box.top + box.height / 2 }))
+    })
     await expect.poll(() => percent(page)).toBeLessThan(125)
     // two fingers: apart is in
     const before = await percent(page)

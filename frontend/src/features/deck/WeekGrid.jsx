@@ -59,6 +59,8 @@ export default function WeekGrid({ events, range, oneDay = false, zoom = 1, onDa
     // (`data-week-fit` says which: the grid is hidden while it is fitted, as it is drawn at many sizes, and `data-week-fit-ms` how long the last fit took). A fit that a newer one has overtaken stops, and the grid is not watched while it is being fitted (the fit draws it again and again).
     let fitCount = 0
     let isFitting = false
+    // the width the screen had when the fit began: the fit itself changes the height of the grid (it draws it in the frame of zoom 1), and only a new width is a new screen to fit
+    let fitWidth = 0
     let todayShown = false
     let zoomCount = 0
     let isZooming = false
@@ -69,6 +71,7 @@ export default function WeekGrid({ events, range, oneDay = false, zoom = 1, onDa
         fitCount += 1
         const mine = fitCount
         isFitting = true
+        fitWidth = host.clientWidth
         host.dataset.weekFit = 'fitting'
         const startedAt = performance.now()
         // the titles are fitted at zoom 1 (the sizes found are the ones the zoom multiplies), and the zoom is put back once they are
@@ -85,6 +88,7 @@ export default function WeekGrid({ events, range, oneDay = false, zoom = 1, onDa
         await drawZoom()
         if (mine !== fitCount) return
         host.dataset.weekFit = 'fitted'
+        if (host.clientWidth !== fitWidth) refit()
       })
     }
     // Draw the grid at the zoom its wrapper has now (a no-op at 1 before anything was fitted: the fit has drawn it).
@@ -110,7 +114,7 @@ export default function WeekGrid({ events, range, oneDay = false, zoom = 1, onDa
       hostWidth = host.clientWidth
       hostHeight = host.clientHeight
       // the frame of a week with the tasks under it follows the zoom (weekZoom.js), which is not a new screen to fit the titles to
-      if (!isZooming) refit()
+      if (!isZooming && !isFitting) refit()
     })
     if (!oneDay) {
       sizeWatch?.observe(host)
