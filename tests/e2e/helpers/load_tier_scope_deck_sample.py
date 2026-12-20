@@ -37,7 +37,7 @@ def build_tier_scope_sample(database: DeckDatabase) -> None:
     make = row_maker(database)
     goal = make(OPERATOR_WRITER, level=Level.GOAL, title="Company goal with its rows", deadline=_day(20), deadline_with="自分", due=_day(18),
                 done_condition="the guard runs")
-    project = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Guard project", owner=GUARD_TIER, deliverable="the guard",
+    project = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title="Guard project", owner=GUARD_TIER, deliverable="the guard",
                    done_condition="the guard is on", purpose="keep the line", due=_day(14))
     for title, offset in (("Guard task one", 1), ("Guard task two", 2)):
         make(TAB_WRITER, level=Level.TASK, parent_id=project, title=title, assignee=GUARD_TIER, done_condition=f"{title} is done", due=_day(offset))
@@ -48,7 +48,7 @@ def build_tier_scope_sample(database: DeckDatabase) -> None:
                           since_last="The goal was made and nobody has put a project under it", now_state="The goal holds no row",
                           if_passed="Two projects stand under the goal and the tab starts on them")
     for title in ("Proposed project one", "Proposed project two"):
-        item_service.make_item(database, TAB_WRITER, Item(level=Level.PROJECT, parent_id=empty_looking, title=title, owner=GUARD_TIER,
+        item_service.make_item(database, TAB_WRITER, Item(level=Level.PROJECT, origin="https://example.test/talk", parent_id=empty_looking, title=title, owner=GUARD_TIER,
                                                            deliverable=title, done_condition=f"{title} is done", purpose="fill the goal", due=_day(10),
                                                            state=State.PROVISIONAL),
                                proposal="fill the goal", words=words)

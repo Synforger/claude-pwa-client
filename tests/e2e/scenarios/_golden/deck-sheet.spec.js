@@ -14,7 +14,7 @@ const TASK = 'Tables and rules'
 const EVENT = 'Dentist visit'
 // What every sheet of a row has a place for, whether or not the row holds a value (the fields of the sheet of a row, in the order they are read).
 const ROW_FIELDS = [
-  'path', 'description', 'purpose', 'done_condition', 'deliverable', 'done_evidence', 'wait', 'next_step', 'conclusion', 'recommendation', 'candidates', 'answer',
+  'path', 'description', 'purpose', 'origin', 'for_whom', 'done_condition', 'deliverable', 'done_evidence', 'wait', 'next_step', 'conclusion', 'recommendation', 'candidates', 'answer',
   'estimate', 'actual', 'start_planned', 'start_actual', 'due', 'deadline', 'dependency', 'labels', 'owner', 'assignee',
 ]
 // in the order the sheet reads them: what a person reads first, the fields for the machine last

@@ -44,11 +44,11 @@ def build_proposals_sample(database: DeckDatabase, open_tab: str) -> None:
     make = row_maker(database)
     goal = make(OPERATOR_WRITER, level=Level.GOAL, title="Deck を 1 つの画面で回せるようにする", deadline=_day(20), deadline_with="自分", due=_day(18),
                 done_condition="目標から依頼までを Deck だけで進められる")
-    core = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Deck を作る", owner=DECK_TIER, deliverable="Deck の画面と口",
+    core = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title="Deck を作る", owner=DECK_TIER, deliverable="Deck の画面と口",
                 done_condition="全部の画面が本番で動く", purpose="票と Vikunja をやめる", due=_day(14))
-    views = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="Deck の見え方", owner=DECK_TIER, deliverable="各画面の見本",
+    views = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title="Deck の見え方", owner=DECK_TIER, deliverable="各画面の見本",
                  done_condition="見本と画面が同じになる", purpose="操作者が読める形にする", due=_day(10))
-    deploy = make(OPERATOR_WRITER, level=Level.PROJECT, parent_id=goal, title="配備", owner=CLIENT_TIER, deliverable="本番への入れ替え",
+    deploy = make(OPERATOR_WRITER, level=Level.PROJECT, origin="https://example.test/talk", parent_id=goal, title="配備", owner=CLIENT_TIER, deliverable="本番への入れ替え",
                   done_condition="本番で動く", purpose="操作者が使えるようにする", due=_day(16))
     for title, offset in (("帳面の表と規則", 1), ("タブの口", 2), ("あなたの番の列", 3), ("一覧と週と月", 4), ("票からの移し", 6)):
         make(deck, level=Level.TASK, parent_id=core if title != "票からの移し" else views, title=title, assignee=DECK_TIER,
