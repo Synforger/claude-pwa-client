@@ -49,13 +49,13 @@ npm test
 
 ### Runs in CI
 
-The full set runs on GitHub every night, in both projects, as the job `e2e (nightly)` of `.github/workflows/nightly.yml`
-(03:17 in Japan, or by hand: `gh workflow run nightly.yml --ref <branch>`). The job builds the screen, installs the
-browsers and splits the specs over 8 shards, each on a runner of its own; a shard that fails keeps its Playwright report
-and test results as the artifact `playwright-report-<shard>` for 14 days. A pull request and a push do not run them
-(`task ci` leaves `tests/e2e/` out), so a red scenario shows the next morning, and a change that touches the screen or
-the send/receive path is tried by starting that job on its branch. `scenarios/live/` needs a real speech engine and
-model and skips itself in CI.
+The full set runs on GitHub as the workflow `.github/workflows/e2e.yml`, in both projects: on the pull request that
+promotes the base branch into `main`, and by hand (`gh workflow run e2e.yml --ref <branch>`). The browser is an axis of
+the matrix, so the jobs `e2e (chromium <shard>)` and `e2e (webkit <shard>)` each show their own time; every project is
+split over 4 shards, each on a runner of its own, and a shard that fails keeps its Playwright report and test results as
+the artifact `playwright-report-<project>-<shard>` for 14 days. A pull request into the base branch and a push do not run
+them (`task ci` leaves `tests/e2e/` out), so a change that touches the screen or the send/receive path is tried by
+starting the workflow on its branch. `scenarios/live/` needs a real speech engine and model and skips itself in CI.
 
 For an iterated debug loop attach to a pre-launched backend:
 
