@@ -144,8 +144,8 @@ def test_a_conversation_that_named_the_old_id_finds_the_tab_of_the_tier_after_th
     monkeypatch.setattr(tier_holder, "place_tab", lambda agent_id, tier: placed.append((agent_id, tier)) or type("Placed", (), {"id": "ses_placed"})())
     declaration = BookDeclaration("personal", tmp_path / "state" / "personal.sqlite", tmp_path / "state", None)
     owner = _tiers(database)[ids["child"]][0]
-    assert tier_holder.holder_tab([owner or ""], declaration) == "ses_placed" and placed == [("agent_a", "normal")]
+    assert asyncio.run(tier_holder.holder_tab([owner or ""], declaration)) == "ses_placed" and placed == [("agent_a", "normal")]
     child_agent_tiers.rewrite_tiers()
     placed.clear()
     owner = _tiers(database)[ids["child"]][0]
-    assert tier_holder.holder_tab([owner or ""], declaration) == "ses_x" and placed == []
+    assert asyncio.run(tier_holder.holder_tab([owner or ""], declaration)) == "ses_x" and placed == []
