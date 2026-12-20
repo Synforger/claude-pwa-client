@@ -13,6 +13,7 @@ import { TOOL_RESULT_DISPLAY_CHARS } from '../../_common/constants.js'
 import { useT } from '../../i18n/t.js'
 import {
   noticeLabel, noticeSentence, parseAgentMessage, parseClientNotice, parseInterrupt, parseRollover, parseTabOpen,
+  rolloverStartSentence,
 } from './agentMessage.js'
 import ToolSeconds from './ToolSeconds.jsx'
 import './MessageItem.css'
@@ -570,12 +571,10 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast,
             {t(rollover.phase === 'close' ? 'chat.rollover_close' : 'chat.rollover_start')}
           </div>
           <span className="bubble" data-testid="rollover-body">
-            {rollover.phase === 'close' ? (
-              t(rollover.reason === 'idle' ? 'chat.rollover_reason_idle' : 'chat.rollover_reason_context',
+            {rollover.phase === 'close'
+              ? t(rollover.reason === 'idle' ? 'chat.rollover_reason_idle' : 'chat.rollover_reason_context',
                 { pct: rollover.contextPct ?? '?', minutes: rollover.idleMinutes ?? '?' })
-            ) : (
-              <MessageRenderer text={rollover.text} onOpenFile={onOpenFile} streaming={false} />
-            )}
+              : rolloverStartSentence(rollover, t)}
           </span>
         </div>
       ) : tabOpen ? (
