@@ -92,6 +92,11 @@ test.describe('golden: load-watch', () => {
     return [`tmux -L ${SOCKET} list-sessions: ${sessions.stdout.trim() || sessions.stderr.trim() || '(nothing)'}`,
       `zsh on PATH: ${shell.stdout.trim() || 'no'}`, ...tails].join('\n')
   }
+  // What the child's terminal shows when the line typed into it did not start the loop (a menu of the shell, an error).
+  const pane = (name) => () => {
+    const shown = tmux('capture-pane', '-p', '-t', name)
+    return `tmux capture-pane of ${name}:\n${shown.stdout.trimEnd() || shown.stderr.trim() || '(nothing)'}`
+  }
   const killLoop = () => {
     if (loopPid === null) return
     try { process.kill(loopPid, 'SIGKILL') } catch (_) { /* already gone */ }
@@ -139,7 +144,8 @@ test.describe('golden: load-watch', () => {
     await sleep(2_000)                                        // the login shell of the pane reads its files first
     tmux('send-keys', '-t', `pwa-${child}`,
       `sh -c '"${PYTHON}" -c "while True: pass" & echo $! > "${pidFile}"'`, 'Enter')
-    loopPid = Number(await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf-8').trim()))
+    loopPid = Number(await until(() => existsSync(pidFile) && readFileSync(pidFile, 'utf-8').trim(),
+      { explain: pane(`pwa-${child}`) }))
     // The sample keeps the age the loop had when it was written: let it pass `age_minutes` (3 s) first.
     await sleep(LOOK_MS + 1_500)
 
