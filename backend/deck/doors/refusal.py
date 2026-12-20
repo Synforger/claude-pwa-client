@@ -19,11 +19,11 @@ _NOT_FILLED = {
     "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件)",
     "unplaced_records": "区間の中に親の分からない会話の記録がある ({n} 本)",
 }
-_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker")
+_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker", "not_your_row")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
                       "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words",
                       "operator_quote_not_found", "assignee_cannot_read_book", "ask_under_not_task", "already_asking", "already_waiting", "not_askable",
-                      "not_asking")
+                      "not_asking", "work_target_exists")
 
 
 def status_of(codes: list[str]) -> int:
@@ -173,6 +173,9 @@ _WORK_WORDS = {
     "work_name_invalid": "--name は英小文字と数字を - でつないだ 40 字までの名前にしてください (例 c1-c2)",
     "work_holder_not_here": "この行を持つ段 (タスクは担当、 プロジェクトは持ち主) がこの機械の段ではありません。 担当か持ち主を、 この機械にある段にしてから打ってください",
     "work_folder_outside": "置き場の path が、 エージェントの folder か帳面の境界の外です",
+    "not_your_row": "置き場を作るのも名前を直すのも、 その行を持つ段 (タスクは担当、 プロジェクトは持ち主) のタブだけです。 番号を `show <番号>` で確かめてください。 "
+                    "その段に頼みたい時は、 行の担当か持ち主のタブへ伝言を送ってください",
+    "work_target_exists": "その名前の置き場がもう在ります。 別の名前にするか、 在る folder を先に片付けてください (中身は上書きしません)",
 }
 
 

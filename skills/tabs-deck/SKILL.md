@@ -34,6 +34,9 @@ tabs deck done <id> --evidence <text|@file> [--actual-head-pct %] [--actual-chil
 tabs deck wait <id> | todo <id> | someday <id> | cancel <id> --reason "..."
 tabs deck work <id> [--name <short name>]
                                        make the folder of a project or a task (`work/<number>-<short name>/`, with its `log.md`) and keep its path in the row (`work_path`)
+                                       only a tab of the tier that holds the row (a task's assignee, a project's owner) may: any other is refused (`not_your_row`),
+                                       so check the number. A row that has a folder is answered with it; with --name the holder moves the folder to that
+                                       name (its `log.md` goes with it) and its `work_path` is written again (refused when that name is a folder already)
 tabs deck log <id> --what "..." [--decided "..."] [--next "..."]
                                        add one entry (the time, what happened, what was decided, the next step) to the row's `log.md`; a `done` adds its own
 tabs deck ask <question> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]

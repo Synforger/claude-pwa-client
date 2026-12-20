@@ -180,6 +180,8 @@ def wrote_text(body: dict[str, Any], verb: str) -> str:
         return f"{verb}  (書いた項目: {body['settled']}、 まだ決まっていない項目: {body['left']}){told}"
     if "taken" in body:
         return f"{verb}  (取り下げた項目: {body['taken']})"
+    if body.get("moved_from"):
+        return f"置き場の名前を直しました: {body['moved_from']} → {body['work_path']}  ({row_line(body['item'])})"
     if "work_path" in body:
         return f"{verb}: {body['work_path']}  ({row_line(body['item'])})"
     if "item" in body:

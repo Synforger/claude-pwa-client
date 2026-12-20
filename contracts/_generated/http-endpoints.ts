@@ -2116,7 +2116,7 @@ export interface PostDeckItemsBookItemActualResponse {
 /** POST /deck/items/{book}/{item}/work request body */
 export interface PostDeckItemsBookItemWorkRequest {
   tab: string
-  /** the short name of the folder: lower case letters and digits joined with `-`, 40 characters at most; left out, it is made from the title when the title is plain ASCII */
+  /** the short name of the folder: lower case letters and digits joined with `-`, 40 characters at most; left out, it is made from the title when the title is plain ASCII; given for a row that has a folder, it is the new short name the folder is moved to */
   name?: string | null
   at?: string | null
 }
@@ -2127,6 +2127,8 @@ export interface PostDeckItemsBookItemWorkResponse {
   /** whether this call made the folder (false for a row that had one) */
   made: boolean
   work_path: string
+  /** the path the folder had when this call moved it to a new short name; null otherwise */
+  moved_from?: string | null
   item: {
     id: number
     book: string

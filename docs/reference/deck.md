@@ -592,13 +592,18 @@ tabs deck done <番号> --evidence <文か @file> --actual-head-pct <%> --actual
 - **`tabs deck work <id> [--name <短い名>]`**: プロジェクトかタスクの folder を作り、 空の `log.md` を置いて、 path を行に書きます (`POST /deck/items/{book}/{item}/work`)。 folder は、
   親のプロジェクトが同じエージェントの folder を持てばその下、 無ければ行を持つ段 (タスクは担当、 プロジェクトは持ち主) の folder の `work/` の下に、 `<番号>-<短い名>/` で作ります。
   段の folder が根の `normal` なら、 エージェントの folder の直下の `work/` です。 親が目標のタスクと、 親の無いタスクは、 下に入れるプロジェクトが無いので、 いつも担当の段の `work/` の下に作ります。 すでに置き場のある行には何も作らず、 その path を答えます (2 回打っても同じ)。
+  打てるのは、 その行を持つ段 (タスクは担当、 プロジェクトは持ち主) のタブだけです。 ほかの段のタブは、 置き場のある行でも `not_your_row` (403) で断られ、 何も作りません (番号の打ち間違いで、 ほかの段の `work/` の下に folder ができないように)。 子のタブと fork は、 親のタブの段として数えます
   短い名は `--name` (英小文字と数字を `-` でつないだ、 40 字まで) か、 題が ASCII だけの時は題から作ります。 題に日本語がある時は `work_name_required` で断り、 `--name` を求めます。 `--name` の形が違えば `work_name_invalid` です
+  **名前の直し**: すでに置き場のある行に持つ段が `tabs deck work <id> --name <新しい短い名>` を打つと、 folder を `<番号>-<新しい短い名>/` へ同じ階層で移し (中の `log.md` も一緒。 git mv ではなく file の移動)、 行の `work_path` を書き直して、
+  経緯に `work_path` の変わり (`前 → 後`) の 1 件を残します。 応答の `moved_from` が前の path で、 `tabs deck work` は「置き場の名前を直しました: 前 → 後」と答えます。 プロジェクトの folder を移す時は、 その下に入れたタスクの folder も一緒に動くので、
+  この帳面でその下の path を持つ行の `work_path` も書き直します (行ごとに経緯の 1 件)。 同じ名前なら何も動かしません。 新しい名前の folder が先に在れば `work_target_exists` (409) で断り、 何も動かしません。 path が指す folder が無い時は、 新しい名前の空の folder を作って path を直します。
+  `work_path` を書けなかった時は folder を元に戻します
 - **`tabs deck log <id> --what <何が起きたか> [--decided <決め>] [--next <次の 1 手>] [--name <短い名>]`**: その行の `log.md` の末尾に 1 件足します (`POST .../log`)。 1 件は、
   `## YYYY-MM-DD HH:MM` (日本時間で、 打った時刻) の見出しと、 `- 起きた事: …`・`- 決め: …`・`- 次の 1 手: …` の行です (言わない欄の行は書きません。 複数行の値は 2 つの空白で字下げして続けます)。
   置き場の無い行は、 先に `work` と同じ手で folder を作ってから書きます (`--name` はその時だけ使います)。 依頼 (`subtask`) の件は親のタスクの `log.md` に、 件の頭を `<帳面>#<依頼の番号>: ` にして書きます
 - **済の時**: `tabs deck done` が通った時に、 その行 (依頼なら親のタスク) が `work_path` を持てば、 `log.md` に `済: <証拠の 1 行目>` の 1 件を足します (応答の `log_written`)。 置き場の無い行には folder を作りません。
   この件が書けなくても、 済は取り消しません (backend の log に残ります)
-- **持てない行と断り**: 目標と、 親がタスクでない依頼は `work_not_for_level`。 担当や持ち主が、 この機械にある段でない行は `work_holder_not_here`。 置き場の path がエージェントの folder (と、 境界のある帳面ではその境界) の外に出る時は `work_folder_outside` です
+- **持てない行と断り**: 目標と、 親がタスクでない依頼は `work_not_for_level`。 担当や持ち主が、 この機械にある段でない行は `work_holder_not_here`。 置き場の path がエージェントの folder (と、 境界のある帳面ではその境界) の外に出る時は `work_folder_outside` です。 担当でも持ち主でもない段のタブの `work` (名前の直しも) は `not_your_row`、 直す先の名前の folder が在る時は `work_target_exists` です。 `log` も、 置き場の無い行の folder をほかの段のタブには作らせません (`not_your_row`。 置き場のある行へ足すのは、 今までどおりです)
 - **読む時**: 画面と `tabs deck record` は `log.md` を件に割って返します (`work_log`)。 見出しの形に合わない所は落とさず返します。 見出しの前の本文は時刻の無い 1 件、 件の中の 3 つの行でない行はその件の `body` です。
   読むのは、 path を解いた先が、 エージェントの folder の中で、 境界のある帳面ではその境界の folder の中にある時だけです。 `..`・絶対 path・外へ出る link の先は読まず、 空を返します
 
