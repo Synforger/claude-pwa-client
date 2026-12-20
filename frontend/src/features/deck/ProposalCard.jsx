@@ -1,8 +1,9 @@
 // One proposal (the bundle a tab put forward) as one card, as a pull request is read. Shut it says what the proposal does (the sentence the tab
 // gave it; a bundle made before there was one names the titles of its first rows and how many rows it adds, moves and cancels instead), under it those counts and the places the
 // rows land in, who put it forward (the tier and the tab's title, never the tab's id), why and out of what conversation, and the "Talk ›" to that
-// conversation while the tab that put it forward is alive (the backend says so with `tab_alive`; for a proposal whose tab is gone there is no "Talk ›" and
-// no conversation is made for it, and the card has the "Take back" button the operator decides it with); the ▸ opens the tree of what it would do,
+// conversation, always: to the tab that put it forward, or to the tab of its tier when that tab is gone (the backend decides which, no fork is made; the sentence
+// of the proposal is only written in the input field). The card of a proposal whose tab is gone has also the "Take back" button (the backend says so
+// with `tab_alive`) the operator decides it with; the ▸ opens the tree of what it would do,
 // drawn with the parts of the list (ProposalTree), and the one button that decides the whole bundle by what it recommends. The rows of no proposal stand in one card of their own, whose heading says so.
 
 import { useState } from 'react'
@@ -94,7 +95,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
       <div className="deck-proposal-head">
         <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={heading} t={t} />
         <span className="deck-proposal-title" data-testid="deck-proposal-title">{heading}</span>
-        {bundle.tab_alive && go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
+        {go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
         {!bundle.tab_alive && !loose && <button type="button" className="deck-turn-button" disabled={withdrawing} onClick={withdraw} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
         <span className="deck-proposal-meta">
           {(bundle.summary || loose) && counts && <span data-testid="deck-proposal-counts">{counts}</span>}

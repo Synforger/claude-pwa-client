@@ -1,5 +1,5 @@
-"""The folder a row writes in (`work_path`): `tabs deck work` makes it under the work of the tier that holds the row or inside its project's, `log` adds
-entries to its `log.md`, a closing adds its own, the record gives the entries back for the sheet, and a path that leaves the agent's folder or the
+"""The folder a row writes in (`work_path`): `tabs deck work` makes it under the work of the tier that holds the row or inside its project's (only a tab of
+that tier may, and it may give the folder another short name), `log` adds entries to its `log.md`, a closing adds its own, the record gives the entries back for the sheet, and a path that leaves the agent's folder or the
 boundary of the book is neither written nor read."""
 from __future__ import annotations
 
@@ -57,12 +57,20 @@ def _work(env, item: int, **body):
     return env.client.post(f"/deck/items/personal/{item}/work", json={**WRITER, **body})
 
 
+def _work_by(env, tab: str, item: int, **body):
+    return env.client.post(f"/deck/items/personal/{item}/work", json={"tab": tab, **body})
+
+
 def _log(env, item: int, **body):
     return env.client.post(f"/deck/items/personal/{item}/log", json={**WRITER, **body})
 
 
 def _codes(response) -> list[str]:
     return response.json()["detail"]["params"]["codes"]
+
+
+def _path_of(env, item: int) -> str | None:
+    return env.client.get(f"/deck/items/personal/{item}", params=WRITER).json()["item"]["work_path"]
 
 
 def _record(env, item: int) -> dict:
@@ -86,8 +94,8 @@ def test_a_row_that_has_a_folder_is_answered_with_it_and_nothing_is_made(deck_en
     task = _task(deck_env, _project(deck_env))
     first = _work(deck_env, task, name="chosen")
     (agent_folder / first.json()["work_path"] / "log.md").write_text("kept\n")
-    again = _work(deck_env, task, name="another")
-    assert (again.json()["made"], again.json()["work_path"]) == (False, first.json()["work_path"])
+    again = _work(deck_env, task)
+    assert (again.json()["made"], again.json()["work_path"], again.json()["moved_from"]) == (False, first.json()["work_path"], None)
     assert (agent_folder / first.json()["work_path"] / "log.md").read_text() == "kept\n"
     assert len(list((agent_folder / DECK_TIER / "work").iterdir())) == 1
 
@@ -111,6 +119,93 @@ def test_a_task_under_a_goal_or_with_no_parent_is_made_in_the_work_of_its_tier_a
     assert sorted(path.name for path in (agent_folder / DECK_TIER / "work").iterdir()) == sorted([f"{under_goal}-under-the-goal", f"{parentless}-no-parent"])
     assert _log(deck_env, parentless, what="written with no project above").status_code == 200
     assert [entry["what"] for entry in _record(deck_env, parentless)["work_log"]] == ["written with no project above"]
+
+
+def test_a_tab_of_a_tier_that_does_not_hold_the_row_makes_no_folder_for_it(deck_env, agent_folder) -> None:
+    task = _task(deck_env, _project(deck_env))
+    refused = _work_by(deck_env, "ses_client", task, name="typo")
+    assert refused.status_code == 403 and _codes(refused) == ["not_your_row"] and "その行を持つ段" in refused.json()["detail"]["message"]
+    assert not (agent_folder / DECK_TIER / "work").exists()
+    held = _work(deck_env, task).json()["work_path"]
+    again = _work_by(deck_env, "ses_client", task)
+    assert again.status_code == 403 and _codes(again) == ["not_your_row"]
+    assert [path.name for path in (agent_folder / DECK_TIER / "work").iterdir()] == [Path(held).name]
+    assert _path_of(deck_env, task) == held
+
+
+def test_a_tab_of_another_tier_cannot_make_a_folder_by_a_log_entry_or_move_one(deck_env, agent_folder) -> None:
+    task = _task(deck_env, _project(deck_env))
+    made = deck_env.client.post(f"/deck/items/personal/{task}/log", json={"tab": "ses_client", "what": "wrong row"})
+    assert made.status_code == 403 and _codes(made) == ["not_your_row"]
+    assert not (agent_folder / DECK_TIER / "work").exists()
+    held = _work(deck_env, task).json()["work_path"]
+    moved = _work_by(deck_env, "ses_client", task, name="mine")
+    assert moved.status_code == 403 and _codes(moved) == ["not_your_row"]
+    assert (agent_folder / held / "log.md").is_file()
+    assert _path_of(deck_env, task) == held
+
+
+def test_the_tier_that_holds_a_row_gives_its_folder_another_name_and_the_log_goes_with_it(deck_env, agent_folder) -> None:
+    task = _task(deck_env, _project(deck_env))
+    first = _work(deck_env, task, name="typo").json()["work_path"]
+    _log(deck_env, task, what="written before the rename")
+    renamed = _work(deck_env, task, name="right-name")
+    path = f"{DECK_TIER}/work/{task}-right-name/"
+    assert renamed.status_code == 200
+    assert (renamed.json()["made"], renamed.json()["work_path"], renamed.json()["moved_from"], renamed.json()["item"]["work_path"]) == (False, path, first, path)
+    assert not (agent_folder / first).exists()
+    assert "written before the rename" in (agent_folder / path / "log.md").read_text()
+    assert [entry["what"] for entry in _record(deck_env, task)["work_log"]] == ["written before the rename"]
+    changed = [event for event in _record(deck_env, task)["events"] if event["kind"] == "fields_changed" and "work_path" in event["payload"]]
+    assert [event["payload"]["work_path"] for event in changed] == [{"from": None, "to": first}, {"from": first, "to": path}]
+    assert _log(deck_env, task, what="written after").status_code == 200
+    assert "written after" in (agent_folder / path / "log.md").read_text()
+
+
+def test_the_same_name_moves_nothing_and_a_name_that_is_not_of_the_form_is_refused(deck_env, agent_folder) -> None:
+    task = _task(deck_env, _project(deck_env))
+    first = _work(deck_env, task, name="same").json()["work_path"]
+    again = _work(deck_env, task, name="same")
+    assert (again.json()["moved_from"], again.json()["work_path"]) == (None, first)
+    assert len([event for event in _record(deck_env, task)["events"] if event["kind"] == "fields_changed" and "work_path" in event["payload"]]) == 1
+    assert _codes(_work(deck_env, task, name="Bad Name")) == ["work_name_invalid"]
+    assert (agent_folder / first / "log.md").is_file()
+
+
+def test_a_name_whose_folder_is_there_already_is_refused_and_nothing_moves(deck_env, agent_folder) -> None:
+    task = _task(deck_env, _project(deck_env))
+    first = _work(deck_env, task, name="old").json()["work_path"]
+    taken = agent_folder / DECK_TIER / "work" / f"{task}-taken"
+    taken.mkdir()
+    (taken / "log.md").write_text("somebody's\n")
+    refused = _work(deck_env, task, name="taken")
+    assert refused.status_code == 409 and _codes(refused) == ["work_target_exists"]
+    assert (agent_folder / first / "log.md").is_file() and (taken / "log.md").read_text() == "somebody's\n"
+    assert _path_of(deck_env, task) == first
+
+
+def test_a_project_s_folder_is_moved_with_the_folders_of_the_tasks_inside_it(deck_env, agent_folder) -> None:
+    project = _project(deck_env)
+    held = _work(deck_env, project, name="old-name").json()["work_path"]
+    task = _task(deck_env, project)
+    inside = _work(deck_env, task, name="inner").json()["work_path"]
+    assert inside == f"{held}{task}-inner/"
+    _log(deck_env, task, what="inside the project")
+    renamed = _work(deck_env, project, name="new-name")
+    new_project = f"{DECK_TIER}/work/{project}-new-name/"
+    assert renamed.json()["work_path"] == new_project
+    assert _path_of(deck_env, task) == f"{new_project}{task}-inner/"
+    assert "inside the project" in (agent_folder / new_project / f"{task}-inner" / "log.md").read_text()
+    assert not (agent_folder / held).exists()
+
+
+def test_a_path_that_points_at_no_folder_is_mended_by_a_name(deck_env, agent_folder) -> None:
+    task = _task(deck_env, _project(deck_env))
+    first = _work(deck_env, task, name="lost").json()["work_path"]
+    (agent_folder / first / "log.md").unlink()
+    (agent_folder / first).rmdir()
+    mended = _work(deck_env, task, name="found")
+    assert mended.json()["work_path"] == f"{DECK_TIER}/work/{task}-found/" and (agent_folder / mended.json()["work_path"] / "log.md").is_file()
 
 
 def test_a_goal_and_a_subtask_have_no_folder_of_their_own(deck_env, agent_folder) -> None:
@@ -240,6 +335,10 @@ def test_a_path_is_used_only_inside_the_agent_s_folder_and_the_boundary(tmp_path
     (agent / "link").symlink_to(tmp_path / "elsewhere")
     place = WorkPlace(agent, boundary)
     assert place.make("tiers/inside/work/1-a/") == (boundary / "work" / "1-a").resolve()
+    assert place.move("tiers/inside/work/1-a/", "tiers/inside/work/1-b/") is True and (boundary / "work" / "1-b" / "log.md").is_file()
+    for bad_target in ("tiers/other/work/1-c/", "../x/"):
+        with pytest.raises(Refused):
+            place.move("tiers/inside/work/1-b/", bad_target)
     for bad in ("../elsewhere/x/", "/abs/x/", "link/x/", "tiers/other/work/", "tiers/inside/../other/"):
         with pytest.raises(Refused):
             place.make(bad)

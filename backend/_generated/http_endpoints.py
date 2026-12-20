@@ -1129,7 +1129,7 @@ class PostDeckItemsBookItemWorkRequest(BaseModel):
     """POST /deck/items/{book}/{item}/work request body"""
     model_config = ConfigDict(extra="forbid")
     tab: str
-    name: Optional[str] = None  # the short name of the folder: lower case letters and digits joined with `-`, 40 characters at most; left out, it is made from the title when the title is plain ASCII
+    name: Optional[str] = None  # the short name of the folder: lower case letters and digits joined with `-`, 40 characters at most; left out, it is made from the title when the title is plain ASCII; given for a row that has a folder, it is the new short name the folder is moved to
     at: Optional[str] = None
 
 
@@ -1139,6 +1139,7 @@ class PostDeckItemsBookItemWorkResponse(BaseModel):
     ok: bool
     made: bool  # whether this call made the folder (false for a row that had one)
     work_path: str
+    moved_from: Optional[str] = None  # the path the folder had when this call moved it to a new short name; null otherwise
     item: dict[str, Any]
 
 

@@ -74,6 +74,18 @@ def test_a_tab_makes_the_folder_of_a_task_writes_in_its_log_and_closes_it_with_t
     assert "起きた事: 済: commit abc" in _run(call, capsys, "record", str(task))[1]
 
 
+def test_a_name_given_again_moves_the_folder_and_says_so(deck_env, monkeypatch, capsys) -> None:
+    folder = deck_env.root / "agents" / AGENT
+    (folder / DECK_TIER).mkdir(parents=True)
+    monkeypatch.setattr(tier_folders, "tier_agents", lambda: {AGENT: {"cwd": str(folder)}})
+    task = make_tree(deck_env)["task"]
+    call = _through(deck_env, monkeypatch)
+    _run(call, capsys, "work", str(task), "--name", "typo")
+    code, out, err = _run(call, capsys, "work", str(task), "--name", "right")
+    assert (code, err) == (0, "") and out.startswith(f"置き場の名前を直しました: {DECK_TIER}/work/{task}-typo/ → {DECK_TIER}/work/{task}-right/")
+    assert [path.name for path in (folder / DECK_TIER / "work").iterdir()] == [f"{task}-right"]
+
+
 def test_a_refusal_of_the_folder_is_said_with_its_code_and_what_to_do(deck_env, monkeypatch, capsys) -> None:
     ids = make_tree(deck_env)
     call = _through(deck_env, monkeypatch)

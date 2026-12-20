@@ -5,7 +5,7 @@ The moves: a provisional row leaves only by the operator's hand or on the operat
 only with its proof, a row that needs a human answer is done only by a human write, a project is closed by its owner, a
 task by its assignee, a goal by the operator (a goal still provisional is only a proposal, so a tab may cancel it), a row that still names whom it waits on is not done, a row whose dependency is
 not closed is neither taken up nor done, a row is cancelled only with a reason, a task or subtask enters `doing` only with
-its estimates and `done` only with its actuals, and a standing row is never closed.
+its estimates and `done` only with its actuals, and a standing row is closed only when no open row is left below it.
 Used by `service/item_service.py`.
 """
 from __future__ import annotations
@@ -28,15 +28,17 @@ ALLOWED_MOVES: dict[State, frozenset[State]] = {
 }
 
 
-def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer, prerequisites: Sequence[Item] = ()) -> list[str]:
+def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer, prerequisites: Sequence[Item] = (),
+                  open_below: Sequence[Item] = ()) -> list[str]:
     """The codes of everything wrong with moving `before` to `after` (the same row with the new state and what the move
     carries: the proof of a done, the reason of a cancel) by `writer`. `prerequisites` are the rows of this book that
-    `before` depends on."""
+    `before` depends on; `open_below` are the rows under `before`, at any depth, that are not closed (read only for a standing
+    row that is being closed)."""
     if after.state is before.state:
         return ["already_in_state"]
     if after.state not in ALLOWED_MOVES[before.state]:
         return [f"move_not_allowed:{before.state.value}>{after.state.value}"]
-    if before.permanent_key is not None and after.state in CLOSED_STATES:
+    if before.permanent_key is not None and after.state in CLOSED_STATES and open_below:
         return ["permanent_cannot_close"]
     problems = _permission_problems(before, after, writer)
     return problems or [*_waiting_problems(after), *_dependency_problems(after, prerequisites), *item_problems(after, parent), *entry_value_problems(after)]

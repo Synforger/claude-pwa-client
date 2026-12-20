@@ -1,7 +1,6 @@
 // One card of the "changed" column: what one tab already wrote on one day (the changes that did not wait for the operator), open to see every
-// row it changed. Shut it shows the tab, the day, how many rows and the "Talk ›" to that tab (none when the tab is gone, which the backend says with
-// `writer_alive`: a change of a gone tab has no conversation to go to); open, the rows with their old → new values and a button
-// for each that puts it back; "Seen" takes the card out of the column.
+// row it changed. Shut it shows the tab, the day and how many rows, and has no "Talk ›" (the operator's own rows, the questions and the proposals have one); open,
+// the rows with their old → new values; "Seen" takes the card out of the column.
 
 import { useState } from 'react'
 import { postSeenChanges } from './deckApi.js'
@@ -10,14 +9,11 @@ import { applyChangesSeen } from './deckState.js'
 import ChangedEntry from './ChangedEntry.jsx'
 import { DrawerToggle } from './RowDrawer.jsx'
 import { errorText } from './YourTurnRow.jsx'
-import { changedPrefill } from './talkPrefill.js'
-import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf } from './yourTurnRow.js'
 
-/** @param {{ card: object, tab: object | null, t: Function }} props `card.alive` says whether the tab that wrote is still there; `tab` is that tab from the list of tabs */
+/** @param {{ card: object, tab: object | null, t: Function }} props `tab` is the tab that wrote, from the list of tabs */
 export default function ChangedCard({ card, tab, t }) {
   const counterpart = counterpartOf(card.tab, tab)
-  const { go, opening, error: openError } = useGoToConversation(counterpart, null, null, changedPrefill(card, t))
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -35,7 +31,6 @@ export default function ChangedCard({ card, tab, t }) {
     }
   }
 
-  const shown = error || openError
   return (
     <article className="deck-proposal deck-changed" data-testid="deck-changed" data-day={card.day}>
       <div className="deck-proposal-head">
@@ -45,7 +40,6 @@ export default function ChangedCard({ card, tab, t }) {
           <span className="deck-proposal-name" data-testid="deck-changed-day">{card.day}</span>
           <span className="deck-tag" data-testid="deck-changed-count">{t('deck.proposal_count', { count: card.entries.length })}</span>
         </span>
-        {card.alive && go && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-changed-go">{t('deck.turn_go')}</button>}
       </div>
       {open && (
         <div className="deck-proposal-body" data-testid="deck-changed-body">
@@ -55,7 +49,7 @@ export default function ChangedCard({ card, tab, t }) {
           <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={busy} onClick={seen} data-testid="deck-changed-seen">{t('deck.changed_seen')}</button>
         </div>
       )}
-      {shown && <p className="deck-turn-error" role="alert" data-testid="deck-changed-error-line">{errorText(shown, t)}</p>}
+      {error && <p className="deck-turn-error" role="alert" data-testid="deck-changed-error-line">{errorText(error, t)}</p>}
     </article>
   )
 }

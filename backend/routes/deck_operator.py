@@ -187,10 +187,10 @@ async def post_open_row_conversation(request: Request, book: str, item: int) -> 
 @router.post("/deck/operator/proposals/{book}/{proposal}/conversation")
 async def post_open_proposal_conversation(request: Request, book: str, proposal: int) -> dict:
     """Open the conversation a proposal is talked about in, so that the screen moves to it: the tab that put it forward (a sleeping one is
-    woken). A proposal whose tab is gone has none: `deck_tab_gone` (404), and no tab is placed or given the proposal."""
+    woken). For a proposal whose tab is gone, the tab of the tier that put it forward (`deck_no_conversation`, 409, only when this machine has none to hold it); the proposal is given to no tab."""
     _from_the_operators_screen(request)
-    _, database = await asyncio.to_thread(_written_book, book)
-    return await proposal_conversation.open_proposal_conversation(database, proposal)
+    declaration, database = await asyncio.to_thread(_written_book, book)
+    return await proposal_conversation.open_proposal_conversation(declaration, database, proposal)
 
 
 @router.post("/deck/operator/proposals/{book}/{proposal}/withdraw")

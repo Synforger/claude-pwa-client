@@ -65,7 +65,7 @@ describe('the lines under the title of a task', () => {
   it('says how many of the subtasks of a task are done out of all of them, cancelled ones left out', async () => {
     respondWith({ items: [...PERSONAL_ITEMS, row(30, 'subtask', TASK, 4, 'Dropped idea', { state: 'cancelled', assignee: 'operator' })] })
     await show()
-    expect(textsOf('Tables and rules', 'deck-list-subtask-progress')).toEqual(['Requests 1 / 3 done'])
+    expect(textsOf('Tables and rules', 'deck-list-subtask-progress')).toEqual(['Requests below 1/3 done'])
     expect(within(rowOf('Doors for the tabs')).queryByTestId('deck-list-subtask-progress')).toBeNull()
   })
 
