@@ -186,3 +186,7 @@
 /* One line for each machine that gave no picture: it says why its rows are not shown. */
 .deck-peer-down { display: flex; flex-direction: column; gap: 4px; margin-bottom: 8px; }
 .deck-peer-down-line { margin: 0; font-size: 13px; color: #cdbb85; }
+
+/* The name of a machine over its rows, in a list that holds the rows of several machines (MachineHeading.jsx): a quiet line that sets one machine's rows apart from the next. */
+.deck-machine-heading { margin: 10px 0 4px; padding: 0 2px; font-size: 13px; font-weight: 700; color: var(--dim, #8a8f98); letter-spacing: .02em; }
+.deck-machine-heading:first-child { margin-top: 0; }

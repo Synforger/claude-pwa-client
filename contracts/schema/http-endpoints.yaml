@@ -3322,6 +3322,8 @@ endpoints:
           type: array
           items: { type: object }
           description: "as `GET /deck/operator/your-turn` gives `proposals`, for those books only: what the tabs of this machine put forward, for the other machine's screen to read (it decides none of them)"
+        machine_display_name: { type: string, description: "the name the other machine's screen writes for this machine (`machine_display_name` of the settings, else `machine_name`; a version before this gave none: the screen then writes the machine's name)" }
+        agents: { type: object, additionalProperties: { type: string }, description: "by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent)" }
       required: [ok, machine, open, answered, proposals]
     response_kind: json
     auth: peer
@@ -3354,6 +3356,8 @@ endpoints:
               obstacles: { type: object, additionalProperties: { type: array, items: { type: string } } }
               working_children: { type: object, additionalProperties: { type: integer } }
             required: [name, kind, items, links, health_advice, obstacles, working_children]
+        machine_display_name: { type: string, description: "the name the other machine's screen writes for this machine (`machine_display_name` of the settings, else `machine_name`; a version before this gave none: the screen then writes the machine's name)" }
+        agents: { type: object, additionalProperties: { type: string }, description: "by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent)" }
       required: [ok, machine, today, books]
     response_kind: json
     auth: peer
@@ -3386,6 +3390,63 @@ endpoints:
     caller: agent
     invariants:
       - "answered only to the configured other machine's address (403 agent_message_unknown_peer); a note with a field that is not a text is 400 deck_change_notice_invalid"
+    implementation: backend/routes/deck_peer.py
+
+  - method: POST
+    path: /agent-messages/deck/decide
+    description: "the operator's decision of a proposal (or of a row of no proposal) of a book of this machine, carried from the other machine's screen and written here as the operator who used that screen; the tab that put the proposal forward is told by this machine"
+    request_body:
+      type: object
+      properties:
+        decision_id: { type: string, description: "the id the sending machine wrote the decision down under (uuid4 hex), which this machine asks back" }
+        kind:        { type: string, enum: [decide, entry, withdraw, confirm], description: "decide the whole proposal, decide one entry, take the proposal back, confirm a row of no proposal" }
+        book:        { type: string }
+        proposal:    { type: integer, nullable: true, description: "the proposal, for decide, entry and withdraw" }
+        entry:       { type: integer, nullable: true, description: "the entry, for entry" }
+        item:        { type: integer, nullable: true, description: "the row, for confirm" }
+        note:        { type: string, nullable: true, description: "the sentence the operator wrote with the decision (empty: none)" }
+        from_machine: { type: string, nullable: true, description: "the sending machine's own name for itself (not read: the record names the machine by this machine's own entry of agent_message_peers)" }
+      required: [decision_id, kind, book]
+    response:
+      type: object
+      properties:
+        ok:      { type: boolean }
+        machine: { type: string, description: "this machine's name" }
+        settled: { type: integer, description: "decide and entry: how many entries were written" }
+        left:    { type: integer, description: "decide and entry: how many entries of the proposal are still to be decided" }
+        taken:   { type: integer, description: "withdraw: how many entries were taken back" }
+        told:    { type: array, items: { type: string }, description: "the tabs told" }
+        item:    { type: object, description: "confirm: the row as it is now" }
+      required: [ok, machine]
+    response_kind: json
+    auth: peer
+    caller: operator
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer), and only when that machine's entry of agent_message_peers has operator_said not false (403 deck_peer_not_trusted)"
+      - "written only after the sending machine says it carried exactly this decision (GET /agent-messages/deck/decided/<decision_id>: 403 deck_peer_unverified when it does not), and only into a book declared with no boundary (403 deck_peer_book_not_given); a body of another shape is 400 deck_peer_bad_decision"
+      - "what the operator's own door of the same decision refuses is refused the same here (404 deck_not_found, 409/400 deck_refused with its codes and rows); the record of each row it writes names the writer `operator@<the machine's name here>`"
+    implementation: backend/routes/deck_peer.py
+
+  - method: GET
+    path: /agent-messages/deck/decided/{decision_id}
+    description: "the other machine asks back a decision this machine carried to it: what this machine wrote down before it carried it (the sending machine is asked before anything is written)"
+    response:
+      type: object
+      properties:
+        decision_id: { type: string }
+        kind:        { type: string }
+        book:        { type: string }
+        proposal:    { type: integer, nullable: true }
+        entry:       { type: integer, nullable: true }
+        item:        { type: integer, nullable: true }
+        note:        { type: string }
+      required: [decision_id, kind, book, proposal, entry, item, note]
+    response_kind: json
+    auth: peer
+    caller: operator
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer)"
+      - "only what was written for that machine and is not past an hour: anything else (nothing written, written for another machine, a malformed id) is 404 deck_peer_decision_unknown"
     implementation: backend/routes/deck_peer.py
 
   - method: GET
@@ -3464,7 +3525,12 @@ endpoints:
               last_seen: { type: string, nullable: true, description: "an ISO time: when the tailnet last saw the machine (only for `asleep`, and only when it says)" }
             required: [reason, last_seen]
           description: "by machine in `peer_unreachable`: why it gave no picture"
-      required: [ok, open, answered, proposals, changed_count, count, book_kinds, peer_machines, peer_unreachable, peer_down]
+        machine: { type: string, description: "this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list" }
+        machine_display_name: { type: string, description: "the name the operator reads for this machine (`machine_display_name` of the settings, else `machine_name`): the heading and the tag of this machine's rows are written with it" }
+        agents: { type: object, additionalProperties: { type: string }, description: "by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set)" }
+        peer_agents: { type: object, additionalProperties: { type: object, additionalProperties: { type: string } }, description: "by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's)" }
+        peer_machine_names: { type: object, additionalProperties: { type: string }, description: "by machine that gave its picture: the name that machine gave for itself (`machine_display_name`); a machine that gave none is left out, and the screen writes its name" }
+      required: [ok, open, answered, proposals, changed_count, count, book_kinds, peer_machines, peer_unreachable, peer_down, machine, machine_display_name, agents, peer_agents, peer_machine_names]
     response_kind: json
     auth: tailnet
     caller: operator
@@ -3595,7 +3661,12 @@ endpoints:
               last_seen: { type: string, nullable: true, description: "an ISO time: when the tailnet last saw the machine (only for `asleep`, and only when it says)" }
             required: [reason, last_seen]
           description: "by machine in `peer_unreachable`: why it gave no picture"
-      required: [ok, today, books, machines, peer_machines, peer_unreachable, peer_down]
+        machine: { type: string, description: "this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list" }
+        machine_display_name: { type: string, description: "the name the operator reads for this machine (`machine_display_name` of the settings, else `machine_name`): the heading and the tag of this machine's rows are written with it" }
+        agents: { type: object, additionalProperties: { type: string }, description: "by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set)" }
+        peer_agents: { type: object, additionalProperties: { type: object, additionalProperties: { type: string } }, description: "by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's)" }
+        peer_machine_names: { type: object, additionalProperties: { type: string }, description: "by machine that gave its picture: the name that machine gave for itself (`machine_display_name`); a machine that gave none is left out, and the screen writes its name" }
+      required: [ok, today, books, machines, peer_machines, peer_unreachable, peer_down, machine, machine_display_name, agents, peer_agents, peer_machine_names]
     response_kind: json
     auth: tailnet
     caller: operator
@@ -3837,6 +3908,39 @@ endpoints:
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard"
       - "an entry that is not in the proposal is 404 deck_not_found"
+    implementation: backend/routes/deck_operator.py
+
+  - method: POST
+    path: /deck/operator/peers/{machine}/decide
+    description: "the operator's decision of a proposal (or of a row of no proposal) of the other machine `machine`, from this machine's screen: carried there (`POST /agent-messages/deck/decide`) and written in that machine's book, which holds the proposal and the tab that put it forward. Nothing is kept for later: a machine that does not answer is a 504 and nothing is written"
+    request_body:
+      type: object
+      properties:
+        kind:     { type: string, enum: [decide, entry, withdraw, confirm], description: "decide the whole proposal, decide one entry, take the proposal back, confirm a row of no proposal" }
+        book:     { type: string }
+        proposal: { type: integer, nullable: true }
+        entry:    { type: integer, nullable: true }
+        item:     { type: integer, nullable: true }
+        note:     { type: string, nullable: true, description: "the sentence the operator wrote with the decision (empty or left out: none)" }
+      required: [kind, book]
+    response:
+      type: object
+      properties:
+        ok:      { type: boolean }
+        machine: { type: string, description: "the machine that wrote it" }
+        settled: { type: integer }
+        left:    { type: integer }
+        taken:   { type: integer }
+        told:    { type: array, items: { type: string } }
+        item:    { type: object }
+      required: [ok, machine]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "under /deck/operator/, closed to the tabs by the guard"
+      - "a machine that is not in agent_message_peers is 404 deck_unknown_machine; one that does not answer is 504 deck_peer_no_answer (params machine, sent: whether the call left, why) and nothing is written; one whose version has no door for the decision is 409 deck_peer_version_old"
+      - "what the other machine refuses it answers as that machine gave it: the same status and the same code, sentence and rows (deck_not_found, deck_refused, deck_peer_not_trusted, deck_peer_unverified, deck_peer_book_not_given)"
     implementation: backend/routes/deck_operator.py
 
   - method: POST

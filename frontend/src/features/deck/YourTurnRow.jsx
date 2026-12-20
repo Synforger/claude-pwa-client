@@ -3,6 +3,7 @@
 // about. The drawer holds what the row says and the one button that decides by the recommendation, the operator's own write, which also finishes
 // a row only a human's answer can finish; an answer other than the recommendation is said in the conversation.
 
+import { machineLabel } from './agentNames.js'
 import { refusedEntries, refusedLine } from './refusedRows.js'
 import { useState } from 'react'
 import { DeckApiError, postAnswer } from './deckApi.js'
@@ -15,7 +16,7 @@ import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf, rowOf } from './yourTurnRow.js'
 
 // The words of a failure for the screen. The backend's own sentence names the tab that is gone, and a tab's id is not for the operator's eyes.
-const SCREEN_WORDS = { deck_tab_gone: 'deck.error_tab_gone' }
+const SCREEN_WORDS = { deck_tab_gone: 'deck.error_tab_gone', deck_peer_version_old: 'deck.error_peer_version_old' }
 
 /** A failure in the operator's words. `titleOf(item, entry)` (when the screen can give the title of a row) turns a refusal of a decision into one line for each
  *  row it is about, never the commands the backend's own sentence tells a tab. */
@@ -23,7 +24,9 @@ export const errorText = (error, t, titleOf = null) => {
   if (!(error instanceof DeckApiError) || error.code === 'network') return t('deck.error_network')
   const refused = titleOf ? refusedEntries(error, t) : []
   if (refused.length) return refused.map((one) => refusedLine(one, titleOf, t)).join('\n')
-  return SCREEN_WORDS[error.code] ? t(SCREEN_WORDS[error.code]) : error.message
+  // The other machine does not answer: the card says so (with the machine) and that nothing was written; a call that left may have been written there, which a new read shows
+  if (error.code === 'deck_peer_no_answer') return t(error.params?.sent ? 'deck.error_peer_no_answer_sent' : 'deck.error_peer_no_answer', { machine: error.params?.machine ? machineLabel(error.params.machine) : '' })
+  return SCREEN_WORDS[error.code] ? t(SCREEN_WORDS[error.code], { machine: machineLabel(error.params?.machine) }) : error.message
 }
 
 export default function YourTurnRow({ entry, tab, today, t }) {

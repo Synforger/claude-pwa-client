@@ -3,7 +3,7 @@
 
 import { useMemo, useSyncExternalStore } from 'react'
 import { getSnapshot as getDeckSnapshot, subscribe as subscribeDeck } from './deckState.js'
-import { flatBooks, machineNames, resolveTier, splitBooks } from './splitScope.js'
+import { agentChoices, flatBooks, machineNames, resolveScope, splitBooks } from './splitScope.js'
 import { useSplit } from './splitState.js'
 import { useBoard } from './useBoard.js'
 
@@ -13,7 +13,7 @@ export function useSplitScope() {
   const { split } = useSplit()
   const names = machineNames(peers)
   const scope = useMemo(
-    () => resolveTier(split.tier, flatBooks(splitBooks(books, machines, split, names.length > 0 ? names : machines.map((block) => block.machine)))),
+    () => resolveScope(split, flatBooks(splitBooks(books, machines, split, names.length > 0 ? names : machines.map((block) => block.machine))), agentChoices(books, machines)),
     [books, machines, split, names],
   )
   return { split, names, scope, kinds }

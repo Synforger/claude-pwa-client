@@ -41,8 +41,8 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
     await Promise.all([home?.stop(), company?.stop()])
   })
 
-  async function open(browser, width, seat) {
-    const context = await browser.newContext({ baseURL: home.baseURL, locale: 'ja-JP', viewport: { width, height: HEIGHT } })
+  async function open(browser, width, seat, options = {}) {
+    const context = await browser.newContext({ baseURL: home.baseURL, locale: 'ja-JP', viewport: { width, height: HEIGHT }, ...options })
     const page = await context.newPage()
     await openClient(page, { sid: SID })
     await byId(page, 'deck-open-button').click()
@@ -103,7 +103,9 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
   }
 
   test('a machine whose tailnet record says it sleeps is one line with the time it was last seen and none of its rows', async ({ browser }, testInfo) => {
-    const { page, context } = await open(browser, 1280, 'your_turn')
+    // In WebKit the app's service worker answers the screen's requests itself and a route of the page does not see them, so the
+    // made answer reached no screen there: the worker is blocked for it (as in permission-window and deck-sheet)
+    const { page, context } = await open(browser, 1280, 'your_turn', { serviceWorkers: 'block' })
     await page.route('**/deck/operator/your-turn**', async (route) => {
       const real = await (await route.fetch()).json()
       const own = real.open.filter((entry) => !entry.item.machine)

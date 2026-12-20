@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 //
-// The three choices every screen is split by (machine, company or personal, tier): what the bar offers, that each choice reaches the list, the kanban, the gantt and the
+// The four choices every screen is split by (agent, machine, company or personal, tier): what the bar offers, that each choice reaches the list, the kanban, the gantt and the
 // calendar (the days of its tasks and its events), that a row of another machine is read here and opened there, and that what was chosen stays on the device.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { render, cleanup, fireEvent, screen, act, within } from '@testing-library/react'
@@ -61,6 +61,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
+const AGENT = 'deck-task-split-agent'
 const MACHINE_CHOICE = 'deck-task-split-machine'
 const KIND = 'deck-task-split-kind'
 const TIER = 'deck-task-split-tier'
@@ -84,16 +85,42 @@ async function show(view = 'list') {
 }
 
 describe('what the bar offers', () => {
-  it('is three choices, each with "All": the machines (this one and each other), the books (company, personal) and the tiers ("and below", and "only" for a tier with tiers below it)', async () => {
+  it('is four choices, each with "All", in the order agent, machine, books, tier: the agents by their names, the machines (this one and each other), the books (company, personal) and the tiers ("and below", and "only" for a tier with tiers below it)', async () => {
     await show()
+    expect([...screen.getByTestId('deck-task-split').querySelectorAll('select')].map((node) => node.dataset.testid)).toEqual([AGENT, MACHINE_CHOICE, KIND, TIER])
+    expect(labels(AGENT)).toEqual(['All', 'Alpha', 'Gamma'])
     expect(labels(MACHINE_CHOICE)).toEqual(['All', 'This machine', MACHINE])
     expect(labels(KIND)).toEqual(['All', 'Company', 'Personal'])
-    // two agents hold rows, so a tier's name has its agent in front and each agent's own folder is a choice
+    // two agents hold rows, so a tier's name has its agent's name (never its id) in front and each agent's own folder is a choice
     expect(labels(TIER)).toEqual([
-      'All', 'agent_a and below', 'agent_a only', 'agent_a · AP and below', 'agent_a · AP only', 'agent_a · AP / Client and below', 'agent_a · AP / Deck and below',
-      'company_agent and below', 'company_agent only', 'company_agent · Guard and below',
+      'All', 'Alpha and below', 'Alpha only', 'Alpha · AP and below', 'Alpha · AP only', 'Alpha · AP / Client and below', 'Alpha · AP / Deck and below',
+      'Gamma and below', 'Gamma only', 'Gamma · Guard and below',
     ])
-    for (const id of [MACHINE_CHOICE, KIND, TIER]) expect(screen.getByTestId(id).value).toBe('all')
+    for (const id of [AGENT, MACHINE_CHOICE, KIND, TIER]) expect(screen.getByTestId(id).value).toBe('all')
+    expect(screen.getByTestId('deck-task-split').textContent).not.toMatch(/agent_a|agent_b|company_agent/)
+  })
+
+  it('offers only the chosen agent\'s tiers, and the rows of that agent only; every agent\'s again with "All"', async () => {
+    await show()
+    pick(AGENT, 'company_agent')
+    expect(values(TIER)).toEqual(['all', `below:${COMPANY_TIER.replace(/tiers\/Guard$/, 'normal')}`, `only:${COMPANY_TIER.replace(/tiers\/Guard$/, 'normal')}`, `below:${COMPANY_TIER}`])
+    expect(shown.books()).toEqual(['company'])
+    expect(screen.getByTestId('deck-list-book').textContent).toContain('Guard task')
+    // with an agent chosen, its tiers are named without it (it is said by the choice)
+    expect(labels(TIER)).toContain('Guard and below')
+    pick(AGENT, 'all')
+    expect(values(TIER)).toContain(`below:${TIER_DECK}`)
+  })
+
+  it('shows "All" again for an agent no row stands under any more, and lets every row through', async () => {
+    await show()
+    pick(AGENT, 'company_agent')
+    api.fetchItems.mockResolvedValue({ ...ITEMS, books: [ITEMS.books[0]] })
+    cleanup()
+    render(<TaskSeat />)
+    await screen.findAllByTestId('deck-list-book')
+    expect(screen.getByTestId(AGENT).value).toBe('all')
+    expect(shown.books()).toEqual(['personal', `${MACHINE}/personal`])
   })
 
   it('offers the tiers of the rows the first two steps let through: the company\'s tier is not among the personal books\' tiers', async () => {
@@ -161,6 +188,15 @@ describe('the machine and the kind', () => {
   })
 })
 
+describe('the machine headings of the kanban', () => {
+  it('stand over the cards of each machine, this one first, while every machine is chosen, and leave when one machine is', async () => {
+    await show('kanban')
+    expect(screen.getAllByTestId('deck-machine-heading').map((node) => node.textContent)).toEqual(['work', MACHINE])
+    pick(MACHINE_CHOICE, 'here')
+    expect(screen.queryAllByTestId('deck-machine-heading')).toHaveLength(0)
+  })
+})
+
 describe('the tier', () => {
   it('"and below" takes the tier and the tiers below it, "only" the rows that tier itself holds', async () => {
     await show('kanban')
@@ -210,13 +246,13 @@ describe('what is chosen', () => {
     pick(MACHINE_CHOICE, 'here')
     pick(KIND, 'company')
     pick(TIER, `below:${COMPANY_TIER}`)
-    expect(JSON.parse(localStorage.getItem(LS_DECK_SPLIT))).toEqual({ machine: 'here', kind: 'company', tier: `below:${COMPANY_TIER}` })
+    expect(JSON.parse(localStorage.getItem(LS_DECK_SPLIT))).toEqual({ agent: 'all', machine: 'here', kind: 'company', tier: `below:${COMPANY_TIER}` })
     cleanup()
     render(<CalendarSeat />)
     await screen.findByTestId('deck-calendar-split')
     expect(screen.getByTestId('deck-calendar-split-machine').value).toBe('here')
     expect(screen.getByTestId('deck-calendar-split-kind').value).toBe('company')
-    expect(getSplit()).toEqual({ machine: 'here', kind: 'company', tier: `below:${COMPANY_TIER}` })
+    expect(getSplit()).toEqual({ agent: 'all', machine: 'here', kind: 'company', tier: `below:${COMPANY_TIER}` })
   })
 
   it('shows "All" again for a machine or a tier that is gone, and lets every row through', async () => {

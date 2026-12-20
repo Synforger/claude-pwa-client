@@ -12,11 +12,13 @@ from typing import Any, Callable, TypeVar
 
 from fastapi import APIRouter, Query, Request, Response
 
+from backend._common import config as _config
 from backend._common.errors import raise_error
 from backend._common.local_door import LOCAL_ONLY_MESSAGE, from_this_machine_or_its_screen
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, notice_sender, peer_books, proposal_conversation, row_conversation, tab_opener
+from backend.deck.doors.agent_names import agent_names, machine_display_name
+from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, decision_door, notice_sender, peer_books, peer_carry, proposal_conversation, row_conversation, tab_opener
 from backend.deck.doors.changes_view import read_changes
 from backend.deck.doors.caller import OPERATOR_WRITER
 from backend.deck.doors.book_picture import book_picture
@@ -29,13 +31,13 @@ from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.refused import Refused
 from backend.deck.rules.question_rules import waits_on_operator
 from backend.deck.rules.source_key import split_source_key
-from backend.deck.service import item_service, proposal_service, read_service, review_service
+from backend.deck.service import item_service, read_service, review_service
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, State
 from backend._generated.http_endpoints import (
-    PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorChangesSeenRequest, PostDeckOperatorConfirmRequest,
+    PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorPeersMachineDecideRequest, PostDeckOperatorChangesSeenRequest, PostDeckOperatorConfirmRequest,
     PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest,
     PostDeckOperatorProposalsBookProposalDecideRequest, PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRequest,
     PostDeckOperatorProposalsBookProposalWithdrawRequest)
@@ -110,6 +112,11 @@ async def get_books(request: Request) -> dict:
             "books": [{"name": book.name, "boundary": book.boundary} for book in declared.books]}
 
 
+def _names() -> dict[str, Any]:
+    """This machine's name and the name the operator reads for it, and its table of agent names, which the screen writes the agents of a tier id by (the other machines' tables are in `peer_agents`)."""
+    return {"machine": _config.MACHINE_NAME, "machine_display_name": machine_display_name(), "agents": agent_names()}
+
+
 @router.get("/deck/operator/your-turn")
 async def get_your_turn(request: Request, book: str | None = None) -> dict:
     """What waits for the operator in the books, what they answered, and the rows to confirm."""
@@ -119,7 +126,7 @@ async def get_your_turn(request: Request, book: str | None = None) -> dict:
                                       peer_books.read(peer_books.PEER_YOUR_TURN_PATH))
     merged = peer_books.merge_your_turn(own, found)
     # which of the books is the company's and which personal, so that the screen splits what it read by it (the rows of another machine are personal: only such books leave it)
-    return {**merged, "book_kinds": {declaration.name: declaration.kind for declaration in _declared(None)}}
+    return {**merged, "book_kinds": {declaration.name: declaration.kind for declaration in _declared(None)}, **_names()}
 
 
 @router.get("/deck/operator/changes")
@@ -150,7 +157,7 @@ async def get_items(request: Request, book: str | None = None) -> dict:
     _from_the_operators_screen(request)
     books = await asyncio.to_thread(_read_books, book)
     pictures, found = await asyncio.gather(asyncio.to_thread(_book_pictures, books), peer_books.read(peer_books.PEER_ITEMS_PATH))
-    return peer_books.merge_items({"ok": True, "today": date.today().isoformat(), "books": pictures}, found)
+    return {**peer_books.merge_items({"ok": True, "today": date.today().isoformat(), "books": pictures}, found), **_names()}
 
 
 @router.get("/deck/operator/items/{book}/{item}/record")
@@ -204,12 +211,7 @@ async def post_withdraw_proposal(request: Request, book: str, proposal: int, bod
     the operator wrote with it (a line of the record of each row it took back)."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    if await asyncio.to_thread(proposal_service.get_proposal, database, proposal) is None:
-        raise_error(404, "deck_not_found", "その提案はありません", proposal=proposal)
-    taken = await _write(declaration, lambda: proposal_service.withdraw_noted(database, OPERATOR_WRITER, proposal, note=body.note if body else None))
-    alive = tuple(notice for notice in taken.notices if notice_sender.tab_for(notice.to) is not None)
-    told = notice_sender.tell(declaration.name, database, alive)
-    return {"ok": True, "taken": taken.taken, "told": told}
+    return await decision_door.withdraw(declaration, database, OPERATOR_WRITER, proposal, body.note if body else None)
 
 
 @router.get("/deck/operator/outlook")
@@ -266,8 +268,7 @@ async def post_confirm(request: Request, body: PostDeckOperatorConfirmRequest) -
     """The operator confirms a provisional row: it moves to todo."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, body.book)
-    await _write(declaration, lambda: item_service.move_state(database, OPERATOR_WRITER, body.item_id, State.TODO))
-    return {"ok": True, "item": await _in_thread(_row, declaration, database, body.item_id)}
+    return await decision_door.confirm_row(declaration, database, OPERATOR_WRITER, body.item_id)
 
 
 @router.post("/deck/operator/proposals/{book}/{proposal}/decide")
@@ -276,9 +277,7 @@ async def post_decide_proposal(request: Request, book: str, proposal: int, body:
     operator wrote with it is kept in the record of each row it settled and told to the tab that put the proposal forward."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    decision = await _write(declaration, lambda: proposal_service.decide(database, OPERATOR_WRITER, proposal, book=declaration.name, note=body.note if body else None))
-    told = notice_sender.tell(declaration.name, database, decision.notices)
-    return {"ok": True, "settled": decision.settled, "left": decision.left, "told": told}
+    return await decision_door.decide(declaration, database, OPERATOR_WRITER, proposal, body.note if body else None)
 
 
 @router.post("/deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm")
@@ -287,9 +286,15 @@ async def post_confirm_entry(request: Request, book: str, proposal: int, entry: 
     """The operator decides one entry of a proposal (with the sentence they wrote, when they wrote one)."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    decision = await _write(declaration, lambda: proposal_service.decide_entry(database, OPERATOR_WRITER, proposal, entry, book=declaration.name, note=body.note if body else None))
-    told = notice_sender.tell(declaration.name, database, decision.notices)
-    return {"ok": True, "settled": decision.settled, "left": decision.left, "told": told}
+    return await decision_door.decide_entry(declaration, database, OPERATOR_WRITER, proposal, entry, body.note if body else None)
+
+
+@router.post("/deck/operator/peers/{machine}/decide")
+async def post_decide_on_peer(request: Request, machine: str, body: PostDeckOperatorPeersMachineDecideRequest) -> dict:
+    """The operator's decision of a proposal (or of a row of no proposal) of the other machine `machine`, carried there and written in its book (`peer_carry.py`): that machine holds the
+    proposal and the tab that put it forward, so it writes the decision and tells the tab. A machine that does not answer is a 504 `deck_peer_no_answer` and nothing is written or kept."""
+    _from_the_operators_screen(request)
+    return await peer_carry.carry(machine, body.kind, book=body.book, proposal=body.proposal, entry=body.entry, item=body.item, note=body.note)
 
 
 @router.post("/deck/operator/items")

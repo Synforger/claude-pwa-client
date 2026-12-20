@@ -124,6 +124,8 @@ PEER_OUTBOX_DIR = DATA_DIR / "peer_outbox"
 SEEN_MESSAGE_IDS_PATH = DATA_DIR / "seen_message_ids.json"
 # The operator's words this machine carried to another machine, one `<message id>.json` each, for that machine to ask back.
 PEER_SAID_DIR = DATA_DIR / "peer_said"
+# The operator's decisions of a proposal this machine carried to another machine (`backend/peers/decided_store.py`), one `<decision id>.json` each, for that machine to ask back.
+PEER_DECIDED_DIR = DATA_DIR / "peer_decided"
 # The send keys (`Idempotency-Key`) the backend typed, one `<sid>\t<key>` per line, so that a send posted again after a
 # restart is not typed a second time. Written by backend/terminal/sent_keys_store.py.
 SENT_KEYS_PATH = DATA_DIR / "sent_keys.txt"

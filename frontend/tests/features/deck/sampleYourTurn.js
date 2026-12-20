@@ -146,6 +146,9 @@ export const CHANGES = [
 
 export const SAMPLE_RESPONSE = {
   ok: true,
+  machine: 'work',
+  agents: { agent_a: 'Alpha', agent_b: 'Beta', company_agent: 'Gamma' },
+  peer_agents: {},
   open: [QUESTION, DECISION],
   answered: [ANSWERED],
   proposals: [PROPOSAL],

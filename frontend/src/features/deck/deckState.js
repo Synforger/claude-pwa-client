@@ -4,6 +4,7 @@
 
 import { createStore } from '../../state/_store.js'
 import { takeBundle, takeEntry } from './proposalData.js'
+import { resetAgentNames, takeAgentNames } from './agentNames.js'
 import { EMPTY_TURN, kindsOf, mergeRead, moveToAnswered, peersOf } from './yourTurnData.js'
 
 const INITIAL = {
@@ -35,6 +36,7 @@ export function applyDeckFrame(data) {
 
 /** A read of the books named (null = all) came back, asked for when the books stood at `revisions`. */
 export function applyRead(books, revisions, response) {
+  takeAgentNames(response)
   store.setState((prev) => ({
     ...prev,
     loaded: true,
@@ -83,5 +85,6 @@ export function applyChangesSeen(lines) {
 
 /** Forget everything (a test starts from the same place). */
 export function resetDeck() {
+  resetAgentNames()
   store.setState(INITIAL)
 }

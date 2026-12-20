@@ -19,7 +19,7 @@ import { PRIORITY, chooseDisplay } from '../../../src/features/deck/displayState
 import { TURN_PROPOSALS, getSnapshot as getSeats, resetSeats } from '../../../src/features/deck/seatState.js'
 import { chooseSplit } from '../../../src/features/deck/splitState.js'
 import { setSessions } from '../../../src/state/sessions.js'
-import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
+import { AGENT_NAMES, ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
 import { PROVISIONAL_GOAL, REAL_GOAL, REAL_ITEMS_RESPONSE, STANDING_GOAL, STANDING_PROJECT, WAITING } from './sampleRealBoard.js'
 
 beforeEach(() => {
@@ -54,7 +54,7 @@ const DECK_TITLES = ['Ship Deck', 'Deck core', 'Tables and rules', 'Maybe a map 
 const narrowTo = (tier) => act(() => chooseSplit({ tier: `below:agent_a:${tier}` }))
 
 const respondWith = (items, links = [], advice = {}) => api.fetchItems.mockResolvedValue({
-  ok: true, today: TODAY, books: [{ name: 'personal', items, links, health_advice: advice }],
+  ok: true, today: TODAY, agents: AGENT_NAMES, books: [{ name: 'personal', items, links, health_advice: advice }],
 })
 
 async function show() {
@@ -121,8 +121,8 @@ describe('the tree', () => {
     act(() => resetBoard())
     respondWith(PERSONAL_ITEMS.map((item) => (item.id === 10 ? { ...item, assignee: 'agent_b:tiers/Home' } : item)))
     await show()
-    expect(textOf('Widget on the lock screen', 'deck-list-tier-tag')).toBe('agent_b · Home')
-    expect(textOf('Tables and rules', 'deck-list-tier-tag')).toBe('agent_a · AP / Deck')
+    expect(textOf('Widget on the lock screen', 'deck-list-tier-tag')).toBe('Beta · Home')
+    expect(textOf('Tables and rules', 'deck-list-tier-tag')).toBe('Alpha · AP / Deck')
   })
 
   it('opens the subtasks of a task with the fold on their line, and folds them again', async () => {

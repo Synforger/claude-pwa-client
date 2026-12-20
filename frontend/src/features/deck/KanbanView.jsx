@@ -17,6 +17,8 @@ import KanbanMoveDialog from './KanbanMoveDialog.jsx'
 import { ListContext } from './ListContext.js'
 import { bookFacts } from './listStats.js'
 import { taskEntries } from './taskEntries.js'
+import MachineHeading, { useMachineHeadings } from './MachineHeading.jsx'
+import { flatBooks, machineNames } from './splitScope.js'
 import { hasSeveralAgents } from './tierId.js'
 import { useBoard } from './useBoard.js'
 import { useCardMove } from './useCardMove.js'
@@ -33,7 +35,8 @@ export default function KanbanView() {
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
   // `books` are this machine's and the other machines' rows the split lets through, in one list (a row of another machine is read here, opened there and never moved here)
   const { shown: books, scope, showClosed, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks, machines, peers)
-  const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
+  const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: allBooks, machines })), [allBooks, machines])
+  const headings = useMachineHeadings(machineNames(peers))
   const { pressed, toggle } = useFolds()
   const paneRef = useRef(null)
   const scrollRef = useRef(null)
@@ -77,12 +80,15 @@ export default function KanbanView() {
         <div className="deck-kanban-scroll" ref={scrollRef}>
           <div className="deck-kanban-board" data-testid="deck-kanban-board">
             <KanbanHeads columns={board.columns} showClosed={showClosed} t={t} />
-            {books.map((book) => {
+            {books.map((book, at) => {
               const bands = board.bands.filter((band) => band.book === book.name)
               if (bands.length === 0) return null
+              // the first book of a machine that has a card has the machine's name over it (every machine chosen)
+              const first = headings.show && !books.slice(0, at).some((other) => (other.machine || null) === (book.machine || null) && board.bands.some((band) => band.book === other.name))
               const shared = { t, today, withAgent, facts: bookFacts(book), advice: book.health_advice || {} }
               return (
                 <ListContext.Provider key={book.name} value={shared}>
+                  {first && <MachineHeading machine={book.machine || null} t={t} />}
                   <div className="deck-kanban-book" data-testid="deck-kanban-book" data-book={book.name}>
                     {severalBooks && <div className="deck-group-title">{book.name}</div>}
                     {bands.map((band) => (

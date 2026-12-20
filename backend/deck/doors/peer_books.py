@@ -23,6 +23,7 @@ from typing import Any
 
 from backend._common import config as _config
 from backend.peers import peer_health, peer_health_store
+from backend.deck.doors.agent_names import machine_name_of, table_of
 from backend.peers.peer_call import PEER_LIST_TIMEOUT_SEC, call_peer
 
 PEER_YOUR_TURN_PATH = "/agent-messages/deck/your-turn"
@@ -45,11 +46,14 @@ class PeerRead:
     down: dict[str, dict] = field(default_factory=dict)
 
     def meta(self) -> dict[str, Any]:
-        """The fields the screen's answer carries about the other machines."""
-        return {"peer_machines": list(self.names), "peer_unreachable": list(self.down), "peer_down": dict(self.down)}
+        """The fields the screen's answer carries about the other machines: who is down and why, and each machine's table of agent names and the name it gave for itself (`agent_names.py`)."""
+        return {"peer_machines": list(self.names), "peer_unreachable": list(self.down), "peer_down": dict(self.down),
+                "peer_agents": {machine: table_of(body.get("agents")) for machine, body in self.answers.items()},
+                "peer_machine_names": {machine: shown for machine, body in self.answers.items() if (shown := machine_name_of(body.get("machine_display_name")))}}
 
 
-def _down_of(record: dict | None) -> dict:
+def down_of(record: dict | None) -> dict:
+    """Why a machine does not answer, from the record of the watch: `{reason: asleep | backend_stopped, last_seen}` (`peer_carry.py` tells the screen the same)."""
     tailnet = (record or {}).get("tailnet") or {}
     if tailnet.get("online") is False:
         seen = tailnet.get("last_seen")
@@ -61,10 +65,10 @@ async def _ask(name: str, peer: dict, path: str) -> tuple[str, dict | None, dict
     """→ (machine, its picture or None, why it gave none or None)."""
     record = peer_health_store.get(name)
     if record is not None and record.get("ok") is False:
-        return name, None, _down_of(record)
+        return name, None, down_of(record)
     reply = await call_peer(name, peer, path, timeout=PEER_LIST_TIMEOUT_SEC)
     if reply.status is None:
-        return name, None, _down_of(await peer_health.record_reply(name, peer, reply))
+        return name, None, down_of(await peer_health.record_reply(name, peer, reply))
     if reply.status != 200 or reply.body.get("ok") is not True:
         return name, None, {"reason": NOT_GIVEN, "last_seen": None}
     return name, reply.body, None
@@ -131,8 +135,17 @@ def talk_to_proposal_url(machine: str, book: str, proposal: int, summary: str | 
     return f"{base}/?{urllib.parse.urlencode(query)}"
 
 
+def _problems_of(entry: dict) -> dict:
+    """What the other machine says deciding the entry would be refused for now (`problems`, a list of codes): kept when it is well formed, so that the screen marks the entry as it does
+    one of its own; nothing for a machine of an older version that does not say (the entry is then shown as before, with no mark)."""
+    found = entry.get("problems")
+    if isinstance(found, list) and all(isinstance(code, str) for code in found):
+        return {"problems": found}
+    return {}
+
+
 def _bundles(machine: str, bundles: object) -> list[dict]:
-    """The proposals the other machine gave that are well formed, each marked with the machine (and, with an id, the page of its conversation there), its entries' rows marked as that machine's rows."""
+    """The proposals the other machine gave that are well formed (an entry's `problems` is read when it is a list of codes, and the bundle's `blocked` is counted here from them, so a machine of an older version that gives none has no mark), each marked with the machine (and, with an id, the page of its conversation there), its entries' rows marked as that machine's rows."""
     taken: list[dict] = []
     for bundle in bundles if isinstance(bundles, list) else []:
         if not isinstance(bundle, dict) or not isinstance(bundle.get("book"), str) or not isinstance(bundle.get("entries"), list):
@@ -141,10 +154,12 @@ def _bundles(machine: str, bundles: object) -> list[dict]:
         for entry in bundle["entries"]:
             item = _row_of(machine, entry.get("item")) if isinstance(entry, dict) else None
             if item is not None and isinstance(entry.get("path"), list):
-                entries.append({**entry, "item": item})
+                entries.append({**{name: value for name, value in entry.items() if name != "problems"}, "item": item, **_problems_of(entry)})
         if not entries:
             continue
-        marked = {**bundle, "machine": machine, "entries": entries}
+        marked = {**{name: value for name, value in bundle.items() if name != "blocked"}, "machine": machine, "entries": entries}
+        if any("problems" in entry for entry in entries):
+            marked["blocked"] = sum(1 for entry in entries if entry.get("problems"))
         marked.pop("talk_url", None)
         if isinstance(bundle.get("id"), int):
             marked["talk_url"] = talk_to_proposal_url(machine, bundle["book"], bundle["id"], bundle.get("summary") if isinstance(bundle.get("summary"), str) else None)

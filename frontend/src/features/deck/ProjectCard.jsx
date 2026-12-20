@@ -18,7 +18,7 @@ export default function ProjectCard({ node, children }) {
   const { t, withAgent, facts } = book
   const { item } = node
   const owner = parseTierId(item.owner)
-  const ownerLabel = owner ? tierLabel(owner, { withAgent }) : ''
+  const ownerLabel = owner ? tierLabel(owner, { withAgent, machine: item.machine || null }) : ''
   const tasks = progressOf(item, facts, 'task')
   const { estimate, actual } = totalsOf(item, facts)
   return (

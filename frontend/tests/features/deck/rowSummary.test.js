@@ -1,11 +1,17 @@
 // What a row of "your turn" says it asks and why, in sentences made from the row alone: who asks, from where in the work, the conclusion, the recommendation,
 // the candidates, the days, why and the words it was asked in; a part the row has no value for leaves its sentence out, and the sentence that says what it asks is always there.
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach } from 'vitest'
+import { resetAgentNames, takeAgentNames } from '../../../src/features/deck/agentNames.js'
 import ja from '../../../src/i18n/ja.json'
 import en from '../../../src/i18n/en.json'
 import { summaryLines } from '../../../src/features/deck/rowSummary.js'
 import { rowOf } from '../../../src/features/deck/yourTurnRow.js'
+import { AGENT_NAMES } from './sampleBoard.js'
 import { OPEN_TALK, QUESTION, TASK_QUESTION } from './sampleYourTurn.js'
+
+// the names the agents' ids are written as (the table the backend gives with every picture)
+beforeEach(() => takeAgentNames({ agents: AGENT_NAMES }))
+afterEach(() => resetAgentNames())
 
 const tOf = (words) => (key, params = {}) => String(words[key] ?? key).replace(/\{(\w+)\}/g, (_, name) => String(params[name] ?? ''))
 const tJa = tOf(ja)
@@ -40,7 +46,7 @@ describe('the sentences of a row', () => {
     const bare = rowOf({ item: { ...OPEN_TALK.item, due: null, owner: 'agent_a:normal' }, path: OPEN_TALK.path }, TODAY)
     const lines = summaryLines(bare, tEn)
     expect(lines.map((line) => line.name)).toEqual(['ask'])
-    expect(lines[0].text).toBe("agent_a asks 'How should the week look on a phone?' within Ship Deck › Deck core › Tables and rules.")
+    expect(lines[0].text).toBe("Alpha asks 'How should the week look on a phone?' within Ship Deck › Deck core › Tables and rules.")
   })
 })
 

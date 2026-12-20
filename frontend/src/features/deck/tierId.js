@@ -4,6 +4,7 @@
 // the order of the tiers (the tree's order, a parent before its children), are decided here and nowhere else. No screen, no request.
 
 import { tierFolders } from '../session-drawer/folderTree.js'
+import { agentName } from './agentNames.js'
 
 const SEPARATOR = ':'
 const NORMAL_TIER = 'normal'
@@ -82,11 +83,15 @@ export function orderTiers(tiers, open) {
   return [...sorted.filter((tier) => isUnder(tier, open)), ...sorted.filter((tier) => !isUnder(tier, open))]
 }
 
-/** The name of a tier on the screen: `AP / Deck`, the agent's id for its own folder, and the agent in front only when `withAgent` (several agents). */
-export function tierLabel(tier, { withAgent }) {
-  if (tier.names.length === 0) return tier.agent
+/**
+ * The name of a tier on the screen: `AP / Deck`, the agent's name (not its id: agentNames.js) for its own folder, and the agent's name in front only when `withAgent` (several agents).
+ * `machine` is the machine the tier is of when it is another machine's (whose table names its agents).
+ */
+export function tierLabel(tier, { withAgent, machine = null }) {
+  const agent = agentName(tier.agent, { machine })
+  if (tier.names.length === 0) return agent
   const name = tier.names.join(NAME_SEPARATOR)
-  return withAgent ? `${tier.agent}${AGENT_SEPARATOR}${name}` : name
+  return withAgent ? `${agent}${AGENT_SEPARATOR}${name}` : name
 }
 
 /** Whether the rows of the books are assigned to the tiers of more than one agent: only then is an agent's id put in front of a tier's name. */

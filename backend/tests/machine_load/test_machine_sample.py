@@ -87,6 +87,46 @@ def test_the_real_machine_is_measured(monkeypatch):
     assert read_cwds([os.getpid()]) == {os.getpid(): os.getcwd()}
 
 
+
+@pytest.mark.skipif(not sys.platform.startswith("linux"), reason="`/proc/<pid>/environ` is read on Linux")
+def test_the_real_linux_machine_reads_a_tab_from_a_process_s_environment(monkeypatch):
+    monkeypatch.delenv("CPC_LOAD_SAMPLE_FILE", raising=False)
+    child = subprocess.Popen(["sleep", "30"], env={**os.environ, "PWA_SID": "ses_linux", "PWA_PARENT_SID": "ses_head"})
+    try:
+        row = next(row for row in read_sample().processes if row.pid == child.pid)
+    finally:
+        child.kill()
+        child.wait()
+    assert (row.tab, row.parent_tab, row.command) == ("ses_linux", "ses_head", "sleep 30")
+
+
+def _proc(tmp_path, environments: dict[int, bytes]):
+    for pid, raw in environments.items():
+        (tmp_path / str(pid)).mkdir()
+        (tmp_path / str(pid) / "environ").write_bytes(raw)
+    return tmp_path
+
+
+def test_linux_s_environments_are_read_from_proc_in_the_shape_ps_e_gives(tmp_path):
+    proc = _proc(tmp_path, {100: b"HOME=/srv/home\0PWA_SID=ses_real\0PWA_PARENT_SID=ses_parent\0",
+                            4242: b"LANG=C\0NOTE=two\nlines\0"})
+    claude, chrome = processes_of(TABLE, COMMANDS, machine_sample.environments_of_proc(COMMANDS, proc))
+    assert (claude.tab, claude.parent_tab) == ("ses_real", "ses_parent")
+    assert claude.command == 'claude --settings {"a": "PWA_SID=ses_fake"}'      # the arguments are not the environment
+    assert chrome.tab is None                                                    # `PWA_SID=` in its arguments is not one
+    assert machine_sample.environments_of_proc(COMMANDS, proc).splitlines()[2] == "4300 /bin/sleep 600"   # none to read
+
+
+def test_linux_reads_proc_and_runs_no_ps_e(mac, monkeypatch, tmp_path):
+    monkeypatch.setattr(machine_sample.sys, "platform", "linux")
+    monkeypatch.setattr(machine_sample, "PROC_ROOT", _proc(tmp_path, {7: b"PWA_SID=ses_proc\0"}))
+    mac.ps = " 7 1 7 1.0 100 00:05 python3\n"
+    monkeypatch.setattr(machine_sample, "_output", lambda command, *_a, **_k: (
+        mac.ran.append(command) or (" 7 python3 -m x\n" if command[-1] == "pid=,command=" else mac.ps)))
+    assert [row.tab for row in read_sample().processes] == ["ses_proc"]
+    assert not any("-axEww" in command for command in mac.ran)
+
+
 # --- the memory pressure level is read by a system call, and `ps` that runs out of time ---
 
 @pytest.fixture

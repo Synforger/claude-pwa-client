@@ -16,9 +16,9 @@ export function holderOf(item, tier) {
   return tier ? { kind: 'tier', tier } : null
 }
 
-/** The words of a holder: "You" (`deck.assignee_operator`), the person's name, or the tier's name (the agent in front only when `withAgent`). */
-export function holderText(holder, { t, withAgent }) {
+/** The words of a holder: "You" (`deck.assignee_operator`), the person's name, or the tier's name (the agent in front only when `withAgent`; `machine` is the machine of a row of another machine, whose table names its agents). */
+export function holderText(holder, { t, withAgent, machine = null }) {
   if (holder.kind === 'operator') return t('deck.assignee_operator')
   if (holder.kind === 'person') return holder.name
-  return tierLabel(holder.tier, { withAgent })
+  return tierLabel(holder.tier, { withAgent, machine })
 }

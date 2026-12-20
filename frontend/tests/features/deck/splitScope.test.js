@@ -2,7 +2,7 @@
 // through, the tier the third takes (a tier "and below" or "only" that tier), what a row of another machine is, and the books of several machines in one list.
 import { describe, it, expect } from 'vitest'
 import {
-  ALL, BELOW, COMPANY, HERE, NO_SPLIT, ONLY, PERSONAL, flatBooks, kindOfBook, machineBookName, machineChoice, parseTierChoice, readSplit, resolveTier, rowStays, shownBooks, splitBooks, tierChoiceOf,
+  ALL, BELOW, COMPANY, HERE, NO_SPLIT, ONLY, PERSONAL, agentChoice, agentChoices, flatBooks, kindOfBook, machineBookName, machineChoice, parseTierChoice, readSplit, resolveScope, resolveTier, rowStays, shownBooks, splitBooks, tierChoiceOf,
 } from '../../../src/features/deck/splitScope.js'
 import { isInScope, parseTierId, tierResolver } from '../../../src/features/deck/tierId.js'
 import { TIER_CLIENT, TIER_DECK, row } from './sampleBoard.js'
@@ -22,9 +22,11 @@ describe('what a saved choice is read as', () => {
   })
 
   it('takes each step only when it has the right shape, and the others stay "all"', () => {
-    expect(readSplit({ machine: 'home', kind: COMPANY, tier: tierChoiceOf(ONLY, TIER_AP) })).toEqual({ machine: 'home', kind: COMPANY, tier: `only:${TIER_AP}` })
-    expect(readSplit({ machine: '', kind: 'both', tier: 'agent_a:tiers/AP' })).toEqual(NO_SPLIT)
-    expect(readSplit({ machine: HERE, kind: PERSONAL, tier: 'below:operator' })).toEqual({ machine: HERE, kind: PERSONAL, tier: ALL })
+    expect(readSplit({ agent: 'agent_a', machine: 'home', kind: COMPANY, tier: tierChoiceOf(ONLY, TIER_AP) })).toEqual({ agent: 'agent_a', machine: 'home', kind: COMPANY, tier: `only:${TIER_AP}` })
+    expect(readSplit({ agent: '', machine: '', kind: 'both', tier: 'agent_a:tiers/AP' })).toEqual(NO_SPLIT)
+    expect(readSplit({ machine: HERE, kind: PERSONAL, tier: 'below:operator' })).toEqual({ agent: ALL, machine: HERE, kind: PERSONAL, tier: ALL })
+    // a value kept before the agent step was there starts that step from "all"
+    expect(readSplit({ machine: 'home', kind: COMPANY, tier: ALL }).agent).toBe(ALL)
   })
 
   it('names a tier choice by its way and its tier, and reads it back', () => {
@@ -104,5 +106,35 @@ describe('the books of several machines in one list', () => {
 
   it('is the books themselves when no machine gave any', () => {
     expect(shownBooks(OWN, [])).toBe(OWN)
+  })
+})
+
+describe('the agent, the first step', () => {
+  const AGENTS = agentChoices(OWN, THEIRS)
+
+  it('lists the agents the rows stand under, in the order of their ids, the other machines\' rows too', () => {
+    expect(AGENTS).toEqual(['agent_a', 'company_agent'])
+    expect(agentChoices([], [])).toEqual([])
+  })
+
+  it('is read as "all" for an agent no row stands under any more', () => {
+    expect(agentChoice({ ...NO_SPLIT, agent: 'agent_a' }, AGENTS)).toBe('agent_a')
+    expect(agentChoice({ ...NO_SPLIT, agent: 'gone' }, AGENTS)).toBe(ALL)
+    expect(agentChoice(NO_SPLIT, AGENTS)).toBe(ALL)
+  })
+
+  it('cuts to the agent\'s rows, all its tiers; with a tier of that agent chosen it cuts to the tier; a tier of another agent is not read', () => {
+    const left = flatBooks(splitBooks(OWN, THEIRS, NO_SPLIT))
+    expect(resolveScope(NO_SPLIT, left, AGENTS)).toBeNull()
+    const agent = resolveScope({ ...NO_SPLIT, agent: 'company_agent' }, left, AGENTS)
+    expect(agent).toMatchObject({ agent: 'company_agent', names: [], only: false })
+    expect(isInScope(parseTierId('company_agent:tiers/Guard'), agent)).toBe(true)
+    expect(isInScope(parseTierId(TIER_DECK), agent)).toBe(false)
+    const tier = resolveScope({ ...NO_SPLIT, agent: 'agent_a', tier: tierChoiceOf(BELOW, TIER_DECK) }, left, AGENTS)
+    expect(tier).toMatchObject({ id: TIER_DECK, only: false })
+    // a tier of agent_a is kept while the agent chosen is company_agent: the choice of the tier is not read, the agent's rows are what is cut to
+    expect(resolveScope({ ...NO_SPLIT, agent: 'company_agent', tier: tierChoiceOf(BELOW, TIER_DECK) }, left, AGENTS)).toMatchObject({ agent: 'company_agent', names: [] })
+    // an agent that is gone cuts nothing
+    expect(resolveScope({ ...NO_SPLIT, agent: 'gone' }, left, AGENTS)).toBeNull()
   })
 })
