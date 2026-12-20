@@ -24,6 +24,10 @@
                                              --candidates a,b, --needs-human ... A value `@file` is the file's text.
                                              --request <text|@file> keeps the first words of a request as they were said (written
                                              once, with the row; no later write changes it)
+                                             What the operator does with their own hands (a request made for them) is made with no --recommendation and no --candidates
+                                             (`operator_request_is_a_do`): `add subtask <title> --parent <task> --assignee operator --done-condition C --due D [--check ...]`.
+                                             It stays on their your turn under "do" until they press "did it", the --check holds, or you close it with `done <id>`
+                                             and the operator's words (--operator-said | --operator-quote); a decision to put to them is `ask`
     tabs deck set <id> [--book B] --<field> <value>...    change fields
     ... --check "<kind> <arguments>"          on a request made for the operator (`add subtask --assignee operator`, `set`): how the machine sees it is done, so that
                                              Deck closes it by itself when it holds and tells you (read, never run as a command; a line that is not one of the kinds is
@@ -78,9 +82,11 @@
                                              they last touched it, and why it is asked again now: 1 to 3 lines), --now (how things stand now), --outcome (for each candidate,
                                              what they would see happen if they chose it) and --recommendation with --conclusion (what you recommend, and why); a missing one
                                              is refused (`missing_field:<name>`). --rewrite writes a question the task asks now again in this form
-    tabs deck answer <id> <text|@file> [--operator-said | --operator-quote <text|@file>]
+    tabs deck answer <id> <text|@file> [--operator-said | --operator-quote <text|@file>] [--operator-does <title> --due D --done-condition C [--check "<kind> ..."]]
                                              write the answer the operator gave you in this conversation; the task goes back to work (a request
-                                             made for the operator is closed). A question that only a human answers (--box3) takes it only with
+                                             made for the operator in the old form of a question is closed). With --operator-does the same write also makes, under the
+                                             task, the do the operator said they will do later (a request assigned to the operator with no recommendation, you as its counterpart);
+                                             it needs --due and --done-condition, and the task is not left waiting for it. A question that only a human answers (--box3) takes it only with
                                              --operator-quote <the words they answered with>: Deck finds them in the record of the conversation
                                              (you cannot make them up) and keeps them with the row as the proof. Use it when the operator
                                              decided something other than the recommendation

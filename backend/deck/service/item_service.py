@@ -20,7 +20,7 @@ from backend.deck.rules.approval_line import (
 from backend.deck.rules.dates import parse_time
 from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_problems
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
-from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, unblocked_notices
+from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, did_notice, unblocked_notices
 from backend.deck.rules.confirm_rules import CLOSED_WITH_ROWS_BELOW, confirm_problems, open_below_problems
 from backend.deck.rules.required_fields import given_parent_problems, item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
@@ -388,6 +388,8 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
     if session_id is not None:
         event_log.append(connection, item_id, now, writer, EventKind.STARTED, {"session_id": session_id})
     notices = _resolve_dependents(connection, now, writer, after) if to_state is State.DONE else []
+    if to_state is State.DONE and (did := did_notice(before, after, writer)) is not None:
+        notices.append(did)
     return ChangeResult(after, tuple(notices))
 
 

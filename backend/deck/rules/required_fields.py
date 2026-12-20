@@ -124,7 +124,7 @@ def _required_names(item: Item) -> list[str]:
     else:
         names = ["assignee", "done_condition"]
         if _is_operator_subtask(item):
-            names += ["recommendation", "candidates"] + ([] if item.state is State.SOMEDAY else ["due"])
+            names += [] if item.state is State.SOMEDAY else ["due"]
     return [name for name in names if name == "deadline_or_due" or is_blank(getattr(item, name))]
 
 

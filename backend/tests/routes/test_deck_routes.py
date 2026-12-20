@@ -95,9 +95,8 @@ def test_a_row_is_written_under_the_tab_and_its_tier_which_decide_who_may_close_
 
 def test_a_tab_names_a_party_as_me_a_tab_or_a_person_and_the_tab_that_asks_holds_the_question(deck_env):
     ids = make_tree(deck_env)
-    made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "subtask", "parent_id": ids["task"], "title": "Ask", "assignee": "operator", "due": "2099-12-01",
-        "recommendation": "yes", "candidates": ["yes", "no"], "done_condition": "decided"}}).json()["item"]
+    made = ask_decision(deck_env, {"title": "Ask", "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"], "done_condition": "decided"},
+                        under=ids["task"]).json()["item"]
     assert made["assignee"] == "operator" and made["counterpart_tab"] == "ses_deck"
     handed = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "subtask", "start_planned": "2099-12-01", "due": "2099-12-19", "parent_id": ids["task"], "title": "Hand", "assignee": "client", "done_condition": "one line"}}).json()["item"]
@@ -129,7 +128,7 @@ def test_a_name_no_tab_answers_to_is_refused_for_an_assignee_an_owner_and_a_coun
         assert _error(refused) == (400, "deck_refused") and _codes(refused) == [f"unknown_assignee:{field}"]
     asked = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
         "level": "subtask", "parent_id": ids["task"], "title": "Ask", "assignee": "operator", "counterpart_tab": "ses_gone",
-        "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"], "done_condition": "decided"}})
+        "due": "2099-12-01", "done_condition": "decided"}})
     assert _codes(asked) == ["unknown_assignee:counterpart_tab"]
     mended = deck_env.client.patch(f"/deck/items/personal/{ids['task']}", json={"tab": "ses_deck", "changes": {"assignee": "somebody"}})
     assert _codes(mended) == ["unknown_assignee:assignee"]
@@ -383,7 +382,7 @@ def test_the_done_condition_the_client_writes_for_a_question_is_not_judged_but_t
         "title": "Spend?", "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"],
         "done_condition": ASK_DONE_CONDITION})
     assert asked.status_code == 200 and asked.json()["item"]["done_condition"] == ASK_DONE_CONDITION
-    assert deck_env.guard.calls("write")[-1]["text"] == "Spend?\n\noperator\n\nses_deck\n\nyes\n\nyes\n\nno"
+    assert deck_env.guard.calls("write")[-1]["text"] == "Spend?\n\noperator\n\nses_deck"
     refused = ask_decision(deck_env, {
         "title": "Spend?", "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"],
         "done_condition": f"{ASK_DONE_CONDITION}, and the tab's own words"})
@@ -414,9 +413,8 @@ def test_a_tab_confirms_a_provisional_row_on_the_operators_words_and_not_without
 
 def test_a_write_that_only_a_human_may_make_is_refused_for_a_tab(deck_env):
     ids = make_tree(deck_env)
-    asked = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "subtask", "parent_id": ids["task"], "title": "Pay", "assignee": "operator", "due": "2099-12-01", "needs_human": True,
-        "recommendation": "no", "candidates": ["yes", "no"], "done_condition": "decided"}}).json()["item"]
+    asked = ask_decision(deck_env, {"title": "Pay", "due": "2099-12-01", "needs_human": True, "recommendation": "no", "candidates": ["yes", "no"],
+                                    "done_condition": "decided"}, under=ids["task"]).json()["item"]
     answered = deck_env.client.post(f"/deck/items/personal/{asked['id']}/answer", json={"tab": "ses_deck", "answer": "no"})
     assert _error(answered) == (403, "deck_refused") and "human_answer_required" in _codes(answered)
     provisional = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
@@ -430,9 +428,8 @@ def test_a_write_that_only_a_human_may_make_is_refused_for_a_tab(deck_env):
 
 def _box3_row(deck_env) -> int:
     ids = make_tree(deck_env)
-    return deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "subtask", "parent_id": ids["task"], "title": "Pay", "assignee": "operator", "due": "2099-12-01", "needs_human": True,
-        "recommendation": "no", "candidates": ["yes", "no"], "done_condition": "decided"}}).json()["item"]["id"]
+    return ask_decision(deck_env, {"title": "Pay", "due": "2099-12-01", "needs_human": True, "recommendation": "no", "candidates": ["yes", "no"],
+                                   "done_condition": "decided"}, under=ids["task"]).json()["item"]["id"]
 
 
 def _row_as_kept(deck_env, row: int) -> tuple:

@@ -12,6 +12,7 @@ from backend.deck.event import Event
 from backend.deck.item import Item
 from backend.deck.rules.dates import is_valid_date, parse_time
 from backend.deck.rules.fork_keeping import FORK_KEEP_DAYS
+from backend.deck.rules.operator_do import holds_question_words, is_operator_request
 from backend.deck.rules.readable_words import unreadable_problems
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, EventKind, Level, State
@@ -34,12 +35,13 @@ def holds_asked_question(item: Item) -> bool:
 
 
 def is_open_question(item: Item) -> bool:
-    """Whether `item` is a question that waits for the operator now: a task that waits on them, or a request made for them that is not closed
-    (the form questions had before they moved to the task, kept until its answer is in)."""
+    """Whether `item` is a question that waits for the operator now: a task that waits on them, or a request made for them that holds a recommendation or
+    candidates and is not closed (the form questions had before they moved to the task, kept until its answer is in). A request made for them with none
+    is a do (`rules/operator_do.py`), not a question."""
     if item.state in CLOSED_STATES or item.state is State.PROVISIONAL:
         return False
     if item.level is Level.SUBTASK:
-        return item.assignee == OPERATOR
+        return is_operator_request(item) and holds_question_words(item)
     return waits_on_operator(item)
 
 

@@ -160,15 +160,27 @@ def holding_project(env, tab: str = "ses_deck", book: str = "personal") -> int:
     return held[book]
 
 
+def made_in_the_old_form(env, item_id: int, recommendation: str | None, candidates: list[str] | None, *, book: str = "personal") -> None:
+    """Give the request `item_id` the recommendation and candidates a question had before a thing the operator does was made without them: the doors refuse
+    a new request that carries them, so a test of the old form puts them into the row as they stood in a book that was written then."""
+    with sqlite3.connect(env.root / ("firm" if book == "company" else "state") / f"{book}.sqlite") as connection:
+        connection.execute("UPDATE items SET recommendation = ?, candidates = ? WHERE id = ?", (recommendation, json.dumps(candidates or []), item_id))
+
+
 def ask_decision(env, fields: dict, *, tab: str = "ses_deck", book: str = "personal", under: int | None = None):
-    """A decision for the operator as `tabs deck ask` writes it: a request held by the operator under a task (`under`; a task under
-    the holding project that the tab makes for it when none is named), the writing tab its counterpart. → the answer of the door."""
+    """A request for the operator in the old form of a question (a recommendation and candidates in a request held by the operator under a task (`under`; a
+    task under the holding project that the tab makes for it when none is named), the writing tab its counterpart). → the answer of the door."""
     if under is None:
         under = env.client.post("/deck/items", json={"tab": tab, "book": book, "fields": {
             "level": "task", "parent_id": holding_project(env, tab, book), "title": "Decisions", "assignee": "me",
             "done_condition": "answered", "start_planned": "2099-01-01", "due": "2099-12-27"}}).json()["item"]["id"]
-    return env.client.post("/deck/items", json={"tab": tab, "book": book, "fields": {
-        "level": "subtask", "parent_id": under, "assignee": "operator", **fields}})
+    asked = {name: value for name, value in fields.items() if name not in ("recommendation", "candidates")}
+    made = env.client.post("/deck/items", json={"tab": tab, "book": book, "fields": {
+        "level": "subtask", "parent_id": under, "assignee": "operator", **asked}})
+    if made.status_code == 200 and ("recommendation" in fields or "candidates" in fields):
+        made_in_the_old_form(env, made.json()["item"]["id"], fields.get("recommendation"), fields.get("candidates"), book=book)
+        return env.client.get(f"/deck/items/{book}/{made.json()['item']['id']}", params={"tab": tab})
+    return made
 
 
 def make_tree(env) -> dict[str, int]:

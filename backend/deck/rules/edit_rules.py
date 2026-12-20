@@ -13,6 +13,7 @@ from backend.deck.rules import approval_line
 from backend.deck.rules.approval_line import Requester
 from backend.deck.rules.estimate_rollup import hand_written_problems
 from backend.deck.rules.deadline_rules import deadline_problems, parent_date_problems
+from backend.deck.rules.operator_do import is_operator_do, made_do_problems
 from backend.deck.rules.required_fields import item_problems
 from backend.deck.writer import Writer
 
@@ -37,6 +38,8 @@ def edit_problems(before: Item, after: Item, ancestors: Sequence[Item], writer: 
             problems.append("human_answer_required")
         if not after.needs_human:
             problems.append("human_only:needs_human")
+    if is_operator_do(before) and not from_outside_list:
+        problems += made_do_problems(after)
     if not from_outside_list:
         problems += approval_line.edit_problems(before, after, requester, writer)
     problems += hand_written_problems(before, after, children)

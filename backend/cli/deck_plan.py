@@ -319,13 +319,24 @@ def _actual(rest: list[str], tab: str, session: str | None) -> Plan:
     return Plan("POST", _item_path(item, given, "/actual"), body)
 
 
+# What `answer` takes to make the do the operator will do after the answer, in the same write: the do's title and, with it, the day and what makes it done.
+DOES_OPTION = "--operator-does"
+DOES_FIELDS = {"operator_does": DOES_OPTION, "does_due": "--due", "does_done_condition": "--done-condition", "does_check": CHECK_OPTION}
+
+
 def _answer(rest: list[str], tab: str, session: str | None) -> Plan:
-    plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION}, {SAID_OPTION})
+    plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION, *DOES_FIELDS.values()}, {SAID_OPTION})
     if len(plain) != 2:
-        raise BadWords("使い方: tabs deck answer <番号> <答えの文か @file> [--operator-said | --operator-quote <原文 か @file>] [--book <名>]")
+        raise BadWords("使い方: tabs deck answer <番号> <答えの文か @file> [--operator-said | --operator-quote <原文 か @file>] [--book <名>] "
+                       "[--operator-does <やる事の題> --due <日> --done-condition <済の条件> [--check \"<種類> <引数>\"]]")
+    if DOES_OPTION not in given and any(option in given for option in DOES_FIELDS.values() if option != DOES_OPTION):
+        raise BadWords(f"--due・--done-condition・--check は {DOES_OPTION} と一緒にだけ付けます (答えと一緒に操作者の手を作る時の指定です)")
+    missing = [option for option in ("--due", "--done-condition") if DOES_OPTION in given and option not in given]
+    if missing:
+        raise BadWords(f"{DOES_OPTION} には {' と '.join(missing)} も要ります (操作者の手は、期日と済の条件を持ちます)")
     given, (item,) = _rows(given, plain[0])
     return Plan("POST", _item_path(item, given, "/answer"),
-                {"tab": tab, "answer": _text(plain[1]), **_words(given, on), **_given(given, at="--at")})
+                {"tab": tab, "answer": _text(plain[1]), **_words(given, on), **_given(given, at="--at", **DOES_FIELDS)})
 
 
 ASK_UNDER_MISSING = "ask_under_missing"

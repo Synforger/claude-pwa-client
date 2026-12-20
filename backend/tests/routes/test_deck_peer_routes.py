@@ -11,7 +11,7 @@ from starlette.testclient import TestClient
 
 from backend.deck.doors import peer_books
 from backend.peers import peer_call, peer_health, peer_health_store
-from backend.tests.deck.deck_env import deck_env, holding_project, make_tree  # noqa: F401
+from backend.tests.deck.deck_env import ask_decision, deck_env, holding_project, make_tree  # noqa: F401
 
 PEER_ADDRESS = "203.0.113.9"
 PEER_URL = "http://company.test:8766"
@@ -21,9 +21,8 @@ DOOR_ITEMS = peer_books.PEER_ITEMS_PATH
 
 
 def _ask(env, book: str, tab: str, parent: int, title: str) -> int:
-    return env.client.post("/deck/items", json={"tab": tab, "book": book, "fields": {
-        "level": "subtask", "parent_id": parent, "title": title, "assignee": "operator", "due": "2099-12-01",
-        "recommendation": "yes", "candidates": ["yes", "no"], "done_condition": "decided", "conclusion": "one sentence"}}).json()["item"]["id"]
+    return ask_decision(env, {"title": title, "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"], "done_condition": "decided",
+                              "conclusion": "one sentence"}, tab=tab, book=book, under=parent).json()["item"]["id"]
 
 
 def _company_task(env) -> int:

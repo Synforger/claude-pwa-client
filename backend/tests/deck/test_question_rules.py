@@ -27,10 +27,11 @@ def test_a_task_waits_on_the_operator_when_its_waiting_on_names_them_whatever_th
 
 def test_an_open_question_is_a_task_that_waits_on_the_operator_or_a_request_made_for_them_and_nothing_closed_or_provisional() -> None:
     assert is_open_question(task(state=State.WAITING, waiting_on="operator"))
-    assert is_open_question(subtask(assignee="operator", state=State.TODO))
+    assert is_open_question(subtask(assignee="operator", state=State.TODO, recommendation="yes", candidates=("yes", "no")))
+    assert not is_open_question(subtask(assignee="operator", state=State.TODO))
     assert not is_open_question(task(state=State.DONE, waiting_on="operator"))
-    assert not is_open_question(subtask(assignee="operator", state=State.PROVISIONAL))
-    assert not is_open_question(subtask(assignee="operator", state=State.CANCELLED))
+    assert not is_open_question(subtask(assignee="operator", state=State.PROVISIONAL, recommendation="yes"))
+    assert not is_open_question(subtask(assignee="operator", state=State.CANCELLED, recommendation="yes"))
     assert not is_open_question(task(state=State.DOING))
 
 

@@ -53,10 +53,10 @@ def test_a_subtask_without_a_required_field_is_refused(name: str) -> None:
     assert f"missing_field:{name}" in item_problems(subtask(**{name: None}), task(id=3))
 
 
-@pytest.mark.parametrize("name", ["due", "recommendation", "candidates"])
-def test_a_subtask_of_the_operator_needs_a_due_a_recommendation_and_candidates(name: str) -> None:
-    empty = () if name == "candidates" else None
-    assert f"missing_field:{name}" in item_problems(operator_subtask(**{name: empty}), task(id=3))
+def test_a_subtask_of_the_operator_needs_a_due_and_a_done_condition_and_no_recommendation_or_candidates() -> None:
+    assert "missing_field:due" in item_problems(operator_subtask(due=None), task(id=3))
+    assert "missing_field:done_condition" in item_problems(operator_subtask(done_condition=None), task(id=3))
+    assert item_problems(operator_subtask(recommendation=None, candidates=()), task(id=3)) == []
 
 
 def test_levels_must_sit_under_their_own_parent_level() -> None:

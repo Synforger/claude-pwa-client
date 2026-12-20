@@ -34,6 +34,7 @@ from backend.deck.proposal import ProposalWords
 from backend.deck.writer import Writer
 from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
+from backend.deck.rules.operator_do import DoSpec, made_do_problems
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.source_key import split_source_key
 from backend.deck.service import (calendar_service, follow_service, item_service, label_service, link_service, proposal_service,
@@ -320,12 +321,24 @@ async def _fields_of(fields: dict[str, Any], caller: Caller, declaration: BookDe
     return resolved
 
 
+def _refuse_a_question_made_as_a_request(fields: dict[str, Any]) -> None:
+    """Refuse (`operator_request_is_a_do`) a new request for the operator that carries a recommendation or candidates: what the operator does is made without them."""
+    try:
+        problems = made_do_problems(item_service.item_from_fields(fields))
+    except Refused:
+        return
+    if problems:
+        raise_refused(Refused(problems))
+
+
 @router.post("/deck/items")
 async def post_item(request: Request, body: PostDeckItemsRequest) -> dict:
     """Make a row, or mend the row of an outside list (`source`)."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, body.book or default_book_name(caller))
     fields = await _fields_of(body.fields, caller, declaration)
+    if not body.source:
+        _refuse_a_question_made_as_a_request(fields)
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
 
     def work() -> ChangeResult:
@@ -444,8 +457,9 @@ async def post_answer(request: Request, book: str, item: int, body: PostDeckItem
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
-    answered = await _write(declaration, judged_text({}, body.answer, said), lambda: answer_door.answer(
-        database, declaration, writer, item, body.answer, at=body.at))
+    does = None if body.operator_does is None else DoSpec(body.operator_does, body.does_due, body.does_done_condition, body.does_check)
+    answered = await _write(declaration, judged_text({"done_condition": body.does_done_condition, "title": body.operator_does}, body.answer, said), lambda: answer_door.answer(
+        database, declaration, writer, item, body.answer, operator_does=does, at=body.at))
     _tell(caller, declaration, database, answered.change)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item), "log_written": answered.log_written}
 
@@ -520,6 +534,7 @@ async def post_proposed_row(request: Request, book: str, body: PostDeckProposals
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     fields = {**await _fields_of(body.fields, caller, declaration), "state": State.PROVISIONAL.value}
+    _refuse_a_question_made_as_a_request(fields)
     words = ProposalWords(body.reason, body.summary, body.context, body.since_last, body.now_state, body.if_passed)
     result = await _write(declaration, judged_text(fields, body.reason, body.summary, body.context, body.since_last, body.now_state, body.if_passed, parties=database.parties), lambda: item_service.make_item(
         database, caller.writer, item_service.item_from_fields(fields), at=body.at, proposal=body.proposal or "", words=words))

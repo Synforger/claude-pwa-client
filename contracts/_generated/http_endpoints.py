@@ -1220,6 +1220,10 @@ class PostDeckItemsBookItemAnswerRequest(BaseModel):
     at: Optional[str] = None
     operator_said: Optional[bool] = None  # keep with the row what the operator last typed in the tab's conversation, which the backend reads from the record (= `tabs deck answer --operator-said`); it does not answer a row that needs a human answer
     operator_quote: Optional[str] = None  # the words the operator answered with, quoted by the tab and found by the backend in the record of the conversation as the make door does (= `tabs deck answer --operator-quote`; a quote shorter than 3 characters only when it is a whole utterance); not found is 409 deck_refused `operator_quote_not_found`
+    operator_does: Optional[str] = None  # what the operator will do with their own hands after this answer (= `tabs deck answer --operator-does`): the title of a do made under the task in the same write as the answer; only on a task's question (`operator_does_only_on_a_task`), and it needs `does_due` and `does_done_condition`
+    does_due: Optional[str] = None  # the day the do is due (= `--due`)
+    does_done_condition: Optional[str] = None  # what makes the do done (= `--done-condition`)
+    does_check: Optional[str] = None  # how the machine sees the do is done (= `--check "<kind> <arguments>"`, the `done_check` of a request)
 
 
 class PostDeckItemsBookItemAnswerResponse(BaseModel):
@@ -1565,9 +1569,10 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     ok: bool
     open: list[dict[str, Any]]  # not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last. The open rows of the other machines' books that have no boundary are in it too, each with `item.machine` and an `order_key` that ends with the machine
     answered: list[dict[str, Any]]  # answered within the last 7 days, newest first, with the answer in the row (the screen shows them under `answered`): a request done (counted from its last move to done) and a task whose question was answered (counted from the line of the record that wrote the answer). The answered rows of the other machines' books that have no boundary are in it too, each with `item.machine`
+    news: list[dict[str, Any]]  # the rows the operator asked for (they keep the words of the request, `request_text`) that were done by someone else within the last 14 days and that the operator has not marked seen, newest first (the screen shows them in the watch group of your turn; seeing one takes it off)
     proposals: list[dict[str, Any]]  # what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here
     changed_count: int  # how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`)
-    count: int  # how many things wait on this machine: its rows in `open`, the bundles in `proposals` that have no entry with `problems` and the sittings in `changed_count` (the number on the screen's band; the other machines' rows are not counted)
+    count: int  # how many things wait on this machine: its rows in `open`, the bundles in `proposals` that have no entry with `problems`, the sittings in `changed_count` and the rows in `news` (the number on the screen's band; the other machines' rows are not counted)
     book_kinds: dict[str, Any]  # by the name of every declared book of this machine: `company` for a book that declares a boundary, `personal` for one that declares none (the screen splits the rows and the proposals by it; every row of another machine is of a book with no boundary, so personal)
     peer_machines: list[str]  # every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none
     peer_unreachable: list[str]  # the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them

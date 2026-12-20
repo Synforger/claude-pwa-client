@@ -19,10 +19,10 @@ _NOT_FILLED = {
     "unpriced_answers": "単価の無い応答があり cost を数えきれなかった ({n} 件)",
     "unplaced_records": "区間の中に親の分からない会話の記録がある ({n} 本)",
 }
-_FORBIDDEN_PREFIXES = ("operator_only", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker", "not_your_row")
+_FORBIDDEN_PREFIXES = ("operator_only", "operator_words_required", "human_answer_required", "human_only", "not_the_closer", "needs_approval", "not_the_requester", "not_the_proposer", "not_the_asker", "not_your_row")
 _CONFLICT_PREFIXES = ("move_not_allowed", "already_in_state", "permanent_cannot_close", "not_exactly_the_children",
                       "dependency_loop", "dependency_open", "wait_loop", "no_recommendation", "not_the_operators", "no_operator_words",
-                      "operator_quote_not_found", "assignee_cannot_read_book", "ask_under_not_task", "already_asking", "already_waiting", "not_askable",
+                      "operator_quote_not_found", "assignee_cannot_read_book", "operator_does_only_on_a_task", "ask_under_not_task", "already_asking", "already_waiting", "not_askable",
                       "not_asking", "work_target_exists")
 
 
@@ -157,6 +157,15 @@ def _move_words(codes: list[str]) -> str:
         words.append("仮の行を確定できるのは操作者です。 操作者がこの会話で確定してよいと言った時は、 その発話を添えて動かしてください "
                      "(`todo <番号> --operator-said`、 束なら `decide <束の番号> --operator-said`。 原文を引くなら --operator-quote <原文>)。 "
                      "言われていなければ、 操作者があなたの番の「この行を確定」か「推奨で決める」で決めるのを待ってください")
+    if "operator_request_is_a_do" in codes:
+        words.append("操作者の手でやる事 (担当が操作者の依頼) は、 推奨も候補も付けずに作ります "
+                     "(`add subtask <題> --parent <タスク> --assignee operator --done-condition <済の条件> --due <日>`)。 "
+                     "操作者に決めてもらう事は、 依頼ではなく `ask <題> --under <タスク> ...` で問いにしてください")
+    if "operator_words_required:do" in codes:
+        words.append("操作者の手でやる事は、 操作者が画面の「やった」を押すか、 `--check` が当たるか、 操作者がこの会話で「やった」と言った時だけ閉じられます。 "
+                     "言われた時は `done <番号> --operator-said` (原文を引くなら `--operator-quote <原文>`) で閉じてください")
+    if "operator_does_only_on_a_task" in codes:
+        words.append("`--operator-does` は、 タスクの問いへの答え (`answer <タスクの番号> ...`) にだけ付けられます")
     if "human_answer_required" in codes:
         words.append("人の答えが要る行です。 操作者がこの会話で答えた時だけ、 `answer <番号> <答え> --operator-quote <操作者が答えた発話の原文>` で書いて閉じられます。 "
                      "答えが無ければ、 操作者があなたの番で答えるのを待ってください")
