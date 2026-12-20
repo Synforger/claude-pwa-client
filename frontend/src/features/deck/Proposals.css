@@ -19,11 +19,10 @@
 /* The heading is the sentence of what the proposal does; under it the counts, the places, who put it forward, why and out of what talk. */
 .deck-proposal-title { min-width: 0; font-size: 15px; font-weight: 600; color: var(--text); overflow-wrap: anywhere; }
 .deck-proposal-actions { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 4px 10px; min-width: 0; }
-/* The box under the buttons of the head for the sentence of a decision: in line with the title, the buttons under the field. */
-.deck-proposal-note { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding-left: 36px; }
-.deck-proposal-note-input { box-sizing: border-box; width: 100%; max-width: 640px; min-height: 44px; padding: 6px 8px; font: inherit; font-size: 13px; line-height: 1.5; color: var(--text); background: var(--bg, #14161a); border: 1px solid var(--border, #333); border-radius: 6px; resize: vertical; }
+/* The line for the sentence of a decision stands beside the buttons of the head, always; on a narrow card it is a line of its own under them. */
+.deck-proposal-note-input { box-sizing: border-box; width: 220px; flex: 0 1 auto; min-width: 120px; min-height: 32px; padding: 4px 8px; font: inherit; font-size: 13px; color: var(--text); background: var(--bg, #14161a); border: 1px solid var(--border, #333); border-radius: 6px; }
 .deck-proposal-note-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.deck-proposal-note-buttons { display: flex; gap: 8px; }
+.deck-proposal-note-input:disabled { opacity: 0.6; }
 .deck-proposal-meta { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 .deck-proposal-reason, .deck-proposal-context { grid-column: 2 / -1; overflow-wrap: anywhere; white-space: pre-line; }
 .deck-proposal-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 36px; }
@@ -48,7 +47,8 @@
 @container (max-width: 850px) {
   .deck-proposal-head { grid-template-columns: 26px minmax(0, 1fr); }
   .deck-proposal-head .deck-proposal-actions { grid-column: 2; justify-content: flex-start; }
-  .deck-proposal-body, .deck-proposal-note { padding-left: 0; }
+  .deck-proposal-body { padding-left: 0; }
+  .deck-proposal-actions .deck-proposal-note-input { width: auto; flex: 1 0 100%; }
   .deck-proposal-field { flex: 1 0 100%; }
 }
 

@@ -9,7 +9,7 @@ import { test, expect } from '@playwright/test'
 import { seedSession } from '../../helpers/fixture.js'
 import { findOverflows } from '../../helpers/overflow.js'
 import { PeerBackend } from '../../helpers/peer-backends.js'
-import { openClient } from '../../helpers/pwa.js'
+import { openClient, openDeck } from '../../helpers/pwa.js'
 import { BOOK, fillBook, fillBoundaryBook } from '../../helpers/two-machines-deck.js'
 
 const PORT_HOME = 18867
@@ -45,7 +45,7 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
     const context = await browser.newContext({ baseURL: home.baseURL, locale: 'ja-JP', viewport: { width, height: HEIGHT }, ...options })
     const page = await context.newPage()
     await openClient(page, { sid: SID })
-    await byId(page, 'deck-open-button').click()
+    await openDeck(page)
     await byId(page, `deck-nav-${seat}`).click()
     return { page, context }
   }
@@ -112,7 +112,7 @@ test.describe('golden: the other machine\'s Deck on one screen', () => {
       await route.fulfill({ json: { ...real, open: own, peer_unreachable: ['company'], peer_down: { company: { reason: 'asleep', last_seen: '2026-12-20T03:12:00' } } } })
     })
     await page.reload()
-    await byId(page, 'deck-open-button').click()
+    await openDeck(page)
     await byId(page, 'deck-nav-your_turn').click()
     await expect(byId(page, 'deck-peer-down-line')).toHaveText('company は眠り (最後に見た 03:12)')
     await expect(page.locator('[data-testid=deck-row][data-machine]')).toHaveCount(0)
