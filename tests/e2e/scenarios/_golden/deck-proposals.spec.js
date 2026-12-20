@@ -82,7 +82,7 @@ test.describe('golden: the proposals of your turn', () => {
 
       // the bundle of a tab that is gone: its tier only, and the old bundle that has no sentence says what it holds
       expect(await card(page, GONE).locator('[data-testid=deck-proposal-by]').innerText()).toBe('AP / Client')
-      await expect(card(page, GONE).locator('[data-testid=deck-proposal-go]')).toHaveCount(0)
+      await expect(card(page, GONE).locator('[data-testid=deck-proposal-go]')).toHaveText('会話へ ›')
       await expect(card(page, GONE).locator('[data-testid=deck-proposal-withdraw]')).toHaveText('取り下げる')
       await expect(card(page, OPEN).locator('[data-testid=deck-proposal-go]')).toHaveText('会話へ ›')
       await expect(card(page, OPEN).locator('[data-testid=deck-proposal-withdraw]')).toHaveCount(0)

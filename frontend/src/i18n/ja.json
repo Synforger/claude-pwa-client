@@ -657,8 +657,6 @@
   "deck.proposal_withdraw": "取り下げる",
   "deck.proposal_decide_row": "この行だけ通す",
   "deck.talk_prefill_proposal": "提案『{text}』について: ",
-  "deck.talk_prefill_change": "変更『{title}: {what}』について: ",
-  "deck.talk_prefill_change_bare": "変更『{title}』について: ",
   "deck.talk_prefill_answered": "『{title}』の答えについて: ",
   "deck.talk_prefill_question": "問い『{title}』について: ",
   "deck.proposal_cancel": "取りやめ: {reason}",

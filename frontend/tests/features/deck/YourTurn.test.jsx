@@ -366,9 +366,9 @@ describe('the changed column', () => {
     expect(textOf(entryOf('Week on a phone'), 'deck-changed-order')).toBe('Moved from place 3 to place 1')
   })
 
-  it('shows "Talk ›" on the card of a tab that is alive and none on the card of a tab that is gone', async () => {
+  it('shows no "Talk ›" on any card of the changes, whether the tab is alive or gone', async () => {
     await inbox()
-    expect(cards().map((card) => part(card, 'deck-changed-go') !== null)).toEqual([true, false])
+    expect(cards().map((card) => part(card, 'deck-changed-go'))).toEqual([null, null])
   })
 
   it('takes a card out of the column with "Seen"', async () => {
@@ -490,13 +490,13 @@ describe('the proposals', () => {
     expect(getUiSnapshot().overlays.deck).toBe(false)
   })
 
-  it('shows no "Talk ›" for a proposal whose tab is gone, and the button that takes it back instead: pressing it takes the proposal back and the card goes', async () => {
+  it('shows "Talk ›" for a proposal whose tab is gone too, and the button that takes it back: pressing it takes the proposal back and the card goes', async () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [{ ...PROPOSAL, tab: 'ses_gone1234', tab_alive: false }] })
     api.postWithdrawProposal.mockResolvedValue({ ok: true, taken: 4 })
     await proposalsView()
     expect(textOf(card(), 'deck-proposal-by')).toBe('AP / Deck')
     expect(card().textContent).not.toContain('ses_')
-    expect(part(card(), 'deck-proposal-go')).toBeNull()
+    expect(textOf(card(), 'deck-proposal-go')).toBe('Talk ›')
     expect(textOf(card(), 'deck-proposal-withdraw')).toBe('Take back')
     fireEvent.click(part(card(), 'deck-proposal-withdraw'))
     await waitFor(() => expect(screen.queryByTestId('deck-proposal')).toBeNull())
@@ -525,6 +525,18 @@ describe('the proposals', () => {
     fireEvent.click(part(card(), 'deck-proposal-withdraw'))
     await screen.findByTestId('deck-proposal-error-line')
     expect(card()).not.toBeNull()
+  })
+
+  it('goes to the conversation of a proposal whose tab is gone through the same door, which answers with the tab of its tier', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [{ ...PROPOSAL, tab: 'ses_gone1234', tab_alive: false }] })
+    api.postOpenProposalConversation.mockResolvedValue({ ok: true, tab: 'tab-deck', title: 'Deck tab', was: 'running', opened: false, fork: false })
+    act(() => setOverlay('deck', true))
+    await proposalsView()
+    fireEvent.click(part(card(), 'deck-proposal-go'))
+    await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
+    expect(api.postOpenProposalConversation).toHaveBeenCalledWith({ book: 'personal', proposal: 4 })
+    expect(api.postOpenTab).not.toHaveBeenCalled()
+    expect(api.postWithdrawProposal).not.toHaveBeenCalled()
   })
 
   it('says a gone tab is closed without its id when the door refuses with the sentence that names it', async () => {
