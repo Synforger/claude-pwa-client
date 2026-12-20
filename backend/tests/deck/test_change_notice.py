@@ -103,6 +103,57 @@ def test_a_note_the_other_machine_tells_is_kept_told_to_the_running_tabs_and_rea
         asyncio.run(change_notice.receive({"id": "x"}, running=world.running, deliver=world.deliver))
 
 
+def test_a_note_the_other_machine_tells_while_this_one_waits_for_its_answer_is_not_sent_again(world) -> None:
+    async def call_that_is_told_back(name, peer, path, payload=None, timeout=0):
+        world.calls.append((name, path, payload))
+        assert await change_notice.receive(payload, running=world.running, deliver=world.deliver) == 0
+        return SimpleNamespace(answered=True, status=200)
+
+    asyncio.run(change_notice.announce(running=world.running, deliver=world.deliver, peers={"other": {}}, call=call_that_is_told_back))
+    assert [tab_id for tab_id, _ in world.sent] == ["a"] and len(world.calls) == 1
+
+
+def test_a_tab_a_note_is_being_sent_to_is_passed_over_by_another_sender_and_by_its_own_start(world) -> None:
+    async def both() -> tuple[int, int]:
+        begun, go = asyncio.Event(), asyncio.Event()
+
+        async def slow(tab_id: str, text: str) -> None:
+            begun.set()
+            await go.wait()
+            await world.deliver(tab_id, text)
+
+        first = asyncio.create_task(change_notice.announce(running=world.running, deliver=slow, peers={}, call=world.call))
+        await begun.wait()
+        second = await change_notice.receive(NOTE, running=world.running, deliver=world.deliver)
+        assert change_notice.unread_for("a") == []
+        go.set()
+        return await first, second
+
+    assert asyncio.run(both()) == (1, 0)
+    assert [tab_id for tab_id, _ in world.sent] == ["a"]
+
+
+def test_a_tab_that_starts_and_reads_the_note_while_it_goes_round_is_not_sent_it(world) -> None:
+    started: list[str] = ["a"]
+
+    async def deliver(tab_id: str, text: str) -> None:
+        await world.deliver(tab_id, text)
+        if tab_id == "a":
+            started.append("b")
+            assert [note.id for note in change_notice.unread_for("b")] == [NOTE["id"]]
+
+    assert asyncio.run(change_notice.announce(running=lambda tab_id: tab_id in started, deliver=deliver, peers={}, call=world.call)) == 1
+    assert [tab_id for tab_id, _ in world.sent] == ["a"] and change_notice.unread_for("b") == []
+
+
+def test_a_tab_a_note_could_not_be_delivered_to_is_told_at_the_next_look(world) -> None:
+    async def broken(tab_id: str, text: str) -> None:
+        raise RuntimeError("the pane is gone")
+
+    assert asyncio.run(change_notice.announce(running=world.running, deliver=broken, peers={}, call=world.call)) == 0
+    assert _announce(world) == 1 and [tab_id for tab_id, _ in world.sent] == ["a"]
+
+
 def test_the_message_of_a_note_carries_the_change_id_in_its_block() -> None:
     text = change_text(ChangeNote("k", "title", "what", "do"), "OPENING")
     assert text.startswith("OPENING\n") and '<deck-notice kind="changed" change="k">' in text and text.endswith("</deck-notice>")
