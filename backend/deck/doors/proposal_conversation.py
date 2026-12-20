@@ -24,4 +24,4 @@ async def open_proposal_conversation(declaration: BookDeclaration, database: Dec
         raise_error(404, "deck_not_found", "その提案はありません", proposal=proposal_id)
     if tab_is_alive(proposal.tab):
         return await tab_opener.open_tab(proposal.tab)
-    return await tab_opener.open_tab(holder_tab([proposal.tier], declaration, proposal=proposal_id))
+    return await tab_opener.open_tab(await holder_tab([proposal.tier], declaration, proposal=proposal_id))
