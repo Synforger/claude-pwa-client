@@ -102,4 +102,18 @@ describe('useDeepLink', () => {
     post({ type: 'open-session', sid: 'ses_a' })
     expect(getSnapshot().overlays.deck).toBe(false)
   })
+
+  it('opens the row of an app link `openDeck` the same way as the page address, and the tab of `openSession`', () => {
+    const fired = {}
+    const plugin = { addListener: vi.fn((name, fn) => { fired[name] = fn; return Promise.resolve({ remove: vi.fn() }) }) }
+    vi.stubGlobal('Capacitor', { isNativePlatform: () => true, isPluginAvailable: (name) => name === 'AppLink', Plugins: { AppLink: plugin } })
+    const setActiveId = vi.fn()
+    renderHook(() => useDeepLink(setActiveId))
+    act(() => { fired.openDeck({ deck: 'item', book: 'personal', id: '287' }) })
+    expect(getSnapshot().overlays.deck).toBe(true)
+    expect(seats().pane).toBe('tasks')
+    expect(sheet().target).toEqual({ kind: 'row', book: 'personal', id: 287 })
+    act(() => { fired.openSession({ sid: 'ses_a' }) })
+    expect(setActiveId).toHaveBeenCalledWith('ses_a')
+  })
 })

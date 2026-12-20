@@ -32,7 +32,22 @@ describe('listenAppLinks', () => {
     stop()
     await Promise.resolve()
     await Promise.resolve()
-    expect(remove).toHaveBeenCalledTimes(1)
+    // 受けは openSession と openDeck の 2 本
+    expect(remove).toHaveBeenCalledTimes(2)
+  })
+
+  it('hands the deck link the app was opened with to the deck listener, and ignores one that names no deck', () => {
+    const fired = {}
+    const plugin = { addListener: vi.fn((name, fn) => { fired[name] = fn; return Promise.resolve({ remove: vi.fn() }) }) }
+    device({ native: plugin })
+    const onDeck = vi.fn()
+    listenAppLinks(vi.fn(), onDeck)
+    expect(plugin.addListener).toHaveBeenCalledWith('openDeck', expect.any(Function))
+    fired.openDeck({ deck: 'talk', book: 'personal', id: '5' })
+    fired.openDeck({ book: 'personal' })
+    fired.openDeck()
+    expect(onDeck).toHaveBeenCalledTimes(1)
+    expect(onDeck).toHaveBeenCalledWith({ deck: 'talk', book: 'personal', id: '5' })
   })
 
   it('does nothing in a browser, or in an app built before AppLink', () => {
