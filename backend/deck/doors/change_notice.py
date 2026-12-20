@@ -1,7 +1,8 @@
 """Telling every tab of a change of Deck, once: the changes the repo declares (`backend/deck/changes/deck_changes.json`, read by `rules/change_notes.py`) that this machine has
 not told yet go to the tabs of this machine whose claude is running (a message that does not wake a sleeping tab), and to the other machine through its door (`PEER_PATH`),
 which tells its own tabs. A tab that was asleep is told when it starts: `tabs deck mine` carries the notes it has not read (`unread_for`), once. What was told, to which tab and
-to which machine, is kept in a file of the backend's state, so that a note is not said twice, also after a restart. Called by `loops.py` (once after the start of the backend),
+to which machine, is kept in a file of the backend's state, so that a note is not said twice, also after a restart. The file is written at each tab, and a tab a note is on its way to is
+held in `_claimed`: both machines take a deploy at the same time, so the other machine's note arrives while this one is still telling its own tabs or waits for that machine's answer. Called by `loops.py` (once after the start of the backend),
 `routes/deck.py` (`mine`) and `routes/deck_peer.py` (the other machine's note).
 """
 from __future__ import annotations
@@ -10,6 +11,7 @@ import asyncio
 import json
 import logging
 import os
+import threading
 from pathlib import Path
 from typing import Awaitable, Callable
 
@@ -33,6 +35,11 @@ STATE_NAME = "deck_change_notices.json"
 Delivery = Callable[[str, str], Awaitable[object]]
 Running = Callable[[str], bool]
 
+# Held around each read and write of the state file, and of `_claimed` (the loop and the threads of `tabs deck mine` both use them).
+_lock = threading.Lock()
+# The notes on their way to a tab now, as (note id, tab id).
+_claimed: set[tuple[str, str]] = set()
+
 
 def state_path() -> Path:
     return paths.DATA_DIR / STATE_NAME
@@ -50,14 +57,6 @@ def _read_state() -> dict:
 
 
 def _write_state(state: dict) -> None:
-    """Write the state, joined with what the file holds now (a message that took a while to send must not undo what a tab that started in the meantime was told)."""
-    held = _read_state()
-    for note_id, found in held["notes"].items():
-        state["notes"].setdefault(note_id, found)
-    for note_id, sent in held["sent"].items():
-        mine = state["sent"].setdefault(note_id, {"tabs": [], "peers": []})
-        for key in ("tabs", "peers"):
-            mine[key] = list(dict.fromkeys([*mine.get(key, []), *sent.get(key, [])]))
     path = state_path()
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary = path.with_suffix(".tmp")
@@ -88,26 +87,57 @@ def tier_tabs() -> list[str]:
     return [tab_id for tab_id, meta in sessions_meta.items() if not meta.child and meta.parent_id is None]
 
 
-def _mark(state: dict, note_id: str, key: str, value: str) -> None:
-    sent = state["sent"].setdefault(note_id, {"tabs": [], "peers": []})
-    if value not in sent[key]:
-        sent[key].append(value)
+def _sent(state: dict, note_id: str, key: str) -> list[str]:
+    return state["sent"].get(note_id, {}).get(key, [])
 
 
-async def tell_running_tabs(state: dict, note: ChangeNote, running: Running, deliver: Delivery) -> int:
+def _mark(note_id: str, key: str, value: str) -> None:
+    """Keep in the file that `note_id` was told to `value` (`key`: "tabs" or "peers")."""
+    with _lock:
+        state = _read_state()
+        sent = state["sent"].setdefault(note_id, {"tabs": [], "peers": []})
+        if value not in sent[key]:
+            sent[key].append(value)
+            _write_state(state)
+
+
+def _keep_note(note: ChangeNote) -> None:
+    """Keep a note the other machine told, for the tabs that read it when they start."""
+    with _lock:
+        state = _read_state()
+        if note.id not in state["notes"]:
+            state["notes"][note.id] = note.as_json()
+            _write_state(state)
+
+
+def _claim(note_id: str, tab_id: str) -> bool:
+    """Take the telling of `note_id` to `tab_id`. False when the tab was told, or another sender is telling it now."""
+    with _lock:
+        if (note_id, tab_id) in _claimed or tab_id in _sent(_read_state(), note_id, "tabs"):
+            return False
+        _claimed.add((note_id, tab_id))
+        return True
+
+
+def _release(note_id: str, tab_id: str) -> None:
+    with _lock:
+        _claimed.discard((note_id, tab_id))
+
+
+async def tell_running_tabs(note: ChangeNote, running: Running, deliver: Delivery) -> int:
     """Tell `note` to each tab of this machine that has not got it and whose claude is running. → how many were told."""
     told = 0
-    sent = state["sent"].get(note.id, {"tabs": []})["tabs"]
     for tab_id in tier_tabs():
-        if tab_id in sent or not await asyncio.to_thread(running, tab_id):
+        if not await asyncio.to_thread(running, tab_id) or not await asyncio.to_thread(_claim, note.id, tab_id):
             continue
         try:
             await deliver(tab_id, change_text(note, CLIENT_NOTICE_OPENING))
+            await asyncio.to_thread(_mark, note.id, "tabs", tab_id)
+            told += 1
         except Exception:  # noqa: BLE001 (a tab that could not be told is told when it starts, or at the next start of the backend)
             logger.warning("deck change notice %s not delivered to %s", note.id, tab_id, exc_info=True)
-            continue
-        _mark(state, note.id, "tabs", tab_id)
-        told += 1
+        finally:
+            _release(note.id, tab_id)
     return told
 
 
@@ -117,20 +147,17 @@ async def announce(*, running: Running | None = None, deliver: Delivery | None =
     if running is None or deliver is None:
         from backend.routes.agent_messages import _tab_running, deliver_or_keep  # noqa: PLC0415 (loaded when first needed)
         running, deliver = running or _tab_running, deliver or deliver_or_keep
-    state = await asyncio.to_thread(_read_state)
     told = 0
-    for note in _known(state):
-        told += await tell_running_tabs(state, note, running, deliver)
+    for note in _known(await asyncio.to_thread(_read_state)):
+        told += await tell_running_tabs(note, running, deliver)
         for name, peer in (_config.AGENT_MESSAGE_PEERS if peers is None else peers).items():
-            if name in state["sent"].get(note.id, {}).get("peers", []):
+            if name in _sent(await asyncio.to_thread(_read_state), note.id, "peers"):
                 continue
             reply = await call(name, peer, PEER_PATH, note.as_json(), timeout=PEER_TIMEOUT_SEC)
             if reply.answered and reply.status == 200:
-                _mark(state, note.id, "peers", name)
+                await asyncio.to_thread(_mark, note.id, "peers", name)
             else:
                 logger.info("deck change notice %s not taken by %s yet (status=%s)", note.id, name, reply.status)
-        state["sent"].setdefault(note.id, {"tabs": [], "peers": []})
-    await asyncio.to_thread(_write_state, state)
     return told
 
 
@@ -141,24 +168,21 @@ async def receive(found: dict, *, running: Running | None = None, deliver: Deliv
     if running is None or deliver is None:
         from backend.routes.agent_messages import _tab_running, deliver_or_keep  # noqa: PLC0415
         running, deliver = running or _tab_running, deliver or deliver_or_keep
-    state = await asyncio.to_thread(_read_state)
-    state["notes"].setdefault(note.id, note.as_json())
-    told = await tell_running_tabs(state, note, running, deliver)
-    state["sent"].setdefault(note.id, {"tabs": [], "peers": []})
-    await asyncio.to_thread(_write_state, state)
-    return told
+    await asyncio.to_thread(_keep_note, note)
+    return await tell_running_tabs(note, running, deliver)
 
 
 def unread_for(tab_id: str) -> list[ChangeNote]:
-    """The changes this tab has not been told, and mark them told to it: `tabs deck mine` says them once, when the tab starts. Nothing for a child tab or a tab
-    this machine does not know."""
+    """The changes this tab has not been told, and mark them told to it: `tabs deck mine` says them once, when the tab starts (one that is on its way to the tab now is left to
+    that message). Nothing for a child tab or a tab this machine does not know."""
     meta = sessions_meta.get(tab_id)
     if meta is None or meta.child or meta.parent_id is not None:
         return []
-    state = _read_state()
-    unread = [note for note in _known(state) if tab_id not in state["sent"].get(note.id, {}).get("tabs", [])]
-    for note in unread:
-        _mark(state, note.id, "tabs", tab_id)
-    if unread:
-        _write_state(state)
+    with _lock:
+        state = _read_state()
+        unread = [note for note in _known(state) if (note.id, tab_id) not in _claimed and tab_id not in _sent(state, note.id, "tabs")]
+        for note in unread:
+            state["sent"].setdefault(note.id, {"tabs": [], "peers": []})["tabs"].append(tab_id)
+        if unread:
+            _write_state(state)
     return unread
