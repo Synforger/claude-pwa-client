@@ -11,7 +11,6 @@ vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ..
 
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { useDeepLink } from '../../../src/features/session-drawer/useDeepLink.js'
-import { getSnapshot as questionTalk, clearQuestionTalk } from '../../../src/features/deck/questionTalk.js'
 import { resetSeats, getSnapshot as seats } from '../../../src/features/deck/seatState.js'
 import { getSnapshot as prefills, takePrefill } from '../../../src/state/inputPrefill.js'
 import { getSnapshot as sessions, setActiveId, setSessions } from '../../../src/state/sessions.js'
@@ -33,19 +32,18 @@ async function start(search) {
 }
 
 afterEach(() => {
-  act(() => { setOverlay('deck', false); resetSeats(); clearQuestionTalk(); setSessions([]); takePrefill('tab-held') })
+  act(() => { setOverlay('deck', false); resetSeats(); setSessions([]); takePrefill('tab-held') })
   vi.resetAllMocks()
   openAt('')
 })
 
 describe('?deck=talk for a row', () => {
-  it('asks the row\'s conversation door, moves to the tab it names, closes the Deck screen, keeps which row the talk is about and writes the sentence of the question', async () => {
+  it('asks the row\'s conversation door, moves to the tab it names, closes the Deck screen and writes the sentence of the question', async () => {
     api.postOpenRowConversation.mockResolvedValue(OPENED)
     await start('?deck=talk&book=personal&id=77&title=Which+seat%3F')
     expect(api.postOpenRowConversation).toHaveBeenCalledWith({ book: 'personal', id: 77 })
     expect(sessions().activeId).toBe('tab-held')
     expect(ui().overlays.deck).toBe(false)
-    expect(questionTalk()).toEqual({ tab: 'tab-held', mark: 'personal:77' })
     expect(prefills()['tab-held']).toContain('Which seat?')
     expect(window.location.search).toBe('')
   })

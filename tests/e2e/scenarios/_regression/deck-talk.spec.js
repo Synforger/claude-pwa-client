@@ -1,6 +1,5 @@
 // Regression: "Talk ›" of a question of "your turn" moves the screen at once, within a second, to the tab that asked the question (the head tab of its tier when
-// that tab is gone), whether that tab sleeps, is at work or at a break, with no fork made. The screen writes the question's sentence in the input field, names the question in
-// the band at the top of the conversation from the first moment, and says in that conversation that the claude is still being started and stops saying it when it
+// that tab is gone), whether that tab sleeps, is at work or at a break, with no fork made. The screen writes the question's sentence in the input field, and says in that conversation that the claude is still being started and stops saying it when it
 // takes input. Before this the door waited for the claude of a sleeping tab (a minute or two) and the screen gave up after ten seconds with "could not connect", so the
 // press came to nothing. The "Talk ›" of a proposal is sent to the tab that put it forward, as quickly; a proposal whose tab is gone has no "Talk ›", and no tab is made for it.
 
@@ -106,10 +105,6 @@ test.describe('regression: Talk › reaches the tab that asked the question at o
     await expect(inputOf(page), 'the question\'s sentence is written in the field').toHaveValue('問い『問い 1』について: ')
     expect(sent.count, 'what is written in the field is not sent').toBe(0)
     await expect(byId(page, 'tab-waking-note')).toHaveAttribute('data-wake', 'waking')
-    // the band says which question the talk is about while the claude has not said a word (the old talk of the tab is not the topic)
-    await expect(byId(page, 'deck-question-band-title')).toHaveText('問い『問い 1』について話しに来ました')
-    await expect(byId(page, 'deck-question-band-recommendation')).toHaveText('推奨: はい')
-    await expect(byId(page, 'deck-question-band-candidates')).toHaveText('候補: はい / いいえ')
     expect(await byId(page, 'deck-row-error').count(), 'no error line').toBe(0)
     // when the claude has taken input the line goes
     await expect(byId(page, 'tab-waking-note')).toHaveCount(0, { timeout: (SLOW_WAKE_SECONDS + 10) * 1000 })
@@ -124,7 +119,6 @@ test.describe('regression: Talk › reaches the tab that asked the question at o
       const { sid, took } = await pressAndArrive(page, () => questionRow(page, number).locator('[data-testid=deck-row-go]').click())
       expect(took).toBeLessThan(REACH_MS)
       expect(sid).toBe(tab)
-      await expect(byId(page, 'deck-question-band-title')).toHaveText(`問い『問い ${number}』について話しに来ました`)
       expect((await sessionRows(request)).length, 'no tab was made').toBe(tabsBefore)
     })
   }
@@ -175,8 +169,6 @@ test.describe('regression: Talk › reaches the tab that asked the question at o
     expect(took).toBeLessThan(REACH_MS)
     expect(sid, 'the tab that asked').toBe(TABS.resting.id)
     await expect(inputOf(page)).toHaveValue('問い『席を買う』について: ')
-    await expect(byId(page, 'deck-question-band-question')).toHaveText('問い: どの席を買いますか')
-    await expect(byId(page, 'deck-question-band-recommendation')).toHaveText('推奨: 小さい方')
     expect((await sessionRows(request)).length, 'no tab was made').toBe(tabsBefore)
   })
 
@@ -210,7 +202,6 @@ test.describe('regression: Talk › of a proposal reaches the tab that put it fo
     const { sid, took } = await pressAndArrive(page, () => card(page, /提案の画面を/).locator('[data-testid=deck-proposal-go]').click())
     expect(took).toBeLessThan(REACH_MS)
     expect(sid, 'the tab that put the proposal forward, not a fork').toBe(TABS.sleeping.id)
-    await expect(byId(page, 'deck-question-band'), 'a proposal has no question band').toHaveCount(0)
     await expect(inputOf(page)).toHaveValue(/^提案『提案の画面を「見出し・理由・木」の形に直す仕事を 2 本足し、「票からの移し」を『Deck を作る』へ移す』について: $/)
     expect(sent.count, 'what is written in the field is not sent').toBe(0)
     await expect(byId(page, 'tab-waking-note')).toHaveAttribute('data-wake', 'waking')

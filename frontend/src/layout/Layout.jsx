@@ -32,7 +32,6 @@ import OverlayHost from './OverlayHost.jsx'
 import Topbar from '../features/topbar/Topbar.jsx'
 import ExtensionHost from '../features/extensions/ExtensionHost.jsx'
 import DeckHost from './DeckHost.jsx'
-import QuestionBand from '../features/deck/QuestionBand.jsx'
 import TabWakingNote from '../features/deck/TabWakingNote.jsx'
 import StatusBar from '../features/status-bar/StatusBar.jsx'
 import StorageWarningHost from '../features/status-bar/StorageWarningHost.jsx'
@@ -71,7 +70,6 @@ export default function Layout() {
         <MachineLoadBand />
         <Topbar />
         <TabWakingNote />
-        <QuestionBand />
         <ExtensionHost />
         <DeckHost />
         <TerminalPane sid={activeSid} />
