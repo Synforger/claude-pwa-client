@@ -29,7 +29,7 @@ afterEach(() => {
   vi.resetAllMocks()
 })
 
-const SCOPE = 'deck-task-scope'
+const SCOPE = 'deck-task-split-tier'
 const ORDER = 'deck-task-order'
 const CLOSED = 'deck-task-closed'
 const FACE = 'deck-display-face'
@@ -58,7 +58,7 @@ async function show(view = 'list') {
 }
 
 describe('the bar', () => {
-  it('has the switch of the view (list, kanban, gantt), the tiers, the "Display ▾" button and the "?" and nothing else, in one line when wide', async () => {
+  it('has the switch of the view (list, kanban, gantt), the split, the "Display ▾" button and the "?" and nothing else, in one line when wide', async () => {
     await show()
     const bar = screen.getByTestId('deck-task-bar')
     expect(bar.className).not.toContain('deck-task-bar-two')
@@ -81,14 +81,14 @@ describe('the bar', () => {
     expect(screen.getAllByTestId('deck-list')).toHaveLength(1)
   })
 
-  it('stands in two lines on a narrow bar: the view, then the tiers, "Display ▾" and the "?"', async () => {
+  it('stands in two lines on a narrow bar: the view, then "Display ▾" and the "?", then the split', async () => {
     wide.value = false
     await show()
     const bar = screen.getByTestId('deck-task-bar')
     expect(bar.className).toContain('deck-task-bar-two')
     const [first, second] = bar.querySelectorAll('.deck-task-bar-line')
     expect(within(first).getByTestId('deck-task-view-list')).toBeTruthy()
-    expect(within(second).getByTestId(SCOPE)).toBeTruthy()
+    expect(within(bar).getByTestId(SCOPE)).toBeTruthy()
     expect(within(second).getByTestId('deck-task-display')).toBeTruthy()
     expect(within(second).getByTestId('deck-task-help')).toBeTruthy()
   })
@@ -99,7 +99,7 @@ describe('the bar', () => {
     fireEvent.click(screen.getByTestId('deck-task-help'))
     const panel = screen.getByTestId('deck-help-panel')
     expect(panel.getAttribute('data-screen')).toBe('list')
-    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'states', 'list_columns', 'list_marks', 'list_fold', 'list_write', 'task_bar'])
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'states', 'list_columns', 'list_marks', 'list_fold', 'list_write', 'task_bar', 'split'])
     expect(within(panel).getAllByTestId('deck-list-level').map((node) => node.textContent)).toEqual(['Goal', 'PJ', 'Task', 'Request', 'Goal', 'PJ', 'Task', 'Request'])
     expect(panel.textContent).toContain('The five columns at the right')
     fireEvent.click(screen.getByTestId('deck-task-help'))
@@ -114,12 +114,12 @@ describe('the bar', () => {
     expect(screen.getAllByTestId('deck-task-help')).toHaveLength(1)
     let panel = screen.getByTestId('deck-help-panel')
     expect(panel.getAttribute('data-screen')).toBe('kanban')
-    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['kanban_board', 'levels', 'level_defs', 'states', 'kanban_handle', 'kanban_refused', 'kanban_marks', 'task_bar'])
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['kanban_board', 'levels', 'level_defs', 'states', 'kanban_handle', 'kanban_refused', 'kanban_marks', 'task_bar', 'split'])
     pickView('gantt')
     panel = screen.getByTestId('deck-help-panel')
     expect(screen.getAllByTestId('deck-help-panel')).toHaveLength(1)
     expect(panel.getAttribute('data-screen')).toBe('gantt')
-    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'gantt_title', 'gantt_bar', 'gantt_ends', 'gantt_red', 'gantt_links', 'gantt_width', 'task_bar'])
+    expect(within(panel).getAllByTestId('deck-help-row').map((node) => node.getAttribute('data-section'))).toEqual(['levels', 'level_defs', 'gantt_title', 'gantt_bar', 'gantt_ends', 'gantt_red', 'gantt_links', 'gantt_width', 'task_bar', 'split'])
   })
 
   it('tells in the help of the gantt what red, the flag and the two lines of dependence mean', async () => {
@@ -138,7 +138,7 @@ describe('the tiers', () => {
   it('are "all" at first, then every tier that holds a row or stands above one, with no number on them', async () => {
     await show()
     expect(screen.getByTestId(SCOPE).value).toBe('all')
-    expect(optionLabels(SCOPE)).toEqual(['All', 'AP and below', 'AP / Client and below', 'AP / Deck and below'])
+    expect(optionLabels(SCOPE)).toEqual(['All', 'AP and below', 'AP only', 'AP / Client and below', 'AP / Deck and below'])
   })
 
   it('are not cut to the open tab\'s tier: every row shows although a tab of a tier is open', async () => {
@@ -153,7 +153,7 @@ describe('the tiers', () => {
 
   it('reach the list, the kanban and the gantt', async () => {
     await show()
-    pick(SCOPE, 'agent_a:tiers/AP/tiers/Client')
+    pick(SCOPE, 'below:agent_a:tiers/AP/tiers/Client')
     expect(shown.list()).toContain('Deploy')
     expect(shown.list()).not.toContain('Tables and rules')
     pickView('kanban')
@@ -270,7 +270,7 @@ describe('what is chosen', () => {
   it('is kept for the seat: closed and opened again, the seat shows the view, the tiers, the order and the check as they were left', async () => {
     await show('gantt')
     openFace()
-    pick(SCOPE, 'agent_a:tiers/AP/tiers/Deck')
+    pick(SCOPE, 'below:agent_a:tiers/AP/tiers/Deck')
     pick(ORDER, 'priority')
     fireEvent.click(screen.getByTestId(CLOSED))
     cleanup()
@@ -278,7 +278,7 @@ describe('what is chosen', () => {
     await screen.findByTestId('deck-gantt-chart')
     openFace()
     expect(screen.getByTestId('deck-task-view-gantt').getAttribute('aria-pressed')).toBe('true')
-    expect(screen.getByTestId(SCOPE).value).toBe('agent_a:tiers/AP/tiers/Deck')
+    expect(screen.getByTestId(SCOPE).value).toBe('below:agent_a:tiers/AP/tiers/Deck')
     expect(screen.getByTestId(ORDER).value).toBe('priority')
     expect(screen.getByTestId(CLOSED).checked).toBe(true)
   })
@@ -286,7 +286,7 @@ describe('what is chosen', () => {
   it('shows "all" again for a tier that no row stands in any more', async () => {
     await show()
     api.fetchItems.mockResolvedValue({ ...ITEMS_RESPONSE, books: [{ name: 'personal', items: PERSONAL_ITEMS.filter((item) => item.owner !== 'agent_a:tiers/AP/tiers/Client' && item.assignee !== 'agent_a:tiers/AP/tiers/Client'), links: [], health_advice: {} }] })
-    pick(SCOPE, 'agent_a:tiers/AP/tiers/Client')
+    pick(SCOPE, 'below:agent_a:tiers/AP/tiers/Client')
     expect(shown.list()).toContain('Deploy')
   })
 })

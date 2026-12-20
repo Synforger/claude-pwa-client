@@ -83,6 +83,11 @@
   background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 6px;
 }
 .deck-task-bar-two .deck-task-select { flex: 1 1 0; }
+/* The three choices every screen is split by (SplitBar.jsx): machine, company or personal, tier. They stand in a line of their own, wrap when the room is short, and a
+   choice shrinks to its room with the name cut by an ellipsis (a tier's name can be long). */
+.deck-split-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
+.deck-task-bar .deck-split-bar { order: 3; flex: 1 0 100%; }
+.deck-split-choice { flex: 1 1 150px; max-width: 280px; }
 
 /* The outlook band folds to its title. */
 .deck-outlook-fold { display: flex; flex-direction: column; gap: 6px; }

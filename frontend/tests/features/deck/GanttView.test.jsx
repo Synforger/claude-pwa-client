@@ -15,7 +15,8 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
 import { chooseDisplay } from '../../../src/features/deck/displayState.js'
-import { choose, resetSeats } from '../../../src/features/deck/seatState.js'
+import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { chooseSplit } from '../../../src/features/deck/splitState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
@@ -445,10 +446,10 @@ describe('the bar of the task seat', () => {
       row(3, 'task', 2, 1, 'mine', { assignee: 'agent_a:tiers/AP/tiers/Deck', due: '2026-12-14' }),
       row(4, 'task', 2, 2, 'other', { assignee: 'agent_a:tiers/AP/tiers/Client', due: '2026-12-14' }),
     ], [])
-    act(() => choose({ scope: 'agent_a:tiers/AP/tiers/Deck' }))
+    act(() => chooseSplit({ tier: 'below:agent_a:tiers/AP/tiers/Deck' }))
     await show()
     expect(screen.getAllByTestId('deck-gantt-row').map((node) => node.getAttribute('data-kind'))).toEqual(['goal', 'project', 'task'])
-    act(() => choose({ scope: 'all' }))
+    act(() => chooseSplit({ tier: 'all' }))
     expect(screen.getAllByTestId('deck-gantt-row')).toHaveLength(4)
   })
 

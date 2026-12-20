@@ -10,6 +10,12 @@ import { useBoard } from './useBoard.js'
 
 const NO_ROWS = Object.freeze([])
 
+/** The rows of the book a bundle is of: this machine's, or the other machine's for a bundle of that machine (read, not kept). */
+function bookRowsOf(bundle, books, machines) {
+  const where = bundle.machine ? machines.find((block) => block.machine === bundle.machine)?.books ?? NO_ROWS : books
+  return where.find((book) => book.name === bundle.book)?.items ?? NO_ROWS
+}
+
 function Column({ name, title, count, children }) {
   return (
     <section className="deck-group" data-testid={`deck-inbox-${name}`}>
@@ -23,14 +29,14 @@ function Column({ name, title, count, children }) {
 export default function Inbox({ bundles, changes, tabOf, loaded, t }) {
   const cards = cardsOf(changes)
   // the rows of the books: a bundle's tree is drawn from them, and a tier's name has its agent in front only when several agents hold rows
-  const { books } = useBoard()
+  const { books, machines } = useBoard()
   const withAgent = hasSeveralAgents(books)
   return (
     <div className="deck-inbox" data-testid="deck-inbox">
       <Column name="proposals" title={t('deck.inbox_proposals')} count={bundles.length}>
         {loaded && bundles.length === 0 && <p className="dim" data-testid="deck-proposals-empty">{t('deck.proposal_empty')}</p>}
         <div className="deck-group-rows">
-          {bundles.map((bundle) => <ProposalCard key={bundleKey(bundle)} bundle={bundle} tab={tabOf(bundle.tab)} withAgent={withAgent} bookRows={books.find((book) => book.name === bundle.book)?.items ?? NO_ROWS} t={t} />)}
+          {bundles.map((bundle) => <ProposalCard key={bundleKey(bundle)} bundle={bundle} tab={tabOf(bundle.tab)} withAgent={withAgent} bookRows={bookRowsOf(bundle, books, machines)} t={t} />)}
         </div>
       </Column>
       <Column name="changed" title={t('deck.inbox_changed')} count={cards.length}>

@@ -34,7 +34,7 @@ const newestFirst = (a, b) => (b.item.updated_at || '').localeCompare(a.item.upd
 const readable = (list) => (Array.isArray(list) ? list.filter((entry) => entry && entry.item && Array.isArray(entry.path)) : [])
 const readableOpen = (list) => readable(list).filter((entry) => Array.isArray(entry.order_key))
 const readableProposals = (list) => (Array.isArray(list) ? list.filter((bundle) => bundle && typeof bundle.book === 'string' && Array.isArray(bundle.entries)) : [])
-const oldestFirst = (a, b) => (a.created_at || '').localeCompare(b.created_at || '') || a.book.localeCompare(b.book)
+const oldestFirst = (a, b) => (a.created_at || '').localeCompare(b.created_at || '') || (a.machine || '').localeCompare(b.machine || '') || a.book.localeCompare(b.book)
 
 /** The other machines an answer names (`peer_machines`) and the ones that gave no picture (`peer_down`, by machine). A malformed answer has none. */
 export function peersOf(response) {
@@ -42,6 +42,13 @@ export function peersOf(response) {
   const reported = response.peer_down && typeof response.peer_down === 'object' && !Array.isArray(response.peer_down) ? response.peer_down : {}
   const down = Object.fromEntries(Object.entries(reported).filter(([, why]) => why && typeof why.reason === 'string'))
   return { machines, down }
+}
+
+/** The kind of each book of this machine an answer names (`book_kinds`: `company` or `personal`); an answer without them (an older backend) leaves what was known. */
+export function kindsOf(response, known = {}) {
+  const given = response.book_kinds
+  if (!given || typeof given !== 'object' || Array.isArray(given)) return known
+  return Object.fromEntries(Object.entries(given).filter(([, kind]) => kind === 'company' || kind === 'personal'))
 }
 
 /** The books whose revision differs from the one last read (all books of `revisions` when nothing was read yet). */
@@ -58,9 +65,9 @@ export function booksToRead(revisions, readRevisions) {
  * @returns {YourTurn}
  */
 export function mergeRead(turn, books, response) {
-  // The rows of other machines are read again with every answer, so none of them is kept.
+  // The rows and the proposals of other machines are read again with every answer, so none of them is kept.
   const keep = (list) => (books === null ? [] : list.filter((entry) => !entry.item.machine && !books.includes(entry.item.book)))
-  const keepBundles = (list) => (books === null ? [] : list.filter((bundle) => !books.includes(bundle.book)))
+  const keepBundles = (list) => (books === null ? [] : list.filter((bundle) => !bundle.machine && !books.includes(bundle.book)))
   const open = [...keep(turn.open), ...readableOpen(response.open)].sort(byOrderKey)
   const answered = [...keep(turn.answered), ...readable(response.answered)].sort(newestFirst)
   const proposals = [...keepBundles(turn.proposals), ...readableProposals(response.proposals)].sort(oldestFirst)

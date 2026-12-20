@@ -1,4 +1,4 @@
-"""The other machine's Deck, read for this machine's screen: "your turn" and the list of the books the other machine keeps outside every
+"""The other machine's Deck, read for this machine's screen: "your turn" (its questions, its answered rows and its proposals) and the list of the books the other machine keeps outside every
 boundary (`peer_given.py` is the giving end, `routes/deck_peer.py` its doors), put next to this machine's own. Read only, and nothing
 of it is kept: the other machine is asked each time the screen asks, so a row that was answered there is not shown here as it was.
 
@@ -9,8 +9,9 @@ with the time it was last seen), `backend_stopped` (on the tailnet, and its back
 not with the picture: a version without these doors, or one that does not list this machine). No row of a machine that did not answer
 is shown.
 
-A row of the other machine carries `machine` (the name this machine's configuration gives it; the rows of this machine have none) and
-`open_url` (the page of that row in the other machine's client, which the screen opens for "open there"). In "your turn" its
+A row of the other machine carries `machine` (the name this machine's configuration gives it; the rows of this machine have none),
+`open_url` (the page of that row in the other machine's client, which opens the row's sheet there) and `talk_url` (the page that takes the operator to the
+row's conversation in that client, which the screen opens for "Talk ›"; the row's title is in it, for the field of the conversation). In "your turn" its
 `order_key` ends with the machine, so rows of the same place in two machines stand in a fixed order. Used by `routes/deck_operator.py`.
 """
 from __future__ import annotations
@@ -88,11 +89,21 @@ def open_url(machine: str, book: str, item_id: int) -> str:
     return f"{base}/?{urllib.parse.urlencode({'deck': 'item', 'book': book, 'id': item_id})}"
 
 
+def talk_url(machine: str, book: str, item_id: int, title: str | None = None) -> str:
+    """The page that takes the operator to the conversation of a row in the client of `machine` (`?deck=talk&book=&id=`): that client asks its own backend
+    for the row's conversation as "Talk ›" does there (the tab that asked, woken when asleep; the tab of its tier when that tab is gone), so the tab is the one
+    that machine's backend chooses, and the screen there moves to it. `title` (the row's own) is carried so that the field of the conversation can say what the talk is about."""
+    base = str(_config.AGENT_MESSAGE_PEERS[machine]["url"]).rstrip("/")
+    query = {"deck": "talk", "book": book, "id": item_id, **({"title": title} if title else {})}
+    return f"{base}/?{urllib.parse.urlencode(query)}"
+
+
 def _row_of(machine: str, row: object) -> dict | None:
     """A row the other machine gave, marked with the machine it is from (a mark the other machine sent is not read), or None for one that is not a row."""
     if not isinstance(row, dict) or not isinstance(row.get("id"), int) or not isinstance(row.get("book"), str):
         return None
-    return {**row, "machine": machine, "open_url": open_url(machine, row["book"], row["id"])}
+    return {**row, "machine": machine, "open_url": open_url(machine, row["book"], row["id"]),
+            "talk_url": talk_url(machine, row["book"], row["id"], row.get("title") if isinstance(row.get("title"), str) else None)}
 
 
 def _entries(machine: str, entries: object, *, ordered: bool) -> list[dict]:
@@ -113,16 +124,46 @@ def _entries(machine: str, entries: object, *, ordered: bool) -> list[dict]:
     return taken
 
 
+def talk_to_proposal_url(machine: str, book: str, proposal: int, summary: str | None = None) -> str:
+    """The page that takes the operator to the conversation of a proposal in the client of `machine` (`?deck=talk&book=&proposal=`): that client asks its own backend, as "Talk ›" of a proposal does there."""
+    base = str(_config.AGENT_MESSAGE_PEERS[machine]["url"]).rstrip("/")
+    query = {"deck": "talk", "book": book, "proposal": proposal, **({"summary": summary} if summary else {})}
+    return f"{base}/?{urllib.parse.urlencode(query)}"
+
+
+def _bundles(machine: str, bundles: object) -> list[dict]:
+    """The proposals the other machine gave that are well formed, each marked with the machine (and, with an id, the page of its conversation there), its entries' rows marked as that machine's rows."""
+    taken: list[dict] = []
+    for bundle in bundles if isinstance(bundles, list) else []:
+        if not isinstance(bundle, dict) or not isinstance(bundle.get("book"), str) or not isinstance(bundle.get("entries"), list):
+            continue
+        entries = []
+        for entry in bundle["entries"]:
+            item = _row_of(machine, entry.get("item")) if isinstance(entry, dict) else None
+            if item is not None and isinstance(entry.get("path"), list):
+                entries.append({**entry, "item": item})
+        if not entries:
+            continue
+        marked = {**bundle, "machine": machine, "entries": entries}
+        marked.pop("talk_url", None)
+        if isinstance(bundle.get("id"), int):
+            marked["talk_url"] = talk_to_proposal_url(machine, bundle["book"], bundle["id"], bundle.get("summary") if isinstance(bundle.get("summary"), str) else None)
+        taken.append(marked)
+    return taken
+
+
 def merge_your_turn(own: dict, found: PeerRead) -> dict:
-    """This machine's "your turn" with the other machines' open and answered rows in it: the open rows in the one order (`order_key`), the
-    answered ones newest first. The proposals, the changes and the count are this machine's own (the other machine's are decided there)."""
-    opened, answered = list(own["open"]), list(own["answered"])
+    """This machine's "your turn" with the other machines' open and answered rows and proposals in it: the open rows in the one order (`order_key`), the
+    answered ones newest first, the proposals oldest first. A proposal of another machine is read here and decided there. The changes and the count are this machine's own."""
+    opened, answered, proposals = list(own["open"]), list(own["answered"]), list(own["proposals"])
     for machine, body in found.answers.items():
         opened += _entries(machine, body.get("open"), ordered=True)
         answered += _entries(machine, body.get("answered"), ordered=False)
+        proposals += _bundles(machine, body.get("proposals"))
     opened.sort(key=lambda entry: entry["order_key"])
     answered.sort(key=lambda entry: entry["item"].get("updated_at") or "", reverse=True)
-    return {**own, "open": opened, "answered": answered, **found.meta()}
+    proposals.sort(key=lambda bundle: (bundle.get("created_at") or "", bundle.get("machine") or "", bundle["book"]))
+    return {**own, "open": opened, "answered": answered, "proposals": proposals, **found.meta()}
 
 
 def _book_of(machine: str, book: object) -> dict | None:

@@ -70,6 +70,9 @@ export function toGridEvents(events, noTitle, tagOf = () => null) {
 
 const isLate = (item, today) => !!item.due && item.due < today && !DONE_STATES.has(item.state)
 
+/** The row an event stands for, as pressing it names it: its book and id, and for a row of another machine that machine and the page of the row there (`openRow`). */
+const rowOf = (book, item) => (item.machine ? { book, id: item.id, machine: item.machine, open_url: item.open_url } : { book, id: item.id })
+
 /** The classes of an event of a row: its level, and the state that changes how it is drawn. */
 const classesOf = (item, today) => [
   'deck-week-task',
@@ -82,7 +85,7 @@ const classesOf = (item, today) => [
 /** A day of a row in its level's colour (red when the day has passed, an outline when the row is awaiting confirmation). */
 function dueEvent(book, item, today) {
   const color = LEVEL_COLORS[item.level]
-  const base = { id: `task:${book}:${item.id}`, extendedProps: { row: { book, id: item.id } }, title: `${STATE_SIGNS[item.state] || ''}${item.title}`, start: item.due, allDay: true, classNames: classesOf(item, today) }
+  const base = { id: `task:${book}:${item.id}`, extendedProps: { row: rowOf(book, item) }, title: `${STATE_SIGNS[item.state] || ''}${item.title}`, start: item.due, allDay: true, classNames: classesOf(item, today) }
   if (isLate(item, today)) return { ...base, ...colored(COLOR_RED) }
   if (item.state === 'provisional') return { ...base, backgroundColor: 'transparent', borderColor: color, textColor: color }
   return { ...base, ...colored(color) }
@@ -91,7 +94,7 @@ function dueEvent(book, item, today) {
 /** The deadline of a row: a red outline, the flag in front. */
 const deadlineEvent = (book, item, today, prefix) => ({
   id: `deadline:${book}:${item.id}`,
-  extendedProps: { row: { book, id: item.id } },
+  extendedProps: { row: rowOf(book, item) },
   title: `${prefix}${item.title}`,
   start: item.deadline,
   allDay: true,
