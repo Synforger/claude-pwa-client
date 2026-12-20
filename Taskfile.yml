@@ -134,6 +134,27 @@ tasks:
     cmds:
       - cd contracts && pnpm install --frozen-lockfile
 
+  # The two below run after `task test:plan` and install only what the plan's node tools need (scripts/ci/node_tools.py);
+  # a change that runs none leaves the installs out, as the setup action leaves out node and pnpm.
+  install:frontend:if-needed:
+    desc: install:frontend, when this change runs vitest or ESLint (after test:plan)
+    run: once
+    vars:
+      NEEDED:
+        sh: python3 -m scripts.ci.node_tools frontend
+    cmds:
+      - task: install:frontend
+        if: '{{eq .NEEDED "true"}}'
+
+  contracts:check:if-needed:
+    desc: contracts:check, when this change touches what it reads or writes, or runs every test (after test:plan)
+    vars:
+      NEEDED:
+        sh: python3 -m scripts.ci.node_tools contracts
+    cmds:
+      - task: contracts:check
+        if: '{{eq .NEEDED "true"}}'
+
   build:
     desc: Frontend production build (= dist/、 backend が配信)
     deps: [install:frontend]
@@ -224,7 +245,7 @@ tasks:
     cmds:
       - task: ci:checks
       # After the tests: it rewrites backend/_generated, which the backend tests import.
-      - task: contracts:check
+      - task: contracts:check:if-needed
 
   ci:checks:
     desc: The lint and the three stages of the tests, all at the same time (none needs another's files or installs)
@@ -261,8 +282,9 @@ tasks:
 
   test:frontend:
     desc: vitest over the frontend tests this change needs (TEST_SELECT=all runs every one)
-    deps: [test:plan, install:frontend]
+    deps: [test:plan]
     cmds:
+      - task: install:frontend:if-needed
       - uv run python -m scripts.ci.run_tests frontend -- {{.CLI_ARGS}}
 
   test:vscode:
@@ -317,8 +339,9 @@ tasks:
 
   lint:frontend:
     desc: ESLint over the frontend files this change touches (TEST_SELECT=all runs every file)
-    deps: [install:frontend, test:plan]
+    deps: [test:plan]
     cmds:
+      - task: install:frontend:if-needed
       - uv run python -m scripts.ci.run_lint frontend
 
   lint:fix:
