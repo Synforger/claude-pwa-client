@@ -12,6 +12,7 @@ from typing import Any, Mapping
 from backend.deck.item import Item
 from backend.deck.proposal import EntryKind, Proposal, ProposalEntry
 from backend.deck.rules.dates import is_valid_date, local_day
+from backend.deck.rules.readable_words import unreadable_problems
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.vocabulary import CLOSED_STATES, State
 from backend.deck.writer import Writer
@@ -95,11 +96,19 @@ def default_name(now: str) -> str:
     return local_day(now) or date.today().isoformat()
 
 
-def missing_words(summary: str, reason: str, context: str) -> list[str]:
-    """The codes of the texts a new bundle must come with and does not: the sentence that says what it does, the line that says why, the
-    gist of the conversation it came out of. A bundle that is there already needs none of them again."""
-    wanted = (("proposal_summary_missing", summary), ("proposal_reason_missing", reason), ("proposal_context_missing", context))
-    return [code for code, text in wanted if is_blank(text)]
+# The texts a new bundle must come with, in the order they are asked, each with the code of its being missing.
+REQUIRED_WORDS = {"summary": "proposal_summary_missing", "reason": "proposal_reason_missing", "context": "proposal_context_missing",
+                  "since_last": "proposal_since_last_missing", "now_state": "proposal_now_state_missing", "if_passed": "proposal_if_passed_missing"}
+
+
+def word_problems(texts: Mapping[str, str], *, new_bundle: bool) -> list[str]:
+    """The codes of the texts of a bundle (`summary`, `reason`, `context`, `since_last`, `now_state`, `if_passed`, each as written) that are wrong: for a bundle
+    that is made now, the sentence that says what it does, the line that says why, the gist of the conversation it came out of, what happened since the
+    operator last touched the matter, how things stand now and what passing it would do, each `proposal_<name>_missing` when blank; for any bundle, the
+    words the operator cannot read in a text given (`unreadable_words:<name>:<words>`, `rules/readable_words.py`). A bundle that is there already needs
+    none of the texts again."""
+    lacking = [code for name, code in REQUIRED_WORDS.items() if new_bundle and is_blank(texts.get(name))]
+    return lacking + unreadable_problems({name: texts.get(name) for name in REQUIRED_WORDS})
 
 
 def one_line(text: str | None) -> str:

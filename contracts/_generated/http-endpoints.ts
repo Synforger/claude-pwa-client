@@ -1279,6 +1279,12 @@ export interface GetDeckItemsResponse {
       question_due?: string | null
       /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
       done_check?: string | null
+      /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+      since_last?: string | null
+      /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+      now_state?: string | null
+      /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+      outcomes?: string[]
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -1359,6 +1365,12 @@ export interface GetDeckItemsBookItemResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1500,6 +1512,12 @@ export interface GetDeckMineResponse {
       question_due?: string | null
       /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
       done_check?: string | null
+      /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+      since_last?: string | null
+      /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+      now_state?: string | null
+      /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+      outcomes?: string[]
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by: ("assignee" | "owner")[]
       labels: string[]
@@ -1614,6 +1632,12 @@ export interface GetDeckOrderResponse {
       question_due?: string | null
       /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
       done_check?: string | null
+      /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+      since_last?: string | null
+      /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+      now_state?: string | null
+      /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+      outcomes?: string[]
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -1698,6 +1722,12 @@ export interface GetDeckReviewResponse {
         question_due?: string | null
         /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
         done_check?: string | null
+        /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+        since_last?: string | null
+        /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+        now_state?: string | null
+        /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+        outcomes?: string[]
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -1812,6 +1842,12 @@ export interface PostDeckItemsResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -1905,6 +1941,12 @@ export interface PatchDeckItemsBookItemResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2002,6 +2044,12 @@ export interface PostDeckItemsBookItemStateResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2094,6 +2142,12 @@ export interface PostDeckItemsBookItemStartResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2183,6 +2237,12 @@ export interface PostDeckItemsBookItemActualResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2276,6 +2336,12 @@ export interface PostDeckItemsBookItemWorkResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2372,6 +2438,12 @@ export interface PostDeckItemsBookItemLogResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2399,7 +2471,16 @@ export interface PostDeckItemsBookItemAskRequest {
   candidates: string[]
   /** YYYY-MM-DD, the day the answer is due; written to `question_due`, the task's own due does not move */
   due: string
+  /** why the recommendation: the reason the operator reads beside it; a question is refused without it (`missing_field:conclusion`) */
   conclusion?: string | null
+  /** what happened since the operator last touched the question and why it is asked again now (1 to 3 lines); a question is refused without it (`missing_field:since_last`) */
+  since_last?: string | null
+  /** how things stand now, in words the operator reads; a question is refused without it (`missing_field:now_state`) */
+  now_state?: string | null
+  /** for each candidate, in the same number and order as `candidates`, what the operator would see happen if they chose it; a question is refused without them (`missing_field:outcomes`) */
+  outcomes?: string[] | null
+  /** true writes again a question the task asks now (= `tabs deck ask --rewrite`), by the tab that asked it, its tier or the operator, with the answer still waiting; a task that asks none is refused `not_asking` */
+  rewrite?: boolean | null
   /** true makes it a question only a human answers (= `--box3`: money, what reaches others, the guard's yes, the operator's keys) */
   needs_human?: boolean | null
   at?: string | null
@@ -2467,6 +2548,12 @@ export interface PostDeckItemsBookItemAskResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2558,6 +2645,12 @@ export interface PostDeckItemsBookItemAnswerResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2652,6 +2745,12 @@ export interface PostDeckItemsBookReorderResponse {
       question_due?: string | null
       /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
       done_check?: string | null
+      /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+      since_last?: string | null
+      /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+      now_state?: string | null
+      /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+      outcomes?: string[]
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]
@@ -2681,6 +2780,12 @@ export interface PostDeckProposalsBookRowsRequest {
   summary?: string | null
   /** the gist of the conversation the proposal came out of (the operator's words quoted, else why the tab saw it was needed); a new bundle is refused without it (`proposal_context_missing`) */
   context?: string | null
+  /** what happened since the operator last touched this matter and why the proposal comes now (1 to 3 lines); a new bundle is refused without it (`proposal_since_last_missing`) */
+  since_last?: string | null
+  /** how things stand now, in words the operator reads; a new bundle is refused without it (`proposal_now_state_missing`) */
+  now_state?: string | null
+  /** what the operator would see happen if they pass it, in one sentence; a new bundle is refused without it (`proposal_if_passed_missing`) */
+  if_passed?: string | null
   /** the fields of the row, as of `POST /deck/items`; its state is provisional whatever is given */
   fields: Record<string, unknown>
   at?: string | null
@@ -2750,6 +2855,12 @@ export interface PostDeckProposalsBookRowsResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -2781,6 +2892,12 @@ export interface PostDeckProposalsBookChangesRequest {
   summary?: string | null
   /** as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it */
   context?: string | null
+  /** what happened since the operator last touched this matter and why the proposal comes now (1 to 3 lines); a new bundle is refused without it (`proposal_since_last_missing`) */
+  since_last?: string | null
+  /** how things stand now, in words the operator reads; a new bundle is refused without it (`proposal_now_state_missing`) */
+  now_state?: string | null
+  /** what the operator would see happen if they pass it, in one sentence; a new bundle is refused without it (`proposal_if_passed_missing`) */
+  if_passed?: string | null
   at?: string | null
 }
 
@@ -2804,6 +2921,12 @@ export interface PostDeckProposalsBookProvisionalRequest {
   summary?: string | null
   /** as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it */
   context?: string | null
+  /** what happened since the operator last touched this matter and why the proposal comes now (1 to 3 lines); a new bundle is refused without it (`proposal_since_last_missing`) */
+  since_last?: string | null
+  /** how things stand now, in words the operator reads; a new bundle is refused without it (`proposal_now_state_missing`) */
+  now_state?: string | null
+  /** what the operator would see happen if they pass it, in one sentence; a new bundle is refused without it (`proposal_if_passed_missing`) */
+  if_passed?: string | null
   /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none) */
   operator_said?: boolean | null
   /** write on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there) */
@@ -3097,6 +3220,12 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         question_due?: string | null
         /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
         done_check?: string | null
+        /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+        since_last?: string | null
+        /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+        now_state?: string | null
+        /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+        outcomes?: string[]
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -3118,6 +3247,11 @@ export interface GetAgentMessagesDeckYourTurnResponse {
       waiting_since?: string | null
       milestones?: (Record<string, unknown>)[]
       recheck?: boolean
+      /** the last line of the operator's own (their answer, a sentence with a decision, words a tab carried with `--operator-said`) in the record of the row and of the row above it, read by Deck: when, and the words (the whole sentence; the screen shortens it); null when the operator has not touched it */
+      last_touch?: {
+        at: string
+        words: string
+      } | null
     })[]
   /** as `GET /deck/operator/your-turn` gives `answered`, for those books only */
   answered: ({
@@ -3180,6 +3314,12 @@ export interface GetAgentMessagesDeckYourTurnResponse {
         question_due?: string | null
         /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
         done_check?: string | null
+        /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+        since_last?: string | null
+        /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+        now_state?: string | null
+        /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+        outcomes?: string[]
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -3276,6 +3416,12 @@ export interface GetAgentMessagesDeckItemsResponse {
           question_due?: string | null
           /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
           done_check?: string | null
+          /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+          since_last?: string | null
+          /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+          now_state?: string | null
+          /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+          outcomes?: string[]
           /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
           held_by?: ("assignee" | "owner")[]
           labels: string[]
@@ -3434,6 +3580,12 @@ export interface GetDeckOperatorYourTurnResponse {
         question_due?: string | null
         /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
         done_check?: string | null
+        /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+        since_last?: string | null
+        /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+        now_state?: string | null
+        /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+        outcomes?: string[]
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -3474,6 +3626,11 @@ export interface GetDeckOperatorYourTurnResponse {
         })[]
       /** true when the tab that made this request is checking whether it is still needed: the request is open past its due day and that tab was asked once for that due day (`recheck` line of the record); the screen marks the card "the maker is checking" and keeps the row in the list. False when the due day was moved, or for a row that is not a request */
       recheck?: boolean
+      /** the last line of the operator's own (their answer, a sentence with a decision, words a tab carried with `--operator-said`) in the record of the row and of the row above it, read by Deck: when, and the words (the whole sentence; the screen shortens it); null when the operator has not touched it */
+      last_touch?: {
+        at: string
+        words: string
+      } | null
     })[]
   /** answered within the last 7 days, newest first, with the answer in the row (the screen shows them under `answered`): a request done (counted from its last move to done) and a task whose question was answered (counted from the line of the record that wrote the answer). The answered rows of the other machines' books that have no boundary are in it too, each with `item.machine` */
   answered: ({
@@ -3536,6 +3693,12 @@ export interface GetDeckOperatorYourTurnResponse {
         question_due?: string | null
         /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
         done_check?: string | null
+        /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+        since_last?: string | null
+        /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+        now_state?: string | null
+        /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+        outcomes?: string[]
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -3581,6 +3744,17 @@ export interface GetDeckOperatorYourTurnResponse {
       summary: string
       /** the gist of the conversation the proposal came out of; empty for a bundle made before it was kept */
       context: string
+      /** what happened since the operator last touched this matter and why the proposal comes now; empty for a bundle made before it was kept */
+      since_last?: string
+      /** how things stand now; empty as `since_last` is */
+      now_state?: string
+      /** what the operator would see happen if they pass it; empty as `since_last` is */
+      if_passed?: string
+      /** the last line of the operator's own (their answer, a sentence with a decision, words a tab carried with `--operator-said`) in the records of the rows the bundle holds and of the rows above them, read by Deck; null when they have not touched it */
+      last_touch?: {
+        at: string
+        words: string
+      } | null
       /** the id of the tier of the tab that put it forward (written when the bundle was made); for a bundle made before it was kept and for the bundle of no proposal, the tier of the owner of its first row; null when there is none */
       tier?: string | null
       created_at: string
@@ -3652,6 +3826,12 @@ export interface GetDeckOperatorYourTurnResponse {
             question_due?: string | null
             /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
             done_check?: string | null
+            /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+            since_last?: string | null
+            /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+            now_state?: string | null
+            /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+            outcomes?: string[]
             /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
             held_by?: ("assignee" | "owner")[]
             labels: string[]
@@ -3800,6 +3980,12 @@ export interface GetDeckOperatorChangesResponse {
         question_due?: string | null
         /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
         done_check?: string | null
+        /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+        since_last?: string | null
+        /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+        now_state?: string | null
+        /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+        outcomes?: string[]
         /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
         held_by?: ("assignee" | "owner")[]
         labels: string[]
@@ -3909,6 +4095,12 @@ export interface GetDeckOperatorItemsResponse {
           question_due?: string | null
           /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
           done_check?: string | null
+          /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+          since_last?: string | null
+          /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+          now_state?: string | null
+          /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+          outcomes?: string[]
           /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
           held_by?: ("assignee" | "owner")[]
           labels: string[]
@@ -4007,6 +4199,12 @@ export interface GetDeckOperatorItemsResponse {
               question_due?: string | null
               /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
               done_check?: string | null
+              /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+              since_last?: string | null
+              /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+              now_state?: string | null
+              /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+              outcomes?: string[]
               /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
               held_by?: ("assignee" | "owner")[]
               labels: string[]
@@ -4193,6 +4391,12 @@ export interface PostDeckOperatorAnswerResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -4331,6 +4535,12 @@ export interface PostDeckOperatorConfirmResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -4476,6 +4686,12 @@ export interface PostDeckOperatorItemsResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -4562,6 +4778,12 @@ export interface PatchDeckOperatorItemsBookItemResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -4652,6 +4874,12 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
     question_due?: string | null
     /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
     done_check?: string | null
+    /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+    since_last?: string | null
+    /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+    now_state?: string | null
+    /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+    outcomes?: string[]
     /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
     held_by?: ("assignee" | "owner")[]
     labels: string[]
@@ -4769,6 +4997,12 @@ export interface PostDeckOperatorItemsBookReorderResponse {
       question_due?: string | null
       /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
       done_check?: string | null
+      /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+      since_last?: string | null
+      /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+      now_state?: string | null
+      /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+      outcomes?: string[]
       /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
       held_by?: ("assignee" | "owner")[]
       labels: string[]

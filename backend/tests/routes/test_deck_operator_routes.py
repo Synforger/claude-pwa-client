@@ -166,7 +166,7 @@ def test_the_screen_is_told_which_books_are_the_companys_and_which_personal_by_t
 
 def test_this_machines_proposals_of_the_company_book_and_the_personal_book_are_both_in_your_turn(deck_env):
     for book, tab in (("personal", "ses_deck"), ("company", "ses_company")):
-        deck_env.client.post(f"/deck/proposals/{book}/rows", json={"tab": tab, "proposal": "p1", "summary": f"In {book}", "reason": "r", "context": "c", "fields": {
+        deck_env.client.post(f"/deck/proposals/{book}/rows", json={"tab": tab, "proposal": "p1", "summary": f"In {book}", "reason": "r", "context": "c", "since_last": "last", "now_state": "now", "if_passed": "then", "fields": {
             "level": "task", "parent_id": holding_project(deck_env, tab, book), "title": f"T {book}", "assignee": "me", "done_condition": "x",
             "start_planned": "2099-01-01", "due": "2099-12-01"}})
     turn = deck_env.screen.get("/deck/operator/your-turn").json()

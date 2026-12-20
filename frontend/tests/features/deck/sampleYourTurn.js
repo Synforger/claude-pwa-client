@@ -166,3 +166,33 @@ export const SAMPLE_RESPONSE = {
 export const answeredVersionOf = (entry, answer) => ({
   ...entry.item, state: 'done', answer, updated_at: '2026-12-12T19:00:00+09:00',
 })
+
+// A question asked in the form the operator reads it in (`tabs deck ask` with its four parts), with what the operator last said about it.
+export const FORM_QUESTION = {
+  item: task(41, {
+    title: 'Move the conversation records of the two accounts into one', waiting_on: 'operator', wait_condition: 'Join the two folders of conversation records now?',
+    question_due: '2026-12-15', recommendation: 'Join them now', candidates: ['Join them now', 'Leave them apart'],
+    since_last: 'You said yes on 12/07 and again on 11/22, but the folders were never joined, because the work folder was still a folder of its own.',
+    now_state: 'The work folder is still a folder of its own, and the tabs of both accounts write into their own copy.',
+    outcomes: ['The two folders become one and every tab sees every record.', 'Nothing changes; the two copies keep growing apart.'],
+    conclusion: 'It is one command, and it keeps both copies until you have looked.',
+  }),
+  path: WAY_BLOCKING.slice(0, 2),
+  order_key: [0, 1, 4, '2026-12-15', 'personal', 41],
+  last_touch: { at: '2026-12-07T21:30:00+09:00', words: 'はい、それでやって。ただし両方のコピーは消さずに残しておいてください。確認してから消します。それまでは触らない。' },
+}
+
+// The same question when the operator has not touched it, and a question of the old form (none of the three sentences, no touch).
+export const FORM_QUESTION_UNTOUCHED = { ...FORM_QUESTION, item: { ...FORM_QUESTION.item, id: 42, title: 'Rename the screen' }, last_touch: null }
+export const OLD_FORM_QUESTION = {
+  ...TASK_QUESTION, item: { ...TASK_QUESTION.item, id: 43, title: 'Old-form seat', since_last: null, now_state: null, outcomes: [] }, last_touch: null,
+}
+
+// A proposal put forward with its three sentences, with what the operator last said about the rows it holds.
+export const FORM_PROPOSAL = {
+  ...PROPOSAL, id: 6, name: 'form', summary: 'Put the map screen under Deck core', reason: 'The week needs a map of the screens',
+  since_last: 'You asked for a map of the screens on 12/12; the tab drew the first version since then.',
+  now_state: 'Deck core has no map screen, and three of its tasks name the screens in other words.',
+  if_passed: 'A map screen appears under Deck core and the three tasks are renamed to match it.',
+  last_touch: { at: '2026-12-12T20:10:00+09:00', words: 'the week has no map of the screens' },
+}

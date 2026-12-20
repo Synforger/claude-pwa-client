@@ -2,6 +2,7 @@
 // columns, the tab it talks with, and what its drawer shows. A pure function, so the screen only draws it.
 
 import { dayText } from './listFormat.js'
+import { touchOf } from './lastTouch.js'
 import { ownTierOf } from './tierId.js'
 
 /** The ` › ` that stands between the steps of the way. */
@@ -106,6 +107,13 @@ export function rowOf(entry, today = null) {
     needsHuman: !!item.needs_human,
     recommendation: clean(item.recommendation),
     candidates: (Array.isArray(item.candidates) ? item.candidates : []).map(clean).filter(Boolean),
+    // What a question is asked with besides its recommendation (a question asked before there was a form has none of the three): what happened since the operator
+    // last touched it, how things stand now, and for each candidate (in the order of `candidates`) what would happen if it were chosen.
+    sinceLast: clean(item.since_last),
+    nowState: clean(item.now_state),
+    outcomes: (Array.isArray(item.outcomes) ? item.outcomes : []).map(clean),
+    // What the operator last said about the row or the row above it, read by the backend from the record: `{ day, words }`, or null when they have not touched it.
+    touch: touchOf(entry.last_touch),
     deadlineWith: clean(item.deadline_with),
     // Why the row was asked: what the asking tab wrote about it.
     why: clean(item.description) || clean(item.purpose),
@@ -113,5 +121,7 @@ export function rowOf(entry, today = null) {
     evidence: clean(item.done_evidence),
     // The first words of the request the row was made from, as they were said.
     requestText: clean(item.request_text),
+    // Whether the question holds the sentences it is asked with now (a question of the old form does not, and is shown as it was).
+    hasForm: !!(clean(item.since_last) || clean(item.now_state) || (Array.isArray(item.outcomes) && item.outcomes.length > 0)),
   }
 }

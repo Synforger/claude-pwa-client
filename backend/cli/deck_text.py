@@ -40,7 +40,7 @@ def missing_summary_line(bundle: dict[str, Any]) -> str:
     """One line for a bundle of the tab that says in no sentence what it does: its path, how many rows it holds and the commands that mend it."""
     path = f"{bundle['book']}/{bundle['id']}"
     return (f"要約の無い束 {path}  {bundle['name']}  ({bundle['entry_count']} 行)  直し方: `tabs deck withdraw {path}` で取り下げ、同じ行を "
-            "`--proposal <名> --summary <何をする提案かの 1 文> --reason <なぜ> --context <会話の要点>` つきで出し直す")
+            "`--proposal <名> --summary <何をする提案かの 1 文> --reason <なぜ> --context <会話の要点> --since-last <その後の流れ> --now <今どうなっているか> --if-passed <通すと何が起きるか>` つきで出し直す")
 
 
 def waiting_rows_text(body: dict[str, Any], empty: str) -> str:

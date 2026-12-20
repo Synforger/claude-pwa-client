@@ -19,7 +19,7 @@ from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, State
 from backend.tests.deck.builders import HUMAN, build_tree, goal, project, tab, task
 
-PLAN_WORDS = ProposalWords("the goals the operator named", "puts the goals forward", "the operator listed them")
+PLAN_WORDS = ProposalWords("the goals the operator named", "puts the goals forward", "the operator listed them", "last", "now", "then")
 
 ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")

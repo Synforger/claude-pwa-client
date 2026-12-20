@@ -18,9 +18,10 @@ function askLine(row, t) {
 /** The recommendation, the candidates and the days as sentences of one line, none for what the row does not hold. */
 function offerLine(row, t) {
   const days = [row.due, row.deadline && `⚑ ${row.deadline}`].filter(Boolean).join(' ')
+  // A question with a form says its recommendation and candidates above (`RowForm.jsx`)
   return [
-    row.recommendation && t('deck.turn_sum_recommendation', { text: row.recommendation }),
-    row.candidates.length > 0 && t('deck.turn_sum_candidates', { text: row.candidates.join(' / ') }),
+    !row.hasForm && row.recommendation && t('deck.turn_sum_recommendation', { text: row.recommendation }),
+    !row.hasForm && row.candidates.length > 0 && t('deck.turn_sum_candidates', { text: row.candidates.join(' / ') }),
     days && t('deck.turn_sum_days', { text: days }),
   ].filter(Boolean).join(' ')
 }
@@ -33,7 +34,7 @@ function offerLine(row, t) {
 export function summaryLines(row, t) {
   return [
     { name: 'ask', text: askLine(row, t) },
-    { name: 'conclusion', text: row.conclusion && t('deck.turn_sum_conclusion', { text: row.conclusion }) },
+    { name: 'conclusion', text: !row.hasForm && row.conclusion && t('deck.turn_sum_conclusion', { text: row.conclusion }) },
     { name: 'offer', text: offerLine(row, t) },
     { name: 'why', text: row.why && t('deck.turn_sum_why', { text: row.why }) },
     { name: 'request', text: row.requestText && t('deck.turn_sum_request', { text: row.requestText }) },

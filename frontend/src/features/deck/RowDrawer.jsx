@@ -2,6 +2,7 @@
 // (`RowSummary.jsx`), then the conclusion, the recommendation and the candidates, the days, who asked and why, and the one button that decides by the recommendation. A row is shut at first; the rest of
 // the screen stays quiet and the operator opens the rows to look into. Used by the three kinds of row.
 
+import RowForm from './RowForm.jsx'
 import RowSummary from './RowSummary.jsx'
 
 /** The ▸ / ▾ that opens and shuts the drawer of the row titled `title`. */
@@ -32,11 +33,12 @@ export function RowDrawer({ row, counterpart, t, children }) {
   const days = [row.due && t('deck.list_due', { date: row.due }), row.deadline && `${t('deck.list_deadline', { date: row.deadline })}${row.deadlineWith ? ` (${row.deadlineWith})` : ''}`].filter(Boolean)
   return (
     <div className="deck-turn-drawer" data-testid="deck-row-drawer">
+      <RowForm row={row} t={t} />
       <RowSummary row={row} t={t} />
       <dl className="deck-turn-fields">
-        {row.conclusion && <Field name={t('deck.turn_d_conclusion')} testid="deck-drawer-conclusion">{row.conclusion}</Field>}
-        {row.recommendation && <Field name={t('deck.turn_d_recommendation')} testid="deck-drawer-recommendation">{row.recommendation}</Field>}
-        {row.candidates.length > 0 && (
+        {!row.hasForm && row.conclusion && <Field name={t('deck.turn_d_conclusion')} testid="deck-drawer-conclusion">{row.conclusion}</Field>}
+        {!row.hasForm && row.recommendation && <Field name={t('deck.turn_d_recommendation')} testid="deck-drawer-recommendation">{row.recommendation}</Field>}
+        {!row.hasForm && row.candidates.length > 0 && (
           <Field name={t('deck.turn_d_candidates')} testid="deck-drawer-candidates">
             {row.candidates.map((candidate) => (
               <span key={candidate} className={`deck-turn-candidate${candidate === row.recommendation ? ' deck-turn-candidate-recommended' : ''}`}>{candidate}</span>

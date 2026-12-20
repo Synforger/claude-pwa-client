@@ -17,6 +17,8 @@ import { bundleKey, proposalEntryKey } from './proposalData.js'
 import { refusedEntries } from './refusedRows.js'
 import { confirmBundleEntry, decideBundle, decidePassing, withdrawBundle } from './proposalDecide.js'
 import { countsOf, routeOf } from './proposalTree.js'
+import { touchOf, touchText } from './lastTouch.js'
+import ProposalForm, { hasForm } from './ProposalForm.jsx'
 import ProposalNote from './ProposalNote.jsx'
 import ProposalTree from './ProposalTree.jsx'
 import { machineLabel } from './agentNames.js'
@@ -143,11 +145,13 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
           {who && <span className="deck-tag" title={who} data-testid="deck-proposal-by">{who}</span>}
         </span>
         {blocked > 0 && <span className="deck-turn-error deck-proposal-blocked" data-testid="deck-proposal-blocked">{t('deck.proposal_blocked_head', { count: blocked })}</span>}
-        {bundle.reason && <span className="deck-proposal-reason" data-testid="deck-proposal-reason">{t('deck.proposal_reason_line', { text: bundle.reason })}</span>}
+        <span className="deck-proposal-touch" data-testid="deck-proposal-touch">{touchText(touchOf(bundle.last_touch), t)}</span>
+        {bundle.reason && !hasForm(bundle) && <span className="deck-proposal-reason" data-testid="deck-proposal-reason">{t('deck.proposal_reason_line', { text: bundle.reason })}</span>}
         {bundle.context && <span className="deck-proposal-context" data-testid="deck-proposal-context">{t('deck.proposal_context_line', { text: bundle.context })}</span>}
       </div>
       {open && (
         <div className="deck-proposal-body" data-testid="deck-proposal-body">
+          <ProposalForm bundle={bundle} t={t} />
           <ProposalTree bundle={bundle} t={t} />
         </div>
       )}

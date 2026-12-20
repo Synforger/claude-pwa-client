@@ -51,11 +51,11 @@ def proposals_json(book: str, database: DeckDatabase, items: Sequence[Item], lab
                    for _, live in live_bundles for entry, item in live}
         refused.update({(None, item.id): proposal_service.entry_problems(connection, None, item) for item in loose})
     shown = [{"id": bundle.id, "book": book, "name": bundle.name, "tab": bundle.tab, "tab_alive": tab_is_alive(bundle.tab), "reason": bundle.reason, "summary": bundle.summary,
-              "context": bundle.context, "tier": tier_of(bundle, live[0][1].owner), "created_at": bundle.created_at,
+              "since_last": bundle.since_last, "now_state": bundle.now_state, "if_passed": bundle.if_passed, "context": bundle.context, "tier": tier_of(bundle, live[0][1].owner), "created_at": bundle.created_at,
               "entries": [_entry_json(book, entry, item, by_id, labels, refused[(entry.id, item.id)]) for entry, item in live]}
              for bundle, live in live_bundles]
     if loose:
-        shown.append({"id": None, "book": book, "name": "", "tab": None, "tab_alive": False, "reason": "", "summary": "", "context": "", "tier": loose[0].owner or None,
+        shown.append({"id": None, "book": book, "name": "", "tab": None, "tab_alive": False, "reason": "", "summary": "", "since_last": "", "now_state": "", "if_passed": "", "context": "", "tier": loose[0].owner or None,
                       "created_at": min(item.created_at for item in loose), "entries": [_entry_json(book, None, item, by_id, labels, refused[(None, item.id)]) for item in loose]})
     for bundle in shown:
         bundle["blocked"] = sum(1 for entry in bundle["entries"] if entry["problems"])

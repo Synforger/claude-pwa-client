@@ -9,10 +9,10 @@ import pytest
 from backend.deck.event import Event
 from backend.deck.rules.question_rules import answer_is_shown, answer_problems, ask_problems, asked_due, is_open_question, waits_on_operator
 from backend.deck.vocabulary import EventKind, State, WriterKind
-from backend.tests.deck.builders import subtask, task
+from backend.tests.deck.builders import asked_form, subtask, task
 
 NOW = datetime(2026, 12, 20, 12, 0, tzinfo=timezone.utc)
-ASKED = dict(question="Which?", recommendation="A", candidates=("A", "B"), due="2099-12-01")
+ASKED = dict(question="Which?", recommendation="A", candidates=("A", "B"), due="2099-12-01", **asked_form(("A", "B")))
 
 
 def _answered_line(at: datetime, to: str | None = "A") -> Event:
@@ -49,6 +49,36 @@ def test_a_question_asks_only_a_task_that_waits_on_nobody_and_holds_all_it_must(
     assert ask_problems(task(state=State.SOMEDAY), **ASKED) == ["not_askable:someday"]
     assert ask_problems(task(), **{**ASKED, "candidates": (), "due": " "}) == ["missing_field:candidates", "missing_field:due"]
     assert ask_problems(task(), **{**ASKED, "due": "20991201"}) == ["invalid_date:question_due"]
+
+
+@pytest.mark.parametrize("left_out", ["since_last", "now_state", "outcomes", "conclusion", "recommendation"])
+def test_a_question_is_refused_without_one_of_the_things_the_operator_reads_it_with(left_out: str) -> None:
+    assert ask_problems(task(), **{**ASKED, left_out: "  " if left_out != "outcomes" else []}) == [f"missing_field:{left_out}"]
+
+
+def test_a_question_wants_a_sentence_for_each_candidate() -> None:
+    assert ask_problems(task(), **{**ASKED, "outcomes": ["A goes ahead."]}) == ["outcomes_per_candidate:1/2"]
+    assert ask_problems(task(), **{**ASKED, "outcomes": ["A goes ahead.", "B goes ahead.", "C goes ahead."]}) == ["outcomes_per_candidate:3/2"]
+
+
+@pytest.mark.parametrize("field, text, words", [
+    ("question", "Move personal#87 over?", "personal#87"),
+    ("since_last", "You said yes on 12-20 to #325.", "#325"),
+    ("now_state", "89af0a9 is not built yet.", "89af0a9"),
+    ("conclusion", "It closes P3-76.", "P3-76"),
+    ("recommendation", "company-261212-28", "company-261212-28"),
+])
+def test_a_question_that_holds_a_word_the_operator_cannot_read_is_refused_with_the_field_and_the_word(field: str, text: str, words: str) -> None:
+    assert ask_problems(task(), **{**ASKED, field: text}) == [f"unreadable_words:{field}:{words}"]
+    assert ask_problems(task(), **{**ASKED, "outcomes": ["A goes ahead.", f"B: {text}"]}) == [f"unreadable_words:outcomes:{words}"]
+
+
+def test_a_question_that_is_written_again_is_one_the_task_asks_now() -> None:
+    asking = task(state=State.WAITING, waiting_on="operator")
+    assert ask_problems(asking, rewrite=True, **ASKED) == []
+    assert ask_problems(asking, rewrite=True, **{**ASKED, "since_last": None}) == ["missing_field:since_last"]
+    assert ask_problems(task(state=State.DOING), rewrite=True, **ASKED) == ["not_asking"]
+    assert ask_problems(task(state=State.WAITING, waiting_on="CI"), rewrite=True, **ASKED) == ["not_asking"]
 
 
 def test_a_question_that_only_a_human_answers_wants_the_operator_or_a_quote_of_them() -> None:

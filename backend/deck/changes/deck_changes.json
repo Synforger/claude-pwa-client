@@ -29,6 +29,12 @@
       "title": "問いと提案の「会話へ ›」で、 段の頭のタブへ知らせ (asking・proposal_asking) はもう届きません",
       "what": "操作者が問いや提案の「会話へ ›」を押した時、 出したタブが消えていて段の頭のタブへ移る場合に送っていた知らせ `<deck-notice kind=\"asking\" ...>` と `proposal_asking` をやめました。 移る事と、 会話の入力欄に「問い『<題>』について: 」「提案『<summary>』について: 」を書く事は今までどおりです。 開いている問いは、 今までどおり段の頭のタブへ付け替わります (知らせだけが無くなります)",
       "do": "操作者が「問い『<題>』について:」「提案『<summary>』について:」で話しかけてきたら、 その題で `tabs deck mine`・`tabs deck list`・`tabs deck proposals` を引いて行を探し、 `tabs deck show <番号>` で読んでから答えます。 知らせが来るのを待ちません"
+    },
+    {
+      "id": "2026-12-21-question-form",
+      "title": "操作者への問いと提案は、 番号や hash を使わずに 4 つの欄を普通の文で書きます (番号・hash・棚卸しの番号・票の名前が入ると断られます)",
+      "what": "`tabs deck ask` と、 新しい束を作る提案 (`--proposal`) に、 次の 4 つが必須になりました。 問い: `--since-last` (前回操作者が触れた後に何が起きて、 なぜ今また訊くか。 1〜3 行)・`--now` (今どうなっているか)・`--outcome \"<候補>: <選ぶと操作者から見て何が起きるか>\"` (候補の数だけ、 候補と同じ順)・`--recommendation` と `--conclusion` (推奨と理由)。 提案: `--since-last`・`--now`・`--if-passed` (通すと何が起きるか) を `--summary`・`--reason`・`--context` に足します。 欠けると `missing_field:<欄>` (問い) か `proposal_<欄>_missing` (提案) で断られます。 問いの題・4 つの欄・提案の summary・reason・context・新しい 3 欄に、 行の番号 (`personal#87`・`#325`)・7 字以上の commit の hash・棚卸しの番号 (`P3-76`)・票の名前 (`company-261212-28`) が入ると `unreadable_words:<欄>:<語>` で断られます (日付・時刻・版・port の数は断りません)。 札の頭には、 Deck が記録から引いた「前回操作者が触れた所」が出ます。 今ある問いは書き直すまで古い形のまま並び、 `tabs deck mine` の「決まりに合わない行」に (問い) の行として出ます",
+      "do": "問いと提案は、 操作者が何の話か思い出せる普通の文で書きます。 番号・hash・棚卸しの番号・票の名前で説明せず、 前回触れた後の流れ・今の状態・候補ごとに起きる事・推奨と理由を書きます。 `tabs deck mine` の「決まりに合わない行」に (問い) の行があれば、 `tabs deck ask <問い> --under <番号> --rewrite --since-last … --now … --outcome \"<候補>: …\" … --recommendation … --conclusion … --candidates … --due …` で書き直します (答えは待ったままです)"
     }
   ]
 }

@@ -2336,6 +2336,9 @@ endpoints:
               work_path:             { type: string, nullable: true, description: "where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none" }
               question_due:          { type: string, nullable: true, description: "YYYY-MM-DD: the day the question a task waits on (`waiting_on` operator) is to be answered by; written by `tabs deck ask --due` and emptied by the answer (no other write sets it); the task's own `due` is not moved by it; null for a row that asks nothing" }
               done_check:            { type: string, nullable: true, description: "how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none" }
+              since_last:            { type: string, nullable: true, description: "what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept" }
+              now_state:             { type: string, nullable: true, description: "how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is" }
+              outcomes:              { type: array, items: { type: string }, description: "for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null" }
               held_by:               { type: array, items: { type: string, enum: [assignee, owner] }, description: "only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold" }
               labels:                { type: array, items: { type: string } }
               marks:                 { type: array, items: { type: string }, description: "the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale" }
@@ -2788,7 +2791,11 @@ endpoints:
         recommendation: { type: string }
         candidates:     { type: array, items: { type: string } }
         due:            { type: string, description: "YYYY-MM-DD, the day the answer is due; written to `question_due`, the task's own due does not move" }
-        conclusion:     { type: string, nullable: true }
+        conclusion:     { type: string, nullable: true, description: "why the recommendation: the reason the operator reads beside it; a question is refused without it (`missing_field:conclusion`)" }
+        since_last:     { type: string, nullable: true, description: "what happened since the operator last touched the question and why it is asked again now (1 to 3 lines); a question is refused without it (`missing_field:since_last`)" }
+        now_state:      { type: string, nullable: true, description: "how things stand now, in words the operator reads; a question is refused without it (`missing_field:now_state`)" }
+        outcomes:       { type: array, items: { type: string }, nullable: true, description: "for each candidate, in the same number and order as `candidates`, what the operator would see happen if they chose it; a question is refused without them (`missing_field:outcomes`)" }
+        rewrite:        { type: boolean, nullable: true, description: "true writes again a question the task asks now (= `tabs deck ask --rewrite`), by the tab that asked it, its tier or the operator, with the answer still waiting; a task that asks none is refused `not_asking`" }
         needs_human:    { type: boolean, nullable: true, description: "true makes it a question only a human answers (= `--box3`: money, what reaches others, the guard's yes, the operator's keys)" }
         at:             { type: string, nullable: true }
       required: [tab, question, recommendation, candidates, due]
@@ -2802,8 +2809,8 @@ endpoints:
     auth: localhost
     caller: agent
     invariants:
-      - "no row is made: the question is kept on the task. A row that is not a task is 409 deck_refused ask_under_not_task; a task that already waits on the operator is 409 deck_refused already_asking (one question at a time); a task that waits on someone else is already_waiting:<whom>; a task that is not todo, doing or waiting is not_askable:<state>; a question with no recommendation, candidates or due is missing_field:<name>"
-      - "the record keeps the question as the lines of the fields it wrote (waiting_on, wait_condition, recommendation, candidates, conclusion, counterpart_tab, needs_human, question_due, answer emptied) and of the state"
+      - "no row is made: the question is kept on the task. A row that is not a task is 409 deck_refused ask_under_not_task; a task that already waits on the operator is 409 deck_refused already_asking (one question at a time); a task that waits on someone else is already_waiting:<whom>; a task that is not todo, doing or waiting is not_askable:<state>; a question with no recommendation, candidates, due, conclusion, since_last, now_state or outcomes is missing_field:<name>; outcomes that are not one for each candidate are outcomes_per_candidate:<given>/<candidates>; a question, since_last, now_state, an outcome, the recommendation or the conclusion that holds a word the operator cannot read (the number of a row such as `personal#87` or `#325`, the hash of a commit, the number of a stocktaking such as `P3-76`, the name of a slip such as `company-261212-28`) is unreadable_words:<field>:<words>; with `rewrite` a task that asks none is not_asking and a writer that is not the asker, its tier or the operator is not_the_asker"
+      - "the record keeps the question as the lines of the fields it wrote (waiting_on, wait_condition, recommendation, candidates, conclusion, since_last, now_state, outcomes, counterpart_tab, needs_human, question_due, answer emptied) and of the state"
       - "judged by the guard as the make door is"
     implementation: backend/routes/deck.py
 
@@ -2871,6 +2878,9 @@ endpoints:
         reason:   { type: string, nullable: true, description: "one line that says why; it replaces the reason the bundle held; a new bundle is refused without it (`proposal_reason_missing`)" }
         summary:  { type: string, nullable: true, description: "one sentence that says what the proposal does; a new bundle is refused without it (`proposal_summary_missing`)" }
         context:  { type: string, nullable: true, description: "the gist of the conversation the proposal came out of (the operator's words quoted, else why the tab saw it was needed); a new bundle is refused without it (`proposal_context_missing`)" }
+        since_last: { type: string, nullable: true, description: "what happened since the operator last touched this matter and why the proposal comes now (1 to 3 lines); a new bundle is refused without it (`proposal_since_last_missing`)" }
+        now_state:  { type: string, nullable: true, description: "how things stand now, in words the operator reads; a new bundle is refused without it (`proposal_now_state_missing`)" }
+        if_passed:  { type: string, nullable: true, description: "what the operator would see happen if they pass it, in one sentence; a new bundle is refused without it (`proposal_if_passed_missing`)" }
         fields:   { type: object, description: "the fields of the row, as of `POST /deck/items`; its state is provisional whatever is given" }
         at:       { type: string, nullable: true }
       required: [tab, fields]
@@ -2902,6 +2912,9 @@ endpoints:
         reason:   { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
         summary:  { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
         context:  { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
+        since_last: { type: string, nullable: true, description: "what happened since the operator last touched this matter and why the proposal comes now (1 to 3 lines); a new bundle is refused without it (`proposal_since_last_missing`)" }
+        now_state:  { type: string, nullable: true, description: "how things stand now, in words the operator reads; a new bundle is refused without it (`proposal_now_state_missing`)" }
+        if_passed:  { type: string, nullable: true, description: "what the operator would see happen if they pass it, in one sentence; a new bundle is refused without it (`proposal_if_passed_missing`)" }
         at:       { type: string, nullable: true }
       required: [tab, item_id, changes]
     response:
@@ -2933,6 +2946,9 @@ endpoints:
         reason:   { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
         summary:  { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
         context:  { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
+        since_last: { type: string, nullable: true, description: "what happened since the operator last touched this matter and why the proposal comes now (1 to 3 lines); a new bundle is refused without it (`proposal_since_last_missing`)" }
+        now_state:  { type: string, nullable: true, description: "how things stand now, in words the operator reads; a new bundle is refused without it (`proposal_now_state_missing`)" }
+        if_passed:  { type: string, nullable: true, description: "what the operator would see happen if they pass it, in one sentence; a new bundle is refused without it (`proposal_if_passed_missing`)" }
         operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none)" }
         operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there)" }
         at:       { type: string, nullable: true }
@@ -3311,6 +3327,7 @@ endpoints:
               waiting_since: { type: string, nullable: true }
               milestones: { type: array, items: { type: object } }
               recheck:   { type: boolean }
+              last_touch: { type: object, nullable: true, properties: { at: { type: string }, words: { type: string } }, required: [at, words], description: "the last line of the operator's own (their answer, a sentence with a decision, words a tab carried with `--operator-said`) in the record of the row and of the row above it, read by Deck: when, and the words (the whole sentence; the screen shortens it); null when the operator has not touched it" }
             required: [item, path, order_key]
           description: "as `GET /deck/operator/your-turn` gives `open`, for those books only"
         answered:
@@ -3473,6 +3490,7 @@ endpoints:
               waiting_since: { type: string, nullable: true, description: "when the row began to wait for the operator, read from its record (the last line that put `waiting_on` on the operator, gave the row to them, or made it for them; the row's own `created_at` when the record says none): the screen's order of who has waited longest" }
               milestones: { type: array, items: { type: object, properties: { id: { type: integer }, title: { type: string }, due: { type: string, nullable: true } }, required: [id, title] }, description: "the milestones not yet closed that the project above the row works toward (the nearest project of its `path`), by their day: the screen groups the questions by them" }
               recheck: { type: boolean, description: "true when the tab that made this request is checking whether it is still needed: the request is open past its due day and that tab was asked once for that due day (`recheck` line of the record); the screen marks the card \"the maker is checking\" and keeps the row in the list. False when the due day was moved, or for a row that is not a request" }
+              last_touch: { type: object, nullable: true, properties: { at: { type: string }, words: { type: string } }, required: [at, words], description: "the last line of the operator's own (their answer, a sentence with a decision, words a tab carried with `--operator-said`) in the record of the row and of the row above it, read by Deck: when, and the words (the whole sentence; the screen shortens it); null when the operator has not touched it" }
             required: [item, path, order_key]
           description: "not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last. The open rows of the other machines' books that have no boundary are in it too, each with `item.machine` and an `order_key` that ends with the machine"
         answered:
@@ -3497,6 +3515,10 @@ endpoints:
               reason:     { type: string, description: "the one line that says why" }
               summary:    { type: string, description: "the one sentence that says what the proposal does; empty for a bundle made before it was kept, and for the bundle of provisional rows that are in no proposal" }
               context:    { type: string, description: "the gist of the conversation the proposal came out of; empty for a bundle made before it was kept" }
+              since_last: { type: string, description: "what happened since the operator last touched this matter and why the proposal comes now; empty for a bundle made before it was kept" }
+              now_state:  { type: string, description: "how things stand now; empty as `since_last` is" }
+              if_passed:  { type: string, description: "what the operator would see happen if they pass it; empty as `since_last` is" }
+              last_touch: { type: object, nullable: true, properties: { at: { type: string }, words: { type: string } }, required: [at, words], description: "the last line of the operator's own (their answer, a sentence with a decision, words a tab carried with `--operator-said`) in the records of the rows the bundle holds and of the rows above them, read by Deck; null when they have not touched it" }
               tier:       { type: string, nullable: true, description: "the id of the tier of the tab that put it forward (written when the bundle was made); for a bundle made before it was kept and for the bundle of no proposal, the tier of the owner of its first row; null when there is none" }
               created_at: { type: string }
               machine:    { type: string, description: "only for a bundle of another machine (its books that have no boundary): the machine it is kept on, as this machine's configuration names it; the screen reads it and decides none of it here" }

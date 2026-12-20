@@ -109,7 +109,7 @@ def test_a_book_with_no_boundary_takes_any_tier_as_the_assignee(deck_env, agents
 def test_a_row_put_forward_as_a_proposal_is_refused_the_same_way(deck_env, agents):
     task = _company_task(deck_env)
     parent = _parent_of(deck_env, task)
-    texts = {"reason": "r", "summary": "s", "context": "c", "proposal": "give"}
+    texts = {"reason": "r", "summary": "s", "context": "c", "since_last": "last", "now_state": "now", "if_passed": "then", "proposal": "give"}
     added = deck_env.client.post("/deck/proposals/company/rows", json={"tab": "ses_company", **texts, "fields": {
         "level": "task", "parent_id": parent, "title": "Put forward", "assignee": OUTSIDE, "done_condition": "x", "start_planned": "2099-12-01", "due": "2099-12-20"}})
     assert added.status_code == 409 and _codes(added) == [f"assignee_cannot_read_book:{OUTSIDE}"]
