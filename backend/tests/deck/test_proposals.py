@@ -7,6 +7,7 @@ import time
 
 import pytest
 
+from backend.deck.item import Item
 from backend.deck.proposal import EntryKind, ProposalWords
 from backend.deck.refused import Refused
 from backend.deck.rules.dates import local_day
@@ -136,6 +137,45 @@ def test_deciding_a_whole_proposal_is_one_transaction_and_one_refused_entry_writ
     assert any(code.startswith("missing_field") for code in refused.value.codes)
     assert read_service.get_item(database, fine).state is State.PROVISIONAL
     assert read_service.get_item(database, bare).state is State.PROVISIONAL
+
+
+def test_a_refused_decision_names_every_row_and_entry_that_was_refused_and_writes_none(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    fine = put(database, ids, "fine")
+    bare = [item_service.make_item(database, ALPHA, task(parent_id=ids["project"], title=title, state=State.PROVISIONAL, assignee=None)).item.id
+            for title in ("bare one", "bare two")]
+    (bundle, entries), = proposal_service.live_proposals(database)
+    entry_of = {item.id: entry.id for entry, item in entries}
+    with pytest.raises(Refused) as refused:
+        proposal_service.decide(database, HUMAN, bundle.id, book="personal")
+    code = next(code for code in refused.value.codes if code.startswith("missing_field"))
+    assert refused.value.rows[code] == [f"personal#{row} 項目 {entry_of[row]}" for row in bare]
+    assert f"{code} (personal#{bare[0]} 項目 {entry_of[bare[0]]}, personal#{bare[1]} 項目 {entry_of[bare[1]]})" in refused.value.said()
+    assert fine not in {row for rows in refused.value.rows.values() for row in rows}
+    for row in (fine, *bare):
+        assert read_service.get_item(database, row).state is State.PROVISIONAL
+
+
+def test_a_standing_row_that_cannot_be_cancelled_is_named_with_its_entry_and_the_entries_that_pass_can_still_be_decided_one_by_one(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    rows = legacy_standing.ensure_standing_rows(database, ALPHA, tab_name="deck", tier_id="alpha")
+    item_service.move_state(database, HUMAN, rows.goal_id, State.TODO)
+    question = Item(title="Spend?", counterpart_tab="tab-alpha", needs_human=True, due="2026-12-15", recommendation="yes",
+                    candidates=("yes", "no"), done_condition="decided")
+    legacy_standing.add_decision_without_parent(database, ALPHA, tab_name="deck", tier_id="alpha", item=question)
+    fine = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="fine")).id
+    bundle, _ = proposal_service.propose_change(database, ALPHA, rows.waiting_task_id, {"cancel": "not needed"}, proposal="tidy", words=words_of("standing goes"))
+    proposal_service.propose_change(database, ALPHA, fine, {"title": "fine renamed"}, proposal="tidy")
+    (_, entries), = proposal_service.live_proposals(database)
+    entry_of = {item.id: entry.id for entry, item in entries}
+    with pytest.raises(Refused) as refused:
+        proposal_service.decide(database, HUMAN, bundle.id, book="personal")
+    assert refused.value.codes == ["permanent_cannot_close"]
+    assert refused.value.said() == [f"permanent_cannot_close (personal#{rows.waiting_task_id} 項目 {entry_of[rows.waiting_task_id]})"]
+    assert read_service.get_item(database, fine).title == "fine"
+    proposal_service.decide_entry(database, HUMAN, bundle.id, entry_of[fine])
+    assert read_service.get_item(database, fine).title == "fine renamed"
+    assert read_service.get_item(database, rows.waiting_task_id).state is State.DOING
 
 
 def test_one_entry_at_a_time_leaves_the_rest_and_the_last_one_tells_the_tab(database: DeckDatabase) -> None:

@@ -558,8 +558,8 @@ async def _decide(request: Request, book: str, tab: str, said: bool | None, quot
 
     def work() -> proposal_service.Decision:
         if entry is None:
-            return proposal_service.decide(database, writer, proposal, at=at)
-        return proposal_service.decide_entry(database, writer, proposal, entry, at=at)
+            return proposal_service.decide(database, writer, proposal, at=at, book=declaration.name)
+        return proposal_service.decide_entry(database, writer, proposal, entry, at=at, book=declaration.name)
 
     decision = await _write(declaration, judged_text({}, writer.operator_said), work)
     told = _tell(caller, declaration, database, decision)

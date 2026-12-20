@@ -442,7 +442,8 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 `proposals [--book B]` はこのタブの段が出してまだ決まっていない束 (同じ段の別のタブが出した物も) を (`proposals --count-missing-summary` は、 読める帳面の全部の段の、 要約の無い束の数だけを 1 行で出し、 ほかの語とは使えません)、 `withdraw <束の番号>` はその段のタブが束を取り下げる口です
 (束は `proposals` が出す `束 personal/2` の形でも、 番号の `2` だけでも書けます。 `decide` も同じです。 仮の目標を含む束も取り下げられます)。
 `decide <束の番号> [--entry N] [--book B] --operator-said | --operator-quote <原文>` は、 操作者がチャットで「推奨どおりに」と言った時に、 その言葉を添えて束を決める口です
-(`--entry` は項目を 1 つだけ決めます)。 言葉の無い `decide` は CLI でも断ります。 決めた束の仮の行は todo になり、 変更 (親の付け替えを含む) は書かれます。
+(`--entry` は項目を 1 つだけ決めます。 渡すのは束の中の並びの順ではなく、 `proposals` が各行の先頭に出す `項目 N` の N です。 `proposals` の行は `+ 項目 43  personal#332  タスク  題` (足す行) と `~ 項目 44  personal#85  プロジェクト  題` (直す行) の形で、 どの束にも入っていない仮の行には項目の番号が無く、 `--entry` では決められません)。 言葉の無い `decide` は CLI でも断ります。 決めた束の仮の行は todo になり、 変更 (親の付け替えを含む) は書かれます。
+束の全部を決める `decide` は、 束の項目を 1 つずつ試し、 断られた項目を全部まとめて 1 つの断りで返します (最初の 1 つで止めません)。 断りの語には、 その断りに当たった行と項目の番号が付き、 `missing_field:purpose (personal#85 項目 43, personal#86 項目 44)` の形です (束の中に決められない項目、 たとえば下に開いた行が残る常設の行の取りやめがあれば、 `permanent_cannot_close (personal#7 項目 45)` と出ます)。 束は 1 つでも断られた項目があると何も書かれないので、 行を直してからもう一度 `decide` するか、 通る項目だけを `--entry` で決めます。 1 つの項目が複数の書き (欄・親の付け替え・取りやめ) で断られる時も、 その項目の分は全部の語が並びます。
 断りの文は、 通る書き方を案内します (`needs_approval` は提案にする書き方、 `operator_only:confirm_provisional`・`human_answer_required` は `--operator-said` を添える書き方、
 `operator_only:close_goal` は取りやめを提案にする書き方、 `not_the_closer:*` は済にできるタブ、 `not_found:parent` は `--parent`・`--under` の行が無いこと)。
 
@@ -643,11 +644,11 @@ deadline が 3 日以内の物 (止めている行は、 止められている�
   出したタブが居なければ、 出した段の頭のタブ (無ければ上の段・帳面を書けるエージェントの `normal`。 問いの行と同じ探し方) を開きます。 束は渡さず、 知らせもしません。 この機械にどれも無い時だけ `409 deck_no_conversation`、 束が無ければ `404 deck_not_found`)、
   `POST /deck/operator/proposals/{book}/{proposal}/withdraw` (束を取り下げる口。 出したタブが消えた束の「取り下げる」の釦が呼びます。 タブの `tabs deck withdraw` と同じ service (`proposal_service.withdraw`) で、 書き手は操作者です。 出した仮の行は取り消しになり、 変更の項目は決める物でなくなって、 束は「あなたの番」から消えます。 答えは `{ok, taken}`、 束が無ければ `404 deck_not_found`)、
   `POST /deck/operator/proposals/{book}/{proposal}/decide` (束を全部、 推奨どおりに決める。 足す行は todo にし、 変更は書き、 取りやめは取り消しにします。
-  全部を 1 つの transaction で書き、 1 つでも規則が断れば何も書かずにその断りを返します) と
+  全部を 1 つの transaction で書き、 1 つでも規則が断れば何も書かずに、 断られた項目全部の断りを 1 つにして返します。 `400 deck_refused` の `params.codes` は語だけ (画面はこれで言葉を引きます)、 `params.rows` は語ごとの `["<帳面>#<行の番号> 項目 <項目の番号>", ...]` で、 `message` は語の後ろにその行と項目をカッコで付けます) と
   `POST /deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm` (項目を 1 つだけ決める)。 答えは `{ok, settled, left, told}` で、 `left` は束にまだ決める項目がいくつ残るかです。
   親の付け替えは、 承認された提案だけが行います (行に親を直す書きの口は無い)
 - **知らせ**: 束の項目が全部決まった時、 出したタブへ 1 通 (`decided`。 題も中身も載せず、 帳面・行の番号・束の名だけ)
-- **読み** (`GET /deck/operator/your-turn` の `proposals`): 束は `{id, book, name, tab, reason, summary, context, tier, created_at, entries}` (`tier` は古い束では最初の行の持ち主の段) で、 項目は `{id, kind, item, path, changes, cancel}` です。
+- **読み** (`GET /deck/operator/your-turn` の `proposals`): 束は `{id, book, name, tab, reason, summary, context, tier, created_at, entries}` (`tier` は古い束では最初の行の持ち主の段) で、 項目は `{id, kind, item, path, changes, cancel}` です (`id` は `--entry` に渡す項目の番号で、 どの束にも入っていない仮の行の項目は `null`)。
   `changes` は欄ごとの `{from, to}` (親は題で `{id, level, title}`)、 `cancel` は取りやめの理由です。 どの束にも入らない仮の行 (操作者が自分で作った仮の行など) は `id` が null の束 1 つに入り、 項目の `id` も null です
 - **画面**: 「あなたの番」の [提案] に、 束を 1 束 1 枚で古い順に並べます。 PR を読む形で、 閉じた枚は、 見出し (`summary` の 1 文。 束の名は出さず、 `summary` の無い古い束は、 最初の 2 行の題と残りの件数と「足す N・移す N・取りやめ N」。 例「「A」「B」 ほか 2 件 (足す 4)」)、
   その下に件数の内訳 (足す・移す・取りやめ・直す。 0 の物は出さない) と行き先の道筋 (目標 › PJ)・出した人 (段の名前 `AP / Deck` とタブの題。 フォークは「⑂ <題>」。 タブが消えていれば段の名前だけで、 タブの id は出さない)、

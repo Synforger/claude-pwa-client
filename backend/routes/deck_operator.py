@@ -268,7 +268,7 @@ async def post_decide_proposal(request: Request, book: str, proposal: int) -> di
     """The operator decides a whole proposal by what it recommends: its rows are confirmed and its changes written, or none is."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    decision = await _write(declaration, lambda: proposal_service.decide(database, OPERATOR_WRITER, proposal))
+    decision = await _write(declaration, lambda: proposal_service.decide(database, OPERATOR_WRITER, proposal, book=declaration.name))
     told = notice_sender.tell(declaration.name, database, decision.notices)
     return {"ok": True, "settled": decision.settled, "left": decision.left, "told": told}
 
@@ -278,7 +278,7 @@ async def post_confirm_entry(request: Request, book: str, proposal: int, entry: 
     """The operator decides one entry of a proposal."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    decision = await _write(declaration, lambda: proposal_service.decide_entry(database, OPERATOR_WRITER, proposal, entry))
+    decision = await _write(declaration, lambda: proposal_service.decide_entry(database, OPERATOR_WRITER, proposal, entry, book=declaration.name))
     told = notice_sender.tell(declaration.name, database, decision.notices)
     return {"ok": True, "settled": decision.settled, "left": decision.left, "told": told}
 

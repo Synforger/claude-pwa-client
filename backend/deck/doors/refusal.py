@@ -41,12 +41,23 @@ def status_of(codes: list[str]) -> int:
 def raise_refused(error: Refused) -> NoReturn:
     """Answer the refusal `error` as an HTTP error."""
     codes = list(error.codes)
+    rows = {code: list(where) for code, where in error.rows.items()}
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(codes)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}",
-                codes=codes)
+                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}",
+                codes=codes, **({"rows": rows} if rows else {}))
     raise AssertionError("raise_error always raises")
+
+
+def _rows_words(rows: dict[str, list[str]]) -> str:
+    """` (…)` that says, for a decision of a bundle refused for some of its entries, what the numbers after the codes are and what to do:
+    mend the rows, or decide the entries that pass one by one."""
+    if not rows:
+        return ""
+    return (" (カッコの中は、 その断りに当たった行の番号と、 束の項目の番号です。 束は 1 つでも断られた項目があると、 全部書かれません。 "
+            "行を直してからもう一度 decide するか、 通る項目だけ `decide <束の番号> --entry <項目の番号>` で決めてください。 "
+            "項目の番号は `proposals` の各行の先頭に出ます)")
 
 
 def _no_words_hint(codes: list[str]) -> str:
@@ -100,6 +111,13 @@ def _proposal_words(codes: list[str]) -> str:
     """` (…)` that names the texts a new bundle was refused for, else nothing."""
     missing = [_PROPOSAL_TEXTS[code] for code in codes if code in _PROPOSAL_TEXTS]
     return f" (新しい束は次の 3 つを全部付けて作ります。 足りないのは {' と '.join(missing)} です。 今ある束に足す時は要りません)" if missing else ""
+
+
+def _entry_words(codes: list[str]) -> str:
+    """` (…)` that says where the number `--entry` takes is, for a bundle that has no such entry."""
+    if "not_found:proposal_entry" not in codes:
+        return ""
+    return " (--entry に渡すのは、 束の中の並びの順ではなく項目の番号です。 `proposals` の各行の「項目 N」の N を渡してください。 決めた項目は束から消えるので、 番号は毎回 `proposals` で確かめます)"
 
 
 # Who may close a row of each level, said for `not_the_closer:<level>`.
