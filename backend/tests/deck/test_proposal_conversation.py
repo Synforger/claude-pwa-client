@@ -1,12 +1,13 @@
-"""The one door of "to the conversation" of a proposal: the tab that put it forward (a sleeping one is woken), and nothing else. A proposal whose tab is
-gone has no conversation: the door refuses it (`deck_tab_gone`) and places no tab, makes no fork, hands the proposal to no one and tells no one. The JSON
-of the proposals carries whether the tab is alive (`tab_alive`), and the operator takes a proposal whose tab is gone back with a door of their own."""
+"""The one door of "to the conversation" of a proposal: the tab that put it forward (a sleeping one is woken). A proposal whose tab is gone goes to the tab of the tier that put it
+forward (as a question of the operator's does), and no fork is made, no tab is handed the proposal and no one is told. The JSON of the proposals carries whether the tab is alive
+(`tab_alive`), and the operator takes a proposal whose tab is gone back with a door of their own."""
 from __future__ import annotations
 
 import pytest
 
 from backend.deck.doors import tab_opener
-from backend.tests.deck.deck_env import add_child_tab, deck_env, make_tree  # noqa: F401
+from backend.tests.deck.deck_env import AGENT, DECK_TIER, add_child_tab, deck_env, make_tree  # noqa: F401
+from backend.tests.deck.holder_env import agent_tree, record_placing
 
 TEXTS = {"reason": "the map is missing", "summary": "puts the map screen under the project", "context": "the operator: we need a map"}
 
@@ -66,13 +67,22 @@ def test_a_proposal_whose_tab_sleeps_is_opened_too(deck_env, woken, monkeypatch)
     assert answer.status_code == 200 and answer.json()["was"] == "asleep" and woken == ["ses_deck"]
 
 
-def test_a_proposal_whose_tab_is_gone_is_refused_and_no_tab_is_placed_forked_or_told(deck_env, woken):
+def test_a_proposal_whose_tab_is_gone_goes_to_the_tab_of_its_tier_and_no_tab_is_placed_forked_or_told(deck_env, woken):
     proposal = _gone_proposal(deck_env)
     tabs_before = set(deck_env.tabs)
     answer = _open(deck_env, proposal)
-    assert answer.status_code == 404 and answer.json()["detail"]["code"] == "deck_tab_gone"
-    assert set(deck_env.tabs) == tabs_before and woken == [] and deck_env.typed == []
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_deck" and "taken_over" not in answer.json()
+    assert set(deck_env.tabs) == tabs_before and woken == ["ses_deck"] and deck_env.typed == []
     assert [(bundle["id"], bundle["tab"]) for bundle in _shown(deck_env)] == [(proposal, "ses_child")]
+
+
+def test_a_proposal_whose_tab_and_tier_tab_are_gone_goes_to_a_tab_placed_for_its_tier(deck_env, woken, monkeypatch):
+    proposal = _gone_proposal(deck_env)
+    del deck_env.tabs["ses_deck"]
+    agent_tree(deck_env, monkeypatch)
+    placed = record_placing(deck_env, monkeypatch)
+    answer = _open(deck_env, proposal)
+    assert answer.status_code == 200 and answer.json()["tab"] == "ses_placed" and placed == [(AGENT, DECK_TIER)]
 
 
 def test_a_proposal_that_is_not_there_is_told_so_and_the_door_is_closed_to_the_tabs(deck_env, woken):
