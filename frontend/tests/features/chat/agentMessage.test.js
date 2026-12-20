@@ -159,13 +159,13 @@ describe('parseClientNotice', () => {
 
   it('reads the accounts out of the notice sent after a move', () => {
     expect(parseClientNotice(moved)).toEqual({
-      kind: 'account-move', from: 'work', to: 'personal', account: null, phase: null, title: null, contextPct: null, commandCount: null, ticket: null, text: 'A usage limit stopped this session.',
+      kind: 'account-move', from: 'work', to: 'personal', account: null, phase: null, title: null, usedPct: null, contextPct: null, commandCount: null, ticket: null, text: 'A usage limit stopped this session.',
     })
   })
 
   it('reads the account out of the notice sent after a limit ended', () => {
     expect(parseClientNotice(resumed)).toEqual({
-      kind: 'limit-resume', from: null, to: null, account: 'personal', phase: null, title: null, contextPct: null, commandCount: null, ticket: null, text: 'The usage limit has ended.',
+      kind: 'limit-resume', from: null, to: null, account: 'personal', phase: null, title: null, usedPct: null, contextPct: null, commandCount: null, ticket: null, text: 'The usage limit has ended.',
     })
   })
 
@@ -173,7 +173,7 @@ describe('parseClientNotice', () => {
     const stop = `${CLIENT_NOTICE_OPENING}\n<account-hold phase="stop" account="personal">\n止めます\n</account-hold>`
     const carry = `${CLIENT_NOTICE_OPENING}\n<account-hold phase="continue" account="personal">\n続けます\n</account-hold>`
     expect(parseClientNotice(stop)).toEqual({
-      kind: 'account-hold', from: null, to: null, account: 'personal', phase: 'stop', title: null, contextPct: null, commandCount: null, ticket: null, text: '止めます',
+      kind: 'account-hold', from: null, to: null, account: 'personal', phase: 'stop', title: null, usedPct: null, contextPct: null, commandCount: null, ticket: null, text: '止めます',
     })
     expect(parseClientNotice(carry)).toMatchObject({ kind: 'account-hold', phase: 'continue' })
     expect(isClientMessage(stop)).toBe(true)
@@ -195,6 +195,13 @@ describe('parseClientNotice', () => {
   const stopped = `${CLIENT_NOTICE_OPENING}\n<child-stopped child="ses_c" title="build the parser" reason="idle">\nThis child is waiting.\n</child-stopped>`
   const outbox = `${CLIENT_NOTICE_OPENING}\n<peer-outbox event="delivered" to="home:ses_b">\nDelivered.\n</peer-outbox>`
 
+  const usage = `${CLIENT_NOTICE_OPENING}\n<child-usage child="ses_c" title="build the parser" used_pct="0.52" line_pct="0.5" step="1">\nThis child has used as much as 0.52%.\n</child-usage>`
+
+  it('reads the notice of a child that passed its usage line, as a notice and not as words', () => {
+    expect(parseClientNotice(usage)).toMatchObject({ kind: 'child-usage', title: 'build the parser', usedPct: '0.52', text: 'This child has used as much as 0.52%.' })
+    expect(isClientMessage(usage)).toBe(true)
+  })
+
   it('reads the notices of a held rollover, a stopped child and a message kept for another machine', () => {
     expect(parseClientNotice(held)).toMatchObject({ kind: 'rollover-held', contextPct: '67', commandCount: '1', text: '- pid 4242, running 1h48m: bash r94.sh' })
     expect(parseClientNotice(stopped)).toMatchObject({ kind: 'child-stopped', title: 'build the parser', text: 'This child is waiting.' })
@@ -214,6 +221,7 @@ describe('noticeLabel', () => {
     expect(label('<limit-resume account="work">\nx\n</limit-resume>')).toBe('chat.notice_limit_resume {"account":"work"}')
     expect(label('<rollover-held reason="context" context_pct="67">\nx\n</rollover-held>')).toBe('chat.notice_rollover_held undefined')
     expect(label('<child-stopped child="ses_c" title="parser">\nx\n</child-stopped>')).toBe('chat.notice_child_stopped {"title":"parser"}')
+    expect(label('<child-usage child="ses_c" title="parser" used_pct="0.52" step="1">\nx\n</child-usage>')).toBe('chat.notice_child_usage {"title":"parser","pct":"0.52"}')
     expect(label('<peer-outbox event="expired" to="home:ses_b">\nx\n</peer-outbox>')).toBe('chat.notice_peer_outbox {"to":"home:ses_b"}')
   })
 })

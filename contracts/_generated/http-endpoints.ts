@@ -300,6 +300,8 @@ export interface GetSettingsResponse {
     })[]
   /** 1 つのタブが同時に持てる子のタブの数。 null = 上限なし */
   child_sessions_max?: number | null
+  /** 子のタブの消費の線 (= 口座の 7 日枠の %)。 子がこの線とその倍々を越えるたびに親へ 1 通知らせる。 書かない時は 0.5、 0 は見ない */
+  child_usage_line_pct: number
   /** the table of accounts by tier as the client uses it, in the shape PUT /settings takes. No path of a tier is in it */
   tier_accounts: {
     /** parent (account id, or null while the tabs of a tier without a row stay on the account they have) / child (the account their children start on) / only ({ parent?, child? }, {} for none) / resolved ({ parent, child }: what it gives with `only` applied) */

@@ -31,7 +31,8 @@ from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.store.scale import Scale
 from backend.deck.vocabulary import State
 from backend.deck.writer import Writer
-from backend.jsonl import history, jsonl_watcher, tab_records
+from backend.jsonl import tab_records
+from backend.jsonl.head_records import head_records
 from backend.usage import record_cost
 
 logger = logging.getLogger(__name__)
@@ -116,7 +117,7 @@ def _pct_of(counted: _Counted, name: str, cost: float | None, scale: Scale) -> f
 def _count(spans: list[WorkSpan], prices: dict) -> _Counted:
     counted = _Counted()
     for span in spans:
-        head = _head_records(span.tab)
+        head = head_records(span.tab)
         if not head:
             counted.head_cost = counted.hours = None
             counted.why.update(actual_head_pct="no_record", actual_hours="no_record")
@@ -154,14 +155,6 @@ def _count_children(counted: _Counted, span: WorkSpan, prices: dict) -> None:
         counted.children_cost += cost
 
 
-def _head_records(tab: str) -> list[Path]:
-    """The records of every conversation of `tab`: those noted for the tab, its ended conversations and the one it runs (a tab
-    changes its conversation at a rollover, so the stretch of a row may run through several)."""
-    now = jsonl_watcher.get_jsonl_for(tab)
-    found = [*tab_records.of(tab), *(path for path, _base in history.ended(tab) if path is not None), *([now] if now is not None else [])]
-    return list({str(path): path for path in found if path.is_file()}.values())
-
-
 def _created_in(record: Path, span: WorkSpan) -> bool:
     """Whether the first line of `record` that has a time falls in the stretch: the tab was opened in it."""
     try:
@@ -175,7 +168,7 @@ def _created_in(record: Path, span: WorkSpan) -> bool:
 
 def _first_time(record: Path) -> datetime | None:
     try:
-        with record.open(encoding="utf-8") as handle:
+        with record.open(encoding="utf-8", errors="replace") as handle:
             for line in handle:
                 try:
                     stamp = json.loads(line).get("timestamp")
@@ -194,7 +187,7 @@ def _answer_times(records: Iterable[Path]) -> list[datetime]:
     found: list[datetime] = []
     for record in records:
         try:
-            with record.open(encoding="utf-8") as handle:
+            with record.open(encoding="utf-8", errors="replace") as handle:
                 for line in handle:
                     if '"assistant"' not in line:
                         continue

@@ -53,6 +53,24 @@ def of(tab: str) -> list[Path]:
     return list(found.values())
 
 
+def of_every_tab() -> dict[str, list[Path]]:
+    """`of` for every tab at once, from one reading of the file: the records noted for each tab, each once, in the order
+    they were first noted."""
+    found: dict[str, dict[str, Path]] = {}
+    try:
+        with TAB_RECORDS_PATH.open(encoding="utf-8") as handle:
+            for line in handle:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict) and isinstance(row.get("tab"), str) and isinstance(row.get("path"), str):
+                    found.setdefault(row["tab"], {}).setdefault(row["path"], Path(row["path"]))
+    except OSError:
+        return {}
+    return {tab: list(paths.values()) for tab, paths in found.items()}
+
+
 def _rows() -> list[Held]:
     """Every line, each (tab, record) once: a line with a parent replaces an earlier one of the same pair that had none."""
     found: dict[tuple[str, str], Held] = {}

@@ -91,7 +91,7 @@
 ### `GET /settings`
 
 `accounts` (口座ごとの `usage`・`mode` (`fallback` / `hold` / `none`)・`fallback` (`ahead_pct` を含む)・`hold` (`five_hour_at_pct` を含む)・`held_count`・`tabs` (その口座で動くタブの数の内訳)・`can_continue`・`pinned_tabs`)、
-`agents` (エージェントごとの `sleep_minutes`・`sleep_pressure_minutes` と `rollover`)、`child_sessions_max`、`notification_title`、`machine`
+`agents` (エージェントごとの `sleep_minutes`・`sleep_pressure_minutes` と `rollover`)、`child_sessions_max`、`child_usage_line_pct`、`notification_title`、`machine`
 (`version`・`backend_started_at`・`loop_stall`)、`limits` (入力の上限と下限) を返します。
 
 ### `PUT /settings`
@@ -120,6 +120,7 @@
 | `agents.<エージェント>.rollover.working.context_pct` | 1〜100 の数、または `null` |
 | `agents.<エージェント>.rollover.working.notice_pct` | 1〜100 の数、または `null` (画面の欄は無い。締めの前の知らせの線) |
 | `child_sessions_max` | 0 以上の整数、または `null` (= 上限なし) |
+| `child_usage_line_pct` | 0 以上の数、または `null` (= 既定の 0.5)。0 は子の消費を見ない ([消費の線を越えた子の見回り](child-sessions.md#消費の線を越えた子の見回り))。画面の欄は無い |
 | `notification_title` | 空でない文字列、または `null` |
 
 - 値は、読む側 (逃げ先・止める線・眠り・入れ替え) と同じ規則で確かめます。`fallback` を持つ口座への `hold` のように、

@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from backend.deck.doors import actual_fill
 from backend.deck.store.scale import RowScales, Scale
-from backend.jsonl import tab_records
+from backend.jsonl import head_records, tab_records
 from backend.tests.deck.deck_env import deck_env, make_tree  # noqa: F401
 
 T0 = datetime(2026, 12, 13, 9, 0, tzinfo=timezone.utc)
@@ -32,8 +32,8 @@ def _record(folder, name: str, answers: list[tuple[int, int]]):
 def _counting(deck_env, tmp_path, monkeypatch) -> None:
     (tmp_path / "prices.toml").write_text('[cache_write]\nephemeral_1h = 2.0\n[models.model-x]\ninput = 2.0\noutput = 10.0\ncache_read = 0.1\n')
     monkeypatch.setattr(actual_fill, "_config", SimpleNamespace(MODEL_PRICES_PATH=str(tmp_path / "prices.toml")))
-    monkeypatch.setattr(actual_fill, "history", SimpleNamespace(ended=lambda tab: []))
-    monkeypatch.setattr(actual_fill, "jsonl_watcher", SimpleNamespace(get_jsonl_for=lambda tab: None))
+    monkeypatch.setattr(head_records, "history", SimpleNamespace(ended=lambda tab: []))
+    monkeypatch.setattr(head_records, "jsonl_watcher", SimpleNamespace(get_jsonl_for=lambda tab: None))
     monkeypatch.setattr(tab_records, "TAB_RECORDS_PATH", tmp_path / "tab_records.jsonl")
     one_dollar = Scale("personal", 1.0)  # one dollar makes 1% of the window, so the records' cost in dollars is the same number in %
     monkeypatch.setattr(actual_fill, "Yardstick", SimpleNamespace(read=lambda: SimpleNamespace(scales_of=lambda holder: RowScales(one_dollar, one_dollar))))

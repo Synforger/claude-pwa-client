@@ -12,7 +12,8 @@ A partial update has the shape of `config.json` and names only what changes:
 A field is set to a value, or removed with `null` (= a day of the week without a line, no line of the 5 hours for a
 `hold`, no width ahead of the line for a `fallback`, an agent that does not sleep (or not sooner while the machine is
 short of memory, for `pressure_minutes`), no limit on the child tabs for
-`child_sessions_max`, the default of `notification_title`; for the table of accounts by tier, one row, its `default`,
+`child_sessions_max`, the default of `child_usage_line_pct` (the line of a child's consumption) and of
+`notification_title`; for the table of accounts by tier, one row, its `default`,
 all its rows or the whole table). The rollover's retired `idle` line
 (`agents.<agent>.rollover.idle.*`, which an older screen may still send) is passed over, not refused: nothing reads it
 (`retired_fields`, which the store logs). Every other field outside `FIELDS` is refused, and so is a value
@@ -64,6 +65,7 @@ CHANGEABLE_PATHS = (
     "tier_accounts.tiers.<mark>.hierarchy",
     "tier_accounts.tiers.<mark>.above",
     "child_sessions_max",
+    "child_usage_line_pct",
     "notification_title",
 )
 
@@ -106,6 +108,8 @@ def _problem_of(path: Path, value: object) -> str | None:
         return None if _is_whole(value, 0) and value <= WARM_MINUTES_MAX else f"a whole number from 0 to {WARM_MINUTES_MAX}"
     if kind == "count":
         return None if _is_whole(value, 0) else "a whole number of 0 or more"
+    if kind == "pct_line":
+        return None if _is_number(value, 0) and value != float("inf") else "a number of 0 or more (0 = not looked at)"
     if kind == "removal":
         return "an object of its fields, or null to remove it"
     if kind == "flag":
@@ -150,6 +154,8 @@ def _kind_of(path: Path) -> str | None:
             return "marks"
         case ("child_sessions_max",):
             return "count"
+        case ("child_usage_line_pct",):
+            return "pct_line"
         case ("notification_title",):
             return "text"
     return None

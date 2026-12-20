@@ -282,6 +282,7 @@
   "chat.interrupted": "Response stopped",
   "chat.interrupted_tool": "Response stopped while a tool was running",
   "chat.notice_child_stopped": "A child stopped without reporting: {title}",
+  "chat.notice_child_usage": "A child passed its usage line: {title} ({pct}% of a 7-day window)",
   "chat.notice_peer_outbox": "Held message to another machine: {to}",
   "chat.rollover_reason_context": "Context reached {pct}%. This session wraps up at the next stopping point and hands over to a new one.",
   "chat.rollover_reason_idle": "Context is at {pct}% and nothing has happened for {minutes} minutes. This session closes and a new one starts.",

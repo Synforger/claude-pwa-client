@@ -174,6 +174,7 @@ def build_view(now: float | None = None) -> dict:
         "agents": [_agent_view(agent_id, entry) for agent_id, entry in config.AGENTS.items()],
         "tier_accounts": _tier_accounts_view(),
         "child_sessions_max": config.CHILD_SESSIONS_MAX,
+        "child_usage_line_pct": config.CHILD_USAGE_LINE_PCT,
         "notification_title": config.NOTIFICATION_TITLE_DEFAULT,
         "machine": {"version": RUNNING_VERSION, "backend_started_at": state.backend_start_time,
                     "loop_stall": last_loop_stall()},

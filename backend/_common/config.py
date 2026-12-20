@@ -23,6 +23,7 @@ from __future__ import annotations
 
 import json
 import logging
+import math
 import os
 import re
 import socket
@@ -595,6 +596,23 @@ def _scan_request_origin() -> tuple[bool, list[str]]:
     return refuse, []
 
 
+# The line of a child tab's consumption (`child_usage_line_pct`) when the configuration does not give one: % of one 7-day
+# window of the child's account (`backend/child_watch/usage_judgement.py`).
+CHILD_USAGE_LINE_PCT_DEFAULT = 0.5
+
+
+def _scan_child_usage_line(raw: Any) -> tuple[float, list[str]]:
+    """Split `child_usage_line_pct` into the line in force and what is miswritten. No key is the default; a negative
+    number, a text or anything else that is not a number is the default too (0 is a number: the child watch does not look)."""
+    if raw is None:
+        return CHILD_USAGE_LINE_PCT_DEFAULT, []
+    if isinstance(raw, bool) or not isinstance(raw, (int, float)) or not math.isfinite(raw) or raw < 0:
+        return CHILD_USAGE_LINE_PCT_DEFAULT, [
+            f"config.child_usage_line_pct must be a number of 0 or more, got {raw!r}; "
+            f"{CHILD_USAGE_LINE_PCT_DEFAULT} is used"]
+    return float(raw), []
+
+
 def validate_runtime_paths() -> None:
     """起動時 sanity check (= backend-F-67)。 主要 path / 設定の欠落を warn する。
 
@@ -625,7 +643,7 @@ def validate_runtime_paths() -> None:
     for problem in (_scan_extensions()[1] + _scan_calendar()[1] + _scan_page_origin()[1] + _scan_documents()[1]
                     + tier_setting_problems(cfg.get("agents"))
                     + _scan_message_receivers(cfg.get("agent_message_receivers"))[1]
-                    + _scan_request_origin()[1]):
+                    + _scan_request_origin()[1] + _scan_child_usage_line(cfg.get("child_usage_line_pct"))[1]):
         logger.warning("runtime check: %s", problem)
     for place in retired_idle_places(cfg.get("agents")):
         logger.info("rollover: ignored idle %s (a quiet tab is not closed; only the working line asks)", place)
@@ -685,6 +703,10 @@ def __getattr__(name: str) -> Any:  # noqa: PLR0911
         # (= 0 以上の整数) の意思だけが上限として効く。
         limit = cfg.get("child_sessions_max")
         return limit if isinstance(limit, int) and not isinstance(limit, bool) and limit >= 0 else None
+    if name == "CHILD_USAGE_LINE_PCT":
+        # The line of a child tab's consumption, in % of one 7-day window of its account: past it, and past each doubling of
+        # it, the parent is told once (`backend/child_watch/usage_judgement.py`). 0 = not looked at.
+        return _scan_child_usage_line(cfg.get("child_usage_line_pct"))[0]
     if name == "CORS_ALLOW_ORIGINS":
         return cfg.get("cors_allow_origins", [])
     if name == "REQUEST_ORIGIN_REFUSE":

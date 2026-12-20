@@ -282,6 +282,7 @@
   "chat.interrupted": "推論を停止しました",
   "chat.interrupted_tool": "道具の実行中に推論を停止しました",
   "chat.notice_child_stopped": "子のタブが報告せずに止まりました: {title}",
+  "chat.notice_child_usage": "子のタブの消費が線を越えました: {title} ({pct}%)",
   "chat.notice_peer_outbox": "別の機械への連絡の預かり: {to}",
   "chat.rollover_reason_context": "context が {pct}% に届きました。 区切りで締めて、 新しい会話へ引き継ぎます。",
   "chat.rollover_reason_idle": "context {pct}% のまま {minutes} 分、 更新がありません。 締めて、 新しい会話を起動します。",

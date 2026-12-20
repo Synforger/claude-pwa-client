@@ -79,6 +79,14 @@ stop. Its first line is the client's own opening line, its block is `<child-stop
 `reason` is `limit` (a usage limit stopped it and Claude Code will carry on by itself once the limit is over) or `idle`
 (it waits for input and has not reported). Look at the end of its conversation, then send it a message or close it.
 
+A child that uses a lot is told to its parent the same way: the client counts what every answer in a child's conversation
+records costs, as a % of one 7-day window of the child's account, and each time it passes the line
+(`child_usage_line_pct` of the client's configuration, 0.5 unless set, 0 = not looked at) or a doubling of it (0.5%, 1%,
+2%, 4% …) it sends the parent one message, with the block
+`<child-usage child="…" title="…" used_pct="0.52" line_pct="0.5" step="1">` (`step` counts the doublings; a child that
+passes two at once is told once). Read the end of its conversation, then let it go on, narrow its work with a message, or
+close it. A child whose account has no usage yardstick is not counted, and says nothing.
+
 A child keeps its parent's id in `PWA_PARENT_SID`, and so does every process it starts, so the machine's list names the
 parent of a child's bundle after the child's shell is gone. When a child is closed or put to sleep (by `tabs sleep` or
 by the sleep patrol) and heavy bundles it started still run, the parent gets one message,

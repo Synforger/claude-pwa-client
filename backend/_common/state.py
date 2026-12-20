@@ -238,6 +238,10 @@ class SessionDef:
     # told about (`backend/child_watch/`), so that the same stop is never told twice, nor after a restart. A child that
     # works on and stops again has a later last row, and is told about again.
     stop_told_at: float | None = None
+    # For a child tab: the biggest step of its consumption its parent was already told about
+    # (`backend/child_watch/usage_judgement.py`). Step k is the line times 2^(k-1), in % of one 7-day window of the child's
+    # account. 0 = none told. Written before the message is sent, so that a step is never told twice, nor after a restart.
+    usage_told_step: int = 0
     # The folder of the conversation list this tab goes in (`<agent id>/<folder>/...`, `_common/list_folder.py`), ahead
     # of its agent's `list_folder`. Set by the program or tab that made it, so that tabs of one agent can sit in different
     # folders (one per world of a game, say). None for a tab placed by its agent.
@@ -306,6 +310,7 @@ class SessionDef:
             "deck_fork": self.deck_fork,
             "top_page_sha": self.top_page_sha,
             "stop_told_at": self.stop_told_at,
+            "usage_told_step": self.usage_told_step,
             "list_folder": self.list_folder,
             "list_in_other": self.list_in_other,
             "landed_at": self.landed_at,
@@ -353,6 +358,11 @@ def _optional_bool(value: object) -> bool | None:
 def _optional_number(value: object) -> float | None:
     """A stored time, None when the entry holds none or something else."""
     return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) else None
+
+
+def _whole_number(value: object) -> int:
+    """A stored count of 0 or more, 0 when the entry holds none or something else."""
+    return value if isinstance(value, int) and not isinstance(value, bool) and value > 0 else 0
 
 
 def _default_title(agent_id: str, index: int) -> str:
@@ -424,6 +434,7 @@ def _load_sessions_meta() -> dict[str, SessionDef]:
                 deck_fork=_optional_str(entry.get("deck_fork")),
                 top_page_sha=_optional_str(entry.get("top_page_sha")),
                 stop_told_at=_optional_number(entry.get("stop_told_at")),
+                usage_told_step=_whole_number(entry.get("usage_told_step")),
                 list_folder=parse_list_folder(entry.get("list_folder")),
                 list_in_other=_optional_bool(entry.get("list_in_other")),
                 landed_at=_optional_number(entry.get("landed_at")),

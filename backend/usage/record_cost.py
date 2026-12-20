@@ -11,6 +11,7 @@ import tomllib
 from collections.abc import Iterable
 from datetime import datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from backend.usage.model_cost import answer_cost
 
@@ -50,33 +51,50 @@ def _moment(stamp: object) -> datetime | None:
     return moment if moment.tzinfo else None
 
 
+class Answer(NamedTuple):
+    """An answer a conversation record holds: `id` of its message, the time it was given, and its cost in USD (None =
+    its model has no price)."""
+
+    id: object
+    at: datetime
+    cost: float | None
+
+
+def answer_of(line: str, prices: dict) -> Answer | None:
+    """The answer a line of a record holds, None when the line is no answer or has no time with a zone."""
+    if '"assistant"' not in line:
+        return None
+    try:
+        row = json.loads(line)
+    except ValueError:
+        return None
+    message = row.get("message") if isinstance(row, dict) else None
+    if not isinstance(message, dict) or row.get("type") != "assistant":
+        return None
+    at = _moment(row.get("timestamp"))
+    if at is None:
+        return None
+    return Answer(message.get("id"), at, answer_cost(message.get("usage") or {}, str(message.get("model") or ""), prices))
+
+
 def spent(records: Iterable[Path], spans: list[tuple[datetime, datetime]], prices: dict) -> tuple[float, int]:
     """The USD of the answers the records hold within any of `spans`, and how many answers have no price. An answer is
-    counted once even when two records hold it (= a resumed or forked conversation copies lines)."""
-    seen: set[str] = set()
+    counted once even when two records hold it (= a resumed or forked conversation copies lines). A byte that is not
+    UTF-8 is read as a replacement character, so that one broken line costs only itself."""
+    seen: set[object] = set()
     usd, unpriced = 0.0, 0
     for record in records:
         try:
-            with record.open(encoding="utf-8") as handle:
+            with record.open(encoding="utf-8", errors="replace") as handle:
                 for line in handle:
-                    if '"assistant"' not in line:
+                    answer = answer_of(line, prices)
+                    if answer is None or answer.id in seen or not any(start <= answer.at < end for start, end in spans):
                         continue
-                    try:
-                        row = json.loads(line)
-                    except ValueError:
-                        continue
-                    message = row.get("message")
-                    if row.get("type") != "assistant" or not isinstance(message, dict) or message.get("id") in seen:
-                        continue
-                    at = _moment(row.get("timestamp"))
-                    if at is None or not any(start <= at < end for start, end in spans):
-                        continue
-                    seen.add(message.get("id"))
-                    cost = answer_cost(message.get("usage") or {}, str(message.get("model") or ""), prices)
-                    if cost is None:
+                    seen.add(answer.id)
+                    if answer.cost is None:
                         unpriced += 1
                     else:
-                        usd += cost
+                        usd += answer.cost
         except OSError:
             logger.info("record not read for cost: %s", record, exc_info=True)
     return usd, unpriced
