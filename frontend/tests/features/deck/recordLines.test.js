@@ -23,6 +23,15 @@ describe('the lines of a record', () => {
     expect(lines[0].time).toBe('12/11 09:05')
   })
 
+  it('say which screen the operator decided on when it was another machine\'s: `operator@<machine>`', () => {
+    const lines = recordLines([
+      line(1, 'noted', { proposal: 'map', decision: 'decided', note: 'go' }, ['human', 'operator@home']),
+      line(2, 'noted', { proposal: 'map', decision: 'decided', note: 'go' }, ['human', 'operator']),
+      line(3, 'noted', { proposal: 'map', decision: 'decided', note: 'go' }, ['human', 'operator@']),
+    ], { t, titleOf, now: NOW })
+    expect(lines.map(({ who }) => who)).toEqual(['deck.sheet_writer_human_via{"machine":"home"}', '«deck.sheet_writer_human»', '«deck.sheet_writer_human»'])
+  })
+
   it('write the time in the time of this machine, whatever offset the record keeps, with the year only for another year', () => {
     const [utc, last] = recordLines([
       { ...line(1, 'started', {}), at: '2026-12-01T09:09:00+00:00' },

@@ -11,6 +11,7 @@ import ListNode from './ListNode.jsx'
 import { listTree } from './listTree.js'
 import { marked, proposalRows } from './proposalTree.js'
 import { useBoard } from './useBoard.js'
+import { flatBooks } from './splitScope.js'
 import { hasSeveralAgents } from './tierId.js'
 
 const NONE = Object.freeze({})
@@ -37,7 +38,7 @@ export default function ProposalTree({ bundle, t }) {
     if (!next.delete(id)) next.add(id)
     return next
   }), [])
-  const withAgent = useMemo(() => hasSeveralAgents(books), [books])
+  const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books, machines })), [books, machines])
   const shared = useMemo(
     () => ({
       t, today, withAgent, facts, advice: book?.health_advice ?? NONE, obstacles: NONE, workingChildren: NONE,

@@ -104,7 +104,7 @@ def test_a_book_inside_a_boundary_does_not_leave_the_machine_by_any_door_it_give
     assert {entry["item"]["book"] for entry in given_turn["open"] + given_turn["answered"]} == {"personal"}
     assert [book["name"] for book in given_items["books"]] == ["personal"]
     assert "Company" not in str(given_turn) + str(given_items) and "Inside" not in str(given_turn) + str(given_items)
-    assert set(given_turn) == {"ok", "machine", "open", "answered", "proposals"}
+    assert set(given_turn) == {"ok", "machine", "machine_display_name", "agents", "open", "answered", "proposals"}
     # this machine's own screen still reads its company book: the boundary is only about what leaves
     own = machines.screen.get("/deck/operator/your-turn").json()
     assert {entry["item"]["book"] for entry in own["open"] if "machine" not in entry["item"]} == {"personal", "company"}

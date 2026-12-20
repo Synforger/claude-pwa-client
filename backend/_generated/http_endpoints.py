@@ -1473,6 +1473,8 @@ class GetAgentMessagesDeckYourTurnResponse(BaseModel):
     open: list[dict[str, Any]]  # as `GET /deck/operator/your-turn` gives `open`, for those books only
     answered: list[dict[str, Any]]  # as `GET /deck/operator/your-turn` gives `answered`, for those books only
     proposals: list[dict[str, Any]]  # as `GET /deck/operator/your-turn` gives `proposals`, for those books only: what the tabs of this machine put forward, for the other machine's screen to read (it decides none of them)
+    machine_display_name: Optional[str] = None  # the name the other machine's screen writes for this machine (`machine_display_name` of the settings, else `machine_name`; a version before this gave none: the screen then writes the machine's name)
+    agents: Optional[dict[str, Any]] = None  # by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent)
 
 
 class GetAgentMessagesDeckItemsResponse(BaseModel):
@@ -1482,6 +1484,45 @@ class GetAgentMessagesDeckItemsResponse(BaseModel):
     machine: str  # this machine's name
     today: str  # the day on this machine, YYYY-MM-DD
     books: list[dict[str, Any]]
+    machine_display_name: Optional[str] = None  # the name the other machine's screen writes for this machine (`machine_display_name` of the settings, else `machine_name`; a version before this gave none: the screen then writes the machine's name)
+    agents: Optional[dict[str, Any]] = None  # by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent)
+
+
+class PostAgentMessagesDeckDecideRequest(BaseModel):
+    """POST /agent-messages/deck/decide request body"""
+    model_config = ConfigDict(extra="forbid")
+    decision_id: str  # the id the sending machine wrote the decision down under (uuid4 hex), which this machine asks back
+    kind: Literal["decide", "entry", "withdraw", "confirm"]  # decide the whole proposal, decide one entry, take the proposal back, confirm a row of no proposal
+    book: str
+    proposal: Optional[int] = None  # the proposal, for decide, entry and withdraw
+    entry: Optional[int] = None  # the entry, for entry
+    item: Optional[int] = None  # the row, for confirm
+    note: Optional[str] = None  # the sentence the operator wrote with the decision (empty: none)
+    from_machine: Optional[str] = None  # the sending machine's own name for itself (not read: the record names the machine by this machine's own entry of agent_message_peers)
+
+
+class PostAgentMessagesDeckDecideResponse(BaseModel):
+    """POST /agent-messages/deck/decide response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    machine: str  # this machine's name
+    settled: Optional[int] = None  # decide and entry: how many entries were written
+    left: Optional[int] = None  # decide and entry: how many entries of the proposal are still to be decided
+    taken: Optional[int] = None  # withdraw: how many entries were taken back
+    told: Optional[list[str]] = None  # the tabs told
+    item: Optional[dict[str, Any]] = None  # confirm: the row as it is now
+
+
+class GetAgentMessagesDeckDecidedDecisionIdResponse(BaseModel):
+    """GET /agent-messages/deck/decided/{decision_id} response"""
+    model_config = ConfigDict(extra="forbid")
+    decision_id: str
+    kind: str
+    book: str
+    proposal: Optional[int] = None
+    entry: Optional[int] = None
+    item: Optional[int] = None
+    note: str
 
 
 class GetDeckOperatorYourTurnResponse(BaseModel):
@@ -1497,6 +1538,11 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     peer_machines: list[str]  # every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none
     peer_unreachable: list[str]  # the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them
     peer_down: dict[str, Any]  # by machine in `peer_unreachable`: why it gave no picture
+    machine: str  # this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list
+    machine_display_name: str  # the name the operator reads for this machine (`machine_display_name` of the settings, else `machine_name`): the heading and the tag of this machine's rows are written with it
+    agents: dict[str, Any]  # by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set)
+    peer_agents: dict[str, Any]  # by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's)
+    peer_machine_names: dict[str, Any]  # by machine that gave its picture: the name that machine gave for itself (`machine_display_name`); a machine that gave none is left out, and the screen writes its name
 
 
 class GetDeckOperatorChangesResponse(BaseModel):
@@ -1530,6 +1576,11 @@ class GetDeckOperatorItemsResponse(BaseModel):
     peer_machines: list[str]  # every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none
     peer_unreachable: list[str]  # the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them
     peer_down: dict[str, Any]  # by machine in `peer_unreachable`: why it gave no picture
+    machine: str  # this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list
+    machine_display_name: str  # the name the operator reads for this machine (`machine_display_name` of the settings, else `machine_name`): the heading and the tag of this machine's rows are written with it
+    agents: dict[str, Any]  # by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set)
+    peer_agents: dict[str, Any]  # by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's)
+    peer_machine_names: dict[str, Any]  # by machine that gave its picture: the name that machine gave for itself (`machine_display_name`); a machine that gave none is left out, and the screen writes its name
 
 
 class GetDeckOperatorItemsBookItemRecordResponse(BaseModel):
@@ -1654,6 +1705,29 @@ class PostDeckOperatorProposalsBookProposalEntriesEntryConfirmResponse(BaseModel
     settled: int
     left: int
     told: list[str]
+
+
+class PostDeckOperatorPeersMachineDecideRequest(BaseModel):
+    """POST /deck/operator/peers/{machine}/decide request body"""
+    model_config = ConfigDict(extra="forbid")
+    kind: Literal["decide", "entry", "withdraw", "confirm"]  # decide the whole proposal, decide one entry, take the proposal back, confirm a row of no proposal
+    book: str
+    proposal: Optional[int] = None
+    entry: Optional[int] = None
+    item: Optional[int] = None
+    note: Optional[str] = None  # the sentence the operator wrote with the decision (empty or left out: none)
+
+
+class PostDeckOperatorPeersMachineDecideResponse(BaseModel):
+    """POST /deck/operator/peers/{machine}/decide response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    machine: str  # the machine that wrote it
+    settled: Optional[int] = None
+    left: Optional[int] = None
+    taken: Optional[int] = None
+    told: Optional[list[str]] = None
+    item: Optional[dict[str, Any]] = None
 
 
 class PostDeckOperatorItemsRequest(BaseModel):
@@ -2173,6 +2247,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/operator/books"): "operator",
     ("main", "GET", "/agent-messages/deck/your-turn"): "operator",
     ("main", "GET", "/agent-messages/deck/items"): "operator",
+    ("main", "POST", "/agent-messages/deck/decide"): "operator",
+    ("main", "GET", "/agent-messages/deck/decided/{decision_id}"): "operator",
     ("main", "GET", "/deck/operator/your-turn"): "operator",
     ("main", "GET", "/deck/operator/changes"): "operator",
     ("main", "POST", "/deck/operator/changes/seen"): "operator",
@@ -2188,6 +2264,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/operator/confirm"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/decide"): "operator",
     ("main", "POST", "/deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm"): "operator",
+    ("main", "POST", "/deck/operator/peers/{machine}/decide"): "operator",
     ("main", "POST", "/deck/operator/items"): "operator",
     ("main", "PATCH", "/deck/operator/items/{book}/{item}"): "operator",
     ("main", "POST", "/deck/operator/items/{book}/{item}/state"): "operator",

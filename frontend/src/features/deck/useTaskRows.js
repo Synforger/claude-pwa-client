@@ -5,7 +5,7 @@
 import { useMemo } from 'react'
 import { HAND, useDisplay } from './displayState.js'
 import { orderedBooks } from './rowOrder.js'
-import { flatBooks, machineNames, resolveTier, shownBooks, splitBooks } from './splitScope.js'
+import { agentChoices, flatBooks, machineNames, resolveScope, shownBooks, splitBooks } from './splitScope.js'
 import { useSplit } from './splitState.js'
 
 const NO_MACHINES = Object.freeze([])
@@ -25,6 +25,7 @@ export function useTaskRows(books, machines = NO_MACHINES, peers = null) {
   const ownBooks = useMemo(() => orderedBooks(left.books, order), [left, order])
   const theirs = useMemo(() => left.machines.map((block) => ({ ...block, books: orderedBooks(block.books, order) })), [left, order])
   const shown = useMemo(() => shownBooks(ownBooks, theirs), [ownBooks, theirs])
-  const tier = useMemo(() => resolveTier(split.tier, flatBooks(left)), [split.tier, left])
+  const agents = useMemo(() => agentChoices(books, machines), [books, machines])
+  const tier = useMemo(() => resolveScope(split, flatBooks(left), agents), [split, left, agents])
   return { books: ownBooks, machines: theirs, shown, scope: tier, showClosed, showProvisional, showSubtasks, openLevels, canDrag: order === HAND }
 }

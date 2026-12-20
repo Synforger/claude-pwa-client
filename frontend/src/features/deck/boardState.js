@@ -4,6 +4,7 @@
 
 import { createStore } from '../../state/_store.js'
 import { applyOrder } from './boardData.js'
+import { resetAgentNames, takeAgentNames } from './agentNames.js'
 import { peersOf } from './yourTurnData.js'
 
 const INITIAL = {
@@ -34,6 +35,7 @@ const machinesOf = (items) => (Array.isArray(items.machines) ? items.machines : 
 
 /** A read came back: the rows (the `items` answer) and the outlook, which is undefined when it could not be read. */
 export function applyBoardRead({ items, outlook }) {
+  takeAgentNames(items)
   store.setState((prev) => ({
     ...prev,
     loaded: true,
@@ -63,5 +65,6 @@ export function applyReordered(book, reordered) {
 
 /** Forget everything (a test starts from the same place). */
 export function resetBoard() {
+  resetAgentNames()
   store.setState(INITIAL)
 }

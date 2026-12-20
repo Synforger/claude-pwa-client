@@ -3141,6 +3141,10 @@ export interface GetAgentMessagesDeckYourTurnResponse {
     })[]
   /** as `GET /deck/operator/your-turn` gives `proposals`, for those books only: what the tabs of this machine put forward, for the other machine's screen to read (it decides none of them) */
   proposals: (Record<string, unknown>)[]
+  /** the name the other machine's screen writes for this machine (`machine_display_name` of the settings, else `machine_name`; a version before this gave none: the screen then writes the machine's name) */
+  machine_display_name?: string
+  /** by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent) */
+  agents?: Record<string, string>
 }
 
 /** GET /agent-messages/deck/items response */
@@ -3232,6 +3236,57 @@ export interface GetAgentMessagesDeckItemsResponse {
       obstacles: Record<string, string[]>
       working_children: Record<string, number>
     })[]
+  /** the name the other machine's screen writes for this machine (`machine_display_name` of the settings, else `machine_name`; a version before this gave none: the screen then writes the machine's name) */
+  machine_display_name?: string
+  /** by the id of each agent of this machine's settings: the name the other machine's screen writes for it (a version before this gave none: the screen then says it does not know the agent) */
+  agents?: Record<string, string>
+}
+
+/** POST /agent-messages/deck/decide request body */
+export interface PostAgentMessagesDeckDecideRequest {
+  /** the id the sending machine wrote the decision down under (uuid4 hex), which this machine asks back */
+  decision_id: string
+  /** decide the whole proposal, decide one entry, take the proposal back, confirm a row of no proposal */
+  kind: "decide" | "entry" | "withdraw" | "confirm"
+  book: string
+  /** the proposal, for decide, entry and withdraw */
+  proposal?: number | null
+  /** the entry, for entry */
+  entry?: number | null
+  /** the row, for confirm */
+  item?: number | null
+  /** the sentence the operator wrote with the decision (empty: none) */
+  note?: string | null
+  /** the sending machine's own name for itself (not read: the record names the machine by this machine's own entry of agent_message_peers) */
+  from_machine?: string | null
+}
+
+/** POST /agent-messages/deck/decide response */
+export interface PostAgentMessagesDeckDecideResponse {
+  ok: boolean
+  /** this machine's name */
+  machine: string
+  /** decide and entry: how many entries were written */
+  settled?: number
+  /** decide and entry: how many entries of the proposal are still to be decided */
+  left?: number
+  /** withdraw: how many entries were taken back */
+  taken?: number
+  /** the tabs told */
+  told?: string[]
+  /** confirm: the row as it is now */
+  item?: Record<string, unknown>
+}
+
+/** GET /agent-messages/deck/decided/{decision_id} response */
+export interface GetAgentMessagesDeckDecidedDecisionIdResponse {
+  decision_id: string
+  kind: string
+  book: string
+  proposal?: number | null
+  entry?: number | null
+  item?: number | null
+  note: string
 }
 
 /** GET /deck/operator/your-turn response */
@@ -3553,6 +3608,16 @@ export interface GetDeckOperatorYourTurnResponse {
       /** an ISO time: when the tailnet last saw the machine (only for `asleep`, and only when it says) */
       last_seen?: string | null
     }>
+  /** this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list */
+  machine: string
+  /** the name the operator reads for this machine (`machine_display_name` of the settings, else `machine_name`): the heading and the tag of this machine's rows are written with it */
+  machine_display_name: string
+  /** by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set) */
+  agents: Record<string, string>
+  /** by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's) */
+  peer_agents: Record<string, Record<string, string>>
+  /** by machine that gave its picture: the name that machine gave for itself (`machine_display_name`); a machine that gave none is left out, and the screen writes its name */
+  peer_machine_names: Record<string, string>
 }
 
 /** GET /deck/operator/changes response */
@@ -3860,6 +3925,16 @@ export interface GetDeckOperatorItemsResponse {
       /** an ISO time: when the tailnet last saw the machine (only for `asleep`, and only when it says) */
       last_seen?: string | null
     }>
+  /** this machine's own name (`machine_name` of the settings), which the screen heads the rows of this machine with when it puts every machine's rows in one list */
+  machine: string
+  /** the name the operator reads for this machine (`machine_display_name` of the settings, else `machine_name`): the heading and the tag of this machine's rows are written with it */
+  machine_display_name: string
+  /** by the id of each agent of this machine's settings (`agents.<id>`, the first part of a tier id): the name the screen writes for it (`display_name`, the id in capitals when none is set) */
+  agents: Record<string, string>
+  /** by machine that gave its picture: that machine's table of agent names, as `agents` (an agent id is that machine's own, so a row of that machine is named by this table, never by this machine's) */
+  peer_agents: Record<string, Record<string, string>>
+  /** by machine that gave its picture: the name that machine gave for itself (`machine_display_name`); a machine that gave none is left out, and the screen writes its name */
+  peer_machine_names: Record<string, string>
 }
 
 /** GET /deck/operator/items/{book}/{item}/record response */
@@ -4178,6 +4253,30 @@ export interface PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRespons
   settled: number
   left: number
   told: string[]
+}
+
+/** POST /deck/operator/peers/{machine}/decide request body */
+export interface PostDeckOperatorPeersMachineDecideRequest {
+  /** decide the whole proposal, decide one entry, take the proposal back, confirm a row of no proposal */
+  kind: "decide" | "entry" | "withdraw" | "confirm"
+  book: string
+  proposal?: number | null
+  entry?: number | null
+  item?: number | null
+  /** the sentence the operator wrote with the decision (empty or left out: none) */
+  note?: string | null
+}
+
+/** POST /deck/operator/peers/{machine}/decide response */
+export interface PostDeckOperatorPeersMachineDecideResponse {
+  ok: boolean
+  /** the machine that wrote it */
+  machine: string
+  settled?: number
+  left?: number
+  taken?: number
+  told?: string[]
+  item?: Record<string, unknown>
 }
 
 /** POST /deck/operator/items request body */

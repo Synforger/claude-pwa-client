@@ -6,6 +6,8 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useT } from '../../i18n/t.js'
 import BookSection from './BookSection.jsx'
+import MachineHeading, { useMachineHeadings } from './MachineHeading.jsx'
+import { flatBooks, machineNames } from './splitScope.js'
 import PeerDownNote from './PeerDownNote.jsx'
 import { useFolds } from './foldState.js'
 import { bookFacts } from './listStats.js'
@@ -19,7 +21,8 @@ export default function ListView() {
   const t = useT()
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
   const { books, machines: theirMachines, scope, showClosed, showProvisional, openLevels, canDrag } = useTaskRows(allBooks, machines, peers)
-  const withAgent = useMemo(() => hasSeveralAgents(allBooks), [allBooks])
+  const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: allBooks, machines })), [allBooks, machines])
+  const headings = useMachineHeadings(machineNames(peers))
   const { pressed, toggle } = useFolds()
   const [problem, setProblem] = useState(null)
 
@@ -56,6 +59,7 @@ export default function ListView() {
       {loaded && !hasRows && <p className="dim" data-testid="deck-list-empty">{t('deck.list_empty')}</p>}
       {hasRows && !hasShown && <p className="dim" data-testid="deck-list-none-shown">{t('deck.list_none_shown')}</p>}
       <PeerDownNote down={peers.down} t={t} />
+      {headings.show && sections.length > 0 && <MachineHeading machine={null} t={t} />}
       {sections.map(({ book, facts, nodes }) => (
         <BookSection
           key={book.name}
@@ -71,7 +75,8 @@ export default function ListView() {
           t={t}
         />
       ))}
-      {peerSections.map(({ book, facts, nodes }) => (
+      {peerSections.map(({ book, facts, nodes }, at) => [
+        headings.show && book.machine !== peerSections[at - 1]?.book.machine && <MachineHeading key={`heading-${book.machine}`} machine={book.machine} t={t} />,
         <BookSection
           key={`${book.machine}:${book.name}`}
           book={book}
@@ -85,8 +90,8 @@ export default function ListView() {
           onRefused={reload}
           readOnly
           t={t}
-        />
-      ))}
+        />,
+      ])}
     </div>
   )
 }

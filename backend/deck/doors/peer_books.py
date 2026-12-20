@@ -23,6 +23,7 @@ from typing import Any
 
 from backend._common import config as _config
 from backend.peers import peer_health, peer_health_store
+from backend.deck.doors.agent_names import machine_name_of, table_of
 from backend.peers.peer_call import PEER_LIST_TIMEOUT_SEC, call_peer
 
 PEER_YOUR_TURN_PATH = "/agent-messages/deck/your-turn"
@@ -45,11 +46,14 @@ class PeerRead:
     down: dict[str, dict] = field(default_factory=dict)
 
     def meta(self) -> dict[str, Any]:
-        """The fields the screen's answer carries about the other machines."""
-        return {"peer_machines": list(self.names), "peer_unreachable": list(self.down), "peer_down": dict(self.down)}
+        """The fields the screen's answer carries about the other machines: who is down and why, and each machine's table of agent names and the name it gave for itself (`agent_names.py`)."""
+        return {"peer_machines": list(self.names), "peer_unreachable": list(self.down), "peer_down": dict(self.down),
+                "peer_agents": {machine: table_of(body.get("agents")) for machine, body in self.answers.items()},
+                "peer_machine_names": {machine: shown for machine, body in self.answers.items() if (shown := machine_name_of(body.get("machine_display_name")))}}
 
 
-def _down_of(record: dict | None) -> dict:
+def down_of(record: dict | None) -> dict:
+    """Why a machine does not answer, from the record of the watch: `{reason: asleep | backend_stopped, last_seen}` (`peer_carry.py` tells the screen the same)."""
     tailnet = (record or {}).get("tailnet") or {}
     if tailnet.get("online") is False:
         seen = tailnet.get("last_seen")
@@ -61,10 +65,10 @@ async def _ask(name: str, peer: dict, path: str) -> tuple[str, dict | None, dict
     """→ (machine, its picture or None, why it gave none or None)."""
     record = peer_health_store.get(name)
     if record is not None and record.get("ok") is False:
-        return name, None, _down_of(record)
+        return name, None, down_of(record)
     reply = await call_peer(name, peer, path, timeout=PEER_LIST_TIMEOUT_SEC)
     if reply.status is None:
-        return name, None, _down_of(await peer_health.record_reply(name, peer, reply))
+        return name, None, down_of(await peer_health.record_reply(name, peer, reply))
     if reply.status != 200 or reply.body.get("ok") is not True:
         return name, None, {"reason": NOT_GIVEN, "last_seen": None}
     return name, reply.body, None

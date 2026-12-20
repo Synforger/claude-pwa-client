@@ -1,11 +1,11 @@
-// The three steps every screen of Deck is split by, and nothing else splits them (A21 of the screens' table): (1) which machine, (2) inside it the company's books
-// or the personal ones (a book that declares a boundary is the company's, a book with none is personal), (3) which tier: the rows a tier holds and the tiers below
-// it, or only the rows that tier itself holds. Every step has "all". This file is the steps as pure functions over the rows the screens already have: what
+// The four steps every screen of Deck is split by, and nothing else splits them (A21 of the screens' table): (1) which agent, (2) which machine, (3) inside it the
+// company's books or the personal ones (a book that declares a boundary is the company's, a book with none is personal), (4) which tier of the agent chosen (every tier's, with all
+// agents): the rows a tier holds and the tiers below it, or only the rows that tier itself holds. Every step has "all". This file is the steps as pure functions over the rows the screens already have: what
 // a choice is, which books and rows it lets through, and the choices the bar offers. No screen, no request. The bar is SplitBar.jsx and what was chosen is kept
 // on the device in splitState.js; the list, the kanban, the gantt, the calendar's tasks and events, "your turn" and the proposals all read the same choice.
 
-import { parseTierId } from './tierId.js'
-import { tierChoices } from './rowScope.js'
+import { ownTierOf, parseTierId } from './tierId.js'
+import { tierChoices, tierIdOf } from './rowScope.js'
 
 /** "All" of every step. */
 export const ALL = 'all'
@@ -22,9 +22,9 @@ export const ONLY = 'only'
 const TIER_MODES = [BELOW, ONLY]
 const MODE_SEPARATOR = ':'
 
-/** @typedef {{ machine: string, kind: string, tier: string }} Split what the three steps chose (`ALL` for a step that cuts nothing) */
+/** @typedef {{ agent: string, machine: string, kind: string, tier: string }} Split what the four steps chose (`ALL` for a step that cuts nothing; `agent` is an agent's id) */
 /** @type {Split} */
-export const NO_SPLIT = Object.freeze({ machine: ALL, kind: ALL, tier: ALL })
+export const NO_SPLIT = Object.freeze({ agent: ALL, machine: ALL, kind: ALL, tier: ALL })
 
 export const tierChoiceOf = (mode, tierId) => `${mode}${MODE_SEPARATOR}${tierId}`
 
@@ -41,6 +41,7 @@ export function parseTierChoice(choice) {
 export function readSplit(saved) {
   if (!saved || typeof saved !== 'object') return NO_SPLIT
   return {
+    agent: typeof saved.agent === 'string' && saved.agent !== '' ? saved.agent : ALL,
     machine: typeof saved.machine === 'string' && saved.machine !== '' ? saved.machine : ALL,
     kind: KINDS.includes(saved.kind) ? saved.kind : ALL,
     tier: parseTierChoice(saved.tier) ? saved.tier : ALL,
@@ -107,6 +108,33 @@ export function resolveTier(choice, books) {
   if (!named) return null
   const tier = tierChoices(books).find((candidate) => candidate.id === named.id)
   return tier ? { ...tier, only: named.mode === ONLY } : null
+}
+
+/** The agents the rows stand under, in the order of their ids: the first step's choices (every agent that has a row in this machine's books or the other machines'). */
+export function agentChoices(books, machines = []) {
+  const agents = new Set()
+  for (const list of [books, ...machines.map((block) => block.books)]) {
+    for (const book of list) for (const item of book.items) { const tier = ownTierOf(item); if (tier) agents.add(tier.agent) }
+  }
+  return [...agents].sort()
+}
+
+/** The first step's choice as it is read now: an agent no row stands under any more lets every row through, as a machine the configuration no longer names does. */
+export const agentChoice = (split, agents) => (split.agent !== ALL && agents.includes(split.agent) ? split.agent : ALL)
+
+/**
+ * What the first and the last step cut the rows to together: a tier of the agent chosen (or of any agent when none is chosen), else the agent itself (all its tiers), else nothing.
+ * A tier choice of another agent than the one chosen is not read (the bar offers only the chosen agent's tiers).
+ * @param {Split} split
+ * @param {import('./boardData.js').Book[]} left the books the machine and books steps let through
+ * @param {string[]} [agents] every agent that has a row (`agentChoices`), to tell an agent that is gone from one that has no row in `left`; none given: the choice stands
+ * @returns {(import('./tierId.js').Tier & { only: boolean }) | null} null for no cut
+ */
+export function resolveScope(split, left, agents = null) {
+  const agent = agents ? agentChoice(split, agents) : split.agent
+  const tier = resolveTier(split.tier, left)
+  if (tier && (agent === ALL || tier.agent === agent)) return tier
+  return agent === ALL ? null : { id: tierIdOf(agent, []), agent, names: [], only: false }
 }
 
 /** Whether a row stays for the first two steps: its machine (`null` for this machine's row) and its book's kind. */

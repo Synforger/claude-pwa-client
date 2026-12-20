@@ -96,6 +96,7 @@ main /tickets/held
 main /tickets/relocate-stays
 main /tickets/{ticket}
 main /tickets/{ticket}/answer
+main /agent-messages/deck/decided/{decision_id}
 main /agent-messages/deck/items
 main /agent-messages/deck/your-turn
 main /agent-messages/tickets
