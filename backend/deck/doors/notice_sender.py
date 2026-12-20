@@ -117,23 +117,31 @@ async def send_one(book: str, database: DeckDatabase, pending: PendingNotice) ->
         return False
     _in_flight.add(key)
     try:
-        await deliver_or_keep(tab_id, notice_text(pending.notice, book))
-    except BackendStopping:
-        return False
-    except Exception as error:  # noqa: BLE001 (a failed send is counted and tried again by the patrol, whatever it was)
-        if not _may_have_arrived(error):
-            logger.warning("deck notice not delivered book=%s notice=%s to=%s: %s", book, pending.id, tab_id, error)
-            await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
+        try:
+            await deliver_or_keep(tab_id, notice_text(pending.notice, book))
+        except BackendStopping:
             return False
-        # Typed, and its row did not show: it may be in the tab, and a notice sent again would be read twice, while one
-        # that did not arrive is made up for by the next notice or the tab's own reading of the row.
-        logger.warning("deck notice typed but its arrival was not confirmed, counted as delivered book=%s notice=%s to=%s",
-                       book, pending.id, tab_id)
+        except Exception as error:  # noqa: BLE001 (a failed send is counted and tried again by the patrol, whatever it was)
+            if not _may_have_arrived(error):
+                logger.warning("deck notice not delivered book=%s notice=%s to=%s: %s", book, pending.id, tab_id, error)
+                await asyncio.to_thread(pending_notice_service.count_failed_try, database, pending.id)
+                return False
+            # Typed, and its row did not show: it may be in the tab, and a notice sent again would be read twice, while one
+            # that did not arrive is made up for by the next notice or the tab's own reading of the row.
+            logger.warning("deck notice typed but its arrival was not confirmed, counted as delivered book=%s notice=%s to=%s",
+                           book, pending.id, tab_id)
+        await _mark_delivered_for_sure(database, pending.id)
     finally:
         _in_flight.discard(key)
-    await asyncio.to_thread(pending_notice_service.mark_delivered, database, pending.id)
     logger.info("deck notice delivered book=%s notice=%s kind=%s to=%s", book, pending.id, pending.notice.kind.value, tab_id)
     return True
+
+
+async def _mark_delivered_for_sure(database: DeckDatabase, notice_id: int) -> None:
+    """Mark a notice delivered so that the end of the loop (the end of a pass of `asyncio.run`, the stop of the backend) cannot drop the mark of a message that is in the tab.
+    The mark is put to the pool at once, with no wait before it, and shielded: a cancel that comes while it is queued or running leaves it to go on, and the notice is
+    not owed again (and typed a second time) by the next pass."""
+    await asyncio.shield(asyncio.get_running_loop().run_in_executor(None, pending_notice_service.mark_delivered, database, notice_id))
 
 
 def _may_have_arrived(error: Exception) -> bool:

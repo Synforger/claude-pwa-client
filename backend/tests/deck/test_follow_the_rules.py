@@ -4,12 +4,18 @@ holds them when Deck is deployed (`follow_notice`), `tabs deck mine` lists them 
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import threading
+from concurrent.futures import ThreadPoolExecutor
 
 from backend.deck.doors import follow_notice, notice_sender
+from backend.deck.doors.open_books import database_of
+from backend.deck.notice import Notice
 from backend.deck.doors.proposal_view import proposals_json
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.proposal import ProposalWords
 from backend.deck.sample import legacy_standing
+from backend.deck.store.book_declarations import read_declarations
 from backend.deck.service import follow_service, item_service, pending_notice_service, proposal_service, read_service
 from backend.deck.vocabulary import NoticeKind, State
 from backend.tests.deck.builders import HUMAN, build_tree, emptied, project, tab, task
@@ -153,3 +159,29 @@ def test_the_patrol_tells_the_tab_of_an_entry_that_stopped_fitting_the_rules_sin
     assert wait_for(lambda: len(deck_env.typed) == 1) and f"parent_closed:{other.json()['item']['id']}" in deck_env.typed[0][1]
     asyncio.run(loops.resend_owed_notices())
     assert len(deck_env.typed) == 1
+
+
+def test_a_send_cut_off_right_after_the_typing_still_marks_the_notice_delivered_so_the_next_pass_does_not_send_it_again(deck_env) -> None:
+    """The loop of a pass may be closed (the end of `asyncio.run`, the stop of the backend) while a send waits for the mark of its delivery: a mark that was only queued must not be lost with it."""
+    ids = make_tree(deck_env)
+    (declaration,) = [one for one in read_declarations().books if one.name == "personal"]
+    database = database_of(declaration)
+    (pending,) = pending_notice_service.keep_notices(database, [Notice(NoticeKind.ANSWERED, "ses_deck", ids["task"], "")])
+    busy = threading.Event()
+    pool = ThreadPoolExecutor(max_workers=1)
+
+    async def cut_off() -> None:
+        asyncio.get_running_loop().set_default_executor(pool)
+        pool.submit(busy.wait)  # the pool's only worker is held, so whatever the send puts to the pool waits in the queue
+        sending = asyncio.create_task(notice_sender.send_one("personal", database, pending))
+        await asyncio.sleep(0.05)
+        assert deck_env.typed != []
+        sending.cancel()
+        with contextlib.suppress(asyncio.CancelledError):
+            await sending
+        busy.set()  # the worker is free only after the cut-off took effect: the queued mark is dropped unless the send made sure of it
+
+    asyncio.run(cut_off())
+    pool.shutdown(wait=True)
+    assert len(deck_env.typed) == 1
+    assert pending_notice_service.owed_notices(database) == []
