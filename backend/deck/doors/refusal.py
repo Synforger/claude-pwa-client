@@ -112,7 +112,7 @@ _CLOSERS = {
 
 def _move_words(codes: list[str]) -> str:
     """` (…)` that says what to do for a move a tab was refused: the operator's words that confirm a provisional row or answer a question
-    only a human answers, the proposal that asks the operator to cancel a goal, and who may close a row. Also the row that a `parent` names
+    only a human answers, the proposal that asks the operator to cancel a goal, a standing row that still has open rows below it, and who may close a row. Also the row that a `parent` names
     and is not there."""
     words = []
     if "operator_only:confirm_provisional" in codes:
@@ -130,6 +130,10 @@ def _move_words(codes: list[str]) -> str:
         head, _, level = code.partition(":")
         if head == "not_the_closer":
             words.append(f"{_CLOSERS.get(level, '済にできるのは、 持ち主か担当のタブだけです')}。 `show <番号>` で持ち主と担当が見えます。 そのタブに頼んでください")
+    if "permanent_cannot_close" in codes:
+        words.append("常設の行は、 下に開いた行が 1 本でも残る間は閉じられません。 下の開いた行を先に移してください "
+                     "(別の親の下へ付け替える提案にするか、 済・取りやめにします。 `list` で下の行を確かめられます)。 "
+                     "下に開いた行が無くなれば、 `cancel` で取りやめられます")
     if "not_found:parent" in codes:
         words.append("親に書いた行 (--parent・--under) がこの帳面にありません。 `list` で番号を確かめ、 別の帳面の行なら --book を付けてください")
     return f" ({'。 '.join(words)})" if words else ""

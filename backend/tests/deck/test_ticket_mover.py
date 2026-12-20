@@ -19,9 +19,14 @@ from backend.deck.doors.book_access import default_book_name
 from backend.deck.doors.caller import caller_of
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.tier_id import standing_name
+from backend.deck.rules import permanent_names
 from backend.deck.sample import legacy_standing
+from backend.deck.service import item_service
+from backend.deck.store import item_rows
+from backend.deck.vocabulary import State
 from backend.deck.store.book_declarations import read_declarations
 from backend.tests.async_run import run
+from backend.tests.deck.builders import HUMAN
 from backend.tests.deck.deck_env import CLIENT_TIER_ID, DECK_TIER_ID, deck_env  # noqa: F401
 from backend.tests.tickets.samples import add_line, ask_line, close_line, make_ticket
 from backend.tickets import ticket_file, ticket_index, ticket_places
@@ -218,3 +223,19 @@ def test_a_book_with_no_standing_rows_gets_its_tickets_as_tasks_with_no_parent_a
     assert (rows[ids["open"]]["level"], rows[ids["open"]]["parent_id"]) == ("task", None)
     assert ids["asked"] not in rows and ids["bare"] not in rows
     assert _status(ids["asked"]) != "closed" and _status(ids["open"]) == "closed"
+
+
+def test_a_standing_project_and_task_that_were_closed_are_not_a_parent_for_a_ticket(moving):
+    for tab in ("ses_client", "ses_deck"):
+        caller = caller_of(tab)
+        database = database_of(read_declarations().find(default_book_name(caller)))
+        with database.reading() as connection:
+            names = standing_name(caller.tier_id)
+            waiting = item_rows.find_by_permanent_key(connection, permanent_names.waiting_task_key(names))
+            project = item_rows.find_by_permanent_key(connection, permanent_names.tab_project_key(names))
+        for row in (waiting, project):
+            item_service.move_state(database, HUMAN, row.id, State.CANCELLED, reason="standing rows are closed")
+    _start()
+    ids, rows = moving.ids, _rows(moving)
+    assert (rows[ids["open"]]["level"], rows[ids["open"]]["parent_id"]) == ("task", None)
+    assert ids["asked"] not in rows and _status(ids["asked"]) != "closed"

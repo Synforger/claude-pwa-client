@@ -90,7 +90,7 @@ def test_a_tab_cannot_confirm_the_standing_goal_and_the_operator_can(database: D
     assert item_service.move_state(database, HUMAN, rows.goal_id, State.TODO).item.state is State.TODO
 
 
-def test_the_standing_goal_cannot_be_cancelled_even_while_it_is_provisional(database: DeckDatabase) -> None:
+def test_the_standing_goal_cannot_be_cancelled_while_rows_are_open_below_it_even_while_it_is_provisional(database: DeckDatabase) -> None:
     rows = standing(database)
     with pytest.raises(Refused) as refused:
         item_service.move_state(database, ALPHA, rows.goal_id, State.CANCELLED, reason="no")
