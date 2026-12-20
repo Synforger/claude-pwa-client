@@ -297,6 +297,8 @@ def launched(configured, monkeypatch, tmp_path) -> list[tuple[str, str]]:
     monkeypatch.setattr("backend.terminal.receipt.deliver_to_woken", fake_deliver)
     monkeypatch.setattr("backend.terminal.receipt.wait_for_claude_screen", screen_up)
     monkeypatch.setattr(first_message, "_uploads_dir", lambda: tmp_path / "uploads")
+    # wait_launched sleeps this long between looks; the fake terminal answers at once, so a look of 0.5 s only waits
+    monkeypatch.setattr(input_ready, "LAUNCH_LOOK_SEC", 0.005)
     return events
 
 

@@ -21,11 +21,12 @@ RULES = related_tests.Rules(shares_everything=lambda path: path in {"Taskfile.ym
                             needs_no_test=lambda path: path.endswith(".md"))
 
 
-def facts() -> related_tests.Facts:
+def facts(**more_sources: str) -> related_tests.Facts:
     sources = {
         "backend/a.py": "", "backend/b.py": "import backend.a\n",
         "backend/tests/x/test_b.py": "import backend.b\n", "backend/tests/x/test_row.py": "", "backend/tests/x/test_spells.py": "",
         "backend/tests/observability/test_patrol.py": "", "backend/tests/architecture/test_layers.py": "",
+        **more_sources,
     }
     return related_tests.Facts(
         backend_tests=BACKEND_TESTS, frontend_tests=FRONTEND_TESTS,
@@ -43,6 +44,23 @@ def test_a_change_runs_the_tests_that_import_it_however_far_and_the_patrol_tests
     plan = choose("backend/a.py")
     assert set(plan.backend_files) == {"backend/tests/x/test_b.py", *(t for t in BACKEND_TESTS if "patrol" in t or "layers" in t)}
     assert not plan.backend_all and not plan.frontend_all and not plan.vscode
+
+
+def test_a_late_import_of_the_backend_is_followed_one_step_and_a_test_s_own_function_imports_always():
+    more = {
+        "backend/c.py": "import backend.a\n",
+        "backend/late.py": "def f():\n    import backend.a\n",
+        "backend/later.py": "def f():\n    import backend.c\n",
+        "backend/tests/x/test_late.py": "def test():\n    import backend.a\n",
+        "backend/tests/x/test_of_c_late.py": "def test():\n    import backend.c\n",
+        "backend/tests/x/test_of_late.py": "import backend.late\n",
+        "backend/tests/x/test_of_later.py": "import backend.later\n",
+    }
+    tests = BACKEND_TESTS | {test for test in more if test.startswith("backend/tests/")}
+    plan = related_tests.choose(("backend/a.py",), RULES, lambda: facts(**more)._replace(backend_tests=tests))
+    assert {"backend/tests/x/test_late.py", "backend/tests/x/test_of_c_late.py",
+            "backend/tests/x/test_of_late.py"} <= set(plan.backend_files)
+    assert "backend/tests/x/test_of_later.py" not in plan.backend_files      # backend/later.py reaches c only in a function
 
 
 def test_a_row_of_the_table_ties_a_path_to_its_test():
