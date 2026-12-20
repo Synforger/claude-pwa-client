@@ -142,14 +142,23 @@
 .deck-gantt-link-badge text { fill: #202024; font-size: 10px; font-weight: 800; }
 
 /* The title beside a bar: to its right from the day after the bar's last (`--at`), or to its left, ending at the bar's first day, in the right half of the days. It is as long as
-   its words (a title is cut at a length that leaves the days their room) with the tag of the row after it, and it moves with the bar as the days scroll. */
+   its words (a title is cut at a length that leaves the days their room) with the tag of the row after it, and it moves with the bar as the days scroll. It never leaves
+   the columns it is set in (`max-width` is those columns less its margin): ganttInline.js sets it on a side only where the room is enough for it. A bar that leaves no
+   room at either side (it runs most of the way across the days) carries it on its own columns (`--from` to `--to`), held at the left of what is seen while the bar lasts,
+   on a ground of the row's colour so that the words are read over the bar. */
 .deck-gantt-inline { grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0; width: max-content; font-size: 12px; white-space: nowrap; }
-.deck-gantt-inline-after { grid-column: calc(var(--at) + 2) / span 1; justify-self: start; margin-left: 6px; }
-.deck-gantt-inline-before { grid-column: 1 / calc(var(--at) + 1); justify-self: end; max-width: 100%; margin-right: 6px; }
-.deck-gantt-inline-edge-before { margin-left: 16px; }
-.deck-gantt-inline-edge-after { margin-right: 16px; }
+.deck-gantt-inline-after { grid-column: calc(var(--at) + 2) / -1; justify-self: start; max-width: calc(100% - 6px); margin-left: 6px; }
+.deck-gantt-inline-before { grid-column: 1 / calc(var(--at) + 1); justify-self: end; max-width: calc(100% - 6px); margin-right: 6px; }
+.deck-gantt-inline-over {
+  grid-column: calc(var(--from) + 1) / calc(var(--to) + 2); justify-self: start; position: sticky; left: 0; z-index: 1; max-width: 100%; box-sizing: border-box;
+  padding: 1px 6px 1px 2px; border-radius: 6px; background: var(--surface, #202024);
+}
+.deck-gantt-row-goal .deck-gantt-inline-over { background: #2a2617; }
+.deck-gantt-row-project .deck-gantt-inline-over { background: var(--bg3, #26282d); }
+.deck-gantt-inline-edge-before { margin-left: 16px; max-width: calc(100% - 16px); }
+.deck-gantt-inline-edge-after { margin-right: 16px; max-width: calc(100% - 16px); }
 .deck-gantt-title.deck-gantt-title-inline { position: static; z-index: auto; flex: 0 1 auto; padding: 0; overflow: visible; background: none; }
 .deck-gantt-inline .deck-gantt-title-text {
   display: block; max-width: 12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: normal; -webkit-line-clamp: unset;
 }
-.deck-gantt-inline .deck-gantt-tag { position: static; grid-column: auto; flex: none; margin: 0; max-width: none; }
+.deck-gantt-inline .deck-gantt-tag { position: static; grid-column: auto; flex: 0 1 auto; margin: 0; max-width: none; }

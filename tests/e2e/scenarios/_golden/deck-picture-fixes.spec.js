@@ -78,10 +78,33 @@ test.describe('golden: what the pictures of the Deck screens showed wrong', () =
     })
   }
 
-  test('the gantt at 390 px: the titles of the rows that wait for another are shown whole, and a row is no higher for it', async ({ page, request }, testInfo) => {
+  // A narrow view has no title column: each title stands beside its bar (G15) in the room its columns leave, cut at 12em, and a bar that leaves none carries it.
+  test('the gantt at 390 px: the titles of the rows that wait for another are told apart beside their bars, in the frame, and a row is no higher for it', async ({ page, request }, testInfo) => {
     await openTasks(page, request, 390, 'gantt')
     await byId(page, 'deck-gantt-scroll').waitFor({ state: 'visible' })
     await takePicture(page, testInfo, 'gantt-titles-390.png')
+    const waiting = ['依存の先 A', '依存で待つ B (間に合う)', '依存で待つ C (間に合わない)', '依存で待つ E (あなたの返事)']
+    const rowHeight = (await boxOf(ganttRow(page, '端の中の棒'))).height
+    for (const title of waiting) {
+      const pick = page.locator('[data-testid=deck-gantt-pick]', { hasText: exactly(title) })
+      // Enough of the title is seen to tell it from the others (whole, or "依存で待つ B (" at the least), and it stands inside its row's days, not past them.
+      const box = await boxOf(pick)
+      const cutAtRight = await pick.evaluate((button) => button.scrollWidth - button.clientWidth)
+      expect(cutAtRight <= 1 || box.right - box.left >= 100, `how much of "${title}" is seen (${Math.round(box.right - box.left)} px, ${cutAtRight} px cut at the right)`).toBe(true)
+      const track = await boxOf(ganttRow(page, title).locator('.deck-gantt-track'))
+      expect(box.right, `the right edge of the title "${title}"`).toBeLessThanOrEqual(track.right + 1)
+      expect(box.left, `the left edge of the title "${title}"`).toBeGreaterThanOrEqual(track.left - 1)
+      expect(await pick.evaluate((button) => button.scrollHeight - button.clientHeight), `how much of "${title}" is cut off below`).toBeLessThanOrEqual(1)
+      expect((await boxOf(ganttRow(page, title))).height, `the height of the row of "${title}"`).toBeLessThanOrEqual(rowHeight + 1)
+    }
+    expect(await findOverflows(page), 'what sticks out of its frame at 390 px').toEqual([])
+  })
+
+  // The operator's "show the table" brings the fixed column back at 390 px: there the titles are wide enough to be told from each other, whole on two lines.
+  test('the gantt at 390 px with the table shown: the titles of the rows that wait for another are shown whole in the column, and a row is no higher for it', async ({ page, request }) => {
+    await openTasks(page, request, 390, 'gantt')
+    await byId(page, 'deck-gantt-scroll').waitFor({ state: 'visible' })
+    await byId(page, 'deck-gantt-table-toggle').click()
     const waiting = ['依存の先 A', '依存で待つ B (間に合う)', '依存で待つ C (間に合わない)', '依存で待つ E (あなたの返事)']
     const rowHeight = (await boxOf(ganttRow(page, '端の中の棒'))).height
     for (const title of waiting) {

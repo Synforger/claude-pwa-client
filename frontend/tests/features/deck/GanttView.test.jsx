@@ -61,7 +61,7 @@ describe('the tree', () => {
     await show()
     expect(screen.getAllByTestId('deck-gantt-row').map((node) => node.getAttribute('data-kind'))).toEqual(['goal', 'project', 'task', 'subs', 'task', 'task', 'task', 'task', 'project'])
     expect(screen.getAllByTestId('deck-gantt-title').map((node) => node.textContent)).toEqual([
-      '▾GoalShip', '▾PJCore', 'Task▶Write', 'Request▸ 1 subYour turn 1', 'TaskCheck', 'Task\u23F8\uFE0EWait', 'Task仮Maybe', 'TaskDot', 'PJEmpty',
+      '▾GoalShip', '▾PJCore', 'Task▶Write', 'Request▸ 1 requestsYour turn 1', 'TaskCheck', 'Task\u23F8\uFE0EWait', 'Task仮Maybe', 'TaskDot', 'PJEmpty',
     ])
   })
 
