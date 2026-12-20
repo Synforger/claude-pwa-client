@@ -1,7 +1,7 @@
 """The day a waiting row is looked at next (`next_check`). A project, a task and a request that enters `waiting`, or is given whom it waits on, says on which day it is
 looked at again: a wait with no day is a row nobody comes back to. The question of a task that waits on the operator is asked with its own day (`question_due`) and a request
 the operator is to do holds its due day, so neither is asked. Pure. Used by `rules/why_end_rules.py` (what a tab's write is refused for), `service/follow_service.py` (the rows that
-wait with no day now) and `service/check_service.py` (the days that have passed).
+wait with no day now), `service/follow_check_service.py` (the days that have passed) and `rules/marks.py` (the mark of a day that has passed).
 """
 from __future__ import annotations
 
