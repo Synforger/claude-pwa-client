@@ -173,10 +173,12 @@ def _make_stock_taking(database: DeckDatabase, agent: str, tiers: tuple[tuple[st
     _make(database, _tab(first), level=Level.TASK, parent_id=project, title="器の README を書く", assignee=first,
           done_condition="README が在る", start_planned=_day(1), due=_day(5), estimate_hours=3.0, estimate_head_pct=0.04, estimate_children_pct=0.07)
     proposer = _tab(second)
-    provisional_goal = _make(database, proposer, level=Level.GOAL, title="Deck で目標から依頼まで 1 か所で回す", state=State.PROVISIONAL)
+    provisional_goal = _make(database, proposer, level=Level.GOAL, title="Deck で目標から依頼まで 1 か所で回す", done_condition="目標から依頼までが Deck で回っている",
+                             due=_day(50), state=State.PROVISIONAL)
     provisional_project = _make(database, proposer, level=Level.PROJECT, parent_id=provisional_goal, title="Deck を作る", owner=second,
-                                state=State.PROVISIONAL)
+                                deliverable="Deck の画面と口", done_condition="Deck が使える", purpose="仕事の置き場を 1 か所にする",
+                                start_planned=_day(1), due=_day(40), state=State.PROVISIONAL)
     for number in range(PROVISIONAL_TASKS):
         _make(database, proposer, level=Level.TASK, parent_id=provisional_project, title=f"仮のタスク {number}", assignee=second,
-              state=State.PROVISIONAL)
+              done_condition="動いている", start_planned=_day(2), due=_day(10), state=State.PROVISIONAL)
     return provisional_goal, provisional_project

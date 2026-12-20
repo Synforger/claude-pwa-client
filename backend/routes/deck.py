@@ -17,7 +17,7 @@ from backend._common.errors import raise_error
 from backend._common.local_door import require_this_machine
 from backend.deck import calendar_door
 from backend.deck.book_declaration import BookDeclaration
-from backend.deck.doors import actual_fill, answer_door, book_reader, deck_wake, notice_sender, work_door
+from backend.deck.doors import actual_fill, answer_door, book_reader, change_notice, deck_wake, notice_sender, work_door
 from backend.deck.doors.assignee_book import refuse_assignee_who_cannot_read
 from backend.deck.doors.book_access import chosen_books, default_book_name, readable_books
 from backend.deck.doors.caller import Caller, caller_of
@@ -36,7 +36,7 @@ from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.source_key import split_source_key
-from backend.deck.service import (calendar_service, item_service, label_service, link_service, proposal_service,
+from backend.deck.service import (calendar_service, follow_service, item_service, label_service, link_service, proposal_service,
                                   question_service, read_service)
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
@@ -196,14 +196,18 @@ async def get_mine(request: Request, tab: str, book: str | None = None) -> dict:
     """The rows held by the tab's tier that are not done, in the one order of what to do: the rows assigned to it and the tasks under
     a project it owns, each with how it holds it (`held_by`). The provisional rows wait for the operator and are only counted
     (`provisional_count`), except those that were put back to provisional, which are held like the rows they were and named (`back_marked`, each with
-    the state it was put back from: only their shape waits for the operator). The open bundles of the tier that have no summary are listed (`missing_summary`) so that the tab mends them."""
+    the state it was put back from: only their shape waits for the operator). The rows of the tier that the rules would refuse now are listed (`off_rule`, each with its
+    codes) until they are mended, and the changes of Deck the tab has not been told (`changes`, each said once: it is marked told to this tab by the read). The open bundles of the tier that have no summary are listed (`missing_summary`) so that the tab mends them."""
     caller = await _serve(request, tab)
     chosen = await _books(caller, book)
     items: list[dict[str, Any]] = []
     missing_summary: list[dict[str, Any]] = []
     provisional_count = 0
     back_marked: list[dict[str, Any]] = []
+    off_rule: list[dict[str, Any]] = []
     for declaration, database in chosen:
+        off_rule += [{"book": declaration.name, "id": found.item.id, "codes": list(found.codes), "where": found.where}
+                     for found in await asyncio.to_thread(follow_service.rows_off_the_rules, database) if found.tier == caller.tier_id]
         back_marked += [{"book": declaration.name, "id": found.id, "title": found.title, "back_to": state.value}
                         for found, state in await asyncio.to_thread(read_service.list_back_marked_mine, database, caller.tier_id)]
         missing_summary += await asyncio.to_thread(_bundles_without_summary, caller, declaration.name, database)
@@ -211,9 +215,10 @@ async def get_mine(request: Request, tab: str, book: str | None = None) -> dict:
         mine = await asyncio.to_thread(read_service.list_mine, database, caller.tier_id)
         items.extend({**rows[found.id], "held_by": [kind.value for kind in held_by]} for found, held_by in mine)
         provisional_count += await asyncio.to_thread(read_service.count_provisional_mine, database, caller.tier_id)
+    changes = [note.as_json() for note in await asyncio.to_thread(change_notice.unread_for, caller.tab_id)] if caller.tab_id else []
     return {"ok": True, "tier": caller.tier_id, "books": [declaration.name for declaration, _ in chosen], "items": items,
             "provisional_count": provisional_count, "back_marked": back_marked,
-            "missing_summary": missing_summary}
+            "missing_summary": missing_summary, "off_rule": off_rule, "changes": changes}
 
 
 def _bundles_without_summary(caller: Caller, book: str, database: DeckDatabase) -> list[dict[str, Any]]:
@@ -579,7 +584,7 @@ async def _decide(request: Request, book: str, tab: str, said: bool | None, quot
     def work() -> proposal_service.Decision:
         if entry is None:
             return proposal_service.decide(database, writer, proposal, at=at, book=declaration.name, note=note)
-        return proposal_service.decide_entry(database, writer, proposal, entry, at=at, book=declaration.name)
+        return proposal_service.decide_entry(database, writer, proposal, entry, at=at, book=declaration.name, note=note)
 
     decision = await _write(declaration, judged_text({}, writer.operator_said, note), work)
     told = _tell(caller, declaration, database, decision)
@@ -596,7 +601,7 @@ async def post_decide(request: Request, book: str, proposal: int, body: PostDeck
 async def post_confirm_entry(request: Request, book: str, proposal: int, entry: int,
                              body: PostDeckProposalsBookProposalEntriesEntryConfirmRequest) -> dict:
     """A tab decides one entry of a proposal on the operator's own words."""
-    return await _decide(request, book, body.tab, body.operator_said, body.operator_quote, body.at, entry, proposal)
+    return await _decide(request, book, body.tab, body.operator_said, body.operator_quote, body.at, entry, proposal, body.note)
 
 
 def _proposals_of(caller: Caller, book: str, database: DeckDatabase) -> list[dict[str, Any]]:
@@ -607,13 +612,16 @@ def _proposals_of(caller: Caller, book: str, database: DeckDatabase) -> list[dic
 
 
 @router.get("/deck/proposals")
-async def get_proposals(request: Request, tab: str, book: str | None = None) -> dict:
-    """The proposals of the tab's tier that still have something to decide, whichever of its tabs put them forward."""
+async def get_proposals(request: Request, tab: str, book: str | None = None, check: bool = False) -> dict:
+    """The proposals of the tab's tier that still have something to decide, whichever of its tabs put them forward, each entry with what deciding it would be refused for now
+    (`problems`) and each bundle with how many entries have some (`blocked`). With `check` only the entries that would be refused, in the bundles that hold them."""
     caller = await _serve(request, tab)
     found: list[dict[str, Any]] = []
     for declaration, database in await _books(caller, book):
         found += await _in_thread(_proposals_of, caller, declaration.name, database)
-    return {"ok": True, "proposals": found}
+    if check:
+        found = [{**bundle, "entries": [entry for entry in bundle["entries"] if entry["problems"]]} for bundle in found if bundle["blocked"]]
+    return {"ok": True, "proposals": found, "check": check}
 
 
 @router.get("/deck/proposals/missing-summary-count")

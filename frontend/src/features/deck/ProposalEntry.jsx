@@ -8,6 +8,7 @@ import { applyEntryDecided } from './deckState.js'
 import { bundleKey, proposalEntryKey } from './proposalData.js'
 import { actionOf, diffOf } from './proposalTree.js'
 import DiffLine from './DiffLine.jsx'
+import { blockedWhy } from './refusedRows.js'
 import { errorText } from './YourTurnRow.jsx'
 
 /** @param {{ bundle: object, entry: object, t: Function }} props */
@@ -16,6 +17,8 @@ export default function ProposalEntry({ bundle, entry, t }) {
   const [error, setError] = useState(null)
   const action = actionOf(entry)
   const lines = action === 'add' ? [] : diffOf(entry)
+  // What the decision of this entry would be refused for now: it is said before the button is pressed, and the button is not offered
+  const blocked = entry.problems?.length ? blockedWhy(entry.problems, t) : ''
 
   const confirm = async () => {
     setBusy(true)
@@ -34,7 +37,8 @@ export default function ProposalEntry({ bundle, entry, t }) {
     <span className="deck-proposal-entry" data-testid="deck-proposal-entry" data-kind={entry.kind} data-action={action} data-item={entry.item.id}>
       {action === 'cancel' && <span className="deck-task-note" data-testid="deck-proposal-cancel">{t('deck.proposal_cancel', { reason: entry.cancel })}</span>}
       {lines.map((line) => <DiffLine key={line.field} line={line} t={t} />)}
-      {!bundle.machine && (
+      {blocked && <span className="deck-turn-error" data-testid="deck-proposal-entry-blocked">{t('deck.proposal_entry_blocked', { why: blocked })}</span>}
+      {!bundle.machine && !blocked && (
         <button type="button" className="deck-turn-button" disabled={busy} onClick={confirm} data-testid="deck-proposal-confirm">
           {t('deck.proposal_decide_row')}
         </button>

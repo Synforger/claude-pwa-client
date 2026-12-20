@@ -6,7 +6,7 @@ from __future__ import annotations
 from backend.deck.doors import notice_sender
 from backend.deck.notice import NOTE_BREAK, Notice
 from backend.deck.vocabulary import NoticeKind
-from backend.tests.deck.deck_env import deck_env, make_tree, wait_for  # noqa: F401
+from backend.tests.deck.deck_env import deck_env, made_before_the_rule, make_tree, wait_for  # noqa: F401
 
 SUMMARY = "puts the map screen under the project"
 TEXTS = {"reason": "the map is missing", "summary": SUMMARY, "context": "the operator: we need a map"}
@@ -64,8 +64,9 @@ def test_a_decision_with_no_sentence_or_an_empty_one_is_as_it_was(deck_env):
 def test_a_refused_decision_keeps_no_sentence(deck_env):
     ids = make_tree(deck_env)
     put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "bare", **TEXTS, "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Bare"}})
+        "level": "task", "parent_id": ids["project"], "title": "Bare", "assignee": "me", "owner": "me", "due": "2099-12-10", "done_condition": "it works"}})
     assert put.status_code == 200, put.text
+    made_before_the_rule(deck_env, "Bare", "assignee")
     refused = deck_env.screen.post(f"/deck/operator/proposals/personal/{put.json()['proposal']}/decide", json={"note": NOTE})
     assert refused.status_code in (400, 409) and refused.json()["detail"]["code"] == "deck_refused"
     assert _noted(deck_env, put.json()["item"]["id"]) == [] and deck_env.typed == []

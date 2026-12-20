@@ -37,6 +37,7 @@ SENTENCES = {
     NoticeKind.ASSIGNED: "Deck の行 {item} (帳面 {book}) があなたの段の担当になりました",
     NoticeKind.DECIDED: "あなたが出した提案 {detail} (帳面 {book}) を操作者が決めました",
     NoticeKind.WITHDRAWN: "あなたが出した提案 {detail} (帳面 {book}) を操作者が取り下げました",
+    NoticeKind.OFF_RULE: "",
     NoticeKind.ASKING: ("操作者が Deck の行 {item} (帳面 {book}) の問いについて話しに来ました。 その問いを出したタブはもう無いので、 "
                         "あなたの段の担当としてこの行を引き継ぎ、 操作者と話して、 答えが決まったら `tabs deck answer` で記録してください"),
     NoticeKind.PROPOSAL_ASKING: ("操作者が Deck の提案 {detail} (帳面 {book}) について話しに来ました。 その提案を出したタブはもう無いので、 "
@@ -54,9 +55,20 @@ NOTED_SENTENCES = {
 }
 
 
+def _off_rule_text(notice: Notice, book: str) -> str:
+    """The message of rows that no longer fit the rules: the lines (`#<row> : <codes>`) and how each kind of code is mended."""
+    return (f'{CLIENT_NOTICE_OPENING}\n<{TAG} kind="{notice.kind.value}" book="{book}" item="{notice.item_id}">\n'
+            f"Deck の決まりに合わなくなった行があります (帳面 {book})。 行と、 断られる理由のコードです:\n{notice.detail}\n"
+            f"直し方: `tabs deck show <番号> --book {book}` で読み、 `missing_field:<欄>` は `tabs deck set <番号> --<欄> <値>` で欄を埋めてください。 "
+            "`parent_must_be:*` と `parent_closed:*` は付け先の親が合いません: 本物の親を決め直すか、 その項目を取り下げて出し直してください。 "
+            "直るまで、 `tabs deck mine` の末尾に「決まりに合わない行」と出ます\n</" + TAG + ">")
+
+
 def notice_text(notice: Notice, book: str) -> str:
     """The message a notice is sent as: the client's opening line, then a block that names the kind, the book and the row. A decision of a proposal
     that carries the operator's sentence (after `NOTE_BREAK` in the detail) says the proposal and the sentence."""
+    if notice.kind is NoticeKind.OFF_RULE:
+        return _off_rule_text(notice, book)
     detail, has_note, note = notice.detail.partition(NOTE_BREAK)
     if has_note and notice.kind in NOTED_SENTENCES:
         sentence = NOTED_SENTENCES[notice.kind].format(detail=detail, note=note)

@@ -83,8 +83,8 @@ def build_sample(database: DeckDatabase) -> SampleRows:
                         start_planned="2026-12-12", due="2026-12-14")
     link_service.add_link(database, DECK_TAB, task_blocked, LinkKind.DEPENDS, task_blocking)
     link_service.add_link(database, DECK_TAB, task_blocked, LinkKind.DEPENDS, external_db="shared")
-    task_provisional = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Maybe a map screen",
-                            state=State.PROVISIONAL)
+    task_provisional = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Maybe a map screen", assignee=TIER_CLIENT,
+                            done_condition="A map of the screens is in the plan", start_planned="2026-12-14", due="2026-12-19", state=State.PROVISIONAL)
     task_cancelled = make(DECK_TAB, level=Level.TASK, parent_id=project_deck, title="Own calendar widget",
                           assignee=TIER_DECK, done_condition="A widget exists", start_planned="2026-12-12", due="2026-12-18")
     item_service.move_state(database, OPERATOR_WRITER, task_cancelled, State.CANCELLED, reason="FullCalendar is used instead")

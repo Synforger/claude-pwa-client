@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 
-from backend.tests.deck.deck_env import DECK_TIER_ID, add_child_tab, deck_env, make_tree  # noqa: F401
+from backend.tests.deck.deck_env import DECK_TIER_ID, add_child_tab, deck_env, made_before_the_rule, make_tree  # noqa: F401
 
 
 def _error(response) -> tuple[int, str]:
@@ -109,9 +109,8 @@ def test_the_operator_decides_a_whole_bundle_or_one_entry_at_a_time(deck_env):
 def test_a_decision_that_the_rules_refuse_writes_nothing_and_says_which_field_is_missing(deck_env):
     ids = make_tree(deck_env)
     _row(deck_env, ids, "Fine")
-    bare = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Bare"}})
-    assert bare.status_code == 200
+    assert _row(deck_env, ids, "Bare").status_code == 200
+    made_before_the_rule(deck_env, "Bare", "assignee")
     (bundle,) = _proposals(deck_env)
     refused = deck_env.screen.post(f"/deck/operator/proposals/personal/{bundle['id']}/decide")
     assert refused.status_code == 400 and any(code.startswith("missing_field") for code in _codes(refused))
@@ -122,9 +121,8 @@ def test_a_refused_decision_says_every_refused_row_and_entry_in_one_answer_and_l
     ids = make_tree(deck_env)
     _row(deck_env, ids, "Fine")
     for title in ("Bare one", "Bare two"):
-        made = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
-            "level": "task", "parent_id": ids["project"], "title": title}})
-        assert made.status_code == 200
+        assert _row(deck_env, ids, title).status_code == 200
+        made_before_the_rule(deck_env, title, "assignee")
     (bundle,) = _proposals(deck_env)
     bare = {entry["item"]["title"]: entry for entry in bundle["entries"] if entry["item"]["title"].startswith("Bare")}
     refused = deck_env.screen.post(f"/deck/operator/proposals/personal/{bundle['id']}/decide")
@@ -232,8 +230,8 @@ def test_a_decision_on_the_operators_words_writes_the_recorded_changes_and_the_n
 def test_a_decision_the_rules_refuse_writes_nothing_even_on_the_operators_words(deck_env, monkeypatch):
     ids = make_tree(deck_env)
     _row(deck_env, ids, "Fine")
-    bundle = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Bare"}}).json()["proposal"]
+    bundle = _row(deck_env, ids, "Bare").json()["proposal"]
+    made_before_the_rule(deck_env, "Bare", "assignee")
     monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "go with it")
     refused = _decide(deck_env, bundle, operator_said=True)
     assert refused.status_code == 400 and any(code.startswith("missing_field") for code in _codes(refused))

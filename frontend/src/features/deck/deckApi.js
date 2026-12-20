@@ -149,11 +149,11 @@ export function postDecideProposal({ book, proposal, note }) {
 
 /**
  * Decide one entry of a proposal: a row put forward is made firm, or a change is written.
- * @param {{ book: string, proposal: number, entry: number }} entry
+ * @param {{ book: string, proposal: number, entry: number, note?: string }} entry
  * @returns {Promise<DecideResponse>}
  */
-export function postConfirmEntry({ book, proposal, entry }) {
-  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/entries/${entry}/confirm`, postJson({}))
+export function postConfirmEntry({ book, proposal, entry, note }) {
+  return call(`/deck/operator/proposals/${encodeURIComponent(book)}/${proposal}/entries/${entry}/confirm`, postJson(note ? { note } : {}))
 }
 
 /**

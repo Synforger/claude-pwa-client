@@ -66,7 +66,7 @@ export default function YourTurn() {
     <div className="deck-pane deck-pane-board deck-list deck-your-turn" data-testid="deck-your-turn">
       <div className="deck-turn-bar">
         <h2 className="deck-turn-heading">{t('deck.group_open')}</h2>
-        <YourTurnSwitch view={view} onChange={(name) => choose({ turnView: name })} counts={{ questions: open.length, proposals: proposals.length + cardCount(shown.changes) }} t={t} />
+        <YourTurnSwitch view={view} onChange={(name) => choose({ turnView: name })} counts={{ questions: open.length, proposals: proposals.filter((bundle) => !bundle.blocked).length + cardCount(shown.changes) }} t={t} />
         <HelpButton t={t} open={helpOpen} onToggle={() => setHelpOpen((was) => !was)} testId="deck-turn-help" />
         {helpOpen && <HelpPanel t={t} screen="turn" rows={helpRows(t, 'turn')} />}
       </div>

@@ -107,7 +107,7 @@ class Holding(StrEnum):
 
 class NoticeKind(StrEnum):
     """Why a tab is told something: its row was blocked and no longer is, the operator's row got an answer, it was given a
-    row, or the operator decided a proposal of its or took it back, or the operator came
+    row, or the operator decided a proposal of its or took it back, or rows of its no longer fit the rules (`off_rule`, told once when Deck is deployed), or the operator came
     to it to talk about a question of theirs whose own tab was gone, or about a proposal whose tab was gone."""
 
     UNBLOCKED = "unblocked"
@@ -115,6 +115,7 @@ class NoticeKind(StrEnum):
     ASSIGNED = "assigned"
     DECIDED = "decided"
     WITHDRAWN = "withdrawn"
+    OFF_RULE = "off_rule"
     ASKING = "asking"
     PROPOSAL_ASKING = "proposal_asking"
 

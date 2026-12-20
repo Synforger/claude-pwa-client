@@ -49,7 +49,10 @@ tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / 
 tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each with  --proposal <name> --summary "what it does" --reason "why" --context <text|@file>
                                        put it forward as a proposal for the operator to decide instead of writing it (below). A bundle that
                                        is not there yet needs all three texts; the second row put into it needs none
-tabs deck proposals [--book B]         the proposals of this tab that are not decided yet; each row shows its entry number (`+ 項目 43  personal#332 ...`), the N of `decide --entry N`
+tabs deck proposals [--book B] [--check]
+                                       the proposals of this tab that are not decided yet; each row shows its entry number (`+ 項目 43  personal#332 ...`), the N of `decide --entry N`,
+                                       and `! 通らない項目: <codes>` under an entry the operator's confirming would be refused for now (mend it, or `withdraw` and put it forward again).
+                                       `--check` lists only those entries
 tabs deck withdraw <proposal id>       take back a proposal this tier put forward (`2` or `personal/2`, as `proposals` prints it)
 tabs deck decide <proposal id> [--entry N] --operator-said | --operator-quote <words>   decide a proposal on the operator's own words
 tabs deck provisional <id>... --proposal <name> --summary <s> --reason <r> --context <c> --operator-said | --operator-quote <words>   put open rows back to provisional
@@ -61,6 +64,15 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 
 - **Start and end with `tabs deck mine`.** At the start it is the list of what this tab owes; at the end, anything you took up
   and left open is written back (`wait` with what it waits for, `set --waiting-on ... --wait-condition ...`, or `done`).
+  Its last lines may carry two more things: `Deck の変更 <title>` (a change of Deck you have not been told: what changed and what you do, said once; a running tab got it as a message
+  `<deck-notice kind="changed" ...>` when Deck was deployed) and `決まりに合わない行 N 本` (rows of yours, or entries of your proposals, that the rules would refuse now; mend them,
+  they stay there until you do).
+- **A provisional row or a proposal is asked for what confirming would ask, when you put it forward.** A project needs `--owner --deliverable --done-condition --purpose`, a task `--assignee --done-condition`
+  (and a start and a due when the row above has dates), a goal `--done-condition` and `--due` or `--deadline`; a task goes under a project, and nothing goes under a parent that is cancelled or done
+  (`missing_field:<name>`, `parent_must_be:project`, `parent_closed:<id>`). The refusal names the option for each missing field: add them to the same call. A project or a task is not cancelled
+  while open rows stay below it (`open_row_below:<id>`: finish or cancel those first). A row put back to provisional is not asked.
+- **`<deck-notice kind="off_rule" ...>`** lists rows (`#<id>: <codes>`) that no longer fit the rules (a rule was added, or the parent closed): `tabs deck show <id>`, then `tabs deck set <id> --<field> <value>`
+  for `missing_field:<field>`; for `parent_must_be:*` and `parent_closed:*` choose a real parent, or `withdraw` the proposal and put it forward again. Your next `tabs deck mine` shows what is left.
 - **Who holds a row.** A project has an `--owner` (a tab's tier, one), a task or request an `--assignee`. Write `me` for this
   tab's tier, `operator` for the operator, a tab's name or id for that tab's tier, or a person's name. Only the owner closes a
   project and only the assignee a task; a goal is the operator's.

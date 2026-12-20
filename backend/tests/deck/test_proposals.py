@@ -18,7 +18,7 @@ from backend.deck.service import item_service, proposal_service, read_service
 from backend.deck.sample import legacy_standing
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import NoticeKind, State
-from backend.tests.deck.builders import HUMAN, build_tree, tab, task
+from backend.tests.deck.builders import HUMAN, build_tree, emptied, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")
@@ -132,7 +132,8 @@ def test_a_change_that_cannot_be_recorded_is_refused_with_its_code(database: Dec
 def test_deciding_a_whole_proposal_is_one_transaction_and_one_refused_entry_writes_none(database: DeckDatabase) -> None:
     ids = build_tree(database)
     fine = put(database, ids, "fine")
-    bare = item_service.make_item(database, ALPHA, task(parent_id=ids["project"], title="bare", state=State.PROVISIONAL, assignee=None)).item.id
+    bare = put(database, ids, "bare")
+    emptied(database, bare, "assignee")
     (bundle, _), = proposal_service.live_proposals(database)
     with pytest.raises(Refused) as refused:
         proposal_service.decide(database, HUMAN, bundle.id)
@@ -144,8 +145,9 @@ def test_deciding_a_whole_proposal_is_one_transaction_and_one_refused_entry_writ
 def test_a_refused_decision_names_every_row_and_entry_that_was_refused_and_writes_none(database: DeckDatabase) -> None:
     ids = build_tree(database)
     fine = put(database, ids, "fine")
-    bare = [item_service.make_item(database, ALPHA, task(parent_id=ids["project"], title=title, state=State.PROVISIONAL, assignee=None)).item.id
-            for title in ("bare one", "bare two")]
+    bare = [put(database, ids, title) for title in ("bare one", "bare two")]
+    for row in bare:
+        emptied(database, row, "assignee")
     (bundle, entries), = proposal_service.live_proposals(database)
     entry_of = {item.id: entry.id for entry, item in entries}
     with pytest.raises(Refused) as refused:

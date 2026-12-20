@@ -1031,6 +1031,8 @@ class GetDeckMineResponse(BaseModel):
     provisional_count: int  # how many provisional rows the tier holds (rows made provisional, not those put back); they wait for the operator's confirmation and are not in `items`
     back_marked: list[dict[str, Any]]  # the rows of the tier that were put back to provisional (`tabs deck provisional`) and whose shape the operator has not confirmed yet: they are in `items` like any row of the tier (in the state they were put back from, and the tab may start, wait, close or cancel them and mend their fields), named here so that `mine` marks them; a row made provisional (a proposal) is not one, and is only counted in `provisional_count`
     missing_summary: list[dict[str, Any]]  # the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary
+    off_rule: list[dict[str, Any]]  # the rows of the tab's tier (and the entries of its proposals) that the rules would refuse now, each with its codes, until they are mended
+    changes: list[dict[str, Any]]  # the changes of Deck this tab has not been told (each said once: the read marks it told to this tab); a tab that was running when Deck was deployed was sent them as a message
 
 
 class GetDeckOrderResponse(BaseModel):
@@ -1349,6 +1351,7 @@ class PostDeckProposalsBookProposalEntriesEntryConfirmRequest(BaseModel):
     operator_said: Optional[bool] = None  # decide on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none)
     operator_quote: Optional[str] = None  # decide on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there)
     at: Optional[str] = None
+    note: Optional[str] = None  # a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of the row, and said to the tab that put the proposal forward (also while other entries of the proposal are left to decide)
 
 
 class PostDeckProposalsBookProposalEntriesEntryConfirmResponse(BaseModel):
@@ -1364,7 +1367,8 @@ class GetDeckProposalsResponse(BaseModel):
     """GET /deck/proposals response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    proposals: list[dict[str, Any]]
+    proposals: list[dict[str, Any]]  # each bundle as `GET /deck/operator/your-turn` gives it (entries with `problems`, the bundle with `blocked`)
+    check: bool  # whether only the entries that would be refused are in `proposals`
 
 
 class GetDeckProposalsMissingSummaryCountResponse(BaseModel):
@@ -1484,6 +1488,23 @@ class GetAgentMessagesDeckItemsResponse(BaseModel):
     books: list[dict[str, Any]]
 
 
+class PostAgentMessagesDeckChangeNoticesRequest(BaseModel):
+    """POST /agent-messages/deck/change-notices request body"""
+    model_config = ConfigDict(extra="forbid")
+    id: str  # the key of the note: the same id is never told twice
+    title: str
+    what: str  # what changed
+    do: str  # what the tab does
+
+
+class PostAgentMessagesDeckChangeNoticesResponse(BaseModel):
+    """POST /agent-messages/deck/change-notices response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    machine: str  # this machine's name
+    told: int  # how many running tabs were told now
+
+
 class GetDeckOperatorYourTurnResponse(BaseModel):
     """GET /deck/operator/your-turn response"""
     model_config = ConfigDict(extra="forbid")
@@ -1492,7 +1513,7 @@ class GetDeckOperatorYourTurnResponse(BaseModel):
     answered: list[dict[str, Any]]  # answered within the last 7 days, newest first, with the answer in the row (the screen shows them under `answered`): a request done (counted from its last move to done) and a task whose question was answered (counted from the line of the record that wrote the answer). The answered rows of the other machines' books that have no boundary are in it too, each with `item.machine`
     proposals: list[dict[str, Any]]  # what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here
     changed_count: int  # how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`)
-    count: int  # how many things wait on this machine: its rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band; the other machines' rows are not counted)
+    count: int  # how many things wait on this machine: its rows in `open`, the bundles in `proposals` that have no entry with `problems` and the sittings in `changed_count` (the number on the screen's band; the other machines' rows are not counted)
     book_kinds: dict[str, Any]  # by the name of every declared book of this machine: `company` for a book that declares a boundary, `personal` for one that declares none (the screen splits the rows and the proposals by it; every row of another machine is of a book with no boundary, so personal)
     peer_machines: list[str]  # every other machine this machine's configuration names (`agent_message_peers`), whether it answered or not; empty when there is none
     peer_unreachable: list[str]  # the machines that gave no picture this time (the rows of such a machine are not shown, whatever was read from it before), as the tickets name them
@@ -1645,6 +1666,12 @@ class PostDeckOperatorProposalsBookProposalDecideResponse(BaseModel):
     settled: int  # how many entries were written
     left: int  # how many entries of the proposal are still to be decided
     told: list[str]  # the tabs told (the tab that put the proposal forward, when nothing is left)
+
+
+class PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRequest(BaseModel):
+    """POST /deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm request body"""
+    model_config = ConfigDict(extra="forbid")
+    note: Optional[str] = None  # a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of the row, and said to the tab that put the proposal forward (also while other entries of the proposal are left to decide)
 
 
 class PostDeckOperatorProposalsBookProposalEntriesEntryConfirmResponse(BaseModel):
@@ -2173,6 +2200,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/deck/operator/books"): "operator",
     ("main", "GET", "/agent-messages/deck/your-turn"): "operator",
     ("main", "GET", "/agent-messages/deck/items"): "operator",
+    ("main", "POST", "/agent-messages/deck/change-notices"): "agent",
     ("main", "GET", "/deck/operator/your-turn"): "operator",
     ("main", "GET", "/deck/operator/changes"): "operator",
     ("main", "POST", "/deck/operator/changes/seen"): "operator",

@@ -6,6 +6,7 @@ boundary), two declared books (`personal` with no boundary, `company` with a bou
 from __future__ import annotations
 
 import json
+import sqlite3
 import sys
 from pathlib import Path
 from types import SimpleNamespace
@@ -17,7 +18,7 @@ from starlette.testclient import TestClient
 import backend._common.config as config_mod
 from backend._common.state import SessionDef
 from backend.deck.doors import caller as caller_module
-from backend.deck.doors import deck_wake, notice_sender, open_books
+from backend.deck.doors import change_notice, deck_wake, notice_sender, open_books
 from backend.routes import deck as deck_routes
 from backend.routes import tab_waking
 from backend.routes import deck_operator as deck_operator_routes
@@ -112,6 +113,8 @@ def deck_env(isolated_state, tmp_path, monkeypatch):
     monkeypatch.setattr(notice_sender, "deliver_or_keep", deliver_or_keep)
     # A write that says it rests on the operator's last words finds them (a test of the record itself is `test_operator_words.py`).
     monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab_id: "go ahead")
+    # The changes of Deck the repo declares are read by `mine` once for each tab: a test of Deck's doors declares none (the test of the notice declares its own).
+    monkeypatch.setattr(change_notice, "DECLARATION_PATH", tmp_path / "no-deck-changes.json")
     open_books.close_all()
     deck_wake.forget_all()
     tab_waking.forget_all()
@@ -127,6 +130,14 @@ def deck_env(isolated_state, tmp_path, monkeypatch):
     deck_wake.forget_all()
     tab_waking.forget_all()
     config_mod.get_config.cache_clear()
+
+
+def made_before_the_rule(env, title: str, *fields: str, book: str = "personal") -> None:
+    """Empty `fields` of the row titled `title`, as a row made before they were asked for holds them (the doors refuse a tab that puts such a
+    row forward now): a test of what a decision does with a row that lacks one makes the row whole and then empties it here."""
+    with sqlite3.connect(env.root / "state" / f"{book}.sqlite") as connection:
+        for field in fields:
+            connection.execute(f"UPDATE items SET {field} = NULL WHERE title = ?", (title,))
 
 
 def add_child_tab(env, tab_id: str = "ses_child", parent: str | None = "ses_deck") -> str:

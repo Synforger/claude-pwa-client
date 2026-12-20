@@ -178,6 +178,8 @@ def test_a_write_the_operator_has_to_agree_to_is_refused_with_the_way_out_and_go
     ordered = deck_env.client.post("/deck/items/personal/reorder", json=order)
     assert _error(ordered) == (403, "deck_refused") and _codes(ordered) == ["needs_approval:reorder"]
     assert deck_env.client.post("/deck/items/personal/reorder", json={**order, "operator_said": True}).status_code == 200
+    below = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "cancelled", "reason": "not needed", "operator_said": True})
+    assert below.status_code == 200, below.text
     assert deck_env.client.post(state, json={"tab": "ses_deck", "to": "cancelled", "reason": "not needed", "operator_said": True}).status_code == 200
 
 
@@ -365,7 +367,8 @@ def test_a_write_that_only_a_human_may_make_is_refused_for_a_tab(deck_env):
     answered = deck_env.client.post(f"/deck/items/personal/{asked['id']}/answer", json={"tab": "ses_deck", "answer": "no"})
     assert _error(answered) == (403, "deck_refused") and "human_answer_required" in _codes(answered)
     provisional = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "task", "parent_id": ids["project"], "title": "Maybe", "state": "provisional"}}).json()["item"]
+        "level": "task", "parent_id": ids["project"], "title": "Maybe", "state": "provisional", "assignee": "me", "done_condition": "x",
+        "start_planned": "2099-12-01", "due": "2099-12-19"}}).json()["item"]
     confirmed = deck_env.client.post(f"/deck/items/personal/{provisional['id']}/state", json={"tab": "ses_deck", "to": "todo"})
     assert _error(confirmed) == (403, "deck_refused") and "operator_only:confirm_provisional" in _codes(confirmed)
     assert deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {

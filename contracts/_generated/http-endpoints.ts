@@ -1528,6 +1528,21 @@ export interface GetDeckMineResponse {
       /** how many rows still wait to be decided in the bundle */
       entry_count: number
     })[]
+  /** the rows of the tab's tier (and the entries of its proposals) that the rules would refuse now, each with its codes, until they are mended */
+  off_rule: ({
+      book: string
+      id: number
+      codes: string[]
+      /** empty for a row, `提案 <name> の項目 <number>` for an entry of a proposal */
+      where: string
+    })[]
+  /** the changes of Deck this tab has not been told (each said once: the read marks it told to this tab); a tab that was running when Deck was deployed was sent them as a message */
+  changes: ({
+      id: string
+      title: string
+      what: string
+      do: string
+    })[]
 }
 
 /** GET /deck/order response */
@@ -2827,6 +2842,8 @@ export interface PostDeckProposalsBookProposalEntriesEntryConfirmRequest {
   /** decide on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there) */
   operator_quote?: string | null
   at?: string | null
+  /** a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of the row, and said to the tab that put the proposal forward (also while other entries of the proposal are left to decide) */
+  note?: string | null
 }
 
 /** POST /deck/proposals/{book}/{proposal}/entries/{entry}/confirm response */
@@ -2843,7 +2860,10 @@ export interface PostDeckProposalsBookProposalEntriesEntryConfirmResponse {
 /** GET /deck/proposals response */
 export interface GetDeckProposalsResponse {
   ok: boolean
+  /** each bundle as `GET /deck/operator/your-turn` gives it (entries with `problems`, the bundle with `blocked`) */
   proposals: (Record<string, unknown>)[]
+  /** whether only the entries that would be refused are in `proposals` */
+  check: boolean
 }
 
 /** GET /deck/proposals/missing-summary-count response */
@@ -3234,6 +3254,26 @@ export interface GetAgentMessagesDeckItemsResponse {
     })[]
 }
 
+/** POST /agent-messages/deck/change-notices request body */
+export interface PostAgentMessagesDeckChangeNoticesRequest {
+  /** the key of the note: the same id is never told twice */
+  id: string
+  title: string
+  /** what changed */
+  what: string
+  /** what the tab does */
+  do: string
+}
+
+/** POST /agent-messages/deck/change-notices response */
+export interface PostAgentMessagesDeckChangeNoticesResponse {
+  ok: boolean
+  /** this machine's name */
+  machine: string
+  /** how many running tabs were told now */
+  told: number
+}
+
 /** GET /deck/operator/your-turn response */
 export interface GetDeckOperatorYourTurnResponse {
   ok: boolean
@@ -3534,11 +3574,15 @@ export interface GetDeckOperatorYourTurnResponse {
           cancel?: string | null
           /** for an add of a row that was put back to provisional (`tabs deck provisional`): the state it was in, which confirming writes back (todo, doing, waiting or someday); null for a row that was made provisional */
           back_to?: string | null
+          /** what the decision of this entry would be refused for now, as the codes the refusal would carry (`missing_field:<name>`, `parent_must_be:project`, `parent_closed:<number>`, `open_row_below:<number>`...), by the one function that says what a confirming is refused for; empty when it would pass. The screen marks the entry that has some and decides the others */
+          problems?: string[]
         })[]
+      /** how many of the bundle's entries have `problems`; a bundle that has some waits for its tab to mend it and is not in `count` */
+      blocked?: number
     })[]
   /** how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`) */
   changed_count: number
-  /** how many things wait on this machine: its rows in `open`, the bundles in `proposals` and the sittings in `changed_count` (the number on the screen's band; the other machines' rows are not counted) */
+  /** how many things wait on this machine: its rows in `open`, the bundles in `proposals` that have no entry with `problems` and the sittings in `changed_count` (the number on the screen's band; the other machines' rows are not counted) */
   count: number
   /** by the name of every declared book of this machine: `company` for a book that declares a boundary, `personal` for one that declares none (the screen splits the rows and the proposals by it; every row of another machine is of a book with no boundary, so personal) */
   book_kinds: Record<string, "company" | "personal">
@@ -4170,6 +4214,12 @@ export interface PostDeckOperatorProposalsBookProposalDecideResponse {
   left: number
   /** the tabs told (the tab that put the proposal forward, when nothing is left) */
   told: string[]
+}
+
+/** POST /deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm request body */
+export interface PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRequest {
+  /** a sentence the operator wrote with the decision (empty or left out: none): kept as a line of the record of the row, and said to the tab that put the proposal forward (also while other entries of the proposal are left to decide) */
+  note?: string | null
 }
 
 /** POST /deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm response */

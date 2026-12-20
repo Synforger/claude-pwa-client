@@ -37,7 +37,8 @@ from backend.deck.vocabulary import OPERATOR, State
 from backend._generated.http_endpoints import (
     PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorChangesSeenRequest, PostDeckOperatorConfirmRequest,
     PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest,
-    PostDeckOperatorProposalsBookProposalDecideRequest, PostDeckOperatorProposalsBookProposalWithdrawRequest)
+    PostDeckOperatorProposalsBookProposalDecideRequest, PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRequest,
+    PostDeckOperatorProposalsBookProposalWithdrawRequest)
 
 router = APIRouter()
 Result = TypeVar("Result")
@@ -281,11 +282,12 @@ async def post_decide_proposal(request: Request, book: str, proposal: int, body:
 
 
 @router.post("/deck/operator/proposals/{book}/{proposal}/entries/{entry}/confirm")
-async def post_confirm_entry(request: Request, book: str, proposal: int, entry: int) -> dict:
-    """The operator decides one entry of a proposal."""
+async def post_confirm_entry(request: Request, book: str, proposal: int, entry: int,
+                             body: PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRequest | None = None) -> dict:
+    """The operator decides one entry of a proposal (with the sentence they wrote, when they wrote one)."""
     _from_the_operators_screen(request)
     declaration, database = await asyncio.to_thread(_written_book, book)
-    decision = await _write(declaration, lambda: proposal_service.decide_entry(database, OPERATOR_WRITER, proposal, entry, book=declaration.name))
+    decision = await _write(declaration, lambda: proposal_service.decide_entry(database, OPERATOR_WRITER, proposal, entry, book=declaration.name, note=body.note if body else None))
     told = notice_sender.tell(declaration.name, database, decision.notices)
     return {"ok": True, "settled": decision.settled, "left": decision.left, "told": told}
 

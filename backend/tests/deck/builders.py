@@ -6,6 +6,7 @@ from typing import Any
 
 from backend.deck.item import Item
 from backend.deck.service import item_service
+from backend.deck.store import item_rows
 from backend.deck.vocabulary import OPERATOR, Level, State, WriterKind
 from backend.deck.writer import Writer
 
@@ -66,6 +67,14 @@ def tab_project(database, writer: Writer, **changes: Any) -> int:
     made = item_service.create_item(database, writer, project(**{**changes, "state": State.PROVISIONAL})).id or 0
     item_service.move_state(database, HUMAN, made, State.TODO)
     return made
+
+
+def emptied(database, item_id: int, *fields: str) -> None:
+    """Empty `fields` of a row, as a row made before they were asked for holds them: a provisional row a tab puts forward is asked for the fields
+    it is confirmed with now, so a test of what a decision does with a row that lacks one makes the row whole and then empties it here."""
+    with database.transaction() as connection:
+        item = item_rows.get(connection, item_id)
+        item_rows.replace(connection, item.with_changes(**{field: None for field in fields}))
 
 
 def build_tree(database) -> dict[str, int]:

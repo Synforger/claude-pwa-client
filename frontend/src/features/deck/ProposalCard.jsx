@@ -29,12 +29,25 @@ const UNTITLED_SHOWN = 2
 
 const DECIDE = 'decide'
 const WITHDRAW = 'withdraw'
+const PARTLY = 'partly'
 
 /** Decide the bundle: one door for a proposal, and for the provisional rows of no proposal one confirm for each row. */
 async function decideBundle(bundle, note) {
+  const passing = bundle.entries.filter((entry) => !entry.problems?.length)
+  if (passing.length < bundle.entries.length) return decidePassing(bundle, passing, note)
   if (bundle.id !== null) return postDecideProposal({ book: bundle.book, proposal: bundle.id, note })
   for (const entry of bundle.entries) await postConfirm({ book: bundle.book, id: entry.item.id })
   return null
+}
+
+/** A bundle that holds entries the rules would refuse: only the entries that pass are decided (each alone, the sentence with the last), the rest stay for the tab that put them forward to mend. */
+async function decidePassing(bundle, passing, note) {
+  for (const [index, entry] of passing.entries()) {
+    if (entry.id === null) await postConfirm({ book: bundle.book, id: entry.item.id })
+    else await postConfirmEntry({ book: bundle.book, proposal: bundle.id, entry: entry.id, note: index === passing.length - 1 ? note : undefined })
+    applyEntryDecided(bundleKey(bundle), proposalEntryKey(entry))
+  }
+  return PARTLY
 }
 
 /** "足す 3・移す 1": what the bundle does, each kind it has. */
@@ -78,7 +91,12 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
     setDeciding(true)
     setError(null)
     try {
-      await decideBundle(bundle, note.trim())
+      if (await decideBundle(bundle, note.trim()) === PARTLY) {
+        setComposing(null)
+        setNote('')
+        setDeciding(false)
+        return
+      }
       applyBundleDecided(bundleKey(bundle))
     } catch (caught) {
       setError(caught)
@@ -120,6 +138,9 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
   }
 
   // The rows of no proposal have no tab to say a sentence to: their "Pass" decides at once. A button of a proposal opens its box; the same button again shuts it.
+  const blocked = bundle.entries.filter((entry) => entry.problems?.length).length
+  const nothingPasses = blocked > 0 && blocked === bundle.entries.length
+
   const press = (kind) => {
     if (loose) return decide()
     setComposing(composing === kind ? null : kind)
@@ -134,7 +155,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
         <span className="deck-proposal-actions" data-testid="deck-proposal-actions">
           {!bundle.machine && go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
           {bundle.machine && bundle.talk_url && <a className="deck-turn-link" href={bundle.talk_url} target="_blank" rel="noopener noreferrer" data-testid="deck-proposal-talk-there">{t('deck.turn_go')}</a>}
-          {!bundle.machine && <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} aria-expanded={loose ? undefined : composing === DECIDE} onClick={() => press(DECIDE)} data-testid="deck-proposal-decide">{t('deck.proposal_decide')}</button>}
+          {!bundle.machine && <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding || nothingPasses} aria-expanded={loose ? undefined : composing === DECIDE} onClick={() => press(DECIDE)} data-testid="deck-proposal-decide">{t('deck.proposal_decide')}</button>}
           {!bundle.machine && !loose && <button type="button" className="deck-turn-button" disabled={withdrawing} aria-expanded={composing === WITHDRAW} onClick={() => press(WITHDRAW)} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
         </span>
         <span className="deck-proposal-meta">
@@ -143,6 +164,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
           {bundle.machine && <span className="deck-tag deck-tag-machine" title={bundle.machine} data-testid="deck-proposal-machine">{bundle.machine}</span>}
           {who && <span className="deck-tag" title={who} data-testid="deck-proposal-by">{who}</span>}
         </span>
+        {blocked > 0 && <span className="deck-turn-error deck-proposal-blocked" data-testid="deck-proposal-blocked">{t('deck.proposal_blocked_head', { count: blocked })}</span>}
         {bundle.reason && <span className="deck-proposal-reason" data-testid="deck-proposal-reason">{t('deck.proposal_reason_line', { text: bundle.reason })}</span>}
         {bundle.context && <span className="deck-proposal-context" data-testid="deck-proposal-context">{t('deck.proposal_context_line', { text: bundle.context })}</span>}
       </div>
