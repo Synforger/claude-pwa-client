@@ -57,6 +57,16 @@ describe('the band of a question\'s conversation', () => {
     expect(queryByTestId('deck-question-band')).toBeNull()
   })
 
+  it('closes when its × is pressed, at any time, and forgets the question it was about', async () => {
+    const { queryByTestId, findByTestId } = render(<QuestionBand />)
+    act(() => { setActiveId('tab-b'); setQuestionTalk('tab-b', 'personal', 7) })
+    const close = await findByTestId('deck-question-band-close')
+    expect(close.getAttribute('aria-label')).toBe('Close')
+    act(() => close.click())
+    expect(queryByTestId('deck-question-band')).toBeNull()
+    expect(getQuestionTalk()).toBeNull()
+  })
+
   it('draws nothing for a tab other than the one the operator was sent to', async () => {
     const { queryByTestId } = render(<QuestionBand />)
     act(() => { setActiveId('tab-b'); setQuestionTalk('tab-b', 'personal', 7) })
