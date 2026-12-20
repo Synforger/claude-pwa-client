@@ -16,12 +16,13 @@ import pytest
 import backend.permission_window.window_answer as window_answer
 import backend.permission_window.window_hold as window_hold
 import backend.terminal.routes as routes
+import backend.terminal.prompt_detector_loop as prompt_detector_loop
 import backend.terminal.runner as runner
 from backend._common import tab_landing
 from backend._common.state import SessionDef, StreamState, agent_status, sessions_meta
 from backend.permission_window import window_state
 from backend.permission_window.window_screen import read_screen
-from backend.tests.async_run import run
+from backend.tests.async_run import run, run_and_settle
 from backend.tests.permission_window import screens
 from backend.tests.permission_window.conftest import call_row
 from backend.tests.terminal.test_send_one_at_a_time import pane, send  # noqa: F401  (pane is a fixture)
@@ -34,7 +35,7 @@ LS = {"command": "ls -la"}
 def drawn(pane, monkeypatch, tmp_path):  # noqa: F811
     """What the pane draws (`drawn["text"]`, or the next of `drawn["sequence"]`), the recorder of what the kept messages are
     told with, and the tab `ses_a` with no window known."""
-    shown = {"text": screens.idle(), "sequence": [], "told": [], "typed_answers": []}
+    shown = {"text": screens.idle(), "sequence": [], "told": [], "typed_answers": [], "poked": []}
 
     def capture(_sid, lines=70):
         return shown["sequence"].pop(0) if shown["sequence"] else shown["text"]
@@ -52,9 +53,10 @@ def drawn(pane, monkeypatch, tmp_path):  # noqa: F811
     monkeypatch.setattr(runner, "capture_pane_ansi_tail", capture)
     monkeypatch.setattr(window_answer, "note_user_input", lambda _sid: None)
 
-    async def poke(_sid):
-        return None
+    async def poke(sid):
+        shown["poked"].append(sid)
     monkeypatch.setattr(window_answer, "poke_now", poke)
+    monkeypatch.setattr(prompt_detector_loop, "poke_now", poke)      # the chip's route pokes the detector in a task of its own
     monkeypatch.setitem(agent_status, SID, {"pending_plan": None, "pending_permission": None})
     monkeypatch.setitem(sessions_meta, SID, SessionDef(id=SID, agent_id="agent_a", title=SID, created_at=0))
     monkeypatch.setattr(tab_landing, "save_sessions_meta", lambda: None)
@@ -313,8 +315,8 @@ def test_4_answers_choice_in_the_payload_of_a_direct_call_is_not_read(pane, draw
 def test_a_chip_is_typed_at_a_question_and_refused_at_an_approval(pane, drawn):  # noqa: F811
     window_state.fold_row(SID, call_row("toolu_q", "AskUserQuestion", {"questions": []}))
     drawn["text"] = screens.question()
-    assert run(routes.pty_send_raw_key(SID, {"key": "2"})) == {"ok": True}
-    assert typed_keys(pane) == ["paste:2"]
+    assert run_and_settle(routes.pty_send_raw_key(SID, {"key": "2"})) == {"ok": True}
+    assert typed_keys(pane) == ["paste:2"] and drawn["poked"] == [SID]
     window_state.close_all(SID, "test")
     pane["keys"].clear()
     a_window(drawn)
@@ -324,8 +326,8 @@ def test_a_chip_is_typed_at_a_question_and_refused_at_an_approval(pane, drawn): 
 
 def test_a_chip_is_typed_when_the_input_box_is_on_the_screen(pane, drawn):  # noqa: F811
     input_looks(drawn, 2)
-    assert run(routes.pty_send_raw_key(SID, {"key": "Y", "enter": True})) == {"ok": True}
-    assert typed_keys(pane) == ["paste:Y", "enter"]
+    assert run_and_settle(routes.pty_send_raw_key(SID, {"key": "Y", "enter": True})) == {"ok": True}
+    assert typed_keys(pane) == ["paste:Y", "enter"] and drawn["poked"] == [SID]
 
 
 def test_a_digit_without_an_enter_is_refused_at_an_approval_and_typed_at_a_question(pane, drawn):  # noqa: F811

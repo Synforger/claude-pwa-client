@@ -19,7 +19,7 @@ LABEL = "x.voice"
 @pytest.fixture
 def engine(monkeypatch):
     """One engine named by agent `agent_v`, down; what launchd was asked; the tab `ses_v` of that agent."""
-    fake = SimpleNamespace(up=False, calls=[], start_failure="", wakes_after=0.05, warmed=[], down_after=0.0)
+    fake = SimpleNamespace(up=False, calls=[], start_failure="", wakes_after=0.05, warmed=[], down_after=0.0, coming=[])
 
     def answers(url: str) -> bool:
         return fake.up
@@ -31,6 +31,7 @@ def engine(monkeypatch):
         return fake.start_failure
 
     async def _come_up():
+        fake.coming.append(asyncio.current_task())
         await asyncio.sleep(fake.wakes_after)
         fake.up = True
 
@@ -139,6 +140,9 @@ def test_a_speech_to_an_engine_that_does_not_wake_in_time_goes_on_and_fails_as_b
     async def one():
         engine.loop_of[0] = asyncio.get_running_loop()
         await patrol.ensure_awake(URL)
+        for coming in engine.coming:                                     # the engine is still on its way: it is not to be left to the loop's end
+            coming.cancel()
+        await asyncio.gather(*engine.coming, return_exceptions=True)
     run(one())
     assert engine.calls == [("start", LABEL)] and not engine.up
 
