@@ -7,7 +7,7 @@
 import { test, expect } from '@playwright/test'
 import { declareTalkDeckBook, declareTalkProposalsDeckBook, declareWithdrawProposalsDeckBook, dropTalkDeckBook, dropTalkProposalsDeckBook, dropWithdrawProposalsDeckBook } from '../../helpers/deck-sample.js'
 import { seedSession, setWorking } from '../../helpers/fixture.js'
-import { openClient } from '../../helpers/pwa.js'
+import { openClient, openDeck } from '../../helpers/pwa.js'
 
 const HOME = 'ses_e2echatgld'
 const HEAD_TIER = 'tiers/AP/tiers/Deck'
@@ -63,7 +63,7 @@ async function openYourTurn(page, request) {
   await seedSession(request, 'e2e-chat-golden')
   for (const tab of Object.values(TABS)) await seedTab(request, tab)
   await openClient(page, { sid: HOME })
-  await byId(page, 'deck-open-button').click()
+  await openDeck(page)
   await byId(page, 'deck-screen').waitFor({ state: 'visible' })
   await byId(page, 'deck-nav-your_turn').click()
 }
@@ -139,7 +139,7 @@ test.describe('regression: Talk › reaches the tab that asked the question at o
     const rowRead = (await (await request.get('/deck/operator/items')).json()).books.find((book) => book.name === talkBook).items.find((item) => item.title === '問い 3')
     const answered = await request.post('/deck/operator/answer', { data: { book: talkBook, item_id: rowRead.id, recommend: true } })
     expect(answered.ok()).toBe(true)
-    await byId(page, 'deck-open-button').click()
+    await openDeck(page)
     await byId(page, 'deck-nav-your_turn').click()
     const row = page.locator(`[data-testid=deck-answered-row][data-book=${talkBook}]`)
     await row.waitFor({ state: 'visible' })
@@ -153,7 +153,7 @@ test.describe('regression: Talk › reaches the tab that asked the question at o
     await openYourTurn(page, request)
     const first = await pressAndArrive(page, () => questionRow(page, 3).locator('[data-testid=deck-row-go]').click())
     const tabsBefore = (await sessionRows(request)).length
-    await byId(page, 'deck-open-button').click()
+    await openDeck(page)
     await byId(page, 'deck-nav-your_turn').click()
     await questionRow(page, 3).locator('[data-testid=deck-row-go]').click()
     await expect(page.locator('.cpc-chat-panel')).toHaveAttribute('data-sid', first.sid)
@@ -242,7 +242,6 @@ test.describe('regression: Take back of a proposal whose tab is gone takes it aw
     const before = (await sessionRows(request)).length
     const gone = page.locator('[data-testid=deck-proposal]').filter({ has: page.locator('[data-testid=deck-proposal-title]', { hasText: /「配備」の下に/ }) })
     await gone.locator('[data-testid=deck-proposal-withdraw]').click()
-    await gone.locator('[data-testid=deck-proposal-note-send]').click()
     await expect(gone).toHaveCount(0)
     await page.reload()
     await openYourTurn(page, request)

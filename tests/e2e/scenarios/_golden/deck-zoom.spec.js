@@ -6,7 +6,7 @@
 import { test, expect } from '@playwright/test'
 import { declareWeekTitlesDeckBook, dropWeekTitlesDeckBook, loadDeckSample, readDeckRows, setDue } from '../../helpers/deck-sample.js'
 import { seedSession } from '../../helpers/fixture.js'
-import { openClient } from '../../helpers/pwa.js'
+import { openClient, openDeck } from '../../helpers/pwa.js'
 
 const SID = 'ses_e2echatgld'
 const SIZES = [{ name: 'wide', width: 1280, height: 800 }, { name: 'phone', width: 390, height: 844 }]
@@ -27,7 +27,7 @@ async function openSeat(page, request, size, seat, view) {
   await seedSession(request, 'e2e-chat-golden')
   await page.setViewportSize({ width: size.width, height: size.height })
   await openClient(page, { sid: SID })
-  await byId(page, 'deck-open-button').click()
+  await openDeck(page)
   await byId(page, `deck-nav-${seat}`).click()
   if (view) await byId(page, view).click()
 }
@@ -113,7 +113,7 @@ test.describe('golden: zoom', () => {
     expect((await kept(page)).week).toBeCloseTo(chosen / 100, 1)
     expect((await kept(page)).month).toBeUndefined()
     await page.reload()
-    await byId(page, 'deck-open-button').click()
+    await openDeck(page)
     await byId(page, 'deck-nav-calendar').click()
     await expect(byId(page, 'deck-week-grid')).toHaveAttribute('data-week-fit', 'fitted')
     await expect(byId(page, 'deck-zoom-reset')).toHaveText(`${chosen}%`)

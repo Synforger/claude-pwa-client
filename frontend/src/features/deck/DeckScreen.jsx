@@ -1,5 +1,6 @@
 // The Deck screen (the overlay `deck`, placed by DeckHost): it stands where an extension's page stands, under the chat's title band and
-// over the input field, and a view that runs past it scrolls inside it. The seats are on the left and the open seat's view on the right
+// over the input field, and a view that runs past it scrolls inside it. It has no bar of its own and no ✕: what it shows begins at its top edge, and it shuts when the Deck button of
+// the top bar is pressed again (DeckButton), with Escape, and when another tab is chosen (sessions.js `selectTab`). The seats are on the left and the open seat's view on the right
 // on a wide screen, the open seat's view and the seats as a band at the foot on a narrow one (an iPhone).
 
 import { useEffect, useRef, useSyncExternalStore } from 'react'
@@ -7,7 +8,6 @@ import { useT } from '../../i18n/t.js'
 import { setOverlay } from '../../state/ui.js'
 import { useEscape } from '../../_common/useEscape.js'
 import { useIsWide } from '../../_common/useIsWide.js'
-import '../../_common/Modal.css'
 import './Deck.css'
 import { FIRST_PANE } from './deckPanes.js'
 import { getSnapshot, subscribe } from './deckState.js'
@@ -34,12 +34,6 @@ export default function DeckScreen() {
 
   return (
     <div className="deck-screen" ref={screenRef} data-testid="deck-screen">
-      <div className="modal-header">
-        <span className="modal-path deck-heading" data-testid="deck-heading">🗂️ {t('deck.title')}</span>
-        <div className="modal-actions">
-          <button className="modal-close" onClick={onClose} aria-label={t('common.close')} data-testid="deck-close">✕</button>
-        </div>
-      </div>
       <div className={`deck-columns${isWide ? ' deck-columns-side' : ''}`}>
         {isWide && nav}
         <div className="deck-view">{View && <View />}</div>

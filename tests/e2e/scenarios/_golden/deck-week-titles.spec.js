@@ -8,7 +8,7 @@
 import { test, expect } from '@playwright/test'
 import { declareWeekTitlesDeckBook, dropWeekTitlesDeckBook } from '../../helpers/deck-sample.js'
 import { seedSession } from '../../helpers/fixture.js'
-import { openClient } from '../../helpers/pwa.js'
+import { openClient, openDeck } from '../../helpers/pwa.js'
 
 const SID = 'ses_e2echatgld'
 const WIDTHS = [390, 1280]
@@ -72,7 +72,7 @@ test.describe('golden: the week shows every title whole', () => {
       await seedSession(request, 'e2e-chat-golden')
       await page.setViewportSize({ width, height: HEIGHT })
       await openClient(page, { sid: SID })
-      await byId(page, 'deck-open-button').click()
+      await openDeck(page)
       await byId(page, 'deck-nav-calendar').click()
       const grid = byId(page, 'deck-week-grid')
       await expect(grid.locator('.fc-timegrid-event')).toHaveCount(TIMED_COUNT)

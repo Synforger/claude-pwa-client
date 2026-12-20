@@ -56,12 +56,10 @@ async function show(response = RESPONSE) {
 
 const card = () => screen.getByTestId('deck-proposal')
 const within = (testId) => card().querySelector(`[data-testid="${testId}"]`)
-async function press(testId) {
-  fireEvent.click(within(testId))
-}
-async function send(sentence = '') {
+// One press decides (there is no "Send"): the sentence, if any, is in the line of the head before the press.
+async function press(testId, sentence = '') {
   if (sentence) fireEvent.change(screen.getByTestId('deck-proposal-note-input'), { target: { value: sentence } })
-  await act(async () => { fireEvent.click(screen.getByTestId('deck-proposal-note-send')); await vi.advanceTimersByTimeAsync(0) })
+  await act(async () => { fireEvent.click(within(testId)); await vi.advanceTimersByTimeAsync(0) })
 }
 
 describe('the head of a proposal of the other machine', () => {
@@ -69,13 +67,13 @@ describe('the head of a proposal of the other machine', () => {
     await show()
     expect(within('deck-proposal-decide')).not.toBeNull()
     expect(within('deck-proposal-withdraw')).not.toBeNull()
+    expect(within('deck-proposal-note-input')).not.toBeNull()
     expect(within('deck-proposal-talk-there').getAttribute('target')).toBe('_blank')
   })
 
   it('carries the pass with the sentence to that machine, and the card leaves the list', async () => {
     await show()
-    await press('deck-proposal-decide')
-    await send('  go, keep it small  ')
+    await press('deck-proposal-decide', '  go, keep it small  ')
     expect(api.postDecideOnPeer).toHaveBeenCalledWith({ machine: 'home', kind: 'decide', book: 'personal', proposal: 9, note: 'go, keep it small' })
     expect(api.postDecideProposal).not.toHaveBeenCalled()
     expect(screen.queryAllByTestId('deck-proposal')).toHaveLength(0)
@@ -83,8 +81,7 @@ describe('the head of a proposal of the other machine', () => {
 
   it('carries the taking back with its sentence the same way', async () => {
     await show()
-    await press('deck-proposal-withdraw')
-    await send('not now')
+    await press('deck-proposal-withdraw', 'not now')
     expect(api.postDecideOnPeer).toHaveBeenCalledWith({ machine: 'home', kind: 'withdraw', book: 'personal', proposal: 9, note: 'not now' })
     expect(api.postWithdrawProposal).not.toHaveBeenCalled()
     expect(screen.queryAllByTestId('deck-proposal')).toHaveLength(0)
@@ -111,8 +108,7 @@ describe('the entries the other machine says it would refuse', () => {
     expect(card().querySelector('[data-testid="deck-proposal-blocked"]').textContent).toContain('1 entries cannot be passed')
     expect(screen.getByTestId('deck-switch-count-proposals').textContent).toBe('0')
     api.postDecideOnPeer.mockResolvedValue({ ok: true, machine: 'home', settled: 1, left: 1, told: [] })
-    await press('deck-proposal-decide')
-    await send('the rest when it is mended')
+    await press('deck-proposal-decide', 'the rest when it is mended')
     expect(api.postDecideOnPeer.mock.calls.map(([call]) => [call.kind, call.entry, call.note])).toEqual([
       ['entry', 11, undefined], ['entry', 12, undefined], ['entry', 14, 'the rest when it is mended']])
     expect(screen.getAllByTestId('deck-proposal')).toHaveLength(1)
@@ -123,7 +119,6 @@ describe('the entries the other machine says it would refuse', () => {
     expect(within('deck-proposal-blocked')).toBeNull()
     expect(screen.getByTestId('deck-switch-count-proposals').textContent).toBe('1')
     await press('deck-proposal-decide')
-    await send('')
     expect(api.postDecideOnPeer).toHaveBeenCalledWith({ machine: 'home', kind: 'decide', book: 'personal', proposal: 9, note: '' })
   })
 })
@@ -142,7 +137,6 @@ describe('what comes back', () => {
     failWith('deck_peer_no_answer', { machine: 'home', sent: false })
     await show()
     await press('deck-proposal-decide')
-    await send()
     const words = screen.getByTestId('deck-proposal-error-line').textContent
     expect(words).toContain('does not answer')
     expect(words).toContain('home')
@@ -154,7 +148,6 @@ describe('what comes back', () => {
     failWith('deck_peer_no_answer', { machine: 'home', sent: true })
     await show()
     await press('deck-proposal-decide')
-    await send()
     expect(screen.getByTestId('deck-proposal-error-line').textContent).toContain('may have reached')
   })
 
@@ -162,7 +155,6 @@ describe('what comes back', () => {
     failWith('deck_peer_version_old', { machine: 'home' }, 409)
     await show()
     await press('deck-proposal-withdraw')
-    await send()
     expect(screen.getByTestId('deck-proposal-error-line').textContent).toContain('too old')
   })
 
@@ -171,7 +163,6 @@ describe('what comes back', () => {
     api.postDecideOnPeer.mockRejectedValueOnce(refused)
     await show()
     await press('deck-proposal-decide')
-    await send()
     expect(screen.getByTestId('deck-proposal-error-line').textContent).toContain('cannot be passed')
     await act(async () => { fireEvent.click(screen.getByTestId('deck-proposal-pass-rest')); await vi.advanceTimersByTimeAsync(0) })
     const entries = api.postDecideOnPeer.mock.calls.slice(1).map(([call]) => call)

@@ -461,7 +461,7 @@ describe('the proposals', () => {
     expect(textOf(card(), 'deck-proposal-reason')).toBe('Why: The week needs a map of the screens')
     expect(textOf(card(), 'deck-proposal-context')).toBe('From the conversation: operator: "the week has no map of the screens"\nthe tab saw three tasks that no longer fit')
     expect(part(card(), 'deck-proposal-body')).toBeNull()
-    expect(part(card(), 'deck-proposal-note')).toBeNull()
+    expect(part(card(), 'deck-proposal-note-input').value).toBe('')
   })
 
   it('has in the head of a card shut, beside "Talk ›", "Pass" and "Take back", and no button at the bottom of the card', async () => {
@@ -475,39 +475,33 @@ describe('the proposals', () => {
     expect(card().querySelectorAll('[data-testid="deck-proposal-decide"]')).toHaveLength(1)
   })
 
-  it('opens under the button a box for a sentence with "Send" and "Cancel", and the same button or "Cancel" shuts it with nothing sent', async () => {
+  it('has one line for a sentence in the head, always, among the buttons, with no "Send" and no "Cancel"; writing in it sends nothing', async () => {
     await proposalsView()
-    fireEvent.click(part(card(), 'deck-proposal-decide'))
-    expect(part(card(), 'deck-proposal-note').dataset.kind).toBe('decide')
-    expect(textOf(card(), 'deck-proposal-note-send')).toBe('Send')
-    expect(textOf(card(), 'deck-proposal-note-cancel')).toBe('Cancel')
-    fireEvent.click(part(card(), 'deck-proposal-withdraw'))
-    expect(part(card(), 'deck-proposal-note').dataset.kind).toBe('withdraw')
-    fireEvent.click(part(card(), 'deck-proposal-withdraw'))
-    expect(part(card(), 'deck-proposal-note')).toBeNull()
-    fireEvent.click(part(card(), 'deck-proposal-decide'))
-    fireEvent.click(part(card(), 'deck-proposal-note-cancel'))
-    expect(part(card(), 'deck-proposal-note')).toBeNull()
+    const line = part(part(card(), 'deck-proposal-actions'), 'deck-proposal-note-input')
+    expect(line.tagName).toBe('INPUT')
+    expect(line.getAttribute('placeholder')).toBe('A word (optional)')
+    fireEvent.change(line, { target: { value: 'a word' } })
+    fireEvent.keyDown(line, { key: 'Enter' })
+    expect(part(card(), 'deck-proposal-note-send')).toBeNull()
+    expect(part(card(), 'deck-proposal-note-cancel')).toBeNull()
     expect(api.postDecideProposal).not.toHaveBeenCalled()
     expect(api.postWithdrawProposal).not.toHaveBeenCalled()
   })
 
-  it('sends the sentence with the decision, trimmed, and an empty box sends none', async () => {
+  it('decides at once with the press of "Pass", with the sentence of the line trimmed, and the card goes', async () => {
     api.postDecideProposal.mockResolvedValue({ ok: true, settled: 4, left: 0, told: ['tab-deck'] })
     await proposalsView()
-    fireEvent.click(part(card(), 'deck-proposal-decide'))
     fireEvent.change(part(card(), 'deck-proposal-note-input'), { target: { value: '  keep the legend small ' } })
-    fireEvent.click(part(card(), 'deck-proposal-note-send'))
+    fireEvent.click(part(card(), 'deck-proposal-decide'))
     await waitFor(() => expect(screen.queryByTestId('deck-proposal')).toBeNull())
     expect(api.postDecideProposal).toHaveBeenCalledWith({ book: 'personal', proposal: 4, note: 'keep the legend small' })
   })
 
-  it('sends the sentence with the taking back of a proposal whose tab is alive, and the card goes', async () => {
+  it('takes back at once with the press of "Take back", with the sentence of the line, and the card goes', async () => {
     api.postWithdrawProposal.mockResolvedValue({ ok: true, taken: 4, told: ['tab-deck'] })
     await proposalsView()
-    fireEvent.click(part(card(), 'deck-proposal-withdraw'))
     fireEvent.change(part(card(), 'deck-proposal-note-input'), { target: { value: 'the legend comes first' } })
-    fireEvent.click(part(card(), 'deck-proposal-note-send'))
+    fireEvent.click(part(card(), 'deck-proposal-withdraw'))
     await waitFor(() => expect(screen.queryByTestId('deck-proposal')).toBeNull())
     expect(api.postWithdrawProposal).toHaveBeenCalledWith({ book: 'personal', proposal: 4, note: 'the legend comes first' })
   })
@@ -549,7 +543,6 @@ describe('the proposals', () => {
     expect(textOf(card(), 'deck-proposal-go')).toBe('Talk ›')
     expect(textOf(card(), 'deck-proposal-withdraw')).toBe('Take back')
     fireEvent.click(part(card(), 'deck-proposal-withdraw'))
-    fireEvent.click(part(card(), 'deck-proposal-note-send'))
     await waitFor(() => expect(screen.queryByTestId('deck-proposal')).toBeNull())
     expect(api.postWithdrawProposal).toHaveBeenCalledWith({ book: 'personal', proposal: 4, note: '' })
     expect(api.postOpenProposalConversation).not.toHaveBeenCalled()
@@ -568,6 +561,7 @@ describe('the proposals', () => {
     expect(part(card(), 'deck-proposal-go')).toBeNull()
     expect(part(card(), 'deck-proposal-withdraw')).toBeNull()
     expect(textOf(card(), 'deck-proposal-decide')).toBe('Pass')
+    expect(part(card(), 'deck-proposal-note-input')).toBeNull()
   })
 
   it('keeps the card and says so when taking the proposal back fails', async () => {
@@ -575,7 +569,6 @@ describe('the proposals', () => {
     api.postWithdrawProposal.mockRejectedValue(new DeckApiError('deck_not_found', 'その提案はありません', 404))
     await proposalsView()
     fireEvent.click(part(card(), 'deck-proposal-withdraw'))
-    fireEvent.click(part(card(), 'deck-proposal-note-send'))
     await screen.findByTestId('deck-proposal-error-line')
     expect(card()).not.toBeNull()
   })
@@ -663,11 +656,10 @@ describe('the proposals', () => {
     expect(textOf(rowOfTitle('Maybe a map screen'), 'deck-proposal-sign')).toBe('+')
   })
 
-  it('decides the whole bundle with the "Pass" of the head and "Send", and the card leaves', async () => {
+  it('decides the whole bundle with the one press of the "Pass" of the head, and the card leaves', async () => {
     api.postDecideProposal.mockResolvedValue({ ok: true, settled: 4, left: 0, told: ['tab-deck'] })
     await openCard()
     fireEvent.click(part(card(), 'deck-proposal-decide'))
-    fireEvent.click(part(card(), 'deck-proposal-note-send'))
     await waitFor(() => expect(screen.queryByTestId('deck-proposal')).toBeNull())
     expect(api.postDecideProposal).toHaveBeenCalledWith({ book: 'personal', proposal: 4, note: '' })
   })
@@ -708,13 +700,12 @@ describe('the proposals', () => {
     api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, proposals: [withBlocked()] })
     api.postConfirmEntry.mockResolvedValue({ ok: true, settled: 1, left: 1, told: [] })
     await proposalsView()
-    fireEvent.click(part(card(), 'deck-proposal-decide'))
     fireEvent.change(part(card(), 'deck-proposal-note-input'), { target: { value: 'the rest when it is mended' } })
-    fireEvent.click(part(card(), 'deck-proposal-note-send'))
+    fireEvent.click(part(card(), 'deck-proposal-decide'))
     await waitFor(() => expect(api.postConfirmEntry).toHaveBeenCalledTimes(3))
     expect(api.postDecideProposal).not.toHaveBeenCalled()
     expect(api.postConfirmEntry.mock.calls.map(([call]) => [call.entry, call.note])).toEqual([[11, undefined], [12, undefined], [14, 'the rest when it is mended']])
-    await waitFor(() => expect(part(card(), 'deck-proposal-note')).toBeNull())
+    await waitFor(() => expect(part(card(), 'deck-proposal-note-input').value).toBe(''))
     expect(screen.getByTestId('deck-proposal')).not.toBeNull()
   })
 
@@ -735,12 +726,30 @@ describe('the proposals', () => {
   it('shows what the backend says when a decision is refused, and keeps the card', async () => {
     api.postDecideProposal.mockRejectedValue(new DeckApiError('deck_refused', '先に done_condition を埋めてください', 409))
     await openCard()
-    fireEvent.click(part(card(), 'deck-proposal-decide'))
     fireEvent.change(part(card(), 'deck-proposal-note-input'), { target: { value: 'go' } })
-    fireEvent.click(part(card(), 'deck-proposal-note-send'))
+    fireEvent.click(part(card(), 'deck-proposal-decide'))
     expect((await screen.findByTestId('deck-proposal-error-line')).textContent).toBe('先に done_condition を埋めてください')
     expect(screen.getByTestId('deck-proposal')).not.toBeNull()
+    // the sentence stays in the line, and the buttons can be pressed again
     expect(part(card(), 'deck-proposal-note-input').value).toBe('go')
+    expect(part(card(), 'deck-proposal-decide').disabled).toBe(false)
+    expect(part(card(), 'deck-proposal-withdraw').disabled).toBe(false)
+  })
+
+  it('keeps both buttons and the line shut while a decision is on its way, so that it is not sent twice nor taken back at the same time', async () => {
+    let settle
+    api.postDecideProposal.mockReturnValue(new Promise((resolve) => { settle = resolve }))
+    await openCard()
+    fireEvent.click(part(card(), 'deck-proposal-decide'))
+    await waitFor(() => expect(part(card(), 'deck-proposal-decide').disabled).toBe(true))
+    expect(part(card(), 'deck-proposal-withdraw').disabled).toBe(true)
+    expect(part(card(), 'deck-proposal-note-input').disabled).toBe(true)
+    fireEvent.click(part(card(), 'deck-proposal-withdraw'))
+    fireEvent.click(part(card(), 'deck-proposal-decide'))
+    expect(api.postDecideProposal).toHaveBeenCalledTimes(1)
+    expect(api.postWithdrawProposal).not.toHaveBeenCalled()
+    await act(async () => { settle({ ok: true, settled: 4, left: 0, told: [] }) })
+    await waitFor(() => expect(screen.queryByTestId('deck-proposal')).toBeNull())
   })
 
   it('keeps the provisional rows that are in no proposal in a card whose heading says so, with the tier of the row\'s owner and no way to a conversation, decided row by row', async () => {
