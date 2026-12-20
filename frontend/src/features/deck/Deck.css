@@ -69,7 +69,7 @@
 .deck-task-bar:not(.deck-task-bar-two) .deck-help-button { order: 4; margin-left: auto; }
 .deck-task-bar-two { flex-direction: column; align-items: stretch; }
 .deck-task-bar-two .deck-task-bar-first { justify-content: space-between; }
-.deck-task-bar-two .deck-task-bar-second { flex-wrap: nowrap; }
+.deck-task-bar-two .deck-task-bar-second { flex-wrap: wrap; } /* the face of "Order ▾" has the whole row (width 100%), so it goes under the buttons and not beside them */
 .deck-task-bar-two .deck-help-button { margin-left: auto; }
 .deck-task-views { display: flex; gap: 4px; }
 .deck-task-view { padding: 4px 12px; font-size: 13px; }

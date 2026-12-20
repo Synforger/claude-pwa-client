@@ -4,9 +4,9 @@ import { describe, it, expect } from 'vitest'
 import { orderedBooks } from '../../../src/features/deck/rowOrder.js'
 import { rowMatcher, tierChoices } from '../../../src/features/deck/rowScope.js'
 import { resolveTier } from '../../../src/features/deck/splitScope.js'
-import { HAND, PRIORITY } from '../../../src/features/deck/displayState.js'
+import { HAND, RANK } from '../../../src/features/deck/sortData.js'
 import { tierResolver } from '../../../src/features/deck/tierId.js'
-import { TIER_CLIENT, TIER_DECK, row } from './sampleBoard.js'
+import { TIER_CLIENT, TIER_DECK, TODAY, row } from './sampleBoard.js'
 
 const book = (...items) => ({ name: 'personal', items, links: [], health_advice: {} })
 const ids = (books) => tierChoices(books).map((tier) => tier.id)
@@ -69,15 +69,15 @@ describe('orderedBooks', () => {
   const byPosition = (result) => [...result[0].items].filter((item) => item.parent_id === 1).sort((a, b) => a.position - b.position).map((item) => item.title)
 
   it('is the books themselves for the hand\'s order', () => {
-    expect(orderedBooks(books, HAND)).toBe(books)
+    expect(orderedBooks(books, HAND, TODAY)).toBe(books)
   })
 
   it('puts the rows with a place in the one order first, in that order, and the rest after them in the hand\'s order', () => {
-    expect(byPosition(orderedBooks(books, PRIORITY))).toEqual(['early', 'late', 'no place', 'also no place'])
+    expect(byPosition(orderedBooks(books, RANK, TODAY))).toEqual(['early', 'late', 'no place', 'also no place'])
   })
 
   it('leaves the books it was given as they were', () => {
-    orderedBooks(books, PRIORITY)
+    orderedBooks(books, RANK, TODAY)
     expect(books[0].items.map((item) => item.position)).toEqual([1, 1, 2, 3, 4])
   })
 })

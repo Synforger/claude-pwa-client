@@ -15,8 +15,10 @@ import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetFolds } from '../../../src/features/deck/foldState.js'
-import { PRIORITY, chooseDisplay } from '../../../src/features/deck/displayState.js'
+import { chooseDisplay } from '../../../src/features/deck/displayState.js'
 import { TURN_PROPOSALS, getSnapshot as getSeats, resetSeats } from '../../../src/features/deck/seatState.js'
+import { HAND, RANK } from '../../../src/features/deck/sortData.js'
+import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
 import { chooseSplit } from '../../../src/features/deck/splitState.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { AGENT_NAMES, ITEMS_RESPONSE, OUTLOOK_RESPONSE, PERSONAL_ITEMS, TIER_DECK, TODAY, row as sampleRow } from './sampleBoard.js'
@@ -25,13 +27,15 @@ import { PROVISIONAL_GOAL, REAL_GOAL, REAL_ITEMS_RESPONSE, STANDING_GOAL, STANDI
 beforeEach(() => {
   // The provisional rows are left out unless the bar asks for them; most of what is tried here is about the rows with them in.
   act(() => chooseDisplay({ showProvisional: true }))
+  // The list starts from the order of what to do first; what is tried here is mostly about the hand's order, so it is chosen.
+  act(() => chooseSort('list', { order: HAND }))
   api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
   api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
 })
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats(); resetSort(); setSessions([]) })
   vi.restoreAllMocks()
   vi.resetAllMocks()
 })
@@ -333,7 +337,7 @@ describe('the order', () => {
     respondWith(PERSONAL_ITEMS.map((item) => (item.id === 6 ? { ...item, position: 0 } : item)))
     await show()
     expect(titles().slice(2, 4)).toEqual(['Doors for the tabs', 'Tables and rules'])
-    act(() => chooseDisplay({ order: PRIORITY }))
+    act(() => chooseSort('list', { order: RANK }))
     expect(titles().slice(2, 4)).toEqual(['Tables and rules', 'Doors for the tabs'])
   })
 
@@ -341,7 +345,7 @@ describe('the order', () => {
     api.postReorder.mockImplementation(answerFor(2))
     await show()
     expect(handleOf('Tables and rules').disabled).toBe(false)
-    act(() => chooseDisplay({ order: PRIORITY }))
+    act(() => chooseSort('list', { order: RANK }))
     expect(handleOf('Tables and rules').disabled).toBe(true)
     fireEvent.keyDown(handleOf('Tables and rules'), { key: 'ArrowDown' })
     expect(api.postReorder).not.toHaveBeenCalled()

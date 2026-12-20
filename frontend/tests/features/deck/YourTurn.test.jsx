@@ -23,6 +23,7 @@ import { WAITING, realYourTurn } from './sampleRealBoard.js'
 import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
 import { getSnapshot as getBoardSnapshot, resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
 import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, TASK_QUESTION, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => {
@@ -40,11 +41,13 @@ beforeEach(() => {
   setSessions([{ id: 'tab-deck', title: 'Deck tab', created_at: 1 }, { id: 'tab-other', title: 'Other', created_at: 2 }])
   setActiveId('tab-other')
   act(() => applyDeckFrame({ revisions: { personal: 1 }, your_turn: 2 }))
+  // The questions start under the bands of days; what is tried here is about the questions themselves, so the headings are left off.
+  act(() => chooseSort('turn', { group: 'none' }))
 })
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); resetBoard(); resetSeats(); setOverlay('deck', false); setSessions([]) })
+  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); setOverlay('deck', false); setSessions([]) })
   vi.resetAllMocks()
   vi.useRealTimers()
 })

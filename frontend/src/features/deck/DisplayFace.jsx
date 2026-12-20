@@ -1,12 +1,13 @@
 // The face the "Display ▾" button opens under a bar: what rows to show (done and cancelled, provisional, and in the kanban the subtasks as
-// cards), which kinds of row are open at first, and the order. What is chosen is kept on the device (displayState.js) and reaches the views.
+// cards), which kinds of row are open at first, and, for the kanban and the gantt, the order of the brothers (the list has its own "Order ▾", SortMenu.jsx). What is chosen is kept on the device (displayState.js) and reaches the views.
 // A bar asks only for the parts its screen has: the calendar's face is the check of provisional rows alone.
 
 import { DEFAULT_OPEN_LEVELS } from './boardData.js'
-import { HAND, PRIORITY, useDisplay } from './displayState.js'
+import { useDisplay } from './displayState.js'
+import { LIST, ORDERS } from './sortData.js'
+import { chooseTreeOrder, useSortState } from './sortState.js'
 import './Display.css'
 
-const ORDERS = [HAND, PRIORITY]
 // The kinds of row listed as open at first, in the order of `DEFAULT_OPEN_LEVELS`; the words of a kind are `deck.display_open_<kind>`.
 const OPEN_KINDS = Object.keys(DEFAULT_OPEN_LEVELS)
 
@@ -24,7 +25,8 @@ function Check({ checked, onChange, testId, children }) {
  *   `parts` says which choices this screen has beside the check of provisional rows, which every face has
  */
 export default function DisplayFace({ t, faceRef, parts }) {
-  const { showClosed, showProvisional, showSubtasks, order, openLevels, choose, chooseOpen } = useDisplay()
+  const { showClosed, showProvisional, showSubtasks, openLevels, choose, chooseOpen } = useDisplay()
+  const { list_tree: tree } = useSortState()
   return (
     <section className="deck-display-face" ref={faceRef} aria-label={t('deck.display')} data-testid="deck-display-face">
       <div className="deck-display-part">
@@ -46,8 +48,8 @@ export default function DisplayFace({ t, faceRef, parts }) {
         <div className="deck-display-part">
           <label className="deck-display-order">
             <strong>{t('deck.task_order')}</strong>
-            <select value={order} onChange={(event) => choose({ order: event.target.value })} data-testid="deck-task-order">
-              {ORDERS.map((value) => <option key={value} value={value}>{t(`deck.task_order_${value}`)}</option>)}
+            <select value={tree.order} onChange={(event) => chooseTreeOrder(event.target.value)} data-testid="deck-task-order">
+              {ORDERS[LIST].map((value) => <option key={value} value={value}>{t(`deck.sort_order_${value}`)}</option>)}
             </select>
           </label>
         </div>

@@ -14,6 +14,7 @@ import TaskSeat from '../../../src/features/deck/TaskSeat.jsx'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { resetSort } from '../../../src/features/deck/sortState.js'
 import { setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { ITEMS_RESPONSE, OUTLOOK_RESPONSE, OVER_OUTLOOK, PERSONAL_ITEMS, row } from './sampleBoard.js'
 
@@ -25,7 +26,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetBoard(); resetDeck(); resetSeats(); setSessions([]) })
+  act(() => { resetBoard(); resetDeck(); resetSeats(); resetSort(); setSessions([]) })
   vi.resetAllMocks()
 })
 
@@ -234,34 +235,47 @@ describe('the order', () => {
 
   beforeEach(() => api.fetchItems.mockResolvedValue({ ...ITEMS_RESPONSE, books: [{ name: 'personal', items: crowded, links: [], health_advice: {} }] }))
 
-  it('has the hand\'s order and the priority order only, the hand\'s at first', async () => {
+  const ORDER_LABELS = ['Nearest day first', 'What to do first', 'Hand\'s order', 'Newest made first', 'Oldest made first', 'Most recently moved first', 'Longest unmoved first', 'Heaviest first (estimate)']
+
+  it('has the order of the brothers in the face of the kanban and the gantt only, with the orders of the list, what to do first at first', async () => {
     await show()
     openFace()
-    expect(screen.getByTestId(ORDER).value).toBe('hand')
-    expect(optionLabels(ORDER)).toEqual(['Hand\'s order', 'Priority order'])
+    expect(screen.queryByTestId(ORDER)).toBeNull()
+    pickView('kanban')
+    await screen.findByTestId(READY.kanban)
+    openFace()
+    expect(screen.getByTestId(ORDER).value).toBe('rank')
+    expect(optionLabels(ORDER)).toEqual(ORDER_LABELS)
   })
 
   it('reaches the list, the kanban and the gantt', async () => {
     await show()
-    openFace()
-    expect(shown.list().slice(1)).toEqual(['first by hand', 'first by priority'])
-    pick(ORDER, 'priority')
     expect(shown.list().slice(1)).toEqual(['first by priority', 'first by hand'])
     pickView('kanban')
-    expect(shown.kanban()).toEqual(['first by priority', 'first by hand'])
-    pickView('gantt')
-    expect(shown.gantt()).toEqual(['first by priority', 'first by hand'])
+    await screen.findByTestId(READY.kanban)
+    openFace()
     pick(ORDER, 'hand')
+    expect(shown.kanban()).toEqual(['first by hand', 'first by priority'])
+    pickView('gantt')
+    await screen.findByTestId(READY.gantt)
     expect(shown.gantt()).toEqual(['first by hand', 'first by priority'])
+    openFace()
+    pick(ORDER, 'rank')
+    expect(shown.gantt()).toEqual(['first by priority', 'first by hand'])
+    pickView('list')
+    await screen.findByTestId(READY.list)
+    expect(shown.list().slice(1)).toEqual(['first by priority', 'first by hand'])
   })
 
   it('stops the drag of the list when it is not the hand\'s order', async () => {
     await show()
-    openFace()
-    expect(screen.getAllByTestId('deck-list-handle').every((handle) => !handle.disabled)).toBe(true)
-    pick(ORDER, 'priority')
     expect(screen.getAllByTestId('deck-list-handle').every((handle) => handle.disabled)).toBe(true)
+    pickView('kanban')
+    await screen.findByTestId(READY.kanban)
+    openFace()
     pick(ORDER, 'hand')
+    pickView('list')
+    await screen.findByTestId(READY.list)
     expect(screen.getAllByTestId('deck-list-handle').every((handle) => !handle.disabled)).toBe(true)
   })
 })
@@ -271,7 +285,7 @@ describe('what is chosen', () => {
     await show('gantt')
     openFace()
     pick(SCOPE, 'below:agent_a:tiers/AP/tiers/Deck')
-    pick(ORDER, 'priority')
+    pick(ORDER, 'hand')
     fireEvent.click(screen.getByTestId(CLOSED))
     cleanup()
     render(<TaskSeat />)
@@ -279,7 +293,7 @@ describe('what is chosen', () => {
     openFace()
     expect(screen.getByTestId('deck-task-view-gantt').getAttribute('aria-pressed')).toBe('true')
     expect(screen.getByTestId(SCOPE).value).toBe('below:agent_a:tiers/AP/tiers/Deck')
-    expect(screen.getByTestId(ORDER).value).toBe('priority')
+    expect(screen.getByTestId(ORDER).value).toBe('hand')
     expect(screen.getByTestId(CLOSED).checked).toBe(true)
   })
 

@@ -34,7 +34,7 @@ export default function KanbanView() {
   const t = useT()
   const { loaded, today, books: allBooks, machines, peers, readFailure, reload } = useBoard()
   // `books` are this machine's and the other machines' rows the split lets through, in one list (a row of another machine is read here, opened there and never moved here)
-  const { shown: books, scope, showClosed, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks, machines, peers)
+  const { shown: books, scope, showClosed, showProvisional, showSubtasks, openLevels } = useTaskRows(allBooks, machines, peers, today)
   const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: allBooks, machines })), [allBooks, machines])
   const headings = useMachineHeadings(machineNames(peers))
   const { pressed, toggle } = useFolds()

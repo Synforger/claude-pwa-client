@@ -1,10 +1,12 @@
 // What the bar of the task seat and its "Display" menu, and the split every screen shares (splitScope.js), let the list, the kanban and the gantt show: this machine's
 // books and the other machines' in the chosen order (the books the first two steps of the split let through), the tier the rows are cut to, whether done and cancelled rows
-// show, whether provisional rows show, and whether a row can be dragged (only in the hand's order).
+// show, whether provisional rows show, and whether a row can be dragged (only in the hand's order of the tree).
 
 import { useMemo } from 'react'
-import { HAND, useDisplay } from './displayState.js'
+import { useDisplay } from './displayState.js'
 import { orderedBooks } from './rowOrder.js'
+import { FLAT, HAND } from './sortData.js'
+import { useSortState } from './sortState.js'
 import { agentChoices, flatBooks, machineNames, resolveScope, shownBooks, splitBooks } from './splitScope.js'
 import { useSplit } from './splitState.js'
 
@@ -17,15 +19,18 @@ const NO_MACHINES = Object.freeze([])
  * @returns {{ books: import('./boardData.js').Book[], machines: { machine: string, books: import('./boardData.js').Book[] }[], shown: import('./boardData.js').Book[], scope: (import('./tierId.js').Tier & { only: boolean }) | null, showClosed: boolean, showProvisional: boolean, showSubtasks: boolean, openLevels: Record<string, boolean>, canDrag: boolean }}
  *   `books` and `machines` are what the split lets through, each in the chosen order; `shown` is both in one list (`shownBooks`), for the screens that draw all rows by one rule
  */
-export function useTaskRows(books, machines = NO_MACHINES, peers = null) {
+export function useTaskRows(books, machines = NO_MACHINES, peers = null, today = '') {
   const { split } = useSplit()
-  const { order, showClosed, showProvisional, showSubtasks, openLevels } = useDisplay()
+  const { showClosed, showProvisional, showSubtasks, openLevels } = useDisplay()
+  // the order of the tree holds among brothers whichever of the three views draws them; the flat list has its own (ListView.jsx)
+  const { shape, list_tree: tree } = useSortState()
+  const order = tree.order
   const names = machineNames(peers)
   const left = useMemo(() => splitBooks(books, machines, split, names.length > 0 ? names : machines.map((block) => block.machine)), [books, machines, split, names])
-  const ownBooks = useMemo(() => orderedBooks(left.books, order), [left, order])
-  const theirs = useMemo(() => left.machines.map((block) => ({ ...block, books: orderedBooks(block.books, order) })), [left, order])
+  const ownBooks = useMemo(() => orderedBooks(left.books, order, today), [left, order, today])
+  const theirs = useMemo(() => left.machines.map((block) => ({ ...block, books: orderedBooks(block.books, order, today) })), [left, order, today])
   const shown = useMemo(() => shownBooks(ownBooks, theirs), [ownBooks, theirs])
   const agents = useMemo(() => agentChoices(books, machines), [books, machines])
   const tier = useMemo(() => resolveScope(split, flatBooks(left), agents), [split, left, agents])
-  return { books: ownBooks, machines: theirs, shown, scope: tier, showClosed, showProvisional, showSubtasks, openLevels, canDrag: order === HAND }
+  return { books: ownBooks, machines: theirs, shown, scope: tier, showClosed, showProvisional, showSubtasks, openLevels, canDrag: order === HAND && shape !== FLAT }
 }

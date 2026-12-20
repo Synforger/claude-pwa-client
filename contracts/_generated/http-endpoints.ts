@@ -3081,6 +3081,8 @@ export interface GetAgentMessagesDeckYourTurnResponse {
       }
       path: (Record<string, unknown>)[]
       order_key: (number | string)[]
+      waiting_since?: string | null
+      milestones?: (Record<string, unknown>)[]
     })[]
   /** as `GET /deck/operator/your-turn` gives `answered`, for those books only */
   answered: ({
@@ -3421,6 +3423,14 @@ export interface GetDeckOperatorYourTurnResponse {
         })[]
       /** [blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it */
       order_key: (number | string)[]
+      /** when the row began to wait for the operator, read from its record (the last line that put `waiting_on` on the operator, gave the row to them, or made it for them; the row's own `created_at` when the record says none): the screen's order of who has waited longest */
+      waiting_since?: string | null
+      /** the milestones not yet closed that the project above the row works toward (the nearest project of its `path`), by their day: the screen groups the questions by them */
+      milestones?: ({
+          id: number
+          title: string
+          due?: string | null
+        })[]
     })[]
   /** answered within the last 7 days, newest first, with the answer in the row (the screen shows them under `answered`): a request done (counted from its last move to done) and a task whose question was answered (counted from the line of the record that wrote the answer). The answered rows of the other machines' books that have no boundary are in it too, each with `item.machine` */
   answered: ({
