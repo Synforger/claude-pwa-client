@@ -1494,6 +1494,12 @@ export interface GetDeckMineResponse {
     })[]
   /** how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items` */
   provisional_count: number
+  /** the provisional rows of the tier that were put back from `doing` and are not confirmed yet (`tabs deck provisional`): not in `items`, named so that the tab that held them does not lose sight of them; they are counted in `provisional_count` too */
+  back_in_progress: ({
+      book: string
+      id: number
+      title: string
+    })[]
   /** the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary */
   missing_summary: ({
       book: string
@@ -2690,6 +2696,39 @@ export interface PostDeckProposalsBookChangesResponse {
   entry: number
 }
 
+/** POST /deck/proposals/{book}/provisional request body */
+export interface PostDeckProposalsBookProvisionalRequest {
+  tab: string
+  /** the rows to put back (hundreds in one call); one book, the one in the path */
+  item_ids: number[]
+  /** the name of the bundle they go into; the day when left out */
+  proposal?: string | null
+  /** as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it */
+  reason?: string | null
+  /** as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it */
+  summary?: string | null
+  /** as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it */
+  context?: string | null
+  /** write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none) */
+  operator_said?: boolean | null
+  /** write on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there) */
+  operator_quote?: string | null
+  at?: string | null
+}
+
+/** POST /deck/proposals/{book}/provisional response */
+export interface PostDeckProposalsBookProvisionalResponse {
+  ok: boolean
+  /** the id of the proposal the rows went into; null when none moved */
+  proposal?: number | null
+  /** the rows that were put back */
+  moved: number[]
+  /** the rows that were provisional already (left as they are) */
+  already: number[]
+  /** the open questions of the operator's (a task that waits on them, a request made for them): they stay on the operator's turn with their due days, not put back */
+  kept: number[]
+}
+
 /** POST /deck/proposals/{book}/{proposal}/withdraw request body */
 export interface PostDeckProposalsBookProposalWithdrawRequest {
   tab: string
@@ -3405,6 +3444,8 @@ export interface GetDeckOperatorYourTurnResponse {
           changes: Record<string, unknown>
           /** for a change: the reason, when the row is to be cancelled */
           cancel?: string | null
+          /** for an add of a row that was put back to provisional (`tabs deck provisional`): the state it was in, which confirming writes back (todo, doing, waiting or someday); null for a row that was made provisional */
+          back_to?: string | null
         })[]
     })[]
   /** how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`) */

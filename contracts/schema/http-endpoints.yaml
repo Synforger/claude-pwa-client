@@ -2437,8 +2437,9 @@ endpoints:
         books: { type: array, items: { type: string } }
         items: { type: array, items: { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks, held_by] } }
         provisional_count: { type: integer, description: "how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items`" }
+        back_in_progress: { type: array, items: { type: object, properties: { book: { type: string }, id: { type: integer }, title: { type: string } }, required: [book, id, title] }, description: "the provisional rows of the tier that were put back from `doing` and are not confirmed yet (`tabs deck provisional`): not in `items`, named so that the tab that held them does not lose sight of them; they are counted in `provisional_count` too" }
         missing_summary: { type: array, description: "the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary", items: { type: object, properties: { book: { type: string }, id: { type: integer }, name: { type: string }, entry_count: { type: integer, description: "how many rows still wait to be decided in the bundle" } }, required: [book, id, name, entry_count] } }
-      required: [ok, tier, books, items, provisional_count, missing_summary]
+      required: [ok, tier, books, items, provisional_count, back_in_progress, missing_summary]
     response_kind: json
     auth: localhost
     caller: agent
@@ -2878,6 +2879,41 @@ endpoints:
       - "a change that is no change, a field a proposal does not carry, an empty title, a date that is not one, a cancel with no reason and a row that is closed are 400/409 deck_refused with the code"
       - "a bundle that is not there yet is made only with its summary, reason and context (the same three codes as the rows door)"
       - "judged by the guard as the make door is"
+    implementation: backend/routes/deck.py
+
+  - method: POST
+    path: /deck/proposals/{book}/provisional
+    description: "a tab puts open rows (todo, doing, waiting, someday) back to provisional on the operator's own words, many at once, into one proposal: only their state moves (= `tabs deck provisional <id>... --proposal <name> --summary ... --reason ... --context ... --operator-quote <words>|--operator-said`)"
+    request_body:
+      type: object
+      properties:
+        tab:      { type: string }
+        item_ids: { type: array, items: { type: integer }, description: "the rows to put back (hundreds in one call); one book, the one in the path" }
+        proposal: { type: string, nullable: true, description: "the name of the bundle they go into; the day when left out" }
+        reason:   { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
+        summary:  { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
+        context:  { type: string, nullable: true, description: "as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it" }
+        operator_said: { type: boolean, nullable: true, description: "write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none)" }
+        operator_quote: { type: string, nullable: true, description: "write on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there)" }
+        at:       { type: string, nullable: true }
+      required: [tab, item_ids]
+    response:
+      type: object
+      properties:
+        ok:       { type: boolean }
+        proposal: { type: integer, nullable: true, description: "the id of the proposal the rows went into; null when none moved" }
+        moved:    { type: array, items: { type: integer }, description: "the rows that were put back" }
+        already:  { type: array, items: { type: integer }, description: "the rows that were provisional already (left as they are)" }
+        kept:     { type: array, items: { type: integer }, description: "the open questions of the operator's (a task that waits on them, a request made for them): they stay on the operator's turn with their due days, not put back" }
+      required: [ok, proposal, moved, already, kept]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "a write with neither operator_said nor operator_quote is 403 deck_refused needs_approval:back_to_provisional and nothing is written"
+      - "one transaction: a row that is refused (closed or a standing row: `back_row_closed`, `permanent_cannot_go_back`; a row the tab's tier does not hold, by assignee or owner, a goal being any tab's: `not_your_row:back_to_provisional`; no such row: not_found) makes the whole call a refusal that names every row of every code, and nothing moves"
+      - "only the state moves: the number, the parent, the title, the condition, the dates, the assignee and the record stay, and the record gets a line that says it went back; the entry of the proposal keeps the state the row was in, which confirming (the operator's, or `tabs deck decide`) writes back, and withdrawing the proposal restores"
+      - "a row that was in an earlier proposal is in the new one only; a new bundle is made only with its summary, reason and context (the same three codes as the rows door)"
     implementation: backend/routes/deck.py
 
   - method: POST
@@ -3329,6 +3365,7 @@ endpoints:
                     path:    { type: array, items: { type: object, properties: { id: { type: integer }, level: { type: string }, title: { type: string }, permanent_key: { type: string, nullable: true, description: "the key of a standing row, null for any other row" } }, required: [id, level, title] }, description: "the rows above the row, the goal first" }
                     changes: { type: object, description: "for a change: `{field: {from, to}}` of title, done_condition, deadline and deadline_with (from and to as written), and of parent_id (from and to as `{id, level, title}` or null)" }
                     cancel:  { type: string, nullable: true, description: "for a change: the reason, when the row is to be cancelled" }
+                    back_to: { type: string, nullable: true, description: "for an add of a row that was put back to provisional (`tabs deck provisional`): the state it was in, which confirming writes back (todo, doing, waiting or someday); null for a row that was made provisional" }
                   required: [id, kind, item, path, changes, cancel]
             required: [id, book, name, tab, tab_alive, reason, summary, context, tier, created_at, entries]
           description: "what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here"

@@ -1,20 +1,23 @@
 """Proposals: a tab puts a change forward for the operator instead of writing it (`propose_change`), takes a proposal back (`withdraw`),
 and the operator decides it, all of it or one entry at a time (`decide`, `decide_entry`): a row put forward as provisional is
 confirmed, a change that was only recorded is written then. A decision is one transaction: if any entry of it is refused, none is
-written, and the refusal says every fault of the bundle at once (each code with the rows and entries it is about). Called by the HTTP and
-command mouths.
+written, and the refusal says every fault of the bundle at once (each code with the rows and entries it is about). A row an open state holds is put back to provisional with `put_back`, many rows at once, into one bundle on the operator's words; the entry
+keeps the state the row was in, which confirming writes back and withdrawing the bundle restores. Called by the HTTP and command mouths.
 """
 from __future__ import annotations
 
 import sqlite3
 from dataclasses import dataclass
-from typing import Any, Callable, Mapping
+from typing import Any, Callable, Mapping, Sequence
 
 from backend.deck.item import Item
 from backend.deck.notice import Notice
 from backend.deck.proposal import EntryKind, Proposal, ProposalEntry, ProposalWords
 from backend.deck.refused import Refused
-from backend.deck.rules.proposal_rules import CANCEL, CHANGE_FIELDS, change_problems, changes_left, entry_is_live, is_proposer
+from backend.deck.rules.proposal_rules import (BACK_TO, CANCEL, CHANGE_FIELDS, back_to_of, change_problems, changes_left, default_name, entry_is_live,
+                                               is_proposer, missing_words, one_line)
+from backend.deck.rules.question_rules import is_open_question
+from backend.deck.rules.state_moves import back_problems
 from backend.deck.service import item_service
 from backend.deck.service.proposal_attach import proposal_of
 from backend.deck.store import item_rows, proposal_rows
@@ -31,6 +34,65 @@ class Decision:
     settled: int
     left: int
     notices: tuple[Notice, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class PutBack:
+    """What putting rows back to provisional did: the bundle they went into (None when none moved), the rows that moved, the rows that were provisional already, and the open questions of the operator's (`kept`: they stay on the operator's turn with their dates)."""
+
+    proposal: Proposal | None
+    moved: tuple[int, ...]
+    already: tuple[int, ...]
+    kept: tuple[int, ...] = ()
+
+
+def put_back(database: DeckDatabase, writer: Writer, item_ids: Sequence[int], *, proposal: str | None = None, words: ProposalWords | None = None,
+             at: str | None = None, book: str = "") -> PutBack:
+    """Put the open rows `item_ids` back to provisional, in one transaction (a row that is refused makes the whole call a refusal that names every
+    row and code; a row that is provisional already, and an open question of the operator's, are left as they are and told). They go into the bundle the writer names (its bundle of the day
+    when it names none), made with the three texts when it is not there; each entry keeps the state its row was in (`BACK_TO`). The writer must carry
+    the operator's words. A row that was in an earlier bundle is in the new one only."""
+    now = database.stamp(at)
+    wanted = list(dict.fromkeys(item_ids))
+    if not wanted:
+        raise Refused(["proposal_back_empty"])
+    with database.transaction() as connection:
+        faults: dict[str, list[str]] = {}
+        moving: list[int] = []
+        already: list[int] = []
+        kept: list[int] = []
+        for item_id in wanted:
+            item = item_rows.get(connection, item_id)
+            if item is None:
+                faults.setdefault("not_found", []).append(f"{book}#{item_id}")
+            elif item.state is State.PROVISIONAL:
+                already.append(item_id)
+            elif is_open_question(item):
+                kept.append(item_id)
+            else:
+                for code in back_problems(item, writer):
+                    faults.setdefault(code, []).append(f"{book}#{item_id}")
+                moving.append(item_id)
+        given = words or ProposalWords()
+        chosen = (proposal or "").strip() or default_name(now)
+        lacking = []
+        if moving and proposal_rows.find_proposal(connection, writer.id, writer.tier or "", chosen) is None:
+            lacking = missing_words(one_line(given.summary), one_line(given.reason), (given.context or "").strip())
+        if faults or lacking:
+            raise Refused([*faults, *lacking], faults)
+        if not moving:
+            return PutBack(None, (), tuple(already), tuple(kept))
+        bundle = proposal_of(connection, now, writer, proposal, words, require=True)
+        for item_id in moving:
+            before = item_service.back_to_provisional_within(connection, now, writer, item_id, bundle.name)
+            found = proposal_rows.find_entry(connection, bundle.id, EntryKind.ADD, item_id)
+            if found is None:
+                entry_id = proposal_rows.add_entry(connection, bundle.id, EntryKind.ADD, item_id, {BACK_TO: before.value}, now)
+            else:
+                entry_id = found.id
+                proposal_rows.replace_changes(connection, entry_id, {BACK_TO: before.value})
+            proposal_rows.settle_adds_of(connection, item_id, now, except_entry=entry_id)
+        return PutBack(bundle, tuple(moving), tuple(already), tuple(kept))
 
 
 def propose_change(database: DeckDatabase, writer: Writer, item_id: int, changes: Mapping[str, Any], *, proposal: str | None = None,
@@ -114,7 +176,8 @@ def _write_entry(connection: sqlite3.Connection, now: str, writer: Writer, entry
     """Write one entry. Its steps (the fields, the parent, the cancel) are each tried even when an earlier one is refused, so that the
     refusal of the decision names everything the entry lacks; the refused entry is raised as one `Refused` with all its codes."""
     if entry.kind is EntryKind.ADD:
-        _undone_when_refused(connection, lambda: item_service.move_within(connection, now, writer, item.id or 0, State.TODO))
+        _undone_when_refused(connection, lambda: item_service.move_within(connection, now, writer, item.id or 0, back_to_of(entry) or State.TODO))
+        proposal_rows.settle(connection, entry.id, now)
         return
     left = changes_left(entry, item)
     fields = {name: value for name, value in left.items() if name in CHANGE_FIELDS and name != "parent_id"}
@@ -166,7 +229,10 @@ def withdraw(database: DeckDatabase, writer: Writer, proposal_id: int, *, at: st
             item = item_rows.get(connection, entry.item_id)
             if item is None or not entry_is_live(entry, item):
                 continue
-            if entry.kind is EntryKind.ADD:
+            if entry.kind is EntryKind.ADD and (back := back_to_of(entry)) is not None:
+                item_service.restore_within(connection, now, writer, item.id or 0, back, bundle.name)
+                proposal_rows.settle(connection, entry.id, now)
+            elif entry.kind is EntryKind.ADD:
                 item_service.move_within(connection, now, writer, item.id or 0, State.CANCELLED, f"withdrawn: {bundle.name}")
             else:
                 proposal_rows.settle(connection, entry.id, now)
@@ -201,7 +267,7 @@ def unbundled_provisional(database: DeckDatabase) -> list[Item]:
     """The provisional rows that are in no proposal (made by the operator, or by a door that is not a tab's). A standing row (one with a
     `permanent_key`) is left out, provisional or not: it says nothing the operator has to decide."""
     with database.reading() as connection:
-        bundled = {entry.item_id for entry in proposal_rows.all_entries(connection) if entry.kind is EntryKind.ADD}
+        bundled = {entry.item_id for entry in proposal_rows.all_entries(connection) if entry.kind is EntryKind.ADD and entry.settled_at is None}
         return [item for item in item_rows.list_all(connection) if item.state is State.PROVISIONAL and item.id not in bundled and item.permanent_key is None]
 
 

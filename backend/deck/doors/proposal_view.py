@@ -12,7 +12,7 @@ from backend.deck.doors.row_view import row_json
 from backend.deck.doors.tab_alive import tab_is_alive
 from backend.deck.item import Item
 from backend.deck.proposal import EntryKind, ProposalEntry
-from backend.deck.rules.proposal_rules import CANCEL, changes_left, tier_of
+from backend.deck.rules.proposal_rules import CANCEL, back_to_of, changes_left, tier_of
 from backend.deck.service import proposal_service
 from backend.deck.store.deck_database import DeckDatabase
 
@@ -25,7 +25,9 @@ def _parent(by_id: Mapping[int | None, Item], parent_id: int | None) -> dict[str
 def _entry_json(book: str, entry: ProposalEntry | None, item: Item, by_id: Mapping[int | None, Item], labels: Mapping[int, Sequence[str]]) -> dict[str, Any]:
     shown: dict[str, Any] = {"id": entry.id if entry else None, "kind": (entry.kind if entry else EntryKind.ADD).value,
                              "item": row_json(book, item, labels.get(item.id or 0, ())), "path": path_of(item, by_id),
-                             "changes": {}, "cancel": None}
+                             "changes": {}, "cancel": None, "back_to": None}
+    if entry is not None and (back := back_to_of(entry)) is not None:
+        shown["back_to"] = back.value
     if entry is not None and entry.kind is EntryKind.CHANGE:
         for name, value in changes_left(entry, item).items():
             if name == CANCEL:

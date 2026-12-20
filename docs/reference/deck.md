@@ -441,6 +441,12 @@ backend がこのタブの会話の記録を読み (`tabs send --operator-said` 
 `cancel` は `.../changes` に取りやめの理由 (`--reason`。 必須) を載せます。 提案は操作者の言葉に頼らないので、 `--operator-said` と `--operator-quote` は付けられません。
 `proposals [--book B]` はこのタブの段が出してまだ決まっていない束 (同じ段の別のタブが出した物も) を (`proposals --count-missing-summary` は、 読める帳面の全部の段の、 要約の無い束の数だけを 1 行で出し、 ほかの語とは使えません)、 `withdraw <束の番号>` はその段のタブが束を取り下げる口です
 (束は `proposals` が出す `束 personal/2` の形でも、 番号の `2` だけでも書けます。 `decide` も同じです。 仮の目標を含む束も取り下げられます)。
+`provisional <番号>... [--book B] --proposal <名> --summary <文> --reason <行> --context <要点> --operator-said | --operator-quote <原文>` は、 開いている行 (未着手・進行中・待ち・いつか) を仮へ戻す口です。
+操作者が「仮へ戻せ」と言った時に、 その言葉を添えて打ちます (言葉が無いと `403` の `needs_approval:back_to_provisional`)。 番号は何百本でも 1 回で渡せ、 1 つの transaction で、 1 つの束 (`--proposal`。 束が無ければ 3 欄が要ります) の項目として入ります。
+動くのは状態だけで、 番号・親子・題・条件・期日・担当・経緯は変わりません (経緯には「戻した」行が 1 本足されます)。 項目は戻す前の状態を覚え、 操作者が確定 (束ごとにも 1 項目ずつにも) すると、 その状態へ戻ります (進行中だった行は未着手に落ちません)。
+束を取り下げると、 取り消しにはならず、 戻す前の状態へ戻ります。 打てるのは、 その行を持つ段 (担当か持ち主) のタブで、 目標は誰でも打てます。 済・取りやめの行 (`back_row_closed`)・常設の行 (`permanent_cannot_go_back`)・ほかの段の行 (`not_your_row:back_to_provisional`) が 1 行でもあれば、
+全部を断り、 当たった行と符号を全部まとめて言います。 すでに仮の行はそのまま (`already`)、 操作者が答える問い (担当が操作者の依頼・操作者待ちのタスク) は戻さず「あなたの番」に期限つきで出たままにします (`kept`)。
+仮へ戻した行は `mine` に出ず (数は `仮 N 件`)、 進行中から戻した行だけは `mine` の末尾に「仮へ戻した進行中の行」として番号と題が出ます。 仮の行は着手できません (`operator_only:confirm_provisional`)
 `decide <束の番号> [--entry N] [--book B] --operator-said | --operator-quote <原文>` は、 操作者がチャットで「推奨どおりに」と言った時に、 その言葉を添えて束を決める口です
 (`--entry` は項目を 1 つだけ決めます。 渡すのは束の中の並びの順ではなく、 `proposals` が各行の先頭に出す `項目 N` の N です。 `proposals` の行は `+ 項目 43  personal#332  タスク  題` (足す行) と `~ 項目 44  personal#85  プロジェクト  題` (直す行) の形で、 どの束にも入っていない仮の行には項目の番号が無く、 `--entry` では決められません)。 言葉の無い `decide` は CLI でも断ります。 決めた束の仮の行は todo になり、 変更 (親の付け替えを含む) は書かれます。
 束の全部を決める `decide` は、 束の項目を 1 つずつ試し、 断られた項目を全部まとめて 1 つの断りで返します (最初の 1 つで止めません)。 断りの語には、 その断りに当たった行と項目の番号が付き、 `missing_field:purpose (personal#85 項目 43, personal#86 項目 44)` の形です (束の中に決められない項目、 たとえば下に開いた行が残る常設の行の取りやめがあれば、 `permanent_cannot_close (personal#7 項目 45)` と出ます)。 束は 1 つでも断られた項目があると何も書かれないので、 行を直してからもう一度 `decide` するか、 通る項目だけを `--entry` で決めます。 1 つの項目が複数の書き (欄・親の付け替え・取りやめ) で断られる時も、 その項目の分は全部の語が並びます。
@@ -635,6 +641,8 @@ deadline が 3 日以内の物 (止めている行は、 止められている�
   表は `proposals` と `proposal_entries` (`backend/deck/store/migration_steps/step_007_proposals.py`。 3 欄は `step_008_proposal_words.py`) で、 束に入っていなかった仮の行 (移し前のタブの仮の行) は migration が日付の束に入れます
 - **タブの口** (`/deck/*`): `POST /deck/proposals/{book}/rows` (行を仮で出す。 `proposal` で束の名、 `reason` で理由。 `item_service.make_item` が行と項目を同じ transaction で書きます)、
   `POST /deck/proposals/{book}/changes` (`item_id` と `changes` と `proposal`・`reason`。 行は書き換えません。 締切を出す時は `deadline_with` も要ります)、
+  `POST /deck/proposals/{book}/provisional` (開いている行を仮へ戻す。 `item_ids` と `proposal`・`reason`・`summary`・`context` と、 操作者の言葉 `operator_said` か `operator_quote`。 言葉が無ければ `403 deck_refused` の `needs_approval:back_to_provisional`。
+  答えは `{ok, proposal, moved, already, kept}`。 項目は `add` で、 `proposal_entries.changes` に戻す前の状態 `{"back_to": "<状態>"}` を持ち、 あなたの番の束の項目の `back_to` に出ます。 `backend/deck/service/proposal_service.py` の `put_back`)、
   `POST /deck/proposals/{book}/{proposal}/withdraw` (出したタブだけが取り下げます。 出した仮の行は、 目標でも取り消しになり、 変更の項目は決める物でなくなります。 ほかのタブは `403 deck_refused` の `not_the_proposer`)、
   `POST /deck/proposals/{book}/{proposal}/decide` と `POST /deck/proposals/{book}/{proposal}/entries/{entry}/confirm` (操作者の言葉を添えて、 束の全部か項目を 1 つ決めます。 言葉は
   `operator_said` (この会話の操作者の最後の発話) か `operator_quote` (会話に在る発話の一部) で、 backend が記録から確かめます。 どちらも無い書きは `403 deck_refused` の `needs_approval:decide`、

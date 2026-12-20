@@ -1015,6 +1015,7 @@ class GetDeckMineResponse(BaseModel):
     books: list[str]
     items: list[dict[str, Any]]
     provisional_count: int  # how many provisional rows the tier holds; they wait for the operator's confirmation and are not in `items`
+    back_in_progress: list[dict[str, Any]]  # the provisional rows of the tier that were put back from `doing` and are not confirmed yet (`tabs deck provisional`): not in `items`, named so that the tab that held them does not lose sight of them; they are counted in `provisional_count` too
     missing_summary: list[dict[str, Any]]  # the open bundles of the tab's tier (those `/deck/proposals` gives it) that have no summary, for the tab to withdraw and put forward again with one; none when every bundle has a summary
 
 
@@ -1264,6 +1265,30 @@ class PostDeckProposalsBookChangesResponse(BaseModel):
     ok: bool
     proposal: int
     entry: int
+
+
+class PostDeckProposalsBookProvisionalRequest(BaseModel):
+    """POST /deck/proposals/{book}/provisional request body"""
+    model_config = ConfigDict(extra="forbid")
+    tab: str
+    item_ids: list[int]  # the rows to put back (hundreds in one call); one book, the one in the path
+    proposal: Optional[str] = None  # the name of the bundle they go into; the day when left out
+    reason: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
+    summary: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
+    context: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
+    operator_said: Optional[bool] = None  # write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none)
+    operator_quote: Optional[str] = None  # write on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there)
+    at: Optional[str] = None
+
+
+class PostDeckProposalsBookProvisionalResponse(BaseModel):
+    """POST /deck/proposals/{book}/provisional response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    proposal: Optional[int] = None  # the id of the proposal the rows went into; null when none moved
+    moved: list[int]  # the rows that were put back
+    already: list[int]  # the rows that were provisional already (left as they are)
+    kept: list[int]  # the open questions of the operator's (a task that waits on them, a request made for them): they stay on the operator's turn with their due days, not put back
 
 
 class PostDeckProposalsBookProposalWithdrawRequest(BaseModel):
@@ -2084,6 +2109,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/items/{book}/reorder"): "agent",
     ("main", "POST", "/deck/proposals/{book}/rows"): "agent",
     ("main", "POST", "/deck/proposals/{book}/changes"): "agent",
+    ("main", "POST", "/deck/proposals/{book}/provisional"): "agent",
     ("main", "POST", "/deck/proposals/{book}/{proposal}/withdraw"): "agent",
     ("main", "POST", "/deck/proposals/{book}/{proposal}/decide"): "agent",
     ("main", "POST", "/deck/proposals/{book}/{proposal}/entries/{entry}/confirm"): "agent",

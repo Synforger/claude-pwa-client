@@ -55,6 +55,9 @@ def _rows_words(rows: dict[str, list[str]]) -> str:
     mend the rows, or decide the entries that pass one by one."""
     if not rows:
         return ""
+    if not any("項目" in where for hits in rows.values() for where in hits):
+        return (" (カッコの中は、 その断りに当たった行の番号です。 仮へ戻す命令は 1 行でも断られると全部戻りません。 "
+                "その行を外すか直してから、 もう一度打ってください)")
     return (" (カッコの中は、 その断りに当たった行の番号と、 束の項目の番号です。 束は 1 つでも断られた項目があると、 全部書かれません。 "
             "行を直してからもう一度 decide するか、 通る項目だけ `decide <束の番号> --entry <項目の番号>` で決めてください。 "
             "項目の番号は `proposals` の各行の先頭に出ます)")
@@ -90,6 +93,11 @@ def _approval_words(codes: list[str]) -> str:
         words.append("提案を決めるのは操作者です。 操作者がこの会話で推奨どおりと言った時だけ、 その発話を添えて決めてください (--operator-said で最後の発話、 --operator-quote <原文> で会話に在る発話の一部)。 "
                      "言われていなければ、 操作者があなたの番で決めるのを待ってください")
         if all(code == "needs_approval:decide" for code in codes if code.startswith("needs_approval")):
+            heads.discard("needs_approval")
+    if "needs_approval:back_to_provisional" in codes:
+        words.append("確定した行を仮へ戻すのは操作者の言葉が要ります。 操作者がこの会話で戻してよいと言った時だけ、 その発話を添えて戻してください "
+                     "(--operator-said で最後の発話、 --operator-quote <原文> で会話に在る発話の一部)。 言われていなければ、 戻さずに操作者の言葉を待ってください")
+        if all(code == "needs_approval:back_to_provisional" for code in codes if code.startswith("needs_approval")):
             heads.discard("needs_approval")
     if "needs_approval" in heads:
         words.append("これは操作者の言葉が要る物です (締切・操作者が頼んだ行の題と完了の条件と取りやめ・目標)。 頼まれていれば発話を添えて書いてください (--operator-said で最後の発話、 --operator-quote <原文> で会話に在る発話の一部)。 "
@@ -152,6 +160,15 @@ def _move_words(codes: list[str]) -> str:
         words.append("常設の行は、 下に開いた行が 1 本でも残る間は閉じられません。 下の開いた行を先に移してください "
                      "(別の親の下へ付け替える提案にするか、 済・取りやめにします。 `list` で下の行を確かめられます)。 "
                      "下に開いた行が無くなれば、 `cancel` で取りやめられます")
+    if "back_row_closed" in codes:
+        words.append("済と取りやめの行は仮へ戻せません。 戻す番号から外してください (`list --state open` で開いている行が見えます)")
+    if "permanent_cannot_go_back" in codes:
+        words.append("常設の行は仮へ戻せません (操作者が決める物ではありません)。 戻す番号から外してください")
+    if "not_your_row:back_to_provisional" in codes:
+        words.append("仮へ戻せるのは、 その行の担当 (assignee) か持ち主 (owner) の段のタブだけです (目標は誰でも)。 `show <番号>` で担当と持ち主が見えます。 "
+                     "その段のタブに頼むか、 番号から外してください")
+    if "proposal_back_empty" in codes:
+        words.append("戻す行の番号が 1 つもありません")
     if "not_found:parent" in codes:
         words.append("親に書いた行 (--parent・--under) がこの帳面にありません。 `list` で番号を確かめ、 別の帳面の行なら --book を付けてください")
     return f" ({'。 '.join(words)})" if words else ""
