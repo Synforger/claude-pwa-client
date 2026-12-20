@@ -2199,6 +2199,41 @@ endpoints:
       - "a machine that is not a peer is 400 remote_run_unknown_machine and an id that is not 32 hexadecimal digits 404 remote_run_unknown, with no call made; a machine that does not answer is 503 remote_run_peer_down"
     implementation: backend/routes/remote_run.py
 
+  - method: POST
+    path: /agent-messages/peer-update
+    description: "start the platform's update service on this machine for the other machine (`tabs peer-update`): one fixed `launchctl kickstart gui/<uid>/com.synforger.platform-update`, without -k"
+    response:
+      type: object
+      properties:
+        ok:     { type: boolean }
+        kicked: { type: boolean }
+      required: [ok, kicked]
+    response_kind: json
+    auth: peer
+    caller: agent
+    invariants:
+      - "answered only to the configured other machine's address (403 agent_message_unknown_peer); the request's body is not read, and nothing in it changes the command that is run"
+      - "the only command run is `/bin/launchctl kickstart gui/<the uid of this backend>/com.synforger.platform-update`; with no -k a service that already runs is left alone and is answered as started"
+      - "a machine whose launchd has no such service (launchctl exit 113) is 404 peer_update_no_label; any other failure of launchctl, a missing launchctl, or no end in 5 seconds is 502 peer_update_failed with the reason"
+    implementation: backend/routes/peer_update.py
+
+  - method: POST
+    path: /peer-update/{machine}
+    description: "ask the other machine (a key of agent_message_peers) to start its update service (= what `tabs peer-update` calls); the request goes on to /agent-messages/peer-update there, with no body of the caller's"
+    response:
+      type: object
+      properties:
+        ok:     { type: boolean }
+        kicked: { type: boolean }
+      required: [ok, kicked]
+    response_kind: json
+    auth: localhost
+    caller: agent
+    invariants:
+      - "only a program on this machine reaches it (403 peer_update_local_only for any other, and for a request `tailscale serve` handed on)"
+      - "the other machine is called once, waiting 6 seconds to connect and 6 for the answer, and the whole call is given up at 7 (so that `tabs peer-update`, which waits 9, ends within 10 seconds when the machine does not answer); a machine that is not a peer is 400 peer_update_unknown_machine with no call made, the other machine's refusals come back with its status, code and message, a machine that does not connect is 503 peer_update_peer_down, and one that was reached but gave no answer in time 504 peer_update_unconfirmed (the update may have started)"
+    implementation: backend/routes/peer_update.py
+
   # --- Deck: the tasks and the calendar of the tabs and the operator (docs/reference/deck.md) ---
   # Why this shape: a tab reaches Deck through `tabs deck` only, which calls these doors with the tab's id (`tab`, a query word
   # or a body field; `from` is left to the calendar's time range). The backend finds the tab's tier and makes the writer, so a

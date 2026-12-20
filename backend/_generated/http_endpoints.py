@@ -964,6 +964,20 @@ class GetRemoteRunsMachineRunIdResponse(BaseModel):
     log_path: str  # the log's absolute path on the machine that runs the command
 
 
+class PostAgentMessagesPeerUpdateResponse(BaseModel):
+    """POST /agent-messages/peer-update response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    kicked: bool
+
+
+class PostPeerUpdateMachineResponse(BaseModel):
+    """POST /peer-update/{machine} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    kicked: bool
+
+
 class GetDeckBooksResponse(BaseModel):
     """GET /deck/books response"""
     model_config = ConfigDict(extra="forbid")
@@ -2063,6 +2077,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "GET", "/agent-messages/remote-runs/{run_id}"): "agent",
     ("main", "POST", "/remote-runs/{machine}"): "agent",
     ("main", "GET", "/remote-runs/{machine}/{run_id}"): "agent",
+    ("main", "POST", "/agent-messages/peer-update"): "agent",
+    ("main", "POST", "/peer-update/{machine}"): "agent",
     ("main", "GET", "/deck/books"): "agent",
     ("main", "GET", "/deck/items"): "agent",
     ("main", "GET", "/deck/items/{book}/{item}"): "agent",
