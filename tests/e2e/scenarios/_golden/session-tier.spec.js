@@ -1,7 +1,7 @@
-// Golden path: the drawer lists each tab in the folder of the project its agent started in; a subproject's
-// tab sits in its project's folder, with no folder of its own. Seed tabs started in different tiers (and one
-// whose tier is not known), open the drawer, and assert the folders and what sits in them; a folder starts
-// folded, and folding one hides its tabs and says how many it holds.
+// Golden path: the drawer lists each tab in the folder of its tier, and every name of the tier's path is a folder of
+// its own, nested in the one above (`tiers/Agent Platform/tiers/Client` -> Agent Platform / Client, #501). Seed tabs
+// started in different tiers (and one whose tier is not known), open the drawer, and assert the folders and what sits
+// in them; a folder below the agent's starts folded, and folding one hides its tabs and says how many it holds.
 // A tab keeps the name the user gave it, and its account label.
 
 import { test, expect } from '@playwright/test'
@@ -14,6 +14,7 @@ const TABS = [
   { sid: 'ses_e2etierunk', title: 'Tier not known' },
 ]
 const PROJECT = 'agent_e2e/Agent Platform'
+const SUBPROJECT = `${PROJECT}/Client`
 
 const row = (page, sid) => page.locator(`[data-testid=session-list-item][data-cpc-sid="${sid}"]`)
 const folder = (page, key) => page.locator(`[data-testid=session-folder][data-cpc-folder="${key}"]`)
@@ -39,14 +40,22 @@ test.describe('golden: session-tier', () => {
     await expect(folder(page, PROJECT)).toContainText('Agent Platform')
     await expect(folder(page, PROJECT)).toHaveAttribute('aria-expanded', 'false')
     await folder(page, PROJECT).click()
-    // A subproject has no folder of its own: only the project's folder is there.
-    await expect(folder(page, 'agent_e2e/Agent Platform/Client')).toHaveCount(0)
+    // A subproject has a folder of its own inside its project's, folded, with the count of the tabs it holds.
+    await expect(folder(page, SUBPROJECT)).toContainText('Client')
+    await expect(folder(page, SUBPROJECT)).toHaveAttribute('aria-expanded', 'false')
+    await expect(folder(page, SUBPROJECT)).toContainText('1')
+    await expect(row(page, 'ses_e2etiersub')).toHaveCount(0)
+    await folder(page, SUBPROJECT).click()
+    await expect(folder(page, SUBPROJECT)).toHaveAttribute('aria-expanded', 'true')
+    await expect(row(page, 'ses_e2etiersub')).toBeVisible()
     const order = await page.locator('[data-testid=session-folder], [data-testid=session-list-item]').evaluateAll(
       nodes => nodes.map(n => n.dataset.cpcFolder || n.dataset.cpcSid),
     )
     const at = id => order.indexOf(id)
     expect(at(PROJECT)).toBeLessThan(at('ses_e2etierprj'))
-    expect(at(PROJECT)).toBeLessThan(at('ses_e2etiersub'))
+    // The tabs of a folder come before its subfolders, and a subfolder's tab comes under the subfolder's row.
+    expect(at('ses_e2etierprj')).toBeLessThan(at(SUBPROJECT))
+    expect(at(SUBPROJECT)).toBeLessThan(at('ses_e2etiersub'))
     // A tab in the agent's own folder (or whose tier is not known) stays before every folder.
     expect(at('ses_e2etiernrm')).toBeLessThan(at(PROJECT))
     expect(at('ses_e2etierunk')).toBeLessThan(at(PROJECT))
