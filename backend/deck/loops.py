@@ -3,7 +3,7 @@ them. That is the day's copy of each book file (`store/daily_backup.py`), checke
 yet, and the patrol that sends again the notices still owed to tabs (`doors/notice_sender.py`), once soon after the start and
 then every few minutes, the reading of the calendars of each book that has a key file (`calendar_loop.py`) and the writing of Deck's own
 events to the CalDAV calendar of each book that has a CalDAV key file (`caldav_loop.py`) and the push to the operator's device of what is new
-in "your turn" or done (`push_loop.py`), and the one look after the start that tells the tabs what a deploy changed (`after_deploy`). The backend
+in "your turn" or done (`push_loop.py`), and the look at the requests made for the operator (`check_loop.py`: those whose `done_check` holds are closed, those open the day after their due are asked about), and the one look after the start that tells the tabs what a deploy changed (`after_deploy`). The backend
 calls `start_loops()` once at start (`main.py` holds that one line). No new resident is added: the tasks run in the backend's
 own loop.
 """
@@ -15,7 +15,7 @@ from datetime import date, datetime
 from pathlib import Path
 from typing import Awaitable, Callable
 
-from backend.deck import caldav_loop, calendar_loop, push_loop
+from backend.deck import caldav_loop, calendar_loop, check_loop, push_loop
 from backend.deck.book_declaration import BookDeclaration
 from backend.deck.doors.yardstick import Yardstick
 from backend.deck.store.book_declarations import read_declarations
@@ -99,6 +99,13 @@ async def look_in_declared_books() -> int:
     return await push_look.look_for_pushes(books, push_sender.send_deck_push, enabled=push_sender.is_enabled())
 
 
+async def look_at_requests() -> int:
+    """One look at the requests made for the operator in every declared book (the mouth is loaded here, when first needed): those whose `done_check` holds are closed, those open the day after
+    their due are asked about. → how many it closed or asked about."""
+    from backend.deck.doors import check_door  # noqa: PLC0415
+    return await check_door.look_in_books()
+
+
 async def deploy_pass(follow: Callable[[], Awaitable[int]] = after_deploy, first_look_sec: float = NOTICE_FIRST_LOOK_SEC) -> None:
     """Look once, `first_look_sec` after the start (the tabs of the backend are known by then): `follow` is what a deploy owes the tabs."""
     try:
@@ -136,11 +143,13 @@ async def notice_loop(resend: ResendNotices = resend_owed_notices, first_look_se
 def start_loops(book_files: BookFiles = declared_book_files, resend: ResendNotices = resend_owed_notices,
                 calendar_books: calendar_loop.CalendarBooks = calendar_loop.declared_calendar_books,
                 caldav_books: caldav_loop.CaldavBooks = caldav_loop.declared_caldav_books,
-                push_look: push_loop.Look = look_in_declared_books, follow: Callable[[], Awaitable[int]] = after_deploy) -> list[asyncio.Task]:
+                push_look: push_loop.Look = look_in_declared_books, follow: Callable[[], Awaitable[int]] = after_deploy,
+                check: check_loop.LookInBooks = look_at_requests) -> list[asyncio.Task]:
     """Start Deck's timers in the running event loop. → their tasks, for the backend to cancel at stop. `book_files` lists
     the files to copy (every declared book's by default); `resend` sends the owed notices again; `calendar_books` lists the
-    books whose calendars are read; `caldav_books` lists the books whose CalDAV calendar is written; `push_look` tells the operator's device what is new; `follow` is what a deploy owes the tabs (once after the start)."""
+    books whose calendars are read; `caldav_books` lists the books whose CalDAV calendar is written; `push_look` tells the operator's device what is new; `follow` is what a deploy owes the tabs (once after the start); `check` is the look at the requests made for the operator."""
     return [asyncio.create_task(backup_loop(book_files)), asyncio.create_task(notice_loop(resend)),
             asyncio.create_task(calendar_loop.calendar_loop(calendar_books, open_book=_open_with_yardstick)),
             asyncio.create_task(caldav_loop.caldav_loop(caldav_books, open_book=_open_with_yardstick)),
-            asyncio.create_task(push_loop.push_loop(push_look)), asyncio.create_task(deploy_pass(follow))]
+            asyncio.create_task(push_loop.push_loop(push_look)), asyncio.create_task(check_loop.check_loop(check)),
+            asyncio.create_task(deploy_pass(follow))]

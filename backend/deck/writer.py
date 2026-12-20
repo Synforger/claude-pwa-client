@@ -9,6 +9,9 @@ from dataclasses import dataclass, replace
 
 from backend.deck.vocabulary import WriterKind
 
+# The id Deck writes under when its own look at the machine closes a request (`service/check_service.py`); no tab has this id, the backend makes every tab's.
+CHECK_WRITER_ID = "deck-check"
+
 
 @dataclass(frozen=True, slots=True)
 class Writer:
@@ -30,6 +33,11 @@ class Writer:
         return self.kind is WriterKind.HUMAN
 
     @property
+    def is_check(self) -> bool:
+        """Whether this is Deck's own look at the machine (`CHECK_WRITER`), which closes only a request whose `done_check` holds."""
+        return self.kind is WriterKind.TAB and self.id == CHECK_WRITER_ID
+
+    @property
     def answers_for_human(self) -> bool:
         """Whether the operator's own word is behind this write: the operator, or a tab that carries the operator's own words."""
         return self.is_human or bool(self.operator_said)
@@ -44,3 +52,6 @@ class Writer:
         """The same writer carrying the words the operator said (none for a blank text); `quoted` for a quote found in the record."""
         words = said.strip() if said and said.strip() else None
         return replace(self, operator_said=words, quoted=quoted and words is not None)
+
+
+CHECK_WRITER = Writer(WriterKind.TAB, CHECK_WRITER_ID)

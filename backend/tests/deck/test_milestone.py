@@ -29,10 +29,10 @@ def made(database: DeckDatabase, **changes) -> int:
     return item_service.create_item(database, HUMAN, milestone(**changes)).id or 0
 
 
-def test_step_15_is_the_milestone_and_a_file_takes_it_as_the_last_step(database: DeckDatabase) -> None:
-    assert (MIGRATIONS[-1].version, MIGRATIONS[-1].name) == (15, "milestone") and len(MIGRATIONS) == 15
+def test_step_15_is_the_milestone_and_a_file_takes_it(database: DeckDatabase) -> None:
+    assert (MIGRATIONS[14].version, MIGRATIONS[14].name) == (15, "milestone")
     with database.reading() as connection:
-        assert connection.execute("SELECT MAX(version) FROM schema_version").fetchone()[0] == 15
+        assert connection.execute("SELECT 1 FROM schema_version WHERE version = 15").fetchone() is not None
         assert connection.execute("SELECT 1 FROM sqlite_master WHERE type = 'index' AND name = 'links_by_kind'").fetchone() is not None
 
 

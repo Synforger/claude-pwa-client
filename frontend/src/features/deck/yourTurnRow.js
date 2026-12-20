@@ -92,6 +92,8 @@ export function rowOf(entry, today = null) {
     question: item.level === 'task' ? clean(item.wait_condition) : '',
     waiting: item.level === 'task' ? '' : clean(item.wait_condition) || clean(item.waiting_on),
     answer: clean(item.answer),
+    // The tab that made this request is checking whether it is still needed (the request is open past its due day and that tab was asked): the card says so and stays in the list.
+    recheck: entry.recheck === true,
     // The day the answer is due: the question's own day of a task that asks (the task's own due stays what it was), else the row's.
     due: dayOf(item.question_due || item.due, today),
     dueMark: dueMarkOf(item.marks),

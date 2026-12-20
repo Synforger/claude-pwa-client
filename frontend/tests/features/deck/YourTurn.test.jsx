@@ -24,7 +24,7 @@ import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
 import { getSnapshot as getBoardSnapshot, resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
 import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
-import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, TASK_QUESTION, answeredVersionOf } from './sampleYourTurn.js'
+import { CHANGES, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, RECHECKING, SAMPLE_RESPONSE, TASK_QUESTION, answeredVersionOf } from './sampleYourTurn.js'
 
 beforeEach(() => {
   // Only the date is fake: the days of the rows are written against it, and the timers the screen waits on stay real.
@@ -215,6 +215,14 @@ describe('the drawer', () => {
     expect(part(row, 'deck-row-lock').getAttribute('aria-label')).toBe('Needs you at the PC')
     expect(part(rowOf('How should the week look on a phone?'), 'deck-row-lock')).toBeNull()
     expect(part(rowOf('How should the week look on a phone?'), 'deck-row-question')).toBeNull()
+  })
+
+  it('says "the maker is checking" on a request the maker was asked about and keeps it in the list, and says nothing on the others', async () => {
+    api.fetchYourTurn.mockResolvedValue({ ...SAMPLE_RESPONSE, open: [RECHECKING, OPEN_TALK] })
+    await show()
+    expect(screen.getAllByTestId('deck-row')).toHaveLength(2)
+    expect(textOf(rowOf('Stop the Windows VM'), 'deck-row-recheck')).toBe('The maker is checking whether it is still needed')
+    expect(part(rowOf('How should the week look on a phone?'), 'deck-row-recheck')).toBeNull()
   })
 
   it('opens the drawer of a task that asks with the sentence of its question and the fields it was asked with, and the 🔒 note names the PC', async () => {

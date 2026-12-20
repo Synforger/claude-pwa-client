@@ -36,8 +36,8 @@ def confirm_problems(item: Item, parent: Item | None, *, changes: Mapping[str, A
 
 
 def open_below_problems(item: Item, open_below: Sequence[Item]) -> list[str]:
-    """The codes that name each open row left under `item` when it is cancelled (`open_row_below:<number>`): a project or a task is not cancelled over
-    rows that stay open, which would be left under a row that is gone. Empty for the other levels, for a standing row (`permanent_cannot_close` says it) and when
+    """The codes that name each open row left under `item` when it is closed, done or cancelled (`open_row_below:<number>`): a project or a task is not closed over
+    rows that stay open, which would be left under a row that is gone (a request that stays open under a task that is done is the case that made this rule). Empty for the other levels, for a standing row (`permanent_cannot_close` says it) and when
     nothing open is below."""
     if item.level not in CLOSED_WITH_ROWS_BELOW or item.permanent_key is not None:
         return []

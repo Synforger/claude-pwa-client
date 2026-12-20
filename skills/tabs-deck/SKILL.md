@@ -72,7 +72,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **A provisional row or a proposal is asked for what confirming would ask, when you put it forward.** A project needs `--owner --deliverable --done-condition --purpose`, a task `--assignee --done-condition`
   (and a start and a due when the row above has dates), a goal `--done-condition` and `--due` or `--deadline`; a task goes under a project, and nothing goes under a parent that is cancelled or done
   (`missing_field:<name>`, `parent_must_be:project`, `parent_closed:<id>`). The refusal names the option for each missing field: add them to the same call. A project or a task is not cancelled
-  while open rows stay below it (`open_row_below:<id>`: finish or cancel those first). A row put back to provisional is not asked.
+  while open rows stay below it, and is not done while open rows stay below it either (`open_row_below:<id>`: finish or cancel those first; a provisional row closed as it stood is judged the same). A row put back to provisional is not asked.
 - **`<deck-notice kind="off_rule" ...>`** lists rows (`#<id>: <codes>`) that no longer fit the rules (a rule was added, or the parent closed): `tabs deck show <id>`, then `tabs deck set <id> --<field> <value>`
   for `missing_field:<field>`; for `parent_must_be:*` and `parent_closed:*` choose a real parent, or `withdraw` the proposal and put it forward again. Your next `tabs deck mine` shows what is left.
 - **Who holds a row.** A project has an `--owner` (a tab's tier, one), a task or request an `--assignee`. Write `me` for this
@@ -174,6 +174,15 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   it with `--request <their words|@file>`; it is written once with the row and no later write changes it (`request_text_fixed`).
 - **Keep the next step of your tasks written.** Each task you hold has `--next-step "<one sentence>"`: what is done next on it. Set it
   when you take the task up and rewrite it as the work moves (`set <id> --next-step "..."`); the operator's list shows it under the task.
+- **A request you make for the operator that a machine can see is done carries a check (`--check`).** `tabs deck add subtask ... --assignee operator --check "<kind> <arguments>"` or `tabs deck set <id> --check "..."`.
+  The kinds are four and nothing else (the line is read, never run as a command; anything else is refused `invalid_check:<reason>`, and a check on a row that is not a request made for the operator is refused
+  `invalid_check:operator_request_only`): `vm_stopped <name or UUID>` (`utmctl status` says `stopped`), `process_gone <pid file>` (the file is gone, or no process has that pid), `port_closed <port>` (nothing listens
+  on it), `branch_gone <repo path> <branch>` (the repo's own references have no such branch: neither `refs/heads/<branch>` nor `origin`'s trace `refs/remotes/origin/<branch>`; the network is never asked). Quote an argument that holds a space. The backend of the machine that holds the book looks every ten minutes
+  and, when the check holds, marks the request done with the check, the time and what it saw as the proof, and tells the tab that made it (`<deck-notice kind="checked" ...>`). Put `--check` whenever you tie
+  a request to the state of a machine (stop a VM, close a port, delete a branch): a request that stays open after what it asked is done is a request the operator has to close by hand.
+- **`<deck-notice kind="recheck" ...>`: a request you made for the operator is still open the day after its due.** Deck asks once for each due day (the mark is a line of the row's record) whether it is still needed;
+  until you answer, the operator's card says "the maker is checking". Read it with `tabs deck show <id>`, then close it (`done` with the proof, or `cancel --reason`) when it is no longer needed, or move its `--due` when it is. A
+  request the operator made themselves is not asked about.
 - **A row you give to another tier tells that tier's tab** in one line (`<deck-notice kind="assigned" ...>`: read it with `tabs deck show`);
   you are not told of a row you give yourself, and the operator is not told by this.
 - **A question about what reaches people or outside, cannot be undone, money, keys or sudo (box 3) is always put with `--box3`.** The question

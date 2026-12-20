@@ -7,7 +7,7 @@ from __future__ import annotations
 from backend.deck.store.migration_steps import (
     step_001_core, step_002_pending_notices, step_003_calendar, step_004_request_text, step_005_next_step,
     step_006_hidden, step_007_proposals, step_008_proposal_words, step_009_tier_close, step_010_pct, step_011_calendar_body,
-    step_012_work_path, step_013_push_marks, step_014_question_due, step_015_milestone,
+    step_012_work_path, step_013_push_marks, step_014_question_due, step_015_milestone, step_016_done_check,
 )
 from backend.deck.store.migrations import Migration
 
@@ -27,4 +27,5 @@ MIGRATIONS: tuple[Migration, ...] = (
     step_013_push_marks.STEP,
     step_014_question_due.STEP,
     step_015_milestone.STEP,
+    step_016_done_check.STEP,
 )

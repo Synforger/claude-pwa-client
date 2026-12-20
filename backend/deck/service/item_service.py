@@ -372,7 +372,7 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
             or (confirm_problems(before, parent) if confirming else [])
             or parent_date_problems(None if brought_back else judged, after, above)
             or _cancel_problems(connection, judged, above, writer, to_state, from_outside_list)
-            or _open_below_cancelled(connection, before, to_state))
+            or _open_below_closed(connection, before, to_state))
     item_rows.replace(connection, after)
     state_details: dict[str, Any] = {"from": before.state.value, "to": to_state.value}
     if to_state is State.CANCELLED and not from_outside_list and cancel_is_reviewed(judged, writer):
@@ -439,9 +439,9 @@ def _open_below_standing(connection: sqlite3.Connection, item: Item, to_state: S
     return item_rows.open_rows_below(connection, item.id or 0)
 
 
-def _open_below_cancelled(connection: sqlite3.Connection, item: Item, to_state: State) -> list[str]:
-    """`open_row_below:<number>` for each open row left under a project or a task that is cancelled (asked after the approval line: who may cancel comes first)."""
-    if to_state is not State.CANCELLED or item.level not in CLOSED_WITH_ROWS_BELOW or item.permanent_key is not None:
+def _open_below_closed(connection: sqlite3.Connection, item: Item, to_state: State) -> list[str]:
+    """`open_row_below:<number>` for each open row left under a project or a task that is closed, done (also a provisional row kept as it stood) or cancelled (asked after the approval line: who may close comes first)."""
+    if to_state not in CLOSED_STATES or item.level not in CLOSED_WITH_ROWS_BELOW or item.permanent_key is not None:
         return []
     return open_below_problems(item, item_rows.open_rows_below(connection, item.id or 0))
 

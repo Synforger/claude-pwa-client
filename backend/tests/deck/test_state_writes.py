@@ -75,6 +75,7 @@ def test_a_task_is_not_done_without_proof_by_a_stranger_or_twice_and_nothing_is_
 
 def test_the_owner_closes_a_project_and_a_stranger_does_not(database: DeckDatabase) -> None:
     ids = build_tree(database)
+    item_service.move_state(database, HUMAN, ids["task"], State.CANCELLED, reason="settled before the project is done")
     assert codes(lambda: item_service.move_state(database, BETA, ids["project"], State.DONE)) == ["not_the_closer:project"]
     assert item_service.move_state(database, ALPHA, ids["project"], State.DONE).item.state is State.DONE
 
@@ -184,7 +185,7 @@ def test_a_wait_on_another_file_keeps_the_row_waiting_and_no_notice_goes(databas
 
 def test_a_row_held_by_the_operator_or_closed_is_not_told(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    held = question(database, ids)
+    held = question(database, {**ids, "task": another_task(database, ids, "beta")})
     link_service.add_link(database, ALPHA, held, LinkKind.DEPENDS, ids["task"])
     assert finish(database, ALPHA, ids["task"], evidence="x").notices == ()
 
@@ -273,8 +274,8 @@ def test_every_write_that_adds_a_line_takes_a_time_for_it(database: DeckDatabase
     when = iter(f"2026-10-{day:02d}T00:00:00+00:00" for day in range(1, 20))
     item_service.start_item(database, ALPHA, ids["task"], "s1", at=next(when))
     item_service.record_actual(database, ALPHA, ids["task"], head_pct=1.0, children_pct=1.0, hours=1.0, at=next(when))
-    item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x", at=next(when))
     item_service.answer_item(database, HUMAN, held, "a", at=next(when))
+    item_service.move_state(database, ALPHA, ids["task"], State.DONE, evidence="x", at=next(when))
     link_service.add_link(database, BETA, other, LinkKind.DEPENDS, external_db="shared", at=next(when))
     label_service.add_label(database, BETA, other, "x", at=next(when))
     label_service.remove_label(database, BETA, other, "x", at=next(when))

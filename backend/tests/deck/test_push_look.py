@@ -250,7 +250,7 @@ def test_loops_start_the_push_timer_with_the_others(tmp_path: Path) -> None:
         await asyncio.gather(*tasks, return_exceptions=True)
         return count
 
-    assert asyncio.run(run()) == 6
+    assert asyncio.run(run()) == 7
 
 
 def test_a_file_made_before_the_marks_existed_takes_the_step_and_its_first_look_is_silent(tmp_path: Path) -> None:

@@ -14,6 +14,16 @@ from backend.deck.vocabulary import Mark
 from backend.tests.deck.deck_env import CLIENT_TIER_ID, deck_env, holding_project, made_before_the_rule, make_tree, wait_for  # noqa: F401
 
 
+def test_check_writes_the_check_of_a_request_on_add_and_set_and_stays_a_switch_of_proposals() -> None:
+    added = plan_of("add", ["subtask", "Stop the VM", "--assignee", "operator", "--check", "vm_stopped Windows11"], "ses_a", "conv-1")
+    assert added.body["fields"]["done_check"] == "vm_stopped Windows11" and "check" not in added.body["fields"]
+    changed = plan_of("set", ["5", "--check", "port_closed 8443"], "ses_a", "conv-1")
+    assert (changed.method, changed.body["changes"]) == ("PATCH", {"done_check": "port_closed 8443"})
+    assert plan_of("proposals", ["--check"], "ses_a", None).path.endswith("&check=1")
+    with pytest.raises(BadWords):
+        plan_of("set", ["5", "--done-check", "port_closed 8443"], "ses_a", "conv-1")
+
+
 def test_every_mark_of_deck_has_its_words() -> None:
     assert set(MARK_WORDS) == {mark.value for mark in Mark}
 

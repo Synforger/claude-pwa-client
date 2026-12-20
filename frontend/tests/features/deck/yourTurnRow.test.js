@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest'
 import { counterpartOf, dueMarkOf, needsOpening, rowOf, stampText, todayText } from '../../../src/features/deck/yourTurnRow.js'
-import { ANSWERED, DECISION, FORK_TALK, OPEN_TALK, PROVISIONAL, QUESTION, TASK_QUESTION } from './sampleYourTurn.js'
+import { ANSWERED, DECISION, FORK_TALK, OPEN_TALK, PROVISIONAL, QUESTION, RECHECKING, TASK_QUESTION } from './sampleYourTurn.js'
 import { WAITING, realYourTurn } from './sampleRealBoard.js'
 
 const TODAY = '2026-12-13'
@@ -67,6 +67,15 @@ describe('rowOf of a task that asks', () => {
   it('falls back to the task\'s own day once no question is asked, and a request made for the operator has no question apart', () => {
     expect(rowOf({ ...TASK_QUESTION, item: { ...TASK_QUESTION.item, question_due: null } }, TODAY).due).toBe('12/20')
     expect(rowOf(QUESTION, TODAY).question).toBe('')
+  })
+})
+
+describe('rowOf, the maker checking', () => {
+  it('says the maker is checking for a request the backend marked, and not for any other row', () => {
+    expect(rowOf(RECHECKING, TODAY).recheck).toBe(true)
+    expect(rowOf(QUESTION, TODAY).recheck).toBe(false)
+    expect(rowOf({ ...RECHECKING, recheck: false }, TODAY).recheck).toBe(false)
+    expect(rowOf({ ...RECHECKING, recheck: undefined }, TODAY).recheck).toBe(false)
   })
 })
 
