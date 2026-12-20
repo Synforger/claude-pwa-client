@@ -97,7 +97,7 @@ describe('the rows', () => {
   it('gives the two groups of the questions in the order open, answered, with their counts, and leaves the proposals to their own view', async () => {
     await show()
     const titles = [...document.querySelectorAll('.deck-group-title')].map((title) => title.textContent)
-    expect(titles).toEqual(['Your turn (2)', 'Answered (1)'])
+    expect(titles).toEqual(['Questions (2)', 'Answered (1)'])
     expect(screen.queryByTestId('deck-group-proposals')).toBeNull()
   })
 
@@ -353,15 +353,15 @@ describe('the changed column', () => {
   const inbox = async () => {
     api.fetchChanges.mockResolvedValue({ ok: true, changes: CHANGES })
     await show()
-    await waitFor(() => expect(textOf(screen.getByTestId('deck-turn-switch'), 'deck-switch-count-proposals')).toBe('3'))
-    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    await waitFor(() => expect(textOf(screen.getByTestId('deck-turn-switch'), 'deck-switch-count-watch')).toBe('2'))
+    fireEvent.click(screen.getByTestId('deck-switch-watch'))
   }
   const cards = () => screen.getAllByTestId('deck-changed')
   const entryOf = (title) => screen.getAllByTestId('deck-changed-entry').find((entry) => textOf(entry, 'deck-changed-title') === title)
 
-  it('stands beside the proposals as its own column, with the cards of the tabs and days, and adds its cards to the count of the switch', async () => {
+  it('stands in the look group beside the news, with the cards of the tabs and days, and adds its cards to the count of the switch and not to the proposals', async () => {
     await inbox()
-    expect([...document.querySelectorAll('.deck-group-title')].map((title) => title.textContent)).toEqual(['Proposals (1)', 'Changed (2)'])
+    expect([...document.querySelectorAll('.deck-group-title')].map((title) => title.textContent)).toEqual(['Done, as you asked (0)', 'Changed (2)'])
     expect(cards().map((card) => [textOf(card, 'deck-changed-day'), textOf(card, 'deck-changed-count')])).toEqual([['2026-12-13', '4 rows'], ['2026-12-12', '1 rows']])
     expect(textOf(cards()[0], 'deck-changed-tab')).toBe('Deck tab')
     expect(part(cards()[0], 'deck-changed-body')).toBeNull()
@@ -387,8 +387,8 @@ describe('the changed column', () => {
   it('has "Talk ›", "Seen", "Put back" and the line for a sentence in the head of a shut card, whether the tab is alive or gone', async () => {
     api.fetchChanges.mockResolvedValue({ ok: true, changes: [...CHANGES, changeLine(50, 12, 'fields_changed', { title: { from: 'a', to: 'b' } }, 'Lost', 'tab-gone')] })
     await show()
-    await waitFor(() => expect(textOf(screen.getByTestId('deck-turn-switch'), 'deck-switch-count-proposals')).toBe('4'))
-    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    await waitFor(() => expect(textOf(screen.getByTestId('deck-turn-switch'), 'deck-switch-count-watch')).toBe('3'))
+    fireEvent.click(screen.getByTestId('deck-switch-watch'))
     expect(cards()).toHaveLength(3)
     for (const card of cards()) {
       expect(part(card, 'deck-changed-body')).toBeNull()
@@ -411,7 +411,7 @@ describe('the changed column', () => {
   it('goes by the door of the first row to the tab of the tier when the tab that wrote the changes is gone', async () => {
     api.fetchChanges.mockResolvedValue({ ok: true, changes: [changeLine(50, 12, 'fields_changed', { title: { from: 'a', to: 'b' } }, 'Lost', 'tab-gone')] })
     await show()
-    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    fireEvent.click(screen.getByTestId('deck-switch-watch'))
     fireEvent.click(await screen.findByTestId('deck-changed-go'))
     await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
     expect(api.postOpenRowConversation).toHaveBeenCalledWith({ book: 'personal', id: 12 })
@@ -460,7 +460,7 @@ describe('the changed column', () => {
       changeLine(60, 5, 'fields_changed', { title: { from: 'Old title', to: 'New title' } }, 'New title'),
     ] })
     await show()
-    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    fireEvent.click(screen.getByTestId('deck-switch-watch'))
     fireEvent.click(await screen.findByTestId('deck-changed-revert-all'))
     expect((await screen.findByTestId('deck-changed-left')).textContent).toContain('“Started it”')
     expect(api.patchItem).toHaveBeenCalledWith({ book: 'personal', id: 5, changes: { title: 'Old title' } })
@@ -478,7 +478,7 @@ describe('the changed column', () => {
       changeLine(70, 5, 'fields_changed', { title: { from: 'Old title', to: 'Both' } }, 'Both'),
     ] })
     await show()
-    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    fireEvent.click(screen.getByTestId('deck-switch-watch'))
     fireEvent.click(await screen.findByTestId('deck-changed-revert-all'))
     expect((await screen.findByTestId('deck-changed-left')).textContent).toContain('“Both”')
     expect(api.postSeenChanges).toHaveBeenCalledWith(expect.objectContaining({ eventIds: [70], decision: 'reverted' }))
@@ -488,7 +488,7 @@ describe('the changed column', () => {
   it('cannot put back a card whose changes all have no way back, but can mark it seen', async () => {
     api.fetchChanges.mockResolvedValue({ ok: true, changes: [changeLine(61, 7, 'state_changed', { from: 'todo', to: 'doing' }, 'Started it')] })
     await show()
-    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    fireEvent.click(screen.getByTestId('deck-switch-watch'))
     expect((await screen.findByTestId('deck-changed-revert-all')).disabled).toBe(true)
     expect(screen.getByTestId('deck-changed-seen').disabled).toBe(false)
   })
@@ -547,7 +547,7 @@ describe('the changed column', () => {
 
   it('says nothing is waiting when no change is unseen', async () => {
     await show()
-    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    fireEvent.click(screen.getByTestId('deck-switch-watch'))
     expect(screen.getByTestId('deck-changed-empty')).not.toBeNull()
   })
 })

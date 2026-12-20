@@ -8,9 +8,10 @@ from typing import Mapping, Sequence
 
 from backend.deck.item import Item
 from backend.deck.link import Link
+from backend.deck.rules.operator_do import is_operator_do
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, LinkKind, NoticeKind, State
-from backend.deck.notice import Notice
+from backend.deck.notice import NOTE_BREAK, Notice
 from backend.deck.writer import Writer
 
 
@@ -47,6 +48,15 @@ def answer_notice(before: Item, after: Item, parent: Item | None) -> Notice | No
     if parent is not None and parent.level is Level.TASK and not is_blank(parent.assignee) and parent.assignee != OPERATOR:
         return Notice(NoticeKind.ANSWERED, parent.assignee or "", after.id or 0, after.answer or "")
     return None
+
+
+def did_notice(before: Item, after: Item, writer: Writer) -> Notice | None:
+    """The notice to the tab that made a do when the operator closed it (pressed "did it"): its `counterpart_tab`, naming the do and carrying the operator's
+    sentence after `NOTE_BREAK` when they wrote one. None when anyone else closed it (a tab that closed it knows) or no tab can be named."""
+    if not writer.is_human or not is_operator_do(before) or is_blank(after.counterpart_tab):
+        return None
+    note = (after.done_evidence or "").strip()
+    return Notice(NoticeKind.DID, after.counterpart_tab or "", after.id or 0, f"{after.title}{NOTE_BREAK}{note}" if note else after.title)
 
 
 def assigned_notice(before: Item | None, after: Item, writer: Writer) -> Notice | None:

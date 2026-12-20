@@ -3,14 +3,12 @@ goes in), a question answered tells the tab that holds it, and nothing the opera
 from __future__ import annotations
 
 from backend.tests.deck.builders import ESTIMATES
-from backend.tests.deck.deck_env import deck_env, holding_project, made_before_the_rule, make_tree, wait_for  # noqa: F401
+from backend.tests.deck.deck_env import ask_decision, deck_env, holding_project, made_before_the_rule, make_tree, wait_for  # noqa: F401
 
 
 def _ask(env, ids, *, needs_human=False, title="Where?") -> int:
-    return env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "subtask", "parent_id": ids["task"], "title": title, "assignee": "operator", "due": "2099-12-01",
-        "recommendation": "yes", "candidates": ["yes", "no"], "done_condition": "decided", "needs_human": needs_human,
-        "conclusion": "one sentence"}}).json()["item"]["id"]
+    return ask_decision(env, {"title": title, "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"], "done_condition": "decided",
+                              "needs_human": needs_human, "conclusion": "one sentence"}, under=ids["task"]).json()["item"]["id"]
 
 
 def test_your_turn_lists_the_operators_subtasks_with_their_way_from_the_goal_and_the_answered_ones_stay(deck_env):

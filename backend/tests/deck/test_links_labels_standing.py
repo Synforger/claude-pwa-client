@@ -150,11 +150,10 @@ def test_a_decision_with_no_parent_goes_under_the_waiting_task_of_the_tab_and_th
     assert [row.id for row in read_service.list_assigned(database, OPERATOR)] == [made.id]
 
 
-def test_a_decision_without_a_due_a_recommendation_or_candidates_is_refused_and_the_standing_rows_are_not_left_half_made(database: DeckDatabase) -> None:
+def test_a_decision_without_a_due_is_refused_and_the_standing_rows_are_not_left_half_made(database: DeckDatabase) -> None:
     bare = Item(title="Spend?", counterpart_tab="tab-alpha", done_condition="decided")
     assert codes(lambda: legacy_standing.add_decision_without_parent(
-        database, ALPHA, tab_name="deck", tier_id="alpha", item=bare)) == [
-        "missing_field:recommendation", "missing_field:candidates", "missing_field:due"]
+        database, ALPHA, tab_name="deck", tier_id="alpha", item=bare)) == ["missing_field:due"]
     assert read_service.list_items(database) == []
 
 

@@ -4,7 +4,7 @@ the operator's that was answered (the tab that holds the question), or a row giv
 for a tab the account hold stops), and marked delivered when that took it. A notice that could not be sent stays owed: the
 patrol of `loops.py` sends it again, at the start of the backend and every few minutes, for a week. The message carries
 the book and the row's id only, no title or answer: the tab reads those with `tabs deck show`, which judges what it may
-read. Used by `routes/deck.py`, `routes/deck_operator.py` and `loops.py`.
+read (a notice that the operator saw or put back a change, or did a thing, names the card or the thing in its detail). Used by `routes/deck.py`, `routes/deck_operator.py` and `loops.py`.
 """
 from __future__ import annotations
 
@@ -41,6 +41,7 @@ SENTENCES = {
     NoticeKind.SEEN: "操作者があなたの変更『{detail}』(帳面 {book}) を見ました",
     NoticeKind.REVERTED: "操作者があなたの変更『{detail}』(帳面 {book}) を元へ戻しました",
     NoticeKind.CHECKED: "あなたが操作者に出した依頼 {item} (帳面 {book}) は、 確かめが当たったので機械が済にしました。 証拠: {detail}",
+    NoticeKind.DID: "操作者が『{detail}』をやったと押しました",
     NoticeKind.RECHECK: ("あなたが操作者に出した依頼 {item} (帳面 {book}) は、 期日 {detail} の翌日になっても開いたままです。 まだ要りますか。 "
                          "要らなければ閉じ (済か取りやめ)、 要るなら期日を直してください。 直るまで操作者の画面の札には「作った側が当て直し中」と出ます"),
 }
@@ -55,6 +56,7 @@ NOTED_SENTENCES = {
     NoticeKind.WITHDRAWN: "操作者が提案『{detail}』を取り下げた: {note}",
     NoticeKind.SEEN: "操作者が変更『{detail}』を見た: {note}",
     NoticeKind.REVERTED: "操作者が変更『{detail}』を戻した: {note}",
+    NoticeKind.DID: "操作者が『{detail}』をやったと押しました: {note}",
 }
 
 

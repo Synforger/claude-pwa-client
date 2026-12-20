@@ -13,9 +13,11 @@ from backend.deck.refused import Refused
 from backend.deck.rules import change_events
 from backend.deck.rules.approval_line import writer_words
 from backend.deck.rules.dates import parse_time
+from backend.deck.rules.operator_do import DoSpec, do_row
 from backend.deck.rules.question_rules import STATE_AFTER_ANSWER, answer_problems, ask_problems
 from backend.deck.rules.required_fields import is_blank, item_problems
 from backend.deck.service.change_result import ChangeResult
+from backend.deck.service.item_insert import checked_insert
 from backend.deck.store import event_log, item_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, EventKind, NoticeKind, State
@@ -52,11 +54,14 @@ def ask_item(database: DeckDatabase, writer: Writer, task_id: int, *, question: 
         return ChangeResult(after)
 
 
-def answer_question(database: DeckDatabase, writer: Writer, task_id: int, answer: str, *, at: str | None = None) -> ChangeResult:
+def answer_question(database: DeckDatabase, writer: Writer, task_id: int, answer: str, *, operator_does: DoSpec | None = None,
+                    at: str | None = None) -> ChangeResult:
     """Write the answer to the question of a task and put the task back to work: the answer is kept in the row, the wait, the question's day
     and the flag of a human's answer are taken off, and the state is `doing` again. The tab that asked is told.
-    The operator's own words a tab carries are kept in the line of the record. Raises `Refused` (`not_found`, `not_asking`,
-    `human_answer_required`, `not_the_asker`)."""
+    The operator's own words a tab carries are kept in the line of the record. With `operator_does` the answer also makes the do it describes under
+    the task, in the same transaction (the task does not wait for it: a task that waits on the operator would be a question again), with the writer's
+    tab as its counterpart. Raises `Refused` (`not_found`, `not_asking`, `human_answer_required`, `not_the_asker`, and what a new do is refused for:
+    `missing_field:due`, `missing_field:done_condition`, `invalid_date:due`, `invalid_check:<reason>`)."""
     now = database.stamp(at)
     with database.transaction() as connection:
         before, parent = _load(connection, task_id)
@@ -68,6 +73,8 @@ def answer_question(database: DeckDatabase, writer: Writer, task_id: int, answer
             state=STATE_AFTER_ANSWER, answer=answer, waiting_on=None, wait_condition=None, needs_human=False, question_due=None,
             start_actual=before.start_actual or (started.astimezone().date().isoformat() if started else None), updated_at=now)
         _write(connection, now, writer, before, after, parent)
+        if operator_does is not None:
+            checked_insert(connection, now, writer, do_row(after, operator_does, writer.id))
         return ChangeResult(after, _told(before, after))
 
 

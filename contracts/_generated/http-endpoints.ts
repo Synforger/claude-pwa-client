@@ -2581,6 +2581,14 @@ export interface PostDeckItemsBookItemAnswerRequest {
   operator_said?: boolean | null
   /** the words the operator answered with, quoted by the tab and found by the backend in the record of the conversation as the make door does (= `tabs deck answer --operator-quote`; a quote shorter than 3 characters only when it is a whole utterance); not found is 409 deck_refused `operator_quote_not_found` */
   operator_quote?: string | null
+  /** what the operator will do with their own hands after this answer (= `tabs deck answer --operator-does`): the title of a do made under the task in the same write as the answer; only on a task's question (`operator_does_only_on_a_task`), and it needs `does_due` and `does_done_condition` */
+  operator_does?: string | null
+  /** the day the do is due (= `--due`) */
+  does_due?: string | null
+  /** what makes the do done (= `--done-condition`) */
+  does_done_condition?: string | null
+  /** how the machine sees the do is done (= `--check "<kind> <arguments>"`, the `done_check` of a request) */
+  does_check?: string | null
 }
 
 /** POST /deck/items/{book}/{item}/answer response */
@@ -3624,6 +3632,8 @@ export interface GetDeckOperatorYourTurnResponse {
           title: string
           due?: string | null
         })[]
+      /** what the row asks of the operator: `question` (a task that waits on them, or a request that holds a recommendation: they answer it) or `do` (a request with no recommendation: they do it with their own hands and press "did it"); a row of an older machine carries none and is a question unless it is a request with no recommendation */
+      kind?: "question" | "do"
       /** true when the tab that made this request is checking whether it is still needed: the request is open past its due day and that tab was asked once for that due day (`recheck` line of the record); the screen marks the card "the maker is checking" and keeps the row in the list. False when the due day was moved, or for a row that is not a request */
       recheck?: boolean
       /** the last line of the operator's own (their answer, a sentence with a decision, words a tab carried with `--operator-said`) in the record of the row and of the row above it, read by Deck: when, and the words (the whole sentence; the screen shortens it); null when the operator has not touched it */
@@ -3726,6 +3736,101 @@ export interface GetDeckOperatorYourTurnResponse {
           /** the row's owner (a tier id for a project) */
           owner?: string | null
         })[]
+      /** the dos that stand under the answered task and are not closed (what the operator still does after this answer), in the order they were made */
+      dos?: ({
+          id: number
+          title: string
+          state: string
+        })[]
+    })[]
+  /** the rows the operator asked for (they keep the words of the request, `request_text`) that were done by someone else within the last 14 days and that the operator has not marked seen, newest first (the screen shows them in the watch group of your turn; seeing one takes it off) */
+  news: ({
+      /** the line of the record that moved the row to done: what the operator marks seen (`POST /deck/operator/changes/seen`), as for a change */
+      event_id: number
+      at: string
+      /** the tab that closed the row */
+      writer_id: string
+      item: {
+        id: number
+        book: string
+        level: "milestone" | "goal" | "project" | "task" | "subtask"
+        parent_id?: number | null
+        title: string
+        description?: string | null
+        purpose?: string | null
+        /** the tier id of the tab that owns a project */
+        owner?: string | null
+        /** `operator`, a tier id or a person's name */
+        assignee?: string | null
+        /** of a row of the operator's, or of a task that waits on the operator: the tab that holds the question, talks with the operator and writes the answer */
+        counterpart_tab?: string | null
+        waiting_on?: string | null
+        wait_condition?: string | null
+        deliverable?: string | null
+        done_condition?: string | null
+        done_evidence?: string | null
+        state: "provisional" | "todo" | "doing" | "waiting" | "someday" | "done" | "cancelled"
+        cancel_reason?: string | null
+        /** YYYY-MM-DD */
+        start_planned?: string | null
+        /** YYYY-MM-DD */
+        start_actual?: string | null
+        /** YYYY-MM-DD */
+        due?: string | null
+        /** YYYY-MM-DD */
+        deadline?: string | null
+        deadline_with?: string | null
+        health?: "on_track" | "at_risk" | "late" | null
+        /** the place among the rows of the same parent */
+        position: number
+        estimate_head_pct?: number | null
+        estimate_children_pct?: number | null
+        estimate_hours?: number | null
+        actual_head_pct?: number | null
+        actual_children_pct?: number | null
+        actual_hours?: number | null
+        needs_human?: boolean
+        conclusion?: string | null
+        recommendation?: string | null
+        candidates?: string[]
+        answer?: string | null
+        permanent_key?: string | null
+        source_name?: string | null
+        source_id?: string | null
+        created_at?: string
+        updated_at?: string
+        /** the first words of a request as they were said: written when the row is made and never changed after (`request_text_fixed`); null for a row made without it */
+        request_text?: string | null
+        /** the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none */
+        next_step?: string | null
+        /** where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none */
+        work_path?: string | null
+        /** YYYY-MM-DD: the day the question a task waits on (`waiting_on` operator) is to be answered by; written by `tabs deck ask --due` and emptied by the answer (no other write sets it); the task's own `due` is not moved by it; null for a row that asks nothing */
+        question_due?: string | null
+        /** how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (judged over the repository's own references, the network is never asked) (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none */
+        done_check?: string | null
+        /** what happened since the operator last touched the question and why it is asked again (1 to 3 lines); written by `tabs deck ask` (`--since-last`), null for a row that asks none and for a question asked before it was kept */
+        since_last?: string | null
+        /** how things stand now, in words the operator reads; written by `tabs deck ask` (`--now`), null as `since_last` is */
+        now_state?: string | null
+        /** for each candidate, in the order of `candidates`, what the operator would see happen if they chose it; written by `tabs deck ask` (`--outcome`), empty as `since_last` is null */
+        outcomes?: string[]
+        /** only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold */
+        held_by?: ("assignee" | "owner")[]
+        labels: string[]
+        /** the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale */
+        marks: string[]
+        /** the place in the one order of what to do (0 first); null for a row the order leaves out (a goal, a project, a closed or someday row) */
+        rank?: number | null
+        /** when the record last moved the row into done (the time of that line, not `updated_at`, which any later change moves); null for a row that is not done */
+        done_at?: string | null
+        /** only in a row of another machine's Deck that the screen's `GET /deck/operator/your-turn` and `GET /deck/operator/items` carry: the machine it is kept on, as this machine's configuration names it (a row of this machine has none) */
+        machine?: string
+        /** only with `machine`: the page of the row in the other machine's client (`<url>/?deck=item&book=<book>&id=<id>`), which the screen opens for "open there" */
+        open_url?: string
+        /** only with `machine`: the page that takes the operator to the row's conversation in the other machine's client (`<url>/?deck=talk&book=<book>&id=<id>&title=<title>`), which the screen opens for "Talk ›"; that client asks its own backend which tab holds the row */
+        talk_url?: string
+      }
     })[]
   /** what the tabs put forward for the operator to decide: a bundle for each tab and name, with its live entries (a row that is still provisional, a change not decided yet); a bundle with nothing left is not here */
   proposals: ({
@@ -3874,7 +3979,7 @@ export interface GetDeckOperatorYourTurnResponse {
     })[]
   /** how many sittings the changes a tab made on its own and the operator has not seen make (one for each tab and day: the pairs of `writer_id` and the day on this machine of `at` (the time moved to the machine's own zone, as the name of a bundle is) over `GET /deck/operator/changes`) */
   changed_count: number
-  /** how many things wait on this machine: its rows in `open`, the bundles in `proposals` that have no entry with `problems` and the sittings in `changed_count` (the number on the screen's band; the other machines' rows are not counted) */
+  /** how many things wait on this machine: its rows in `open`, the bundles in `proposals` that have no entry with `problems`, the sittings in `changed_count` and the rows in `news` (the number on the screen's band; the other machines' rows are not counted) */
   count: number
   /** by the name of every declared book of this machine: `company` for a book that declares a boundary, `personal` for one that declares none (the screen splits the rows and the proposals by it; every row of another machine is of a book with no boundary, so personal) */
   book_kinds: Record<string, "company" | "personal">

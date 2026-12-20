@@ -8,13 +8,12 @@ import json
 
 from backend.deck.doors import deck_feed, deck_wake
 from backend.routes import unified_stream as us
-from backend.tests.deck.deck_env import deck_env, make_tree  # noqa: F401
+from backend.tests.deck.deck_env import ask_decision, deck_env, make_tree  # noqa: F401
 
 
 def _ask(env, ids) -> int:
-    return env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {
-        "level": "subtask", "parent_id": ids["task"], "title": "Secret title", "assignee": "operator", "due": "2099-12-01",
-        "recommendation": "yes", "candidates": ["yes", "no"], "done_condition": "decided"}}).json()["item"]["id"]
+    return ask_decision(env, {"title": "Secret title", "due": "2099-12-01", "recommendation": "yes", "candidates": ["yes", "no"], "done_condition": "decided"},
+                        under=ids["task"]).json()["item"]["id"]
 
 
 def test_the_picture_gives_a_revision_for_each_declared_book_and_how_many_rows_wait_for_the_operator(deck_env) -> None:

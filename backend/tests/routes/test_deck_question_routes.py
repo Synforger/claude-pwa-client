@@ -197,3 +197,34 @@ def test_a_question_is_kept_with_its_form_and_written_again_with_rewrite_by_its_
     again = _ask(deck_env, ids["task"], rewrite=True, since_last="It waited since Wednesday.")
     assert again.status_code == 200 and again.json()["item"]["since_last"] == "It waited since Wednesday."
     assert deck_env.client.post(f"/deck/items/personal/{ids['goal']}/ask", json={"tab": "ses_deck", **ASK, "rewrite": True}).status_code == 409
+
+
+def test_an_answer_with_operator_does_makes_the_do_under_the_task_in_the_same_write_and_refuses_both_when_the_do_is_bare(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "I will do it at home")
+    _ask(deck_env, ids["task"])
+    answer = f"/deck/items/personal/{ids['task']}/answer"
+    bare = deck_env.client.post(answer, json={"tab": "ses_deck", "answer": "at home", "operator_said": True, "operator_does": "Make the key again"})
+    assert _error(bare) == (400, "deck_refused") and sorted(_codes(bare)) == ["missing_field:done_condition", "missing_field:due"]
+    assert _item(deck_env, ids["task"])["state"] == "waiting"
+    made = deck_env.client.post(answer, json={"tab": "ses_deck", "answer": "at home", "operator_said": True, "operator_does": "Make the key again",
+                                              "does_due": "2099-12-05", "does_done_condition": "The key works"})
+    assert made.status_code == 200 and made.json()["item"]["state"] == "doing"
+    turn = deck_env.screen.get("/deck/operator/your-turn").json()
+    ((entry),) = turn["open"]
+    assert (entry["kind"], entry["item"]["title"], entry["item"]["counterpart_tab"], entry["item"]["recommendation"]) == ("do", "Make the key again", "ses_deck", None)
+    assert [row["title"] for row in turn["answered"][0]["dos"]] == ["Make the key again"]
+
+
+def test_a_request_for_the_operator_made_by_a_tab_with_a_recommendation_or_candidates_is_refused_as_a_question_and_a_do_is_closed_on_their_words(deck_env, monkeypatch):
+    ids = make_tree(deck_env)
+    fields = {"level": "subtask", "parent_id": ids["task"], "title": "Make the key", "assignee": "operator", "due": "2099-12-01", "done_condition": "The key works"}
+    refused = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": {**fields, "recommendation": "yes", "candidates": ["yes", "no"]}})
+    assert _error(refused) == (400, "deck_refused") and _codes(refused) == ["operator_request_is_a_do"]
+    row = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": fields}).json()["item"]["id"]
+    state = f"/deck/items/personal/{row}/state"
+    bare = deck_env.client.post(state, json={"tab": "ses_deck", "to": "done"})
+    assert _error(bare) == (403, "deck_refused") and _codes(bare) == ["operator_words_required:do"]
+    monkeypatch.setattr("backend.routes.deck.operator_words_of", lambda tab: "I did it")
+    closed = deck_env.client.post(state, json={"tab": "ses_deck", "to": "done", "operator_said": True})
+    assert closed.status_code == 200 and closed.json()["item"]["state"] == "done"

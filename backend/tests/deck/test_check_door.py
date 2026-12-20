@@ -11,8 +11,8 @@ from backend.tests.deck.deck_env import deck_env, make_tree, wait_for  # noqa: F
 
 
 def _request(deck_env, ids: dict, **fields) -> int:
-    body = {"level": "subtask", "parent_id": ids["task"], "title": "Stop the VM", "assignee": "operator", "due": "2099-12-10", "recommendation": "stop it",
-            "candidates": ["stop it", "keep it"], "done_condition": "the VM is stopped", **fields}
+    body = {"level": "subtask", "parent_id": ids["task"], "title": "Stop the VM", "assignee": "operator", "due": "2099-12-10",
+            "done_condition": "the VM is stopped", **fields}
     made = deck_env.client.post("/deck/items", json={"tab": "ses_deck", "book": "personal", "fields": body})
     assert made.status_code == 200, made.text
     return made.json()["item"]["id"]

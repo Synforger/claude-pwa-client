@@ -23,17 +23,18 @@ export function tierOfRow(item, tabs = {}, path = []) {
 }
 
 /**
- * @param {{ open: object[], answered: object[], proposals: object[] }} turn what "your turn" holds
+ * @param {{ open: object[], answered: object[], proposals: object[], news: object[] }} turn what "your turn" holds
  * @param {object[]} changes the lines of the record the operator has not looked at
  * @param {{ split: import('./splitScope.js').Split, kinds: Record<string, string>, names: string[], scope: (import('./tierId.js').Tier & { only: boolean }) | null, tabs: Record<string, object> }} cut
  *   `kinds` is each book's kind (deckState), `scope` the tier the split's third step names (null for "all"), `tabs` the tabs by id
- * @returns {{ open: object[], answered: object[], proposals: object[], changes: object[] }}
+ * @returns {{ open: object[], answered: object[], proposals: object[], news: object[], changes: object[] }}
  */
 export function splitTurn(turn, changes, { split, kinds, names, scope, tabs }) {
   const byTier = (tier) => !scope || isInScope(tier, scope)
   const entryStays = (entry) => rowStays(split, { machine: entry.item.machine || null, kind: kinds[entry.item.book] }, names) && byTier(tierOfRow(entry.item, tabs, entry.path))
   const bundleStays = (bundle) => rowStays(split, { machine: bundle.machine || null, kind: kinds[bundle.book] }, names) && byTier(parseTierId(bundle.tier))
+  const newsStays = (line) => rowStays(split, { machine: line.item.machine || null, kind: kinds[line.item.book] }, names) && byTier(tierOfRow(line.item, tabs))
   const lineStays = (line) => rowStays(split, { kind: kinds[line.book] }, names) && byTier(tierOfRow(line.item, tabs))
   if (split.machine === ALL && split.kind === ALL && !scope) return { ...turn, changes }
-  return { open: turn.open.filter(entryStays), answered: turn.answered.filter(entryStays), proposals: turn.proposals.filter(bundleStays), changes: changes.filter(lineStays) }
+  return { open: turn.open.filter(entryStays), answered: turn.answered.filter(entryStays), proposals: turn.proposals.filter(bundleStays), news: (turn.news ?? []).filter(newsStays), changes: changes.filter(lineStays) }
 }

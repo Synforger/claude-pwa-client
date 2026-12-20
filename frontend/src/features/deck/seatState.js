@@ -1,5 +1,5 @@
 // What the operator chose in the seats of the Deck screen, kept above the seats so that a seat opened again shows what was chosen in it:
-// the seat that stands open (and, in the your-turn seat, whether the questions or the proposals show), which a row of a list can move to;
+// the seat that stands open (and, in the your-turn seat, which of its four groups shows), which a row of a list can move to;
 // in the task seat the view (list, kanban or gantt); in the calendar seat the view (month, week or today);
 // and whether the 7-day outlook band stands open over both. Kept in the window only (`windowOnlyGet`): a reload of the window comes back to
 // what it had chosen, and a window opened new starts from the first words. What the "Display"
@@ -19,9 +19,12 @@ export const GANTT = 'gantt'
 export const WEEK = 'week'
 export const MONTH = 'month'
 export const TODAY = 'today'
-/** The two things the your-turn seat switches between. */
+/** The four groups the your-turn seat switches between: what to answer, what to do, what to pass or take back, and what to look at. */
 export const TURN_QUESTIONS = 'questions'
+export const TURN_DOS = 'dos'
 export const TURN_PROPOSALS = 'proposals'
+export const TURN_WATCH = 'watch'
+export const TURN_VIEWS = [TURN_QUESTIONS, TURN_DOS, TURN_PROPOSALS, TURN_WATCH]
 
 const INITIAL = { pane: FIRST_PANE, turnView: TURN_QUESTIONS, taskView: LIST, calendarView: WEEK, outlookOpen: true }
 
@@ -35,7 +38,7 @@ function remembered() {
   if (!saved || typeof saved !== 'object') return INITIAL
   return {
     pane: isOneOf(PANES.map((pane) => pane.id), saved.pane) ? saved.pane : INITIAL.pane,
-    turnView: isOneOf([TURN_QUESTIONS, TURN_PROPOSALS], saved.turnView) ? saved.turnView : INITIAL.turnView,
+    turnView: isOneOf(TURN_VIEWS, saved.turnView) ? saved.turnView : INITIAL.turnView,
     taskView: isOneOf([LIST, KANBAN, GANTT], saved.taskView) ? saved.taskView : INITIAL.taskView,
     calendarView: isOneOf([WEEK, MONTH, TODAY], saved.calendarView) ? saved.calendarView : INITIAL.calendarView,
     outlookOpen: typeof saved.outlookOpen === 'boolean' ? saved.outlookOpen : INITIAL.outlookOpen,

@@ -22,6 +22,7 @@ from backend.deck.doors.tier_id import split_tier_id
 from backend.deck.item import Item
 from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
+from backend.deck.rules.operator_do import is_open_do
 from backend.deck.rules.question_rules import is_open_question
 from backend.deck.vocabulary import Level
 
@@ -36,7 +37,7 @@ async def open_row_conversation(declaration: BookDeclaration, database: DeckData
         return {**await tab_opener.open_tab(item.counterpart_tab), "taken_over": False}
     source = await _holder_tab(declaration, database, item)
     opened = await tab_opener.open_tab(source)
-    if not is_open_question(item):
+    if not (is_open_question(item) or is_open_do(item)):
         return {**opened, "taken_over": False}
     await asyncio.to_thread(item_service.update_item, database, OPERATOR_WRITER, item_id, {"counterpart_tab": source})
     return {**opened, "taken_over": True}

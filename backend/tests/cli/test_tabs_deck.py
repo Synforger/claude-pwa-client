@@ -80,6 +80,12 @@ def test_the_words_of_a_proposal_make_the_calls_of_the_proposal_doors() -> None:
     assert plan("proposals", "--book", "personal") == ("GET", "/deck/proposals?tab=ses_a&book=personal", None)
     assert plan("decide", "4", "--operator-said") == ("POST", "/deck/proposals/{book}/4/decide", {"tab": "ses_a", "operator_said": True})
     assert plan("answer", "5", "yes", "--operator-quote", "go with it")[2] == {"tab": "ses_a", "answer": "yes", "operator_quote": "go with it"}
+    assert plan("answer", "5", "later", "--operator-said", "--operator-does", "Make the key", "--due", "2026-12-25", "--done-condition", "The key works",
+                "--check", "port_closed 8443")[2] == {"tab": "ses_a", "answer": "later", "operator_said": True, "operator_does": "Make the key", "does_due": "2026-12-25",
+                                                       "does_done_condition": "The key works", "does_check": "port_closed 8443"}
+    for words in (("--operator-does", "Make the key", "--due", "2026-12-25"), ("--due", "2026-12-25", "--done-condition", "x"), ("--operator-does", "Make the key")):
+        with pytest.raises(BadWords):
+            plan("answer", "5", "later", *words)
     assert plan("decide", "4", "--book", "personal", "--operator-quote", "go with the recommendations") == (
         "POST", "/deck/proposals/personal/4/decide", {"tab": "ses_a", "operator_quote": "go with the recommendations"})
     assert plan("decide", "4", "--entry", "9", "--operator-said") == ("POST", "/deck/proposals/{book}/4/entries/9/confirm", {"tab": "ses_a", "operator_said": True})

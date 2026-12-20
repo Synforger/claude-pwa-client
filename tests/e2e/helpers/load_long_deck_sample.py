@@ -5,7 +5,7 @@ of Deck lets its content out of its frame (`scenarios/_golden/deck-no-overflow.s
 
 Every name here is made up. A title runs to 60 characters (once with no break a line could take), a tier is four names of 20 characters,
 a label, a reason, a condition and a candidate are as long. Rows of every kind a screen draws are in it: a goal over two projects, tasks in
-each state, a subtask that waits for the operator with its candidates, an answered one, a proposal of a tab (a row put forward and a
+each state, a subtask that waits for the operator with its candidates, an answered one, two things for the operator to do, a row they asked for that is done, a proposal of a tab (a row put forward and a
 change put forward), changes of a tab the operator has not seen, a task with a day and a deadline, and the events of a calendar around
 today. A notebook that already has rows is left as it is.
 """
@@ -101,6 +101,14 @@ def build_long_sample(database: DeckDatabase) -> None:
     answered = make(TAB, level=Level.SUBTASK, parent_id=todo, title=LONG_TITLE, assignee=OPERATOR, counterpart_tab="tab-long",
                     due=_day(-1), recommendation=LONG_TEXT, candidates=(LONG_TEXT, "short"), done_condition=LONG_TEXT)
     item_service.answer_item(database, OPERATOR_WRITER, answered, LONG_TEXT)
+    for title, due in ((LONG_TITLE, 1), (UNBROKEN_TITLE, 3)):
+        make(TAB, level=Level.SUBTASK, parent_id=todo, title=title, assignee=OPERATOR, counterpart_tab="tab-long", needs_human=title == UNBROKEN_TITLE,
+             due=_day(due), done_condition=LONG_TEXT)
+    asked_for = make(TAB, level=Level.TASK, parent_id=other, title=LONG_TITLE, assignee=TIER, done_condition=LONG_TEXT, due=_day(-1), request_text=LONG_TEXT,
+                     estimate_hours=2.0, estimate_head_pct=1.0, estimate_children_pct=1.0)
+    item_service.start_item(database, TAB, asked_for, "session-asked")
+    item_service.record_actual(database, TAB, asked_for, head_pct=1.0, children_pct=1.0, hours=2.0)
+    item_service.move_state(database, TAB, asked_for, State.DONE, evidence=LONG_TEXT)
     # A tab rewrites the words of tasks it made itself: the operator is told of each, as a change to look at.
     for item_id, changes in ((unbroken, {"title": RENAMED_TITLE, "done_condition": REWORDED_TEXT}), (waiting, {"done_condition": REWORDED_TEXT}),
                              (doing, {"title": RENAMED_TITLE})):

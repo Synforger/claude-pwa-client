@@ -1,6 +1,8 @@
-// The switch of the your-turn screen: the questions that wait for the operator, or the proposals the tabs put forward, each with its count.
+// The switch of the your-turn screen: the four groups of what the operator does here (questions to answer, things to do, proposals to decide, and things to look at), each with its count.
 
-const VIEWS = ['questions', 'proposals']
+import { TURN_VIEWS } from './seatState.js'
+
+const VIEWS = TURN_VIEWS
 
 /** @param {{ view: string, onChange: (view: string) => void, counts: Record<string, number>, t: Function }} props */
 export default function YourTurnSwitch({ view, onChange, counts, t }) {

@@ -15,6 +15,7 @@ from __future__ import annotations
 from typing import Sequence
 
 from backend.deck.item import Item
+from backend.deck.rules.operator_do import is_operator_do
 from backend.deck.rules.required_fields import entry_value_problems, is_blank, item_problems
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, State
 from backend.deck.writer import Writer
@@ -65,8 +66,11 @@ def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]
         return ["operator_only:confirm_provisional"]
     if after.state is State.DONE and before.needs_human and not writer.answers_human_row and not writer.is_check:
         return ["human_answer_required"]
-    if after.state is State.DONE and not writer.is_human and not writer.is_check and not _may_close(before, writer):
-        return [f"not_the_closer:{before.level.value}"]
+    if after.state is State.DONE and not writer.is_human and not writer.is_check:
+        if not _may_close(before, writer):
+            return [f"not_the_closer:{before.level.value}"]
+        if is_operator_do(before) and not writer.answers_for_human:
+            return ["operator_words_required:do"]
     if before.level is Level.GOAL and after.state in CLOSED_STATES and before.state is not State.PROVISIONAL and not writer.is_human:
         return ["operator_only:close_goal"]
     return []
