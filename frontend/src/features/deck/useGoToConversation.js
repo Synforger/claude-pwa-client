@@ -1,7 +1,6 @@
 // The way of a row of "your turn" to its conversation. A row of the operator's has one door, `POST /deck/operator/items/{book}/{item}/conversation`: no fork is made,
 // the door answers with the tab that asked the question (the tab of the tier that holds the row when that tab is gone), which is started in the background when it sleeps.
-// The screen keeps which row the operator came about (`questionTalk.js`), so that the band at the top of the conversation says what the talk is about from the moment the
-// screen moves. A proposal has one door too, `POST /deck/operator/proposals/{book}/{proposal}/conversation`, and a card of a change has none of its
+// A proposal has one door too, `POST /deck/operator/proposals/{book}/{proposal}/conversation`, and a card of a change has none of its
 // own: they go to the tab that put it forward, a tab that sleeps being opened first (`POST /deck/operator/tabs/{tab}/open`). The cards
 // show the button only while that tab is alive (the backend's `tab_alive` and `writer_alive`), so a gone tab is never gone to. Each door answers with the tab at once, and the screen moves to it without waiting for its claude, which starts in
 // the background (the tab says `waking` in the overview, and `TabWakingNote` says so in the conversation). The sentence for the field of the conversation
@@ -16,7 +15,6 @@ import { getSnapshot as getSessionsSnapshot, selectTab } from '../../state/sessi
 import { refetchFromBackend } from '../session-drawer/useSessions.js'
 import { setOverlay } from '../../state/ui.js'
 import { DeckApiError, postOpenProposalConversation, postOpenRowConversation, postOpenTab } from './deckApi.js'
-import { setQuestionTalk } from './questionTalk.js'
 import { needsOpening } from './yourTurnRow.js'
 
 /** Whether the screen's list has the tab (a conversation the screen has no row for cannot be shown). */
@@ -31,7 +29,7 @@ export function moveToConversation(sid) {
 /**
  * Go to the conversation of a row, as the "Talk ›" of the row does, without the row on this screen: the page `?deck=talk&book=&id=&title=` of a client is what another machine's
  * screen opens for a row kept here. The door chooses the tab (the one that asked, woken when asleep, else the tab of the tier that holds the row), the screen moves to it, and the
- * band of the question and the field of the conversation say what the talk is about (`title` is optional). A failure leaves the screen where it is and is returned.
+ * field of the conversation says what the talk is about (`title` is optional). A failure leaves the screen where it is and is returned.
  * @param {{ book: string, id: number, title?: string }} row
  * @returns {Promise<DeckApiError | null>} null when the screen moved
  */
@@ -41,7 +39,6 @@ export async function openRowTalk({ book, id, title = '' }) {
     if (!listHas(opened.tab)) await refetchFromBackend()
     setPrefill(opened.tab, title ? tRaw('deck.talk_prefill_question', { title }) : '')
     moveToConversation(opened.tab)
-    setQuestionTalk(opened.tab, book, id)
     return null
   } catch (caught) {
     return caught instanceof DeckApiError ? caught : new DeckApiError('network', '', 0)
@@ -111,8 +108,6 @@ export function useGoToConversation(counterpart, row = null, proposal = null, pr
     // written before the screen moves, so that the field of the conversation has it when it appears
     setPrefill(target, prefill)
     moveToConversation(target)
-    // after the move: the band forgets the row when the screen leaves the tab, and the screen is in the tab now
-    if (viaRow) setQuestionTalk(target, book, rowId)
   }, [id, opens, viaRow, book, rowId, viaProposal, proposalBook, proposalId, prefill])
 
   return { go: id || viaRow || viaProposal ? go : null, opening, error }

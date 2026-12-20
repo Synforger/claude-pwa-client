@@ -18,7 +18,6 @@ import { DeckApiError } from '../../../src/features/deck/deckApi.js'
 import { applyDeckFrame, getSnapshot as getDeckSnapshot, resetDeck } from '../../../src/features/deck/deckState.js'
 import { getSnapshot as getPrefills } from '../../../src/state/inputPrefill.js'
 import { getSnapshot as getSessionsSnapshot, setActiveId, setSessions } from '../../../src/state/sessions.js'
-import { clearQuestionTalk, getSnapshot as getQuestionTalk } from '../../../src/features/deck/questionTalk.js'
 import { getSnapshot as getUiSnapshot, setOverlay } from '../../../src/state/ui.js'
 import { WAITING, realYourTurn } from './sampleRealBoard.js'
 import { PROPOSAL_BOARD } from './sampleProposalBoard.js'
@@ -283,15 +282,13 @@ describe('going to the conversation', () => {
     expect(getUiSnapshot().overlays.deck).toBe(false)
   })
 
-  it('writes the question\'s sentence in the input field of the tab it moves to and keeps which question the talk is about, and makes no fork', async () => {
+  it('writes the question\'s sentence in the input field of the tab it moves to, and makes no fork', async () => {
     act(() => setOverlay('deck', true))
     await show()
     fireEvent.click(part(rowOf('Where do the books live?'), 'deck-row-go'))
     await waitFor(() => expect(getSessionsSnapshot().activeId).toBe('tab-deck'))
     expect(getPrefills()['tab-deck']).toBe("About the question 'Where do the books live?': ")
-    expect(getQuestionTalk()).toEqual({ tab: 'tab-deck', mark: 'personal:13' })
     expect(getSessionsSnapshot().sessions.map((session) => session.id)).toEqual(['tab-deck', 'tab-other'])
-    act(() => clearQuestionTalk())
   })
 
   it('goes through the row to the tab that holds it when the row\'s own tab is gone from the list, and moves to that tab', async () => {

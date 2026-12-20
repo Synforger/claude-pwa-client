@@ -16,7 +16,6 @@ vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ..
 import TabWakingNote from '../../../src/features/deck/TabWakingNote.jsx'
 import { useGoToConversation } from '../../../src/features/deck/useGoToConversation.js'
 import { wakeOf } from '../../../src/features/deck/useTabWake.js'
-import { clearQuestionTalk, getSnapshot as getQuestionTalk } from '../../../src/features/deck/questionTalk.js'
 import { getSnapshot as getPrefills } from '../../../src/state/inputPrefill.js'
 import { getSnapshot, setActiveId, setSessions } from '../../../src/state/sessions.js'
 import { setOverlay } from '../../../src/state/ui.js'
@@ -62,15 +61,13 @@ describe('the line of a tab being started', () => {
 })
 
 describe('the press of "Talk ›"', () => {
-  it('moves the screen to the tab the door of the row answered with and keeps the row the talk is about', async () => {
+  it('moves the screen to the tab the door of the row answered with', async () => {
     api.postOpenRowConversation.mockResolvedValue({ ok: true, tab: 'tab-a', title: 'a', was: 'asleep', opened: true, fork: false, taken_over: false })
     act(() => setOverlay('deck', true))
     const { result } = renderHook(() => useGoToConversation({ id: 'tab-a', name: 'a', kind: 'tab', asleep: true }, { book: 'personal', id: 7 }))
     await act(async () => { await result.current.go() })
     expect(getSnapshot().activeId).toBe('tab-a')
-    expect(getQuestionTalk()).toEqual({ tab: 'tab-a', mark: 'personal:7' })
     expect(result.current.error).toBeNull()
-    act(() => clearQuestionTalk())
   })
 
   it('moves to the tab that put a proposal forward, whose door answers with that tab and no fork', async () => {
@@ -90,7 +87,6 @@ describe('the press of "Talk ›"', () => {
     const question = renderHook(() => useGoToConversation({ id: 'tab-a', name: 'a', kind: 'tab', asleep: false }, { book: 'personal', id: 7 }, null, '問い『色』について: '))
     await act(async () => { await question.result.current.go() })
     expect(getPrefills()['tab-a']).toBe('問い『色』について: ')
-    act(() => clearQuestionTalk())
   })
 
   it('keeps the screen where it is and gives the reason when the door refuses', async () => {
