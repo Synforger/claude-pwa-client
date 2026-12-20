@@ -78,10 +78,10 @@
                                              state moves (the number, the parent, the title, the condition, the dates, the assignee and the record stay), and
                                              the entry keeps the state the row was in, which confirming writes back (a `doing` row does not fall to `todo`);
                                              withdrawing the bundle restores it. It runs only on the operator's words (without them it is refused as
-                                             needs_approval:back_to_provisional). A tab puts back the rows it holds (its assignee's or owner's tier; a goal
-                                             any tab); a done or cancelled row, a standing row and a row of another tier refuse the whole call, naming every row
-                                             and code. A row that is provisional already and an open question of the operator's (it stays on their turn
-                                             with its due day) are left as they are and told
+                                             needs_approval:back_to_provisional). A tab that carries the operator's words puts back the rows of any tier
+                                             whose book it reads, each into the bundle of the tier that holds it (same name and texts); a done or cancelled row and a standing row refuse the
+                                             whole call, naming every row and code. A row that is provisional already and a question put by `ask` (it stays on the operator's turn
+                                             with its due day) are left as they are and told; a request assigned to the operator goes back
     tabs deck actual <id> [--head-pct %] [--children-pct %] [--hours H]
     tabs deck link <id> depends|related|duplicate <other id> | --external <book>   /   unlink <line id>
     tabs deck label <id> <name>  /  unlabel <id> <name>  /  reorder <parent id|root> <child ids in the new order>

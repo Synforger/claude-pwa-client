@@ -2721,8 +2721,10 @@ export interface PostDeckProposalsBookProvisionalRequest {
 /** POST /deck/proposals/{book}/provisional response */
 export interface PostDeckProposalsBookProvisionalResponse {
   ok: boolean
-  /** the id of the proposal the rows went into; null when none moved */
+  /** the id of the first proposal the rows went into (the only one when the rows are of one tier); null when none moved */
   proposal?: number | null
+  /** the ids of the proposals the rows went into, one for each tier that holds rows among them (the same name and three texts in each); empty when none moved */
+  proposals: number[]
   /** the rows that were put back */
   moved: number[]
   /** the rows that were provisional already (left as they are) */

@@ -2884,7 +2884,7 @@ endpoints:
 
   - method: POST
     path: /deck/proposals/{book}/provisional
-    description: "a tab puts open rows (todo, doing, waiting, someday) back to provisional on the operator's own words, many at once, into one proposal: only their state moves (= `tabs deck provisional <id>... --proposal <name> --summary ... --reason ... --context ... --operator-quote <words>|--operator-said`)"
+    description: "a tab puts open rows (todo, doing, waiting, someday) back to provisional on the operator's own words, many at once, into one proposal for each tier that holds rows: only their state moves (= `tabs deck provisional <id>... --proposal <name> --summary ... --reason ... --context ... --operator-quote <words>|--operator-said`)"
     request_body:
       type: object
       properties:
@@ -2902,17 +2902,19 @@ endpoints:
       type: object
       properties:
         ok:       { type: boolean }
-        proposal: { type: integer, nullable: true, description: "the id of the proposal the rows went into; null when none moved" }
+        proposal: { type: integer, nullable: true, description: "the id of the first proposal the rows went into (the only one when the rows are of one tier); null when none moved" }
+        proposals: { type: array, items: { type: integer }, description: "the ids of the proposals the rows went into, one for each tier that holds rows among them (the same name and three texts in each); empty when none moved" }
         moved:    { type: array, items: { type: integer }, description: "the rows that were put back" }
         already:  { type: array, items: { type: integer }, description: "the rows that were provisional already (left as they are)" }
         kept:     { type: array, items: { type: integer }, description: "the open questions of the operator's (a task that waits on them, a request made for them): they stay on the operator's turn with their due days, not put back" }
-      required: [ok, proposal, moved, already, kept]
+      required: [ok, proposal, proposals, moved, already, kept]
     response_kind: json
     auth: localhost
     caller: agent
     invariants:
       - "a write with neither operator_said nor operator_quote is 403 deck_refused needs_approval:back_to_provisional and nothing is written"
-      - "one transaction: a row that is refused (closed or a standing row: `back_row_closed`, `permanent_cannot_go_back`; a row the tab's tier does not hold, by assignee or owner, a goal being any tab's: `not_your_row:back_to_provisional`; no such row: not_found) makes the whole call a refusal that names every row of every code, and nothing moves"
+      - "one transaction: a row that is refused (closed or a standing row: `back_row_closed`, `permanent_cannot_go_back`; no such row: not_found) makes the whole call a refusal that names every row of every code, and nothing moves"
+      - "the operator's words are the whole permission: a tab that carries them puts back the rows of any tier whose book it reads (it need not hold the row); each row goes into the bundle of the tier that holds it (a project's owner, a task's assignee, else its owner; the tab's own tier for a goal and for a row no tier holds), under the same name and three texts, and the record of the row keeps the tier of the tab that put it back and the operator's words"
       - "only the state moves: the number, the parent, the title, the condition, the dates, the assignee and the record stay, and the record gets a line that says it went back; the entry of the proposal keeps the state the row was in, which confirming (the operator's, or `tabs deck decide`) writes back, and withdrawing the proposal restores"
       - "a row that was in an earlier proposal is in the new one only; a new bundle is made only with its summary, reason and context (the same three codes as the rows door)"
     implementation: backend/routes/deck.py

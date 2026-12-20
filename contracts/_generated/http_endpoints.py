@@ -1286,7 +1286,8 @@ class PostDeckProposalsBookProvisionalResponse(BaseModel):
     """POST /deck/proposals/{book}/provisional response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    proposal: Optional[int] = None  # the id of the proposal the rows went into; null when none moved
+    proposal: Optional[int] = None  # the id of the first proposal the rows went into (the only one when the rows are of one tier); null when none moved
+    proposals: list[int]  # the ids of the proposals the rows went into, one for each tier that holds rows among them (the same name and three texts in each); empty when none moved
     moved: list[int]  # the rows that were put back
     already: list[int]  # the rows that were provisional already (left as they are)
     kept: list[int]  # the open questions of the operator's (a task that waits on them, a request made for them): they stay on the operator's turn with their due days, not put back
