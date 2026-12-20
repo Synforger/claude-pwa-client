@@ -13,7 +13,10 @@ import YourTurn from '../../../src/features/deck/YourTurn.jsx'
 import { applyDeckFrame, resetDeck } from '../../../src/features/deck/deckState.js'
 import { resetBoard } from '../../../src/features/deck/boardState.js'
 import { resetSeats } from '../../../src/features/deck/seatState.js'
-import { TURN_PEER_ASLEEP, TURN_PEER_STOPPED, TURN_WITH_PEER, talkPageOf } from './samplePeers.js'
+import { chooseSort, resetSort } from '../../../src/features/deck/sortState.js'
+import { ITEMS_WITH_PEER, TURN_PEER_ASLEEP, TURN_PEER_STOPPED, TURN_WITH_PEER, talkPageOf } from './samplePeers.js'
+import { OUTLOOK_RESPONSE } from './sampleBoard.js'
+import { applyBoardRead } from '../../../src/features/deck/boardState.js'
 import { SAMPLE_RESPONSE } from './sampleYourTurn.js'
 import { setSessions } from '../../../src/state/sessions.js'
 import { PEER_POLL_MS } from '../../../src/features/deck/usePeerPoll.js'
@@ -29,7 +32,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup()
-  act(() => { resetDeck(); resetBoard(); resetSeats(); setSessions([]) })
+  act(() => { resetDeck(); resetBoard(); resetSeats(); resetSort(); setSessions([]) })
   vi.resetAllMocks()
   vi.useRealTimers()
 })
@@ -134,5 +137,31 @@ describe('the clock', () => {
     await show()
     await act(async () => { await vi.advanceTimersByTimeAsync(PEER_POLL_MS * 3) })
     expect(api.fetchYourTurn).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('the headings of both machines', () => {
+  // Every machine has its own "within 3 days": the headings of both stand in one list, so two of them with one key left old headings on the screen when the operator
+  // changed the headings, and pushed the rows away from their heading (12-20, on the operator's phone).
+  const open = () => screen.getByTestId('deck-group-open')
+  const drawn = () => [...open().querySelectorAll('[data-testid="deck-sort-heading"], [data-testid="deck-row"]')]
+  const countOf = (heading) => Number(heading.textContent.match(/\((\d+)\)$/)[1])
+
+  it('stay one for each group of each machine after the headings are changed, and each stands over as many rows as it says', async () => {
+    act(() => applyBoardRead({ items: ITEMS_WITH_PEER, outlook: OUTLOOK_RESPONSE }))
+    await show()
+    expect(open().querySelectorAll('[data-testid="deck-machine-heading"]')).toHaveLength(2)
+    act(() => chooseSort('turn', { group: 'state' }))
+    act(() => chooseSort('turn', { group: 'milestone' }))
+    act(() => chooseSort('turn', { group: 'state' }))
+    const heads = [...open().querySelectorAll('[data-testid="deck-sort-heading"]')]
+    expect(heads.every((head) => head.dataset.group.startsWith('state:'))).toBe(true)
+    const nodes = drawn()
+    heads.forEach((head) => {
+      const after = nodes.slice(nodes.indexOf(head) + 1)
+      const next = after.findIndex((node) => node.dataset.testid === 'deck-sort-heading')
+      expect(next === -1 ? after.length : next).toBe(countOf(head))
+    })
+    expect(heads.reduce((sum, head) => sum + countOf(head), 0)).toBe(open().querySelectorAll('[data-testid="deck-row"]').length)
   })
 })
