@@ -119,11 +119,13 @@ test.describe('golden: extensions', () => {
     const after = (await band.boundingBox()).height
     expect(Math.abs(after - viewport.height * 0.4)).toBeLessThan(4)
 
-    // The height is kept per device.
+    // The height is kept per device. The window comes back with its extension still open (`windowPage.js`, #628), so the
+    // toggle is not tapped again: that would shut the band.
     await page.reload({ waitUntil: 'domcontentloaded' })
     await page.locator('[data-testid=chat-input]').waitFor({ state: 'visible' })
-    await open()
-    const reloaded = (await page.locator('[data-testid=extension-band]').boundingBox()).height
+    await expect(band).toBeVisible()
+    await expect(band).not.toHaveClass(/collapsed/)
+    const reloaded = (await band.boundingBox()).height
     expect(Math.abs(reloaded - after)).toBeLessThan(4)
   })
 
