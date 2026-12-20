@@ -41,9 +41,9 @@ tabs deck log <id> --what "..." [--decided "..."] [--next "..."]
                                        add one entry (the time, what happened, what was decided, the next step) to the row's `log.md`; a `done` adds its own
 tabs deck ask <question> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
                                        put a question to the operator on the task: the task waits on them (below)
-tabs deck answer <id> <text|@file> [--operator-said]
+tabs deck answer <id> <text|@file> [--operator-said | --operator-quote <words>]
                                        write the answer the operator gave you in this conversation: the task goes back to work. A question that
-                                       only a human may answer (--box3) takes it only with --operator-said (see below)
+                                       only a human may answer (--box3) takes it only with --operator-quote (see below)
 tabs deck actual <id> --head-pct % --children-pct % --hours H
 tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / unlabel / reorder
 tabs deck add ... | set <id> --<field> ... | cancel <id> --reason "..."   each with  --proposal <name> --summary "what it does" --reason "why" --context <text|@file>
@@ -87,10 +87,11 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   (`<deck-notice kind="asking" ...>`): read the task the same way. Words the operator types straight into a tab's chat always go to that tab.
 - **Money, what reaches other people, the guard's yes, the operator's keys: a question whose answer only a human may write** is asked
   with `--box3` (a row made another way takes `--needs-human`). The operator answers it on the screen (the "decide by the recommendation" button) or in your chat. When they
-  say in the chat an answer that is not your recommendation, write it with `tabs deck answer <id> <answer> --operator-said`: Deck
-  reads what the operator last typed in this conversation (you cannot write it) and keeps it in the row as the proof. Without
-  `--operator-said`, `answer` is refused for such a row. If the conversation holds no words of the operator (the work was begun by
-  another tab's message), Deck refuses with `no_operator_words`: wait for the operator to answer.
+  say in the chat an answer that is not your recommendation, write it with `tabs deck answer <id> <answer> --operator-quote "<the
+  words they answered with|@file>"`: Deck finds the words in the record of this conversation (you cannot make them up) and keeps
+  them in the row as the proof. Without the quote such a row is neither answered nor closed: the last thing the operator typed
+  may be about something else. A quote shorter than 3 characters (「はい」) is found only when it is the whole of what they typed.
+  Words the conversation does not hold are refused (`operator_quote_not_found`): wait for the operator to answer.
 - **A wait that ends.** A row that depends on another (`link <id> depends <other>`) is told to the tab that holds it when the
   last thing it waited for is done. A tab that is asleep or restarting is told when it can be.
 - **Every text you write is judged by the guard** as a message to the place of the book: a refusal names the
@@ -111,7 +112,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   and candidates, and a request made for them the same. A refusal names the missing field (`missing_field:<name>`).
 - **The approval line.** (1) What the operator asked for you write directly, of any kind, with their words: `--operator-said` (the last thing they
   typed in this conversation) or `--operator-quote "<what they said|@file>"` (a part of what they said here, or of the words `tabs send
-  --operator-said` or a rollover's `<operator-last>` carried to you, 3 characters or more). Deck reads or finds the words in the record of your conversation: you cannot write
+  --operator-said` or a rollover's `<operator-last>` carried to you; under 3 characters, only a whole utterance). Deck reads or finds the words in the record of your conversation: you cannot write
   them; none found is refused (`no_operator_words`, `operator_quote_not_found`). (2) Three boxes cover what you start yourself. Box 1, written with no word: progress (state, next step, waiting
   on, estimates, actuals, labels), a due day inside every deadline above it (beyond one it is refused), tasks and requests added to a
   project, the order of tasks, the words of a request, handing a row to another tier, cancelling the request you asked for. Box 2, written and the operator
@@ -159,7 +160,8 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
 - **A row you give to another tier tells that tier's tab** in one line (`<deck-notice kind="assigned" ...>`: read it with `tabs deck show`);
   you are not told of a row you give yourself, and the operator is not told by this.
 - **A question about what reaches people or outside, cannot be undone, money, keys or sudo (box 3) is always put with `--box3`.** The question
-  then needs a human answer: the operator's screen closes it, or you with `answer --operator-said`; `answer` without it is refused.
+  then needs a human answer: the operator's screen closes it, or you with `answer --operator-quote <their words>`; `answer` without
+  the quote is refused.
 - **Moving rows from another list** (`--source <list>:<id>`, `--at <time written there>`): a row with that key is mended, one
   that is not there is made, and the record keeps the day it was first written.
 - **"Put it in the calendar"** is `tabs deck calendar add <title> <start> <end>`: times carry their offset

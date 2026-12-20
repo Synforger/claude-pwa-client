@@ -2,7 +2,7 @@
 move, the parent and the writer, and answers with the codes of what is wrong, an empty list when the move may go.
 
 The moves: a provisional row leaves only by the operator's hand or on the operator's own words (a tab may still cancel its own mistake), a task is done
-only with its proof, a row that needs a human answer is done only by a human write, a project is closed by its owner, a
+only with its proof, a row that needs a human answer is done only by a human write or one that quotes the operator, a project is closed by its owner, a
 task by its assignee, a goal by the operator (a goal still provisional is only a proposal, so a tab may cancel it), a row that still names whom it waits on is not done, a row whose dependency is
 not closed is neither taken up nor done, a row is cancelled only with a reason, a task or subtask enters `doing` only with
 its estimates and `done` only with its actuals, and a standing row is closed only when no open row is left below it.
@@ -47,7 +47,7 @@ def move_problems(before: Item, after: Item, parent: Item | None, writer: Writer
 def _permission_problems(before: Item, after: Item, writer: Writer) -> list[str]:
     if before.state is State.PROVISIONAL and after.state is not State.CANCELLED and not writer.answers_for_human:
         return ["operator_only:confirm_provisional"]
-    if after.state is State.DONE and before.needs_human and not writer.answers_for_human:
+    if after.state is State.DONE and before.needs_human and not writer.answers_human_row:
         return ["human_answer_required"]
     if after.state is State.DONE and not writer.is_human and not _may_close(before, writer):
         return [f"not_the_closer:{before.level.value}"]

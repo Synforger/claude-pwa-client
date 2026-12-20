@@ -281,8 +281,10 @@ async def get_calendar(request: Request, response: Response, tab: str, time_from
 async def _writer_on_words(caller: Caller, last_said: bool | None, quote: str | None) -> tuple[Writer, str | None]:
     """The writer of a write and the operator's words it carries. With `operator_quote` the backend looks for the quote in the
     conversation of the tab (`operator_quote_not_found` when it is not there); with `operator_said` it reads what the operator last
-    typed there (`no_operator_words` when it holds none). The tab cannot make the words up: both are read from the record."""
-    if quote is not None and quote.strip():
+    typed there (`no_operator_words` when it holds none). The tab cannot make the words up: both are read from the record.
+    The writer knows which of the two it was, since only a quote answers a row that needs a human's answer."""
+    quoted = quote is not None and bool(quote.strip())
+    if quoted:
         if not await asyncio.to_thread(operator_quote_is_said, caller.tab_id, quote):
             raise_refused(Refused(["operator_quote_not_found"]))
         words: str | None = quote.strip()
@@ -292,7 +294,7 @@ async def _writer_on_words(caller: Caller, last_said: bool | None, quote: str | 
             raise_refused(Refused(["no_operator_words"]))
     else:
         return caller.writer, None
-    return caller.writer.with_operator_said(words), words
+    return caller.writer.with_operator_said(words, quoted=quoted), words
 
 
 async def _fields_of(fields: dict[str, Any], caller: Caller, declaration: BookDeclaration) -> dict[str, Any]:
@@ -423,15 +425,12 @@ async def post_ask(request: Request, book: str, item: int, body: PostDeckItemsBo
 
 @router.post("/deck/items/{book}/{item}/answer")
 async def post_answer(request: Request, book: str, item: int, body: PostDeckItemsBookItemAnswerRequest) -> dict:
-    """The tab that holds a question of the operator's writes the answer the operator gave it, and the row is done. With
-    `operator_said` the backend reads what the operator last typed in the tab's conversation and keeps it with the row, and a row
-    that needs a human's answer is answered by it (`no_operator_words` when the conversation holds none)."""
+    """The tab that holds a question of the operator's writes the answer the operator gave it. With `operator_said` or
+    `operator_quote` the backend reads or finds the operator's words in the tab's conversation and keeps them with the row; a row
+    that needs a human's answer is answered by a quote alone (`human_answer_required`)."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
-    said = await asyncio.to_thread(operator_words_of, body.tab) if body.operator_said else None
-    if body.operator_said and said is None:
-        raise_refused(Refused(["no_operator_words"]))
-    writer = caller.writer.with_operator_said(said) if said else caller.writer
+    writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
     answered = await _write(declaration, judged_text({}, body.answer, said), lambda: answer_door.answer(
         database, declaration, writer, item, body.answer, at=body.at))
     _tell(caller, declaration, database, answered.change)

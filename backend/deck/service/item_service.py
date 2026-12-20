@@ -166,7 +166,7 @@ def upsert_by_source(database: DeckDatabase, writer: Writer, source_name: str, s
 def answer_item(database: DeckDatabase, writer: Writer, item_id: int, answer: str, *, at: str | None = None) -> ChangeResult:
     """Record the answer to a row and close it, in one write: the operator deciding on the screen, or the tab that holds the
     question writing what the operator said in its conversation. A row that needs a human answer is refused to a tab unless the
-    writer carries the operator's words (`Writer.operator_said`), which the row then keeps as its proof."""
+    writer quotes the operator (`Writer.answers_human_row`). The words a tab carries are kept in the row as its proof."""
     now = database.stamp(at)
     with database.transaction() as connection:
         changes = {"answer": answer}

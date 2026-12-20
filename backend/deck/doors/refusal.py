@@ -66,7 +66,7 @@ def _no_words_hint(codes: list[str]) -> str:
     if "no_operator_words" in codes:
         return " (この会話に、 今の作業を始めた操作者の発話がありません。 別のタブの連絡や自動の入れ替えで始まった作業は、 操作者に会話で答えてもらってから書いてください)"
     if "operator_quote_not_found" in codes:
-        return " (引いた発話が、 この会話の操作者の発話にも、 `tabs send --operator-said` や入れ替えで運ばれた発話にもありません。 発話の原文をそのまま引いてください)"
+        return " (引いた発話が、 この会話の操作者の発話にも、 `tabs send --operator-said` や入れ替えで運ばれた発話にもありません。 発話の原文をそのまま引いてください。 3 文字未満の引用は、 発話の全体と同じ時だけ通ります)"
     return ""
 
 
@@ -129,7 +129,7 @@ _CLOSERS = {
 
 
 def _move_words(codes: list[str]) -> str:
-    """` (…)` that says what to do for a move a tab was refused: the operator's words that confirm a provisional row or answer a question
+    """` (…)` that says what to do for a move a tab was refused: the operator's words that confirm a provisional row, the quote of them that answers a question
     only a human answers, the proposal that asks the operator to cancel a goal, a standing row that still has open rows below it, and who may close a row. Also the row that a `parent` names
     and is not there."""
     words = []
@@ -138,7 +138,7 @@ def _move_words(codes: list[str]) -> str:
                      "(`todo <番号> --operator-said`、 束なら `decide <束の番号> --operator-said`。 原文を引くなら --operator-quote <原文>)。 "
                      "言われていなければ、 操作者があなたの番の「この行を確定」か「推奨で決める」で決めるのを待ってください")
     if "human_answer_required" in codes:
-        words.append("人の答えが要る行です。 操作者がこの会話で答えた時だけ、 `answer <番号> <答え> --operator-said` で書いて閉じられます。 "
+        words.append("人の答えが要る行です。 操作者がこの会話で答えた時だけ、 `answer <番号> <答え> --operator-quote <操作者が答えた発話の原文>` で書いて閉じられます。 "
                      "答えが無ければ、 操作者があなたの番で答えるのを待ってください")
     if "operator_only:close_goal" in codes:
         words.append("目標を済や取りやめにできるのは操作者だけで、 操作者の言葉を添えても通りません。 取りやめたい時は "

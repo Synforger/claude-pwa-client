@@ -61,11 +61,12 @@
                                              made for it (`add task`, with no parent when no goal or project holds it). --box3 stands a
                                              question about what reaches people or outside, cannot be undone, money, keys or sudo:
                                              only a human's answer closes it
-    tabs deck answer <id> <text|@file> [--operator-said]
-                                             write the answer the operator gave you in this conversation, and close the row. A row that only a
-                                             human's answer closes (--box3) takes it only with --operator-said: Deck then reads what the operator
-                                             last typed in this conversation (you cannot write it) and keeps it with the row as the proof. Use it
-                                             when the operator decided something other than the recommendation
+    tabs deck answer <id> <text|@file> [--operator-said | --operator-quote <text|@file>]
+                                             write the answer the operator gave you in this conversation; the task goes back to work (a request
+                                             made for the operator is closed). A question that only a human answers (--box3) takes it only with
+                                             --operator-quote <the words they answered with>: Deck finds them in the record of the conversation
+                                             (you cannot make them up) and keeps them with the row as the proof. Use it when the operator
+                                             decided something other than the recommendation
     tabs deck decide <proposal id> [--entry N] [--book B] --operator-said | --operator-quote <text|@file>
                                              decide a proposal by what it recommends (one entry of it with --entry), when the operator said in this
                                              conversation to go with the recommendation: its rows are confirmed and its changes written (a re-parent
