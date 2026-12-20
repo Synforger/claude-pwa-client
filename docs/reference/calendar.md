@@ -110,3 +110,22 @@ and `title` is empty for an event that has none.
 | 404 `session_not_found` | `session` is no tab of this backend |
 | 404 `calendar_not_configured` | the tab's tier has no calendar |
 | 502 `calendar_unreachable` | the calendar cannot be read |
+
+## Trying the writing scope
+
+Before Deck writes to a Google calendar, two things are measured with `scripts/calendar_write_check.py` (the standard library and
+this repository only; nothing is added to the backend). It is run by hand, from the repository's root, with `uv run python`.
+
+1. Whether the administrator of a Google Workspace stops the consent for the scope `https://www.googleapis.com/auth/calendar.events`.
+2. How long a meeting room takes to answer an invitation to an event of one's own, and with what.
+
+| Verb | What it does |
+|---|---|
+| `check --key <key file>` | Asks Google's consent page once, with no login, and prints `consent_page: opens` or `consent_page: refused <word Google named>`. Reads `client_id` of the key file only. |
+| `url --key <key file>` | Prints the consent address (both scopes `calendar.readonly` and `calendar.events`, `access_type=offline`, `prompt=consent`, PKCE S256) and keeps the verifier, the loopback address and the state in the file `pending.json` of the folder `calendar-write-check` in the client's folder of state (`chmod 600`). |
+| `exchange --key <key file> --out <new key file> <address>` | Takes the address the browser stopped at after the consent (a loopback address that does not open), checks its state, swaps its code for a refresh token and writes the new key file of three fields (`chmod 600`; refused when it is there). Prints the scope Google granted. An address with `error=` prints that word (`consent: refused access_denied`) instead. The pending is removed either way. |
+| `probe --key <new key file> --room <address> --start <ISO 8601 with offset> [--minutes 30] [--wait 120]` | Inserts an event titled `calendar write check` into the primary calendar with the room as its only guest (`sendUpdates=none`), prints each change of the room's `responseStatus` with the seconds since the insert (read every five seconds, until it is no longer `needsAction` or `--wait` is over), then deletes the event, also when it fails on the way, and prints `deleted: yes` or `deleted: no`. |
+
+A token, a code and a secret are never printed; a failure is `failed: <short word>` on stderr with exit code 1. When the administrator
+blocks the consent on Google's own page (`admin_policy_enforced`), the browser is not led back, so there is no address to give to
+`exchange`: the word on that page is the answer to the first question.
