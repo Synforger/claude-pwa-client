@@ -5,7 +5,7 @@
 import { createStore } from '../../state/_store.js'
 import { takeBundle, takeEntry } from './proposalData.js'
 import { resetAgentNames, takeAgentNames } from './agentNames.js'
-import { EMPTY_TURN, kindsOf, mergeRead, moveToAnswered, peersOf } from './yourTurnData.js'
+import { EMPTY_TURN, kindsOf, mergeRead, moveToAnswered, peersOf, takeDone, takeNews } from './yourTurnData.js'
 
 const INITIAL = {
   count: null,          // how many rows wait for the operator (from the channel; null until its first picture)
@@ -58,6 +58,24 @@ export function applyAnswered(item) {
     const turn = moveToAnswered(prev.turn, item)
     if (turn === prev.turn) return prev
     return { ...prev, turn, count: prev.count === null ? null : Math.max(0, prev.count - 1) }
+  })
+}
+
+/** The operator did the do `item` (pressed "did it"): its row leaves "your turn" now, and the count of the band goes down with it. */
+export function applyDone(item) {
+  store.setState((prev) => {
+    const turn = takeDone(prev.turn, item)
+    if (turn === prev.turn) return prev
+    return { ...prev, turn, count: prev.count === null ? null : Math.max(0, prev.count - 1) }
+  })
+}
+
+/** The operator saw the news `lines` (`{book, eventId}`): they leave "your turn" now, and the count goes down with them. */
+export function applyNewsSeen(lines) {
+  store.setState((prev) => {
+    const turn = takeNews(prev.turn, lines)
+    const gone = prev.turn.news.length - turn.news.length
+    return gone === 0 ? prev : { ...prev, turn, count: prev.count === null ? null : Math.max(0, prev.count - gone) }
   })
 }
 

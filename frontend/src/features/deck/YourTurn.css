@@ -105,3 +105,9 @@
   .deck-turn-field { grid-template-columns: 70px minmax(0, 1fr); }
 }
 a.deck-turn-link { text-decoration: none; }
+
+/* A thing the operator does: under the cells of the row, "Talk ›", "Did it" and the one line for a sentence, always there (no drawer to open to press). */
+.deck-do-actions { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
+.deck-do-actions:empty { display: none; }
+.deck-do-actions .deck-proposal-note-input { flex: 1 1 160px; width: auto; max-width: 320px; }
+.deck-turn-moved, .deck-turn-dos { color: var(--text); }

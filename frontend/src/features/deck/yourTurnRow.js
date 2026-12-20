@@ -3,6 +3,7 @@
 
 import { dayText } from './listFormat.js'
 import { touchIsKnown, touchOf } from './lastTouch.js'
+import { kindOf } from './yourTurnData.js'
 import { ownTierOf } from './tierId.js'
 
 /** The ` › ` that stands between the steps of the way. */
@@ -83,6 +84,8 @@ export function rowOf(entry, today = null) {
     id: item.id,
     state: item.state,
     level: item.level,
+    // What the row asks of the operator: `question` (answer it) or `do` (do it and press "did it").
+    kind: kindOf(entry),
     // The way from the goal down to (not including) the subtask, one step for each level, and the subtask's own title apart: the screen
     // nests the steps under their level's line and draws the title innermost.
     way: wayOf(path),
@@ -120,6 +123,10 @@ export function rowOf(entry, today = null) {
     why: clean(item.description) || clean(item.purpose),
     // What the row keeps of the operator's own words, when a tab wrote the answer with them.
     evidence: clean(item.done_evidence),
+    // What makes a thing the operator does done (a do shows it under its title).
+    doneCondition: clean(item.done_condition),
+    // The titles of the dos still open under an answered task: what the operator does after the answer.
+    dos: (Array.isArray(entry.dos) ? entry.dos : []).map((one) => clean(one.title)).filter(Boolean),
     // The first words of the request the row was made from, as they were said.
     requestText: clean(item.request_text),
     // Whether the question holds the sentences it is asked with now (a question of the old form does not, and is shown as it was).

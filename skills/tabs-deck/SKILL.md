@@ -43,9 +43,10 @@ tabs deck ask <question> --under <task id> --due D --since-last S --now N --outc
                   --recommendation R --conclusion C --candidates a,b [--rewrite] [--box3]
                                        put a question to the operator on the task: the task waits on them (below). All four things the operator reads are required
                                        (what happened since they last touched it, how it stands now, what each candidate would do, your recommendation and why)
-tabs deck answer <id> <text|@file> [--operator-said | --operator-quote <words>]
+tabs deck answer <id> <text|@file> [--operator-said | --operator-quote <words>] [--operator-does "<what they do>" --due D --done-condition C [--check "<kind> ..."]]
                                        write the answer the operator gave you in this conversation: the task goes back to work. A question that
-                                       only a human may answer (--box3) takes it only with --operator-quote (see below)
+                                       only a human may answer (--box3) takes it only with --operator-quote (see below). With --operator-does the same write
+                                       also makes the thing they will do later, under the task (below); it needs --due and --done-condition
 tabs deck actual <id> --head-pct % --children-pct % --hours H
 tabs deck link <id> depends|related|duplicate <other id>     / unlink / label / unlabel / reorder
 tabs deck milestone add <title> --due D --done-condition C [--owner me] [--proposal <name> --summary S --reason R --context C]
@@ -113,6 +114,13 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   the words it was asked in) and `tabs deck record <id>` for its history. Do not rely on what you remember of the conversation. When the answer is decided,
   write it with `tabs deck answer <id> ...`. When the tab that asked a question is closed and the operator comes to talk about it, the tab of your tier takes the row and is sent no message:
   the sentence in the operator's input field (`問い『<title>』について: ` or `提案『<summary>』について: `) names it, so find the row by that title (`tabs deck mine`, `tabs deck list`) and read it the same way. Words the operator types straight into a tab's chat always go to that tab.
+- **What the operator does with their own hands is a "do", not a question.** A step at the PC, a login, making a key again, telling a person: make it with
+  `tabs deck add subtask <title> --parent <task> --assignee operator --done-condition C --due D [--check "<kind> ..."]` and **no** `--recommendation` or `--candidates` (a request for the
+  operator that carries them is refused `operator_request_is_a_do`; a decision you want from them is `tabs deck ask`). It shows under "Do" on their turn and stays until they press
+  "Did it", your `--check` holds, or you close it on their words: `tabs deck done <id> --operator-said` (or `--operator-quote "<words>"`; without words `operator_words_required:do`).
+  When the operator answers your question with "I will do it later", put the answer and the do in one write: `tabs deck answer <task> "<answer>" --operator-said --operator-does "<title>" --due D --done-condition C`
+  (the task goes back to doing, not waiting, so the do is not lost when the answer goes in; the do's counterpart is you). When they press "Did it" you are told with `<deck-notice kind="answered" ...>`
+  carrying their sentence or "やった". A request that carries a recommendation is the old form of a question: it waits on their turn until answered.
 - **Money, what reaches other people, the guard's yes, the operator's keys: a question whose answer only a human may write** is asked
   with `--box3` (a row made another way takes `--needs-human`). The operator answers it on the screen (the "decide by the recommendation" button) or in your chat. When they
   say in the chat an answer that is not your recommendation, write it with `tabs deck answer <id> <answer> --operator-quote "<the
@@ -137,7 +145,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   refused as `missing_field:actual_*` with `actuals_not_filled:<why>`: then give the value by hand.
 - **A row needs what its level must hold**: a milestone an owner, a due day and a condition; a goal a deadline or due and the state it is achieved in; a project an owner, a
   deliverable and a condition; a task an assignee and a condition; a question of the operator's (on a task) a due day, a recommendation with its reason (`--conclusion`),
-  candidates, what happened since the operator last touched it, how it stands now and what each candidate would do (`--since-last`, `--now`, `--outcome`), and a request made for them a due day, a recommendation and candidates. A refusal names the missing field (`missing_field:<name>`).
+  candidates, what happened since the operator last touched it, how it stands now and what each candidate would do (`--since-last`, `--now`, `--outcome`), and a request made for them (what they do) a due day and a condition (no recommendation or candidates). A refusal names the missing field (`missing_field:<name>`).
 - **The approval line.** (1) What the operator asked for you write directly, of any kind, with their words: `--operator-said` (the last thing they
   typed in this conversation) or `--operator-quote "<what they said|@file>"` (a part of what they said here, or of the words `tabs send
   --operator-said` or a rollover's `<operator-last>` carried to you; under 3 characters, only a whole utterance). Deck reads or finds the words in the record of your conversation: you cannot write

@@ -40,7 +40,9 @@ const openAll = (scope) => async (page) => {
 const SCREENS = [
   { name: 'turn-questions', open: openSeat('your_turn'), ready: 'deck-row' },
   { name: 'turn-drawer', open: openAll('deck-your-turn'), ready: 'deck-row-drawer' },
-  { name: 'turn-proposals', open: async (page) => { await press('deck-switch-proposals')(page); await openAll('deck-inbox')(page) }, ready: 'deck-changed-body' },
+  { name: 'turn-dos', open: press('deck-switch-dos'), ready: 'deck-do-row' },
+  { name: 'turn-proposals', open: async (page) => { await press('deck-switch-proposals')(page); await openAll('deck-inbox')(page) }, ready: 'deck-proposal' },
+  { name: 'turn-watch', open: async (page) => { await press('deck-switch-watch')(page); await openAll('deck-watch')(page) }, ready: 'deck-changed-body' },
   { name: 'turn-help', open: press('deck-turn-help'), ready: 'deck-help-panel' },
   { name: 'task-list', open: async (page) => { await openSeat('tasks')(page); await allRows('deck-task-split-tier')(page) }, ready: 'deck-list-row' },
   { name: 'task-list-display', open: press('deck-task-display'), ready: 'deck-display-face' },

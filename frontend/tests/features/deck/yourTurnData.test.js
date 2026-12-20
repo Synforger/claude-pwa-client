@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { EMPTY_TURN, booksToRead, entryKey, mergeRead, moveToAnswered, peersOf } from '../../../src/features/deck/yourTurnData.js'
+import { DO, EMPTY_TURN, QUESTION as QUESTION_KIND, booksToRead, entryKey, kindOf, mergeRead, moveToAnswered, newsKey, peersOf, takeDone, takeNews } from '../../../src/features/deck/yourTurnData.js'
 import { PEER_DECISION, PEER_QUESTION } from './samplePeers.js'
 import { ANSWERED, DECISION, LOOSE, OPEN_TALK, PROPOSAL, QUESTION, SAMPLE_RESPONSE, answeredVersionOf } from './sampleYourTurn.js'
 
@@ -150,5 +150,29 @@ describe('peersOf', () => {
     expect(peersOf({})).toEqual({ machines: [], down: {} })
     expect(peersOf({ peer_machines: 'home', peer_down: [1] })).toEqual({ machines: [], down: {} })
     expect(peersOf({ peer_machines: ['home'], peer_down: { home: 3 } })).toEqual({ machines: ['home'], down: {} })
+  })
+})
+
+const NEWS_LINE = (book, eventId, extra = {}) => ({ event_id: eventId, at: `2026-12-1${eventId % 10}T08:00:00+09:00`, writer_id: 'tab-deck', item: { id: eventId, book, level: 'task', title: 'Asked for' }, ...extra })
+
+describe('what a row asks and the news of a read', () => {
+  it('reads the kind the backend says, and a row with none (a machine before the dos) as a question', () => {
+    expect([kindOf({ kind: 'do' }), kindOf({ kind: 'question' }), kindOf({})]).toEqual([DO, QUESTION_KIND, QUESTION_KIND])
+  })
+
+  it('keeps the news of the books not read again, replaces the news of the books read, and drops a line that is malformed', () => {
+    const before = mergeRead(EMPTY_TURN, null, { open: [], answered: [], proposals: [], news: [NEWS_LINE('personal', 1), NEWS_LINE('company', 2)] })
+    const after = mergeRead(before, ['personal'], { open: [], answered: [], proposals: [], news: [NEWS_LINE('personal', 3), { event_id: 4 }, { item: { book: 'personal' } }] })
+    expect(new Set(after.news.map(newsKey))).toEqual(new Set(['personal:3', 'company:2']))
+    expect(mergeRead(EMPTY_TURN, null, { open: [], answered: [], proposals: [] }).news).toEqual([])
+  })
+
+  it('takes a done do out of the open rows without putting it among the answered, and takes seen news out', () => {
+    const turn = mergeRead(EMPTY_TURN, null, { open: [{ ...QUESTION, kind: 'do' }], answered: [], proposals: [], news: [NEWS_LINE('personal', 1), NEWS_LINE('personal', 2)] })
+    const done = takeDone(turn, QUESTION.item)
+    expect(done.open).toEqual([])
+    expect(done.answered).toEqual([])
+    expect(takeDone(done, QUESTION.item)).toBe(done)
+    expect(takeNews(turn, [{ book: 'personal', eventId: 1 }]).news.map(newsKey)).toEqual(['personal:2'])
   })
 })

@@ -1,8 +1,6 @@
-// The "proposals" view of your turn: two columns of what the tabs hand to the operator. "Proposals" are what waits for a decision (nothing is written
-// until the operator decides); "Changed" are the changes a tab already wrote that the operator only looks at, and puts back when one is wrong.
+// The "proposals" group of your turn: what the tabs put forward and wait for a decision on (nothing is written until the operator decides). What a tab already wrote, and the
+// rows done that the operator asked for, are in the "look" group (`WatchView.jsx`), never here.
 
-import { cardKey, cardsOf } from './changesTree.js'
-import ChangedCard from './ChangedCard.jsx'
 import MachineHeading, { groupByMachine } from './MachineHeading.jsx'
 import { bundleKey } from './proposalData.js'
 import ProposalCard from './ProposalCard.jsx'
@@ -29,9 +27,8 @@ function Column({ name, title, count, children }) {
   )
 }
 
-/** @param {{ bundles: object[], sort: { order: string, group: string }, today: string, changes: object[], tabOf: (id: string | null) => object | null, loaded: boolean, headings?: { show: boolean, order: (string | null)[] }, t: Function }} props `changes` are the lines of the record the backend gave; `headings` says whether the proposals stand under the name of their machine */
-export default function Inbox({ bundles, sort, today, changes, tabOf, loaded, headings = { show: false, order: [] }, t }) {
-  const cards = cardsOf(changes)
+/** @param {{ bundles: object[], sort: { order: string, group: string }, today: string, tabOf: (id: string | null) => object | null, loaded: boolean, headings?: { show: boolean, order: (string | null)[] }, t: Function }} props `headings` says whether the proposals stand under the name of their machine */
+export default function Inbox({ bundles, sort, today, tabOf, loaded, headings = { show: false, order: [] }, t }) {
   // the rows of the books: a bundle's tree is drawn from them, and a tier's name has its agent in front only when several agents hold rows
   const { books, machines } = useBoard()
   const withAgent = hasSeveralAgents(flatBooks({ books, machines }))
@@ -51,12 +48,6 @@ export default function Inbox({ bundles, sort, today, changes, tabOf, loaded, he
             headings.show && <MachineHeading key={`heading-${machine ?? ''}`} machine={machine} t={t} />,
             ...drawn(items),
           ])}
-        </div>
-      </Column>
-      <Column name="changed" title={t('deck.inbox_changed')} count={cards.length}>
-        {loaded && cards.length === 0 && <p className="dim" data-testid="deck-changed-empty">{t('deck.changed_empty')}</p>}
-        <div className="deck-group-rows">
-          {cards.map((card) => <ChangedCard key={cardKey(card)} card={card} tab={tabOf(card.tab)} t={t} />)}
         </div>
       </Column>
     </div>

@@ -10,11 +10,18 @@
 /** @typedef {import('../../../../contracts/_generated/http-endpoints.ts').GetDeckOperatorYourTurnResponse} YourTurnResponse */
 /** @typedef {YourTurnResponse['open'][number]} Entry */
 /** @typedef {YourTurnResponse['proposals'][number]} Bundle */
-/** @typedef {{ open: Entry[], answered: Entry[], proposals: Bundle[] }} YourTurn */
+/** @typedef {{ item: object, event_id: number, at: string, writer_id: string }} News a row the operator asked for that someone else did, not yet marked seen */
+/** @typedef {{ open: Entry[], answered: Entry[], proposals: Bundle[], news: News[] }} YourTurn */
 /** @typedef {{ machines: string[], down: Record<string, { reason: string, last_seen: string | null }> }} Peers what the answer says of the other machines */
 
 /** @type {YourTurn} */
-export const EMPTY_TURN = Object.freeze({ open: [], answered: [], proposals: [] })
+export const EMPTY_TURN = Object.freeze({ open: [], answered: [], proposals: [], news: [] })
+
+export const QUESTION = 'question'
+export const DO = 'do'
+
+/** What a row of `open` asks of the operator: the backend says (`kind`); a row of a machine that does not say is a question (before the dos, every row that waited for the operator was one). */
+export const kindOf = (entry) => (entry.kind === DO ? DO : QUESTION)
 
 const entryKey = (entry) => `${entry.item.machine || ''}:${entry.item.book}:${entry.item.id}`
 // The rows the operator answers are this machine's: a row of another machine is read here and never answered here.
@@ -33,6 +40,8 @@ const newestFirst = (a, b) => (b.item.updated_at || '').localeCompare(a.item.upd
 
 const readable = (list) => (Array.isArray(list) ? list.filter((entry) => entry && entry.item && Array.isArray(entry.path)) : [])
 const readableOpen = (list) => readable(list).filter((entry) => Array.isArray(entry.order_key))
+const readableNews = (list) => (Array.isArray(list) ? list.filter((line) => line && line.item && typeof line.item.book === 'string' && Number.isInteger(line.event_id)) : [])
+const newsKey = (line) => `${line.item.book}:${line.event_id}`
 const readableProposals = (list) => (Array.isArray(list) ? list.filter((bundle) => bundle && typeof bundle.book === 'string' && Array.isArray(bundle.entries)) : [])
 const oldestFirst = (a, b) => (a.created_at || '').localeCompare(b.created_at || '') || (a.machine || '').localeCompare(b.machine || '') || a.book.localeCompare(b.book)
 
@@ -71,7 +80,8 @@ export function mergeRead(turn, books, response) {
   const open = [...keep(turn.open), ...readableOpen(response.open)].sort(byOrderKey)
   const answered = [...keep(turn.answered), ...readable(response.answered)].sort(newestFirst)
   const proposals = [...keepBundles(turn.proposals), ...readableProposals(response.proposals)].sort(oldestFirst)
-  return { open, answered, proposals }
+  const news = [...keep(turn.news), ...readableNews(response.news)].sort((a, b) => (b.at || '').localeCompare(a.at || ''))
+  return { open, answered, proposals, news }
 }
 
 /**
@@ -88,4 +98,16 @@ export function moveToAnswered(turn, item) {
   }
 }
 
-export { entryKey }
+/** The operator did a `do` (pressed "did it"): its row leaves `open` at once and does not stand among the answered (it answered nothing). */
+export function takeDone(turn, item) {
+  const found = turn.open.find((entry) => sameRow(entry, item.book, item.id))
+  return found ? { ...turn, open: turn.open.filter((entry) => entry !== found) } : turn
+}
+
+/** The operator marked the news of `lines` (`{book, eventId}`) seen: they leave the picture at once. */
+export function takeNews(turn, lines) {
+  const gone = new Set(lines.map(({ book, eventId }) => `${book}:${eventId}`))
+  return { ...turn, news: turn.news.filter((line) => line.item.machine || !gone.has(newsKey(line))) }
+}
+
+export { entryKey, newsKey }

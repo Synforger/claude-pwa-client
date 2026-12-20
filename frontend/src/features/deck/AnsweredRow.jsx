@@ -8,6 +8,7 @@ import RowCells from './RowCells.jsx'
 import RowHead from './RowHead.jsx'
 import { errorText } from './YourTurnRow.jsx'
 import { answeredPrefill } from './talkPrefill.js'
+import { tierLabel } from './tierId.js'
 import { useGoToConversation } from './useGoToConversation.js'
 import { counterpartOf, rowOf } from './yourTurnRow.js'
 
@@ -23,6 +24,14 @@ export default function AnsweredRow({ entry, tab, today, t }) {
       <RowHead row={row} onGo={go}>
         {row.answer && (
           <span className="deck-turn-line deck-turn-answer" data-testid="deck-row-answer">{t('deck.turn_answer', { text: row.answer })}</span>
+        )}
+        {row.level === 'task' && (
+          <span className="deck-turn-line deck-turn-moved" data-testid="deck-row-moved">
+            {t(row.tier ? 'deck.turn_moved_to' : 'deck.turn_moved_to_nobody', { state: t(`deck.state_${row.state}`), tier: row.tier ? tierLabel(row.tier, { withAgent: false }) : '' })}
+          </span>
+        )}
+        {row.dos.length > 0 && (
+          <span className="deck-turn-line deck-turn-dos" data-testid="deck-row-dos">{t('deck.turn_dos_made', { titles: row.dos.join(t('deck.proposal_n_sep')) })}</span>
         )}
       </RowHead>
       <RowCells row={row} counterpart={counterpart} t={t} onGo={go} busy={opening} stateKey="deck.state_answered" whenText={row.answeredAt} />
