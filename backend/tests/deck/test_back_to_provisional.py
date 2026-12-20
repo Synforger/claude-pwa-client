@@ -11,6 +11,7 @@ from backend.deck.item import Item
 from backend.deck.proposal import EntryKind, ProposalWords
 from backend.deck.refused import Refused
 from backend.deck.service import item_service, proposal_service, question_service, read_service
+from backend.deck.service.item_insert import insert_with_record
 from backend.deck.store import proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import EventKind, State
@@ -241,3 +242,20 @@ def test_the_entries_the_screen_reads_say_the_state_a_row_goes_back_to(database:
     assert [entry["back_to"] for entry in shown[0]["entries"]] == ["doing"]
     with database.reading() as connection:
         assert [entry.changes for entry in proposal_rows.all_entries(connection) if entry.item_id == number] == [{"back_to": "doing"}]
+
+
+def test_an_old_task_with_no_parent_goes_back_and_is_confirmed_where_it_is_and_a_provisional_task_still_needs_its_project(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    with database.transaction() as connection:
+        old = insert_with_record(connection, database.stamp(), HUMAN, task(parent_id=None, title="old", **ESTIMATES)).id or 0
+    done = back(database, [old])
+    assert done.moved == (old,) and row(database, old).state is State.PROVISIONAL and row(database, old).parent_id is None
+    (bundle, _), = proposal_service.live_proposals(database)
+    proposal_service.decide(database, HUMAN, bundle.id)
+    assert row(database, old).state is State.TODO and row(database, old).parent_id is None
+    with pytest.raises(Refused) as bare:
+        item_service.make_item(database, ALPHA, task(parent_id=None, title="new", state=State.PROVISIONAL), proposal="map", words=WORDS)
+    assert bare.value.codes == ["missing_field:parent"]
+    with pytest.raises(Refused) as under_goal:
+        item_service.make_item(database, ALPHA, task(parent_id=ids["goal"], title="new", state=State.PROVISIONAL), proposal="map", words=WORDS)
+    assert under_goal.value.codes == ["parent_must_be:project"]
