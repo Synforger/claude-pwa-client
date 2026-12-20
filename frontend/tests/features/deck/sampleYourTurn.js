@@ -68,6 +68,14 @@ export const OPEN_TALK = {
   order_key: [0, 1, 0, '2026-12-09', 'personal', 23],
 }
 
+// A request open past its due day, which the tab that made it was asked about once (`recheck`): the card says the maker is checking.
+export const RECHECKING = {
+  item: subtask(26, { title: 'Stop the Windows VM', due: '2026-12-12', marks: ['overdue'], done_check: 'vm_stopped Windows11' }),
+  path: WAY_BLOCKING,
+  order_key: [0, 1, 5, '2026-12-12', 'personal', 26],
+  recheck: true,
+}
+
 // An open row with no human-only mark, whose counterpart is a forked tab that sleeps, with a deadline.
 export const FORK_TALK = {
   item: subtask(24, {

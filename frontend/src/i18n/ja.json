@@ -721,6 +721,7 @@
   "deck.turn_tab_asleep": "眠り",
   "deck.turn_human_note": "この問いは PC の前が要ります (金・外へ届く事・番人の「はい」・あなたの鍵)。推奨と違う答えは会話で言ってください (タブがあなたの発話を添えて書きます)",
   "deck.turn_waiting": "待ち: {text}",
+  "deck.turn_recheck": "作った側が当て直し中",
   "deck.turn_asks": "訊いていること: {text}",
   "deck.turn_answer": "答え: {text}",
   "deck.state_answered": "答えた",

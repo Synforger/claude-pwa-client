@@ -2335,6 +2335,7 @@ endpoints:
               next_step:             { type: string, nullable: true, description: "the one sentence that says what is done next on a task: its owner rewrites it as the work moves; null for a row with none" }
               work_path:             { type: string, nullable: true, description: "where the row keeps its writing (its `log.md`): a folder path from the folder of the agent that holds the row, such as `tiers/AP/tiers/Deck/work/245-c1-c2/`; written by `tabs deck work` only (no write sets it); null for a row with none" }
               question_due:          { type: string, nullable: true, description: "YYYY-MM-DD: the day the question a task waits on (`waiting_on` operator) is to be answered by; written by `tabs deck ask --due` and emptied by the answer (no other write sets it); the task's own `due` is not moved by it; null for a row that asks nothing" }
+              done_check:            { type: string, nullable: true, description: "how the machine sees a request made for the operator is done: `<kind> <arguments>` with a kind of `vm_stopped <name or UUID>`, `process_gone <pid file>`, `port_closed <port>` or `branch_gone <repo> <branch>` (never a command: the line is read, not run); the backend of the machine that holds the book looks every ten minutes and closes the row, with the check and what it saw as the proof, when it holds; a line that is not one of these is refused (`invalid_check:<reason>`); null for a row with none" }
               held_by:               { type: array, items: { type: string, enum: [assignee, owner] }, description: "only in `mine`: how the row is the tab's: `assignee` (it is assigned to the tier) and/or `owner` (it is a task under a project the tier owns); both when both hold" }
               labels:                { type: array, items: { type: string } }
               marks:                 { type: array, items: { type: string }, description: "the marks of the row: late_start, overdue, due_passed, date_soon, due_after_deadline, open_too_long, size_off_guide, wait_has_condition, wait_stale, someday_stale" }
@@ -3309,6 +3310,7 @@ endpoints:
               order_key: { type: array, items: { anyOf: [{ type: integer }, { type: string }] } }
               waiting_since: { type: string, nullable: true }
               milestones: { type: array, items: { type: object } }
+              recheck:   { type: boolean }
             required: [item, path, order_key]
           description: "as `GET /deck/operator/your-turn` gives `open`, for those books only"
         answered:
@@ -3470,6 +3472,7 @@ endpoints:
               order_key: { type: array, items: { anyOf: [{ type: integer }, { type: string }] }, description: "[blocked (0 or 1), no deadline within 3 days (0 or 1), the place (`rank`) in its own book, the due day (9999-12-31 when none), the book, the id]: compared part by part, it puts the rows of every book in the one order of what to do, and the screen puts rows read at different times together by it" }
               waiting_since: { type: string, nullable: true, description: "when the row began to wait for the operator, read from its record (the last line that put `waiting_on` on the operator, gave the row to them, or made it for them; the row's own `created_at` when the record says none): the screen's order of who has waited longest" }
               milestones: { type: array, items: { type: object, properties: { id: { type: integer }, title: { type: string }, due: { type: string, nullable: true } }, required: [id, title] }, description: "the milestones not yet closed that the project above the row works toward (the nearest project of its `path`), by their day: the screen groups the questions by them" }
+              recheck: { type: boolean, description: "true when the tab that made this request is checking whether it is still needed: the request is open past its due day and that tab was asked once for that due day (`recheck` line of the record); the screen marks the card \"the maker is checking\" and keeps the row in the list. False when the due day was moved, or for a row that is not a request" }
             required: [item, path, order_key]
           description: "not done and not cancelled, in the one order of what to do: sorted by `order_key` (a blocked row below every row that is not blocked, a row with a deadline within 3 days above the rest, then the hand order of its own book, then the nearer due day, the name of the book and the id), whatever the book; a row put away for someday has no place in its book and comes last. The open rows of the other machines' books that have no boundary are in it too, each with `item.machine` and an `order_key` that ends with the machine"
         answered:

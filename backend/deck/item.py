@@ -19,7 +19,9 @@ class Item:
     changed after. `next_step` is the one sentence that says what is done next on a task: the owner of the row rewrites it
     as the work moves. `work_path` is the folder of the row's writing (its `log.md`), a path from the folder of the agent that holds
     the row: `tabs deck work` writes it, and no other write does. `question_due` is the day the question a task waits on (`waiting_on`
-    the operator) is to be answered by: `tabs deck ask` writes it and the answer empties it, and no other write does."""
+    the operator) is to be answered by: `tabs deck ask` writes it and the answer empties it, and no other write does. `done_check` is the one line
+    (`<kind> <arguments>`, `rules/done_check_rules.py`) that says how the machine sees a request made for the operator is done: the backend of
+    the machine that holds the book looks at it and closes the row when it holds."""
 
     id: int | None = None
     level: Level = Level.TASK
@@ -64,6 +66,7 @@ class Item:
     next_step: str | None = None
     work_path: str | None = None
     question_due: str | None = None
+    done_check: str | None = None
 
     def with_changes(self, **changes: Any) -> Item:
         """A copy with the named fields replaced."""

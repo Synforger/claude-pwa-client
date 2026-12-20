@@ -17,7 +17,9 @@ from backend.deck.rules.dates import parse_date
 from backend.deck.vocabulary import LinkKind
 
 # What an option may be given: the fields of a row (their names with `-`), written as `--due 2026-12-24`; `--needs-human` takes none.
-FIELD_OPTIONS = {name.replace("_", "-"): name for name in EDITABLE_FIELDS | {"state"}}
+# The option that names a field is the name of the field with `-`, except the check a request is done by, which is `--check` (`--check` of `proposals` is a switch of its own).
+FIELD_OPTION_NAMES = {"done_check": "check"}
+FIELD_OPTIONS = {FIELD_OPTION_NAMES.get(name, name.replace("_", "-")): name for name in EDITABLE_FIELDS | {"state"}}
 NUMBER_FIELDS = {*ESTIMATE_FIELDS, *ACTUAL_FIELDS}
 # The values `start` (the estimates) and `done` (the actuals) take with them: the option is the name of the field with `-`, and the
 # key is the one the call writes them under (an actual goes to the door of the actuals, which names it without `actual_`).

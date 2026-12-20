@@ -58,6 +58,7 @@ export default function YourTurnRow({ entry, tab, today, t }) {
       <RowHead row={row} onGo={go} lock={row.needsHuman ? t('deck.turn_human_mark') : undefined}>
         {row.question && <span className="deck-turn-line deck-turn-question" data-testid="deck-row-question">{t('deck.turn_asks', { text: row.question })}</span>}
         {row.waiting && <span className="deck-turn-line" data-testid="deck-row-waiting">{t('deck.turn_waiting', { text: row.waiting })}</span>}
+        {row.recheck && <span className="deck-turn-line deck-turn-recheck" data-testid="deck-row-recheck">{t('deck.turn_recheck')}</span>}
       </RowHead>
       <RowCells row={row} counterpart={counterpart} t={t} onGo={go} busy={opening} />
       {open && (

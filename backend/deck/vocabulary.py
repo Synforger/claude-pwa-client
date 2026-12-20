@@ -113,7 +113,7 @@ class NoticeKind(StrEnum):
     """Why a tab is told something: its row was blocked and no longer is, the operator's row got an answer, it was given a
     row, or the operator decided a proposal of its or took it back, or rows of its no longer fit the rules (`off_rule`, told once when Deck is deployed), or the operator came
     to it to talk about a question of theirs whose own tab was gone, or about a proposal whose tab was gone, or the operator saw the changes it wrote on its own (with a sentence)
-    or put them back."""
+    or put them back, or the machine closed a request it made for the operator because its `done_check` held (`checked`), or a request it made is still open the day after its due (`recheck`: is it still needed)."""
 
     UNBLOCKED = "unblocked"
     ANSWERED = "answered"
@@ -125,6 +125,8 @@ class NoticeKind(StrEnum):
     PROPOSAL_ASKING = "proposal_asking"
     SEEN = "seen"
     REVERTED = "reverted"
+    CHECKED = "checked"
+    RECHECK = "recheck"
 
 
 # The states a row leaves its work behind in.

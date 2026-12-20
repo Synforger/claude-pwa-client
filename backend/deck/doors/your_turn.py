@@ -18,6 +18,7 @@ from backend.deck.rules.answered_window import is_shown
 from backend.deck.rules.dates import parse_time
 from backend.deck.rules.priority_order import order_heads, priority_order
 from backend.deck.rules.question_rules import answer_is_shown, is_open_question
+from backend.deck.rules.request_recheck import is_open_request, recheck_is_open
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.rules.waiting_since import waiting_since
 from backend.deck.rules.review_lines import sitting_count
@@ -76,7 +77,7 @@ def _answer_is_shown(item: Item, events: Sequence[Event], now: datetime) -> bool
 
 
 def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
-    """`{open, answered, proposals, changed_count, count}` over the books; `count` is what waits for the operator: the open questions, the bundles of proposals (a bundle that holds an entry the rules would refuse now, `blocked`, waits for its tab to mend it and is not counted) and the sittings of unseen changes. `open` is in the one order of what to do, each row with its
+    """`{open, answered, proposals, changed_count, count}` over the books (each row of `open` says `recheck` when the tab that made the request is checking whether it is still needed: it is open past its due day and was asked about, `rules/request_recheck.py`); `count` is what waits for the operator: the open questions, the bundles of proposals (a bundle that holds an entry the rules would refuse now, `blocked`, waits for its tab to mend it and is not counted) and the sittings of unseen changes. `open` is in the one order of what to do, each row with its
     `order_key` (the screen puts the rows of books it read at different times together by the same key). `answered` is the rows answered
     within the last `ANSWERED_KEEP_DAYS` days (`rules/answered_window.py`), newest first."""
     open_rows: list[dict[str, Any]] = []
@@ -95,7 +96,8 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
         now = parse_time(database.now())
         answered_ids = {item.id for item in items if _is_answered_candidate(item)}
         opened_ids = {item.id for item in items if item.state is not State.PROVISIONAL and is_open_question(item)}
-        records = _events_by_row(database) if (now is not None and answered_ids) or opened_ids else {}
+        asked_ids = {item.id for item in items if is_open_request(item)}
+        records = _events_by_row(database) if (now is not None and answered_ids) or opened_ids or asked_ids else {}
         toward: dict[int, list[int]] = {}
         for link in links:
             if link.kind is LinkKind.MILESTONE and link.other_id is not None:
@@ -108,6 +110,7 @@ def read_your_turn(books: Sequence[tuple[str, DeckDatabase]]) -> dict[str, Any]:
                 asked["order_key"] = order_key(heads.get(item.id, NO_PLACE_HEAD), ranks.get(item.id), asked["item"])
                 asked["waiting_since"] = waiting_since(records.get(item.id or 0, ()), asked["item"]["created_at"])
                 asked["milestones"] = _milestones_of(asked["path"], by_id, toward)
+                asked["recheck"] = recheck_is_open(item, records.get(item.id or 0, ()))
                 open_rows.append(asked)
             elif item.id in answered_ids and (now is None or _answer_is_shown(item, records.get(item.id or 0, ()), now)):
                 answered.append(_entry(name, item, labels, by_id, ranks))

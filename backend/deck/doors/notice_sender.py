@@ -44,6 +44,9 @@ SENTENCES = {
                                  "あなたの段の提案として引き継ぎます。 提案を読み、 操作者と話して、 決まらなければ取り下げるか出し直してください"),
     NoticeKind.SEEN: "操作者があなたの変更『{detail}』(帳面 {book}) を見ました",
     NoticeKind.REVERTED: "操作者があなたの変更『{detail}』(帳面 {book}) を元へ戻しました",
+    NoticeKind.CHECKED: "あなたが操作者に出した依頼 {item} (帳面 {book}) は、 確かめが当たったので機械が済にしました。 証拠: {detail}",
+    NoticeKind.RECHECK: ("あなたが操作者に出した依頼 {item} (帳面 {book}) は、 期日 {detail} の翌日になっても開いたままです。 まだ要りますか。 "
+                         "要らなければ閉じ (済か取りやめ)、 要るなら期日を直してください。 直るまで操作者の画面の札には「作った側が当て直し中」と出ます"),
 }
 
 _tasks: set[asyncio.Task] = set()

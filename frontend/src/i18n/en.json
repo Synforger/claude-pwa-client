@@ -721,6 +721,7 @@
   "deck.turn_tab_asleep": "Asleep",
   "deck.turn_human_note": "This question needs you at the PC (money, what reaches outside, a guard's yes, your keys). Say a different answer in the conversation (the tab writes it with your words)",
   "deck.turn_waiting": "Waiting: {text}",
+  "deck.turn_recheck": "The maker is checking whether it is still needed",
   "deck.turn_asks": "Asks: {text}",
   "deck.turn_answer": "Answer: {text}",
   "deck.state_answered": "Answered",

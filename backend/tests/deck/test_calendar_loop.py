@@ -130,7 +130,7 @@ async def nothing_owed() -> int:
 def test_start_loops_starts_the_timer_of_the_calendars_with_the_others_and_all_stop_when_cancelled(tmp_path: Path) -> None:
     async def run() -> list[asyncio.Task]:
         tasks = loops.start_loops(lambda: [], resend=nothing_owed, calendar_books=lambda: [], caldav_books=lambda: [], follow=nothing_owed)
-        assert len(tasks) == 6 and not any(task.done() for task in tasks)
+        assert len(tasks) == 7 and not any(task.done() for task in tasks)
         await asyncio.sleep(0.05)
         for task in tasks:
             task.cancel()

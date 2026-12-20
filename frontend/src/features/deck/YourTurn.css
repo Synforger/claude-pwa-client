@@ -39,6 +39,7 @@
 .deck-turn-step { display: block; padding: 1px 0; font-size: 11px; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
 .deck-turn-title { display: block; font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
 .deck-turn-line { display: block; margin-top: 2px; font-size: 12px; line-height: 1.5; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
+.deck-turn-line.deck-turn-recheck { font-weight: 600; }
 .deck-turn-answer { color: var(--deck-level-task); }
 
 .deck-turn-link { padding: 0; font: inherit; font-size: 13px; color: var(--accent); background: none; border: none; cursor: pointer; white-space: nowrap; }

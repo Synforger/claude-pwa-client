@@ -25,6 +25,12 @@
                                              --request <text|@file> keeps the first words of a request as they were said (written
                                              once, with the row; no later write changes it)
     tabs deck set <id> [--book B] --<field> <value>...    change fields
+    ... --check "<kind> <arguments>"          on a request made for the operator (`add subtask --assignee operator`, `set`): how the machine sees it is done, so that
+                                             Deck closes it by itself when it holds and tells you (read, never run as a command; a line that is not one of the kinds is
+                                             refused, `invalid_check:<reason>`): `vm_stopped <name or UUID>` (`utmctl status` says stopped), `process_gone <pid file>` (no file, or no
+                                             such process), `port_closed <port>` (nothing listens), `branch_gone <repo path> <branch>` (no such branch in the repo, local or on origin).
+                                             Put an argument that has a space in quotes. The backend of the machine that holds the book looks every ten minutes. A request that is
+                                             still open the day after its due is asked about once in a message to its maker (`recheck`): close it or move its due
     tabs deck add ... | set <id> --<field> ... | cancel <id> --reason <text>   each with  --proposal <name> --summary <text> --reason <text> --context <text|@file>
                                              put it forward as a proposal for the operator to decide instead of writing it. A bundle that is
                                              not there yet is made only with all three: --summary (one sentence: what the proposal does, which

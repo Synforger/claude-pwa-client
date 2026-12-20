@@ -8,8 +8,9 @@ import pytest
 
 from backend.deck.rules.totals import Amounts
 from backend.deck.service import item_service, link_service, read_service
+from backend.deck.store import item_rows
 from backend.deck.vocabulary import OPERATOR, Health, Level, Mark, State
-from backend.tests.deck.builders import ESTIMATES, tab
+from backend.tests.deck.builders import ESTIMATES, HUMAN, tab
 
 TODAY = date(2026, 12, 12)
 NOW = datetime(2026, 12, 12, 12, 0, tzinfo=timezone.utc)
@@ -42,9 +43,17 @@ def test_a_row_that_blocks_a_near_deadline_comes_first_in_the_whole_order_and_th
     assert rows.task_someday not in order and rows.task_done not in order and rows.task_cancelled not in order
 
 
+def item_rows_below(database, item_id: int) -> list[int]:
+    """The numbers of the open rows under a row (a task is not done while some stand below it)."""
+    with database.reading() as connection:
+        return [row.id for row in item_rows.open_rows_below(connection, item_id)]
+
+
 def test_a_row_waits_no_more_once_everything_it_needed_is_done_or_cut(sample) -> None:
     database, rows = sample
     writer = tab("deck", "tab-deck")
+    for below in item_rows_below(database, rows.task_blocking):
+        item_service.move_state(database, HUMAN, below, State.CANCELLED, reason="settled before the task is done")
     item_service.record_actual(database, writer, rows.task_blocking, head_pct=3.0, children_pct=9.0, hours=7.0)
     item_service.move_state(database, writer, rows.task_blocking, State.DONE, evidence="merged")
     assert [item.id for item in read_service.ordered_items(database, today=TODAY)][-1] == rows.task_blocked
