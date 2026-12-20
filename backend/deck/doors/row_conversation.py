@@ -47,7 +47,7 @@ async def open_row_conversation(declaration: BookDeclaration, database: DeckData
 async def _holder_tab(declaration: BookDeclaration, database: DeckDatabase, item: Item) -> str:
     """The tab of the tier that holds the row, else of a tier above it, else of the tier that holds the place of the book, else of an agent of the book (`tier_holder.py`); one is placed (a tier tab, as
     `tabs open <tier>` does) when its tab is closed."""
-    return holder_tab(await asyncio.to_thread(_tiers_holding, database, item), declaration, item=item.id)
+    return await holder_tab(await asyncio.to_thread(_tiers_holding, database, item), declaration, item=item.id)
 
 
 def _tiers_holding(database: DeckDatabase, item: Item) -> list[str]:
