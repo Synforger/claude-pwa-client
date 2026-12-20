@@ -1,4 +1,4 @@
-"""The words Deck's tables and rules share: the four levels, the states, the kinds of a link, of a writer and of an event.
+"""The words Deck's tables and rules share: the five levels, the states, the kinds of a link, of a writer and of an event.
 They are stored as these strings. Used by every file of `backend/deck/`.
 """
 from __future__ import annotations
@@ -10,8 +10,10 @@ OPERATOR = "operator"
 
 
 class Level(StrEnum):
-    """The four levels of a row: a goal holds projects, a project tasks, a task subtasks."""
+    """The levels of a row: a goal holds projects, a project tasks, a task subtasks. A milestone is on an axis of its own: a day by which something is to be done,
+    held by no parent, that projects are tied to by a line (`LinkKind.MILESTONE`) and not by a place in the tree."""
 
+    MILESTONE = "milestone"
     GOAL = "goal"
     PROJECT = "project"
     TASK = "task"
@@ -40,11 +42,13 @@ class Health(StrEnum):
 
 
 class LinkKind(StrEnum):
-    """`DEPENDS`: the row needs the other one done first."""
+    """`DEPENDS`: the row needs the other one done first. `MILESTONE`: the project (`item_id`) works toward the milestone (`other_id`); a project may be tied to
+    several milestones and a milestone has several projects."""
 
     DEPENDS = "depends"
     RELATED = "related"
     DUPLICATE = "duplicate"
+    MILESTONE = "milestone"
 
 
 class WriterKind(StrEnum):

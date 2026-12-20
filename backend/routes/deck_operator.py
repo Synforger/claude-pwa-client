@@ -26,19 +26,19 @@ from backend.deck.doors.open_books import database_of
 from backend.deck.doors.outlook import read_outlook
 from backend.deck.doors.refusal import raise_refused
 from backend.deck.doors import work_door
-from backend.deck.doors.row_view import event_json, log_entry_json
+from backend.deck.doors.row_view import event_json, link_json, log_entry_json
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.refused import Refused
 from backend.deck.rules.question_rules import waits_on_operator
 from backend.deck.rules.source_key import split_source_key
-from backend.deck.service import item_service, read_service, review_service
+from backend.deck.service import item_service, link_service, read_service, review_service
 from backend.deck.service.change_result import ChangeResult
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import OPERATOR, State
 from backend._generated.http_endpoints import (
     PatchDeckOperatorItemsBookItemRequest, PostDeckOperatorAnswerRequest, PostDeckOperatorPeersMachineDecideRequest, PostDeckOperatorChangesSeenRequest, PostDeckOperatorConfirmRequest,
-    PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest,
+    PostDeckOperatorItemsBookItemStateRequest, PostDeckOperatorLinksRequest, PostDeckOperatorItemsBookReorderRequest, PostDeckOperatorItemsRequest,
     PostDeckOperatorProposalsBookProposalDecideRequest, PostDeckOperatorProposalsBookProposalEntriesEntryConfirmRequest,
     PostDeckOperatorProposalsBookProposalWithdrawRequest)
 
@@ -341,6 +341,24 @@ async def post_state(request: Request, book: str, item: int, body: PostDeckOpera
     result = await _write(declaration, lambda: move() if State(body.to) is not State.DONE else done())
     told = notice_sender.tell(declaration.name, database, result.notices)
     return {"ok": True, "item": await _in_thread(_row, declaration, database, item), "told": told}
+
+
+@router.post("/deck/operator/links")
+async def post_link(request: Request, body: PostDeckOperatorLinksRequest) -> dict:
+    """The operator ties two rows with a line (a project to a milestone it works toward, or a dependency, a relation, a duplicate)."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, body.book)
+    link = await _write(declaration, lambda: link_service.add_link(database, OPERATOR_WRITER, body.item_id, body.kind, body.other_id, at=body.at))
+    return {"ok": True, "book": declaration.name, "link": link_json(link)}
+
+
+@router.delete("/deck/operator/links/{book}/{link}")
+async def delete_link(request: Request, book: str, link: int, at: str | None = None) -> dict:
+    """The operator cuts a line."""
+    _from_the_operators_screen(request)
+    declaration, database = await asyncio.to_thread(_written_book, book)
+    notices = await _write(declaration, lambda: link_service.remove_link(database, OPERATOR_WRITER, link, at=at))
+    return {"ok": True, "told": notice_sender.tell(declaration.name, database, notices)}
 
 
 @router.post("/deck/operator/items/{book}/reorder")

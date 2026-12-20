@@ -12,6 +12,7 @@ import PeerDownNote from './PeerDownNote.jsx'
 import { useFolds } from './foldState.js'
 import { bookFacts } from './listStats.js'
 import { listTree } from './listTree.js'
+import { milestoneRows } from './milestoneData.js'
 import { hasSeveralAgents } from './tierId.js'
 import { useTaskRows } from './useTaskRows.js'
 import { useBoard } from './useBoard.js'
@@ -28,18 +29,18 @@ export default function ListView() {
 
   const clearProblem = useCallback(() => setProblem(null), [])
   const sections = useMemo(
-    () => books.map((book) => ({ book, facts: bookFacts(book), nodes: listTree(book.items, { scope, showClosed, showProvisional, pressed, openLevels }) })),
+    () => books.map((book) => ({ book, facts: bookFacts(book), nodes: listTree(book.items, { scope, showClosed, showProvisional, pressed, openLevels }), milestones: milestoneRows(book, { scope, showClosed, showProvisional }) })),
     [books, scope, showClosed, showProvisional, pressed, openLevels],
   )
   // The other machines' books under the books of this one, cut and folded the same way and read only.
   const peerSections = useMemo(
     () => theirMachines.flatMap(({ books: theirs }) => theirs.map((book) => ({
-      book, facts: bookFacts(book), nodes: listTree(book.items, { scope, showClosed, showProvisional, pressed, openLevels }),
+      book, facts: bookFacts(book), nodes: listTree(book.items, { scope, showClosed, showProvisional, pressed, openLevels }), milestones: milestoneRows(book, { scope, showClosed, showProvisional }),
     }))),
     [theirMachines, scope, showClosed, showProvisional, pressed, openLevels],
   )
   const hasRows = allBooks.some((book) => book.items.length > 0) || machines.some(({ books: theirs }) => theirs.some((book) => book.items.length > 0))
-  const hasShown = sections.some(({ nodes }) => nodes.length > 0) || peerSections.some(({ nodes }) => nodes.length > 0)
+  const hasShown = sections.some(({ nodes, milestones }) => nodes.length > 0 || milestones.length > 0) || peerSections.some(({ nodes, milestones }) => nodes.length > 0 || milestones.length > 0)
 
   return (
     <div className="deck-pane deck-pane-board deck-list" data-testid="deck-list">
@@ -60,12 +61,13 @@ export default function ListView() {
       {hasRows && !hasShown && <p className="dim" data-testid="deck-list-none-shown">{t('deck.list_none_shown')}</p>}
       <PeerDownNote down={peers.down} t={t} />
       {headings.show && sections.length > 0 && <MachineHeading machine={null} t={t} />}
-      {sections.map(({ book, facts, nodes }) => (
+      {sections.map(({ book, facts, nodes, milestones }) => (
         <BookSection
           key={book.name}
           book={book}
           facts={facts}
           nodes={nodes}
+          milestones={milestones}
           today={today}
           withAgent={withAgent}
           canDrag={canDrag}
@@ -75,13 +77,14 @@ export default function ListView() {
           t={t}
         />
       ))}
-      {peerSections.map(({ book, facts, nodes }, at) => [
+      {peerSections.map(({ book, facts, nodes, milestones }, at) => [
         headings.show && book.machine !== peerSections[at - 1]?.book.machine && <MachineHeading key={`heading-${book.machine}`} machine={book.machine} t={t} />,
         <BookSection
           key={`${book.machine}:${book.name}`}
           book={book}
           facts={facts}
           nodes={nodes}
+          milestones={milestones}
           today={today}
           withAgent={withAgent}
           canDrag={false}

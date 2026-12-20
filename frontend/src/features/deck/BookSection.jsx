@@ -10,6 +10,8 @@ import { reorderRows } from './boardReader.js'
 import { labelOr } from './labelOr.js'
 import { ListContext } from './ListContext.js'
 import ListNode from './ListNode.jsx'
+import MilestoneBand from './MilestoneBand.jsx'
+import { milestoneLines } from './milestoneData.js'
 import { brothersInView, ROOT } from './listTree.js'
 import RowWriteDialog from './RowWriteDialog.jsx'
 import { useRowDrag } from './useRowDrag.js'
@@ -26,8 +28,8 @@ function landingOf(nodes, drag) {
   return brothers.length > 0 ? { id: brothers[brothers.length - 1].item.id, side: 'after' } : null
 }
 
-/** @param {{ book: object, readOnly?: boolean }} props `readOnly`: the book is another machine's (`book.machine`), read here and never written: no handle, no write window */
-export default function BookSection({ book, facts, nodes, today, withAgent, canDrag, toggle, onProblem, onRefused, t, readOnly = false }) {
+/** @param {{ book: object, readOnly?: boolean }} props `readOnly`: the book is another machine's (`book.machine`), read here and never written: no handle, no write window; `milestones` are the milestones the view shows (milestoneData.js), drawn over the goals */
+export default function BookSection({ book, facts, nodes, milestones = [], today, withAgent, canDrag, toggle, onProblem, onRefused, t, readOnly = false }) {
   const onDrop = useCallback(async ({ parent, id, index, visibleIds }) => {
     const parentId = parent === ROOT ? null : Number(parent)
     const ids = orderAfterDrag(siblingIds(book.items, parentId), visibleIds, id, index)
@@ -42,16 +44,17 @@ export default function BookSection({ book, facts, nodes, today, withAgent, canD
   const { drag, handlers } = useRowDrag({ onDrop })
   const write = useRowWrite({ book: book.name, reload: onRefused })
   const dropAt = useMemo(() => landingOf(nodes, drag), [nodes, drag])
+  const milestonesOf = useMemo(() => milestoneLines(book).milestonesOf, [book])
   const shared = useMemo(
     () => ({
       t, today, withAgent, facts, advice: book.health_advice, obstacles: book.obstacles || NONE,
       workingChildren: book.working_children || NONE, handlers, canDrag: canDrag && !readOnly, readOnly, drag, dropAt, toggle,
-      ask: readOnly ? undefined : write.ask,
+      ask: readOnly ? undefined : write.ask, milestonesOf,
     }),
-    [t, today, withAgent, facts, book.health_advice, book.obstacles, book.working_children, handlers, canDrag, readOnly, drag, dropAt, toggle, write.ask],
+    [t, today, withAgent, facts, book.health_advice, book.obstacles, book.working_children, handlers, canDrag, readOnly, drag, dropAt, toggle, write.ask, milestonesOf],
   )
 
-  if (nodes.length === 0) return null
+  if (nodes.length === 0 && milestones.length === 0) return null
   return (
     <section className="deck-group deck-list-book" data-drag-container data-testid="deck-list-book" data-book={book.name} data-machine={readOnly ? book.machine : undefined}>
       <div className="deck-group-title" data-testid="deck-list-book-name">
@@ -59,6 +62,7 @@ export default function BookSection({ book, facts, nodes, today, withAgent, canD
         {labelOr(t, `deck.book_${book.name}`, book.name)}
       </div>
       <ListContext.Provider value={shared}>
+        {milestones.length > 0 && <MilestoneBand rows={milestones} />}
         {nodes.map((node) => <ListNode key={node.item.id} node={node} />)}
       </ListContext.Provider>
       {!readOnly && <RowWriteDialog write={write} t={t} />}

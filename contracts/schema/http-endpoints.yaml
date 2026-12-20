@@ -2277,7 +2277,7 @@ endpoints:
       tab:      { type: string }
       book:     { type: string, nullable: true, description: "book names separated by commas (= book=a,b); left out, the tab's default book" }
       assignee: { type: string, nullable: true, description: "only rows of this assignee: `operator`, a tier id, or `me` for the asking tab's tier" }
-      level:    { type: string, nullable: true, enum: [goal, project, task, subtask] }
+      level:    { type: string, nullable: true, enum: [milestone, goal, project, task, subtask] }
       state:    { type: string, nullable: true, description: "`open` (= not done and not cancelled; the default), `all`, or one state" }
       parent:   { type: integer, nullable: true, description: "only the rows just under this row (needs one book)" }
       label:    { type: string, nullable: true }
@@ -2293,7 +2293,7 @@ endpoints:
             properties: &deck_row
               id:                    { type: integer }
               book:                  { type: string }
-              level:                 { type: string, enum: [goal, project, task, subtask] }
+              level:                 { type: string, enum: [milestone, goal, project, task, subtask] }
               parent_id:             { type: integer, nullable: true }
               title:                 { type: string }
               description:           { type: string, nullable: true }
@@ -2381,7 +2381,7 @@ endpoints:
             type: object
             properties:
               id:          { type: integer }
-              kind:        { type: string, enum: [depends, related, duplicate] }
+              kind:        { type: string, enum: [depends, related, duplicate, milestone] }
               item_id:     { type: integer, description: "the row the line starts at; for `depends`, the row that waits" }
               other_id:    { type: integer, nullable: true }
               external_db: { type: string, nullable: true, description: "the book a wait names instead of a row: its name and nothing of what it holds" }
@@ -3087,7 +3087,7 @@ endpoints:
         tab:         { type: string }
         book:        { type: string, nullable: true }
         item_id:     { type: integer, description: "for a dependency, the row that waits" }
-        kind:        { type: string, enum: [depends, related, duplicate] }
+        kind:        { type: string, enum: [depends, related, duplicate, milestone] }
         other_id:    { type: integer, nullable: true, description: "the row it needs first (or is tied to)" }
         external_db: { type: string, nullable: true, description: "instead of other_id: the name of another book the row waits on; its title is never written" }
         at:          { type: string, nullable: true }
@@ -3618,7 +3618,7 @@ endpoints:
                   type: object
                   properties:
                     id:          { type: integer }
-                    kind:        { type: string, enum: [depends, related, duplicate] }
+                    kind:        { type: string, enum: [depends, related, duplicate, milestone] }
                     item_id:     { type: integer }
                     other_id:    { type: integer, nullable: true }
                     external_db: { type: string, nullable: true }
@@ -4015,6 +4015,50 @@ endpoints:
     invariants:
       - "the same table of moves as for a tab; a human may do the moves that are for a human alone (confirm a provisional row, close a goal, finish a row that needs a human answer)"
       - "a move to someday drops the due day the row holds (the record keeps the line of the value that went); a row that holds a deadline is refused as `someday_has_no_dates`. A move from someday to todo or doing is asked for a due day as a made row is asked (`missing_field:due` when any row above it holds a deadline or a due day, `due_after_parent_deadline` after the earliest deadline above it), and takes the day in `due`"
+    implementation: backend/routes/deck_operator.py
+
+  - method: POST
+    path: /deck/operator/links
+    description: "the operator ties two rows with a line on the screen: a project to a milestone it works toward (`milestone`), or a dependency, a relation or a duplicate"
+    request_body:
+      type: object
+      properties:
+        book:     { type: string }
+        item_id:  { type: integer, description: "for a milestone line, the project" }
+        kind:     { type: string, enum: [depends, related, duplicate, milestone] }
+        other_id: { type: integer, description: "the row it is tied to (for a milestone line, the milestone)" }
+        at:       { type: string, nullable: true }
+      required: [book, item_id, kind, other_id]
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        book: { type: string }
+        link: { type: object, properties: { id: { type: integer }, kind: { type: string }, item_id: { type: integer }, other_id: { type: integer, nullable: true }, external_db: { type: string, nullable: true } }, required: [id, kind, item_id] }
+      required: [ok, book, link]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "the same rules as for a tab (`POST /deck/links`): a milestone line joins a project to a milestone only (400 deck_refused `milestone_line_project_to_milestone`); the same two rows tied again give the line that is there; the writer is a human"
+    implementation: backend/routes/deck_operator.py
+
+  - method: DELETE
+    path: /deck/operator/links/{book}/{link}
+    description: "the operator cuts a line on the screen"
+    request_query:
+      at: { type: string, nullable: true }
+    response:
+      type: object
+      properties:
+        ok:   { type: boolean }
+        told: { type: array, items: { type: string } }
+      required: [ok, told]
+    response_kind: json
+    auth: tailnet
+    caller: operator
+    invariants:
+      - "cutting the last wait of a row tells the tab that holds it, once (as for a tab)"
     implementation: backend/routes/deck_operator.py
 
   - method: POST

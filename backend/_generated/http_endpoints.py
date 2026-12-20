@@ -1384,7 +1384,7 @@ class PostDeckLinksRequest(BaseModel):
     tab: str
     book: Optional[str] = None
     item_id: int  # for a dependency, the row that waits
-    kind: Literal["depends", "related", "duplicate"]
+    kind: Literal["depends", "related", "duplicate", "milestone"]
     other_id: Optional[int] = None  # the row it needs first (or is tied to)
     external_db: Optional[str] = None  # instead of other_id: the name of another book the row waits on; its title is never written
     at: Optional[str] = None
@@ -1803,6 +1803,31 @@ class PostDeckOperatorItemsBookItemStateResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
     ok: bool
     item: dict[str, Any]
+    told: list[str]
+
+
+class PostDeckOperatorLinksRequest(BaseModel):
+    """POST /deck/operator/links request body"""
+    model_config = ConfigDict(extra="forbid")
+    book: str
+    item_id: int  # for a milestone line, the project
+    kind: Literal["depends", "related", "duplicate", "milestone"]
+    other_id: int  # the row it is tied to (for a milestone line, the milestone)
+    at: Optional[str] = None
+
+
+class PostDeckOperatorLinksResponse(BaseModel):
+    """POST /deck/operator/links response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
+    book: str
+    link: dict[str, Any]
+
+
+class DeleteDeckOperatorLinksBookLinkResponse(BaseModel):
+    """DELETE /deck/operator/links/{book}/{link} response"""
+    model_config = ConfigDict(extra="forbid")
+    ok: bool
     told: list[str]
 
 
@@ -2296,6 +2321,8 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/operator/items"): "operator",
     ("main", "PATCH", "/deck/operator/items/{book}/{item}"): "operator",
     ("main", "POST", "/deck/operator/items/{book}/{item}/state"): "operator",
+    ("main", "POST", "/deck/operator/links"): "operator",
+    ("main", "DELETE", "/deck/operator/links/{book}/{link}"): "operator",
     ("main", "POST", "/deck/operator/items/{book}/reorder"): "operator",
     ("main", "POST", "/agent-messages/relayed"): "agent",
     ("main", "GET", "/agent-messages/tabs"): "agent",

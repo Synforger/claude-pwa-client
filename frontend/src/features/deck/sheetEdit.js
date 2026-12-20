@@ -32,7 +32,7 @@ export const EDIT_FIELDS = [
   { key: 'start_planned', kind: DAY },
   { key: 'start_actual', kind: DAY },
   { key: 'due', kind: DAY },
-  { key: 'owner', kind: LINE, levels: ['project'] },
+  { key: 'owner', kind: LINE, levels: ['project', 'milestone'] },
   { key: 'assignee', kind: LINE },
   { key: 'health', kind: HEALTH, levels: ['goal', 'project'] },
 ]

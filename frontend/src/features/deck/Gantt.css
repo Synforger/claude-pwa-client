@@ -35,6 +35,7 @@
 .deck-gantt-guide-project { border-left-color: var(--deck-level-project); }
 .deck-gantt-guide-task { border-left-color: var(--deck-level-task); }
 .deck-gantt-guide-subtask { border-left-color: var(--deck-level-subtask); }
+.deck-gantt-guide-milestone { border-left-color: var(--deck-level-milestone); }
 .deck-gantt-fold { width: auto; padding: 0 2px; color: var(--dim, #8a8f98); }
 .deck-gantt-title .deck-list-fold { flex: none; height: auto; }
 .deck-gantt-title .deck-list-fold-none { width: 14px; }
@@ -54,7 +55,11 @@
 .deck-gantt-picked { flex: 1 1 12em; min-width: 0; display: flex; flex-wrap: wrap; gap: 0 10px; font-size: 13px; }
 .deck-gantt-picked-title { min-width: 0; overflow-wrap: anywhere; font-weight: 600; }
 .deck-gantt-picked-days { color: var(--dim, #8a8f98); }
-.deck-gantt-row-goal .deck-gantt-title-text, .deck-gantt-row-project .deck-gantt-title-text { font-weight: 700; }
+.deck-gantt-row-goal .deck-gantt-title-text, .deck-gantt-row-project .deck-gantt-title-text, .deck-gantt-row-milestone .deck-gantt-title-text { font-weight: 700; }
+/* A milestone's mark at the head of its title is the diamond its day is drawn with; the projects tied to it follow the title, cut where they do not fit. */
+.deck-gantt-milestone-mark { flex: none; color: var(--deck-level-milestone); font-size: 11px; }
+.deck-gantt-milestone-projects { min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--dim, #8a8f98); font-size: 10px; }
+.deck-gantt-title .deck-tag-milestone { flex: none; }
 .deck-gantt-row-task .deck-gantt-title-text { font-weight: 600; }
 .deck-gantt-row-subs .deck-gantt-title { color: #9aa0a8; }
 .deck-gantt-title .deck-you { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -66,6 +71,7 @@
 .deck-gantt-level-project { --gantt-ink: var(--deck-level-project); }
 .deck-gantt-level-task, .deck-gantt-level-subs { --gantt-ink: var(--deck-level-task); }
 .deck-gantt-level-subtask { --gantt-ink: var(--deck-level-subtask); }
+.deck-gantt-level-milestone { --gantt-ink: var(--deck-level-milestone); }
 
 /* One column for each day; the line of today is drawn once, in the background of every track, at the middle of today's column. */
 .deck-gantt-track {

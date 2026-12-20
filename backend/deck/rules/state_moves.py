@@ -85,9 +85,9 @@ def _dependency_problems(after: Item, prerequisites: Sequence[Item]) -> list[str
 
 
 def _may_close(item: Item, writer: Writer) -> bool:
-    """Whether a tab may mark `item` done: the owner for a project, the assignee for a task. A subtask: its assignee, or the
+    """Whether a tab may mark `item` done: the owner for a project or a milestone, the assignee for a task. A subtask: its assignee, or the
     tab that holds a question of the operator's (`counterpart_tab`). A goal is the operator's."""
-    if item.level is Level.PROJECT:
+    if item.level in (Level.PROJECT, Level.MILESTONE):
         return writer.tier is not None and writer.tier == item.owner
     if item.level is Level.TASK:
         return writer.tier is not None and writer.tier == item.assignee
@@ -115,7 +115,7 @@ def back_problems(item: Item, writer: Writer) -> list[str]:
 def back_holder(item: Item, writer: Writer) -> str:
     """The tier whose bundle a row put back goes into: the writer's own tier when it holds the row (or the row is held by no tier: a goal, the
     operator's row), else the tier that does (a project's owner, a task's assignee, else its owner)."""
-    held = [value for value in ((item.owner, item.assignee) if item.level is Level.PROJECT else (item.assignee, item.owner)) if value and value != OPERATOR]
+    held = [value for value in ((item.owner, item.assignee) if item.level in (Level.PROJECT, Level.MILESTONE) else (item.assignee, item.owner)) if value and value != OPERATOR]
     if item.level is Level.GOAL or not held or (writer.tier is not None and writer.tier in held):
         return writer.tier or ""
     return held[0]

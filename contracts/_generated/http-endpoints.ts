@@ -1223,7 +1223,7 @@ export interface GetDeckItemsResponse {
   items: ({
       id: number
       book: string
-      level: "goal" | "project" | "task" | "subtask"
+      level: "milestone" | "goal" | "project" | "task" | "subtask"
       parent_id?: number | null
       title: string
       description?: string | null
@@ -1301,7 +1301,7 @@ export interface GetDeckItemsBookItemResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -1381,7 +1381,7 @@ export interface GetDeckItemsBookItemResponse {
     })[]
   links: ({
       id: number
-      kind: "depends" | "related" | "duplicate"
+      kind: "depends" | "related" | "duplicate" | "milestone"
       /** the row the line starts at; for `depends`, the row that waits */
       item_id: number
       other_id?: number | null
@@ -1440,7 +1440,7 @@ export interface GetDeckMineResponse {
   items: ({
       id: number
       book: string
-      level: "goal" | "project" | "task" | "subtask"
+      level: "milestone" | "goal" | "project" | "task" | "subtask"
       parent_id?: number | null
       title: string
       description?: string | null
@@ -1552,7 +1552,7 @@ export interface GetDeckOrderResponse {
   items: ({
       id: number
       book: string
-      level: "goal" | "project" | "task" | "subtask"
+      level: "milestone" | "goal" | "project" | "task" | "subtask"
       parent_id?: number | null
       title: string
       description?: string | null
@@ -1634,7 +1634,7 @@ export interface GetDeckReviewResponse {
       item: {
         id: number
         book: string
-        level: "goal" | "project" | "task" | "subtask"
+        level: "milestone" | "goal" | "project" | "task" | "subtask"
         parent_id?: number | null
         title: string
         description?: string | null
@@ -1746,7 +1746,7 @@ export interface PostDeckItemsResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -1837,7 +1837,7 @@ export interface PatchDeckItemsBookItemResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -1932,7 +1932,7 @@ export interface PostDeckItemsBookItemStateResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -2022,7 +2022,7 @@ export interface PostDeckItemsBookItemStartResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -2109,7 +2109,7 @@ export interface PostDeckItemsBookItemActualResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -2200,7 +2200,7 @@ export interface PostDeckItemsBookItemWorkResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -2294,7 +2294,7 @@ export interface PostDeckItemsBookItemLogResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -2387,7 +2387,7 @@ export interface PostDeckItemsBookItemAskResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -2476,7 +2476,7 @@ export interface PostDeckItemsBookItemAnswerResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -2568,7 +2568,7 @@ export interface PostDeckItemsBookReorderResponse {
   items: ({
       id: number
       book: string
-      level: "goal" | "project" | "task" | "subtask"
+      level: "milestone" | "goal" | "project" | "task" | "subtask"
       parent_id?: number | null
       title: string
       description?: string | null
@@ -2664,7 +2664,7 @@ export interface PostDeckProposalsBookRowsResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -2878,7 +2878,7 @@ export interface PostDeckLinksRequest {
   book?: string | null
   /** for a dependency, the row that waits */
   item_id: number
-  kind: "depends" | "related" | "duplicate"
+  kind: "depends" | "related" | "duplicate" | "milestone"
   /** the row it needs first (or is tied to) */
   other_id?: number | null
   /** instead of other_id: the name of another book the row waits on; its title is never written */
@@ -3009,7 +3009,7 @@ export interface GetAgentMessagesDeckYourTurnResponse {
       item: {
         id: number
         book: string
-        level: "goal" | "project" | "task" | "subtask"
+        level: "milestone" | "goal" | "project" | "task" | "subtask"
         parent_id?: number | null
         title: string
         description?: string | null
@@ -3087,7 +3087,7 @@ export interface GetAgentMessagesDeckYourTurnResponse {
       item: {
         id: number
         book: string
-        level: "goal" | "project" | "task" | "subtask"
+        level: "milestone" | "goal" | "project" | "task" | "subtask"
         parent_id?: number | null
         title: string
         description?: string | null
@@ -3181,7 +3181,7 @@ export interface GetAgentMessagesDeckItemsResponse {
       items: ({
           id: number
           book: string
-          level: "goal" | "project" | "task" | "subtask"
+          level: "milestone" | "goal" | "project" | "task" | "subtask"
           parent_id?: number | null
           title: string
           description?: string | null
@@ -3337,7 +3337,7 @@ export interface GetDeckOperatorYourTurnResponse {
       item: {
         id: number
         book: string
-        level: "goal" | "project" | "task" | "subtask"
+        level: "milestone" | "goal" | "project" | "task" | "subtask"
         parent_id?: number | null
         title: string
         description?: string | null
@@ -3427,7 +3427,7 @@ export interface GetDeckOperatorYourTurnResponse {
       item: {
         id: number
         book: string
-        level: "goal" | "project" | "task" | "subtask"
+        level: "milestone" | "goal" | "project" | "task" | "subtask"
         parent_id?: number | null
         title: string
         description?: string | null
@@ -3541,7 +3541,7 @@ export interface GetDeckOperatorYourTurnResponse {
           item: {
             id: number
             book: string
-            level: "goal" | "project" | "task" | "subtask"
+            level: "milestone" | "goal" | "project" | "task" | "subtask"
             parent_id?: number | null
             title: string
             description?: string | null
@@ -3687,7 +3687,7 @@ export interface GetDeckOperatorChangesResponse {
       item: {
         id: number
         book: string
-        level: "goal" | "project" | "task" | "subtask"
+        level: "milestone" | "goal" | "project" | "task" | "subtask"
         parent_id?: number | null
         title: string
         description?: string | null
@@ -3786,7 +3786,7 @@ export interface GetDeckOperatorItemsResponse {
       items: ({
           id: number
           book: string
-          level: "goal" | "project" | "task" | "subtask"
+          level: "milestone" | "goal" | "project" | "task" | "subtask"
           parent_id?: number | null
           title: string
           description?: string | null
@@ -3858,7 +3858,7 @@ export interface GetDeckOperatorItemsResponse {
         })[]
       links: ({
           id: number
-          kind: "depends" | "related" | "duplicate"
+          kind: "depends" | "related" | "duplicate" | "milestone"
           item_id: number
           other_id?: number | null
           external_db?: string | null
@@ -3882,7 +3882,7 @@ export interface GetDeckOperatorItemsResponse {
           items: ({
               id: number
               book: string
-              level: "goal" | "project" | "task" | "subtask"
+              level: "milestone" | "goal" | "project" | "task" | "subtask"
               parent_id?: number | null
               title: string
               description?: string | null
@@ -4066,7 +4066,7 @@ export interface PostDeckOperatorAnswerResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -4202,7 +4202,7 @@ export interface PostDeckOperatorConfirmResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -4345,7 +4345,7 @@ export interface PostDeckOperatorItemsResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -4429,7 +4429,7 @@ export interface PatchDeckOperatorItemsBookItemResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -4517,7 +4517,7 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
   item: {
     id: number
     book: string
-    level: "goal" | "project" | "task" | "subtask"
+    level: "milestone" | "goal" | "project" | "task" | "subtask"
     parent_id?: number | null
     title: string
     description?: string | null
@@ -4590,6 +4590,36 @@ export interface PostDeckOperatorItemsBookItemStateResponse {
   told: string[]
 }
 
+/** POST /deck/operator/links request body */
+export interface PostDeckOperatorLinksRequest {
+  book: string
+  /** for a milestone line, the project */
+  item_id: number
+  kind: "depends" | "related" | "duplicate" | "milestone"
+  /** the row it is tied to (for a milestone line, the milestone) */
+  other_id: number
+  at?: string | null
+}
+
+/** POST /deck/operator/links response */
+export interface PostDeckOperatorLinksResponse {
+  ok: boolean
+  book: string
+  link: {
+    id: number
+    kind: string
+    item_id: number
+    other_id?: number | null
+    external_db?: string | null
+  }
+}
+
+/** DELETE /deck/operator/links/{book}/{link} response */
+export interface DeleteDeckOperatorLinksBookLinkResponse {
+  ok: boolean
+  told: string[]
+}
+
 /** POST /deck/operator/items/{book}/reorder request body */
 export interface PostDeckOperatorItemsBookReorderRequest {
   parent_id?: number | null
@@ -4602,7 +4632,7 @@ export interface PostDeckOperatorItemsBookReorderResponse {
   items: ({
       id: number
       book: string
-      level: "goal" | "project" | "task" | "subtask"
+      level: "milestone" | "goal" | "project" | "task" | "subtask"
       parent_id?: number | null
       title: string
       description?: string | null

@@ -40,6 +40,7 @@
   --deck-level-project: #4fa3e0; --deck-level-project-ink: #0d1b26;
   --deck-level-task: #3fb27f; --deck-level-task-ink: #0b1f16;
   --deck-level-subtask: #a79ccf;
+  --deck-level-milestone: #e0679d; --deck-level-milestone-ink: #2a0f1b;
   /* The width of each column at the right of a task row and a subtask row. */
   --deck-col-state: 76px; --deck-col-due: 90px; --deck-col-deadline: 76px; --deck-col-marks: 160px; --deck-col-tier: 116px;
   /* The list's own width, not the screen's, decides when the columns go to two lines (see `@container` below). */
@@ -70,6 +71,7 @@
 .deck-level-project { color: var(--deck-level-project-ink); background: var(--deck-level-project); }
 .deck-level-task { color: var(--deck-level-task-ink); background: var(--deck-level-task); }
 .deck-level-subtask { color: var(--deck-level-subtask); border: 1px dashed var(--deck-level-subtask); }
+.deck-level-milestone { color: var(--deck-level-milestone-ink); background: var(--deck-level-milestone); }
 /* A tag of a tier or a name can be longer than the frame it stands in: it shrinks to the frame and cuts its text with an ellipsis (its `title` holds the whole). */
 .deck-tag {
   flex: 0 1 auto; min-width: 0; max-width: 100%; box-sizing: border-box; padding: 1px 8px; overflow: hidden; text-overflow: ellipsis;
@@ -190,3 +192,12 @@
 /* The name of a machine over its rows, in a list that holds the rows of several machines (MachineHeading.jsx): a quiet line that sets one machine's rows apart from the next. */
 .deck-machine-heading { margin: 10px 0 4px; padding: 0 2px; font-size: 13px; font-weight: 700; color: var(--dim, #8a8f98); letter-spacing: .02em; }
 .deck-machine-heading:first-child { margin-top: 0; }
+
+/* The milestones of a book, over its goals (MilestoneBand.jsx): a band of the milestone's colour at the left, the diamond, the title and its day, and the projects tied to it. */
+.deck-milestones { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
+.deck-milestone { padding: 6px 12px 6px 8px; background: #2a1a22; border: 1px solid #4a2a3a; border-left: 4px solid var(--deck-level-milestone); border-radius: 8px; }
+.deck-milestone-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.deck-milestone-mark { color: var(--deck-level-milestone); font-size: 14px; line-height: 1; }
+.deck-milestone-projects { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0 0 22px; }
+.deck-milestone-project { display: inline-flex; align-items: center; gap: 4px; padding: 1px 6px; font-size: 12px; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-left: 3px solid var(--deck-level-project); border-radius: 4px; }
+.deck-tag-milestone { color: var(--deck-level-milestone); border: 1px solid var(--deck-level-milestone); background: transparent; }

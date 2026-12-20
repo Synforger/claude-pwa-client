@@ -15,13 +15,14 @@ from backend.deck.vocabulary import OPERATOR, Level, State
 # The levels a row of each level may sit under while it stays where it is (a goal sits under nothing). A task made before the
 # parent was required may still sit under a goal or under nothing, and is edited and moved as it is.
 PARENT_LEVELS: dict[Level, tuple[Level, ...]] = {
+    Level.MILESTONE: (),
     Level.GOAL: (),
     Level.PROJECT: (Level.GOAL,),
     Level.TASK: (Level.PROJECT, Level.GOAL),
     Level.SUBTASK: (Level.TASK,),
 }
 # The levels that may have no parent at all.
-PARENTLESS_LEVELS = frozenset({Level.GOAL, Level.TASK})
+PARENTLESS_LEVELS = frozenset({Level.MILESTONE, Level.GOAL, Level.TASK})
 # The levels a row of each level may be given when it is made or put under another parent: a task only under a project.
 GIVEN_PARENT_LEVELS: dict[Level, tuple[Level, ...]] = {**PARENT_LEVELS, Level.TASK: (Level.PROJECT,)}
 # The states in which the required fields are asked for.
@@ -95,6 +96,8 @@ def _level_only_problems(item: Item) -> list[str]:
         problems.append("health_only_goal_or_project")
     if item.level is Level.GOAL and any(getattr(item, name) is not None for name in (*ESTIMATE_FIELDS, *ACTUAL_FIELDS)):
         problems.append("goal_has_no_estimate")
+    if item.level is Level.MILESTONE and any(getattr(item, name) is not None for name in (*ESTIMATE_FIELDS, *ACTUAL_FIELDS)):
+        problems.append("milestone_has_no_estimate")
     if item.counterpart_tab is not None and not (_is_operator_subtask(item) or item.level is Level.TASK):
         problems.append("counterpart_only_operator_subtask_or_task")
     return problems
@@ -113,6 +116,9 @@ def _required_names(item: Item) -> list[str]:
             names.append("deadline_or_due")
     elif item.level is Level.PROJECT:
         names = ["owner", "deliverable", "done_condition", "purpose"]
+    elif item.level is Level.MILESTONE:
+        # A milestone is the day something is to be done: its day (`due`), what makes it done and the tier that holds it.
+        names = ["owner", "due", "done_condition"]
     else:
         names = ["assignee", "done_condition"]
         if _is_operator_subtask(item):

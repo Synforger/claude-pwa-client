@@ -37,6 +37,11 @@ def goal(**changes: Any) -> Item:
     return Item(**{**values, **changes})
 
 
+def milestone(**changes: Any) -> Item:
+    values: dict[str, Any] = dict(level=Level.MILESTONE, title="milestone", owner="alpha", due="2026-12-28", done_condition="the event is held")
+    return Item(**{**values, **changes})
+
+
 def project(**changes: Any) -> Item:
     values: dict[str, Any] = dict(level=Level.PROJECT, parent_id=1, title="project", owner="alpha", deliverable="a repo",
                                   done_condition="merged", purpose="to ship", start_planned=PROJECT_START, due=PROJECT_DUE)
