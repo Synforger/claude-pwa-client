@@ -41,8 +41,14 @@ export const PERSONAL_ITEMS = [
   row(19, 'subtask', 21, 1, 'Spend on the extra seat?', { assignee: 'operator', due: '2026-12-15', needs_human: true, rank: 4 }),
 ]
 
+// The names the sample's agent ids are written as (the table the backend gives with every picture, `agents`): the screens never write an id.
+export const AGENT_NAMES = { agent_a: 'Alpha', agent_b: 'Beta', company_agent: 'Gamma' }
+
 export const ITEMS_RESPONSE = {
   ok: true,
+  machine: 'work',
+  agents: AGENT_NAMES,
+  peer_agents: {},
   today: TODAY,
   books: [{ name: 'personal', items: PERSONAL_ITEMS, links: [], health_advice: { 3: 'at_risk' } }],
 }

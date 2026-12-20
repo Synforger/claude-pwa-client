@@ -20,6 +20,7 @@ import { useYourTurn } from './useYourTurn.js'
 import { cardCount } from './changesTree.js'
 import PeerDownNote from './PeerDownNote.jsx'
 import SplitBar from './SplitBar.jsx'
+import MachineHeading, { groupByMachine, useMachineHeadings } from './MachineHeading.jsx'
 import { splitTurn } from './turnSplit.js'
 import { useSplitScope } from './useSplitScope.js'
 import { entryKey } from './yourTurnData.js'
@@ -61,6 +62,11 @@ export default function YourTurn() {
   const shown = useMemo(() => splitTurn(turn, changes, { ...cut, tabs }), [turn, changes, cut, tabs])
   const { open, proposals, answered } = shown
   const cutAway = turn.open.length > 0 && open.length === 0
+  // with every machine chosen the rows stand under the name of the machine they are of
+  const headings = useMachineHeadings(cut.names)
+  const grouped = (entries, render) => (headings.show
+    ? groupByMachine(entries, (entry) => entry.item.machine, headings.order).flatMap(({ machine, items }) => [<MachineHeading key={`heading-${machine ?? ''}`} machine={machine} t={t} />, ...items.map(render)])
+    : entries.map(render))
 
   return (
     <div className="deck-pane deck-pane-board deck-list deck-your-turn" data-testid="deck-your-turn">
@@ -79,17 +85,17 @@ export default function YourTurn() {
       )}
       <PeerDownNote down={peers.down} t={t} />
       {!loaded && !readFailure && <span className="dim" data-testid="deck-loading">{t('deck.loading')}</span>}
-      {view === TURN_PROPOSALS && <Inbox bundles={proposals} changes={shown.changes} tabOf={(id) => tabs[id] || null} loaded={loaded} t={t} />}
+      {view === TURN_PROPOSALS && <Inbox bundles={proposals} changes={shown.changes} tabOf={(id) => tabs[id] || null} loaded={loaded} headings={headings} t={t} />}
       {view === TURN_QUESTIONS && loaded && open.length === 0 && !cutAway && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
       {view === TURN_QUESTIONS && loaded && cutAway && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
       {view === TURN_QUESTIONS && open.length > 0 && (
         <Group name="open" title={t('deck.group_open')} count={open.length} heads={<ColumnHeads t={t} />}>
-          {open.map((entry) => <YourTurnRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
+          {grouped(open, (entry) => <YourTurnRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
         </Group>
       )}
       {view === TURN_QUESTIONS && answered.length > 0 && (
         <Group name="answered" title={t('deck.group_answered')} count={answered.length}>
-          {answered.map((entry) => <AnsweredRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
+          {grouped(answered, (entry) => <AnsweredRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
         </Group>
       )}
     </div>

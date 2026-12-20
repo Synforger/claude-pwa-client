@@ -8,7 +8,7 @@ import { calendarRows, shownRange } from './calendarRows.js'
 import { labelOr } from './labelOr.js'
 import { useDisplay } from './displayState.js'
 import { TODAY } from './seatState.js'
-import { ALL, HERE, flatBooks, machineChoice, machineNames, resolveTier, shownBooks, splitBooks } from './splitScope.js'
+import { ALL, HERE, agentChoices, flatBooks, machineChoice, machineNames, resolveScope, shownBooks, splitBooks } from './splitScope.js'
 import { useSplit } from './splitState.js'
 import { hasSeveralAgents } from './tierId.js'
 import { useBoard } from './useBoard.js'
@@ -44,8 +44,9 @@ export function useCalendarSeat(seat, range) {
   const names = machineNames(peers)
   const left = useMemo(() => splitBooks(ownBooks, machines, split, names.length > 0 ? names : machines.map((block) => block.machine)), [ownBooks, machines, split, names])
   const books = useMemo(() => shownBooks(left.books, left.machines), [left])
-  const tier = useMemo(() => resolveTier(split.tier, flatBooks(left)), [split.tier, left])
-  const withAgent = useMemo(() => hasSeveralAgents(ownBooks), [ownBooks])
+  const agents = useMemo(() => agentChoices(ownBooks, machines), [ownBooks, machines])
+  const tier = useMemo(() => resolveScope(split, flatBooks(left), agents), [split, left, agents])
+  const withAgent = useMemo(() => hasSeveralAgents(flatBooks({ books: ownBooks, machines })), [ownBooks, machines])
   const machine = machineChoice(split, names)
   const cuts = (machine !== ALL && machine !== HERE) || split.kind !== ALL
   const shownEvents = useMemo(() => {

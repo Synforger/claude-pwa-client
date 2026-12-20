@@ -22,7 +22,11 @@ export function timeText(at, now = new Date()) {
 }
 
 function writerText(event, t) {
-  if (event.writer_kind === 'human') return t('deck.sheet_writer_human')
+  // The operator who decided on the screen of another machine is written `operator@<machine>` (a decision of a proposal that machine keeps, carried from that screen): the line says which screen
+  if (event.writer_kind === 'human') {
+    const at = typeof event.writer_id === 'string' ? event.writer_id.indexOf('@') : -1
+    return at > 0 && at < event.writer_id.length - 1 ? t('deck.sheet_writer_human_via', { machine: event.writer_id.slice(at + 1) }) : t('deck.sheet_writer_human')
+  }
   const tier = parseTierId(event.writer_id)
   return tier ? tierLabel(tier, { withAgent: false }) : event.writer_id
 }

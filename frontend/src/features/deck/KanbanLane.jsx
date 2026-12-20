@@ -9,7 +9,7 @@ import { parseTierId, tierLabel } from './tierId.js'
 export default function KanbanLane({ lane, open, onToggle, drag, handlersOf, busy, withAgent, t }) {
   const { project } = lane
   const owner = project ? parseTierId(project.owner) : null
-  const ownerLabel = owner ? tierLabel(owner, { withAgent }) : ''
+  const ownerLabel = owner ? tierLabel(owner, { withAgent, machine: project.machine || null }) : ''
   const title = project ? project.title : t('deck.kanban_no_project')
   return (
     <section className="deck-project deck-kanban-lane" data-testid="deck-kanban-lane" data-band={lane.key}>

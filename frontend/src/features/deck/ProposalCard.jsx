@@ -5,14 +5,15 @@
 // of the proposal is only written in the input field). Beside it, always, the head has "Pass" (decide the whole bundle by what it recommends) and "Take back",
 // each opening a box for a sentence under the buttons (it may be empty): sending decides or takes back with the sentence, which is kept in the record of the rows and
 // told to the tab that put the proposal forward. The ▸ opens the tree of what it would do, drawn with the parts of the list (ProposalTree). The rows of no proposal stand in one card of their own,
-// whose heading says so, and have "Pass" only, which decides at once (there is no tab to say a sentence to). A proposal of the other machine is read only here: none of the buttons.
+// whose heading says so, and have "Pass" only, which decides at once (there is no tab to say a sentence to). A proposal of the other machine has the same buttons: its decision is carried to
+// that machine, which writes it in its book and tells its tab (proposalDecide.js); a machine that does not answer is said in the card and nothing is written.
 
 import { useState } from 'react'
-import { postConfirm, postConfirmEntry, postDecideProposal, postWithdrawProposal } from './deckApi.js'
 import { applyBundleDecided, applyEntryDecided } from './deckState.js'
 import { DrawerToggle } from './RowDrawer.jsx'
 import { bundleKey, proposalEntryKey } from './proposalData.js'
 import { refusedEntries } from './refusedRows.js'
+import { confirmBundleEntry, decideBundle, withdrawBundle } from './proposalDecide.js'
 import { countsOf, routeOf } from './proposalTree.js'
 import ProposalNote from './ProposalNote.jsx'
 import ProposalTree from './ProposalTree.jsx'
@@ -29,13 +30,6 @@ const UNTITLED_SHOWN = 2
 
 const DECIDE = 'decide'
 const WITHDRAW = 'withdraw'
-
-/** Decide the bundle: one door for a proposal, and for the provisional rows of no proposal one confirm for each row. */
-async function decideBundle(bundle, note) {
-  if (bundle.id !== null) return postDecideProposal({ book: bundle.book, proposal: bundle.id, note })
-  for (const entry of bundle.entries) await postConfirm({ book: bundle.book, id: entry.item.id })
-  return null
-}
 
 /** "足す 3・移す 1": what the bundle does, each kind it has. */
 function countsText(entries, t) {
@@ -54,7 +48,7 @@ function untitledText(entries, counts, t) {
 function whoText(bundle, counterpart, withAgent) {
   const tier = parseTierId(bundle.tier)
   const tab = counterpart && counterpart.kind !== 'gone' && counterpart.name ? `${counterpart.kind === 'fork' ? `${FORK_MARK} ` : ''}${counterpart.name}` : ''
-  return [tier ? tierLabel(tier, { withAgent }) : '', tab].filter(Boolean).join(' · ')
+  return [tier ? tierLabel(tier, { withAgent, machine: bundle.machine || null }) : '', tab].filter(Boolean).join(' · ')
 }
 
 /** @param {{ bundle: object, tab: object | null, withAgent: boolean, bookRows: object[], t: Function }} props `tab` is the tab that put the bundle forward, from the list of tabs, `bookRows` the rows of the bundle's book (empty before they are read) */
@@ -90,7 +84,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
     setWithdrawing(true)
     setError(null)
     try {
-      await postWithdrawProposal({ book: bundle.book, proposal: bundle.id, note: note.trim() })
+      await withdrawBundle(bundle, note.trim())
       applyBundleDecided(bundleKey(bundle))
     } catch (caught) {
       setError(caught)
@@ -109,7 +103,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
     setDeciding(true)
     try {
       for (const entry of passing) {
-        await postConfirmEntry({ book: bundle.book, proposal: bundle.id, entry: entry.id })
+        await confirmBundleEntry(bundle, entry)
         applyEntryDecided(bundleKey(bundle), proposalEntryKey(entry))
       }
       setDeciding(false)
@@ -134,8 +128,8 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
         <span className="deck-proposal-actions" data-testid="deck-proposal-actions">
           {!bundle.machine && go && !loose && <button type="button" className="deck-turn-link" disabled={opening} onClick={go} data-testid="deck-proposal-go">{t('deck.turn_go')}</button>}
           {bundle.machine && bundle.talk_url && <a className="deck-turn-link" href={bundle.talk_url} target="_blank" rel="noopener noreferrer" data-testid="deck-proposal-talk-there">{t('deck.turn_go')}</a>}
-          {!bundle.machine && <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} aria-expanded={loose ? undefined : composing === DECIDE} onClick={() => press(DECIDE)} data-testid="deck-proposal-decide">{t('deck.proposal_decide')}</button>}
-          {!bundle.machine && !loose && <button type="button" className="deck-turn-button" disabled={withdrawing} aria-expanded={composing === WITHDRAW} onClick={() => press(WITHDRAW)} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
+          <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} aria-expanded={loose ? undefined : composing === DECIDE} onClick={() => press(DECIDE)} data-testid="deck-proposal-decide">{t('deck.proposal_decide')}</button>
+          {!loose && <button type="button" className="deck-turn-button" disabled={withdrawing} aria-expanded={composing === WITHDRAW} onClick={() => press(WITHDRAW)} data-testid="deck-proposal-withdraw">{t('deck.proposal_withdraw')}</button>}
         </span>
         <span className="deck-proposal-meta">
           {(bundle.summary || loose) && counts && <span data-testid="deck-proposal-counts">{counts}</span>}
@@ -146,7 +140,7 @@ export default function ProposalCard({ bundle, tab, withAgent, bookRows, t }) {
         {bundle.reason && <span className="deck-proposal-reason" data-testid="deck-proposal-reason">{t('deck.proposal_reason_line', { text: bundle.reason })}</span>}
         {bundle.context && <span className="deck-proposal-context" data-testid="deck-proposal-context">{t('deck.proposal_context_line', { text: bundle.context })}</span>}
       </div>
-      {composing && !bundle.machine && !loose && (
+      {composing && !loose && (
         <ProposalNote kind={composing} value={note} busy={deciding || withdrawing} onChange={setNote} onSend={composing === DECIDE ? decide : withdraw} onCancel={() => setComposing(null)} t={t} />
       )}
       {open && (

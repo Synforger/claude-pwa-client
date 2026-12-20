@@ -9,7 +9,7 @@ const TIER_FOLDER = 'tiers'
 /** Whether a row is given to the operator. */
 export const isYours = (item) => item.assignee === OPERATOR
 
-const tierIdOf = (agent, names) => `${agent}:${names.length === 0 ? 'normal' : names.map((name) => `${TIER_FOLDER}/${name}`).join('/')}`
+export const tierIdOf = (agent, names) => `${agent}:${names.length === 0 ? 'normal' : names.map((name) => `${TIER_FOLDER}/${name}`).join('/')}`
 
 /**
  * The tiers the operator can pick: every tier that holds a row and every tier above one, in the tree's order. An agent's own folder is

@@ -25,7 +25,7 @@ function TierCell({ row, t }) {
   const machine = row.machine && <span className="deck-tag deck-tag-machine" title={row.machine} data-testid="deck-row-machine">{row.machine}</span>
   if (row.isOperator) return <>{machine}<span className="deck-tag deck-tag-operator" data-testid="deck-row-tier">{t('deck.assignee_operator')}</span></>
   if (!row.tier) return machine || null
-  const label = tierLabel(row.tier, { withAgent: false })
+  const label = tierLabel(row.tier, { withAgent: false, machine: row.machine || null })
   return <>{machine}<span className="deck-tag" title={label} data-testid="deck-row-tier">{label}</span></>
 }
 

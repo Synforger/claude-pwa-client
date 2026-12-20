@@ -1,8 +1,9 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { resetAgentNames, takeAgentNames } from '../../../src/features/deck/agentNames.js'
 import {
   compareTiers, hasSeveralAgents, isInScope, isUnder, orderTiers, ownTierOf, parseTierId, tabTierId, tierLabel, tierResolver,
 } from '../../../src/features/deck/tierId.js'
-import { TIER_CLIENT, TIER_DECK } from './sampleBoard.js'
+import { AGENT_NAMES, TIER_CLIENT, TIER_DECK } from './sampleBoard.js'
 
 const tier = (id) => parseTierId(id)
 const ids = (tiers) => tiers.map((entry) => entry.id)
@@ -54,11 +55,29 @@ describe('the tier an id names', () => {
 })
 
 describe('the name of a tier on the screen', () => {
-  it('is its names joined, the agent in front only when asked, and the agent\'s id for its own folder', () => {
+  beforeEach(() => takeAgentNames({ agents: AGENT_NAMES }))
+  afterEach(() => resetAgentNames())
+
+  it('is its names joined, the agent in front only when asked, and the agent\'s name (never its id) for its own folder', () => {
     expect(tierLabel(tier(TIER_DECK), { withAgent: false })).toBe('AP / Deck')
-    expect(tierLabel(tier(TIER_DECK), { withAgent: true })).toBe('agent_a · AP / Deck')
-    expect(tierLabel(tier('agent_a:normal'), { withAgent: false })).toBe('agent_a')
-    expect(tierLabel(tier('agent_a:normal'), { withAgent: true })).toBe('agent_a')
+    expect(tierLabel(tier(TIER_DECK), { withAgent: true })).toBe('Alpha · AP / Deck')
+    expect(tierLabel(tier('agent_a:normal'), { withAgent: false })).toBe('Alpha')
+    expect(tierLabel(tier('agent_a:normal'), { withAgent: true })).toBe('Alpha')
+  })
+
+  it('names an agent of the other machine by that machine\'s table, and never writes an id the tables do not hold', () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    takeAgentNames({ agents: AGENT_NAMES, peer_agents: { home: { agent_a: 'Helper', agent_z: 'Zed' } } })
+    // the row of the other machine is named by its machine's table (the same id is another agent there), and an id only that machine holds is named too
+    expect(tierLabel(tier('agent_a:normal'), { withAgent: false, machine: 'home' })).toBe('Helper')
+    expect(tierLabel(tier('agent_a:normal'), { withAgent: false })).toBe('Alpha')
+    expect(tierLabel(tier('agent_z:tiers/AP'), { withAgent: true })).toBe('Zed · AP')
+    // an id in no table is not written: the screen says it does not know the agent, and the id is kept once in the console
+    expect(tierLabel(tier('agent_x:tiers/AP'), { withAgent: true })).toBe('(unknown agent) · AP')
+    expect(tierLabel(tier('agent_x:normal'), { withAgent: false })).toBe('(unknown agent)')
+    expect(warn).toHaveBeenCalledTimes(1)
+    expect(warn.mock.calls[0][0]).toContain('agent_x')
+    warn.mockRestore()
   })
 
   it('puts the agent in front only when the rows belong to more than one agent', () => {

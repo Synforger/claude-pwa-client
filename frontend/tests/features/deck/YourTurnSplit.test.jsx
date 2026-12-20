@@ -63,9 +63,9 @@ const count = (name) => screen.getByTestId(`deck-switch-count-${name}`).textCont
 const proposalNames = () => screen.queryAllByTestId('deck-proposal').map((card) => card.dataset.book)
 
 describe('the bar of your turn', () => {
-  it('has the three choices over the questions and the proposals, all at first', async () => {
+  it('has the four choices over the questions and the proposals, all at first', async () => {
     await show()
-    for (const name of ['machine', 'kind', 'tier']) expect(screen.getByTestId(`deck-turn-split-${name}`).value).toBe('all')
+    for (const name of ['agent', 'machine', 'kind', 'tier']) expect(screen.getByTestId(`deck-turn-split-${name}`).value).toBe('all')
     expect(count('questions')).toBe('4')
     expect(count('proposals')).toBe('2')
   })
@@ -95,6 +95,16 @@ describe('the proposals', () => {
 })
 
 describe('the questions', () => {
+  it('stand in groups under the name of each machine, this one first, while every machine is chosen', async () => {
+    await show()
+    const group = screen.getByTestId('deck-group-open')
+    expect([...group.querySelectorAll('[data-testid="deck-machine-heading"]')].map((node) => node.textContent)).toEqual(['work', 'home'])
+    const order = [...group.querySelectorAll('[data-testid="deck-machine-heading"], [data-testid="deck-row"]')]
+    expect(order.map((node) => (node.dataset.testid === 'deck-machine-heading' ? `heading:${node.textContent}` : `row:${node.dataset.machine || 'work'}`))).toEqual(['heading:work', 'row:work', 'row:work', 'row:work', 'heading:home', 'row:home'])
+    pick('machine', 'here')
+    expect(screen.queryAllByTestId('deck-machine-heading')).toHaveLength(0)
+  })
+
   it('are cut by the machine and by the kind of their book', async () => {
     await show()
     expect(screen.getAllByTestId('deck-row')).toHaveLength(4)
@@ -132,7 +142,7 @@ describe('the proposals of the other machine', () => {
 
   const cardOf = (machine) => screen.getAllByTestId('deck-proposal').find((card) => (card.dataset.machine ?? null) === machine)
 
-  it('stand among this machine\'s own with the machine in a tag, read here: "Talk ›" opens that machine\'s client, and nothing here decides it', async () => {
+  it('stand under the name of their machine, with the machine in a tag: "Talk ›" opens that machine\'s client, and the buttons of the head decide it there', async () => {
     await show()
     fireEvent.click(screen.getByTestId('deck-switch-proposals'))
     expect(screen.getAllByTestId('deck-proposal')).toHaveLength(3)
@@ -142,11 +152,24 @@ describe('the proposals of the other machine', () => {
     expect(talk.getAttribute('href')).toContain('?deck=talk&book=personal&proposal=9')
     expect(talk.getAttribute('target')).toBe('_blank')
     expect(there.querySelector('[data-testid="deck-proposal-go"]')).toBeNull()
-    expect(there.querySelector('[data-testid="deck-proposal-withdraw"]')).toBeNull()
-    fireEvent.click(there.querySelector('[data-testid="deck-row-toggle"]'))
-    expect(there.querySelector('[data-testid="deck-proposal-decide"]')).toBeNull()
-    expect(there.querySelector('[data-testid="deck-proposal-confirm"]')).toBeNull()
+    // the same two buttons as a proposal of this machine: Pass and Take back
+    expect(there.querySelector('[data-testid="deck-proposal-decide"]')).not.toBeNull()
+    expect(there.querySelector('[data-testid="deck-proposal-withdraw"]')).not.toBeNull()
     expect(cardOf(null).querySelector('[data-testid="deck-proposal-machine"]')).toBeNull()
+  })
+
+  it('stand in groups under the name of each machine, this one first, while every machine is chosen', async () => {
+    await show()
+    fireEvent.click(screen.getByTestId('deck-switch-proposals'))
+    const heads = screen.getAllByTestId('deck-machine-heading')
+    expect(heads.map((node) => node.textContent)).toEqual(['work', 'home'])
+    // each heading stands before the cards of its machine
+    const order = [...screen.getByTestId('deck-inbox-proposals').querySelectorAll('[data-testid="deck-machine-heading"], [data-testid="deck-proposal"]')]
+    expect(order.map((node) => node.dataset.testid === 'deck-proposal' ? `card:${node.dataset.machine || 'work'}` : `heading:${node.textContent}`)).toEqual(['heading:work', 'card:work', 'card:work', 'heading:home', 'card:home'])
+    pick('machine', 'here')
+    expect(screen.queryAllByTestId('deck-machine-heading')).toHaveLength(0)
+    pick('machine', 'home')
+    expect(screen.queryAllByTestId('deck-machine-heading')).toHaveLength(0)
   })
 
   it('are cut by the machine: this one only, or the other machine only', async () => {
