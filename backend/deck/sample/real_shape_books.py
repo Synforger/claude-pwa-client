@@ -48,6 +48,8 @@ SUBTASKS_PER_TASK = 3
 TASKS_WITH_SUBTASKS = (1, 3)
 TASK_TAKEN_UP = 1
 TASK_WAITING = 2
+# How many days from the day the notebook is made the waiting task is looked at next.
+NEXT_CHECK_DAYS_AHEAD = 3
 TASK_LABELLED = 3
 PROVISIONAL_TASKS = 3
 # Of the dependency chain over the tasks: how many tasks it ties (each to the one before).
@@ -129,6 +131,7 @@ def _make_tasks(database: DeckDatabase, writer: Writer, project: int, short: str
         if number == TASK_TAKEN_UP:
             item_service.start_item(database, writer, task, f"session-{task_count}")
         if number == TASK_WAITING:
+            item_service.update_item(database, writer, task, {"next_check": _day(NEXT_CHECK_DAYS_AHEAD)})
             item_service.move_state(database, writer, task, State.WAITING)
             item_service.update_item(database, writer, task, {"wait_condition": "相手の返事が来たら"})
         if number in TASKS_WITH_SUBTASKS:

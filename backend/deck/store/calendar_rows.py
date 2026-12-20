@@ -66,6 +66,12 @@ def entry_times_of(connection: sqlite3.Connection, entry_id: str) -> tuple[str, 
     return (row[0], row[1]) if row is not None else None
 
 
+def entry_title_of(connection: sqlite3.Connection, entry_id: str) -> str | None:
+    """The title of the event with this id (the first one when several calendars hold the id); None when no calendar of the book holds it."""
+    row = connection.execute("SELECT title FROM calendar_entries WHERE entry_id = ? ORDER BY calendar_id LIMIT 1", (entry_id,)).fetchone()
+    return row[0] if row is not None else None
+
+
 def has_entries(connection: sqlite3.Connection) -> bool:
     return connection.execute("SELECT 1 FROM calendar_entries LIMIT 1").fetchone() is not None
 

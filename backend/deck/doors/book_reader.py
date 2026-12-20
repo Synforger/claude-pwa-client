@@ -6,9 +6,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from backend.deck.doors.row_view import link_json, row_json, totals_json, why_json
+from backend.deck.doors.row_view import follow_json, link_json, row_json, totals_json, why_json
 from backend.deck.item import Item
 from backend.deck.refused import Refused
+from backend.deck.rules.due_follows import EVENT_KIND, Follow, due_kind_of, parse_follow
 from backend.deck.service import read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import State
@@ -22,9 +23,12 @@ def read_rows(database: DeckDatabase, book: str) -> list[dict[str, Any]]:
     done_times = read_service.done_times_of_all(database)
     items = read_service.list_items(database)
     by_id = {item.id: item for item in items}
+    state_times = read_service.state_times_of_all(database)
+    event_titles = read_service.event_titles(database, [found.target for item in items if isinstance(found := parse_follow(item.due_follows), Follow) and found.kind == EVENT_KIND])
     return [{**row_json(book, item, labels.get(item.id or 0, ()), marks.get(item.id or 0, ()), ranks.get(item.id),
                         done_times.get(item.id or 0) if item.state is State.DONE else None),
-             "why": why_json(item, by_id, company_book=database.is_company)}
+             "why": why_json(item, by_id, company_book=database.is_company), "state_at": state_times.get(item.id or 0),
+             "due_kind": due_kind_of(item), "due_follow": follow_json(item, by_id, event_titles)}
             for item in items]
 
 

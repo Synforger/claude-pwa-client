@@ -22,7 +22,7 @@ from backend.deck.rules.deadline_rules import BROUGHT_BACK_STATES, parent_date_p
 from backend.deck.rules.edit_rules import edit_problems, unknown_or_fixed_fields
 from backend.deck.rules.notices import answer_notice, assigned_notice, dependents_of, did_notice, unblocked_notices
 from backend.deck.rules.confirm_rules import CLOSED_WITH_ROWS_BELOW, confirm_problems, open_below_problems
-from backend.deck.rules.required_fields import given_parent_problems, item_problems
+from backend.deck.rules.required_fields import given_parent_problems, is_blank, item_problems
 from backend.deck.rules.said_evidence import evidence_with_said
 from backend.deck.rules.state_moves import back_problems, move_problems
 from backend.deck.rules.wait_rules import wait_problems
@@ -134,6 +134,22 @@ def set_work_path(database: DeckDatabase, writer: Writer, item_id: int, work_pat
         item_rows.replace(connection, after)
         event_log.append(connection, item_id, now, writer, EventKind.FIELDS_CHANGED, {"work_path": {"from": before.work_path, "to": work_path}})
         return ChangeResult(after)
+
+
+def add_log_line(database: DeckDatabase, writer: Writer, item_id: int, *, what: str, decided: str | None = None, next_step: str | None = None,
+                 at: str | None = None) -> Item:
+    """Write one entry of the work done on a row into the row's record (a `logged` line: what happened, what was decided, the next step), whether the row has a folder or not. The row is
+    touched (`updated_at`) so that a screen that has it open reads its record again. Raises `Refused` (`not_found`, `missing_field:what`). → the row."""
+    if is_blank(what):
+        raise Refused(["missing_field:what"])
+    now = database.stamp(at)
+    with database.transaction() as connection:
+        before, _ = _load(connection, item_id)
+        payload = {name: value.strip() for name, value in (("what", what), ("decided", decided), ("next", next_step)) if value is not None and value.strip()}
+        touched = before.with_changes(updated_at=now)
+        item_rows.replace(connection, touched)
+        event_log.append(connection, item_id, now, writer, EventKind.LOGGED, payload)
+        return touched
 
 
 def record_actual(database: DeckDatabase, writer: Writer, item_id: int, *, head_pct: float | None = None,

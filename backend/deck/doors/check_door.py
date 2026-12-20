@@ -1,6 +1,6 @@
 """The one door of the look at the requests made for the operator (`service/check_service.py`): in every declared book this machine has a file for (never the other machine's:
-a book is looked at by the backend that holds it), the requests whose `done_check` holds are closed and the requests open the day after their due are asked about, and the
-maker of each is told (`NoticeKind.CHECKED`, `NoticeKind.RECHECK`). The maker is the tab that made the request when it is there, else the tab of its tier, else the tab of the nearest tier above
+a book is looked at by the backend that holds it), the requests whose `done_check` holds are closed and the requests open the day after their due are asked about, the waiting rows past their next-check day and the rows whose due day follows something that moved are looked at (`service/follow_check_service.py`), and the
+maker of each is told (`NoticeKind.CHECKED`, `NoticeKind.RECHECK`, `NoticeKind.NEXT_CHECK`, `NoticeKind.DUE_FOLLOW`). The maker is the tab that made the request when it is there, else the tab of its tier, else the tab of the nearest tier above
 it that can hold the book (`tier_holder.py`, the way a question of the operator's finds its tab); a notice that finds none is kept as owed and sent again by the patrol
 (`notice_sender.py`). Called by `check_loop.py`.
 """
@@ -16,7 +16,7 @@ from backend.deck.doors import check_probe, notice_sender
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.tier_holder import holder_tab
 from backend.deck.notice import Notice
-from backend.deck.service import check_service
+from backend.deck.service import check_service, follow_check_service
 from backend.deck.service.check_service import Look, RequestNotice
 from backend.deck.store.book_declarations import read_declarations
 from backend.deck.store.deck_database import DeckDatabase
@@ -40,7 +40,8 @@ async def look_in_books(look: Look = check_probe.look) -> int:
 
 
 def _look_in_book(database: DeckDatabase, look: Look) -> list[RequestNotice]:
-    return [*check_service.close_met_requests(database, look), *check_service.mark_owed_rechecks(database)]
+    return [*check_service.close_met_requests(database, look), *check_service.mark_owed_rechecks(database), *follow_check_service.mark_passed_next_checks(database),
+            *follow_check_service.mark_moved_follows(database)]
 
 
 async def _tell(declaration: BookDeclaration, database: DeckDatabase, request: RequestNotice) -> None:

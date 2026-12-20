@@ -1011,6 +1011,7 @@ class GetDeckItemsBookItemRecordResponse(BaseModel):
     ok: bool
     events: list[dict[str, Any]]
     work_log: list[dict[str, Any]]  # the entries of the `log.md` of the row's folder (`work_path`), in the order of the file; none for a row with no folder, or when the folder is not inside the agent's folder and the boundary of the book (a path with `..` or a link to the outside is not read). Text that does not fit the form of an entry is not dropped: what comes before the first heading is one entry with no `at`, and a line inside an entry that is none of the three is in its `body`
+    notes: list[dict[str, Any]]  # the entries of the work done on the row (`tabs deck log`), newest first: a line of the record each, written whether the row has a folder or not (a row with a folder also has them in its `log.md`)
 
 
 class GetDeckItemsBookItemTotalsResponse(BaseModel):
@@ -1184,7 +1185,7 @@ class PostDeckItemsBookItemLogResponse(BaseModel):
     """POST /deck/items/{book}/{item}/log response"""
     model_config = ConfigDict(extra="forbid")
     ok: bool
-    work_path: str  # the folder of the `log.md` the entry went to
+    work_path: Optional[str] = None  # the folder of the `log.md` the entry went to; null when the row has none (the entry is in its record only)
     item: dict[str, Any]
 
 
@@ -1632,6 +1633,7 @@ class GetDeckOperatorItemsBookItemRecordResponse(BaseModel):
     ok: bool
     events: list[dict[str, Any]]
     work_log: list[dict[str, Any]]  # the entries of the `log.md` of the row's folder (`work_path`), in the order of the file; none for a row with no folder, or when the folder is not inside the agent's folder and the boundary of the book (a path with `..` or a link to the outside is not read). Text that does not fit the form of an entry is not dropped: what comes before the first heading is one entry with no `at`, and a line inside an entry that is none of the three is in its `body`
+    notes: list[dict[str, Any]]  # the entries of the work done on the row (`tabs deck log`), newest first: a line of the record each, written whether the row has a folder or not (a row with a folder also has them in its `log.md`)
 
 
 class GetDeckOperatorOutlookResponse(BaseModel):

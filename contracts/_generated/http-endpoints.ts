@@ -1460,6 +1460,17 @@ export interface GetDeckItemsBookItemRecordResponse {
       /** what in the entry is none of the three lines, as it was written */
       body?: string | null
     })[]
+  /** the entries of the work done on the row (`tabs deck log`), newest first: a line of the record each, written whether the row has a folder or not (a row with a folder also has them in its `log.md`) */
+  notes: ({
+      at: string
+      writer_id: string
+      /** what happened */
+      what?: string | null
+      /** what was decided */
+      decided?: string | null
+      /** the next step */
+      next?: string | null
+    })[]
 }
 
 /** GET /deck/items/{book}/{item}/totals response */
@@ -2509,8 +2520,8 @@ export interface PostDeckItemsBookItemLogRequest {
 /** POST /deck/items/{book}/{item}/log response */
 export interface PostDeckItemsBookItemLogResponse {
   ok: boolean
-  /** the folder of the `log.md` the entry went to */
-  work_path: string
+  /** the folder of the `log.md` the entry went to; null when the row has none (the entry is in its record only) */
+  work_path?: string | null
   item: {
     id: number
     book: string
@@ -4690,6 +4701,17 @@ export interface GetDeckOperatorItemsBookItemRecordResponse {
       next?: string | null
       /** what in the entry is none of the three lines, as it was written */
       body?: string | null
+    })[]
+  /** the entries of the work done on the row (`tabs deck log`), newest first: a line of the record each, written whether the row has a folder or not (a row with a folder also has them in its `log.md`) */
+  notes: ({
+      at: string
+      writer_id: string
+      /** what happened */
+      what?: string | null
+      /** what was decided */
+      decided?: string | null
+      /** the next step */
+      next?: string | null
     })[]
 }
 

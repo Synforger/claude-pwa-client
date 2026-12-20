@@ -2439,7 +2439,19 @@ endpoints:
               next:    { type: string, nullable: true, description: "the line `- 次の 1 手:`" }
               body:    { type: string, nullable: true, description: "what in the entry is none of the three lines, as it was written" }
             required: [at, what, decided, next, body]
-      required: [ok, events, work_log]
+        notes:
+          type: array
+          description: "the entries of the work done on the row (`tabs deck log`), newest first: a line of the record each, written whether the row has a folder or not (a row with a folder also has them in its `log.md`)"
+          items:
+            type: object
+            properties:
+              at:        { type: string }
+              writer_id: { type: string }
+              what:      { type: string, nullable: true, description: "what happened" }
+              decided:   { type: string, nullable: true, description: "what was decided" }
+              next:      { type: string, nullable: true, description: "the next step" }
+            required: [at, writer_id, what, decided, next]
+      required: [ok, events, work_log, notes]
     response_kind: json
     auth: localhost
     caller: agent
@@ -2757,7 +2769,7 @@ endpoints:
 
   - method: POST
     path: /deck/items/{book}/{item}/log
-    description: "a tab adds one entry to the `log.md` of a row: a heading with the time (Japan time) and the lines of what happened, what was decided and the next step; a subtask's goes to its task's `log.md`, headed with `<book>#<number>`; the folder is made first when the row has none (= `tabs deck log`)"
+    description: "a tab adds one entry of the work done on a row: a line of its record (what happened, what was decided, the next step; the sheet shows them newest first), and, when the row has a folder (or `name` is given, which makes it), the same in its `log.md` with a heading with the time (Japan time); a subtask's goes to its task's `log.md`, headed with `<book>#<number>`. A row with no folder and no `name` writes the record only (= `tabs deck log`)"
     request_body:
       type: object
       properties:
@@ -2772,7 +2784,7 @@ endpoints:
       type: object
       properties:
         ok:        { type: boolean }
-        work_path: { type: string, description: "the folder of the `log.md` the entry went to" }
+        work_path: { type: string, nullable: true, description: "the folder of the `log.md` the entry went to; null when the row has none (the entry is in its record only)" }
         item:      { type: object, properties: *deck_row, required: [id, book, level, title, state, position, labels, marks] }
       required: [ok, work_path, item]
     response_kind: json
@@ -2780,7 +2792,7 @@ endpoints:
     caller: agent
     invariants:
       - "the entry is added at the end of the file and nothing before it is changed; the time is the time of the write"
-      - "a goal, or a subtask whose parent is not a task, has no `log.md`: refused as `work_not_for_level`; the other refusals are those of /work"
+      - "a goal, or a subtask whose parent is not a task, has no folder, so its entry is in the record only; only a tab of the tier that holds the row writes (`not_your_row`)"
     implementation: backend/routes/deck.py
 
   - method: POST

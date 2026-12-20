@@ -188,7 +188,7 @@ def test_marks_are_only_returned_for_the_rows_that_have_one() -> None:
 
 def test_the_review_is_the_date_marks_and_the_wait_marks_and_the_other_marks_are_not_in_it() -> None:
     assert REVIEW_MARKS == {Mark.OVERDUE, Mark.DUE_PASSED, Mark.DEADLINE_SOON, Mark.DATE_SOON, Mark.WAIT_HAS_CONDITION,
-                            Mark.WAIT_STALE, Mark.SOMEDAY_STALE}
+                            Mark.WAIT_STALE, Mark.SOMEDAY_STALE, Mark.NEXT_CHECK_PASSED}
     assert not {Mark.DUE_AFTER_PARENT_DUE, Mark.TOO_MANY_GOALS} & REVIEW_MARKS
     assert Mark.LATE_START not in REVIEW_MARKS
 
