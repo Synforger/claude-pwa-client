@@ -81,3 +81,18 @@ def test_binding_a_child_tab_notes_its_record_with_its_parent_and_another_tab_wi
     assert rows == {"ses_parent": "", "ses_child": "ses_parent", "ses_fork": "", "ses_unknown": ""}
     jw._bindings.clear()
     jw._confirmed_paths.clear()
+
+
+def test_the_records_of_every_tab_at_once_are_what_each_tab_gives_alone(noted) -> None:
+    tab_records.add("ses_a", rec("a1"))
+    tab_records.add("ses_b", rec("b"), "ses_a")
+    tab_records.add("ses_a", rec("a2"))
+    tab_records.add("ses_a", rec("a1"))                                   # noted twice
+    with noted.open("a") as handle:
+        handle.write("not json\n" + json.dumps({"tab": 7, "path": "x"}) + "\n" + json.dumps(["tab"]) + "\n")
+    assert tab_records.of_every_tab() == {"ses_a": [rec("a1"), rec("a2")], "ses_b": [rec("b")]}
+    assert all(tab_records.of(tab) == paths for tab, paths in tab_records.of_every_tab().items())
+
+
+def test_there_are_no_records_of_any_tab_when_the_file_is_not_there(noted) -> None:
+    assert tab_records.of_every_tab() == {}

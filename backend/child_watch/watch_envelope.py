@@ -1,6 +1,7 @@
-"""The message the client sends a parent tab about a child that stopped without reporting. The first line is the one the
-client's own notices begin with, so a reader can tell the operator did not type it; the block names the child, its
-title and why it stopped.
+"""The messages the client sends a parent tab about a child: that it stopped without reporting (`child-stopped`: the child, its
+title and why it stopped) and that it has used up a step of its consumption line (`child-usage`: the child, its title and
+how much it has used). The first line is the one the client's own notices begin with, so a reader can tell the operator did
+not type it.
 
 Used by `watch_patrol.py`.
 """
@@ -36,3 +37,18 @@ def child_stopped_envelope(child_id: str, title: str, reason: str) -> str:
     return (f'{OPENING}\n<{TAG} child="{_attr(child_id)}" title="{_attr(title)}" reason="{_attr(reason)}">\n'
             f"{_BODY.get(reason, _IDLE_BODY)}\n"
             f"</{TAG}>")
+
+
+USAGE_TAG = "child-usage"
+
+
+def child_usage_envelope(child_id: str, title: str, used_pct: float, line_pct: float, step: int) -> str:
+    """The message that tells a parent tab its child `child_id` (named `title`) has used `used_pct`% of one 7-day window of
+    its account, past `step` of the line `line_pct` (`usage_judgement.step_to_tell`: the line times 2^(step-1))."""
+    next_pct = line_pct * 2 ** step
+    return (f'{OPENING}\n<{USAGE_TAG} child="{_attr(child_id)}" title="{_attr(title)}" used_pct="{used_pct:.2f}" '
+            f'line_pct="{line_pct:g}" step="{step}">\n'
+            f"This child has used as much as {used_pct:.2f}% of one 7-day window of its account, past the line of "
+            f"{line_pct * 2 ** (step - 1):g}% (step {step}; the next notice is at {next_pct:g}%). Read the end of its "
+            f"conversation, then let it go on, narrow its work, or stop it.\n"
+            f"</{USAGE_TAG}>")

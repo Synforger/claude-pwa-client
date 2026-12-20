@@ -1,7 +1,7 @@
 // 設定の画面の入力 → 差分の変換と表示の整形 (= settingsDraft.js)。 規則は backend/settings/settings_fields.py と同じ。
 import { describe, it, expect } from 'vitest'
 import {
-  WEEKDAYS, accountDraftOf, accountPatch, agentDraftOf, agentPatch, childLimitPatch, formatMoment, formatPct,
+  WEEKDAYS, accountDraftOf, accountPatch, agentDraftOf, agentPatch, childLimitPatch, childUsageLinePatch, formatMoment, formatPct,
   hasReset, liftLaterDays, lineRule, parseField, reasonsOf, ruleMessage, titlePatch, todayKey, usageBar,
 } from '../../../src/features/settings/settingsDraft.js'
 import { AGENT, LIMITS, PERSONAL, WORK } from './fixtures.js'
@@ -180,6 +180,26 @@ describe('agentPatch', () => {
     [{ working: '0' }, 'working'],
   ])('refuses %j', (change, field) => {
     expect(agentPatch(AGENT, { ...agentDraftOf(AGENT), ...change }, LIMITS)).toEqual({ patch: null, invalid: [field] })
+  })
+})
+
+describe('childUsageLinePatch', () => {
+  it('sends the line that changed as a number, a decimal too, and 0 (= not looked at)', () => {
+    expect(childUsageLinePatch(1, '2')).toEqual({ patch: { child_usage_line_pct: 2 }, invalid: [] })
+    expect(childUsageLinePatch(1, '0.25')).toEqual({ patch: { child_usage_line_pct: 0.25 }, invalid: [] })
+    expect(childUsageLinePatch(1, '0')).toEqual({ patch: { child_usage_line_pct: 0 }, invalid: [] })
+  })
+
+  it('sends null for blank (= the default line) and nothing for the number it already is, however it is written', () => {
+    expect(childUsageLinePatch(2, '')).toEqual({ patch: { child_usage_line_pct: null }, invalid: [] })
+    expect(childUsageLinePatch(1, '1')).toEqual({ patch: null, invalid: [] })
+    expect(childUsageLinePatch(1, '1.0')).toEqual({ patch: null, invalid: [] })
+  })
+
+  it('refuses a negative number and what is not a number', () => {
+    for (const text of ['-1', '-0.5', 'x', '1e3', '0,5']) {
+      expect(childUsageLinePatch(1, text)).toEqual({ patch: null, invalid: ['childUsageLine'] })
+    }
   })
 })
 

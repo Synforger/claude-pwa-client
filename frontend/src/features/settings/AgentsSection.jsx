@@ -1,11 +1,13 @@
-// 設定の画面の「タブの眠りと入れ替え」。 エージェントごとの眠るまでの分数 (普段とメモリの逼迫の時) と入れ替えの線、 子のタブの上限数。
+// 設定の画面の「タブの眠りと入れ替え」。 エージェントごとの眠るまでの分数 (普段とメモリの逼迫の時) と入れ替えの線、 子のタブの上限数、 子の消費の線。
 import { useMemo } from 'react'
 import { useT } from '../../i18n/t.js'
 import { NumberField, SaveBar } from './SettingsFields.jsx'
 import { useCardSave } from './useCardSave.js'
 import { useDraft } from './useDraft.js'
 import { useReportDirty } from './SettingsDirty.js'
-import { CHILD_LIMIT_RULE, agentDraftOf, agentPatch, agentRules, childLimitPatch, ruleMessage } from './settingsDraft.js'
+import {
+  CHILD_LIMIT_RULE, CHILD_USAGE_LINE_RULE, agentDraftOf, agentPatch, agentRules, childLimitPatch, childUsageLinePatch, ruleMessage,
+} from './settingsDraft.js'
 
 function AgentCard({ agent, limits, onSave }) {
   const t = useT()
@@ -70,6 +72,28 @@ function ChildLimit({ value, onSave }) {
   )
 }
 
+function ChildUsageLine({ value, onSave }) {
+  const t = useT()
+  const current = value === null || value === undefined ? '' : String(value)
+  const [text, setText] = useDraft(current, current)
+  const { saving, reasons, saved, run } = useCardSave(onSave)
+  const { patch, invalid } = useMemo(() => childUsageLinePatch(value, text), [value, text])
+  useReportDirty('child-usage-line', patch !== null || invalid.length > 0)
+  const message = ruleMessage(CHILD_USAGE_LINE_RULE)
+  return (
+    <section className="settings-card" data-testid="settings-child-usage-line">
+      <NumberField
+        label={t('settings.agents.child_usage_line')} value={text} onChange={setText} invalid={invalid.length > 0}
+        error={t(message.key, message.vars)}
+        placeholder={t('settings.agents.child_usage_line_default')} testId="settings-child-usage-line-input" title={t('settings.agents.child_usage_line_hint')}
+      />
+      <div className="settings-note">{t('settings.agents.child_usage_line_hint')}</div>
+      <SaveBar dirty={patch !== null} invalid={invalid.length > 0} saving={saving} saved={saved} reasons={reasons}
+        onSave={() => run(patch)} testId="settings-child-usage-line-save" />
+    </section>
+  )
+}
+
 export default function AgentsSection({ view, onSave }) {
   const t = useT()
   return (
@@ -79,6 +103,7 @@ export default function AgentsSection({ view, onSave }) {
         <AgentCard key={agent.id} agent={agent} limits={view.limits} onSave={onSave} />
       ))}
       <ChildLimit value={view.child_sessions_max} onSave={onSave} />
+      <ChildUsageLine value={view.child_usage_line_pct} onSave={onSave} />
     </section>
   )
 }

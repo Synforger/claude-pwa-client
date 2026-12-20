@@ -336,6 +336,36 @@ This child is waiting for input and has not reported. …
 child watch: session=ses_a1b2 parent=ses_parent reason=idle sent=True
 ```
 
+## 消費の線を越えた子の見回り
+
+子が使いすぎても、 親は気づけません。 client は止まりの見回りと同じ 1 分ごとの見回りで、 子のタブの消費を数え、
+**線を越えた子があれば、 親のタブへ連絡を 1 通**送ります。
+
+- 対象は、 子 (`child` が真) で、 親のタブが残っている子です。 メモの状態と眠りは問いません。 フォーク (= 元の会話の行を写すので数えると誤報になる) と、 親が先に閉じた子は見ません
+- 消費は、 その子の全部の会話の記録 (= 今の会話と、 入れ替えで終わった会話) の答えの金額 (USD) です。 同じ答えを 2 つの記録が持っていても 1 回で、 値段の無い答えは外して数えます (外した数は log に出ます)。 [Deck の実績](deck.md) が数える記録と同じ集め方です
+- 割合は、 その金額を、 子の家の口座 (= フォールバックで別の口座へ移っていても元の口座。 口座を持たない子は既定の口座) の 7 日枠の 1% の金額 (`usage_yardstick`) で割った値です。 物差しが読めない口座の子は、 推測で埋めず、 送りません (log に理由が 1 行出ます)
+- 知らせる段 k は倍々で、 **線 × 2^(k-1)** です。 線が 1 なら 1%・2%・4%・8% …。 越えた一番大きい段が、 知らせた段より大きければ 1 通送ります。 一度に 2 段を越えた子には、 後の段で 1 通です。 同じ見回りで同じ親の子が何体も越えたら、 子ごとに 1 通です
+- 線は `config.json` の `child_usage_line_pct` (7 日枠に対する %、 書かない時は 1、 `0` は見ない。 設定の画面にも欄があります。 [設定 file](config.md)) です
+
+送る連絡は client が書いた物で、 1 行目は止まった子の連絡と同じです。
+
+```
+Sent by the client (the operator did not type this):
+<child-usage child="ses_a1b2" title="build the parser" used_pct="1.04" line_pct="1" step="1">
+This child has used as much as 1.04% of one 7-day window of its account, past the line of 1% (step 1; the next notice is at 2%). …
+</child-usage>
+```
+
+親の Claude は、 子の会話の終わりを読んで、 そのまま続けさせるか、 仕事を絞るか、 止めるかを決めます。 画面では「子のタブの消費が線を越えました」の 1 行の知らせで出ます。
+
+知らせた段は子のタブの定義の `usage_told_step` ([data-schemas.md](data-schemas.md)) に、 送る前に書くので、 backend を再起動しても同じ段は繰り返しません。 連絡が届かなかった時は段を戻し、 次の見回りで送り直します。 記録は、 前に読んだ所から後だけを読み (= 変わっていない記録は開きません)、 再起動の後は 1 回だけ全部を読みます。 読めない byte のある行は、 その 1 行だけが数えられません。
+
+送るたびに backend の log に 1 行出ます。
+
+```
+child usage: session=ses_a1b2 parent=ses_parent used_pct=1.0412 line_pct=1 step=1 unpriced=0 sent=True
+```
+
 ## 画面の一覧
 
 子のタブは、 フォークのタブと同じように親の直下に字下げして並び、 名前の前に `↳` が付きます (= フォークは `⑂`)。

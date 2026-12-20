@@ -125,6 +125,9 @@ export function agentRules(limits) {
 /** 子のタブの上限の欄の規則。 */
 export const CHILD_LIMIT_RULE = { min: 0 }
 
+// 子のタブの消費の線 (= 口座の 7 日枠の %)。 小数も書ける。 0 は子の消費を見ない。
+export const CHILD_USAGE_LINE_RULE = { min: 0, whole: false }
+
 /** 規則に合わない時に欄の下へ出す理由の、 翻訳の key と値。 */
 export function ruleMessage(rule) {
   const range = Number.isFinite(rule.max)
@@ -172,6 +175,14 @@ export function childLimitPatch(currentValue, text) {
   if (!parsed.ok) return { patch: null, invalid: ['childSessionsMax'] }
   if (text.trim() === asText(currentValue)) return { patch: null, invalid: [] }
   return { patch: { child_sessions_max: parsed.value }, invalid: [] }
+}
+
+/** 子のタブの消費の線の入力 → { patch, invalid }。 空は既定に戻す (= null)。 view は既定の値も数で返すので、 今の値と同じ数なら差分なし。 */
+export function childUsageLinePatch(currentValue, text) {
+  const parsed = parseField(text, CHILD_USAGE_LINE_RULE)
+  if (!parsed.ok) return { patch: null, invalid: ['childUsageLine'] }
+  if (parsed.value === (currentValue ?? null)) return { patch: null, invalid: [] }
+  return { patch: { child_usage_line_pct: parsed.value }, invalid: [] }
 }
 
 /** 通知の題の入力 → { patch }。 空は既定に戻す (= null)。 */

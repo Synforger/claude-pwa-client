@@ -31,6 +31,7 @@ export const VIEW = {
   agents: [AGENT, { id: 'agent_b', display_name: 'Agent B', sleep_minutes: null, sleep_pressure_minutes: null,
     rollover: { working_context_pct: null }, warm: { minutes: null, times: null, min_context_pct: null } }],
   child_sessions_max: 5,
+  child_usage_line_pct: 1,
   notification_title: '通知',
   machine: { version: '1.11.1', backend_started_at: 1_900_000_000, loop_stall: null },
   limits: LIMITS,

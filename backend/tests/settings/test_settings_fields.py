@@ -37,6 +37,8 @@ def apply(update):
     ({"agents": {"agent_a": {"warm": {"min_context_pct": 12.5}}}},
      ("agents", "agent_a", "warm", "min_context_pct"), 12.5),
     ({"child_sessions_max": 0}, ("child_sessions_max",), 0),
+    ({"child_usage_line_pct": 0}, ("child_usage_line_pct",), 0),
+    ({"child_usage_line_pct": 0.25}, ("child_usage_line_pct",), 0.25),
     ({"notification_title": "お知らせ"}, ("notification_title",), "お知らせ"),
 ])
 def test_an_allowed_field_is_set_and_named_in_the_answer(update, path, value):
@@ -75,6 +77,7 @@ def test_a_hold_is_made_on_an_account_that_has_none():
     ({"accounts": {"work": {"fallback": {"ahead_pct": None}}}}, lambda s: "ahead_pct" in s["accounts"]["work"]["fallback"]),
     ({"agents": {"agent_a": {"sleep": {"minutes": None}}}}, lambda s: "minutes" in s["agents"]["agent_a"]["sleep"]),
     ({"child_sessions_max": None}, lambda s: "child_sessions_max" in s),
+    ({"child_usage_line_pct": None}, lambda s: "child_usage_line_pct" in s),
     ({"notification_title": None}, lambda s: "notification_title" in s),
 ])
 def test_null_removes_the_field(update, gone):
@@ -135,6 +138,10 @@ def test_every_refused_field_is_named_not_only_the_first():
     {"child_sessions_max": -1},
     {"child_sessions_max": 2.5},
     {"child_sessions_max": False},
+    {"child_usage_line_pct": -0.5},
+    {"child_usage_line_pct": "0.5"},
+    {"child_usage_line_pct": True},
+    {"child_usage_line_pct": float("inf")},
     {"notification_title": ""},
     {"notification_title": "  "},
     {"notification_title": 7},

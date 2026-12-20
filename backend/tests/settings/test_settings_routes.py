@@ -93,6 +93,7 @@ def test_get_shows_the_sleep_and_the_rollover_of_each_agent_the_title_and_the_li
                        "warm": {"minutes": None, "times": None, "min_context_pct": None}}
     assert agent_b["sleep_minutes"] is None and agent_b["rollover"]["working_context_pct"] is None
     assert (view["child_sessions_max"], view["notification_title"]) == (5, "通知")
+    assert view["child_usage_line_pct"] == 1.0
 
 
 def test_get_shows_no_limit_on_the_child_tabs_as_null_once_the_field_is_removed(client):

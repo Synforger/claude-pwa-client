@@ -20,7 +20,8 @@
 │  ├─ 眠るまでの分数                                        変えられる
 │  ├─ メモリの逼迫の時の分数                                変えられる
 │  ├─ 入れ替えの線 (作業中の context)                          変えられる
-│  └─ 子のタブの上限数                                       変えられる
+│  ├─ 子のタブの上限数                                       変えられる
+│  └─ 子の消費の線 (7 日枠の %)                              変えられる
 ├─ 通知
 │  ├─ この端末の通知のオン・オフ                              変えられる
 │  └─ 通知の題                                              変えられる
@@ -69,6 +70,8 @@
 
 子のタブの上限数 (`child_sessions_max`) は 0 以上の整数です。空にすると上限なしになり、今の値が上限なしの時は欄に「上限なし」と出ます ([子のタブ](child-sessions.md))。
 
+子の消費の線 (`child_usage_line_pct`、7 日枠に対する %) は 0 以上の数で、同じ節の次の欄です。0 は子の消費を見ず、空にすると既定の 1 に戻ります ([消費の線を越えた子の見回り](child-sessions.md#消費の線を越えた子の見回り))。
+
 ### 通知
 
 - この端末の通知のオン・オフは、この端末だけの設定です (`config.json` には書きません)
@@ -91,7 +94,7 @@
 ### `GET /settings`
 
 `accounts` (口座ごとの `usage`・`mode` (`fallback` / `hold` / `none`)・`fallback` (`ahead_pct` を含む)・`hold` (`five_hour_at_pct` を含む)・`held_count`・`tabs` (その口座で動くタブの数の内訳)・`can_continue`・`pinned_tabs`)、
-`agents` (エージェントごとの `sleep_minutes`・`sleep_pressure_minutes` と `rollover`)、`child_sessions_max`、`notification_title`、`machine`
+`agents` (エージェントごとの `sleep_minutes`・`sleep_pressure_minutes` と `rollover`)、`child_sessions_max`、`child_usage_line_pct`、`notification_title`、`machine`
 (`version`・`backend_started_at`・`loop_stall`)、`limits` (入力の上限と下限) を返します。
 
 ### `PUT /settings`
@@ -120,6 +123,7 @@
 | `agents.<エージェント>.rollover.working.context_pct` | 1〜100 の数、または `null` |
 | `agents.<エージェント>.rollover.working.notice_pct` | 1〜100 の数、または `null` (画面の欄は無い。締めの前の知らせの線) |
 | `child_sessions_max` | 0 以上の整数、または `null` (= 上限なし) |
+| `child_usage_line_pct` | 0 以上の数、または `null` (= 既定の 1)。0 は子の消費を見ない ([消費の線を越えた子の見回り](child-sessions.md#消費の線を越えた子の見回り)) |
 | `notification_title` | 空でない文字列、または `null` |
 
 - 値は、読む側 (逃げ先・止める線・眠り・入れ替え) と同じ規則で確かめます。`fallback` を持つ口座への `hold` のように、

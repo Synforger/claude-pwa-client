@@ -478,6 +478,7 @@ endpoints:
               warm:          { type: object, description: "minutes / times / min_context_pct (黙ったタブの温め。 書いていなければ null)" }
             required: [id, display_name, rollover, warm]
         child_sessions_max:   { type: integer, nullable: true, description: "1 つのタブが同時に持てる子のタブの数。 null = 上限なし" }
+        child_usage_line_pct: { type: number, description: "子のタブの消費の線 (= 口座の 7 日枠の %)。 子がこの線とその倍々を越えるたびに親へ 1 通知らせる。 書かない時は 1、 0 は見ない" }
         tier_accounts:
           type: object
           description: "the table of accounts by tier as the client uses it, in the shape PUT /settings takes. No path of a tier is in it"
@@ -513,7 +514,7 @@ endpoints:
               reason:  { type: string, nullable: true, description: "with settings_unreadable: why the file cannot be read" }
               tabs_unreadable: { type: string, nullable: true, description: "why the tab list file could not be read the last time it changed (the tabs it listed last are shown); null when it was read or is missing" }
             required: [id, fields, values, problem, reason, tabs_unreadable]
-      required: [accounts, agents, child_sessions_max, tier_accounts, notification_title, machine, limits]
+      required: [accounts, agents, child_sessions_max, child_usage_line_pct, tier_accounts, notification_title, machine, limits]
     response_kind: json
     auth: tailnet
     caller: operator
@@ -526,7 +527,7 @@ endpoints:
     description: "設定の画面から、 許した欄だけを部分的に変える (= config.json と同じ形で、 変える欄だけを書く。 null はその欄を消す)"
     request_body:
       type: object
-      description: "accounts.<口座>.fallback.at_pct / .fallback.ahead_pct / .fallback.seven_day_at_pct.<曜日> / .hold.five_hour_at_pct / .hold.seven_day_at_pct.<曜日>、 agents.<エージェント>.sleep.minutes / .rollover の数の欄、 tier_accounts.default.parent / .child / tier_accounts.tiers.<mark>.label / .parent / .child / .hierarchy / .above と、 default と各行の .only.parent / .only.child (行・default・tiers・表・only ごと null で消す)、 child_sessions_max、 notification_title だけ"
+      description: "accounts.<口座>.fallback.at_pct / .fallback.ahead_pct / .fallback.seven_day_at_pct.<曜日> / .hold.five_hour_at_pct / .hold.seven_day_at_pct.<曜日>、 agents.<エージェント>.sleep.minutes / .rollover の数の欄、 tier_accounts.default.parent / .child / tier_accounts.tiers.<mark>.label / .parent / .child / .hierarchy / .above と、 default と各行の .only.parent / .only.child (行・default・tiers・表・only ごと null で消す)、 child_sessions_max、 child_usage_line_pct、 notification_title だけ"
     response:
       type: object
       description: "変えた後の GET /settings と同じ中身。 tier_accounts を含む変更には tier_accounts_applied ({ rewritten, unchanged, pinned, kept, busy }) が付く"

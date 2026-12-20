@@ -198,6 +198,36 @@ describe('changing a setting', () => {
     expect(input.placeholder).toBe('上限なし')
   })
 
+  it('sets the line of a child tab\'s consumption from its own field, and a blank field puts the default back', async () => {
+    backend({
+      'GET /settings': () => json(VIEW),
+      'GET /backend/restartable': () => json({ restartable: false }),
+      'PUT /settings': () => json({ ...VIEW, child_usage_line_pct: 0.25 }),
+    })
+    render(<SettingsScreen />)
+    const card = await screen.findByTestId('settings-child-usage-line')
+    const input = card.querySelector('[data-testid=settings-child-usage-line-input]')
+    expect(input.value).toBe('1')
+    fireEvent.change(input, { target: { value: '0.25' } })
+    fireEvent.click(card.querySelector('[data-testid=settings-child-usage-line-save]'))
+    await waitFor(() => expect(calls.some(c => c.method === 'PUT')).toBe(true))
+    expect(calls.find(c => c.method === 'PUT').body).toEqual({ child_usage_line_pct: 0.25 })
+    await waitFor(() => expect(card.querySelector('.settings-note.ok')).not.toBeNull())
+    expect(input.value).toBe('0.25')
+  })
+
+  it('does not offer to save a negative line and says what is allowed', async () => {
+    backend({
+      'GET /settings': () => json(VIEW),
+      'GET /backend/restartable': () => json({ restartable: false }),
+    })
+    render(<SettingsScreen />)
+    const card = await screen.findByTestId('settings-child-usage-line')
+    fireEvent.change(card.querySelector('[data-testid=settings-child-usage-line-input]'), { target: { value: '-1' } })
+    expect(card.querySelector('[data-testid=settings-child-usage-line-save]').disabled).toBe(true)
+    expect(card.querySelector('[role=alert]').textContent).toContain('0 以上の数')
+  })
+
   it('keeps what is typed in a card when another card saves', async () => {
     backend({
       'GET /settings': () => json(VIEW),

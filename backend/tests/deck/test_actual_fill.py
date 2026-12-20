@@ -17,7 +17,7 @@ from backend.deck.service import item_service, read_service
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.store.scale import RowScales, Scale
 from backend.deck.vocabulary import EventKind, State
-from backend.jsonl import tab_records
+from backend.jsonl import head_records, tab_records
 from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, build_tree, operator_subtask, subtask, tab, task
 
 T0 = datetime(2026, 12, 13, 9, 0, tzinfo=timezone.utc)
@@ -68,8 +68,8 @@ class Records:
 def records(tmp_path, monkeypatch) -> Records:
     (tmp_path / "prices.toml").write_text(PRICES)
     monkeypatch.setattr(actual_fill, "_config", SimpleNamespace(MODEL_PRICES_PATH=str(tmp_path / "prices.toml")))
-    monkeypatch.setattr(actual_fill, "history", SimpleNamespace(ended=lambda tab_id: []))
-    monkeypatch.setattr(actual_fill, "jsonl_watcher", SimpleNamespace(get_jsonl_for=lambda tab_id: None))
+    monkeypatch.setattr(head_records, "history", SimpleNamespace(ended=lambda tab_id: []))
+    monkeypatch.setattr(head_records, "jsonl_watcher", SimpleNamespace(get_jsonl_for=lambda tab_id: None))
     monkeypatch.setattr(tab_records, "TAB_RECORDS_PATH", tmp_path / "tab_records.jsonl")
     use_yardstick(monkeypatch, 1.0)  # one dollar makes 1%, so what the records cost in dollars is the same number in %
     folder = tmp_path / "records"
@@ -116,6 +116,16 @@ def test_the_values_the_done_was_given_none_for_are_counted_from_the_records_of_
     done(database, row)
     # the head's two answers inside the stretch; the child and the grandchild opened inside it (the one from before and the answers after
     # the done are not counted); the minutes of work: 5 + 10 between the start and the answers
+    assert actuals(database, row) == (2.0, 0.75, 0.25)
+
+
+def test_a_record_with_a_byte_that_is_not_text_costs_only_its_own_line(database: DeckDatabase, records: Records) -> None:
+    row = work_in_one_tree(database, records)
+    with (records.folder / "sess-a.jsonl").open("ab") as handle:
+        handle.write(b'{"type": "user", "message": "\xff\xfe\x80"}\n')
+    with (records.folder / "child.jsonl").open("ab") as handle:
+        handle.write(b"\xff\xfe\n")
+    done(database, row)
     assert actuals(database, row) == (2.0, 0.75, 0.25)
 
 

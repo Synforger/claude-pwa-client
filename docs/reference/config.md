@@ -136,7 +136,7 @@ Claude PWA Client の設定ファイル仕様。 backend / frontend それぞれ
   自動では再開せず、 続けるのは画面の設定から。`fallback` を持つ口座には置けない。詳細: [`account-hold.md`](account-hold.md)
 
 画面の「設定」から、`accounts.*.fallback` の線と先回りの幅、`accounts.*.hold` の線、`agents.*.sleep.minutes` と `pressure_minutes`、
-`agents.*.rollover` の数、`tier_accounts`、`child_sessions_max`、`notification_title` を変えられる。変えた値は `config.json` に書かれ、
+`agents.*.rollover` の数、`tier_accounts`、`child_sessions_max`、`child_usage_line_pct`、`notification_title` を変えられる。変えた値は `config.json` に書かれ、
 次の見回りから効く。それ以外の欄と、`config.json` を手で書き換えた時は、backend の再起動が要る。
 詳細: [`settings-screen.md`](settings-screen.md)
 
@@ -238,6 +238,9 @@ bring the existing tabs in line. Details: [`account-fallback.md`](account-fallba
   の鍵は読まれません (設定に書いてあっても無視します)
 - `child_sessions_max` (任意): 1 つのタブが同時に持てる子のタブの数 (= 0 以上の整数。 書かない時と `null` は上限なし)。
   詳細: [child-sessions.md](child-sessions.md)
+- `child_usage_line_pct` (任意): 子のタブの消費の線 (= 口座の 7 日枠に対する % の、 0 以上の数。 書かない時は 1、 `0` は子の消費を見ない)。
+  子の消費がこの線と、 その倍々 (2 倍・4 倍 …) を越えるたびに、 親のタブへ 1 通知らせる。 負の数や数でない値は書かなかった時と同じ 1 で、
+  起動の時に WARNING を 1 回出す。 詳細: [child-sessions.md](child-sessions.md#消費の線を越えた子の見回り)
 - `rate_limits_log`: 使用率 (5h / 7d / context) を記録する JSONL の path。 **このファイルを
   書くのは claude の statusline スクリプト** (= claude が statusline subprocess に渡す
   `rate_limits` を 1 行ずつ追記する)。 backend はこれを読んでステータスバーに表示する。
