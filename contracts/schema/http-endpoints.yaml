@@ -3806,7 +3806,7 @@ endpoints:
     invariants:
       - "under /deck/operator/, closed to the tabs by the guard"
       - "a row that is not in the book is 404 deck_row_gone; a row whose own tab is gone or that has none (open, done or cancelled) goes to the tab of the tier that holds it, else of a tier above it, else of the `normal` of an agent of the book, and is 409 deck_no_conversation only when this machine has none of them"
-      - "the tab that takes an open row over is told in one message (kind `asking`), and the row's counterpart tab is written as the operator; an answered or cancelled row is handed to no one and nobody is told"
+      - "the tab that takes an open row over becomes the row's counterpart tab (no message is sent: the sentence the screen writes in the operator's input field names the row); an answered or cancelled row is handed to no one and nobody is told"
       - "no fork is made, whatever the tab is doing and however long it stood still. Words the operator types in the chat of a tab are never forked: they go to the tab"
     implementation: backend/routes/deck_operator.py
 

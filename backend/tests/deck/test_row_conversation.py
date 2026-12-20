@@ -1,5 +1,5 @@
 """The one door of "to the conversation" of a question of the operator's: no fork is made. The operator is sent to the tab that asked the question when it is
-there, else to the tab of the tier that holds the row (placed when it was closed), which takes an open row over and is told; an answered row is not handed over.
+there, else to the tab of the tier that holds the row (placed when it was closed), which takes an open row over (and no message is sent: the operator's input field names the row); an answered row is not handed over.
 The door answers as soon as the tab is decided, and the claude starts in the background.
 A row nobody holds is refused with a code of its own, and a row that is not there is told so."""
 from __future__ import annotations
@@ -16,6 +16,10 @@ from backend.deck.doors import row_conversation, tab_opener, tier_holder
 from backend.routes import tab_waking
 from backend.tests.deck.deck_env import AGENT, DECK_TIER, DECK_TIER_ID, add_child_tab, deck_env, make_tree, wait_for  # noqa: F401
 from backend.tests.deck.holder_env import PLACE_TIER, agent_tree, put_tab_in_tier, record_placing, stand_book_in
+
+
+# How long a test waits to see that no message was sent to the tab that took a row over.
+NO_MESSAGE_WAIT_SEC = 0.3
 
 
 @pytest.fixture
@@ -54,13 +58,12 @@ def _counterpart(deck_env, row: int) -> str | None:
     return next(item["counterpart_tab"] for book in rows if book["name"] == "personal" for item in book["items"] if item["id"] == row)
 
 
-def test_a_question_whose_tab_is_gone_goes_to_the_tab_of_the_tier_that_holds_its_task_and_that_tab_is_told(deck_env, woken):
+def test_a_question_whose_tab_is_gone_goes_to_the_tab_of_the_tier_that_holds_its_task_and_that_tab_takes_it_without_a_message(deck_env, woken):
     row = _question(deck_env)
     answer = _open(deck_env, row)
     assert answer.status_code == 200 and answer.json()["tab"] == "ses_deck" and answer.json()["taken_over"] is True
     assert _counterpart(deck_env, row) == "ses_deck" and woken == ["ses_deck"]
-    assert wait_for(lambda: deck_env.typed) and deck_env.typed[0][0] == "ses_deck"
-    assert 'kind="asking"' in deck_env.typed[0][1] and f'item="{row}"' in deck_env.typed[0][1]
+    assert not wait_for(lambda: deck_env.typed, NO_MESSAGE_WAIT_SEC)
 
 
 def test_a_question_made_with_no_tab_goes_the_same_way(deck_env, woken):
@@ -234,7 +237,7 @@ def test_a_question_a_task_asks_goes_to_the_tab_of_the_tier_that_holds_the_task_
     task = _task_question(deck_env)
     answer = _open(deck_env, task)
     assert answer.status_code == 200 and answer.json()["tab"] == "ses_deck" and answer.json()["taken_over"] is True
-    assert wait_for(lambda: deck_env.typed) and 'kind="asking"' in deck_env.typed[0][1] and f'item="{task}"' in deck_env.typed[0][1]
+    assert _counterpart(deck_env, task) == "ses_deck" and not wait_for(lambda: deck_env.typed, NO_MESSAGE_WAIT_SEC)
 
 
 def test_a_task_whose_question_is_answered_is_opened_but_not_handed_over(deck_env, woken):

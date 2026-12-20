@@ -98,8 +98,8 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   `問い『<title>』について: ` written in their input field; the band at the top of the conversation names the question), read the task and what
   happened to it first, then answer: `tabs deck show <id>` for the task (the question in `wait_condition`, the conclusion, recommendation, candidates, why,
   the words it was asked in) and `tabs deck record <id>` for its history. Do not rely on what you remember of the conversation. When the answer is decided,
-  write it with `tabs deck answer <id> ...`. When the tab that asked a question is closed and the operator comes to talk about it, the tab of your tier is told
-  (`<deck-notice kind="asking" ...>`): read the task the same way. Words the operator types straight into a tab's chat always go to that tab.
+  write it with `tabs deck answer <id> ...`. When the tab that asked a question is closed and the operator comes to talk about it, the tab of your tier takes the row and is sent no message:
+  the sentence in the operator's input field (`問い『<title>』について: ` or `提案『<summary>』について: `) names it, so find the row by that title (`tabs deck mine`, `tabs deck list`) and read it the same way. Words the operator types straight into a tab's chat always go to that tab.
 - **Money, what reaches other people, the guard's yes, the operator's keys: a question whose answer only a human may write** is asked
   with `--box3` (a row made another way takes `--needs-human`). The operator answers it on the screen (the "decide by the recommendation" button) or in your chat. When they
   say in the chat an answer that is not your recommendation, write it with `tabs deck answer <id> <answer> --operator-quote "<the

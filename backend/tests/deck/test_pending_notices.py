@@ -66,5 +66,7 @@ def test_a_notice_of_a_kind_deck_no_longer_sends_is_not_owed(database) -> None:
     row = made_row(database)
     with database.transaction() as connection:
         connection.execute("INSERT INTO pending_notices (kind, to_party, item_id, detail, created_at) VALUES ('forked', 'ses_fork', ?, '', '2026-12-19T00:00:00+09:00')", (row,))
+        connection.execute("INSERT INTO pending_notices (kind, to_party, item_id, detail, created_at) VALUES ('asking', 'ses_gone', ?, '', '2026-12-20T00:00:00+09:00')", (row,))
+        connection.execute("INSERT INTO pending_notices (kind, to_party, item_id, detail, created_at) VALUES ('proposal_asking', 'ses_gone', ?, 'p', '2026-12-20T00:00:00+09:00')", (row,))
     (kept,) = pending_notice_service.keep_notices(database, [Notice(NoticeKind.ANSWERED, "ses_a", row)])
     assert [pending.id for pending in pending_notice_service.owed_notices(database)] == [kept.id]
