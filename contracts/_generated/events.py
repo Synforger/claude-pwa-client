@@ -9,7 +9,7 @@ from __future__ import annotations
 from typing import Any, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field
 
-SCHEMA_VERSION = "1.1"
+SCHEMA_VERSION = "1.2"
 
 
 class UserEvent(BaseModel):
@@ -19,6 +19,7 @@ class UserEvent(BaseModel):
     sid: Optional[str] = None  # session id (= 配送 envelope が注入)
     corr_id: Optional[str] = None  # W3C trace_id 頭 8 文字 (= 配送 envelope が注入)
     message: dict[str, Any]
+    ts: Optional[int] = None  # epoch ms of the row's timestamp (= the end time of the tool calls whose results the row holds; null when the row has none)
 
 
 class UserMessageEvent(BaseModel):
@@ -36,7 +37,7 @@ class UserMessageEvent(BaseModel):
 
 
 class AssistantEvent(BaseModel):
-    """claude 応答 (= text / thinking / tool_use ブロック含む)"""
+    """claude 応答 (= text / held_text / thinking / tool_use ブロック含む)"""
     model_config = ConfigDict(extra="forbid")
     type: Literal["assistant"]
     sid: str
@@ -80,7 +81,7 @@ class TaskNotificationEvent(BaseModel):
     model_config = ConfigDict(extra="forbid")
     type: Literal["task_notification"]
     sid: str
-    uuid: str
+    uuid: str  # the notice's key (= task id + hash of its text), the same from the queue-operation row and the user row Claude Code writes for one notice, so that the screen shows it once
     corr_id: str
     taskId: str
     toolUseId: Optional[str] = None
@@ -237,7 +238,24 @@ class PromptStateEvent(BaseModel):
     key_requires_enter: Optional[bool] = None  # 1 打鍵後に Enter が要るか (= shell prompt true / Ink dialog false)
 
 
-AnyEvent = Union[UserEvent, UserMessageEvent, AssistantEvent, ResultEvent, AskUserQuestionEvent, TaskNotificationEvent, SystemEvent, SystemErrorEvent, HookErrorEvent, SystemNoteEvent, AttachmentEvent, BudgetEvent, ModeEvent, PermissionModeEvent, TurnDurationEvent, StopHookSummaryEvent, AwaySummaryEvent, PromptStateEvent]
+class HistoryRefetchEvent(BaseModel):
+    """stream のつなぎ直しの流し直しが、 画面の位置まで届かなかった印 (= 画面を閉じている間に書かれた行が窓の上限を超えた)。 画面は cache を捨てて履歴を取り直す"""
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["history_refetch"]
+    sid: str  # session id (= 配送 envelope が注入)
+    corr_id: str  # W3C trace_id 頭 8 文字 (= 配送 envelope が注入)
+
+
+class SendFailedEvent(BaseModel):
+    """画面から送った発話を、 起動中のタブのために預かって後で打ったが、 Claude が受け取らなかった印。 画面はその送信の吹き出しを届いていない形にし、 文を入力欄へ戻す"""
+    model_config = ConfigDict(extra="forbid")
+    type: Literal["send_failed"]
+    sid: str  # session id
+    corr_id: str  # W3C trace_id 頭 8 文字 (= 配送 envelope が注入)
+    send_id: str  # 画面が送信に付けた id (= Idempotency-Key)
+
+
+AnyEvent = Union[UserEvent, UserMessageEvent, AssistantEvent, ResultEvent, AskUserQuestionEvent, TaskNotificationEvent, SystemEvent, SystemErrorEvent, HookErrorEvent, SystemNoteEvent, AttachmentEvent, BudgetEvent, ModeEvent, PermissionModeEvent, TurnDurationEvent, StopHookSummaryEvent, AwaySummaryEvent, PromptStateEvent, HistoryRefetchEvent, SendFailedEvent]
 
 EVENT_BY_TYPE: dict[str, type[BaseModel]] = {
     "user": UserEvent,
@@ -258,4 +276,6 @@ EVENT_BY_TYPE: dict[str, type[BaseModel]] = {
     "stop_hook_summary": StopHookSummaryEvent,
     "away_summary": AwaySummaryEvent,
     "prompt_state": PromptStateEvent,
+    "history_refetch": HistoryRefetchEvent,
+    "send_failed": SendFailedEvent,
 }

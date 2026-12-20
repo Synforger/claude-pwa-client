@@ -1,0 +1,101 @@
+/* The Deck screen: a flex item of the app body that takes what is left between the title band and the input field, as an extension's
+   page does (ExtensionHost.css). A view that runs past it scrolls in
+   .deck-view; nothing here lets the page scroll. */
+.deck-screen { flex: 1 1 0; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--bg2); }
+
+.deck-columns { flex: 1; min-height: 0; display: flex; }
+/* A view never moves sideways (only the board of the kanban and the days of the gantt have a region of their own that does), so what is wider than the view is cut, not scrolled. */
+.deck-view { flex: 1; min-width: 0; overflow-x: hidden; overflow-y: auto; padding: 12px 16px; }
+.deck-columns-side .deck-view { padding: 16px 24px; }
+
+/* The seats: a column on the left of a wide screen, a band at the foot of a narrow one. */
+.deck-nav { display: flex; }
+.deck-nav-side { flex: 0 0 200px; flex-direction: column; gap: 4px; padding: 12px 8px; border-right: 1px solid var(--border, #333); }
+.deck-nav-band {
+  flex: 0 0 auto; justify-content: space-around; border-top: 1px solid var(--border, #333);
+  padding: 4px;
+}
+.deck-nav-item {
+  position: relative; display: flex; align-items: center; gap: 8px; padding: 8px 10px; font-size: 14px; cursor: pointer;
+  background: none; color: var(--text); border: 1px solid transparent; border-radius: 8px; text-align: left;
+}
+.deck-nav-item:disabled { opacity: .4; cursor: default; }
+.deck-nav-item-active { background: var(--bg3); border-color: var(--accent); }
+.deck-nav-band .deck-nav-item { flex: 1; min-width: 0; flex-direction: column; gap: 2px; padding: 6px 2px; font-size: 11px; text-align: center; }
+/* The seats share the band: a name stays on one line, its size following the width of the screen down from 11px. */
+.deck-nav-band .deck-nav-label { white-space: nowrap; font-size: min(11px, 2.7vw); }
+.deck-nav-band .deck-nav-glyph { font-size: 18px; }
+.deck-nav-count {
+  min-width: 16px; padding: 0 4px; box-sizing: border-box; border-radius: 8px; background: var(--accent); color: #fff;
+  font-size: 10px; line-height: 16px; text-align: center;
+}
+.deck-nav-band .deck-nav-count { position: absolute; top: 2px; right: calc(50% - 22px); }
+
+.deck-pane { display: flex; flex-direction: column; gap: 18px; max-width: 760px; }
+.deck-group { display: flex; flex-direction: column; gap: 8px; }
+.deck-group-title { font-size: 12px; color: var(--dim, #8a8f98); letter-spacing: .02em; }
+.deck-group-rows { display: flex; flex-direction: column; gap: 8px; }
+.deck-read-failure { display: flex; align-items: center; gap: 10px; font-size: 13px; color: #e5534b; }
+
+.deck-row {
+  display: flex; flex-direction: column; gap: 6px; padding: 10px 12px;
+  background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 8px;
+}
+.deck-row-way { font-size: 11px; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
+.deck-row-title { font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
+.deck-row-meta { display: flex; flex-wrap: wrap; gap: 2px 10px; font-size: 12px; color: var(--dim, #8a8f98); }
+.deck-row-state { color: var(--text); }
+.deck-row-state-provisional { border-bottom: 1px dashed currentColor; }
+.deck-row-due-late { color: #e5534b; }
+.deck-row-due-soon { font-weight: 600; }
+.deck-row-tab { color: var(--accent); }
+.deck-row-label { color: var(--accent); font-size: 11px; }
+.deck-choice {
+  padding: 8px 14px; font-size: 14px; cursor: pointer; text-align: left;
+  background: var(--surface, #1e2127); color: var(--text); border: 1px solid var(--border, #333); border-radius: 6px;
+}
+.deck-choice:disabled { opacity: .5; cursor: default; }
+
+/* A seat: its bar, the outlook band and the view stand one under the other. */
+.deck-seat { display: flex; flex-direction: column; gap: 12px; }
+
+/* The bar of the task seat and of the calendar seat: the view switch first, then the choices. One line when wide, two lines when narrow. */
+.deck-task-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.deck-task-bar-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+/* One line: the two lines of the markup dissolve and the parts stand in the order view, tiers, "Display ▾" (Display.css), "?". */
+.deck-task-bar:not(.deck-task-bar-two) .deck-task-bar-line { display: contents; }
+.deck-task-bar:not(.deck-task-bar-two) .deck-task-views { order: 1; }
+.deck-task-bar:not(.deck-task-bar-two) .deck-task-select { order: 2; }
+.deck-task-bar:not(.deck-task-bar-two) .deck-help-button { order: 4; margin-left: auto; }
+.deck-task-bar-two { flex-direction: column; align-items: stretch; }
+.deck-task-bar-two .deck-task-bar-first { justify-content: space-between; }
+.deck-task-bar-two .deck-task-bar-second { flex-wrap: wrap; } /* the face of "Order ▾" has the whole row (width 100%), so it goes under the buttons and not beside them */
+.deck-task-bar-two .deck-help-button { margin-left: auto; }
+.deck-task-views { display: flex; gap: 4px; }
+.deck-task-view { padding: 4px 12px; font-size: 13px; }
+.deck-task-view[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* A tier's name in the choices can be longer than the bar, and a select is as wide as its longest choice: it shrinks to the room it has and cuts the name with an ellipsis. */
+.deck-task-bar, .deck-task-bar-line { min-width: 0; }
+.deck-task-select { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--dim, #8a8f98); min-width: 0; }
+.deck-task-select select {
+  flex: 0 1 auto; width: 100%; min-width: 0; max-width: 100%; text-overflow: ellipsis; padding: 4px 6px; font-size: 12px; color: var(--text);
+  background: var(--surface, #1e2127); border: 1px solid var(--border, #333); border-radius: 6px;
+}
+.deck-task-bar-two .deck-task-select { flex: 1 1 0; }
+/* The three choices every screen is split by (SplitBar.jsx): machine, company or personal, tier. They stand in a line of their own, wrap when the room is short, and a
+   choice shrinks to its room with the name cut by an ellipsis (a tier's name can be long). */
+.deck-split-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
+.deck-task-bar .deck-split-bar { order: 3; flex: 1 0 100%; }
+.deck-split-choice { flex: 1 1 150px; max-width: 280px; }
+/* The name of a choice is never broken across lines. Wide: the name stands beside its choice. Narrow (a phone): two choices to a line, each with its name on a line of its own over it. */
+.deck-split-choice > span { white-space: nowrap; }
+@media (max-width: 720px) {
+  .deck-split-choice { flex: 1 1 calc(50% - 7px); max-width: none; flex-direction: column; align-items: stretch; gap: 2px; }
+}
+
+/* The outlook band folds to its title. */
+.deck-outlook-fold { display: flex; flex-direction: column; gap: 6px; }
+.deck-outlook-fold-toggle {
+  display: flex; align-items: center; gap: 6px; align-self: flex-start; padding: 2px 0; font: inherit; font-size: 12px;
+  color: var(--dim, #8a8f98); background: none; border: none; cursor: pointer;
+}

@@ -29,7 +29,7 @@ cpc device screenshot               # 今の画面を、 この Mac が撮る (=
 
 - `cpc` は `task setup` が `~/.local/bin` に置きます (= 後から置くなら `task cli:install`。 `~/.local/bin` が
   PATH に無ければ足します)
-- 答えは JSON で出ます。 写真のような file は Mac の `backend/data/device-files/` に書かれ、 答えにはその path が入ります
+- 答えは JSON で出ます。 写真のような file は Mac の backend の data の folder (= 既定は `backend/data/`) の `device-files/` に書かれ、 答えにはその path が入ります
 - 引数は `--<名前> <値>` で渡します。 まとめて渡す時は `--json '{"type": "steps"}'`、 待つ長さは `--timeout <秒>`
 - 終わりの番号: `0` 答えた / `2` 書き方が違う / `3` app がつながっていない / `4` 一覧に無い操作 / `5` 時間切れ /
   `6` app ができなかった / `7` backend に届かない
@@ -139,6 +139,33 @@ cpc device widget clear --board weather
 - app が起きている間 (= 画面に出ている時か、 声の会話が裏で続いている時) は、 置いたその場でウィジェットが描き直ります
   (= 答えの `reloaded` が `true`)。 そうでない時は、 次に iPhone が引き直した時に出ます
 
+## app を開くリンク
+
+app は `claudepwa://open?...` の URL で開きます (= 型は `Info.plist` に登録済み)。 ウィジェットと Siri の「通話」 が出す
+`ses` の形に、 Deck の行と会話を開く `deck` の形があります。
+
+| URL | 開く物 |
+|---|---|
+| `claudepwa://open?ses=<タブの id>` | そのタブ (= `&call=1` を付けると、 声とマイクの会話も始める) |
+| `claudepwa://open?deck=item&book=<帳面>&id=<番号>` | Deck の一覧のその行の 1 枚 |
+| `claudepwa://open?deck=talk&book=<帳面>&id=<番号>&title=<題>` | その行の会話 (= 題は入力欄の下書きになる) |
+| `claudepwa://open?deck=talk&book=<帳面>&proposal=<番号>&summary=<要約>` | その提案の会話 |
+
+`deck` の URL の query は、 client の頁の `/?deck=...` と同じ物です (= app は同じ読み方で開きます)。 `host=<機械の host>` を足すと、
+その URL が指す機械を伝えます (= port が既定でなければ `host=name.example.ts.net:8443` の形)。 app は 1 台の backend に固定して作るので、
+app が開くのはその機械の画面だけです。
+
+- `host` が無い時と、 app の機械の host と同じ時は、 app の画面で開きます
+- `host` が違う時は、 app の画面では開かず、 `https://<host>/?<host を除いた query>` を既定のブラウザで開きます
+
+ブラウザやホーム画面の PWA で Deck の行・会話の釦を押すと、 client が先にこの URL を試します (= `frontend/src/_common/appLink.js`)。
+iOS の Safari とホーム画面の PWA だけで、 app の中・Mac・PC・Android は今までどおりブラウザの新しい窓で開きます。
+web からは app が入っているかを知る口が無いので、 試して 1.5 秒の内に頁が見えなくなれば app が開いたと見て、 ならなければ
+同じタブで https の頁へ戻ります。 結果は端末の `localStorage` (= 鍵 `cpc_app_link`、 値 `yes` / `no`) に覚え、 次からは試さずに
+決めます。 app が無い端末で iOS の警告が出るのは最初の 1 回だけです。 Safari とホーム画面の PWA は保存場所が別なので、 覚えも別です。
+app を後から入れた端末は、 覚えを消すと次の釦でもう 1 度試します (= 呼ぶ口は `forgetAppLinkResult`)。 app を古い版のまま使うと
+`deck` の URL は何も開かずに前に出るだけなので、 入れ直してから使います。
+
 ## ロック画面の進み具合
 
 Claude が `progress.start` で出すと、 ロック画面と Dynamic Island に作業の名前・今していること・進み具合の棒が出ます。
@@ -175,7 +202,7 @@ iPhone がこの Mac と同じ網 (= 家の Wi-Fi) に居る間は、 配信を�
 1 枚撮れます。 前に出ている app が何でも撮れ、 通話も切れません (= 1 枚 2〜3 秒)。 撮るのは Mac の Xcode の
 `devicectl` で、 app も backend も通しません。 ロック中はロック画面が撮れます。
 
-- 撮った file は `backend/data/device-files/` に置かれ、 path が JSON で返ります (= `--out <png>` で置き場を変える)
+- 撮った file は backend の data の folder (= 既定は `backend/data/`) の `device-files/` に置かれ、 path が JSON で返ります (= `--out <png>` で置き場を変える)
 - iPhone は、 この Mac と対になっている実機 (= Xcode で 1 度つないだ物) が 1 台ならそれを使います。 複数なら
   `--device <UDID>` か環境変数 `CPC_DEVICE` で選びます (= UDID は `xcrun devicectl list devices`)
 - iPhone が別の網に居ると、 `the Mac could not reach the iPhone` で終わります (= 終わりの番号 3)。 その時は配信を使います

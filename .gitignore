@@ -24,7 +24,9 @@ logs/
 scripts/*
 !scripts/ws-pty-smoketest.py
 !scripts/healthcheck.sh
-!scripts/gen-third-party-notices.py
-!scripts/setup-branch-protection.sh
-!scripts/post-init-github-settings.sh
+# CI の試験の段 (= 差分から試験を選び、 shard に割って流す)。 `task ci` が呼ぶので追う。
+!scripts/ci/
 .tooling/local-ci/anon-words.txt
+
+# Task keeps the checksums of a task's sources here (task build skips an unchanged build)
+.task/

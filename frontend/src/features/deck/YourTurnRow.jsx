@@ -1,0 +1,77 @@
+// A row that waits for the operator. It is shut at first: the ▸, the head (the way and the title), the cells of its fixed columns and the "Talk ›"
+// at its right, which goes to the conversation of the tab (opening the tab first when it sleeps or is gone), where the recommendation is argued
+// about. The drawer holds what the row says and the one button that decides by the recommendation, the operator's own write, which also finishes
+// a row only a human's answer can finish; an answer other than the recommendation is said in the conversation.
+
+import { machineLabel } from './agentNames.js'
+import { refusedEntries, refusedLine } from './refusedRows.js'
+import { useState } from 'react'
+import { DeckApiError, postAnswer } from './deckApi.js'
+import { applyAnswered } from './deckState.js'
+import { DrawerToggle, RowDrawer } from './RowDrawer.jsx'
+import RowCells from './RowCells.jsx'
+import RowHead from './RowHead.jsx'
+import { touchText } from './lastTouch.js'
+import { questionPrefill } from './talkPrefill.js'
+import { useGoToConversation } from './useGoToConversation.js'
+import { counterpartOf, rowOf } from './yourTurnRow.js'
+
+// The words of a failure for the screen. The backend's own sentence names the tab that is gone, and a tab's id is not for the operator's eyes.
+const SCREEN_WORDS = { deck_tab_gone: 'deck.error_tab_gone', deck_peer_version_old: 'deck.error_peer_version_old' }
+
+/** A failure in the operator's words. `titleOf(item, entry)` (when the screen can give the title of a row) turns a refusal of a decision into one line for each
+ *  row it is about, never the commands the backend's own sentence tells a tab. */
+export const errorText = (error, t, titleOf = null) => {
+  if (!(error instanceof DeckApiError) || error.code === 'network') return t('deck.error_network')
+  const refused = titleOf ? refusedEntries(error, t) : []
+  if (refused.length) return refused.map((one) => refusedLine(one, titleOf, t)).join('\n')
+  // The other machine does not answer: the card says so (with the machine) and that nothing was written; a call that left may have been written there, which a new read shows
+  if (error.code === 'deck_peer_no_answer') return t(error.params?.sent ? 'deck.error_peer_no_answer_sent' : 'deck.error_peer_no_answer', { machine: error.params?.machine ? machineLabel(error.params.machine) : '' })
+  return SCREEN_WORDS[error.code] ? t(SCREEN_WORDS[error.code], { machine: machineLabel(error.params?.machine) }) : error.message
+}
+
+export default function YourTurnRow({ entry, tab, today, t }) {
+  const row = rowOf(entry, today)
+  const counterpart = counterpartOf(row.counterpart, tab)
+  // A row of another machine is read here and talked about there: it has no conversation on this machine and nothing the operator writes
+  const here = !row.machine
+  const { go, opening, error: openError } = useGoToConversation(here ? counterpart : null, here ? { book: row.book, id: row.id } : null, null, questionPrefill(row, t))
+  const [open, setOpen] = useState(false)
+  const [deciding, setDeciding] = useState(false)
+  const [error, setError] = useState(null)
+
+  const decide = async () => {
+    setDeciding(true)
+    setError(null)
+    try {
+      const { item } = await postAnswer({ book: row.book, id: row.id, recommend: true })
+      applyAnswered(item)
+    } catch (caught) {
+      setError(caught)
+      setDeciding(false)
+    }
+  }
+
+  const shown = error || openError
+  return (
+    <article className={`deck-turn-row${row.state === 'waiting' ? ' deck-turn-row-waiting' : ''}`} data-testid="deck-row" data-book={row.book} data-item={row.id} data-machine={row.machine || undefined}>
+      <DrawerToggle open={open} onToggle={() => setOpen(!open)} title={row.title} t={t} />
+      <RowHead row={row} onGo={go} lock={row.needsHuman ? t('deck.turn_human_mark') : undefined}>
+        {row.touchKnown && <span className="deck-turn-line deck-turn-touch" data-testid="deck-row-touch">{touchText(row.touch, t)}</span>}
+        {row.question && <span className="deck-turn-line deck-turn-question" data-testid="deck-row-question">{t('deck.turn_asks', { text: row.question })}</span>}
+        {row.waiting && <span className="deck-turn-line" data-testid="deck-row-waiting">{t('deck.turn_waiting', { text: row.waiting })}</span>}
+        {row.recheck && <span className="deck-turn-line deck-turn-recheck" data-testid="deck-row-recheck">{t('deck.turn_recheck')}</span>}
+      </RowHead>
+      <RowCells row={row} counterpart={counterpart} t={t} onGo={go} busy={opening} />
+      {open && (
+        <RowDrawer row={row} counterpart={counterpart} t={t}>
+          {row.needsHuman && <p className="deck-turn-human-note" data-testid="deck-row-human">🔒 {t('deck.turn_human_note')}</p>}
+          {here && row.recommendation && (
+            <button type="button" className="deck-turn-button deck-turn-button-primary" disabled={deciding} onClick={decide} data-testid="deck-decide">{t('deck.turn_decide')}</button>
+          )}
+        </RowDrawer>
+      )}
+      {shown && <p className="deck-turn-error" role="alert" data-testid="deck-row-error">{errorText(shown, t)}</p>}
+    </article>
+  )
+}

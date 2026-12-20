@@ -4,51 +4,62 @@ crosscut-F-04)。
 責務:
 - GET    /sessions                        : list
 - POST   /sessions                        : 作成
-- PATCH  /sessions/{sid}                  : title / notify_mode 変更
+- PATCH  /sessions/{sid}                  : title / notify_mode / account_pinned / child_account / list_folder /
+                                            list_in_other 変更
+- POST   /sessions/{sid}/pin              : 一覧の folder の上に留める・1 つ上へ・1 つ下へ・外す
 - POST   /sessions/{sid}/fork             : フォーク (= jsonl 鎖を新 claude_sid で書き出し)
 - POST   /sessions/{sid}/restart          : claude プロセス kill + spawn (= 文脈リセット)
+- POST   /sessions/{sid}/account          : 同じタブのまま口座を移して会話を続ける
 - DELETE /sessions/{sid}                  : 完全削除 + フォーク産 jsonl GC
 
 session メタ / status SSE / accounts は別 module (= overview.py / accounts.py)。
 """
 from __future__ import annotations
 
+import asyncio
 import logging
-import uuid
 
 from fastapi import APIRouter, Body, Depends, HTTPException
 
-from backend import state
-from backend.config import AGENTS, cwd_to_project_dir, default_account_id, get_config
-from backend.core.fork import (
-    build_forked_lineage_lazy,
-    fork_point_status,
-    latest_clean_fork_point,
-)
-from backend.core.jsonl_tail import split_jsonl_text
-from backend.errors import raise_error
-from backend.jsonl import resolver as jsonl_resolver
-from backend.paths import note_path
-from backend.state import (
-    atomic_write_text,
+from backend import api_tabs
+from backend._common import state
+from backend._common import config as _config
+from backend._common.config import get_config
+from backend._common.errors import raise_error
+from backend._common import list_pins
+from backend._common.list_folder import parse_list_folder
+from backend._common.list_pin_moves import ACTIONS as PIN_ACTIONS, NotPinned, PIN
+from backend._common.state import (
+    SessionDef,
     register_session,
     rename_session,
-    save_sessions_meta,
     sessions_meta,
     sessions_overview,
+    set_account_pinned,
+    set_child_account,
+    set_list_folder,
+    set_list_in_other,
     set_notify_mode,
-    session_tmp_files,
     stream_states,
-    unregister_session,
 )
-from backend.terminal import input_ready
-from backend.terminal.runner import kill_tmux_session, pty_sessions
-import backend.core.jsonl_watcher as jsonl_watcher
-from backend.jsonl import history as session_history
+from backend.accounts.account_move import move_tab_account
+from backend.accounts.tab_claim import claimed
+from backend.accounts.tab_restart import reset_tab_status, stop_tab_claude
+from backend.accounts.tier_accounts import return_to_tier
+from backend.fork.lineage import write_lineage
+from backend.ide import window_table
+from backend.machine_load.child_bundles import start_telling
+from backend.machine_load.load_notice import CLOSED
+from backend.terminal.session_resolver import spawn_lock
+from backend.terminal.tab_closing import close_tab
+from backend.terminal.tab_tier import tab_tier
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
+
+# The longest key of a list folder the pin door takes (a key is the folder's names joined by `/`)
+PIN_FOLDER_LENGTH_MAX = 512
 
 
 def require_session(session_id: str) -> str:
@@ -59,23 +70,50 @@ def require_session(session_id: str) -> str:
     return session_id
 
 
+def _requested_list_folder(value: object) -> str | None:
+    """The folder of the list a request puts a tab in. → None for none (`null` or empty); 400 `invalid_list_folder` for a
+    value that is not `<agent id>/<folder>/...`."""
+    if value is None or value == "":
+        return None
+    folder = parse_list_folder(value)
+    if folder is None:
+        raise_error(400, "invalid_list_folder", "list_folder は <エージェントの key>/<folder>/... の形で書く")
+    return folder
+
+
+def session_row(meta: SessionDef) -> dict:
+    """A tab as the screen lists it: the stored definition plus the tier its agent started in
+    (= `null` when that is not known; never a guessed value) and where the operator pinned it (`pin`, `pin_folder`)."""
+    return {**meta.to_dict(), "tier": tab_tier(meta.id), **list_pins.fields_of(meta.id)}
+
+
 # --- セッション CRUD ---
 @router.get("/sessions")
 def list_sessions():
-    return [m.to_dict() for m in sessions_meta.values()]
+    """The tabs as the screen and `tabs list` list them. A sleeping tab carries `account_on_wake`, the account it runs
+    on once woken (`account_fallback.accounts_on_wake`; null for a tab that is awake). The API tabs (`kind: "api"`,
+    `backend/api_tabs/`) follow the Claude tabs. This handler runs in a worker thread, which is where the usage log it
+    reads may block."""
+    from backend.account_fallback.fallback_patrol import accounts_on_wake  # noqa: PLC0415 (= imports the routes)
+    from backend.usage.usage import read_all_rate_limits_tail  # noqa: PLC0415
+    on_wake = accounts_on_wake(read_all_rate_limits_tail)
+    claude_rows = [{**session_row(m), "account_on_wake": on_wake.get(m.id)} for m in sessions_meta.values()]
+    return claude_rows + api_tabs.list_rows()
 
 
 @router.post("/sessions")
 async def create_session(payload: dict = Body(...)):
-    from backend.config import ACCOUNTS  # noqa: PLC0415
+    from backend._common.config import ACCOUNTS  # noqa: PLC0415
     agent_id = payload.get("agent_id")
     title = payload.get("title")
     account_id = payload.get("account_id")
-    if not agent_id or agent_id not in AGENTS:
+    # Read the agents now, not a copy taken when this module was imported: the configuration can be read again since.
+    if not agent_id or agent_id not in _config.AGENTS:
         raise_error(400, "invalid_agent_id", "agent_id が無効です")
     if account_id is not None and account_id not in ACCOUNTS:
         raise_error(400, "invalid_account_id", "account_id が無効です")
-    meta = register_session(agent_id, title, account_id=account_id)
+    list_folder = _requested_list_folder(payload.get("list_folder"))
+    meta = register_session(agent_id, title, account_id=account_id, list_folder=list_folder)
     # 新規タブ作成時点で PTY spawn + launch_alias 投入を完了させる。 既存挙動 (=
     # /jsonl/stream/all 接続の起動 sweep) は接続時点の sessions_meta snapshot しか
     # 見ないので、 接続継続中に新 sid を追加しても ensure を踏まず、 「ターミナル
@@ -87,14 +125,35 @@ async def create_session(payload: dict = Body(...)):
         await ensure_pty_session_for(meta.id)
     except Exception:
         logger.exception("create_session spawn phase failed for %s", meta.id)
-    return meta.to_dict()
+    return session_row(meta)
 
 
 @router.patch("/sessions/{session_id}")
 def patch_session(session_id: str, payload: dict = Body(...), _: str = Depends(require_session)):
     title = payload.get("title")
     notify_mode = payload.get("notify_mode")
+    account_pinned = payload.get("account_pinned")
+    list_in_other = payload.get("list_in_other")
+    # `null` is a value of `child_account` (= follow the table of accounts by tier again), so its presence is what counts.
+    child_account = payload.get("child_account")
+    # Checked before anything changes, so that a bad folder or account leaves the tab as it was.
+    list_folder = _requested_list_folder(payload["list_folder"]) if "list_folder" in payload else None
+    if child_account is not None and (not isinstance(child_account, str) or child_account not in _config.ACCOUNTS):
+        raise_error(400, "unknown_account", "そのアカウントは設定にありません")
     touched = False
+    # The pin comes before the other changes: taking it off is refused while an account patrol works on the tab.
+    if account_pinned is not None:
+        if not isinstance(account_pinned, bool):
+            raise_error(400, "invalid_account_pinned", "account_pinned は true / false")
+        if account_pinned or not sessions_meta[session_id].account_pinned:
+            set_account_pinned(session_id, account_pinned)
+        elif not return_to_tier(session_id):
+            # the tab goes back to the account its tier names, which cannot be written while the tab is being moved
+            raise_error(409, "account_busy", "このタブは今、 口座の見回りが手を掛けています。 少し待ってからもう一度")
+        touched = True
+    if "child_account" in payload:
+        set_child_account(session_id, child_account)
+        touched = True
     if isinstance(title, str) and title.strip():
         rename_session(session_id, title.strip())
         touched = True
@@ -102,9 +161,39 @@ def patch_session(session_id: str, payload: dict = Body(...), _: str = Depends(r
         if not set_notify_mode(session_id, notify_mode):
             raise_error(400, "invalid_notify_mode", "notify_mode は both / banner / off")
         touched = True
+    if "list_folder" in payload:
+        set_list_folder(session_id, list_folder)
+        touched = True
+    if list_in_other is not None:
+        if not isinstance(list_in_other, bool):
+            raise_error(400, "invalid_list_in_other", "list_in_other は true / false")
+        set_list_in_other(session_id, list_in_other)
+        touched = True
     if not touched:
-        raise_error(400, "title_or_notify_required", "title または notify_mode が必要")
-    return sessions_meta[session_id].to_dict()
+        raise_error(400, "title_or_notify_required",
+                    "title / notify_mode / account_pinned / child_account / list_folder / list_in_other のどれかが必要")
+    return session_row(sessions_meta[session_id])
+
+
+@router.post("/sessions/{session_id}/pin")
+def change_pin(session_id: str, payload: dict = Body(...), _: str = Depends(require_session)):
+    """Pin the tab to the top of a folder of the list, move its pin up or down, or take it off. body: `{action, folder}`
+    with `action` one of `pin` / `up` / `down` / `unpin` and `folder` the key the screen gives the folder. Only the top
+    tab of a line of parents is pinned (a fork or child tab goes where its parent is). → the tab's `pin` and
+    `pin_folder` after the change."""
+    action = payload.get("action")
+    folder = payload.get("folder")
+    if action not in PIN_ACTIONS:
+        raise_error(400, "invalid_pin_action", "action は pin / up / down / unpin")
+    if not isinstance(folder, str) or len(folder) > PIN_FOLDER_LENGTH_MAX:
+        raise_error(400, "invalid_pin_folder", "folder は一覧の folder の key (文字列)")
+    if action == PIN and sessions_meta[session_id].parent_id:
+        raise_error(400, "pin_needs_top_tab", "留められるのは親のタブだけです")
+    try:
+        list_pins.change(action, folder, session_id)
+    except NotPinned:
+        raise_error(409, "not_pinned", "このタブはその folder に留められていません")
+    return {"ok": True, **list_pins.fields_of(session_id)}
 
 
 @router.post("/sessions/{session_id}/fork")
@@ -117,148 +206,22 @@ async def fork_session(session_id: str, payload: dict = Body(...), _: str = Depe
     登録して返す。 元タブ・元 jsonl には一切触れない。
     """
     from_uuid = payload.get("from_uuid")
-    target_account_id = payload.get("target_account_id")
-    if from_uuid is not None and not isinstance(from_uuid, str):
+    if not isinstance(from_uuid, str) or not from_uuid:
         raise_error(400, "from_uuid_required", "from_uuid が必要です")
-    if target_account_id is not None:
-        if not isinstance(target_account_id, str) or target_account_id not in (get_config().get("accounts") or {}):
-            raise_error(400, "unknown_account", "そのアカウントは設定にありません")
-    # from_uuid 省略 = 位置を選ばない呼び出し (= アカウントを移して「今の続き」 を開く)。
-    # 分岐位置はユーザに選ばせず、 live jsonl の末尾から最初の安全な切れ目まで下がる。
-    if not from_uuid and not target_account_id:
-        raise_error(400, "from_uuid_required", "from_uuid が必要です")
+    return session_row(await open_fork(session_id, from_uuid))
 
+
+async def open_fork(session_id: str, from_uuid: str | None, *, title: str | None = None, start: bool = True) -> SessionDef:
+    """Open a fork of a tab's conversation: the conversation up to `from_uuid` (up to its latest finished turn when that is
+    `None`) written as a new claude session, and a new tab under the tab that resumes it, started at once unless `start` is false (the
+    caller starts it later). The tab and its conversation are not touched. `title` names the fork (the tab's title and `fork` when left
+    out). Used by the fork route."""
     parent = sessions_meta[session_id]
-
-    # from_uuid を含む jsonl を探す。 claude は途中で session id をロール (= compact / 継続)
-    # することがあり、 画面に残る古いメッセージは前のファイルに居る一方、 live binding
-    # は今 open 中の新ファイルを返す。 そのため「今のファイルだけ」 でなく同じ cwd の
-    # project dir 内の全 jsonl を新しい順に走査して、 uuid を実際に含むファイルを source
-    # にする (= uuid は一意なので確実に当たる)。
-    live = jsonl_resolver.resolve_jsonl(session_id, prefer="live")
-    project_dir = jsonl_resolver.resolve_jsonl(session_id, prefer="project_dir")
-    # fork 専用フォールバック: cwd 解決不能でも live があれば「live と同じ dir」 を使う
-    # (= 過去 behavior 互換、 resolver 一般 API はこの fallback を持たない)。
-    if project_dir is None and live is not None:
-        project_dir = live.parent
-
-    candidates: list = []
-    if live is not None and live.exists():
-        candidates.append(live)
-    if project_dir is not None and project_dir.is_dir():
-        others = sorted(
-            (p for p in project_dir.glob("*.jsonl") if p != live),
-            key=lambda p: p.stat().st_mtime, reverse=True,
-        )
-        candidates.extend(others)  # 全部走査。 ハード上限 (旧 40 / 拡張 200) は長期 cwd で
-        # 「祖先 uuid が範囲外」 で lineage を中途半端に打ち切る事故の元だったので撤廃。
-        # 自然な上限は maintenance.cleanup_old_jsonl (= 14 日 / 500MB 自動掃除) が引いてくれる。
-
-    if from_uuid:
-        needle = from_uuid.encode("utf-8")
-        src_path = None
-        for p in candidates:
-            try:
-                if needle in p.read_bytes():
-                    src_path = p
-                    break
-            except OSError:
-                continue
-
-        if src_path is None:
-            logger.warning(
-                "fork: from_uuid not found session=%s uuid=%s scanned=%d dir=%s",
-                session_id, from_uuid, len(candidates), project_dir,
-            )
-            raise_error(404, "message_not_found", "この会話のログに該当メッセージが見つかりません")
-
-        # まず src_path 単体で fork point の妥当性 (= tool 行で切れてないか) を確認。
-        # 大半のフォークは src_path の中で会話が閉じてて、 ここで全部完結する。
-        src_lines = split_jsonl_text(src_path.read_text(encoding="utf-8"))
-        status = fork_point_status(src_lines, from_uuid)
-        if status != "ok":
-            raise_error(400, "cannot_fork_here", "この位置からは分岐できません (= user 発言か完了したターンのみ)")
-    else:
-        # 位置指定なし: live jsonl の末尾から最初の安全な切れ目を採る。 道具の実行中に
-        # 呼ばれてもそこまで下がるので、 呼び出し側は位置を気にしなくてよい。
-        src_path = candidates[0] if candidates else None
-        if src_path is None:
-            raise_error(404, "message_not_found", "この会話のログが見つかりません")
-        src_lines = split_jsonl_text(src_path.read_text(encoding="utf-8"))
-        from_uuid = latest_clean_fork_point(src_lines)
-        if from_uuid is None:
-            raise_error(400, "cannot_fork_here", "引き継げる切れ目がまだありません (= ターンの完了を待ってください)")
-
-    # lazy stitching: build_forked_lineage_lazy が鎖を辿りながら、 親 uuid が src_lines に
-    # 無い時だけ fetch_more で次の jsonl を 1 個取りに来る。 鎖が src_lines 内で閉じれば
-    # 追加 jsonl は読まれない (= 大半のケース)。 同 cwd の他 jsonl は新しい順に提供。
-    other_iter = None
-    if project_dir is not None and project_dir.is_dir():
-        other_iter = iter(sorted(
-            (p for p in project_dir.glob("*.jsonl") if p != src_path),
-            key=lambda p: p.stat().st_mtime, reverse=True,
-        ))
-    extra_files: list[str] = []
-
-    def fetch_more():
-        if other_iter is None:
-            return None
-        try:
-            nxt = next(other_iter)
-        except StopIteration:
-            return None
-        try:
-            lines = split_jsonl_text(nxt.read_text(encoding="utf-8"))
-        except OSError:
-            return []  # 1 ファイルだけ読み損ねても次へ進めるよう空 list を返す
-        extra_files.append(nxt.name)
-        return lines
-
-    new_claude_id = str(uuid.uuid4())
-    try:
-        forked = build_forked_lineage_lazy(src_lines, from_uuid, new_claude_id, fetch_more)
-    except ValueError as e:
-        raise HTTPException(status_code=400, detail=str(e))
-    if not forked:
-        raise_error(400, "empty_conversation", "分岐対象の会話が空です")
-    logger.info(
-        "fork: session=%s src=%s from_uuid=%s extra_files=%d -> new_jsonl=%s.jsonl rows=%d",
-        session_id, src_path.name, from_uuid, len(extra_files),
-        new_claude_id, len(forked),
-    )
-
-    # 新 jsonl は project dir (= 同 cwd hash) に置く。 新タブは agent を継承 = 同 cwd で spawn
-    # するので claude --resume がこの新 jsonl を確実に見つける。
-    #
-    # アカウントを移す時は **移し先の** projects dir に置く。 spawn 時の CLAUDE_CONFIG_DIR は
-    # new_meta.account_id で決まるので、 lineage を元のアカウント配下に置いたままだと
-    # `claude --resume` が見つけられず空タブになる (= 2026-07-22 の空タブ事故と同じ構造)。
-    # 会話ログの行はアカウント固有の識別子を持たない (= cwd / gitBranch / version / userType のみ)
-    # ので、 置き場所を変えるだけで移し先から読める。
-    # account_id が None のタブ (= 古い時期に作られた) は既定 account と等価。 素の比較だと
-    # 「既定 account へ移す」 が移行扱いになり、 同じ場所に置き直して title に札が付く。
-    current_account = parent.account_id or default_account_id()
-    moving = bool(target_account_id) and target_account_id != current_account
-    if moving:
-        cwd = (AGENTS.get(parent.agent_id) or {}).get("cwd")
-        if not cwd:
-            raise_error(400, "cwd_unresolved", "この会話の作業ディレクトリが解決できません")
-        dest_dir = cwd_to_project_dir(cwd, account_id=target_account_id)
-        dest_dir.mkdir(parents=True, exist_ok=True)
-    else:
-        dest_dir = src_path.parent
-    dest = dest_dir / f"{new_claude_id}.jsonl"
-    atomic_write_text(dest, "\n".join(forked) + "\n")
-
-    if moving:
-        acc = (get_config().get("accounts") or {}).get(target_account_id) or {}
-        new_title = f"{parent.title} · {acc.get('display_name') or target_account_id}"
-    else:
-        new_title = f"{parent.title} fork"
+    new_claude_id = (await asyncio.to_thread(write_lineage, session_id, from_uuid, None)).claude_id
 
     new_meta = register_session(
         parent.agent_id,
-        title=new_title,
+        title=title or f"{parent.title} fork",
         parent_id=session_id,
         resume_session_id=new_claude_id,
         # 親の account_id を必ず継ぐ (= 2026-07-22 fork 空タブ根治)。 lineage jsonl は
@@ -268,8 +231,16 @@ async def fork_session(session_id: str, payload: dict = Body(...), _: str = Depe
         # account_id を渡さないと fork は personal (~/.claude) 扱いになり、 `claude --resume
         # <new_claude_id>` が work 配下の lineage を見つけられず rc=0 即 exit → pane は zsh
         # プロンプトに残る (= fork は fallback watchdog も無いので永久に空タブ)。
-        # 移し先が指定された時だけそれを採り、 lineage の置き場所と必ず揃える (= 上の dest_dir)。
-        account_id=target_account_id if moving else parent.account_id,
+        account_id=parent.account_id,
+        # The account the source belongs to: a fork of a tab that runs on the fallback belongs where its source does
+        # (without this it would belong to the fallback, and reach a machine the source's account may not talk to).
+        # The pin and the record written for the source's move stay with the source.
+        fallback_from=parent.fallback_from,
+        # The fork opens children as its source does, and a fork of a child stays held to its parent's account where
+        # other machines are concerned.
+        child_account=parent.child_account,
+        parent_home=parent.parent_home,
+        account_named=parent.account_named,
     )
     # 新タブの monitor tail を初回 bind 扱いに固定 (= 2026-06-30 stream-from-zero)。
     # fork は backend が事前に lineage 全行を書いた新 jsonl を register してから claude
@@ -285,12 +256,14 @@ async def fork_session(session_id: str, payload: dict = Body(...), _: str = Depe
     # 押して /ws/pty/{new_sid} 接続するまで spawn しないので、 chat view 単独では claude が
     # 起動せず初回発話が届かない症状になっていた (= PR #29 で create/restart に入れた fix が
     # fork 経路にだけ抜けていた)。
+    if not start:
+        return new_meta
     from backend.terminal.routes import ensure_pty_session_for  # noqa: PLC0415
     try:
         await ensure_pty_session_for(new_meta.id)
     except Exception:
         logger.exception("fork_session spawn phase failed for %s", new_meta.id)
-    return new_meta.to_dict()
+    return new_meta
 
 
 @router.post("/sessions/{session_id}/restart")
@@ -298,36 +271,22 @@ async def restart_session(session_id: str, _: str = Depends(require_session)):
     """claude プロセスを kill + 新規 spawn する (= /clear と違ってプロセスメモリも完全解放)。
     新 claude_sid に切り替わるが SessionStart hook で bindings 更新されるので、 PWA タブは
     シームレスに続けて使える。 長期稼働で claude プロセスメモリが累積する問題への対策。"""
-    # kill する前に現 claude_sid を履歴に積む (= 事故時の復旧源、 pwa_sid あたり最新 3 件保持)。
-    # binding が落ちてる場合は no-op になる (= record_end が None を弾く)。
-    try:
-        cur = jsonl_watcher.get_jsonl_for(session_id)
-        if cur is not None:
-            cur_sid = cur.stem  # claude jsonl ファイル名 = claude_sid
-            session_history.record_end(session_id, cur_sid, jsonl_path=str(cur))
-    except Exception:
-        # 履歴記録の失敗は復旧経路を 1 本失うので、 debug ではなく warning で残す
-        # (= 2026-06-22 silent-failure sweep)。
-        logger.warning("session_history record failed for %s", session_id, exc_info=True)
-    # kill 経路は delete_session と同じだが、 sessions_meta は維持して即 spawn し直す
-    try:
-        kill_tmux_session(session_id)
-        pty_sessions.pop(session_id, None)
-        jsonl_watcher.unregister(session_id)
-    except Exception:
-        # kill 失敗 = claude プロセスが残ったまま spawn する経路に進み二重起動の race を起こす
-        # 可能性がある。 warning で残す (= 2026-06-22)。
-        logger.warning("restart kill phase failed for %s", session_id, exc_info=True)
+    if not await stop_tab_claude(session_id):
+        return {"ok": False, "reason": "tab_not_stopped"}
     # フォーク産タブを通常タブ化する (= state.demote_fork_to_normal、 backend-F-44)。
     # restart のセマンティクスは「文脈リセット + プロセスリセット」 で、 fork タブの
     # resume_session_id を残したままだと再 spawn で `claude --resume <同一 id>` が走り、
     # claude CLI が重複起動を検知して即 exit (rc=0) する = ターミナルが何も変わらず終了
     # しない (2026-06-04 確認)。 fork の親文脈引き継ぎは初回 spawn で完了した役目なので、
     # restart のタイミングで resume_session_id を落として通常タブと完全に同じ launch_alias
-    # 起動経路に合流させる。 役目を終えた fork jsonl は state helper 内で同時に掃除する
-    # (= delete_session の GC と同型、 蓄積させない)。 parent_id は派生履歴として残し、
+    # 起動経路に合流させる。 fork の記録は通常タブの記録と同じに残す。 parent_id は派生履歴として残し、
     # ドロワー上の親子インデント表示は維持する。
     state.demote_fork_to_normal(session_id)
+    # A new conversation has no VS Code window: `tabs ide` works again after the next message from the side panel.
+    window_table.forget_tab(session_id)
+    # 次の発話は新しい会話で始める (= claude の居ないタブへの発話は、 ふつうは最後の会話を開き直す)
+    from backend.terminal.first_message import request_fresh  # noqa: PLC0415
+    request_fresh(session_id)
     # monitor tail を初回 bind 扱いに戻す (= 2026-06-30 stream-from-zero、 詳細は
     # `backend/jsonl/routes.py` `_initialize_sid_tail` docstring)。 旧版は path 切替
     # 検知時に offset=st_size で「既に書かれた行を skip」 する設計で、 restart 後の
@@ -342,118 +301,65 @@ async def restart_session(session_id: str, _: str = Depends(require_session)):
     # main.py 経由で chat router 登録より後で import される ↔ chat 早期 import の循環
     # 防止のため、 ここだけ関数内 import に残す。
     from backend.terminal.routes import ensure_pty_session_for  # noqa: PLC0415
-    try:
-        # restart は autoresume を skip (= prefer_fresh)。 直前 claude プロセスの
-        # 完全 shutdown 前に `claude --resume <直前 sid>` が走ると重複起動検知で
-        # rc=0 即 exit する race (= log 観測で spawn → 2ms exited → watchdog の
-        # 2s 待ちに間に合わず、 launch_alias 投入届かない、 2026-06-29 確認)。
-        # restart のセマンティクス = 文脈リセット + プロセスリセットなので、
-        # 直前 sid を resume するのが意味的にも矛盾。
-        await ensure_pty_session_for(session_id, prefer_fresh=True)
-    except Exception:
-        logger.exception("restart spawn phase failed for %s", session_id)
-        return {"ok": False, "reason": "spawn_failed"}
-    # agent_status の進行中フラグと蓄積 state をリセット (= 新プロセス = 新 claude_sid で
-    # 過去 JSONL の集約結果 (= tasks / todos / current_tool 等) を持ち越さない)。
-    # SessionState.lock 経由で複数 mutate を 1 critical section に束ねる (= backend-F-07)。
-    # 注意: この lock を取るのは restart のこの区間だけで、 常時系の mutate 経路
-    # (= mutate_agent_status 等) は lock を取らない。 全経路が
-    # 単一 event loop 上の同期処理 (= await を跨がない dict 書換) なので dict 破壊は起きない。
-    # lock の意味は「reset の複数 field 書換を 1 まとまりにする」 ことだけで、 mutate 経路との
-    # 排他保証と読まないこと。
-    # 2026-07-03: tasks / todos / model / ctx_pct / budget_* / mode / permission_mode
-    # を追加リセット。 restart は「文脈 + プロセスリセット」 なので、 前 claude 由来の状態は
-    # 全て消す。 新 JSONL からの task_reminder / model 通知で正しい値に埋め直す。
-    sess = state.get_session(session_id)
-    if sess is not None:
-        async with sess.lock:
-            a = sess.status
-            a["current_tool"] = None
-            a["pending_plan"] = None
-            a["subagent"] = None
-            a["plan_mode"] = False
-            a["tasks"] = []
-            a["todos"] = []
-            a["model"] = ""
-            a["ctx_pct"] = 0
-            a["budget_used"] = None
-            a["budget_total"] = None
-            a["budget_remaining"] = None
-            a["mode"] = ""
-            a["permission_mode"] = ""
-            # 新プロセス = 過去の Stop 意思は無効化 (= 残ったまま sticky だと新 turn が永久に
-            # busy=false に強制されて停止ボタンが立たない逆方向のバグになる)。
-            sess.stream.user_stopped = False
-            # 終了を停止と対称化 (= busy 系を同期でリセット)。 restart は user_stopped を
-            # False に戻すので、 busy / pane_working / queued_sends を落とさないと overview
-            # busy (= st.busy OR pane_working) が残り、 「推論中に終了 → 青丸残留」 になる。
-            # 旧来は monitor の path 切替再計算 / detector poll の非同期自己回復頼みで、
-            # それが発火し損ねると永久残留していた。
-            sess.stream.busy = False
-            sess.stream.pane_working = False
-            sess.stream.queued_sends = 0
-            sess.stream.status_event.set()
+    # The account hold imports the account fallback, which sends its messages through the message route.
+    from backend.account_hold.new_conversation_account import choose_account_for_new_conversation  # noqa: PLC0415
+    with claimed(session_id) as mine:
+        if mine:
+            # A new conversation has no cache to lose: it starts on the account the tab may run on now. The claim
+            # keeps the account fallback and hold off the tab until the new claude is up.
+            await asyncio.to_thread(choose_account_for_new_conversation, session_id)
+        try:
+            # restart は autoresume を skip (= prefer_fresh)。 直前 claude プロセスの
+            # 完全 shutdown 前に `claude --resume <直前 sid>` が走ると重複起動検知で
+            # rc=0 即 exit する race (= log 観測で spawn → 2ms exited → watchdog の
+            # 2s 待ちに間に合わず、 launch_alias 投入届かない、 2026-06-29 確認)。
+            # restart のセマンティクス = 文脈リセット + プロセスリセットなので、
+            # 直前 sid を resume するのが意味的にも矛盾。
+            await ensure_pty_session_for(session_id, prefer_fresh=True)
+        except Exception:
+            logger.exception("restart spawn phase failed for %s", session_id)
+            return {"ok": False, "reason": "spawn_failed"}
+    await reset_tab_status(session_id)
     # 全 sid SSE (/sessions/status/stream) にも変化を伝える (= per-sid と整合)
     sessions_overview.notify()
     return {"ok": True}
 
 
+@router.post("/sessions/{session_id}/account")
+async def move_session_account(session_id: str, payload: dict = Body(...), _: str = Depends(require_session)):
+    """Move a tab to another account in place: the same tab, with the same name, continues its conversation under
+    `account_id`. The conversation up to its latest clean point is written into that account's projects folder (the
+    one folder both use, when the accounts share their records), the tab's claude is stopped, and the tab starts again
+    resuming it there. A running tab is always written out, since the move has not found it at a break; a sleeping tab
+    whose accounts share their records reopens the same conversation. The tab is pinned to the account the
+    operator chose (`account_pinned`), so that the account fallback does not move it off again; the operator takes the
+    pin off. The tab is claimed for the move: while the account fallback or the limit resume works on it, this is
+    refused with 409 `account_busy`, and the operator tries again."""
+    account_id = payload.get("account_id")
+    if not isinstance(account_id, str) or account_id not in (get_config().get("accounts") or {}):
+        raise_error(400, "unknown_account", "そのアカウントは設定にありません")
+    with claimed(session_id) as mine:
+        if not mine:
+            raise_error(409, "account_busy", "このタブは今、 口座の見回りが手を掛けています。 少し待ってからもう一度")
+        meta = await move_tab_account(session_id, account_id, pin=True)
+    return session_row(meta)
+
+
 @router.delete("/sessions/{session_id}")
 async def delete_session(session_id: str, _: str = Depends(require_session)):
-    # フォーク産タブはここで掴んでおく (= unregister 後だと meta が消えて辿れない)。
-    # resume_session_id は build_forked_lineage で書き出した新 jsonl のファイル名。
-    meta = sessions_meta.get(session_id)
-    fork_resume_id = getattr(meta, "resume_session_id", None) if meta is not None else None
-    fork_agent_id = getattr(meta, "agent_id", None) if meta is not None else None
-    fork_account_id = getattr(meta, "account_id", None) if meta is not None else None
-    # PTY + tmux + JSONL binding を一括 cleanup
-    input_ready.forget(session_id)
-    try:
-        kill_tmux_session(session_id)
-        pty_sessions.pop(session_id, None)
-        jsonl_watcher.unregister(session_id)
-    except Exception:
-        # delete 経路の kill 失敗 = backend に session が残るゴースト化の原因。 warning で
-        # 残す (= 2026-06-22)。
-        logger.warning("session cleanup failed for %s", session_id, exc_info=True)
-    # このタブのメモ (= タブの持ち物) を消す
-    try:
-        note_path(session_id).unlink(missing_ok=True)
-    except Exception:
-        logger.warning("note unlink failed for %s", session_id, exc_info=True)
-    # 一時ファイルをクリーンアップ
-    for p in session_tmp_files.pop(session_id, []):
-        try:
-            p.unlink(missing_ok=True)
-        except Exception:
-            logger.debug("tmp file unlink failed: %s", p, exc_info=True)
-    # フォーク産 jsonl の GC: 削除時にこのタブが生成した新 jsonl も消す。
-    # build_forked_lineage は parentUuid 鎖を全部新ファイルに書き出す (= 自己完結) ので、
-    # 孫フォークがあっても孫の jsonl 単体で resume できる。 親 fork jsonl を消して問題ない。
-    # 元タブの jsonl (= claude が普段使ってる alias 起動由来) はここでは絶対に触らない。
-    if fork_resume_id and fork_agent_id:
-        try:
-            cwd = (AGENTS.get(fork_agent_id) or {}).get("cwd")
-            # module-attribute lookup で monkeypatch 互換維持 (= test が
-            # `monkeypatch.setattr(jsonl_watcher, "_cwd_to_project_dir", ...)` する)。
-            # account_id を渡さないと personal (~/.claude) に fallback し、 work account の
-            # fork jsonl は exists()=False で GC が常に空振りする (= spawn 側 2026-07-22
-            # 根治と同型の渡し忘れ)。
-            project_dir = (
-                jsonl_watcher._cwd_to_project_dir(cwd, account_id=fork_account_id)
-                if cwd else None
-            )
-            if project_dir is not None:
-                fork_jsonl = project_dir / f"{fork_resume_id}.jsonl"
-                if fork_jsonl.exists():
-                    fork_jsonl.unlink(missing_ok=True)
-                    logger.info(
-                        "fork: gc jsonl session=%s file=%s", session_id, fork_jsonl.name,
-                    )
-        except Exception:
-            logger.debug("fork jsonl gc failed for %s", session_id, exc_info=True)
-    unregister_session(session_id)
+    meta = state.sessions_meta.get(session_id)
+    # A terminal being started for the tab is waited for, and none is started until the tab is out of the table.
+    async with spawn_lock(session_id):
+        await _close_tab(session_id)
+    # A closed child's parent hears of the heavy processes the child left running (= `machine_load/child_bundles.py`).
+    if meta is not None and meta.child and meta.parent_id:
+        start_telling(meta.id, meta.parent_id, meta.title, CLOSED)
     return {"status": "ok", "session_id": session_id}
+
+
+async def _close_tab(session_id: str) -> None:
+    """Close the tab and clear a child's memo with it (`terminal/tab_closing.py`)."""
+    await close_tab(session_id, clear_child_memo=True)
 
 
 # 旧: session 別 model / effort / fast 切替 endpoint (= ⋯ メニューの ModelEffortPicker

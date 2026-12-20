@@ -10,8 +10,8 @@ W2 architecture overhaul (= 2026-06-29 着地) で frontend `state/` は **7 領
 |---|---|---|---|
 | `ephemeral.js` | attachments / `loading[sid]` / streamBuffers / sendFailedText / stopUnavailableSid / reconnectKey / attachmentPickerBump の描画専用 ephemeral (= optimistic / sendTimers は J-12、 apiKeySource は 2026-07-27 で退役済) | なし | features/chat (= 送信 / 受信ループ)、 transport/sse-overview (= loading の真値写し) |
 | `sessions.js` | sessions list / `activeId` / `agents` / `accounts` / `status[sid]` / `sessionActivity` / `unreadDone[sid]` | localStorage (一部) | features/session-drawer (= CRUD)、 features/status-bar (= status SSE)、 features/topbar (= activeSid 切替) |
-| `ui.js` | overlays 11 個 / scroll 4 ref / keyboard 5 modifier / `viewModes[sid]` / desktopOpen / planOpen / storageWarnDismissed | localStorage (= viewModes + unread のみ) | features/* (= 各 overlay open/close)、 features/topbar (= viewMode toggle) |
-| `messages.js` | uuid 付き user / agent / system message の真値配列 (= sid 別)、 `MAX_MESSAGES_PER_SID = 200`。 tool_result 内の画像本体は載せない (= `frontend/src/utils/toolResult.js`、 表示は「画像」 1 語に畳むので不変)。 disk に落とす形は `useChatStorage.js::toStorableArray` が決める (= 末尾がまだ伸びている 1 件だけ除外、 それ以外は確定扱いで保存) | localStorage (lz-string 圧縮) | features/chat (= SSE handler 経由)、 useChatStorage |
+| `ui.js` | overlays 11 個 / scroll 4 ref / keyboard 5 modifier / `viewModes[sid]` / planOpen / storageWarnDismissed | localStorage (= viewModes + unread のみ) | features/* (= 各 overlay open/close)、 features/topbar (= viewMode toggle) |
+| `messages.js` | uuid 付き user / agent / system message の真値配列 (= sid 別)、 `MAX_MESSAGES_PER_SID = 200`。 画面の state (= `useChatStorage` の `messages`) の件数は、 その setter を包む `frontend/src/features/chat/clampMessages.js` が `MAX_MESSAGES` に保つ (= 追加の経路ごとには切らず、 古い方から `sortByTs` の順で落とす。 上へ遡って読んでいる間のタブは上限を掛けず、 一覧の底へ戻るか別のタブに移ると掛け直す = `useReadingBack.js`。 記録の始まりは memory だけの `frontend/src/features/chat/historyState.js` が持つ)。 tool_result 内の画像本体は載せない (= `frontend/src/_common/toolResult.js`、 表示は「画像」 1 語に畳むので不変)。 disk に落とす形は `useChatStorage.js::toStorableArray` が決める (= 末尾がまだ伸びている 1 件だけ除外、 それ以外は確定扱いで保存) | localStorage (lz-string 圧縮) | features/chat (= SSE handler 経由)、 useChatStorage |
 | `push.js` | Web Push 購読状態 singleton (= hasRealSub / pushBusy / localFlag / pushAvailable 派生)、 W2 Phase J-2 で usePushSubscription の useState 4 個を統合 | なし (= backend 真値、 SW broken listener 経由で同期) | features/push-notify (= AppEffects mount + SessionDrawer remount の両経路から書き、 store singleton で分裂防止) |
 
 | `promptState.js` | terminal prompt 検出 state (= SSE `prompt_state` event の受け皿、 tier / excerpt / controls) | なし | transport 経由の `prompt_state` event、 features/status-bar (= banner + quick-reply が subscribe) |
@@ -26,13 +26,14 @@ W2 architecture overhaul (= 2026-06-29 着地) で frontend `state/` は **7 領
 |---|---|---|
 | `frontend/src/features/chat/` | messages / ephemeral / sessions (activeId) | chat 本文の組み立て + 送信 + 停止、 SSE event を messages に流す |
 | `frontend/src/features/chat/useChatStream.js` | sessions (activeId) + 自前 useRef (= optimisticRef) | `/jsonl/stream/{sid}` SSE 接続 + `endSession` (= restart) 経路 |
-| `frontend/src/features/session-drawer/` | sessions + ui (overlays.drawer) | タブ一覧 / 切替 / 削除 / fork、 ☰ ボタンで開閉 |
+| `frontend/src/features/session-drawer/` | sessions + ui (overlays.drawer) | タブ一覧 / 切替 / 削除 / fork、 ☰ ボタンで開閉。 PC の広い画面 (= 幅 1024px 以上でマウスがある) では左に置いたままにし、 帯より下の本文をその幅だけ右へ寄せる。 開け閉めは `cpc_drawer_docked` に窓ごとに覚える (= `sessionStorage` が窓の値、 `localStorage` は新しい窓の始まりの値。 無ければ開く)。 開いているタブ (`cpc_active_session`)・タブごとの chat / terminal (`cpc_view_modes`)・ファイルの欄の ★ の開け閉め・最後に開いた拡張も同じで、 新しい build で全部の窓が読み直されても、 各窓は自分の物に戻る。 開いている Deck の画面・開いている拡張 (`cpc.window.page`)・Deck の座席の選び (`cpc.deck.seats`) は `sessionStorage` だけに覚え (`windowOnlyGet` / `windowOnlySet`)、 同じ窓の読み直しでは戻り、 新しい窓はチャットと最初の座席から始まる |
 | `frontend/src/features/status-bar/useStatus.js` | sessions (status[sid]) | StatusBar (モデル / 残予算 / 5h/7d/ctx) の描画、 `/sessions/status/stream` SSE 由来 |
-| `frontend/src/features/topbar/` | sessions (activeSession) + ui (viewModes[sid] / overlays) | header の各種アイコン (= ⭐ / 📋 / 🤖 / 💬 toggle 等) |
+| `frontend/src/features/topbar/` | sessions (activeSession) + ui (viewModes[sid] / overlays) | header の各種アイコン (= ⭐ / 📋 / 💬 toggle 等) |
 | `frontend/src/features/chat/MessageList.jsx` | voice (marks[activeId]) | 声を持つ agent のタブで、 吹き出しの表示から言い方の印を外す |
 | `frontend/src/features/voice/` | voice | 上部の 🔊 (= `VoiceToggle.jsx`)。 チャットの event の受け口から届いた event のうち、 新しく届いた返事を文ごとに音にして鳴らす |
+| `frontend/src/features/ide/` | なし (= 窓の印は `sessionStorage`、 エディタの今の場所は feature の中の値) | VS Code の拡張が横の欄に開いた画面の分。 URL の `ide_window` / `ide_name` を覚えて人の発話の送信に `ide_window` を付け (= 問いへの答えと停止には付けない)、 親の frame の `postMessage` で今の場所を受けて、 入力欄のすぐ上の 1 行 (= `IdePlaceChip.jsx`) に出す。 backend が発話の末尾に足す `[VS Code …]` の 1 行は、 吹き出し・送った発話との突き合わせから外す |
 | `frontend/src/features/push-notify/` | push + ui (overlays.notifyMode) | Web Push 購読 / 解除、 通知 mode 切替 |
-| `frontend/src/features/app-effects/` | ui + push (= visibility 連動 desktopOpen close、 deep-link、 viewModes 永続化等) | app-wide effect (= 9 種類) を 1 経路で wire |
+| `frontend/src/features/app-effects/` | ui + push (= deep-link、 viewModes 永続化等) | app-wide effect (= 9 種類) を 1 経路で wire |
 | `frontend/src/layout/ChatPanel.jsx` | sessions (activeSid) + ui (viewModes) | chat view 主 container、 always-mount で hidden gate |
 | `frontend/src/layout/TerminalPane.jsx` | sessions (activeSid) + ui (viewModes) | xterm view、 LRU mount で N=3 sid 維持 |
 | `frontend/src/features/terminal/TerminalMount.jsx` | sessions + ui + 自前 LRU singleton (= module-level Set) | viewMode='terminal' 経験 sid を最大 N=3 mount |

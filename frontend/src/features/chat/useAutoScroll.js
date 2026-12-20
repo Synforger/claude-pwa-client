@@ -4,20 +4,7 @@ import {
   getSnapshot as getUiSnapshot,
   setScroll,
 } from '../../state/ui.js'
-import { nextStuck, AT_BOTTOM_THRESHOLD_PX, SCROLL_SETTLE_MS } from './stickToBottom.js'
-
-// 最下端へ一瞬で飛ぶ。 `.messages` は CSS で scroll-behavior: smooth なので、 scrollTop への代入は
-// アニメーションになる。 アニメーションの目標は開始時点の最下端に固定され、 途中で中身が伸びると
-// 手前で止まり、 送り直すと iOS Safari は途中で打ち切ったり少し戻ったりする (= 2026-09-23 の実機
-// 計測で iPhone だけ 100-1,500px 手前に止まっていた)。 自前の追従は behavior: 'instant' で飛ぶ
-// (= 指のスクロールには影響しない)。
-function jumpToBottom(el) {
-  if (typeof el.scrollTo === 'function') {
-    el.scrollTo({ top: el.scrollHeight, behavior: 'instant' })
-  } else {
-    el.scrollTop = el.scrollHeight
-  }
-}
+import { nextStuck, jumpToBottom, AT_BOTTOM_THRESHOLD_PX, SCROLL_SETTLE_MS } from './stickToBottom.js'
 
 // 通常 column (古い→新しい が DOM 上→下) で、 JS で底辺へ scroll する古典構成。
 //
@@ -63,6 +50,7 @@ export function useAutoScroll({ messages, activeSession, viewMode }) {
   const isAtBottomRef = useRef(true)
   const scrollerDomRef = useRef(null)
   const msgLengthRef = useRef({})
+  const msgTailRef = useRef({})
   const lastTopRef = useRef(0)
   // 最下端へ送った直後で、 その前から続いていた動きがまだ止まっていない間 true (= stickToBottom.js)。
   // ユーザが触るか、 送りが止まると false に戻る。
@@ -122,6 +110,13 @@ export function useAutoScroll({ messages, activeSession, viewMode }) {
     })
   }, [setHasNew, setShowScrollBtn, keepSettling])
 
+  // 公開: 上へ遡って読み足す前に呼ぶ。 張り付きを外し、 読んでいる所が動かないようにする。
+  const holdPosition = useCallback(() => {
+    isAtBottomRef.current = false
+    endSettling()
+    setShowScrollBtn(true)
+  }, [endSettling, setShowScrollBtn])
+
   // ユーザが触ったら、 そこから先の動きはユーザの物 (= 上へ送れば張り付きを外す)。
   useEffect(() => {
     const el = scrollerDomRef.current
@@ -160,8 +155,12 @@ export function useAutoScroll({ messages, activeSession, viewMode }) {
     const currentLen = cur.length
     const prevLen = msgLengthRef.current[sid] || 0
     msgLengthRef.current[sid] = currentLen
+    // 上へ遡って読んだ分は一覧の頭に足される (= 末尾は同じ) ので、 新着に数えない
+    const tail = cur[currentLen - 1]?.id
+    const sameTail = tail !== undefined && msgTailRef.current[sid] === tail
+    msgTailRef.current[sid] = tail
 
-    if (currentLen > prevLen) {
+    if (currentLen > prevLen && !sameTail) {
       if (isAtBottomRef.current) {
         scrollToBottomSync()
       } else {
@@ -268,6 +267,7 @@ export function useAutoScroll({ messages, activeSession, viewMode }) {
     showScrollBtn,
     hasNew,
     scrollToBottom,
+    holdPosition,
     onScroll,
   }
 }

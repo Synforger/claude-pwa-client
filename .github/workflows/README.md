@@ -1,4 +1,6 @@
-# GitHub Actions policy for this template
+# GitHub Actions policy
+
+Distributed by the template: change it in the template repository.
 
 Two-tier policy, one implementation:
 
@@ -20,10 +22,25 @@ Two-tier policy, one implementation:
 
 ## What is enabled
 
-- `ci.yml` — `task ci` (lint + unit tests + docs:check + lint:versions)
-  on pull requests, public repos only.
-- `version-bump.yml` — shipped disabled (`if: false`); version bumps
-  happen locally via `task version:bump`.
+- `ci.yml` — on pull requests and on pushes to the repository's `base_branch`, public repos only, as one job (`gates`, or N jobs of it). A push
+  runs `task ci` with only the tests the push's changes need, or, when the repository chose
+  `ci_push_select: all`, with `TEST_SELECT=all`, so every test runs after each merge. A run started by hand
+  (`workflow_dispatch`) runs every test (see "Running only the tests a change needs" in `CONTRIBUTING.md`):
+  - The repository's choices in `.tooling/repo/repo-choices.yaml` are written into `ci.yml` by `task template:sync`,
+    into the lines that end with `# choice: <key>`: `ci_runner`, the label of the runner of the gates,
+    `base_branch`, the branch a push runs on, `ci_shards`, the count of gate jobs, and `ci_push_select`, what a push
+    selects (`all` or `diff`). `runs-on`, the matrix and the `if` of a job are decided before a job starts, so no
+    job can read the file; writing the values in costs the run no job of its own. Without the file or a line they are
+    `ubuntu-latest`, `develop`, 1 and `diff`; a value that is not one runner label, one branch name, a count from 1
+    to 20 or one of the two selections stops the sync, and the drift check is red while `ci.yml` does not hold the
+    values of the choices file.
+  - `gates` (on that runner): checkout, go-task (a pinned release, verified
+    by checksum, for Linux and macOS on x64 and arm64), this repository's
+    setup action (`.github/actions/setup/action.yml`), the template drift
+    check, then `task ci`. Tools and dependencies a repository needs go into
+    the setup action, which is the repository's own file.
+
+Version bumps happen locally via `task version:bump`.
 
 ## Local-only by design
 

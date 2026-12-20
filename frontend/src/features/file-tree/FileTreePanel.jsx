@@ -1,26 +1,25 @@
 import { useState, useEffect, useCallback, useSyncExternalStore } from 'react'
-import { apiFetch } from '../../utils/api.js'
+import { apiFetch } from '../../_common/api.js'
 import { loadFavs, toggleFav as toggleFavStore, removeFav as removeFavStore, subscribeFavs } from './favorites.js'
-import { lsSetDebounced } from '../../utils/storage.js'
+import { windowGet, windowSet } from '../../_common/storage.js'
 import { useT } from '../../i18n/t.js'
+import { openPath } from '../file-preview/openPath.js'
 import {
   subscribe as subscribeUi,
   getSnapshot as getUiSnapshot,
   setOverlay,
 } from '../../state/ui.js'
+import { isHomeFolder, shortenHomePath } from '../../_common/homeFolder.js'
 import './FileTreePanel.css'
 
 const HOME = '~'
-
-function displayShort(path) {
-  return path.replace(/^\/Users\/[^/]+/, '~')
-}
+const FAVS_OPEN_KEY = 'cpc.fileTree.favsOpen'
 
 function parentPath(p) {
   if (!p || p === '~' || p === '/') return null
-  // HOME (= the macOS home dir) は `~` と等価。 backend は HOME 外を 403 で弾くので、
+  // HOME (= the home dir of macOS or Linux) は `~` と等価。 backend は HOME 外を 403 で弾くので、
   // これ以上遡ろうとすると「読み込みエラー」 が出てしまう。
-  if (/^\/Users\/[^/]+\/?$/.test(p)) return null
+  if (isHomeFolder(p)) return null
   // backend が解決済みの絶対 path も `~` 起点の表示も両方扱う
   const trimmed = p.replace(/\/+$/, '')
   const idx = trimmed.lastIndexOf('/')
@@ -37,10 +36,7 @@ function parentPath(p) {
 export default function FileTreePanel() {
   const ui = useSyncExternalStore(subscribeUi, getUiSnapshot)
   const initialPath = ui.overlays.treeOpen
-  const onOpenFile = useCallback((path) => {
-    if (path.endsWith('/')) setOverlay('treeOpen', path)
-    else setOverlay('previewPath', path)
-  }, [])
+  const onOpenFile = useCallback((path) => openPath(path), [])
   const onClose = useCallback(() => setOverlay('treeOpen', null), [])
   if (!initialPath) return null
 
@@ -55,28 +51,16 @@ function FileTreePanelBody({ onOpenFile, onClose, initialPath }) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
   const [favs, setFavs] = useState(() => loadFavs())
-  // 永続化形式: lsSetDebounced は JSON で書く → 旧 raw string '0' / '1' との両方を読む。
-  // boolean を JSON 化 (= "true" / "false") した値も認識する。 default = true (= 開く)。
+  // The favorites section is open or shut per window (`windowGet`). Builds before kept it as a bare 0 / 1 (0 = shut) or
+  // as a boolean, so all of them are read; nothing kept means open.
   const [favsOpen, setFavsOpen] = useState(() => {
-    try {
-      const raw = localStorage.getItem('cpc.fileTree.favsOpen')
-      if (raw == null) return true
-      // 旧 raw 形式: '0' / '1'
-      if (raw === '0') return false
-      if (raw === '1') return true
-      // 新 JSON 形式: 'true' / 'false'
-      try { return JSON.parse(raw) !== false } catch { return true }
-    } catch { return true }
+    const saved = windowGet(FAVS_OPEN_KEY, true)
+    return saved !== false && saved !== 0
   })
-  // 連打しても末尾値だけ commit する debounce 化 (= F-46)。 単発操作だが pagehide で
-  // 確実に書き戻すので「閉じたまま閉じる」 系の取りこぼしも防げる。 lsSetDebounced は
-  // JSON.stringify するので '1'/'0' は JSON string として保存される (= 既存 raw 値とは
-  // 形式が違う)。 read 側はそのまま `!== '0'` で raw 比較しており「`"0"` (JSON) も `0` も
-  // 一致しない = true」 になるので、 単に boolean を直接保存して読み側もそれに合わせる。
   const toggleFavsOpen = () => {
     setFavsOpen(prev => {
       const next = !prev
-      lsSetDebounced('cpc.fileTree.favsOpen', next)
+      windowSet(FAVS_OPEN_KEY, next)
       return next
     })
   }
@@ -136,7 +120,7 @@ function FileTreePanelBody({ onOpenFile, onClose, initialPath }) {
     }
   }
 
-  const displayPath = displayShort(currentPath)
+  const displayPath = shortenHomePath(currentPath)
   const currentIsFav = isFav(currentPath)
 
   return (
@@ -179,7 +163,7 @@ function FileTreePanelBody({ onOpenFile, onClose, initialPath }) {
                       <span className="tree-icon">{fav.is_dir ? '📁' : '📄'}</span>
                       <div className="tree-fav-text">
                         <div className="tree-fav-name">{fav.name}</div>
-                        <div className="tree-fav-path">{displayShort(fav.path)}</div>
+                        <div className="tree-fav-path">{shortenHomePath(fav.path)}</div>
                       </div>
                     </div>
                     <button

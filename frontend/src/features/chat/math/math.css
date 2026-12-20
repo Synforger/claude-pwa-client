@@ -1,0 +1,6 @@
+/* Formulas in a reply (drawn by KaTeX, renderTex.js) */
+.math-tex { word-break: normal; }
+.math-tex .katex { font-size: 1.1em; }
+/* a formula wider than the reply is dragged sideways */
+.math-tex.display { display: block; max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+.math-tex.display .katex-display { margin: 8px 0; }

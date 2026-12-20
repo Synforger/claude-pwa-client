@@ -12,6 +12,9 @@
 .messages {
   height: 100%;
   overflow-y: auto;
+  /* Chrome's scroll anchoring moves scrollTop when the oldest message leaves the top of the full list; the
+     stick-to-bottom check (stickToBottom.js) reads that move as the user scrolling up and freezes the window. */
+  overflow-anchor: none;
   padding: 12px 6px;
   -webkit-overflow-scrolling: touch;
   scroll-behavior: smooth;
@@ -108,11 +111,40 @@
   max-width: 80%;
 }
 .relayed-block .bubble { max-width: 100%; }
+.relayed-line-link {
+  align-self: flex-end;
+  padding: 8px 12px;
+  background: var(--bg3);
+  color: var(--accent);
+  border: 1px solid var(--border, #333);
+  border-radius: 10px;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
 .relayed-from {
   font-size: 12px;
   color: var(--text-dim);
   margin-bottom: 2px;
 }
+/* 別のタブからの伝言の畳んだ 1 行: 見た目は連絡の 1 行 (.relayed-line-link) のまま、 本文の頭 + 開閉の印を 1 行に並べ、
+   収まらない分は ellipsis で切る */
+.relayed-toggle {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  max-width: 100%;
+  min-width: 0;
+}
+.relayed-head {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.relayed-mark { flex: none; }
+.relayed-toggle[aria-expanded="true"] { margin-bottom: 4px; }
 .message.user.relayed .bubble {
   background: var(--bg3);
   color: var(--text);
@@ -281,36 +313,6 @@
   color: var(--text-dim);
   white-space: pre-wrap;
   word-break: break-word;
-}
-
-/* Task / Workflow チップから 🧩 サブエージェント一覧へ飛ぶボタン */
-.tool-open-subagents {
-  background: none;
-  border: none;
-  cursor: pointer;
-  padding: 0 4px;
-  margin-left: 4px;
-  font-size: 12px;
-  line-height: 1;
-  opacity: 0.7;
-}
-.tool-open-subagents:hover {
-  opacity: 1;
-}
-/* 進行中 (= result 未受信) を示す小さな脈動ドット */
-.tool-running-dot {
-  display: inline-block;
-  width: 5px;
-  height: 5px;
-  margin-left: 3px;
-  border-radius: 50%;
-  background: var(--accent);
-  vertical-align: middle;
-  animation: tool-running-pulse 1.2s ease-in-out infinite;
-}
-@keyframes tool-running-pulse {
-  0%, 100% { opacity: 0.3; }
-  50% { opacity: 1; }
 }
 
 /* ツール実行ログ */
@@ -519,14 +521,19 @@
 
 /* バブル末尾のメタ情報（cost / turns / duration / model） */
 .bubble-meta {
+  margin-top: 2px;
+}
+/* turn の秒 (= bubble-meta) と、 道具の行の秒 (= tool-seconds) は同じ字・同じ色にそろえる */
+.bubble-meta,
+.tool-seconds {
   font-size: 10px;
   color: var(--text-dim);
-  margin-top: 2px;
   font-family: 'Menlo', 'Monaco', monospace;
   letter-spacing: 0.02em;
 }
 /* メタ本文だけを淡く (= 隣の fork ボタンを親 opacity で暗くしないため) */
-.bubble-meta-parts {
+.bubble-meta-parts,
+.tool-seconds {
   opacity: 0.55;
 }
 
@@ -629,5 +636,10 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  max-width: 85%;
+  max-width: 95%;
 }
+/* The bubble of an agent's reply takes the width of the reply's block and stands its lines further apart; the other
+   bubbles keep the 80% and the line height of `.bubble`. */
+.agent-block > .bubble { max-width: 100%; line-height: 1.7; }
+
+.held-by-window-note { opacity: 0.7; font-size: 0.85em; margin-top: 4px; }

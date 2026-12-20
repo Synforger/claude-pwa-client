@@ -14,15 +14,20 @@ JSONL と旧 SDK-SSE event はほぼ同型 (= message.role + content[] + tool_re
     - slash command の内部表現: `/clear` 等を tmux 経由で送ると claude は
       `<command-name>/clear</command-name>` 形式の XML を user 行として JSONL に書く。
       これはユーザ発話ではなく claude 内部表現なので chat には出さない (= skip)。
+    - 設定した言語でない地の文: タブの Claude Code の `language` が日本語で、 返事の text block の
+      地の文が英語なら `held_text` block に変える (= 画面は畳んで出し、 声と小窓は読まない。
+      判定 = backend/_common/prose_language.py)。 Claude Code が自分で書く知らせの行は英語でも畳まない
 """
 from __future__ import annotations
 
+import hashlib
 import re
 
 # harness 内部表現 / interrupt marker の判定 regex は行レベル純粋プリミティブとして
 # core/jsonl_predicates.py に集約 (= jsonl / terminal 両 subsystem が使う共有底層)。
-from backend.core.jsonl_predicates import HARNESS_XML_RE, peer_message_text, queued_prompt_text, unwrap_pasted
-from backend.core.jsonl_tail import parse_jsonl_timestamp
+from backend.jsonl.jsonl_predicates import HARNESS_XML_RE, peer_message_text, queued_prompt_text, unwrap_pasted
+from backend.jsonl.jsonl_tail import parse_jsonl_timestamp
+from backend._common.prose_language import foreign_prose
 
 
 def _ts_ms(line: dict) -> int | None:
@@ -67,9 +72,18 @@ def parse_task_notification(text: str) -> dict | None:
     }
 
 
-def jsonl_line_to_events(line: dict) -> list[dict]:
+def task_notification_key(text: str, task: dict) -> str:
+    """The one key of a `<task-notification>`, the same from both rows Claude Code writes for it (= the queueing
+    `queue-operation` row and the `user` row of the turn it starts): its task id and a hash of its whole text. A task
+    that notifies several times (= a Monitor) gets a key per notice, since the texts differ."""
+    digest = hashlib.sha1(text.strip().encode("utf-8")).hexdigest()[:16]
+    return f"task-notification-{task.get('taskId') or 'none'}-{digest}"
+
+
+def jsonl_line_to_events(line: dict, language: str | None = None) -> list[dict]:
     """JSONL 1 行 (parsed dict) を 0 個以上の processStreamEvent event に変換する。
 
+    language はそのタブの Claude Code の設定の `language` (= `state.session_language`)。
     対象外 (= type が assistant / user 以外、 sidechain、 空) は空リストを返す。
     """
     if not isinstance(line, dict):
@@ -87,7 +101,7 @@ def jsonl_line_to_events(line: dict) -> list[dict]:
         return []
     line_type = line.get("type")
     if line_type == "assistant":
-        return _assistant_events(line)
+        return _assistant_events(line, language)
     if line_type == "user":
         return _user_events(line)
     if line_type == "system":
@@ -171,7 +185,8 @@ def _attachment_events(line: dict) -> list[dict]:
 def _queue_operation_events(line: dict) -> list[dict]:
     """`queue-operation` の enqueue 行は内容に `<task-notification>` を含むことがある
     (= ScheduleWakeup / Cron / Monitor 等の完了通知)。 これは既存 user 行経由でも来るが、
-    Fable 5 で queue-operation 経由のみで来るケースがあるので拾う。
+    Fable 5 で queue-operation 経由のみで来るケースがあるので拾う。 両方の行が在る時に画面のカードが
+    1 枚になるよう、 uuid は行の物でなく知らせの鍵 (`task_notification_key`) にする。
     """
     if line.get("operation") != "enqueue":
         return []
@@ -179,11 +194,7 @@ def _queue_operation_events(line: dict) -> list[dict]:
     task = parse_task_notification(content) if isinstance(content, str) else None
     if task is None:
         return []
-    return [{
-        "type": "task_notification",
-        "uuid": line.get("uuid") or f"queue-op-{line.get('timestamp')}",
-        **task,
-    }]
+    return [{"type": "task_notification", "uuid": task_notification_key(content, task), "ts": _ts_ms(line), **task}]
 
 
 def subagent_line_to_events(line: dict) -> list[dict]:
@@ -217,16 +228,15 @@ def _system_events(line: dict) -> list[dict]:
     """
     sub = line.get("subtype")
     if sub == "compact_boundary":
+        # Claude Code writes these in the row's `compactMetadata`; a value in the row itself is read when it is absent.
+        nested = line.get("compactMetadata")
+        nested = nested if isinstance(nested, dict) else {}
         return [{
             "type": "system",
             "subtype": "compact_boundary",
             "uuid": line.get("uuid"),
-            "compactMetadata": {
-                "trigger": line.get("trigger"),
-                "preTokens": line.get("preTokens"),
-                "postTokens": line.get("postTokens"),
-                "durationMs": line.get("durationMs"),
-            },
+            "compactMetadata": {key: nested.get(key, line.get(key))
+                                for key in ("trigger", "preTokens", "postTokens", "durationMs")},
         }]
     if sub == "api_error":
         err = line.get("error") or {}
@@ -266,11 +276,19 @@ def _system_events(line: dict) -> list[dict]:
     return []
 
 
-def _assistant_events(line: dict) -> list[dict]:
+def _is_claude_code_notice(line: dict) -> bool:
+    """Claude Code が自分で書く知らせ (= 上限・ログイン・API のエラー) の行か。 モデルの返事ではない。"""
+    return bool(line.get("isApiErrorMessage")) or (line.get("message") or {}).get("model") == "<synthetic>"
+
+
+def _assistant_events(line: dict, language: str | None = None) -> list[dict]:
     msg = line.get("message") or {}
     content = msg.get("content") or []
     if not isinstance(content, list):
         return []
+    if _is_claude_code_notice(line):
+        language = None  # 止まった理由を操作者が読む行なので畳まない
+    content = [_held(_without_signature(b), language) for b in content]
 
     # claude は 1 Anthropic message を複数 JSONL 行に分けて書く (= 同 message.id で
     # tool_use ブロックを別行で出す等)。 frontend の useStreamBuffer は uuid 単位で
@@ -319,6 +337,25 @@ def _assistant_events(line: dict) -> list[dict]:
     return events
 
 
+# assistant event の中の block の種類 (= event の種類ではない。 契約 = sse-events.yaml の assistant.content)
+HELD_TEXT = "held_text"
+
+
+def _without_signature(block):
+    """thinking の block から署名を外す。 API へ返す時のための物で画面は使わず、 乱数の形で圧縮も効かない
+    (= 実測で gzip 後の履歴の 45〜60%)。"""
+    if isinstance(block, dict) and "signature" in block:
+        return {key: value for key, value in block.items() if key != "signature"}
+    return block
+
+
+def _held(block, language: str | None):
+    """設定した言語でない地の文の text block を `held_text` に変える (= 他の block はそのまま)。"""
+    if isinstance(block, dict) and block.get("type") == "text" and foreign_prose(block.get("text") or "", language):
+        return {**block, "type": HELD_TEXT}
+    return block
+
+
 def _user_events(line: dict) -> list[dict]:
     msg = line.get("message") or {}
     content = msg.get("content")
@@ -331,7 +368,8 @@ def _user_events(line: dict) -> list[dict]:
         # background task の完了通知は専用 system カードに変換 (= user バブルにしない)
         task = parse_task_notification(text)
         if task is not None:
-            return [{"type": "task_notification", "uuid": line.get("uuid"), "ts": _ts_ms(line), **task}]
+            return [{"type": "task_notification", "uuid": task_notification_key(text, task), "ts": _ts_ms(line),
+                     **task}]
         # claude TUI の slash command / stdout 内部表現は user 発話ではないので chat には出さない
         if HARNESS_XML_RE.match(text):
             return []
@@ -344,7 +382,7 @@ def _user_events(line: dict) -> list[dict]:
         )
         if has_tool_result:
             # 既存 tool_use に結果を紐付ける経路 (= processStreamEvent が処理)
-            return [{"type": "user", "message": {"content": content}}]
+            return [{"type": "user", "message": {"content": content}, "ts": _ts_ms(line)}]
         # tool_result でない array (= text block のユーザ発言) は user_message に畳む
         texts = [
             b.get("text", "")

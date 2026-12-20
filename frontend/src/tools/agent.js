@@ -12,7 +12,7 @@ export const AskUserQuestion = {
     const headers = questions.map(qq => qq?.header || qq?.question || '').filter(Boolean)
     return {
       label: `ask user: ${questions.length} question(s)\n${headers.map(h => `  • ${h}`).join('\n')}`,
-      shortLabel: `❓ ${truncate(q, SHORT_LABEL_MAX - 4)}`,
+      shortLabel: `ask ${truncate(q, SHORT_LABEL_MAX - 4)}`,
     }
   },
 }
@@ -28,7 +28,7 @@ export const Monitor = {
     if (input?.persistent) lines.push(`persistent: true`)
     return {
       label: lines.join('\n'),
-      shortLabel: `👁 monitor ${truncate(desc || cmd, SHORT_LABEL_MAX - 12)}`,
+      shortLabel: `monitor ${truncate(desc || cmd, SHORT_LABEL_MAX - 12)}`,
     }
   },
 }
@@ -45,13 +45,11 @@ function formatAgent(input) {
   if (input?.model) lines.push(`model: ${input.model}`)
   if (input?.isolation) lines.push(`isolation: ${input.isolation}`)
   if (input?.run_in_background) lines.push(`background: true`)
-  // prompt 本文は chat 側で非表示 (= 🤖 chip → subagent panel に詳細経路あり、
-  // inline 展開で全文出すと長文で会話が埋もれる、 2026-06-20)
+  // prompt 本文は chat 側で非表示 (= inline 展開で全文出すと長文で会話が埋もれる)
   if (input?.prompt) lines.push('', `prompt: ${input.prompt.length} chars (${tRaw('tools.agent_open_hint')})`)
   return {
     label: lines.join('\n'),
-    shortLabel: `🤖 agent[${sub}] ${truncate(desc, SHORT_LABEL_MAX - sub.length - 12)}`,
-    subagentDescription: desc || null,
+    shortLabel: `agent[${sub}] ${truncate(desc, SHORT_LABEL_MAX - sub.length - 12)}`,
   }
 }
 
@@ -65,7 +63,7 @@ export const Workflow = {
     if (input?.args !== undefined) lines.push('', 'args:', JSON.stringify(input.args, null, 2))
     return {
       label: lines.join('\n'),
-      shortLabel: `🔀 workflow ${truncate(wfName, SHORT_LABEL_MAX - 12)}`,
+      shortLabel: `workflow ${truncate(wfName, SHORT_LABEL_MAX - 12)}`,
     }
   },
 }

@@ -26,7 +26,7 @@
              (= `POST /inference`) を持つ engine の URL と、 聞き取りの手がかりにする語 (= 省略可) と、 言い終えたかを
              判定する Smart Turn の model の file (= 省略可。 画面がこの口から受け取って、 画面の中で判定する)
     conversation: 話して送る会話の間の取り方 (= 省略可。 項目は CONVERSATION_DEFAULTS)
-    compressor: 文ごとの音に掛けるコンプレッサー (= 省略可。 書かなければ掛けない。 項目は backend/core/compressor.py)
+    compressor: 文ごとの音に掛けるコンプレッサー (= 省略可。 書かなければ掛けない。 項目は backend/speech/compressor.py)
     tuning:  声の調整の file (= 省略可)。 TUNABLE の項目を JSON で書き、 ここの値の上に重ねる。 毎回読むので、
              書き換えれば次の文から効く (= agent が自分の声を調整する置き場。 engine の URL はここに置かない)
 
@@ -46,7 +46,7 @@ file を配るだけ。 会話を開いていられる画面は 1 つのタブ�
     5. POST   /sessions/{sid}/voice/conversation   この画面で会話を開く (= 前の画面から持ち主を移す)
        DELETE /sessions/{sid}/voice/conversation   会話を閉じる
 
-何を声にするか (= コードや path を飛ばし、 文に切り、 印を剥がす) は `backend/core/speech.py` が持つ。
+何を声にするか (= コードや path を飛ばし、 文に切り、 印を剥がす) は `backend/speech/speech.py` が持つ。
 ここが持つのは、 どのタブが声を持つか・engine へ渡す値・失敗の返し方。
 """
 from __future__ import annotations
@@ -66,11 +66,12 @@ from pathlib import Path
 from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, Response
 
-import backend.config as _config
-from backend.core.compressor import CompressorError, compress, compressor_settings
-from backend.core.speech import MARK_NAME, MUTE_MARK, mark_values, speakable, utterances
-from backend.errors import raise_error
-from backend.state import sessions_meta
+import backend._common.config as _config
+import backend.engine_wake.wake_patrol as engine_wake
+from backend.speech.compressor import CompressorError, compress, compressor_settings
+from backend.speech.speech import MARK_NAME, MUTE_MARK, mark_values, speakable, utterances
+from backend._common.errors import raise_error
+from backend._common.state import sessions_meta
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -388,6 +389,16 @@ async def get_voice(session_id: str) -> dict:
             "conversation": settings["conversation"], "tuning_error": settings["tuning_error"]}
 
 
+@router.get("/sessions/{session_id}/voice/engine")
+async def get_voice_engine(session_id: str) -> dict:
+    """そのタブの声の engine の今 (= `ready` / `waking` / `asleep` / `failed`。 使う時だけ起こす engine でなければ
+    null)。 画面が engine の起き切るまでを 🔊 に出すために、 数秒ごとに読む軽い口 (= 調整の file も engine も読まない。
+    backend の起動の直後に 1 度だけ engine に繋ぐ)。"""
+    if session_id not in sessions_meta:
+        raise_error(404, "voice_unknown_session", f"タブが見つかりません: {session_id}", session=session_id)
+    return {"engine": await engine_wake.engine_state_of(session_id)}
+
+
 @router.post("/sessions/{session_id}/voice/utterances")
 async def post_utterances(request: Request, session_id: str) -> dict:
     """返事の文を、 声にする文の並びにして返す (= 声にする物が無ければ空の並び)。
@@ -448,6 +459,8 @@ async def synthesize(session_id: str, text: str, mark: str | None = None,
         logger.info("voice: session=%s mark values not used: %s", session_id, ", ".join(dropped))
     values = {**settings["marks"].get(name, {}), **added}
     speaker = values.pop("speaker", settings["speaker"])
+    # 使う時だけ起こす engine (= `voice.engine_service`) が止まっていれば、 起こしてから頼む。 `ms=` は起きた後から
+    await engine_wake.ensure_awake(settings["engine"])
     started = time.monotonic()
     asked = urllib.parse.urlencode({"speaker": speaker, "text": text}, quote_via=urllib.parse.quote)
     kind, raw = await _engine("audio_query", f"{settings['engine']}/audio_query?{asked}", None)

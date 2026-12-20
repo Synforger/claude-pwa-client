@@ -46,7 +46,7 @@ backend と frontend を繋ぐリアルタイム経路は **4 本の SSE + 2 本
 
 | 経路 | 種別 | backend 実装 | frontend consumer | payload | 接続パターン | 役割 |
 |---|---|---|---|---|---|---|
-| `/ws/pty/{sid}` | WebSocket | `backend/terminal/routes.py::pty_socket` | `frontend/src/features/terminal/Terminal.jsx` (= xterm.js、 WS 直書き) | client → server: `{"type":"input","data":"..."}` (= tmux send-keys 転送) / `{"type":"resize", ...}`。 server → client: `{"type":"output","data":"..."}` (= PTY 出力 bytes) | viewMode='terminal' 切替時に attach、 切断中は backend が `session.output_queue` に backlog 蓄積 (drain on reconnect) | xterm.js の入出力経路。 chat view のみ使う場合は接続しない (= W2 後は POST /sessions / restart 経路で backend 側 PTY spawn が完結するので、 chat view 単独で claude 起動が走り切る) |
+| `/ws/pty/{sid}` | WebSocket | `backend/terminal/routes.py::pty_socket` | `frontend/src/features/terminal/Terminal.jsx` (= xterm.js、 WS 直書き) | client → server: `{"type":"input","data":"..."}` (= tmux send-keys 転送) / `{"type":"resize", ...}`。 server → client: binary frame (= PTY 出力 bytes。 接続後の最初の 1 本は pane の今の画面の写し) / `{"type":"snapshot","status":"none"}` (= 写しを撮れなかった) | viewMode='terminal' 切替時に attach、 切断中は backend が `session.output_queue` に backlog 蓄積 (接続時に捨てて、 写しに置き換える) | xterm.js の入出力経路。 chat view のみ使う場合は接続しない (= W2 後は POST /sessions / restart 経路で backend 側 PTY spawn が完結するので、 chat view 単独で claude 起動が走り切る) |
 
 ## 経路別の設計判断 (= なぜこの分け方か)
 
@@ -61,6 +61,8 @@ backend と frontend を繋ぐリアルタイム経路は **4 本の SSE + 2 本
 停止ボタン (= `loading[sid]`、 真値は `frontend/src/state/ephemeral.js`) は backend 権威の busy ただ 1 つ。 busy の原義は「claude が考えている時」 で、 (a) JSONL の `stop_reason` から確定算出する `StreamState.busy` と (b) 画面の実況 (= prompt_detector_loop が観測する TUI 推論中スピナー `Thinking… (Ns`、 `StreamState.pane_working`) の **OR** (= 2026-07-10。 queue 消化中の無言時間など JSONL 簿記が拾えない区間もスピナーが回っていれば推論中を維持、 `user_stopped` は両者に優先して false)。 chat SSE (`useChatStream`) も `loading` を一切触らない (= 旧 useState 経路は J-9 で `frontend/src/state/ephemeral.js` singleton に統合済)。 旧来は「per-tab assistant/result で loading を上下する」 と「overview で上書き」 の dual-driver になっており、 イベント取りこぼし / 再接続 / 複数デバイスで振動していた (= 2026-06-03 根本治療)。
 
 overview は毎回フル snapshot なので、 取りこぼし / 再接続 / 複数デバイスでも次の snapshot で必ず正しい状態に収束する (= reconcile-on-snapshot)。 楽観意図 (`optimisticRef`) は送信 / 停止 直後の逆向き古 snapshot から UI を保護する短期ウィンドウのみで、 1500ms タイマー駆動は撤去し snapshot 駆動の event ベースに揃えた。
+
+1 タブ分の中身は `busy` / `last_seen_at` / `waiting_input` / `tier` / `asleep` と、 口座の 3 欄 (`account_id` = 今動いている口座、 `fallback_from` = 使用率の線で移した元の口座、 `account_pinned` = 口座への固定) と、 `list_in_other` (= 操作者が一覧の「その他」に入れたか)、 並びの 3 欄 (`landed_at` = 最後に着地した時刻、 `pin` と `pin_folder` = 留めた位置と folder)。 `tier` と `asleep` と口座の 3 欄は、 一覧の行へ `frontend/src/features/session-drawer/` の `setSessionTiers` / `asleepChanges` / `accountChanges` が書き込む (= 開いている一覧が、 口座の自動の移し替えや眠りに `GET /sessions` を取り直さず追いつく)。 `list_in_other` と並びの 3 欄はタブの題と同じ `listRowChanges` が書き込む (= ほかの端末で移したタブや着地したタブが、 開いている一覧でも動く)。 行のそれ以外の欄 (`child` など) は `GET /sessions` からしか来ないので、 画面は前面へ戻った時と、 backend の答えをまだ受けていない間の snapshot ごとに、 `GET /sessions` と `GET /agents` を取り直す (= `useSessions.js` の `refetchFromBackend`)。 画面は前面へ戻った時にも、 一覧を開いた時と同じ `drawer:tree` の記録を backend の `sw-log` へ 1 行送る (= `trigger` が `foreground`。 `build` / `sessionCount` / `withTierCount` / `childCount` / `agentCount` / `serverAnswered` / `folderCount` で、 その画面がどの build で、 backend の答えを受けたかを記録から読める)
 
 fan-out は `OverviewBroadcaster` (= per-connection `asyncio.Event` を broadcaster が一括 `notify`)。 旧実装の単一 `Event` 共有では 1 接続の generator が `clear()` した瞬間に他接続の `wait` が起きそこねて push を落としていた。
 
@@ -82,9 +84,15 @@ Stop ボタン経路も同 control (op=stop) で通す。 素の HTTP POST 経�
 
 ### `/ws/pty/{sid}`: xterm 入出力経路
 
-`backend/terminal/routes.py::pty_socket` が WebSocket を受け、 PTY (= tmux + claude) の master_fd と client を bridge する。 attach 時に PtySession が存在しない / exit していれば spawn (= `spawn_pty_session(launch_alias=...)`、 ただし既存 tmux 残存時は launch_alias=None で乗っ取り防止)。 切断中の backlog (= claude TUI の定期 redraw / カーソル点滅等) は再接続時に drain して同画面 2-3 回重ね描き事故を防ぐ。
+`backend/terminal/routes.py::pty_socket` が WebSocket を受け、 PTY (= tmux + claude) の master_fd と client を bridge する。 attach 時に PtySession が存在しない / exit していれば spawn (= `spawn_pty_session(launch_alias=...)`、 ただし既存 tmux 残存時は launch_alias=None で乗っ取り防止)。 つないだ時の最初の出力は pane の今の画面の写し (= `connect_snapshot.send_connect_snapshot`)。 control mode の client が受け取るのはつないだ後の差分 (`%output`) だけで、 今の画面は届かないので、 backend が tmux から写して送る。 手順は次のとおり。
 
-`viewMode='terminal'` を経験した sid だけが LRU (= N=3) で mount され続け、 active 切替で visible / hidden を gate。 hidden な terminal は **WS ごと切断**し、 visible 復帰時に再接続 + `terminal.reset()` + Ctrl-L で TUI に最新画面を描き直させる (= 旧方式の「描画だけ skip して受信継続」 は見てない端末の全 PTY バイトを client が無線受信し続け、 携帯発熱の主犯級だった)。 chat view 単独運用なら一度も attach しないので、 PTY spawn は `/jsonl/stream/{sid,all}` 経路 + POST /sessions / restart 経路に任せる。
+1. client が最初の resize を送り、 backend がそれを tmux の client に反映する。 pane の大きさが resize と同じになるまで待ち (= 撮るたびに確かめ、 最大 20 回)、 resize が来ない client には 1.5 秒待って今の大きさのまま撮る。
+2. 切断中の backlog (= claude TUI の定期 redraw / カーソル点滅等) は、 つないだ瞬間に捨てる。 流すと同画面が 2-3 回重なる。 つないだ後、 撮り始める前に queue にあった出力は写しに入っているので、 撮れた時に捨てる。 撮っている間と撮った後に出た出力は捨てずに、 写しの後ろへ流す。 撮れなかった時は何も捨てない (= 端末が見られる出力は queue だけなので)。
+3. `display-message` と `capture-pane -p -e -N` を 1 回の tmux 呼び出し (= 命令を `;` でつなぐ) で撮り、 カーソルの位置と見え方 (`cursor_x` / `cursor_y` / `cursor_flag`) と alternate screen (`alternate_on`) を同じ瞬間の値にする。 呼び出しは `asyncio.to_thread` に逃がし、 tmux が遅くても event loop を止めない。 `-N` は、 行末まで続く背景色を落とさないため。
+4. 画面を消して (`ESC[H ESC[2J`)、 各行を位置を指して置き (`ESC[<行>;1H` + 行 + `ESC[0m` + `ESC[K`)、 カーソルを tmux の位置へ置いて、 見えている時だけ表示する。 alternate screen に居る時は先に `ESC[?1049h` で入る。 履歴 (scrollback) は送らない (= 履歴の中のカーソル制御が新しい端末の状態と合わず、 画面が壊れた前例がある)。 判定は `screen_snapshot.py`、 tmux を読むのは `screen_capture.py`。
+5. 撮れない時 (= pane が無い・tmux が答えない・読めない応答) は写しを送らず、 text frame `{"type":"snapshot","status":"none"}` を送って今までどおりつなぐ。 理由は log に 1 行残る。 画面の側はこれを受けると、 TUI に再描画させる Ctrl-L を自分で送る。
+
+`viewMode='terminal'` を経験した sid だけが LRU (= N=3) で mount され続け、 active 切替で visible / hidden を gate。 hidden な terminal は **WS ごと切断**し、 visible 復帰時に再接続し、 最初に届く pane の今の画面の写しの直前に `terminal.reset()` して描き直す (= 旧方式の「描画だけ skip して受信継続」 は見てない端末の全 PTY バイトを client が無線受信し続け、 携帯発熱の主犯級だった)。 chat view 単独運用なら一度も attach しないので、 PTY spawn は `/jsonl/stream/{sid,all}` 経路 + POST /sessions / restart 経路に任せる。
 
 tmux server は `exit-empty off` + 番兵 session `claudepwa-sentinel` (= backend 起動時と各 spawn 前に `ensure_tmux_resilience` が冪等適用) で「最後の session の kill = server 死 = 全 claude 消失 → 次の attach で `claude --resume` 一斉再走」 のカスケードを封じている。 番兵は `pwa-` prefix を持たないため maintenance の残骸掃除の対象外。
 
@@ -112,20 +120,26 @@ tmux server は `exit-empty off` + 番兵 session `claudepwa-sentinel` (= backen
 
 - **並び**: 終わった会話の記録 (= `backend/jsonl/history.py` の控え、 最新 3 件) + 今の会話の記録。 控えに積むのは、 入れ替えとセッション終了の口 (= `restart_session`) と、 口を通らない切り替えを見張りが見つけた時 (= `_initialize_sid_tail`)
 - **起点**: 各記録の起点 (= `base`) は控えに積んだ時に 1 度だけ決め、 古い記録が控えから落ちても、 file が消えても動かさない。 今の会話の起点は、 最後に終わった会話の記録の直後
-- **流し直しの読み方**: `from` が今の会話の中を指していれば、 今の会話だけをそこから読む (= つなぎ直しの普段の形)。 それより前を指していれば、 つないだ記録の直近 N 行のうちその位置より後ろ。 画面を閉じている間に入れ替わったタブは、 前の会話の残り (= 締めの作業と入れ替えの発話) から今の会話まで繋がって流れる
+- **流し直しの読み方**: 履歴 GET と同じ直近の窓 (= 下の § `GET /jsonl/history/{sid}` の窓) から、 client の offset より後ろの行だけを流す (= 手前は画面が描き終えている)。 offset が古くても窓は広げない。 offset が今の終わりより先を指す時は、 手前を飛ばさず窓をそのまま流す
+- **届かなかった時の印**: offset の直後の行が窓より前の時は、 その sid の frame の先頭に `history_refetch` を 1 つ載せる。 画面は cache を捨てて履歴を取り直し、 窓より前は上へ遡った時に読む。 offset を持たない購読は、 窓が届いたかを測れないので載せない
 - **file ごとの位置にしない理由**: client の offset はタブに 1 つで、 どの記録の位置かを持たない。 file ごとの位置だと、 今の会話の記録が前の会話の offset より育った時に、 offset を今の会話の中の位置と読んで頭を飛ばす
 
 ## `GET /jsonl/history/{sid}`: 状態は GET、 stream は差分 (= client=射影)
 
 タブ表示時に **履歴の権威スナップショット**を 1 発で取る経路 (= `backend/jsonl/routes.py::get_chat_history`)。 stream の初回 replay に履歴復元を依存させないための「状態は GET / stream は差分だけ」 分離で、 stream が復帰し損ねても履歴は必ず取れる。
 
-- **返すもの**: `{events, pos}`。 `events` は SSE と同形状 (= 同じ ingest pipeline を通す、 uuid dedup で cache とも stream replay とも重複しない)、 `pos` は読み終えた byte 位置
-- **窓**: `from` 指定ありはその位置以降、 未指定 / 無効は直近 N 行 (= `INITIAL_REPLAY_LINES`、 タブの記録をつないだ物の直近 N 行)。 frontend は **`from` を付けない**: offset は streaming 中の in-flight を含まず先行し得るため、 offset 起点にすると作業中のツール履歴が飛ばされる
+- **返すもの**: `{events, positions, pos, reached, oldest}`。 `events` は SSE と同形状 (= 同じ ingest pipeline を通す、 uuid dedup で cache とも stream replay とも重複しない)、 `positions` は `events` と同じ並びの各 event の行末の位置、 `pos` は読み終えた byte 位置、 `reached` は窓が `since` の直後の行から欠けずに届いたか、 `oldest` はつないだ記録の一番古いメッセージの位置 (= 無ければ null)
+- **窓**: 直近 `HISTORY_WINDOW_MESSAGES` 件 (= 画面の吹き出しとカードの数。 記録の行数ではない。 実装 = `backend/jsonl/message_window.py`)。 1 件を作る行は分けず、 古いメッセージの tool の結果はそのメッセージの側の窓に入る。 メッセージを持たない行が続く記録は `HISTORY_WINDOW_MAX_ROWS` 行で切る。 画面を長く閉じていても広げない。 指定は 4 通りで、 `before` 指定ありはその位置より前に終わる行の窓 (= 上へ遡った分。 他より先に効き、 空の `events` はそれより前が無い)。 `after` 指定ありは窓のうちその位置より後ろの行だけ (= `since` より先に効く。 届かなければ窓の全部で `reached` は false。 API のタブには効かない)。 `from` 指定ありは窓のうちその位置より後ろ。 どれも無ければ窓の全部。 `reached` は `since` (か `after`) の直後の行から欠けずに届いたかで、 `since` を付けない問い合わせは測れないので false。 `since` が今の終わりより先を指す時 (= 画面の位置が先行した) は、 抜けが無いので `reached` は true
+- **同じ行を 2 回運ばない**: 画面は GET で取り込み終えた位置 (= `confirmed`、 memory にだけ持つ) を覚える。 stream の流し直しは `offset` と `confirmed` の先の方から始め、 同じ画面で同じタブを次に開く時は `after` に渡す。 `confirmed` は stream の frame では進まない (= 見ている間に届き損ねた行は次の GET が埋める)。 画面を読み込み直した時は忘れて、 直近の窓を取り直す (= 保存した表示には末尾の書きかけが無い)
+- **frontend の使い方**: `since` に画面の offset (= 無ければ付けない) を渡し、 `from` は付けない。 offset は streaming 中の in-flight を含まず先行し得るため、 offset 起点にすると作業中のツール履歴が飛ばされる。 `reached` が false の時は、 取り込む前にその sid の cache (= メッセージと localStorage に保存した分) を捨て、 返った event だけで並べ直す。 取り込み終えたら offset を `pos` まで進め、 メッセージの保存と一緒に書く
+- **遡り**: 画面は各メッセージに記録の中の位置 (= 履歴の `positions` と stream の frame の `pos`) を持たせ、 一覧の一番上で、 持っている一番古い位置を `before` に渡す。 読んだ分は別に組み立ててから頭に足す (= 新しい側の吹き出しを書き換えない)。 実装は `frontend/src/features/chat/useReadingBack.js`
 - **転送量の削減** (= 2026-07-27、 携帯 + Tailscale 経由の体感速度): 実測 1.18MB → 247KB
-  - **JSON gzip** (= `backend/core/compression.py`)。 **SSE は対象外** — content-type が `text/event-stream` のものは素通しする。 streaming を圧縮すると gzip の内部 buffer に event が滞留してライブ更新が詰まるため、 ここは構造的に分けている (= pin: `backend/tests/test_compression.py::test_sse_is_never_compressed`)
-  - **表示に使われない本文の除去** (= `_shrink_tool_results`)。 履歴の 65% が tool_result で、 その大半が base64 画像だった。 UI は tool_result 内の画像を「画像」 プレースホルダ 1 語に畳む (= `frontend/src/utils/format.js`) ので本体は 1 byte も表示に使われない → 履歴経路に限り画像本体を落とし、 長大 text も冒頭 `TOOL_RESULT_PREVIEW_CHARS` に切り詰める。 元の文字数は `full_chars` で残し、 UI の文字数ラベルはそれを使うので表示は不変 (= pin: `backend/tests/test_jsonl_routes.py::test_shrink_tool_results_drops_image_payload_but_keeps_placeholder`)
-  - **ライブ SSE は無改変**: 進行中の tool 出力は従来通り完全な形で届く (= 切り詰めは「画面外の過去ログを読み直す時」 だけの最適化。 pin: `backend/tests/test_jsonl_routes.py::test_shrink_tool_results_never_touches_assistant_or_user_message`)
-  - **画像本体を落とすのは受け取った側の責務** (= `frontend/src/utils/toolResult.js`)。 無改変で届いた tool_result をそのまま state に載せると、 履歴経由の同じ会話は軽いのにライブ経由だけ重い、 という非対称が client 側に残る (= 2026-08-03 実測: 200 件の保存窓に 2.58MB、 うち 2.56MB が表示に使われない画像。 保存前の structured clone だけで main thread が 150-500ms 停止)。 state に入れる時と保存形への射影で同じ縮小を掛けて対称にする。 UI の畳み方 (= 「画像」 1 語) は変わらないので表示は不変
+  - **JSON gzip** (= `backend/_internal/compression.py`)。 **SSE は対象外** — content-type が `text/event-stream` のものは素通しする。 streaming を圧縮すると gzip の内部 buffer に event が滞留してライブ更新が詰まるため、 ここは構造的に分けている (= pin: `backend/tests/_internal/test_compression.py::test_sse_is_never_compressed`)
+  - **表示に使われない本文の除去** (= `_shrink_tool_results`)。 履歴の 65% が tool_result で、 その大半が base64 画像だった。 UI は tool_result 内の画像を「画像」 プレースホルダ 1 語に畳む (= `frontend/src/_common/format.js`) ので本体は 1 byte も表示に使われない → 履歴経路に限り画像本体を落とし、 長大 text も冒頭 `TOOL_RESULT_PREVIEW_CHARS` に切り詰める。 元の文字数は `full_chars` で残し、 UI の文字数ラベルはそれを使うので表示は不変 (= pin: `backend/tests/jsonl/test_jsonl_routes.py::test_shrink_tool_results_drops_image_payload_but_keeps_placeholder`)
+  - **thinking の署名は 3 経路とも運ばない** (= `backend/jsonl/events.py`)。 画面は使わず、 圧縮も効かない
+  - **stream の流し直しも過去の行なので同じに縮める** (= `backend/routes/unified_stream.py::_replay_frames`)
+  - **ライブ SSE の tool_result は無改変**: 進行中の tool 出力は従来通り完全な形で届く (= 切り詰めは「画面外の過去ログを読み直す時」 だけの最適化。 pin: `backend/tests/jsonl/test_jsonl_routes.py::test_shrink_tool_results_never_touches_assistant_or_user_message`)
+  - **画像本体を落とすのは受け取った側の責務** (= `frontend/src/_common/toolResult.js`)。 無改変で届いた tool_result をそのまま state に載せると、 履歴経由の同じ会話は軽いのにライブ経由だけ重い、 という非対称が client 側に残る (= 2026-08-03 実測: 200 件の保存窓に 2.58MB、 うち 2.56MB が表示に使われない画像。 保存前の structured clone だけで main thread が 150-500ms 停止)。 state に入れる時と保存形への射影で同じ縮小を掛けて対称にする。 UI の畳み方 (= 「画像」 1 語) は変わらないので表示は不変。 長大 text も同じで、 state に入れる時は backend の履歴と同じ `TOOL_RESULT_PREVIEW_CHARS` (= `frontend/src/_common/constants.js`、 値の一致は `frontend/tests/_common/toolResultLimit.test.js` が見る) に切り詰めて元の長さを `full_chars` に残し、 保存形 (`toStorableForm`) は表示と同じ `TOOL_RESULT_DISPLAY_CHARS` まで切り詰める (= 保存 1 回に最大 200 件を圧縮 worker へ clone するので、 全文を載せると worker のヒープが数百 MB に膨らむ)
 
 ## 接続生存 signal の集約
 
@@ -156,8 +170,8 @@ backend `backend/jsonl/events.py::jsonl_line_to_events` が JSONL 1 行から組
 
 | type | 必須 field | 説明 |
 |---|---|---|
-| `assistant` | `message.content[]` | assistant 1 turn の content blocks (= text / tool_use / thinking)。 frontend で streaming append |
-| `user` | `message.content` | user 行の content (= text or tool_result list)。 `parent_tool_use_id` 持ちは subagent 内 |
+| `assistant` | `message.content[]` | assistant 1 turn の content blocks (= text / held_text / tool_use / thinking)。 held_text はタブの Claude Code の `language` が日本語で地の文が英語の text (= 画面は畳み、 声・小窓・通知は飛ばす)。 program が聞くタブと、 Claude Code が自分で書く知らせの行 (= 上限や API のエラー) は分けない。 frontend で streaming append |
+| `user` | `message.content` | user 行の content (= text or tool_result list)。 `parent_tool_use_id` 持ちは subagent 内。 tool_result の行は `ts` (= 記録の時刻、 epoch ms。 無ければ null) も持ち、 画面は呼び出しの行の `ts` との差を道具 1 回の秒として出す |
 | `user_message` | `text` | user 発話を text-only に正規化した shorthand (= UI の bubble 描画用)。 claude の作業中に入り、 user 行ではなく `attachment` 行 (= `queued_command`) として記録された発話も同じ event になる |
 | `result` | `subtype`, `is_error?`, `total_cost_usd?` | claude session の最終 result event (= `subtype: success | error_max_turns | ...`) |
 | `ask_user_question` | `question`, `options[]`, `multi`, `tool_use_id` | AskUserQuestion tool 起動時の選択肢、 frontend で AskUserQuestionBubble 描画 |
@@ -175,6 +189,8 @@ backend `backend/jsonl/events.py::jsonl_line_to_events` が JSONL 1 行から組
 | `permission_mode` | `mode` | permission mode 切替 (= acceptEdits / plan / bypassPermissions) |
 | `budget` | `remaining` | サブスク残予算 (= StatusBar 描画) |
 | `prompt_state` | `state`, `input_mode`, `options[]` | tmux pane の入力待ち検出 (= prompt detector)。 JSONL 由来でなく `backend/terminal/prompt_detector_loop.py` が状態遷移 / excerpt 変化時のみ publish。 ChatPanel の banner + quick-reply button が消費、 返信は `POST /pty/{sid}/send-raw-key`。 field 詳細 = `contracts/schema/sse-events.yaml` |
+| `history_refetch` | (`sid` のみ) | stream のつなぎ直しの流し直しが、 画面の位置 (= `jsonl=sid:off` の off) の直後の行から欠けずに届かなかった印。 その sid の流し直しの先頭に 1 つだけ載り、 `pos` は null。 画面はその sid の cache を捨てて `GET /jsonl/history` を取り直す。 offset を持たない購読には載せない。 field 詳細 = `contracts/schema/sse-events.yaml` |
+| `send_failed` | `send_id` | 画面から送った発話を、 起動中のタブのために backend が預かって後で打ったが、 受け取りの確かめと救いの後も記録に載らなかった印。 `pos` は null。 画面は同じ `send_id` の吹き出しを届いていない形にし、 文を入力欄へ戻す。 field 詳細 = `contracts/schema/sse-events.yaml` |
 | `session_end` | (frontend 注入) | restart で claude プロセスを kill した境界 (= MessageList の区切り表示。 backend tail でなく `useChatStream.endSession` が messages に直接挿入) |
 
 #### 添付 / タスク系
@@ -197,6 +213,6 @@ backend `backend/jsonl/events.py::jsonl_line_to_events` が JSONL 1 行から組
 
 ## 変更時の注意
 
-- 新 SSE event type を追加する時は **本 file § event wire shape → backend events.py → backend test snapshot → frontend processStreamEvent → registry/messageRegistry** の順 (= 拡張ガイド = `../architecture/extending.md (b)`)
+- 新 SSE event type を追加する時は **本 file § event wire shape → backend events.py → backend test snapshot → frontend processStreamEvent → core/messageRegistry** の順 (= 拡張ガイド = `../architecture/extending.md (b)`)
 - overview / status の payload shape を変える時は backend + frontend の同時更新が必須 (= 部分受け取り fallback は持たない設計、 silent drift が起きる)
 - 新経路を増やす時は **本書の 1 表に 1 行追加** を必ず行う (= drift の根源は表に載らない経路、 で起こる)

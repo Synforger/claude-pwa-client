@@ -8,6 +8,7 @@
 
 import { createStore } from './_store.js'
 import { clearPromptState } from './promptState.js'
+import { setOverlay } from './ui.js'
 
 // Phase J-12 (= 2026-06-29、 audit-w2-residue B sweep): accounts / status を retire。
 // 真値は SessionDrawer 内 useState (= accounts、 OAuth 切替の未配線機能用) と useStatus 経由の
@@ -56,6 +57,22 @@ export function patchSession(id, patch) {
   })
 }
 
+/** overview payload の tier (= そのタブのエージェントが起動した階層) を一覧の行へ反映する (= 変化なしなら no-op)。 */
+export function setSessionTiers(payload) {
+  store.setState(prev => {
+    let changed = false
+    const sessions = prev.sessions.map(s => {
+      const info = payload[s.id]
+      if (!info || !('tier' in info)) return s
+      const tier = info.tier ?? null
+      if ((s.tier ?? null) === tier) return s
+      changed = true
+      return { ...s, tier }
+    })
+    return changed ? { ...prev, sessions } : prev
+  })
+}
+
 export function setActiveId(id) {
   store.setState(prev => prev.activeId === id ? prev : { ...prev, activeId: id })
 }
@@ -93,4 +110,13 @@ export function clearUnreadDone(id) {
 export function hydrate(partial) {
   if (!partial || typeof partial !== 'object') return
   store.setState(prev => ({ ...prev, ...partial }))
+}
+
+// The operator chose a tab to look at: it becomes the active one and its unread dot goes at once
+// (= ahead of the 150 ms debounce of useSessionBadges). Choosing another tab also closes the Deck screen
+// (it sits over the conversation); the page of an extension stays, as it belongs to each tab.
+export function selectTab(sid) {
+  if (getSnapshot().activeId !== sid) setOverlay('deck', false)
+  setActiveId(sid)
+  if (getSnapshot().unreadDone[sid]) clearUnreadDone(sid)
 }

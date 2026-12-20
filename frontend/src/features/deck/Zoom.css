@@ -1,0 +1,7 @@
+/* The zoom of the screens that draw a wide thing: the buttons, and what a screen that is zoomed asks of the browser. A screen that reads two fingers and Ctrl with the wheel
+   (`useZoom.js`) takes the pinch from the browser (so that it does not zoom the page) and leaves one finger to scroll. */
+.deck-zoom { display: inline-flex; align-items: center; gap: 4px; }
+.deck-zoom-button { min-width: 34px; padding: 4px 8px; font-size: 14px; text-align: center; }
+.deck-zoom-percent { min-width: 56px; font-size: 12px; font-variant-numeric: tabular-nums; }
+.deck-zoom-fit { padding: 4px 10px; font-size: 12px; }
+.deck-zoomable { touch-action: pan-x pan-y; }

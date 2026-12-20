@@ -1,3 +1,9 @@
 # Repo-local gitleaks config. Extends the default ruleset.
 [extend]
 useDefault = true
+
+# The removed .staledocs/pairs folder held file paths paired with 40-digit
+# git blob hashes; they are not keys.
+[[allowlists]]
+description = "Removed staledocs hash pairs"
+paths = ['''^\.staledocs/pairs/[^/]+\.json$''']

@@ -24,9 +24,11 @@ frame 形式 (= data 行 JSON、 SSE id 行は使わない。 offset は frame �
     {"ch":"sys","type":"hello","conn":"<id>"}
     {"ch":"sys","_hb":1}
     {"ch":"jsonl","pos":<int|null>,"ev":{...sse-event...}}
+    {"ch":"jsonl","pos":null,"ev":{"type":"history_refetch","sid":"<sid>",...}}   # 流し直しが画面の位置まで届かなかった印
     {"ch":"status","data":{<sid>: {...}}}
     {"ch":"overview","data":{<sid>: {...}}}
     {"ch":"subagents","sid":"<sid>","data":{"subagents":[...],"workflows":[...]}}
+    {"ch":"deck","data":{"revisions":{<book>: N},"your_turn":N}}   # Deck の帳面ごとの版と「あなたの番」の数 (backend/deck/doors/deck_feed.py)
 """
 from __future__ import annotations
 
@@ -38,15 +40,18 @@ from dataclasses import dataclass, field
 from fastapi import APIRouter, HTTPException, Request
 from fastapi.responses import StreamingResponse
 
-from backend.jsonl import chain
-from backend.jsonl.events import jsonl_line_to_events
+from backend import api_tabs
+from backend.jsonl import chain, message_window
 from backend.jsonl.routes import (
-    INITIAL_REPLAY_LINES,
+    HISTORY_WINDOW_MAX_ROWS,
+    HISTORY_WINDOW_MESSAGES,
     _inject_envelope,
     _latest_jsonl,
     _parse_all_from,
+    _shrink_tool_results,
 )
 from backend.observability.metrics import metrics
+from backend.deck.doors import deck_feed, deck_wake
 from backend.routes.overview import (
     _build_all_status,
     _build_sessions_overview,
@@ -59,12 +64,14 @@ from backend.routes.subagents import (
     _payload_has_running,
     _session_base,
 )
-from backend.state import (
+from backend._common.state import (
     ALL_SUBSCRIBER_KEY,
     jsonl_event_broadcaster,
+    session_language,
     sessions_meta,
     sessions_overview,
     views_by_conn,
+    voices_by_conn,
 )
 
 logger = logging.getLogger(__name__)
@@ -96,6 +103,37 @@ class UnifiedConn:
 # ここを引いて対象接続の queue / 購読 set を触る)。
 _conns: dict[str, UnifiedConn] = {}
 
+# The item that ends a connection's stream, and whether the process is stopping (= a stream that opens then ends too).
+_END = object()
+_streams_ending = False
+
+
+def accept_streams() -> None:
+    """The app started: streams run until their client leaves."""
+    global _streams_ending
+    _streams_ending = False
+
+
+def end_streams() -> None:
+    """The process is stopping: each open stream ends by itself after what is queued, before the server's timeout
+    cancels it. The client connects again as after any end of the stream."""
+    global _streams_ending
+    _streams_ending = True
+    for conn in list(_conns.values()):
+        conn.queue.put_nowait(_END)
+
+
+def put_in_streams(sid: str, event: dict) -> int:
+    """Put `event` of tab `sid` straight into the queue of each open stream that follows the tab, as the stream's own
+    pump would (`jsonl` channel, no offset). Used at a stop, where what goes through `jsonl_event_broadcaster` reaches the
+    queue after the end of the stream (= `end_streams`, which queues `_END` after what is put here). → how many streams."""
+    count = 0
+    for conn in list(_conns.values()):
+        if sid in conn.jsonl_sids:
+            conn.queue.put_nowait({"ch": "jsonl", "pos": None, "ev": event})
+            count += 1
+    return count
+
 
 def _frame(obj: dict) -> str:
     return f"data: {json.dumps(obj, ensure_ascii=False)}\n\n"
@@ -126,6 +164,9 @@ def _warm_ptys(sids: list[str]) -> None:
     購読 (= 先に始めて在る) が拾う。 接続が切れても起動は最後まで走らせる (= タブを開いた
     事実は変わらない)。
     """
+    # Only a Claude tab has a terminal to start: an API tab's id (= subscribed like any other) has none, and
+    # `ensure_pty_session_for` would otherwise start one in the backend's own folder.
+    sids = [sid for sid in sids if sid in sessions_meta]
     if not sids:
         return
 
@@ -139,31 +180,36 @@ def _warm_ptys(sids: list[str]) -> None:
 
 
 def _replay_frames(sid: str, start: int | None) -> list[dict]:
-    """1 sid の記録を start (= client offset、 無ければ直近 N 行) から event frame 化。
+    """1 sid の記録を start (= client offset、 無ければ直近の窓) から event frame 化。 Blocking (= the records are
+    read from disk): callers run it in a thread, so that a slow disk on a loaded machine stalls only the screen that
+    connects, not the event loop every tab's screen and terminal run on.
 
     読むのはタブの記録を古い順につないだ物で、 pos はその通しの位置 (= backend/jsonl/chain.py)。 画面を
     閉じている間に会話が入れ替わっても、 前の会話の残り (= 締めの作業と、 入れ替えの発話) から流れる。
     per-line の位置を pos に載せる (= client は frame ごとに offset を前進できる)。
+    過去の行なので、 履歴 GET と同じに tool_result を縮める (= 画像の本体と長い本文を運ばない。 live は縮めない)。
     prompt_state snapshot も末尾に付ける (= 切断中の遷移取りこぼしを接続時に収束、
     旧 per-sid / all SSE と同じ規約)。
 
-    久しぶりに購読された sid は client offset が大きく遅れている。 全区間 replay は表示上限
-    (= frontend MAX_MESSAGES) を大幅に超えて CPU を焼くだけなので、 直近 N 行 (= INITIAL_REPLAY_LINES)
-    に clamp する (= それ以前は client の localStorage cache が持っている)。
+    窓は履歴 GET と同じ直近 HISTORY_WINDOW_MESSAGES 件で、 start が古くても広げない。 流すのは窓のうち start より
+    後ろの行だけ (= 手前は画面が描き終えている。 start が今の終わりより先を指す時は窓をそのまま流す)。 start の
+    直後の行が窓より前に在る時は、 画面が cache を捨てて履歴を取り直すための印 (= history_refetch) を先頭に
+    1 つ載せる (= 窓より前は、 画面が上へ遡って読む)。 start が無い購読は窓が届いたかを測れないので印を載せない。
     """
     frames: list[dict] = []
-    pairs, _end = chain.read(chain.segments(sid, _latest_jsonl(sid)), start, INITIAL_REPLAY_LINES)
-    for raw, line_pos in pairs:
-        raw = raw.strip()
-        if not raw:
-            continue
-        try:
-            obj = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
-        for event in jsonl_line_to_events(obj):
+    segments = api_tabs.record_segments(sid)
+    if segments is None:
+        segments = chain.segments(sid, _latest_jsonl(sid))
+    window = message_window.read_window(
+        segments, message_count=HISTORY_WINDOW_MESSAGES, max_rows=HISTORY_WINDOW_MAX_ROWS,
+        language=session_language(sid))
+    if start is not None and not window.reaches(start):
+        frames.append({"ch": "jsonl", "pos": None, "ev": _inject_envelope({"type": "history_refetch"}, sid)})
+    for row in window.after(start):
+        for event in row.events:
             _inject_envelope(event, sid)
-            frames.append({"ch": "jsonl", "pos": line_pos, "ev": event})
+            _shrink_tool_results(event)
+            frames.append({"ch": "jsonl", "pos": row.end, "ev": event})
     from backend.terminal.prompt_detector_loop import current_prompt_event  # noqa: PLC0415
     snap = _inject_envelope(current_prompt_event(sid), sid)
     frames.append({"ch": "jsonl", "pos": None, "ev": snap})
@@ -179,8 +225,8 @@ async def _subagents_watcher(conn: UnifiedConn, sid: str) -> None:
     base = _session_base(sid)
     if base is None:
         return
-    last_sig = _dir_signature(base)
-    last_payload = _build_subagents_payload(base, sid)
+    last_sig = await asyncio.to_thread(_dir_signature, base)
+    last_payload = await asyncio.to_thread(_build_subagents_payload, base, sid)
     await conn.queue.put({"ch": "subagents", "sid": sid, "data": last_payload})
     watch_targets = [d for d in (base / "subagents", base / "workflows") if d.is_dir()]
     try:
@@ -190,9 +236,9 @@ async def _subagents_watcher(conn: UnifiedConn, sid: str) -> None:
 
     async def _maybe_push() -> None:
         nonlocal last_sig, last_payload
-        sig = _dir_signature(base)
+        sig = await asyncio.to_thread(_dir_signature, base)
         if sig != last_sig or _payload_has_running(last_payload):
-            payload = _build_subagents_payload(base, sid)
+            payload = await asyncio.to_thread(_build_subagents_payload, base, sid)
             if sig != last_sig or payload != last_payload:
                 last_sig = sig
                 last_payload = payload
@@ -252,6 +298,18 @@ async def _status_pump(
         sessions_overview.unsubscribe(ev)
 
 
+async def _deck_pump(conn: UnifiedConn, ev: asyncio.Event, last: str) -> None:
+    """deck channel: 帳面への書き (= `deck_wake.changed`) で起きて、 変わった時だけ帳面ごとの版と「あなたの番」の数を流す。
+    ev は generator 側が初期 snapshot 構築**前**に購読済みで、 解除も generator が持つ (= _status_pump と同じ形)。"""
+    while True:
+        await ev.wait()
+        ev.clear()
+        payload = json.dumps(await deck_feed.snapshot(), ensure_ascii=False)
+        if payload != last:
+            last = payload
+            await conn.queue.put({"ch": "deck", "data": json.loads(payload)})
+
+
 async def _jsonl_pump(conn: UnifiedConn, q: asyncio.Queue) -> None:
     """jsonl channel: broadcaster "all" の購読 q から、 conn の購読 sid だけ通す (= fan-out 遮断)。
 
@@ -273,6 +331,8 @@ async def _jsonl_pump(conn: UnifiedConn, q: asyncio.Queue) -> None:
 async def _unified_gen(conn: UnifiedConn, initial_view: str | None):
     """統合 SSE generator 本体。 接続 = conn 登録、 切断 = 全 cleanup。"""
     _conns[conn.conn_id] = conn
+    if _streams_ending:
+        conn.queue.put_nowait(_END)
     if initial_view:
         views_by_conn[conn.conn_id] = initial_view
     metrics.inc("sse.unified.connect")
@@ -280,6 +340,7 @@ async def _unified_gen(conn: UnifiedConn, initial_view: str | None):
     status_ev: asyncio.Event | None = None
     status_pump_started = False
     jsonl_q: asyncio.Queue | None = None
+    deck_ev: asyncio.Event | None = None
     try:
         yield _frame({"ch": "sys", "type": "hello", "conn": conn.conn_id})
 
@@ -291,12 +352,13 @@ async def _unified_gen(conn: UnifiedConn, initial_view: str | None):
         status_ev = sessions_overview.subscribe()
         jsonl_q = jsonl_event_broadcaster.subscribe(ALL_SUBSCRIBER_KEY)
         pumps.append(asyncio.create_task(_jsonl_pump(conn, jsonl_q)))
+        deck_ev = deck_wake.subscribe()
 
         # 2) warmup + replay は購読 sid のみ (= 旧 /all の全 sid sweep を廃止)。
         #    warmup (= 端末の起動の保証) は背景で走らせ、 replay を待たせない
         _warm_ptys(sorted(conn.jsonl_sids))
         for sid in sorted(conn.jsonl_sids):
-            for f in _replay_frames(sid, conn.initial_offsets.get(sid)):
+            for f in await asyncio.to_thread(_replay_frames, sid, conn.initial_offsets.get(sid)):
                 yield _frame(f)
         conn.initial_offsets = {}
 
@@ -311,6 +373,11 @@ async def _unified_gen(conn: UnifiedConn, initial_view: str | None):
         pumps.append(
             asyncio.create_task(_status_pump(conn, status_ev, initial_status, initial_overview)))
         status_pump_started = True
+
+        # 3b) Deck の絵: 接続した時に今の 1 枚、 その後は帳面に書きが入った時だけ (= 購読は上で済み、 隙間の変化は ev に残る)
+        initial_deck = json.dumps(await deck_feed.snapshot(), ensure_ascii=False)
+        yield _frame({"ch": "deck", "data": json.loads(initial_deck)})
+        pumps.append(asyncio.create_task(_deck_pump(conn, deck_ev, initial_deck)))
 
         # 4) 配信 loop (= queue 排出 + keep-alive + pump 死活監視)
         while True:
@@ -332,6 +399,9 @@ async def _unified_gen(conn: UnifiedConn, initial_view: str | None):
                 metrics.inc("sse.unified.keepalive")
                 yield _frame({"ch": "sys", "_hb": 1})
                 continue
+            if item is _END:
+                metrics.inc("sse.unified.shutdown_close")
+                return
             metrics.inc("sse.unified.frames")
             yield _frame(item)
     finally:
@@ -344,12 +414,15 @@ async def _unified_gen(conn: UnifiedConn, initial_view: str | None):
             sessions_overview.unsubscribe(status_ev)
         if jsonl_q is not None:
             jsonl_event_broadcaster.unsubscribe(ALL_SUBSCRIBER_KEY, jsonl_q)
+        if deck_ev is not None:
+            deck_wake.unsubscribe(deck_ev)
         _stop_subagents_watcher(conn)
         # 再接続で同 conn_id が新 generator に置き換わっている場合は一切消さない
         # (= 旧接続の遅れた後始末が新接続の view 登録を消すと、 「見てるのに通知が鳴る」
         # 逆方向バグになる。 views は conn 登録と同じ identity 判定で守る)
         if _conns.get(conn.conn_id) is conn:
             views_by_conn.pop(conn.conn_id, None)
+            voices_by_conn.pop(conn.conn_id, None)
             _conns.pop(conn.conn_id, None)
 
 
@@ -360,7 +433,7 @@ async def stream_unified(request: Request):
     query:
       - conn  : client 生成の接続 id (= 制御 POST の宛先。 再接続時は同じ id を使い回す)
       - jsonl : `sid:off,sid:off,...` (= 初期購読 + replay 開始 offset。 offset 省略 sid は
-                直近 N 行 fallback)
+                直近の窓)
       - view  : 今見ている sid (= 通知抑制判定へ即反映)
     """
     conn_id = (request.query_params.get("conn") or "").strip()
@@ -376,7 +449,7 @@ async def stream_unified(request: Request):
     view = (request.query_params.get("view") or "").strip() or None
 
     conn = UnifiedConn(conn_id=conn_id)
-    known = set(sessions_meta.keys())
+    known = set(sessions_meta.keys()) | set(api_tabs.current_table().ids())
     conn.jsonl_sids = {sid for sid in offsets if sid in known}
     conn.initial_offsets = {sid: offsets.get(sid) for sid in conn.jsonl_sids}
     return StreamingResponse(
@@ -393,6 +466,7 @@ async def stream_unified_control(conn_id: str, body: dict):
     - {"op":"jsonl","sids":[{"sid":..,"from":<int|null>},..]} : 購読 set 差替。
       新規追加 sid は from からの差分 replay を同一接続へ流す (= PTY ensure は背景で)。
     - {"op":"view","sid":<sid|null>}   : 視認中 sid 申告 (= 通知抑制判定)
+    - {"op":"voice","sids":[<sid>,..]} : この画面で会話 (= 🔊 か 🎙) を開いている sid の差替 (= 声で聞いている印)
     - {"op":"stop","sid":<sid>}        : Stop 意思の権威記録 (= busy 強制 false)
     - {"op":"subagents","sid":<sid|null>} : subagents channel の対象 sid 切替 (null = 停止)
     """
@@ -403,7 +477,7 @@ async def stream_unified_control(conn_id: str, body: dict):
 
     if op == "jsonl":
         entries = body.get("sids") or []
-        known = set(sessions_meta.keys())
+        known = set(sessions_meta.keys()) | set(api_tabs.current_table().ids())
         new_set: set[str] = set()
         froms: dict[str, int | None] = {}
         for e in entries:
@@ -419,7 +493,7 @@ async def stream_unified_control(conn_id: str, body: dict):
         # 端末の起動の保証は背景で (= replay と応答を待たせない)
         _warm_ptys(sorted(added))
         for sid in sorted(added):
-            for f in _replay_frames(sid, froms.get(sid)):
+            for f in await asyncio.to_thread(_replay_frames, sid, froms.get(sid)):
                 await conn.queue.put(f)
         return {"ok": True, "subscribed": sorted(new_set)}
 
@@ -430,6 +504,14 @@ async def stream_unified_control(conn_id: str, body: dict):
         else:
             views_by_conn.pop(conn_id, None)
         return {"ok": True}
+
+    if op == "voice":
+        sids = {sid for sid in (body.get("sids") or []) if isinstance(sid, str) and sid}
+        if sids:
+            voices_by_conn[conn_id] = sids
+        else:
+            voices_by_conn.pop(conn_id, None)
+        return {"ok": True, "voice": sorted(sids)}
 
     if op == "stop":
         sid = body.get("sid")

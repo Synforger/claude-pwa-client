@@ -1,9 +1,10 @@
-import { generateId } from '../../utils/id.js'
-import { formatTool } from '../../utils/format.js'
-import { stripToolResultImages } from '../../utils/toolResult.js'
-import { MAX_MESSAGES } from '../../constants.js'
-import { getEntry as getMessageEntry } from '../../registry/messageRegistry.js'
+import { generateId } from '../../_common/id.js'
+import { formatTool } from '../../_common/format.js'
+import { stripToolResultImages, capToolResultText } from '../../_common/toolResult.js'
+import { TOOL_RESULT_PREVIEW_CHARS } from '../../_common/constants.js'
+import { getEntry as getMessageEntry } from '../../core/messageRegistry.js'
 import { ingestPromptStateEvent } from '../../state/promptState.js'
+import { earlierPos } from './messagePos.js'
 
 // SSE イベント (1 行 JSON) を受け取って、buffer / messages state に反映する純粋関数。
 // 副作用は deps 経由で渡された setter / ref で行う (テスト時に差し替え可能)。
@@ -22,8 +23,8 @@ import { ingestPromptStateEvent } from '../../state/promptState.js'
 // 旧実装は 6 ブロック (compact / api_error / hook_error / system_note / attachment / task) で
 // `cancelAndFlush → uuid 既知判定 → setMessages` のパターンを手書き重複していた。 ここに集約。
 //
-// F-08: 過去は `[...arr, X].slice(-MAX)` を毎回呼んでいたので、 大半のケース (= arr.length <
-// MAX) でも新配列を 2 度作っていた。 必要時のみ先頭を捨てる形に変更。 上限到達後の挙動は同一。
+// The number of messages a conversation keeps is held at one place, where `useChatStorage` hands out
+// `setMessages` (= clampMessages.js), so an append here does not cut.
 // AskUserQuestion の tool_result から回答本文だけを抜く。 harness は回答を
 // `Your questions have been answered: "<質問全文>"="<回答>". You can now continue ...`
 // の包装で返すため、 生のまま selectedAnswer に入れると chat の Q&A ログに質問が
@@ -63,15 +64,7 @@ function appendSystemMessage(setMessages, sid, kind, extra) {
     // carry が最新位置に置く。
     const ts = typeof extra.ts === 'number' ? extra.ts : prevTs
     const msg = { id: generateId(), role: 'system', kind, uuid, ...extra, ...(ts != null ? { ts } : {}) }
-    let next
-    if (arr.length >= MAX_MESSAGES) {
-      // 上限到達: 先頭を 1 件落として末尾に新規。 1 回の slice + push で済ませる。
-      next = arr.slice(arr.length - MAX_MESSAGES + 1)
-      next.push(msg)
-    } else {
-      next = [...arr, msg]
-    }
-    return { ...prev, [sid]: next }
+    return { ...prev, [sid]: [...arr, msg] }
   })
 }
 
@@ -87,7 +80,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'system' && event.subtype === 'compact_boundary') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('compact')
-    appendSystemMessage(setMessages, sid, 'compact', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'compact', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -96,7 +89,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'system_error') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('api_error')
-    appendSystemMessage(setMessages, sid, 'api_error', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'api_error', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -137,7 +130,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'hook_error') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('hook_error')
-    appendSystemMessage(setMessages, sid, 'hook_error', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'hook_error', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -146,7 +139,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'system_note') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('system_note')
-    appendSystemMessage(setMessages, sid, 'system_note', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'system_note', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -157,7 +150,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'attachment') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('attachment')
-    appendSystemMessage(setMessages, sid, 'attachment', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'attachment', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -180,7 +173,7 @@ export function processStreamEvent(deps, sid, event) {
   if (event.type === 'task_notification') {
     cancelAndFlush(sid)
     const entry = getMessageEntry('task')
-    appendSystemMessage(setMessages, sid, 'task', { uuid: event.uuid || null, ...entry.fromEvent(event) })
+    appendSystemMessage(setMessages, sid, 'task', { uuid: event.uuid || null, pos: event.pos, ...entry.fromEvent(event) })
     return
   }
 
@@ -254,6 +247,7 @@ export function processStreamEvent(deps, sid, event) {
           tools: [],
           askUserQuestion: aq,
           streaming: false,
+          pos: event.pos,
         })
       }
       return { ...prev, [sid]: msgs }
@@ -307,14 +301,19 @@ export function processStreamEvent(deps, sid, event) {
           // full_chars は履歴 GET が本文を preview に切り詰めた時だけ付く元の文字数
           // (= backend の TOOL_RESULT_PREVIEW_CHARS、 2026-07-27 転送量削減)。 表示は元々
           // 冒頭 800 文字だけなので中身は同一に見えるが、 文字数ラベルだけは元の値が要る。
+          // The live stream delivers a result whole, so cutting it is up to the side that receives it: the image
+          // bodies and the text beyond TOOL_RESULT_PREVIEW_CHARS, as the history GET does (backend/jsonl/routes.py).
+          // A length the backend already recorded (`full_chars`) is kept.
+          const { content, fullChars: cutFrom } = capToolResultText(stripToolResultImages(r.content), TOOL_RESULT_PREVIEW_CHARS)
+          const fullChars = typeof r.full_chars === 'number' ? r.full_chars : cutFrom
           return {
             ...t,
             result: {
-              // ライブ SSE は無改変で届く契約なので、 画像本体を落とすのは受け取った側の責務。
-              // 履歴 GET は backend が同じ縮小を掛け済み (= utils/toolResult.js の説明参照)。
-              content: stripToolResultImages(r.content),
+              content,
               is_error: !!r.is_error,
-              ...(typeof r.full_chars === 'number' ? { full_chars: r.full_chars } : {}),
+              ...(fullChars != null ? { full_chars: fullChars } : {}),
+              // 終わりの時刻 = tool_result を載せた行の ts
+              ...(typeof event.ts === 'number' ? { ts: event.ts } : {}),
             },
           }
         })
@@ -338,9 +337,16 @@ export function processStreamEvent(deps, sid, event) {
     .filter(b => b.type === 'thinking')
     .map(b => b.thinking)
     .join('\n')
+  // held_text = 設定した言語でない地の文 (= backend が text から分けた物)。 本文には混ぜず畳んで出す
+  const heldContent = event.message.content
+    .filter(b => b.type === 'held_text')
+    .map(b => b.text)
+    .join('')
   const newTools = event.message.content
     .filter(b => b.type === 'tool_use' && b.name !== 'Agent' && b.name !== 'AskUserQuestion' && b.name !== 'TodoWrite')
-    .map(b => formatTool(b))
+    // 呼び出しの時刻 = この tool_use を載せた行の ts。 tool ごとに持たせ、 同 message.id の後の frame で
+    // bubble の ts が決まっても上書きされない (= 並列の呼び出しも各自の行の時刻)。
+    .map(b => ({ ...formatTool(b), ...(typeof event.ts === 'number' ? { ts: event.ts } : {}) }))
 
   // 通常受信も replay も同じロジックで処理し、 バブル単位の重複は uuid で flush 時に dedup する。
   // (event.uuid = AssistantMessage の uuid。 同じものを 2 回 replay しても 1 つの bubble に収束)
@@ -363,14 +369,17 @@ export function processStreamEvent(deps, sid, event) {
     // tools は id で union。 flush 側マージと同じ `||` 意味論なので replay 二重配信にも冪等。
     buf.text = textContent || buf.text
     buf.thinking = thinkingContent || buf.thinking
+    buf.held = heldContent || buf.held
     const seen = new Set((buf.newTools || []).map(t => t.id))
     buf.newTools = [...(buf.newTools || []), ...newTools.filter(t => !seen.has(t.id))]
   } else {
     buf.text = textContent
     buf.thinking = thinkingContent || null
+    buf.held = heldContent || null
     buf.newTools = newTools
   }
   buf.uuid = eventUuid
+  buf.pos = earlierPos(buf.pos, event.pos)
   // ts = 時系列表示ソートのキー (= epoch ms)。 同 AM の delta frame では最初の非 null を維持。
   if (event.ts != null && buf.ts == null) buf.ts = event.ts
   buf.dirty = true

@@ -1,0 +1,87 @@
+name: E2E
+
+# The end-to-end scenarios of tests/e2e/ in full, in both Playwright projects (chromium-desktop and webkit-mobile).
+# They are not part of `task ci` and a pull request into the base branch does not run them (scripts/ci/related_tests.py
+# leaves tests/e2e/ out of what it selects). They run only when a version is cut: on the pull request that promotes the
+# base branch into main from a `release/v<version>` branch (titled `release: v<version>`). Any other pull request into
+# main skips the job, and there is no start by hand.
+# The browser is an axis of the matrix, so each browser's time shows on its own jobs; each of them is split into
+# SHARD_COUNT shards, and a shard that fails keeps its Playwright report and test results as an artifact.
+
+on:
+  pull_request:
+    branches: [main]
+
+# A newer push to the same pull request makes the older run stale.
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  # Every scenario of the project, split over SHARD_COUNT jobs that each run on a runner of their own (a shard starts
+  # its own backend on the port of playwright.config.js, so shards never meet). Playwright splits whole spec files across
+  # shards (`fullyParallel: false`). The scenarios under scenarios/live/ need a real speech engine and model and skip
+  # themselves without the CPC_E2E_* variables (see voice-conversation.spec.js), so none is left out here.
+  e2e:
+    name: e2e (${{ matrix.browser }} ${{ matrix.shard }})
+    # Only the promotion pull request of a release (its branch `release/v<version>`), and not in a private copy.
+    if: ${{ !github.event.repository.private && startsWith(github.head_ref, 'release/v') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SHARD_COUNT: 4   # the length of the shard list below
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [chromium-desktop, webkit-mobile]
+        shard: [1, 2, 3, 4]
+        include:
+          # The browser each project installs and the name its jobs show.
+          - project: chromium-desktop
+            browser: chromium
+          - project: webkit-mobile
+            browser: webkit
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Set up the repository's tools and dependencies
+        uses: ./.github/actions/setup
+        with:
+          node: always      # the screen is built and a browser is driven whatever the change is
+      # The test backend runs the tabs in a tmux server of its own socket (helpers/run-backend.mjs), and a tab's
+      # terminal starts the login shell zsh in it (PTY_INITIAL_ARGV of backend/terminal/runner.py), which the runner lacks.
+      # An interactive zsh on Ubuntu asks two questions that read the keys a scenario types into the terminal: the
+      # new-user menu (/usr/share/zsh/<version>/scripts/newuser) of a home without zsh startup files, and compinit's
+      # "insecure directories" question (/etc/zsh/zshrc runs compinit on Ubuntu, and compaudit calls folders on the
+      # runner insecure). A ~/.zshenv is a startup file, and skip_global_compinit=1 in it is how /etc/zsh/zshrc lets a
+      # user leave compinit out, so the shell goes straight to its prompt.
+      - name: Install tmux and zsh
+        run: |
+          sudo apt-get update && sudo apt-get install --yes --no-install-recommends tmux zsh
+          echo 'skip_global_compinit=1' > ~/.zshenv
+      # run-backend.mjs starts <repo>/.venv/bin/python3, which `uv sync` builds from uv.lock.
+      - name: Install the backend's Python dependencies
+        run: uv sync --frozen
+      # The test backend serves the built screen (backend/main.py mounts frontend/dist).
+      - name: Build the screen
+        working-directory: frontend
+        run: pnpm install --frozen-lockfile && pnpm run build
+      - name: Install Playwright and the browser of this project
+        working-directory: tests/e2e
+        run: npm ci --no-audit --no-fund && npx playwright install --with-deps ${{ matrix.browser }}
+      - name: Run this shard of the scenarios
+        working-directory: tests/e2e
+        run: npm test -- --project=${{ matrix.project }} --shard=${{ matrix.shard }}/${SHARD_COUNT}
+      - name: Keep the Playwright report
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playwright-report-${{ matrix.project }}-${{ matrix.shard }}
+          path: |
+            tests/e2e/playwright-report
+            tests/e2e/test-results
+          retention-days: 14

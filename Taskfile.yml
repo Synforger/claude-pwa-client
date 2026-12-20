@@ -4,10 +4,11 @@
 # Prerequisites:
 #   - go-task CLI:   `brew install go-task/tap/go-task` (macOS)
 #                    Linux / Windows: https://taskfile.dev/installation/
-#   - conda (recommended) or python3 venv
+#   - uv (Python の環境と実行。 Python の版は .python-version、 依存は pyproject.toml と uv.lock)
+#   - pnpm (frontend/ と contracts/ の node の依存)
 #
 # Quickstart (= 初回 setup → 起動 → 接続確認):
-#   task setup                        # conda env / pip / npm / config / VAPID / hooks まで 1 発
+#   task setup                        # uv sync / pnpm install / config / VAPID / hooks まで 1 発
 #   task build                        # frontend production build
 #   task run                          # backend foreground 起動 (= dev、 Ctrl-C で停止)
 #   #   or:
@@ -23,19 +24,25 @@
 # その場で `task status PORT=8766` と引数で渡す。 引数が `.env` に勝つ):
 #   PORT (default 8765)
 #   LAUNCH_AGENT_LABEL (default com.claudepwa.client)
-#   CONDA_ENV (default pwa-client)
 # =============================================================================
 
 version: '3'
 
-# 機械ごとの値 (= PORT / LAUNCH_AGENT_LABEL / CONDA_ENV) は、 repo の根の `.env` に書いておける
+# The template's common tasks (ci, docs:check, lint:versions, lint:test-contracts, audit, clean, versions,
+# GitHub settings, template sync) come from .tooling/Taskfile.yml. Do not define them again here;
+# `ci:repo` is this repository's part of `task ci`.
+includes:
+  template:
+    taskfile: ./.tooling/Taskfile.yml
+    flatten: true
+
+# 機械ごとの値 (= PORT / LAUNCH_AGENT_LABEL) は、 repo の根の `.env` に書いておける
 # (= git には入らない)。 `task <名前> PORT=8766` と引数で渡した値は `.env` に勝つ。
 dotenv: ['.env']
 
 vars:
   PORT: '{{.PORT | default "8765"}}'
   LAUNCH_AGENT_LABEL: '{{.LAUNCH_AGENT_LABEL | default "com.claudepwa.client"}}'
-  CONDA_ENV: '{{.CONDA_ENV | default "pwa-client"}}'
 
 tasks:
   default:
@@ -48,36 +55,17 @@ tasks:
   # ===========================================================================
 
   setup:
-    desc: One-shot setup (conda env + pip + npm + config + VAPID + git hooks)
+    desc: One-shot setup (uv sync + pnpm install + config + VAPID + git hooks)
     cmds:
       - task: verify-deps
-      - |
-        # conda は shell function なので bash subshell で `command -v conda` が false に倒れる。
-        # CONDA_EXE (= conda install で必ず export される) を直接叩いて env を作る / 入る。
-        if [ -n "${CONDA_EXE:-}" ] && [ -x "$CONDA_EXE" ]; then
-          "$CONDA_EXE" env list | awk '{print $1}' | grep -qx "{{.CONDA_ENV}}" || "$CONDA_EXE" create -y -n {{.CONDA_ENV}} python=3.11
-          "$CONDA_EXE" run -n {{.CONDA_ENV}} --live-stream pip install --upgrade -r backend/requirements.txt
-        else
-          echo "CONDA_EXE not set; falling back to python3 -m venv .venv"
-          test -d .venv || python3 -m venv .venv
-          .venv/bin/pip install --upgrade -r backend/requirements.txt
-        fi
-      - cd frontend && npm install
+      - uv sync
+      - cd frontend && pnpm install
       - task: cli:install
-      # contracts は独立した npm の置き場で、 `task ci` の最後の段 (= contracts:check) がその依存を使う。
+      # contracts は独立した node の置き場で、 `task ci` の最後の段 (= contracts:check) がその依存を使う。
       # ここで入れておかないと、 setup の直後の `task ci` がその段で落ちる。
-      - cd contracts && npm install
-      - |
-        if [ ! -f backend/config.json ]; then
-          cp backend/config.example.json backend/config.json
-          echo "→ created backend/config.json from example. EDIT IT before next steps."
-        fi
-      - |
-        if [ ! -f backend/secrets/vapid.json ]; then
-          task gen-vapid
-        else
-          echo "→ vapid.json already present (skip)"
-        fi
+      - cd contracts && pnpm install
+      - uv run python -m backend.cli.init_config
+      - uv run python -m backend.cli.gen_vapid
       - |
         # フックの入口はマシン全体の guard-dispatcher (= global core.hooksPath)。
         # git が使う hooksPath は 1 つだけなので、repo ローカルに立てると global を
@@ -107,14 +95,12 @@ tasks:
     cmds:
       - |
         miss=0
-        for bin in python3 node npm tmux claude; do
+        for bin in uv node pnpm tmux claude; do
           if ! command -v "$bin" >/dev/null 2>&1; then
             echo "MISSING: $bin"; miss=1
           fi
         done
-        for bin in jq conda; do
-          command -v "$bin" >/dev/null 2>&1 || echo "WARN (optional): $bin not found"
-        done
+        command -v jq >/dev/null 2>&1 || echo "WARN (optional): jq not found"
         if [ "$miss" -ne 0 ]; then
           echo "fix the MISSING binaries above before running 'task setup'"
           exit 1
@@ -128,22 +114,81 @@ tasks:
   run:
     desc: Backend uvicorn foreground (= dev; Ctrl-C で停止)
     cmds:
-      - |
-        if [ -n "${CONDA_EXE:-}" ] && [ -x "$CONDA_EXE" ]; then
-          "$CONDA_EXE" run -n {{.CONDA_ENV}} --live-stream uvicorn backend.main:app --host 127.0.0.1 --port {{.PORT}}
-        else
-          .venv/bin/uvicorn backend.main:app --host 127.0.0.1 --port {{.PORT}}
-        fi
+      - uv run uvicorn backend.main:app --host 127.0.0.1 --port {{.PORT}}
+
+  install:backend:
+    desc: Sync the Python environment from the lockfile (= no-op when already up to date)
+    run: once
+    cmds:
+      - uv sync
+
+  install:frontend:
+    desc: Install frontend dependencies from the lockfile (= no-op when already up to date)
+    run: once
+    cmds:
+      - cd frontend && pnpm install --frozen-lockfile
+
+  install:contracts:
+    desc: Install contracts dependencies from the lockfile (= no-op when already up to date)
+    run: once
+    cmds:
+      - cd contracts && pnpm install --frozen-lockfile
+
+  # The two below run after `task test:plan` and install only what the plan's node tools need (scripts/ci/node_tools.py);
+  # a change that runs none leaves the installs out, as the setup action leaves out node and pnpm.
+  install:frontend:if-needed:
+    desc: install:frontend, when this change runs vitest or ESLint (after test:plan)
+    run: once
+    vars:
+      NEEDED:
+        sh: python3 -m scripts.ci.node_tools frontend
+    cmds:
+      - task: install:frontend
+        if: '{{eq .NEEDED "true"}}'
+
+  contracts:check:if-needed:
+    desc: contracts:check, when this change touches what it reads or writes, or runs every test (after test:plan)
+    vars:
+      NEEDED:
+        sh: python3 -m scripts.ci.node_tools contracts
+    cmds:
+      - task: contracts:check
+        if: '{{eq .NEEDED "true"}}'
 
   build:
-    desc: Frontend production build (= dist/、 backend が配信)
+    desc: Frontend production build (= dist/、 backend が配信)。 下の sources が前の build から変わっていなければ飛ばす (--force で必ず組む)
+    deps: [install:frontend]
+    # The update runs this after every pull; a pull that changes no file the screen is built from (a backend change)
+    # leaves the build out. Everything vite reads is under frontend/ (the dependencies through the lockfile, the build's
+    # values through .env); public/manifest.json is left out because the build writes it.
+    sources:
+      - frontend/src/**/*
+      - frontend/public/**/*
+      - exclude: frontend/public/manifest.json
+      - frontend/build/**/*
+      - frontend/index.html
+      - frontend/vite.config.js
+      - frontend/package.json
+      - frontend/pnpm-lock.yaml
+      - frontend/pnpm-workspace.yaml
+      - frontend/.env*
+    generates:
+      - frontend/dist/index.html
+      - frontend/dist/sw.js
     cmds:
-      - cd frontend && npm run build
+      # Behind the machine's heavy-run gate when the template has brought it (it waits until the memory has room)
+      - |
+        if [ -z "${CI:-}" ] && [ -f .tooling/runners/heavy_run.py ]; then
+          python3 .tooling/runners/heavy_run.py --label build -- sh -c 'cd frontend && pnpm run build'
+        else
+          cd frontend && pnpm run build
+        fi
 
   dev:frontend:
     desc: Frontend Vite dev server (= backend は LaunchAgent or task run 前提)
+    deps: [install:frontend]
     cmds:
-      - cd frontend && npm run dev
+      - cd frontend && pnpm run dev
 
   tailscale-serve:
     desc: Publish backend on tailnet (= https 配信)
@@ -167,7 +212,7 @@ tasks:
         fi
         echo ""
         echo "next:"
-        echo "  1. edit absolute paths inside $TARGET (cwd / conda env / log dest)"
+        echo "  1. edit absolute paths inside $TARGET (cwd / uv / log dest)"
         echo "  2. launchctl bootstrap gui/$(id -u) $TARGET"
         echo "  3. task status"
 
@@ -209,14 +254,25 @@ tasks:
       - tail -f logs/backend.error.log
 
   # ===========================================================================
-  # 品質ゲート
+  # 品質ゲート (= 共通の `task ci` が最後に `ci:repo` を呼ぶ)
   # ===========================================================================
 
-  test:
-    desc: Run backend pytest + frontend vitest (+ the macOS engines on macOS)
+  ci:repo:
+    desc: This repository's gates, run by `task ci` (lint + tests + contract drift)
     cmds:
-      - task: test:backend
-      - task: test:frontend
+      - task: ci:checks
+      # After the tests: it rewrites backend/_generated, which the backend tests import.
+      - task: contracts:check:if-needed
+
+  ci:checks:
+    desc: The lint and the three stages of the tests, all at the same time (none needs another's files or installs)
+    deps: [lint, test:backend, test:frontend, test:vscode, test:engines]
+
+  test:
+    desc: Run the backend pytest, frontend vitest and the extension's tests a change needs (+ the macOS engines on macOS); TEST_SELECT=all runs every test
+    deps: [install:backend, install:frontend]
+    cmds:
+      - uv run python -m scripts.ci.run_tests all
       - task: test:engines
 
   test:engines:
@@ -226,22 +282,33 @@ tasks:
       - bash engines/apple-speech/build.sh
       - engines/apple-speech/.build/apple-speech-tests
 
-  test:backend:
-    desc: pytest over backend/tests/
+  # The three test stages below run the tests a change needs, and this job's share of them (TEST_SHARD=k/N): the plan
+  # is scripts/ci/related_tests.py. Arguments after `--` go to pytest or vitest (`task test:frontend -- --maxWorkers=2`).
+  test:plan:
+    desc: Pick the tests this change needs, for the stages that run after it (written to logs/ci/test-plan.json)
+    deps: [install:backend]
+    run: once
     cmds:
-      - |
-        if [ -n "${CONDA_EXE:-}" ] && [ -x "$CONDA_EXE" ]; then
-          "$CONDA_EXE" run -n {{.CONDA_ENV}} --live-stream python -m pytest backend/tests -q
-        elif [ -x .venv/bin/python ]; then
-          .venv/bin/python -m pytest backend/tests -q
-        else
-          python3 -m pytest backend/tests -q
-        fi
+      - uv run python -m scripts.ci.run_tests plan
+
+  test:backend:
+    desc: pytest over the backend tests this change needs (TEST_SELECT=all runs every one)
+    deps: [test:plan]
+    cmds:
+      - uv run python -m scripts.ci.run_tests backend -- {{.CLI_ARGS}}
 
   test:frontend:
-    desc: vitest over frontend/src/
+    desc: vitest over the frontend tests this change needs (TEST_SELECT=all runs every one)
+    deps: [test:plan]
     cmds:
-      - cd frontend && npm test -- --run
+      - task: install:frontend:if-needed
+      - uv run python -m scripts.ci.run_tests frontend -- {{.CLI_ARGS}}
+
+  test:vscode:
+    desc: Type check and unit tests of the VS Code extension, when this change needs them (TEST_SELECT=all runs it always)
+    deps: [test:plan]
+    cmds:
+      - uv run python -m scripts.ci.run_tests vscode
 
   test:unit:
     desc: 'Deprecated alias for test:backend (kept for back-compat)'
@@ -250,15 +317,12 @@ tasks:
 
   lint:
     desc: Run lint for backend (flake8) and frontend (ESLint), and the iPhone app's usage descriptions
-    cmds:
-      - task: lint:backend
-      - task: lint:frontend
-      - task: lint:ios-privacy
+    deps: [lint:backend, lint:frontend, lint:ios-privacy, lint:w2-residue]
 
   ios:crashes:
     desc: Show why the iPhone app crashed, from the crash reports on a connected iPhone (DEVICE=<UDID>, SINCE=YYYY-MM-DD)
     cmds:
-      - python3 shell/ios/tools/crash-reports/crash-reports.py --device "{{.DEVICE}}" {{if .SINCE}}--since "{{.SINCE}}"{{end}}
+      - uv run python shell/ios/tools/crash-reports/crash-reports.py --device "{{.DEVICE}}" {{if .SINCE}}--since "{{.SINCE}}"{{end}}
     requires:
       vars: [DEVICE]
 
@@ -275,84 +339,38 @@ tasks:
 
   lint:ios-privacy:
     desc: Every feature the iPhone app uses (camera, microphone, …) has its usage description in Info.plist
+    deps: [install:backend]
     cmds:
-      - python3 .tooling/local-ci/ios-privacy-check.py
+      - uv run python .tooling/local-ci/ios-privacy-check.py
+
+  lint:w2-residue:
+    desc: The screen's state stores and CSS anchors have no W2 residue outside the allowlist
+    cmds:
+      - python3 .tooling/local-ci/audit-w2-residue.py
 
   lint:backend:
-    desc: flake8 critical-only checks over backend/
+    desc: flake8 critical-only checks over the backend and scripts files this change touches (TEST_SELECT=all runs every file)
+    deps: [install:backend, test:plan]
     cmds:
-      - |
-        if [ -n "${CONDA_EXE:-}" ] && [ -x "$CONDA_EXE" ]; then
-          "$CONDA_EXE" run -n {{.CONDA_ENV}} --live-stream python -m flake8 backend --jobs 1 --count --show-source --statistics
-        elif [ -x .venv/bin/python ]; then
-          .venv/bin/python -m flake8 backend --jobs 1 --count --show-source --statistics
-        else
-          python3 -m flake8 backend --jobs 1 --count --show-source --statistics
-        fi
+      - uv run python -m scripts.ci.run_lint backend
 
   lint:frontend:
-    desc: ESLint over frontend/src/
+    desc: ESLint over the frontend files this change touches (TEST_SELECT=all runs every file)
+    deps: [test:plan]
     cmds:
-      - cd frontend && npm run lint
+      - task: install:frontend:if-needed
+      - uv run python -m scripts.ci.run_lint frontend
 
   lint:fix:
     desc: Lint and autoformat with black (backend) + ESLint (frontend)
     cmds:
-      - |
-        if [ -n "${CONDA_EXE:-}" ] && [ -x "$CONDA_EXE" ]; then
-          "$CONDA_EXE" run -n {{.CONDA_ENV}} --live-stream python -m black backend
-        else
-          .venv/bin/python -m black backend
-        fi
-      - cd frontend && npm run lint
+      - uv run python -m black backend
+      - cd frontend && pnpm run lint
 
   anon:scan:
     desc: Full-tree anonymity scan (= pre-commit hook と同じ scanner、 全 file)
     cmds:
       - bash "$HOME/.git-hooks/scanners/anon-scan.sh"
-
-  audit:deep:
-    desc: Deep anon audit across 11 sources (needs guard-dispatcher armed on this machine)
-    cmds:
-      - bash "$HOME/.git-hooks/scanners/anon-audit-deep.sh"
-
-
-  audit:
-    desc: Full security audit (= pip-audit + npm audit + gitleaks full history + anon-scan)
-    cmds:
-      - |
-        echo "=== pip-audit (backend Python transitive) ==="
-        if [ -n "${CONDA_EXE:-}" ] && [ -x "$CONDA_EXE" ]; then
-          "$CONDA_EXE" run -n {{.CONDA_ENV}} --live-stream pip install --quiet pip-audit
-          "$CONDA_EXE" run -n {{.CONDA_ENV}} --live-stream pip-audit
-        else
-          .venv/bin/pip install --quiet pip-audit
-          .venv/bin/pip-audit
-        fi
-      - |
-        echo ""
-        echo "=== npm audit (frontend prod + dev) ==="
-        cd frontend && npm audit
-      - |
-        echo ""
-        echo "=== gitleaks (full history secret scan) ==="
-        if command -v gitleaks >/dev/null 2>&1; then
-          gitleaks detect --no-banner
-        else
-          echo "WARN: gitleaks not installed (brew install gitleaks)"
-        fi
-      - |
-        echo ""
-        echo "=== anon-scan (full tree, personal identifier scan) ==="
-        bash "$HOME/.git-hooks/scanners/anon-scan.sh"
-
-  clean:
-    desc: Purge __pycache__ + node_modules cache + frontend dist
-    cmds:
-      - 'find backend -name __pycache__ -type d -exec rm -rf {} + 2>/dev/null || true'
-      - rm -rf frontend/dist
-      - 'find frontend/node_modules/.vite -maxdepth 0 -type d -exec rm -rf {} + 2>/dev/null || true'
-      - echo "clean done"
 
   # ===========================================================================
   # VAPID 鍵
@@ -361,24 +379,7 @@ tasks:
   gen-vapid:
     desc: Generate VAPID keypair (= 初回のみ; 既存があれば error)
     cmds:
-      - |
-        if [ -n "${CONDA_EXE:-}" ] && [ -x "$CONDA_EXE" ]; then
-          "$CONDA_EXE" run -n {{.CONDA_ENV}} --live-stream python -m backend.cli.gen_vapid
-        else
-          .venv/bin/python -m backend.cli.gen_vapid
-        fi
-
-  gen-notices:
-    desc: Regenerate THIRD_PARTY_NOTICES.md (= dependency 追加 / 削除 / version bump 時)
-    cmds:
-      - |
-        if [ -n "${CONDA_EXE:-}" ] && [ -x "$CONDA_EXE" ]; then
-          "$CONDA_EXE" run -n {{.CONDA_ENV}} --live-stream pip install --quiet pip-licenses
-          "$CONDA_EXE" run -n {{.CONDA_ENV}} --live-stream python3 scripts/gen-third-party-notices.py
-        else
-          .venv/bin/pip install --quiet pip-licenses
-          .venv/bin/python3 scripts/gen-third-party-notices.py
-        fi
+      - uv run python -m backend.cli.gen_vapid
 
   gen-vapid:force:
     desc: '!! DANGER !! Re-generate VAPID (= 既存 push subscription 全 invalidate)'
@@ -387,40 +388,16 @@ tasks:
         echo "WARNING: all existing Web Push subscriptions will be invalidated."
         echo "5 seconds to abort with Ctrl-C..."
         sleep 5
-      - |
-        if [ -n "${CONDA_EXE:-}" ] && [ -x "$CONDA_EXE" ]; then
-          "$CONDA_EXE" run -n {{.CONDA_ENV}} --live-stream python -m backend.cli.gen_vapid --force
-        else
-          .venv/bin/python -m backend.cli.gen_vapid --force
-        fi
-
-  # ---------------------------------------------------------------------------
-  # personal-template 品質機構 (= .tooling/local-ci/、 言語非依存)
-  # ---------------------------------------------------------------------------
-  ci:
-    desc: Full quality-gate suite (lint + tests + docs freshness + version drift + contract drift) — same entry point locally and in CI
-    cmds:
-      - task: lint
-      - task: test
-      - task: docs:check
-      - task: lint:versions
-      - task: contracts:check
+      - uv run python -m backend.cli.gen_vapid --force
 
   contracts:check:
     desc: Validate contract yaml + fail if checked-in codegen output drifted from schema truth
+    deps: [install:contracts]
     cmds:
-      - cd contracts && npm run validate:all
+      - cd contracts && pnpm run validate:all
       - |
-        if [ -n "${CONDA_EXE:-}" ] && [ -x "$CONDA_EXE" ]; then
-          PY="$CONDA_EXE run -n {{.CONDA_ENV}} --live-stream python"
-        elif [ -x .venv/bin/python ]; then
-          # conda の無い環境では `task setup` が依存を .venv に入れる (= lint:backend / test:backend と同じ選び方)
-          PY=.venv/bin/python
-        else
-          PY=python3
-        fi
-        $PY contracts/codegen/gen-python.py --out backend/_generated >/dev/null
-        $PY contracts/codegen/gen-python.py >/dev/null
+        uv run python contracts/codegen/gen-python.py --out backend/_generated >/dev/null
+        uv run python contracts/codegen/gen-python.py >/dev/null
         cd contracts && node codegen/gen-types.mjs >/dev/null && cd ..
         cp contracts/_generated/sse-events.ts frontend/src/contracts/sse-events.ts
         if ! git diff --exit-code --quiet -- backend/_generated contracts/_generated frontend/src/contracts; then
@@ -430,54 +407,38 @@ tasks:
           exit 1
         fi
 
-  publish:check:
-    desc: Pre-publication gate for flipping a repo private -> public (full-history audits + OSS surface checks)
-    cmds:
-      - bash .tooling/local-ci/publish-check.sh
+  # ===========================================================================
+  # VS Code の拡張 (= vscode/)
+  # ===========================================================================
 
-  docs:check:
-    desc: Verify template docs conventions (task names / tree diagrams / conflict markers vs reality)
+  vscode:build:
+    desc: Build the VS Code extension (= vscode/dist/)
     cmds:
-      - bash .tooling/local-ci/docs-check.sh
+      - cd vscode && pnpm install --frozen-lockfile
+      - cd vscode && pnpm run build
 
-  doctor:
-    desc: Full diagnostic — toolchain floor + hooks/machine armament in one pass
+  vscode:test:
+    desc: Type check and unit tests of the VS Code extension (= no editor window opens)
     cmds:
-      - bash .tooling/local-ci/doctor.sh
-      - if [ -f "$HOME/.git-hooks/doctor.sh" ]; then bash "$HOME/.git-hooks/doctor.sh"; else echo "guard-dispatcher not armed on this machine (machine-wide hooks missing)"; fi
+      - cd vscode && pnpm install --frozen-lockfile
+      - cd vscode && pnpm run typecheck
+      - cd vscode && pnpm test
 
-  lint:versions:
-    desc: Detect downstream toolchain drift vs .tooling/versions.yaml truth
+  vscode:package:
+    desc: Package the VS Code extension (= vscode/claude-pwa-client.vsix, installed by hand)
     cmds:
-      - bash .tooling/local-ci/lint-versions.sh
+      - cd vscode && pnpm install --frozen-lockfile
+      - cd vscode && pnpm run package
 
   cli:install:
-    desc: Put the cpc command on PATH (= a link to bin/cpc in ~/.local/bin)
+    desc: Put the cpc and tabs commands on PATH (= links to bin/cpc and bin/tabs in ~/.local/bin)
     cmds:
       - mkdir -p "$HOME/.local/bin"
       - ln -sf "{{.ROOT_DIR}}/bin/cpc" "$HOME/.local/bin/cpc"
+      - ln -sf "{{.ROOT_DIR}}/bin/tabs" "$HOME/.local/bin/tabs"
       - |
         case ":$PATH:" in
-          *":$HOME/.local/bin:"*) echo "→ cpc is on PATH ($HOME/.local/bin/cpc)" ;;
-          *) echo "→ linked $HOME/.local/bin/cpc; add $HOME/.local/bin to PATH to run cpc" ;;
+          *":$HOME/.local/bin:"*) echo "→ cpc and tabs are on PATH ($HOME/.local/bin)" ;;
+          *) echo "→ linked cpc and tabs in $HOME/.local/bin; add it to PATH to run them" ;;
         esac
 
-  version:bump:
-    desc: Bump version in bump-targets.yaml + listed files (LEVEL=patch|minor|major, DRY_RUN=1 for plan-only)
-    cmds:
-      - LEVEL='{{.LEVEL | default "patch"}}' DRY_RUN='{{.DRY_RUN | default "0"}}' bash .tooling/local-ci/version-bump.sh
-
-  release:cut:
-    desc: Bump version + commit + tag + push (LEVEL=patch|minor|major, SKIP_PUSH=1 to keep local, DRY_RUN=1 for plan-only)
-    cmds:
-      - LEVEL='{{.LEVEL | default "patch"}}' SKIP_PUSH='{{.SKIP_PUSH | default "0"}}' DRY_RUN='{{.DRY_RUN | default "0"}}' bash .tooling/local-ci/release-cut.sh
-
-  pr:create:
-    desc: Create a GitHub PR with the title/body anon-scanned first (TITLE= BODY_FILE= [BASE=main], needs guard-dispatcher)
-    cmds:
-      - bash "$HOME/.git-hooks/scripts/pr-create.sh" --title "{{.TITLE}}" --body-file "{{.BODY_FILE}}" --base "{{.BASE | default "main"}}"
-
-  setup:branch-protection:
-    desc: Setup branch protection rules for the main branch
-    cmds:
-      - bash scripts/setup-branch-protection.sh

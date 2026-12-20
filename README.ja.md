@@ -26,30 +26,29 @@
   直上にバナーで抜粋表示 + push 通知。 数字 / Y-n / 矢印キーのボタンでターミナル画面を
   開かずワンタップ返信
 - **Proactive 自動配信**: `Monitor` / `cron` / `ScheduleWakeup` 等で agent 自発の turn を即時表示
-- **サブエージェント / ワークフロー閲覧**: `Task` / `Workflow` の transcript を専用パネルで閲覧
 - **通知センター自動同期**: PWA 復帰時に OS 通知 / バッジ / backend 未読カウンタを同期
 - **ファイルプレビュー**: パスをタップして Markdown + 50+ 言語シンタックスハイライト表示。 画像 (png / jpg / gif / webp) も同じプレビューで開き、 ピンチ / Ctrl・⌘ + ホイール / ダブルタップで拡大
+- **パスは Mac のアプリで開く**: Mac・PC の画面で返事やメモのパスを押すと、 backend が動いている Mac で、 Finder でダブルクリックした時と同じに開く。 フォルダは Finder、 file は既定のアプリ。 Markdown はプレビューのままで、 走らせる物はフォルダの中で選ぶだけ。 iPhone は全部プレビュー ([docs/reference/documents.md](docs/reference/documents.md))
 - **本文が横に動かない Markdown**: ファイルプレビューとメモでは、 文は画面の幅で折り返し、 本文全体が横に動くことはない。 コードブロックは行の形を保ってブロックの中で横に送り、 表はマスの中を単語の切れ目で折り返して、 それでも入らない時は表の中で横に送る (= GitHub と同じ描き方)。 ピンチ / Ctrl・⌘ + ホイールで字の大きさが変わって行が組み直されるので、 縮めると幅の広いブロックも多く入る。 大きさは両方で共通で、 端末ごとに覚え、 会話一覧の ⚙ (= 設定) からも 10% 刻みで変えられる
 - **ファイルツリー + お気に入り**: ⋯ メニューからツリー閲覧、 ☆ でお気に入り登録 + 1 タップ移動。 一覧はホスト側に持つので、 どの端末で開いても同じ一覧になり、 ブラウザが保存領域を消しても残る。 エージェントは環境変数 `PWA_FAVORITES` が指す file に 1 行足すだけで登録できる
-- **タブごとのメモ**: 📋 ボタンで、 そのタブの下書きのメモを開く。 markdown のファイルと同じ描き方で、 長くても畳まない。 段落の改行と空白は書いたとおりに残るので、 1 行ずつ打った箇条や罫線で描いた木も崩れない。 書いてある path はタップで開け、 その場で編集できる。 そのタブのエージェントも同じ file に書ける (= path は環境変数 `PWA_NOTE`) ので、 「メモに抜き出しておいて」 が通る。 メモはタブを消すと消える
+- **タブごとのメモ**: 📋 ボタンで、 そのタブの下書きのメモを開く。 markdown のファイルと同じ描き方で、 長くても畳まない。 段落の改行と空白は書いたとおりに残るので、 1 行ずつ打った箇条や罫線で描いた木も崩れない。 書いてある path はタップで開け、 その場で編集できる。 そのタブのエージェントも同じ file に書ける (= path は環境変数 `PWA_NOTE`) ので、 「メモに抜き出しておいて」 が通る。 メモの file はそのタブのエージェントの folder の中 (= `pages/<タブの id>/memo.md`。 タブが働く階層の folder の下) に置かれ、 タブを消しても残る
+- **HTML はブラウザで開く**: 返事・メモ・ファイルの木・お気に入りで `.html` の path をタップすると、 スクリプトが動く形で OS の既定のブラウザに開く。 `/file/view/…` から配るので、 HTML が相対 path で読む画像・スクリプト・CSS もそのまま読める。 `page_origin` に書いた folder のページは、 代わりに専用の port から普通のページとして開き、 `localStorage` に残した物が次に開いた時も残る (= `docs/reference/config.md`)。 iPhone の app では iPhone の既定のブラウザに開き、 ホーム画面の PWA では Safari に開く (= PWA には既定のブラウザへ渡す口が無いため)。 返事の中の web のリンク (と、 タップした web の画像) も、 iPhone の app では既定のブラウザに、 ホーム画面の PWA では Safari に開き、 app や PWA の中の閲覧の画面には開かない。 資料 (pdf・Office・tif)・画像・Markdown・コードはいつも client の中で開く。 別の道具や、 ブラウザで開いたページのリンクが新しいタブで開いた時も、 そのタブは client の画面になり、 file はプレビューで開く
 - **画像 / テキスト添付**: マルチパート送信 + 履歴永続化
 - **打った分だけ伸びる入力欄**: 入力欄は打った分だけ伸びて 3 行で止まり、 そこから先は中でスクロールする (= 上の返事を読みながら打てる高さに留める)。 3 行を超えると上端の縁に小さな開閉の印が出て (= 印のための場所は取らない)、 6 行まで伸ばせる。 送信すると元の大きさに戻る
 - **長い返答の折りたたみ**: 4,000 文字を超える返答はプレビューに畳まれ、 タップでその場に展開する。 畳んだ状態でも展開後も markdown のまま描画されるので書式が崩れない。 プレビューはコードフェンスの外の
+- **返事の中のグラフと図**: ```` ```chart ```` のコードブロック (横棒か折れ線。 カンマ区切りの値を数行) と ```` ```svg ```` のコードブロックは、 返事の中でそのまま図になり、 ボタンで元の文に戻せる。 SVG は画像としてだけ出すので、 中の物は何も動かず、 何も読み込まれない。 図の元の文は、 長い返答の折りたたみの長さに数えない ([docs/reference/figures.md](docs/reference/figures.md))
   ブロック境界で切るため、 表やコードブロックが途中で切れることはない
-- **ツール実行の inline 表示**: Bash / Edit / Write 等の全ツール呼び出しが会話内に折りたたみ行で並び、 タップで入力と結果まで展開できる。 サブエージェント実行中は現在動いてる sub-tool 名も行内表示
-- **ステータスバー**: モデル / 5h・7d rate limit (リセット時刻付き) / context 使用率を常時表示。 プランモード / 残予算はセッションからデータが取れた時に表示
+- **設定と違う言語の文は畳む**: Claude Code の `language` (= その口座の `settings.json`) が日本語で、 返事の一部が英語の地の文の時、 画面はそれを閉じた 1 行に畳み (= タップで開く)、 声・小窓・push 通知はその文を飛ばす。 日本語の返事の中の code・引用・名前はそのまま出る。 そういう文を設定の言語で言い直させる hook と組み合わせると、 届くのは言い直した返事だけになる
+- **ツール実行の inline 表示**: Bash / Edit / Write 等の全ツール呼び出しが会話内に折りたたみ行で並び、 タップで入力と結果まで展開できる
+- **ステータスバー**: モデル / 5h・7d rate limit (プランに在る枠だけ、 リセット時刻付き) / context 使用率を常時表示。 プランモード / 残予算はセッションからデータが取れた時に表示
 - **会話のフォーク**: 任意メッセージから新タブで分岐、 親 ・ 子をドロワーで階層表示
 - **メッセージ履歴永続化**: lz-string で圧縮して localStorage に保存
-- **マルチアカウント**: `accounts` 設定で個人 / 会社等を切り替え。 進行中の会話を ⋯ メニューから別アカウントで継続することもできる。 勤務先支給のアカウントと自分のアカウント、 のように**元々別の主体に属するアカウント**の使い分けを想定しており、 1 人が上限回避のために複数の個人契約を回す使い方は想定外 (詳細は [docs/reference/config.md](docs/reference/config.md))
+- **マルチアカウント**: `accounts` 設定で個人 / 会社等を切り替え。 ⋯ メニューから、 同じタブのまま会話を別アカウントへ移して続けることもできる。 勤務先支給のアカウントと自分のアカウント、 のように**元々別の主体に属するアカウント**の使い分けを想定しており、 1 人が上限回避のために複数の個人契約を回す使い方は想定外 (詳細は [docs/reference/config.md](docs/reference/config.md))
 
 ### 追加機能 (任意セットアップ)
 
-- **デスクトップ画面共有**: [Sunshine](https://github.com/LizardByte/Sunshine) +
-  [moonlight-web-stream](https://github.com/MrCreativ3001/moonlight-web-stream) 経由でホスト機
-  デスクトップを PWA 内に映してタッチ遠隔操作する。 詳細は
-  [docs/setup/path-b-screenshare.md](docs/setup/path-b-screenshare.md)
 - **拡張**: 自作の Web アプリを上部バー右端の 🧩 から開き、 チャットの上に帯で出す。 アプリは別プロセスで
-  動かし、 Tailscale Serve 経由で載せる。 開いている間もチャット入力欄は使え、 畳んでもアプリは
+  動かし、 Tailscale Serve の別の port (= 別の origin) に載せる。 開いている間もチャット入力欄は使え、 畳んでもアプリは
   動き続ける。 詳細は [docs/setup/extensions.md](docs/setup/extensions.md)
 
 ## アーキテクチャ
@@ -62,9 +61,7 @@
        │                    ├─▶ │   │   subprocess     │
        │                    │   │   └ Web Push (VAPID) │
    ホーム画面追加で             │   │                      │
-   standalone 起動           │   │ moonlight-web-stream │ ← 任意
-                            │   │   └ Sunshine         │ ← 任意
-                            │   └──────────────────────┘
+   standalone 起動           │   └──────────────────────┘
                             │              ↕ Tailscale
                             └──────────────┘
 ```
@@ -86,8 +83,10 @@
   - クラウド認証: `~/.aws/`、 `~/.gnupg/`、 `~/.docker/`、 `~/.kube/`、 `~/.config/gh/`、 `~/.netrc`
   - シェル init / 履歴: `~/.zshrc` / `~/.zshenv` / `~/.zprofile` / `~/.bashrc` / `~/.bash_profile` / `~/.profile` / `~/.zsh_history` / `~/.bash_history`
   - 拡張子全般: `*.pem` / `*.key` / `*.p12` / `*.pfx`
+- **`/file/view` はページを sandbox で配る**: どの応答にも `Content-Security-Policy: sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads` と `connect-src 'none'` が付く。 ページは backend と別の origin で動き、 backend にもほかの host にも通信できず、 画像・スクリプト・CSS はこの backend の物だけを読む。 リンクは新しいタブとダウンロードまで普通のページと同じに開く。 ページが読む file は、 HOME 配下で同じ deny list に当たらない物を、 拡張子 (= HTML / CSS / JS / JSON / 画像 / フォント / 音声 / 動画) で選び、 1 file 50 MB まで。 リンクで開いた file はそのブラウザで見せ、 ほかの拡張子は中身が文字なら文字、 文字でなければダウンロードにする
+- **`page_origin` は 1 つの folder を sandbox なしで配る**: 書いた時だけ動く。 その folder の file を `127.0.0.1` の専用の port から、 `/file/view` と同じ CSP から `sandbox` だけを外して配る。 folder のページは backend と別の 1 つの origin を共有するので `localStorage` が残り、 backend にもほかの host にも通信できず、 画像・スクリプト・CSS はその port の物だけを読む。 fetch が届くのはその port の 2 つだけ。 ページの folder とその下の file (= 横の目次が folder のトップページを読める) と、 保存箱 (= `/.store/<ページの path>`) で、 保存箱にはページごとに JSON を 1 つ置け、 どのブラウザ・どの端末から開いても同じ物を読める。 中のページを信頼できる folder を指定する
 - **`/hooks/event` は localhost のみ受付**: claude CLI hook は loopback 前提
-- **Markdown レンダラの URL は react-markdown 標準 sanitizer 経由**: `javascript:` / `data:` 等の危険スキームをブロック (内部 `cpc-file://` のみ pass-through)
+- **Markdown レンダラの URL は react-markdown 標準 sanitizer 経由**: `javascript:` / `data:` 等の危険スキームをブロック (内部 `cpc-file://` と、 Slack のアプリへ渡す `slack://` のみ pass-through)
 - **Web Push の subscription / VAPID 鍵は `backend/secrets/` / `backend/data/` の JSON に保存** (= gitignored、 詳細は `docs/reference/data-schemas.md`)
 
 WebSocket (`/ws/pty/{sid}`, `/views/ws`, `/jsonl/stream/{sid}`) や `/sessions/*` HTTP は認証なしで tailnet ACL に委ねている。 公開 / multi-tenant 化する場合は別途 middleware 認証が必要。
@@ -98,10 +97,9 @@ WebSocket (`/ws/pty/{sid}`, `/views/ws`, `/jsonl/stream/{sid}`) や `/sessions/*
 
 利用者向け動線は `task` コマンドに統一済 (= [go-task](https://taskfile.dev) 必須、 macOS は `brew install go-task/tap/go-task`)。 `task --list` で全 task 一覧。 `task setup` は `~/.claude/settings.json` / shell rc 等の user-global 設定は変更しない (= 既存設定への意図しない上書き回避)。 下記前提 4 点は利用者側で対応。
 
-2 段階構成:
+セットアップの手引き:
 
 - **Path A** (= チャット + 通知のみ): [docs/setup/path-a-chat.md](docs/setup/path-a-chat.md)
-- **Path B** (= 上記 + デスクトップ画面共有): [docs/setup/path-b-screenshare.md](docs/setup/path-b-screenshare.md)
 - **Windows (WSL2)** の場合: [docs/setup/windows-wsl.md](docs/setup/windows-wsl.md)
 
 ### 前提 (= 詰まりやすい 4 点、 task setup の前に潰す)
@@ -117,7 +115,7 @@ WebSocket (`/ws/pty/{sid}`, `/views/ws`, `/jsonl/stream/{sid}`) や `/sessions/*
 git clone https://github.com/Synforger/claude-pwa-client.git
 cd claude-pwa-client
 
-# 1. 全 setup 1 発 (= conda env / pip / npm / config / VAPID / git hooks)
+# 1. 全 setup 1 発 (= uv sync / pnpm install / config / VAPID / git hooks)
 task setup
 # → backend/config.json を編集 (= agents / claude_path / accounts)
 
@@ -148,7 +146,7 @@ LaunchAgent KeepAlive で自動起動するはずなので、 まず `task statu
 
 ## 設定ファイル
 
-`backend/config.json` の骨格 (`backend/config.example.json` から複製):
+`backend/config.json` の骨格 (`configs/config.example.json` から複製):
 
 ```json
 {
@@ -177,13 +175,13 @@ LaunchAgent KeepAlive で自動起動するはずなので、 まず `task statu
 ## Troubleshooting
 
 代表的なつまずきポイントと復旧手順は [docs/troubleshooting/troubleshoot.md](docs/troubleshooting/troubleshoot.md) に集約
-(Chromium 系の HTTPS 証明書エラー、 Sunshine encoder hang、 moonlight ペアリング破損、
+(Chromium 系の HTTPS 証明書エラー、 Sunshine encoder hang、
 `__pycache__` import 事故、 PWA bundle 更新の流れ、 セッション終了後の claude_sid 復旧、 等)。
 
 ## ドキュメント
 
 - 利用者向けガイドの目次: [docs/README.md](docs/README.md)
-- セットアップ手順: [docs/setup/path-a-chat.md](docs/setup/path-a-chat.md) (Path A、 macOS / Linux 最短) / [docs/setup/path-b-screenshare.md](docs/setup/path-b-screenshare.md) (画面共有を足す) / [docs/setup/windows-wsl.md](docs/setup/windows-wsl.md) (Windows)
+- セットアップ手順: [docs/setup/path-a-chat.md](docs/setup/path-a-chat.md) (Path A、 macOS / Linux 最短) / [docs/setup/windows-wsl.md](docs/setup/windows-wsl.md) (Windows)
 - 困ったとき: [docs/troubleshooting/troubleshoot.md](docs/troubleshooting/troubleshoot.md)
 - 設定リファレンス: [docs/reference/config.md](docs/reference/config.md)
 
@@ -195,12 +193,8 @@ Apache License 2.0 (`LICENSE` / `NOTICE` 参照)。
 
 依存 OSS の license audit (2026-06-29): backend Python deps + frontend npm production deps は全て **permissive** (MIT / BSD / Apache-2.0 / ISC / MPL-2.0 weak copyleft / PSF / CC0-1.0)、 strong copyleft (GPL / AGPL / LGPL / SSPL) はゼロ。 全 dependency の per-package listing + license summary は [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) 参照。
 
-Sunshine / moonlight-web-stream は GPL-3.0 だが、 本リポジトリはこれらをバンドル / リンクせず、 別プロセスとして起動し HTTP / WebRTC 経由で連携するため GPL copyleft は波及しない (= FSF GPL FAQ「プロセス分離は通常 derivative work には当たらない」 に依拠)。 とくに moonlight-web-stream は PWA frontend が `<iframe src="/moonlight/">` で読み込むだけで、 ユーザが個別に build / 別プロセス起動した web server を Tailscale Serve でリバプロするだけ (= 本リポは source / binary を含まない、 iframe は separate document context = aggregation であり derivative work でない)。 端末側 Moonlight client (= iOS / Android / PC native アプリ) は本リポの経路に居ない (= PWA はブラウザ完結で moonlight-web-stream のみ使用)。
-
 派生物では `NOTICE` を保持し、 改変した主要ファイルにその旨を明記すること (Apache-2.0 §4)。 依存追加 / 削除 / version bump 時は `task gen-notices` で `THIRD_PARTY_NOTICES.md` を再生成。
 
 ## 謝辞
 
 - [Claude Code](https://docs.claude.com/en/docs/claude-code) — Anthropic 公式 CLI
-- [Sunshine](https://github.com/LizardByte/Sunshine) — 自己ホスト型ゲームストリームサーバ
-- [moonlight-web-stream](https://github.com/MrCreativ3001/moonlight-web-stream) — Sunshine をブラウザ WebRTC で受ける bridge

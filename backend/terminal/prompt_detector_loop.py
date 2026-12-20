@@ -24,9 +24,10 @@ from __future__ import annotations
 import asyncio
 import logging
 
-from backend.core.push import broadcast_push
+from backend.permission_window import window_hold, window_screen, window_state
+from backend.push.push import broadcast_push, notification_title_for
 from backend.observability.metrics import metrics
-from backend.state import (
+from backend._common.state import (
     jsonl_event_broadcaster,
     sessions_meta,
     sessions_overview,
@@ -67,6 +68,11 @@ IDLE_POLL_INTERVAL_SEC: float = 2.0
 
 # sid → 次に poll してよい loop 時刻。 無い sid は即 poll 対象。
 _next_poll_at: dict[str, float] = {}
+
+
+def _due_sessions(sids: list[str], next_poll_at: dict[str, float], now: float) -> list[str]:
+    """今回 poll する sid (= 次 poll 時刻に達したもの。 時刻の無い sid は即 poll) を、 sids の順で返す (= pure、 test 対象)。"""
+    return [sid for sid in sids if now >= next_poll_at.get(sid, 0.0)]
 
 
 def _poll_interval_for(state: DetectorState | None) -> float:
@@ -147,6 +153,15 @@ def note_user_input(session_id: str) -> None:
     _next_poll_at.pop(session_id, None)
 
 
+def note_turn_ended(session_id: str) -> None:
+    """The tab's turn ended (= its `Stop` hook): forget that the spinner was alive. A spinner line the screen still shows
+    for a moment has the same elapsed seconds as at the last look, and would otherwise count as alive for three more seconds
+    from the last change; the next turn's spinner counts up, so it is seen at the first look."""
+    state = _detector_states.get(session_id)
+    if state is not None:
+        state.last_spinner_change_at = float("-inf")
+
+
 def _build_event(sid: str, verdict: Verdict) -> dict:
     # `type` field は既存の processStreamEvent 側と整合させる (= 他 event と同じ規約)。
     return {
@@ -197,6 +212,8 @@ async def _tick_one(
         _detector_states.pop(sid, None)
         _last_events.pop(sid, None)
         _next_poll_at.pop(sid, None)
+        window_state.forget_screen(sid)  # no pane: what the last look showed is gone
+        await window_hold.patrol(sid)    # no pane, no claude: what is kept for the tab cannot arrive
         return
 
     if alt is None:
@@ -224,6 +241,14 @@ async def _tick_one(
 
     prev_state = state.current_state
     verdict = analyze(snapshot, state, _config)
+    # What the screen shows (a window, the input box, neither) is read once here: the client's knowledge of the window and
+    # the messages kept for it follow it (= `window_state.note_screen`, `window_hold.patrol`).
+    await window_state.look(sid, window_screen.read_screen(tail))
+    if (shown := window_state.take_unpushed(sid)) is not None:
+        # One push for each window, when the screen first shows it: no hook decides (a hook can end in no window), and the
+        # text is the tool's name, not what it is asked to run.
+        asyncio.create_task(broadcast_push(f"承認待ち: {shown.tool_name}", notification_title_for(sid), sid))
+    await window_hold.patrol(sid)
 
     if not state.seeded:
         # 初回 tick: 既に「入力待ち」 状態で backend が起動しただけかもしれないので
@@ -262,6 +287,8 @@ async def _tick_one(
     # 元に戻る (= ACTIVE) 遷移では push しない。
     if state_transitioned:
         push_pair = _push_title_for(verdict)
+        if push_pair is not None and window_state.is_open(sid):
+            push_pair = None    # a permission window has its own push (= one per window)
         if push_pair is not None:
             title, body = push_pair
             # broadcast_push は async だが fire-and-forget (= loop を止めない)
@@ -300,16 +327,17 @@ async def prompt_detector_loop() -> None:
                     _detector_states.pop(stale, None)
                     _last_events.pop(stale, None)
                     _next_poll_at.pop(stale, None)
+                # 適応 poll: IDLE 継続中の sid は次 poll 時刻まで skip (= capture-pane subprocess を
+                # 撃たない)。 全 session が待ちの tick は、 下の一括取得も撃たない。
+                now = asyncio.get_running_loop().time()
+                due = _due_sessions(list(sessions_meta.keys()), _next_poll_at, now)
+                if not due:
+                    continue
                 # 存在 + alternate_on は全 session 一括 1 subprocess で先取り
                 # (= per-session の has-session + display-message を tick から消す)。
                 # None (= tmux 不在 / 失敗) は _tick_one の per-session fallback。
                 alt_map = await list_pane_alternate_states()
-                now = asyncio.get_running_loop().time()
-                for sid in list(sessions_meta.keys()):
-                    # 適応 poll: IDLE 継続中の sid はまだ次 poll 時刻でなければ skip
-                    # (= capture-pane subprocess を撃たない)。
-                    if now < _next_poll_at.get(sid, 0.0):
-                        continue
+                for sid in due:
                     try:
                         if alt_map is None:
                             await _tick_one(sid)

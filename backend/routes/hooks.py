@@ -24,16 +24,31 @@ from pathlib import Path
 from typing import Awaitable, Callable, Optional
 
 from fastapi import APIRouter, HTTPException, Request
+from fastapi.responses import PlainTextResponse
 
-from backend.config import AGENTS
-from backend.core.push import broadcast_push, notification_title_for
-import backend.core.jsonl_watcher as jsonl_watcher  # backend-F-40: 旧版は関数内 import で循環回避
+from backend._common.local_door import from_this_machine
+from backend.ask import turn_waiters
+from backend.speech.speech import VOICE_INPUT_MARK, VOICE_OPEN_CONTEXT
+from backend.push.push import broadcast_push, notification_title_for
+import backend.jsonl.jsonl_watcher as jsonl_watcher  # backend-F-40: 旧版は関数内 import で循環回避
 from backend.jsonl.session_status import (
     apply_immediate_stop as _apply_immediate_stop,
 )
-from backend.state import sessions_meta
-from backend.terminal import input_ready
-import backend.rollover as rollover
+from backend._common.busy_mark import lower_busy_at_stop, raise_busy_at_prompt
+from backend._common.prose_language import foreign_prose
+from backend._common.tab_landing import note_landed
+from backend._common.state import is_voice_open, session_language, sessions_meta
+from backend.terminal import input_ready, pty_discover
+from backend.terminal.prompt_detector_loop import note_turn_ended
+from backend.terminal.pty_discover import runs_inside_another_claude
+from backend.cli.claude_sessions import pid_of_conversation
+from backend.sleep.sleep_mark import clear_when_awake
+from backend.sleep.sleep_sensors import note_woken
+import backend.rollover.rollover as rollover
+from backend.cache_warm import warm_mark, warm_patrol
+from backend.cache_warm.warm_envelope import is_warm_prompt
+from backend.permission_window import window_state
+from backend.permission_window.window_table import PLAN_TOOL, QUESTION_TOOL
 
 # backend-F-40 注記: jsonl_watcher は hooks を import しない (= confirm_bind → _save_bindings
 # のみ、 hook 経路と無関係) ので module-level import で循環しない。 旧版は防御的に関数内
@@ -89,26 +104,48 @@ def _truncate(text: str, limit: int = 140) -> str:
     return text[:limit] + "…"
 
 
-@router.post("/hooks/event")
-async def hooks_event(request: Request) -> dict:
+@router.post("/hooks/event", response_model=None)
+async def hooks_event(request: Request) -> dict | PlainTextResponse:
+    """claude CLI の hook の受け口 (= 中身は `_hooks_event`)。
+
+    query `reply=text` の時は、 agent へ渡す文 (= 結果の `context`。 無ければ空) だけを素の文で返す。 hook の command
+    が curl の出力をそのまま流せば、 claude はそれをその turn の文脈に足す (= UserPromptSubmit の hook の stdout)。
+    """
+    result = await _hooks_event(request)
+    if request.query_params.get("reply") == "text":
+        return PlainTextResponse(result.get("context", ""))
+    return result
+
+
+def _started_inside_the_tabs_claude(claude_sid: str | None) -> bool:
+    """Whether the claude of `claude_sid` runs under another claude. False when its record or process cannot be read
+    (= it is bound, as before)."""
+    pid = pid_of_conversation(claude_sid) if claude_sid else None
+    return pid is not None and runs_inside_another_claude(pid)
+
+
+async def _hooks_event(request: Request) -> dict:
     """claude CLI が hook で叩いてくる JSON を受けて Web Push に変換する。
 
     対応イベント (= 初期実装):
         - Stop: turn 完了。 payload.output を通知本文に
         - Notification: 通知ダイアログ系。 payload.message を通知本文に
-        - UserPromptSubmit: turn 開始。 自動の入れ替えの見張りを起こす (= `backend/rollover.py`)
+        - UserPromptSubmit: turn 開始。 自動の入れ替えの見張りを起こす (= `backend/rollover/rollover.py`)。 会話が開いているのに
+          頭に声で聞いている印の無い turn (= 別のタブからの連絡・自動の入れ替え・裏の作業の知らせ) には、 そう伝える
+          1 行を `context` に返す
     その他のイベントは受信ログだけ残して 200 OK を返す (= claude の hook を
     詰まらせない、 後で対応イベントを増やしていく)。
 
     セキュリティ: 本 endpoint は claude CLI の `~/.claude/settings.json` hook が
     `http://localhost:8765/hooks/event` を叩く前提。 tailnet 経由で偽 hook を投げると
-    JSONL bind を任意ファイルに書き換えられる経路があるため、 接続元を localhost に限定。
+    JSONL bind を任意ファイルに書き換えられる経路があるため、 この機械の program からだけ受ける
+    (= `tailscale serve` が流した要求は断る)。
     """
-    client_host = request.client.host if request.client else None
-    # "testclient" は starlette TestClient のデフォルト host (= 単体テスト用、 外部から
-    # この値で到達するクライアントは存在しない)。 production の安全性には影響しない。
-    if client_host not in ("127.0.0.1", "::1", "localhost", "testclient"):
-        logger.warning("hooks/event rejected: non-local client=%s", client_host)
+    # The address alone is not enough: `tailscale serve` hands tailnet requests on from localhost
+    # (`_common.local_door`).
+    if not from_this_machine(request):
+        logger.warning("hooks/event rejected: client=%s forwarded=%s",
+                       request.client.host if request.client else None, request.headers.get("x-forwarded-for"))
         raise HTTPException(status_code=403, detail="hooks accepted only from localhost")
     try:
         payload = await request.json()
@@ -136,6 +173,12 @@ async def hooks_event(request: Request) -> dict:
     # (= Desktop App 公式と PWA の取り違えを構造的に不可能にする)。
     bound_path = None
     if pwa_sid_hdr and transcript and pwa_sid_hdr in sessions_meta:
+        if await asyncio.to_thread(_started_inside_the_tabs_claude, claude_sid):
+            # A claude a tool of the tab's own claude started (= `claude -p` in a Bash call) carries the tab's PWA_SID
+            # too. It is not the tab's conversation: binding it would put the tab on that conversation.
+            logger.info("hooks/event from a claude inside the tab's claude, not bound: event=%s pwa_sid=%s claude_sid=%s cwd=%s",
+                        event, pwa_sid_hdr, claude_sid, cwd)
+            return {"ok": True, "ignored": "inside_another_claude"}
         bound_path = jsonl_watcher.confirm_bind(pwa_sid_hdr, claude_sid or "", transcript)
 
     # SessionStart: PWA タブ起動時に発火する確定 binding 経路。 PWA spawn 時に tmux
@@ -268,6 +311,19 @@ async def _handle_session_start(ctx: HookContext) -> dict:
     # claude 本体が起動を通知した = このタブへの打鍵を解禁する。 restart 直後の窓で
     # 送信を待たせている側がここで起きる (= `backend/terminal/input_ready.py`)。
     input_ready.mark_ready(ctx.pwa_sid_hdr)
+    # A new conversation has none of the windows of the one before it.
+    window_state.close_all(ctx.pwa_sid_hdr, "session_start")
+    # An ask that cleared, resumed or branched the conversation types its text once the new one is open (`backend/ask/`).
+    turn_waiters.conversation_opened(ctx.pwa_sid_hdr, ctx.claude_sid)
+    # A conversation was just opened in the tab (= also `/resume` inside a running claude, which starts no process):
+    # its quiet time starts over, or an old conversation reopened by hand would be put to sleep within a minute.
+    note_woken(ctx.pwa_sid_hdr)
+    # The claude that started is awake, so the sleep mark of the tab comes off now and not at the patrol's next look.
+    # It is not in `mark_ready`, which a failed start and a re-attach call too.
+    await _clear_sleep_mark(ctx)
+    # A claude may start after the backend stopped looking for it, or replace the one it saw, so the tier
+    # (= what the list and the memo follow) is read again from the claude that just started.
+    asyncio.create_task(pty_discover.refresh_tier(ctx.pwa_sid_hdr))
     logger.info(
         "SessionStart bound: pwa_sid=%s source=%s claude_sid=%s -> %s",
         ctx.pwa_sid_hdr, source, ctx.claude_sid,
@@ -275,6 +331,17 @@ async def _handle_session_start(ctx: HookContext) -> dict:
     )
     return {"ok": ctx.bound_path is not None, "pwa_sid": ctx.pwa_sid_hdr,
             "bound": str(ctx.bound_path) if ctx.bound_path else None}
+
+
+async def _clear_sleep_mark(ctx: HookContext) -> None:
+    """Take the sleep mark off the tab of a SessionStart; a failure is logged and does not break the hook's answer."""
+    meta = sessions_meta.get(ctx.pwa_sid_hdr)
+    if meta is None:
+        return
+    try:
+        await clear_when_awake(meta, bound_claude_sid=ctx.claude_sid)
+    except Exception:
+        logger.exception("SessionStart: the sleep mark was not taken off: pwa_sid=%s", ctx.pwa_sid_hdr)
 
 
 async def _handle_stop(ctx: HookContext) -> dict:
@@ -288,7 +355,28 @@ async def _handle_stop(ctx: HookContext) -> dict:
     # turn 完了の即時化 (= backend-F-12)。 mutate 経路は session_status 1 本に絞る。
     assert ctx.pwa_session_id is not None  # dispatcher が解決済
     _apply_immediate_stop(ctx.pwa_session_id)
+    # The tab is not working any more, whether or not the record's watcher and the screen's spinner have caught up: an ask
+    # that answers now is followed by the next one at once. Before the ask's wait ends (= below), so the answer finds it so.
+    if lower_busy_at_stop(ctx.pwa_session_id):
+        note_turn_ended(ctx.pwa_session_id)
+    # A turn that ended has no window open.
+    window_state.close_all(ctx.pwa_session_id, "stop")
+    # An ask waiting on this tab takes the turn's last answer as it is (= before the push's checks).
+    turn_waiters.turn_ended(ctx.pwa_session_id, body_raw, ctx.claude_sid)
     rollover.turn_ended(ctx.pwa_session_id)
+    # The turn of a warm the client typed rings nothing: it only kept the cache warm (= its cost goes to the log).
+    warmed_at = warm_mark.remove(ctx.pwa_session_id)
+    if warmed_at is not None:
+        asyncio.create_task(warm_patrol.note_answered(ctx.pwa_session_id, warmed_at))
+    else:
+        # The tab landed (= what the conversation list orders its folder by); a warm's turn is no landing.
+        note_landed(ctx.pwa_session_id)
+    # 設定した言語でない地の文は、 画面と同じく通知にも出さない (= 言い直させる hook が在れば、
+    # 言い直した返事の turn 完了で改めて届く)。
+    if warmed_at is not None:
+        return {"ok": True, "pushed": None, "held": "cache_warm"}
+    if foreign_prose(body_raw, session_language(ctx.pwa_session_id)):
+        return {"ok": True, "pushed": None, "held": "foreign_prose"}
     # fire-and-forget: webpush 送信は数百 ms かかる場合があるので hook の curl を待たせない。
     asyncio.create_task(broadcast_push(body, ctx.title, ctx.pwa_session_id))
     return {"ok": True, "pushed": "Stop"}
@@ -299,7 +387,18 @@ async def _handle_user_prompt_submit(ctx: HookContext) -> dict:
     入れ替えの見張りを待たずに起こす (= 見回りの間に終わる短い推論でも、 割合を超えていれば頼める)。"""
     assert ctx.pwa_session_id is not None
     rollover.turn_started(ctx.pwa_session_id)
-    return {"ok": True, "observed": "UserPromptSubmit"}
+    # The pair of the `Stop` that lowers the mark: the one that arrives last wins.
+    raise_busy_at_prompt(ctx.pwa_session_id)
+    result = {"ok": True, "observed": "UserPromptSubmit"}
+    # 人の発話は、 会話が開いていれば送信口が印を付けている。 印の無い turn は人の発話ではないので、 返事が声で
+    # 聞かれる事をここで伝える (= agent は 🔊 も 🎙 も見えない)
+    prompt = ctx.payload.get("prompt")
+    # A prompt that is not the warm makes the turn the operator's or a message's: it rings and marks as any other.
+    if not is_warm_prompt(prompt):
+        warm_mark.remove(ctx.pwa_session_id)
+    if is_voice_open(ctx.pwa_session_id) and not (isinstance(prompt, str) and prompt.startswith(VOICE_INPUT_MARK)):
+        result["context"] = VOICE_OPEN_CONTEXT
+    return result
 
 
 async def _handle_notification(ctx: HookContext) -> dict:
@@ -312,9 +411,41 @@ async def _handle_notification(ctx: HookContext) -> dict:
         return {"ok": True, "ignored": "generic_waiting"}
     body = _truncate(message)
     assert ctx.pwa_session_id is not None
+    if window_state.is_open(ctx.pwa_session_id):
+        # The window has its own push (= one per window, from its `PermissionRequest`): this one would be a second.
+        return {"ok": True, "ignored": "permission_window"}
     asyncio.create_task(broadcast_push(body, ctx.title, ctx.pwa_session_id))
     return {"ok": True, "pushed": "Notification"}
 
+
+async def _handle_permission_request(ctx: HookContext) -> dict:
+    """PermissionRequest: Claude Code is about to show a permission window (or a question, or a plan to approve). The hook
+    answers nothing, so the window stays Claude's own: this keeps the tool's whole input for the screen to show
+    (`permission_window/window_state.py`). It is no evidence that a window is open (a hook can end in no window at all: the
+    screen says that, and the push is sent when the screen first shows the window) and is taken only from the tab whose
+    conversation the claude is in (the tab's id in the header is the one the conversation is bound to). A question and a
+    plan approval have a screen of their own: they are noted, not shown, so that the window of one is known for what it is
+    before the record holds its call."""
+    assert ctx.pwa_session_id is not None
+    tool_name = ctx.payload.get("tool_name") or ""
+    if ctx.pwa_sid_hdr != ctx.pwa_session_id:
+        logger.warning("PermissionRequest ignored: the tab in the header is not the one the conversation is bound to "
+                       "header=%s bound=%s", ctx.pwa_sid_hdr, ctx.pwa_session_id)
+        return {"ok": True, "ignored": "not_this_tabs_conversation"}
+    if tool_name in CHOICE_TOOLS:
+        window_state.note_choice_hook(ctx.pwa_session_id, tool_name)
+        return {"ok": True, "observed": tool_name}
+    await window_state.prepare(ctx.pwa_session_id)
+    tool_input = ctx.payload.get("tool_input")
+    window = window_state.open_window(ctx.pwa_session_id, tool_name, tool_input if isinstance(tool_input, dict) else {},
+                                      ctx.payload.get("prompt_id"))
+    if window is None:
+        return {"ok": True, "ignored": "already_resolved"}
+    return {"ok": True, "kept": "PermissionRequest", "window": window.number}
+
+
+# The tools whose window is the screen's own (a plan to approve, a question to answer): recorded, never shown as a permission.
+CHOICE_TOOLS = frozenset({QUESTION_TOOL, PLAN_TOOL})
 
 HOOK_HANDLERS: dict[str, _HookSpec] = {
     "PreToolUse": _HookSpec(handler=_handle_pre_tool_use, needs_pwa_session=False),
@@ -322,4 +453,5 @@ HOOK_HANDLERS: dict[str, _HookSpec] = {
     "Stop": _HookSpec(handler=_handle_stop, needs_pwa_session=True),
     "UserPromptSubmit": _HookSpec(handler=_handle_user_prompt_submit, needs_pwa_session=True),
     "Notification": _HookSpec(handler=_handle_notification, needs_pwa_session=True),
+    "PermissionRequest": _HookSpec(handler=_handle_permission_request, needs_pwa_session=True),
 }

@@ -3,7 +3,7 @@
  * Regenerate: cd contracts && npm run codegen:types
  */
 
-export const SSE_EVENTS_SCHEMA_VERSION = "1.1" as const
+export const SSE_EVENTS_SCHEMA_VERSION = "1.2" as const
 
 /** tool_result を含む user 行 (= 既存 tool_use への結果紐付け専用、 表示バブルは作らない) */
 export interface UserEvent {
@@ -16,6 +16,8 @@ export interface UserEvent {
     /** raw JSONL content list (= tool_result block 含む) */
     content: unknown[]
   }
+  /** epoch ms of the row's timestamp (= the end time of the tool calls whose results the row holds; null when the row has none) */
+  ts?: number | null
 }
 
 /** ユーザ発話 (= claude が JSONL の user 行に書いた瞬間) */
@@ -39,7 +41,7 @@ export interface UserMessageEvent {
   send_id?: string | null
 }
 
-/** claude 応答 (= text / thinking / tool_use ブロック含む) */
+/** claude 応答 (= text / held_text / thinking / tool_use ブロック含む) */
 export interface AssistantEvent {
   type: "assistant"
   sid: string
@@ -47,9 +49,9 @@ export interface AssistantEvent {
   uuid: string
   corr_id: string
   message: {
-    /** text / thinking / tool_use ブロック list */
+    /** text / held_text / thinking / tool_use ブロック list */
     content: ({
-        type?: "text" | "thinking" | "tool_use"
+        type?: "text" | "held_text" | "thinking" | "tool_use"
       } & Record<string, unknown>)[]
   } & Record<string, unknown>
   parentUuid?: string | null
@@ -98,6 +100,7 @@ export interface AskUserQuestionEvent {
 export interface TaskNotificationEvent {
   type: "task_notification"
   sid: string
+  /** the notice's key (= task id + hash of its text), the same from the queue-operation row and the user row Claude Code writes for one notice, so that the screen shows it once */
   uuid: string
   corr_id: string
   taskId: string
@@ -269,10 +272,30 @@ export interface PromptStateEvent {
   key_requires_enter?: boolean
 }
 
+/** stream のつなぎ直しの流し直しが、 画面の位置まで届かなかった印 (= 画面を閉じている間に書かれた行が窓の上限を超えた)。 画面は cache を捨てて履歴を取り直す */
+export interface HistoryRefetchEvent {
+  type: "history_refetch"
+  /** session id (= 配送 envelope が注入) */
+  sid: string
+  /** W3C trace_id 頭 8 文字 (= 配送 envelope が注入) */
+  corr_id: string
+}
 
-export type AnySseEvent = UserEvent | UserMessageEvent | AssistantEvent | ResultEvent | AskUserQuestionEvent | TaskNotificationEvent | SystemEvent | SystemErrorEvent | HookErrorEvent | SystemNoteEvent | AttachmentEvent | BudgetEvent | ModeEvent | PermissionModeEvent | TurnDurationEvent | StopHookSummaryEvent | AwaySummaryEvent | PromptStateEvent
+/** 画面から送った発話を、 起動中のタブのために預かって後で打ったが、 Claude が受け取らなかった印。 画面はその送信の吹き出しを届いていない形にし、 文を入力欄へ戻す */
+export interface SendFailedEvent {
+  type: "send_failed"
+  /** session id */
+  sid: string
+  /** W3C trace_id 頭 8 文字 (= 配送 envelope が注入) */
+  corr_id: string
+  /** 画面が送信に付けた id (= Idempotency-Key) */
+  send_id: string
+}
 
 
-export const SSE_EVENT_TYPES = ["user", "user_message", "assistant", "result", "ask_user_question", "task_notification", "system", "system_error", "hook_error", "system_note", "attachment", "budget", "mode", "permission_mode", "turn_duration", "stop_hook_summary", "away_summary", "prompt_state"] as const
+export type AnySseEvent = UserEvent | UserMessageEvent | AssistantEvent | ResultEvent | AskUserQuestionEvent | TaskNotificationEvent | SystemEvent | SystemErrorEvent | HookErrorEvent | SystemNoteEvent | AttachmentEvent | BudgetEvent | ModeEvent | PermissionModeEvent | TurnDurationEvent | StopHookSummaryEvent | AwaySummaryEvent | PromptStateEvent | HistoryRefetchEvent | SendFailedEvent
+
+
+export const SSE_EVENT_TYPES = ["user", "user_message", "assistant", "result", "ask_user_question", "task_notification", "system", "system_error", "hook_error", "system_note", "attachment", "budget", "mode", "permission_mode", "turn_duration", "stop_hook_summary", "away_summary", "prompt_state", "history_refetch", "send_failed"] as const
 
 export type SseEventType = typeof SSE_EVENT_TYPES[number]

@@ -1,6 +1,7 @@
 import { useRef } from 'react'
-import { generateId } from '../../utils/id.js'
+import { generateId } from '../../_common/id.js'
 import { isStaleFor } from './replayGuard.js'
+import { earlierPos } from './messagePos.js'
 
 // SSE で飛んでくる細切れの assistant 更新 (text / thinking / tool_use) を、
 // 150ms に 1 回だけ React state にコミットするためのバッファ (= 旧 rAF 方式は
@@ -18,7 +19,7 @@ import { isStaleFor } from './replayGuard.js'
 // - resetBuf(sid)              : 新規ターン / reconnect 開始時の初期化
 //
 function emptyBuf() {
-  return { text: null, thinking: null, newTools: [], needsNewBubble: false, uuid: null, dirty: false }
+  return { text: null, thinking: null, held: null, newTools: [], needsNewBubble: false, uuid: null, dirty: false }
 }
 
 // messages 全長から uuid 一致 bubble を探す (= 末尾から逆走査で早期 return)。 見つから
@@ -64,17 +65,21 @@ export function useStreamBuffer({ setMessages }) {
     const snap = {
       text: buf.text,
       thinking: buf.thinking,
+      held: buf.held ?? null,
       newTools: [...buf.newTools],
       needsNewBubble: buf.needsNewBubble,
       uuid: buf.uuid,
       ts: buf.ts ?? null,
+      pos: buf.pos,
     }
     buf.text = null
     buf.thinking = null
+    buf.held = null
     buf.newTools = []
     buf.needsNewBubble = false
     buf.uuid = null
     buf.ts = null
+    buf.pos = undefined
     buf.dirty = false
 
     setMessages(prev => {
@@ -95,6 +100,7 @@ export function useStreamBuffer({ setMessages }) {
         && last.streaming
         && !last.text
         && !last.thinking
+        && !last.held
         && (!last.tools || last.tools.length === 0)
         && !last.askUserQuestion
         && !isStaleFor(snap.ts, last.createdAt ?? last.ts)
@@ -117,14 +123,22 @@ export function useStreamBuffer({ setMessages }) {
             const existingTools = existing.tools || []
             const existingIds = new Set(existingTools.map(t => t.id))
             const addedTools = (snap.newTools || []).filter(t => !existingIds.has(t.id))
+            // 記録を読み直した frame は、 時刻を持たない古い cache の tool に呼び出しの時刻を足す
+            const startedAt = new Map((snap.newTools || []).filter(t => typeof t.ts === 'number').map(t => [t.id, t.ts]))
+            const needsTime = (t) => typeof t.ts !== 'number' && startedAt.has(t.id)
+            const timedTools = existingTools.some(needsTime)
+              ? existingTools.map(t => (needsTime(t) ? { ...t, ts: startedAt.get(t.id) } : t))
+              : existingTools
             msgs[existIdx] = {
               ...existing,
               // text / thinking は frame ごとに完全形で来るので、 非空なら新値、 空なら既存維持
               text: snap.text || existing.text || '',
               thinking: snap.thinking || existing.thinking || null,
-              tools: addedTools.length > 0 ? [...existingTools, ...addedTools] : existingTools,
+              held: snap.held || existing.held || null,
+              tools: addedTools.length > 0 ? [...timedTools, ...addedTools] : timedTools,
               streaming: existing.streaming,
               ts: existing.ts ?? snap.ts ?? null,
+              pos: earlierPos(existing.pos, snap.pos),
             }
             return { ...prev, [sid]: msgs }
           }
@@ -137,8 +151,10 @@ export function useStreamBuffer({ setMessages }) {
             uuid: snap.uuid || last.uuid,
             text: snap.text || '',
             thinking: snap.thinking || null,
+            held: snap.held || null,
             tools: [...(snap.newTools || [])],
             ts: snap.ts ?? last.ts ?? null,
+            pos: snap.pos,
           }
           return { ...prev, [sid]: msgs }
         }
@@ -148,9 +164,11 @@ export function useStreamBuffer({ setMessages }) {
           role: 'agent',
           text: snap.text || '',
           thinking: snap.thinking || null,
+          held: snap.held || null,
           tools: [...(snap.newTools || [])],
           streaming: true,
           ts: snap.ts ?? null,
+          pos: snap.pos,
         }]}
       }
 

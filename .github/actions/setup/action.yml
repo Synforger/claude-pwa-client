@@ -1,0 +1,37 @@
+# This repository's preparation for `task ci`: the tools and dependencies the gates need. The workflow
+# .github/workflows/ci.yml calls it after checking out the repository and installing go-task. The file is
+# the repository's own; the template adds it only when it is missing. Pin an action by its commit SHA.
+name: Set up
+description: Install uv, and pnpm and node when the change runs a node tool (frontend/, contracts/, vscode/)
+
+inputs:
+  node:
+    description: "`auto` sets up node and pnpm only when the change runs a node tool (the gates); `always` sets them up and picks no tests (the end-to-end run, which builds the screen and drives a browser)"
+    required: false
+    default: auto
+
+runs:
+  using: composite
+  steps:
+    # uv provides the Python of .python-version; `task ci` installs the node dependencies from the lockfiles
+    # (install:frontend and install:contracts).
+    - uses: astral-sh/setup-uv@37802adc94f370d6bfd71619e3f0bf239e1f3b78 # v7
+    # The tests are picked here, once, with the system's python3, so that a change that runs no node tool (a backend change
+    # alone) leaves node and pnpm out; `task ci` uses this plan (TEST_PLAN_SHARED) instead of picking it again. It reads
+    # TEST_SELECT and TEST_BASE from the env of ci.yml's gates job, as `task ci` does, and `task ci` stops naming both
+    # values if they ever differ from what this step read (run_tests.py load_shared_plan).
+    - id: plan
+      if: inputs.node == 'auto'
+      shell: bash
+      run: |
+        python3 -m scripts.ci.run_tests plan --share
+        echo "TEST_PLAN_SHARED=true" >> "$GITHUB_ENV"
+        echo "node=$(python3 -m scripts.ci.node_tools node)" >> "$GITHUB_OUTPUT"
+    - if: inputs.node == 'always' || steps.plan.outputs.node == 'true'
+      uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      with:
+        version: 11
+    - if: inputs.node == 'always' || steps.plan.outputs.node == 'true'
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+      with:
+        node-version: '24'

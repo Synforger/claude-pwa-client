@@ -5,7 +5,7 @@
 // 全部 backend の中の会話 (= backend/voice_call/) に任せる。 ブラウザで開いた画面には BackgroundVoice が無く、
 // ここは使わない (= 画面の中で判定する会話のまま)。
 
-import { API_BASE } from '../../constants.js'
+import { API_BASE } from '../../_common/constants.js'
 
 // app の中なら BackgroundVoice の口、 ブラウザなら null。
 export function nativeVoice() {
@@ -20,6 +20,12 @@ export function callUrl(sid, volume = 1, speech = true) {
   url.searchParams.set('volume', String(volume))
   if (!speech) url.searchParams.set('speech', '0')
   return url.href
+}
+
+// 電話の口の URL から、 そのタブの id を取り出す (= callUrl の逆。 形が違えば null)
+function callSid(url) {
+  const found = /\/sessions\/([^/]+)\/voice\/call(?:\?|$)/.exec(typeof url === 'string' ? url : '')
+  return found ? decodeURIComponent(found[1]) : null
 }
 
 // app の会話を 1 本だけ持つ (= app の部品も backend の会話も、 1 本ずつ)。
@@ -44,6 +50,17 @@ export function createNativeCall({ plugin, onState, onMic = () => {} }) {
     // 古い版の app は、 声の入 / 切と小窓で表示の口を持たない (= 呼ぶと「関数ではない」 で落ちる)
     get canSetSpeech() { return typeof plugin.setSpeech === 'function' },
     get canShowPicture() { return typeof plugin.showPicture === 'function' },
+    // app が持っている通話 (= 画面が読み込み直されても、 app は通話を持ち続ける)。 そのタブを今の通話として引き取り、
+    // { sid, mic, speech } を返す (= 通話していない / 古い版の app なら null)
+    async adopt() {
+      if (typeof plugin.status !== 'function') return null
+      const { url, mic, speech } = (await plugin.status()) || {}
+      const sid = callSid(url)
+      if (!sid) return null
+      listen()
+      current = sid
+      return { sid, mic: mic !== false, speech: speech !== false }
+    },
     async start(sid, { mic, volume = 1, speech = true }) {
       listen()
       current = sid

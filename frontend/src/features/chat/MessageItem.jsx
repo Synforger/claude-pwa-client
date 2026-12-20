@@ -1,33 +1,21 @@
 import { memo, useEffect, useMemo, useState } from 'react'
-import MessageRenderer from './MessageRenderer.jsx'
+import MessageRenderer, { isOversizedMessage } from './MessageRenderer.jsx'
+import LinkCards from './linkCards/LinkCards.jsx'
 import { hideMarks, hideVoiceInputMark } from '../voice/index.js'
+import { hideIdeLine } from '../ide/ideLine.js'
 import AskUserQuestionBubble from '../ask-user-question/AskUserQuestionBubble.jsx'
 import AttachedImages from '../attachments/AttachedImages.jsx'
-import { getEntry as getMessageEntry } from '../../registry/messageRegistry.js'
-import { formatToolResultContent, formatDuration, formatModelName, formatTokens } from '../../utils/format.js'
-import { diffLines, compactDiff } from '../../utils/diff.js'
-import { apiFetch } from '../../utils/api.js'
+import { getEntry as getMessageEntry } from '../../core/messageRegistry.js'
+import { formatToolResultContent, formatDuration, formatModelName, formatTokens } from '../../_common/format.js'
+import { diffLines, compactDiff } from '../../_common/diff.js'
+import { apiFetch } from '../../_common/api.js'
+import { TOOL_RESULT_DISPLAY_CHARS } from '../../_common/constants.js'
 import { useT } from '../../i18n/t.js'
-import { parseAgentMessage, parseRollover } from './agentMessage.js'
+import {
+  noticeLabel, noticeSentence, parseAgentMessage, parseClientNotice, parseInterrupt, parseRollover, parseTabOpen,
+} from './agentMessage.js'
+import ToolSeconds from './ToolSeconds.jsx'
 import './MessageItem.css'
-
-const RESULT_PREVIEW_CHARS = 800
-
-// 🧩 タップ時に「どこを開くか」 のスコープ記述子を作る。
-//   - Task     : input.description が subagent meta.description と一致 → その agent transcript
-//   - Workflow : tool_result の "Task ID: <taskId>" が manifest.taskId と一致 → その run
-// 引き当てキーが取れなければ null (= パネルをスコープ無しで開く)。
-function subagentFocus(t) {
-  if (t.name === 'Task' && t.subagentDescription) {
-    return { kind: 'agentDesc', value: t.subagentDescription }
-  }
-  if (t.name === 'Workflow' && t.result) {
-    const text = formatToolResultContent(t.result.content) || ''
-    const m = text.match(/Task ID:\s*(\S+)/)
-    if (m) return { kind: 'workflowTaskId', value: m[1] }
-  }
-  return null
-}
 
 // Grep / Glob の結果本文をパスリンク化する。
 // Grep content mode: "path:line:content" / files_with_matches: "path"
@@ -313,13 +301,59 @@ function MetaLine({ meta, streaming, trailing }) {
   )
 }
 
-const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentTool, runningSubagents, onOpenSubagents, onFork, isLast, voiceMarks }) {
-  // 表示する文。 agent の文からは言い方の印を (= 声を持つ agent のタブだけ)、 人の文からは声で聞いている印を
-  // 外す (= 印が付くのは 🔊 を持つタブだけ。 印の一覧を書かない声の設定でも外れるよう、 一覧には頼らない)。
-  // 記録とコピーの文は msg.text のまま。
+// 別のタブから届いた伝言の吹き出し。 既定は「送り主 + 本文の頭の 1 行」 だけに畳み、
+// 1 行を押すと操作者の発話の引用と本文が開く。 開閉はこの吹き出しの中だけで持ち、 保存しない。
+function firstFilledLine(text) {
+  const line = text.split('\n').find((l) => l.trim() !== '')
+  return line ? line.trim() : ''
+}
+
+function FoldedRelayed({ relayed, onOpenFile }) {
+  const t = useT()
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="relayed-block">
+      <div className="relayed-from" data-testid="relayed-from">{t('chat.relayed_from', { name: relayed.from })}</div>
+      {/* 畳んだ 1 行は、 連絡の 1 行 (.relayed-line-link) と同じ形と色にする */}
+      <button type="button" className="relayed-line-link relayed-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="relayed-toggle">
+        {!open && <span className="relayed-head" data-testid="relayed-head">{firstFilledLine(relayed.text)}</span>}
+        <span className="relayed-mark" aria-hidden="true">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && (
+        <span className="bubble">
+          {relayed.operatorSaid && (
+            <blockquote className="relayed-operator" data-testid="relayed-operator">
+              <span className="relayed-operator-label">{t('chat.relayed_operator_said')}</span>
+              {relayed.operatorSaid}
+            </blockquote>
+          )}
+          <MessageRenderer text={relayed.text} onOpenFile={onOpenFile} streaming={false} />
+        </span>
+      )}
+    </div>
+  )
+}
+
+// The body of an agent's reply: the bubble and the link cards under it. Cards show once the reply is written, and a
+// reply large enough to fall back to plain text is not parsed for them.
+function AgentReply({ text, onOpenFile, live }) {
+  return (
+    <>
+      <span className="bubble">
+        <MessageRenderer text={text} onOpenFile={onOpenFile} streaming={live} math />
+      </span>
+      {!live && !isOversizedMessage(text) && <LinkCards text={text} />}
+    </>
+  )
+}
+
+const MessageItem = memo(function MessageItem({ msg, onOpenFile, onFork, isLast, voiceMarks }) {
+  // 表示する文。 agent の文からは言い方の印を (= 声を持つ agent のタブだけ)、 人の文からは声で聞いている印と
+  // VS Code の場所の 1 行を外す (= 印が付くのは 🔊 を持つタブだけ。 印の一覧を書かない声の設定でも外れるよう、
+  // 一覧には頼らない)。 記録とコピーの文は msg.text のまま。
   const shownText = useMemo(() => {
     if (msg.role === 'agent') return hideMarks(msg.text, voiceMarks)
-    if (msg.role === 'user') return hideVoiceInputMark(msg.text)
+    if (msg.role === 'user') return hideIdeLine(hideVoiceInputMark(msg.text))
     return msg.text
   }, [msg.role, msg.text, voiceMarks])
   const t = useT()
@@ -335,6 +369,12 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
   const relayed = useMemo(() => (msg.role === 'user' ? parseAgentMessage(msg.text) : null), [msg.role, msg.text])
   // 自動の入れ替えの発話 (= 締めを頼む発話と、 起動し直した会話の最初の発話) も同じ user 行で届く。
   const rollover = useMemo(() => (msg.role === 'user' ? parseRollover(msg.text) : null), [msg.role, msg.text])
+  // backend が階層ごとに立てたタブの最初の発話も同じ user 行で届く。
+  const tabOpen = useMemo(() => (msg.role === 'user' ? parseTabOpen(msg.text) : null), [msg.role, msg.text])
+  // 口座を移した時と、 上限が戻った時に backend が打つ連絡も同じ user 行で届く。
+  const notice = useMemo(() => (msg.role === 'user' ? parseClientNotice(msg.text) : null), [msg.role, msg.text])
+  // The mark of an interrupted turn is a user row too.
+  const interrupt = useMemo(() => (msg.role === 'user' ? parseInterrupt(msg.text) : null), [msg.role, msg.text])
   // system kind は messageRegistry に「fromEvent + Render」 ペアで集約しており、
   // ここでは generic lookup で表示コンポーネントを引くだけ (= F-04 consumer)。
   // 新しい system kind を増やす時は messageRegistry に Render を 1 個足すだけで配線完了、
@@ -364,6 +404,7 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
     live &&
     !msg.text &&
     !msg.thinking &&
+    !msg.held &&
     !msg.askUserQuestion &&
     !(msg.tools && msg.tools.length > 0)
   ) {
@@ -397,7 +438,7 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
 
   return (
     <div
-      className={`message ${msg.role}${relayed || rollover ? ' relayed' : ''}`}
+      className={`message ${msg.role}${relayed || rollover || tabOpen || notice || interrupt ? ' relayed' : ''}`}
       data-testid={`message-bubble-${msg.role}`}
       data-cpc-role={msg.role}
       data-cpc-uuid={msg.uuid || ''}
@@ -420,7 +461,7 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
             </span>
           )}
         </div>
-      ) : msg.role === 'agent' && (msg.tools?.length > 0 || msg.thinking || msg.askUserQuestion) ? (
+      ) : msg.role === 'agent' && (msg.tools?.length > 0 || msg.thinking || msg.held || msg.askUserQuestion) ? (
         <div className="agent-block">
           {msg.thinking && (
             <details className="thinking-block" open>
@@ -430,15 +471,18 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
               <pre className="thinking-text">{msg.thinking.trimEnd()}</pre>
             </details>
           )}
+          {/* 設定した言語でない地の文 (= backend の held_text)。 閉じたまま出し、 押した時だけ読める */}
+          {msg.held && (
+            <details className="thinking-block held-block" data-testid="held-prose">
+              <summary>{t('chat.heldProse')}</summary>
+              <pre className="thinking-text">{msg.held.trimEnd()}</pre>
+            </details>
+          )}
           {/* 2026-06-22: 旧実装は tools → text 順だったが、 claude の実応答は
               「説明テキスト → Bash 等の tool 実行」 の流れが大半。 順序逆転で「Bash の後に
               そのことを説明するメッセージが出る」 ように見えるバグになっていた。 text を
               先に描画して実応答順に揃える。 */}
-          {msg.text && (
-            <span className="bubble">
-              <MessageRenderer text={shownText} onOpenFile={onOpenFile} streaming={live} />
-            </span>
-          )}
+          {msg.text && <AgentReply text={shownText} onOpenFile={onOpenFile} live={live} />}
           {msg.tools?.length > 0 && (
             <div className="tool-log">
               {msg.tools.map((tool) => {
@@ -449,7 +493,7 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
                 const resultChars = typeof tool.result?.full_chars === 'number'
                   ? tool.result.full_chars
                   : (resultText?.length ?? 0)
-                const truncated = resultText && (resultChars > RESULT_PREVIEW_CHARS)
+                const truncated = resultText && (resultChars > TOOL_RESULT_DISPLAY_CHARS)
                 const hasDiff = !!tool.diffInput
                 // Read はパスが summary に出てるので input の echo は冗長。tool-input-full は描画しない
                 const showInputFull = !hasDiff && tool.name !== 'Read' && tool.shortLabel && tool.shortLabel !== tool.label
@@ -474,26 +518,7 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
                       {resultText && showResult && (
                         <span className="tool-meta"> · {t('tool.chars', { n: resultChars })}</span>
                       )}
-                      {/* Task tool が進行中 (= result 未受信) でかつ status.subagent が active なら、
-                          subagent 内で今動いてる sub-tool 名を inline 併記する。 これで「Task が
-                          何をやってるか」 が普通の tool 行として観察可能 (= ActivityBar 撤去の代替)。 */}
-                      {tool.name === 'Task' && !tool.result && activeSubagentTool && (
-                        <span className="tool-meta"> · ↳ {activeSubagentTool}</span>
-                      )}
-                      {/* Task / Workflow は子エージェントを生やす。 タイムライン上のこの地点から
-                          🧩 (= サブエージェント一覧) へ飛べるようにする (= 「どこで分岐したか」 を
-                          残しつつ、 中身は専用パネルで深掘り)。 details の開閉とは別操作にするため
-                          preventDefault + stopPropagation。 */}
-                      {(tool.name === 'Task' || tool.name === 'Workflow') && onOpenSubagents && (
-                        <button
-                          type="button"
-                          className="tool-open-subagents"
-                          onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpenSubagents(subagentFocus(t)) }}
-                          title={t('message.tool.open_subagents')}
-                        >
-                          🤖{(!tool.result || (runningSubagents && t.subagentDescription && runningSubagents.has(t.subagentDescription))) && <span className="tool-running-dot" />}
-                        </button>
-                      )}
+                      <ToolSeconds tool={tool} running={live} />
                     </summary>
                     {hasMore && (
                       <div className="tool-body">
@@ -503,7 +528,7 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
                           <pre className="tool-input-full">{tool.label}</pre>
                         )}
                         {showResult && (() => {
-                          const shown = truncated ? resultText.slice(0, RESULT_PREVIEW_CHARS) + t('message.tool.result_truncated_suffix') : resultText
+                          const shown = truncated ? resultText.slice(0, TOOL_RESULT_DISPLAY_CHARS) + t('message.tool.result_truncated_suffix') : resultText
                           const errorClass = tool.result.is_error ? 'is-error' : ''
                           if ((tool.name === 'Grep' || tool.name === 'Glob') && !tool.result.is_error) {
                             return <LinkifiedResult text={shown} onOpenFile={onOpenFile} errorClass={errorClass} />
@@ -533,27 +558,12 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
         </div>
       ) : msg.role === 'agent' ? (
         <div className="agent-block">
-          {msg.text && (
-            <span className="bubble">
-              <MessageRenderer text={shownText} onOpenFile={onOpenFile} streaming={live} />
-            </span>
-          )}
+          {msg.text && <AgentReply text={shownText} onOpenFile={onOpenFile} live={live} />}
           <StopReasonChip meta={msg.meta} streaming={live} />
           <MetaLine meta={msg.meta} streaming={live} trailing={agentForkBtn} />
         </div>
       ) : relayed ? (
-        <div className="relayed-block">
-          <div className="relayed-from" data-testid="relayed-from">{t('chat.relayed_from', { name: relayed.from })}</div>
-          <span className="bubble">
-            {relayed.operatorSaid && (
-              <blockquote className="relayed-operator" data-testid="relayed-operator">
-                <span className="relayed-operator-label">{t('chat.relayed_operator_said')}</span>
-                {relayed.operatorSaid}
-              </blockquote>
-            )}
-            <MessageRenderer text={relayed.text} onOpenFile={onOpenFile} streaming={false} />
-          </span>
-        </div>
+        <FoldedRelayed relayed={relayed} onOpenFile={onOpenFile} />
       ) : rollover ? (
         <div className="relayed-block">
           <div className="relayed-from" data-testid="rollover-label">
@@ -568,6 +578,28 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
             )}
           </span>
         </div>
+      ) : tabOpen ? (
+        <div className="relayed-block">
+          <div className="relayed-from" data-testid="tab-open-label">{t('chat.tab_open')}</div>
+          <span className="bubble" data-testid="tab-open-body">{tabOpen.tier ?? '?'}</span>
+        </div>
+      ) : notice ? (
+        <div className="relayed-block">
+          <div className="relayed-from" data-testid="client-notice-label">
+            {noticeLabel(notice, t)}
+          </div>
+          <span className="bubble" data-testid="client-notice-body">
+            {noticeSentence(notice, t) ?? (
+              <MessageRenderer text={notice.text} onOpenFile={onOpenFile} streaming={false} />
+            )}
+          </span>
+        </div>
+      ) : interrupt ? (
+        <div className="relayed-block">
+          <span className="bubble" data-testid="interrupt-line">
+            {t(interrupt.duringTool ? 'chat.interrupted_tool' : 'chat.interrupted')}
+          </span>
+        </div>
       ) : (
         <span className="bubble">
           <MessageRenderer text={shownText} onOpenFile={onOpenFile} streaming={live} />
@@ -575,6 +607,9 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
       )}
       {/* 送信失敗 (= backend で JSONL user 行 +1 を確認できず、 再送 1 回も届かなかった)
           の表示。 text は input box に復元されているのでユーザは送り直せる。 */}
+      {msg.role === 'user' && msg.heldByWindow && !msg.uuid && !msg.sendFailed && (
+        <div className="held-by-window-note" role="status">{t('chat.held_by_window')}</div>
+      )}
       {msg.role === 'user' && msg.sendFailed && (
         <div className="send-failed-note" style={{ color: '#c0392b', fontSize: '0.85em', marginTop: 4 }}>
           ⚠ Not delivered to claude — text restored in the input box
@@ -585,17 +620,12 @@ const MessageItem = memo(function MessageItem({ msg, onOpenFile, activeSubagentT
 }, areEqual)
 
 // custom equality (= 2026-06-23 perf sweep)。 default shallow と同等の比較を明示し、
-// 将来 props 追加時の memo skip 漏れを抑える。 activeSubagentTool は subagent ライブ表示で
-// streaming 中ですら ほぼ不変 (= tool 切替時のみ変化) なので、 ここで早期 skip すれば
-// MessageRenderer の markdown 再 parse を全件抑えられる。 msg 参照 + callback 参照 + 軸 props
-// のみ比較。 onFork は activeSid 切替時にしか変わらないので参照比較で十分。
+// 将来 props 追加時の memo skip 漏れを抑える。 msg 参照 + callback 参照 + 軸 props のみ比較すれば、
+// MessageRenderer の markdown 再 parse を全件抑えられる。 onFork は activeSid 切替時にしか変わらないので参照比較で十分。
 function areEqual(prev, next) {
   return (
     prev.msg === next.msg
     && prev.onOpenFile === next.onOpenFile
-    && prev.activeSubagentTool === next.activeSubagentTool
-    && prev.runningSubagents === next.runningSubagents
-    && prev.onOpenSubagents === next.onOpenSubagents
     && prev.onFork === next.onFork
     && prev.voiceMarks === next.voiceMarks
     // isLast は「進行中か」 の導出元。 落とすと、 新しい bubble が来て末尾でなく

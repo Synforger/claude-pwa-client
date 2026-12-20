@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
-import { apiFetch } from '../../utils/api.js'
-import { useOutsideClick } from '../../hooks/useOutsideClick.js'
+import { apiFetch } from '../../_common/api.js'
+import { useOutsideClick } from '../../_common/useOutsideClick.js'
 import {
   subscribe as subscribeSessions,
   getSnapshot as getSessionsSnapshot,
-  setActiveId as storeSetActiveId,
-  clearUnreadDone,
+  selectTab,
 } from '../../state/sessions.js'
 import {
   subscribe as subscribeMessages,
@@ -21,13 +20,35 @@ import {
   setOverlay,
 } from '../../state/ui.js'
 import {
-  continueOnAccount,
+  changePin,
+  moveToAccount,
   createSession,
+  hasServerRows,
   renameSession,
+  setAccountPinned,
+  setChildAccount,
+  setListInOther,
   setNotifyMode,
 } from './useSessions.js'
 import { deriveSessionBadges } from '../push-notify/useSessionBadges.js'
-import { usePushSubscription } from '../push-notify/usePushSubscription.js'
+import { AccountPinMark, AccountPinMenuItem } from './AccountPin.jsx'
+import { TabAccountMenuItems } from './TabAccountMenuItems.jsx'
+import { useTabTierAccounts } from './useTabTierAccounts.js'
+import { keepMenuInReach } from './keepMenuInReach.js'
+import { OtherFolderMenuItem } from './OtherFolderMenuItem.jsx'
+import { PinMenuItems } from './PinMenuItems.jsx'
+import { TierCloseMenuItem } from './TierCloseMenuItem.jsx'
+import { TierCloseCard } from './TierCloseCard.jsx'
+import { orderFieldsOf } from './landingOrder.js'
+import { useHeldWhileTouching } from './useHeldWhileTouching.js'
+import { useDockedDrawer } from './useDockedDrawer.js'
+import { setDrawerOpen } from './dockedDrawerOpen.js'
+import { accountLabelOf, pinTargetOf, unpinTargetOf } from './sessionAccounts.js'
+import SameLoginNote from '../../_common/SameLoginNote.jsx'
+import { formatContext, isApiTab } from '../../_common/apiTab.js'
+import { childrenKey, loadOpened, toggleOpened } from './sessionTree.js'
+import { OTHER_FOLDER_KEY, folderTree, loadToggledFolders, toggleFolder } from './folderTree.js'
+import { sendTreeReport, treeReport } from './treeReport.js'
 import {
   TEXT_ZOOM_MAX,
   TEXT_ZOOM_MIN,
@@ -42,13 +63,9 @@ import {
   setLang,
 } from '../../state/locale.js'
 import { useT } from '../../i18n/t.js'
-import { hardRefreshAppShell } from '../../utils/appRefresh.js'
-import { runningBuildId } from '../../utils/appUpdate.js'
-import ConfirmDialog from '../../shared/ConfirmDialog.jsx'
+import { useOpenPermissionWindows } from '../permission-window/useOpenPermissionWindows.js'
+import { runningBuildId } from '../../_common/appUpdate.js'
 import './SessionDrawer.css'
-
-// backend の再起動後、 新しい backend が応答したかを問い合わせる間隔。
-const RESTART_POLL_MS = 1000
 
 // ⋯ メニューを押した時、 viewport 下端からどれくらい離れていれば「上方向に展開する」 と
 // 判定するか (= px)。 近すぎると下に展開した popup が画面外に出るので flip-up に切替。
@@ -58,7 +75,7 @@ const MENU_FLIP_UP_THRESHOLD_PX = 140
 // - 上部: 「+ 新規会話」 → agent を選ぶ → createSession
 // - リスト: 会話項目をタップで activeSession 切替、 ⋯ メニューでリネーム / 削除
 // - badges: pending(?)、 processing(●青)、 new(●赤) を項目右に表示
-// - ヘッダの ⋯ : ドロワー総合メニュー (通知 ON/OFF、 リセット等の PWA レベル設定)
+// - ヘッダの ⚙ : ドロワー総合メニュー (設定の画面を開く、 文字の大きさ、 言語)
 //
 // W2 Phase E-2 (= 2026-06-29): props 自己解決化。 OverlayHost が引数なしで lazy + Suspense で
 // render し、 本 component は state/sessions.js + state/messages.js + state/ephemeral.js +
@@ -67,6 +84,8 @@ const MENU_FLIP_UP_THRESHOLD_PX = 140
 export default function SessionDrawer() {
   // store 直接 subscribe (= sessions list / activeId / agents / sessionActivity / unreadDone)
   const sessionsSnap = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
+  // 承認の窓が開いているタブ (= 行に 🔐 を出す)
+  const permissionWindowSids = useOpenPermissionWindows()
   const messages = useSyncExternalStore(subscribeMessages, getMessagesSnapshot)
   const ephem = useSyncExternalStore(subscribeEphemeral, getEphemeralSnapshot)
   // メモと markdown のプレビューの字の大きさ (= 本文の上のピンチと同じ 1 つの値)
@@ -75,6 +94,8 @@ export default function SessionDrawer() {
   // ただし内部 effect (= popup 閉じる等) は本来の open prop と同じ意味付けで使うため、 別名で持つ。
   const uiSnap = useSyncExternalStore(subscribeUi, getUiSnapshot)
   const open = !!uiSnap.overlays.drawer
+  // On a wide screen with a mouse the list stays on the left: no curtain, and it stays after a tab is chosen (only ✕ and ☰ shut it)
+  const docked = useDockedDrawer()
   const currentLang = useSyncExternalStore(subscribeLocale, getLocaleSnapshot).lang
   const t = useT()
 
@@ -97,6 +118,12 @@ export default function SessionDrawer() {
     [sessions, sessionActivity]
   )
 
+  // The order of a folder follows when each tab landed and what the operator pinned. While a finger is on the list or it
+  // scrolls, the rows keep their places; what changed shows once it has been left alone for a second.
+  const listRef = useRef(null)
+  const liveOrder = useMemo(() => orderFieldsOf(sessions), [sessions])
+  const [order, showLiveOrder] = useHeldWhileTouching(liveOrder, listRef)
+
   // sessionBadges: AppShell の useSessionBadges が持つ副作用 (= POST seen / loading→flip /
   // localStorage 永続化 / boot settle) は AppShell 側で実行され続けるため、 ここでは派生のみ。
   const sids = useMemo(() => sortedSessions.map(s => s.id), [sortedSessions])
@@ -106,29 +133,23 @@ export default function SessionDrawer() {
   )
 
   // 各種 callback (= 旧 AppShell からの props を内蔵化)
-  const onClose = useCallback(() => setOverlay('drawer', false), [])
-  const onSelect = useCallback((sid) => {
-    storeSetActiveId(sid)
-    // markAsSeen 等価 (= 旧 selectSession の即時赤丸消し、 AppShell useSessionBadges の
-    // 150ms debounce useEffect より先に sync で落とす)
-    const cur = getSessionsSnapshot().unreadDone
-    if (cur[sid]) clearUnreadDone(sid)
-  }, [])
+  const onClose = useCallback(() => setDrawerOpen(false, { docked }), [docked])
+  // What follows choosing or making a tab, or opening settings: the overlay form shuts, the docked form stays open
+  const closeAfterAction = useCallback(() => { if (!docked) onClose() }, [docked, onClose])
+  const onSelect = selectTab
   const onCreate = useCallback((agentId, accountId) => createSession(agentId, accountId), [])
   const onRename = useCallback((id, title) => renameSession(id, title), [])
-  const onContinueOnAccount = useCallback((id, accountId) => continueOnAccount(id, accountId), [])
+  const onMoveToAccount = useCallback((id, accountId) => moveToAccount(id, accountId), [])
   const onSetNotifyMode = useCallback((id, mode) => setNotifyMode(id, mode), [])
+  const onSetAccountPinned = useCallback((id, pinned) => setAccountPinned(id, pinned), [])
+  const onSetListInOther = useCallback((id, inOther) => setListInOther(id, inOther), [])
+  // A pin is the operator's own change, so the list shows it at once instead of after the wait that follows a touch
+  const onChangePin = useCallback(async (id, action, folderKey) => {
+    if (await changePin(id, action, folderKey)) showLiveOrder()
+  }, [showLiveOrder])
   const onDelete = useCallback((sid) => setOverlay('confirmDelete', sid), [])
 
-  // Push 状態を本 component で直接 hook (= usePushSubscription)。 onCloseMenu は SessionDrawer
-  // の global メニューを閉じる callback を渡す。 mountEffects 未指定 (= default false) で
-  // 副作用 listener は AppEffects.jsx 側 1 instance に集約 (= J-2、 state/push.js singleton store
-  // 経由で state を共有)、 本 instance は subscribe + toggle 呼出のみ。
   const [globalMenuOpen, setGlobalMenuOpen] = useState(false)  // ヘッダ ⋯ の総合メニュー
-  const {
-    pushEnabled, pushBroken, pushBusy, pushAvailable, handleTogglePush,
-  } = usePushSubscription({ onCloseMenu: () => setGlobalMenuOpen(false) })
-  const onTogglePush = handleTogglePush
 
   const [agentPicker, setAgentPicker] = useState(false) // + ボタン押下後の agent 選択メニュー
   const [accounts, setAccounts] = useState([])
@@ -140,92 +161,11 @@ export default function SessionDrawer() {
   const [renameFor, setRenameFor] = useState(null)      // リネーム inline 編集中の session_id
   const [renameValue, setRenameValue] = useState('')
   const renameInputRef = useRef(null)
-  const [resetBusy, setResetBusy] = useState(false)
   const globalMenuRef = useRef(null)
-  const isLastSession = sessions.length <= 1
-  // リセット (= SW を新版に差し替え + cache 全消し + reload)。
-  // PWA 化すると Safari の cache クリア UI に届かなくなるための救済。
-  // localStorage / IndexedDB / 通知許可は触らない (= 状態は保持)。
-  // 注: registration.unregister() は紐づく PushSubscription を無効化する (W3C 仕様)。
-  // 過去にこれを呼んでいたため backend に古い endpoint が大量に残った。 update() で
-  // 新版 SW を install (= sw.js の skipWaiting + clients.claim で即時反映) して、
-  // 既存 PushSubscription は維持する。
-  const runningBuild = useMemo(() => runningBuildId(), [])
-  const handleReset = async () => {
-    setResetBusy(true)
-    // 刷新本体は utils/appRefresh.js (= vite:preloadError 自動復旧と共有の真値 1 箇所)。
-    await hardRefreshAppShell()
-  }
-  // global popup に出す項目があるか (= ⋯ ボタン自体の表示条件)。
-  // リセットは常時あるので、 ⋯ ボタンは常に表示される。
+  // The last Claude tab cannot be removed (an API tab is no tab to work in: it has no menu and is removed in the configuration)
+  const isLastSession = sessions.filter(s => !isApiTab(s)).length <= 1
+  // 総合メニュー (= ⚙) に出す項目は、 設定を開く・文字の大きさ・言語で、 常にあるので ⚙ は常に表示される。
   const hasGlobalMenuItems = true
-
-  // backend 再起動 (= backend が launchd に kickstart を頼む)。 出すのは backend が
-  // 再起動できると答えた時だけ (= launchd の job でない backend は止めたら戻らない)。
-  // 総合メニューを開くたびに問い合わせる (= 失敗は「出さない」 側に倒す)。
-  const [restartable, setRestartable] = useState(false)
-  const [restartConfirm, setRestartConfirm] = useState(false)
-  const [restartError, setRestartError] = useState('')
-  const [restarting, setRestarting] = useState(false)
-  // 再起動前の backend の起動時刻。 これと違う値が返ったら新しい backend が応答している。
-  const startedAtRef = useRef(null)
-  useEffect(() => {
-    if (!globalMenuOpen) return
-    const ctrl = new AbortController()
-    apiFetch('/backend/restartable', { signal: ctrl.signal })
-      .then(r => (r.ok ? r.json() : { restartable: false }))
-      .then(body => {
-        setRestartable(Boolean(body.restartable))
-        startedAtRef.current = body.started_at ?? null
-      })
-      .catch(() => setRestartable(false))
-    return () => ctrl.abort()
-  }, [globalMenuOpen])
-  const handleRestart = async () => {
-    setRestartConfirm(false)
-    setRestartError('')
-    try {
-      const r = await apiFetch('/backend/restart', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ confirm: true }),
-      })
-      if (!r.ok) {
-        const body = await r.json().catch(() => ({}))
-        setRestartError(body.detail || `HTTP ${r.status}`)
-        return
-      }
-    } catch (e) {
-      setRestartError(String(e?.message || e))
-      return
-    }
-    setRestarting(true)
-    // 新しい backend が応答するまで待ち、 アプリごと読み込み直す (= 「アプリを更新」 と同じ
-    // 刷新なので、 backend と一緒に入った新しい画面もここで拾う)。 戻らない間は帯が出たまま。
-    // 起動時刻を返さない backend からの入れ替えでは、 一度つながらなくなってから
-    // またつながったことを「戻った」 とする (= 止まる前の古い backend の応答と取り違えない)。
-    const before = startedAtRef.current
-    let wentDown = false
-    for (;;) {
-      await new Promise(resolve => setTimeout(resolve, RESTART_POLL_MS))
-      try {
-        const r = await apiFetch('/backend/restartable', { retry: 0 })
-        if (!r.ok) { wentDown = true; continue }
-        const body = await r.json()
-        if (before != null ? body.started_at !== before : wentDown) break
-      } catch {
-        wentDown = true // 止まっている間は接続できない。 そのまま待つ。
-      }
-    }
-    await hardRefreshAppShell()
-  }
-  // 失敗の理由はボタンの直下に出すので、 閉じたメニューを開き直す。
-  useEffect(() => {
-    if (restartError) setGlobalMenuOpen(true)
-  }, [restartError])
-  useEffect(() => {
-    if (!globalMenuOpen) setRestartError('')
-  }, [globalMenuOpen])
 
   useEffect(() => {
     if (renameFor && renameInputRef.current) {
@@ -310,7 +250,7 @@ export default function SessionDrawer() {
     setAgentPicker(false)
     setPickedAgent(null)
     onCreate(agentId, accountId)
-    onClose()
+    closeAfterAction()
   }
   // picker 画面に進んだ後 (= loading 中にタップした) で accounts fetch が完了し、 候補が
   // 0/1 件だった場合は account 選択を出さず自動で作成する (= race 救済)。 候補が複数なら
@@ -325,7 +265,7 @@ export default function SessionDrawer() {
   const handleSelect = (sid) => {
     if (renameFor) return // リネーム中は切替させない
     onSelect(sid)
-    onClose()
+    closeAfterAction()
   }
 
   const startRename = (sid, currentTitle) => {
@@ -342,38 +282,47 @@ export default function SessionDrawer() {
     setRenameFor(null)
   }
 
-  // フォークタブ (= parent_id を持つ) を親の直下にインデント表示する (= C 案)。 兄弟内の
   // account_id を持たない session が実際に動いている account (= backend が is_default で示す)。
   const defaultAccountId = useMemo(
     () => accounts.find(a => a.is_default)?.id || null,
     [accounts],
   )
 
-  // 並びは渡された順 (= created_at 降順) を保つ。 親が消えてる孤児はトップレベル扱い。
-  // F-38: sessions が変わった時だけ tree を組み直す (= 再 render 毎の object 構築を回避)。
-  const orderedSessions = useMemo(() => {
-    const idSet = new Set(sortedSessions.map(s => s.id))
-    const childrenByParent = {}
-    for (const s of sortedSessions) {
-      const key = (s.parent_id && idSet.has(s.parent_id)) ? s.parent_id : '__root__'
-      if (!childrenByParent[key]) childrenByParent[key] = []
-      childrenByParent[key].push(s)
-    }
-    const result = []
-    const walkTree = (list, depth) => {
-      for (const s of list) {
-        result.push({ session: s, depth })
-        if (childrenByParent[s.id]) walkTree(childrenByParent[s.id], depth + 1)
-      }
-    }
-    walkTree(childrenByParent['__root__'] || [], 0)
-    return result
-  }, [sortedSessions])
+  // What the open ⋯ menu needs of the table of accounts by tier (its tab's children's forced account, where unpinning goes).
+  const menuTierAccounts = useTabTierAccounts(menuFor, accounts.length > 1)
+
+  // Tabs sit in the folder of their tier, forks and child tabs under their parent; nothing below a folded
+  // folder or parent is shown (= `folderTree.js`). F-38: rebuilt only when the tabs, badges or folds change.
+  const [openedSessions, setOpenedSessions] = useState(loadOpened)
+  const [toggledFolders, setToggledFolders] = useState(loadToggledFolders)
+  const orderedSessions = useMemo(
+    () => folderTree(sortedSessions, { agents, toggledFolders, openedSessions, badges: sessionBadges, order }),
+    [sortedSessions, agents, toggledFolders, openedSessions, sessionBadges, order],
+  )
+  // 畳む印の列は、 畳める行が 1 つでも在る時だけ空ける (= 無ければ題の位置を今までと変えない)
+  const hasTree = orderedSessions.some(row => row.kind === 'folder' || row.tierHead || row.children > 0)
+
+  // 開くたびに、 木の組み上がりを記録へ 1 行 (= treeReport.js)。 開いた時の 1 回だけで、 開いている間の
+  // 変化では送らない
+  // The report for the page coming back to the front is sent by useSessions.
+  const treeRef = useRef({ sortedSessions, orderedSessions, agentCount: agents.length })
+  treeRef.current = { sortedSessions, orderedSessions, agentCount: agents.length }
+  useEffect(() => {
+    if (!open) return
+    const tree = treeRef.current
+    sendTreeReport(treeReport({
+      build: runningBuildId(),
+      sessions: tree.sortedSessions,
+      rows: tree.orderedSessions,
+      agentCount: tree.agentCount,
+      serverAnswered: hasServerRows(),
+    }))
+  }, [open])
 
   return (
     <>
-      {open && <div className="drawer-overlay" onClick={onClose} />}
-      <aside className={`drawer ${open ? 'open' : ''}`} data-testid="session-drawer">
+      {open && !docked && <div className="drawer-overlay" onClick={onClose} />}
+      <aside className={`drawer ${open ? 'open' : ''}${docked ? ' docked' : ''}`} data-testid="session-drawer">
         <div className="drawer-header">
           <span className="drawer-title">{t('drawer.title')}</span>
           <div className="drawer-header-actions" ref={globalMenuRef}>
@@ -389,46 +338,16 @@ export default function SessionDrawer() {
                 {'\u2699\uFE0E'}
               </button>
             )}
-            <button className="drawer-close" onClick={onClose} aria-label={t('drawer.close')}>×</button>
+            <button className="drawer-close" onClick={onClose} aria-label={t('drawer.close')} data-testid="drawer-close">×</button>
             {globalMenuOpen && hasGlobalMenuItems && (
               <div className="drawer-global-popup" onClick={e => e.stopPropagation()}>
-                {pushAvailable && onTogglePush && (
-                  <button
-                    onClick={() => { setGlobalMenuOpen(false); onTogglePush() }}
-                    disabled={pushBusy}
-                  >
-                    {pushEnabled
-                      ? t('drawer.push.on')
-                      : pushBroken
-                        ? t('drawer.push.broken')
-                        : t('drawer.push.off')}
-                  </button>
-                )}
+                {/* 設定の画面 (= 口座の線・眠りと入れ替え・通知・アプリの更新と backend の再起動) を開く */}
                 <button
-                  onClick={() => { setGlobalMenuOpen(false); handleReset() }}
-                  disabled={resetBusy}
-                  title={t('drawer.menu.update_app_title')}
+                  onClick={() => { setGlobalMenuOpen(false); closeAfterAction(); setOverlay('settings', true) }}
+                  data-testid="open-settings"
                 >
-                  {t('drawer.menu.update_app')}
-                  {/* この画面が動かしている build (= 載せた build と同じかを見比べる手がかり) */}
-                  {runningBuild && (
-                    <span className="drawer-global-build" data-testid="running-build">build {runningBuild}</span>
-                  )}
+                  {t('drawer.menu.settings')}
                 </button>
-                {restartable && (
-                  <button
-                    onClick={() => { setGlobalMenuOpen(false); setRestartConfirm(true) }}
-                    title={t('drawer.menu.restart_backend_title')}
-                    data-testid="restart-backend"
-                  >
-                    {t('drawer.menu.restart_backend')}
-                  </button>
-                )}
-                {restartError && (
-                  <div className="drawer-global-error" role="alert">
-                    {t('drawer.restart.failed', { reason: restartError })}
-                  </div>
-                )}
                 {/* メモと markdown のプレビューの字の大きさ。 − / ＋ は 10% ずつ、 % を押すと 100% に戻る。
                     押しても閉じない (= 何度か押して決める) */}
                 <div className="drawer-global-size-row" data-testid="text-size">
@@ -496,7 +415,7 @@ export default function SessionDrawer() {
           ) : pickedAgent === null ? (
             <div className="agent-picker">
               <div className="agent-picker-label">{t('drawer.pick_agent')}</div>
-              {agents.map(a => (
+              {agents.filter(a => a.offered_for_new_tab !== false).map(a => (
                 <button
                   key={a.id}
                   className="agent-picker-item"
@@ -537,6 +456,7 @@ export default function SessionDrawer() {
                   onClick={() => handleCreate(pickedAgent, acc.id)}
                 >
                   {acc.display_name}
+                  <SameLoginNote ids={acc.same_login_as} accounts={accounts} className="agent-picker-warn" as="span" />
                 </button>
               ))}
               {accountsStatus === 'error' && (
@@ -555,34 +475,71 @@ export default function SessionDrawer() {
           )}
         </div>
 
-        <div className="drawer-list">
+        <div className="drawer-list" ref={listRef}>
           {sessions.length === 0 && (
             <div className="drawer-empty">{t('drawer.empty')}</div>
           )}
-          {orderedSessions.map(({ session: s, depth }) => {
-            const badge = sessionBadges[s.id]
+          {orderedSessions.map(row => {
+            if (row.kind === 'folder') {
+              return (
+                <button
+                  key={`folder:${row.key}`}
+                  className="drawer-folder"
+                  style={row.depth > 0 ? { paddingLeft: `${row.depth * 16}px` } : undefined}
+                  onClick={() => setToggledFolders(prev => toggleFolder(prev, row.key, sessions, agents))}
+                  aria-expanded={!row.folded}
+                  title={row.folded ? t('drawer.unfold') : t('drawer.fold')}
+                  data-testid="session-folder"
+                  data-cpc-folder={row.key}
+                >
+                  <span className="drawer-item-fold" aria-hidden="true">{row.folded ? '▸' : '▾'}</span>
+                  <span className="drawer-folder-name">{row.key === OTHER_FOLDER_KEY ? t('drawer.other.folder') : row.name}</span>
+                  {row.folded && <span className="drawer-item-hidden">{row.count}</span>}
+                  {row.badge && <span className={`tab-badge ${row.badge.kind}`}>{row.badge.label}</span>}
+                </button>
+              )
+            }
+            const { session: s, depth, children, folded: isFolded, hidden, nested: isFork, inOther, badge, folderKey, pinned: isPinned, pinFirst, pinLast, tierHead: isTierHead, heldCount, forkCount, forksFolded, kidCount, kidsFolded } = row
             const isActive = s.id === activeId
             const isMenuOpen = menuFor === s.id
             const isRenaming = renameFor === s.id
-            const isFork = depth > 0
             // account_id が空のタブ (= 古い時期に作られた) は既定アカウントで動いている。
             // backend が /accounts の is_default で「未設定と等価な account」 を教えてくれる。
             const effectiveAccount = s.account_id || defaultAccountId
-            // アカウントが 1 つしか無い環境では札を出さない (= 全行同じ名前で情報量ゼロ)。
-            const accountLabel = accounts.length > 1
-              ? (accounts.find(a => a.id === effectiveAccount)?.display_name || effectiveAccount || null)
-              : null
+            // No label with a single account (= every row would say the same). A sleeping tab shows the account it wakes on,
+            // with the account it last ran on in brackets only when the two differ.
+            const accountLabel = accountLabelOf(s, accounts, defaultAccountId)
             // 移し先候補 = 今と違うアカウント。 1 つなら選択させず直接その名前のボタンを出す。
             const moveTargets = accounts.filter(a => a.id !== effectiveAccount)
+            // An API tab (no Claude Code behind it, `backend/api_tabs/`) shows its name and how much of the context its
+            // conversation holds (in percent when its program says the window's size), and nothing else: no marks of work, sleep, account or unread, and no menu (it is
+            // renamed and removed in the configuration).
+            const isApi = isApiTab(s)
+            const contextLabel = isApi ? formatContext(s.context_tokens, s.context_window) : null
             return (
               <div
                 key={s.id}
-                className={`drawer-item ${isActive ? 'active' : ''} ${isFork ? 'fork' : ''}`}
+                className={`drawer-item ${isActive ? 'active' : ''} ${isFork ? 'fork' : ''} ${isPinned ? 'pinned-top' : ''}`}
                 style={depth > 0 ? { paddingLeft: `${depth * 16}px` } : undefined}
                 data-testid="session-list-item"
                 data-cpc-sid={s.id}
                 data-cpc-active={isActive ? '1' : '0'}
+                data-cpc-pinned={isPinned ? '1' : '0'}
               >
+                {hasTree && ((isTierHead ? heldCount > 0 : children > 0) ? (
+                  <button
+                    className="drawer-item-fold"
+                    onClick={() => (isTierHead
+                      ? setToggledFolders(prev => toggleFolder(prev, folderKey, sessions, agents))
+                      : setOpenedSessions(prev => toggleOpened(prev, s.id, sessions)))}
+                    aria-expanded={!isFolded}
+                    aria-label={isFolded ? t('drawer.unfold') : t('drawer.fold')}
+                    title={isFolded ? t('drawer.unfold') : t('drawer.fold')}
+                    data-testid="session-fold"
+                  >
+                    {isFolded ? '▸' : '▾'}
+                  </button>
+                ) : <span className="drawer-item-fold" aria-hidden="true" />)}
                 {isRenaming ? (
                   <input
                     ref={renameInputRef}
@@ -602,14 +559,62 @@ export default function SessionDrawer() {
                     onClick={() => handleSelect(s.id)}
                     data-testid="session-list-item-select"
                   >
-                    {isFork && <span className="drawer-item-fork-mark" title={t('drawer.fork')}>⑂</span>}
+                    {isFork && (s.child
+                      ? <span className="drawer-item-fork-mark" title={t('drawer.child')}>↳</span>
+                      : <span className="drawer-item-fork-mark" title={t('drawer.fork')}>⑂</span>)}
                     <span className="drawer-item-title">{s.title}</span>
+                    {/* The tab of a tier folds its forks (⑂N) and its child tabs (↳N) each on its own and apart from its
+                        folder, so either opens with one press whatever else is folded. The marks sit in the button that
+                        opens the tab, so a press on one stops there and opens nothing. */}
+                    {isTierHead && (forkCount > 0 || kidCount > 0) && (
+                      <span className="drawer-item-folds">
+                        {forkCount > 0 && (
+                          <span
+                            className="drawer-item-forks"
+                            role="button"
+                            onClick={e => {
+                              e.stopPropagation()
+                              setOpenedSessions(prev => toggleOpened(prev, s.id, sessions))
+                            }}
+                            aria-expanded={!forksFolded}
+                            aria-label={forksFolded ? t('drawer.forks.unfold') : t('drawer.forks.fold')}
+                            title={forksFolded ? t('drawer.forks.unfold') : t('drawer.forks.fold')}
+                            data-testid="session-forks-fold"
+                          >
+                            ⑂{forkCount}
+                          </span>
+                        )}
+                        {kidCount > 0 && (
+                          <span
+                            className="drawer-item-forks"
+                            role="button"
+                            onClick={e => {
+                              e.stopPropagation()
+                              setOpenedSessions(prev => toggleOpened(prev, childrenKey(s.id), sessions))
+                            }}
+                            aria-expanded={!kidsFolded}
+                            aria-label={kidsFolded ? t('drawer.children.unfold') : t('drawer.children.fold')}
+                            title={kidsFolded ? t('drawer.children.unfold') : t('drawer.children.fold')}
+                            data-testid="session-children-fold"
+                          >
+                            ↳{kidCount}
+                          </span>
+                        )}
+                      </span>
+                    )}
+                    {!isApi && s.asleep && <span className="drawer-item-asleep" data-testid="session-asleep">💤</span>}
+                    {!isApi && permissionWindowSids.has(s.id) && (
+                      <span className="drawer-item-permission" data-testid="session-permission-window" title={t('drawer.permission_window')}>🔐</span>
+                    )}
+                    {isFolded && <span className="drawer-item-hidden" title={t('drawer.hidden', { count: hidden })}>+{hidden}</span>}
+                    <AccountPinMark session={s} accountCount={accounts.length} />
                     {accountLabel && <span className="drawer-item-account">{accountLabel}</span>}
+                    {contextLabel && <span className="drawer-item-context" data-testid="session-context">{contextLabel}</span>}
                     {badge && <span className={`tab-badge ${badge.kind}`}>{badge.label}</span>}
                   </button>
                 )}
 
-                {!isRenaming && (
+                {!isRenaming && !isApi && (
                   <button
                     className="drawer-item-menu"
                     onClick={(e) => {
@@ -630,8 +635,9 @@ export default function SessionDrawer() {
                   </button>
                 )}
 
-                {isMenuOpen && (
+                {isMenuOpen && !isApi && (
                   <div
+                    ref={keepMenuInReach}
                     className={`drawer-item-popup ${menuFlipUp ? 'flip-up' : ''}`}
                     onClick={e => e.stopPropagation()}
                   >
@@ -639,17 +645,51 @@ export default function SessionDrawer() {
                     {moveTargets.length > 0 && (
                       <>
                         <div className="drawer-popup-sep" />
-                        <div className="drawer-popup-label">{t('drawer.continue_on.label')}</div>
+                        <div className="drawer-popup-label">{t('drawer.move_account.label')}</div>
                         {moveTargets.map(acc => (
                           <button
                             key={acc.id}
-                            onClick={() => { setMenuFor(null); onContinueOnAccount(s.id, acc.id) }}
+                            onClick={() => { setMenuFor(null); onMoveToAccount(s.id, acc.id) }}
                           >
-                            {t('drawer.continue_on.action', { account: acc.display_name })}
+                            {t('drawer.move_account.action', { account: acc.display_name })}
                           </button>
                         ))}
                       </>
                     )}
+                    <AccountPinMenuItem
+                      session={s}
+                      accountCount={accounts.length}
+                      unpinTo={unpinTargetOf(s, menuTierAccounts, accounts, defaultAccountId)}
+                      pinTo={pinTargetOf(menuTierAccounts, accounts)}
+                      onSetPinned={(id, pinned) => { setMenuFor(null); onSetAccountPinned(id, pinned) }}
+                    />
+                    <TabAccountMenuItems
+                      session={s}
+                      accounts={accounts}
+                      defaultAccountId={defaultAccountId}
+                      tierAccounts={isMenuOpen ? menuTierAccounts : null}
+                      onSetChildAccount={(id, accountId) => { setMenuFor(null); setChildAccount(id, accountId) }}
+                    />
+                    {/* A tab under a parent goes where its parent is, so only the top of a line is moved */}
+                    {!isFork && (
+                      <OtherFolderMenuItem
+                        session={s}
+                        inOther={inOther}
+                        onSetInOther={(id, value) => { setMenuFor(null); onSetListInOther(id, value) }}
+                      />
+                    )}
+                    {/* The tab of a tier stands for its folder and is always the first there, so it is not pinned */}
+                    {!isFork && !isTierHead && (
+                      <PinMenuItems
+                        session={s}
+                        folderKey={folderKey}
+                        pinned={isPinned}
+                        pinFirst={pinFirst}
+                        pinLast={pinLast}
+                        onChange={(id, action, key) => { setMenuFor(null); onChangePin(id, action, key) }}
+                      />
+                    )}
+                    <TierCloseMenuItem session={s} onOpen={() => setMenuFor(null)} />
                     {onSetNotifyMode && (
                       <>
                         <div className="drawer-popup-sep" />
@@ -693,17 +733,7 @@ export default function SessionDrawer() {
           })}
         </div>
       </aside>
-      {restarting && (
-        <div className="backend-restart-banner" role="status" data-testid="backend-restarting">
-          {t('drawer.restart.in_progress')}
-        </div>
-      )}
-      <ConfirmDialog
-        open={restartConfirm}
-        text={t('drawer.restart.confirm')}
-        onCancel={() => setRestartConfirm(false)}
-        onConfirm={handleRestart}
-      />
+      <TierCloseCard />
     </>
   )
 }

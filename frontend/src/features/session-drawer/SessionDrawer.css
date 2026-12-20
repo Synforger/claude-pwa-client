@@ -1,9 +1,10 @@
-/* サイドドロワー */
+/* サイドドロワー。 入力欄 (= z-index 60) より上に開く (= 一覧を開いている間は文を打たないので、 下の方のタブの
+   ⋯ の小窓が入力欄の後ろに潜らないようにする)。 一覧から開く窓 (= 100 / 200) はこの上を通る。 */
 .drawer-overlay {
   position: fixed;
   inset: 0;
   background: rgba(0, 0, 0, 0.45);
-  z-index: 50;
+  z-index: 70;
   animation: drawer-fade 0.18s ease-out;
 }
 @keyframes drawer-fade {
@@ -15,10 +16,10 @@
   top: 0;
   left: 0;
   bottom: 0;
-  width: min(78vw, 320px);
+  width: min(78vw, 400px);
   background: var(--bg);
   border-right: 1px solid var(--border);
-  z-index: 51;
+  z-index: 71;
   transform: translateX(-100%);
   transition: transform 0.22s ease-out;
   display: flex;
@@ -31,6 +32,23 @@
 }
 .drawer.open {
   transform: translateX(0);
+}
+/* On a phone the list fills the width, so the tabs of the deeper tiers keep room for their names; it is shut by its ✕. */
+@media (max-width: 600px) {
+  .drawer {
+    width: 100vw;
+  }
+}
+/* The form kept on the left of a wide screen (Layout gives the bar height --app-bar-h and the width --docked-drawer-w).
+   It runs from under the status bar to the bottom, and Layout pushes the body right by the same width, so it covers
+   nothing. The full-screen curtains (file tree 40, preview 50, modal 100) pass over it, as over the overlay form. */
+.drawer.docked {
+  top: var(--app-bar-h);
+  width: var(--docked-drawer-w);
+  z-index: 30;
+  transform: none;
+  transition: none;
+  padding-top: 0;
 }
 .drawer-header {
   display: flex;
@@ -135,12 +153,6 @@
   font-variant-numeric: tabular-nums;
 }
 /* 言語切替 (= 日本語 / English) 2 button 排他トグル。 通常のメニュー行と別に横並べにする。 */
-/* 「アプリを更新」 の横に小さく出す、 今動いている build の名前 */
-.drawer-global-build {
-  margin-left: 8px;
-  font-size: 11px;
-  opacity: 0.55;
-}
 .drawer-global-lang-row {
   display: flex;
   gap: 4px;
@@ -193,34 +205,14 @@
   border-color: var(--accent);
   color: var(--accent);
 }
-/* /accounts fetch 失敗時 (= F-40): 取得失敗の文言 + 再試行ボタンを picker 内に挟む */
-/* backend の再起動中に画面上部に出す帯 (= 新しい backend が応答するとアプリごと読み込み直す) */
-.backend-restart-banner {
-  position: fixed;
-  top: calc(env(safe-area-inset-top, 0px) + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 1000;
-  padding: 8px 14px;
-  background: var(--bg2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
-  color: var(--text);
-  font-size: 13px;
-  white-space: nowrap;
-}
-/* 総合メニューの項目の直下に出す失敗の理由 (= 見た目は agent-picker-error と揃える) */
-.drawer-global-error {
-  margin: 2px 4px 4px;
-  padding: 6px 8px;
-  background: rgba(220, 80, 80, 0.10);
-  border: 1px solid rgba(220, 80, 80, 0.30);
-  border-radius: 4px;
-  color: #f08080;
+/* 同じ口座でログインしている別の口座がある時の ⚠ (= 設定の画面の settings-note.warn と同じ色) */
+.agent-picker-warn {
+  display: block;
+  margin-top: 4px;
   font-size: 12px;
-  white-space: pre-wrap;
+  color: var(--yellow);
 }
+/* /accounts fetch 失敗時 (= F-40): 取得失敗の文言 + 再試行ボタンを picker 内に挟む */
 .agent-picker-error {
   display: flex;
   align-items: center;
@@ -283,6 +275,17 @@
 .drawer-item.active {
   background: var(--bg3);
 }
+/* The mark of a pinned row: a thin line at its left edge, apart from the account's 📌 */
+.drawer-item.pinned-top::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 4px;
+  bottom: 4px;
+  width: 2px;
+  border-radius: 1px;
+  background: var(--accent);
+}
 .drawer-item-main {
   flex: 1 1 0;
   min-width: 0; /* flex 子の text-overflow を効かせるため */
@@ -307,12 +310,74 @@
 }
 /* フォークタブの系譜マーカー (= 親の下にインデント表示される子の目印)。 */
 .drawer-item-fork-mark {
-  flex: 0 0 auto;
+  /* 幅を揃えて、 フォーク (= ⑂) と子のタブ (= ↳) の題の始まりを同じ位置にする */
+  flex: 0 0 14px;
+  text-align: center;
   color: var(--text-dim, #8a8f98);
   font-size: 12px;
   opacity: 0.8;
 }
+/* 子を持つタブの畳む / 開く印 (= ▸ / ▾)。 子を持たない行は同じ幅を空けて題の位置を揃える。 */
+.drawer-item-fold {
+  flex: 0 0 32px;
+  align-self: stretch;
+  background: none;
+  border: none;
+  padding: 0;
+  color: var(--text-dim, #8a8f98);
+  font-size: 15px;
+  cursor: pointer;
+}
+span.drawer-item-fold {
+  cursor: default;
+}
+/* 畳んだ親の下に隠れているタブの数。 */
+.drawer-item-hidden {
+  flex: 0 0 auto;
+  color: var(--text-dim, #8a8f98);
+  font-size: 11px;
+}
+/* The folds of a tier tab's own forks (= ⑂N) and child tabs (= ↳N), right after the name: the colour and size of the
+   count a folded parent shows */
+/* Kept narrow (no padding, a small gap), so that on a deep row with its account and badges the name keeps its width */
+.drawer-item-folds {
+  flex: 0 0 auto;
+  display: inline-flex;
+  gap: 3px;
+  margin-left: -4px;
+  margin-right: auto;
+}
+.drawer-item-forks {
+  padding: 0;
+  color: var(--text-dim, #8a8f98);
+  font-size: 10px;
+  cursor: pointer;
+}
+/* With the marks the name takes only its own width, so they sit right after it and the space goes after them */
+.drawer-item-title:has(+ .drawer-item-folds) {
+  flex: 0 1 auto;
+}
+.drawer-item-forks[aria-expanded="true"] {
+  color: var(--text, inherit);
+}
+/* A tab whose claude is asleep (backend/sleep/): it wakes, in the same conversation, when it is opened or written to. */
+.drawer-item-asleep {
+  flex: none;
+  margin-left: 4px;
+  font-size: 12px;
+  opacity: 0.8;
+}
+.drawer-item-permission {
+  flex: none;
+  margin-left: 4px;
+  font-size: 12px;
+}
 /* どのアカウントで動いている会話かの札。 アカウントを 2 つ以上設定している時だけ出す。 */
+.drawer-item-pin {
+  flex: 0 0 auto;
+  font-size: 11px;
+}
+
 .drawer-item-account {
   flex: 0 0 auto;
   color: var(--text-dim, #8a8f98);
@@ -320,6 +385,45 @@
   padding: 1px 6px;
   border: 1px solid var(--border, #2a2f3a);
   border-radius: 10px;
+  white-space: nowrap;
+}
+/* How much of the context an API tab's conversation holds (backend/api_tabs/), at the end of its name. */
+.drawer-item-context {
+  flex: 0 0 auto;
+  color: var(--text-dim, #8a8f98);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+/* The folder of a tier (or of an agent): the whole row folds and unfolds what is below it. Its marker
+   sits in the same column as the fold marker of a tab, so names line up. */
+.drawer-folder {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  width: calc(100% - 12px);
+  margin: 6px 6px 0;
+  padding: 6px 12px 6px 0;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  color: var(--text-dim, #8a8f98);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+.drawer-folder .drawer-item-fold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+.drawer-folder-name {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
 }
 .drawer-item-menu {

@@ -1,13 +1,13 @@
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
 import {
-  LS_ACTIVE_SESSION,
   LS_LEGACY_ACTIVE_AGENT,
   LS_SESSIONS_META,
-} from '../../constants.js'
-import { apiFetch } from '../../utils/api.js'
-import { lsGet, lsSet } from '../../utils/storage.js'
+} from '../../_common/constants.js'
+import { apiFetch } from '../../_common/api.js'
+import { loadActiveId, saveActiveId } from './activeTab.js'
+import { lsGet, lsSet } from '../../_common/storage.js'
 import { tRaw } from '../../i18n/t.js'
-import { translateHttpErrorDetail } from '../../utils/httpError.js'
+import { translateHttpErrorDetail } from '../../_common/httpError.js'
 import {
   subscribe,
   getSnapshot,
@@ -18,6 +18,8 @@ import {
   setActiveId as storeSetActiveId,
   setAgents,
 } from '../../state/sessions.js'
+import { sameSessionIds } from './sessionIds.js'
+import { sendTreeReportOfState } from './treeReport.js'
 
 // セッション (= UI 上の 1 タブ = 1 議題) のリストと、 現在 active な session_id を管理する。
 // backend `/sessions` を真値とし、 起動時に GET でローカルの localStorage と同期する。
@@ -30,6 +32,9 @@ import {
 
 let lsHydrated = false
 let backendInitRequested = false
+// False until a backend answer has replaced the local copy of the list. While it is false the rows are only what this
+// device remembered (= they can lack fields the backend added since), so every chance to ask again is taken.
+let serverRowsApplied = false
 
 function hydrateFromLocalStorage() {
   if (lsHydrated) return
@@ -39,7 +44,7 @@ function hydrateFromLocalStorage() {
   if (Array.isArray(parsed) && parsed.length > 0) setSessions(parsed)
   // activeId 先読み (+ 旧 legacy key 掃除)
   try {
-    const id = localStorage.getItem(LS_ACTIVE_SESSION)
+    const id = loadActiveId()
     if (id) storeSetActiveId(id)
     if (localStorage.getItem(LS_LEGACY_ACTIVE_AGENT)) {
       localStorage.removeItem(LS_LEGACY_ACTIVE_AGENT)
@@ -52,32 +57,77 @@ function hydrateFromLocalStorage() {
 // 巻き込まないようにする保険 (= 旧 useState lazy 初期化と同方針)。
 hydrateFromLocalStorage()
 
-async function fetchBackendInitial() {
-  if (backendInitRequested) return
-  backendInitRequested = true
-  try {
+// Asks the backend for the list and the agents and takes what comes. One request at a time: a call made while one is
+// in flight waits for that one. Returns once both answers (or their failures) are in; a failed answer changes nothing.
+let inflight = null
+export function refetchFromBackend() {
+  if (inflight) return inflight
+  inflight = (async () => {
     const [serverSessions, serverAgents] = await Promise.all([
       apiFetch(`/sessions`).then(r => r.json()).catch(() => null),
       apiFetch(`/agents`).then(r => r.json()).catch(() => null),
     ])
     if (Array.isArray(serverAgents)) setAgents(serverAgents)
-    if (Array.isArray(serverSessions)) {
-      // 並び順: created_at 降順 (新しい順) で固定。 ChatGPT と同じく新規作成が一番上
-      const sorted = [...serverSessions].sort((a, b) => (b.created_at || 0) - (a.created_at || 0))
-      setSessions(sorted)
-      // active が backend に居ない or 未設定なら先頭 (= 一番新しい) に寄せる
-      const cur = getSnapshot().activeId
-      if (cur && sorted.some(s => s.id === cur)) {
-        // keep
-      } else {
-        storeSetActiveId(sorted.length > 0 ? sorted[0].id : null)
-      }
-    }
-  } catch {
-    // 起動時 fetch 失敗 = localStorage 先読み結果で継続。 次回 retry は visibility 復帰系の
-    // 別経路 (= status SSE / overview SSE) が拾うので、 本 hook では再試行しない。
-    backendInitRequested = false  // retry 余地は残す (= 次 mount で再試行)
+    if (Array.isArray(serverSessions)) applyServerSessions(serverSessions)
+  })().finally(() => { inflight = null })
+  return inflight
+}
+
+async function fetchBackendInitial() {
+  if (backendInitRequested) return
+  backendInitRequested = true
+  // A failed first fetch (= the network is not back yet when the page wakes) leaves the local copy on screen; the next
+  // foreground or overview snapshot asks again while `serverRowsApplied` is false.
+  await refetchFromBackend()
+}
+
+// The page came back to the front (= from the background, or restored by the browser): the rows on screen may be
+// older than the backend's, and no snapshot says so when the set of tabs is the same. Ask for the list again.
+let foregroundInstalled = false
+function installForegroundRefetch() {
+  if (foregroundInstalled || typeof window === 'undefined') return
+  foregroundInstalled = true
+  // The record goes first: it shows the rows the page woke up with, before the answer replaces them.
+  window.addEventListener('cpc:fg', () => {
+    sendTreeReportOfState({ serverAnswered: serverRowsApplied, trigger: 'foreground' })
+    refetchFromBackend()
+  })
+}
+
+// backend の一覧を手元の真値にする。
+function applyServerSessions(serverSessions) {
+  // 並び順: created_at 降順 (新しい順) で固定。 ChatGPT と同じく新規作成が一番上
+  const sorted = [...serverSessions].sort((a, b) => (b.created_at || 0) - (a.created_at || 0))
+  setSessions(sorted)
+  serverRowsApplied = true
+  // active が backend に居ない or 未設定なら先頭 (= 一番新しい) に寄せる
+  const cur = getSnapshot().activeId
+  if (!(cur && sorted.some(s => s.id === cur))) {
+    storeSetActiveId(sorted.length > 0 ? sorted[0].id : null)
   }
+}
+
+// 一覧の概要の snapshot (= 全部のタブの状態) のタブの集まりが手元の一覧と食い違ったら、 backend の一覧を
+// 取り直す (= 別の端末・子のタブ・エージェントが立てたタブと、 backend が消したタブ)。 取り直しは 1 本ずつ
+// にし、 その間に届いた snapshot は、 終わった後に最後の 1 つで突き合わせ直す。
+let refetching = false
+let latestSnapshotIds = null
+
+export async function reconcileSessionIds(snapshotIds) {
+  latestSnapshotIds = snapshotIds
+  if (refetching || (serverRowsApplied && sameSessionIds(snapshotIds, getSnapshot().sessions))) return
+  refetching = true
+  try {
+    await refetchFromBackend()
+  } finally {
+    refetching = false
+  }
+  if (latestSnapshotIds !== snapshotIds) reconcileSessionIds(latestSnapshotIds)
+}
+
+// Whether a backend answer has replaced the local copy of the list yet (= for the record of how the tree came out).
+export function hasServerRows() {
+  return serverRowsApplied
 }
 
 // 以下、 mutation API は module-level の純関数 (= component instance に依存しない)。
@@ -113,21 +163,13 @@ export async function createSession(agentId, accountId, title) {
 
 // 会話を任意メッセージから分岐する (= フォーク)。 backend が lineage を新 jsonl に
 // 書き出して子 SessionDef を返す → 先頭に挿して active を新タブへ。 元タブは無傷。
-//
-// targetAccountId を渡すと**アカウントを移して続ける**経路になる (= lineage は移し先の
-// projects dir に書かれ、 新タブも移し先の account で spawn する)。 この時 fromUuid は
-// 省略できる: 引き継ぎたいのは常に「今の続き」 なので、 backend が末尾から最初の安全な
-// 切れ目を採る。
-export async function forkSession(sourceId, fromUuid, targetAccountId) {
+export async function forkSession(sourceId, fromUuid) {
   let meta
-  const body = {}
-  if (fromUuid) body.from_uuid = fromUuid
-  if (targetAccountId) body.target_account_id = targetAccountId
   try {
     const res = await apiFetch(`/sessions/${sourceId}/fork`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ from_uuid: fromUuid }),
     })
     if (!res.ok) {
       let detail = `HTTP ${res.status}`
@@ -144,9 +186,29 @@ export async function forkSession(sourceId, fromUuid, targetAccountId) {
   return meta
 }
 
-// アカウントを移して会話を続ける。 分岐位置は backend 任せ (= 末尾の切れ目)。
-export function continueOnAccount(sourceId, accountId) {
-  return forkSession(sourceId, null, accountId)
+// Moves a tab to another account in place: the same tab, with its name, continues its conversation there
+// (the backend carries the conversation up to its latest clean point and starts the tab again). Only the
+// row's account changes; no tab is added.
+export async function moveToAccount(sessionId, accountId) {
+  let meta
+  try {
+    const res = await apiFetch(`/sessions/${sessionId}/account`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ account_id: accountId }),
+    })
+    if (!res.ok) {
+      let detail = `HTTP ${res.status}`
+      try { detail = translateHttpErrorDetail((await res.json())?.detail, detail) } catch { /* ignore */ }
+      throw new Error(detail)
+    }
+    meta = await res.json()
+  } catch (e) {
+    alert(tRaw('alert.account_move_failed', { detail: e?.message || e }))
+    return null
+  }
+  storePatchSession(sessionId, meta)
+  return meta
 }
 
 export async function removeSession(id) {
@@ -220,6 +282,82 @@ export async function setNotifyMode(id, mode) {
   }
 }
 
+// Writes one field of a tab, shown at once and taken back if the backend does not accept it.
+// Returns the answer that refused it, null otherwise (accepted, or the backend could not be reached).
+async function patchFieldOrTakeBack(id, field, value, before) {
+  storePatchSession(id, { [field]: value })
+  try {
+    const r = await apiFetch(`/sessions/${id}`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ [field]: value }),
+    })
+    if (!r || !r.ok) {
+      console.warn(`[sessions] ${field} set failed:`, id, value, r?.status)
+      storePatchSession(id, { [field]: before })
+      return r ?? null
+    }
+  } catch (e) {
+    console.warn(`[sessions] ${field} set errored:`, id, value, e)
+    storePatchSession(id, { [field]: before })
+  }
+  return null
+}
+
+// Tells the operator why the backend refused a setting of a tab's accounts (e.g. a patrol is moving the tab right now,
+// so pressing again later works). Without it the mark just flips back.
+async function tellAccountRefusal(response) {
+  if (!response) return
+  let detail = `HTTP ${response.status}`
+  try { detail = translateHttpErrorDetail((await response.json())?.detail, detail) } catch { /* no body */ }
+  globalThis.alert?.(tRaw('alert.account_setting_failed', { detail }))
+}
+
+export async function setAccountPinned(id, pinned) {
+  // 固定の印は口座の移し替えに効くので、 backend が受けなかった時は元に戻す。
+  const before = getSnapshot().sessions.find((s) => s.id === id)?.account_pinned === true
+  await tellAccountRefusal(await patchFieldOrTakeBack(id, 'account_pinned', pinned, before))
+}
+
+/** Chooses the account the child tabs this tab opens start on; null follows the table of accounts by tier. */
+export async function setChildAccount(id, accountId) {
+  const before = getSnapshot().sessions.find((s) => s.id === id)?.child_account ?? null
+  await tellAccountRefusal(await patchFieldOrTakeBack(id, 'child_account', accountId, before))
+}
+
+/** Puts the tab in the list's folder "Other" (true) or above it (false). */
+export async function setListInOther(id, inOther) {
+  const before = getSnapshot().sessions.find((s) => s.id === id)?.list_in_other ?? null
+  await patchFieldOrTakeBack(id, 'list_in_other', inOther, before)
+}
+
+/**
+ * Pins the tab to the top of its folder in the list, moves its pin one place up or down, or takes it off (`action` is
+ * `pin`, `up`, `down` or `unpin`; `folderKey` is the key of the folder the list shows the tab in). The tab's row takes
+ * what the backend answers, and the list is fetched again because the pins of the other tabs of the folder moved too.
+ * Returns whether the backend accepted it.
+ */
+export async function changePin(id, action, folderKey) {
+  try {
+    const r = await apiFetch(`/sessions/${id}/pin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, folder: folderKey }),
+    })
+    if (!r || !r.ok) {
+      console.warn('[sessions] pin change failed:', id, action, r?.status)
+      return false
+    }
+    const { pin, pin_folder: pinFolder } = await r.json()
+    storePatchSession(id, { pin, pin_folder: pinFolder })
+    await refetchFromBackend()
+    return true
+  } catch (e) {
+    console.warn('[sessions] pin change errored:', id, action, e)
+    return false
+  }
+}
+
 export function setActiveId(sid) {
   storeSetActiveId(sid)
 }
@@ -239,12 +377,14 @@ export function useSessions() {
     // 注: activeId が null になっても removeItem しない (= 次回起動で復元できるよう保持)。
     // 起動直後に sessions 取得前で一瞬 null になる経路があり、 そこで消すと次回 top fallback に落ちる。
     if (!activeId) return
-    try { localStorage.setItem(LS_ACTIVE_SESSION, activeId) } catch { /* ignore */ }
+    saveActiveId(activeId)
   }, [activeId])
 
   // 起動時に backend の真値を取得して同期 (= module-level guard で 1 回限定)
+  // The refetch when the page returns to the front is wired here too.
   useEffect(() => {
     fetchBackendInitial()
+    installForegroundRefetch()
   }, [])
 
   // 戻り値の関数は安定 identity で返す (= 旧 useCallback 互換、 ChatInput / MessageItem 等

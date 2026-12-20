@@ -1,0 +1,4 @@
+dist/
+*.vsix
+# copied from the repository root while packaging
+LICENSE

@@ -3,8 +3,7 @@
  *
  * 配置: topbar 直下の flex item。 高さは画面に対する % で、 下端の取っ手をドラッグして変える
  * (= 既定 30%、 範囲と保存は bandHeight.js。 ここの 30dvh は JS が高さを渡す前の初期値)。
- * 拡張の画面は 16:9 の映像ではないので、 画面共有の帯 (= 16:9) とは揃えない。 status bar / topbar /
- * チャット入力欄は隠さない。 畳んだ時は高さ 0 にするだけで iframe は残す (= 音や接続を切らない)。
+ * status bar / topbar / チャット入力欄は隠さない。 畳んだ時は高さ 0 にするだけで iframe は残す (= 音や接続を切らない)。
  * ============================================================ */
 
 .extension-band {
@@ -44,6 +43,15 @@
   display: block;
 }
 
+/* An extension this screen cannot open: the band says so where the frame would be. */
+.extension-unopenable {
+  margin: 0;
+  padding: 16px;
+  color: #ddd;
+  font-size: 13px;
+  text-align: center;
+}
+
 /* 開いていない拡張も動かし続けるため display: none は使わない (= 大きさだけ 0 にして隠す)。 */
 .extension-iframe.inactive,
 .extension-band.collapsed .extension-iframe {
@@ -71,13 +79,17 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-/* 右上に ✕ (= 畳む)、 その左に ⛶ (= 全画面)。 */
-.extension-ctrl-close {
+/* 右上に ⛶ (= 全画面)。 畳むのは 🧩 をもう一度押す。 */
+.extension-ctrl-full {
   right: 6px;
 }
 
-.extension-ctrl-full {
-  right: 44px;
+/* 全画面では端末の上の帯 (= 時刻・電池) と横向きの右の帯を避ける (= 帯に入ると全画面を抜けるボタンが押せない) */
+.extension-band.fullscreen .extension-ctrl-btn {
+  top: calc(4px + env(safe-area-inset-top, 0px));
+}
+.extension-band.fullscreen .extension-ctrl-full {
+  right: calc(6px + env(safe-area-inset-right, 0px));
 }
 
 .extension-ctrl-btn:active {

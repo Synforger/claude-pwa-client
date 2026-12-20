@@ -1,0 +1,83 @@
+#!/bin/bash
+# This repository's own commit steps, run by the template's .githooks/pre-commit after its branch guard,
+# secret scan and template drift check. Each step looks only at what is staged and runs when its files are.
+set -eu
+
+REPO_ROOT="$(git rev-parse --show-toplevel)"
+staged="$(git diff --cached --name-only --diff-filter=ACMRT)"
+
+# -----------------------------------------------------------------------------
+# 1. Backend flake8 over staged Python files (critical-only set: syntax /
+#    undefined names / invalid f-string / break-outside-loop). Catches AI-
+#    generated breakage before commit; style nits are deferred to `task lint`.
+# -----------------------------------------------------------------------------
+staged_py="$(echo "${staged}" | grep -E '^backend/.*\.py$' || true)"
+if [ -n "${staged_py}" ]; then
+    # Resolve flake8 the way `task lint:backend` does: through uv, which builds the
+    # project environment on the spot. Committing from a shell where nothing is
+    # activated used to skip the gate with only a warning.
+    flake8_cmd=""
+    if command -v uv >/dev/null 2>&1; then
+        flake8_cmd="uv run --project ${REPO_ROOT} python -m flake8"
+    elif command -v flake8 >/dev/null 2>&1; then
+        flake8_cmd="flake8"
+    fi
+    if [ -n "${flake8_cmd}" ]; then
+        # shellcheck disable=SC2086
+        ${flake8_cmd} ${staged_py} || {
+            echo ""
+            echo "flake8 failed on staged backend files. Fix them and stage again."
+            exit 1
+        }
+    else
+        echo "warning: neither uv nor flake8 found; skipping backend lint. Run: brew install uv"
+    fi
+fi
+
+# -----------------------------------------------------------------------------
+# 2. Frontend ESLint over staged JS/JSX/TS/TSX files under frontend/src/ and frontend/tests/.
+#    pnpm exec defers to frontend/node_modules; if ESLint isn't installed yet
+#    (= fresh clone), the check is skipped with a hint.
+# -----------------------------------------------------------------------------
+staged_js="$(echo "${staged}" | grep -E '^frontend/(src|tests)/.*\.(js|jsx|ts|tsx)$' || true)"
+if [ -n "${staged_js}" ]; then
+    if [ -d "${REPO_ROOT}/frontend/node_modules/eslint" ]; then
+        # Strip frontend/ prefix so paths are relative to the eslint config dir.
+        rel_paths="$(echo "${staged_js}" | sed 's|^frontend/||')"
+        # shellcheck disable=SC2086
+        (cd "${REPO_ROOT}/frontend" && pnpm exec eslint ${rel_paths}) || {
+            echo ""
+            echo "ESLint failed on staged frontend files. Fix them and stage again."
+            exit 1
+        }
+    else
+        echo "warning: frontend/node_modules/eslint missing; skipping frontend lint. Run: cd frontend && pnpm install"
+    fi
+fi
+
+# -----------------------------------------------------------------------------
+# 3. W2 residue audit (state double-management, orphan setters, css absolute
+#    without relative ancestor). Runs only when staged files touch the surfaces
+#    the audit cares about (state/, features/, layout/, *.css under frontend/src/).
+#    The script scans frontend/src/ whole, so the condition keeps the hook fast
+#    for backend or docs-only commits. `task lint` runs it on every `task ci`.
+# -----------------------------------------------------------------------------
+if echo "${staged}" | grep -qE '^frontend/src/(state/|features/|layout/|.*\.css$)'; then
+    audit_out="$(python3 "${REPO_ROOT}/.tooling/local-ci/audit-w2-residue.py" 2>&1)" || {
+        echo "${audit_out}"
+        echo ""
+        echo "audit-w2-residue.py found new W2 residue findings. Fix the underlying issue, or add a"
+        echo "verified false positive to .tooling/local-ci/audit-w2-residue-allowlist.txt with a comment."
+        exit 1
+    }
+fi
+
+# -----------------------------------------------------------------------------
+# 4. iOS usage descriptions: every feature the iPhone app uses (camera,
+#    microphone, …) needs its NS…UsageDescription in Info.plist, or iOS ends
+#    the app the moment the feature is touched. Runs when staged files touch
+#    the web code, the native code, or the Info.plist.
+# -----------------------------------------------------------------------------
+if echo "${staged}" | grep -qE '^(frontend/src/|shell/ios/App/App/)'; then
+    python3 "${REPO_ROOT}/.tooling/local-ci/ios-privacy-check.py" >/dev/null || exit 1
+fi

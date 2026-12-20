@@ -46,15 +46,13 @@ def test_schema_version_is_string():
     assert SCHEMA_VERSION.count(".") == 1
 
 
-def test_event_dispatch_table_covers_19_types():
-    """contract schema 18 event を生成側が全部出してる (= codegen 取りこぼし検知、
-    2026-07-27 に `user` (tool_result) を契約へ編入して 18 → 19、 2026-09-23 に `pr_link`
-    を退役して 19 → 18)。"""
+def test_event_dispatch_table_covers_every_contract_type():
+    """contract schema の event を生成側が全部出してる (= codegen 取りこぼし検知)。"""
     expected = {
         "user", "user_message", "assistant", "result", "ask_user_question", "task_notification",
         "system", "system_error", "hook_error", "system_note", "attachment",
         "budget", "mode", "permission_mode", "turn_duration",
-        "stop_hook_summary", "away_summary", "prompt_state",
+        "stop_hook_summary", "away_summary", "prompt_state", "history_refetch", "send_failed",
     }
     assert set(EVENT_BY_TYPE.keys()) == expected
 
@@ -153,6 +151,25 @@ def test_prompt_state_event_matches_contract():
     validated = model.model_validate(event)
     assert validated.state == "inline_tui"
     assert validated.options == ["1", "2"]
+
+
+def test_history_refetch_mark_matches_contract(isolated_state, tmp_path, monkeypatch):
+    """流し直しが画面の位置まで届かなかった時に載せる印が contract model に準拠する。
+
+    印は jsonl_line_to_events 経由でなく流し直しが合成するため replay fixture に乗らない。
+    窓を小さくして、 届かない形を作る。
+    """
+    import backend.routes.unified_stream as us
+
+    path = tmp_path / "c.jsonl"
+    path.write_text("".join(
+        json.dumps({"type": "user", "uuid": f"u{i}", "message": {"content": f"m{i}"}}) + "\n" for i in range(5)))
+    monkeypatch.setattr(us, "_latest_jsonl", lambda sid: path)
+    monkeypatch.setattr(us, "HISTORY_WINDOW_MESSAGES", 1)
+    frames = us._replay_frames("ses_mark", 0)
+    mark = frames[0]["ev"]
+    validated = EVENT_BY_TYPE["history_refetch"].model_validate(mark)
+    assert validated.sid == "ses_mark"
 
 
 def test_prompt_state_snapshot_matches_contract():

@@ -9,7 +9,7 @@ export const EnterWorktree = {
     if (input?.path) lines.push(`path: ${input.path}`)
     return {
       label: lines.join('\n'),
-      shortLabel: `🌳 worktree ${truncate(what, SHORT_LABEL_MAX - 14)}`,
+      shortLabel: `worktree ${truncate(what, SHORT_LABEL_MAX - 14)}`,
     }
   },
 }
@@ -21,7 +21,7 @@ export const ExitWorktree = {
     if (input?.discard_changes) lines.push('discard_changes: true')
     return {
       label: lines.join('\n'),
-      shortLabel: `🌳 worktree exit ${action}`,
+      shortLabel: `worktree exit ${action}`,
     }
   },
 }

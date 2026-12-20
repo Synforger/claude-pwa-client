@@ -4,6 +4,20 @@ name: CI
 # Taskfile / .tooling and run offline; this workflow only gives GitHub
 # a trigger to run the same `task ci` on pull requests, so external
 # contributors get a status check without owning the guard machinery.
+# A push to the repository's base branch (`base_branch` of .tooling/repo/repo-choices.yaml) runs the same
+# `task ci` after each merge, with the tests the push's own changes need (TEST_BASE=<the commit before the push>; see
+# select_tests.py), or, with `ci_push_select: all`, with every test (TEST_SELECT=all).
+# With `ci_shards: N` above 1 the gates run as N jobs, each with TEST_SHARD=<k>/<N>: the bats runner runs the k-th
+# of N shards of the selected test files, and the checks that are no test run in every job.
+#
+# Distributed by the template: change it in the template repository. What a
+# repository needs installed goes into .github/actions/setup/action.yml. The runner of the gates, their count
+# of shards, the base branch and what a push selects are the repository's choices in
+# .tooling/repo/repo-choices.yaml, and `task template:sync` writes them into the lines that end with
+# a mark `# choice: <key>`, whose values below are the defaults of a repository without a choice (`runs-on`, the matrix
+# and the `if` of a job are decided before a job starts, so no job could read the file). The sync keeps the mark
+# after the value, and the drift check turns red when a repository's choices and its ci.yml no longer agree: run
+# `task template:sync` after changing the choices file. `task pr:create` reads `base_branch` with shell.
 #
 # Visibility guard: public-repo runner minutes are free; on a private
 # repository this workflow refuses to run so it can never consume the
@@ -11,37 +25,77 @@ name: CI
 
 on:
   pull_request:
+  push:
   workflow_dispatch:
 
+# A run after a push to the base branch is the record of that merge: the next push does not cancel it.
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name != 'push' }}
+
+permissions:
+  contents: read
 
 jobs:
   gates:
-    if: ${{ !github.event.repository.private }}
-    runs-on: ubuntu-latest
+    # A push runs the gates only on the base branch.
+    if: ${{ !github.event.repository.private && (github.event_name != 'push' || 'develop' == github.ref_name) }}   # choice: base_branch
+    # A literal name, to which Actions adds the value of the matrix in brackets: N jobs are `gates (k/N)`, each a
+    # check of its own, and one job, whose value is empty, keeps the name `gates`. An expression here would show as
+    # written on a skipped run, since Actions evaluates `if` before the matrix and never evaluates the name then.
+    name: gates
+    runs-on: ubuntu-latest   # choice: ci_runner
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/6","2/6","3/6","4/6","5/6","6/6"]   # choice: ci_shards
+    # The job's environment, not one step's, so that every step reads the same selection: the setup action of a
+    # repository may skip what no selected check needs without a copy of these expressions.
+    env:
+      # After a push to the base branch the tests the push's changes need run, from the commit before the push, or with
+      # `ci_push_select: all` every test; for a pull request the tests a change needs. A run started by hand or
+      # on a schedule has no change to select by, so it runs every test.
+      TEST_SELECT: ${{ ((github.event_name == 'push' && 'diff' == 'all') || github.event_name == 'workflow_dispatch' || github.event_name == 'schedule') && 'all' || '' }}   # choice: ci_push_select
+      TEST_BASE: ${{ github.event_name == 'push' && 'diff' == 'diff' && github.event.before || '' }}   # choice: ci_push_select
+      # The k-th of N shards of the selected tests; empty with one job, which runs them all.
+      TEST_SHARD: ${{ matrix.shard }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           fetch-depth: 0   # the docs gate resolves references against history
-      - uses: actions/setup-python@v7
-        with:
-          python-version: '3.11'
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '20'
+          persist-credentials: false
+      # A pinned release archive, verified against its checksum, instead of an install script fetched at run time.
       - name: Install go-task
-        run: sudo sh -c "$(curl --location https://taskfile.dev/install.sh)" -- -d -b /usr/local/bin
-      - name: Install backend deps
-        run: python3 -m pip install -r backend/requirements.txt && python3 -m pip install pytest flake8
-      - name: Install frontend deps
-        run: cd frontend && npm ci
-      # contracts は独立した npm workspace で、 その検査 (= schema の json-schema
-      # 検証) が ajv を要る。 frontend の依存だけ入れると `task ci` の
-      # contracts:check が ERR_MODULE_NOT_FOUND で落ちる。
-      - name: Install contracts deps
-        run: cd contracts && npm ci
+        env:
+          TASK_VERSION: v3.54.0
+        run: |
+          case "${RUNNER_OS}-${RUNNER_ARCH}" in
+            Linux-X64)
+              platform=linux_amd64
+              checksum=680859dbb4d881a9c72d4d9a8f510825450849af8567deacd7302c01124416fb ;;
+            Linux-ARM64)
+              platform=linux_arm64
+              checksum=d7189d439d4a6058e39e1b2acd7c8b27acd4856691b408f23b242e4294e1df5b ;;
+            macOS-ARM64)
+              platform=darwin_arm64
+              checksum=12a69fcf37bb8d5bc9150c44f9a936775b73e59ff044c2c245232f198c135637 ;;
+            macOS-X64)
+              platform=darwin_amd64
+              checksum=0543b0844a725814c0412d3f4bed12873ce9ed0da207b15775f63a97d734aac0 ;;
+            *) echo "::error::no pinned go-task archive for a ${RUNNER_OS} ${RUNNER_ARCH} runner"; exit 1 ;;
+          esac
+          # The release download at times answers 403 for half a minute or more: a fixed wait rides it out where doubling from 1 s gave up after 37 s.
+          curl --fail --silent --show-error --location --retry 5 --retry-all-errors --retry-delay 30 --output task.tar.gz \
+            "https://github.com/go-task/task/releases/download/${TASK_VERSION}/task_${platform}.tar.gz"
+          echo "${checksum}  task.tar.gz" | shasum -a 256 --check -
+          mkdir -p "${RUNNER_TEMP}/bin"
+          tar -xzf task.tar.gz -C "${RUNNER_TEMP}/bin" task
+          echo "${RUNNER_TEMP}/bin" >> "${GITHUB_PATH}"
+          rm task.tar.gz
+      - name: Set up the repository's tools and dependencies
+        uses: ./.github/actions/setup
+      - name: Check the template's files
+        run: python3 .tooling/template/check_drift.py
       - name: Run the local gate suite
         run: task ci

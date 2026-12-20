@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef, useSyncExternalStore } from 'react'
+import { useState, useEffect, useCallback, useRef, useMemo, useSyncExternalStore } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { PrismLight as SyntaxHighlighter } from 'react-syntax-highlighter'
@@ -16,20 +16,22 @@ import css from 'react-syntax-highlighter/dist/esm/languages/prism/css'
 import bash from 'react-syntax-highlighter/dist/esm/languages/prism/bash'
 import yaml from 'react-syntax-highlighter/dist/esm/languages/prism/yaml'
 import markdown from 'react-syntax-highlighter/dist/esm/languages/prism/markdown'
-import { apiFetch, apiUrl } from '../../utils/api.js'
+import { apiFetch, apiUrl } from '../../_common/api.js'
 import { isFav, toggleFav, subscribeFavs } from '../file-tree/favorites.js'
-import { useEscape } from '../../hooks/useEscape.js'
-import { useTextZoom } from '../../hooks/useTextZoom.js'
+import { useEscape } from '../../_common/useEscape.js'
+import { useTextZoom } from '../../_common/useTextZoom.js'
 import { useT } from '../../i18n/t.js'
-import { translateHttpErrorDetail } from '../../utils/httpError.js'
-import ConfirmDialog from '../../shared/ConfirmDialog.jsx'
+import { translateHttpErrorDetail } from '../../_common/httpError.js'
+import { splitFrontMatter } from './frontMatter.js'
+import ConfirmDialog from '../../_common/ConfirmDialog.jsx'
 import ZoomableImage from './ZoomableImage.jsx'
+import { isPagePath } from './openPath.js'
 import {
   subscribe as subscribeUi,
   getSnapshot as getUiSnapshot,
   setOverlay,
 } from '../../state/ui.js'
-import '../../shared/Modal.css'
+import '../../_common/Modal.css'
 
 // eager 言語 (= 頻出 10 個)。 初期 bundle に乗る。
 const EAGER_LANGS = {
@@ -248,7 +250,15 @@ function FilePreviewModalBody({ path, onClose }) {
   const [imageFailedSrc, setImageFailedSrc] = useState(null)
   const imageLoaded = isImage && imageLoadedSrc === imageSrc
   const imageFailed = isImage && imageFailedSrc === imageSrc
+  // HTML と資料 (= pdf・Office・tif。 backend が頁の画像の頁にして返す) は、 返された頁を枠の中の iframe で見せる
+  // (= 資料は全部の端末でここへ回り、 HTML は iPhone のホーム画面の PWA だけがここへ回す。 openPath)。
+  // 隔てるのは backend の応答の sandbox (= スクリプトは動くが、 この画面とは別の origin)。 iframe に sandbox の属性は
+  // 付けない: 付けると WebKit が CSP の 'self' を page の host と見なさず、 隣の画像を断る。
+  const isPage = isPagePath(path)
+  const pageSrc = isPage ? apiUrl(`/file/open?path=${encodeURIComponent(path)}`) : null
   const isMarkdown = /\.(md|mdx|markdown)$/i.test(path)
+  // md の先頭の frontmatter は本文から外し、 本文の上に表 (表にできない時は yaml のコード) で出す
+  const frontMatter = useMemo(() => (isMarkdown && content !== null ? splitFrontMatter(content) : null), [isMarkdown, content])
   const lang = detectLang(path)
   const isEditable = TEXT_EXTENSIONS.has(ext) || BASENAME_TO_LANG[base] !== undefined || lang !== null
 
@@ -285,13 +295,14 @@ function FilePreviewModalBody({ path, onClose }) {
     setError(null)
     setContent(null)
     // 画像は文字として読まず、 <img> が `/file/raw` から直接読む (= 読み込み状態は src ごとの state)。
-    if (isImage) {
+    if (isImage || isPage) {
       setLoading(false)
       return () => controller.abort()
     }
     apiFetch(`/file?path=${encodeURIComponent(path)}`, { signal: controller.signal })
       .then(r => {
         if (r.status === 413) return r.json().then(d => Promise.reject(translateHttpErrorDetail(d.detail, t('file_preview.too_large'))))
+        if (r.status === 415) return Promise.reject(t('file_preview.not_text'))
         return r.ok ? r.json() : Promise.reject(`HTTP ${r.status}`)
       })
       .then(data => setContent(data.content))
@@ -346,7 +357,7 @@ function FilePreviewModalBody({ path, onClose }) {
   })
 
   return (
-    <div className="modal-overlay modal-overlay-preview" onClick={editMode ? undefined : onClose} data-testid="file-preview-modal">
+    <div className="modal-overlay modal-overlay-preview modal-overlay-file" onClick={editMode ? undefined : onClose} data-testid="file-preview-modal">
       <div className="modal" onClick={e => e.stopPropagation()}>
         <div className="modal-header">
           <span className="modal-path" data-testid="file-preview-path">{path}</span>
@@ -373,7 +384,7 @@ function FilePreviewModalBody({ path, onClose }) {
             {!editMode && <button className="modal-close" onClick={onClose}>✕</button>}
           </div>
         </div>
-        <div className={isImage ? 'modal-body modal-body-image' : 'modal-body'} ref={bodyRef}>
+        <div className={isImage ? 'modal-body modal-body-image' : isPage ? 'modal-body modal-body-page' : 'modal-body'} ref={bodyRef}>
           {(loading || (isImage && !imageLoaded && !imageFailed)) && <span className="dim">{t('file_preview.loading')}</span>}
           {error && <span className="error">{error}</span>}
           {imageFailed && <span className="error">{t('file_preview.image_error')}</span>}
@@ -388,6 +399,15 @@ function FilePreviewModalBody({ path, onClose }) {
               onError={() => setImageFailedSrc(imageSrc)}
             />
           )}
+          {isPage && (
+            <iframe
+              className="file-page"
+              src={pageSrc}
+              title={base}
+              referrerPolicy="no-referrer"
+              data-testid="file-preview-page"
+            />
+          )}
           {editMode ? (
             <textarea
               className="file-editor"
@@ -399,8 +419,29 @@ function FilePreviewModalBody({ path, onClose }) {
           ) : content !== null && (
             isMarkdown ? (
               <div className="md-preview" ref={markdownRef}>
+                {frontMatter?.fields?.length > 0 && (
+                  <table className="md-frontmatter">
+                    <tbody>
+                      {frontMatter.fields.map(({ key, value }, index) => (
+                        <tr key={index}>
+                          <th scope="row">{key}</th>
+                          <td>{value}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                )}
+                {frontMatter?.fields === null && frontMatter.raw !== null && (
+                  <SyntaxHighlighter
+                    language="yaml"
+                    style={oneDark}
+                    customStyle={{ margin: '8px 0 16px', borderRadius: '8px', fontSize: '12px', background: 'var(--bg3)' }}
+                  >
+                    {frontMatter.raw}
+                  </SyntaxHighlighter>
+                )}
                 <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                  {content}
+                  {frontMatter ? frontMatter.body : content}
                 </ReactMarkdown>
               </div>
             ) : lang && langReady ? (

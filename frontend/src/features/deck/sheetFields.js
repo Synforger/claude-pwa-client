@@ -1,0 +1,93 @@
+// The fields of the sheet of a row, in the order they are read: every field the row has, an empty one too (the sheet says "none" for it, so that a
+// field that is not written is told from one that is not shown). Words come from the caller's `t`. No screen, no request.
+
+import { dayText, hoursText, pctText } from './listFormat.js'
+import { timeText } from './recordLines.js'
+import { hasEstimateBelow } from './sheetEdit.js'
+import { parseTierId, tierLabel } from './tierId.js'
+
+const OPERATOR = 'operator'
+const SEPARATOR = ' › '
+
+/** @typedef {{ key: string, lines: (string | { text: string, href: string })[], scroll?: boolean }} SheetField `lines` are the lines of the value, none for a field with nothing in it; a line given as `{ text, href }` is a link to a web address; `scroll` keeps a long value inside the field */
+
+const lines = (value) => (value === null || value === undefined || value === '' ? [] : [String(value)])
+
+/** The titles of the rows above `item`, from the goal down, joined as the path of the row. */
+export function pathText(item, byId) {
+  const titles = []
+  for (let above = byId.get(item.parent_id); above && titles.length < byId.size; above = byId.get(above.parent_id)) titles.unshift(above.title)
+  return titles.join(SEPARATOR)
+}
+
+function whoText(text, { t, withAgent }) {
+  if (!text) return ''
+  if (text === OPERATOR) return t('deck.assignee_operator')
+  const tier = parseTierId(text)
+  return tier ? tierLabel(tier, { withAgent }) : text
+}
+
+function amountText(head, children, hours, t) {
+  const parts = []
+  if (head !== null && head !== undefined) parts.push(t('deck.sheet_amount_head', { value: pctText(head) }))
+  if (children !== null && children !== undefined) parts.push(t('deck.sheet_amount_children', { value: pctText(children) }))
+  if (hours !== null && hours !== undefined) parts.push(hoursText(hours))
+  return parts.join(' · ')
+}
+
+function dependencyLines(item, links, byId, t) {
+  const titleOf = (id, outside) => (id === null ? outside : byId.get(id)?.title ?? `#${id}`)
+  return links.flatMap((link) => {
+    if (link.kind === 'depends' && link.item_id === item.id) return [t('deck.sheet_depends_on', { title: titleOf(link.other_id, link.external_db) })]
+    if (link.kind === 'depends' && link.other_id === item.id) return [t('deck.sheet_depended_by', { title: titleOf(link.item_id, '') })]
+    return []
+  })
+}
+
+/**
+ * Every field of a row, as the sheet writes them.
+ * @param {import('./boardData.js').Item} item
+ * @param {{ t: Function, today: string | null, byId: Map<number, import('./boardData.js').Item>, links: object[], advice: Record<string, string>, withAgent: boolean }} context
+ *   `today` is the day on the backend's machine (the list's way of writing a day), `byId` are the rows of the row's book (for the path and the titles of what it depends on), `links` the lines between them
+ * @returns {SheetField[]}
+ */
+export function sheetFields(item, { t, today, byId, links, advice, withAgent }) {
+  const words = { t, withAgent }
+  const health = item.health ? t(`deck.health_${item.health}`) : ''
+  const advised = advice[String(item.id)] ? t('deck.health_advice', { health: t(`deck.health_${advice[String(item.id)]}`) }) : ''
+  return [
+    { key: 'path', lines: lines(pathText(item, byId)) },
+    { key: 'description', lines: lines(item.description) },
+    { key: 'purpose', lines: lines(item.purpose) },
+    { key: 'done_condition', lines: lines(item.done_condition) },
+    { key: 'deliverable', lines: lines(item.deliverable) },
+    { key: 'done_evidence', lines: lines(item.done_evidence) },
+    { key: 'wait', lines: [...lines(item.waiting_on), ...lines(item.wait_condition)] },
+    { key: 'next_step', lines: lines(item.next_step) },
+    { key: 'conclusion', lines: lines(item.conclusion) },
+    { key: 'recommendation', lines: lines(item.recommendation) },
+    { key: 'candidates', lines: item.candidates ?? [] },
+    { key: 'answer', lines: lines(item.answer) },
+    { key: 'estimate', lines: [...lines(amountText(item.estimate_head_pct, item.estimate_children_pct, item.estimate_hours, t)), ...(hasEstimateBelow(item, [...byId.values()]) ? [t('deck.sheet_estimate_summed')] : [])] },
+    { key: 'actual', lines: lines(amountText(item.actual_head_pct, item.actual_children_pct, item.actual_hours, t)) },
+    { key: 'start_planned', lines: lines(dayText(item.start_planned, today)) },
+    { key: 'start_actual', lines: lines(dayText(item.start_actual, today)) },
+    { key: 'due', lines: lines(dayText(item.due, today)) },
+    { key: 'deadline', lines: item.deadline ? [item.deadline_with ? t('deck.sheet_deadline_with', { date: dayText(item.deadline, today), who: item.deadline_with }) : dayText(item.deadline, today)] : [] },
+    { key: 'dependency', lines: dependencyLines(item, links, byId, t) },
+    { key: 'labels', lines: (item.labels ?? []).map((label) => `#${label}`) },
+    { key: 'owner', lines: lines(whoText(item.owner, words)) },
+    { key: 'assignee', lines: lines(whoText(item.assignee, words)) },
+    { key: 'counterpart_tab', lines: lines(item.counterpart_tab) },
+    { key: 'health', lines: [...lines(health), ...lines(advised)] },
+    { key: 'cancel_reason', lines: lines(item.cancel_reason) },
+    { key: 'request_text', lines: lines(item.request_text) },
+    { key: 'work_path', lines: lines(item.work_path) },
+    { key: 'question_due', lines: lines(dayText(item.question_due, today)) },
+    { key: 'marks', lines: (item.marks ?? []).map((mark) => t(`deck.mark_${mark}`)) },
+    { key: 'done_at', lines: lines(item.done_at && timeText(item.done_at)) },
+    { key: 'created_at', lines: lines(item.created_at && timeText(item.created_at)) },
+    { key: 'updated_at', lines: lines(item.updated_at && timeText(item.updated_at)) },
+    { key: 'where', lines: lines(`${item.book} #${item.id}`) },
+  ]
+}

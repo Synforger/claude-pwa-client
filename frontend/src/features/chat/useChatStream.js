@@ -1,10 +1,19 @@
 import { useRef, useEffect, useLayoutEffect, useCallback, useSyncExternalStore } from 'react'
-import { apiFetch } from '../../utils/api.js'
-import { generateId } from '../../utils/id.js'
+import { apiFetch } from '../../_common/api.js'
+import { generateId } from '../../_common/id.js'
 import { useStreamBuffer } from './useStreamBuffer.js'
 import { processStreamEvent } from './processStreamEvent.js'
-import { observeVoiceEvent, voiceInputText, subscribeVoice, voiceOnSids } from '../voice/index.js'
-import { reconcileUserMessage } from './reconcileUserMessage.js'
+import { observeVoiceEvent, subscribeVoice, voiceOnSids } from '../voice/index.js'
+import { reconcileUserEvent } from './reconcileUserMessage.js'
+import { createCacheWarmFilter } from './cacheWarm.js'
+import { holdUserBubble } from './holdUserBubble.js'
+import { failUserBubble } from './failUserBubble.js'
+import { logSendFailed } from './sendFailedLog.js'
+import { postSend } from './postSend.js'
+import { ideWindow } from '../ide/index.js'
+import { fetchHistory, ingestHistory, removeSavedMessages } from './historyCatchUp.js'
+import { noteRecord } from './historyState.js'
+import { releaseOlder } from './clampMessages.js'
 import { useConnectionStatus } from '../../transport/connectionStatus.js'
 import { chatTransport } from '../../transport/select.ts'
 import {
@@ -14,7 +23,7 @@ import {
   clearLoading as storeClearLoading,
 } from '../../state/ephemeral.js'
 import { tRaw } from '../../i18n/t.js'
-import { translateHttpErrorDetail } from '../../utils/httpError.js'
+import { translateHttpErrorDetail } from '../../_common/httpError.js'
 
 // session_id → JSONL byte offset は transport (= transport/unified.ts, sse.ts) が持ち、 タブ切替 /
 // リロードを跨いで「ここまで読んだ」 を保持して接続時に `?from=<sid>:<offset>,...` で渡す
@@ -138,20 +147,77 @@ export function useChatStream({
   // commit 後に走る = 「最初の paint 直後に届いた event」 で 1 frame 前の closure を読む
   // 微小窓があった。 useLayoutEffect なら commit と同 frame で必ず最新が入る。
   const handleEventRef = useRef(null)
+  // Per tab: the filter that keeps the client's warm of the cache off the conversation (= cacheWarm.js).
+  const warmFiltersRef = useRef(new Map())
   // loading は backend busy 追随で高頻度更新される。 sendMessage の deps に直入れすると毎回
   // コールバックが再生成されて ChatInput 等が再 render するため、 ref 経由で読む。
   const loadingRef = useRef(loading)
   useLayoutEffect(() => { loadingRef.current = loading }, [loading])
   useLayoutEffect(() => { isOnlineRef.current = isOnline }, [isOnline])
+  // その sid の画面の cache (= メッセージと localStorage に保存した分) を捨てる。 履歴の窓が画面の位置まで
+  // 届かなかった時に、 古い cache と窓の間の穴を残さないため (= historyCatchUp.js)。
+  const dropSidCache = useCallback((targetSid) => {
+    releaseOlder(targetSid)
+    buffer.resetBuf(targetSid)
+    chatTransport.forgetConfirmed(targetSid)
+    setMessages(prev => ({ ...prev, [targetSid]: [] }))
+    removeSavedMessages(targetSid)
+  }, [setMessages]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // stream の流し直しが画面の位置まで届かなかった印 (= history_refetch) を受けた時の取り直し。 印の後ろに
+  // 続く frame が空にした cache へ載るよう、 捨てるのは同期で行い、 履歴の取得はその後に待つ。
+  const refetchHistoryAfterMark = useCallback(async (targetSid) => {
+    dropSidCache(targetSid)
+    const data = await fetchHistory(targetSid, null)
+    if (!data) return
+    ingestHistory(data, {
+      sid: targetSid,
+      dropCache: dropSidCache,
+      dropWhenNotReached: false,
+      ingest: ev => handleEventRef.current?.(targetSid, ev, true),
+    })
+    noteRecord(targetSid, data)
+    chatTransport.advanceOffset(targetSid, data.pos)
+  }, [dropSidCache])
+
   useLayoutEffect(() => {
     // fromHistory = 履歴の読み込み (= GET) で届いた event か。 声は stream で新しく届いた物だけを鳴らす。
     handleEventRef.current = (curSid, event, fromHistory = false) => {
+      if (event.type === 'history_refetch') {
+        refetchHistoryAfterMark(curSid)
+        return
+      }
+      // A message the backend held and typed later was not taken (backend/terminal/first_message.py). Its send was
+      // answered "held", so the bubble is marked here and the text goes back into the input. The text is only in the
+      // bubble, so the input is restored from inside the update, later (an update run twice puts the same value).
+      if (event.type === 'send_failed') {
+        if (fromHistory || !event.send_id) return
+        setMessages(prev => {
+          const failed = failUserBubble(prev[curSid] || [], m => m.send_id === event.send_id)
+          if (!failed) return prev
+          queueMicrotask(() => {
+            setInput(cur => ({ ...cur, [curSid]: cur[curSid] || failed.text }))
+            try { onSendFailed?.(curSid, failed.text) } catch { /* ignore consumer error */ }
+            logSendFailed(curSid, { path: 'held', send_id: event.send_id, textLen: failed.text.length })
+          })
+          return { ...prev, [curSid]: failed.next }
+        })
+        setLoading(prev => ({ ...prev, [curSid]: false }))
+        optimisticRef.current[curSid] = null
+        return
+      }
+      let keepsWarm = warmFiltersRef.current.get(curSid)
+      if (!keepsWarm) {
+        keepsWarm = createCacheWarmFilter()
+        warmFiltersRef.current.set(curSid, keepsWarm)
+      }
+      if (!keepsWarm(event)) return
       observeVoiceEvent(curSid, event, { history: fromHistory })
       if (event.type === 'user_message') {
         buffer.cancelAndFlush(curSid)
         setMessages(prev => {
           const cur = prev[curSid] || []
-          const next = reconcileUserMessage(cur, event.text || '', event.uuid, event.send_id, event.ts, event.parentUuid)
+          const next = reconcileUserEvent(cur, event)
           return next === cur ? prev : { ...prev, [curSid]: next }
         })
         return
@@ -193,48 +259,65 @@ export function useChatStream({
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 状態は GET で取る、 stream は差分だけ (= client=射影)。 sid 表示時に GET /jsonl/history で
-  // **常に直近 N 行 (= 権威的な最新窓)** を取り込む。 from (= offset) は付けない: offset は
-  // streaming 中の in-flight を含まず先行し得るので、 offset 起点にすると「作業中エージェントの
-  // ツール履歴」 が更新のたび飛び越されて消える (= 実機報告の中抜け)。 直近 N 行なら in-flight も
-  // 必ず含まれ、 offset のズレに関係なく最新が全部来る。 GET の event は SSE と同じ pipeline
-  // (handleEventRef → processStreamEvent / reconcile) を通すので uuid dedup で cache とも stream
-  // replay とも重複せず、 MessageList の ts ソートで時系列に並ぶ。 offset は前進させない (=
-  // 永続 offset は useChatStorage のメッセージ保存に結合したまま、 = 描画・永続化した位置)。
+  // **直近の窓 (= 権威的な最新)** を取り込む。 画面の offset は `since` として渡す: 窓は広がらず、 backend は
+  // 窓が since の直後の行まで届いたか (= `reached`) を返すだけ。 届かなかった時は、 取り込む前にその sid の cache を
+  // 捨てて、 返った event だけで並べ直す (= historyCatchUp.js)。 抜けた分と窓より前は、 画面が上へ遡った時に
+  // 読む (= useReadingBack.js)。 offset 起点の `from` は付けない: offset は streaming 中の in-flight を含まず先行
+  // し得るので、 offset 起点にすると「作業中エージェントのツール履歴」 が更新のたび飛び越されて消える
+  // (= 実機報告の中抜け)。 取り込み終えたら offset を GET の pos まで進める (= 次に開いた時の since)。 localStorage へは
+  // メッセージの保存と一緒に書く (= 永続 offset は useChatStorage の保存に結合)。 GET の event は SSE と
+  // 同じ pipeline (handleEventRef → processStreamEvent / reconcile) を通すので uuid dedup で cache とも
+  // stream replay とも重複せず、 MessageList の ts ソートで時系列に並ぶ。
+  //
+  // 取り込み終えた位置は confirmed として memory にだけ残す。 stream の流し直しはその後ろから始まり (= GET と
+  // 同じ行を 2 回運ばない)、 この画面で同じタブを次に開く時の GET は `after` でその後ろだけを取る。 stream の frame
+  // では進めないので、 見ている間に届き損ねた行が在っても次の GET が埋める。 画面が立ち直った時の表示は
+  // localStorage から来る (= 末尾の書きかけが無い) ので、 mount で全部忘れて直近の窓を取り直す。
   //
   // 購読宣言 (= setSubscribedSids) は unified の電力設計: 宣言した sid だけ wire に乗る
   // (2026-07-14)。 legacy は no-op (= 全 sid 配信)。
   //
-  // 🔊 がオンのタブも購読に入れる (= 見ているタブが変わっても、 そのタブの返事を鳴らし続ける。 features/voice)。
+  // 会話 (= 🔊 か 🎙) がオンのタブも購読に入れる (= 見ているタブが変わっても、 そのタブの返事を鳴らし続ける。
+  // features/voice)。 同じ一覧を backend にも宣言する (= どこかの画面で会話が開いている間、 人が送った文に backend が
+  // 声で聞いている印を付ける。 backend/terminal/routes.py の pty_send_from_person)。
   const subscribedRef = useRef({ shown: null, voice: [] })
   const declareSubscribed = useCallback(() => {
     const { shown, voice } = subscribedRef.current
     chatTransport.setSubscribedSids([...new Set([...(shown ? [shown] : []), ...voice])])
   }, [])
+  useEffect(() => { chatTransport.forgetConfirmed() }, [])
   const voiceSids = useSyncExternalStore(subscribeVoice, voiceOnSids)
   useEffect(() => {
     subscribedRef.current.voice = voiceSids ? voiceSids.split(' ') : []
     declareSubscribed()
+    chatTransport.setVoiceSids(subscribedRef.current.voice)
   }, [voiceSids, declareSubscribed])
   useEffect(() => {
     if (!sid) { subscribedRef.current.shown = null; declareSubscribed(); return undefined }
     let cancelled = false
     ;(async () => {
-      try {
-        const r = await apiFetch(`/jsonl/history/${encodeURIComponent(sid)}`)
-        if (r && r.ok && !cancelled) {
-          const data = await r.json().catch(() => null)
-          if (data && Array.isArray(data.events)) {
-            for (const ev of data.events) {
-              if (cancelled) break
-              handleEventRef.current?.(sid, ev, true)
-            }
-          }
+      const since = chatTransport.getOffset(sid)
+      const after = chatTransport.getConfirmed(sid)
+      const data = await fetchHistory(sid, since, after)  // 取れない時は stream の replay が埋める
+      if (data && !cancelled) {
+        ingestHistory(data, {
+          sid,
+          dropCache: dropSidCache,
+          // 画面の位置が無い時は、 cache と窓の間に穴があるかが分からないので捨てない (= cache に重ねる)
+          dropWhenNotReached: since !== null || after !== null,
+          ingest: ev => handleEventRef.current?.(sid, ev, true),
+          isCancelled: () => cancelled,
+        })
+        if (!cancelled) {
+          noteRecord(sid, data)
+          chatTransport.advanceOffset(sid, data.pos)
+          chatTransport.confirmHistory(sid, data.pos)
         }
-      } catch { /* GET 失敗は stream の replay が埋める */ }
+      }
       if (!cancelled) { subscribedRef.current.shown = sid; declareSubscribed() }
     })()
     return () => { cancelled = true }
-  }, [sid, declareSubscribed])
+  }, [sid, declareSubscribed, dropSidCache])
 
   // iOS bg 復帰時の再接続は transport/lifecycle.ts の unifiedTransport.bumpReconnect() が
   // 一手に担う (= 旧 reconnectKey 駆動の visibilitychange effect は 2026-07-27 退役)。
@@ -243,6 +326,7 @@ export function useChatStream({
   // ただし activeSid の useStreamBuffer の表示 buffer は新しいタブ用に初期化する。
   useEffect(() => {
     if (!sid) return undefined
+    buffer.cancelAndFlush(sid)  // what waited to be drawn is drawn, not thrown away: no GET brings it again
     buffer.resetBuf(sid)
     return () => {
       buffer.cancelAndFlush(sid)
@@ -260,32 +344,45 @@ export function useChatStream({
     } catch { /* 送信失敗は握りつぶす (= 次操作で復帰) */ }
   }, [])
 
-  // 送信 in-flight guard (= same-tick 二重発火保険)。
-  // 主 dedup は send_id (= Idempotency-Key) 経路が担う。 これは「同期連続 flush 中の
-  // 二重呼出」 を塞ぐ補助 lock。 finally で解放するので backend confirm 完了 (= 数百 ms〜4s)
-  // 後には次の send_id で通す (= continuous send / queue mode 意図を保持)。
-  const sendingRef = useRef({})
+  // Sends of one tab go to the backend one after another, in the order they were made. The bubble of each appears at
+  // once; only the POST waits for the earlier ones (which wait up to 4 s for the backend to see the text in the
+  // conversation), so the texts reach the conversation in order. A send made while an earlier one was in flight used
+  // to be dropped with the input already cleared, and the text was lost.
+  const sendChainRef = useRef({})
+  // The attachments an earlier send of the tab is still carrying (= cleared only when its upload ends): a later send
+  // made meanwhile does not send them again.
+  const carriedFilesRef = useRef({})
 
   // targetSid = 送り先のタブ (= 省くと今見ているタブ)。 声の会話は、 見ているタブが変わっても 🔊 のタブへ送る
   // (= features/voice/voice.js の setVoiceSender)。
-  const sendMessage = useCallback(async (textOverride, targetSid) => {
+  // `answersChoice`: the text is the person's answer to a question on the tab's screen, which the backend lets through
+  // while it keeps other texts for the window.
+  const sendMessage = useCallback(async (textOverride, targetSid, { answersChoice = false } = {}) => {
     const to = targetSid || sid
     if (!to) return
-    if (sendingRef.current[to]) return
-    sendingRef.current[to] = true
+    const earlier = sendChainRef.current[to] || Promise.resolve()
+    let release
+    const done = new Promise(resolve => { release = resolve })
+    sendChainRef.current[to] = earlier.then(() => done)
+    let carrying = []
     try {
     // ChatInput が内部 state で打鍵を抱えるようになったので、 送信時には override (= 直近の
     // localText) を優先する。 タブ切替で flush 済の draft を後追い送信するケース等は引数なしで
     // 呼ばれて従来通り input dict を読む。
     const text = (typeof textOverride === 'string' ? textOverride : (input[to] || '')).trim()
-    const files = attachments[to] || []
+    const carried = carriedFilesRef.current[to] || []
+    const files = (attachments[to] || []).filter(f => !carried.includes(f))
     if (!text && files.length === 0) return
+    if (files.length > 0) {
+      carrying = files
+      carriedFilesRef.current[to] = [...carried, ...files]
+    }
     // 2026-07-02: 連続送信 (queue mode) 対応で loading 中 alert block を撤去。 busy 中でも POST
     // を通す。 tmux は keystroke を Claude の入力欄に積んで、 Claude Code v2 の queue mode が
     // 現 turn 完了後に順次処理する。 PWA 側に queue state 管理は持たない。
-    // 🔊 が ON のタブでは、 送る文の頭に声で聞いている印が付く (= features/voice/inputMark.js)。 楽観 bubble
-    // も同じ文を持つ (= 記録に載る文と揃えて、 確定の照合をずらさない)。 失敗で入力欄へ戻すのは印の無い text。
-    const sendText = voiceInputText(to, text)
+    // 声で聞いている印は backend が付ける (= どこかの画面で会話が開いている間。 backend/terminal/routes.py の
+    // pty_send_from_person)。 楽観 bubble は印の無い文で出し、 確定の時に記録の文 (= 印つき) へ置き換わる (= 照合は
+    // send_id。 文だけで照合する時は印を外して比べる。 reconcileUserMessage.js)。
     setInput(prev => ({ ...prev, [to]: '' }))
     setLoading(prev => ({ ...prev, [to]: true }))
     optimisticRef.current[to] = { want: 'busy', startedAt: Date.now() }
@@ -324,7 +421,7 @@ export function useChatStream({
         id: optimisticUserId,
         send_id,
         role: 'user',
-        text: sendText,
+        text,
         optimistic: true,
         // sort 用 ts は**刻印しない** (= 2026-07-27 clock domain 統一)。 端末時計を sort キーに
         // 混ぜると server ts (= jsonl 時刻) との相対順が時計ズレで狂う。 ts 無しは sortByTs の
@@ -360,44 +457,50 @@ export function useChatStream({
     // ok:True なら SSE 経由の reconcile を信じる (= 旧 SEND_TIMEOUT 15s timer は backend 確認と
     // 二重で session-end 直後の SSE publish race を踏むと誤発火する false positive 経路だった、
     // 2026-06-30 撤去)。
-    const failBubble = (extraInput) => {
+    const startedAt = Date.now()
+    // why = what the send answered (path, HTTP status or error, backend reason); written with the time it took
+    const failBubble = (extraInput, why) => {
+      logSendFailed(to, { ...why, send_id, textLen: text.length, files: files.length, elapsedMs: Date.now() - startedAt })
       setMessages(prev => {
-        const arr = prev[to] || []
-        const idx = arr.findIndex(m => m && m.id === optimisticUserId)
-        if (idx < 0) return prev // 既に reconcile で消費済 (= 正常確定)
-        const target = arr[idx]
-        if (!target.optimistic || target.sendFailed) return prev
-        const next = [...arr]
-        next[idx] = { ...target, sendFailed: true }
-        while (next.length) {
-          const tail = next[next.length - 1]
-          if (tail.role === 'agent' && tail.streaming && !tail.text && !tail.thinking && (!tail.tools || !tail.tools.length)) {
-            next.pop()
-          } else break
-        }
-        return { ...prev, [to]: next }
+        const failed = failUserBubble(prev[to] || [], m => m.id === optimisticUserId)
+        return failed ? { ...prev, [to]: failed.next } : prev
       })
       setLoading(prev => ({ ...prev, [to]: false }))
       optimisticRef.current[to] = null
       if (extraInput) setInput(prev => ({ ...prev, [to]: prev[to] || text }))
       try { onSendFailed?.(to, text) } catch { /* ignore consumer error */ }
     }
+    // The backend keeps the text until the window of the tab closes: the bubble says so, and no turn is awaited.
+    const holdBubble = () => {
+      setMessages(prev => {
+        const held = holdUserBubble(prev[to] || [], m => m.id === optimisticUserId)
+        return held ? { ...prev, [to]: held } : prev
+      })
+      setLoading(prev => ({ ...prev, [to]: false }))
+      optimisticRef.current[to] = null
+    }
+    await earlier
+    // A message sent from the side panel of VS Code names its window. An answer to a question does not: the backend
+    // leaves the window of the tab as it was for an answer.
+    const ideWindowId = ideWindow()?.id
     if (files.length > 0) {
       // multipart: backend がファイルを uploads/tmp に保存して path を本文に追記して
       // tmux に送る (= claude が Read tool で読む)。
       const form = new FormData()
-      form.append('text', sendText)
+      form.append('text', text)
+      // this door has no field for an answer, so what goes through it is always a message
+      if (ideWindowId) form.append('ide_window', ideWindowId)
       for (const item of files) {
         form.append('files', item.file)
       }
       let uploadOk = true
       let uploadErrDetail = ''
+      let tries = 0
       try {
-        const r = await apiFetch(`/pty/${encodeURIComponent(to)}/send-with-files`, {
-          method: 'POST',
+        const r = await postSend(`/pty/${encodeURIComponent(to)}/send-with-files`, {
           headers: { 'Idempotency-Key': send_id },
           body: form,
-        })
+        }, { onTry: n => { tries = n } })
         if (!r || !r.ok) {
           uploadOk = false
           uploadErrDetail = `HTTP ${r?.status ?? '???'}`
@@ -411,6 +514,8 @@ export function useChatStream({
             uploadErrDetail = translateHttpErrorDetail(
               { code: body.reason }, body.reason || '',
             )
+          } else if (body?.held) {
+            holdBubble()
           }
         }
       } catch (e) {
@@ -424,7 +529,7 @@ export function useChatStream({
         // 旧実装は alert だけで楽観 user bubble + 空 streaming agent bubble + loading=true が
         // 残ったまま → 「…」 永続表示 + 送信ボタン無効化 stuck で reload しないと回復不能だった。
         // 共通 failBubble へ集約 (= 2026-06-24)。
-        failBubble(true)
+        failBubble(true, { path: 'files', reason: uploadErrDetail, tries })
         alert(tRaw('alert.attach_failed', { detail: uploadErrDetail }))
       }
     } else {
@@ -432,25 +537,38 @@ export function useChatStream({
       // なければ 1 回自動再送 → さらに 1.5s 待つ → ok/ng を返す。 ng (= claude TUI に届かなかった)
       // 時は input に text を戻して再送可能にし、 楽観 user bubble に「届かなかった」 マークを付ける。
       let result
+      let status = null
+      let error = null
+      let tries = 0
       try {
-        const r = await apiFetch(`/pty/${encodeURIComponent(to)}/send`, {
-          method: 'POST',
+        const r = await postSend(`/pty/${encodeURIComponent(to)}/send`, {
           headers: { 'Content-Type': 'application/json', 'Idempotency-Key': send_id },
-          body: JSON.stringify({ text: sendText, enter: true }),
-        })
+          body: JSON.stringify({
+            text,
+            enter: true,
+            ...(answersChoice ? { answers_choice: true } : ideWindowId ? { ide_window: ideWindowId } : {}),
+          }),
+        }, { onTry: n => { tries = n } })
+        status = r ? r.status : null
         result = r ? await r.json().catch(() => ({ ok: false })) : { ok: false }
-      } catch {
+      } catch (e) {
+        error = `${e?.name || 'Error'}: ${e?.message || String(e)}`
         result = { ok: false }
       }
       if (!result.ok) {
         // HTTP 即時 fail = 共通 failBubble へ集約 (= 2026-06-24)。
         // 旧来の setInput 経路は failBubble 内に内包済 (= F-36 ChatInput.localText の onSendFailed
         // callback も同関数内で呼ぶ)。
-        failBubble(true)
+        failBubble(true, { path: 'text', status, error, reason: result.reason || null, tries })
+      } else if (result.held) {
+        holdBubble()
       }
     }
     } finally {
-      sendingRef.current[to] = false
+      if (carrying.length > 0) {
+        carriedFilesRef.current[to] = (carriedFilesRef.current[to] || []).filter(f => !carrying.includes(f))
+      }
+      release()
     }
   }, [sid, input, attachments, setInput, setMessages, clearAttachments, scrollToBottom, isAtBottomRef, setLoading, onSendFailed])
 
@@ -523,11 +641,11 @@ export function useChatStream({
       // (= 自由記述が届かない原因)。 先に "Type something"(= 選択肢数+1 番) を選んで
       // 自由入力モードに入れてから、 テキスト + Enter を送る。
       const typeNum = String((optionCount || 0) + 1)
-      await sendToPty(targetSid, { text: typeNum, enter: false })
+      await sendToPty(targetSid, { text: typeNum, enter: false, answers_choice: true })
       await new Promise(r => setTimeout(r, 150))
-      await sendToPty(targetSid, { text: answer, enter: true })
+      await sendToPty(targetSid, { text: answer, enter: true, answers_choice: true })
     } else {
-      await sendToPty(targetSid, { text: answer, enter: true })
+      await sendToPty(targetSid, { text: answer, enter: true, answers_choice: true })
     }
     setMessages(prev => {
       const cur = prev[targetSid] || []
@@ -555,6 +673,13 @@ export function useChatStream({
         let detail = `HTTP ${r?.status ?? '???'}`
         try { detail = translateHttpErrorDetail((await r.json())?.detail, detail) } catch { /* ignore parse */ }
         alert(tRaw('alert.end_session_failed', { detail }))
+      } else {
+        const result = await r.json().catch(() => null)
+        // The claude runs on in the same conversation: no divider may say that it ended.
+        if (result?.reason === 'tab_not_stopped') {
+          alert(tRaw('alert.end_session_failed', { detail: translateHttpErrorDetail({ code: result.reason }, result.reason) }))
+          return
+        }
       }
     } catch (e) {
       alert(tRaw('alert.end_session_failed', { detail: e?.message || e }))
@@ -574,7 +699,7 @@ export function useChatStream({
     // 旧設計: `setTimeout(2000ms)` → setReconnectKey bump → useEffect cleanup で
     // sseTransport.handlers.size===0 → stop() で EventSource close → 再 subscribe で
     // 新 EventSource 開始、 backend が `?from=<旧 offset>` 受信 → 新 jsonl size と
-    // 比較で「別 file」 判定 → `_initial_offset` で先頭 replay → 2s 間に書かれた
+    // 比較で「別 file」 判定 → 先頭 replay → 2s 間に書かれた
     // 全行 (= system init + alias + 初回応答) を **batch で 1 度に yield**。 結果、
     // chat が「最後にまとめて出る」 観測症状になっていた (= 2026-06-29 真因確定)。
     //
@@ -603,26 +728,21 @@ export function useChatStream({
   // 端末に保存していた履歴まで空で上書きされた (= 2026-10-06 実機)。
   // 取れなかった時は表示に触らず、 その事を伝える。
   //
-  // 作り直した後は offset を破棄して繋ぎ直す (= stream 側も直近 N 行から流し直させ、 以後の
+  // 作り直した後は offset を破棄して繋ぎ直す (= stream 側も直近の窓を流し直させ、 以後の
   // 差分を取りこぼさない)。 他 sid の offset は保持されるので巻き添え replay は起きない。
   const refetchChatCb = useCallback(async () => {
     if (!sid) return
-    let events = null
-    try {
-      const r = await apiFetch(`/jsonl/history/${encodeURIComponent(sid)}`)
-      if (r && r.ok) {
-        const data = await r.json().catch(() => null)
-        if (data && Array.isArray(data.events)) events = data.events
-      }
-    } catch { /* 取れなかった扱い (= 下で伝える) */ }
-    if (!events || events.length === 0) {
+    const data = await fetchHistory(sid)  // null = 取れなかった (= 下で伝える)
+    if (!data || data.events.length === 0) {
       alert(tRaw('alert.refetch_unavailable'))
       return
     }
+    releaseOlder(sid)
     buffer.resetBuf(sid)
     setMessages(prev => ({ ...prev, [sid]: [] }))
     optimisticRef.current[sid] = null
-    for (const ev of events) handleEventRef.current?.(sid, ev, true)
+    for (const ev of data.events) handleEventRef.current?.(sid, ev, true)
+    noteRecord(sid, data)
     chatTransport.resetOffset(sid)
     chatTransport.bumpReconnect()
     scrollToBottom()

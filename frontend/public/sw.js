@@ -5,9 +5,10 @@
 // アプリが完全終了していても OS が SW を起こしてくれるので届く。
 
 // アプリシェル (HTML / JS / CSS) のキャッシュ世代名。 名前が変わると activate で旧世代を全削除し
-// (= 確実な刷新経路)、 controllerchange で 1 回自動リロードして全 client が最新 bundle へ移る。
+// (= 確実な刷新経路)、 controllerchange で全 client へ新しい bundle の存在を知らせる。
 // sw.js は backend が no-cache で配信するので、 新しい sw.js は PWA 起動時に必ず取得される。
-// 開いたままの画面は、 前面へ戻った時と一定の間隔で更新を確かめる (= src/utils/appUpdate.js)。
+// 開いたままの画面は、 前面へ戻った時と一定の間隔で更新を確かめ、 見られていない時に新しい bundle へ移る
+// (= src/_common/appUpdate.js)。 見られている間の画面は、 この service worker も読み込み直さない。
 //
 // 名前は build が決める: 下の置き場所を、 その build の bundle の file 名 (= 中身の hash 入り) と
 // 本 file の中身から作った hash で置き換える (= frontend/build/stampServiceWorker.js、 vite plugin)。
@@ -16,11 +17,34 @@
 // activate せず、 開いたままの画面が差し替えで消えた chunk を読みに行く状態を作ったので build に移した。
 const SHELL_CACHE = 'claude-pwa-shell-__BUILD_ID__'
 
-// iframe に嵌める別アプリの置き場 (= 画面共有 / 拡張)。 本体のアプリシェルではないので SW は
-// 一切介入しない (= 保存しない、 cache から返さない)。
-const EMBEDDED_PREFIXES = ['/moonlight/', '/ext/']
+// iframe に嵌める別アプリの置き場 (= 拡張) と、 backend の file の口 (= HTML の page と隣の画像)。
+// 本体のアプリシェルではないので SW は一切介入しない (= 保存しない、 cache から返さない)。 file の口を
+// 外し忘れると、 PWA の画面ごと開いた HTML が `/` として保存され、 圏外で開くと本体の代わりにそれが出る。
+const EMBEDDED_PREFIXES = ['/ext/', '/file/']
+
+// Screens that run `src/_common/appUpdate.js` move themselves to a new build (when nobody is looking at them), and say
+// so with a message of this type (`announceSelfUpdating`). A screen of an older build has no such code and no check of
+// its own: it would run on for as long as the browser keeps it. So when a new worker takes over, it reloads the screens
+// of the client that did not announce and are hidden.
+const SELF_UPDATING_MESSAGE = 'self-updating'
+
+// The only path the client's own screen is served at (the entry page, with or without a `?ses=` deep link). Other tools
+// serve their pages under the same scope (`/pptx/`, ...): they are not the client's builds and are never moved.
+const CLIENT_SCREEN_PATH = '/'
+
+// How long the new worker waits after claiming its screens before it moves those that did not announce: a screen that
+// runs the announcing code answers the takeover (controllerchange) at once (measured on WebKit: the announcement
+// reached the worker within 2 ms of the claim), so the wait is a margin for a screen busy with something else on a
+// phone at that moment.
+const SELF_UPDATING_GRACE_MS = 3000
+
+// The ids of the screens that announced themselves to this worker, and whether this worker replaced another one (= a
+// first registration reloads nothing: the screens it finds have just loaded).
+const selfUpdating = new Set()
+let replacedAnotherWorker = false
 
 self.addEventListener('install', (event) => {
+  replacedAnotherWorker = !!self.registration.active
   event.waitUntil(self.skipWaiting())
 })
 
@@ -30,8 +54,37 @@ self.addEventListener('activate', (event) => {
     const keys = await caches.keys()
     await Promise.all(keys.filter((k) => k !== SHELL_CACHE).map((k) => caches.delete(k)))
     await self.clients.claim()
+    if (replacedAnotherWorker) {
+      await new Promise((resolve) => setTimeout(resolve, SELF_UPDATING_GRACE_MS))
+      await moveScreensThatCannotMoveThemselves()
+    }
   })())
 })
+
+// Reloads every screen of the client this worker controls that did not announce itself and is hidden (= nobody sees
+// the reload), onto the entry page the network serves now, and records in the backend's log which ones, and how many it
+// left alone: `skippedVisible` (= someone is looking at it; a new build waits until it is hidden) and `skippedOther`
+// (= not the client's screen: another tool's page or an embedded app). Frames are not screens and are not counted. The
+// reloads are started and not awaited: the browser answers a navigation through the worker, and only once the worker
+// has finished activating, so waiting for one here would wait for this very activation.
+async function moveScreensThatCannotMoveThemselves() {
+  const screens = await self.clients.matchAll({ type: 'window', includeUncontrolled: false })
+  const moved = []
+  let skippedVisible = 0
+  let skippedOther = 0
+  for (const screen of screens) {
+    if (screen.frameType && screen.frameType !== 'top-level') continue
+    if (selfUpdating.has(screen.id)) continue
+    const { pathname } = new URL(screen.url)
+    if (pathname !== CLIENT_SCREEN_PATH) { skippedOther += 1; continue }
+    if (screen.visibilityState !== 'hidden') { skippedVisible += 1; continue }
+    moved.push(pathname)
+    screen.navigate(screen.url).catch(() => diagLog('update:sw-navigate-failed', { path: pathname }))
+  }
+  if (moved.length + skippedVisible + skippedOther > 0) {
+    diagLog('update:sw-navigate', { moved, announced: selfUpdating.size, controlled: screens.length, skippedVisible, skippedOther })
+  }
+}
 
 // アプリシェルの fetch 戦略 (= 2026-07-09 再改定、 「更新地獄」 の根治)。
 //
@@ -66,7 +119,10 @@ self.addEventListener('fetch', (event) => {
     if (req.destination === 'iframe') return
     event.respondWith((async () => {
       try {
-        const fresh = await fetch(req)
+        // Always from the network, whatever cache mode the browser asked for: when iOS brings back a page it
+        // dropped in the background, it asks for the entry page "from the cache if there", and fetch(req) then
+        // answers from WebKit's HTTP cache without asking the backend, booting whatever build is stored there.
+        const fresh = await fetch(new Request(req, { cache: 'no-store' }))
         if (fresh && fresh.ok) {
           const cache = await caches.open(SHELL_CACHE)
           // 単一キー `/` に正規化して保存 (= `/?ses=` / `/?_r=` 等の起動経路 URL 違いで
@@ -114,6 +170,9 @@ self.addEventListener('message', (event) => {
   const d = event.data
   if (d && d.type === 'active-session' && event.source && event.source.id) {
     clientActive[event.source.id] = { sid: d.sid || null }
+  }
+  if (d && d.type === SELF_UPDATING_MESSAGE && event.source && event.source.id) {
+    selfUpdating.add(event.source.id)
   }
 })
 
@@ -196,7 +255,8 @@ self.addEventListener('push', (event) => {
     // セッションごとの通知モード (both / banner / off) と「自分が見てる session」 を合成して
     // silent / autoClose を決める。 **どの分岐でも showNotification は必ず呼ぶ** (= silent push
     // 判定を避けて iOS の subscription 破棄を構造的に回避する不変条件)。
-    //   - 見てる session、 または off : silent + 直後に close (= バナー/通知センターに残さない)
+    //   - 見てる session、 または off : silent + 直後に close (= バナー/通知センターに残さない。 off のタブへは backend が
+    //     そもそも送らないので、 ここに来るのは前の版の backend からの push だけ)
     //   - banner                      : silent バナー (= 音なし、 通知センターには残る)
     //   - both (既定)                 : 音 + バナー
     const mode = data.notify_mode || 'both'
@@ -257,28 +317,53 @@ self.addEventListener('push', (event) => {
   })())
 })
 
+// Whether `screen` is a screen of the client (= a top-level window on the client's page), not a frame or another
+// tool's page
+function isClientScreen(screen) {
+  if (screen.frameType && screen.frameType !== 'top-level') return false
+  try {
+    return new URL(screen.url).pathname === CLIENT_SCREEN_PATH
+  } catch {
+    return false
+  }
+}
+
+// 通知の開き先 (= payload の url) として使ってよい物: `/` で始まり `//` で始まらない同じ origin の相対 path だけ。
+// ほかは `/` (= 開き先なし) に倒す。 backend でも同じ検査をしているが、 SW は外から来た payload をそのまま使わない。
+function openPathOf(url) {
+  if (typeof url !== 'string' || !url.startsWith('/') || url.startsWith('//') || url.includes('\\')) return '/'
+  return url
+}
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
   const data = event.notification.data || {}
   const sid = data.sid || null
+  const openPath = openPathOf(data.url)
   // 経路は 2 つだけ:
-  //   (a) ホット = PWA が起動中: matchAll で controlled client 取得 → 全員に postMessage、
-  //       1 つを focus でフォアに引き上げる。 SW と App は controllerchange で version 整合済。
-  //   (b) コールド = PWA 完全終了: openWindow('/?ses=<sid>') で新規起動、 App.jsx は起動時に
-  //       URL param を読んで activeId を反映する。 cold start の唯一の経路なので汚さではなく仕様。
-  const targetUrl = sid ? `/?ses=${encodeURIComponent(sid)}` : '/'
+  //   (a) ホット = client の窓が開いている: client の窓を 1 つだけ選び (= 前にある窓、 無ければ見えている窓、
+  //       無ければ最初の窓)、 その窓にだけ postMessage して focus で前へ出す。 ほかの窓は操作者が別の物を見ている
+  //       窓なので、 開いているタブを動かさない。 ほかの道具のページと frame は選ばない。 SW と App は
+  //       controllerchange で version 整合済。 開き先 (url) が `/` 以外なら `open-link` を送り、 無ければ sid の
+  //       `open-session` を送る。
+  //   (b) コールド = PWA 完全終了: openWindow で新規起動する。 開き先があればその url、 無ければ `/?ses=<sid>`。
+  //       App.jsx は起動時に URL param を読んで画面へ反映する。 cold start の唯一の経路なので汚さではなく仕様。
+  const hasOpenPath = openPath !== '/'
+  const targetUrl = hasOpenPath ? openPath : (sid ? `/?ses=${encodeURIComponent(sid)}` : '/')
   event.waitUntil((async () => {
     const allClients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
-    if (allClients.length > 0) {
-      if (sid) {
-        for (const client of allClients) {
-          try { client.postMessage({ type: 'open-session', sid }) } catch { /* ignore */ }
-        }
+    const screens = allClients.filter(isClientScreen)
+    if (screens.length > 0) {
+      const target = screens.find(c => c.focused)
+        || screens.find(c => c.visibilityState === 'visible')
+        || screens[0]
+      if (hasOpenPath) {
+        try { target.postMessage({ type: 'open-link', url: openPath }) } catch { /* ignore */ }
+      } else if (sid) {
+        try { target.postMessage({ type: 'open-session', sid }) } catch { /* ignore */ }
       }
-      for (const client of allClients) {
-        if ('focus' in client) {
-          try { await client.focus(); break } catch { /* ignore */ }
-        }
+      if ('focus' in target) {
+        try { await target.focus() } catch { /* ignore */ }
       }
       return
     }

@@ -25,6 +25,8 @@ from fastapi.responses import HTMLResponse, Response
 from pydantic import BaseModel, Field
 
 from backend.routes.debug import _ensure_localhost
+from backend.terminal.tab_tier import set_tier
+from backend.terminal.tier import parse_tier
 
 router = APIRouter(prefix="/debug")
 # 拡張の口の e2e 用 fixture (= 本番では Tailscale Serve が載せる `/ext/<id>/` を test backend が代わりに
@@ -43,6 +45,9 @@ class E2eSeedRequest(BaseModel):
     account_id: str | None = Field(None, description="resolves the claude projects dir")
     title: str | None = None
     notify_mode: str = Field("both", description="off | banner | both")
+    parent_id: str | None = Field(None, description="the tab this one hangs under in the drawer (= a fork or a child)")
+    child: bool = Field(False, description="a child tab (= opened by another tab's agent)")
+    tier: str | None = Field(None, description="the tier the tab's agent started in (= what its AGENT_TIER would say)")
     claude_sid: str | None = Field(
         None,
         description="filename stem under <projects>/<cwd-hash>/; UUID4 if omitted",
@@ -74,9 +79,11 @@ async def post_e2e_seed(request: Request, body: E2eSeedRequest) -> E2eSeedRespon
     # Imports are local so prod builds never load these modules unless e2e is
     # actually exercised (= keeps startup graph clean + dodges a state.py side
     # effect for non-e2e processes).
-    from backend.config import projects_dir_for_account
-    from backend.core import jsonl_watcher as watcher
-    from backend.state import register_session, sessions_meta
+    from backend._common.config import projects_dir_for_account
+    from backend.jsonl import history as session_history
+    from backend.jsonl import jsonl_watcher as watcher
+    from backend.jsonl.routes import request_sid_tail_reset
+    from backend._common.state import register_session, sessions_meta
 
     agents = (await _agents_snapshot())
     if body.agent_id not in agents:
@@ -113,17 +120,27 @@ async def post_e2e_seed(request: Request, body: E2eSeedRequest) -> E2eSeedRespon
     # would produce.
     if body.sid in sessions_meta:
         sessions_meta.pop(body.sid, None)
+    # 前の seed の記録は、 新しい記録へ結び直すと「終わった会話」 として控えに積まれ、 履歴がつないで
+    # 出し続ける (= 入れ替えと同じ扱い)。 seed は新しいタブなので、 控えを消し、 見張りにも前の記録を
+    # 忘れさせる (= 次の見張りが path の切り替わりを見て、 控えに積み直さない)。
+    session_history.forget(body.sid)
+    request_sid_tail_reset(body.sid)
     register_session(
         agent_id=body.agent_id,
         title=body.title or body.sid,
         account_id=body.account_id,
         sid=body.sid,
+        parent_id=body.parent_id,
+        child=body.child,
     )
+    set_tier(body.sid, parse_tier(body.tier))
     # notify_mode override (register_session leaves it at "both" by default).
     if body.notify_mode in {"off", "banner", "both"}:
         sessions_meta[body.sid].notify_mode = body.notify_mode
 
     watcher.confirm_bind(body.sid, claude_sid, str(jsonl_path))
+    from backend.permission_window import window_state
+    window_state.inject_view(body.sid, None)
 
     return E2eSeedResponse(
         sid=body.sid,
@@ -148,6 +165,33 @@ async def post_e2e_working(request: Request, session_id: str, working: bool = Bo
     from backend.terminal.routes import set_e2e_working  # noqa: PLC0415
     set_e2e_working(session_id, working)
     return {"ok": True, "working": working}
+
+
+@router.post("/e2e/asleep/{session_id}")
+async def post_e2e_asleep(request: Request, session_id: str, asleep: bool = Body(..., embed=True)) -> dict:
+    """Mark a tab as put to sleep, or awake again, the way `backend/sleep/sleeper.py` leaves it, and tell the open
+    lists (= the overview). Neither claude nor tmux is touched: the test backend has none."""
+    _ensure_localhost(request)
+    _ensure_e2e_enabled()
+    from backend._common.state import SleepMark, save_sessions_meta, sessions_meta, sessions_overview  # noqa: PLC0415
+    meta = sessions_meta.get(session_id)
+    if meta is None:
+        raise HTTPException(status_code=404, detail=f"unknown session: {session_id}")
+    meta.sleep = SleepMark(claude_sid="e2e-asleep", record="/dev/null", slept_at=0) if asleep else None
+    save_sessions_meta()
+    sessions_overview.notify()
+    return {"ok": True, "asleep": asleep}
+
+
+@router.post("/e2e/wake-delay")
+async def post_e2e_wake_delay(request: Request, seconds: float = Body(..., embed=True)) -> dict:
+    """The seconds a wake of a tab takes from now on (0 for none): the test backend has no claude, so waking ends at once, and a scenario that
+    looks at the screen while a tab is being woken sets a delay here (`routes/e2e_wake.py`)."""
+    _ensure_localhost(request)
+    _ensure_e2e_enabled()
+    from backend.routes import e2e_wake  # noqa: PLC0415
+    e2e_wake.set_delay(seconds)
+    return {"ok": True, "seconds": seconds}
 
 
 @router.post("/e2e/forget-sends")
@@ -175,7 +219,7 @@ async def post_e2e_inject_pending_plan(
     """
     _ensure_localhost(request)
     _ensure_e2e_enabled()
-    from backend.state import agent_status, sessions_overview
+    from backend._common.state import agent_status, sessions_overview
     if session_id not in agent_status:
         raise HTTPException(status_code=409, detail="no session")
     agent_status[session_id]["pending_plan"] = {
@@ -187,6 +231,41 @@ async def post_e2e_inject_pending_plan(
     # snapshot on the next event loop tick instead of waiting for the 20s
     # keep-alive to roll around.
     sessions_overview.notify()
+    return {"ok": True}
+
+
+class PendingPermissionInjectRequest(BaseModel):
+    """`agent_status.pending_permission` as the status stream carries it (the backend and the screen agree on this shape)."""
+    number: int = Field(1)
+    tool_use_id: str | None = Field("toolu_e2e_permission")
+    tool_name: str = Field("Bash")
+    input: Any = Field(default_factory=lambda: {"command": "echo e2e"})
+    record_input: Any = Field(None)
+    answerable: bool = Field(True)
+    index: int = Field(1)
+    count: int = Field(1)
+    opened_at: float = Field(1_700_000_000)
+
+
+@router.post("/e2e/inject-pending-permission/{session_id}")
+async def post_e2e_inject_pending_permission(
+    request: Request,
+    session_id: str,
+    body: PendingPermissionInjectRequest,
+) -> dict:
+    """Open a permission window on a tab, as far as the screen is told.
+
+    It goes through the owner of `pending_permission` (`permission_window/window_state.py`): a value written straight
+    into agent_status is put back to the pane's truth by the detector's next look. Posting again replaces the window
+    (a new number, another position); seeding the tab again clears it.
+    """
+    _ensure_localhost(request)
+    _ensure_e2e_enabled()
+    from backend._common.state import agent_status
+    from backend.permission_window import window_state
+    if session_id not in agent_status:
+        raise HTTPException(status_code=409, detail="no session")
+    window_state.inject_view(session_id, body.model_dump())
     return {"ok": True}
 
 
@@ -223,8 +302,8 @@ async def post_e2e_pty_write(request: Request, session_id: str, body: PtyWriteRe
 
 async def _agents_snapshot() -> dict[str, dict[str, Any]]:
     # Tiny indirection so the test suite can monkeypatch agent config without
-    # reaching into backend.config internals.
-    from backend.config import AGENTS  # noqa: PLC0415
+    # reaching into backend._common.config internals.
+    from backend._common.config import AGENTS  # noqa: PLC0415
     return AGENTS
 
 

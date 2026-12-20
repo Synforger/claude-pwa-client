@@ -8,6 +8,7 @@
     resolve_launch_alias(session_id)   — 初回 zsh prompt に送る起動コマンド (alias or claude --resume)
     resolve_autoresume_fallback(sid)   — autoresume が即 exit した時 watchdog が打ち直す通常 alias
     uses_launcher(session_id)          — agent の launch_alias が launcher (= 最初の発話と再開を受け取る) か
+    takes_asks(session_id)             — agent が program に聞かれる設定 (= `"ask": true`) か
     first_message_command(sid, path)   — launcher に最初の発話を渡して起動するコマンド
 
 launcher (= agent cfg `launcher: true`) の agent は、 新しい会話を最初の発話が来るまで起動しない
@@ -20,11 +21,14 @@ import asyncio
 import logging
 import shlex
 import time
+from collections.abc import Awaitable, Callable
 from pathlib import Path
 
-from backend.config import AGENTS, CLAUDE_PATH
+from backend._common import config as _config
 from backend.terminal.runner import has_tmux_session, pty_sessions, spawn_pty_session
-from backend.state import sessions_meta
+from backend.terminal.tab_tier import tab_tier
+from backend.terminal.tier import DEFAULT_TIER
+from backend._common.state import sessions_meta
 
 logger = logging.getLogger(__name__)
 
@@ -33,14 +37,30 @@ logger = logging.getLogger(__name__)
 AUTORESUME_MAX_AGE_DAYS = 30
 
 
+def agent_setting(session_id: str, key: str) -> object:
+    """One section of the tab's agent (`agents.<agent>.<key>`), as the tab's tier replaces it.
+
+    When `agents.<agent>.tiers.<tier>` has `key` (one of `TIER_SETTING_KEYS`), its value replaces the agent's whole
+    section, nothing merged; any other value than an object reads as no section. The tier is the one the tab works in
+    (`tab_tier`), `normal` when none is known. None when the tab or its agent is unknown.
+    """
+    cfg = resolve_agent_cfg(session_id) or {}
+    tiers = cfg.get("tiers")
+    if key in _config.TIER_SETTING_KEYS and isinstance(tiers, dict):
+        section = tiers.get(tab_tier(session_id) or DEFAULT_TIER)
+        if isinstance(section, dict) and key in section:
+            return section[key]
+    return cfg.get(key)
+
+
 def resolve_agent_cfg(session_id: str) -> dict | None:
     """session_id から AGENTS の cfg dict を解決する (= cwd と launch_alias の共通解決)。"""
-    cfg = AGENTS.get(session_id)
+    cfg = _config.AGENTS.get(session_id)
     if cfg:
         return cfg
     meta = sessions_meta.get(session_id)
     if meta is not None:
-        return AGENTS.get(meta.agent_id)
+        return _config.AGENTS.get(meta.agent_id)
     return None
 
 
@@ -58,7 +78,7 @@ def last_resumable_claude_sid(session_id: str) -> str | None:
       - jsonl の最終更新が AUTORESUME_MAX_AGE_DAYS より古い (= 死んだ会話)
     """
     try:
-        import backend.core.jsonl_watcher as jsonl_watcher  # noqa: PLC0415
+        import backend.jsonl.jsonl_watcher as jsonl_watcher  # noqa: PLC0415
         info = jsonl_watcher.list_bindings().get(session_id)
     except Exception:
         logger.exception("autoresume lookup failed session=%s", session_id)
@@ -83,6 +103,12 @@ def uses_launcher(session_id: str) -> bool:
     return bool(cfg.get("launcher")) and bool(cfg.get("launch_alias"))
 
 
+def takes_asks(session_id: str) -> bool:
+    """Whether the tab's agent is set up for a program to ask (= `"ask": true`): `tabs ask` types into it, and the
+    client's own messages to tabs are not typed into it, since the program asks again itself."""
+    return (resolve_agent_cfg(session_id) or {}).get("ask") is True
+
+
 def first_message_command(session_id: str, message_file: Path) -> str | None:
     """launcher に最初の発話 (= file) を渡して起動するコマンド。 launcher でなければ None。"""
     if not uses_launcher(session_id):
@@ -95,10 +121,19 @@ def _resume_command(session_id: str, claude_sid: str) -> str | None:
     """会話 `claude_sid` を開き直すコマンド。 launcher は自分で置き場を探して開く。"""
     if uses_launcher(session_id):
         return f"{(resolve_agent_cfg(session_id) or {})['launch_alias']} --resume {shlex.quote(claude_sid)}"
-    if not CLAUDE_PATH:
+    if not _config.CLAUDE_PATH:
         logger.error("resume spawn needs claude_path but it is empty session=%s", session_id)
         return None
-    return f"{shlex.quote(CLAUDE_PATH)} --resume {shlex.quote(claude_sid)}"
+    return f"{shlex.quote(_config.CLAUDE_PATH)} --resume {shlex.quote(claude_sid)}"
+
+
+def resume_command_for(session_id: str) -> str | None:
+    """The command that reopens the tab's last conversation (= a fork's starting point, or the conversation the tab
+    last ran), None when there is none to reopen."""
+    meta = sessions_meta.get(session_id)
+    claude_sid = ((meta.sleeping_claude_sid() or meta.resume_session_id) if meta is not None else None) \
+        or last_resumable_claude_sid(session_id)
+    return _resume_command(session_id, claude_sid) if claude_sid else None
 
 
 def resolve_launch_alias(session_id: str, *, prefer_fresh: bool = False) -> str | None:
@@ -126,6 +161,11 @@ def resolve_launch_alias(session_id: str, *, prefer_fresh: bool = False) -> str 
     (= 意図的分岐) は prefer_fresh 関係なく resume_session_id 経路が優先される。
     """
     meta = sessions_meta.get(session_id)
+    # A tab put to sleep reopens the conversation it slept in (`backend/sleep/`), before anything else: a fork's
+    # starting point is older, and the last record the bindings name may be gone.
+    asleep_id = meta.sleeping_claude_sid() if meta is not None and not prefer_fresh else None
+    if asleep_id:
+        return _resume_command(session_id, asleep_id)
     resume_id = getattr(meta, "resume_session_id", None) if meta is not None else None
     if resume_id:
         return _resume_command(session_id, resume_id)
@@ -134,7 +174,7 @@ def resolve_launch_alias(session_id: str, *, prefer_fresh: bool = False) -> str 
     launcher = uses_launcher(session_id)
     if not prefer_fresh:
         autoresume_id = last_resumable_claude_sid(session_id)
-        if autoresume_id and alias and (CLAUDE_PATH or launcher):
+        if autoresume_id and alias and (_config.CLAUDE_PATH or launcher):
             return _resume_command(session_id, autoresume_id)
     return None if launcher else alias
 
@@ -153,12 +193,64 @@ def resolve_autoresume_fallback(session_id: str, *, prefer_fresh: bool = False) 
     if uses_launcher(session_id):
         return None
     meta = sessions_meta.get(session_id)
-    if meta is not None and getattr(meta, "resume_session_id", None):
-        return None
+    if meta is not None and (getattr(meta, "resume_session_id", None) or meta.sleeping_claude_sid()):
+        return None     # a fork, or a sleeping tab: a new conversation would not be the one that must come back
     if last_resumable_claude_sid(session_id) is None:
         return None
     cfg = resolve_agent_cfg(session_id) or {}
     return cfg.get("launch_alias")
+
+
+# What runs before a tab that is to be reopened is (= registered at startup by the feature that may want the tab to wake
+# on another account): a sleeping tab, and a tab with no claude that has a conversation to reopen. The terminal layer
+# only offers the place: it never imports that feature. It answers False when the tab was to be moved and was not.
+_wake_hook: Callable[[str], Awaitable[bool]] | None = None
+
+
+def register_wake_hook(hook: Callable[[str], Awaitable[bool]] | None) -> None:
+    """Set the coroutine function called, with the tab's id, before a tab that is to be reopened is (None clears it). It
+    answers whether the tab is on the account it is to be reopened on."""
+    global _wake_hook
+    _wake_hook = hook
+
+
+async def move_before_reopening(session_id: str, *, with_shell: bool = False) -> bool:
+    """Put the tab on the account it is to be reopened on, before it is: the registered hook moves a sleeping tab, and a
+    tab with no claude that has a conversation to reopen. It moves the tab itself, which then opens again, so the
+    caller holds no lock of the openers (`spawn_lock`, `pane_order.deciding_launch`) while it asks.
+
+    `with_shell` says the caller may open a tab whose terminal holds a shell (a message, the first message); without
+    it only a tab with no terminal is asked about (the terminal's own start, which every screen that follows a tab
+    makes, would otherwise start claude in every shell). A hook that fails leaves the tab where it is.
+    → False when the tab was to be moved and was not; True when it is where it is to be opened, or no hook is set."""
+    meta = sessions_meta.get(session_id)
+    if _wake_hook is None or meta is None:
+        return True
+    if meta.sleeping_claude_sid() is None:
+        existing = pty_sessions.get(session_id)
+        if existing is not None and not existing.exit_event.is_set():
+            return True
+        if resume_command_for(session_id) is None:
+            return True
+        if not with_shell and await asyncio.to_thread(has_tmux_session, session_id):
+            return True
+    try:
+        return await _wake_hook(session_id)
+    except Exception:
+        logger.exception("wake hook failed session=%s; the tab is opened where it is", session_id)
+        return True
+
+
+# What runs, holding the spawn lock, before a tab's terminal is created (= registered at startup by the feature that
+# decides the account the terminal's environment is made for). The terminal layer only offers the place.
+_spawn_hook: Callable[[str], Awaitable[None]] | None = None
+
+
+def register_spawn_hook(hook: Callable[[str], Awaitable[None]] | None) -> None:
+    """Set the coroutine function called, with the tab's id and under its spawn lock, before its terminal is created
+    (None clears it)."""
+    global _spawn_hook
+    _spawn_hook = hook
 
 
 # ensure_pty_session_for の per-sid 直列化 lock。 「pty_sessions 未登録確認 → spawn 完了」
@@ -176,12 +268,17 @@ def resolve_extra_env(session_id: str, cfg: dict) -> dict | None:
     spawn 経路 (ensure_pty_session_for) と PTY 再接続 fallback (terminal/routes.py) の
     2 箇所が同文のマージを別実装していた drift 温床の集約 (= 2026-07-27 退役 audit)。
     """
-    from backend.config import ACCOUNTS  # noqa: PLC0415
-    from backend.state import sessions_meta  # noqa: PLC0415
+    from backend._common.config import ACCOUNTS  # noqa: PLC0415
+    from backend._common.state import sessions_meta  # noqa: PLC0415
     meta = sessions_meta.get(session_id)
     acct_env = (ACCOUNTS.get(meta.account_id) or {}).get("env") if meta and meta.account_id else None
     agent_env = cfg.get("env") if isinstance(cfg.get("env"), dict) else {}
     return {**agent_env, **(acct_env or {})} if (agent_env or acct_env) else None
+
+
+def spawn_lock(session_id: str) -> asyncio.Lock:
+    """The lock held from the look at a tab's terminal to the client started for it."""
+    return _spawn_locks.setdefault(session_id, asyncio.Lock())
 
 
 async def ensure_pty_session_for(session_id: str, *, prefer_fresh: bool = False) -> None:
@@ -196,16 +293,32 @@ async def ensure_pty_session_for(session_id: str, *, prefer_fresh: bool = False)
     `prefer_fresh=True` は restart 経路用 (= autoresume race 回避)、 詳細は
     `resolve_launch_alias` の docstring 参照。
     """
-    lock = _spawn_locks.setdefault(session_id, asyncio.Lock())
-    async with lock:
+    meta = sessions_meta.get(session_id)
+    if meta is None:
+        # Not a tab of the client's (an API tab has no terminal, and an unknown id has nothing to start): no cwd to
+        # start in, and it must never fall back to the backend's own folder.
+        return
+    # before the lock: the hook may move the tab, which starts it again through this function
+    await move_before_reopening(session_id)
+    async with spawn_lock(session_id):
+        if session_id not in sessions_meta:
+            return  # closed while the lock was waited for
         existing = pty_sessions.get(session_id)
         if existing is not None and not existing.exit_event.is_set():
             return
-        if has_tmux_session(session_id):
+        if await asyncio.to_thread(has_tmux_session, session_id):
             # tmux session は生きてるが backend 側に PtySession 記録が無い (= backend 再起動跨ぎ)。
             # チャット画面側からは attach の必要なし。 JSONL は claude プロセスが書き続けてるので
             # 解決経路 (= jsonl_path_for_session) が拾える。 spawn 重複も避ける
             return
+        if session_id not in sessions_meta:
+            return  # closed while tmux was asked
+        if _spawn_hook is not None:
+            # the terminal fixes its environment (= the account's) when it is created, so the account is settled first
+            try:
+                await _spawn_hook(session_id)
+            except Exception:
+                logger.exception("spawn hook failed session=%s; the terminal is created for the account it has", session_id)
         cfg = resolve_agent_cfg(session_id) or {}
         cwd = cfg.get("cwd")
         launch_alias = resolve_launch_alias(session_id, prefer_fresh=prefer_fresh)

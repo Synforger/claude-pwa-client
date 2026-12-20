@@ -19,19 +19,26 @@ import {
 } from '../../state/sessions.js'
 import { useT } from '../../i18n/t.js'
 import { useStatus } from '../status-bar/useStatus.js'
-import { useMoonlightAvailable } from '../screenshare/useMoonlightAvailable.js'
+import { isApiTab } from '../../_common/apiTab.js'
 import ExtensionMenu from '../extensions/ExtensionMenu.jsx'
+import { useDockedDrawer } from '../session-drawer/useDockedDrawer.js'
+import { setDrawerOpen } from '../session-drawer/dockedDrawerOpen.js'
+import DeckButton from '../deck/DeckButton.jsx'
 
 export default function Topbar() {
   const ui = useSyncExternalStore(subscribeUi, getUiSnapshot)
   const sessionsState = useSyncExternalStore(subscribeSessions, getSessionsSnapshot)
   const t = useT()
+  // The list stays on the left of a wide screen, so ☰ toggles it there; on any other screen it only opens it, as before
+  const docked = useDockedDrawer()
 
   const activeSession = useMemo(
     () => sessionsState.sessions.find(s => s.id === sessionsState.activeId) || null,
     [sessionsState.sessions, sessionsState.activeId],
   )
   const activeSid = activeSession?.id || null
+  // An API tab has no Claude Code: no notes, no plan approval (and no terminal to come back from)
+  const claudeSid = isApiTab(activeSession) ? null : activeSid
   const activeViewMode = useMemo(
     () => (activeSid ? (ui.viewModes[activeSid] || 'chat') : 'chat'),
     [activeSid, ui.viewModes],
@@ -44,11 +51,10 @@ export default function Topbar() {
   // topbar の 📑 ボタン (= plan 承認待ち) は status.pending_plan で出すかを判定し、 click で
   // ui.overlays.planOpen を立てる。 PlanApprovalBubble 本体の render + auto-close は ChatPanel が担う。
   const status = useStatus(activeSession)
-  const moonlightAvailable = useMoonlightAvailable()
 
   return (
     <header className="topbar">
-      <button className="hamburger" onClick={() => setOverlay('drawer', true)} aria-label={t('topbar.drawer_toggle')} data-testid="drawer-toggle">
+      <button className="hamburger" onClick={() => setDrawerOpen(docked ? !ui.overlays.drawer : true, { docked })} aria-label={t('topbar.drawer_toggle')} data-testid="drawer-toggle">
         ☰
       </button>
       <span className="topbar-title">{activeSession?.title || t('topbar.no_session')}</span>
@@ -64,9 +70,9 @@ export default function Topbar() {
           💬
         </button>
       )}
-      {/* topbar 右側のアイコン群。 並びは左→右で ⭐ お気に入り → 📋 メモ →
-          🤖 サブエージェント → (📑 plan 承認、 条件付き) → (🔊 声、 声を持つ agent のタブだけ) →
-          🖥 モニター → 🧩 拡張。 */}
+      {/* topbar 右側のアイコン群。 並びは左→右で ⭐ お気に入り → 🗂 Deck → 📋 メモ →
+          (📑 plan 承認、 条件付き) → (🔊 声、 声を持つ agent のタブだけ) →
+          🧩 拡張。 */}
       {activeViewMode === 'chat' && activeSid && (
         <button
           className="topbar-icon-btn"
@@ -78,7 +84,8 @@ export default function Topbar() {
           ⭐
         </button>
       )}
-      {activeViewMode === 'chat' && activeSid && (
+      <DeckButton />
+      {activeViewMode === 'chat' && claudeSid && (
         <button
           className="topbar-icon-btn"
           onClick={() => setOverlay('notes', true)}
@@ -89,21 +96,10 @@ export default function Topbar() {
           📋
         </button>
       )}
-      {activeViewMode === 'chat' && activeSid && (
-        <button
-          className="topbar-icon-btn"
-          onClick={() => { setOverlay('subagentsFocus', null); setOverlay('subagents', true) }}
-          aria-label={t('topbar.subagents_label')}
-          title={t('topbar.subagents')}
-          data-testid="subagents-open-button"
-        >
-          🤖
-        </button>
-      )}
-      {/* ExitPlanMode 承認待ち: 🤖 の隣に常駐する 📑 ボタン。 pending_plan がある時のみ表示、
+      {/* ExitPlanMode 承認待ち: 📋 の隣に常駐する 📑 ボタン。 pending_plan がある時のみ表示、
           脈動ドットで承認待ちを示し、 タップで PlanApprovalBubble (= ChatPanel 内) を開く
           (= ui.overlays.planOpen 経由)。 */}
-      {activeViewMode === 'chat' && activeSid && status?.pending_plan && (
+      {activeViewMode === 'chat' && claudeSid && status?.pending_plan && (
         <button
           className="topbar-icon-btn topbar-plan-btn"
           onClick={() => setOverlay('planOpen', true)}
@@ -114,15 +110,17 @@ export default function Topbar() {
           📑<span className="topbar-plan-dot" />
         </button>
       )}
-      {moonlightAvailable && (
+      {/* Claude Code の承認の窓: 📑 の隣。 pending_permission がある時のみ表示し、 タップで
+          PermissionWindowDialog (= ChatPanel 内) を開く (= ui.overlays.permissionOpen 経由)。 */}
+      {activeViewMode === 'chat' && claudeSid && status?.pending_permission && (
         <button
-          className={`screen-toggle ${ui.overlays.desktopOpen ? 'active' : ''}`}
-          onClick={() => setOverlay('desktopOpen', !ui.overlays.desktopOpen)}
-          aria-label={t('topbar.screenshare_label')}
-          title={ui.overlays.desktopOpen ? t('topbar.screenshare_close') : t('topbar.screenshare_open')}
-          data-testid="screenshare-toggle"
+          className="topbar-icon-btn topbar-permission-btn"
+          onClick={() => setOverlay('permissionOpen', true)}
+          aria-label={t('topbar.permission_window_label')}
+          title={t('topbar.permission_window')}
+          data-testid="permission-window-open-button"
         >
-          🖥
+          🔐
         </button>
       )}
       {/* 拡張の差し口: 🧩 1 個で、 押すと届く拡張の一覧 (= ExtensionMenu)。 右端に置く

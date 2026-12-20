@@ -8,7 +8,7 @@ export const PushNotification = {
     const msg = input?.message ?? ''
     return {
       label: `push notification:\n${msg}`,
-      shortLabel: `🔔 push ${truncate(msg, SHORT_LABEL_MAX - 8)}`,
+      shortLabel: `push ${truncate(msg, SHORT_LABEL_MAX - 8)}`,
     }
   },
 }
@@ -37,7 +37,7 @@ export const RemoteTrigger = {
     if (input?.body) lines.push('', 'body:', JSON.stringify(input.body, null, 2))
     return {
       label: lines.join('\n'),
-      shortLabel: `🔗 remote ${action}${tid ? ' ' + tid : ''}`,
+      shortLabel: `remote ${action}${tid ? ' ' + tid : ''}`,
     }
   },
 }
@@ -48,7 +48,7 @@ export const Skill = {
     const args = input?.args ?? ''
     return {
       label: `/${s}${args ? ' ' + args : ''}`,
-      shortLabel: `⚡ skill /${s}${args ? ' ' + truncate(args, SHORT_LABEL_MAX - s.length - 10) : ''}`,
+      shortLabel: `skill /${s}${args ? ' ' + truncate(args, SHORT_LABEL_MAX - s.length - 10) : ''}`,
     }
   },
 }
@@ -58,7 +58,7 @@ export const ToolSearch = {
     const q = input?.query ?? ''
     return {
       label: `tool search: ${q}` + (input?.max_results ? `\nmax_results: ${input.max_results}` : ''),
-      shortLabel: `🔍 tool search ${truncate(q, SHORT_LABEL_MAX - 16)}`,
+      shortLabel: `tool search ${truncate(q, SHORT_LABEL_MAX - 16)}`,
     }
   },
 }
@@ -70,7 +70,7 @@ export const ShareOnboardingGuide = {
     if (input?.short_code) label += `, short_code=${input.short_code}`
     return {
       label,
-      shortLabel: `📤 share onboarding (${mode})`,
+      shortLabel: `share onboarding (${mode})`,
     }
   },
 }

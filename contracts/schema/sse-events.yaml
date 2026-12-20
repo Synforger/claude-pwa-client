@@ -15,13 +15,23 @@
 #   - backend SSE pump で必ず `event.corr_id = current_corr_id()` を付与
 #   - frontend ↔ backend log 結合のため全 event に強制
 #
+# API tabs (= tabs with no Claude Code, backend/api_tabs/):
+#   - the rows of their record (JSONL) become the same events as a Claude tab's rows, with sid api_<name>; the contract
+#     for the shape of a row is docs/reference/api-tabs.md
+#   - in the status channel (= the snapshot of every sid that the top bar reads; it is not an event) an API tab's row
+#     is only { kind: "api", context_tokens, context_window, spend, spend_scope, wallet_spend }: a row of its own kind, not a Claude
+#     tab's row (= model / ctx_pct / 5h / 7d ...) with fields added. context_window is the window a source's program says
+#     (null for a tab of api_tabs); spend_scope says whose spend it is: tab (= the tab's own, as its source lists it) or
+#     wallet (= the wallet the tab names). wallet_spend is always that wallet's (= the limit the tabs share); the limit
+#     of a spend of scope tab may be null
+#
 # sid 必須化 (= /jsonl/stream/all envelope):
 #   - /jsonl/stream/all は複数 session の event を 1 接続に多重化するため event に sid 付与必須
 #   - /jsonl/stream/{sid} (= 1 session 専用) でも統一性のため backend 側で付与する
 
 kind: sse-events
 version: "1.0"
-schema_version: "1.1"
+schema_version: "1.2"
 
 events:
 
@@ -38,6 +48,7 @@ events:
         properties:
           content: { type: array, description: "raw JSONL content list (= tool_result block 含む)" }
         additionalProperties: false
+      ts:      { type: integer, nullable: true, description: "epoch ms of the row's timestamp (= the end time of the tool calls whose results the row holds; null when the row has none)" }
     additionalProperties: false
     invariants:
       - "content list に tool_result block を 1 個以上含む行だけがこの型になる (= それ以外は user_message へ畳む)"
@@ -69,7 +80,7 @@ events:
     render_target: "chat"
 
   assistant:
-    description: "claude 応答 (= text / thinking / tool_use ブロック含む)"
+    description: "claude 応答 (= text / held_text / thinking / tool_use ブロック含む)"
     type: object
     required: [sid, uuid, message, corr_id]
     properties:
@@ -82,11 +93,11 @@ events:
         properties:
           content:
             type: array
-            description: "text / thinking / tool_use ブロック list"
+            description: "text / held_text / thinking / tool_use ブロック list"
             items:
               type: object
               properties:
-                type: { enum: [text, thinking, tool_use] }
+                type: { enum: [text, held_text, thinking, tool_use] }
               additionalProperties: true
         additionalProperties: true
       parentUuid: { type: string, nullable: true }
@@ -97,6 +108,7 @@ events:
       - "1 Anthropic message を複数 JSONL 行に分けて書く場合あり、 uuid (= message.id) で bubble 集約"
       - "parent_tool_use_id 付き (= sub-agent 経由) は親 chat に出さず skip"
       - "tool_use の Agent / AskUserQuestion / TodoWrite は assistant tools list から除外"
+      - "held_text = タブの Claude Code の language が日本語で、 地の文が英語の text block (= 中身は text と同じ。 画面は畳んで出し、 声と小窓は読まない)"
     trigger: "JSONL assistant 行 → events.py:_assistant_events"
     consumer: "useChatStream → processStreamEvent (= buffer に積み rAF flush)"
     render_target: "chat"
@@ -156,7 +168,7 @@ events:
     required: [uuid, taskId, status, corr_id, sid]
     properties:
       sid:         { type: string }
-      uuid:        { type: string }
+      uuid:        { type: string, description: "the notice's key (= task id + hash of its text), the same from the queue-operation row and the user row Claude Code writes for one notice, so that the screen shows it once" }
       corr_id:     { type: string }
       taskId:      { type: string }
       toolUseId:   { type: string }
@@ -410,3 +422,36 @@ events:
     trigger: "backend/terminal/prompt_detector_loop.py が状態遷移を検知 → broadcaster publish"
     consumer: "processStreamEvent → state/promptState.js (= ChatPanel banner + quick-reply)"
     render_target: "banner"
+
+  history_refetch:
+    description: "stream のつなぎ直しの流し直しが、 画面の位置まで届かなかった印 (= 画面を閉じている間に書かれた行が窓の上限を超えた)。 画面は cache を捨てて履歴を取り直す"
+    type: object
+    required: [sid, corr_id]
+    properties:
+      sid:     { type: string, description: "session id (= 配送 envelope が注入)" }
+      corr_id: { type: string, description: "W3C trace_id 頭 8 文字 (= 配送 envelope が注入)" }
+    additionalProperties: false
+    invariants:
+      - "その sid の流し直しの frame の先頭に 1 つだけ載る (= 後ろに続く frame は届いた分の行)"
+      - "client が位置を持たずに購読した時 (= 窓が届いたかを測れない時) は載せない"
+      - "API のタブでは、 記録の file が縮んだ・消えた時にも、 流れの側から 1 つ送る (= 画面は履歴を取り直す)"
+      - "chat 履歴には積まない (= 画面の cache の取り直しの合図だけ)"
+    trigger: "backend/routes/unified_stream.py の流し直しが、 client の位置の直後の行から欠けずに返せなかった時。 API のタブでは backend/api_tabs/api_tab_stream.py が記録の file の縮みか、 別の file への置き換えを見つけた時"
+    consumer: "useChatStream (= その sid の cache を捨てて GET /jsonl/history を取り直す)"
+    render_target: "skip"
+
+  send_failed:
+    description: "画面から送った発話を、 起動中のタブのために預かって後で打ったが、 Claude が受け取らなかった印。 画面はその送信の吹き出しを届いていない形にし、 文を入力欄へ戻す"
+    type: object
+    required: [sid, corr_id, send_id]
+    properties:
+      sid:     { type: string, description: "session id" }
+      corr_id: { type: string, description: "W3C trace_id 頭 8 文字 (= 配送 envelope が注入)" }
+      send_id: { type: string, description: "画面が送信に付けた id (= Idempotency-Key)" }
+    additionalProperties: false
+    invariants:
+      - "送信の HTTP が「預かった」 と返した発話だけに出る (= その場で失敗した送信は HTTP の答えで画面が知る)"
+      - "chat 履歴には積まない (= 記録の行から作る event ではない)"
+    trigger: "backend/terminal/first_message.py の預かった発話を打つ道が、 受け取りの確かめと救いの後も記録に行を見なかった時、 または起動を諦めた後の打ち直しが失敗した時"
+    consumer: "useChatStream (= 同じ send_id の吹き出しを sendFailed にし、 文を入力欄へ戻す)"
+    render_target: "skip"

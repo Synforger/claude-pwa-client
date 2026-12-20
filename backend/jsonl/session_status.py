@@ -20,12 +20,13 @@ from collections import OrderedDict
 from enum import Enum
 from pathlib import Path
 
-from backend.core.jsonl_predicates import INTERRUPT_USER_RE
+from backend.jsonl.jsonl_predicates import INTERRUPT_USER_RE
 from backend.jsonl.plan_choices import capture_plan_choices
-from backend.core.jsonl_predicates import is_user_prompt as _is_user_prompt_pred
-from backend.core.jsonl_tail import parse_jsonl_timestamp
-from backend.state import agent_status, sessions_overview, stream_states
-from backend.core.usage import compute_ctx_pct, format_model_name
+from backend.jsonl.jsonl_predicates import is_user_prompt as _is_user_prompt_pred
+from backend.jsonl.jsonl_tail import parse_jsonl_timestamp
+from backend.permission_window import window_state
+from backend._common.state import StreamState, agent_status, sessions_overview, stream_states
+from backend.usage.usage import compute_ctx_pct, format_model_name
 
 logger = logging.getLogger(__name__)
 
@@ -127,11 +128,11 @@ def _remember_exit_plan(session_id: str, tool_use_id: str) -> bool:
 def cleanup_orphan_exit_plan_ids() -> int:
     """`sessions_meta` に存在しない sid の `_processed_exit_plan_ids` entry を掃除する。
 
-    呼び出し元 (= backend/maintenance.run_all_maintenance の summary に登録) は
-    W1-C scope 外 path (= backend/core/*) のため別 round で結線する。 maxlen 64 で
+    呼び出し元 (= backend.maintenance.maintenance.run_all_maintenance の summary に登録) は
+    W1-C scope 外 path のため別 round で結線する。 maxlen 64 で
     per-sid 上限があり、 そもそも unbounded ではないので未呼出でも実害は無い。
     """
-    from backend.state import sessions_meta  # noqa: PLC0415
+    from backend._common.state import sessions_meta  # noqa: PLC0415
     stale = [sid for sid in _processed_exit_plan_ids if sid not in sessions_meta]
     for sid in stale:
         _processed_exit_plan_ids.pop(sid, None)
@@ -142,7 +143,7 @@ def cleanup_orphan_turn_starts() -> int:
     """`sessions_meta` に存在しない sid の `_turn_started_at` entry を掃除する。
     Stop / 削除等で pop されずに残った turn 開始時刻が、 プロセス無停止運用で累積する
     のを 1 日 1 回 (maintenance loop) で刈る。 削除件数を返す。"""
-    from backend.state import sessions_meta  # noqa: PLC0415
+    from backend._common.state import sessions_meta  # noqa: PLC0415
     stale = [sid for sid in _turn_started_at if sid not in sessions_meta]
     for sid in stale:
         _turn_started_at.pop(sid, None)
@@ -151,7 +152,7 @@ def cleanup_orphan_turn_starts() -> int:
 
 # 旧版は本 module で `is_user_prompt` を独自実装していたが、 terminal/confirm.py の
 # `_is_plain_user_prompt` と判定がズレる潜在 race があった (= backend-F-05)。 真値は
-# `backend.core.jsonl_predicates.is_user_prompt` に集約済み、 ここは委譲する re-export。
+# `backend.jsonl.jsonl_predicates.is_user_prompt` に集約済み、 ここは委譲する re-export。
 # 旧来の `from backend.jsonl.session_status import is_user_prompt` 経路 (= routes.py /
 # test) の後方互換も担保する。
 is_user_prompt = _is_user_prompt_pred
@@ -164,6 +165,13 @@ def track_turn_start(session_id: str, line: dict) -> None:
     ts = parse_jsonl_timestamp(line.get("timestamp"))
     if ts is not None:
         _turn_started_at[session_id] = ts
+
+
+def _was_taken_back(st: StreamState, line: dict) -> bool:
+    """Whether a starting row was written before an Escape took its turn back (= `restored_at`): that turn never ran, and
+    no row ends it, so raising `busy` for it would hold the tab until the idle watchdog."""
+    written_at = parse_jsonl_timestamp(line.get("timestamp"))
+    return st.restored_at is not None and written_at is not None and written_at < st.restored_at
 
 
 def update_busy(session_id: str, line: dict) -> None:
@@ -182,6 +190,8 @@ def update_busy(session_id: str, line: dict) -> None:
     if st is None:
         return
     kind = classify_jsonl_line(line)
+    if kind == LineKind.START and _was_taken_back(st, line):
+        return
     new = st.busy
     if kind == LineKind.START:
         new = True
@@ -247,6 +257,17 @@ def compute_busy_from_tail(path: Path, tail_bytes: int = 32768) -> bool:
     return False
 
 
+# The `origin.kind` of the user row Claude Code writes for a background task's notification, and the type of the row
+# it writes when it sends a request to the model (= a turn has begun).
+TASK_NOTIFICATION_ORIGIN = "task-notification"
+API_REQUEST_ROW = "api-request"
+
+
+def _is_task_notification(line: dict) -> bool:
+    origin = line.get("origin")
+    return isinstance(origin, dict) and origin.get("kind") == TASK_NOTIFICATION_ORIGIN
+
+
 def busy_after_idle(path: Path, tail_bytes: int = 32768) -> bool:
     """idle watchdog 用の busy 再判定。 monitor が busy=True のまま長時間 JSONL が静かな時に呼ぶ。
 
@@ -256,11 +277,19 @@ def busy_after_idle(path: Path, tail_bytes: int = 32768) -> bool:
     マーカー欠落 (= claude-code #22566) とみなして settled=False** を返す。 長時間 新規行
     ゼロなら streaming 途中ではあり得ず、 応答済みと判断できるため安全。 IN_PROGRESS
     (= `tool_use` 末尾、 長時間ツール実行中) は busy=True を維持するので、 ツール実行中に
-    誤って送信ボタンへ戻すことはない。"""
+    誤って送信ボタンへ戻すことはない。
+
+    A background task's notification that no request to the model followed is settled too: the claude did not take
+    it up. A claude started again (= its tab moved to another account, which ends the commands it ran in the
+    background) writes the notification of the task it lost and waits for input, and nothing would end the turn."""
     lines = _read_tail_lines(path, tail_bytes)
     if not lines:
         return False
+    requested = False
     for d in reversed(lines):
+        if d.get("type") == API_REQUEST_ROW:
+            requested = True
+            continue
         kind = classify_jsonl_line(d)
         if kind == LineKind.IN_PROGRESS:
             return True
@@ -270,7 +299,7 @@ def busy_after_idle(path: Path, tail_bytes: int = 32768) -> bool:
         if kind == LineKind.INTERRUPT:
             return False
         if kind == LineKind.START:
-            return True
+            return requested or not _is_task_notification(d)
     return False
 
 
@@ -529,6 +558,8 @@ def mutate_agent_status(session_id: str, line: dict) -> bool:
         return False
     if session_id not in agent_status:
         return False
+    # The tool calls without a result are what a permission window is tied to (= `permission_window/window_table.py`).
+    window_state.fold_row(session_id, line)
     handler = _LINE_MUTATORS.get(line.get("type"))
     if handler is None:
         return False

@@ -24,16 +24,20 @@ import time
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import StreamingResponse
 
-from backend.core.usage import latest_from_tail, read_all_rate_limits_tail
-import backend.core.jsonl_watcher as jsonl_watcher
-from backend import state
-from backend.state import (
+from backend.usage.usage import latest_from_tail, read_all_rate_limits_tail
+from backend.terminal.tab_tier import tab_tier
+from backend.cache_warm import warm_mark
+from backend._common import list_pins
+import backend.jsonl.jsonl_watcher as jsonl_watcher
+from backend import api_tabs
+from backend.routes import tab_waking
+from backend._common import state
+from backend._common.state import (
     agent_status,
     backend_start_time,
     session_last_seen_at,
     sessions_meta,
     sessions_overview,
-    shared_status,
     stream_states,
     views_by_conn,
 )
@@ -81,13 +85,27 @@ def context_pct_of(sid: str) -> int:
     return _context_pct(sess, agent_status.get(sid) or {"ctx_pct": 0})
 
 
-def is_busy(sid: str) -> bool:
-    """そのタブの claude が推論中か。 JSONL 由来の権威値と画面の実況 (= TUI の推論中スピナー) の OR で、
-    user_stopped (= Stop 押下) は両者に優先して false。"""
+def busy_reason(sid: str) -> str | None:
+    """Why the tab's claude counts as working (= None when it does not): the record's busy state (`busy`) and the live
+    screen's spinner (`pane_working`), either of them, and neither while the operator's stop (`user_stopped`) stands. A
+    `busy` held up by sends queued in Claude Code's own queue also names them (`queued_sends=<n>`). `is_busy` and the
+    reason of an ask's refusal both come from here, so the words say what the judgement saw."""
     st = stream_states.get(sid)
     if st is None or st.user_stopped:
-        return False
-    return bool(st.busy or st.pane_working)
+        return None
+    reasons = []
+    if st.pane_working:
+        reasons.append("pane_working")
+    if st.busy:
+        reasons.append("busy")
+        if st.queued_sends > 0:
+            reasons.append(f"queued_sends={st.queued_sends}")
+    return ",".join(reasons) or None
+
+
+def is_busy(sid: str) -> bool:
+    """Whether the tab's claude is working (= `busy_reason` names why)."""
+    return busy_reason(sid) is not None
 
 
 def _build_all_status() -> dict:
@@ -107,13 +125,12 @@ def _build_all_status() -> dict:
         if sid_key:
             by_sess[sid_key] = p  # 最後勝ち = 各 claude_sid の最新行
 
-    def _acct_view(acct: str) -> tuple[dict, float | int | None]:
+    def _acct_view(acct: str) -> dict:
         # 5h/7d/resets_at の集計は core/usage.latest_from_tail に一元化。 過去に本 file が
         # 同ロジックを inline で持ち、 max hack の flap 吸収が usage.py 側だけ撤去されて
         # 本 file 側に残った結果 PWA statusline が真値を追えない事故が起きた (2026-07-02)。
         # ここは delegate に徹し、 挙動変更が要る場合は core/usage.py 側で行う。
-        view = latest_from_tail(parsed, account_id=acct)
-        return view, view.get("seven_day_pct")
+        return latest_from_tail(parsed, account_id=acct)
 
     out: dict[str, dict] = {}
     for sid in list(sessions_meta.keys()):
@@ -123,7 +140,7 @@ def _build_all_status() -> dict:
         jp = jsonl_watcher.get_jsonl_for(sid)
         claude_sid = jp.stem if jp else None
         sess = by_sess.get(claude_sid) if claude_sid else None
-        last_acct, seven_day_pct_acct = _acct_view(acct)
+        last_acct = _acct_view(acct)
         out[sid] = {
             "model": (sess.get("model") if sess else None) or a["model"],
             "ctx_pct": _context_pct(sess, a),
@@ -132,19 +149,24 @@ def _build_all_status() -> dict:
             "todos": a["todos"],
             "subagent": a["subagent"],
             "pending_plan": a.get("pending_plan"),
+            "pending_permission": a.get("pending_permission"),
             "mode": a.get("mode") or "",
             "permission_mode": a.get("permission_mode") or "",
             "budget_used": a.get("budget_used"),
             "budget_total": a.get("budget_total"),
             "budget_remaining": a.get("budget_remaining"),
             "tasks": a.get("tasks") or [],
-            "five_hour_pct": last_acct.get("five_hour_pct") if last_acct.get("five_hour_pct") is not None else shared_status["five_hour_pct"],
-            "seven_day_pct": seven_day_pct_acct if seven_day_pct_acct is not None else shared_status["seven_day_pct"],
-            "five_hour_resets_at": last_acct.get("five_hour_resets_at") or shared_status["five_hour_resets_at"],
-            "seven_day_resets_at": last_acct.get("seven_day_resets_at") or shared_status["seven_day_resets_at"],
+            # A window the account does not have, or that is not known, is null: never 0 and never an older value.
+            "five_hour_pct": last_acct.get("five_hour_pct"),
+            "seven_day_pct": last_acct.get("seven_day_pct"),
+            "five_hour_resets_at": last_acct.get("five_hour_resets_at"),
+            "seven_day_resets_at": last_acct.get("seven_day_resets_at"),
             "account_id": acct,
             "backend_start_time": backend_start_time,
         }
+    # An API tab has a row of its own kind (= the context amount and its wallet's spend), not a Claude row with empty
+    # fields: the bar shows no 5h / 7d / ctx for it. They are added after the Claude tabs, whose ids never start `api_`.
+    out.update(api_tabs.status_rows())
     return out
 
 
@@ -163,16 +185,53 @@ def _build_sessions_overview() -> dict:
     received event timestamp と比較して、 last_seen_at が新しければ赤丸を消す
     (= iPhone と Mac の未読同期、 2026-06-10 追加)。"""
     from backend.terminal.prompt_detector_loop import is_waiting_input  # noqa: PLC0415
+    # The usage log goes through the one-second memo that `_build_all_status` has just filled, so this does not read
+    # the file again on the event loop.
+    from backend.account_fallback.fallback_patrol import accounts_on_wake  # noqa: PLC0415 (= imports the routes)
+    on_wake = accounts_on_wake(_read_rate_limits_tail_cached)
     out: dict[str, dict] = {}
     for sid in list(sessions_meta.keys()):
         out[sid] = {
-            "busy": is_busy(sid),
+            # A warm's turn (= `backend/cache_warm/`) is not shown as work: the end of a turn lights the unread mark.
+            "busy": is_busy(sid) and not warm_mark.is_marked(sid),
             "last_seen_at": session_last_seen_at.get(sid),
             # 入力待ち (= AskUserQuestion / TUI 選択肢) の軽量フラグ。 統合 transport は
             # 未購読 sid の chat event を配らないため、 ドロワーの質問待ちバッジの
             # 裏セッション分はこのフラグが真値 (= detector は全 sid 常時監視)。
             "waiting_input": is_waiting_input(sid),
+            # The tier the tab's agent started in (= null when not known), so a list that was already on
+            # screen when the agent launched shows it without being reloaded.
+            "tier": tab_tier(sid),
+            # Whether the tab's claude was put to sleep (= backend/sleep/), so the list marks it as soon as it sleeps.
+            "asleep": sessions_meta[sid].sleep is not None,
+            # Whether the tab is being woken now (`waking`), or its wake failed (`failed`): the screen says so in the tab's conversation
+            # (`routes/tab_waking.py`, started by Deck's "to the conversation"). null for any other tab.
+            "wake": tab_waking.state_of(sid),
+            # The tab's title, so a list that is already on screen follows a rename made elsewhere (= another device,
+            # or the parent of a child).
+            "title": sessions_meta[sid].title,
+            # The account the tab runs on now, the account it was moved off (= null when it was not moved), and whether it
+            # is held on its account, so a list that is already on screen follows an automatic move between accounts
+            # (= backend/account_fallback/) without fetching /sessions again.
+            "account_id": sessions_meta[sid].account_id,
+            "fallback_from": sessions_meta[sid].fallback_from,
+            "account_pinned": sessions_meta[sid].account_pinned,
+            # The account the operator chose for the children the tab opens (= null: the table of accounts by tier),
+            # and, for a child, the account its parent belonged to.
+            "child_account": sessions_meta[sid].child_account,
+            "parent_home": sessions_meta[sid].parent_home,
+            # The account a sleeping tab runs on once it is woken (= null for a tab that is awake), which the list
+            # shows beside the one it last ran on.
+            "account_on_wake": on_wake.get(sid),
+            # Where the operator put the tab (= in the list's folder "Other", above it, or no choice), so a list that
+            # is already on screen follows a move made on another device.
+            "list_in_other": sessions_meta[sid].list_in_other,
+            # When the tab last landed, and where the operator pinned it (= the folder and the place among its pins), so
+            # a list that is already on screen reorders a folder when a tab lands or is pinned on another device.
+            "landed_at": sessions_meta[sid].landed_at,
+            **list_pins.fields_of(sid),
         }
+    out.update(api_tabs.overview_rows())
     return out
 
 
@@ -197,7 +256,9 @@ def _mark_user_stopped(session_id: str) -> bool:
 
 @router.get("/sessions/overview")
 def get_sessions_overview() -> dict:
-    """全 session の busy + last_seen_at + waiting_input を 1 回で返す (= stream の overview と同じ中身)。
+    """全 session の busy + last_seen_at + waiting_input + tier + asleep + 口座の 4 欄を 1 回で返す (= stream の overview と同じ中身)。
+    The API tabs' rows (`backend/api_tabs/`) have the same keys (busy and waiting_input are always false) plus
+    `context_tokens`.
 
     stream を張らずに今の状態だけ見たい側 (= iPhone のウィジェット) が引く。"""
     return _build_sessions_overview()
@@ -211,7 +272,7 @@ def mark_session_seen(session_id: str) -> dict:
     session_last_seen_at[sid] を now で更新して sessions_overview.notify() で broadcast。
     他端末はこの時刻と自分が見た最後のメッセージ timestamp を比較して、 last_seen_at が
     新しければ赤丸を消す。"""
-    if session_id not in sessions_meta:
+    if session_id not in sessions_meta and not api_tabs.is_api_tab(session_id):
         raise HTTPException(status_code=404, detail="Unknown session")
     session_last_seen_at[session_id] = time.time()
     sessions_overview.notify()

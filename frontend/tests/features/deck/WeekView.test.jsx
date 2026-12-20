@@ -1,0 +1,263 @@
+// @vitest-environment jsdom
+//
+// The week: the grid with the events of the calendars of every book and the days of the tasks together (whichever tab is open, or none), the tasks of the
+// week beside it on a wide screen and under it on a narrow one (the same set the today view and the month show, for the days of the week), the grid
+// first and seven days at every width, one line when no book has a calendar or one cannot be read, and the events of the books that can be read still drawn.
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
+import { render, cleanup, fireEvent, screen, act, waitFor, within } from '@testing-library/react'
+
+const api = vi.hoisted(() => ({ fetchItems: vi.fn(), fetchOutlook: vi.fn(), fetchCalendar: vi.fn() }))
+vi.mock('../../../src/features/deck/deckApi.js', async (importOriginal) => ({ ...(await importOriginal()), ...api }))
+// FullCalendar's drawing is tried in a browser (the screens' pictures); here the grid only names the events it is given and says the day it shows.
+const grid = vi.hoisted(() => ({ events: [] }))
+vi.mock('../../../src/features/deck/WeekGrid.jsx', () => ({
+  default: ({ events, onDay, onReload }) => (
+    <div data-testid="deck-week-grid" ref={() => { grid.events = events }}>
+      <span data-testid="deck-week-events">{events.map((event) => event.title).join(' / ')}</span>
+      <button type="button" data-testid="deck-week-next" onClick={() => onDay('2026-12-14')}>next</button>
+      {onReload && <button type="button" data-testid="deck-week-reload" onClick={onReload}>reload</button>}
+    </div>
+  ),
+}))
+
+import WeekView from '../../../src/features/deck/WeekView.jsx'
+import { resetBoard } from '../../../src/features/deck/boardState.js'
+import { DeckApiError } from '../../../src/features/deck/deckApi.js'
+import { resetDeck } from '../../../src/features/deck/deckState.js'
+import { resetFolds } from '../../../src/features/deck/foldState.js'
+import { resetSeats } from '../../../src/features/deck/seatState.js'
+import { chooseSplit } from '../../../src/features/deck/splitState.js'
+import { CALENDAR_RESPONSE, ITEMS_RESPONSE, OUTLOOK_RESPONSE, TIER_CLIENT, TIER_DECK } from './sampleBoard.js'
+
+const widthOfTheView = (px) => vi.spyOn(Element.prototype, 'clientWidth', 'get').mockReturnValue(px)
+const EVENTS = 'Review / (no title)'
+const TASK_DAYS = 'Ship Deck / ⚑ Ship Deck / Deck core / Tables and rules / Doors for the tabs / Release notes'
+const BOTH = `${EVENTS} / ${TASK_DAYS}`
+const titles = () => screen.queryAllByTestId('deck-cal-title').map((node) => node.textContent)
+
+beforeEach(() => {
+  api.fetchItems.mockResolvedValue(ITEMS_RESPONSE)
+  api.fetchOutlook.mockResolvedValue(OUTLOOK_RESPONSE)
+  api.fetchCalendar.mockResolvedValue(CALENDAR_RESPONSE)
+})
+
+afterEach(() => {
+  cleanup()
+  act(() => { resetBoard(); resetDeck(); resetFolds(); resetSeats() })
+  vi.restoreAllMocks()
+  vi.resetAllMocks()
+})
+
+const gridEvents = () => grid.events
+const gridText = async (text) => waitFor(() => expect(screen.getByTestId('deck-week-events').textContent).toBe(text))
+
+describe('the grid', () => {
+  it('draws the events of the calendars and the days of the tasks together, with no switch between them, and reads five weeks from the Monday of the week before', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(BOTH)
+    expect(screen.queryByTestId('deck-week-mode')).toBeNull()
+    expect(api.fetchCalendar).toHaveBeenCalledTimes(1)
+    const [range] = api.fetchCalendar.mock.calls[0]
+    expect([range.start.getHours(), range.start.getDay()]).toEqual([0, 1])
+    expect(Math.round((range.end - range.start) / 86_400_000)).toBe(35)
+  })
+
+  it('shows seven days with the tasks beside the grid on a wide screen', async () => {
+    widthOfTheView(1280)
+    const { container } = render(<WeekView />)
+    await gridText(BOTH)
+    expect(container.querySelector('.deck-week-body-side')).toBeTruthy()
+    expect(container.querySelector('.deck-week-body').lastElementChild).toBe(screen.getByTestId('deck-week-today'))
+    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(2)
+  })
+
+  it.each([[700, 'a middle screen'], [358, 'an iPhone']])('puts the tasks under the grid, the calendar first, on %s px (%s)', async (px) => {
+    widthOfTheView(px)
+    const { container } = render(<WeekView />)
+    await gridText(BOTH)
+    expect(container.querySelector('.deck-week-body-side')).toBeNull()
+    // with no room beside the grid the tasks of the days stand under it: the calendar is the page's main thing and is read first
+    const body = container.querySelector('.deck-week-body')
+    expect(body.firstElementChild.className).toBe('deck-week-calendar')
+    expect(body.lastElementChild).toBe(screen.getByTestId('deck-week-today'))
+    expect(screen.getAllByTestId('deck-cal-row')).toHaveLength(2)
+  })
+})
+
+describe('the tasks of the week', () => {
+  it('are the rows due or with a deadline in the week and the rows being done, as one line in the order of what to do first, with the count and what it counts', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(BOTH)
+    expect(titles()).toEqual(['Tables and rules', 'Write the migration'])
+    expect(screen.getAllByTestId('deck-cal-row').map((node) => node.getAttribute('data-level'))).toEqual(['task', 'subtask'])
+    expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (2)')
+    expect(screen.getByTestId('deck-cal-tasks-note').textContent).toBe('Rows due or with a deadline this week, and rows being done')
+  })
+
+  it('leave out the questions to the operator, draw no fold, and name the rows above a row under its title', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(BOTH)
+    expect(screen.queryByTestId('deck-list-your-turn')).toBeNull()
+    expect(screen.queryByText('Where do the books live?')).toBeNull()
+    expect(screen.queryAllByTestId('deck-list-fold')).toHaveLength(0)
+    expect(screen.queryAllByTestId('deck-list-count')).toHaveLength(0)
+    const rowOf = (title) => screen.getAllByTestId('deck-cal-title').find((node) => node.textContent === title).closest('[data-testid="deck-cal-row"]')
+    expect(within(rowOf('Tables and rules')).getByTestId('deck-cal-path').textContent).toBe('Ship Deck › Deck core')
+    expect(within(rowOf('Write the migration')).getByTestId('deck-cal-path').textContent).toBe('Ship Deck › Deck core › Tables and rules')
+    expect(rowOf('Write the migration').parentElement.className).toBe('deck-cal-book')
+  })
+
+  it('follow the days the grid shows: the week it moves to has its own rows, and the rows being done', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(BOTH)
+    fireEvent.click(screen.getByTestId('deck-week-next'))
+    await waitFor(() => expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (4)'))
+    expect(titles()).toEqual(['Write the migration', 'Doors for the tabs', 'Release notes', 'Deck core'])
+    expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (4)')
+  })
+
+  it('say that nothing is due when nothing is, and a book with no row shows no section', async () => {
+    widthOfTheView(1280)
+    api.fetchItems.mockResolvedValue({ ...ITEMS_RESPONSE, books: [{ ...ITEMS_RESPONSE.books[0], items: [] }] })
+    render(<WeekView />)
+    expect((await screen.findByTestId('deck-cal-tasks-empty')).textContent).toBe('No tasks in this range')
+    expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (0)')
+  })
+})
+
+describe('the tiers the bar picks', () => {
+  it('cut the days of the tasks and the tasks beside the grid, and never the calendar\'s events', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(BOTH)
+    act(() => chooseSplit({ tier: `below:${TIER_CLIENT}` }))
+    await gridText(`${EVENTS} / Doors for the tabs / Release notes`)
+    // nothing of that tier is due this week or being done: its days are in the grid, and the week beside it has none
+    expect(titles()).toEqual([])
+    expect(screen.getByTestId('deck-cal-tasks-empty')).toBeTruthy()
+  })
+
+  it('keep the rows of a tier and the tiers below it', async () => {
+    widthOfTheView(1280)
+    act(() => chooseSplit({ tier: `below:${TIER_DECK}` }))
+    render(<WeekView />)
+    await gridText(`${EVENTS} / Deck core / Tables and rules`)
+    expect(titles()).toEqual(['Tables and rules', 'Write the migration'])
+  })
+})
+
+describe('the deadlines beside the grid', () => {
+  it('are plain facts: the week only shows, and pressing a deadline there writes nothing', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(BOTH)
+    // the next week holds the row with a deadline (the 14th)
+    fireEvent.click(screen.getByTestId('deck-week-next'))
+    await waitFor(() => expect(screen.getByTestId('deck-cal-tasks-title').textContent).toBe('Tasks (4)'))
+    const deadlines = within(screen.getByTestId('deck-week-today')).getAllByTestId('deck-list-deadline')
+    expect(deadlines.length).toBeGreaterThan(0)
+    expect(deadlines.map((node) => node.tagName)).toEqual(deadlines.map(() => 'SPAN'))
+  })
+})
+
+describe('the books', () => {
+  const TWO_BOOKS = {
+    events: [
+      { id: 'p1', book: 'personal', color: '#9fe1e7', title: 'Dentist', start: '2026-12-14T10:00:00+09:00', end: '2026-12-14T11:00:00+09:00', all_day: false },
+      { id: 'p1', book: 'company', color: null, title: 'Board', start: '2026-12-15T10:00:00+09:00', end: '2026-12-15T11:00:00+09:00', all_day: false },
+    ],
+    unread_calendars: 0,
+    books: [{ book: 'personal', unread_calendars: 0, error: null }, { book: 'company', unread_calendars: 0, error: null }],
+  }
+
+  it('reads every book with no tab open and draws the events of all of them, each in its own id even when two books keep the same one', async () => {
+    widthOfTheView(1280)
+    api.fetchCalendar.mockResolvedValue(TWO_BOOKS)
+    render(<WeekView />)
+    await gridText(`Dentist / Board / ${TASK_DAYS}`)
+    expect(screen.queryByTestId('deck-week-note')).toBeNull()
+    expect(api.fetchCalendar).toHaveBeenCalledTimes(1)
+    expect(api.fetchCalendar.mock.calls[0]).toHaveLength(2)
+    expect(gridEvents().filter((event) => event.title === 'Dentist' || event.title === 'Board').map((event) => event.id)).toEqual(['personal:p1', 'company:p1'])
+  })
+
+  it('tags each event with the name of its book when there are several books, and leaves a single book untagged', async () => {
+    widthOfTheView(1280)
+    api.fetchCalendar.mockResolvedValue(TWO_BOOKS)
+    render(<WeekView />)
+    await gridText(`Dentist / Board / ${TASK_DAYS}`)
+    expect(gridEvents().filter((event) => event.extendedProps?.tag).map((event) => [event.title, event.extendedProps?.tag])).toEqual([['Dentist', 'Personal'], ['Board', 'Work']])
+    cleanup()
+    api.fetchCalendar.mockResolvedValue(CALENDAR_RESPONSE)
+    render(<WeekView />)
+    await gridText(BOTH)
+    expect(gridEvents().some((event) => event.extendedProps?.tag)).toBe(false)
+  })
+
+  it('draws the events of the books it can read and names, in red, the book it cannot reach; a book with no calendar is left quiet', async () => {
+    widthOfTheView(1280)
+    api.fetchCalendar.mockResolvedValue({
+      ...TWO_BOOKS,
+      events: [TWO_BOOKS.events[0]],
+      books: [{ book: 'personal', unread_calendars: 0, error: null }, { book: 'company', unread_calendars: 0, error: 'calendar_unreachable' },
+        { book: 'spare', unread_calendars: 0, error: 'calendar_not_configured' }],
+    })
+    render(<WeekView />)
+    const note = await screen.findByTestId('deck-week-note')
+    expect(note.textContent).toBe('Cannot read the calendar (Work)')
+    expect(note.className).toContain('deck-note-error')
+    await gridText(`Dentist / ${TASK_DAYS}`)
+  })
+})
+
+describe('what the calendar says', () => {
+  it('says in one line that no book has a calendar, and the days of the tasks stay in the grid', async () => {
+    widthOfTheView(1280)
+    api.fetchCalendar.mockResolvedValue({ events: [], unread_calendars: 0, books: [{ book: 'personal', unread_calendars: 0, error: 'calendar_not_configured' }] })
+    render(<WeekView />)
+    const note = await screen.findByTestId('deck-week-note')
+    expect(note.textContent).toBe('No calendar is connected to any book yet')
+    expect(note.className).not.toContain('deck-note-error')
+    await gridText(TASK_DAYS)
+    expect(within(screen.getByTestId('deck-week-today')).getAllByTestId('deck-cal-row')).toHaveLength(2)
+  })
+
+  it('counts the calendars it could not read over the others\' events', async () => {
+    widthOfTheView(1280)
+    api.fetchCalendar.mockResolvedValue({ ...CALENDAR_RESPONSE, unread_calendars: 2 })
+    render(<WeekView />)
+    expect((await screen.findByTestId('deck-week-unread')).textContent).toBe('2 calendar(s) could not be read')
+  })
+
+  it('says in one line, not in red, a failure of the read itself with its code', async () => {
+    widthOfTheView(1280)
+    const failures = [
+      [new DeckApiError('calendar_bad_range', '', 400), 'calendar_bad_range'],
+      [new DeckApiError('http_503', '', 503), 'http_503'],
+      [new DeckApiError('network', '', 0), 'network'],
+      [new Error('no code'), 'network'],
+    ]
+    for (const [error, code] of failures) {
+      api.fetchCalendar.mockRejectedValue(error)
+      render(<WeekView />)
+      const note = await screen.findByTestId('deck-week-note')
+      expect(note.textContent).toBe(`The calendar could not be read (${code})`)
+      expect(note.className).not.toContain('deck-note-error')
+      expect(note.getAttribute('data-code')).toBe(code)
+      await gridText(TASK_DAYS)
+      cleanup()
+    }
+  })
+
+  it('reads again with ⟳', async () => {
+    widthOfTheView(1280)
+    render(<WeekView />)
+    await gridText(BOTH)
+    fireEvent.click(screen.getByTestId('deck-week-reload'))
+    await waitFor(() => expect(api.fetchCalendar).toHaveBeenCalledTimes(2))
+  })
+})

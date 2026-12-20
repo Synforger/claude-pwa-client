@@ -23,7 +23,7 @@ import time
 from pathlib import Path
 from typing import Optional
 
-from backend.paths import SESSION_HISTORY_PATH
+from backend._common.paths import SESSION_HISTORY_PATH
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +66,7 @@ def _size(entry: dict) -> int:
         try:
             return Path(path).stat().st_size
         except OSError:
-            # benign: the record was deleted (= a forked tab's record is cleaned up at restart);
+            # benign: the record was deleted (= old records are removed by age and size);
             # the size noted when it was stacked stands in for it below.
             pass
     size = entry.get("size")
@@ -98,6 +98,14 @@ def next_base(pwa_sid: str) -> int:
     if not entries:
         return 0
     return entries[0]["base"] + _size(entries[0])
+
+
+def forget(pwa_sid: str) -> None:
+    """pwa_sid の終わった会話の控えを全部消す (= タブを作り直した時。 次の会話は通しの位置 0 から始まる)。"""
+    history = _load()
+    if history.pop(pwa_sid, None) is None:
+        return
+    _save(history)
 
 
 def record_end(pwa_sid: str, claude_sid: Optional[str], jsonl_path: Optional[str] = None) -> None:

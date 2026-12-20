@@ -1,12 +1,12 @@
-import { useState, useRef, useEffect } from 'react'
+import { useState, useRef, useEffect, useCallback } from 'react'
 import LZString from 'lz-string'
-import { LEGACY_AGENT_TO_SESSION, LS_MESSAGES, LS_INPUT, MAX_MESSAGES } from '../../constants.js'
-import { generateId } from '../../utils/id.js'
-import { stripMessageToolResultImages } from '../../utils/toolResult.js'
+import { LEGACY_AGENT_TO_SESSION, LS_MESSAGES, LS_INPUT, MAX_MESSAGES, TOOL_RESULT_DISPLAY_CHARS } from '../../_common/constants.js'
+import { generateId } from '../../_common/id.js'
+import { stripMessageToolResultImages, capMessageToolResults } from '../../_common/toolResult.js'
 import { setMessagesFor, removeMessagesFor } from '../../state/messages.js'
 import { currentDraft } from './draftSource.js'
-import { recordPerfSample } from '../app-effects/perfProbe.js'
 import { chatTransport } from '../../transport/select.ts'
+import { clampMessageDict } from './clampMessages.js'
 
 const { compressToUTF16, decompressFromUTF16 } = LZString
 
@@ -100,10 +100,13 @@ export function toStorableForm(m) {
     const { streaming: _streaming, ...rest } = m
     settled = rest
   }
-  // tool_result の画像本体は表示に使われないので保存形から落とす (= utils/toolResult.js)。
+  // tool_result の画像本体は表示に使われないので保存形から落とす (= _common/toolResult.js)。
   // 受信経路 (processStreamEvent) でも落としているが、 ここを通すことで **修正前に受信して
   // state に載ったままの巨大メッセージ**も次の save で軽い形に置き換わる。
-  return stripMessageToolResultImages(settled)
+  // A tool result is saved only as far as the screen draws it (TOOL_RESULT_DISPLAY_CHARS, with its full length in
+  // `full_chars`): the saved form is restored to be drawn again, and the history GET holds the rest. A result is
+  // up to a megabyte, and each save sends up to MAX_MESSAGES messages to the compression worker.
+  return capMessageToolResults(stripMessageToolResultImages(settled), TOOL_RESULT_DISPLAY_CHARS, { plain: true })
 }
 
 // 会話 1 本を永続化形へ射影する (= localStorage へ書く配列の唯一の作り手)。
@@ -117,7 +120,7 @@ export function toStorableForm(m) {
 // その行では result event を出さないので (= backend/jsonl/events.py)、 中間の bubble は
 // streaming flag が立ったまま確定する。 「streaming = 未確定」 とみなして全部落とすと、
 // ツール実行の間に挟まる説明テキストが 1 件も保存されず、 履歴 GET の replay 窓
-// (= INITIAL_REPLAY_LINES) から外れた過去が復元不能になる。
+// から外れた過去が、 次に開いた時に画面から消える。
 export function toStorableArray(arr) {
   if (!Array.isArray(arr) || arr.length === 0) return []
   const tailIdx = arr.length - 1
@@ -177,7 +180,7 @@ function pruneOldSessions(arr, knownEndCount) {
 // セッションが動的に増減するため、 dict は lazy init: 知らない session_id にアクセス
 // した側 (useChatStream など) は空配列 / 空文字列を期待してよい。
 export function useChatStorage(sessions) {
-  const [messages, setMessages] = useState(() => {
+  const [messages, setMessagesState] = useState(() => {
     const cleanArr = (arr) => arr
       .map(toStorableForm)
       .filter(Boolean)
@@ -226,6 +229,12 @@ export function useChatStorage(sessions) {
     } catch { /* ignored */ }
     return result
   })
+
+  // The setter every caller gets. Whatever it is asked to store, a conversation never holds more than
+  // MAX_MESSAGES (clampMessages.js): the lists stay bounded however many paths add to them.
+  const setMessages = useCallback((update) => {
+    setMessagesState(prev => clampMessageDict(prev, typeof update === 'function' ? update(prev) : update))
+  }, [])
 
   const [input, setInput] = useState(() => {
     try {
@@ -293,7 +302,7 @@ export function useChatStorage(sessions) {
         }
       } catch { /* localStorage 不能環境 */ }
     }
-  }, [sessions])
+  }, [sessions, setMessages])
 
   const msgSaveTimer = useRef(null)
   const inputSaveTimer = useRef(null)
@@ -480,9 +489,6 @@ export function useChatStorage(sessions) {
   // 通常経路: 圧縮を worker に投げる (= main thread は clone + 応答時 setItem のみ)。
   // 同 sid の連続 save は seq を進めて後勝ち (= in-flight の古い応答は捨てられる)。
   const runMsgSaveViaWorker = useRef(() => {
-    // 発熱調査 段階 2 (= 2026-07-13): main thread に残る clone + postMessage の実測。
-    // transcript が育つと structured clone が線形に重くなる仮説の検証点。
-    const t0 = performance.now()
     const dirty = collectDirtySaves()
     if (dirty.length === 0) return
     const w = ensureMsgSaveWorker()
@@ -490,14 +496,11 @@ export function useChatStorage(sessions) {
       runMsgSave.current()
       return
     }
-    let msgs = 0
     for (const { sid, cur, pruned, sig } of dirty) {
       const seq = ++saveSeqRef.current
       pendingSaveRef.current.set(sid, { seq, toSave: pruned, cur, attempts: 0, sig })
       w.postMessage({ sid, seq, messages: pruned })
-      msgs += pruned.length
     }
-    recordPerfSample('storage-clone', performance.now() - t0, { msgs })
   })
 
   const runInputSave = useRef(() => {

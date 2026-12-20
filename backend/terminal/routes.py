@@ -4,6 +4,9 @@ Wire protocol (= xterm.js に直接食わせる前提):
     Server → Client:
         - binary frame: PTY 子プロセスからの raw stdout バイト列。
           そのまま xterm.write() に渡すと ANSI 含めて render される。
+          接続直後の最初の frame は pane の今の画面の写し (= connect_snapshot)。
+        - text frame (JSON): {"type": "snapshot", "status": "none"} = 写しを撮れなかった
+          (= client は TUI に再描画させる Ctrl-L を自分で送る)。
     Client → Server:
         - binary frame: user 入力 (= stdin に流すバイト列、 keystroke そのまま)。
         - text frame (JSON): control message。
@@ -11,7 +14,7 @@ Wire protocol (= xterm.js に直接食わせる前提):
 
 接続契機:
     - 新規 session_id: claude プロセスを spawn して PtySession を作る
-    - 既存 session_id (= 生存中): 既存セッションに再アタッチ、 過去出力は queue 残量分が即流れる
+    - 既存 session_id (= 生存中): 既存セッションに再アタッチ、 切断中の出力は捨てて pane の今の画面の写しが最初に流れる
     - 既存 session_id (= exit 済): 新規 spawn し直し
 """
 from __future__ import annotations
@@ -22,14 +25,16 @@ import logging
 import os
 import time
 import uuid as _uuid_mod
+from pathlib import Path
 from dataclasses import dataclass
 from datetime import datetime, timezone
+from typing import Any, Coroutine
 
 from fastapi import APIRouter, Body, File, Form, Header, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from starlette.websockets import WebSocketState
 
 from backend.terminal.chat_content import save_to_tmp
-from backend.config import AGENTS, CLAUDE_PATH  # noqa: F401  (CLAUDE_PATH は tests monkeypatch 用 re-export)
+from backend._common import config as _config
 
 from backend.terminal.runner import (
     PtySession,
@@ -44,7 +49,12 @@ from backend.terminal.runner import (
     wipe_input_line,
     write_pty,
 )
-from backend.state import sessions_meta, stream_states
+from backend._common.state import is_voice_open, sessions_meta, stream_states
+from backend._common.tab_landing import note_landed
+from backend._common.busy_mark import lower_busy_at_interrupt
+from backend.permission_window import answer_words, window_answer, window_hold, window_state
+from backend.permission_window.window_judgement import Action, Caller, INPUT_LOOKS_TO_RELEASE, WindowInTheWay
+from backend.ide import operator_send
 
 # 送信確認 (= JSONL カウント + wait + 救済再送) は pty_confirm に分離。
 # session 解決 + spawn は pty_session_resolver に分離。 ここは endpoint と pump のみ持つ。
@@ -59,16 +69,22 @@ from backend.terminal.confirm import (
     _is_plain_user_prompt,
     _wait_count_added,
 )
-from backend.terminal.first_message import launch_with_first_message
-from backend.core.speech import VOICE_INPUT_MARK
-from backend.terminal.input_ready import wait_ready
+from backend.terminal.connect_snapshot import send_connect_snapshot
+from backend.terminal.first_message import hold_while_launching, launch_with_first_message
+from backend.speech.speech import VOICE_INPUT_MARK, mark_voice_input
+from backend.terminal.input_ready import launching, wait_ready
+from backend.terminal.pane_order import in_typing_order
+from backend.terminal.pty_discover import claude_in_pane
 from backend.terminal.send_dedup import send_dedup
 from backend.terminal.session_resolver import (
     ensure_pty_session_for,
+    move_before_reopening,
+    uses_launcher,
     last_resumable_claude_sid as _last_resumable_claude_sid,
     resolve_agent_cfg as _resolve_agent_cfg,
     resolve_autoresume_fallback as _resolve_autoresume_fallback,
     resolve_launch_alias as _resolve_launch_alias,
+    spawn_lock,
 )
 
 logger = logging.getLogger(__name__)
@@ -86,6 +102,10 @@ ESCAPE_SETTLE_SEC = 0.1
 _stop_clears: dict[str, asyncio.Task] = {}
 # 声の会話で、 話している途中に先に打った Escape を claude が受けた形 (= 話し終えた発話を送る時に使い、 捨てる)
 _voice_escapes: dict[str, "_Escaped"] = {}
+# When the operator last sent words that Claude Code queued in a turn, per tab (= wall-clock seconds, taken before the
+# typing so that the row written for it is newer). Claude Code writes such words to the record only at the next end of
+# a tool, so until then nothing but this says they are on their way (`rollover/operator_waiting.py`). In memory only.
+_person_queued_at: dict[str, float] = {}
 
 
 def _note_queue_on_unconfirmed(
@@ -110,13 +130,24 @@ def _note_queue_on_unconfirmed(
 
 
 
+def _may_have_terminal(session_id: str) -> bool:
+    """Whether the terminal's door serves this id: a tab, or an agent of the configuration."""
+    return session_id in _config.AGENTS or session_id in sessions_meta
+
+
+async def _refuse_socket(ws: WebSocket, code: int, reason: str, message: str | None = None) -> None:
+    try:
+        await ws.send_text(json.dumps({"type": "error", "message": message or reason}))
+    finally:
+        await ws.close(code=code, reason=reason)
+
+
 @router.websocket("/ws/pty/{session_id}")
 async def pty_socket(ws: WebSocket, session_id: str) -> None:
     await ws.accept()
     # 未知 session_id を弾く (= 任意 sid で backend cwd の zsh を起こさない)。
-    if session_id not in AGENTS and session_id not in sessions_meta:
-        await ws.send_text(json.dumps({"type": "error", "message": "unknown session"}))
-        await ws.close(code=4004, reason="unknown session")
+    if not _may_have_terminal(session_id):
+        await _refuse_socket(ws, 4004, "unknown session")
         return
 
     # scrollback の自動復元は無効化 (= 2026-05-21 再試行で描画破綻、 旧症状再発)。
@@ -142,59 +173,62 @@ async def pty_socket(ws: WebSocket, session_id: str) -> None:
                 exit_event=asyncio.Event(),
             )
 
-    session = pty_sessions.get(session_id)
-    if session is None or session.exit_event.is_set():
-        # backend 再起動跨ぎ: in-memory PtySession は空でも tmux server には pwa-<sid> が
-        # 生き残ってる場合がある (= 既存 claude TUI が継続中)。 そのまま autoresume の
-        # launch_alias / fallback_alias を渡して spawn すると、 spawn_pty_session 内の
-        # is_new_tmux_session 判定が race / 失敗で True に倒れた時に、 既存 claude TUI に
-        # `claude --resume <id>` という文字列がそのまま入力されて pane を乗っ取り、
-        # 元の会話が別 jsonl に切り替わる事故が起きる (= 2026-06-08 REDACTEDタブ事故の直接原因)。
-        # 既存 tmux にぶら下がるだけの再 attach では絶対に alias を投入しないよう、
-        # ここで明示的に None を渡す (= ensure_pty_session_for は has_tmux_session で早期
-        # return するので alias 投入経路自体を踏まない、 こちらはそれと整合する経路)。
-        tmux_alive = has_tmux_session(session_id)
-        cfg = _resolve_agent_cfg(session_id) or {}
-        cwd = cfg.get("cwd")
-        if tmux_alive:
-            launch_alias = None
-            fallback_alias = None
-        else:
-            launch_alias = _resolve_launch_alias(session_id)
-            fallback_alias = _resolve_autoresume_fallback(session_id)
-        try:
-            from backend.terminal.session_resolver import resolve_extra_env  # noqa: PLC0415
-            extra_env = resolve_extra_env(session_id, cfg)
-            session = await spawn_pty_session(
-                session_id, cwd=cwd, launch_alias=launch_alias,
-                fallback_alias=fallback_alias,
-                extra_env=extra_env,
-            )
-        except Exception as e:
-            logger.exception("PTY spawn failed session=%s", session_id)
+    # 見てから立てるまでは、 チャット画面の接続 (= ensure_pty_session_for) と、 タブを閉じる口と 1 本の並び。
+    # 接続へは並びを抜けてから返す (= 遅い画面が、 立てる物と閉じる物を待たせない)
+    refusal: tuple[int, str, str] | None = None    # (code, reason, message)
+    # A tab with no terminal that has a conversation to reopen is put on the account it may run on first: the move opens
+    # the tab again itself, so it is made before the lock is taken. The screen opens the tab where it is when it cannot.
+    await move_before_reopening(session_id)
+    async with spawn_lock(session_id):
+        session = pty_sessions.get(session_id)
+        if not _may_have_terminal(session_id):
+            refusal = (4004, "unknown session", "unknown session")
+        elif session is None or session.exit_event.is_set():
+            # backend 再起動跨ぎ: in-memory PtySession は空でも tmux server には pwa-<sid> が
+            # 生き残ってる場合がある (= 既存 claude TUI が継続中)。 そのまま autoresume の
+            # launch_alias / fallback_alias を渡して spawn すると、 spawn_pty_session 内の
+            # is_new_tmux_session 判定が race / 失敗で True に倒れた時に、 既存 claude TUI に
+            # `claude --resume <id>` という文字列がそのまま入力されて pane を乗っ取り、
+            # 元の会話が別 jsonl に切り替わる。
+            # 既存 tmux にぶら下がるだけの再 attach では絶対に alias を投入しないよう、
+            # ここで明示的に None を渡す (= ensure_pty_session_for は has_tmux_session で早期
+            # return するので alias 投入経路自体を踏まない、 こちらはそれと整合する経路)。
+            tmux_alive = await asyncio.to_thread(has_tmux_session, session_id)
+            cfg = _resolve_agent_cfg(session_id) or {}
+            cwd = cfg.get("cwd")
+            if tmux_alive:
+                launch_alias = None
+                fallback_alias = None
+            else:
+                launch_alias = _resolve_launch_alias(session_id)
+                fallback_alias = _resolve_autoresume_fallback(session_id)
             try:
-                await ws.send_text(json.dumps({"type": "error", "message": str(e)}))
-            finally:
-                await ws.close(code=4002, reason="spawn failed")
-            return
-        pty_sessions[session_id] = session
+                if not _may_have_terminal(session_id):    # closed while tmux was asked
+                    refusal = (4004, "unknown session", "unknown session")
+                else:
+                    from backend.terminal.session_resolver import resolve_extra_env  # noqa: PLC0415
+                    extra_env = resolve_extra_env(session_id, cfg)
+                    session = await spawn_pty_session(
+                        session_id, cwd=cwd, launch_alias=launch_alias,
+                        fallback_alias=fallback_alias,
+                        extra_env=extra_env,
+                    )
+                    pty_sessions[session_id] = session
+            except Exception as e:
+                logger.exception("PTY spawn failed session=%s", session_id)
+                refusal = (4002, "spawn failed", str(e))
+    if refusal is not None:
+        await _refuse_socket(ws, *refusal)
+        return
 
-    # 切断中に session.output_queue へ溜まった backlog (= claude TUI のヘッダ定期
-    # redraw / カーソル点滅等の incremental refresh) を捨てる。 そのまま流すと
-    # 再接続後の xterm に「同じ画面が 2-3 回重なる」 描画事故になる (= 2026-06-12 報告)。
-    # 復元は client 側の Ctrl-L 送信で TUI に最新画面を 1 度だけ描かせる経路に任せる。
-    drained = 0
-    while not session.output_queue.empty():
-        try:
-            session.output_queue.get_nowait()
-            drained += 1
-        except asyncio.QueueEmpty:
-            break
-    if drained:
-        logger.info("pty_socket: drained %d backlog chunks before pump session=%s", drained, session_id)
-
+    # The client's first size must reach tmux before the screen is captured, so the input
+    # side starts first. send_connect_snapshot drops the backlog that built up while no
+    # client was attached (replaying it stacks the same screen 2-3 times) and sends the
+    # pane's current screen as the first output; live output flows only after that.
+    resized: asyncio.Future[tuple[int, int]] = asyncio.get_running_loop().create_future()
+    pump_in = asyncio.create_task(_pump_from_client(ws, session, resized))
+    await send_connect_snapshot(ws, session, resized, pump_in)
     pump_out = asyncio.create_task(_pump_to_client(ws, session))
-    pump_in = asyncio.create_task(_pump_from_client(ws, session))
 
     done, pending = await asyncio.wait(
         [pump_out, pump_in],
@@ -281,8 +315,14 @@ async def _pump_to_client(ws: WebSocket, session: PtySession) -> None:
                 t.cancel()
 
 
-async def _pump_from_client(ws: WebSocket, session: PtySession) -> None:
-    """client 入力 → PTY stdin / control。"""
+async def _pump_from_client(
+    ws: WebSocket, session: PtySession, resized: asyncio.Future[tuple[int, int]] | None = None,
+) -> None:
+    """client 入力 → PTY stdin / control。
+
+    `resized` (= 接続直後の写しの待ち合わせ用) には、 最初の resize を tmux へ渡した時点で
+    `(rows, cols)` を入れる。
+    """
     try:
         while True:
             msg = await ws.receive()
@@ -300,11 +340,11 @@ async def _pump_from_client(ws: WebSocket, session: PtySession) -> None:
                 except json.JSONDecodeError:
                     continue
                 if ctrl.get("type") == "resize":
-                    resize_pty(
-                        session,
-                        int(ctrl.get("rows", 40)),
-                        int(ctrl.get("cols", 120)),
-                    )
+                    rows = int(ctrl.get("rows", 40))
+                    cols = int(ctrl.get("cols", 120))
+                    resize_pty(session, rows, cols)
+                    if resized is not None and not resized.done():
+                        resized.set_result((max(1, rows), max(1, cols)))
                 elif ctrl.get("type") == "input":
                     # debug / fallback 経路 (= バイナリが使えない client 用)
                     payload = ctrl.get("data", "")
@@ -390,7 +430,7 @@ def _require_session(session_id: str) -> None:
     AGENTS の直リンク or sessions_meta 登録のどちらかに居ることを要求。 これがないと
     tailnet 内の誰でも適当な session_id を投げて backend 自身の cwd で zsh を起こせる。
     """
-    if session_id in AGENTS:
+    if session_id in _config.AGENTS:
         return
     if session_id in sessions_meta:
         return
@@ -401,7 +441,8 @@ def _require_session(session_id: str) -> None:
 _send_locks: dict[str, asyncio.Lock] = {}
 
 
-async def _send_body(session_id: str, text: str, key: str | None = None) -> dict:
+async def _send_body(session_id: str, text: str, key: str | None = None, *, caller: Caller = Caller.COMMAND,
+                     releasing: bool = False) -> dict:
     """本文 1 通を claude の入力欄へ打ち、 届いたかを確かめる (= text 経路 / 添付経路 / タブどうしの連絡の共通部)。
 
     ⚠ **同じ session への本文は 1 通ずつ通す。** 打つ手順は「入力欄を消す → 貼る → 待つ → Enter」 で、 途中に
@@ -418,6 +459,13 @@ async def _send_body(session_id: str, text: str, key: str | None = None) -> dict
 
     声の発話 (= 頭に `[voice]` の印) は、 turn の実行中なら先に止めてから、 入力欄を消さずに後ろへ打つ
     (= `_escape_for_voice`。 claude が入力欄へ戻した前の発話と 1 つになって届く)。
+
+    返り値には打つ前の記録の位置 (`pos`) とその記録 (`record`) を載せる (= 記録の無いタブ・打てなかった時は載せない)。
+
+    ⚠ **窓が画面に出ている間は、 1 文字も打たない。** 打つ順の鍵の中で画面を 2 回見る: 入力欄を消す前と、 Enter の直前
+    (= `window_answer.check_before_typing`)。 窓なら `caller` が決まりに従う: 預かる呼び手 (人の発話・別のタブの連絡) は
+    `{"ok": True, "held": "window"}` (= 預かりは呼び手の `_keep_or_refuse`)、 そのほかは `{"ok": False, "reason":
+    "window_open"}`。 窓が出た後の Enter は窓の 1 番を確定し、 本文の 1 文字も選びになりうる。
     """
     _, is_slash = _delivery_counter(text)
     lock = _send_locks.setdefault(session_id, asyncio.Lock())
@@ -441,11 +489,16 @@ async def _send_body(session_id: str, text: str, key: str | None = None) -> dict
         # 2 段送信 protocol (= C-u wipe → paste → Enter、 詳細 = runner.send_text_two_stage docstring)。
         # queue に既に積まれた過去 message には触れない (= C-u は入力欄のみ)。 Escape を打った声の発話は消さずに
         # 後ろへ打つ (= 戻された前の発話とは空白 1 つで区切り、 声の印は前の発話の頭の 1 つだけにする)。
+        check = window_answer.check_before_typing(session_id, caller, releasing=releasing)
         if escaped is None:
-            ok = await send_text_two_stage(session_id, text, key=key)
+            typing = send_text_two_stage(session_id, text, key=key, window_check=check)
         else:
             tail = " " + text[len(VOICE_INPUT_MARK):].lstrip() if escaped.restored else text
-            ok = await send_text_two_stage(session_id, tail, key=key, wipe=False)
+            typing = send_text_two_stage(session_id, tail, key=key, wipe=False, window_check=check)
+        try:
+            ok = await _type_to_the_enter(typing)
+        except WindowInTheWay as in_the_way:
+            return {"in_the_way": in_the_way.action}
         if ok:
             # prompt_detector の tier C grace period 用に「今 user が送信した」 を記録。
             # 直後 tick で末尾が prompt-like でも 1.5s は待機扱いにしない (= 自分の入力を
@@ -456,9 +509,30 @@ async def _send_body(session_id: str, text: str, key: str | None = None) -> dict
             return {"ok": ok}
         if not was_busy:
             result = await _confirm_after_send(session_id, text, jsonl_path, initial_pos, is_slash)
-            return _note_queue_on_unconfirmed(session_id, was_busy, is_slash, result)
+            return _with_typing_position(_note_queue_on_unconfirmed(session_id, was_busy, is_slash, result),
+                                         jsonl_path, initial_pos)
     result = await _confirm_after_send(session_id, text, jsonl_path, initial_pos, is_slash)
-    return _note_queue_on_unconfirmed(session_id, was_busy, is_slash, result)
+    return _with_typing_position(_note_queue_on_unconfirmed(session_id, was_busy, is_slash, result), jsonl_path,
+                                 initial_pos)
+
+
+def _with_typing_position(result: dict, record: Path, pos: int) -> dict:
+    """`result` with where the typing began: `record` (the tab's record then) and `pos` (its length, taken inside the
+    lock before the typing). A caller that checks the record afterwards (`receipt.confirm_taken`) reads only what is
+    written after it, so that the row of a message sent after this one, or of a person's words, is not taken for this
+    one's."""
+    return {**result, "record": str(record), "pos": pos}
+
+
+async def _type_to_the_enter(typing: Coroutine[Any, Any, bool]) -> bool:
+    """打ち始めた本文は、 待ち手が取り消されても Enter まで打ってから取り消しを通す (= 貼った文だけが入力欄に残り、
+    次の Enter で送られるのを防ぐ。 打つのは 1 秒未満)。"""
+    task = asyncio.ensure_future(typing)
+    try:
+        return await asyncio.shield(task)
+    except asyncio.CancelledError:
+        await asyncio.wait({task})
+        raise
 
 
 @dataclass
@@ -477,8 +551,10 @@ class _EscapeSent:
     started: float
 
 
-async def _send_escape(session_id: str) -> _EscapeSent | None:
-    """Escape を打つ (= 打てなければ None)。 打つ前の記録の長さと入力欄の文を控える。"""
+async def _send_escape(session_id: str, *, guard: bool = False) -> _EscapeSent | None:
+    """Escape を打つ (= 打てなければ None)。 打つ前の記録の長さと入力欄の文を控える。
+
+    `guard` は声の道 (= 人の Escape ではない): 窓が画面に出ていれば打たない。 窓への Escape は窓を断つ。"""
     jsonl_path = jsonl_path_for_session(session_id)
     try:
         pos = jsonl_path.stat().st_size if jsonl_path is not None else 0
@@ -486,7 +562,16 @@ async def _send_escape(session_id: str) -> _EscapeSent | None:
         pos = 0
     before = await asyncio.to_thread(read_input_box, session_id)
     started = time.monotonic()
-    if not tmux_send_keys(session_id, key="Escape"):
+    check = window_answer.check_before_typing(session_id, Caller.COMMAND) if guard else None
+
+    def type_escape() -> bool:
+        if check is not None:
+            check()
+        return tmux_send_keys(session_id, key="Escape")
+    try:
+        if not await in_typing_order(session_id, type_escape):
+            return None
+    except WindowInTheWay:
         return None
     return _EscapeSent(jsonl_path=jsonl_path, pos=pos, box_before=before, started=started)
 
@@ -508,11 +593,20 @@ async def _escape_settled(session_id: str, sent: _EscapeSent) -> _Escaped:
             stopped = found > 0
         box = await asyncio.to_thread(read_input_box, session_id)
         restored = box is not None and bool(box) and box != sent.box_before
+    if stopped or restored:
+        # The turn is over and no `Stop` comes: the marks go down now, not at the record's and the screen's next look.
+        _note_turn_interrupted(session_id, restored=restored)
     if restored:
         await asyncio.sleep(ESCAPE_SETTLE_SEC)   # 戻した文を描き終えるまで (= 途中に打つと混ざる)
     logger.info("escape: session=%s stopped=%s restored=%s ms=%d", session_id, stopped, restored,
                 (time.monotonic() - sent.started) * 1000)
     return _Escaped(stopped=stopped, restored=restored)
+
+
+def _note_turn_interrupted(session_id: str, *, restored: bool) -> None:
+    from backend.terminal.prompt_detector_loop import note_turn_ended   # noqa: PLC0415  (= imported where used, as the module's other uses of the detector are)
+    lower_busy_at_interrupt(session_id, restored=restored)
+    note_turn_ended(session_id)
 
 
 async def _escape_for_voice(session_id: str, text: str) -> _Escaped | None:
@@ -533,7 +627,7 @@ async def _escape_running(session_id: str) -> _Escaped | None:
     st = stream_states.get(session_id)
     if st is None or not st.busy or st.user_stopped:
         return None
-    sent = await _send_escape(session_id)
+    sent = await _send_escape(session_id, guard=True)
     return None if sent is None else await _escape_settled(session_id, sent)
 
 
@@ -556,34 +650,144 @@ async def interrupt_for_voice(session_id: str) -> bool:
 async def _stop(session_id: str) -> bool:
     """停止ボタン: Escape で turn を止め、 claude が入力欄へ戻した文 (= 取り消した発話と、 待っていた発話) を消す。
 
-    Escape は本文の送信の後ろに並ばせず、 すぐ打つ (= 停止が遅れる害の方が大きい)。 消すのは、 claude が受け終える
+    Escape は本文の送信の後ろに並ばせず、 すぐ打つ (= 停止が遅れる害の方が大きい。 待つのは、 今打っている打鍵の
+    列だけ = `pane_order.in_typing_order`)。 消すのは、 claude が受け終える
     のを見届けてから、 本文の送信と順番に (= 送っている途中の本文を、 Enter の前に消さない)。
 
     ⚠ 作業中の印 (= busy) に関わらず、 毎回見届ける。 送った直後はまだ印が立たず、 印を見て待たずに消した間は、
     Escape のすぐ後に消すキーが届いた。 端末は Escape の直後のキーと 2 つで 1 つのキー (= Alt + キー) と読むので、
     停止が効かずに turn が続いた (= 2026-10-15 の実験用タブ)。
     """
-    sent = await _send_escape(session_id)
-    if sent is None:
-        return False
-    _stop_clears[session_id] = asyncio.create_task(_clear_after_stop(session_id, sent))
-    return True
+    escape = asyncio.create_task(_send_escape(session_id))
+    # 消す番は Escape を打ち終える前に取る (= 打っている間に届いた本文が、 Escape のすぐ後に打たれない)
+    _stop_clears[session_id] = asyncio.create_task(_clear_after_stop(session_id, escape))
+    return await asyncio.shield(escape) is not None
 
 
-async def _clear_after_stop(session_id: str, sent: _EscapeSent) -> None:
+async def wait_stop_cleared(session_id: str, timeout_sec: float) -> None:
+    """Wait, for at most `timeout_sec`, until Claude Code has taken the tab's last Escape (= `_stop`) and the input line is
+    cleared; returns at once when none was pressed. The clearing is not cancelled when the wait runs out."""
+    clearing = _stop_clears.get(session_id)
+    if clearing is not None:
+        await asyncio.wait({clearing}, timeout=timeout_sec)
+
+
+async def _clear_after_stop(session_id: str, escape: asyncio.Task[_EscapeSent | None]) -> None:
     lock = _send_locks.setdefault(session_id, asyncio.Lock())
     async with lock:
+        sent = await escape
+        if sent is None:
+            return
         await _escape_settled(session_id, sent)
-        await asyncio.to_thread(wipe_input_line, session_id)
+        await in_typing_order(session_id, lambda: wipe_input_line(session_id))
 
 
 @router.post("/pty/{session_id}/send")
-async def pty_send(
+async def pty_send_from_person(
     session_id: str,
     payload: dict = Body(...),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
 ) -> dict:
-    """chat UI からの入力を tmux session に送る (= send-keys 経路、 PTY attach 不要)。
+    """人が打った / 話した入力の口 (= 画面と app の通話)。 本文の中身と送り方は `pty_send`。
+
+    そのタブの会話がどこかで開いている間 (= どれかの画面で 🔊 か 🎙 が入っている / app の通話がつながっている、
+    `state.is_voice_open`)、 本文の頭に声で聞いている印を付けてから渡す。 打った画面の 🔊 が切れていても、 別の
+    画面や app の通話で開いていれば付く。 別のタブからの連絡と自動の入れ替えは `pty_send` を直に呼ぶので、 印は
+    付かない (= 印は turn を止めて打つ合図も兼ねる)。
+
+    A message (= text + enter that answers nothing) also decides the VS Code window the tab reaches: the one its
+    `ide_window` names, or none (`ide/operator_send.py`). One sent from a connected window gets its line at its end.
+    """
+    text = payload.get("text")
+    answers_choice = payload.get("answers_choice") is True
+    ide_window = operator_send.named_window(payload.get("ide_window"))
+    is_message = isinstance(text, str) and bool(text) and bool(payload.get("enter")) and not answers_choice
+    added = None
+    if is_message:
+        # The words that answer a window are judged here and nowhere else (= not in `pty_send`, which another tab's message
+        # and the client's own commands come through), on what was said, before the voice mark is put on.
+        word = answer_words.answer_of(text)
+        if word is not None and await window_answer.answer_with_word(session_id, word):
+            return operator_send.with_ide_line({"ok": True, "answered": word, "message": "窓に答えました"}, ide_window, None)
+        added = await _ide_line_to_add(session_id, ide_window, text)
+        if added is not None:
+            text = f"{text.rstrip()} {added}"
+        if is_voice_open(session_id):
+            text = mark_voice_input(text)
+        payload = {**payload, "text": text}
+    started_at = time.time()
+    was_busy = _is_in_a_turn(session_id)
+    result = await pty_send(session_id, payload, idempotency_key, hold=True, answers_choice=answers_choice)
+    if payload.get("text") and payload.get("enter"):
+        _note_operator_send(session_id, result)
+        if not answers_choice and _is_queued_words(payload["text"], result, was_busy or _is_in_a_turn(session_id)):
+            _person_queued_at[session_id] = started_at
+    if is_message:
+        operator_send.note_sent(session_id, ide_window, result)
+    return operator_send.with_ide_line(result, ide_window, added)
+
+
+async def _ide_line_to_add(session_id: str, ide_window: str | None, text: str) -> str | None:
+    """The line the operator's message `text`, sent from the window `ide_window`, gets at its end; None for none."""
+    line = operator_send.line_from_window(ide_window, text)
+    if line is None or await _may_open_a_conversation(session_id):
+        return None
+    return line
+
+
+async def _may_open_a_conversation(session_id: str) -> bool:
+    """Whether a message typed now may be the first message the launcher starts a conversation with. The launcher picks
+    the tier from the folder names anywhere in that message, so the path of an added line would choose it. A tier tab,
+    a child and a sleeping tab start without reading it (= `first_message.py`)."""
+    if not uses_launcher(session_id) or launching(session_id):
+        return False
+    meta = sessions_meta.get(session_id)
+    if meta is not None and (meta.child or meta.tier_tab is not None or meta.sleeping_claude_sid() is not None):
+        return False
+    return not await asyncio.to_thread(claude_in_pane, session_id)
+
+
+def person_queued_at(session_id: str) -> float | None:
+    """When the operator last sent words into the tab that Claude Code queued in a turn (None = none since the backend
+    started). Whether they reached the record since is the reader's to judge, from the record's rows."""
+    return _person_queued_at.get(session_id)
+
+
+def _is_in_a_turn(session_id: str) -> bool:
+    state = stream_states.get(session_id)
+    return bool(state and state.busy)
+
+
+def _is_queued_words(text: str, result: dict, in_a_turn: bool) -> bool:
+    """Whether a send went into Claude Code's queue as words: typed (not kept, not dropped as a repeat, not held for a
+    launch) into a turn and not yet seen in the record. A slash command and a `!` command are not words; neither writes
+    a prompt's row."""
+    typed = result.get("ok") and not (result.get("deduped") or result.get("held") or result.get("launched"))
+    head = text.lstrip()
+    return bool(typed and in_a_turn and result.get("confirmed") is False and not head.startswith(("/", "!")))
+
+
+def _note_operator_send(session_id: str, result: dict) -> None:
+    """The operator sent a message to the tab: it has landed for the conversation list. A key (the stop button, a
+    choice), a send dropped as a repeat and a send that did not go are none."""
+    if result.get("ok") and not result.get("deduped"):
+        note_landed(session_id)
+
+
+async def pty_send(session_id: str, payload: dict, idempotency_key: str | None = None, *, hold: bool = False,
+                   sender: str | None = None, answers_choice: bool = False, releasing: bool = False,
+                   send_id: str | None = None, hold_id: str | None = None) -> dict:
+    """入力を tmux session に送る (= send-keys 経路、 PTY attach 不要)。 人の入力は `pty_send_from_person` から、
+    別のタブからの連絡と自動の入れ替えは直に来る。
+
+    窓 (= 承認・問い・計画の承認) が画面に出ている間は、 本文を打たない (= 窓の 1 番を確定して本文が消える)。 `hold` が真の
+    呼び手 (= 人の発話・別のタブの連絡) は預かり、 `{"ok": True, "held": "window"}` を返す。 偽 (= 既定) の呼び手 (= 入れ替え・
+    口座の移し・client の知らせ・子の最初の発話・`tabs ask`) は預からず `{"ok": False, "reason": "window_open"}` で断り、 呼び手は
+    それを「頼んだ」 に数えない。 `answers_choice` (= 問い・計画への人の答え) は人の口 (`pty_send_from_person`) だけが付ける。
+    `sender` は預けた別のタブ (= 届かなかった時に知らせる先)、 `releasing` は預かった本文を放す打ち直し (= `window_hold`)。
+    `send_id` は画面の送りの id (= 預かった本文が届かなかった時に、 その吹き出しへ知らせる。 既定は idempotency_key)。
+    起動待ちの預かり (= `first_message.py`) の答え `launched` は、 預かった本文の `hold_id` を載せる。 起動を諦めた後の送り直しは、
+    元の `hold_id` を渡す (= 預かりの中の同じ件として扱う)。
 
     送信本文 (= text + enter) の場合は、 JSONL に user 行が +1 されるかを最大 2s
     監視して機械的に送信成功を確認する。 +1 されなければ 1 回だけ再送して +1.5s 待つ。
@@ -621,31 +825,72 @@ async def pty_send(
     if os.environ.get("CPC_E2E") == "1" and text and enter:
         return _e2e_inject_user_row(session_id, text)
 
+    # A launch still starting takes the text later, and is not typed a second time (= `first_message.py`).
+    launch_send_id = send_id or idempotency_key
+    if text and enter and (held := hold_while_launching(
+            session_id, text, launch_send_id, sender=sender, hold_id=hold_id)) is not None:
+        return held
     # launcher の新しい会話: 最初の本文で claude を起動する (= `first_message.py`)。
-    if text and enter and (launched := await launch_with_first_message(session_id, text)) is not None:
+    if text and enter and (launched := await launch_with_first_message(
+            session_id, text, launch_send_id, sender=sender, hold_id=hold_id)) is not None:
         return launched
-
-    # 本文送信は claude が打鍵を受け取れるようになるまで待つ (= restart 直後の
-    # 「tmux は在るが claude はまだ端末を読んでいない」 窓に打つと、 本文と Enter が
-    # まとめて読まれて Enter が改行になり、 本文が入力欄に取り残される)。 単発 key
-    # (= Escape で停止 / quick-reply) は待たせない ― 停止が遅れる害の方が大きい。
-    # 詳細 = `backend/terminal/input_ready.py`。
-    if bool(text) and enter and not await wait_ready(session_id):
-        return {"ok": False, "reason": "not_ready"}
 
     # 本文 (= text + enter) は、 同じ session の他の本文と重ならないように 1 通ずつ打って確かめる。
     if text and enter:
-        return await _send_body(session_id, text, key)
+        return await _send_message(session_id, text, key, hold=hold, sender=sender, answers_choice=answers_choice,
+                                   releasing=releasing, send_id=send_id or idempotency_key)
     # 停止ボタン (= 本文の無い Escape): 止めて、 入力欄に戻された文も消す。
     if key == "Escape" and not text and not enter:
         return {"ok": await _stop(session_id)}
     # 単発 key 送信 (= Escape で停止 / AskUserQuestion typeNum 等) と、 enter 無しの text (= 自由記述の
     # 1 回目) は wipe も確認もしない (= key の意味を壊さない、 送信完了の概念が無い)。 並びもしない。
-    ok = tmux_send_keys(session_id, text=text, key=key, enter=enter)
+    # 数字 1 つ・Enter だけ・Escape と C-c 以外の key (= チップと同じ扱い): 承認の窓へは、 窓の吹き出しの口の外から打たない。
+    # Escape と C-c は人の止める手で、 預からず、 見ない。
+    watched = bool(text) or enter or key not in ("Escape", "C-c")
+    check = window_answer.check_before_typing(session_id, Caller.CHIP) if watched else None
+
+    def type_once() -> bool:
+        if check is not None:
+            check()
+        return tmux_send_keys(session_id, text=text, key=key, enter=enter)
+    try:
+        ok = await in_typing_order(session_id, type_once)
+    except WindowInTheWay:
+        return {"ok": False, "reason": "window_open"}
     if ok:
         from backend.terminal.prompt_detector_loop import note_user_input
         note_user_input(session_id)
     return {"ok": ok}
+
+
+async def _send_message(session_id: str, text: str, key: str | None, *, hold: bool, sender: str | None,
+                        answers_choice: bool, releasing: bool, send_id: str | None) -> dict:
+    """本文 (= text + enter) 1 通を、 窓の見張りつきで打つ (= `pty_send` と添付つきの送りの共通部)。 預かった本文が在れば
+    その後ろ (= 画面が入力欄を 2 回続けて見せていれば、 先に放す)。 窓が出ていれば呼び手の決まりのとおり預かる / 断る。"""
+    caller = Caller.CHOICE_ANSWER if answers_choice else Caller.MESSAGE if hold else Caller.COMMAND
+    if caller is Caller.MESSAGE and not releasing and window_hold.has_kept(session_id):
+        if window_state.input_looks(session_id) < INPUT_LOOKS_TO_RELEASE:
+            return _keep(session_id, text, send_id, sender)
+        await window_hold.release(session_id)
+    # 本文送信は claude が打鍵を受け取れるようになるまで待つ (= restart 直後の
+    # 「tmux は在るが claude はまだ端末を読んでいない」 窓に打つと、 本文と Enter が
+    # まとめて読まれて Enter が改行になり、 本文が入力欄に取り残される)。 単発 key
+    # (= Escape で停止 / quick-reply) は待たせない ― 停止が遅れる害の方が大きい。
+    # 詳細 = `backend/terminal/input_ready.py`。
+    if not await wait_ready(session_id):
+        return {"ok": False, "reason": "not_ready"}
+    result = await _send_body(session_id, text, key, caller=caller, releasing=releasing)
+    action = result.get("in_the_way")
+    if action is None:
+        return result
+    if action is Action.HOLD:
+        return {"ok": True, "held": window_hold.HELD} if releasing else _keep(session_id, text, send_id, sender)
+    return {"ok": False, "reason": "window_open"}
+
+
+def _keep(session_id: str, text: str, send_id: str | None, sender: str | None) -> dict:
+    window_hold.keep(session_id, text, send_id, sender)
+    return {"ok": True, "held": window_hold.HELD}
 
 
 @router.post("/pty/{session_id}/send-raw-key")
@@ -673,10 +918,16 @@ async def pty_send_raw_key(session_id: str, payload: dict = Body(...)) -> dict:
     enter = bool(payload.get("enter", False))
     # 単一 printable char は literal (`-l`) 経路、 それ以外は key name として扱う。
     # 判別: len==1 かつ ASCII printable なら literal。
-    if len(key) == 1 and 32 <= ord(key) < 127:
-        ok = tmux_send_keys(session_id, text=key, enter=enter)
-    else:
-        ok = tmux_send_keys(session_id, key=key, enter=enter)
+    check = window_answer.check_before_typing(session_id, Caller.CHIP)
+    literal = len(key) == 1 and 32 <= ord(key) < 127
+
+    def type_key() -> bool:
+        check()     # 承認の窓の間は、 チップからは打たない (= 窓の吹き出しの口が、 全文を見せて答える)
+        return tmux_send_keys(session_id, text=key if literal else None, key=None if literal else key, enter=enter)
+    try:
+        ok = await in_typing_order(session_id, type_key)
+    except WindowInTheWay:
+        return {"ok": False, "reason": "window_open"}
     if ok:
         # tier C grace は文字入力なので発火させる (= 次 tick で誤検知しないよう
         # note_user_input と同じ扱い)
@@ -694,6 +945,7 @@ async def pty_send_with_files(
     text: str = Form(default=""),
     files: list[UploadFile] = File(default=[]),
     idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    ide_window: str | None = Form(default=None),
 ) -> dict:
     """添付ファイル付きで text を tmux session に送る。 file は uploads/tmp に保存して
     保存先 path を本文末尾に追記する形で claude に投入する (= claude が Read tool で
@@ -704,12 +956,14 @@ async def pty_send_with_files(
     payload (multipart/form-data):
         text  (str):              本文
         files (list[UploadFile]): 添付ファイル群 (画像 / テキスト / その他何でも)
+        ide_window (str, optional): the VS Code window it was sent from (= as in `pty_send_from_person`)
     """
+    ide_window = operator_send.named_window(ide_window)
     _require_session(session_id)
     if idempotency_key and send_dedup.check_and_mark(session_id, idempotency_key):
         # 添付経路は必ず本文送信 (= 空 form も含めて enter=True 相当)、 常に dedup 対象。
         return {"ok": True, "deduped": True, "saved_files": []}
-    if not await wait_ready(session_id):
+    if not launching(session_id) and not await wait_ready(session_id):
         # 添付を保存する前に返す (= 打てないと分かっている送信で uploads/tmp を汚さない)。
         return {"ok": False, "reason": "not_ready", "saved_files": []}
     saved = await save_to_tmp(files, session_id)
@@ -725,14 +979,28 @@ async def pty_send_with_files(
     full_text = " ".join(parts)
     if not full_text:
         return {"ok": False, "reason": "empty"}
+    added = await _ide_line_to_add(session_id, ide_window, full_text)
+    if added is not None:
+        full_text = f"{full_text} {added}"
+    # 声で聞いている印は、 本文と添付の行を並べた後に付ける (= 写真だけの発話にも付く。 決まりは pty_send_from_person)
+    if is_voice_open(session_id):
+        full_text = mark_voice_input(full_text)
+    result = await _send_with_attachments(session_id, full_text, idempotency_key)
+    operator_send.note_sent(session_id, ide_window, result)
     saved_files = [{"name": s["name"], "path": s["path"]} for s in saved]
+    return operator_send.with_ide_line({**result, "saved_files": saved_files}, ide_window, added)
+
+
+async def _send_with_attachments(session_id: str, text: str, idempotency_key: str | None) -> dict:
+    """Send the text of a message with attachments, the way its tab takes it now."""
+    if (held := hold_while_launching(session_id, text, idempotency_key)) is not None:
+        return held
     # launcher の新しい会話: 最初の本文で claude を起動する (= `first_message.py`)。
-    if (launched := await launch_with_first_message(session_id, full_text)) is not None:
-        return {**launched, "saved_files": saved_files}
-    # text 経路と同じ共通部 (= 1 通ずつ、 2 段送信、 到達確認)。 添付経路は本文が長い (= path 追記で伸びる)
+    if (launched := await launch_with_first_message(session_id, text, idempotency_key)) is not None:
+        return launched
+    # text 経路と同じ共通部 (= 1 通ずつ、 2 段送信、 到達確認、 窓の見張り)。 添付経路は本文が長い (= path 追記で伸びる)
     # ので paste / Enter 競合の懸念はむしろ大きい。
-    result = await _send_body(session_id, full_text)
-    result["saved_files"] = saved_files
+    result = await _send_message(session_id, text, None, hold=True, sender=None, answers_choice=False,
+                                 releasing=False, send_id=idempotency_key)
+    _note_operator_send(session_id, result)
     return result
-
-

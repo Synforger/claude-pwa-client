@@ -15,7 +15,7 @@
 // consumer は transport/select.ts 経由で旧 singleton と同じ interface を受け取る
 // (= 切替は select.ts の 1 点、 rollback は localStorage cpc_transport=legacy)。
 
-import { API_BASE } from '../constants.js'
+import { API_BASE } from '../_common/constants.js'
 import { httpClient } from './http.ts'
 import { registerConnection, notifyConnectionChange } from './connectionStatus.js'
 import { LS_STATUS_KEY } from './statusCache.ts'
@@ -50,19 +50,25 @@ class UnifiedTransport {
   // --- desired state (= 再接続時に query / hello 後 control で必ず再主張する) ---
   private jsonlSids = new Set<string>()
   private viewSid: string | null = null
-  private subagentsSid: string | null = null
+  // この画面で会話 (= 🔊 か 🎙) を開いている sid (= backend が声で聞いている印を付ける判定に使う)
+  private voiceSids: string[] = []
 
   // --- channel handlers + 遅参 subscriber への直近 payload 再配布 (= #184 と同規約) ---
   private jsonlHandlers = new Set<Handler>()
   private statusHandlers = new Set<Handler>()
   private overviewHandlers = new Set<Handler>()
-  private subagentsHandlers = new Map<string, Set<Handler>>()
+  private deckHandlers = new Set<Handler>()
   private lastStatus: unknown
   private lastOverview: unknown
-  private lastSubagents = new Map<string, unknown>()
+  private lastDeck: unknown
 
   // --- offsets (= in-memory は毎 frame 前進 / 永続化は useChatStorage のメッセージ保存に結合) ---
   private offsets: Record<string, number> = loadOffsets()
+  // sid → how far the history GET brought the tab, in this screen's memory only. Unlike the offsets (= advanced by
+  // frames, which can arrive ahead of a replay) it says that everything before it reached the messages in memory, so
+  // neither the stream nor the next GET brings those lines again. Never saved: after a reload the messages come from
+  // storage, which lacks the message that was still streaming.
+  private confirmed: Record<string, number> = {}
 
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private livenessTimer: ReturnType<typeof setInterval> | null = null
@@ -72,7 +78,7 @@ class UnifiedTransport {
 
   private hasSubscribers(): boolean {
     return this.jsonlHandlers.size > 0 || this.statusHandlers.size > 0
-      || this.overviewHandlers.size > 0 || this.subagentsHandlers.size > 0
+      || this.overviewHandlers.size > 0 || this.deckHandlers.size > 0
   }
 
   private ensureStarted(): void {
@@ -83,8 +89,10 @@ class UnifiedTransport {
   private buildUrl(): string {
     const parts: string[] = [`conn=${encodeURIComponent(this.connId)}`]
     const subs = Array.from(this.jsonlSids)
-      .map(sid => `${sid}:${Math.floor(this.offsets[sid] ?? -1) >= 0 ? Math.floor(this.offsets[sid]) : ''}`)
-      .map(s => s.endsWith(':') ? s.slice(0, -1) : s)
+      .map(sid => {
+        const from = this.replayFrom(sid)
+        return from === null || from < 0 ? sid : `${sid}:${from}`
+      })
     if (subs.length > 0) parts.push(`jsonl=${encodeURIComponent(subs.join(','))}`)
     if (this.viewSid) parts.push(`view=${encodeURIComponent(this.viewSid)}`)
     return `${API_BASE}/stream/unified?${parts.join('&')}`
@@ -100,6 +108,8 @@ class UnifiedTransport {
       this.state = 'open'
       this.lastEventAt = Date.now()
       notifyConnectionChange()
+      // 通信が戻った時に、 動かしている build を確かめる (= _common/appUpdate.js)
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('cpc:connected'))
     }
     es.onmessage = (ev: MessageEvent<string>) => this.onMessage(ev)
     es.onerror = () => {
@@ -182,8 +192,10 @@ class UnifiedTransport {
           this.offsets[sid] = Math.floor(pos)
         }
       }
+      // the screen keeps with each message where its row stands in the tab's record
+      const delivered = typeof pos === 'number' ? { ...event, pos: Math.floor(pos) } : event
       for (const h of this.jsonlHandlers) {
-        try { h(event) } catch (e) { console.warn('[unified] jsonl handler threw', e) }
+        try { h(delivered) } catch (e) { console.warn('[unified] jsonl handler threw', e) }
       }
       return
     }
@@ -203,16 +215,12 @@ class UnifiedTransport {
       }
       return
     }
-    if (ch === 'subagents') {
-      const sid = frame.sid
-      if (typeof sid !== 'string') return
-      this.lastSubagents.set(sid, frame.data)
-      const set = this.subagentsHandlers.get(sid)
-      if (set) {
-        for (const h of set) {
-          try { h(frame.data) } catch (e) { console.warn('[unified] subagents handler threw', e) }
-        }
+    if (ch === 'deck') {
+      this.lastDeck = frame.data
+      for (const h of this.deckHandlers) {
+        try { h(frame.data) } catch (e) { console.warn('[unified] deck handler threw', e) }
       }
+      return
     }
   }
 
@@ -224,7 +232,7 @@ class UnifiedTransport {
     // access log で確認) はこの再主張だけが購読を成立させる。
     this.assertJsonlSubs()
     if (this.viewSid) this.control({ op: 'view', sid: this.viewSid })
-    if (this.subagentsSid) this.control({ op: 'subagents', sid: this.subagentsSid })
+    if (this.voiceSids.length > 0) this.control({ op: 'voice', sids: this.voiceSids })
   }
 
   private control(body: Record<string, unknown>, opts?: { keepalive?: boolean }): void {
@@ -257,9 +265,34 @@ class UnifiedTransport {
     try { localStorage.setItem(LS_OFFSETS, JSON.stringify(this.offsets)) } catch { /* ignore */ }
   }
 
-  /** sid の現在 offset (= 描画・永続化した位置)。 GET /jsonl/history の from に渡す。 */
-  getOffset(sid: string): number {
-    return this.offsets[sid] ?? 0
+  /** sid の現在 offset (= 描画・永続化した位置)。 GET /jsonl/history の since に渡す。 無ければ null。 */
+  getOffset(sid: string): number | null {
+    const offset = this.offsets[sid]
+    return Number.isFinite(offset) ? Math.floor(offset) : null
+  }
+
+  /** Where the stream's replay of a tab starts: the further of the offset and what the history GET brought. */
+  private replayFrom(sid: string): number | null {
+    const offset = this.getOffset(sid)
+    const confirmed = this.getConfirmed(sid)
+    if (offset === null) return confirmed
+    return confirmed === null ? offset : Math.max(offset, confirmed)
+  }
+
+  /** How far the history GET brought the tab on this screen, or null. */
+  getConfirmed(sid: string): number | null {
+    return this.confirmed[sid] ?? null
+  }
+
+  /** The history GET was taken in up to `pos`. */
+  confirmHistory(sid: string, pos: number): void {
+    if (Number.isFinite(pos) && pos >= 0) this.confirmed[sid] = Math.floor(pos)
+  }
+
+  /** The tab's messages in memory are no longer what the GET brought; without `sid`, those of every tab. */
+  forgetConfirmed(sid?: string): void {
+    if (sid === undefined) this.confirmed = {}
+    else delete this.confirmed[sid]
   }
 
   /** GET で権威スナップショットを取り込んだ後、 offset をそこまで前進させる (= 単調)。
@@ -270,6 +303,7 @@ class UnifiedTransport {
 
   resetOffset(sid: string): void {
     delete this.offsets[sid]
+    this.forgetConfirmed(sid)
     this.flushOffsets()
   }
 
@@ -307,7 +341,7 @@ class UnifiedTransport {
         op: 'jsonl',
         sids: desired.map(sid => ({
           sid,
-          from: Number.isFinite(this.offsets[sid]) ? Math.floor(this.offsets[sid]) : null,
+          from: this.replayFrom(sid),
         })),
       },
     }).then(async res => {
@@ -350,32 +384,15 @@ class UnifiedTransport {
     }
   }
 
-  subscribeSubagents(sid: string, handler: Handler): () => void {
-    let set = this.subagentsHandlers.get(sid)
-    if (!set) { set = new Set(); this.subagentsHandlers.set(sid, set) }
-    set.add(handler)
+  /** Deck の絵 (= `{revisions, your_turn}`)。 接続した時に今の 1 枚が届き、 遅れて購読した側へは最後の 1 枚を渡す。 */
+  subscribeDeck(handler: Handler): () => void {
+    this.deckHandlers.add(handler)
     this.ensureStarted()
-    if (this.subagentsSid !== sid) {
-      this.subagentsSid = sid
-      if (this.es && this.state === 'open') this.control({ op: 'subagents', sid })
-    }
-    const last = this.lastSubagents.get(sid)
-    if (last !== undefined) {
-      try { handler(last) } catch (e) { console.warn('[unified] subagents late-replay threw', e) }
+    if (this.lastDeck !== undefined) {
+      try { handler(this.lastDeck) } catch (e) { console.warn('[unified] deck late-replay threw', e) }
     }
     return () => {
-      const cur = this.subagentsHandlers.get(sid)
-      if (cur) {
-        cur.delete(handler)
-        if (cur.size === 0) {
-          this.subagentsHandlers.delete(sid)
-          this.lastSubagents.delete(sid)
-          if (this.subagentsSid === sid) {
-            this.subagentsSid = null
-            if (this.es) this.control({ op: 'subagents', sid: null })
-          }
-        }
-      }
+      this.deckHandlers.delete(handler)
       if (!this.hasSubscribers()) this.stop()
     }
   }
@@ -384,6 +401,14 @@ class UnifiedTransport {
     if (this.viewSid === sid) return
     this.viewSid = sid
     if (this.es && this.state === 'open') this.control({ op: 'view', sid })
+  }
+
+  /** この画面で会話を開いている sid の差替 (= 接続が切れると backend は忘れ、 hello で再主張する)。 */
+  setVoiceSids(sids: string[]): void {
+    const next = [...new Set(sids.filter(Boolean))].sort()
+    if (next.join(' ') === this.voiceSids.join(' ')) return
+    this.voiceSids = next
+    if (this.es && this.state === 'open') this.control({ op: 'voice', sids: next })
   }
 
   sendStopIntent(sid: string, attempt = 0): void {
@@ -427,8 +452,12 @@ export const unifiedJsonl = {
   flushOffsets: () => unifiedTransport.flushOffsets(),
   resetOffset: (sid: string) => unifiedTransport.resetOffset(sid),
   getOffset: (sid: string) => unifiedTransport.getOffset(sid),
+  getConfirmed: (sid: string) => unifiedTransport.getConfirmed(sid),
+  confirmHistory: (sid: string, pos: number) => unifiedTransport.confirmHistory(sid, pos),
+  forgetConfirmed: (sid?: string) => unifiedTransport.forgetConfirmed(sid),
   advanceOffset: (sid: string, pos: number) => unifiedTransport.advanceOffset(sid, pos),
   setSubscribedSids: (sids: string[]) => unifiedTransport.setJsonlSids(sids),
+  setVoiceSids: (sids: string[]) => unifiedTransport.setVoiceSids(sids),
   get state() { return unifiedTransport.state },
 }
 
@@ -451,9 +480,9 @@ export const unifiedOverviewSse = {
   get hasSubscribers() { return true },
 }
 
-/** per-sid subagents channel subscriber。 */
-export const unifiedSubagentsSse = {
-  subscribe: (sid: string, h: Handler) => unifiedTransport.subscribeSubagents(sid, h),
+/** deck channel subscriber。 */
+export const unifiedDeckSse = {
+  subscribe: (h: Handler) => unifiedTransport.subscribeDeck(h),
 }
 
 /** ws-views (ViewsTransport) 互換。 start/stop は共有接続の lifecycle に吸収済 = no-op。 */

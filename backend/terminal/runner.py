@@ -37,6 +37,7 @@ from __future__ import annotations
 import asyncio
 import errno
 import fcntl
+import hashlib
 import logging
 import os
 import pty
@@ -45,12 +46,17 @@ import struct
 import subprocess
 import termios
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from backend.config import CLAUDE_PATH
-from backend.paths import FAVORITES_PATH, note_path
+from backend._common import config as _config
+from backend._common import state
+from backend._common.paths import FAVORITES_PATH, PLATFORM_ROOT
 from backend.terminal import input_ready
+from backend.terminal.tab_memo import log_not_made, memo_path
+from backend.terminal.tab_environment import read_environment, tab_environment
+from backend.terminal.pane_order import in_typing_order
 from backend.terminal.control_mode import (
     ControlModeLineBuffer,
     build_refresh_client_line,
@@ -72,7 +78,17 @@ TMUX_BIN: str = "tmux"
 # 名前空間はユーザーグローバルなので、 隔離しないと test backend の maintenance が
 # 本番の pwa-* session を「自分の管理外の残骸」 と誤認して kill する (= 2026-07-15
 # resume storm 事故の根本原因。 port / data dir の隔離だけでは不十分)。
-TMUX_SOCKET_NAME: str | None = os.environ.get("CPC_TMUX_SOCKET") or None
+# With an agent platform root, the default socket is one per root, so a second backend started on another
+# root (a test build, a worktree) never sees this root's sessions, even when CPC_TMUX_SOCKET is forgotten.
+def platform_socket_name(root: str | None) -> str | None:
+    """The tmux socket name of an agent platform root (None without a root)."""
+    if not root or not root.strip():
+        return None
+    return "agent-platform-" + hashlib.sha1(os.path.realpath(root.strip()).encode()).hexdigest()[:8]
+
+
+TMUX_SOCKET_NAME: str | None = (os.environ.get("CPC_TMUX_SOCKET")
+                                or platform_socket_name(os.environ.get("AGENT_PLATFORM_ROOT")))
 
 
 def tmux_base_argv() -> list[str]:
@@ -97,7 +113,8 @@ _TMUX_NAME_SAFE = re.compile(r"[^A-Za-z0-9_-]")
 
 
 # backend がタブごとに決めて渡す環境変数 (= agent cfg の `env` では上書きさせない)
-_SESSION_ENV_RESERVED = frozenset({"PWA_SID", "PWA_FAVORITES", "PWA_NOTE"})
+_SESSION_ENV_RESERVED = frozenset({"PWA_SID", "PWA_FAVORITES", "PWA_NOTE", "AGENT_PLATFORM_ROOT", "AGENT_CHILD",
+                                   "PWA_PARENT_SID"})
 
 
 def tmux_session_env_args(session_id: str, extra_env: dict | None) -> list[str]:
@@ -106,13 +123,33 @@ def tmux_session_env_args(session_id: str, extra_env: dict | None) -> list[str]:
     - `PWA_SID`       = このタブの識別子
     - `PWA_FAVORITES` = お気に入りの file (= エージェントは 1 行足すだけで登録できる。 routes/favorites.py)
     - `PWA_NOTE`      = このタブのメモの file (= エージェントが書くと 📋 に出る。 routes/notes.py)
+      The tier is chosen by the script that starts claude, so until one is known this is the agent
+      folder's `pages/<tab id>/memo.md`. A tab whose tier is known but has no folder is given none (= no memo is
+      made anywhere else).
+    - `AGENT_PLATFORM_ROOT` = 器の根 (= backend が渡された時だけ。 タブの中の claude と hook が根を知る。
+      tmux の session は backend の環境をそのまま受け継ぐとは限らない)
+    - `AGENT_CHILD=1` = 子のタブの時だけ (= `tabs report` はこれで子と知る。 子かどうかはタブの記録が決め、
+      どの agent で立ったか・起動の命令が何かに依らない)
+    - `PWA_PARENT_SID` = 子のタブの時だけ、 親のタブの id (= 子が立てた process は親が切れた後もこれを持つので、
+      負荷の一覧と見張りがその束の親を引ける。 `backend/machine_load/`)
     - agent cfg の `env`
     """
     args = [
         "-e", f"PWA_SID={session_id}",
         "-e", f"PWA_FAVORITES={FAVORITES_PATH}",
-        "-e", f"PWA_NOTE={note_path(session_id)}",
     ]
+    note = memo_path(session_id)
+    if note is None:
+        log_not_made(session_id, "memo")
+    else:
+        args.extend(["-e", f"PWA_NOTE={note}"])
+    if PLATFORM_ROOT is not None:
+        args.extend(["-e", f"AGENT_PLATFORM_ROOT={PLATFORM_ROOT}"])
+    meta = state.sessions_meta.get(session_id)
+    if meta is not None and meta.child:
+        args.extend(["-e", "AGENT_CHILD=1"])
+        if meta.parent_id:
+            args.extend(["-e", f"PWA_PARENT_SID={meta.parent_id}"])
     for k, v in (extra_env or {}).items():
         if v is None or k in _SESSION_ENV_RESERVED:
             continue
@@ -186,6 +223,26 @@ def ensure_tmux_resilience() -> None:
         )
 
 
+def clean_server_environment() -> None:
+    """Take the backend's Python environment out of the tmux server's global environment (= idempotent).
+
+    A new session starts from the server's global environment, which is the environment of whatever first
+    started the server (= any tmux call of this backend), so cleaning only the spawned process is not enough.
+    """
+    shown = _run_tmux("show-environment", "-g", text=True)
+    if shown is None or shown.returncode != 0:
+        logger.warning("tmux environment: could not read the server's global environment (rc=%s)",
+                       None if shown is None else shown.returncode)
+        return
+    server = read_environment(shown.stdout)
+    wanted = tab_environment(server)
+    for name in sorted(server.keys() - wanted.keys()):
+        _run_tmux("set-environment", "-g", "-u", name)
+    for name, value in wanted.items():
+        if server.get(name) != value:
+            _run_tmux("set-environment", "-g", name, value)
+
+
 @dataclass
 class PtySession:
     """1 セッション = 1 claude プロセス + master fd + 出力 queue。
@@ -247,20 +304,19 @@ async def spawn_pty_session(
             "PTY runner must not route claude through any proxy. "
             "Unset and restart backend."
         )
-    if not CLAUDE_PATH:
+    if not _config.CLAUDE_PATH:
         # PTY 自体は zsh で動かせるが、 ユーザの wrapper 関数が最終的に呼ぶ claude path
         # はここで検証。 未設定なら設定漏れとして失敗させる。
         raise RuntimeError("CLAUDE_PATH is empty; set `claude_path` in backend/config.json")
 
-    if USE_TMUX_WRAP:
-        # server がいつ生まれ直しても「session 全滅 = server 死」 にならない状態を先に固定
-        ensure_tmux_resilience()
+    # 新規作成かは spawn の前に見る。 tmux を待つのは thread で、 fd を開く前に済ませる (= 取り消されても漏れない)
+    is_new_tmux_session = await asyncio.to_thread(_prepare_tmux, session_id) if USE_TMUX_WRAP else False
 
     master_fd, slave_fd = pty.openpty()
     _set_winsize(master_fd, initial_rows, initial_cols)
 
-    # 子 env: 親をそのまま継承、 ただし proxy 経由に切り替わる変数は明示的に剥がす
-    child_env = dict(os.environ)
+    # 子 env: 親を継承し、 backend 自身の Python の環境と、 proxy 経由に切り替わる変数は剥がす
+    child_env = tab_environment(os.environ)
     for var in ("ANTHROPIC_BASE_URL", "ANTHROPIC_API_URL"):
         child_env.pop(var, None)
     # TTY 想定の TERM を確保 (= 親 server が daemon 起動だと TERM 無いことがある)
@@ -279,10 +335,8 @@ async def spawn_pty_session(
     # (%output %<pane> <octal> 等) を送る。 これにより client (= xterm) が自分の桁数を
     # refresh-client -C で tmux に伝え、 tmux がそのサイズで描画するため、 生 passthrough で
     # 起きていた「桁数不一致による折り返し崩壊」 が原理的に起きない (= 移植の主目的)。
-    is_new_tmux_session = False
     if USE_TMUX_WRAP:
         tmux_name = _tmux_session_name(session_id)
-        is_new_tmux_session = not has_tmux_session(session_id)
         # `-e PWA_SID=<sid>` で tmux session env に PWA タブ識別子を注入する。 これは
         # session 配下の全 pane に継承され、 zsh → claude → SessionStart hook の curl まで
         # 環境変数として伝わる。 backend の hooks_router が X-PWA-SID header としてこれを
@@ -353,39 +407,85 @@ async def spawn_pty_session(
     # JSONL に何も書かれない (= フォーク resume と同型の罠)。 register_claude_when_ready が
     # claude プロセスを検出できなければ autoresume 失敗とみなして fallback alias を打ち直す。
     if fallback_alias and is_new_tmux_session and USE_TMUX_WRAP:
-        asyncio.create_task(_autoresume_watchdog(session_id, fallback_alias))
+        asyncio.create_task(_autoresume_watchdog(session_id, fallback_alias, session=session))
     return session
+
+
+def _prepare_tmux(session_id: str) -> bool:
+    """Put the tmux server in shape for a new client. → whether the tab has no session yet."""
+    # server がいつ生まれ直しても「session 全滅 = server 死」 にならない状態を先に固定
+    ensure_tmux_resilience()
+    clean_server_environment()
+    return not has_tmux_session(session_id)
+
+
+# 新しい pane で zsh の prompt を待つ上限と、 prompt を見る経路が無い時に置く間。
+PROMPT_WAIT_SEC: float = 3.0
+PROMPT_FALLBACK_DELAY_SEC: float = 1.0
+# 立てたばかりの pane で、 tmux が session を作り終えたかを見に行く間隔。
+TMUX_SESSION_POLL_SEC: float = 0.05
+
+
+async def wait_for_prompt(
+    session_id: str,
+    session: "PtySession | None",
+    *,
+    max_wait: float = PROMPT_WAIT_SEC,
+    fallback_delay: float = PROMPT_FALLBACK_DELAY_SEC,
+) -> None:
+    """zsh -il の起動完了 (= prompt 表示) を待つ。
+
+    backend-F-49: 旧版は固定 1s sleep の決め打ちで、 遅い端末では prompt 前に打鍵が
+    流れて欠落、 速い端末では無駄に待つ二重損だった。 control mode buffer から zsh の
+    bracketed-paste enable (= prompt 末尾の `\\x1b[?2004h`) を検出して
+    `session.prompt_ready` が set されたら即時返る。 検出経路が無い場合 (= session 引数
+    無し or control_mode 無し) は fallback_delay 秒 sleep する。 検出経路はあるが
+    max_wait 内に signal が来なければ「prompt 検出失敗」 として返る (= 呼び手は打診的に
+    打つ。 端末が zsh 以外の case)。
+    """
+    if session is not None and session.control_mode:
+        try:
+            await asyncio.wait_for(session.prompt_ready.wait(), timeout=max_wait)
+        except asyncio.TimeoutError:
+            logger.info(
+                "prompt_ready not set within %.1fs session=%s (typing anyway)", max_wait, session_id,
+            )
+    else:
+        await asyncio.sleep(fallback_delay)
+
+
+async def wait_until_typeable(session_id: str, timeout: float) -> bool:
+    """pane が打鍵を受けられるまで待つ。 既に在る tmux session は待たずに True。
+
+    立てた直後の pane は、 tmux の client の process が立っただけで、 server がまだ session を
+    作っていない (= その間の `tmux_send_keys` は何も打たずに False を返す)。 session ができる
+    まで見に行き、 できたら zsh の prompt を待つ。 timeout までにできなければ False。
+    """
+    if await asyncio.to_thread(has_tmux_session, session_id):
+        return True
+    loop = asyncio.get_running_loop()
+    deadline = loop.time() + timeout
+    while not await asyncio.to_thread(has_tmux_session, session_id):
+        if loop.time() >= deadline:
+            return False
+        await asyncio.sleep(TMUX_SESSION_POLL_SEC)
+    await wait_for_prompt(session_id, pty_sessions.get(session_id))
+    return True
 
 
 async def _send_launch_alias(
     session_id: str, alias: str,
     session: "PtySession | None" = None,
-    max_wait: float = 3.0,
-    fallback_delay: float = 1.0,
+    max_wait: float = PROMPT_WAIT_SEC,
+    fallback_delay: float = PROMPT_FALLBACK_DELAY_SEC,
 ) -> None:
-    """zsh -il の起動完了 (= prompt 表示) を待ってから tmux に alias+Enter を送る。
-
-    backend-F-49: 旧版は固定 1s sleep の決め打ちで、 遅い端末では prompt 前に alias が
-    流れて欠落、 速い端末では無駄に待つ二重損だった。 control mode buffer から zsh の
-    bracketed-paste enable (= prompt 末尾の `\\x1b[?2004h`) を検出して
-    `session.prompt_ready` が set されたら即時送る。 検出経路が無い場合 (= session 引数
-    無し or control_mode 無し) は従来通り fallback_delay 秒 sleep する。 検出経路はあるが
-    max_wait 内に signal が来なければ「prompt 検出失敗」 として打診的に送る (= 端末が
-    zsh 以外の case)。
-    """
+    """zsh の prompt を待ってから tmux に alias+Enter を送る (= 待ち方は wait_for_prompt)。"""
     try:
-        if session is not None and session.control_mode:
-            try:
-                await asyncio.wait_for(session.prompt_ready.wait(), timeout=max_wait)
-            except asyncio.TimeoutError:
-                logger.info(
-                    "launch alias: prompt_ready not set within %.1fs session=%s (sending anyway)",
-                    max_wait, session_id,
-                )
+        await wait_for_prompt(session_id, session, max_wait=max_wait, fallback_delay=fallback_delay)
+        ok = await in_typing_order(session_id, lambda: tmux_send_keys(session_id, text=alias, enter=True))
+        if ok:
+            input_ready.note_launch_typed(session_id)
         else:
-            await asyncio.sleep(fallback_delay)
-        ok = tmux_send_keys(session_id, text=alias, enter=True)
-        if not ok:
             logger.warning("launch alias send failed session=%s alias=%s", session_id, alias)
     except Exception:
         logger.exception("_send_launch_alias error session=%s", session_id)
@@ -394,6 +494,7 @@ async def _send_launch_alias(
 async def _autoresume_watchdog(
     session_id: str, fallback_alias: str,
     initial_delay: float = 2.0, max_wait: float = 10.0, interval: float = 0.5,
+    *, session: "PtySession | None" = None,
 ) -> None:
     """`claude --resume <id>` が即 exit した時に通常 alias で再起動する watchdog。
 
@@ -407,17 +508,25 @@ async def _autoresume_watchdog(
     起動した claude と二重起動 → 元会話喪失」 の race を起こす。 加えて、 投入直前に
     jsonl_watcher の binding が confirmed=true になっていれば SessionStart hook が走った証拠
     なので fallback は不要 → 投入をキャンセル。
+
+    The `max_wait` window starts once the shell has shown its prompt (`session.prompt_ready`, up to
+    `input_ready.LAUNCH_GIVE_UP_SEC`): the alias was typed ahead of it, and on a loaded machine a new shell can take
+    minutes to run it, which would otherwise look like a claude that exited at once.
     """
     try:
-        from backend.terminal.pty_discover import tmux_pane_pids, find_claude_descendant
-        import backend.core.jsonl_watcher as jsonl_watcher  # noqa: PLC0415
+        from backend.terminal.pty_discover import claude_pid_in_pane
+        import backend.jsonl.jsonl_watcher as jsonl_watcher  # noqa: PLC0415
+        if session is not None and session.control_mode:
+            try:
+                await asyncio.wait_for(session.prompt_ready.wait(), timeout=input_ready.LAUNCH_GIVE_UP_SEC)
+            except asyncio.TimeoutError:
+                logger.warning("autoresume watchdog: the shell showed no prompt session=%s", session_id)
         await asyncio.sleep(initial_delay)
         loop = asyncio.get_running_loop()
         deadline = loop.time() + max_wait
         while loop.time() < deadline:
-            for pane_pid in tmux_pane_pids(session_id):
-                if find_claude_descendant(pane_pid) is not None:
-                    return  # autoresume 成功
+            if await asyncio.to_thread(claude_pid_in_pane, session_id) is not None:
+                return  # autoresume 成功
             await asyncio.sleep(interval)
         # 投入直前 gate: SessionStart hook 経由で confirmed binding が更新されてれば成功扱い
         info = jsonl_watcher.list_bindings().get(session_id)
@@ -427,7 +536,7 @@ async def _autoresume_watchdog(
             "autoresume watchdog: no claude after %.1fs, injecting fallback alias session=%s",
             max_wait, session_id,
         )
-        tmux_send_keys(session_id, text=fallback_alias, enter=True)
+        await in_typing_order(session_id, lambda: tmux_send_keys(session_id, text=fallback_alias, enter=True))
     except Exception:
         logger.exception("_autoresume_watchdog error session=%s", session_id)
 
@@ -730,6 +839,7 @@ async def send_text_two_stage(
     key: str | None = None,
     *,
     wipe: bool = True,
+    window_check: Callable[[], None] | None = None,
 ) -> bool:
     """本文送信の 2 段送信 (= C-u wipe → 本文 paste → 猶予 → [展開 paste] → Enter 単発)。
 
@@ -751,16 +861,27 @@ async def send_text_two_stage(
 
     wipe=False は入力欄を消さずに、 在る文の後ろへ打つ (= 声の発話を Escape の後に打つ時。 claude が入力欄へ
     戻した前の発話を残し、 続けて 1 つの発話として送る)。
+
+    window_check は、 打つ順の鍵の中で打つ直前に呼ぶ見張り (= 入力欄を消す前・展開の貼り付けの前・Enter の直前)。
+    窓が画面に出ていれば例外を上げ、 その手の前で止める (= 窓へは 1 文字も打たない)。
     """
     from backend.terminal.ansi_text import strip_ansi  # noqa: PLC0415
 
-    if wipe:
-        wipe_input_line(session_id)
     multiline = "\n" in text
-    before = ""
-    if multiline:
-        before = strip_ansi(await asyncio.to_thread(capture_pane_ansi_tail, session_id) or "")
-    ok = tmux_send_keys(session_id, text=text, key=key, enter=False)
+
+    def look() -> None:
+        if window_check is not None:
+            window_check()
+
+    # 消してから貼るまでに、 他の打鍵を挟ませない
+    def wipe_and_paste() -> tuple[bool, str]:
+        look()
+        if wipe:
+            wipe_input_line(session_id)
+        shown = strip_ansi(capture_pane_ansi_tail(session_id) or "") if multiline else ""
+        return tmux_send_keys(session_id, text=text, key=key, enter=False), shown
+
+    ok, before = await in_typing_order(session_id, wipe_and_paste)
     if not ok:
         return False
     await asyncio.sleep(TWO_STAGE_ENTER_DELAY_SEC)
@@ -768,9 +889,18 @@ async def send_text_two_stage(
         after = strip_ansi(await asyncio.to_thread(capture_pane_ansi_tail, session_id) or "")
         if paste_formed_placeholder(before, after):
             # プレースホルダが実際に形成された時だけ、 同 paste をもう一度 = 展開。
-            tmux_send_keys(session_id, text=text, enter=False)
+            await in_typing_order(session_id, lambda: (look(), tmux_send_keys(session_id, text=text, enter=False))[1])
             await asyncio.sleep(PASTE_EXPAND_DELAY_SEC)
-    return tmux_send_keys(session_id, enter=True)
+    return await in_typing_order(session_id, lambda: (look(), tmux_send_keys(session_id, enter=True))[1])
+
+
+# Control characters that must not reach a pane as keys: every C0 character except tab and LF (CR is turned into LF first).
+_DROPPED_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b-\x1f]")
+
+
+def _typed_text(text: str) -> str:
+    """The text as it is typed into a pane: CR and CRLF become LF, and control characters other than tab and LF are dropped."""
+    return _DROPPED_CONTROL_CHARS.sub("", text.replace("\r\n", "\n").replace("\r", "\n"))
 
 
 def _build_send_keys_chain(
@@ -799,6 +929,7 @@ def _build_send_keys_chain(
     """
     arg_sets: list[list[str]] = []
     chained_enter = False
+    text = _typed_text(text) if text else text
     if text:
         text_args: list[str] | None = None
         if "\n" in text:
@@ -828,7 +959,10 @@ def _build_send_keys_chain(
                 # fall back to the unconditional send-keys path below.
                 pass
         if text_args is None:
-            text_args = ["send-keys", "-t", tmux_name, "-l", text]
+            # `--` ends tmux's options, so a sentence starting with `-` stays text. tmux also reads a trailing `;`
+            # of an argument as the end of a command; `\;` is how it takes one as a character.
+            literal = f"{text[:-1]}\\;" if text.endswith(";") else text
+            text_args = ["send-keys", "-t", tmux_name, "-l", "--", literal]
         if enter:
             text_args = [*text_args, ";", "send-keys", "-t", tmux_name, "Enter"]
             chained_enter = True
@@ -959,7 +1093,7 @@ def jsonl_path_for_session(session_id: str) -> Path | None:
     `_register_claude_when_ready` 経由で binding を登録、 watchdog が新規 JSONL の
     birth event を見て紐付ける。 紐付け未完なら None。
     """
-    import backend.core.jsonl_watcher as jsonl_watcher
+    import backend.jsonl.jsonl_watcher as jsonl_watcher
     return jsonl_watcher.get_jsonl_for(session_id)
 
 

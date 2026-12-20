@@ -16,6 +16,10 @@
 import React, { useEffect, useRef, useState } from 'react'
 import { useT } from '../../i18n/t.js'
 import { setDraftSource } from './draftSource.js'
+import { subscribe as subscribePrefill, takePrefill } from '../../state/inputPrefill.js'
+import { endComposition } from './endComposition.js'
+import { sendSwLog } from '../app-effects/swLog.js'
+import { keyboardHistory } from '../app-effects/keyboardHistory.js'
 import { useInputSizing } from './useInputSizing.js'
 import VoiceButtons from '../voice/VoiceButtons.jsx'
 
@@ -64,6 +68,8 @@ function ChatInputInner({
   // 超えると上端に開閉のボタンが出る (= 普段は上のメッセージを読みながら打てる高さに留める)。
   const inputAreaRef = useRef(null)
   const textareaRef = useRef(null)
+  // Whether a conversion of the keyboard (Japanese input) is open in the field now.
+  const composingRef = useRef(false)
   const sizing = useInputSizing({ text: localText, textareaRef })
   const collapseInput = sizing.collapse
 
@@ -74,8 +80,13 @@ function ChatInputInner({
       const text = localText
       setInput(prev => (prev[prevSid] === text ? prev : { ...prev, [prevSid]: text }))
     }
-    // 新タブの初期値を親から取り直す。
-    setLocalText(activeSid ? (inputRef.current[activeSid] || '') : '')
+    // 新タブの初期値を親から取り直す。 Deck が書いておいた文 (= 「会話へ ›」の行き先の話題) は、 打ちかけの文が無い時だけ入れる
+    // (= 打ちかけを上書きしない。 どちらでも預かった文は手放す)。
+    const prefill = takePrefill(activeSid)
+    const nextText = (activeSid ? (inputRef.current[activeSid] || '') : '') || prefill
+    if (prevSid && prevSid !== activeSid) keyboardHistory.noteTabSwitch(textareaRef.current)
+    keyboardHistory.noteReplacedText('tabSwitch', textareaRef.current, nextText, composingRef.current)
+    setLocalText(nextText)
     // 広げた状態は、 書いていたそのタブの物 (= 別のタブへは持ち込まない)
     collapseInput()
     prevSidRef.current = activeSid
@@ -83,10 +94,21 @@ function ChatInputInner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeSid, setInput, collapseInput])
 
+  // Deck が、 今開いているタブの入力欄へ文を書いておく時 (= 同じタブへ「会話へ ›」で来た時)。 打ちかけの文があれば触らない。
+  useEffect(() => subscribePrefill(() => {
+    if (!activeSid || textareaRef.current?.value) return
+    const text = takePrefill(activeSid)
+    if (text) setLocalText(text)
+  }), [activeSid])
+
   // F-36: useChatStream から「送信失敗で text を返す」 通知を受けたら localText に戻す。
   // 親が sendFailedText を null に戻すまで 1 回だけ apply (= 同 text で連続失敗の race 回避)。
   useEffect(() => {
     if (typeof sendFailedText === 'string') {
+      // Text typed since the send stays, so the field changes only when it is empty.
+      if (!textareaRef.current?.value) {
+        keyboardHistory.noteReplacedText('sendFailed', textareaRef.current, sendFailedText, composingRef.current)
+      }
       setLocalText(prev => (prev ? prev : sendFailedText))
       onSendFailedConsumed?.()
     }
@@ -104,6 +126,12 @@ function ChatInputInner({
     // 送信時は textOverride を渡して App→useChatStream の sendMessage に直接届ける。
     // 同時に親 input dict もクリアして次の永続化 (= 500ms debounce) で空になる。
     const text = localText
+    // A conversion still open when the text is replaced leaves the page's keyboard without candidates (WebKit).
+    if (endComposition(textareaRef.current, composingRef.current)) {
+      composingRef.current = false
+      sendSwLog({ stage: 'keyboard:send-while-composing', name: 'chat-input' })
+    }
+    keyboardHistory.noteReplacedText('send', textareaRef.current, '', composingRef.current)
     setLocalText('')
     setInput(prev => (prev[activeSid] ? { ...prev, [activeSid]: '' } : prev))
     collapseInput()
@@ -164,6 +192,8 @@ function ChatInputInner({
           ref={textareaRef}
           value={localText}
           onChange={e => setLocalText(e.target.value)}
+          onCompositionStart={() => { composingRef.current = true }}
+          onCompositionEnd={() => { composingRef.current = false }}
           onKeyDown={(e) => {
             // デスクトップ (= 物理キーボード + マウス) のみ Enter を送信に倒す。
             // モバイル (タッチ専用) は Enter = 改行のまま、 送信は明示ボタンのみ
