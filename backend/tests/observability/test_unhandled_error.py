@@ -6,7 +6,8 @@ import logging
 from fastapi import FastAPI, HTTPException
 from starlette.testclient import TestClient
 
-from backend.observability.unhandled_error import install
+from backend._internal.stop_signal import BackendStopping
+from backend.observability.unhandled_error import STOPPING_RETRY_AFTER_SECONDS, install
 
 
 def _app() -> FastAPI:
@@ -20,6 +21,10 @@ def _app() -> FastAPI:
     @app.get("/refused")
     async def refused() -> dict:
         raise HTTPException(status_code=403, detail={"code": "deck_refused", "message": "no"})
+
+    @app.get("/stopping")
+    async def stopping() -> dict:
+        raise BackendStopping
 
     return app
 
@@ -38,3 +43,12 @@ def test_a_refusal_the_door_makes_is_not_taken_by_it(caplog):
         answer = client.get("/refused")
     assert (answer.status_code, answer.json()["detail"]["code"]) == (403, "deck_refused")
     assert not [record for record in caplog.records if record.exc_info]
+
+
+def test_a_request_the_stopping_backend_could_not_finish_is_a_503_to_send_again_and_no_error(caplog):
+    with caplog.at_level(logging.DEBUG), TestClient(_app(), raise_server_exceptions=False) as client:
+        answer = client.get("/stopping")
+    assert (answer.status_code, answer.json()["detail"]["code"]) == (503, "backend_stopping")
+    assert answer.headers["Retry-After"] == str(STOPPING_RETRY_AFTER_SECONDS)
+    assert not [record for record in caplog.records if record.levelno >= logging.ERROR]
+    assert [record for record in caplog.records if record.levelno == logging.WARNING and "/stopping" in record.getMessage()]

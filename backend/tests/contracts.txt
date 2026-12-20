@@ -307,7 +307,7 @@ backend/observability/origin_rules.py | backend/tests/observability/test_origin_
 backend/observability/redact.py | backend/tests/observability/test_redact.py | Sensitive fields are masked and long values cut, without changing the original.
 backend/observability/request_origin.py | backend/tests/observability/test_request_origin.py | Requests are counted by origin and route without changing any response, stream or socket.
 backend/observability/server_timing.py | backend/tests/observability/test_server_timing.py | Measured phases are named in a `Server-Timing` header, and other traffic passes through.
-backend/observability/unhandled_error.py | backend/tests/observability/test_unhandled_error.py | A failure no door handled is answered as a 500 with the code `internal_error` and the name of the exception, and its traceback is written to the error log; a refusal a door makes is left as it is.
+backend/observability/unhandled_error.py | backend/tests/observability/test_unhandled_error.py | A failure no door handled is answered as a 500 with the code `internal_error` and the name of the exception, and its traceback is written to the error log; a refusal a door makes is left as it is; a request the backend could not finish because it was stopping is a 503 `backend_stopping` with `Retry-After`, logged as a warning and not as an error.
 
 # --- page URLs and notifications ---
 backend/page_url/page_url.py | backend/tests/page_url/test_page_url.py | A page's tailnet URL is made from the serve status, or refused with the command that would serve it.
