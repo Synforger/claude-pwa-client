@@ -4396,6 +4396,20 @@ export interface GetAgentMessagesTabsResponse {
     })[]
 }
 
+/** GET /agent-messages/peer-said/{message_id} response */
+export interface GetAgentMessagesPeerSaidMessageIdResponse {
+  /** 連絡の id (= relay の message_id) */
+  message_id: string
+  /** 宛先のタブ (= relay の to。 相手の名前を外した部分) */
+  to: string
+  /** 送り主のタブの id (= relay の from_session) */
+  from_session: string
+  /** 本文の UTF-8 の sha256 (= 小文字の hex) */
+  text_sha256: string
+  /** 運んだ人の発話 */
+  operator_said_text: string
+}
+
 /** GET /usage-cost response */
 export interface GetUsageCostResponse {
   account: string
