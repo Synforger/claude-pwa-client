@@ -125,9 +125,17 @@ def test_a_cancel_needs_a_reason() -> None:
 
 
 @pytest.mark.parametrize("to", [State.DONE, State.CANCELLED])
-def test_a_standing_row_is_never_closed(to: State) -> None:
+def test_a_standing_row_with_an_open_row_below_is_not_closed(to: State) -> None:
     row = task(permanent_key="task:waiting:alpha", state=State.DOING)
-    assert move(row, to, HUMAN, done_evidence="x", cancel_reason="r") == ["permanent_cannot_close"]
+    after = row.with_changes(state=to, done_evidence="x", cancel_reason="r")
+    assert move_problems(row, after, PROJECT, HUMAN, open_below=[subtask()]) == ["permanent_cannot_close"]
+
+
+@pytest.mark.parametrize("to", [State.DONE, State.CANCELLED])
+def test_a_standing_row_with_no_open_row_below_is_closed_like_any_other(to: State) -> None:
+    row = task(permanent_key="task:waiting:alpha", state=State.DOING)
+    after = row.with_changes(state=to, done_evidence="x", cancel_reason="r")
+    assert move_problems(row, after, PROJECT, HUMAN, open_below=[]) == []
 
 
 def test_a_done_row_may_be_reopened_and_a_cancelled_row_brought_back() -> None:

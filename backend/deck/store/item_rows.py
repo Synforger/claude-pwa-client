@@ -9,7 +9,7 @@ import sqlite3
 from typing import Any
 
 from backend.deck.item import FIELD_NAMES, Item
-from backend.deck.vocabulary import Health, Level, State
+from backend.deck.vocabulary import CLOSED_STATES, Health, Level, State
 
 _COLUMNS = ", ".join(FIELD_NAMES)
 _WRITTEN = [name for name in FIELD_NAMES if name != "id"]
@@ -65,6 +65,22 @@ def list_children(connection: sqlite3.Connection, parent_id: int | None) -> list
         f"SELECT {_COLUMNS} FROM items WHERE parent_id IS ? AND hidden_at IS NULL ORDER BY position, id", (parent_id,)
     )
     return [to_item(row) for row in rows]
+
+
+def open_rows_below(connection: sqlite3.Connection, item_id: int) -> list[Item]:
+    """The rows under `item_id`, at any depth, that are not closed (a hidden row is not read), in the order they are found."""
+    found: list[Item] = []
+    seen = {item_id}
+    pending = [item_id]
+    while pending:
+        for child in list_children(connection, pending.pop()):
+            if child.id is None or child.id in seen:
+                continue
+            seen.add(child.id)
+            pending.append(child.id)
+            if child.state not in CLOSED_STATES:
+                found.append(child)
+    return found
 
 
 def find_by_permanent_key(connection: sqlite3.Connection, key: str) -> Item | None:

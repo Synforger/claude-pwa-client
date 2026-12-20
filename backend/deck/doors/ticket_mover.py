@@ -27,6 +27,7 @@ from backend.deck.doors.caller import caller_of
 from backend.deck.doors.open_books import database_of
 from backend.deck.doors.tier_id import standing_name
 from backend.deck.doors.write_check import check_write
+from backend.deck.item import Item
 from backend.deck.refused import Refused
 from backend.deck.rules.judged_text import judged_text
 from backend.deck.rules import permanent_names
@@ -37,7 +38,7 @@ from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.ticket_move import (CREATED, EXISTED, LEFT, SOURCE_NAME, TicketMove, counts_of, draft_of, facts_of, moved_words,
                                       summary_of)
 from backend.deck.ticket_move.ticket_facts import WAITING_OPERATOR
-from backend.deck.vocabulary import WriterKind
+from backend.deck.vocabulary import CLOSED_STATES, WriterKind
 from backend.deck.writer import Writer
 from backend.tickets import ticket_entry, ticket_file, ticket_index, ticket_places, ticket_service
 from backend.tickets.ticket_index import CLOSED
@@ -150,12 +151,17 @@ async def _make_row(ticket: str, row: ticket_index.IndexRow, folder: Path) -> tu
 
 
 def _standing_rows_of(database: DeckDatabase, tab_name: str) -> tuple[int | None, int | None]:
-    """The numbers of the standing project and waiting task of the tab that a book made before still holds (none for a tab that has
-    none: Deck makes no such row now, so its tickets become rows with no parent)."""
+    """The numbers of the standing project and waiting task of the tab that a book made before still holds and that are still open
+    (none for a tab that has none, or whose standing rows were closed: Deck makes no such row now, so its tickets become rows with no
+    parent, and a closed row is never a parent)."""
     with database.reading() as connection:
         project = item_rows.find_by_permanent_key(connection, permanent_names.tab_project_key(tab_name))
         waiting = item_rows.find_by_permanent_key(connection, permanent_names.waiting_task_key(tab_name))
-    return (project.id if project else None, waiting.id if waiting else None)
+    return _open_number(project), _open_number(waiting)
+
+
+def _open_number(row: Item | None) -> int | None:
+    return row.id if row is not None and row.state not in CLOSED_STATES else None
 
 
 def _owner_of(row: ticket_index.IndexRow) -> str:
