@@ -20,6 +20,21 @@ ACTUALS: dict[str, Any] = dict(actual_head_pct=1.5, actual_children_pct=2.5, act
 # The start and the due day a project, a task and a subtask are made with: inside the deadline of the goal, which holds one, so that a row
 # made under it holds a start and a due day as the rule of the rows above asks. A test of a row with none names `start_planned=None` or
 # `due=None`.
+# What a question is asked with besides its question, recommendation and candidates (`tabs deck ask`): in plain sentences, naming no row, commit or slip.
+QUESTION_FORM = dict(since_last="You said yes on Tuesday; the build has run since.", now_state="The build is green and waits for the release.",
+                     conclusion="It is the smaller change.")
+
+
+def outcomes_for(candidates: tuple[str, ...] | list[str]) -> list[str]:
+    """One sentence of what would happen for each of `candidates`."""
+    return [f"{name} goes ahead." for name in candidates]
+
+
+def asked_form(candidates: tuple[str, ...] | list[str]) -> dict:
+    """The words of a question that pass the form for `candidates`: `QUESTION_FORM` and an outcome for each candidate."""
+    return {**QUESTION_FORM, "outcomes": outcomes_for(candidates)}
+
+
 PROJECT_START = "2026-12-01"
 PROJECT_DUE = "2026-12-25"
 TASK_START = "2026-12-01"

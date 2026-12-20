@@ -14,7 +14,7 @@ from backend.deck.vocabulary import Level, State
 from backend.tests.deck.builders import HUMAN, build_tree, emptied, goal, project, subtask, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
-WORDS = ProposalWords("why", "puts a project forward", "the operator asked")
+WORDS = ProposalWords("why", "puts a project forward", "the operator asked", "last", "now", "then")
 
 
 def codes_of(work) -> list[str]:

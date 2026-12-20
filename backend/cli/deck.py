@@ -33,11 +33,14 @@
                                              still open the day after its due is asked about once in a message to its maker (`recheck`): close it or move its due
     tabs deck add ... | set <id> --<field> ... | cancel <id> --reason <text>   each with  --proposal <name> --summary <text> --reason <text> --context <text|@file>
                                              put it forward as a proposal for the operator to decide instead of writing it. A bundle that is
-                                             not there yet is made only with all three: --summary (one sentence: what the proposal does, which
+                                             not there yet is made only with all six: --summary (one sentence: what the proposal does, which
                                              is the heading the operator reads), --reason (one line: why), --context (the gist of the
                                              conversation it came out of: the operator's words quoted when there are some, else why you saw it
-                                             was needed, 2-3 lines); without one the command is refused (proposal_summary_missing,
-                                             proposal_reason_missing, proposal_context_missing). A row put into a bundle that is there needs none.
+                                             was needed, 2-3 lines), --since-last (what happened since the operator last touched it and why it
+                                             comes now), --now (how things stand now), --if-passed (what they would see happen if they pass it);
+                                             without one the command is refused (proposal_summary_missing, proposal_reason_missing,
+                                             proposal_context_missing, proposal_since_last_missing, proposal_now_state_missing,
+                                             proposal_if_passed_missing), and so is a word they cannot read (unreadable_words:<field>:<words>). A row put into a bundle that is there needs none.
                                              For `cancel`, --reason is the reason of the cancel and, in a new bundle, of the bundle too
     The words of the approval line: `add`, `set`, `reorder` and the moves (`cancel` …) take --operator-said (the last thing the operator typed in
                                              this conversation, which Deck reads from the record) or --operator-quote <text|@file> (a part of what
@@ -64,12 +67,17 @@
     tabs deck log <id> --what <what happened> [--decided <decision>] [--next <next step>] [--name <short name>]
                                              add one entry (the time, then the lines of what happened, decided and the next step) at the end of the row's
                                              `log.md`; a request's goes to its task's, headed with its number; the folder is made first when there is none
-    tabs deck ask <title> --under <task id> --due D --recommendation R --candidates a,b [--conclusion C] [--box3]
+    tabs deck ask <title> --under <task id> --due D --since-last S --now N --outcome "<candidate>: <what happens>" (once for each candidate)
+                    --recommendation R --conclusion C --candidates a,b [--rewrite] [--box3]
                                              put a decision in front of the operator (it shows on their `your turn`) under the task it is a
                                              decision of; --under is required (`ask_under_missing`), and a decision of no task is put under a task
                                              made for it (`add task --parent <a project>`). --box3 stands a
                                              question about what reaches people or outside, cannot be undone, money, keys or sudo:
-                                             only a human's answer closes it
+                                             only a human's answer closes it. The four things the operator reads, in plain sentences with no number of a row, hash of
+                                             a commit, number of a stocktaking or name of a slip (`unreadable_words:<field>:<words>`): --since-last (what happened since
+                                             they last touched it, and why it is asked again now: 1 to 3 lines), --now (how things stand now), --outcome (for each candidate,
+                                             what they would see happen if they chose it) and --recommendation with --conclusion (what you recommend, and why); a missing one
+                                             is refused (`missing_field:<name>`). --rewrite writes a question the task asks now again in this form
     tabs deck answer <id> <text|@file> [--operator-said | --operator-quote <text|@file>]
                                              write the answer the operator gave you in this conversation; the task goes back to work (a request
                                              made for the operator is closed). A question that only a human answers (--box3) takes it only with

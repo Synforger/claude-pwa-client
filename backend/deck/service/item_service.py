@@ -43,7 +43,7 @@ KEPT_PROVISIONAL_KEY = "kept_provisional"
 # What a mouth may not set when it makes a row from the fields it received: the row's own bookkeeping and the keys the service
 # fills in (a standing row of an older book is not made here, an outside list's key through `upsert_by_source`).
 NOT_FROM_FIELDS = frozenset({"id", "position", "created_at", "updated_at", "permanent_key", "source_name", "source_id",
-                             "work_path", "question_due"})
+                             "work_path", "question_due", "since_last", "now_state", "outcomes"})
 
 
 def item_from_fields(fields: Mapping[str, Any]) -> Item:

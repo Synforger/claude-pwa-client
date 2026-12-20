@@ -45,7 +45,7 @@ def raise_refused(error: Refused) -> NoReturn:
     if len(codes) == 1 and codes[0] in _NOT_FOUND:
         raise_error(404, _NOT_FOUND[codes[0]], "その行はありません" if codes[0] == "not_found" else "その帳面はありません", codes=codes)
     raise_error(status_of(codes), "deck_refused",
-                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}{_task_parent_words(codes)}{_required_words(codes)}",
+                f"Deck が書きを断りました: {', '.join(error.said())}{_rows_words(rows)}{_not_filled_words(codes)}{_no_words_hint(codes)}{_approval_words(codes)}{_move_words(codes)}{_proposal_words(codes)}{_unreadable_words(codes)}{_entry_words(codes)}{_assignee_words(codes)}{_estimate_words(codes)}{_span_words(codes)}{_work_words(codes)}{_task_parent_words(codes)}{_required_words(codes)}",
                 codes=codes, **({"rows": rows} if rows else {}))
     raise AssertionError("raise_error always raises")
 
@@ -112,13 +112,25 @@ _PROPOSAL_TEXTS = {
     "proposal_summary_missing": "--summary (この提案が何をするかの日本語の 1 文。 操作者が見出しとして読みます)",
     "proposal_reason_missing": "--reason (なぜ要るかの 1 行)",
     "proposal_context_missing": "--context (提案に至った会話の要点。 操作者の言葉があれば原文の引用、 無ければなぜ要ると見たかの 2〜3 行。 長ければ @ファイル)",
+    "proposal_since_last_missing": "--since-last (操作者が前にこの件へ触れてから何が起きて、 なぜ今出すのかの 1〜3 行)",
+    "proposal_now_state_missing": "--now (今どうなっているか。 操作者が読める普通の文で)",
+    "proposal_if_passed_missing": "--if-passed (通すと操作者から見て何が起きるかの 1 文)",
 }
 
 
 def _proposal_words(codes: list[str]) -> str:
     """` (…)` that names the texts a new bundle was refused for, else nothing."""
     missing = [_PROPOSAL_TEXTS[code] for code in codes if code in _PROPOSAL_TEXTS]
-    return f" (新しい束は次の 3 つを全部付けて作ります。 足りないのは {' と '.join(missing)} です。 今ある束に足す時は要りません)" if missing else ""
+    return f" (新しい束は次の 6 つを全部付けて作ります。 足りないのは {' と '.join(missing)} です。 今ある束に足す時は要りません)" if missing else ""
+
+
+def _unreadable_words(codes: list[str]) -> str:
+    """` (…)` that names, for each field of a question or a proposal that holds words the operator cannot read, the field and the words, and what to write instead."""
+    found = [code.split(":", 2) for code in codes if code.startswith("unreadable_words:")]
+    if not found:
+        return ""
+    named = "、 ".join(f"{field} の『{words}』" for _, field, words in found)
+    return (f" (操作者が読めない語が入っています: {named}。 操作者は行の番号・commit の hash・棚卸しの番号・票の名前を知りません。 それらで説明せず、 何の話かを普通の文で書き直してください)")
 
 
 def _entry_words(codes: list[str]) -> str:
@@ -233,6 +245,13 @@ _REQUIRED_MEANING = {
     "assignee": "担当の段か me",
     "recommendation": "あなたの推奨 1 つ",
     "candidates": "候補を , でつないだ並び",
+    "since_last": "操作者が前にこの件へ触れてから何が起きて、 なぜ今また訊くのかの 1〜3 行 (番号や hash で説明しない)",
+    "conclusion": "推奨の理由の 1 文",
+}
+# The option of a field of a question that is not its name with `-`, with what goes in it.
+_QUESTION_OPTIONS = {
+    "now_state": "--now <今どうなっているか。 操作者が読める普通の文で>",
+    "outcomes": "--outcome \"<候補>: <それを選ぶと操作者から見て何が起きるか>\" (候補の数だけ、 候補と同じ順で)",
 }
 
 
@@ -244,6 +263,8 @@ def _required_words(codes: list[str]) -> str:
         name = code.partition(":")[2] if code.startswith("missing_field:") else ""
         if name == "deadline_or_due":
             words.append("--due <期日 (YYYY-MM-DD)> か --deadline <締切 (YYYY-MM-DD)>")
+        elif name in _QUESTION_OPTIONS:
+            words.append(_QUESTION_OPTIONS[name])
         elif name in _REQUIRED_MEANING:
             words.append(f"--{name.replace('_', '-')} <{_REQUIRED_MEANING[name]}>")
         elif code == "deadline_needs_due":

@@ -28,6 +28,7 @@ def to_item(row: sqlite3.Row, parties: PartyForm = IDENTITY) -> Item:
     values["health"] = Health(values["health"]) if values["health"] is not None else None
     values["needs_human"] = bool(values["needs_human"])
     values["candidates"] = tuple(json.loads(values["candidates"]))
+    values["outcomes"] = tuple(json.loads(values["outcomes"]))
     return Item(**values)
 
 
@@ -39,6 +40,7 @@ def _parameters(item: Item, parties: PartyForm) -> dict[str, Any]:
         values[name] = values[name].value if values[name] is not None else None
     values["needs_human"] = int(item.needs_human)
     values["candidates"] = json.dumps(list(item.candidates), ensure_ascii=False)
+    values["outcomes"] = json.dumps(list(item.outcomes), ensure_ascii=False)
     return values
 
 

@@ -25,6 +25,7 @@
 .deck-proposal-note-input:disabled { opacity: 0.6; }
 .deck-proposal-meta { grid-column: 2 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-width: 0; }
 .deck-proposal-reason, .deck-proposal-context { grid-column: 2 / -1; overflow-wrap: anywhere; white-space: pre-line; }
+.deck-proposal-touch { grid-column: 2 / -1; font-size: 12px; font-style: italic; color: var(--dim, #8a8f98); overflow-wrap: anywhere; }
 .deck-proposal-body { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding-left: 36px; }
 /* The tree is drawn with the list's parts, and is its own container so that they choose their columns by the room it has. */
 .deck-proposal-tree { display: flex; flex-direction: column; gap: 6px; width: 100%; min-width: 0; color: var(--text); }

@@ -22,7 +22,7 @@ from backend.tests.deck.builders import HUMAN, build_tree, emptied, project, tab
 from backend.tests.deck.deck_env import deck_env, made_before_the_rule, make_tree, wait_for  # noqa: F401
 
 ALPHA = tab("alpha", "tab-alpha")
-WORDS = ProposalWords("why", "moves a task", "the operator asked")
+WORDS = ProposalWords("why", "moves a task", "the operator asked", "last", "now", "then")
 
 
 def _shown(database) -> list[dict]:
@@ -83,7 +83,7 @@ def test_a_standing_row_is_left_alone(database) -> None:
 
 def _legacy_bundle(deck_env) -> int:
     ids = make_tree(deck_env)
-    put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "puts a map forward", "context": "c", "fields": {
+    put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "puts a map forward", "context": "c", "since_last": "last", "now_state": "now", "if_passed": "then", "fields": {
         "level": "task", "parent_id": ids["project"], "title": "Legacy", "assignee": "me", "start_planned": "2099-12-01", "due": "2099-12-10", "done_condition": "it works"}})
     assert put.status_code == 200, put.text
     made_before_the_rule(deck_env, "Legacy", "assignee")
@@ -119,7 +119,7 @@ def test_an_entry_decided_alone_with_a_sentence_tells_the_tab_while_others_are_l
     ids = make_tree(deck_env)
     rows = []
     for title in ("One", "Two"):
-        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "puts a map forward", "context": "c", "fields": {
+        put = deck_env.client.post("/deck/proposals/personal/rows", json={"tab": "ses_deck", "proposal": "map", "reason": "r", "summary": "puts a map forward", "context": "c", "since_last": "last", "now_state": "now", "if_passed": "then", "fields": {
             "level": "task", "parent_id": ids["project"], "title": title, "assignee": "me", "start_planned": "2099-12-01", "due": "2099-12-10", "done_condition": "it works"}})
         rows.append(put.json())
     entry = deck_env.screen.get("/deck/operator/your-turn").json()["proposals"][0]["entries"][0]["id"]
@@ -150,7 +150,7 @@ def test_the_patrol_tells_the_tab_of_an_entry_that_stopped_fitting_the_rules_sin
         "level": "project", "parent_id": ids["goal"], "title": "Other", "owner": "me", "deliverable": "d", "done_condition": "x", "purpose": "p", "start_planned": "2099-12-01", "due": "2099-12-20"}})
     assert other.status_code == 200, other.text
     moved = deck_env.client.post(f"/deck/proposals/personal/changes", json={"tab": "ses_deck", "item_id": ids["task"], "changes": {"parent_id": other.json()["item"]["id"]},
-                                                                           "proposal": "move", "reason": "r", "summary": "moves a task", "context": "c"})
+                                                                           "proposal": "move", "reason": "r", "summary": "moves a task", "context": "c", "since_last": "last", "now_state": "now", "if_passed": "then"})
     assert moved.status_code == 200, moved.text
     assert asyncio.run(loops.resend_owed_notices()) == 0 and deck_env.typed == []
     closed = deck_env.screen.post(f"/deck/operator/items/personal/{other.json()['item']['id']}/state", json={"to": "cancelled", "reason": "superseded"})

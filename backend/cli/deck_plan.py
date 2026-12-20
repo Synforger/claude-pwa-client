@@ -43,8 +43,11 @@ PROPOSAL_OPTION = "--proposal"
 COUNT_MISSING_SUMMARY = "--count-missing-summary"
 CHECK_OPTION = "--check"
 # What a bundle says about itself, written with the command that makes it (the second row put into a bundle needs none of them again).
-PROPOSAL_WORDS = ("--reason", "--summary", "--context")
-PROPOSAL_FIELDS = {"reason": "--reason", "summary": "--summary", "context": "--context"}
+PROPOSAL_WORDS = ("--reason", "--summary", "--context", "--since-last", "--now", "--if-passed")
+PROPOSAL_FIELDS = {"reason": "--reason", "summary": "--summary", "context": "--context", "since_last": "--since-last", "now_state": "--now", "if_passed": "--if-passed"}
+# What `ask` takes besides the fields of a row: the sentences it is asked with, the switch that writes a question again, and `--outcome` (once for each candidate).
+OUTCOME_OPTION = "--outcome"
+REWRITE_SWITCH = "--rewrite"
 BOX3_SWITCH = "--box3"
 LIST_FIELDS = {"candidates"}
 STATE_WORDS = {"todo": "todo", "wait": "waiting", "someday": "someday", "done": "done", "cancel": "cancelled"}
@@ -223,7 +226,7 @@ def _add(rest: list[str], tab: str, session: str | None) -> Plan:
     plain, given, on = _options(rest, {"--book", "--source", "--at", "--parent", REQUEST_OPTION, QUOTE_OPTION, PROPOSAL_OPTION, *PROPOSAL_WORDS, *valued}, {*switches, SAID_OPTION})
     if len(plain) != 2 or plain[0] not in ("goal", "project", "task", "subtask", "milestone"):
         raise BadWords("使い方: tabs deck add <goal|project|task|subtask|milestone> <題> [--parent <番号>] [--request <頼みの原文>] [--book <名>] "
-                       "[--proposal <束の名> --summary <何をする提案か> --reason <なぜ> --context <会話の要点>] ...")
+                       "[--proposal <束の名> --summary <何をする提案か> --reason <なぜ> --context <会話の要点> --since-last <その後の流れ> --now <今どうなっているか> --if-passed <通すと何が起きるか>] ...")
     _proposal_only(given, *PROPOSAL_WORDS)
     parent = {}
     if "--parent" in given:
@@ -243,7 +246,7 @@ def _set(rest: list[str], tab: str, session: str | None) -> Plan:
     plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION, PROPOSAL_OPTION, *PROPOSAL_WORDS, "--parent", *valued}, {*switches, SAID_OPTION})
     if len(plain) != 1:
         raise BadWords("使い方: tabs deck set <番号> [--book <名>] --<欄> <値> ... "
-                       "[--proposal <束の名> --summary <何をする提案か> --reason <なぜ> --context <会話の要点>]")
+                       "[--proposal <束の名> --summary <何をする提案か> --reason <なぜ> --context <会話の要点> --since-last <その後の流れ> --now <今どうなっているか> --if-passed <通すと何が起きるか>]")
     changes = _field_values(given, on)
     if PROPOSAL_OPTION not in given and "--parent" in given:
         raise BadWords("親の付け替えは提案 (--proposal) でだけ出せます")
@@ -264,15 +267,15 @@ def _set(rest: list[str], tab: str, session: str | None) -> Plan:
 
 def _state(word: str, rest: list[str], tab: str, session: str | None) -> Plan:
     values = set(ACTUAL_OPTIONS) if word == "done" else set()
-    proposable = {PROPOSAL_OPTION, "--summary", "--context"} if word == "cancel" else set()
+    proposable = {PROPOSAL_OPTION, "--summary", "--context", "--since-last", "--now", "--if-passed"} if word == "cancel" else set()
     plain, given, on = _options(rest, {"--book", "--at", "--reason", "--evidence", "--due", QUOTE_OPTION, *proposable, *values}, {SAID_OPTION})
     if len(plain) != 1:
         raise BadWords(f"使い方: tabs deck {word} <番号> [--book <名>] [--due <日>]"
-                       + (" [--reason <取りやめの理由> --proposal <束の名> --summary <何をする提案か> --context <会話の要点>]" if word == "cancel" else "")
+                       + (" [--reason <取りやめの理由> --proposal <束の名> --summary <何をする提案か> --context <会話の要点> --since-last <その後の流れ> --now <今どうなっているか> --if-passed <通すと何が起きるか>]" if word == "cancel" else "")
                        + (" --evidence <文か @file> [--actual-head-pct <%>] [--actual-children-pct <%>] [--actual-hours <時間>]"
                           if word == "done" else ""))
     given, (item,) = _rows(given, plain[0])
-    _proposal_only(given, "--summary", "--context")
+    _proposal_only(given, "--summary", "--context", "--since-last", "--now", "--if-passed")
     if PROPOSAL_OPTION in given:
         _no_words(given, on)
         if "--reason" not in given:
@@ -328,19 +331,53 @@ def _answer(rest: list[str], tab: str, session: str | None) -> Plan:
 ASK_UNDER_MISSING = "ask_under_missing"
 
 
+def _take_outcomes(words: list[str]) -> tuple[list[str], list[str]]:
+    """`words` without the `--outcome <text>` pairs, and the texts of the pairs in the order they stand (the option is given once for each candidate)."""
+    kept: list[str] = []
+    found: list[str] = []
+    index = 0
+    while index < len(words):
+        if words[index] == OUTCOME_OPTION:
+            if index + 1 >= len(words):
+                raise BadWords(f"{OUTCOME_OPTION} の値がありません")
+            found.append(_text(words[index + 1]))
+            index += 2
+        else:
+            kept.append(words[index])
+            index += 1
+    return kept, found
+
+
+def _outcomes_of(found: list[str], candidates: list[str]) -> list[str]:
+    """What each candidate would do, in the order of `candidates`: the part after `<candidate>:` of the `--outcome` texts. An `--outcome` that begins with none of the
+    candidates is refused here; a candidate left with none is for the backend to refuse (`outcomes_per_candidate:<given>/<candidates>`)."""
+    by_candidate: dict[str, str] = {}
+    for text in found:
+        head = next((name for name in candidates if name not in by_candidate and text.strip().startswith(name) and text.strip()[len(name):].lstrip()[:1] in (":", "：")), None)
+        if head is None:
+            raise BadWords(f"{OUTCOME_OPTION} は \"<候補>: <選ぶと起きる事>\" の形で、 候補 ({' / '.join(candidates)}) のどれかで始め、 候補ごとに 1 つ書きます: {text}")
+        by_candidate[head] = text.strip()[len(head):].lstrip()[1:].strip()
+    return [by_candidate[name] for name in candidates if name in by_candidate]
+
+
 def _ask(rest: list[str], tab: str, session: str | None) -> Plan:
-    plain, given, on = _options(rest, {"--book", "--at", "--under", "--due", "--recommendation", "--candidates", "--conclusion"}, {BOX3_SWITCH})
+    rest, outcome_texts = _take_outcomes(rest)
+    plain, given, on = _options(rest, {"--book", "--at", "--under", "--due", "--recommendation", "--candidates", "--conclusion", "--since-last", "--now"},
+                                {BOX3_SWITCH, REWRITE_SWITCH})
     if len(plain) != 1:
-        raise BadWords("使い方: tabs deck ask <問い> --under <タスクの番号> --due <日> --recommendation <文> --candidates <a,b> "
-                       "[--conclusion <文>] [--box3] [--book <名>]")
+        raise BadWords("使い方: tabs deck ask <問い> --under <タスクの番号> --due <日> --since-last <その後の流れ> --now <今どうなっているか> "
+                       "--outcome \"<候補>: <選ぶと起きる事>\" (候補の数だけ) --recommendation <推奨> --conclusion <推奨の理由> --candidates <a,b> "
+                       "[--rewrite] [--box3] [--book <名>]")
     if "--under" not in given:
         raise BadWords(f"{ASK_UNDER_MISSING}: この問いがどのタスクの判断かを --under <タスクの番号> で指してください。 問いはそのタスクの「操作者待ち」"
                        "になります。 どのタスクにも属さない問いは、先にそのタスクを `tabs deck add task <題>` で作り (目標か PJ が無ければ親なしで置けます)、その番号を --under で名指します")
     given, (task,) = _rows(given, given["--under"], name="--under")
+    candidates = _field_values(given, on).get("candidates", [])
     # What the question lacks is refused by the backend (`missing_field:<name>`), as for every other write.
     body = {"tab": tab, "question": plain[0], "recommendation": given.get("--recommendation", ""), "due": given.get("--due", ""),
-            "candidates": _field_values(given, on).get("candidates", []), "needs_human": BOX3_SWITCH in on,
-            **({"conclusion": given["--conclusion"]} if "--conclusion" in given else {}), **_given(given, at="--at")}
+            "candidates": candidates, "needs_human": BOX3_SWITCH in on, "rewrite": REWRITE_SWITCH in on,
+            **_given(given, conclusion="--conclusion", since_last="--since-last", now_state="--now", at="--at"),
+            **({"outcomes": _outcomes_of(outcome_texts, candidates)} if outcome_texts else {})}
     return Plan("POST", _item_path(task, given, "/ask"), body)
 
 
@@ -452,7 +489,7 @@ def _provisional(rest: list[str], tab: str, session: str | None) -> Plan:
     """`tabs deck provisional <id>... --proposal <name> --summary .. --reason .. --context .. (--operator-said | --operator-quote <words>)`: open rows
     back to provisional, many at once, into one bundle."""
     usage = ("使い方: tabs deck provisional <番号>... [--book <名>] --proposal <束の名> --summary <何をする提案かの 1 文> --reason <なぜ> --context <会話の要点> "
-             "(--operator-said | --operator-quote <原文>) (番号は帳面/番号の形でもよい。 数百本を 1 回で打てる)")
+             "--since-last <その後の流れ> --now <今どうなっているか> --if-passed <通すと何が起きるか> (--operator-said | --operator-quote <原文>) (番号は帳面/番号の形でもよい。 数百本を 1 回で打てる)")
     plain, given, on = _options(rest, {"--book", "--at", QUOTE_OPTION, PROPOSAL_OPTION, *PROPOSAL_WORDS}, {SAID_OPTION})
     if not plain:
         raise BadWords(usage)
