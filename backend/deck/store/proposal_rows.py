@@ -102,6 +102,26 @@ def settle(connection: sqlite3.Connection, entry_id: int, now: str) -> None:
     connection.execute("UPDATE proposal_entries SET settled_at = ? WHERE id = ?", (now, entry_id))
 
 
+def live_back_to(connection: sqlite3.Connection, item_id: int) -> str | None:
+    """The state a row was put back from (`back_to` of its `add` entry that the operator has not decided yet), None when the row carries no such mark."""
+    for row in connection.execute("SELECT changes FROM proposal_entries WHERE item_id = ? AND kind = ? AND settled_at IS NULL ORDER BY id DESC",
+                                  (item_id, EntryKind.ADD.value)):
+        kept = json.loads(row["changes"]).get("back_to")
+        if kept:
+            return kept
+    return None
+
+
+def live_back_marks(connection: sqlite3.Connection) -> dict[int, str]:
+    """`live_back_to` for every row that carries the mark: {row number: the state it was put back from}."""
+    marks: dict[int, str] = {}
+    for row in connection.execute("SELECT item_id, changes FROM proposal_entries WHERE kind = ? AND settled_at IS NULL ORDER BY id", (EntryKind.ADD.value,)):
+        kept = json.loads(row["changes"]).get("back_to")
+        if kept:
+            marks[row["item_id"]] = kept
+    return marks
+
+
 def settle_adds_of(connection: sqlite3.Connection, item_id: int, now: str, *, except_entry: int = 0) -> None:
     """Settle every `add` entry of the row `item_id` that is not settled (the bundles that once put it forward and were confirmed): a row put back
     to provisional is in the new bundle only, and the old entries do not wake up with it."""

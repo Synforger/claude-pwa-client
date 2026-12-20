@@ -14,12 +14,11 @@ from backend.deck.rules.dates import parse_time
 from backend.deck.rules.due_slips import due_slips
 from backend.deck.rules.health_advice import advised_health, late_tasks
 from backend.deck.rules.priority_order import RANKED_LEVELS, priority_order
-from backend.deck.rules.proposal_rules import back_to_of, entry_is_live
 from backend.deck.rules.totals import Totals, totals_of
 from backend.deck.rules.working_children import working_children
 from backend.deck.store import event_log, item_rows, label_rows, link_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import Health, Holding, Mark, State
+from backend.deck.vocabulary import CLOSED_STATES, Health, Holding, Mark, State
 
 
 def get_item(database: DeckDatabase, item_id: int) -> Item | None:
@@ -50,29 +49,36 @@ def list_assigned(database: DeckDatabase, assignee: str, *, today: date | None =
 
 
 def list_mine(database: DeckDatabase, tier_id: str, *, today: date | None = None) -> list[tuple[Item, tuple[Holding, ...]]]:
-    """The rows a tier holds that are neither done nor cancelled nor provisional (those wait for the operator: `count_provisional_mine`),
-    each with how it holds it: the rows assigned to it (`list_assigned`) and the tasks under a project it owns, a row that is both having
+    """The rows a tier holds that are neither done nor cancelled nor provisional (those wait for the operator: `count_provisional_mine`; a row put
+    back to provisional is not one of them: it carries a mark and is held as the row it was, `list_back_marked_mine`), each with how it holds it: the rows assigned to it (`list_assigned`) and the tasks under a project it owns, a row that is both having
     both words. In the one order of what to do."""
     held, everything, links = _held_by(database, tier_id)
-    ordered = _in_the_one_order([item for item, _ in held if item.state is not State.PROVISIONAL],
+    marked = _back_marks(database)
+    ordered = _in_the_one_order([item for item, _ in held if item.state is not State.PROVISIONAL or item.id in marked],
                                 priority_order(everything, links, today or database.today()))
     how = dict((item.id, kinds) for item, kinds in held)
     return [(item, how[item.id]) for item in ordered]
 
 
 def count_provisional_mine(database: DeckDatabase, tier_id: str) -> int:
-    """How many provisional rows the tier holds, counted the way `list_mine` holds: the rows `list_mine` leaves out."""
-    return sum(1 for item, _ in _held_by(database, tier_id)[0] if item.state is State.PROVISIONAL)
+    """How many provisional rows the tier holds, counted the way `list_mine` holds: the rows `list_mine` leaves out (a row put back is not one)."""
+    marked = _back_marks(database)
+    return sum(1 for item, _ in _held_by(database, tier_id)[0] if item.state is State.PROVISIONAL and item.id not in marked)
 
 
-def list_back_in_progress_mine(database: DeckDatabase, tier_id: str) -> list[Item]:
-    """The rows the tier holds that were put back to provisional from `doing` and are still to be confirmed: `list_mine` leaves them out, and the
-    tab that held them must not lose sight of them (`mine` says them last)."""
-    held = _held_by(database, tier_id)[0]
+def list_back_marked_mine(database: DeckDatabase, tier_id: str) -> list[tuple[Item, State]]:
+    """The rows the tier holds that carry the mark of having been put back to provisional (the shape the operator has not confirmed), each with the
+    state it was put back from, whatever state it is in now: `list_mine` has them like any row, and `mine` says which they are."""
+    marked = _back_marks(database)
+    return [(item, marked[item.id or 0]) for item, _ in _held_by(database, tier_id)[0] if item.id in marked]
+
+
+def _back_marks(database: DeckDatabase) -> dict[int, State]:
+    """{row number: the state it was put back from} for each open row that carries the mark."""
     with database.reading() as connection:
-        going_back = {entry.item_id for entry in proposal_rows.all_entries(connection) if entry_is_live(entry, item_rows.get(connection, entry.item_id))
-                      and back_to_of(entry) is State.DOING}
-    return [item for item, _ in held if item.id in going_back]
+        found = proposal_rows.live_back_marks(connection)
+        rows = {number: item_rows.get(connection, number) for number in found}
+    return {number: State(kept) for number, kept in found.items() if rows[number] is not None and rows[number].state not in CLOSED_STATES}
 
 
 def count_provisional_open(database: DeckDatabase) -> int:

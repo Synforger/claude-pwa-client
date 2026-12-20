@@ -325,8 +325,6 @@ def test_a_provisional_row_is_closed_in_its_state_without_the_operators_words_an
     monkeypatch.setattr("backend.routes.deck.operator_quote_is_said", lambda tab, quote: True)
     assert _back(deck_env, [ids["task"]], operator_quote="put them all back").status_code == 200
     (bundle,) = _proposals(deck_env)
-    opened = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "doing"})
-    assert _error(opened) == (403, "deck_refused") and _codes(opened) == ["operator_only:confirm_provisional"]
     done = deck_env.client.post(f"/deck/items/personal/{ids['task']}/state", json={"tab": "ses_deck", "to": "done", "evidence": "shipped"})
     assert done.status_code == 200, done.text
     assert _states(deck_env)["Task"] == "done" and bundle["name"] == "back" and _proposals(deck_env) == []

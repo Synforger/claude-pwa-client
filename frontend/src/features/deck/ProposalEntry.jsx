@@ -37,7 +37,7 @@ export default function ProposalEntry({ bundle, entry, t }) {
       <button type="button" className="deck-turn-button" disabled={busy} onClick={confirm} data-testid="deck-proposal-confirm">
         {t('deck.proposal_decide_row')}
       </button>
-      {error && <span className="deck-turn-error" role="alert" data-testid="deck-proposal-error">{errorText(error, t)}</span>}
+      {error && <span className="deck-turn-error" role="alert" data-testid="deck-proposal-error">{errorText(error, t, () => entry.item.title)}</span>}
     </span>
   )
 }
