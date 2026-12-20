@@ -174,8 +174,9 @@ def calendar_text(body: dict[str, Any]) -> str:
 
 
 def _put_back_text(body: dict[str, Any]) -> str:
-    """What `provisional` did: how many rows went back into which bundle, and the rows it left as they were."""
-    lines = [f"仮へ戻しました: {len(body['moved'])} 件 (束 {body['proposal']}。 操作者が決めるまで着手しません。 確定すると元の状態へ戻ります)"
+    """What `provisional` did: how many rows went back into which bundles (one for each tier that holds rows), and the rows it left as they were."""
+    bundles = body.get("proposals") or ([body["proposal"]] if body.get("proposal") else [])
+    lines = [f"仮へ戻しました: {len(body['moved'])} 件 ({f'束 {bundles[0]}' if len(bundles) == 1 else f'持ち主の段ごとの束 {len(bundles)} 本: ' + ', '.join(str(number) for number in bundles)}。 操作者が決めるまで着手しません。 確定すると元の状態へ戻ります)"
              if body["moved"] else "仮へ戻した行はありません"]
     if body.get("already"):
         lines.append(f"すでに仮の行 (そのまま): {', '.join(f'#{number}' for number in body['already'])}")

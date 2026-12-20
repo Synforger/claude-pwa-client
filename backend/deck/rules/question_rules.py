@@ -26,6 +26,12 @@ def waits_on_operator(item: Item) -> bool:
     return item.level is Level.TASK and (item.waiting_on or "").strip().lower() == OPERATOR
 
 
+def holds_asked_question(item: Item) -> bool:
+    """Whether the task `item` waits on the operator with a question put by `ask`: it holds a recommendation, candidates or a day the answer is due.
+    A row that only names the operator in `waiting_on` and holds none of them waits for the operator's hand, not for an answer, and may be put back."""
+    return waits_on_operator(item) and not (is_blank(item.recommendation) and is_blank(item.candidates) and is_blank(item.question_due))
+
+
 def is_open_question(item: Item) -> bool:
     """Whether `item` is a question that waits for the operator now: a task that waits on them, or a request made for them that is not closed
     (the form questions had before they moved to the task, kept until its answer is in)."""

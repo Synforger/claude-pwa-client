@@ -164,9 +164,6 @@ def _move_words(codes: list[str]) -> str:
         words.append("済と取りやめの行は仮へ戻せません。 戻す番号から外してください (`list --state open` で開いている行が見えます)")
     if "permanent_cannot_go_back" in codes:
         words.append("常設の行は仮へ戻せません (操作者が決める物ではありません)。 戻す番号から外してください")
-    if "not_your_row:back_to_provisional" in codes:
-        words.append("仮へ戻せるのは、 その行の担当 (assignee) か持ち主 (owner) の段のタブだけです (目標は誰でも)。 `show <番号>` で担当と持ち主が見えます。 "
-                     "その段のタブに頼むか、 番号から外してください")
     if "proposal_back_empty" in codes:
         words.append("戻す行の番号が 1 つもありません")
     if "not_found:parent" in codes:

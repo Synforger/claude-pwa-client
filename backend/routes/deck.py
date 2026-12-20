@@ -542,7 +542,7 @@ async def post_proposed_change(request: Request, book: str, body: PostDeckPropos
 
 @router.post("/deck/proposals/{book}/provisional")
 async def post_back_to_provisional(request: Request, book: str, body: PostDeckProposalsBookProvisionalRequest) -> dict:
-    """Put open rows back to provisional, on the operator's own words the tab carries, many at once in one transaction, into one proposal."""
+    """Put open rows back to provisional, on the operator's own words the tab carries (whichever tier holds the rows), many at once in one transaction, into one proposal for each tier that holds rows."""
     caller = await _serve(request, body.tab)
     declaration, database = await _book(caller, book)
     writer, said = await _writer_on_words(caller, body.operator_said, body.operator_quote)
@@ -551,8 +551,8 @@ async def post_back_to_provisional(request: Request, book: str, body: PostDeckPr
     words = ProposalWords(body.reason, body.summary, body.context)
     done = await _write(declaration, judged_text({}, said, body.reason, body.summary, body.context), lambda: proposal_service.put_back(
         database, writer, body.item_ids, proposal=body.proposal, words=words, at=body.at, book=declaration.name))
-    return {"ok": True, "proposal": done.proposal.id if done.proposal else None, "moved": list(done.moved), "already": list(done.already),
-            "kept": list(done.kept)}
+    return {"ok": True, "proposal": done.proposal.id if done.proposal else None, "proposals": [bundle.id for bundle in done.proposals],
+            "moved": list(done.moved), "already": list(done.already), "kept": list(done.kept)}
 
 
 @router.post("/deck/proposals/{book}/{proposal}/withdraw")

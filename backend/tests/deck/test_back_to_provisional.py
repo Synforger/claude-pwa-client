@@ -1,5 +1,5 @@
-"""Putting open rows back to provisional: it runs on the operator's words only, by the tab that holds the row, many rows in one transaction, into one
-bundle; only the state moves, the entry keeps the state the row was in so that confirming writes it back, a row that is closed cannot go back, a
+"""Putting open rows back to provisional: it runs on the operator's words only, by any tab that carries them (whichever tier holds the rows), many rows in
+one transaction, into the bundle of each tier that holds rows; only the state moves, the entry keeps the state the row was in so that confirming writes it back, a row that is closed cannot go back, a
 withdrawn bundle restores the rows, the questions under a row that went back stay on the operator's turn, and `mine` names the rows that went
 back from `doing`."""
 from __future__ import annotations
@@ -15,7 +15,7 @@ from backend.deck.service.item_insert import insert_with_record
 from backend.deck.store import proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import EventKind, State
-from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, project, tab, task
+from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, operator_subtask, project, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")
@@ -102,16 +102,51 @@ def test_a_done_or_cancelled_row_cannot_go_back_and_the_whole_call_is_refused_na
     assert row(database, open_row).state is State.TODO and proposal_service.live_proposals(database) == []
 
 
-def test_a_tab_puts_back_only_the_rows_its_tier_holds_and_any_tab_may_for_a_goal(database: DeckDatabase) -> None:
+def test_a_tab_that_carries_the_operators_words_puts_back_the_rows_of_a_tier_that_is_not_its_own_and_any_tab_may_for_a_goal(database: DeckDatabase) -> None:
     ids = build_tree(database)
     number = made(database, ids, State.TODO)
     other = BETA.with_operator_said("go")
-    with pytest.raises(Refused) as caught:
-        back(database, [number], writer=other)
-    assert caught.value.codes == ["not_your_row:back_to_provisional"]
+    assert back(database, [number], writer=other).moved == (number,)
     assert back(database, [ids["goal"]], writer=other).moved == (ids["goal"],)
     assert back(database, [ids["project"]]).moved == (ids["project"],)
-    assert back(database, [number], writer=HUMAN, proposal=None).moved == (number,)
+
+
+def test_a_tab_without_the_operators_words_puts_back_no_row_of_any_tier_and_nothing_moves(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    number = made(database, ids, State.TODO)
+    for writer in (BETA, ALPHA):
+        with pytest.raises(Refused) as caught:
+            back(database, [number], writer=writer)
+        assert caught.value.codes == ["needs_approval:back_to_provisional"]
+    assert row(database, number).state is State.TODO and proposal_service.live_proposals(database) == []
+
+
+def test_rows_of_several_tiers_go_into_one_bundle_for_each_tier_with_the_same_name_and_texts_and_the_record_keeps_who_put_them_back(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    alpha_task = made(database, ids, State.DOING)
+    beta_project = item_service.create_item(database, HUMAN, project(parent_id=ids["goal"], title="beta's", owner="beta")).id or 0
+    beta_task = item_service.create_item(database, BETA, task(parent_id=beta_project, title="beta's task", assignee="beta", **ESTIMATES)).id or 0
+    putter = tab("gamma", "tab-gamma").with_operator_said("put every row back")
+    done = back(database, [beta_task, alpha_task, beta_project, ids["goal"]], writer=putter)
+    assert done.moved == (beta_task, alpha_task, beta_project, ids["goal"]) and len(done.proposals) == 3
+    found = {bundle.tier: ([item.id for _, item in entries], bundle) for bundle, entries in proposal_service.live_proposals(database)}
+    assert {tier: ids_ for tier, (ids_, _) in found.items()} == {"alpha": [alpha_task], "beta": [beta_task, beta_project], "gamma": [ids["goal"]]}
+    assert {(bundle.name, bundle.summary, bundle.reason, bundle.context) for _, bundle in found.values()} == {("back", WORDS.summary, WORDS.reason, WORDS.context)}
+    from backend.deck.store import event_log
+    with database.reading() as connection:
+        line = [event for event in event_log.read(connection, alpha_task) if event.kind is EventKind.STATE_CHANGED][-1]
+    assert line.payload["by_tier"] == "gamma" and line.payload["operator_said"] == "put every row back"
+    for bundle, _ in proposal_service.live_proposals(database):
+        proposal_service.decide(database, HUMAN, bundle.id)
+    assert (row(database, alpha_task).state, row(database, beta_task).state) == (State.DOING, State.TODO)
+
+
+def test_a_second_call_of_the_same_name_comes_into_the_bundle_of_each_tier_that_is_there_and_needs_no_texts_for_them(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    first, second = made(database, ids, State.TODO), made(database, ids, State.TODO)
+    putter = tab("gamma", "tab-gamma").with_operator_said("go")
+    opened = back(database, [first], writer=putter).proposal
+    assert back(database, [second], writer=putter, words=None).proposal == opened
 
 
 def test_a_row_that_is_provisional_already_is_left_and_told_and_a_standing_row_is_refused(database: DeckDatabase) -> None:
@@ -195,6 +230,33 @@ def test_a_row_in_a_move_bundle_and_in_a_back_bundle_is_decided_in_either_order(
         proposal_service.decide(database, HUMAN, bundles[name][0].id)
     after = row(database, number)
     assert (after.state, after.parent_id) == (State.DOING, other_project) and proposal_service.live_proposals(database) == []
+
+
+def test_a_request_assigned_to_the_operator_goes_back_and_confirming_it_writes_back_its_state_its_recommendation_and_its_candidates(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    request = item_service.create_item(database, ALPHA, operator_subtask(parent_id=ids["task"], title="asks the operator")).id or 0
+    before = row(database, request)
+    done = back(database, [request])
+    assert done.moved == (request,) and done.kept == () and row(database, request).state is State.PROVISIONAL
+    proposal_service.decide(database, HUMAN, done.proposal.id)
+    after = row(database, request)
+    assert after.state is before.state and after.with_changes(updated_at="") == before.with_changes(updated_at="")
+    assert (after.recommendation, after.candidates, after.assignee) == ("yes", ("yes", "no"), "operator")
+
+
+def test_only_a_task_asked_with_ask_stays_on_the_operators_turn_and_a_row_that_only_waits_for_the_operators_hand_goes_back(database: DeckDatabase) -> None:
+    ids = build_tree(database)
+    asked = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="asked", **ESTIMATES)).id or 0
+    question_service.ask_item(database, ALPHA, asked, question="Which?", recommendation="A", candidates=["A", "B"], due="2026-12-24")
+    dated = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="dated", **ESTIMATES)).id or 0
+    question_service.ask_item(database, ALPHA, dated, question="When?", recommendation="A", candidates=["A"], due="2026-12-24")
+    bare = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="bare", waiting_on="operator", state=State.WAITING,
+                                                         wait_condition="the operator's hand", **ESTIMATES)).id or 0
+    done = back(database, [asked, dated, bare])
+    assert (done.moved, done.kept) == ((bare,), (asked, dated))
+    assert (row(database, bare).state, row(database, asked).state) == (State.PROVISIONAL, State.WAITING)
+    proposal_service.decide(database, HUMAN, done.proposal.id)
+    assert row(database, bare).state is State.WAITING and row(database, bare).waiting_on == "operator"
 
 
 def test_a_question_under_a_row_that_went_back_stays_on_the_operators_turn_with_its_day_and_is_not_put_back_itself(database: DeckDatabase) -> None:

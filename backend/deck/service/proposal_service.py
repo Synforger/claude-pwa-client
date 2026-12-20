@@ -1,13 +1,13 @@
 """Proposals: a tab puts a change forward for the operator instead of writing it (`propose_change`), takes a proposal back (`withdraw`),
 and the operator decides it, all of it or one entry at a time (`decide`, `decide_entry`): a row put forward as provisional is
 confirmed, a change that was only recorded is written then. A decision is one transaction: if any entry of it is refused, none is
-written, and the refusal says every fault of the bundle at once (each code with the rows and entries it is about). A row an open state holds is put back to provisional with `put_back`, many rows at once, into one bundle on the operator's words; the entry
+written, and the refusal says every fault of the bundle at once (each code with the rows and entries it is about). A row an open state holds is put back to provisional with `put_back`, many rows at once, into the bundle of each tier that holds a row, on the operator's words (any tab that carries them, whichever tier holds the rows); the entry
 keeps the state the row was in, which confirming writes back and withdrawing the bundle restores. Called by the HTTP and command mouths.
 """
 from __future__ import annotations
 
 import sqlite3
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Mapping, Sequence
 
 from backend.deck.item import Item
@@ -16,9 +16,9 @@ from backend.deck.proposal import EntryKind, Proposal, ProposalEntry, ProposalWo
 from backend.deck.refused import Refused
 from backend.deck.rules.proposal_rules import (BACK_TO, CANCEL, CHANGE_FIELDS, back_to_of, change_problems, changes_left, default_name, entry_is_live,
                                                is_proposer, missing_words, one_line)
-from backend.deck.rules.question_rules import is_open_question
+from backend.deck.rules.question_rules import holds_asked_question
 from backend.deck.rules.required_fields import given_parent_problems
-from backend.deck.rules.state_moves import back_problems
+from backend.deck.rules.state_moves import back_holder, back_problems
 from backend.deck.service import item_service
 from backend.deck.service.proposal_attach import proposal_of
 from backend.deck.store import item_rows, proposal_rows
@@ -39,27 +39,34 @@ class Decision:
 
 @dataclass(frozen=True, slots=True)
 class PutBack:
-    """What putting rows back to provisional did: the bundle they went into (None when none moved), the rows that moved, the rows that were provisional already, and the open questions of the operator's (`kept`: they stay on the operator's turn with their dates)."""
+    """What putting rows back to provisional did: the bundles they went into (one for each tier that holds rows among them; none when none moved), the rows that moved, the rows that were provisional already, and the tasks that wait on the operator with a question (`kept`: they stay on the operator's turn with their dates)."""
 
-    proposal: Proposal | None
+    proposals: tuple[Proposal, ...]
     moved: tuple[int, ...]
     already: tuple[int, ...]
     kept: tuple[int, ...] = ()
+
+    @property
+    def proposal(self) -> Proposal | None:
+        """The first bundle (the one a call that touched only one tier's rows made), None when no row moved."""
+        return self.proposals[0] if self.proposals else None
 
 
 def put_back(database: DeckDatabase, writer: Writer, item_ids: Sequence[int], *, proposal: str | None = None, words: ProposalWords | None = None,
              at: str | None = None, book: str = "") -> PutBack:
     """Put the open rows `item_ids` back to provisional, in one transaction (a row that is refused makes the whole call a refusal that names every
-    row and code; a row that is provisional already, and an open question of the operator's, are left as they are and told). They go into the bundle the writer names (its bundle of the day
-    when it names none), made with the three texts when it is not there; each entry keeps the state its row was in (`BACK_TO`). The writer must carry
-    the operator's words. A row that was in an earlier bundle is in the new one only."""
+    row and code; a row that is provisional already, and a task that waits on the operator with a question put by `ask` (`holds_asked_question`), are left as they are and told; a request assigned to the operator, and a row that only waits for the operator's hand, go back like any row). The operator's words
+    the writer carries are the whole permission (`back_problems`), so a tab puts back the rows of any tier whose book it reads. Each row goes into the
+    bundle of the tier that holds it (`back_holder`), named `proposal` (the writer's bundle of the day when it names none) in each tier and made with
+    the three texts when it is not there yet; each entry keeps the state its row was in (`BACK_TO`), and the record of the row keeps the tier of the
+    tab that put it back and the operator's words. A row that was in an earlier bundle is in the new one only."""
     now = database.stamp(at)
     wanted = list(dict.fromkeys(item_ids))
     if not wanted:
         raise Refused(["proposal_back_empty"])
     with database.transaction() as connection:
         faults: dict[str, list[str]] = {}
-        moving: list[int] = []
+        moving: dict[str, list[int]] = {}
         already: list[int] = []
         kept: list[int] = []
         for item_id in wanted:
@@ -68,32 +75,34 @@ def put_back(database: DeckDatabase, writer: Writer, item_ids: Sequence[int], *,
                 faults.setdefault("not_found", []).append(f"{book}#{item_id}")
             elif item.state is State.PROVISIONAL:
                 already.append(item_id)
-            elif is_open_question(item):
+            elif holds_asked_question(item):
                 kept.append(item_id)
             else:
                 for code in back_problems(item, writer):
                     faults.setdefault(code, []).append(f"{book}#{item_id}")
-                moving.append(item_id)
+                moving.setdefault(back_holder(item, writer), []).append(item_id)
         given = words or ProposalWords()
         chosen = (proposal or "").strip() or default_name(now)
         lacking = []
-        if moving and proposal_rows.find_proposal(connection, writer.id, writer.tier or "", chosen) is None:
+        if any(proposal_rows.find_proposal(connection, writer.id if holder == (writer.tier or "") else holder, holder, chosen) is None for holder in moving):
             lacking = missing_words(one_line(given.summary), one_line(given.reason), (given.context or "").strip())
         if faults or lacking:
             raise Refused([*faults, *lacking], faults)
-        if not moving:
-            return PutBack(None, (), tuple(already), tuple(kept))
-        bundle = proposal_of(connection, now, writer, proposal, words, require=True)
-        for item_id in moving:
-            before = item_service.back_to_provisional_within(connection, now, writer, item_id, bundle.name)
-            found = proposal_rows.find_entry(connection, bundle.id, EntryKind.ADD, item_id)
-            if found is None:
-                entry_id = proposal_rows.add_entry(connection, bundle.id, EntryKind.ADD, item_id, {BACK_TO: before.value}, now)
-            else:
-                entry_id = found.id
-                proposal_rows.replace_changes(connection, entry_id, {BACK_TO: before.value})
-            proposal_rows.settle_adds_of(connection, item_id, now, except_entry=entry_id)
-        return PutBack(bundle, tuple(moving), tuple(already), tuple(kept))
+        bundles: list[Proposal] = []
+        for holder, numbers in moving.items():
+            bundle = proposal_of(connection, now, writer if holder == (writer.tier or "") else replace(writer, id=holder, tier=holder), proposal, words, require=True)
+            bundles.append(bundle)
+            for item_id in numbers:
+                before = item_service.back_to_provisional_within(connection, now, writer, item_id, bundle.name)
+                found = proposal_rows.find_entry(connection, bundle.id, EntryKind.ADD, item_id)
+                if found is None:
+                    entry_id = proposal_rows.add_entry(connection, bundle.id, EntryKind.ADD, item_id, {BACK_TO: before.value}, now)
+                else:
+                    entry_id = found.id
+                    proposal_rows.replace_changes(connection, entry_id, {BACK_TO: before.value})
+                proposal_rows.settle_adds_of(connection, item_id, now, except_entry=entry_id)
+        went = {number for numbers in moving.values() for number in numbers}
+        return PutBack(tuple(bundles), tuple(number for number in wanted if number in went), tuple(already), tuple(kept))
 
 
 def propose_change(database: DeckDatabase, writer: Writer, item_id: int, changes: Mapping[str, Any], *, proposal: str | None = None,
