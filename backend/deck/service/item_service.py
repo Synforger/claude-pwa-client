@@ -28,7 +28,7 @@ from backend.deck.service.change_result import ChangeResult
 from backend.deck.service.estimate_rollup_service import roll_up_from
 from backend.deck.service.item_insert import checked_insert
 from backend.deck.service.proposal_attach import attach_row
-from backend.deck.store import event_log, item_rows, link_rows
+from backend.deck.store import event_log, item_rows, link_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import CLOSED_STATES, EventKind, Health, Level, LinkKind, State
 from backend.deck.writer import Writer
@@ -36,6 +36,9 @@ from backend.deck.writer import Writer
 
 # What the line of the record says of a value the client counted itself (`fill_actuals`), in the `auto` key of its details.
 AUTO_FILLED = "cost_record"
+# The key a line of the record carries when a row that was still provisional is closed (done or cancelled) without being confirmed first: it
+# was closed as it stood, and the entries that put it forward are settled, so it leaves its bundle.
+KEPT_PROVISIONAL_KEY = "kept_provisional"
 # What a mouth may not set when it makes a row from the fields it received: the row's own bookkeeping and the keys the service
 # fills in (a standing row of an older book is not made here, an outside list's key through `upsert_by_source`).
 NOT_FROM_FIELDS = frozenset({"id", "position", "created_at", "updated_at", "permanent_key", "source_name", "source_id",
@@ -366,6 +369,9 @@ def _move(connection: sqlite3.Connection, now: str, writer: Writer, item_id: int
         state_details[REVIEW_KEY] = True
     if to_state is State.CANCELLED:
         state_details["reason"] = reason
+    if before.state is State.PROVISIONAL and to_state in CLOSED_STATES:
+        state_details[KEPT_PROVISIONAL_KEY] = True
+        proposal_rows.settle_adds_of(connection, item_id, now)
     event_log.append(connection, item_id, now, writer, EventKind.STATE_CHANGED, state_details)
     for kind, details in change_events.field_events(before, after, {"done_evidence", "start_actual", "due"}):
         event_log.append(connection, item_id, now, writer, kind, details)
