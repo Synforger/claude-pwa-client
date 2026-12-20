@@ -3935,6 +3935,27 @@ endpoints:
     implementation: backend/routes/agent_messages.py
 
   - method: GET
+    path: /agent-messages/peer-said/{message_id}
+    description: "別の機械の backend が、 自分に渡した連絡で運んだ人の発話を問い返す (= 受け取った側が、 発話をタブの会話へ書く前に確かめる)"
+    response:
+      type: object
+      properties:
+        message_id:         { type: string, description: "連絡の id (= relay の message_id)" }
+        to:                 { type: string, description: "宛先のタブ (= relay の to。 相手の名前を外した部分)" }
+        from_session:       { type: string, description: "送り主のタブの id (= relay の from_session)" }
+        text_sha256:        { type: string, description: "本文の UTF-8 の sha256 (= 小文字の hex)" }
+        operator_said_text: { type: string, description: "運んだ人の発話" }
+      required: [message_id, to, from_session, text_sha256, operator_said_text]
+    response_kind: json
+    auth: peer
+    caller: agent
+    invariants:
+      - "受けるのは config の agent_message_peers に書いた相手の接続元からの呼び出しだけ"
+      - "答えるのは、 その連絡をその相手に渡した時に書き留めた物だけ。 書いていない・別の相手に渡した・期限 (= 預かりの期限 72 時間 + 1 時間) を過ぎた・形の違う id は、 どれも 404 agent_message_said_unknown"
+      - "書き留めるのは、 連絡を相手へ打つ前と預ける前 (= 相手は連絡の答えを待つ間に問い返す)"
+    implementation: backend/routes/agent_messages.py
+
+  - method: GET
     path: /usage-cost
     description: "what the conversations of an account cost within a span of time, on this machine or on another one (= `tabs usage-cost`). Only a program on this machine may ask"
     request_query:

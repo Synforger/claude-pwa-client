@@ -1727,6 +1727,16 @@ class GetAgentMessagesTabsResponse(BaseModel):
     tabs: list[dict[str, Any]]
 
 
+class GetAgentMessagesPeerSaidMessageIdResponse(BaseModel):
+    """GET /agent-messages/peer-said/{message_id} response"""
+    model_config = ConfigDict(extra="forbid")
+    message_id: str  # 連絡の id (= relay の message_id)
+    to: str  # 宛先のタブ (= relay の to。 相手の名前を外した部分)
+    from_session: str  # 送り主のタブの id (= relay の from_session)
+    text_sha256: str  # 本文の UTF-8 の sha256 (= 小文字の hex)
+    operator_said_text: str  # 運んだ人の発話
+
+
 class GetUsageCostResponse(BaseModel):
     """GET /usage-cost response"""
     model_config = ConfigDict(extra="forbid")
@@ -2165,6 +2175,7 @@ CALLER_BY_DOOR: dict[tuple[str, str, str], str] = {
     ("main", "POST", "/deck/operator/items/{book}/reorder"): "operator",
     ("main", "POST", "/agent-messages/relayed"): "agent",
     ("main", "GET", "/agent-messages/tabs"): "agent",
+    ("main", "GET", "/agent-messages/peer-said/{message_id}"): "agent",
     ("main", "GET", "/usage-cost"): "agent",
     ("main", "GET", "/agent-messages/usage-cost"): "agent",
     ("main", "GET", "/agent-messages/local-tabs"): "agent",

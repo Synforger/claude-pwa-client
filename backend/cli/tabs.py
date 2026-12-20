@@ -512,7 +512,8 @@ OPERATOR_SAID_LEFT_OUT = {
     "refused": "宛先の境界の語か資料の写しに当たったため (本文は届きました)",
     "check_failed": "検査が判定できなかったため (本文は届きました)",
     "receiver_unknown": "宛先の会話がまだ始まっていないため (本文は届きました)",
-    "other_machine": "別の機械への連絡には付けません",
+    "other_machine": "相手の機械の backend がまだ操作者の発話を受け取れません (本文は届きました)",
+    "peer_not_trusted": "相手の機械が、 こちらの機械の操作者の発話を受け取らない設定です (本文は届きました)",
 }
 
 
@@ -540,6 +541,8 @@ def send(to: str, file: Path, operator_said: bool = False, hands_work: bool = Tr
     if status == 200 and isinstance(body, dict) and body.get("ok"):
         said = "操作者の発話つき" if body.get("operator_said") else "操作者の発話なし"
         if body.get("outbox"):
+            if body.get("operator_said_kept"):
+                said = "操作者の発話は相手が受けた時に判定します"
             print(f"預かりました: {body.get('to')} ({said}。 相手の機械が戻ったら届けます: {body.get('message')})")
         elif body.get("kept"):
             print(f"預かりました: {body.get('to')} ({said}。 宛先は口座の線で止まっています。 動ける口座ができた時に届けます)")

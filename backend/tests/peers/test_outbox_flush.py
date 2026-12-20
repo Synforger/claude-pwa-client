@@ -38,6 +38,37 @@ def test_the_kept_messages_go_oldest_first_and_each_is_deleted_when_it_arrives(h
     assert kept_ids() == []
 
 
+def test_the_operator_s_words_of_a_kept_message_go_again_with_it_and_an_old_entry_goes_without(home, far, sender):
+    keep({**kept_entry(A, kept_at=1_000), "operator_said_text": "take the new build"}, kept_entry(B, kept_at=2_000))
+    run(flush_peer("home"))
+    first, second = far.relayed
+    assert first["operator_said_text"] == "take the new build" and "operator_said_text" not in second
+    assert kept_ids() == []
+
+
+@pytest.mark.parametrize("answer, attributes, sentence", [
+    ({"operator_said": True}, 'operator_said="true"', "are in that tab's conversation"),
+    ({"operator_said": False, "operator_said_left_out": "peer_unverified"},
+     'operator_said="false" operator_said_left_out="peer_unverified"', "did not go in: peer_unverified"),
+    ({}, 'operator_said="false" operator_said_left_out="other_machine"', "did not go in: other_machine"),
+])
+def test_the_notice_of_a_kept_message_that_carried_words_says_whether_they_went_in_and_why_not(
+        home, far, sender, answer, attributes, sentence):
+    far.default = (200, {"ok": True, "delivered": True, **answer})
+    keep({**kept_entry(A), "operator_said_text": "take the new build"})
+    run(flush_peer("home"))
+    [(_, notice)] = sender
+    assert f'event="delivered" to="home:notes" {attributes}>' in notice and sentence in notice
+
+
+def test_the_notice_of_a_kept_message_that_carried_no_words_says_nothing_of_them(home, far, sender):
+    far.default = (200, {"ok": True, "delivered": True, "operator_said": False})
+    keep(kept_entry(A))
+    run(flush_peer("home"))
+    [(_, notice)] = sender
+    assert "operator_said" not in notice and "operator's words" not in notice
+
+
 def test_the_sender_is_told_for_each_message_that_arrived(home, far, sender):
     keep(kept_entry(A, kept_at=1_000), kept_entry(B, kept_at=2_000, to="plans"))
     run(flush_peer("home"))
