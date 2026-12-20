@@ -34,8 +34,14 @@ The checks live in the checkout (`Taskfile.yml` and `.tooling/`), and CI only ca
 then the client's own steps in `.githooks/pre-commit.repo` (flake8 for staged backend Python, ESLint for staged
 frontend files, the audit for state duplication in the frontend, and the iPhone usage descriptions). `task ci` runs
 the template's steps (template drift, test contracts, docs freshness, version drift), then `ci:repo` (lint, tests,
-contract drift). The end-to-end scenarios (`tests/e2e/`) are not part of `task ci`; run them when a change touches the screen or the
-send/receive path.
+contract drift). The end-to-end scenarios (`tests/e2e/`) are not part of `task ci`: they run when a version is cut, on
+the pull request from `develop` to `main` (`.github/workflows/e2e.yml`, the whole set in chromium and webkit on
+GitHub's machines). Pull requests to `develop`, merges and deploys do not wait for them. On the machine:
+
+- They are not run, with one exception: the head tab that mends a red run of that workflow runs the one scenario it
+  hit, behind the machine's heavy-run gate, with one browser and one worker:
+  `heavy-run --label e2e -- npx playwright test <spec> --project <one project> --workers 1` (in `tests/e2e/`).
+- A child tab never runs them. To see the screen, it takes one picture in a headless Chrome.
 
 - **Do not enable the hooks in the repo.** Git reads one `core.hooksPath`; setting it locally switches off the
   machine-wide guard that already runs `.githooks/`.
@@ -45,7 +51,7 @@ send/receive path.
   commit hook and CI refuse a hand edit of them: change them in the template and run `task template:sync`. The
   client's own values are in `.tooling/repo/`.
 - A false positive of the frontend audit is added to `.tooling/local-ci/audit-w2-residue-allowlist.txt`.
-- Run the end-to-end scenarios isolated: `run-backend.mjs` forces its own tmux socket (`CPC_TMUX_SOCKET`, `cpc-e2e`
+- The end-to-end scenarios run isolated: `run-backend.mjs` forces its own tmux socket (`CPC_TMUX_SOCKET`, `cpc-e2e`
   by default). Never bypass it: tmux's namespace is global to the user, and a test backend would take the
   operator's real sessions for leftovers and kill them.
 
