@@ -13,6 +13,10 @@
   .deck-gantt-chart { --gantt-title: 224px; }
   .deck-gantt-guide { width: 8px; }
 }
+/* A narrow view with no title column (GanttView.jsx; the operator's "show the table" brings the column back): the days take the whole width and each row's title stands
+   in them, beside its bar. */
+.deck-gantt-chart.deck-gantt-chart-inline { --gantt-title: 0px; }
+.deck-gantt-chart-inline .deck-gantt-axis, .deck-gantt-chart-inline .deck-gantt-row { grid-template-columns: minmax(0, 1fr); }
 .deck-gantt-axis, .deck-gantt-row { display: grid; grid-template-columns: var(--gantt-title) minmax(0, 1fr); }
 .deck-gantt-row { height: var(--gantt-row); box-sizing: border-box; border-top: 1px solid var(--border, #333); background: var(--surface, #202024); }
 .deck-gantt-row-goal { background: #2a2617; }
@@ -136,3 +140,16 @@
 .deck-gantt-link-broken .deck-gantt-link-line { stroke-width: 2.5; stroke-dasharray: 6 3; }
 .deck-gantt-link-badge circle { fill: #f4f6f8; stroke: #202024; stroke-width: 1; }
 .deck-gantt-link-badge text { fill: #202024; font-size: 10px; font-weight: 800; }
+
+/* The title beside a bar: to its right from the day after the bar's last (`--at`), or to its left, ending at the bar's first day, in the right half of the days. It is as long as
+   its words (a title is cut at a length that leaves the days their room) with the tag of the row after it, and it moves with the bar as the days scroll. */
+.deck-gantt-inline { grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0; width: max-content; font-size: 12px; white-space: nowrap; }
+.deck-gantt-inline-after { grid-column: calc(var(--at) + 2) / span 1; justify-self: start; margin-left: 6px; }
+.deck-gantt-inline-before { grid-column: 1 / calc(var(--at) + 1); justify-self: end; max-width: 100%; margin-right: 6px; }
+.deck-gantt-inline-edge-before { margin-left: 16px; }
+.deck-gantt-inline-edge-after { margin-right: 16px; }
+.deck-gantt-title.deck-gantt-title-inline { position: static; z-index: auto; flex: 0 1 auto; padding: 0; overflow: visible; background: none; }
+.deck-gantt-inline .deck-gantt-title-text {
+  display: block; max-width: 12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: normal; -webkit-line-clamp: unset;
+}
+.deck-gantt-inline .deck-gantt-tag { position: static; grid-column: auto; flex: none; margin: 0; max-width: none; }
