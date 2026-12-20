@@ -9,12 +9,19 @@ import { ganttChart } from './ganttData.js'
 import { barDaysText } from './ganttLabel.js'
 import GanttWidth from './GanttWidth.jsx'
 import { useIsNarrow, useTableChoice } from './ganttNarrow.js'
+import { ganttFitRatios, TITLE_NARROW_PX, TITLE_PX } from './ganttZoom.js'
 import { DEFAULT_WIDTH } from './ganttRange.js'
 import { useFolds } from './foldState.js'
 import { useBoard } from './useBoard.js'
 import { useTaskRows } from './useTaskRows.js'
+import { useZoom } from './useZoom.js'
+import { roomUnder } from './zoomRoom.js'
+import ZoomButtons from './ZoomButtons.jsx'
 import './Board.css'
 import './Gantt.css'
+
+// The frame's border (a line each side) is not room.
+const BORDER_PX = 2
 
 export default function GanttView() {
   const t = useT()
@@ -23,6 +30,8 @@ export default function GanttView() {
   const { pressed, toggle } = useFolds()
   const [width, setWidth] = useState(DEFAULT_WIDTH)
   const ref = useRef(null)
+  const scrollRef = useRef(null)
+  const zoom = useZoom('gantt', ref, { scrollerRef: scrollRef })
   const narrow = useIsNarrow(ref)
   const [tableChosen, setTableChosen] = useTableChoice()
   // A narrow view with no title column writes each title beside its bar; the operator's "show the table" brings the column back.
@@ -37,8 +46,18 @@ export default function GanttView() {
   const pickedDays = picked ? barDaysText(picked, today, t) : ''
   const hasRows = allBooks.some((book) => book.items.length > 0)
 
+  // "Fit": the zoom at which every day and every row stand in the view (the room the view has under the bar over the chart, against what the chart takes at zoom 1).
+  const fit = () => {
+    const view = ref.current?.closest('.deck-view')
+    const scroll = scrollRef.current
+    if (!view || !scroll || !chart) return
+    const height = roomUnder(view, ref.current, ref.current.querySelector('.deck-gantt-head')) - BORDER_PX
+    const titlePx = inline ? 0 : narrow ? TITLE_NARROW_PX : TITLE_PX
+    zoom.fitTo(ganttFitRatios({ width: scroll.clientWidth - BORDER_PX, height, days: chart.range.days.length, dayPx: chart.range.dayPx, titlePx, rows: chart.rows.length }))
+  }
+
   return (
-    <div ref={ref} className="deck-pane deck-pane-board deck-list deck-gantt" data-testid="deck-gantt">
+    <div ref={ref} className="deck-pane deck-pane-board deck-list deck-gantt deck-zoomable" data-testid="deck-gantt">
       {readFailure && (
         <div className="deck-read-failure" role="alert" data-testid="deck-read-failure">
           <span>{t('deck.read_failed')}</span>
@@ -63,9 +82,10 @@ export default function GanttView() {
               </button>
             )}
             <GanttWidth width={width} onWidth={setWidth} t={t} />
+            <ZoomButtons screen="gantt" zoom={zoom} onFit={fit} t={t} />
           </div>
-          <div className="deck-gantt-scroll" data-testid="deck-gantt-scroll">
-            <GanttChart chart={chart} inline={inline} today={today} toggle={toggle} pickedKey={pickedKey} onPick={pickRow} t={t} />
+          <div className="deck-gantt-scroll" data-testid="deck-gantt-scroll" ref={scrollRef}>
+            <GanttChart chart={chart} zoom={zoom.zoom} inline={inline} today={today} toggle={toggle} pickedKey={pickedKey} onPick={pickRow} t={t} />
           </div>
         </>
       )}

@@ -12,6 +12,8 @@ import { dayKey } from './calendarRows.js'
 import { eventContent } from './eventContent.js'
 import { pressEvent } from './eventPress.js'
 import { fitWeekSize, showToday } from './weekDayWidth.js'
+import { settleWeekZoom } from './weekZoom.js'
+import { ZOOM_VAR } from './useZoom.js'
 
 const FIRST_HOUR = '07:00:00'
 const LAST_HOUR = '22:00:00'
@@ -22,9 +24,12 @@ const DAY_MAX_EVENTS = 3
 // The head of a day of the week: the weekday and the date in a few letters, so that seven of them stand in the width of a phone.
 const WEEK_HEADER = { weekday: 'short', day: 'numeric' }
 
-/** @param {{ events: object[], range: { start: Date, end: Date }, oneDay?: boolean, onDay: (day: string) => void, onReload?: () => void }} props
-    `events` are in FullCalendar's form; with `onReload` a ⟳ button stands in the toolbar; `oneDay` draws the single day of the today view. */
-export default function WeekGrid({ events, range, oneDay = false, onDay, onReload }) {
+/** @param {{ events: object[], range: { start: Date, end: Date }, oneDay?: boolean, zoom?: number, onDay: (day: string) => void, onReload?: () => void, onFitted?: () => void, onSettled?: () => void }} props
+    `events` are in FullCalendar's form; with `onReload` a ⟳ button stands in the toolbar; `oneDay` draws the single day of the today view.
+    `zoom` is the number the screen's zoom last settled at (the size of the grid itself is the CSS variable `--deck-zoom` of the grid's wrapper, which moves with the fingers; the number is
+    what makes FullCalendar measure again); `onFitted` is told each time the size that fits the titles is found, which is what the words of the zoom's detail are counted against;
+    `onSettled` is told each time the grid has been drawn at a zoom. */
+export default function WeekGrid({ events, range, oneDay = false, zoom = 1, onDay, onReload, onFitted, onSettled }) {
   const t = useT()
   const { lang } = useSyncExternalStore(subscribe, getSnapshot)
   const hostRef = useRef(null)
@@ -32,10 +37,16 @@ export default function WeekGrid({ events, range, oneDay = false, onDay, onReloa
   // The latest reload, so that the button need not rebuild the grid when the caller's function changes.
   const reloadRef = useRef(onReload)
   const dayRef = useRef(onDay)
+  const fittedRef = useRef(onFitted)
+  const settledRef = useRef(onSettled)
+  // what the zoom effect (below) calls: it belongs to the calendar of the effect that makes it, and stands still while the grid is fitted or the zoom is being drawn
+  const zoomRef = useRef(null)
   useEffect(() => {
     reloadRef.current = onReload
     dayRef.current = onDay
-  }, [onReload, onDay])
+    fittedRef.current = onFitted
+    settledRef.current = onSettled
+  }, [onReload, onDay, onFitted, onSettled])
   const hasReload = !!onReload
   // numbers, so that reading the same range again keeps the view the operator chose
   const from = range.start.getTime()
@@ -49,6 +60,8 @@ export default function WeekGrid({ events, range, oneDay = false, onDay, onReloa
     let fitCount = 0
     let isFitting = false
     let todayShown = false
+    let zoomCount = 0
+    let isZooming = false
     let frame = 0
     const refit = () => {
       cancelAnimationFrame(frame)
@@ -58,18 +71,36 @@ export default function WeekGrid({ events, range, oneDay = false, onDay, onReloa
         isFitting = true
         host.dataset.weekFit = 'fitting'
         const startedAt = performance.now()
+        // the titles are fitted at zoom 1 (the sizes found are the ones the zoom multiplies), and the zoom is put back once they are
+        host.style.setProperty(ZOOM_VAR, '1')
         await fitWeekSize(calendar, host, () => mine !== fitCount)
         if (mine !== fitCount) return
+        host.style.removeProperty(ZOOM_VAR)
         isFitting = false
         if (!todayShown) showToday(host)
         todayShown = true
         host.dataset.weekFitMs = String(Math.round(performance.now() - startedAt))
+        fittedRef.current?.()
+        // the grid is drawn at the zoom before it is said to be fitted (it stays out of sight till then), so that whoever waits for "fitted" reads a grid that is at rest
+        await drawZoom()
+        if (mine !== fitCount) return
         host.dataset.weekFit = 'fitted'
       })
     }
+    // Draw the grid at the zoom its wrapper has now (a no-op at 1 before anything was fitted: the fit has drawn it).
+    const drawZoom = async () => {
+      zoomCount += 1
+      const mine = zoomCount
+      isZooming = true
+      await settleWeekZoom(calendar, host, () => mine !== zoomCount || isFitting)
+      if (mine !== zoomCount) return
+      isZooming = false
+      settledRef.current?.()
+    }
+    zoomRef.current = () => { if (oneDay || host.dataset.weekFit === 'fitted') drawZoom() }
     // The boxes of the events are drawn, and placed in time, after the events are given: look at the events' own place in the grid.
     const boxesWatch = new MutationObserver((records) => {
-      if (!isFitting && records.some((record) => record.target.closest?.('.fc-timegrid-col-events'))) refit()
+      if (!isFitting && !isZooming && records.some((record) => record.target.closest?.('.fc-timegrid-col-events'))) refit()
     })
     let hostWidth = host.clientWidth
     let hostHeight = host.clientHeight
@@ -78,7 +109,8 @@ export default function WeekGrid({ events, range, oneDay = false, onDay, onReloa
       if (host.clientWidth === hostWidth && host.clientHeight === hostHeight) return
       hostWidth = host.clientWidth
       hostHeight = host.clientHeight
-      refit()
+      // the frame of a week with the tasks under it follows the zoom (weekZoom.js), which is not a new screen to fit the titles to
+      if (!isZooming) refit()
     })
     if (!oneDay) {
       sizeWatch?.observe(host)
@@ -110,12 +142,22 @@ export default function WeekGrid({ events, range, oneDay = false, onDay, onReloa
     calendarRef.current = calendar
     return () => {
       fitCount += 1
+      zoomCount += 1
+      zoomRef.current = null
       cancelAnimationFrame(frame)
       sizeWatch?.disconnect()
       boxesWatch.disconnect()
       calendar.destroy()
     }
   }, [lang, t, from, to, oneDay, hasReload])
+
+  // A zoom that has settled: FullCalendar measures the grid again at the new sizes.
+  const drawnRef = useRef(zoom)
+  useEffect(() => {
+    if (drawnRef.current === zoom) return
+    drawnRef.current = zoom
+    zoomRef.current?.()
+  }, [zoom])
 
   useEffect(() => {
     calendarRef.current.removeAllEventSources()

@@ -339,11 +339,10 @@ describe('the width', () => {
     expect(barOf('Write').getAttribute('data-from')).toBe('24')
   })
 
-  it('stands alone in a row at the right, above the chart, with no heading of its own (the bar of the seat names the view)', async () => {
+  it('stands in a row at the right, above the chart, with the zoom beside it and no heading of its own (the bar of the seat names the view)', async () => {
     await show()
     const head = screen.getByTestId('deck-gantt-head')
-    expect(head.children).toHaveLength(1)
-    expect(head.firstElementChild).toBe(screen.getByTestId('deck-gantt-width'))
+    expect([...head.children]).toEqual([screen.getByTestId('deck-gantt-width'), screen.getByTestId('deck-zoom')])
     expect(head.nextElementSibling).toBe(screen.getByTestId('deck-gantt-scroll'))
   })
 

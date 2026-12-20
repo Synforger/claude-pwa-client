@@ -6,11 +6,11 @@
 .deck-gantt-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px 10px; }
 .deck-gantt-scroll { overflow-x: auto; background: var(--surface, #202024); border: 1px solid var(--border, #333); border-radius: 8px; }
 .deck-gantt-chart {
-  --gantt-title: 268px;
+  --gantt-title: max(44px, calc(268px * var(--deck-zoom, 1)));
   min-width: calc(var(--gantt-title) + var(--gantt-days) * var(--gantt-day));
 }
 @container (max-width: 680px) {
-  .deck-gantt-chart { --gantt-title: 224px; }
+  .deck-gantt-chart { --gantt-title: max(44px, calc(224px * var(--deck-zoom, 1))); }
   .deck-gantt-guide { width: 8px; }
 }
 /* A narrow view with no title column (GanttView.jsx; the operator's "show the table" brings the column back): the days take the whole width and each row's title stands
@@ -26,11 +26,11 @@
 
 .deck-gantt-title {
   position: sticky; left: 0; z-index: 3; display: flex; align-items: center; gap: 4px; min-width: 0; box-sizing: border-box; padding: 0 8px 0 0;
-  background: inherit; font-size: 12px; white-space: nowrap; overflow: hidden;
+  background: inherit; font-size: max(6px, calc(12px * var(--deck-zoom, 1))); white-space: nowrap; overflow: hidden;
 }
 .deck-gantt-axis .deck-gantt-title { background: var(--surface, #202024); }
 /* The lines at the left, one for each level down to the row's own, in that level's colour as the list's rows have theirs. */
-.deck-gantt-guide { flex: none; align-self: stretch; width: 12px; box-sizing: border-box; border-left: 3px solid var(--deck-level-task); }
+.deck-gantt-guide { flex: none; align-self: stretch; width: max(3px, calc(12px * var(--deck-zoom, 1))); box-sizing: border-box; border-left: 3px solid var(--deck-level-task); }
 .deck-gantt-guide-goal { border-left-color: var(--deck-level-goal); }
 .deck-gantt-guide-project { border-left-color: var(--deck-level-project); }
 .deck-gantt-guide-task { border-left-color: var(--deck-level-task); }
@@ -47,7 +47,7 @@
    so that the titles of rows that begin alike ("depends: B", "depends: C") can be told from each other. */
 @container (max-width: 680px) {
   .deck-gantt-title-text {
-    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: 11px; line-height: 13px;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; font-size: max(6px, calc(11px * var(--deck-zoom, 1))); line-height: max(7px, calc(13px * var(--deck-zoom, 1)));
   }
 }
 /* The whole title and the days of the row the operator pressed, in the line over the chart where the width is chosen. */
@@ -73,28 +73,28 @@
   background-image: linear-gradient(var(--accent), var(--accent)); background-repeat: no-repeat; background-size: 2px 100%;
   background-position: calc((var(--gantt-today) + .5) / var(--gantt-days) * 100%) 0;
 }
-.deck-gantt-days { align-items: stretch; height: 24px; overflow: hidden; }
+.deck-gantt-days { align-items: stretch; height: max(10px, calc(24px * var(--deck-zoom, 1))); overflow: hidden; }
 /* Every day stands in the first row at its own column, and the day that carries a date is as wide as the days up to the next date, so the date has the room
    it is written in and what is wider than that is cut at the next date (the markup gives each day its column). */
 .deck-gantt-days > .deck-gantt-day { grid-row: 1; min-width: 0; overflow: hidden; border-left: 1px solid transparent; }
 .deck-gantt-day-tick { border-left-color: var(--border, #333); }
-.deck-gantt-day-label { display: block; padding: 5px 0 0 3px; font-size: 10px; line-height: 14px; color: var(--dim, #8a8f98); white-space: nowrap; }
+.deck-gantt-day-label { display: block; padding: calc(5px * var(--deck-zoom, 1)) 0 0 3px; font-size: max(6px, calc(10px * var(--deck-zoom, 1))); line-height: max(7px, calc(14px * var(--deck-zoom, 1))); color: var(--dim, #8a8f98); white-space: nowrap; }
 
 /* A bar is always filled in its level's colour, from its start to its due day; the state is the mark at the head of the title. A row open and
    past its day has a red ring. */
 .deck-gantt-bar {
-  grid-row: 1; grid-column: calc(var(--from) + 1) / span var(--span); height: 14px; box-sizing: border-box; border: 2px solid var(--gantt-ink);
+  grid-row: 1; grid-column: calc(var(--from) + 1) / span var(--span); height: max(3px, calc(14px * var(--deck-zoom, 1))); box-sizing: border-box; border: max(1px, calc(2px * var(--deck-zoom, 1))) solid var(--gantt-ink);
   border-radius: 4px; background: var(--gantt-ink);
 }
 /* A cancelled row (shown when done and cancelled rows are asked for) is the one pale bar. */
 .deck-gantt-bar-cancelled { opacity: .35; }
 .deck-gantt-bar-late { border-color: #e5534b; }
-.deck-gantt-bar-point { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: 12px; height: 12px; border-radius: 50%; }
+.deck-gantt-bar-point { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: max(3px, calc(12px * var(--deck-zoom, 1))); height: max(3px, calc(12px * var(--deck-zoom, 1))); border-radius: 50%; }
 /* A row with a due day and no start is a diamond on that day, as high as a bar; a late one has the red ring a bar has. */
-.deck-gantt-bar-diamond { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: 11px; height: 11px; border-width: 2px; border-radius: 2px; transform: rotate(45deg); }
+.deck-gantt-bar-diamond { grid-column: calc(var(--from) + 1) / span 1; justify-self: center; width: max(3px, calc(11px * var(--deck-zoom, 1))); height: max(3px, calc(11px * var(--deck-zoom, 1))); border-width: max(1px, calc(2px * var(--deck-zoom, 1))); border-radius: 2px; transform: rotate(45deg); }
 /* A row with a start and no due day is a bar that fades away to the right (its end is not decided): the first 3 px are solid, where it starts. */
 .deck-gantt-bar-open {
-  height: 10px; border: 0; border-radius: 3px 0 0 3px;
+  height: max(2px, calc(10px * var(--deck-zoom, 1))); border: 0; border-radius: 3px 0 0 3px;
   -webkit-mask-image: linear-gradient(90deg, #000 0, #000 3px, rgba(0, 0, 0, .5) 3px, transparent 100%);
   mask-image: linear-gradient(90deg, #000 0, #000 3px, rgba(0, 0, 0, .5) 3px, transparent 100%);
 }
@@ -102,23 +102,23 @@
 .deck-gantt-bar-cut-before { margin-left: min(14px, calc(100% - 4px)); border-top-left-radius: 0; border-bottom-left-radius: 0; }
 .deck-gantt-bar-cut-after { margin-right: min(14px, calc(100% - 4px)); border-top-right-radius: 0; border-bottom-right-radius: 0; }
 /* A goal's or a project's bar: a thin one that sums up the rows under it, with a cap at each end where it really ends. */
-.deck-gantt-bar-sum { position: relative; height: 6px; border: 0; border-radius: 0; background: var(--gantt-ink); }
-.deck-gantt-bar-sum::before, .deck-gantt-bar-sum::after { content: ''; position: absolute; top: -3px; width: 2px; height: 12px; background: var(--gantt-ink); }
+.deck-gantt-bar-sum { position: relative; height: max(2px, calc(6px * var(--deck-zoom, 1))); border: 0; border-radius: 0; background: var(--gantt-ink); }
+.deck-gantt-bar-sum::before, .deck-gantt-bar-sum::after { content: ''; position: absolute; top: calc(-3px * var(--deck-zoom, 1)); width: max(1px, calc(2px * var(--deck-zoom, 1))); height: max(4px, calc(12px * var(--deck-zoom, 1))); background: var(--gantt-ink); }
 .deck-gantt-bar-sum::before { left: 0; }
 .deck-gantt-bar-sum::after { right: 0; }
 .deck-gantt-bar-sum.deck-gantt-bar-cut-before::before, .deck-gantt-bar-sum.deck-gantt-bar-cut-after::after { display: none; }
-.deck-gantt-edge { grid-row: 1; font-size: 12px; line-height: 16px; color: var(--gantt-ink); }
+.deck-gantt-edge { grid-row: 1; font-size: max(6px, calc(12px * var(--deck-zoom, 1))); line-height: max(7px, calc(16px * var(--deck-zoom, 1))); color: var(--gantt-ink); }
 .deck-gantt-edge-before { grid-column: 1; justify-self: start; padding-left: 3px; }
 .deck-gantt-edge-after { grid-column: -2; justify-self: end; padding-right: 3px; }
 /* The arrow of a cut bar stands in the track's first or last column, where the bar's cut end is, as the arrow of a row wholly outside does. */
-.deck-gantt-cut { grid-row: 1; font-size: 12px; line-height: 16px; color: var(--gantt-ink); white-space: nowrap; }
+.deck-gantt-cut { grid-row: 1; font-size: max(6px, calc(12px * var(--deck-zoom, 1))); line-height: max(7px, calc(16px * var(--deck-zoom, 1))); color: var(--gantt-ink); white-space: nowrap; }
 .deck-gantt-cut-before { grid-column: 1; justify-self: start; padding-left: 2px; }
 .deck-gantt-cut-after { grid-column: -2; justify-self: end; padding-right: 2px; }
 /* The small tag beside a shape that does not say its days by itself (a due day only, a start day only, one day): to its right, or to its left in the right half of the
    days where there is no room. A row of no day has no shape: its tag stands at the head of the days and stays there as they scroll. */
 .deck-gantt-tag {
   grid-row: 1; min-width: 0; overflow: hidden; padding: 1px 6px; border: 1px solid var(--border, #333); border-radius: 8px; box-sizing: border-box;
-  background: var(--surface, #202024); color: var(--dim, #8a8f98); font-size: 10px; line-height: 14px; white-space: nowrap; text-overflow: ellipsis;
+  background: var(--surface, #202024); color: var(--dim, #8a8f98); font-size: max(6px, calc(10px * var(--deck-zoom, 1))); line-height: max(7px, calc(14px * var(--deck-zoom, 1))); white-space: nowrap; text-overflow: ellipsis;
 }
 .deck-gantt-tag-after { grid-column: calc(var(--at) + 2) / -1; justify-self: start; margin-left: 6px; }
 .deck-gantt-tag-before { grid-column: 1 / calc(var(--at) + 1); justify-self: end; margin-right: 6px; }
@@ -126,7 +126,7 @@
 /* The flag line of a deadline: a line as tall as the row at the middle of the day, the flag at its top. */
 .deck-gantt-deadline {
   grid-row: 1; grid-column: calc(var(--at) + 1) / span 1; justify-self: center; align-self: stretch; width: 0;
-  border-left: 2px solid #e5534b; color: #e5534b; font-size: 12px; line-height: 12px; white-space: nowrap;
+  border-left: max(1px, calc(2px * var(--deck-zoom, 1))) solid #e5534b; color: #e5534b; font-size: max(6px, calc(12px * var(--deck-zoom, 1))); line-height: max(6px, calc(12px * var(--deck-zoom, 1))); white-space: nowrap;
 }
 
 .deck-gantt-body { position: relative; }
@@ -143,13 +143,27 @@
 
 /* The title beside a bar: to its right from the day after the bar's last (`--at`), or to its left, ending at the bar's first day, in the right half of the days. It is as long as
    its words (a title is cut at a length that leaves the days their room) with the tag of the row after it, and it moves with the bar as the days scroll. */
-.deck-gantt-inline { grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0; width: max-content; font-size: 12px; white-space: nowrap; }
+.deck-gantt-inline { grid-row: 1; display: flex; align-items: center; gap: 6px; min-width: 0; width: max-content; font-size: max(6px, calc(12px * var(--deck-zoom, 1))); white-space: nowrap; }
 .deck-gantt-inline-after { grid-column: calc(var(--at) + 2) / span 1; justify-self: start; margin-left: 6px; }
 .deck-gantt-inline-before { grid-column: 1 / calc(var(--at) + 1); justify-self: end; max-width: 100%; margin-right: 6px; }
 .deck-gantt-inline-edge-before { margin-left: 16px; }
 .deck-gantt-inline-edge-after { margin-right: 16px; }
 .deck-gantt-title.deck-gantt-title-inline { position: static; z-index: auto; flex: 0 1 auto; padding: 0; overflow: visible; background: none; }
 .deck-gantt-inline .deck-gantt-title-text {
-  display: block; max-width: 12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 12px; line-height: normal; -webkit-line-clamp: unset;
+  display: block; max-width: 12em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: max(6px, calc(12px * var(--deck-zoom, 1))); line-height: normal; -webkit-line-clamp: unset;
 }
 .deck-gantt-inline .deck-gantt-tag { position: static; grid-column: auto; flex: none; margin: 0; max-width: none; }
+
+/* The zoom (`useZoom.js` writes `--deck-zoom` and `data-zoom-detail` on the view): the sizes above are the ones of zoom 1 times it, with a floor under each so that a mark is never
+   lost; the row's height is the one number the JS draws the links' lines from too (`--gantt-row`, GanttChart.jsx). A title is cut where it does not fit, to "…" at the least, and
+   a press on it opens the row's sheet as at any zoom. Where the words are too small for the eye ("dots") the dates over the days, the tags and the arrows are left out: the bars,
+   the flag lines and the lines of dependence are what is read. */
+.deck-gantt[data-zoom-detail="dots"] .deck-gantt-day-label,
+.deck-gantt[data-zoom-detail="dots"] .deck-gantt-tag,
+.deck-gantt[data-zoom-detail="dots"] .deck-gantt-edge,
+.deck-gantt[data-zoom-detail="dots"] .deck-gantt-cut { display: none; }
+.deck-gantt[data-zoom-detail="dots"] .deck-gantt-title .deck-gantt-state,
+.deck-gantt[data-zoom-detail="dots"] .deck-gantt-title .deck-you { display: none; }
+.deck-gantt[data-zoom-detail="compact"] .deck-gantt-title .deck-you { display: none; }
+/* The name tag of a level in a row's title is drawn at the zoom as well, so that it stays inside its row. */
+.deck-gantt-title .deck-level { font-size: max(5px, calc(10px * var(--deck-zoom, 1))); padding: 0 max(2px, calc(6px * var(--deck-zoom, 1))); line-height: 1.3; }
