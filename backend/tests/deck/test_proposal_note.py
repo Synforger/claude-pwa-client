@@ -9,7 +9,7 @@ from backend.deck.vocabulary import NoticeKind
 from backend.tests.deck.deck_env import deck_env, made_before_the_rule, make_tree, wait_for  # noqa: F401
 
 SUMMARY = "puts the map screen under the project"
-TEXTS = {"reason": "the map is missing", "summary": SUMMARY, "context": "the operator: we need a map"}
+TEXTS = {"reason": "the map is missing", "summary": SUMMARY, "context": "the operator: we need a map", "since_last": "last", "now_state": "now", "if_passed": "then"}
 NOTE = "go, but keep the legend small"
 
 

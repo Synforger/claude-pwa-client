@@ -1196,7 +1196,11 @@ class PostDeckItemsBookItemAskRequest(BaseModel):
     recommendation: str
     candidates: list[str]
     due: str  # YYYY-MM-DD, the day the answer is due; written to `question_due`, the task's own due does not move
-    conclusion: Optional[str] = None
+    conclusion: Optional[str] = None  # why the recommendation: the reason the operator reads beside it; a question is refused without it (`missing_field:conclusion`)
+    since_last: Optional[str] = None  # what happened since the operator last touched the question and why it is asked again now (1 to 3 lines); a question is refused without it (`missing_field:since_last`)
+    now_state: Optional[str] = None  # how things stand now, in words the operator reads; a question is refused without it (`missing_field:now_state`)
+    outcomes: Optional[list[str]] = None  # for each candidate, in the same number and order as `candidates`, what the operator would see happen if they chose it; a question is refused without them (`missing_field:outcomes`)
+    rewrite: Optional[bool] = None  # true writes again a question the task asks now (= `tabs deck ask --rewrite`), by the tab that asked it, its tier or the operator, with the answer still waiting; a task that asks none is refused `not_asking`
     needs_human: Optional[bool] = None  # true makes it a question only a human answers (= `--box3`: money, what reaches others, the guard's yes, the operator's keys)
     at: Optional[str] = None
 
@@ -1251,6 +1255,9 @@ class PostDeckProposalsBookRowsRequest(BaseModel):
     reason: Optional[str] = None  # one line that says why; it replaces the reason the bundle held; a new bundle is refused without it (`proposal_reason_missing`)
     summary: Optional[str] = None  # one sentence that says what the proposal does; a new bundle is refused without it (`proposal_summary_missing`)
     context: Optional[str] = None  # the gist of the conversation the proposal came out of (the operator's words quoted, else why the tab saw it was needed); a new bundle is refused without it (`proposal_context_missing`)
+    since_last: Optional[str] = None  # what happened since the operator last touched this matter and why the proposal comes now (1 to 3 lines); a new bundle is refused without it (`proposal_since_last_missing`)
+    now_state: Optional[str] = None  # how things stand now, in words the operator reads; a new bundle is refused without it (`proposal_now_state_missing`)
+    if_passed: Optional[str] = None  # what the operator would see happen if they pass it, in one sentence; a new bundle is refused without it (`proposal_if_passed_missing`)
     fields: dict[str, Any]  # the fields of the row, as of `POST /deck/items`; its state is provisional whatever is given
     at: Optional[str] = None
 
@@ -1273,6 +1280,9 @@ class PostDeckProposalsBookChangesRequest(BaseModel):
     reason: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
     summary: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
     context: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
+    since_last: Optional[str] = None  # what happened since the operator last touched this matter and why the proposal comes now (1 to 3 lines); a new bundle is refused without it (`proposal_since_last_missing`)
+    now_state: Optional[str] = None  # how things stand now, in words the operator reads; a new bundle is refused without it (`proposal_now_state_missing`)
+    if_passed: Optional[str] = None  # what the operator would see happen if they pass it, in one sentence; a new bundle is refused without it (`proposal_if_passed_missing`)
     at: Optional[str] = None
 
 
@@ -1293,6 +1303,9 @@ class PostDeckProposalsBookProvisionalRequest(BaseModel):
     reason: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
     summary: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
     context: Optional[str] = None  # as of `POST /deck/proposals/{book}/rows`; a new bundle is refused without it
+    since_last: Optional[str] = None  # what happened since the operator last touched this matter and why the proposal comes now (1 to 3 lines); a new bundle is refused without it (`proposal_since_last_missing`)
+    now_state: Optional[str] = None  # how things stand now, in words the operator reads; a new bundle is refused without it (`proposal_now_state_missing`)
+    if_passed: Optional[str] = None  # what the operator would see happen if they pass it, in one sentence; a new bundle is refused without it (`proposal_if_passed_missing`)
     operator_said: Optional[bool] = None  # write on the operator's own words: the backend reads what the operator last typed in the tab's conversation (`no_operator_words` when it holds none)
     operator_quote: Optional[str] = None  # write on the operator's own words that the tab quotes: the backend looks for the quote in the conversation (`operator_quote_not_found` when it is not there)
     at: Optional[str] = None

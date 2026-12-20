@@ -22,6 +22,7 @@ def row_json(book: str, item: Item, labels: Sequence[str] = (), marks: Sequence[
         if isinstance(value, Enum):
             values[name] = value.value
     values["candidates"] = list(item.candidates)
+    values["outcomes"] = list(item.outcomes)
     return {**values, "book": book, "labels": list(labels), "marks": [mark.value for mark in marks], "rank": rank,
             "done_at": done_at}
 

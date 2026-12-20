@@ -15,12 +15,12 @@ from backend.deck.notice import NOTE_BREAK, Notice
 from backend.deck.proposal import EntryKind, Proposal, ProposalEntry, ProposalWords
 from backend.deck.refused import Refused
 from backend.deck.rules.proposal_rules import (BACK_TO, CANCEL, CHANGE_FIELDS, back_to_of, change_problems, changes_left, default_name, entry_is_live,
-                                               is_proposer, missing_words, one_line)
+                                               is_proposer, one_line, word_problems)
 from backend.deck.rules.question_rules import holds_asked_question
 from backend.deck.rules.confirm_rules import confirm_problems, open_below_problems
 from backend.deck.rules.state_moves import back_holder, back_problems
 from backend.deck.service import item_service
-from backend.deck.service.proposal_attach import proposal_of
+from backend.deck.service.proposal_attach import proposal_of, words_of
 from backend.deck.store import event_log, item_rows, proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import EventKind, NoticeKind, State, WriterKind
@@ -93,7 +93,7 @@ def put_back(database: DeckDatabase, writer: Writer, item_ids: Sequence[int], *,
         chosen = (proposal or "").strip() or default_name(now)
         lacking = []
         if any(proposal_rows.find_proposal(connection, writer.id if holder == (writer.tier or "") else holder, holder, chosen) is None for holder in moving):
-            lacking = missing_words(one_line(given.summary), one_line(given.reason), (given.context or "").strip())
+            lacking = word_problems(words_of(given), new_bundle=True)
         if faults or lacking:
             raise Refused([*faults, *lacking], faults)
         bundles: list[Proposal] = []

@@ -15,12 +15,12 @@ from backend.deck.service.item_insert import insert_with_record
 from backend.deck.store import proposal_rows
 from backend.deck.store.deck_database import DeckDatabase
 from backend.deck.vocabulary import EventKind, State
-from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, operator_subtask, project, tab, task
+from backend.tests.deck.builders import ESTIMATES, HUMAN, asked_form, build_tree, operator_subtask, project, tab, task
 
 ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")
 SAID = ALPHA.with_operator_said("put them all back to provisional")
-WORDS = ProposalWords("the operator wants to look at each", "puts the rows back to provisional", "the operator: put them all back")
+WORDS = ProposalWords("the operator wants to look at each", "puts the rows back to provisional", "the operator: put them all back", "last", "now", "then")
 
 
 def row(database: DeckDatabase, item_id: int) -> Item:
@@ -157,12 +157,13 @@ def test_a_row_that_is_provisional_already_is_left_and_told_and_a_standing_row_i
     assert (again.moved, again.already, again.proposal) == ((), (number,), None) and first.moved == (number,)
 
 
-def test_a_new_bundle_needs_its_three_texts_and_a_bundle_that_is_there_needs_none(database: DeckDatabase) -> None:
+def test_a_new_bundle_needs_its_six_texts_and_a_bundle_that_is_there_needs_none(database: DeckDatabase) -> None:
     ids = build_tree(database)
     first, second = made(database, ids, State.TODO), made(database, ids, State.TODO)
     with pytest.raises(Refused) as caught:
         back(database, [first], words=None)
-    assert set(caught.value.codes) == {"proposal_summary_missing", "proposal_reason_missing", "proposal_context_missing"}
+    assert set(caught.value.codes) == {"proposal_summary_missing", "proposal_reason_missing", "proposal_context_missing", "proposal_since_last_missing",
+                                    "proposal_now_state_missing", "proposal_if_passed_missing"}
     opened = back(database, [first]).proposal
     assert back(database, [second], words=None).proposal == opened
 
@@ -247,9 +248,9 @@ def test_a_request_assigned_to_the_operator_goes_back_and_confirming_it_writes_b
 def test_only_a_task_asked_with_ask_stays_on_the_operators_turn_and_a_row_that_only_waits_for_the_operators_hand_goes_back(database: DeckDatabase) -> None:
     ids = build_tree(database)
     asked = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="asked", **ESTIMATES)).id or 0
-    question_service.ask_item(database, ALPHA, asked, question="Which?", recommendation="A", candidates=["A", "B"], due="2026-12-24")
+    question_service.ask_item(database, ALPHA, asked, question="Which?", recommendation="A", candidates=["A", "B"], due="2026-12-24", **asked_form(["A", "B"]))
     dated = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="dated", **ESTIMATES)).id or 0
-    question_service.ask_item(database, ALPHA, dated, question="When?", recommendation="A", candidates=["A"], due="2026-12-24")
+    question_service.ask_item(database, ALPHA, dated, question="When?", recommendation="A", candidates=["A"], due="2026-12-24", **asked_form(["A"]))
     bare = item_service.create_item(database, ALPHA, task(parent_id=ids["project"], title="bare", waiting_on="operator", state=State.WAITING,
                                                          wait_condition="the operator's hand", **ESTIMATES)).id or 0
     done = back(database, [asked, dated, bare])
@@ -261,7 +262,7 @@ def test_only_a_task_asked_with_ask_stays_on_the_operators_turn_and_a_row_that_o
 
 def test_a_question_under_a_row_that_went_back_stays_on_the_operators_turn_with_its_day_and_is_not_put_back_itself(database: DeckDatabase) -> None:
     ids = build_tree(database)
-    question_service.ask_item(database, ALPHA, ids["task"], question="Which colour?", recommendation="A", candidates=["A", "B"], due="2026-12-24")
+    question_service.ask_item(database, ALPHA, ids["task"], question="Which colour?", recommendation="A", candidates=["A", "B"], due="2026-12-24", **asked_form(["A", "B"]))
     done = back(database, [ids["project"], ids["task"]])
     assert done.moved == (ids["project"],) and done.kept == (ids["task"],)
     turn = read_your_turn([("personal", database)])

@@ -11,7 +11,8 @@ from backend.deck.proposal import EntryKind, Proposal, ProposalEntry
 
 
 def _proposal(row: sqlite3.Row) -> Proposal:
-    return Proposal(row["id"], row["name"], row["tab"], row["reason"], row["created_at"], row["summary"], row["context"], row["tier"])
+    return Proposal(row["id"], row["name"], row["tab"], row["reason"], row["created_at"], row["summary"], row["context"], row["tier"],
+                    row["since_last"], row["now_state"], row["if_passed"])
 
 
 def _entry(row: sqlite3.Row) -> ProposalEntry:
@@ -41,15 +42,18 @@ def list_proposals(connection: sqlite3.Connection) -> list[Proposal]:
 
 
 def add_proposal(connection: sqlite3.Connection, tab: str, name: str, now: str, *, reason: str = "", summary: str = "", context: str = "",
-                 tier: str = "") -> Proposal:
-    cursor = connection.execute("INSERT INTO proposals (name, tab, reason, created_at, summary, context, tier) VALUES (?, ?, ?, ?, ?, ?, ?)",
-                                (name, tab, reason, now, summary, context, tier))
-    return Proposal(cursor.lastrowid or 0, name, tab, reason, now, summary, context, tier)
+                 tier: str = "", since_last: str = "", now_state: str = "", if_passed: str = "") -> Proposal:
+    cursor = connection.execute(
+        "INSERT INTO proposals (name, tab, reason, created_at, summary, context, tier, since_last, now_state, if_passed) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (name, tab, reason, now, summary, context, tier, since_last, now_state, if_passed))
+    return Proposal(cursor.lastrowid or 0, name, tab, reason, now, summary, context, tier, since_last, now_state, if_passed)
 
 
-def set_words(connection: sqlite3.Connection, proposal_id: int, *, reason: str, summary: str, context: str) -> None:
-    """Put the three texts of a bundle in place of the ones it held."""
-    connection.execute("UPDATE proposals SET reason = ?, summary = ?, context = ? WHERE id = ?", (reason, summary, context, proposal_id))
+def set_words(connection: sqlite3.Connection, proposal_id: int, *, reason: str, summary: str, context: str, since_last: str, now_state: str,
+              if_passed: str) -> None:
+    """Put the texts of a bundle in place of the ones it held."""
+    connection.execute("UPDATE proposals SET reason = ?, summary = ?, context = ?, since_last = ?, now_state = ?, if_passed = ? WHERE id = ?",
+                       (reason, summary, context, since_last, now_state, if_passed, proposal_id))
 
 
 def set_tab(connection: sqlite3.Connection, proposal_id: int, tab: str, name: str) -> None:

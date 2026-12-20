@@ -19,7 +19,7 @@ from backend.deck.sample.ticking_clock import TickingClock
 from backend.deck.store.deck_database import MEMORY_PATH, DeckDatabase
 from backend.deck.store.migration_list import MIGRATIONS
 from backend.deck.vocabulary import State
-from backend.tests.deck.builders import ESTIMATES, HUMAN, build_tree, operator_subtask, subtask, tab, tab_project, task
+from backend.tests.deck.builders import ESTIMATES, HUMAN, asked_form, build_tree, operator_subtask, subtask, tab, tab_project, task
 
 ALPHA = tab("alpha", "tab-alpha")
 
@@ -151,7 +151,7 @@ def test_a_bundle_of_proposals_is_told_by_its_summary_and_a_second_row_of_the_sa
     ids = build_tree(database)
     sent = Sent()
     look(database, sent)
-    words = ProposalWords("why", "Move the rows", "the operator asked")
+    words = ProposalWords("why", "Move the rows", "the operator asked", "last", "now", "then")
     for title in ("one", "two"):
         item_service.make_item(database, ALPHA, task(parent_id=ids["project"], title=title, state=State.PROVISIONAL, due="2026-12-10"),
                                proposal="move", words=words if title == "one" else None)
@@ -270,7 +270,7 @@ def test_a_second_question_on_the_same_task_is_told_again_after_the_first_is_ans
     ids = build_tree(database)
     sent = Sent()
     look(database, sent)
-    asked = {"recommendation": "A", "candidates": ["A", "B"], "due": "2026-12-31"}
+    asked = {"recommendation": "A", "candidates": ["A", "B"], "due": "2026-12-31", **asked_form(["A", "B"])}
     question_service.ask_item(database, ALPHA, ids["task"], question="Which colour?", **asked)
     look(database, sent)
     question_service.answer_question(database, HUMAN, ids["task"], "A")

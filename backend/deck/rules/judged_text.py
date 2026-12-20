@@ -14,12 +14,12 @@ from backend.deck.rules.party_form import IDENTITY, PartyForm
 # The fields of a row that are text anyone reads.
 TEXT_FIELDS = (
     "title", "description", "purpose", "owner", "assignee", "counterpart_tab", "waiting_on", "wait_condition", "deliverable",
-    "done_condition", "done_evidence", "deadline_with", "conclusion", "recommendation", "answer", "cancel_reason", "request_text", "next_step",
+    "done_condition", "done_evidence", "deadline_with", "conclusion", "since_last", "now_state", "recommendation", "answer", "cancel_reason", "request_text", "next_step",
 )
 # The fields that hold a tier id, which the book keeps in its own form.
 TIER_FIELDS = ("owner", "assignee")
 # The fields that hold a list of texts.
-LIST_FIELDS = ("candidates",)
+LIST_FIELDS = ("candidates", "outcomes")
 SEPARATOR = "\n\n"
 # The done condition of the request a moved ticket's question is made into (`deck/ticket_move/row_draft.py`): the client's own words.
 ASK_DONE_CONDITION = "Deck のこの行に操作者が答えを書いた"

@@ -4,9 +4,10 @@ and the question and its answer are in the record and in the task's `log.md`."""
 from __future__ import annotations
 
 from backend.deck.doors import tier_folders
+from backend.tests.deck.builders import asked_form
 from backend.tests.deck.deck_env import ask_decision, deck_env, make_tree, wait_for  # noqa: F401
 
-ASK = {"question": "Which one?", "recommendation": "A", "candidates": ["A", "B"], "due": "2099-12-01"}
+ASK = {"question": "Which one?", "recommendation": "A", "candidates": ["A", "B"], "due": "2099-12-01", **asked_form(["A", "B"])}
 
 
 def _ask(env, task: int, *, tab: str = "ses_deck", **more):
@@ -58,7 +59,8 @@ def test_a_question_without_what_it_holds_is_refused_and_nothing_is_written(deck
     ids = make_tree(deck_env)
     bare = deck_env.client.post(f"/deck/items/personal/{ids['task']}/ask", json={
         "tab": "ses_deck", "question": "Which?", "recommendation": "", "candidates": [], "due": ""})
-    assert sorted(_codes(bare)) == ["missing_field:candidates", "missing_field:due", "missing_field:recommendation"]
+    assert sorted(_codes(bare)) == ["missing_field:candidates", "missing_field:conclusion", "missing_field:due", "missing_field:now_state", "missing_field:outcomes",
+                                    "missing_field:recommendation", "missing_field:since_last"]
     assert _codes(_ask(deck_env, ids["task"], due="soon")) == ["invalid_date:question_due"]
     assert _item(deck_env, ids["task"])["state"] == "todo"
 
@@ -173,3 +175,25 @@ def test_the_answer_goes_into_the_log_of_a_task_that_has_a_folder(deck_env, monk
     assert done.json()["log_written"] is True
     (log,) = list(folder.rglob("log.md"))
     assert "問い: Then? / 答え: B" in log.read_text()
+
+
+def test_a_question_that_names_a_row_or_a_commit_is_refused_in_the_words_the_tab_reads_and_nothing_is_written(deck_env):
+    ids = make_tree(deck_env)
+    refused = _ask(deck_env, ids["task"], since_last="You said yes to personal#87 and 89af0a9 went in.")
+    assert (_error(refused), _codes(refused)) == ((400, "deck_refused"), ["unreadable_words:since_last:personal#87,89af0a9"])
+    message = refused.json()["detail"]["message"]
+    assert "since_last の『personal#87,89af0a9』" in message and "普通の文で書き直して" in message
+    short = _ask(deck_env, ids["task"], outcomes=["A goes ahead."])
+    assert _codes(short) == ["outcomes_per_candidate:1/2"]
+    assert _item(deck_env, ids["task"])["state"] == "todo"
+
+
+def test_a_question_is_kept_with_its_form_and_written_again_with_rewrite_by_its_asker_only(deck_env):
+    ids = make_tree(deck_env)
+    row = _ask(deck_env, ids["task"]).json()["item"]
+    assert (row["since_last"], row["now_state"], row["outcomes"]) == (ASK["since_last"], ASK["now_state"], ASK["outcomes"])
+    assert _codes(_ask(deck_env, ids["task"])) == ["already_asking"]
+    assert _codes(_ask(deck_env, ids["task"], tab="ses_client", rewrite=True))[0] == "not_the_asker"
+    again = _ask(deck_env, ids["task"], rewrite=True, since_last="It waited since Wednesday.")
+    assert again.status_code == 200 and again.json()["item"]["since_last"] == "It waited since Wednesday."
+    assert deck_env.client.post(f"/deck/items/personal/{ids['goal']}/ask", json={"tab": "ses_deck", **ASK, "rewrite": True}).status_code == 409

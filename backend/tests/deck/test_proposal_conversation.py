@@ -9,7 +9,7 @@ from backend.deck.doors import tab_opener
 from backend.tests.deck.deck_env import AGENT, DECK_TIER, add_child_tab, deck_env, make_tree  # noqa: F401
 from backend.tests.deck.holder_env import agent_tree, record_placing
 
-TEXTS = {"reason": "the map is missing", "summary": "puts the map screen under the project", "context": "the operator: we need a map"}
+TEXTS = {"reason": "the map is missing", "summary": "puts the map screen under the project", "context": "the operator: we need a map", "since_last": "last", "now_state": "now", "if_passed": "then"}
 
 
 @pytest.fixture

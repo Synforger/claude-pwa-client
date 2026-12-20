@@ -16,7 +16,7 @@ from backend.tests.deck.builders import ACTUALS, ESTIMATES, HUMAN, build_tree, o
 ALPHA = tab("alpha", "tab-alpha")
 BETA = tab("beta", "tab-beta")
 SAID = ALPHA.with_operator_said("put them all back to provisional")
-WORDS = ProposalWords("the operator wants to look at each", "puts rows back to provisional", "the operator: put them back")
+WORDS = ProposalWords("the operator wants to look at each", "puts rows back to provisional", "the operator: put them back", "last", "now", "then")
 
 
 def row(database: DeckDatabase, number: int):
