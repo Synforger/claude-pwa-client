@@ -667,6 +667,7 @@
   "deck.turn_switch_dos": "Do",
   "deck.turn_switch_watch": "Look",
   "deck.group_do": "To do",
+  "deck.group_question": "Questions",
   "deck.do_empty": "Nothing for you to do",
   "deck.do_did": "Did it",
   "deck.do_done_when": "Done when: {text}",

@@ -112,7 +112,7 @@ class Holding(StrEnum):
 class NoticeKind(StrEnum):
     """Why a tab is told something: its row was blocked and no longer is, the operator's row got an answer, it was given a
     row, or the operator decided a proposal of its or took it back, or rows of its no longer fit the rules (`off_rule`, told once when Deck is deployed), or the operator saw the changes it wrote on its own (with a sentence)
-    or put them back, or the machine closed a request it made for the operator because its `done_check` held (`checked`), or a request it made is still open the day after its due (`recheck`: is it still needed)."""
+    or put them back, or the machine closed a request it made for the operator because its `done_check` held (`checked`), or a request it made is still open the day after its due (`recheck`: is it still needed), or the operator pressed "did it" on a thing it made for them (`did`)."""
 
     UNBLOCKED = "unblocked"
     ANSWERED = "answered"
@@ -124,6 +124,7 @@ class NoticeKind(StrEnum):
     REVERTED = "reverted"
     CHECKED = "checked"
     RECHECK = "recheck"
+    DID = "did"
 
 
 # The states a row leaves its work behind in.

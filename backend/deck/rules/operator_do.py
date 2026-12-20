@@ -12,9 +12,6 @@ from backend.deck.item import Item
 from backend.deck.rules.required_fields import is_blank
 from backend.deck.vocabulary import CLOSED_STATES, OPERATOR, Level, State
 
-# The note a tab is told when the operator closes a do with no sentence of their own.
-DID_NOTE = "やった"
-
 
 @dataclass(frozen=True, slots=True)
 class DoSpec:

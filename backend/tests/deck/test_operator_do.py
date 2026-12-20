@@ -4,13 +4,14 @@ from __future__ import annotations
 
 import pytest
 
+from backend.deck.doors.notice_sender import notice_text
 from backend.deck.doors.your_turn import read_your_turn
 from backend.deck.refused import Refused
 from backend.deck.rules.operator_do import DoSpec, is_open_do, is_operator_do, made_do_problems
 from backend.deck.rules.question_rules import is_open_question
 from backend.deck.service import item_service, question_service, read_service, review_service
 from backend.deck.store.deck_database import DeckDatabase
-from backend.deck.vocabulary import State
+from backend.deck.vocabulary import NoticeKind, State
 from backend.tests.deck.builders import HUMAN, asked_form, build_tree, operator_subtask, tab
 
 ALPHA = tab("alpha", "tab-alpha")
@@ -83,13 +84,15 @@ def test_a_do_is_closed_by_the_operator_by_the_machine_and_by_its_maker_only_on_
     assert item_service.move_state(database, HUMAN, second, State.DONE).item.state is State.DONE
 
 
-def test_the_maker_is_told_when_the_operator_closes_a_do_with_their_sentence_or_the_plain_word(database: DeckDatabase) -> None:
+def test_the_maker_is_told_when_the_operator_closes_a_do_naming_it_with_their_sentence_when_they_wrote_one(database: DeckDatabase) -> None:
     ids = build_tree(database)
     plain, said = a_do(database, ids["task"], title="Plain"), a_do(database, ids["task"], title="Said")
     told = item_service.move_state(database, HUMAN, plain, State.DONE).notices
-    assert [(notice.to, notice.detail) for notice in told] == [("tab-alpha", "やった")]
+    assert [(notice.kind, notice.to, notice.detail) for notice in told] == [(NoticeKind.DID, "tab-alpha", "Plain")]
     told = item_service.move_state(database, HUMAN, said, State.DONE, evidence="At home, done").notices
-    assert [(notice.to, notice.detail) for notice in told] == [("tab-alpha", "At home, done")]
+    assert [(notice.kind, notice.to, notice.detail) for notice in told] == [(NoticeKind.DID, "tab-alpha", "Said\nAt home, done")]
+    assert notice_text(told[0], "personal").split("\n")[2] == "操作者が『Said』をやったと押しました: At home, done。 中身は `tabs deck show %d --book personal` で読めます" % said
+    assert "操作者が『Plain』をやったと押しました。" in notice_text(item_service.move_state(database, HUMAN, a_do(database, ids["task"], title="Plain"), State.DONE).notices[0], "personal")
 
 
 def test_your_turn_says_what_each_row_asks_the_dos_stay_when_the_task_is_answered_and_the_answered_row_names_them(database: DeckDatabase) -> None:

@@ -87,6 +87,7 @@ backend が、 呼んだタブから書き手を作ります。 呼び手は書�
   書いた段が自分の段を担当にした時、 担当が変わらない書きの時は送りません)
 - 操作者が「変えた」の枚を見た・戻した時の、 その変更を書いたタブ (`seen`・`reverted`。 見た時はひとことの欄に文がある時だけ、 戻した時は文が無くても送ります。 書いたタブが消えていれば送りません)
 
+- 操作者が「やった」を押した時の、 その行を作ったタブ (`did`。 やる事の題と、 あればひとこと。 上の「操作者の手でやる事 (やる)」)
 - 操作者への依頼の確かめが当たって機械が済にした時の、 その依頼を作ったタブ (`checked`。 証拠の 1 行が載ります。 上の「依頼の確かめと閉じ忘れ」)
 - 操作者への依頼が期日の翌日になっても開いたままの時の、 その依頼を作ったタブ (`recheck`。 「まだ要るか」の知らせで、 期日の日ごとに 1 回です。 作ったタブが居なければ、 「会話へ ›」の口と同じ道 (`tier_holder`) で段の頭のタブへ送ります)
 
@@ -169,7 +170,7 @@ iPhone の app (`shell/`) が `cpc device notify post` で出す通知は、 Web
 | --- | --- |
 | 作る | `tabs deck add subtask <題> --parent <タスク> --assignee operator --done-condition <済の条件> --due <日> [--check "<種類> <引数>"]`。 推奨と候補は求めません。 完了の条件 (`done_condition`) と期日 (`due`、 いつかに置く行だけ省ける) は必須です。 `--recommendation`・`--candidates` を付けて作ると `operator_request_is_a_do` で断ります (操作者に決めてもらう事は `tabs deck ask` で問いにします)。 作る口は `POST /deck/items` と提案の行の口で、 帳面を直に書く道・外の一覧からの写しは断りません。 やるの行へ推奨か候補を後から足す `set` も同じ code で断ります |
 | 問いの答えと一緒に作る | `tabs deck answer <タスク> <答え> [--operator-said \| --operator-quote <原文>] --operator-does "<やる事の題>" --due <日> --done-condition "<済の条件>" [--check "<種類> <引数>"]`。 答えを書くのと **同じ 1 回** (1 つの transaction) で、 そのタスクの下にやるの行を作り、 答えを書いたタブを `counterpart_tab` にします。 `--operator-does` を付けたら `--due` と `--done-condition` が必須で、 欠ければ `missing_field:due`・`missing_field:done_condition` で答えも書かず断ります。 タスクの問い以外へは `operator_does_only_on_a_task` です。 タスクは今まで通り進行中 (`doing`) へ戻り、 やるの行を待ちにはしません (待ちにすると問いに戻ってしまうため)。 HTTP は `POST /deck/items/{book}/{item}/answer` の `operator_does`・`does_due`・`does_done_condition`・`does_check` です |
-| 閉じる | 3 つだけです。 ① 操作者が画面の「やった」を押す (`POST /deck/operator/items/{book}/{item}/state` の `to: done`。 横のひとことがあれば `evidence` になり、 作ったタブへ `answered` の知らせで届きます。 文が無ければ「やった」) ② 機械の確かめ (`--check`) が当たる (Deck の書き手 `deck-check`、 下の「依頼の確かめと閉じ忘れ」) ③ 作ったタブが操作者の言葉 (`--operator-said` か `--operator-quote`) を添えて `tabs deck done <番号>` する。 言葉が無い時は `operator_words_required:do`、 作ったタブでない時は `not_the_closer:subtask` で断ります |
+| 閉じる | 3 つだけです。 ① 操作者が画面の「やった」を押す (`POST /deck/operator/items/{book}/{item}/state` の `to: done`。 横のひとことがあれば `evidence` になり、 作ったタブへ `did` の知らせ (`<deck-notice kind="did">`「操作者が『<やる事の題>』をやったと押しました: <ひとこと>」。 ひとことが無ければ末尾なし) で届きます) ② 機械の確かめ (`--check`) が当たる (Deck の書き手 `deck-check`、 下の「依頼の確かめと閉じ忘れ」) ③ 作ったタブが操作者の言葉 (`--operator-said` か `--operator-quote`) を添えて `tabs deck done <番号>` する。 言葉が無い時は `operator_words_required:do`、 作ったタブでない時は `not_the_closer:subtask` で断ります |
 | 古い形の問い | 担当が操作者の依頼で **推奨を持つ物** は、 前からある古い形の問いで、 答えが入るまで今まで通り「問い」に並びます (やるにはしません)。 見分けは `recommendation` か `candidates` を持つか (`backend/deck/rules/operator_do.py`) |
 
 **あなたの番の返り値** (`GET /deck/operator/your-turn`): `open` の行ごとに `kind` (`question` か `do`) を付けて返し、 画面が欄を分けます。 `kind` を言わない機械 (やるの前の版) の行は問いと読みます。

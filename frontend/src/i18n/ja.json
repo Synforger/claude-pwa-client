@@ -667,6 +667,7 @@
   "deck.turn_switch_dos": "やる",
   "deck.turn_switch_watch": "見る",
   "deck.group_do": "やる",
+  "deck.group_question": "問い",
   "deck.do_empty": "あなたがやる事はありません",
   "deck.do_did": "やった",
   "deck.do_done_when": "済の条件: {text}",

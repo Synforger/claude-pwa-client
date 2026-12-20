@@ -119,8 +119,7 @@ tabs deck calendar add <title> <start> <end> [--all-day] [--book B]
   operator that carries them is refused `operator_request_is_a_do`; a decision you want from them is `tabs deck ask`). It shows under "Do" on their turn and stays until they press
   "Did it", your `--check` holds, or you close it on their words: `tabs deck done <id> --operator-said` (or `--operator-quote "<words>"`; without words `operator_words_required:do`).
   When the operator answers your question with "I will do it later", put the answer and the do in one write: `tabs deck answer <task> "<answer>" --operator-said --operator-does "<title>" --due D --done-condition C`
-  (the task goes back to doing, not waiting, so the do is not lost when the answer goes in; the do's counterpart is you). When they press "Did it" you are told with `<deck-notice kind="answered" ...>`
-  carrying their sentence or "やった". A request that carries a recommendation is the old form of a question: it waits on their turn until answered.
+  (the task goes back to doing, not waiting, so the do is not lost when the answer goes in; the do's counterpart is you). When they press "Did it" you are told with `<deck-notice kind="did" ...>` ("操作者が『<title>』をやったと押しました", and `: <their sentence>` when they wrote one). A request that carries a recommendation is the old form of a question: it waits on their turn until answered.
 - **Money, what reaches other people, the guard's yes, the operator's keys: a question whose answer only a human may write** is asked
   with `--box3` (a row made another way takes `--needs-human`). The operator answers it on the screen (the "decide by the recommendation" button) or in your chat. When they
   say in the chat an answer that is not your recommendation, write it with `tabs deck answer <id> <answer> --operator-quote "<the

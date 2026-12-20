@@ -97,7 +97,7 @@ describe('the rows', () => {
   it('gives the two groups of the questions in the order open, answered, with their counts, and leaves the proposals to their own view', async () => {
     await show()
     const titles = [...document.querySelectorAll('.deck-group-title')].map((title) => title.textContent)
-    expect(titles).toEqual(['Your turn (2)', 'Answered (1)'])
+    expect(titles).toEqual(['Questions (2)', 'Answered (1)'])
     expect(screen.queryByTestId('deck-group-proposals')).toBeNull()
   })
 

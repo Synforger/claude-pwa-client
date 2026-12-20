@@ -128,7 +128,7 @@ export default function YourTurn() {
       {view === TURN_QUESTIONS && loaded && questions.length === 0 && !cutAway(QUESTION) && <p className="dim" data-testid="deck-empty">{t('deck.empty')}</p>}
       {view === TURN_QUESTIONS && loaded && cutAway(QUESTION) && <p className="dim" data-testid="deck-turn-none-shown">{t('deck.turn_none_shown')}</p>}
       {view === TURN_QUESTIONS && questions.length > 0 && (
-        <Group name="open" title={t('deck.group_open')} count={questions.length} heads={<ColumnHeads t={t} />}>
+        <Group name="open" title={t('deck.group_question')} count={questions.length} heads={<ColumnHeads t={t} />}>
           {groupedOpen(questions, (entry) => <YourTurnRow key={entryKey(entry)} entry={entry} tab={tabOf(entry)} today={today} t={t} />)}
         </Group>
       )}
