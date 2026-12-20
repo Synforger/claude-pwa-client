@@ -21,11 +21,12 @@ RULES = related_tests.Rules(shares_everything=lambda path: path in {"Taskfile.ym
                             needs_no_test=lambda path: path.endswith(".md"))
 
 
-def facts() -> related_tests.Facts:
+def facts(**more_sources: str) -> related_tests.Facts:
     sources = {
         "backend/a.py": "", "backend/b.py": "import backend.a\n",
         "backend/tests/x/test_b.py": "import backend.b\n", "backend/tests/x/test_row.py": "", "backend/tests/x/test_spells.py": "",
         "backend/tests/observability/test_patrol.py": "", "backend/tests/architecture/test_layers.py": "",
+        **more_sources,
     }
     return related_tests.Facts(
         backend_tests=BACKEND_TESTS, frontend_tests=FRONTEND_TESTS,
@@ -43,6 +44,22 @@ def test_a_change_runs_the_tests_that_import_it_however_far_and_the_patrol_tests
     plan = choose("backend/a.py")
     assert set(plan.backend_files) == {"backend/tests/x/test_b.py", *(t for t in BACKEND_TESTS if "patrol" in t or "layers" in t)}
     assert not plan.backend_all and not plan.frontend_all and not plan.vscode
+
+
+def test_a_test_that_imports_the_change_in_a_function_runs_and_one_that_imports_it_so_from_further_away_does_not():
+    more = {
+        "backend/c.py": "import backend.a\n",
+        "backend/tests/x/test_late.py": "def test():\n    import backend.a\n",
+        "backend/tests/x/test_of_c.py": "import backend.c\n",
+        "backend/tests/x/test_of_c_late.py": "def test():\n    import backend.c\n",
+        "backend/tests/x/test_of_b_late.py": "def test():\n    import backend.b\n",
+    }
+    tests = BACKEND_TESTS | {test for test in more if test.startswith("backend/tests/")}
+    plan = related_tests.choose(("backend/a.py",), RULES, lambda: facts(**more)._replace(backend_tests=tests))
+    assert "backend/tests/x/test_late.py" in plan.backend_files
+    assert "backend/tests/x/test_of_c.py" in plan.backend_files
+    assert "backend/tests/x/test_of_c_late.py" not in plan.backend_files
+    assert "backend/tests/x/test_of_b_late.py" not in plan.backend_files
 
 
 def test_a_row_of_the_table_ties_a_path_to_its_test():
