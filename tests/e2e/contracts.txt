@@ -96,8 +96,8 @@ frontend/src/features/extensions/useExtensions.js | tests/e2e/scenarios/_golden/
 backend/push/push.py | tests/e2e/scenarios/_golden/push-notify.spec.js | `GET /push/vapid-public-key` answers a public key.
 
 # --- updates ---
-frontend/src/_common/appUpdate.js | tests/e2e/scenarios/_regression/stale-screen-updates.spec.js | An open screen moves to a newly deployed build without losing typed text or a picked attachment, and shows which build it runs. (7.0s)
-frontend/public/sw.js | tests/e2e/scenarios/_regression/sw-moves-old-screens.spec.js | The service worker reloads only the screens that cannot move to a new build themselves, and records it. (8.3s)
+frontend/src/_common/appUpdate.js | tests/e2e/scenarios/_regression/stale-screen-updates.spec.js | An open screen waits while it is seen and moves to a newly deployed build when it goes to the background, without losing typed text or a picked attachment, and shows which build it runs. (7.0s)
+frontend/public/sw.js | tests/e2e/scenarios/_regression/sw-moves-old-screens.spec.js | The service worker reloads only the screens that cannot move to a new build themselves and are not seen, and records what it moved and left. (8.3s)
 
 # --- voice ---
 frontend/src/features/voice | tests/e2e/scenarios/_golden/voice.spec.js | While the voice is on, new replies are said sentence by sentence without their marks, and an engine error is shown. (8.2s)
