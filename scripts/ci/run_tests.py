@@ -192,7 +192,7 @@ def load_shared_plan(root: Path) -> related_tests.Plan | None:
     """The plan the setup action picked for this run, when this step is told so, else none.
 
     The setup action left node out on that plan, so a plan picked again here under other values could need what is not
-    installed: the step stops and says which values differ, so that the action's two lines are made the same as ci.yml's.
+    installed: the step stops and says which values differ (both steps read the env of ci.yml's gates job).
     """
     if os.environ.get(SHARED_PLAN_VARIABLE) != SHARED_PLAN_VALUE:
         return None
@@ -201,7 +201,7 @@ def load_shared_plan(root: Path) -> related_tests.Plan | None:
     inputs, plan = read_kept_file(root)
     if inputs != read_plan_inputs():
         raise SystemExit(f"the plan of the setup action was picked under {inputs}, this step reads {read_plan_inputs()}: "
-                         "make the env of the plan step of .github/actions/setup/action.yml the same as ci.yml's last step")
+                         "both read the env of ci.yml's gates job, so a step that sets TEST_SELECT or TEST_BASE of its own is why")
     return plan
 
 
