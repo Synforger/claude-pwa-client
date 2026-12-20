@@ -1093,5 +1093,9 @@
   "deck.sheet_f_state_at": "今の状態になった時",
   "deck.sheet_f_next_check": "次に当てる日",
   "deck.sheet_f_due_kind": "期日の確かさ",
-  "deck.sheet_notes_title": "作業の記録"
+  "deck.sheet_notes_title": "作業の記録",
+  "deck.due_follows_short_deadline": "締切 {title}",
+  "deck.due_follows_short_event": "予定 {title}",
+  "deck.due_follows_short_after": "{title} の後",
+  "deck.due_follows_short_operator": "操作者の言葉"
 }

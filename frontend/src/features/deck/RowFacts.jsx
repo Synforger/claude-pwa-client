@@ -1,7 +1,7 @@
 // The small facts a row of the list shows at its right: its state, its due day, its deadline, and for a goal or a project its health.
 
 import { describeRow } from './boardRow.js'
-import { dueFollowText, dueKindText, isEstimateDue } from './dueKind.js'
+import { dueFollowShort, dueKindText, isEstimateDue } from './dueKind.js'
 import { dayText } from './listFormat.js'
 import { useListBook } from './ListContext.js'
 import { labelOr } from './labelOr.js'
@@ -18,7 +18,7 @@ export function Due({ item }) {
   const info = describeRow(item)
   if (!info.due) return null
   const classes = ['deck-row-due', ...(info.dueMark ? [`deck-row-due-${info.dueMark}`] : []), ...(isEstimateDue(item) ? ['deck-row-due-estimate'] : [])]
-  const follows = dueFollowText(item, t)
+  const follows = dueFollowShort(item, t)
   return (
     <span className={classes.join(' ')} title={dueKindText(item, t) || undefined} data-testid="deck-list-due" data-due-kind={item.due_kind || undefined}>
       {t('deck.list_due', { date: dayText(info.due, today) })}

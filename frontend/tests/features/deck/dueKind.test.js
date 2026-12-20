@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { dueFollowText, dueKindText, isEstimateDue } from '../../../src/features/deck/dueKind.js'
+import { dueFollowShort, dueFollowText, dueKindText, isEstimateDue } from '../../../src/features/deck/dueKind.js'
 
 // A word is its key with the values after it, so that what is asked of the dictionary can be read.
 const t = (key, values) => (values ? `${key}${JSON.stringify(values)}` : key)
@@ -19,6 +19,12 @@ describe('how sure a due day is', () => {
     expect(dueFollowText({ due_follow: { kind: 'operator', target: null, title: null } }, t)).toBe('deck.due_follows_operator{"title":""}')
     expect(dueFollowText({ due_follow: null }, t)).toBe('')
     expect(dueFollowText({}, t)).toBe('')
+  })
+
+  it('says it in a few words for the column of the list', () => {
+    expect(dueFollowShort({ due_follow: { kind: 'deadline', target: '4', title: 'Launch' } }, t)).toBe('deck.due_follows_short_deadline{"title":"Launch"}')
+    expect(dueFollowShort({ due_follow: { kind: 'after', target: '9', title: null } }, t)).toBe('deck.due_follows_short_after{"title":"#9"}')
+    expect(dueFollowShort({ due_follow: null }, t)).toBe('')
   })
 
   it('gives the tooltip of a day: the follow of a firm one, the word estimate for an estimate, nothing for a row that does not say or has no day', () => {

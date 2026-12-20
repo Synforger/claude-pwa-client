@@ -8,12 +8,21 @@ const SURE = 'sure'
 /** Whether the row has a due day that is only an estimate. */
 export const isEstimateDue = (item) => !!item.due && item.due_kind === ESTIMATE
 
+/** The title of what a day follows, the number when the title is gone (a row or an event that is no longer there), empty for the operator's word. */
+const followTitle = (follow) => follow.title ?? (follow.target ? `#${follow.target}` : '')
+
 /** What the due day follows, as words (`Follows the deadline of Launch`), empty for a day that follows nothing or a row that does not say. */
 export function dueFollowText(item, t) {
   const follow = item.due_follow
   if (!follow) return ''
-  const title = follow.title ?? (follow.target ? `#${follow.target}` : '')
-  return t(`deck.due_follows_${follow.kind}`, { title })
+  return t(`deck.due_follows_${follow.kind}`, { title: followTitle(follow) })
+}
+
+/** What the due day follows in as few words as a column of the list holds (`Deadline: Launch`), empty for a day that follows nothing or a row that does not say. */
+export function dueFollowShort(item, t) {
+  const follow = item.due_follow
+  if (!follow) return ''
+  return t(`deck.due_follows_short_${follow.kind}`, { title: followTitle(follow) })
 }
 
 /** The words of the due day's kind for a tooltip: what a sure day follows, `Estimated due day` for an estimate, empty for a row with no due day or one that does not say. */

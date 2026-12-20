@@ -1093,5 +1093,9 @@
   "deck.sheet_f_state_at": "In this state since",
   "deck.sheet_f_next_check": "Next check",
   "deck.sheet_f_due_kind": "How sure the due day is",
-  "deck.sheet_notes_title": "Work done"
+  "deck.sheet_notes_title": "Work done",
+  "deck.due_follows_short_deadline": "Deadline: {title}",
+  "deck.due_follows_short_event": "Event: {title}",
+  "deck.due_follows_short_after": "After {title}",
+  "deck.due_follows_short_operator": "Operator's words"
 }
